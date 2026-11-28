@@ -1,6 +1,7 @@
 import { allowedOrigins, edgeEnvironment, configurationError } from "../_shared/environment.ts";
 import { callerClient, assertStaffAction } from "../_shared/authorization.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import { unzipSync, strFromU8 } from "npm:fflate@0.8.2";
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const BUCKET = "recipe-imports";
@@ -143,6 +144,26 @@ function csvDraft(text:string,filename:string):RecipeDraft {
   if(!empty.nutrition_values.length)empty.warnings.push("No explicit nutrient columns were recognized; nutrition will need to be recalculated from linked foods.");
   return empty;
 }
+function decodeXml(value:string) {
+  return value.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'");
+}
+function rtfToText(value:string) {
+  return value.replace(/\\'([0-9a-f]{2})/gi,(_,hex)=>String.fromCharCode(parseInt(hex,16)))
+    .replace(/\\(?:par|line)\b ?/gi,"\\n").replace(/\\tab\b ?/gi,"\\t")
+    .replace(/\\[a-z]+-?\\d* ?/gi,"").replace(/\\[^a-z{}\\]/gi,"")
+    .replace(/[{}]/g,"").replace(/\\\\/g,"\\").replace(/\\n/g,"\n").replace(/\\t/g,"\t")
+    .replace(/[ \t]+\n/g,"\n").trim();
+}
+function docxToText(bytes:Uint8Array) {
+  const archive=unzipSync(bytes);
+  const documentXml=archive["word/document.xml"];
+  if(!documentXml)throw new Error("Word document has no readable document.xml content.");
+  const xml=strFromU8(documentXml);
+  const paragraphs=[...xml.matchAll(/<w:p\b[\s\S]*?<\\/w:p>/g)].map(match=>{
+    return [...match[0].matchAll(/<w:t(?:\s+[^>]*)?>([\s\S]*?)<\\/w:t>/g)].map(item=>decodeXml(item[1])).join("");
+  }).filter(Boolean);
+  return paragraphs.join("\n");
+}
 function textDraft(text:string,filename:string):RecipeDraft {
   const lines=text.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
   const draft:RecipeDraft={title:lines[0]?.replace(/^#+\s*/,"")||filename.replace(/\.[^.]+$/,""),description:null,meal_type:"other",servings:null,prep_minutes:null,cook_minutes:null,ingredients:[],steps:[],nutrition_values:[],tags:[],warnings:[]};
@@ -191,7 +212,7 @@ function outputText(response:any):string {
 }
 async function aiExtract(file:File,mime:string):Promise<RecipeDraft> {
   const apiKey=Deno.env.get("OPENAI_API_KEY");
-  if(!apiKey||Deno.env.get("RVA_RECIPE_EXTRACTION_ENABLED")!=="true")throw Object.assign(new Error("AI extraction is not enabled for this staging environment."),{code:"extraction_not_enabled"});
+  if(!apiKey||Deno.env.get("RVA_RECIPE_EXTRACTION_ENABLED")!=="true"||Deno.env.get("RVA_RECIPE_EXTRACTION_BUDGET_APPROVED")!=="true")throw Object.assign(new Error("AI extraction is not enabled or budget-approved for this staging environment."),{code:"extraction_not_enabled"});
   const bytes=new Uint8Array(await file.arrayBuffer());
   let content:any[];
   let binary="";
@@ -277,12 +298,16 @@ async function handleImport(req:Request,origin:string|null,admin:any,caller:any,
   try {
     if(kind==="cronometer_csv"){
       draft=csvDraft(await entry.text(),entry.name);status="needs_review";extractionStatus="completed";provider="local-cronometer-csv-parser";errorCode=null;
-    } else if(kind==="typed_text"&&mime==="text/plain"||kind==="typed_text"&&mime==="text/markdown"){
+    } else if(kind==="typed_text"&&(mime==="text/plain"||mime==="text/markdown")){
       draft=textDraft(await entry.text(),entry.name);status="needs_review";extractionStatus="completed";provider="local-typed-text-parser";errorCode=null;
-    } else if(Deno.env.get("RVA_RECIPE_EXTRACTION_ENABLED")==="true"&&Deno.env.get("OPENAI_API_KEY")){
+    } else if(mime==="application/rtf"){
+      draft=textDraft(rtfToText(await entry.text()),entry.name);status="needs_review";extractionStatus="completed";provider="local-rtf-text-parser";errorCode=null;
+    } else if(mime.includes("wordprocessingml")){
+      draft=textDraft(docxToText(new Uint8Array(await entry.arrayBuffer())),entry.name);status="needs_review";extractionStatus="completed";provider="local-docx-text-parser";errorCode=null;
+    } else if(Deno.env.get("RVA_RECIPE_EXTRACTION_ENABLED")==="true"&&Deno.env.get("RVA_RECIPE_EXTRACTION_BUDGET_APPROVED")==="true"&&Deno.env.get("OPENAI_API_KEY")){
       draft=await aiExtract(entry,mime);status="needs_review";extractionStatus="completed";provider="openai-responses";model=Deno.env.get("RVA_RECIPE_EXTRACTION_MODEL")||"gpt-6.2-astra";errorCode=null;
     } else {
-      draft.warnings.push("Source is safely stored in the private review queue. Automatic OCR/vision extraction is not enabled in this staging environment.");
+      draft.warnings.push("Source is safely stored in the private review queue. Automatic image/PDF OCR and vision extraction is disabled until its provider and usage budget are explicitly approved.");
     }
   } catch(error) {
     const e=error as Error&{code?:string};
