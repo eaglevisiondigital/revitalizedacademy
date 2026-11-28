@@ -193,7 +193,11 @@ async function aiExtract(file:File,mime:string):Promise<RecipeDraft> {
   if(!apiKey||Deno.env.get("RVA_RECIPE_EXTRACTION_ENABLED")!=="true")throw Object.assign(new Error("AI extraction is not enabled for this staging environment."),{code:"extraction_not_enabled"});
   const bytes=new Uint8Array(await file.arrayBuffer());
   let content:any[];
-  const base64=btoa(String.fromCharCode(...bytes));
+  let binary="";
+  for(let offset=0;offset<bytes.length;offset+=0x8000){
+    binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(offset+0x8000,bytes.length)));
+  }
+  const base64=btoa(binary);
   const dataUrl="data:"+mime+";base64,"+base64;
   const prompt="Convert this source into one structured ReVitalized Academy recipe draft. Preserve only facts present in the source. Never invent ingredient quantities, servings, preparation steps, or nutrition values. Use null for unknown quantities and values. Keep each ingredient separate and in source order. Put ambiguous details into warnings. Nutrition values must include their stated basis (per serving, whole recipe, or source unspecified). This is an unpublished staff-review draft, never a client publication.";
   if(mime.startsWith("image/"))content=[{type:"input_text",text:prompt},{type:"input_image",image_url:dataUrl,detail:"high"}];
@@ -372,14 +376,13 @@ async function handleRequest(req:Request) {
   const url=env.supabaseUrl;
   const secretKeys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}");
   const serviceKey=secretKeys.default||Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const publishable=Deno.env.get("SUPABASE_PUBLISHABLE_KEY")||Deno.env.get("SUPABASE_ANON_KEY");
-  if(!url||!serviceKey||!publishable)return json(origin,{error:"Server configuration unavailable."},503);
+  if(!url||!serviceKey)return json(origin,{error:"Server configuration unavailable."},503);
   const bearer=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
   if(!bearer)return json(origin,{error:"Authentication required."},401);
   const admin=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:userData,error:userError}=await admin.auth.getUser(bearer);
   if(userError||!userData.user)return json(origin,{error:"Authentication required."},401);
-  const caller=callerClient(url,publishable,bearer);
+  const caller=callerClient(url,serviceKey,bearer);
   try{await assertStaffAction(caller,"learning.manage");}
   catch{return json(origin,{error:"Active staff permission learning.manage is required."},403);}
   const user=userData.user;
