@@ -5718,7 +5718,7 @@
   document.querySelectorAll("[data-session-prep-close]").forEach((node)=>node.addEventListener("click",closeSessionPrep));
 
   const MEMBER_SCREENS={
-    home:{kicker:"YOUR REVITALIZED DASHBOARD",title:"Your Health at a Glance",context:"Today",selectors:[".rm112-hero","#rm-home-health-overview","#rm-attention-card",".rm170-today-card",".rm112-journey-card","#rm-appointment"]},
+    home:{kicker:"YOUR REVITALIZED DASHBOARD",title:"Your Health at a Glance",context:"Today",selectors:[".rm112-hero","#rm-home-health-overview","#rm-attention-card",".rm170-today-card","#rm-up-next-card","#rm-calendar-card",".rm185-app-home-card",".rm187-program-hub-card",".rm188-membership-overview-card",".rm170-week-grid",".rm112-journey-card","#rm-appointment"]},
     coaching:{kicker:"COACHING",title:"Your Coaching Command Center",context:"Support",selectors:[".rm183-coaching-hub-card",".rm172-coaching-request-card",".rm185-session-history-card","#rm-coach","#rm-assignments","#rm-coaching-conversation-card"]},
     community:{kicker:"COMMUNITY",title:"Encouragement, Wins & Connection",context:"Together",selectors:[".rm126-community-card"]},
     courses:{kicker:"COURSES",title:"Your ReVitalized Learning",context:"Learn",selectors:[".rm185-learning-progress-card",".rm119-learning-grid","#rm-courses","#rm-resources"]},
@@ -5729,7 +5729,7 @@
     refuel:{kicker:"REFUEL STORE",title:"Your ReFuel Experience",context:"Store",selectors:["#rm-refuel-card"]},
     ambassador:{kicker:"AMBASSADOR CENTER",title:"Share ReVitalized & Track Your Impact",context:"Impact",selectors:["#rm-referral-card"]},
     "ai-coach":{kicker:"AI COACH",title:"Guidance When You Need It",context:"Ask",selectors:["#rm-ask-revitalized-card"]},
-    family:{kicker:"FAMILY HUB",title:"Your ReVitalized Household",context:"Family",selectors:["#rm-family-hub-card"]},
+    family:{kicker:"FAMILY HUB",title:"Your ReVitalized Household",context:"Family",selectors:["#rm-family-hub-card","#rm-calendar-card"]},
     notifications:{kicker:"NOTIFICATIONS",title:"Your Updates & Reminders",context:"Inbox",selectors:["#rm-notifications-card",".rm121-settings-card"]}
   };
   let activeMemberScreen="home";
