@@ -28,8 +28,8 @@
         '<section class="recipe-import-upload">'+
           '<label><span>Nutrition methodology</span><select id="recipe-import-methodology"><option value="">Choose at review</option></select></label>'+
           '<label class="recipe-import-file-label"><span>Recipe files</span><input id="recipe-import-files" type="file" multiple accept=".csv,.pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.rtf,.txt,.md,text/csv,application/pdf,image/*"></label>'+
-          '<p class="recipe-import-hint">Supported: Cronometer CSV exports (one recipe per CSV), screenshots, photos of printed or handwritten recipes, PDFs, Word/RTF documents and typed text. Maximum 25 MB per file.</p>'+
-          '<button id="recipe-import-upload" class="recipe-import-primary" type="button">Upload &amp; Convert</button>'+
+          '<p class="recipe-import-hint">Accepted: Cronometer CSV (one recipe per file), screenshots/photos, PDFs, Word/RTF and typed text. CSV, TXT/MD, DOCX and RTF are parsed locally. PDF/image/DOC vision extraction is disabled in this preview pending explicit usage approval; those files are stored privately for review. Maximum 25 MB per file.</p>'+
+          '<button id="recipe-import-upload" class="recipe-import-primary" type="button">Upload Recipes</button>'+
         '</section>'+
         '<p id="recipe-import-status" class="recipe-import-status" role="status" aria-live="polite"></p>'+
         '<section class="recipe-import-queue"><div class="recipe-import-queue-head"><h3>Staff review queue</h3><button id="recipe-import-refresh" type="button" class="recipe-import-secondary">Refresh</button></div><div id="recipe-import-rows"></div></section>'+
