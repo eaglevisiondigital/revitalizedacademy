@@ -4983,6 +4983,13 @@
 
   function applyMemberAccess(access){
     const rules=[
+      ['[data-member-jump=".rm116-wellness-grid"]',Boolean(access?.nutrition_enabled||access?.fitness_enabled)],
+      ['[data-member-jump=".rm119-learning-grid"]',Boolean(access?.courses_enabled)],
+      ['[data-member-jump=".rm126-community-card"]',Boolean(access?.community_enabled)],
+      ['[data-member-jump="#rm-ask-revitalized-card"]',Boolean(access?.ask_revitalized_enabled)],
+      ['[data-member-jump="#rm-family-hub-card"]',Boolean(access?.family_hub_enabled)],
+      ['[data-member-jump="#rm-refuel-card"]',Boolean(access?.refuel_enabled)],
+      ['[data-member-jump="#rm-referral-card"]',Boolean(access?.ambassador_center_enabled)],
       ['[data-member-screen="meal-plans"]',Boolean(access?.nutrition_enabled)],
       ['[data-member-screen="recipes"]',Boolean(access?.nutrition_enabled)],
       ['[data-member-screen="workouts"]',Boolean(access?.fitness_enabled)],
@@ -4991,7 +4998,10 @@
       ['[data-member-screen="ai-coach"]',Boolean(access?.ask_revitalized_enabled)],
       ['[data-member-screen="family"]',Boolean(access?.family_hub_enabled)],
       ['[data-member-screen="refuel"]',Boolean(access?.refuel_enabled)],
-      ['[data-member-screen="ambassador"]',Boolean(access?.ambassador_center_enabled)]
+      ['[data-member-screen="ambassador"]',Boolean(access?.ambassador_center_enabled)],
+      ['#rm-home-health-overview [data-member-screen="meal-plans"]',Boolean(access?.nutrition_enabled)],
+      ['#rm-home-health-overview [data-member-screen="recipes"]',Boolean(access?.nutrition_enabled)],
+      ['#rm-home-health-overview [data-member-screen="workouts"]',Boolean(access?.fitness_enabled)]
     ];
     rules.forEach(([selector,allowed])=>{
       document.querySelectorAll(selector).forEach(node=>node.classList.toggle("rm185-feature-hidden",!allowed));
