@@ -5,6 +5,8 @@ import { unzipSync, strFromU8 } from "npm:fflate@0.8.2";
 
 const MAX_BYTES = 25 * 1024 * 1024;
 const BUCKET = "recipe-imports";
+// Keep paid vision extraction disabled in this preview until David explicitly approves a provider and usage budget.
+const AI_EXTRACTION_ENABLED_FOR_PREVIEW = false;
 const MIME_BY_EXT: Record<string,string> = {
   csv:"text/csv", txt:"text/plain", md:"text/markdown", pdf:"application/pdf",
   jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp",
@@ -213,7 +215,7 @@ function outputText(response:any):string {
 async function aiExtract(file:File,mime:string):Promise<RecipeDraft> {
   const apiKey=Deno.env.get("OPENAI_API_KEY");
   const model=Deno.env.get("RVA_RECIPE_EXTRACTION_MODEL");
-  if(!apiKey||!model||Deno.env.get("RVA_RECIPE_EXTRACTION_ENABLED")!=="true"||Deno.env.get("RVA_RECIPE_EXTRACTION_BUDGET_APPROVED")!=="true")throw Object.assign(new Error("AI extraction provider, model, feature flag and usage budget must all be explicitly configured."),{code:"extraction_not_enabled"});
+  if(!AI_EXTRACTION_ENABLED_FOR_PREVIEW||!apiKey||!model||Deno.env.get("RVA_RECIPE_EXTRACTION_ENABLED")!=="true"||Deno.env.get("RVA_RECIPE_EXTRACTION_BUDGET_APPROVED")!=="true")throw Object.assign(new Error("AI extraction provider, model, feature flag and usage budget must all be explicitly configured."),{code:"extraction_not_enabled"});
   const bytes=new Uint8Array(await file.arrayBuffer());
   let content:any[];
   let binary="";
@@ -305,7 +307,7 @@ async function handleImport(req:Request,origin:string|null,admin:any,caller:any,
       draft=textDraft(rtfToText(await entry.text()),entry.name);status="needs_review";extractionStatus="completed";provider="local-rtf-text-parser";errorCode=null;
     } else if(mime.includes("wordprocessingml")){
       draft=textDraft(docxToText(new Uint8Array(await entry.arrayBuffer())),entry.name);status="needs_review";extractionStatus="completed";provider="local-docx-text-parser";errorCode=null;
-    } else if(Deno.env.get("RVA_RECIPE_EXTRACTION_ENABLED")==="true"&&Deno.env.get("RVA_RECIPE_EXTRACTION_BUDGET_APPROVED")==="true"&&Deno.env.get("OPENAI_API_KEY")&&Deno.env.get("RVA_RECIPE_EXTRACTION_MODEL")){
+    } else if(AI_EXTRACTION_ENABLED_FOR_PREVIEW&&Deno.env.get("RVA_RECIPE_EXTRACTION_ENABLED")==="true"&&Deno.env.get("RVA_RECIPE_EXTRACTION_BUDGET_APPROVED")==="true"&&Deno.env.get("OPENAI_API_KEY")&&Deno.env.get("RVA_RECIPE_EXTRACTION_MODEL")){
       draft=await aiExtract(entry,mime);status="needs_review";extractionStatus="completed";provider="openai-responses";model=Deno.env.get("RVA_RECIPE_EXTRACTION_MODEL")||null;errorCode=null;
     } else {
       draft.warnings.push("Source is safely stored in the private review queue. Automatic image/PDF OCR and vision extraction is disabled until its provider and usage budget are explicitly approved.");
