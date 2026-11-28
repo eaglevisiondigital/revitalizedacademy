@@ -137,6 +137,7 @@
       el("source").append(group);
     }
     sourceHint();
+    document.dispatchEvent(new CustomEvent("ra:member-nutrition-sources-ready"));
   }
   function sourceHint() {
     const source = sources.get(el("source").value);
