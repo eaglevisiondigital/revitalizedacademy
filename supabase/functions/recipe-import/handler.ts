@@ -99,9 +99,9 @@ function csvDraft(text:string,filename:string):RecipeDraft {
   const empty:RecipeDraft={title:filename.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").trim(),description:null,meal_type:"other",servings:null,prep_minutes:null,cook_minutes:null,ingredients:[],steps:[],nutrition_values:[],tags:[],warnings:[]};
   if(rows.length<2){empty.warnings.push("CSV has no data rows; verify that this is a Cronometer custom-recipe export.");return empty;}
   const headers=rows[0].map(normalizeHeader);
-  const titleAliases=["recipe","recipe name","name","title"];
+  const titleAliases=["recipe","recipe name","title"];
   const ingredientAliases=["ingredient","ingredients","food","food name","item","ingredient name","description"];
-  const quantityAliases=["quantity","amount","qty","number of servings"];
+  const quantityAliases=["quantity","amount","qty"];
   const unitAliases=["unit","units","measure","serving unit","portion"];
   const noteAliases=["note","notes","preparation note"];
   const stepAliases=["instructions","instruction","directions","direction","method","steps","step"];
@@ -261,7 +261,7 @@ function normalizeDraft(value:any,filename:string):RecipeDraft {
 }
 function nutritionObject(values:NutritionValue[]) {
   const out:Record<string,number>={};
-  for(const item of values)if(item.value!==null&&Number.isFinite(item.value))out[item.nutrient_key]=item.value;
+  for(const item of values)if(item.value!==null&&Number.isFinite(item.value)&&/per\\s+serving/i.test(item.basis||""))out[item.nutrient_key]=item.value;
   return out;
 }
 function validateDraft(draft:RecipeDraft) {
