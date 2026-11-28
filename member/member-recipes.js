@@ -85,19 +85,23 @@
   function closeDetail(){el("rm-recipe-detail-modal").classList.add("hidden");el("rm-recipe-detail-modal").setAttribute("aria-hidden","true");active=null;}
   function logRecipe(row){
     const nav=document.querySelector('[data-member-screen="meal-plans"]');
-    if(nav)nav.click();
-    window.setTimeout(()=>{
+    const apply=()=>{
       const source=el("rm-nutrition-source");
-      if(!source)return;
+      if(!source)return false;
       const value="recipe:"+row.id;
-      if([...source.options].some(option=>option.value===value)){
-        source.value=value;source.dispatchEvent(new Event("change",{bubbles:true}));
-        el("rm-nutrition-quantity").value="1";
-        el("rm-nutrition-slot").focus();
-      }else{
-        el("rm-nutrition-diary-status").textContent="This recipe is not currently available for diary logging. Refresh the Meal Plans screen or ask your coach.";
-      }
-    },450);
+      if(![...source.options].some(option=>option.value===value))return false;
+      source.value=value;source.dispatchEvent(new Event("change",{bubbles:true}));
+      el("rm-nutrition-quantity").value="1";
+      el("rm-nutrition-slot").focus();
+      return true;
+    };
+    const onReady=()=>{if(!apply())el("rm-nutrition-diary-status").textContent="This recipe is not currently available for diary logging. Refresh the Meal Plans screen or ask your coach.";};
+    document.addEventListener("ra:member-nutrition-sources-ready",onReady,{once:true});
+    if(nav)nav.click();
+    if(!apply())window.setTimeout(()=>{
+      document.removeEventListener("ra:member-nutrition-sources-ready",onReady);
+      if(!apply())el("rm-nutrition-diary-status").textContent="This recipe is not currently available for diary logging. Refresh the Meal Plans screen or ask your coach.";
+    },2500);
     closeDetail();
   }
   el("rm-recipes-search").addEventListener("input",render);
