@@ -314,5 +314,7 @@
   "portal/portal-content-composition.js",
   "member/member-assigned-content.js",
   "portal/portal-recipe-ingestion.js",
-  "portal/portal-recipe-ingestion.css"
+  "portal/portal-recipe-ingestion.css",
+  "member/member-recipes.js",
+  "member/member-recipes.css"
 ]
