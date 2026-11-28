@@ -4983,23 +4983,15 @@
 
   function applyMemberAccess(access){
     const rules=[
-      ['[data-member-jump=".rm116-wellness-grid"]',Boolean(access?.nutrition_enabled||access?.fitness_enabled)],
-      ['[data-member-jump=".rm119-learning-grid"]',Boolean(access?.courses_enabled)],
-      ['[data-member-jump=".rm126-community-card"]',Boolean(access?.community_enabled)],
-      ['[data-member-jump="#rm-ask-revitalized-card"]',Boolean(access?.ask_revitalized_enabled)],
-      ['[data-member-jump="#rm-family-hub-card"]',Boolean(access?.family_hub_enabled)],
-      ['[data-member-jump="#rm-refuel-card"]',Boolean(access?.refuel_enabled)],
-      ['[data-member-jump="#rm-referral-card"]',Boolean(access?.ambassador_center_enabled)],
-      ['[data-member-screen="nutrition"]',Boolean(access?.nutrition_enabled)],
-      ['[data-member-screen="fitness"]',Boolean(access?.fitness_enabled)],
-      ['[data-member-screen="learning"]',Boolean(access?.courses_enabled)],
+      ['[data-member-screen="meal-plans"]',Boolean(access?.nutrition_enabled)],
+      ['[data-member-screen="recipes"]',Boolean(access?.nutrition_enabled)],
+      ['[data-member-screen="workouts"]',Boolean(access?.fitness_enabled)],
+      ['[data-member-screen="courses"]',Boolean(access?.courses_enabled)],
       ['[data-member-screen="community"]',Boolean(access?.community_enabled)],
-      ['[data-member-screen="ask"]',Boolean(access?.ask_revitalized_enabled)],
+      ['[data-member-screen="ai-coach"]',Boolean(access?.ask_revitalized_enabled)],
       ['[data-member-screen="family"]',Boolean(access?.family_hub_enabled)],
       ['[data-member-screen="refuel"]',Boolean(access?.refuel_enabled)],
-      ['[data-member-screen="ambassador"]',Boolean(access?.ambassador_center_enabled)],
-      ['#rm-home-health-overview [data-member-screen="nutrition"]',Boolean(access?.nutrition_enabled)],
-      ['#rm-home-health-overview [data-member-screen="fitness"]',Boolean(access?.fitness_enabled)]
+      ['[data-member-screen="ambassador"]',Boolean(access?.ambassador_center_enabled)]
     ];
     rules.forEach(([selector,allowed])=>{
       document.querySelectorAll(selector).forEach(node=>node.classList.toggle("rm185-feature-hidden",!allowed));
@@ -5716,99 +5708,20 @@
   document.querySelectorAll("[data-session-prep-close]").forEach((node)=>node.addEventListener("click",closeSessionPrep));
 
   const MEMBER_SCREENS={
-    home:{
-      kicker:"YOUR REVITALIZED DASHBOARD",
-      title:"Your Health at a Glance",
-      context:"Today",
-      selectors:[
-        ".rm112-hero",
-        "#rm-home-health-overview",
-        "#rm-attention-card",
-        ".rm170-today-card",
-        ".rm112-journey-card",
-        "#rm-appointment"
-      ]
-    },
-    coaching:{
-      kicker:"COACHING",
-      title:"Your Coaching Command Center",
-      context:"Support",
-      selectors:[".rm183-coaching-hub-card",".rm172-coaching-request-card",".rm185-session-history-card","#rm-coach","#rm-assignments"]
-    },
-    health:{
-      kicker:"HEALTH & PROGRESS",
-      title:"Your Vitality & Momentum",
-      context:"Progress",
-      selectors:["#rm-health-progress-overview",".rm185-progress-center","#rm-health-life","#rm-progress-achievements-card","#rm-progress-trends-card","#rm-progress-photos-card","#rm-progress-form-card","#rm-checkin-fields","#rm-goals","#rm-habits",".rm124-challenges-card",".rm123-health-card"]
-    },
-    nutrition:{
-      kicker:"NUTRITION",
-      title:"Your Nutrition Plan",
-      context:"Fuel",
-      selectors:["#rm-nutrition-diary-card",".rm116-wellness-grid","#rm-nutrition-card"]
-    },
-    fitness:{
-      kicker:"FITNESS",
-      title:"Your Workout Plan",
-      context:"Move",
-      selectors:[".rm116-wellness-grid","#rm-fitness-card"]
-    },
-    learning:{
-      kicker:"LEARNING",
-      title:"Courses & Resources",
-      context:"Grow",
-      selectors:[".rm185-learning-progress-card","#rm-courses","#rm-resources"]
-    },
-    messages:{
-      kicker:"MESSAGES",
-      title:"Your ReVitalized Conversations",
-      context:"Connect",
-      selectors:["#rm-conversations","#rm-notifications"]
-    },
-    community:{
-      kicker:"COMMUNITY",
-      title:"Encouragement, Wins & Connection",
-      context:"Together",
-      selectors:[".rm126-community-card"]
-    },
-    family:{
-      kicker:"FAMILY HUB",
-      title:"Your ReVitalized Household",
-      context:"Family",
-      selectors:["#rm-family-hub-card"]
-    },
-    ask:{
-      kicker:"ASK REVITALIZED",
-      title:"Guidance When You Need It",
-      context:"Ask",
-      selectors:["#rm-ask-revitalized-card"]
-    },
-    ambassador:{
-      kicker:"AMBASSADOR CENTER",
-      title:"Share ReVitalized & Track Your Impact",
-      context:"Impact",
-      selectors:["#rm-referral-card"]
-    },
-    refuel:{
-      kicker:"REFUEL",
-      title:"Your ReFuel Store",
-      context:"Coming 2027",
-      selectors:["#rm-refuel-card"]
-    },
-    billing:{
-      kicker:"BILLING & AGREEMENTS",
-      title:"Your Membership & Documents",
-      context:"Account",
-      selectors:["#rm-billing-card",".rm139-agreements-card",".rm136-documents-card"]
-    },
-    account:{
-      kicker:"ACCOUNT & SETTINGS",
-      title:"Profile, Security & Preferences",
-      context:"Settings",
-      selectors:["#rm-member-account-card",".rm121-settings-card",".rm112-access-card"]
-    }
+    home:{kicker:"YOUR REVITALIZED DASHBOARD",title:"Your Health at a Glance",context:"Today",selectors:[".rm112-hero","#rm-home-health-overview","#rm-attention-card",".rm170-today-card",".rm112-journey-card","#rm-appointment"]},
+    coaching:{kicker:"COACHING",title:"Your Coaching Command Center",context:"Support",selectors:[".rm183-coaching-hub-card",".rm172-coaching-request-card",".rm185-session-history-card","#rm-coach","#rm-assignments","#rm-coaching-conversation-card"]},
+    community:{kicker:"COMMUNITY",title:"Encouragement, Wins & Connection",context:"Together",selectors:[".rm126-community-card"]},
+    courses:{kicker:"COURSES",title:"Your ReVitalized Learning",context:"Learn",selectors:[".rm185-learning-progress-card",".rm119-learning-grid","#rm-courses","#rm-resources"]},
+    "meal-plans":{kicker:"MEAL PLANS",title:"Your Nutrition Plan",context:"Fuel",selectors:["#rm-nutrition-diary-card",".rm116-wellness-grid","#rm-nutrition-card"]},
+    recipes:{kicker:"RECIPES",title:"Your Approved Recipe Library",context:"Explore",selectors:["#rm-recipes-card"]},
+    workouts:{kicker:"WORKOUTS",title:"Your Workout Plan",context:"Move",selectors:[".rm116-wellness-grid","#rm-fitness-card"]},
+    progress:{kicker:"PROGRESS",title:"Your Vitality & Momentum",context:"Progress",selectors:["#rm-health-progress-overview",".rm185-progress-center","#rm-health-life","#rm-progress-achievements-card","#rm-progress-trends-card","#rm-progress-photos-card","#rm-progress-form-card","#rm-checkin-fields","#rm-goals","#rm-habits",".rm124-challenges-card",".rm123-health-card"]},
+    refuel:{kicker:"REFUEL STORE",title:"Your ReFuel Experience",context:"Store",selectors:["#rm-refuel-card"]},
+    ambassador:{kicker:"AMBASSADOR CENTER",title:"Share ReVitalized & Track Your Impact",context:"Impact",selectors:["#rm-referral-card"]},
+    "ai-coach":{kicker:"AI COACH",title:"Guidance When You Need It",context:"Ask",selectors:["#rm-ask-revitalized-card"]},
+    family:{kicker:"FAMILY HUB",title:"Your ReVitalized Household",context:"Family",selectors:["#rm-family-hub-card"]},
+    notifications:{kicker:"NOTIFICATIONS",title:"Your Updates & Reminders",context:"Inbox",selectors:["#rm-notifications-card",".rm121-settings-card"]}
   };
-
   let activeMemberScreen="home";
 
   function memberScreenRoots(){
@@ -5850,10 +5763,10 @@
     const nutritionCard=el("rm-nutrition-card");
     const fitnessCard=el("rm-fitness-card");
     if(nutritionCard&&fitnessCard){
-      if(activeMemberScreen==="nutrition"){
+      if(activeMemberScreen==="meal-plans"){
         nutritionCard.classList.remove("rm210-screen-hidden");
         fitnessCard.classList.add("rm210-screen-hidden");
-      }else if(activeMemberScreen==="fitness"){
+      }else if(activeMemberScreen==="workouts"){
         fitnessCard.classList.remove("rm210-screen-hidden");
         nutritionCard.classList.add("rm210-screen-hidden");
       }else{
