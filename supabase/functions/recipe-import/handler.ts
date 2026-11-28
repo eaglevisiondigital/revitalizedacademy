@@ -212,7 +212,8 @@ function outputText(response:any):string {
 }
 async function aiExtract(file:File,mime:string):Promise<RecipeDraft> {
   const apiKey=Deno.env.get("OPENAI_API_KEY");
-  if(!apiKey||Deno.env.get("RVA_RECIPE_EXTRACTION_ENABLED")!=="true"||Deno.env.get("RVA_RECIPE_EXTRACTION_BUDGET_APPROVED")!=="true")throw Object.assign(new Error("AI extraction is not enabled or budget-approved for this staging environment."),{code:"extraction_not_enabled"});
+  const model=Deno.env.get("RVA_RECIPE_EXTRACTION_MODEL");
+  if(!apiKey||!model||Deno.env.get("RVA_RECIPE_EXTRACTION_ENABLED")!=="true"||Deno.env.get("RVA_RECIPE_EXTRACTION_BUDGET_APPROVED")!=="true")throw Object.assign(new Error("AI extraction provider, model, feature flag and usage budget must all be explicitly configured."),{code:"extraction_not_enabled"});
   const bytes=new Uint8Array(await file.arrayBuffer());
   let content:any[];
   let binary="";
@@ -226,7 +227,7 @@ async function aiExtract(file:File,mime:string):Promise<RecipeDraft> {
   else content=[{type:"input_text",text:prompt},{type:"input_file",filename:file.name,file_data:dataUrl,detail:mime==="application/pdf"?"high":"auto"}];
   const response=await fetch("https://api.openai.com/v1/responses",{
     method:"POST",headers:{"Authorization":"Bearer "+apiKey,"Content-Type":"application/json"},
-    body:JSON.stringify({model:Deno.env.get("RVA_RECIPE_EXTRACTION_MODEL")||"gpt-6.2-astra",input:[{role:"user",content}],text:{format:{type:"json_schema",name:"rva_recipe_import",strict:true,schema:recipeSchema}},max_output_tokens:6000})
+    body:JSON.stringify({model,input:[{role:"user",content}],text:{format:{type:"json_schema",name:"rva_recipe_import",strict:true,schema:recipeSchema}},max_output_tokens:6000})
   });
   if(!response.ok)throw Object.assign(new Error("Recipe extraction provider returned "+response.status),{code:"extraction_provider_error"});
   const data=await response.json();
@@ -304,8 +305,8 @@ async function handleImport(req:Request,origin:string|null,admin:any,caller:any,
       draft=textDraft(rtfToText(await entry.text()),entry.name);status="needs_review";extractionStatus="completed";provider="local-rtf-text-parser";errorCode=null;
     } else if(mime.includes("wordprocessingml")){
       draft=textDraft(docxToText(new Uint8Array(await entry.arrayBuffer())),entry.name);status="needs_review";extractionStatus="completed";provider="local-docx-text-parser";errorCode=null;
-    } else if(Deno.env.get("RVA_RECIPE_EXTRACTION_ENABLED")==="true"&&Deno.env.get("RVA_RECIPE_EXTRACTION_BUDGET_APPROVED")==="true"&&Deno.env.get("OPENAI_API_KEY")){
-      draft=await aiExtract(entry,mime);status="needs_review";extractionStatus="completed";provider="openai-responses";model=Deno.env.get("RVA_RECIPE_EXTRACTION_MODEL")||"gpt-6.2-astra";errorCode=null;
+    } else if(Deno.env.get("RVA_RECIPE_EXTRACTION_ENABLED")==="true"&&Deno.env.get("RVA_RECIPE_EXTRACTION_BUDGET_APPROVED")==="true"&&Deno.env.get("OPENAI_API_KEY")&&Deno.env.get("RVA_RECIPE_EXTRACTION_MODEL")){
+      draft=await aiExtract(entry,mime);status="needs_review";extractionStatus="completed";provider="openai-responses";model=Deno.env.get("RVA_RECIPE_EXTRACTION_MODEL")||null;errorCode=null;
     } else {
       draft.warnings.push("Source is safely stored in the private review queue. Automatic image/PDF OCR and vision extraction is disabled until its provider and usage budget are explicitly approved.");
     }
