@@ -232,7 +232,7 @@
     reset(); enabled = allowed === true;
     el("diary-card").classList.toggle("hidden", !enabled);
     lockControls();
-    if (enabled && document.getElementById("rm-member-content")?.dataset.activeScreen === "nutrition") void refresh();
+    if (enabled && document.getElementById("rm-member-content")?.dataset.activeScreen === "meal-plans") void refresh();
   }
   document.addEventListener("ra:member-dashboard-loaded", (event) => applyAccess(event.detail?.nutritionEnabled));
   document.addEventListener("ra:member-screen-changed", (event) => {
