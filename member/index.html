@@ -15,6 +15,7 @@
   <link rel="manifest" href="manifest.webmanifest?v=171">
   <link rel="stylesheet" href="member110.css?v=204">
   <link rel="stylesheet" href="member-health-progress.css?v=1">
+  <link rel="stylesheet" href="member-recipes.css?v=1">
 </head>
 <body>
   <main class="rm112-page">
@@ -92,18 +93,17 @@
           <nav class="rm210-sidebar-nav">
             <button type="button" class="active" data-member-screen="home"><span>⌂</span>Dashboard</button>
             <button type="button" data-member-screen="coaching"><span>◉</span>Coaching</button>
-            <button type="button" data-member-screen="health"><span>♡</span>Health &amp; Progress</button>
-            <button type="button" data-member-screen="nutrition"><span>◌</span>Nutrition</button>
-            <button type="button" data-member-screen="fitness"><span>↗</span>Workouts</button>
-            <button type="button" data-member-screen="learning"><span>▤</span>Courses &amp; Resources</button>
-            <button type="button" data-member-screen="messages"><span>✉</span>Messages</button>
             <button type="button" data-member-screen="community"><span>◎</span>Community</button>
-            <button type="button" data-member-screen="family"><span>⌂</span>Family Hub</button>
-            <button type="button" data-member-screen="ask"><span>✦</span>Ask ReVitalized</button>
+            <button type="button" data-member-screen="courses"><span>▤</span>Courses</button>
+            <button type="button" data-member-screen="meal-plans"><span>◌</span>Meal Plans</button>
+            <button type="button" data-member-screen="recipes"><span>✧</span>Recipes</button>
+            <button type="button" data-member-screen="workouts"><span>↗</span>Workouts</button>
+            <button type="button" data-member-screen="progress"><span>♡</span>Progress</button>
+            <button type="button" data-member-screen="refuel"><span>◆</span>ReFuel Store</button>
             <button type="button" data-member-screen="ambassador"><span>◇</span>Ambassador Center</button>
-            <button type="button" data-member-screen="refuel"><span>◆</span>ReFuel</button>
-            <button type="button" data-member-screen="billing"><span>$</span>Billing &amp; Agreements</button>
-            <button type="button" data-member-screen="account"><span>⚙</span>Account &amp; Settings</button>
+            <button type="button" data-member-screen="ai-coach"><span>✦</span>AI Coach</button>
+            <button type="button" data-member-screen="family"><span>⌂</span>Family Hub</button>
+            <button type="button" data-member-screen="notifications"><span>♢</span>Notifications</button>
           </nav>
           <div class="rm210-sidebar-foot">
             <small>YOUR PROGRAM</small>
@@ -139,7 +139,7 @@
             <h2>Your Vitality Dashboard</h2>
             <p class="rm212-health-intro">Live health, habit and progress data will populate here as you track activity and connect approved devices.</p>
           </div>
-          <button type="button" class="rm212-health-link" data-member-screen="health">View Health &amp; Progress</button>
+          <button type="button" class="rm212-health-link" data-member-screen="progress">View Progress</button>
         </div>
         <div class="rm212-health-layout">
           <div class="rm212-score-card">
@@ -157,10 +157,10 @@
           <div id="rm-home-health-metrics" class="rm212-health-metrics"></div>
         </div>
         <div class="rm212-quick-actions" aria-label="Member quick actions">
-          <button type="button" data-member-screen="health"><span>♡</span><strong>Health &amp; Progress</strong><small>Metrics, trends &amp; goals</small></button>
+          <button type="button" data-member-screen="progress"><span>♡</span><strong>Health &amp; Progress</strong><small>Metrics, trends &amp; goals</small></button>
           <button type="button" data-member-screen="coaching"><span>◉</span><strong>Coaching</strong><small>Sessions &amp; support</small></button>
-          <button type="button" data-member-screen="nutrition"><span>◌</span><strong>Nutrition</strong><small>Meals &amp; hydration</small></button>
-          <button type="button" data-member-screen="fitness"><span>↗</span><strong>Workouts</strong><small>Fitness &amp; activity</small></button>
+          <button type="button" data-member-screen="meal-plans"><span>◌</span><strong>Nutrition</strong><small>Meals &amp; hydration</small></button>
+          <button type="button" data-member-screen="workouts"><span>↗</span><strong>Workouts</strong><small>Fitness &amp; activity</small></button>
         </div>
       </section>
 
@@ -346,7 +346,7 @@
         <div id="rm-coaching-momentum" class="rm195-coaching-momentum hidden"></div>
         <div class="rm183-coaching-hub-actions">
           <button type="button" data-member-jump=".rm172-coaching-request-card">Request Coaching Time</button>
-          <button type="button" class="secondary" data-member-jump=".rm120-message-grid">Message Coaching Team</button>
+          <button type="button" class="secondary" data-member-jump="#rm-coaching-conversation-card">Message Coaching Team</button>
           <button type="button" class="secondary" data-member-jump="#rm-assignments">View Assignments</button>
         </div>
       </section>
@@ -448,7 +448,7 @@
         <div class="rm214-progress-hero">
           <div>
             <p class="rm112-kicker">YOUR PROGRESS STORY</p>
-            <h2>Health &amp; Progress</h2>
+            <h2>Progress</h2>
             <p>Your tracked measurements, wearable data, habits and coaching progress in one private view.</p>
           </div>
           <div class="rm214-progress-actions">
@@ -519,7 +519,7 @@
           <div class="rm220-card-heading"><div><p class="rm112-kicker">NOURISHMENT</p><h2>Nutrition at a glance</h2></div>
             <label class="rm220-date-label">Review day<input id="rm-health-nutrition-date" type="date"></label></div>
           <div id="rm-health-nutrition-summary" aria-live="polite"></div>
-          <button id="rm-health-nutrition-link" type="button" data-member-screen="nutrition">Open Nutrition</button>
+          <button id="rm-health-nutrition-link" type="button" data-member-screen="meal-plans">Open Meal Plans</button>
         </article>
         <article class="rm112-card rm220-context-card">
           <p class="rm112-kicker">YOUR NEXT CONVERSATION</p><h2>Coaching context</h2>
@@ -826,6 +826,46 @@
         <p id="rm-nutrition-diary-status" class="rm112-status" aria-live="polite"></p>
       </section>
 
+      <section id="rm-recipes-card" class="rm112-card rm-recipes-card">
+        <div class="rm112-card-head">
+          <div>
+            <p class="rm112-kicker">APPROVED RECIPE LIBRARY</p>
+            <h2>Recipes for Your ReVitalized Plan</h2>
+            <p class="rm218-intro">Browse staff-approved recipes, review ingredients and nutrition, and log a recipe to your daily diary.</p>
+          </div>
+          <span id="rm-recipes-count" class="rm112-chip">0 Recipes</span>
+        </div>
+        <div class="rm-recipes-toolbar">
+          <input id="rm-recipes-search" type="search" placeholder="Search recipes..." aria-label="Search recipes">
+          <select id="rm-recipes-filter" aria-label="Filter recipes by meal">
+            <option value="all">All meal types</option>
+            <option value="breakfast">Breakfast</option>
+            <option value="lunch">Lunch</option>
+            <option value="dinner">Dinner</option>
+            <option value="snack">Snacks</option>
+            <option value="other">Other</option>
+          </select>
+          <button id="rm-recipes-refresh" type="button">Refresh</button>
+        </div>
+        <div id="rm-recipes-list" class="rm-recipes-list"></div>
+        <p id="rm-recipes-status" class="rm112-status" aria-live="polite"></p>
+      </section>
+      <div id="rm-recipe-detail-modal" class="rm-recipe-detail-modal hidden" aria-hidden="true">
+        <div class="rm-recipe-detail-backdrop" data-recipe-detail-close></div>
+        <section class="rm-recipe-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="rm-recipe-detail-title">
+          <button type="button" class="rm-recipe-detail-close" data-recipe-detail-close aria-label="Close recipe">×</button>
+          <p class="rm112-kicker">REVITALIZED RECIPE</p>
+          <h2 id="rm-recipe-detail-title">Recipe</h2>
+          <p id="rm-recipe-detail-meta"></p>
+          <p id="rm-recipe-detail-description"></p>
+          <p id="rm-recipe-detail-nutrition" class="rm-recipes-nutrition"></p>
+          <h3>Ingredients</h3>
+          <ul id="rm-recipe-detail-ingredients"></ul>
+          <h3>Preparation</h3>
+          <ol id="rm-recipe-detail-steps"></ol>
+        </section>
+      </div>
+
       <div class="rm112-grid rm116-wellness-grid">
         <section id="rm-nutrition-card" class="rm112-card">
           <div class="rm112-card-head">
@@ -901,32 +941,30 @@
       </div>
 
 
-      <div class="rm112-grid rm120-message-grid">
-        <section class="rm112-card">
-          <div class="rm112-card-head">
-            <div>
-              <p class="rm112-kicker">MESSAGES</p>
-              <h2>Your coaching conversation</h2>
-            </div>
-            <div class="rm204-message-head-actions">
-              <span id="rm-message-unread" class="rm112-chip">0 unread</span>
-              <button id="rm-support-open" class="rm186-secondary-action" type="button">Contact Support</button>
-            </div>
+      <section id="rm-coaching-conversation-card" class="rm112-card">
+        <div class="rm112-card-head">
+          <div>
+            <p class="rm112-kicker">COACHING MESSAGES</p>
+            <h2>Your coaching conversation</h2>
           </div>
-          <div id="rm-conversations" class="rm114-stack"></div>
-        </section>
+          <div class="rm204-message-head-actions">
+            <span id="rm-message-unread" class="rm112-chip">0 unread</span>
+            <button id="rm-support-open" class="rm186-secondary-action" type="button">Contact Support</button>
+          </div>
+        </div>
+        <div id="rm-conversations" class="rm114-stack"></div>
+      </section>
 
-        <section class="rm112-card">
-          <div class="rm112-card-head">
-            <div>
-              <p class="rm112-kicker">NOTIFICATIONS</p>
-              <h2>What Needs Your Attention</h2>
-            </div>
-            <button id="rm-notifications-mark-all" class="rm186-secondary-action" type="button">Mark All Read</button>
+      <section id="rm-notifications-card" class="rm112-card">
+        <div class="rm112-card-head">
+          <div>
+            <p class="rm112-kicker">NOTIFICATIONS</p>
+            <h2>What Needs Your Attention</h2>
           </div>
-          <div id="rm-notifications" class="rm114-stack"></div>
-        </section>
-      </div>
+          <button id="rm-notifications-mark-all" class="rm186-secondary-action" type="button">Mark All Read</button>
+        </div>
+        <div id="rm-notifications" class="rm114-stack"></div>
+      </section>
 
       <div id="rm-message-modal" class="rm120-modal hidden" aria-hidden="true">
         <div class="rm120-modal-backdrop" data-message-close></div>
@@ -1496,5 +1534,6 @@
   <script defer src="member-nutrition.js?v=1"></script>
   <script defer src="member-health-progress.js?v=1"></script>
   <script defer src="member-assigned-content.js?v=1"></script>
+  <script defer src="member-recipes.js?v=1"></script>
 </body>
 </html>
