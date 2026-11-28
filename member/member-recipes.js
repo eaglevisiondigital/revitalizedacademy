@@ -40,7 +40,7 @@
       body.append(node("p",nutritionSummary(row.nutrition),"rm-recipes-nutrition"));
       const meta=[row.servings?row.servings+" servings":null,row.prep_minutes?row.prep_minutes+" min prep":null,row.cook_minutes?row.cook_minutes+" min cook":null].filter(Boolean).join(" · ");
       if(meta)body.append(node("small",meta));
-      if(row.description)body.append(node("p",row.description,"rm-recipes-description"));
+      if(row.instructions)body.append(node("p",String(row.instructions).split(/\\r?\\n/)[0].slice(0,180),"rm-recipes-description"));
       const actions=node("div",undefined,"rm-recipes-actions");
       const detail=node("button","View Recipe");detail.type="button";detail.addEventListener("click",()=>openDetail(row));
       const log=node("button","Log to Diary");log.type="button";log.className="primary";log.addEventListener("click",()=>logRecipe(row));
@@ -52,7 +52,7 @@
     const token=++request;loading=true;
     el("rm-recipes-status").textContent="Loading approved recipes...";
     const {data,error}=await client.from("recipes")
-      .select("id,title,description,meal_type,servings,prep_minutes,cook_minutes,instructions,nutrition,tags,image_url,image_alt,nutrition_calculated_at")
+      .select("id,title,meal_type,servings,prep_minutes,cook_minutes,instructions,nutrition,tags,image_url,image_alt,nutrition_calculated_at")
       .eq("status","published").order("title").limit(150);
     loading=false;
     if(token!==request)return;
