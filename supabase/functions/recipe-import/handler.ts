@@ -261,7 +261,7 @@ function normalizeDraft(value:any,filename:string):RecipeDraft {
 }
 function nutritionObject(values:NutritionValue[]) {
   const out:Record<string,number>={};
-  for(const item of values)if(item.value!==null&&Number.isFinite(item.value)&&/per\\s+serving/i.test(item.basis||""))out[item.nutrient_key]=item.value;
+  for(const item of values)if(item.value!==null&&Number.isFinite(item.value)&&/per\s+serving/i.test(item.basis||""))out[item.nutrient_key]=item.value;
   return out;
 }
 function validateDraft(draft:RecipeDraft) {
