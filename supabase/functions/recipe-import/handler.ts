@@ -11,7 +11,7 @@ const MIME_BY_EXT: Record<string,string> = {
   docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   rtf:"application/rtf"
 };
-const ALLOWED_MIME = new Set(Object.values(MIME_BY_EXT));
+const ALLOWED_MIME = new Set([...Object.values(MIME_BY_EXT),"application/vnd.ms-excel"]);
 
 type IngredientDraft = { name:string; quantity:number|null; unit:string|null; note:string|null };
 type NutritionValue = { nutrient_key:string; value:number|null; unit:string|null; basis:string|null };
@@ -56,8 +56,9 @@ async function signatureMatches(file:File,mime:string) {
   if(mime==="image/png")return bytes.length>=8&&starts([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]);
   if(mime==="image/webp")return bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP";
   if(mime==="application/msword")return bytes.length>=8&&starts([0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1]);
-  if(mime.includes("wordprocessingml")||mime==="application/rtf")return mime==="application/rtf"||bytes.length>=4&&starts([0x50,0x4b,0x03,0x04]);
-  if(mime==="text/csv"||mime==="application/csv"||mime==="text/plain"||mime==="text/markdown")return !bytes.includes(0);
+  if(mime.includes("wordprocessingml"))return bytes.length>=4&&starts([0x50,0x4b,0x03,0x04]);
+  if(mime==="application/rtf")return bytes.length>=5&&String.fromCharCode(...bytes.slice(0,5))==="{\\rtf";
+  if(mime==="text/csv"||mime==="application/csv"||mime==="application/vnd.ms-excel"||mime==="text/plain"||mime==="text/markdown")return !bytes.includes(0);
   return false;
 }
 async function sha256(file:File) {
