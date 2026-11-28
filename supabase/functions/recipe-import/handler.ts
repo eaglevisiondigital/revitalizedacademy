@@ -150,7 +150,7 @@ function decodeXml(value:string) {
 function rtfToText(value:string) {
   return value.replace(/\\'([0-9a-f]{2})/gi,(_,hex)=>String.fromCharCode(parseInt(hex,16)))
     .replace(/\\(?:par|line)\b ?/gi,"\\n").replace(/\\tab\b ?/gi,"\\t")
-    .replace(/\\[a-z]+-?\\d* ?/gi,"").replace(/\\[^a-z{}\\]/gi,"")
+    .replace(/\\[a-z]+-?\d* ?/gi,"").replace(/\\[^a-z{}\\]/gi,"")
     .replace(/[{}]/g,"").replace(/\\\\/g,"\\").replace(/\\n/g,"\n").replace(/\\t/g,"\t")
     .replace(/[ \t]+\n/g,"\n").trim();
 }
@@ -159,8 +159,8 @@ function docxToText(bytes:Uint8Array) {
   const documentXml=archive["word/document.xml"];
   if(!documentXml)throw new Error("Word document has no readable document.xml content.");
   const xml=strFromU8(documentXml);
-  const paragraphs=[...xml.matchAll(/<w:p\b[\s\S]*?<\\/w:p>/g)].map(match=>{
-    return [...match[0].matchAll(/<w:t(?:\s+[^>]*)?>([\s\S]*?)<\\/w:t>/g)].map(item=>decodeXml(item[1])).join("");
+  const paragraphs=[...xml.matchAll(/<w:p\b[\s\S]*?<\/w:p>/g)].map(match=>{
+    return [...match[0].matchAll(/<w:t(?:\s+[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(item=>decodeXml(item[1])).join("");
   }).filter(Boolean);
   return paragraphs.join("\n");
 }
