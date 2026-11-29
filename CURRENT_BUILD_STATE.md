@@ -1,5 +1,10 @@
 # ReVitalized Academy — current build state
 
+## Round 8 Founder Roadmap
+
+The [read-only grant inspection](docs/health-hope-live/R8-5-VERIFICATION.md) found no production Founder grant active immediately before Monday, November 30 at noon Central in the inspected authorities. The latest direct Founder grants expired November 13 at 5:00 PM Central. The live authority for any separate Monday window and a usable extension remain unestablished. Content Library placement passed the local DOM regression. The [hosted proof](docs/health-hope-live/R8-5-AAL2-PROOF.md) still lacks the matching hosted source and synthetic preview inputs.
+
+
 ## Round 3 Founder Roadmap and Content Library
 
 The staff shell exposes Content Library as a top-level tab. Programs > Content Library still opens the same Courses and Coach Companion Knowledge Base tools. Local portal regression checks passed.
