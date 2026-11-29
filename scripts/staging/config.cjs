@@ -1,5 +1,19 @@
 const {resolve}=require('../../js/environment.js');
+const stagingPreviewSite = '071b252e-a922-4846-a784-8dca1edad377';
+const stagingPreviewHost = 'revitalizedacademy-staging.netlify.app';
+const stagingOrigin = 'https://beta.revitalizedacademy.com';
+
+function previewOrigin(env) {
+ if (!env.NETLIFY || env.CONTEXT !== 'deploy-preview' || env.SITE_ID !== stagingPreviewSite) return null;
+ if (!/^[1-9][0-9]*$/.test(env.REVIEW_ID || '')) throw Error('A staging preview requires a pull request number');
+ const origin = 'https://deploy-preview-' + env.REVIEW_ID + '--' + stagingPreviewHost;
+ if (env.DEPLOY_PRIME_URL !== origin) throw Error('Netlify preview URL does not match the staging pull request');
+ return origin;
+}
+
 function config(env=process.env){
+ const preview = previewOrigin(env);
+ if (preview) return resolve({...require('../../config/staging-preview.json'), fallbackOrigins:[preview]});
  const environment=env.RVA_ENVIRONMENT;
  if(environment==='production')return resolve(require('../../config/production.json'));
  const fallbackOrigins=(env.RVA_FALLBACK_ORIGINS||'').split(',').map(value=>value.trim()).filter(Boolean);
@@ -7,6 +21,13 @@ function config(env=process.env){
 }
 function deploymentGuard(c,env=process.env){
  if(!env.NETLIFY)return;
+ const preview = previewOrigin(env);
+ if (preview) {
+  if (c.environment !== 'staging' || c.projectRef !== 'bvooallokgfktssadsrv' || c.appOrigin !== stagingOrigin ||
+      c.paymentMode !== 'synthetic' || c.fallbackOrigins.length !== 1 || c.fallbackOrigins[0] !== preview)
+   throw Error('Staging preview must use the isolated staging project and synthetic payments');
+  return;
+ }
  if(!env.SITE_ID||env.SITE_ID!==env.RVA_EXPECTED_NETLIFY_SITE_ID)throw Error('Netlify site identity not explicitly approved');
  if(env.URL!==c.appOrigin)throw Error('Netlify primary URL must match configured application origin');
  if(env.CONTEXT!=='production')throw Error('Preview/branch deploys are disabled; use the separate staging site production context');

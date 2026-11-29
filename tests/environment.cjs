@@ -10,6 +10,26 @@ test('staging supports an exact technical fallback while all generated links use
 test('dedicated temporary Netlify hostname needs only config',()=>assert.equal(resolve({...input,appOrigin:'https://rva-staging-example.netlify.app'}).signupRedirect,'https://rva-staging-example.netlify.app/member/onboarding/'));
 test('synthetic payments never expose a checkout endpoint; production retains HTTPS behavior',()=>{assert.equal(paymentUrl('https://live-payment.invalid',resolve(input)),null);assert.equal(paymentUrl('https://provider.invalid',config({RVA_ENVIRONMENT:'production'})),'https://provider.invalid/');assert.equal(paymentUrl('javascript:alert(1)',config({RVA_ENVIRONMENT:'production'})),null);});
 test('Netlify wrong site, branch, preview context and origin all fail before build',()=>{const good={NETLIFY:'true',SITE_ID:'stage-id',RVA_EXPECTED_NETLIFY_SITE_ID:'stage-id',URL:input.appOrigin,CONTEXT:'production',BRANCH:'codex/staging'};deploymentGuard(resolve(input),good);for(const patch of [{SITE_ID:'prod-id'},{BRANCH:'main'},{CONTEXT:'deploy-preview'},{URL:'https://revitalizedacademy.com'}])assert.throws(()=>deploymentGuard(resolve(input),{...good,...patch}));});
+test('Netlify review builds bind only to the isolated staging project and exact review URL', () => {
+ const origin = 'https://deploy-preview-81--revitalizedacademy-staging.netlify.app';
+ const env = {
+  NETLIFY: 'true',
+  SITE_ID: '071b252e-a922-4846-a784-8dca1edad377',
+  CONTEXT: 'deploy-preview',
+  REVIEW_ID: '81',
+  DEPLOY_PRIME_URL: origin,
+ };
+ const preview = config(env);
+ assert.equal(preview.environment, 'staging');
+ assert.equal(preview.projectRef, 'bvooallokgfktssadsrv');
+ assert.equal(preview.paymentMode, 'synthetic');
+ assert.deepEqual(preview.allowedOrigins, ['https://beta.revitalizedacademy.com', origin]);
+ deploymentGuard(preview, env);
+ assert.throws(() => config({...env, REVIEW_ID: '82'}), /preview URL/);
+ assert.throws(() => config({...env, DEPLOY_PRIME_URL: 'https://revitalizedacademy.com'}), /preview URL/);
+ assert.throws(() => deploymentGuard(preview, {...env, SITE_ID: 'production-site'}), /site identity/);
+ assert.throws(() => deploymentGuard({...preview, paymentMode: 'existing'}, env), /synthetic payments/);
+});
 test('staging database target refuses production, wrong ref, unverified TLS and existing generic hosts',()=>{const c=resolve(input),good={RVA_STAGING_PROJECT_REF:c.projectRef,RVA_STAGING_DATABASE_URL:'postgresql://postgres@db.'+c.projectRef+'.supabase.co/postgres?sslmode=verify-full'};assert(validateTarget(good,c));for(const value of ['postgresql://postgres@db.voalfpxiyznnqfcqcymd.supabase.co/postgres?sslmode=verify-full','postgresql://postgres@localhost/postgres',good.RVA_STAGING_DATABASE_URL.replace('verify-full','require')])assert.throws(()=>validateTarget({...good,RVA_STAGING_DATABASE_URL:value},c));});
 test('runtime rejects staging config on an unapproved hostname and never initializes a client',()=>{const dom=new JSDOM('<body></body>',{url:'https://revitalizedacademy.com',runScripts:'outside-only'});dom.window.RVA_PUBLIC_CONFIG=input;assert.throws(()=>dom.window.eval(fs.readFileSync('js/environment.js','utf8')),/host is not allowed/);assert.equal(dom.window.RVA_ENV,undefined);dom.window.close();});
 test('runtime accepts only the configured staging fallback hostname',()=>{const fallback='https://revitalizedacademy-staging.netlify.app',dom=new JSDOM('<body></body>',{url:fallback,runScripts:'outside-only'});dom.window.RVA_PUBLIC_CONFIG={...input,appOrigin:'https://beta.revitalizedacademy.com',fallbackOrigins:[fallback]};dom.window.eval(fs.readFileSync('js/environment.js','utf8'));assert.equal(dom.window.RVA_ENV.appOrigin,'https://beta.revitalizedacademy.com');assert(dom.window.RVA_ENV.allowedOrigins.includes(fallback));dom.window.close();});

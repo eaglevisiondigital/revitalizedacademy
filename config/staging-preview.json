@@ -1,0 +1,7 @@
+{
+  "environment": "staging",
+  "supabaseUrl": "https://bvooallokgfktssadsrv.supabase.co",
+  "supabaseKey": "sb_publishable_AySpt-E1oApbE3mQDCUyeg_NN-VhdqO",
+  "appOrigin": "https://beta.revitalizedacademy.com",
+  "paymentMode": "synthetic"
+}
