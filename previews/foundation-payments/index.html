@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Staff Invoicing | ReVitalized Academy Preview</title>
+  <link rel="stylesheet" href="preview.css">
+  <script type="module" src="preview.mjs"></script>
+</head>
+<body>
+  <header><img src="revitalized-shield.png" alt=""><strong>ReVitalized Academy</strong></header>
+  <main>
+    <h1>Staff Invoicing</h1>
+    <p id="intro">Synthetic Holistic Foundations preview. Records and email captures exist only in this tab.</p>
+    <p id="status" role="status">Starting the preview database…</p>
+    <fieldset id="workbench" aria-describedby="intro" disabled>
+      <legend>Finance workspace</legend>
+      <label for="staff-role">Fictional staff role</label>
+      <select id="staff-role">
+        <option value="manager">Finance manager</option>
+        <option value="viewer">Finance viewer</option>
+        <option value="pendingCoach">Pending coach</option>
+      </select>
+      <section aria-labelledby="new-title">
+        <form id="invoice-form">
+          <h2 id="new-title">Create invoice</h2>
+          <div class="controls">
+            <label>Market
+              <select id="market">
+                <option value="US-NY">United States · New York · USD 89.00</option>
+                <option value="CA-ON">Canada · Ontario · CAD 89.00</option>
+              </select>
+            </label>
+            <label>Fictional recipient
+              <select id="recipient">
+                <option>foundation@example.invalid</option>
+                <option>sample-account@example.invalid</option>
+              </select>
+            </label>
+            <button type="submit">Create invoice</button>
+          </div>
+          <output id="last-invoice"></output>
+        </form>
+      </section>
+      <section aria-labelledby="ledger-title">
+        <h2 id="ledger-title">Reconcile invoices</h2>
+        <div id="filters" class="controls">
+          <label>Status <select>
+            <option value="">All statuses</option><option>pending</option><option>paid</option><option>settled</option>
+          </select></label>
+          <label>Market <select>
+            <option value="">All markets</option><option value="US">United States</option><option value="CA">Canada</option>
+          </select></label>
+          <label>Currency <select>
+            <option value="">All currencies</option><option>USD</option><option>CAD</option>
+          </select></label>
+          <label>Merchant tag <select>
+            <option value="">All tags</option><option>MANUAL</option><option>SYNTHETIC-US</option><option>SYNTHETIC-CA</option>
+          </select></label>
+        </div>
+        <div class="table" tabindex="0" role="region" aria-label="Invoice results">
+          <table>
+            <thead><tr><th scope="col">Invoice</th><th scope="col">Market</th><th scope="col">Amount</th><th scope="col">Merchant tag</th><th scope="col">Status</th><th scope="col">Documents and actions</th></tr></thead>
+            <tbody id="invoice-rows"></tbody>
+          </table>
+          <p id="empty" hidden>No invoices match those filters.</p>
+        </div>
+      </section>
+      <section class="controls" aria-label="Test email outbox">
+        <button id="outbox" type="button">Process test outbox</button>
+        <p>Fictional PDF deliveries <strong id="outbox-count">0</strong></p>
+      </section>
+    </fieldset>
+  </main>
+</body>
+</html>
