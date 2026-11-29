@@ -1,12 +1,16 @@
 const {resolve}=require('../../js/environment.js');
-const stagingPreviewSite = '071b252e-a922-4846-a784-8dca1edad377';
-const stagingPreviewHost = 'revitalizedacademy-staging.netlify.app';
+const previewSites = new Map([
+ ['071b252e-a922-4846-a784-8dca1edad377', 'revitalizedacademy-staging.netlify.app'],
+ ['ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', 'revitalizedacademy.netlify.app'],
+]);
 const stagingOrigin = 'https://beta.revitalizedacademy.com';
 
 function previewOrigin(env) {
- if (!env.NETLIFY || env.CONTEXT !== 'deploy-preview' || env.SITE_ID !== stagingPreviewSite) return null;
+ if (!env.NETLIFY || env.CONTEXT !== 'deploy-preview') return null;
+ const host = previewSites.get(env.SITE_ID);
+ if (!host) return null;
  if (!/^[1-9][0-9]*$/.test(env.REVIEW_ID || '')) throw Error('A staging preview requires a pull request number');
- const origin = 'https://deploy-preview-' + env.REVIEW_ID + '--' + stagingPreviewHost;
+ const origin = 'https://deploy-preview-' + env.REVIEW_ID + '--' + host;
  if (env.DEPLOY_PRIME_URL !== origin) throw Error('Netlify preview URL does not match the staging pull request');
  return origin;
 }
