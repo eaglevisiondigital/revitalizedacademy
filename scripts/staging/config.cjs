@@ -4,6 +4,7 @@ const previewSites = new Map([
  ['ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', 'revitalizedacademy.netlify.app'],
 ]);
 const stagingOrigin = 'https://beta.revitalizedacademy.com';
+const portalPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 
 function previewOrigin(env) {
  if (!env.NETLIFY || env.CONTEXT !== 'deploy-preview') return null;
@@ -15,9 +16,24 @@ function previewOrigin(env) {
  return origin;
 }
 
+function portalPreviewConfig(env, origin) {
+ const key = env.RVA_PORTAL_PREVIEW_PUBLISHABLE_KEY;
+ if (!key) return null;
+ return {
+  environment: 'staging',
+  appOrigin: origin,
+  supabaseUrl: 'https://' + portalPreviewProject + '.supabase.co',
+  supabaseKey: key,
+  paymentMode: 'synthetic',
+ };
+}
+
 function config(env=process.env){
  const preview = previewOrigin(env);
- if (preview) return resolve({...require('../../config/staging-preview.json'), fallbackOrigins:[preview]});
+ if (preview) {
+  const portalConfig = portalPreviewConfig(env, preview);
+  return resolve(portalConfig || {...require('../../config/staging-preview.json'), fallbackOrigins:[preview]});
+ }
  const environment=env.RVA_ENVIRONMENT;
  if(environment==='production')return resolve(require('../../config/production.json'));
  const fallbackOrigins=(env.RVA_FALLBACK_ORIGINS||'').split(',').map(value=>value.trim()).filter(Boolean);
@@ -27,6 +43,13 @@ function deploymentGuard(c,env=process.env){
  if(!env.NETLIFY)return;
  const preview = previewOrigin(env);
  if (preview) {
+  const portalConfig = portalPreviewConfig(env, preview);
+  if (portalConfig) {
+   if (c.environment !== 'staging' || c.projectRef !== portalPreviewProject || c.appOrigin !== preview ||
+       c.supabaseKey !== portalConfig.supabaseKey || c.paymentMode !== 'synthetic' || c.fallbackOrigins.length !== 0)
+    throw Error('Portal proof preview must use its isolated project, review origin and synthetic payments');
+   return;
+  }
   if (c.environment !== 'staging' || c.projectRef !== 'bvooallokgfktssadsrv' || c.appOrigin !== stagingOrigin ||
       c.paymentMode !== 'synthetic' || c.fallbackOrigins.length !== 1 || c.fallbackOrigins[0] !== preview)
    throw Error('Staging preview must use the isolated staging project and synthetic payments');
