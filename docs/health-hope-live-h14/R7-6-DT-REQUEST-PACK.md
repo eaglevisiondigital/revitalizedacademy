@@ -24,7 +24,7 @@ origin=000 connect=403
 curl_exit=56
 ```
 
-No candidate upload was reached. The current published preview still points to the uncorrected baseline. Adding the isolated preview host to the list would let the browser start the public check, but the first publish boundary is on the separate `api.netlify.com` host and export/upload also need authorized API access. The Netlify connector exposed deploy reads and had no file-manifest export or upload operation. The corrected immutable deploy ID and full effective parity remain unestablished, so both render routes fail the one-pass input check.
+No candidate upload was reached. The current published preview still points to the same baseline, with no corrected deploy verified. Adding the isolated preview host to the list would let the browser start the public check, but the first publish boundary is on the separate `api.netlify.com` host and export/upload also need authorized API access. The Netlify connector exposed deploy reads and had no file-manifest export or upload operation. The corrected immutable deploy ID and full effective parity remain unestablished, so both render routes fail the one-pass input check.
 
 The overlay dry run against synthetic HTML reached the intended pre-export boundary. The input fixture was independent of the hosted baseline.
 
