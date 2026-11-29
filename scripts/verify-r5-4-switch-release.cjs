@@ -50,6 +50,8 @@ try {
   compare('live project ID', frozen.site_id, live.site_id);
   compare('live context', 'production', live.context);
   compare('live state', 'ready', live.state);
+  compare('live deploy lock', frozen.locked, live.locked);
+  compare('live published timestamp', frozen.published_at, live.published_at);
   compare('candidate project ID', frozen.site_id, candidate.site_id);
   compare('candidate state', 'ready', candidate.state);
   if (!candidate.id || candidate.id === live.id ||
@@ -62,6 +64,10 @@ try {
   }
   compare('function schedules', [...frozen.function_schedules].sort(byName), [...candidate.function_schedules].sort(byName));
   compare('edge functions flag', frozen.edge_functions_present, candidate.edge_functions_present);
+  // The frozen Netlify deploy summary independently reports these rule counts.
+  compare('frozen redirect rule count', 7, baseRules.redirects.length);
+  compare('frozen header rule count', 23, baseRules.headers.length);
+  compare('frozen edge rule count', 0, baseRules.edge.length);
   compareByKey('effective rules', baseRules, candidateRules);
 
   const allFiles = [...new Set([...Object.keys(baselineFiles), ...Object.keys(candidateFiles)])];
