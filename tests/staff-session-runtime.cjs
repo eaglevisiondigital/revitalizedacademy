@@ -93,7 +93,18 @@ function harness(t,hub,options={}){
     staffRedirect:'https://revitalizedacademy.com/portal/'
   };
   w.supabase={createClient(_url,_key,config){clientOptions=config;return client;}};
-  w.eval(source);
+  if (options.verifyOffice) {
+    const office = w.document.createElement('section');
+    office.id = 'affiliate-workspace';
+    w.document.body.append(office);
+    w.RVA_PUBLIC_CONFIG = {affiliateOfficeEnabled:true};
+    w.loadOffice = async () => ({
+      createLiveAffiliateOperations: () => ({verifyAccess:options.verifyOffice,dispose(){}})
+    });
+    w.eval(source.replace('import("/portal/affiliate-office/live-operations.mjs")','window.loadOffice()'));
+  } else {
+    w.eval(source);
+  }
   if(options.autoInitial!==false)w.setTimeout(()=>listener?.('INITIAL_SESSION',makeSession(state.user,hub.token)),0);
   t.after(()=>{hub.detach(state);dom.window.close();});
   return {
@@ -150,6 +161,36 @@ test('same-user token renewal rechecks workspace grants',async t=>{
   h.emit('TOKEN_REFRESHED','owner-a','renewed-fixture-token');
   await wait();
   assert.equal(switcher.classList.contains('hidden'),true);
+});
+
+test('verified Office link is cleared on non-renewing session changes',async t=>{
+  const h=harness(t,authHub(),{memberAccess:{access_status:'active'},verifyOffice:async()=>{}});
+  await wait();
+  const {document}=h.w;
+  const office=document.getElementById('affiliate-workspace-link');
+  const client=document.getElementById('client-workspace-link');
+  assert.equal(office.classList.contains('hidden'),false);
+  h.emit('SIGNED_IN','owner-a','fixture-token');
+  assert.equal(office.classList.contains('hidden'),false);
+  h.emit('SIGNED_IN','owner-a','different-token');
+  assert.equal(office.classList.contains('hidden'),true);
+  assert.equal(client.classList.contains('hidden'),false);
+  h.emit('TOKEN_REFRESHED','owner-a','renewed-token');
+  await wait();
+  assert.equal(office.classList.contains('hidden'),false);
+  h.emit('USER_UPDATED','owner-a','renewed-token');
+  assert.equal(office.classList.contains('hidden'),true);
+});
+
+test('a pending Office verification cannot restore the link after a non-renewing change',async t=>{
+  let completeVerification;
+  const verification=new Promise(resolve=>{completeVerification=resolve;});
+  const h=harness(t,authHub(),{verifyOffice:()=>verification});
+  await wait();
+  h.emit('MFA_CHALLENGE_VERIFIED','owner-a','step-up-token');
+  completeVerification();
+  await wait();
+  assert.equal(h.w.document.getElementById('affiliate-workspace-link').classList.contains('hidden'),true);
 });
 
 test('coach waiting to sign the staff NDA sees no additional workspace links',async t=>{
