@@ -4959,8 +4959,8 @@
 
     const focusItems=[
       ["Continue Course",row?.continue_course_title,".rm185-learning-progress-card"],
-      ["Next Workout",row?.next_workout_title,".rm116-wellness-grid"],
-      ["Next Meal",row?.next_meal_title,".rm116-wellness-grid"]
+      ["Next Workout",row?.next_workout_title,"#rm-fitness-card"],
+      ["Next Meal",row?.next_meal_title,"#rm-nutrition-card"]
     ];
     focusItems.forEach(([label,value,target])=>{
       if(!value)return;
@@ -5847,8 +5847,11 @@
     refuel:{kicker:"REFUEL STORE",title:"Your ReFuel Experience",context:"Store",selectors:["#rm-refuel-card"]},
     ambassador:{kicker:"AMBASSADOR CENTER",title:"Share ReVitalized & Track Your Impact",context:"Impact",selectors:["#rm-referral-card"]},
     "ai-coach":{kicker:"AI COACH",title:"Guidance When You Need It",context:"Ask",selectors:["#rm-ask-revitalized-card"]},
-    family:{kicker:"FAMILY HUB",title:"Your ReVitalized Household",context:"Family",selectors:["#rm-family-hub-card","#rm-calendar-card"]},
-    notifications:{kicker:"NOTIFICATIONS",title:"Your Updates & Reminders",context:"Inbox",selectors:["#rm-notifications-card",".rm121-settings-card"]}
+    family:{kicker:"FAMILY HUB",title:"Your ReVitalized Household",context:"Family",selectors:["#rm-family-hub-card"]},
+    notifications:{kicker:"NOTIFICATIONS",title:"Your Updates & Reminders",context:"Inbox",selectors:["#rm-notifications-card",".rm121-settings-card"]},
+    documents:{kicker:"DOCUMENTS",title:"Your Secure Document Vault",context:"Files",selectors:[".rm136-documents-card"]},
+    account:{kicker:"MY ACCOUNT",title:"Account & Privacy",context:"Settings",selectors:["#rm-member-account-card"]},
+    billing:{kicker:"BILLING HISTORY",title:"Your Billing Center",context:"Records",selectors:["#rm-billing-card"]}
   };
   let activeMemberScreen="home";
 
@@ -5871,6 +5874,8 @@
   }
 
   function setMemberScreen(name,{scroll=true}={}){
+    const nav=document.querySelector(`.rm210-sidebar-nav [data-member-screen="${Object.prototype.hasOwnProperty.call(MEMBER_SCREENS,name)?name:"home"}"]`);
+    if(nav?.classList.contains("rm185-feature-hidden")) name="home";
     const config=MEMBER_SCREENS[name]||MEMBER_SCREENS.home;
     activeMemberScreen=MEMBER_SCREENS[name]?name:"home";
     const content=el("rm-member-content");
@@ -5945,7 +5950,7 @@
 
   function jumpToMemberSection(selector){
     const target=document.querySelector(selector);
-    if(!target||target.classList.contains("hidden"))return;
+    if(!target||target.closest(".hidden,.rm185-feature-hidden"))return;
     const screen=screenForTarget(selector);
     if(screen)setMemberScreen(screen,{scroll:false});
     window.setTimeout(()=>target.scrollIntoView({behavior:"smooth",block:"start"}),40);
@@ -5955,7 +5960,7 @@
     const screenButton=event.target.closest("[data-member-screen]");
     if(screenButton){
       event.preventDefault();
-      setMemberScreen(screenButton.dataset.memberScreen);
+      if(!screenButton.classList.contains("rm185-feature-hidden")) setMemberScreen(screenButton.dataset.memberScreen);
       return;
     }
 
