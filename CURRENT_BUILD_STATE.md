@@ -1,5 +1,11 @@
 # ReVitalized Academy — current build state
 
+## Nutrition, habits and recipe ingestion — migration branch
+
+Package C uses the existing member diary and habit controls, and a staff-only recipe import review queue. Cronometer custom-recipe CSV now accepts the common browser MIME declarations for a `.csv` file, including generic binary and spreadsheet declarations. Files still have to pass the text signature check. Imported nutrients retain their source-export basis and are not copied into per-serving nutrition totals. Imported recipes remain unpublished drafts until the normal publication workflow. Paid OCR and vision extraction remain disabled.
+
+The focused frontend suite passed 134 checks. Two frozen Deno regressions cover the browser MIME variants, invalid binary content, quoted fields and zero nutrient values. The parser fixtures are synthetic. A hosted CSV upload and draft review still require the isolated preview Edge deployment and an authorized staff test session.
+
 ## Member course workspace — migration branch
 
 The authenticated Courses screen opens each enrolled lesson in the member portal. The player keeps the video in view while lesson text, resources, written questions and personal notes scroll in their own pane. The course title and completion percentage stay visible above the player and teaching pane. Published lessons provide interactive prompts in the Lesson Q&A section through `learning_lessons.metadata.questions` as objects with a stable string `id` and a `prompt`.
