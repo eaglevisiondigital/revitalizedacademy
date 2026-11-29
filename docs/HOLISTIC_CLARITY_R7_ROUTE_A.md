@@ -1,0 +1,9 @@
+# Round 7 Holistic Clarity engineer acceptance
+
+Round 7 checked build source `be5ac995f89fed73557194d33609d1d4cfdff868` on `codex/rva-r7-3-holistic-clarity`. A source-verified Module 1 course manifest, immutable matching isolated Netlify deploy ID and URL, and active enrolled synthetic preview client remain unestablished. The two historical hostnames below are connectivity candidates. The technical preflight is verified up to the first network call. This hosted pack fails the one-pass standard until those inputs are verified.
+
+1. From the checked-out branch, verify `member/index.html`, `member/course-workspace.js` and `member/course-workspace.css` are tracked. Run `node --test tests/course-workspace.cjs tests/course-integration.cjs tests/member-deferred-modules.cjs` with the locked dependencies, the synthetic local build, and `node scripts/populate-holistic-clarity.cjs --dry-run`. Record test counts, build file count and population acceptance lines. Record the candidate URLs and assert HTTPS with `/member/` as the path. Round 7 output is in the [evidence record](HOLISTIC_CLARITY_R7_EVIDENCE.md).
+2. The first network step is the bounded HTTPS GET. Capture curl exit status, CONNECT response and origin HTTP status. Round 7 observed exit 56, CONNECT 403 and origin 000 on both historical candidates:
+   - `curl --max-time 15 -sS -o /dev/null -w '%{http_connect} %{http_code} %{url_effective}\n' https://6b0c1db9d084eddf86eb6790--revitalizedacademy.netlify.app/member/`
+   - `curl --max-time 15 -sS -o /dev/null -w '%{http_connect} %{http_code} %{url_effective}\n' https://deploy-preview-81--revitalizedacademy.netlify.app/member/`
+3. Run the [ordered browser render checks](HOLISTIC_CLARITY_R7_ROUTE_B.md) on the verified immutable preview when its exact course manifest and enrolled synthetic identity are available. Keep the report separate from the local and connectivity evidence.

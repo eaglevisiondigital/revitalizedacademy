@@ -1,8 +1,8 @@
 # ReVitalized Academy — current build state
 
-## Holistic Clarity source transport — Round 6
+## Holistic Clarity source transport — Round 7
 
-The [transport ledger](docs/holistic-clarity-import-ledger.csv) now identifies all 44 original Basecamp records. Intake verifies their exact IDs, filenames, order and the Welcome source receipt. The course outline mapping and full private transport manifest remain outstanding. There are zero imported drafts. The synthetic local player checks passed, while the historical preview URLs stopped at the network boundary and an exact course deploy and enrolled preview client remain unverified. [Execution evidence](docs/HOLISTIC_CLARITY_R6_EVIDENCE.md)
+The [44-record ledger](docs/holistic-clarity-import-ledger.csv) identifies the original Basecamp sources. The private population command verifies pinned archive identity and supports attaching a resource record to its original lesson. Synthetic population and course-player checks passed. The original outline, placements and complete intake still need the DT transport. The older preview URLs both returned CONNECT 403, and the exact candidate deploy and enrolled synthetic client are unverified. [Round 7 execution evidence](docs/HOLISTIC_CLARITY_R7_EVIDENCE.md)
 
 ## Member course workspace — migration branch
 

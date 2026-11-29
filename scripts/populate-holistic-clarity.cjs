@@ -48,6 +48,7 @@ function populate(directory, output, inventory) {
 
   fs.mkdirSync(output);
   const modules = new Map();
+  const attachments = [];
   const acceptance = [];
   for (const record of records.toSorted((left, right) => left.sourceOrder - right.sourceOrder)) {
     const sourceId = text(record.sourceId, 'Source ID');
@@ -65,6 +66,22 @@ function populate(directory, output, inventory) {
     const moduleTitle = text(record.moduleTitle, 'Module title');
     const lessonOrder = positiveInteger(record.lessonOrder, 'Lesson order');
     const lessonTitle = text(record.lessonTitle, 'Lesson title');
+    const kind = record.kind ?? 'lesson';
+    assert(kind === 'lesson' || kind === 'resource', 'Unknown source kind: ' + kind);
+    const item = {
+      sourceOrder, sourceId, filename, sha256: hash, state: 'structured draft',
+      draftLocation: `course-draft.json#module-${moduleOrder}/lesson-${lessonOrder}`,
+      lessonTitle, moduleTitle,
+    };
+    acceptance.push(item);
+    if (kind === 'resource') {
+      const resource = {
+        title: text(record.resourceTitle, 'Resource title'),
+        url: httpsLink(record.resourceUrl, 'Resource'),
+      };
+      attachments.push({ moduleOrder, lessonOrder, resource, item });
+      continue;
+    }
     if (!modules.has(moduleOrder)) {
       modules.set(moduleOrder, {
         module_key: 'module-' + moduleOrder,
@@ -98,11 +115,19 @@ function populate(directory, output, inventory) {
       metadata: { questions },
       resources,
     });
-    acceptance.push({
-      sourceOrder, sourceId, filename, sha256: hash, state: 'structured draft',
-      draftLocation: `course-draft.json#${module.module_key}/lesson-${lessonOrder}`,
-      lessonTitle, moduleTitle,
-    });
+  }
+  for (const { moduleOrder, lessonOrder, resource, item } of attachments) {
+    const module = modules.get(moduleOrder);
+    const lesson = module?.lessons.find(lesson => lesson.lesson_order === lessonOrder);
+    assert(lesson, 'Resource destination lesson is missing: ' + item.filename);
+    assert.equal(module.title, item.moduleTitle, 'Conflicting resource module title');
+    assert.equal(lesson.title, item.lessonTitle, 'Conflicting resource lesson title');
+    let index = lesson.resources.findIndex(entry => entry.title === resource.title && entry.url === resource.url);
+    if (index === -1) {
+      index = lesson.resources.length;
+      lesson.resources.push(resource);
+    }
+    item.draftLocation += `/resources/${index}`;
   }
   const orderedModules = [...modules.values()].sort((left, right) => left.module_order - right.module_order);
   for (const module of orderedModules) module.lessons.sort((left, right) => left.lesson_order - right.lesson_order);
@@ -133,16 +158,31 @@ function verifySynthetic(directory) {
     questions: [{ id: 'sample-question', prompt: 'Synthetic question?' }], resources: [],
   };
   const manifest = path.join(directory, 'manifest.json');
-  fs.writeFileSync(manifest, JSON.stringify({ records: [record] }));
+  const attachment = {
+    sourceId: 'synthetic-r7-3-resource', filename: 'worksheet.txt', sourceOrder: 2,
+    sha256: createHash('sha256').update(source).digest('hex'), kind: 'resource',
+    moduleOrder: 1, moduleTitle: record.moduleTitle, lessonOrder: 1, lessonTitle: record.lessonTitle,
+    resourceTitle: 'Synthetic worksheet', resourceUrl: 'https://example.invalid/worksheet.txt',
+  };
+  fs.writeFileSync(path.join(archive, attachment.filename), source);
+  fs.writeFileSync(manifest, JSON.stringify({ records: [record, attachment] }));
   const output = path.join(directory, 'drafts');
   const inventory = [{ sourceId: record.sourceId, filename: record.filename, sourceOrder: record.sourceOrder }];
-  const [accepted] = populate(directory, output, inventory);
+  const [accepted, attached] = populate(directory, output, [...inventory, attachment]);
   const draft = JSON.parse(fs.readFileSync(path.join(output, 'course-draft.json'), 'utf8'));
   assert.equal(draft.modules[0].lessons[0].content_html, record.contentHtml);
   assert.equal(draft.modules[0].lessons[0].status, 'draft');
   assert.equal(draft.modules[0].lessons[0].metadata.questions[0].id, record.questions[0].id);
+  assert.equal(draft.modules[0].lessons.length, 1);
+  assert.deepEqual(draft.modules[0].lessons[0].resources, [{
+    title: attachment.resourceTitle, url: attachment.resourceUrl,
+  }]);
   assert.match(fs.readFileSync(path.join(output, 'holistic-clarity-import-ledger.csv'), 'utf8'), /structured draft/);
   console.log('PASS synthetic population', JSON.stringify(accepted));
+  console.log('PASS attaches separate source to the same lesson', JSON.stringify(attached));
+  fs.writeFileSync(manifest, JSON.stringify({ records: [record, { ...attachment, lessonOrder: 2 }] }));
+  assert.throws(() => populate(directory, path.join(directory, 'wrong-destination'), [...inventory, attachment]), /Resource destination lesson is missing/);
+  console.log('PASS rejects missing resource destination lesson');
   fs.writeFileSync(manifest, JSON.stringify({ records: [{ ...record, sha256: 'invalid' }] }));
   assert.throws(() => populate(directory, path.join(directory, 'rejected'), inventory), /Source checksum mismatch/);
   console.log('PASS rejects mismatched original file checksum');
