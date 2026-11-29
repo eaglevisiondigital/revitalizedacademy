@@ -43,7 +43,7 @@ Migration preview 6b0c1db9d084eddf86eb6790: []
 Isolated Health & Hope deploy 6b09d8ee8167d47c76e6a66b: []
 ```
 
-The deploy inventory establishes schedule configuration. Recent Netlify worker invocations and runtime flags remain unestablished.
+Netlify function request logs for 3:00–3:32 PM Central on November 29 returned 32 delivery worker invocations and 32 retention worker invocations on the production site. All 64 had `has_function_invocation=true` and HTTP `200`. The same named log query on the isolated Health & Hope site returned `list=null`. Runtime flag values are unestablished by request status.
 
 ### Failure shape
 
