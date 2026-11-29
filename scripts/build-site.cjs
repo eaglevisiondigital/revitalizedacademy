@@ -20,4 +20,8 @@ function build(env=process.env,output=path.join(root,'dist')){
  return {files:files.length+1,environment:c.environment};
 }
 module.exports={build};
-if(require.main===module)console.log(build());
+if(require.main===module){
+ if(process.env.NETLIFY && process.env.CONTEXT==='deploy-preview'){
+  require('../previews/staff-referrals/build.cjs');
+ }else console.log(build());
+}
