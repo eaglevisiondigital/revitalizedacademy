@@ -1,0 +1,7 @@
+# Workspace switch release record
+
+The release handoff records that the switch patch was applied in the original release checkout without a production publish. This branch reconstructs the patch against the available Git baseline. It uses active membership access for the client destination and requires the deployed Office shell and successful live access verification for the Office destination. It resets the dropdown on account changes and rechecks grants on session renewal. The branch also adds wrapping rules for buttons in authentication and Account views.
+
+The local release build passed, and its byte comparison against the local baseline changed only the portal HTML and script. Unit and Chromium checks passed. Chromium exercised a synthetic multi-role account and a representative narrow-screen authenticator button using isolated fixtures. The real authenticator implementation and hosted workspace routes remain unverified.
+
+Before publishing, assemble the candidate from the complete release checkout, verify the source and patch checksums, and verify that only the portal HTML and script change against the deployment. Compare the public and function manifests, custom routes, and schedules. Then prove on an isolated preview that all held destinations open with a synthetic multi-role session, a staff-only session has no Office link, a direct Office-only session opens, and the real mobile authenticator controls fit the viewport. Record the previous deployment for rollback and publish only after both the inventory and hosted acceptance are complete.
