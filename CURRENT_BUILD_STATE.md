@@ -1,5 +1,9 @@
 # ReVitalized Academy — current build state
 
+## Holistic Clarity source transport — Round 5
+
+The [intake and population instructions](docs/HOLISTIC_CLARITY_R5_TRANSPORT_AND_POPULATION.md) package local draft generation and a per-record acceptance record. The real ledger still has 44 missing source records. Module 1 requires the original ordered inventory and source files, plus a verified preview course deployment and enrolled synthetic client for rendered acceptance.
+
 ## Member course workspace — migration branch
 
 The authenticated Courses screen opens each enrolled lesson in the member portal. The player keeps the video in view while lesson text, resources, written questions and personal notes scroll in their own pane. The course title and completion percentage stay visible above the player and teaching pane. Published lessons provide interactive prompts in the Lesson Q&A section through `learning_lessons.metadata.questions` as objects with a stable string `id` and a `prompt`.
