@@ -15,6 +15,7 @@ for (const width of [390, 1440]) {
     let saved = null;
     let events, currentTime;
     let failSave = true;
+    let waitForSave;
     const overrides = {
       my_app_bootstrap_v2: { data: { access: { courses_enabled: true } } },
       my_courses: { data: [course] },
@@ -55,6 +56,7 @@ for (const width of [390, 1440]) {
             assert.equal(name, 'member_lesson_workspace');
             assert.equal(row.user_id, 'member-a');
             if (failSave && Object.hasOwn(row, 'notes')) return { error: { message: 'Synthetic write failure' } };
+            if (waitForSave && Object.hasOwn(row, 'notes')) await waitForSave;
             saved = { ...saved, ...JSON.parse(JSON.stringify(row)) };
           }
           return { error: null };
@@ -111,6 +113,21 @@ for (const width of [390, 1440]) {
       await tick();
       assert.equal(f.el('rm-course-player').querySelector('iframe'), null);
       assert.equal(saved.playback_seconds, 47);
+
+      await openLesson(f, 'Resume Lesson');
+      f.d.querySelector('#rm-course-player form textarea').value = 'Updated reflection.';
+      let finishSave;
+      waitForSave = new Promise(resolve => { finishSave = resolve; });
+      f.d.querySelector('#rm-course-player form button').click();
+      f.el('rm-course-back').click();
+      [...f.d.querySelectorAll('#rm-course-lessons button')]
+        .find(button => button.textContent === 'Resume Lesson').click();
+      await tick();
+      const loading = f.el('rm-course-player').textContent;
+      finishSave();
+      await tick();
+      assert.equal(loading, 'Loading lesson…');
+      assert.equal(f.d.querySelector('#rm-course-player form textarea').value, 'Updated reflection.');
     } finally {
       f.close();
     }
@@ -120,7 +137,7 @@ for (const width of [390, 1440]) {
       const iframe = await openLesson(reopened, 'Resume Lesson');
       const [answer, notes] = reopened.d.querySelectorAll('#rm-course-player textarea');
       assert.equal(new URL(iframe.src).searchParams.get('start'), '47');
-      assert.equal(answer.value, 'Practice a check-in.');
+      assert.equal(answer.value, 'Updated reflection.');
       assert.equal(notes.value, 'Schedule ten minutes.');
       t.diagnostic('Fresh member document: Resume Lesson, YouTube start=47s, saved answer and personal notes restored.');
     } finally {

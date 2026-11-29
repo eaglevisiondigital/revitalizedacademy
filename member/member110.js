@@ -2821,7 +2821,7 @@
 
   let courseOpenSequence = 0;
   let stopLessonPlayback;
-  let pendingPlayback = Promise.resolve();
+  let pendingLessonWrite = Promise.resolve();
   let activeLessonButton;
 
   function clearCoursePlayer(savePosition = false) {
@@ -2861,7 +2861,7 @@
     back.focus();
 
     const scope = { user_id: userId, enrollment_id: row.enrollment_id, lesson_id: row.lesson_id };
-    await pendingPlayback;
+    await pendingLessonWrite;
     if (!current()) return;
     const [content, resources, state] = await Promise.all([
       client.from("learning_lessons").select("content_html,metadata").eq("id", row.lesson_id).maybeSingle(),
@@ -2889,6 +2889,12 @@
       if (error) throw error;
     }
 
+    function queueSave(values) {
+      const write = pendingLessonWrite.then(() => save(values));
+      pendingLessonWrite = write.catch(() => {});
+      return write;
+    }
+
     if (row.progress_status === "not_started") {
       if (await markLessonStarted(row, current)) {
         row.progress_status = "in_progress";
@@ -2906,12 +2912,8 @@
       playback_seconds: state.data?.playback_seconds ?? (row.progress_status === "in_progress" ? row.progress_seconds : 0)
     }, {
       stateUnavailable: !!state.error,
-      saveWork: state.error ? undefined : (notes, answers) => save({ notes, answers }),
-      savePlayback: state.error ? undefined : playback_seconds => {
-        const write = pendingPlayback.then(() => save({ playback_seconds }));
-        pendingPlayback = write.catch(() => {});
-        return write;
-      },
+      saveWork: state.error ? undefined : (notes, answers) => queueSave({ notes, answers }),
+      savePlayback: state.error ? undefined : playback_seconds => queueSave({ playback_seconds }),
       complete: row.progress_status === "completed" ? undefined : () => {
         if (current()) void completeLesson(course, row);
       }
@@ -3043,7 +3045,7 @@
 
     stopLessonPlayback?.(true);
     stopLessonPlayback = null;
-    await pendingPlayback;
+    await pendingLessonWrite;
     if (identitySequence !== dashboardLoadSequence || currentMember?.contact_id !== memberContact) return;
     await loadDashboard();
     const refreshed = currentCourses.find((c) => c.course_id === course.course_id) || course;
@@ -5359,6 +5361,7 @@
   // use the same generation, so an old account cannot repopulate private DOM.
   function clearMemberPrivateState(){
     closeCourse();
+    pendingLessonWrite=Promise.resolve();
     const sequence=++dashboardLoadSequence;
     currentMember=null;currentHealthContext=null;
     window.RA_MEMBER_NUTRITION_ENABLED=false;
