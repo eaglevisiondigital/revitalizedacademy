@@ -1,8 +1,8 @@
 # ReVitalized Academy — current build state
 
-## Holistic Clarity source transport — Round 7
+## Holistic Clarity source transport — Round 8
 
-The [44-record ledger](docs/holistic-clarity-import-ledger.csv) identifies the original Basecamp sources. The private population command verifies pinned archive identity and supports attaching a resource record to its original lesson. Synthetic population and course-player checks passed. The original outline, placements and complete intake still need the DT transport. The older preview URLs both returned CONNECT 403, and the exact candidate deploy and enrolled synthetic client are unverified. [Round 7 execution evidence](docs/HOLISTIC_CLARITY_R7_EVIDENCE.md)
+The [44-record ledger](docs/holistic-clarity-import-ledger.csv) matches the pinned original source identities, filenames, positions and URLs. The original archive, outline and placements are still required. The synthetic private population and course-player checks passed. Netlify identified the immutable player preview at migration SHA `5016efd66f064ad8b1610a205ee75e5563233aec`, and both historical preview URLs returned CONNECT 403. Preview database readback found zero Holistic Clarity course records and zero historical synthetic client Auth rows. [Round 8 execution evidence](docs/HOLISTIC_CLARITY_R8_EVIDENCE.md)
 
 ## Member course workspace — migration branch
 
