@@ -153,18 +153,26 @@
 
     if (actions.saveWork) {
       const form = make("form");
-      function field(prompt, value) {
+      function field(parent, prompt, value) {
         const label = make("label", prompt);
         const textarea = make("textarea");
         textarea.value = typeof value === "string" ? value : "";
         textarea.maxLength = 10000;
         label.append(textarea);
-        form.append(label);
+        parent.append(label);
         return textarea;
       }
-      const answers = (lesson.questions || []).map(question =>
-        [question.id, field(question.prompt, lesson.answers?.[question.id])]);
-      const notes = field("Personal notes", lesson.notes);
+      const questions = lesson.questions || [];
+      const answers = [];
+      if (questions.length) {
+        const questionGroup = make("fieldset");
+        questionGroup.append(make("legend", "Lesson Q&A"));
+        for (const question of questions) {
+          answers.push([question.id, field(questionGroup, question.prompt, lesson.answers?.[question.id])]);
+        }
+        form.append(questionGroup);
+      }
+      const notes = field(form, "Personal notes", lesson.notes);
       const save = make("button", "Save lesson work");
       const status = make("p");
       status.setAttribute("role", "status");

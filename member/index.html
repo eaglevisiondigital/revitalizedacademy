@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="../assets/images/revitalized-icon-approved.png">
   <link rel="manifest" href="manifest.webmanifest?v=171">
   <link rel="stylesheet" href="member110.css?v=204">
-  <link rel="stylesheet" href="course-workspace.css?v=2">
+  <link rel="stylesheet" href="course-workspace.css?v=3">
   <link rel="stylesheet" href="member-health-progress.css?v=1">
   <link rel="stylesheet" href="member-recipes.css?v=1">
 </head>
@@ -933,11 +933,13 @@
         <div class="rm119-modal-backdrop" data-course-close></div>
         <section class="rm119-dialog" role="dialog" aria-modal="true" aria-labelledby="rm-course-title">
           <button class="rm119-close" type="button" data-course-close aria-label="Close course">×</button>
-          <div id="rm-course-overview">
-            <p class="rm112-kicker">REVITALIZED LEARNING</p>
+          <header class="rva-course-header">
             <h2 id="rm-course-title">Course</h2>
+            <p id="rm-course-progress-label"></p>
+            <div id="rm-course-progress" class="rm112-progress" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+          </header>
+          <div id="rm-course-overview">
             <p id="rm-course-description" class="rm119-course-description"></p>
-            <div id="rm-course-progress" class="rm112-progress"><i></i></div>
             <div id="rm-course-lessons" class="rm119-lessons"></div>
           </div>
           <button id="rm-course-back" type="button" hidden>Back to lessons</button>
@@ -1535,8 +1537,8 @@
   </main>
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
-  <script defer src="course-workspace.js?v=2"></script>
-  <script defer src="member110.js?v=216-course-workspace"></script>
+  <script defer src="course-workspace.js?v=3"></script>
+  <script defer src="member110.js?v=217-course-workspace"></script>
   <script defer src="member-nutrition.js?v=1"></script>
   <script defer src="member-health-progress.js?v=1"></script>
   <script defer src="member-assigned-content.js?v=1"></script>

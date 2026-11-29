@@ -6,6 +6,14 @@
   height: 94dvh;
   overflow: hidden;
 }
+.rva-course-header { flex: none; padding-inline-end: 2.75rem; }
+#rm-course-modal .rva-course-header h2 {
+  font-size: clamp(1.25rem, 3vw, 2rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+#rm-course-progress-label { margin: 0; font-size: .875rem; }
+#rm-course-progress { margin: .35rem 0 .75rem; }
 #rm-course-back { align-self: flex-start; margin: 0 0 .75rem; }
 #rm-course-player { flex: 1; min-height: 0; }
 .rva-course-workspace {
@@ -22,6 +30,7 @@
 .rva-course-teaching { min-width: 0; padding: 1rem; overflow: auto; overflow-wrap: anywhere; }
 .rva-course-written { white-space: pre-wrap; }
 .rva-course-teaching label, .rva-course-teaching a { display: block; margin: 1rem 0; }
+.rva-course-teaching fieldset { min-width: 0; margin: 1rem 0; border: 1px solid #dfe7e2; }
 .rva-course-teaching textarea { display: block; width: 100%; box-sizing: border-box; min-height: 6rem; }
 .rva-course-teaching button { background: #154734; color: #fcf5ee; border: 1px solid #b18845; padding: .75rem; }
 @media (max-width: 700px) {

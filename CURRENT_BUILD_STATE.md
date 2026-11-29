@@ -2,7 +2,7 @@
 
 ## Member course workspace — migration branch
 
-The authenticated Courses screen opens each enrolled lesson in the member portal. The player keeps the video in view while lesson text, resources, written questions and personal notes scroll in their own pane. Published lessons provide interactive prompts through `learning_lessons.metadata.questions` as objects with a stable string `id` and a `prompt`.
+The authenticated Courses screen opens each enrolled lesson in the member portal. The player keeps the video in view while lesson text, resources, written questions and personal notes scroll in their own pane. The course title and completion percentage stay visible above the player and teaching pane. Published lessons provide interactive prompts in the Lesson Q&A section through `learning_lessons.metadata.questions` as objects with a stable string `id` and a `prompt`.
 
 Lesson completion remains in `lesson_progress`. The workspace migration stores playback position, notes and answers by authenticated user, enrollment and lesson. Its row-level policy requires paid access and a lesson visible in the member's enrollment. It grants access to the learner's own work. Reopening a lesson waits for queued notes, answers and playback writes from the current member session before loading saved work.
 

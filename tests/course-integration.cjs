@@ -6,7 +6,7 @@ const workspace = fs.readFileSync('member/course-workspace.js', 'utf8');
 
 for (const width of [390, 1440]) {
   test('authenticated course opens, saves and reopens at ' + width + 'px', async t => {
-    const course = { course_id: 'course-a', title: 'Fictional Course', status: 'active', progress_percent: 0 };
+    const course = { course_id: 'course-a', title: 'Fictional Course', status: 'active', progress_percent: 37 };
     const lesson = {
       course_id: 'course-a', module_id: 'module-a', enrollment_id: 'enrollment-a', lesson_id: 'lesson-a',
       module_title: 'Module', lesson_title: 'Fictional Lesson', media_url: 'https://youtu.be/G2g3MhR7z2w'
@@ -50,7 +50,12 @@ for (const width of [390, 1440]) {
           assert.equal(row.enrollment_id, 'enrollment-a');
           if (name === 'lesson_progress') {
             assert.equal(row.contact_id, 'contact-a');
-            assert.equal(options.ignoreDuplicates, true);
+            if (row.status === 'completed') {
+              assert.equal(row.completion_percent, 100);
+              course.progress_percent = 100;
+            } else {
+              assert.equal(options.ignoreDuplicates, true);
+            }
             progress = row.status;
           } else {
             assert.equal(name, 'member_lesson_workspace');
@@ -78,6 +83,14 @@ for (const width of [390, 1440]) {
       const player = f.el('rm-course-player');
       assert.equal(player.hidden, false);
       assert.equal(f.el('rm-course-overview').hidden, true);
+      assert.equal(f.el('rm-course-title').textContent, 'Fictional Course');
+      assert.equal(f.el('rm-course-title').closest('[hidden]'), null);
+      assert.equal(f.el('rm-course-progress').closest('[hidden]'), null);
+      assert.equal(f.el('rm-course-progress').getAttribute('aria-valuenow'), '37');
+      assert.equal(f.el('rm-course-progress').querySelector('i').style.width, '37%');
+      assert.equal(f.el('rm-course-progress-label').textContent, '37% complete');
+      assert.equal(player.querySelector('fieldset legend').textContent, 'Lesson Q&A');
+      assert.match(player.querySelector('fieldset label').textContent, /What will you practice/);
       const iframe = player.querySelector('iframe');
       assert.match(iframe.src, /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
       return iframe;
@@ -139,7 +152,14 @@ for (const width of [390, 1440]) {
       assert.equal(new URL(iframe.src).searchParams.get('start'), '47');
       assert.equal(answer.value, 'Updated reflection.');
       assert.equal(notes.value, 'Schedule ten minutes.');
-      t.diagnostic('Fresh member document: Resume Lesson, YouTube start=47s, saved answer and personal notes restored.');
+      t.diagnostic('Course title, 37% progress bar and label, and Q&A remain visible in lesson view. Fresh member document restores the answer, personal notes, and video position (47s).');
+      [...reopened.el('rm-course-player').querySelectorAll('button')]
+        .find(button => button.textContent === 'Mark complete').click();
+      await tick();
+      assert.equal(progress, 'completed');
+      assert.equal(reopened.el('rm-course-progress').getAttribute('aria-valuenow'), '100');
+      assert.equal(reopened.el('rm-course-progress-label').textContent, '100% complete');
+      t.diagnostic('Mark complete refreshes the course progress to 100%.');
     } finally {
       reopened.close();
     }

@@ -2926,7 +2926,11 @@
     clearCoursePlayer();
     el("rm-course-title").textContent = course.title;
     el("rm-course-description").textContent = course.description || "";
-    el("rm-course-progress").querySelector("i").style.width = Math.max(0,Math.min(100,Number(course.progress_percent || 0))) + "%";
+    const percent = Math.round(Math.max(0, Math.min(100, Number(course.progress_percent) || 0)));
+    const progress = el("rm-course-progress");
+    progress.setAttribute("aria-valuenow", String(percent));
+    progress.querySelector("i").style.width = percent + "%";
+    el("rm-course-progress-label").textContent = percent + "% complete";
     el("rm-course-lessons").innerHTML = '<div class="rm112-empty">Loading lessons...</div>';
     el("rm-course-modal").classList.remove("hidden");
     el("rm-course-modal").setAttribute("aria-hidden", "false");
