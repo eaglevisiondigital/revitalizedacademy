@@ -7,7 +7,7 @@ R8-5 found no verified November grant authority or affected-account set on which
 ## Assembly basis
 
 - R8-1 at `4c780069278bd3130d33d7883a6f0f4876ea73dd`. [Owner record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/4c780069278bd3130d33d7883a6f0f4876ea73dd/docs/round8-r8-1-office-evidence.md)
-- R8-2 at `2ee70e13a496bd5030e656f75bed9428fe666e1a`. [Owner record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/2ee70e13a496bd5030e656f75bed9428fe666e1a/docs/RVA_ROUND8_R8-2_EVIDENCE.md)
+- R8-2 at `0aaf0772b0535a2bfb26ff0fa8551aa4458da7e5`. [Owner record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/0aaf0772b0535a2bfb26ff0fa8551aa4458da7e5/docs/RVA_ROUND8_R8-2_EVIDENCE.md)
 - R8-3 at `49ef1ab6f38e74040ae675f46fa40e59c78326a4`. [Owner record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/49ef1ab6f38e74040ae675f46fa40e59c78326a4/docs/HOLISTIC_CLARITY_R8_EVIDENCE.md)
 - R8-4 at `995baf999935edd1697120d2fcfbe17b6f034f76`. [Owner record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/995baf999935edd1697120d2fcfbe17b6f034f76/docs/r8-4-switch-release.md)
 - R8-5 at `433deaa25ccb0d317d89aabefbd41bb692dd7f62`. [Owner record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/433deaa25ccb0d317d89aabefbd41bb692dd7f62/docs/health-hope-live/R8-5-VERIFICATION.md)
@@ -26,7 +26,7 @@ Seven preview Auth fixtures; R8-2; each exact alias has zero Auth matches and su
 Office passing-control fixture; R8-2; distinguishing historical passing-cohort configuration remains unestablished from the predecessor records
 Migration hosted candidate; R8-2; existing frozen deploy 6b0c1db9d084eddf86eb6790 has no Office function and its source binds bvooallokgfktssadsrv, so an isolated deploy with the approved fixture project binding and matching functions remains required
 Preview course and My Work data; R8-2; preview has zero member_lesson_workspace routines and no client or multi-role Auth IDs to link enrollment or open work items
-Migration remote and Edge regression gate; R8-2; current SHA has no pull-request workflow results returned by the GitHub connector, Actions API returned CONNECT 403, and local Edge execution exits 127 because deno is unavailable with its required JSR manifest also returning CONNECT 403
+Migration remote and Edge regression gate; R8-2; current SHA has no pull-request workflow results returned by the GitHub connector, Actions API returned CONNECT 403, and the full frozen Edge suite on CI-pinned Deno 2.9.6 exits 1 at the @supabase/functions-js JSR manifest with CONNECT 403
 Holistic Clarity migration curriculum; R8-2; exact migration SHA contains generic player but no tracked Module 1 lesson draft, with curriculum build and render proof owned by R8-3
 Module 1 hosted render; R8-3; it is a hosted proof run awaiting the allowlist step
 Module 1 hosted pack input verification; R8-3; the original Module 1 manifest is absent, preview has zero Holistic Clarity course rows and zero Auth users for rva-r4-2-client@example.invalid, so no matching course deployment and active enrolled synthetic client can be verified
