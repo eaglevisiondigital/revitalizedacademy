@@ -12,7 +12,19 @@ const routes = {
   "/links": { POST: "links.issue" },
 };
 
-export const config = { path: Object.keys(routes).map((path) => base + path) };
+// Netlify reads custom routes from the literal function configuration at build time.
+export const config = {
+  path: [
+    "/api/affiliate-office/session",
+    "/api/affiliate-office/contacts",
+    "/api/affiliate-office/contacts/:contactId",
+    "/api/affiliate-office/contacts/:contactId/notes",
+    "/api/affiliate-office/tasks",
+    "/api/affiliate-office/tasks/:taskId",
+    "/api/affiliate-office/referral-profile",
+    "/api/affiliate-office/links",
+  ],
+};
 
 const errors = {
   "22023": [400, "invalid_affiliate_input"],
