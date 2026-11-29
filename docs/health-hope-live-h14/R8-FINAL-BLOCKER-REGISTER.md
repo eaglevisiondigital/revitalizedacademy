@@ -10,7 +10,7 @@ R8-5 found no verified November grant authority or affected-account set on which
 - R8-2 at `0aaf0772b0535a2bfb26ff0fa8551aa4458da7e5`. [Owner record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/0aaf0772b0535a2bfb26ff0fa8551aa4458da7e5/docs/RVA_ROUND8_R8-2_EVIDENCE.md)
 - R8-3 at `49ef1ab6f38e74040ae675f46fa40e59c78326a4`. [Owner record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/49ef1ab6f38e74040ae675f46fa40e59c78326a4/docs/HOLISTIC_CLARITY_R8_EVIDENCE.md)
 - R8-4 at `995baf999935edd1697120d2fcfbe17b6f034f76`. [Owner record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/995baf999935edd1697120d2fcfbe17b6f034f76/docs/r8-4-switch-release.md)
-- R8-5 at `433deaa25ccb0d317d89aabefbd41bb692dd7f62`. [Owner record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/433deaa25ccb0d317d89aabefbd41bb692dd7f62/docs/health-hope-live/R8-5-VERIFICATION.md)
+- R8-5 at `5cb73e74801a5b92b67fafb5d1b5b89494a83ed5`. [Owner record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/5cb73e74801a5b92b67fafb5d1b5b89494a83ed5/docs/health-hope-live/R8-5-VERIFICATION.md)
 - R8-6 at `91f437beb8f2d566f79c3afea57b7b7e9ac4658e`. [Owner record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/91f437beb8f2d566f79c3afea57b7b7e9ac4658e/docs/health-hope-live-h14/R8-6-DT-REQUEST-PACK.md)
 
 ## Open items
