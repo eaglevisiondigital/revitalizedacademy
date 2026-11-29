@@ -209,6 +209,8 @@
   "member/index.html",
   "member/password-reset.html",
   "member/member110.css",
+  "member/course-workspace.js",
+  "member/course-workspace.css",
   "member/member110.js",
   "member/member-nutrition.js",
   "member/onboarding/index.html",

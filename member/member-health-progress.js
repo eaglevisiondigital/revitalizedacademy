@@ -180,11 +180,11 @@
     reset();const h=event.detail?.healthContext;if(!h?.contactId||!h?.userId)return;
     context={...h,generation};
     flagPromise=read(()=>client.from("app_runtime_config").select("config_key,config_value").in("config_key",["feature_member_progress_vnext","feature_member_health_trends_vnext"]).eq("active",true)).then(rows=>Object.fromEntries((rows||[]).map(r=>[r.config_key,r.config_value])),()=>({}));
-    if(el("rm-member-content")?.dataset.activeScreen==="health")void load();
+    if(el("rm-member-content")?.dataset.activeScreen==="progress")void load();
   }
   document.addEventListener("ra:member-dashboard-loaded",acceptContext);
   document.addEventListener("ra:member-health-context",acceptContext);
-  document.addEventListener("ra:member-screen-changed",event=>{if(event.detail?.screen==="health"&&!started)load();});
+  document.addEventListener("ra:member-screen-changed",event=>{if(event.detail?.screen==="progress"&&!started)load();});
   el("rm-health-refresh").addEventListener("click",()=>{if(context){const previous=context;generation++;context={...previous,generation};load();}});
   document.querySelectorAll("[data-health-days]").forEach(button=>button.addEventListener("click",()=>{period=Number(button.dataset.healthDays);document.querySelectorAll("[data-health-days]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));if(context)void loadMetrics(context);}));
   el("rm-health-nutrition-date").addEventListener("change",event=>{const value=event.target.value;if(/^\d{4}-\d{2}-\d{2}$/.test(value)&&dateValue(value)){nutritionDate=value;if(context)void loadNutrition(context);}else event.target.value=nutritionDate;});

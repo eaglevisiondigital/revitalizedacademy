@@ -2819,12 +2819,27 @@
     });
   }
 
+  let courseOpenSequence = 0;
+
+  function clearCoursePlayer() {
+    const player = el("rm-course-player");
+    if (player) {
+      player.hidden = true;
+      player.replaceChildren();
+    }
+  }
+
   function closeCourse() {
+    courseOpenSequence++;
+    clearCoursePlayer();
     el("rm-course-modal").classList.add("hidden");
     el("rm-course-modal").setAttribute("aria-hidden", "true");
   }
 
   async function openCourse(course) {
+    const courseSequence = ++courseOpenSequence;
+    const identitySequence = dashboardLoadSequence;
+    clearCoursePlayer();
     el("rm-course-title").textContent = course.title;
     el("rm-course-description").textContent = course.description || "";
     el("rm-course-progress").querySelector("i").style.width = Math.max(0,Math.min(100,Number(course.progress_percent || 0))) + "%";
@@ -2839,6 +2854,7 @@
       .order("module_order")
       .order("lesson_order");
 
+    if (courseSequence !== courseOpenSequence || identitySequence !== dashboardLoadSequence) return;
     if (error) {
       el("rm-course-lessons").innerHTML = '<div class="rm112-empty">Course lessons could not be loaded.</div>';
       return;
@@ -2882,14 +2898,28 @@
       const actions = document.createElement("div");
       actions.className = "rm119-lesson-actions";
 
-      if (row.media_url) {
-        const media = document.createElement("a");
-        media.href = row.media_url;
-        media.target = "_blank";
-        media.rel = "noopener noreferrer";
-        media.textContent = row.progress_status === "in_progress" ? "Resume Lesson" : "Open Lesson";
-        media.addEventListener("click", () => markLessonStarted(row));
-        actions.append(media);
+      if (window.RVACourseWorkspace && el("rm-course-player")) {
+        const open = document.createElement("button");
+        open.type = "button";
+        open.textContent = row.progress_status === "in_progress" ? "Resume Lesson" : "Open Lesson";
+        open.addEventListener("click", async () => {
+          const courseSequence = courseOpenSequence;
+          const identitySequence = dashboardLoadSequence;
+          const memberContact = currentMember?.contact_id;
+          const current = () => courseSequence === courseOpenSequence &&
+            identitySequence === dashboardLoadSequence && currentMember?.contact_id === memberContact;
+          if (!memberContact || !current()) return;
+          const player = el("rm-course-player");
+          window.RVACourseWorkspace.render(player, row, {
+            complete: row.progress_status === "completed" ? undefined : () => {
+              if (current()) void completeLesson(course, row);
+            }
+          });
+          player.hidden = false;
+          player.scrollIntoView?.({block:"start"});
+          if (row.progress_status !== "completed") await markLessonStarted(row, current);
+        });
+        actions.append(open);
       }
 
       if (row.progress_status !== "completed") {
@@ -2906,8 +2936,9 @@
     });
   }
 
-  async function markLessonStarted(row) {
+  async function markLessonStarted(row, current = () => true) {
     const { data: { user } } = await client.auth.getUser();
+    if (!user || !current()) return;
     await client.from("lesson_progress").upsert({
       enrollment_id: row.enrollment_id,
       contact_id: currentMember.contact_id,
@@ -2922,7 +2953,10 @@
   }
 
   async function completeLesson(course, row) {
+    const memberContact = currentMember?.contact_id;
+    const identitySequence = dashboardLoadSequence;
     const { data: { user } } = await client.auth.getUser();
+    if (!user || !memberContact || identitySequence !== dashboardLoadSequence || currentMember?.contact_id !== memberContact) return;
     const { error } = await client.from("lesson_progress").upsert({
       enrollment_id: row.enrollment_id,
       contact_id: currentMember.contact_id,
@@ -5254,6 +5288,7 @@
   // Invalidate ownership before any asynchronous access check. Optional loaders
   // use the same generation, so an old account cannot repopulate private DOM.
   function clearMemberPrivateState(){
+    closeCourse();
     const sequence=++dashboardLoadSequence;
     currentMember=null;currentHealthContext=null;
     window.RA_MEMBER_NUTRITION_ENABLED=false;

@@ -237,7 +237,7 @@
   }
   document.addEventListener("ra:member-dashboard-loaded", (event) => applyAccess(event.detail?.nutritionEnabled));
   document.addEventListener("ra:member-screen-changed", (event) => {
-    if (event.detail?.screen === "nutrition" && enabled && !ready && el("diary-card").getAttribute("aria-busy") !== "true") void refresh();
+    if (event.detail?.screen === "meal-plans" && enabled && !ready && el("diary-card").getAttribute("aria-busy") !== "true") void refresh();
   });
   // The dashboard may finish before this deferred script has loaded.
   applyAccess(window.RA_MEMBER_NUTRITION_ENABLED);

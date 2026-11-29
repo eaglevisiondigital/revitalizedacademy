@@ -33,14 +33,14 @@ function fixture(options = {}) {
   w.eval(source);
   function event(name, detail) { d.dispatchEvent(new w.CustomEvent(name, { detail })); }
   async function open(enabled = true) {
-    d.getElementById('rm-member-content').dataset.activeScreen = 'nutrition';
+    d.getElementById('rm-member-content').dataset.activeScreen = 'meal-plans';
     event('ra:member-dashboard-loaded', { nutritionEnabled: enabled }); await tick();
   }
   return { dom, w, d, el, calls, writes, errors, event, open, day, sources };
 }
 test('Nutrition module is allowlisted, cache-versioned and uses the shared client', () => {
   assert(JSON.parse(fs.readFileSync(path.join(root, 'config/public-files.json'))).includes('member/member-nutrition.js'));
-  assert.match(html, /member-nutrition\.js\?v=1/); assert.match(html, /member110\.js\?v=214/); assert.match(html, /member110\.css\?v=204/);
+  assert.match(html, /member-nutrition\.js\?v=1/); assert.match(html, /member110.js\?v=214/); assert.match(html, /member110\.css\?v=204/);
   assert.match(source, /window\.RA_MEMBER_CLIENT/); assert.doesNotMatch(source, /createClient/);
   const controller = fs.readFileSync(path.join(root, 'member/member110.js'), 'utf8');
   assert.match(controller, /dispatchEvent\(new CustomEvent\("ra:member-dashboard-loaded",\{detail:\{\s*nutritionEnabled:Boolean\(appAccessResult.data\?\.nutrition_enabled\)/);
@@ -51,15 +51,15 @@ test('Nutrition waits for authenticated dashboard access and enabled workspace',
 });
 test('Nutrition initializes when the dashboard finished before the deferred module loaded', async () => {
   const f = fixture({ preloaded: true });
-  f.event('ra:member-screen-changed', { screen: 'nutrition' }); await tick();
+  f.event('ra:member-screen-changed', { screen: 'meal-plans' }); await tick();
   assert.equal(f.calls.length, 3); assert.equal(f.el('summary').children.length, 6);
   f.dom.window.close();
 });
 test('Nutrition lazy-loads on sidebar navigation and preserves loaded state', async () => {
   const f = fixture(); f.d.getElementById('rm-member-content').dataset.activeScreen = 'home';
   f.event('ra:member-dashboard-loaded', { nutritionEnabled: true }); await tick(); assert.equal(f.calls.length, 0);
-  f.event('ra:member-screen-changed', { screen: 'nutrition' }); await tick(); assert.equal(f.calls.length, 3);
-  f.event('ra:member-screen-changed', { screen: 'nutrition' }); await tick(); assert.equal(f.calls.length, 3); f.dom.window.close();
+  f.event('ra:member-screen-changed', { screen: 'meal-plans' }); await tick(); assert.equal(f.calls.length, 3);
+  f.event('ra:member-screen-changed', { screen: 'meal-plans' }); await tick(); assert.equal(f.calls.length, 3); f.dom.window.close();
 });
 test('Nutrition renders six core nutrients, real zero and unknown values distinctly', async () => {
   const f = fixture(); await f.open(); assert.equal(f.el('summary').children.length, 6);

@@ -51,8 +51,8 @@ function fixture(options={}){
   if(options.core)w.eval(fs.readFileSync(path.join(root,'member/member110.js'),'utf8'));
   if(!options.skipHealth)w.eval(fs.readFileSync(path.join(root,'member/member-health-progress.js'),'utf8'));
   const el=id=>d.getElementById(id),event=(name,detail)=>d.dispatchEvent(new w.CustomEvent(name,{detail}));
-  async function open(h={}){if(options.core){await tick();el('rm-member-content').querySelector('[data-member-screen="health"]')?.click();d.querySelector('.rm210-sidebar-nav [data-member-screen="health"]').click();}
-    else {el('rm-member-content').dataset.activeScreen='health';event('ra:member-dashboard-loaded',{healthContext:{userId:mock.state.user,contactId:mock.state.contact,biometricsEnabled:true,nutritionEnabled:true,...h}});}await tick();}
+  async function open(h={}){if(options.core){await tick();el('rm-member-content').querySelector('[data-member-screen="progress"]')?.click();d.querySelector('.rm210-sidebar-nav [data-member-screen="progress"]').click();}
+    else {el('rm-member-content').dataset.activeScreen='progress';event('ra:member-dashboard-loaded',{healthContext:{userId:mock.state.user,contactId:mock.state.contact,biometricsEnabled:true,nutritionEnabled:true,...h}});}await tick();}
   return {dom,w,d,el,event,open,errors,...mock,close:()=>w.close()};
 }
 module.exports={fixture,tick,installMock};
