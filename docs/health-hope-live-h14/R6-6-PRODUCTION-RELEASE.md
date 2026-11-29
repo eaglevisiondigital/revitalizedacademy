@@ -1,0 +1,11 @@
+# R6-6 Health & Hope Live item 4 production release package
+
+The release candidate changes one exact sentence in `health-hope-live.html` using [the committed overlay](stage-registration-copy.cjs). Preserve `js/health-hope-live.js` byte for byte, alongside the current functions, schedules, redirects and headers. The exact source and reconstructed sentence are recorded in [the preview evidence and request pack](R6-6-DT-REQUEST-PACK.md).
+
+1. After David gives the production release word, attach the passing isolated preview record from [the preview pack](R6-6-DT-REQUEST-PACK.md). Include the isolated deploy ID, manifest comparison, public sessions response and both rendered assertions.
+2. Confirm the target is production project `ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06` and record the effective Supabase hostname `voalfpxiyznnqfcqcymd.supabase.co`. Read and pin the current production deploy ID, permalink, lock status and complete export. Use the live current deploy for recovery. The historical reference is `6b08f18e7db6bef5873e5d1e`. [Recorded production function baseline](production-functions-baseline.json)
+3. Apply the overlay to the downloaded production HTML using its reviewed SHA-256. Build a complete digest manifest and deploy draft using the pinned production inventory. Require the HTML to be the only change. Record old/new HTML digests, identical JS digest, and parity of all functions, routes, schedules, headers and redirects. Stop before publish if any other difference appears.
+4. Run the ordered rendered checks against the ready draft. Record its deploy ID, screenshots, session feed result and the sole file delta.
+5. Publish that exact candidate after the authorized checks pass. Capture previous/current IDs, lock status, production URL and public registration evidence. Recheck production metadata against the approved candidate.
+
+If the publish fails, the previous deploy stays live. If the candidate becomes live and requires recovery, use the pinned previous deploy ID to export the original HTML and create a forward-revert draft against the then-current production inventory. Require that HTML be its sole difference, run the same checks, and record the previous, changed and recovery deploy IDs and restored HTML SHA-256. The Round 6 handoff prepared this package and made no production release.
