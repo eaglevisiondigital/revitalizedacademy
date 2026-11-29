@@ -4,16 +4,17 @@
   const root=document.getElementById("rm-recipes-card");
   if(!client||!root)return;
   const el=id=>document.getElementById(id);
-  let rows=[],loaded=false,loading=false,request=0,active=null;
+  let rows=[],loaded=false,loading=false,request=0,active=null,detailRequest=0,diaryRequest=0,readyListener=null,diaryTimer=null;
   const node=(tag,text,className)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(className)n.className=className;return n;};
   const safeImage=value=>{try{const u=new URL(value);return u.protocol==="https:"?u.href:null;}catch{return null;}};
   const nutritionSummary=nutrition=>{
     const n=nutrition||{};
+    const known=v=>typeof v==="number"&&Number.isFinite(v)||typeof v==="string"&&v.trim()!==""&&Number.isFinite(Number(v));
     return [
-      n.energy_kcal!==undefined?Math.round(Number(n.energy_kcal))+" kcal":null,
-      n.protein_g!==undefined?Number(n.protein_g).toFixed(1)+" g protein":null,
-      n.carbohydrate_g!==undefined?Number(n.carbohydrate_g).toFixed(1)+" g carbs":null,
-      n.fat_g!==undefined?Number(n.fat_g).toFixed(1)+" g fat":null
+      known(n.energy_kcal)?Math.round(Number(n.energy_kcal))+" kcal":null,
+      known(n.protein_g)?Number(n.protein_g).toFixed(1)+" g protein":null,
+      known(n.carbohydrate_g)?Number(n.carbohydrate_g).toFixed(1)+" g carbs":null,
+      known(n.fat_g)?Number(n.fat_g).toFixed(1)+" g fat":null
     ].filter(Boolean).join(" · ")||"Nutrition details available in the recipe";
   };
   function render(){
@@ -54,13 +55,14 @@
     const {data,error}=await client.from("recipes")
       .select("id,title,meal_type,servings,prep_minutes,cook_minutes,instructions,nutrition,tags,image_url,image_alt,nutrition_calculated_at")
       .eq("status","published").order("title").limit(150);
-    loading=false;
     if(token!==request)return;
+    loading=false;
     if(error){el("rm-recipes-status").textContent="Recipes could not be loaded right now. Please try again.";return;}
     rows=data||[];loaded=true;render();
     el("rm-recipes-status").textContent=rows.length?"Approved recipes from your ReVitalized library.":"No published recipes are available yet.";
   }
   async function openDetail(row){
+    const token=++detailRequest;
     active=row;
     const modal=el("rm-recipe-detail-modal");
     el("rm-recipe-detail-title").textContent=row.title||"Recipe";
@@ -74,6 +76,7 @@
     const ingredients=el("rm-recipe-detail-ingredients");ingredients.replaceChildren(node("li","Loading ingredients..."));
     modal.classList.remove("hidden");modal.setAttribute("aria-hidden","false");
     const {data,error}=await client.from("recipe_ingredients").select("ingredient,quantity,unit,note,sort_order").eq("recipe_id",row.id).order("sort_order");
+    if(token!==detailRequest||active!==row)return;
     if(error){ingredients.replaceChildren(node("li","Ingredients could not be loaded."));return;}
     ingredients.replaceChildren();
     if(!data?.length)ingredients.append(node("li","Ingredient details are being prepared."));
@@ -82,10 +85,13 @@
       ingredients.append(node("li",[amount,item.ingredient,item.note].filter(Boolean).join(" · ")));
     });
   }
-  function closeDetail(){el("rm-recipe-detail-modal").classList.add("hidden");el("rm-recipe-detail-modal").setAttribute("aria-hidden","true");active=null;}
+  function closeDetail(){detailRequest++;el("rm-recipe-detail-modal").classList.add("hidden");el("rm-recipe-detail-modal").setAttribute("aria-hidden","true");active=null;}
+  function cancelDiary(){diaryRequest++;if(readyListener)document.removeEventListener("ra:member-nutrition-sources-ready",readyListener);if(diaryTimer!==null)window.clearTimeout(diaryTimer);readyListener=null;diaryTimer=null;}
   function logRecipe(row){
+    cancelDiary();const token=diaryRequest;
     const nav=document.querySelector('[data-member-screen="meal-plans"]');
     const apply=()=>{
+      if(token!==diaryRequest)return false;
       const source=el("rm-nutrition-source");
       if(!source)return false;
       const value="recipe:"+row.id;
@@ -95,13 +101,14 @@
       el("rm-nutrition-slot").focus();
       return true;
     };
-    const onReady=()=>{if(!apply())el("rm-nutrition-diary-status").textContent="This recipe is not currently available for diary logging. Refresh the Meal Plans screen or ask your coach.";};
-    document.addEventListener("ra:member-nutrition-sources-ready",onReady,{once:true});
+    const onReady=()=>{if(token!==diaryRequest)return;if(!apply())el("rm-nutrition-diary-status").textContent="This recipe is not currently available for diary logging. Refresh the Meal Plans screen or ask your coach.";};
+    readyListener=onReady;document.addEventListener("ra:member-nutrition-sources-ready",onReady,{once:true});
     if(nav)nav.click();
-    if(!apply())window.setTimeout(()=>{
+    if(!apply())diaryTimer=window.setTimeout(()=>{
+      if(token!==diaryRequest)return;
       document.removeEventListener("ra:member-nutrition-sources-ready",onReady);
       if(!apply())el("rm-nutrition-diary-status").textContent="This recipe is not currently available for diary logging. Refresh the Meal Plans screen or ask your coach.";
-    },2500);
+    },2500);else cancelDiary();
     closeDetail();
   }
   el("rm-recipes-search").addEventListener("input",render);
@@ -110,6 +117,6 @@
   document.querySelectorAll("[data-recipe-detail-close]").forEach(n=>n.addEventListener("click",closeDetail));
   document.addEventListener("ra:member-screen-changed",event=>{if(event.detail?.screen==="recipes")void load();});
   document.addEventListener("ra:member-dashboard-loaded",()=>{loaded=false;if(document.getElementById("rm-member-content")?.dataset.activeScreen==="recipes")void load(true);});
-  document.addEventListener("ra:member-access-reset",()=>{loaded=false;rows=[];});
+  document.addEventListener("ra:member-access-reset",()=>{request++;loading=false;loaded=false;rows=[];cancelDiary();closeDetail();el("rm-recipes-search").value="";el("rm-recipes-filter").value="all";render();el("rm-recipes-status").textContent="";for(const id of ["rm-recipe-detail-title","rm-recipe-detail-meta","rm-recipe-detail-nutrition","rm-recipe-detail-description","rm-recipe-detail-steps","rm-recipe-detail-ingredients"])el(id).replaceChildren();});
   if(document.getElementById("rm-member-content")?.dataset.activeScreen==="recipes")void load();
 })();
