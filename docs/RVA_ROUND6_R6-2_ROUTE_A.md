@@ -1,6 +1,6 @@
 # R6-2 Route A portal verification
 
-The pinned host and the PR #81 alias are tied to migration SHA `5016efd66f064ad8b1610a205ee75e5563233aec` by Netlify metadata. From the handoff branch root run `bash scripts/rva-r6-2-portal-preflight.sh --probe`. Capture the five HTTP results and exit code. Proceed to the hosted entry gates using the engineer browser only if the HTTPS preflight passes. The local staging check is `bash scripts/rva-r6-2-portal-preflight.sh --dry-run`; it stops before the first HTTPS GET.
+The pinned host and the PR #81 alias are tied to migration SHA `5016efd66f064ad8b1610a205ee75e5563233aec` by Netlify metadata. From the handoff branch root run `bash scripts/rva-r6-2-portal-preflight.sh --probe`. Capture the five HTTP results and exit code. A 401 on the anonymous Auth health probe establishes network reachability. The authenticated entry gates still apply. Proceed to those gates using the engineer browser only if the HTTPS preflight passes. The local staging check is `bash scripts/rva-r6-2-portal-preflight.sh --dry-run` and stops before the first HTTPS GET.
 
 **Staging status:** browser cases and evidence fields are ordered. The live inputs still fail the [entry gates](RVA_ROUND6_R6-2_EVIDENCE.md). This pack remains incomplete under the one-pass standard.
 

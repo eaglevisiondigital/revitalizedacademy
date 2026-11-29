@@ -27,6 +27,10 @@ for url in "${urls[@]}"; do
   status=0
   http=$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' "$url") || status=$?
   printf '%s HTTP=%s curl_exit=%s\n' "$url" "$http" "$status"
+  if [[ "$url" == "$auth" && "$status" == 0 && "$http" == 401 ]]; then
+    printf 'Preview Auth origin reached. The anonymous health probe was unauthorized.\n'
+    continue
+  fi
   if [[ "$status" != 0 || "$http" != 2[0-9][0-9] ]]; then
     failed=1
   fi
