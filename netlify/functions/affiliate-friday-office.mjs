@@ -1,5 +1,3 @@
-import production from "../../config/production.json" with { type: "json" };
-
 const base = "/api/affiliate-office";
 const routes = {
   "/session": { GET: "session" },
@@ -84,10 +82,9 @@ export default async function office(request, context) {
   }
 
   const env = globalThis.Netlify?.env;
-  const isProduction = context.deploy?.context === "production";
-  const supabaseUrl = env?.get("RVA_AFFILIATE_SUPABASE_URL") ?? (isProduction ? production.supabaseUrl : null);
-  const supabaseKey = env?.get("RVA_AFFILIATE_SUPABASE_ANON_KEY") ?? (isProduction ? production.supabaseKey : null);
-  if (!supabaseUrl || !supabaseKey) {
+  const supabaseUrl = env?.get("RVA_AFFILIATE_OFFICE_SUPABASE_URL");
+  const supabaseKey = env?.get("RVA_AFFILIATE_OFFICE_SUPABASE_PUBLIC_KEY");
+  if (env?.get("RVA_AFFILIATE_OFFICE_ENABLED") !== "true" || !supabaseUrl || !supabaseKey) {
     return json({ error: "affiliate_service_unavailable" }, 503);
   }
 

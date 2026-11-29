@@ -11,7 +11,19 @@ const session = {
   capabilities: ["contacts", "tasks", "personal_links"],
 };
 
+function configure(t) {
+  const values = {
+    RVA_AFFILIATE_OFFICE_ENABLED: "true",
+    RVA_AFFILIATE_OFFICE_SUPABASE_URL: "https://test.supabase.co",
+    RVA_AFFILIATE_OFFICE_SUPABASE_PUBLIC_KEY: "test-publishable-key",
+  };
+  const previous = globalThis.Netlify;
+  globalThis.Netlify = { env: { get: (key) => values[key] } };
+  t.after(() => { globalThis.Netlify = previous; });
+}
+
 test("passes a signed-in advocate's session to the production RPC", async (t) => {
+  configure(t);
   const rpc = t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(url.pathname, "/rest/v1/rpc/affiliate_friday_operation");
     assert.equal(options.headers.Authorization, authorization);
@@ -32,6 +44,7 @@ test("passes a signed-in advocate's session to the production RPC", async (t) =>
 });
 
 test("keeps database authorization failures distinct from upstream failures", async (t) => {
+  configure(t);
   t.mock.method(globalThis, "fetch", async () => Response.json({
     code: "42501",
   }, { status: 403 }));
@@ -50,6 +63,7 @@ test("does not send anonymous or unconfigured preview requests upstream", async 
 });
 
 test("uses the URL contact ID and forwards the write idempotency key", async (t) => {
+  configure(t);
   const contactId = "01234567-89ab-cdef-0123-456789abcdef";
   const rpc = t.mock.method(globalThis, "fetch", async (_url, options) => {
     assert.deepEqual(JSON.parse(options.body), {
