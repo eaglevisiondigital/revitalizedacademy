@@ -26,7 +26,18 @@ function csv(value) {
   return '"' + String(value).replaceAll('"', '""') + '"';
 }
 
-function populate(directory, output, expectedCount) {
+function verifySourceIdentity(record, source) {
+  assert(source, 'Source order is missing from the Basecamp inventory: ' + record.sourceOrder);
+  assert.equal(record.sourceId, source.sourceId, 'Source ID does not match Basecamp at position ' + record.sourceOrder);
+  assert.equal(record.filename, source.filename, 'Filename does not match Basecamp at position ' + record.sourceOrder);
+  if (source.sha256) {
+    assert.equal(record.sha256, source.sha256, 'Source checksum does not match the verified receipt: ' + record.filename);
+  }
+}
+
+function populate(directory, output, inventory) {
+  const expectedCount = inventory.length;
+  const sourcesByOrder = new Map(inventory.map(source => [source.sourceOrder, source]));
   const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'manifest.json'), 'utf8'));
   const records = manifest.records;
   assert(Array.isArray(records) && records.length === expectedCount, `Expected exactly ${expectedCount} source records`);
@@ -44,6 +55,7 @@ function populate(directory, output, expectedCount) {
     assert(sourceOrder <= expectedCount, 'Source order exceeds source record count');
     const filename = text(record.filename, 'Filename');
     assert(path.basename(filename) === filename && filename !== '.' && filename !== '..', 'Expected a single archive filename');
+    verifySourceIdentity(record, sourcesByOrder.get(sourceOrder));
     const archive = path.join(directory, 'archive', filename);
     assert(fs.lstatSync(archive).isFile(), 'Expected a regular archive file: ' + filename);
     const hash = createHash('sha256').update(fs.readFileSync(archive)).digest('hex');
@@ -123,7 +135,8 @@ function verifySynthetic(directory) {
   const manifest = path.join(directory, 'manifest.json');
   fs.writeFileSync(manifest, JSON.stringify({ records: [record] }));
   const output = path.join(directory, 'drafts');
-  const [accepted] = populate(directory, output, 1);
+  const inventory = [{ sourceId: record.sourceId, filename: record.filename, sourceOrder: record.sourceOrder }];
+  const [accepted] = populate(directory, output, inventory);
   const draft = JSON.parse(fs.readFileSync(path.join(output, 'course-draft.json'), 'utf8'));
   assert.equal(draft.modules[0].lessons[0].content_html, record.contentHtml);
   assert.equal(draft.modules[0].lessons[0].status, 'draft');
@@ -131,8 +144,11 @@ function verifySynthetic(directory) {
   assert.match(fs.readFileSync(path.join(output, 'holistic-clarity-import-ledger.csv'), 'utf8'), /structured draft/);
   console.log('PASS synthetic population', JSON.stringify(accepted));
   fs.writeFileSync(manifest, JSON.stringify({ records: [{ ...record, sha256: 'invalid' }] }));
-  assert.throws(() => populate(directory, path.join(directory, 'rejected'), 1), /Source checksum mismatch/);
+  assert.throws(() => populate(directory, path.join(directory, 'rejected'), inventory), /Source checksum mismatch/);
   console.log('PASS rejects mismatched original file checksum');
+  fs.writeFileSync(manifest, JSON.stringify({ records: [{ ...record, sourceId: 'wrong-record' }] }));
+  assert.throws(() => populate(directory, path.join(directory, 'wrong-source'), inventory), /Source ID does not match Basecamp/);
+  console.log('PASS rejects incorrect source ID for a pinned inventory position');
 }
 
 try {
@@ -152,7 +168,8 @@ try {
     const staging = fs.mkdtempSync(path.join(intake, 'population-'));
     try {
       const pending = path.join(staging, 'drafts');
-      const records = populate(intake, pending, 44);
+      const { records: inventory } = require('../docs/holistic-clarity-source-inventory.json');
+      const records = populate(intake, pending, inventory);
       fs.renameSync(pending, output);
       console.log(`Populated ${records.length} structured drafts; see ${path.join(output, 'population-record.json')}`);
     } finally {

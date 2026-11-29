@@ -1,0 +1,9 @@
+# Holistic Clarity Module 1 browser evidence
+
+The checked runtime is `81246444fdd45d01709ba353d4865b8af51b65c9`. The precise older URLs checked for connection were https://6b0c1db9d084eddf86eb6790--revitalizedacademy.netlify.app/member/ and https://deploy-preview-81--revitalizedacademy.netlify.app/member/. Neither URL is verified as an isolated deploy with the completed course. A deployed SHA and deploy ID, the ordered imported Module 1 manifest, and the active enrolled synthetic client ID in project `ferlxtisjxdvkjkgkqiy` remain to be established. Use a normal sign-in on the verified preview only. This version is incomplete as a one-pass request.
+
+1. At 1440 × 900, sign in with the enrolled synthetic client. Open **Courses**, select **Holistic Clarity**, and capture the **Module 1** lesson list in the exact order and titles from the imported manifest.
+2. For each lesson, open **Open Lesson** or **Resume Lesson**. Capture title, written content and the media panel left of the teaching pane. A supplied YouTube recording must load through the corresponding `www.youtube-nocookie.com/embed/` URL. For supplied Mighty Networks recordings, compare the **Open recording** destination to the original URL. Verify written content remains accessible for lessons with no recording.
+3. Scroll the teaching pane through the authored information, **Lesson Q&A** when supplied, and **Personal notes**. Capture the bottom view with the media panel in its original position and notes visible.
+4. At 390 × 844, repeat both lesson captures for every lesson. The media area stays above the independently scrolling teaching pane.
+5. Return time CT, exact URL, deployed SHA and deploy ID, fixture ID, lesson title, viewport, expected and observed result, and screenshots for each check. Identify blocked steps precisely. Exclude private authentication material.
