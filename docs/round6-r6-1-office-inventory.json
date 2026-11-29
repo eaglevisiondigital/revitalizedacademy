@@ -1,0 +1,495 @@
+{
+  "siteId": "ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06",
+  "host": "6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app",
+  "previewProject": "ferlxtisjxdvkjkgkqiy",
+  "production": {
+    "id": "6b08f18e7db6bef5873e5d1e",
+    "state": "ready",
+    "context": "production",
+    "commit": null,
+    "locked": true,
+    "hasSourceZip": false,
+    "functions": [
+      {
+        "name": "affiliate-friday-office",
+        "digest": "9ac0f1065db277bbb3fa4e64413aac176401cc21c777eae94ed91acd0115f091",
+        "routes": [
+          {
+            "path": "/api/affiliate-office/session",
+            "literal": "/api/affiliate-office/session",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-office/contacts",
+            "literal": "/api/affiliate-office/contacts",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-office/contacts/:contactId",
+            "literal": null,
+            "expression": "^\\/api\\/affiliate-office\\/contacts(?:\\/([^\\/]+?))\\/?$",
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-office/contacts/:contactId/notes",
+            "literal": null,
+            "expression": "^\\/api\\/affiliate-office\\/contacts(?:\\/([^\\/]+?))\\/notes\\/?$",
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-office/tasks",
+            "literal": "/api/affiliate-office/tasks",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-office/tasks/:taskId",
+            "literal": null,
+            "expression": "^\\/api\\/affiliate-office\\/tasks(?:\\/([^\\/]+?))\\/?$",
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-office/referral-profile",
+            "literal": "/api/affiliate-office/referral-profile",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-office/links",
+            "literal": "/api/affiliate-office/links",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          }
+        ]
+      },
+      {
+        "name": "affiliate-friday-referral",
+        "digest": "6ceb229b34f295c279681fd0945ccf443f462d4ddda1fc5c51d8eecc1b94f123",
+        "routes": [
+          {
+            "path": "/r/:code",
+            "literal": null,
+            "expression": "^\\/r(?:\\/([^\\/]+?))\\/?$",
+            "methods": [
+              "GET",
+              "POST"
+            ],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-referral/vitality",
+            "literal": "/api/affiliate-referral/vitality",
+            "expression": null,
+            "methods": [
+              "GET",
+              "POST"
+            ],
+            "preferStatic": false
+          }
+        ]
+      },
+      {
+        "name": "exercise-library",
+        "digest": "294852417ef3f9f78a072da658f00cc832acfb7edec124ad3208adb6feb0c777",
+        "routes": []
+      },
+      {
+        "name": "food-database",
+        "digest": "a10b0a859a334f3155fad7f2c075c95c6b491ba6c12dc4929cdb2cb9b290a98c",
+        "routes": []
+      },
+      {
+        "name": "health-hope-live",
+        "digest": "42e6f284a938b223fe072888222daba968e6c6d782e010394d49d17d810d0f96",
+        "routes": [
+          {
+            "path": "/api/health-hope-live/:action",
+            "literal": null,
+            "expression": "^\\/api\\/health-hope-live(?:\\/([^\\/]+?))\\/?$",
+            "methods": [],
+            "preferStatic": false
+          }
+        ]
+      },
+      {
+        "name": "health-hope-live-retention",
+        "digest": "269c79cdd66440f53c5b14ac90b10a6e98a6cf645b096068c0d3c6412d76d65a",
+        "routes": []
+      },
+      {
+        "name": "health-hope-live-worker",
+        "digest": "44f7f32f452b1e52634b75f55263bba3dfe3702962f754509a53ae144ced3d85",
+        "routes": []
+      },
+      {
+        "name": "payment-webhook",
+        "digest": "183e6d7ec7a1c00c679528d204e2af266ff84232808bc4f8cbb032f9cd44591e",
+        "routes": [
+          {
+            "path": "/api/payments/webhook",
+            "literal": "/api/payments/webhook",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          }
+        ]
+      },
+      {
+        "name": "payment-worker",
+        "digest": "835173f42e3e1462b34625eb9f55142d6701727e8547eda6d0a08923a2781ace",
+        "routes": []
+      },
+      {
+        "name": "payments",
+        "digest": "1e979578c323965ea134fd379aa0e546fc3dcf7223acd69ac012054d19147d3c",
+        "routes": [
+          {
+            "path": "/api/payments/summary",
+            "literal": "/api/payments/summary",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/payments/staff-list",
+            "literal": "/api/payments/staff-list",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/payments/staff-create",
+            "literal": "/api/payments/staff-create",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/payments/webinar-start",
+            "literal": "/api/payments/webinar-start",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/payments/begin",
+            "literal": "/api/payments/begin",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/payments/refresh",
+            "literal": "/api/payments/refresh",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/payments/update-card",
+            "literal": "/api/payments/update-card",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          }
+        ]
+      },
+      {
+        "name": "reusable-content-sync",
+        "digest": "c132f51bfbbcbc577d329b75025433609df7c70b0ea25c7b1488e11e70585d76",
+        "routes": []
+      },
+      {
+        "name": "roadmap-founder",
+        "digest": "ae975136ede534bc66937d9a4acb61ad07a5da4cd521907fbc3bcaa4d307692a",
+        "routes": []
+      },
+      {
+        "name": "roadmap-processing",
+        "digest": "ee2ed8b71ba392a6347a6f83ad93f4c896ec47992a34a7184bc302fde27f93c9",
+        "routes": []
+      },
+      {
+        "name": "roadmap-scoring-lab",
+        "digest": "465b10d0aa4f1c80330680c8ddbe62affad23b3e6e8106cca04c2b0be0134920",
+        "routes": []
+      },
+      {
+        "name": "roadmap-verification",
+        "digest": "1848c212d9965a5832c1084ced399db32a905d7928815c754e5f92cc1804a1ad",
+        "routes": []
+      }
+    ],
+    "schedules": [
+      {
+        "cron": "* * * * *",
+        "name": "payment-worker"
+      },
+      {
+        "cron": "* * * * *",
+        "name": "health-hope-live-worker"
+      },
+      {
+        "cron": "* * * * *",
+        "name": "health-hope-live-retention"
+      }
+    ]
+  },
+  "preview": {
+    "id": "6b0c1f0ebd18819b88c1e767",
+    "state": "ready",
+    "context": "deploy-preview",
+    "commit": "af1070f8b969960141b0183fce98e1b403f8b9b2",
+    "locked": null,
+    "hasSourceZip": true,
+    "functions": [
+      {
+        "name": "affiliate-friday-office",
+        "digest": "8245a616a4c360087a62ac7178b9afe56380492c66c1b05fa93686ac8ece0e17",
+        "routes": [
+          {
+            "path": "/api/affiliate-office/session",
+            "literal": "/api/affiliate-office/session",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-office/contacts",
+            "literal": "/api/affiliate-office/contacts",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-office/contacts/:contactId",
+            "literal": null,
+            "expression": "^\\/api\\/affiliate-office\\/contacts(?:\\/([^\\/]+?))\\/?$",
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-office/contacts/:contactId/notes",
+            "literal": null,
+            "expression": "^\\/api\\/affiliate-office\\/contacts(?:\\/([^\\/]+?))\\/notes\\/?$",
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-office/tasks",
+            "literal": "/api/affiliate-office/tasks",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-office/tasks/:taskId",
+            "literal": null,
+            "expression": "^\\/api\\/affiliate-office\\/tasks(?:\\/([^\\/]+?))\\/?$",
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-office/referral-profile",
+            "literal": "/api/affiliate-office/referral-profile",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-office/links",
+            "literal": "/api/affiliate-office/links",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          }
+        ]
+      },
+      {
+        "name": "affiliate-friday-referral",
+        "digest": "157fb51d0720331aa5c98909450b1725e24e1511ad46e7223ccdcfe7eae01674",
+        "routes": [
+          {
+            "path": "/r/:code",
+            "literal": null,
+            "expression": "^\\/r(?:\\/([^\\/]+?))\\/?$",
+            "methods": [
+              "GET",
+              "POST"
+            ],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/affiliate-referral/vitality",
+            "literal": "/api/affiliate-referral/vitality",
+            "expression": null,
+            "methods": [
+              "GET",
+              "POST"
+            ],
+            "preferStatic": false
+          }
+        ]
+      },
+      {
+        "name": "exercise-library",
+        "digest": "fd03dc7912437c5b75a228f75dff613494590c0f9d0825db1a921729f79cf4d2",
+        "routes": []
+      },
+      {
+        "name": "food-database",
+        "digest": "e558f42008f9b0eb60d762b2fb2eeb6afcbafb9c635f75e5c7264bd38dcd36f7",
+        "routes": []
+      },
+      {
+        "name": "health-hope-live",
+        "digest": "13b00cdf54556f52a36469c5594ec6b6145eb36a10fb6ffd7413143ccd7b0496",
+        "routes": [
+          {
+            "path": "/api/health-hope-live/:action",
+            "literal": null,
+            "expression": "^\\/api\\/health-hope-live(?:\\/([^\\/]+?))\\/?$",
+            "methods": [],
+            "preferStatic": false
+          }
+        ]
+      },
+      {
+        "name": "health-hope-live-retention",
+        "digest": "4ed24fc22977b90d64c8821e649ba377c26ede1a1ac5f7bc6525b056a182bcf2",
+        "routes": []
+      },
+      {
+        "name": "health-hope-live-worker",
+        "digest": "80721a79166cd514625e57230399f26422032d2c0345ba73ed09eb7a41db6cf2",
+        "routes": []
+      },
+      {
+        "name": "payment-webhook",
+        "digest": "6ada8fa29ebde305b62a44b76b7f2fc1d55d63ed2a5e5d51fc47fa2475ef20e9",
+        "routes": [
+          {
+            "path": "/api/payments/webhook",
+            "literal": "/api/payments/webhook",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          }
+        ]
+      },
+      {
+        "name": "payment-worker",
+        "digest": "2d20bedf00530d3a1418e2b60afb31d4ff3bf9d6fd2ad864563cdf8928e1971a",
+        "routes": []
+      },
+      {
+        "name": "payments",
+        "digest": "a00b74a0c7cdeefd2ebb9bb17e08f1de7bfcafd98576de88bbdeb6cda9f392b8",
+        "routes": [
+          {
+            "path": "/api/payments/summary",
+            "literal": "/api/payments/summary",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/payments/staff-list",
+            "literal": "/api/payments/staff-list",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/payments/staff-create",
+            "literal": "/api/payments/staff-create",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/payments/webinar-start",
+            "literal": "/api/payments/webinar-start",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/payments/begin",
+            "literal": "/api/payments/begin",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/payments/refresh",
+            "literal": "/api/payments/refresh",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          },
+          {
+            "path": "/api/payments/update-card",
+            "literal": "/api/payments/update-card",
+            "expression": null,
+            "methods": [],
+            "preferStatic": false
+          }
+        ]
+      },
+      {
+        "name": "reusable-content-sync",
+        "digest": "37979fc8cf44da20a38db0846f7dda6d2f59665a034ccd8d983fab01f522c378",
+        "routes": []
+      },
+      {
+        "name": "roadmap-founder",
+        "digest": "3ac88436657934dcda504f36bd1d986d15294f4d335d90754e00abb2fb8bc484",
+        "routes": []
+      },
+      {
+        "name": "roadmap-processing",
+        "digest": "7331cc7eb8a1cb10eabec2522bc4b7830fa7f803bea67bc1dbe594059789b7e5",
+        "routes": []
+      },
+      {
+        "name": "roadmap-scoring-lab",
+        "digest": "2eefa92d4639e0cc5daacd3a9e35cc5916e16750c49e7626385beba1503dbd4f",
+        "routes": []
+      },
+      {
+        "name": "roadmap-verification",
+        "digest": "a47294e4a3bf02ed433d542b3af266462daddaaba23bfd22e65ff6e71ac9cbf5",
+        "routes": []
+      }
+    ],
+    "schedules": [
+      {
+        "cron": "* * * * *",
+        "name": "health-hope-live-retention"
+      },
+      {
+        "cron": "* * * * *",
+        "name": "health-hope-live-worker"
+      },
+      {
+        "cron": "* * * * *",
+        "name": "payment-worker"
+      }
+    ]
+  },
+  "fixtures": [
+    "rva-r4-office-incident@example.invalid",
+    "rva-r4-office-control@example.invalid"
+  ]
+}
