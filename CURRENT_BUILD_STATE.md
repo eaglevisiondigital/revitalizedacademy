@@ -1,5 +1,11 @@
 # ReVitalized Academy — current build state
 
+## Round 3 Founder Roadmap and Content Library
+
+The staff shell exposes Content Library as a top-level tab. Programs > Content Library still opens the same Courses and Coach Companion Knowledge Base tools. Local portal regression checks passed.
+
+The [Thursday rollover specification](docs/health-hope-live/THURSDAY_ROLLOVER.md) records the native calendar checks and the observed production and preview differences. The incumbent Founder Roadmap control corresponding to the stated November 30 deadline was not identified in the inspected source or catalogs. Forced renewal and an authenticated hosted Roadmap open remain unverified.
+
 ## Member course workspace — migration branch
 
 The authenticated Courses screen opens each enrolled lesson in the member portal. The player keeps the video in view while lesson text, resources, written questions and personal notes scroll in their own pane. The course title and completion percentage stay visible above the player and teaching pane. Published lessons provide interactive prompts in the Lesson Q&A section through `learning_lessons.metadata.questions` as objects with a stable string `id` and a `prompt`.
