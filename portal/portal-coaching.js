@@ -808,46 +808,107 @@
     await refreshAll();
   }
 
+  function withinAvailability(rule, start, end) {
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: rule.time_zone, year: "numeric", month: "2-digit", day: "2-digit",
+      weekday: "short", hourCycle: "h23", hour: "2-digit", minute: "2-digit", second: "2-digit"
+    });
+    const local = timestamp => Object.fromEntries(
+      formatter.formatToParts(new Date(timestamp)).map(({type, value}) => [type, value])
+    );
+    const first = local(start);
+    const last = local(end);
+    const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][rule.day_of_week];
+    const time = parts => [parts.hour, parts.minute, parts.second].join(":");
+    return first.weekday === day && first.year === last.year && first.month === last.month &&
+      first.day === last.day && time(first) >= rule.start_time && time(last) <= rule.end_time;
+  }
+
+  async function checkAvailability(coachId, start, end) {
+    const fallbackStart = new Date(Date.parse(start) - 3600000).toISOString();
+    const [rules, exceptions, schedule] = await Promise.all([
+      client.from("staff_availability_rules").select("day_of_week,start_time,end_time,time_zone")
+        .eq("user_id", coachId).eq("active", true),
+      client.from("staff_availability_exceptions").select("exception_type,starts_at,ends_at")
+        .eq("user_id", coachId).lt("starts_at", end).gt("ends_at", start),
+      client.from("admin_team_calendar").select("scheduled_start,scheduled_end")
+        .eq("staff_user_id", coachId).eq("status", "scheduled").lt("scheduled_start", end)
+        .or("scheduled_end.gt."+start+",and(scheduled_end.is.null,scheduled_start.gt."+fallbackStart+")")
+        .limit(1)
+    ]);
+    if (rules.error || exceptions.error || schedule.error) throw new Error("Coach availability could not be checked. Try again.");
+    const exceptionRows = exceptions.data || [];
+    const rulesRows = rules.data || [];
+    const unavailable = exceptionRows.some(row => row.exception_type === "unavailable");
+    const extraWindow = exceptionRows.some(row => row.exception_type === "available" &&
+      Date.parse(row.starts_at) <= Date.parse(start) && Date.parse(row.ends_at) >= Date.parse(end));
+    if (unavailable) throw new Error("The coach is unavailable during part of this session.");
+    if (!extraWindow && rulesRows.length && !rulesRows.some(rule => withinAvailability(rule, start, end))) {
+      throw new Error("Choose a time within the coach’s availability.");
+    }
+    if (schedule.data?.length) throw new Error("The coach already has an appointment during this time.");
+  }
+
   async function scheduleSession(event) {
     event.preventDefault();
     if (!membership) return;
 
+    const form = event.currentTarget;
+    const submit = form.querySelector('[type="submit"]');
+    if (submit.disabled) return;
+    const contactId = contact.id;
+    const membershipId = membership.id;
     const coachId = el("coaching-session-coach").value || membership.assigned_coach_id;
     const start = fromDatetimeLocal(el("coaching-session-start").value);
+    const end = fromDatetimeLocal(el("coaching-session-end").value);
     if (!coachId || !start) {
       setStatus("coaching-session-status", "Choose a coach and session start time.", "error");
+      return;
+    }
+    if (end && Date.parse(end) <= Date.parse(start)) {
+      setStatus("coaching-session-status", "Choose an end time after the start time.", "error");
       return;
     }
 
     const nextNumber = sessions.length
       ? Math.max(...sessions.map((row) => Number(row.session_number || 0))) + 1
       : 1;
-
-    setStatus("coaching-session-status", "Scheduling session...");
-    const { error } = await client.from("coaching_sessions").insert({
-      contact_id: contact.id,
-      membership_id: membership.id,
+    const payload = {
+      contact_id: contactId,
+      membership_id: membershipId,
       coach_user_id: coachId,
       session_number: nextNumber,
       status: "scheduled",
       scheduled_start: start,
-      scheduled_end: fromDatetimeLocal(el("coaching-session-end").value),
+      scheduled_end: end,
       format: el("coaching-session-format").value || null,
       location_url: el("coaching-session-link").value.trim() || null,
       client_agenda: el("coaching-session-agenda").value.trim() || null,
       created_by: portal.currentUserId()
-    });
+    };
+    const currentBooking = () => contact?.id === contactId && membership?.id === membershipId &&
+      portal.currentUserId() === payload.created_by;
 
-    if (error) {
-      setStatus("coaching-session-status", error.message, "error");
-      return;
+    submit.disabled = true;
+    try {
+      setStatus("coaching-session-status", "Checking coach availability...");
+      await checkAvailability(coachId, start, end || new Date(Date.parse(start) + 3600000).toISOString());
+      if (!currentBooking()) return;
+      setStatus("coaching-session-status", "Scheduling session...");
+      const { error } = await client.from("coaching_sessions").insert(payload);
+      if (error) throw error;
+      if (!currentBooking()) return;
+      form.reset();
+      populateCoachSelect(el("coaching-session-coach"), membership.assigned_coach_id || portal.currentUserId() || "");
+      el("coaching-session-format").value = "Zoom / video";
+      setStatus("coaching-session-status", "Coaching session scheduled and prep added to the coach Work Desk.", "success");
+      await refreshAll();
+      document.dispatchEvent(new CustomEvent("ra:coaching-session-scheduled"));
+    } catch (error) {
+      if (currentBooking()) setStatus("coaching-session-status", error.message, "error");
+    } finally {
+      submit.disabled = false;
     }
-
-    event.currentTarget.reset();
-    populateCoachSelect(el("coaching-session-coach"), membership.assigned_coach_id || portal.currentUserId() || "");
-    el("coaching-session-format").value = "Zoom / video";
-    setStatus("coaching-session-status", "Coaching session scheduled and prep added to the coach Work Desk.", "success");
-    await refreshAll();
   }
 
   async function updateSession(id, statusValue) {

@@ -5,7 +5,10 @@
   const client=portal.authClient;
   const el=(id)=>document.getElementById(id);
 
+  const boardStatuses=["requested","scheduled","completed","no_show","cancelled"];
   let view="today";
+  let showBoard=false;
+  let loadSequence=0;
   let rows=[];
   let conflicts=new Set();
   let availabilityIssues=new Map();
@@ -35,9 +38,30 @@
     load();
   }
 
+  function boardColumns(list){
+    const columns=new Map();
+    const selectedStatus=el("calendar-status-filter").value;
+    const statuses=selectedStatus
+      ? [selectedStatus]
+      : [...new Set([...boardStatuses,...rows.map(row=>row.status||"other")])];
+    for(const status of statuses){
+      const column=document.createElement("section");
+      column.className="team-calendar-column";
+      const heading=document.createElement("h3");
+      heading.textContent=title(status)+" ("+rows.filter(row=>(row.status||"other")===status).length+")";
+      heading.id="team-calendar-column-"+status;
+      column.setAttribute("aria-labelledby",heading.id);
+      column.append(heading);
+      list.append(column);
+      columns.set(status,column);
+    }
+    return columns;
+  }
+
   function render(){
     const list=el("team-calendar-list");
     list.replaceChildren();
+    list.classList.toggle("team-calendar-board",showBoard);
 
     const scheduled=rows.filter(r=>r.status==="scheduled").length;
     const completed=rows.filter(r=>r.status==="completed").length;
@@ -53,7 +77,8 @@
       stat("Staff Scheduled",coaches)
     );
 
-    if(!rows.length){
+    const columns=showBoard?boardColumns(list):null;
+    if(!rows.length&&!showBoard){
       list.innerHTML='<div class="empty-state">No appointments match this calendar view.</div>';
       return;
     }
@@ -114,7 +139,7 @@
       }
 
       item.append(time,person,staff,state,actions);
-      list.append(item);
+      (columns?.get(row.status||"other")||list).append(item);
     });
   }
 
@@ -131,6 +156,7 @@
   }
 
   async function load(){
+    const sequence=++loadSequence;
     if(!(portal.hasPermission?.("crm.view")||portal.hasPermission?.("coaching.view"))){
       el("team-calendar-panel").classList.add("hidden");
       return;
@@ -145,6 +171,11 @@
       .order("scheduled_start");
 
     const staff=el("calendar-staff-filter").value;
+    if(showBoard){
+      q=client.from("admin_team_calendar").select("*")
+        .or("and(scheduled_start.gte."+start.toISOString()+",scheduled_start.lt."+end.toISOString()+"),and(status.eq.requested,scheduled_start.is.null)")
+        .order("scheduled_start");
+    }
     if(staff)q=q.eq("staff_user_id",staff);
     const type=el("calendar-type-filter").value;
     if(type)q=q.eq("appointment_type",type);
@@ -157,8 +188,12 @@
       client.from("admin_schedule_availability_issues").select("*")
     ]);
 
+    if(sequence!==loadSequence)return;
     if(scheduleResult.error){
-      el("team-calendar-list").innerHTML='<div class="empty-state">Team calendar could not be loaded. '+scheduleResult.error.message+'</div>';
+      const message=document.createElement("div");
+      message.className="empty-state";
+      message.textContent="Team calendar could not be loaded. "+scheduleResult.error.message;
+      el("team-calendar-list").replaceChildren(message);
       return;
     }
 
@@ -187,8 +222,14 @@
   el("calendar-view-week").addEventListener("click",()=>setView("week"));
   el("calendar-view-upcoming").addEventListener("click",()=>setView("upcoming"));
   ["calendar-staff-filter","calendar-type-filter","calendar-status-filter"].forEach(id=>el(id).addEventListener("change",load));
+  el("calendar-board-toggle").addEventListener("click",(event)=>{
+    showBoard=!showBoard;
+    event.currentTarget.setAttribute("aria-pressed",String(showBoard));
+    void load();
+  });
   el("calendar-refresh").addEventListener("click",load);
   document.addEventListener("ra:permissions-loaded",load);
   document.addEventListener("ra:dashboard-loaded",load);
+  document.addEventListener("ra:coaching-session-scheduled",load);
   window.setTimeout(load,1100);
 })();

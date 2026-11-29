@@ -19,3 +19,10 @@
 .team-calendar-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.team-calendar-actions button{min-height:29px;padding:0 8px;border-radius:7px;border:1px solid #cedad2;background:#fff;color:#154734;font-size:8px;font-weight:900}.team-calendar-actions button.primary{background:#154734;border-color:#154734;color:#fff}.team-calendar-actions button.warn{color:#9a5d2b;border-color:#e2c9b3}
 @media(max-width:1000px){.team-calendar-summary{grid-template-columns:repeat(3,1fr)}.team-calendar-item{grid-template-columns:1fr 1fr}.team-calendar-actions{justify-content:flex-start}}
 @media(max-width:620px){.team-calendar-summary{grid-template-columns:1fr 1fr}.team-calendar-item{grid-template-columns:1fr}.team-calendar-toolbar{align-items:stretch}.team-calendar-toolbar label{flex:1}}
+
+.team-calendar-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(230px,1fr);align-items:start;overflow-x:auto;padding:0 0 12px}
+.team-calendar-column{display:grid;gap:8px;align-content:start;min-height:86px;border:1px solid #e1ebe4;background:#f6f9f7;border-radius:10px;padding:10px}
+.team-calendar-column h3{color:#264033;font-size:13px;margin:0}
+.team-calendar-column .team-calendar-item{grid-template-columns:1fr;gap:6px;align-items:start}
+.team-calendar-column .team-calendar-item:not(.conflict){background:#fff}
+.team-calendar-column .team-calendar-actions{justify-content:flex-start;flex-wrap:wrap}
