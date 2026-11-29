@@ -2820,20 +2820,102 @@
   }
 
   let courseOpenSequence = 0;
+  let stopLessonPlayback;
+  let pendingPlayback = Promise.resolve();
+  let activeLessonButton;
 
-  function clearCoursePlayer() {
+  function clearCoursePlayer(savePosition = false) {
+    stopLessonPlayback?.(savePosition);
+    stopLessonPlayback = null;
+    activeLessonButton = null;
     const player = el("rm-course-player");
-    if (player) {
-      player.hidden = true;
-      player.replaceChildren();
-    }
+    player.replaceChildren();
+    player.hidden = true;
+    el("rm-course-back").hidden = true;
+    el("rm-course-overview").hidden = false;
+    player.closest(".rm119-dialog").classList.remove("rva-course-active");
   }
 
-  function closeCourse() {
+  function closeCourse(savePosition = false) {
+    clearCoursePlayer(savePosition);
     courseOpenSequence++;
-    clearCoursePlayer();
     el("rm-course-modal").classList.add("hidden");
     el("rm-course-modal").setAttribute("aria-hidden", "true");
+  }
+
+  async function openCourseLesson(course, row, button) {
+    const courseSequence = ++courseOpenSequence;
+    const identitySequence = dashboardLoadSequence;
+    const userId = currentMember?.user_id;
+    if (!userId) return;
+    const currentIdentity = () => identitySequence === dashboardLoadSequence && currentMember?.user_id === userId;
+    const current = () => currentIdentity() && courseSequence === courseOpenSequence;
+    activeLessonButton = button;
+    const player = el("rm-course-player");
+    const back = el("rm-course-back");
+    player.textContent = "Loading lesson…";
+    player.hidden = false;
+    player.closest(".rm119-dialog").classList.add("rva-course-active");
+    el("rm-course-overview").hidden = true;
+    back.hidden = false;
+    back.focus();
+
+    const scope = { user_id: userId, enrollment_id: row.enrollment_id, lesson_id: row.lesson_id };
+    await pendingPlayback;
+    if (!current()) return;
+    const [content, resources, state] = await Promise.all([
+      client.from("learning_lessons").select("content_html,metadata").eq("id", row.lesson_id).maybeSingle(),
+      client.from("learning_lesson_resources").select("title,resource_url").eq("lesson_id", row.lesson_id).order("sort_order"),
+      client.from("member_lesson_workspace").select("notes,answers,playback_seconds")
+        .eq("user_id", userId).eq("enrollment_id", row.enrollment_id).eq("lesson_id", row.lesson_id).maybeSingle()
+    ]);
+    if (!current()) return;
+    if (content.error || !content.data || resources.error) {
+      player.textContent = "Lesson content could not be loaded.";
+      return;
+    }
+
+    const metadata = content.data.metadata || {};
+    const questions = Array.isArray(metadata.questions) ? metadata.questions.filter(question =>
+      typeof question?.id === "string" && question.id && typeof question.prompt === "string" && question.prompt) : [];
+    const written = document.createElement("template");
+    written.innerHTML = (content.data.content_html || "").replace(/<\/(?:p|div|li|h[1-6])>|<br\s*\/?>/gi, "$&\n");
+    written.content.querySelectorAll("script,style").forEach(node => node.remove());
+    async function save(values) {
+      if (!currentIdentity()) throw new Error("Member session changed");
+      const { error } = await client.from("member_lesson_workspace").upsert(
+        { ...scope, ...values }, { onConflict: "user_id,enrollment_id,lesson_id" }
+      );
+      if (error) throw error;
+    }
+
+    if (row.progress_status === "not_started") {
+      if (await markLessonStarted(row, current)) {
+        row.progress_status = "in_progress";
+        button.textContent = "Resume Lesson";
+        button.closest(".rm119-lesson").querySelector(".rm119-lesson-top span").textContent = title(row.progress_status);
+      }
+      if (!current()) return;
+    }
+    stopLessonPlayback = window.RVACourseWorkspace.render(player, {
+      ...row,
+      written_content: metadata.written_content || written.content.textContent.trim(),
+      questions,
+      resources: (resources.data || []).map(resource => ({ title: resource.title, url: resource.resource_url })),
+      ...state.data,
+      playback_seconds: state.data?.playback_seconds ?? (row.progress_status === "in_progress" ? row.progress_seconds : 0)
+    }, {
+      stateUnavailable: !!state.error,
+      saveWork: state.error ? undefined : (notes, answers) => save({ notes, answers }),
+      savePlayback: state.error ? undefined : playback_seconds => {
+        const write = pendingPlayback.then(() => save({ playback_seconds }));
+        pendingPlayback = write.catch(() => {});
+        return write;
+      },
+      complete: row.progress_status === "completed" ? undefined : () => {
+        if (current()) void completeLesson(course, row);
+      }
+    });
   }
 
   async function openCourse(course) {
@@ -2902,23 +2984,7 @@
         const open = document.createElement("button");
         open.type = "button";
         open.textContent = row.progress_status === "in_progress" ? "Resume Lesson" : "Open Lesson";
-        open.addEventListener("click", async () => {
-          const courseSequence = courseOpenSequence;
-          const identitySequence = dashboardLoadSequence;
-          const memberContact = currentMember?.contact_id;
-          const current = () => courseSequence === courseOpenSequence &&
-            identitySequence === dashboardLoadSequence && currentMember?.contact_id === memberContact;
-          if (!memberContact || !current()) return;
-          const player = el("rm-course-player");
-          window.RVACourseWorkspace.render(player, row, {
-            complete: row.progress_status === "completed" ? undefined : () => {
-              if (current()) void completeLesson(course, row);
-            }
-          });
-          player.hidden = false;
-          player.scrollIntoView?.({block:"start"});
-          if (row.progress_status !== "completed") await markLessonStarted(row, current);
-        });
+        open.addEventListener("click", () => void openCourseLesson(course, row, open));
         actions.append(open);
       }
 
@@ -2936,20 +3002,20 @@
     });
   }
 
-  async function markLessonStarted(row, current = () => true) {
+  async function markLessonStarted(row, current) {
     const { data: { user } } = await client.auth.getUser();
-    if (!user || !current()) return;
-    await client.from("lesson_progress").upsert({
+    if (!user || !current()) return false;
+    const now = new Date().toISOString();
+    const { error } = await client.from("lesson_progress").upsert({
       enrollment_id: row.enrollment_id,
       contact_id: currentMember.contact_id,
       lesson_id: row.lesson_id,
-      status: row.progress_status === "completed" ? "completed" : "in_progress",
-      progress_seconds: Number(row.progress_seconds || 0),
-      completion_percent: Number(row.completion_percent || 0),
-      first_started_at: new Date().toISOString(),
-      last_activity_at: new Date().toISOString(),
-      created_by: user?.id || null
-    }, { onConflict: "enrollment_id,lesson_id" });
+      status: "in_progress",
+      first_started_at: now,
+      last_activity_at: now,
+      created_by: user.id
+    }, { onConflict: "enrollment_id,lesson_id", ignoreDuplicates: true });
+    return !error && current();
   }
 
   async function completeLesson(course, row) {
@@ -2975,6 +3041,10 @@
       return;
     }
 
+    stopLessonPlayback?.(true);
+    stopLessonPlayback = null;
+    await pendingPlayback;
+    if (identitySequence !== dashboardLoadSequence || currentMember?.contact_id !== memberContact) return;
     await loadDashboard();
     const refreshed = currentCourses.find((c) => c.course_id === course.course_id) || course;
     await openCourse(refreshed);
@@ -5727,9 +5797,15 @@
 
   document.querySelectorAll("[data-message-close]").forEach((node)=>node.addEventListener("click",closeConversation));
 
-  document.querySelectorAll("[data-course-close]").forEach((node) => node.addEventListener("click", closeCourse));
+  document.querySelectorAll("[data-course-close]").forEach(node => node.addEventListener("click", () => closeCourse(true)));
+  el("rm-course-back").addEventListener("click", () => {
+    const button = activeLessonButton;
+    clearCoursePlayer(true);
+    courseOpenSequence++;
+    button?.focus();
+  });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !el("rm-course-modal").classList.contains("hidden")) closeCourse();
+    if (event.key === "Escape" && !el("rm-course-modal").classList.contains("hidden")) closeCourse(true);
     if (event.key === "Escape" && !el("rm-message-modal").classList.contains("hidden")) closeConversation();
   });
 

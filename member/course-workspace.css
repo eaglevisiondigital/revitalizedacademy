@@ -1,1 +1,30 @@
-.rva-course-workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;align-items:start;color:#154734;background:#FCF5EE}.rva-course-media{position:sticky;top:0;align-self:start;background:#FCF5EE;z-index:2;padding:.5rem}.rva-course-media iframe{display:block;width:100%;aspect-ratio:16/9;border:0}.rva-course-teaching{min-width:0;padding:1rem;overflow-wrap:anywhere}.rva-course-written{white-space:pre-wrap}.rva-course-teaching label,.rva-course-teaching a{display:block;margin:1rem 0}.rva-course-teaching textarea{display:block;width:100%;box-sizing:border-box;min-height:6rem}.rva-course-teaching button{background:#154734;color:#FCF5EE;border:1px solid #B18845;padding:.75rem}@media(max-width:700px){.rva-course-workspace{grid-template-columns:minmax(0,1fr)}.rva-course-media{top:0}.rva-course-teaching{padding:.75rem}}
+#rm-course-modal [hidden] { display: none; }
+#rm-course-modal .rva-course-active {
+  display: flex;
+  flex-direction: column;
+  width: min(1100px, 100%);
+  height: 94dvh;
+  overflow: hidden;
+}
+#rm-course-back { align-self: flex-start; margin: 0 0 .75rem; }
+#rm-course-player { flex: 1; min-height: 0; }
+.rva-course-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 1rem;
+  height: 100%;
+  color: #154734;
+  background: #fcf5ee;
+}
+.rva-course-media { padding: .5rem; align-self: start; }
+.rva-course-media iframe { display: block; width: 100%; aspect-ratio: 16/9; border: 0; max-height: 48dvh; }
+.rva-course-teaching { min-width: 0; padding: 1rem; overflow: auto; overflow-wrap: anywhere; }
+.rva-course-written { white-space: pre-wrap; }
+.rva-course-teaching label, .rva-course-teaching a { display: block; margin: 1rem 0; }
+.rva-course-teaching textarea { display: block; width: 100%; box-sizing: border-box; min-height: 6rem; }
+.rva-course-teaching button { background: #154734; color: #fcf5ee; border: 1px solid #b18845; padding: .75rem; }
+@media (max-width: 700px) {
+  .rva-course-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 0; }
+  .rva-course-teaching { padding: .75rem; }
+}

@@ -252,3 +252,28 @@ test('concurrent refunds serialize net reconciliation and leave access suspended
   assert.equal(await val("SELECT sum(amount_cents)::int FROM public.payment_records WHERE activation_id=$1 AND transaction_type='refund'",[activation.id]),2);
  }finally{await c1.query('ROLLBACK');await c2.query('ROLLBACK');await c1.end();await c2.end();await q('BEGIN');}
 });
+
+test('member lesson workspace restores saved fields and enforces enrollment and ownership', async () => {
+ await active();
+ const course = await val("INSERT INTO public.learning_courses(course_key,title,status) VALUES('workspace-test','Synthetic course','published') RETURNING id");
+ const module = await val("INSERT INTO public.learning_modules(course_id,module_key,title,module_order) VALUES($1,'workspace-module','Module',1) RETURNING id",[course]);
+ const lesson = await val("INSERT INTO public.learning_lessons(module_id,lesson_key,title,lesson_order,status) VALUES($1,'workspace-lesson','Lesson',1,'published') RETURNING id",[module]);
+ const enrollment = await val("INSERT INTO public.client_course_enrollments(contact_id,course_id,membership_id) VALUES($1,$2,$3) RETURNING id",[contact,course,membership]);
+ const ids = [member,enrollment,lesson];
+ const table = 'public.member_lesson_workspace';
+ const key = '(user_id,enrollment_id,lesson_id)';
+ await act(member,`INSERT INTO ${table} (user_id,enrollment_id,lesson_id,playback_seconds) VALUES($1,$2,$3,42)
+   ON CONFLICT ${key} DO UPDATE SET playback_seconds=excluded.playback_seconds`,ids);
+ await act(member,`INSERT INTO ${table} (user_id,enrollment_id,lesson_id,notes,answers) VALUES($1,$2,$3,'Schedule ten minutes.','{"reflection":"Practice a check-in."}')
+   ON CONFLICT ${key} DO UPDATE SET notes=excluded.notes,answers=excluded.answers`,ids);
+ await act(member,`INSERT INTO ${table} (user_id,enrollment_id,lesson_id,playback_seconds) VALUES($1,$2,$3,47)
+   ON CONFLICT ${key} DO UPDATE SET playback_seconds=excluded.playback_seconds`,ids);
+ const read = `SELECT notes,answers,playback_seconds FROM ${table}`;
+ assert.deepEqual((await act(member,read)).rows, [{ notes:'Schedule ten minutes.', answers:{reflection:'Practice a check-in.'}, playback_seconds:47 }]);
+ assert.equal((await act(owner,read)).rowCount,0);
+ assert.equal((await act(other,read)).rowCount,0);
+ await assert.rejects(act(other,`INSERT INTO ${table} (user_id,enrollment_id,lesson_id) VALUES($1,$2,$3)`,[other,enrollment,lesson]),/row-level security/);
+ await assert.rejects(act(null,read,[],'anon'),/permission denied/);
+ await q("UPDATE public.client_course_enrollments SET status='cancelled' WHERE id=$1",[enrollment]);
+ assert.equal((await act(member,read)).rowCount,0);
+});

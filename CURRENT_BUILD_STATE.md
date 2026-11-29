@@ -1,5 +1,13 @@
 # ReVitalized Academy — current build state
 
+## Member course workspace — migration branch
+
+The authenticated Courses screen opens each enrolled lesson in the member portal. The player keeps the video in view while lesson text, resources, written questions and personal notes scroll in their own pane. Published lessons provide interactive prompts through `learning_lessons.metadata.questions` as objects with a stable string `id` and a `prompt`.
+
+Lesson completion remains in `lesson_progress`. The workspace migration stores playback position, notes and answers by authenticated user, enrollment and lesson. Its row-level policy requires paid access and a lesson visible in the member's enrollment. It grants access to the learner's own work.
+
+Local test coverage uses synthetic lessons and simulated YouTube events. PostgreSQL verifies save/reopen, staff and cross-member isolation, and enrollment cancellation. The new migration is local to the branch. A hosted preview needs the forward migration and published lessons with their media links and authored questions.
+
 ## Branded beta domain deployed — 2026-10-06
 
 `beta.revitalizedacademy.com` is the primary domain for Netlify staging site `071b252e-a922-4846-a784-8dca1edad377`. DNS resolves to the existing `revitalizedacademy-staging.netlify.app` site and Netlify-managed Let's Encrypt HTTPS is active. The original Netlify hostname remains an exact emergency fallback.
