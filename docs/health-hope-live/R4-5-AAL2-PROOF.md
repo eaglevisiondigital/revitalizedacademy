@@ -1,0 +1,11 @@
+# Round 4 Founder Roadmap AAL2 proof routes
+
+## Route availability
+
+Route A portal probes to [deploy 6b0c1db9](https://6b0c1db9d084eddf86eb6790--revitalizedacademy.netlify.app/portal/) and [Deploy Preview 81](https://deploy-preview-81--revitalizedacademy.netlify.app/portal/) and the preview Auth probe to [Auth health](https://ferlxtisjxdvkjkgkqiy.supabase.co/auth/v1/health) returned HTTP 000 with `curl: (56) CONNECT tunnel failed, response 403`. The environment reports an empty restricted-host list. Netlify metadata confirms that deploy 6b0c1db9 is ready at migration commit `5016efd66f064ad8b1610a205ee75e5563233aec`. The checked-in staging config on PR #98 points to the separate staging project `bvooallokgfktssadsrv`. The isolated preview project `ferlxtisjxdvkjkgkqiy` has no Roadmap-named deployed Edge Function, and no hosted preview URL with the authorized synthetic Roadmap opening flow was identified.
+
+Route B requires a **fresh synthetic account on `ferlxtisjxdvkjkgkqiy` whose authenticator can be enrolled inside DT's browser session**. Any pre-enrolled fixture requires its own authenticator. There is currently no verified sample URL, preview sample grant or fresh enrollment flow for this project. Route B cannot be executed as an exact request pack with the verified inputs, so the proof is Route A only once its prerequisites are available. Keep the known portal URLs above as access probes.
+
+## Route A evidence checklist
+
+When the isolated sample entry and fresh fixture are available, open the exact published preview sample link and confirm the app uses `ferlxtisjxdvkjkgkqiy`. Sign in with the synthetic fixture in a fresh browser profile. Before verification, capture the visible authenticator requirement and verify that the sample remains protected. Enroll the fixture in that browser, enter a current authenticator code, and confirm a verified AAL2 session. Reopen the same sample and capture the rendered sample title, the URL, and the successful request's status and request ID when present. Check the authenticator controls at desktop and narrow mobile widths, capturing screenshots that show each action remains fully visible within its container and that verification finishes without an error. Exclude passwords, setup QR codes, one-time codes, headers carrying tokens, and real Roadmap content from the evidence.
