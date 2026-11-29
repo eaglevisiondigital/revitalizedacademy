@@ -1,0 +1,289 @@
+{
+  "id": "6b08f18e7db6bef5873e5d1e",
+  "site_id": "ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06",
+  "context": "production",
+  "state": "ready",
+  "locked": true,
+  "published_at": "2026-11-27T03:02:06.229Z",
+  "available_functions": [
+    {
+      "n": "affiliate-friday-office",
+      "d": "9ac0f1065db277bbb3fa4e64413aac176401cc21c777eae94ed91acd0115f091",
+      "ro": [
+        {
+          "p": "/api/affiliate-office/session",
+          "l": "/api/affiliate-office/session",
+          "e": null,
+          "m": null,
+          "ps": false
+        },
+        {
+          "p": "/api/affiliate-office/contacts",
+          "l": "/api/affiliate-office/contacts",
+          "e": null,
+          "m": null,
+          "ps": false
+        },
+        {
+          "p": "/api/affiliate-office/contacts/:contactId",
+          "l": null,
+          "e": "^\\/api\\/affiliate-office\\/contacts(?:\\/([^\\/]+?))\\/?$",
+          "m": null,
+          "ps": false
+        },
+        {
+          "p": "/api/affiliate-office/contacts/:contactId/notes",
+          "l": null,
+          "e": "^\\/api\\/affiliate-office\\/contacts(?:\\/([^\\/]+?))\\/notes\\/?$",
+          "m": null,
+          "ps": false
+        },
+        {
+          "p": "/api/affiliate-office/tasks",
+          "l": "/api/affiliate-office/tasks",
+          "e": null,
+          "m": null,
+          "ps": false
+        },
+        {
+          "p": "/api/affiliate-office/tasks/:taskId",
+          "l": null,
+          "e": "^\\/api\\/affiliate-office\\/tasks(?:\\/([^\\/]+?))\\/?$",
+          "m": null,
+          "ps": false
+        },
+        {
+          "p": "/api/affiliate-office/referral-profile",
+          "l": "/api/affiliate-office/referral-profile",
+          "e": null,
+          "m": null,
+          "ps": false
+        },
+        {
+          "p": "/api/affiliate-office/links",
+          "l": "/api/affiliate-office/links",
+          "e": null,
+          "m": null,
+          "ps": false
+        }
+      ],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    },
+    {
+      "n": "affiliate-friday-referral",
+      "d": "6ceb229b34f295c279681fd0945ccf443f462d4ddda1fc5c51d8eecc1b94f123",
+      "ro": [
+        {
+          "p": "/r/:code",
+          "l": null,
+          "e": "^\\/r(?:\\/([^\\/]+?))\\/?$",
+          "m": [
+            "GET",
+            "POST"
+          ],
+          "ps": false
+        },
+        {
+          "p": "/api/affiliate-referral/vitality",
+          "l": "/api/affiliate-referral/vitality",
+          "e": null,
+          "m": [
+            "GET",
+            "POST"
+          ],
+          "ps": false
+        }
+      ],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    },
+    {
+      "n": "exercise-library",
+      "d": "294852417ef3f9f78a072da658f00cc832acfb7edec124ad3208adb6feb0c777",
+      "ro": [],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    },
+    {
+      "n": "food-database",
+      "d": "a10b0a859a334f3155fad7f2c075c95c6b491ba6c12dc4929cdb2cb9b290a98c",
+      "ro": [],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    },
+    {
+      "n": "health-hope-live",
+      "d": "42e6f284a938b223fe072888222daba968e6c6d782e010394d49d17d810d0f96",
+      "ro": [
+        {
+          "p": "/api/health-hope-live/:action",
+          "l": null,
+          "e": "^\\/api\\/health-hope-live(?:\\/([^\\/]+?))\\/?$",
+          "m": null,
+          "ps": false
+        }
+      ],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    },
+    {
+      "n": "health-hope-live-retention",
+      "d": "269c79cdd66440f53c5b14ac90b10a6e98a6cf645b096068c0d3c6412d76d65a",
+      "ro": [],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    },
+    {
+      "n": "health-hope-live-worker",
+      "d": "44f7f32f452b1e52634b75f55263bba3dfe3702962f754509a53ae144ced3d85",
+      "ro": [],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    },
+    {
+      "n": "payment-webhook",
+      "d": "183e6d7ec7a1c00c679528d204e2af266ff84232808bc4f8cbb032f9cd44591e",
+      "ro": [
+        {
+          "p": "/api/payments/webhook",
+          "l": "/api/payments/webhook",
+          "e": null,
+          "m": null,
+          "ps": false
+        }
+      ],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    },
+    {
+      "n": "payment-worker",
+      "d": "835173f42e3e1462b34625eb9f55142d6701727e8547eda6d0a08923a2781ace",
+      "ro": [],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    },
+    {
+      "n": "payments",
+      "d": "1e979578c323965ea134fd379aa0e546fc3dcf7223acd69ac012054d19147d3c",
+      "ro": [
+        {
+          "p": "/api/payments/summary",
+          "l": "/api/payments/summary",
+          "e": null,
+          "m": null,
+          "ps": false
+        },
+        {
+          "p": "/api/payments/staff-list",
+          "l": "/api/payments/staff-list",
+          "e": null,
+          "m": null,
+          "ps": false
+        },
+        {
+          "p": "/api/payments/staff-create",
+          "l": "/api/payments/staff-create",
+          "e": null,
+          "m": null,
+          "ps": false
+        },
+        {
+          "p": "/api/payments/webinar-start",
+          "l": "/api/payments/webinar-start",
+          "e": null,
+          "m": null,
+          "ps": false
+        },
+        {
+          "p": "/api/payments/begin",
+          "l": "/api/payments/begin",
+          "e": null,
+          "m": null,
+          "ps": false
+        },
+        {
+          "p": "/api/payments/refresh",
+          "l": "/api/payments/refresh",
+          "e": null,
+          "m": null,
+          "ps": false
+        },
+        {
+          "p": "/api/payments/update-card",
+          "l": "/api/payments/update-card",
+          "e": null,
+          "m": null,
+          "ps": false
+        }
+      ],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    },
+    {
+      "n": "reusable-content-sync",
+      "d": "c132f51bfbbcbc577d329b75025433609df7c70b0ea25c7b1488e11e70585d76",
+      "ro": [],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    },
+    {
+      "n": "roadmap-founder",
+      "d": "ae975136ede534bc66937d9a4acb61ad07a5da4cd521907fbc3bcaa4d307692a",
+      "ro": [],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    },
+    {
+      "n": "roadmap-processing",
+      "d": "ee2ed8b71ba392a6347a6f83ad93f4c896ec47992a34a7184bc302fde27f93c9",
+      "ro": [],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    },
+    {
+      "n": "roadmap-scoring-lab",
+      "d": "465b10d0aa4f1c80330680c8ddbe62affad23b3e6e8106cca04c2b0be0134920",
+      "ro": [],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    },
+    {
+      "n": "roadmap-verification",
+      "d": "1848c212d9965a5832c1084ced399db32a905d7928815c754e5f92cc1804a1ad",
+      "ro": [],
+      "r": "nodejs22.x",
+      "rg": "us-east-2",
+      "mo": 1024
+    }
+  ],
+  "function_schedules": [
+    {
+      "cron": "* * * * *",
+      "name": "payment-worker"
+    },
+    {
+      "cron": "* * * * *",
+      "name": "health-hope-live-worker"
+    },
+    {
+      "cron": "* * * * *",
+      "name": "health-hope-live-retention"
+    }
+  ],
+  "edge_functions_present": null
+}
