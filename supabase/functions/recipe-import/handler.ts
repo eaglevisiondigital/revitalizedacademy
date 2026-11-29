@@ -43,7 +43,13 @@ function safeName(value:string) {
   return value.replace(/[^A-Za-z0-9._-]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"").slice(0,160)||"recipe-source";
 }
 function extOf(name:string) { return (name.split(".").pop()||"").toLowerCase(); }
-function inferredMime(file:File) { return file.type||MIME_BY_EXT[extOf(file.name)]||"application/octet-stream"; }
+function inferredMime(file:File) {
+  const extension=extOf(file.name);
+  if(extension==="csv"&&["","application/octet-stream","application/csv","application/vnd.ms-excel"].includes(file.type)){
+    return "text/csv";
+  }
+  return file.type||MIME_BY_EXT[extension]||"application/octet-stream";
+}
 function sourceKind(mime:string,ext:string):string {
   if(mime==="text/csv"||mime==="application/csv"||ext==="csv")return "cronometer_csv";
   if(mime.startsWith("image/"))return "image";
@@ -432,4 +438,4 @@ async function handleRequest(req:Request) {
   }
   return json(origin,{error:"Unknown recipe import action."},400);
 }
-export { handleRequest };
+export { csvDraft, handleRequest, inferredMime, nutritionObject, signatureMatches };
