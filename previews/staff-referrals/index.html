@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Staff Referrals | ReVitalized Academy Preview</title>
+  <link rel="stylesheet" href="portal-referrals.css">
+  <style>
+    :root{color-scheme:light;background:#f2f5f0;color:#294134;font-family:system-ui,sans-serif}
+    body{margin:0}header{background:#153d2d;color:#fff;padding:18px max(20px,calc((100vw - 950px)/2));display:flex;align-items:center;gap:12px}
+    main{margin:24px auto;max-width:950px;padding:0 16px}
+    section{background:#fff;padding:clamp(16px,4vw,32px);border:1px solid #dfe9e0;border-radius:16px}
+    h1{margin:0;font-family:Georgia,serif;font-size:clamp(26px,5vw,38px);font-weight:500}
+    p{line-height:1.5}header img{height:34px}header strong{font-weight:650}
+    .panel-note{color:#536659;font-size:13px}.empty-state{font-size:14px;color:#536659}
+  </style>
+  <script defer src="portal-referral-report.js"></script>
+  <script defer src="fixture.js"></script>
+</head>
+<body>
+  <header><img src="revitalized-shield.png" alt=""><strong>ReVitalized Academy</strong></header>
+  <main>
+    <section aria-labelledby="title">
+      <h1 id="title">Staff Referrals</h1>
+      <p class="panel-note">Hosted preview with fictional referrals.</p>
+      <div id="referral-report" class="referral-admin-report">
+        <h3>Referral Breakdown</h3>
+        <div class="referral-admin-breakdown">
+          <div class="referral-admin-table" data-referral-sources></div>
+          <div class="referral-admin-table" data-referral-statuses></div>
+        </div>
+        <div class="referral-admin-table" data-referral-leaderboard></div>
+        <p class="panel-note">Ranked by conversions, then total referrals. Rates use the referrals visible to you.</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

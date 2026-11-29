@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="portal-recipe-ingestion.css?v=1">
   <link rel="stylesheet" href="portal-people.css?v=154">
   <link rel="stylesheet" href="portal-staff-access.css?v=154">
-  <link rel="stylesheet" href="portal-referrals.css?v=130">
+  <link rel="stylesheet" href="portal-referrals.css?v=131">
   <link rel="stylesheet" href="portal-family-requests.css?v=159">
   <link rel="stylesheet" href="portal-team-calendar.css?v=135">
   <link rel="stylesheet" href="portal-documents.css?v=136">
@@ -2526,6 +2526,15 @@
             <button id="referral-admin-new-program" class="secondary-button compact" type="button">New Referral Program</button>
           </div>
           <div id="referral-admin-metrics" class="referral-admin-metrics"></div>
+          <div id="referral-admin-report" class="referral-admin-report hidden" aria-live="polite">
+            <h3>Referral Breakdown</h3>
+            <div class="referral-admin-breakdown">
+              <div class="referral-admin-table" data-referral-sources></div>
+              <div class="referral-admin-table" data-referral-statuses></div>
+            </div>
+            <div class="referral-admin-table" data-referral-leaderboard></div>
+            <p class="panel-note">Ranked by conversions, then total referrals. Rates use the referrals visible to you.</p>
+          </div>
           <div id="referral-admin-list" class="referral-admin-list">
             <div class="empty-state">Loading referral pipeline...</div>
           </div>
@@ -3077,7 +3086,8 @@
   <script defer src="portal-people-directory.js?v=144"></script>
   <script defer src="portal-staff-access.js?v=183"></script>
   <script defer src="portal-permissions.js?v=132"></script>
-  <script defer src="portal-referrals.js?v=166"></script>
+  <script defer src="portal-referral-report.js?v=1"></script>
+  <script defer src="portal-referrals.js?v=167"></script>
   <script defer src="portal-family-requests.js?v=166"></script>
   <script defer src="portal-team-calendar.js?v=166"></script>
   <script defer src="portal-documents.js?v=136"></script>

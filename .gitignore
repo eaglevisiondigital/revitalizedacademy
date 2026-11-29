@@ -6,3 +6,5 @@ node_modules/
 
 dist/
 .staging-private/
+
+/referrals-preview-dist/

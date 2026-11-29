@@ -267,6 +267,7 @@
   "portal/portal-programs.css",
   "portal/portal-programs.js",
   "portal/portal-recipe-builder.js",
+  "portal/portal-referral-report.js",
   "portal/portal-referrals.css",
   "portal/portal-referrals.js",
   "portal/portal-refuel.css",

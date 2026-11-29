@@ -1,5 +1,11 @@
 # ReVitalized Academy — current build state
 
+## Staff Referrals breakdown and leaderboard — H10 preview
+
+The staff Referral Growth panel shows referral counts by source and status, conversion rates, and a referrer leaderboard. It ranks by converted referrals and then total referrals, groups by the existing referrer contact ID, and retains unknown attribution in the source breakdown. The report uses the existing permission-scoped pipeline and paginates by referral ID. It reuses recorded conversion status and existing database policies.
+
+The dedicated Netlify Deploy Preview renders the same reporting component against fictional rows. It has no database client, exports, or reward actions. The full staff portal integration is covered by focused DOM tests against a synthetic API and requires authenticated staging acceptance before release.
+
 ## Member course workspace — migration branch
 
 The authenticated Courses screen opens each enrolled lesson in the member portal. The player keeps the video in view while lesson text, resources, written questions and personal notes scroll in their own pane. The course title and completion percentage stay visible above the player and teaching pane. Published lessons provide interactive prompts in the Lesson Q&A section through `learning_lessons.metadata.questions` as objects with a stable string `id` and a `prompt`.

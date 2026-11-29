@@ -72,3 +72,7 @@
   for = "/runtime-config.js"
   [headers.values]
     Cache-Control = "no-store"
+
+[context.deploy-preview]
+  command = "node previews/staff-referrals/build.cjs"
+  publish = "referrals-preview-dist"
