@@ -1,8 +1,8 @@
 # ReVitalized Academy — current build state
 
-## Holistic Clarity source transport — Round 5
+## Holistic Clarity source transport — Round 6
 
-The [intake and population instructions](docs/HOLISTIC_CLARITY_R5_TRANSPORT_AND_POPULATION.md) package local draft generation and a per-record acceptance record. The real ledger still has 44 missing source records. Module 1 requires the original ordered inventory and source files, plus a verified preview course deployment and enrolled synthetic client for rendered acceptance.
+The [transport ledger](docs/holistic-clarity-import-ledger.csv) now identifies all 44 original Basecamp records. Intake verifies their exact IDs, filenames, order and the Welcome source receipt. The course outline mapping and full private transport manifest remain outstanding. There are zero imported drafts. The synthetic local player checks passed, while the historical preview URLs stopped at the network boundary and an exact course deploy and enrolled preview client remain unverified. [Execution evidence](docs/HOLISTIC_CLARITY_R6_EVIDENCE.md)
 
 ## Member course workspace — migration branch
 
