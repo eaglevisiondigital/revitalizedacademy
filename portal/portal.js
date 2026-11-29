@@ -21,6 +21,9 @@
   const el = (id) => document.getElementById(id);
   const authView = el("auth-view");
   const portalView = el("portal-view");
+  const workspaceSwitch = el("workspace-switcher");
+  const affiliateSwitch = el("affiliate-workspace-link");
+  const clientSwitch = el("client-workspace-link");
   const sessionRestoreCard = el("session-restore-card");
   const loginCard = el("login-card");
   const loginForm = el("login-form");
@@ -46,6 +49,7 @@
   let staffSessionLoadKey=null,staffSessionLoadPromise=null;
 
   function resetStaffAccess(){
+    resetWorkspaceSwitch();
     sessionEpoch++;resolvingUser=null;currentUserId=null;staffDirectory=[];activeContactId=null;
     staffSessionLoadKey=null;staffSessionLoadPromise=null;
     document.dispatchEvent(new CustomEvent("ra:staff-access-reset"));
@@ -597,9 +601,57 @@
     el("staff-role").textContent = titleCase(staff.role);
   }
 
+  function resetWorkspaceSwitch() {
+    if (workspaceSwitch) workspaceSwitch.open = false;
+    workspaceSwitch?.classList.add("hidden");
+    affiliateSwitch?.classList.add("hidden");
+    clientSwitch?.classList.add("hidden");
+  }
+
+  async function verifyAffiliateWorkspace(session, current) {
+    if (!affiliateSwitch || window.RVA_PUBLIC_CONFIG?.affiliateOfficeEnabled !== true || !el("affiliate-workspace")) return false;
+    const { createLiveAffiliateOperations } = await import("/portal/affiliate-office/live-operations.mjs");
+    if (!current()) return false;
+    const operations = createLiveAffiliateOperations({
+      getSession: async () => current() ? session : null
+    });
+    try {
+      await operations.verifyAccess();
+      return true;
+    } finally {
+      operations.dispose();
+    }
+  }
+
+  async function verifyClientWorkspace() {
+    if (!clientSwitch) return false;
+    const { data, error } = await authClient.from("my_member_dashboard").select("access_status").maybeSingle();
+    return !error && data?.access_status === "active";
+  }
+
+  function refreshWorkspaceSwitch(session, epoch) {
+    if (!workspaceSwitch) return;
+    const current = () => !terminatingSession && epoch === sessionEpoch &&
+      currentUserId === session.user.id && !portalView.classList.contains("hidden");
+    const entries = [
+      [affiliateSwitch, verifyAffiliateWorkspace(session, current)],
+      [clientSwitch, verifyClientWorkspace()]
+    ];
+    for (const [link, access] of entries) {
+      void access.catch(() => false).then((allowed) => {
+        if (!current() || !link) return;
+        link.classList.toggle("hidden", !allowed);
+        const hasDestination = entries.some(([entry]) => entry && !entry.classList.contains("hidden"));
+        workspaceSwitch.classList.toggle("hidden", !hasDestination);
+        if (!hasDestination) workspaceSwitch.open = false;
+      });
+    }
+  }
+
   async function resolveStaff(session) {
     if(terminatingSession)return;
     if(currentUserId&&currentUserId!==session?.user?.id){endStaffDocument();return;}
+    if (!currentUserId || currentUserId !== session?.user?.id) resetWorkspaceSwitch();
     const epoch=++sessionEpoch;resolvingUser=session?.user?.id||null;
     if (!session?.user) {
       showLogin();
@@ -646,10 +698,13 @@
     await loadStaffDirectory();
     if(epoch!==sessionEpoch||terminatingSession)return;
     showPortal(staff);
+    const ndaRequired = staff.role === "coach" && staff.onboarding_status === "pending";
+    if (ndaRequired) resetWorkspaceSwitch();
+    else refreshWorkspaceSwitch(session, epoch);
     // The required staff agreement must be available before operational data
     // queries succeed: pending coaches are intentionally denied dashboard reads.
     document.dispatchEvent(new CustomEvent("ra:staff-session-ready", {
-      detail: { ndaRequired: staff.role === "coach" && staff.onboarding_status === "pending" }
+      detail: { ndaRequired }
     }));
     await loadDashboard();
   }
@@ -1079,8 +1134,16 @@
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (document.querySelector(".message-modal:not(.hidden)")) return;
+    if (workspaceSwitch?.open) {
+      workspaceSwitch.open = false;
+      workspaceSwitch.querySelector("summary")?.focus();
+      return;
+    }
     if (!contactDrawer.classList.contains("hidden")) closeContact();
 
+  });
+  document.addEventListener("click", (event) => {
+    if (workspaceSwitch?.open && !workspaceSwitch.contains(event.target)) workspaceSwitch.open = false;
   });
   el("pending-password").addEventListener("click", showPasswordSetup);
 

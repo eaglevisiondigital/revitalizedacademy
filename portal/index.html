@@ -49,6 +49,38 @@
   <link rel="stylesheet" href="portal-polish.css?v=171">
 <link rel="stylesheet" href="portal-client-lifecycle.css?v=101">
 <link rel="stylesheet" href="portal-payment-requests.css?v=102">
+  <style>
+    #workspace-switcher { position: relative; }
+    #workspace-switcher summary { cursor: pointer; }
+    #workspace-switcher nav {
+      position: absolute;
+      inset-inline-end: 0;
+      z-index: 5;
+      display: grid;
+      min-width: 12rem;
+      padding: .35rem;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: white;
+      box-shadow: 0 6px 18px rgb(0 0 0 / .12);
+    }
+    #workspace-switcher a { text-decoration: none; }
+    @media (max-width: 430px) {
+      #workspace-switcher nav {
+        position: fixed;
+        inset-inline: 20px;
+        min-width: 0;
+      }
+    }
+    #auth-view button:is(.primary-button, .secondary-button),
+    #account-modal button:is(.primary-button, .secondary-button) {
+      box-sizing: border-box;
+      min-width: 0;
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  </style>
 </head>
 <body>
   <main class="portal-page">
@@ -145,6 +177,14 @@
         <div class="portal-header-actions">
           <span id="staff-name" class="staff-name"></span>
           <span id="staff-role" class="role-chip"></span>
+          <details id="workspace-switcher" class="hidden">
+            <summary class="header-link">Workspaces</summary>
+            <nav aria-label="Workspaces">
+              <a class="header-link" href="/portal/" aria-current="page">Staff Portal</a>
+              <a id="affiliate-workspace-link" class="header-link hidden" href="/portal/?workspace=affiliate">Health Advocate Office</a>
+              <a id="client-workspace-link" class="header-link hidden" href="/member/">Client Portal</a>
+            </nav>
+          </details>
           <button id="account-button" class="header-link" type="button">Account</button>
           <button id="logout-button" class="header-link" type="button">Sign Out</button>
         </div>
@@ -3014,7 +3054,7 @@
   <noscript>This portal requires JavaScript.</noscript>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
-  <script defer src="portal.js?v=nda-onboarding-20261015"></script>
+  <script defer src="portal.js?v=workspace-switch-20261129"></script>
   <script defer src="portal-messaging.js?v=107"></script>
   <script defer src="portal-journey.js?v=118"></script>
   <script defer src="portal-pipeline.js?v=167"></script>

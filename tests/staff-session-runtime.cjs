@@ -55,7 +55,8 @@ function harness(t,hub,options={}){
     admin_dashboard_metrics:{},
     admin_followup_queue:[],
     admin_due_tasks:[],
-    admin_contact_overview:options.contacts||[]
+    admin_contact_overview:options.contacts||[],
+    my_member_dashboard:options.memberAccess
   };
   const query=table=>{
     const chain={};
@@ -111,6 +112,53 @@ test('staff auth client keeps persistent storage and automatic token refresh ena
   assert.equal(h.clientOptions().auth.persistSession,true);
   assert.equal(h.clientOptions().auth.autoRefreshToken,true);
   assert.equal(h.clientOptions().auth.detectSessionInUrl,true);
+});
+
+test('workspace switch shows active client access and clears it on account change',async t=>{
+  const h=harness(t,authHub(),{memberAccess:{access_status:'active'}});
+  await wait();
+  const {document}=h.w;
+  const switcher=document.getElementById('workspace-switcher');
+  const client=document.getElementById('client-workspace-link');
+  const office=document.getElementById('affiliate-workspace-link');
+  assert.equal(switcher.classList.contains('hidden'),false);
+  assert.equal(client.getAttribute('href'),'/member/');
+  assert.equal(client.classList.contains('hidden'),false);
+  assert.equal(office.classList.contains('hidden'),true);
+  switcher.open=true;
+  h.emit('SIGNED_IN','another-user');
+  assert.equal(switcher.open,false);
+  assert.equal(switcher.classList.contains('hidden'),true);
+  assert.equal(client.classList.contains('hidden'),true);
+});
+
+test('staff with inactive client access sees no additional workspace links',async t=>{
+  const h=harness(t,authHub(),{memberAccess:{access_status:'inactive'}});
+  await wait();
+  const {document}=h.w;
+  assert.equal(document.getElementById('workspace-switcher').classList.contains('hidden'),true);
+  assert.equal(document.getElementById('affiliate-workspace-link').classList.contains('hidden'),true);
+});
+
+test('same-user token renewal rechecks workspace grants',async t=>{
+  const memberAccess={access_status:'active'};
+  const h=harness(t,authHub(),{memberAccess});
+  await wait();
+  const switcher=h.w.document.getElementById('workspace-switcher');
+  assert.equal(switcher.classList.contains('hidden'),false);
+  memberAccess.access_status='inactive';
+  h.emit('TOKEN_REFRESHED','owner-a','renewed-fixture-token');
+  await wait();
+  assert.equal(switcher.classList.contains('hidden'),true);
+});
+
+test('coach waiting to sign the staff NDA sees no additional workspace links',async t=>{
+  const staff={status:'active',display_name:'Synthetic Coach',role:'coach',onboarding_status:'pending'};
+  const h=harness(t,authHub(),{staff,memberAccess:{access_status:'active'}});
+  await wait();
+  const {document}=h.w;
+  assert.equal(document.getElementById('portal-view').classList.contains('hidden'),false);
+  assert.equal(document.getElementById('workspace-switcher').classList.contains('hidden'),true);
 });
 
 test('temporary empty startup session remains neutral until INITIAL_SESSION restores staff',async t=>{
