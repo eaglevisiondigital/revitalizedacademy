@@ -22,7 +22,7 @@
       reports:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
       settings:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 13.5V10.5l2-1-2-3.4-2.2.6-2.6-1.5L13.5 3h-3l-.7 2.2-2.6 1.5L5 6.1 3 9.5l2 1v3l-2 1 2 3.4 2.2-.6 2.6 1.5.7 2.2h3l.7-2.2 2.6-1.5 2.2.6 2-3.4-2-1Z"/></svg>'
     };
-    return icons[name] || icons.dashboard;
+    return icons[name === "content-library" ? "programs" : name] || icons.dashboard;
   };
 
   const nav = [
@@ -33,6 +33,7 @@
     {key:"calendar",label:"Calendar",subs:[["Team Calendar","#team-calendar-panel"]]},
     {key:"messages",label:"Messages",subs:[["Coach Inbox",".staff-inbox-panel"]]},
     {key:"programs",label:"Programs",subs:[["Program Catalog","#program-catalog-panel"],["Access Rules","#program-access-panel"],["Content Library","#program-content-panel"],["ReFuel",".refuel-admin-panel"]]},
+    {key:"content-library",label:"Content Library",subs:[]},
     {key:"community",label:"Community",subs:[["Announcements",".community-admin-panel"]]},
     {key:"billing",label:"Billing & Agreements",subs:[["Billing","#billing-operations-panel"],["Agreements","#agreement-library-panel"]]},
     {key:"team",label:"Team",subs:[["Permissions","#staff-access-panel"],["Workload","#team-workload-panel"]]},
@@ -116,6 +117,7 @@
     calendar:["SCHEDULE","Calendar","Consultations, coaching sessions, interviews and team availability."],
     messages:["COMMUNICATIONS","Messages","Private member conversations, follow-up and team communication."],
     programs:["PROGRAMS & LEARNING","Programs","ReFuel, learning, challenges and the programs that support the client journey."],
+    "content-library":["LEARNING & RESOURCES","Content Library","Manage courses, resources and approved Coach Companion knowledge."],
     community:["COMMUNITY","Community","Announcements, spaces and member engagement across ReVitalized."],
     billing:["FINANCE & AGREEMENTS","Billing & Agreements","Membership billing, payments, agreements and signature workflows."],
     team:["TEAM OPERATIONS","Team","Staff access, permissions, workload, onboarding and coach operations."],
@@ -131,7 +133,8 @@
     coaching:[content.querySelector(".work-desk-panel"),content.querySelector(".companion-panel")],
     calendar:[document.getElementById("team-calendar-panel")],
     messages:[content.querySelector(".staff-inbox-panel")],
-    programs:[document.getElementById("program-catalog-panel"),document.getElementById("program-access-panel"),document.getElementById("program-content-panel"),content.querySelector(".refuel-admin-panel")],
+    programs:[document.getElementById("program-catalog-panel"),document.getElementById("program-access-panel"),content.querySelector(".refuel-admin-panel")],
+    "content-library":[document.getElementById("program-content-panel")],
     community:[content.querySelector(".community-admin-panel")],
     billing:[document.getElementById("billing-operations-panel"),document.getElementById("agreement-library-panel")],
     team:[document.getElementById("staff-access-panel"),document.getElementById("team-workload-panel")],
@@ -211,7 +214,9 @@
   navEl.addEventListener("click",(event)=>{
     const btn=event.target.closest("button[data-workspace]");
     if(!btn)return;
-    setWorkspace(btn.dataset.workspace,btn.dataset.target||null);
+    const target=btn.dataset.target||null;
+    const workspace=target==="#program-content-panel" ? "content-library" : btn.dataset.workspace;
+    setWorkspace(workspace,target);
   });
 
   portalView.classList.add("ra-shell-ready");
