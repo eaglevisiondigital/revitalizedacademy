@@ -47,6 +47,7 @@
   let initialSessionSettled=false,settleInitialSession;
   const initialSessionReady=new Promise((resolve)=>{settleInitialSession=(session)=>{if(initialSessionSettled)return;initialSessionSettled=true;resolve(session||null);};});
   let staffSessionLoadKey=null,staffSessionLoadPromise=null;
+  let officeVerification = 0;
 
   function resetStaffAccess(){
     resetWorkspaceSwitch();
@@ -602,10 +603,18 @@
   }
 
   function resetWorkspaceSwitch() {
+    officeVerification++;
     if (workspaceSwitch) workspaceSwitch.open = false;
     workspaceSwitch?.classList.add("hidden");
     affiliateSwitch?.classList.add("hidden");
     clientSwitch?.classList.add("hidden");
+  }
+
+  function updateWorkspaceSwitchVisibility() {
+    if (!workspaceSwitch) return;
+    const hasDestination = [affiliateSwitch, clientSwitch].some((link) => link && !link.classList.contains("hidden"));
+    workspaceSwitch.classList.toggle("hidden", !hasDestination);
+    if (!hasDestination) workspaceSwitch.open = false;
   }
 
   async function verifyAffiliateWorkspace(session, current) {
@@ -633,17 +642,16 @@
     if (!workspaceSwitch) return;
     const current = () => !terminatingSession && epoch === sessionEpoch &&
       currentUserId === session.user.id && !portalView.classList.contains("hidden");
+    const verification = ++officeVerification;
     const entries = [
       [affiliateSwitch, verifyAffiliateWorkspace(session, current)],
       [clientSwitch, verifyClientWorkspace()]
     ];
     for (const [link, access] of entries) {
       void access.catch(() => false).then((allowed) => {
-        if (!current() || !link) return;
+        if (!current() || !link || (link === affiliateSwitch && verification !== officeVerification)) return;
         link.classList.toggle("hidden", !allowed);
-        const hasDestination = entries.some(([entry]) => entry && !entry.classList.contains("hidden"));
-        workspaceSwitch.classList.toggle("hidden", !hasDestination);
-        if (!hasDestination) workspaceSwitch.open = false;
+        updateWorkspaceSwitchVisibility();
       });
     }
   }
@@ -1150,6 +1158,13 @@
   const authStateResult=authClient.auth.onAuthStateChange((event, session) => {
     if(terminatingSession)return;
     if(event==="INITIAL_SESSION")settleInitialSession(session);
+    const replacedSession = event === "SIGNED_IN" && staffSessionKey(session) !== staffSessionLoadKey;
+    if (currentUserId && session?.user?.id === currentUserId &&
+      (replacedSession || event === "USER_UPDATED" || event === "MFA_CHALLENGE_VERIFIED")) {
+      officeVerification++;
+      affiliateSwitch?.classList.add("hidden");
+      updateWorkspaceSwitchVisibility();
+    }
     if (event === "SIGNED_OUT") {
       settleInitialSession(null);
       if(currentUserId||resolvingUser){endStaffDocument();return;}
