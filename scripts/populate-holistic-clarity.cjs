@@ -69,7 +69,9 @@ function populate(directory, output, inventory) {
     const kind = record.kind ?? 'lesson';
     assert(kind === 'lesson' || kind === 'resource', 'Unknown source kind: ' + kind);
     const item = {
-      sourceOrder, sourceId, filename, sha256: hash, state: 'structured draft',
+      sourceOrder, sourceId, filename, sha256: hash, populated: true,
+      state: moduleOrder === 1 ? 'complete draft' : 'structured draft',
+      sourceUrl: sourcesByOrder.get(sourceOrder).sourceUrl,
       draftLocation: `course-draft.json#module-${moduleOrder}/lesson-${lessonOrder}`,
       lessonTitle, moduleTitle,
     };
@@ -129,6 +131,7 @@ function populate(directory, output, inventory) {
     }
     item.draftLocation += `/resources/${index}`;
   }
+  assert(modules.has(1), 'Module 1 must contain an original lesson');
   const orderedModules = [...modules.values()].sort((left, right) => left.module_order - right.module_order);
   for (const module of orderedModules) module.lessons.sort((left, right) => left.lesson_order - right.lesson_order);
   function writeJson(name, value) {
@@ -136,59 +139,114 @@ function populate(directory, output, inventory) {
   }
   writeJson('course-draft.json', { course_key: 'holistic-clarity', title: 'Holistic Clarity', status: 'draft', modules: orderedModules });
   writeJson('population-record.json', acceptance);
-  const header = 'Transport slot,Source record ID or filename,Source order,Destination lesson,State,Retrieval';
+  const header = 'Transport slot,Source record ID or filename,Source order,Destination lesson,State,Retrieval,Draft location';
   const rows = acceptance.map(item => [
-    item.sourceOrder, item.sourceId, item.sourceOrder, item.moduleTitle + ' / ' + item.lessonTitle,
-    item.state, item.draftLocation,
+    item.sourceOrder, item.sourceId + ' / ' + item.filename, item.sourceOrder,
+    item.moduleTitle + ' / ' + item.lessonTitle, item.state, item.sourceUrl, item.draftLocation,
   ].map(csv).join(','));
   fs.writeFileSync(path.join(output, 'holistic-clarity-import-ledger.csv'), [header, ...rows].join('\n') + '\n', { mode: 0o600 });
   return acceptance;
+}
+
+function publishDrafts(directory, inventory) {
+  const output = path.join(directory, 'drafts');
+  assert(!fs.existsSync(output), 'Drafts already exist; retain that acceptance record before another import');
+  const staging = fs.mkdtempSync(path.join(directory, 'population-'));
+  try {
+    const pending = path.join(staging, 'drafts');
+    const records = populate(directory, pending, inventory);
+    fs.renameSync(pending, output);
+    return records;
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
+  }
 }
 
 function verifySynthetic(directory) {
   const archive = path.join(directory, 'archive');
   fs.mkdirSync(archive);
   const source = Buffer.from('Synthetic intake mechanics verification only.');
-  fs.writeFileSync(path.join(archive, 'test-record.txt'), source);
   const record = {
-    sourceId: 'synthetic-r5-3', filename: 'test-record.txt', sourceOrder: 1,
+    sourceId: 'synthetic-video', filename: 'video.txt', sourceOrder: 1,
     sha256: createHash('sha256').update(source).digest('hex'),
-    moduleOrder: 1, moduleTitle: 'Synthetic module', lessonOrder: 1, lessonTitle: 'Synthetic lesson',
-    contentHtml: '<p>' + source.toString() + '</p>', mediaUrl: null,
+    moduleOrder: 1, moduleTitle: 'Synthetic Module 1', lessonOrder: 2, lessonTitle: 'Synthetic video lesson',
+    contentHtml: '<p>' + source.toString() + '</p>',
+    mediaUrl: 'https://youtu.be/G2g3MhR7z2w',
     questions: [{ id: 'sample-question', prompt: 'Synthetic question?' }], resources: [],
+  };
+  const written = {
+    ...record, sourceId: 'synthetic-written', filename: 'written.txt', sourceOrder: 3,
+    lessonOrder: 1, lessonTitle: 'Synthetic written lesson', mediaUrl: null,
   };
   const manifest = path.join(directory, 'manifest.json');
   const attachment = {
-    sourceId: 'synthetic-r7-3-resource', filename: 'worksheet.txt', sourceOrder: 2,
+    sourceId: 'synthetic-resource', filename: 'worksheet.txt', sourceOrder: 2,
     sha256: createHash('sha256').update(source).digest('hex'), kind: 'resource',
-    moduleOrder: 1, moduleTitle: record.moduleTitle, lessonOrder: 1, lessonTitle: record.lessonTitle,
+    moduleOrder: 1, moduleTitle: record.moduleTitle, lessonOrder: record.lessonOrder, lessonTitle: record.lessonTitle,
     resourceTitle: 'Synthetic worksheet', resourceUrl: 'https://example.invalid/worksheet.txt',
   };
-  fs.writeFileSync(path.join(archive, attachment.filename), source);
-  fs.writeFileSync(manifest, JSON.stringify({ records: [record, attachment] }));
+  const later = Array.from({ length: 41 }, (_, index) => ({
+    ...record, sourceId: 'synthetic-later-' + (index + 1), filename: `later-${index + 1}.txt`,
+    sourceOrder: index + 4, moduleOrder: 2, moduleTitle: 'Synthetic Module 2', lessonOrder: index + 1,
+    lessonTitle: 'Synthetic later lesson ' + (index + 1), mediaUrl: 'https://example.mightynetworks.com/posts/synthetic',
+  }));
+  const records = [...later.toReversed(), written, attachment, record];
+  for (const item of records) fs.writeFileSync(path.join(archive, item.filename), source);
+  const inventory = records.map(({ sourceId, filename, sourceOrder, sha256 }) => ({
+    sourceId, filename, sourceOrder, sha256, sourceUrl: `https://example.invalid/records/${sourceOrder}`,
+  }));
   const output = path.join(directory, 'drafts');
-  const inventory = [{ sourceId: record.sourceId, filename: record.filename, sourceOrder: record.sourceOrder }];
-  const [accepted, attached] = populate(directory, output, [...inventory, attachment]);
+  fs.writeFileSync(manifest, JSON.stringify({
+    records: records.map(item => item === attachment ? { ...item, lessonOrder: 3 } : item),
+  }));
+  assert.throws(() => publishDrafts(directory, inventory), /Resource destination lesson is missing/);
+  assert(!fs.existsSync(output), 'Rejected intake must leave the final output absent');
+  console.log('PASS rejects missing resource destination without leaving partial drafts');
+
+  fs.writeFileSync(manifest, JSON.stringify({
+    records: records.map(item => item === record ? { ...item, sourceId: 'wrong-record' } : item),
+  }));
+  assert.throws(() => publishDrafts(directory, inventory), /Source ID does not match Basecamp/);
+  console.log('PASS rejects incorrect source ID for a pinned inventory position');
+
+  fs.writeFileSync(manifest, JSON.stringify({ records }));
+  const videoArchive = path.join(archive, record.filename);
+  fs.writeFileSync(videoArchive, 'mismatched original bytes');
+  assert.throws(() => publishDrafts(directory, inventory), /Source checksum mismatch/);
+  fs.writeFileSync(videoArchive, source);
+  console.log('PASS rejects mismatched original file checksum');
+
+  const acceptance = publishDrafts(directory, inventory);
   const draft = JSON.parse(fs.readFileSync(path.join(output, 'course-draft.json'), 'utf8'));
-  assert.equal(draft.modules[0].lessons[0].content_html, record.contentHtml);
-  assert.equal(draft.modules[0].lessons[0].status, 'draft');
-  assert.equal(draft.modules[0].lessons[0].metadata.questions[0].id, record.questions[0].id);
-  assert.equal(draft.modules[0].lessons.length, 1);
-  assert.deepEqual(draft.modules[0].lessons[0].resources, [{
+  const [writtenLesson, videoLesson] = draft.modules[0].lessons;
+  assert.equal(writtenLesson.title, written.lessonTitle);
+  assert.equal(writtenLesson.content_html, written.contentHtml);
+  assert.equal(writtenLesson.media_url, null);
+  assert.equal(videoLesson.title, record.lessonTitle);
+  assert.equal(videoLesson.media_url, record.mediaUrl);
+  assert.equal(videoLesson.status, 'draft');
+  assert.deepEqual(videoLesson.metadata.questions, record.questions);
+  assert.deepEqual(videoLesson.resources, [{
     title: attachment.resourceTitle, url: attachment.resourceUrl,
   }]);
-  assert.match(fs.readFileSync(path.join(output, 'holistic-clarity-import-ledger.csv'), 'utf8'), /structured draft/);
-  console.log('PASS synthetic population', JSON.stringify(accepted));
-  console.log('PASS attaches separate source to the same lesson', JSON.stringify(attached));
-  fs.writeFileSync(manifest, JSON.stringify({ records: [record, { ...attachment, lessonOrder: 2 }] }));
-  assert.throws(() => populate(directory, path.join(directory, 'wrong-destination'), [...inventory, attachment]), /Resource destination lesson is missing/);
-  console.log('PASS rejects missing resource destination lesson');
-  fs.writeFileSync(manifest, JSON.stringify({ records: [{ ...record, sha256: 'invalid' }] }));
-  assert.throws(() => populate(directory, path.join(directory, 'rejected'), inventory), /Source checksum mismatch/);
-  console.log('PASS rejects mismatched original file checksum');
-  fs.writeFileSync(manifest, JSON.stringify({ records: [{ ...record, sourceId: 'wrong-record' }] }));
-  assert.throws(() => populate(directory, path.join(directory, 'wrong-source'), inventory), /Source ID does not match Basecamp/);
-  console.log('PASS rejects incorrect source ID for a pinned inventory position');
+  assert.equal(draft.modules[1].lessons.length, later.length);
+  assert.equal(draft.modules[1].lessons[0].media_url, later[0].mediaUrl);
+  console.log('PASS preserves lesson order, authored questions, written content, recording URLs and resource placement');
+
+  const saved = JSON.parse(fs.readFileSync(path.join(output, 'population-record.json'), 'utf8'));
+  assert.deepEqual(saved, acceptance);
+  assert(acceptance.every(item => item.populated));
+  assert.equal(acceptance.length, 44);
+  assert.equal(acceptance[1].draftLocation, 'course-draft.json#module-1/lesson-2/resources/0');
+  assert.equal(acceptance.filter(item => item.state === 'complete draft').length, 3);
+  assert.equal(acceptance.filter(item => item.state === 'structured draft').length, 41);
+  const ledger = fs.readFileSync(path.join(output, 'holistic-clarity-import-ledger.csv'), 'utf8');
+  assert.equal(ledger.trimEnd().split('\n').length, 45);
+  assert.match(ledger, /"synthetic-video \/ video.txt".*"complete draft".*"https:\/\/example.invalid\/records\/1"/);
+  assert.match(ledger, /"synthetic-later-1 \/ later-1.txt".*"structured draft"/);
+  console.log('PASS 44/44 synthetic records populated: 3 complete-draft rows, 41 structured-draft rows, 44 ledger and evidence rows');
+  assert.throws(() => publishDrafts(directory, inventory), /Drafts already exist/);
+  console.log('PASS retry protects the existing draft and acceptance record');
 }
 
 try {
@@ -203,18 +261,10 @@ try {
     assert.equal(process.argv.length, 2, 'Usage: node scripts/populate-holistic-clarity.cjs [--dry-run]');
     const manifest = path.join(intake, 'manifest.json');
     assert(fs.existsSync(manifest), 'Missing 44-record source manifest: ' + manifest);
-    const output = path.join(intake, 'drafts');
-    assert(!fs.existsSync(output), 'Drafts already exist; retain that acceptance record before another import');
-    const staging = fs.mkdtempSync(path.join(intake, 'population-'));
-    try {
-      const pending = path.join(staging, 'drafts');
-      const { records: inventory } = require('../docs/holistic-clarity-source-inventory.json');
-      const records = populate(intake, pending, inventory);
-      fs.renameSync(pending, output);
-      console.log(`Populated ${records.length} structured drafts; see ${path.join(output, 'population-record.json')}`);
-    } finally {
-      fs.rmSync(staging, { recursive: true, force: true });
-    }
+    const { records: inventory } = require('../docs/holistic-clarity-source-inventory.json');
+    const records = publishDrafts(intake, inventory);
+    const complete = records.filter(record => record.state === 'complete draft').length;
+    console.log(`Populated ${records.length} source records: ${complete} complete-draft rows and ${records.length - complete} structured-draft rows; see ${path.join(intake, 'drafts', 'population-record.json')}`);
   }
 } catch (error) {
   console.error(error.message);

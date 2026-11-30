@@ -1,8 +1,8 @@
 # ReVitalized Academy — current build state
 
-## Holistic Clarity source transport — Round 8
+## Holistic Clarity source transport and proof — Round 9
 
-The [44-record ledger](docs/holistic-clarity-import-ledger.csv) matches the pinned original source identities, filenames, positions and URLs. The original archive, outline and placements are still required. The synthetic private population and course-player checks passed. Netlify identified the immutable player preview at migration SHA `5016efd66f064ad8b1610a205ee75e5563233aec`, and both historical preview URLs returned CONNECT 403. Preview database readback found zero Holistic Clarity course records and zero historical synthetic client Auth rows. [Round 8 execution evidence](docs/HOLISTIC_CLARITY_R8_EVIDENCE.md)
+The 44 source identities and retrieval URLs are verified against the pinned inventory. The original archive, outline and resource placements remain outstanding, and the ledger shows 0 complete drafts, 0 structured drafts and 44 `content-not-in-repo` rows. The private population script passed a 44-record synthetic dry run, including the separate Module 1 and later draft states. Both hosted routes still require the matching preview binding, original content and synthetic enrollment. All three preview connectivity probes reached CONNECT 403. [Round 9 execution evidence](docs/HOLISTIC_CLARITY_R9_EVIDENCE.md)
 
 ## Member course workspace — migration branch
 
