@@ -1,0 +1,48 @@
+diff --git a/portal/index.html b/portal/index.html
+index efaaeecdebc324f7c19fd2c25c283b182abc5ee4..ad4726d74bfe166375bc46585a7c7b6eb1d875a3 100644
+--- a/portal/index.html
++++ b/portal/index.html
+@@ -132,7 +132,7 @@
+           <p>Your login is working, but this account has not yet been assigned an approved ReVitalized staff role.</p>
+         </div>
+         <div id="affiliate-unavailable" class="auth-copy hidden">
+-          <h2>Affiliate Office access is unavailable.</h2>
++          <h2>Health Advocate Office access is unavailable.</h2>
+           <p>Contact a ReVitalized Academy administrator if you expected access.</p>
+           <p><a href="/portal/">Return to Portal</a></p>
+         </div>
+@@ -2981,10 +2981,10 @@
+           <p id="portal-status" class="form-status" aria-live="polite"></p>
+         </section>
+       </div>
+-      <footer id="affiliate-workspace-link" class="hidden" aria-label="Workspaces"><a class="header-link" href="/portal/?workspace=affiliate">Affiliate Office</a></footer>
++      <footer id="affiliate-workspace-link" class="hidden" aria-label="Workspaces"><a class="header-link" href="/portal/?workspace=affiliate">Health Advocate Office</a></footer>
+     </section>
+   </main>
+-  <section id="affiliate-workspace" class="hidden" aria-label="Affiliate Office"></section>
++  <section id="affiliate-workspace" class="hidden" aria-label="Health Advocate Office"></section>
+
+
+       <div id="program-content-modal" class="program-content-modal hidden" aria-hidden="true">
+@@ -3029,7 +3029,7 @@
+   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+   <script defer src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
+   <script defer src="portal-mfa.js?v=d2b9e29ac19ecc82"></script>
+-  <script defer src="portal.js?v=account-mfa-affiliate-c404e21ae08af8a2"></script>
++  <script defer src="portal.js?v=account-mfa-affiliate-c404e21ae08af8a2-r17-copy"></script>
+   <script defer src="owner-auth-diagnostic.js?v=temporary-owner-check-20261106"></script>
+   <script defer src="portal-messaging.js?v=107"></script>
+   <script defer src="portal-journey.js?v=118"></script>
+diff --git a/portal/portal.js b/portal/portal.js
+index 69bbcdf42cdf09401fc626da5346de73d2c0a3a5..b48ee43f03f62d52c94e6c21f975318e881fefc9 100644
+--- a/portal/portal.js
++++ b/portal/portal.js
+@@ -120,7 +120,7 @@
+     notice.className="auth-card secure-session-restart";
+     const heading=document.createElement("h1");heading.textContent="Securing your account change";
+     const copy=document.createElement("p");copy.textContent=wasAffiliate
+-      ? "Your previous Affiliate Office has been cleared. Continue to refresh access for the account that is now signed in."
++      ? "Your previous Health Advocate Office has been cleared. Continue to refresh access for the account that is now signed in."
+       : "Your previous staff workspace has been cleared. Continue to refresh access for the account that is now signed in.";
+     const link=document.createElement("a");link.className="primary-button";link.href=restartUrl.href;link.textContent="Continue securely";
+     notice.append(heading,copy,link);
