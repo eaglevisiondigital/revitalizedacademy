@@ -27,7 +27,7 @@ const cases = [
   ["empty-code", "/r/?to=health-hope-live", "/health-hope-live"],
   ["multi-segment", "/r/RVA-0000000000/extra?to=health-hope-live", "/health-hope-live"],
   ["malformed-encoding", "/r/%C0?to=health-hope-live", "/health-hope-live"],
-  ["head-crawler", casePath(0, "to=vitality-roadmap"), "/consult.html", "HEAD"],
+  ["head-navigation", casePath(0, "to=vitality-roadmap"), "/consult.html", "HEAD"],
   ["revoked-fixture", casePath(1, "to=vitality-roadmap"), "/consult.html"],
   ["suspended-fixture", casePath(2, "to=health-hope-live"), "/health-hope-live"],
   ["pending-fixture", casePath(3, "to=website"), "/"],
@@ -40,6 +40,8 @@ const cases = [
   ["issued-service", casePath(7, "to=vitality-roadmap"), "/consult.html"],
   ["issued-facebook-decoration", casePath(7, "to=vitality-roadmap&fbclid=synthetic"), "/consult.html"],
   ["issued-facebook-and-utm-decoration", casePath(7, "to=vitality-roadmap&fbclid=synthetic&utm_source=facebook&utm_medium=social&utm_campaign=synthetic"), "/consult.html"],
+  ["issued-recovered-tracking-keys", casePath(7, "to=health-hope-live&dclid=synthetic&gbraid=synthetic&wbraid=synthetic&twclid=synthetic&li_fat_id=synthetic&igshid=synthetic"), "/health-hope-live"],
+  ["rejected-tracking-plus-unknown-key", casePath(7, "to=health-hope-live&dclid=synthetic&extra=ignored"), "/health-hope-live"],
 ];
 const logs = new Map();
 console.warn = (_, { requestId, reason }) => logs.set(requestId, reason);

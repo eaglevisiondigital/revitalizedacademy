@@ -97,6 +97,7 @@ test("preserves attribution for both social query patterns observed in the refer
   for (const decoration of [
     "&fbclid=synthetic",
     "&fbclid=synthetic&utm_source=facebook&utm_medium=social&utm_campaign=synthetic",
+    ...["dclid", "gbraid", "wbraid", "twclid", "li_fat_id", "igshid"].map(key => `&${key}=synthetic`),
   ]) {
     const response = await referral(new Request(click + decoration), context);
     assert.equal(response.status, 303);
@@ -108,7 +109,7 @@ test("preserves attribution for both social query patterns observed in the refer
     assert.equal(p_data.destination_key, "vitality-roadmap");
     assert.match(p_data.next_hash, /^[a-f0-9]{64}$/);
   }
-  assert.equal(fetch.mock.callCount(), 2);
+  assert.equal(fetch.mock.callCount(), 8);
 });
 
 test("authenticates the Vitality start proxy using the deployed Edge signature format", async (t) => {
@@ -273,6 +274,28 @@ test("serves item-specific previews to social crawlers and submits browser visit
   assert.equal(fetch.mock.callCount(), 1);
   const [, options] = fetch.mock.calls[0].arguments;
   assert.equal(JSON.parse(options.body).p_data.destination_key, "website");
+});
+
+test("serves destination cards without touches for legacy referral crawler requests", async (t) => {
+  configure(t);
+  const fetch = t.mock.method(globalThis, "fetch", async () => { throw new Error("unexpected RPC"); });
+  const paths = [
+    ["", "website"],
+    ["?to=website", "website"],
+    ["?to=health-hope-live", "health-hope-live"],
+    ["?to=vitality-roadmap", "vitality-roadmap"],
+  ];
+  for (const userAgent of ["facebookexternalhit/1.1", "Twitterbot/1.0"]) {
+    for (const method of ["GET", "HEAD"]) {
+      for (const [query, item] of paths) {
+        const request = new Request(`${origin}/r/${context.params.code}${query}`, {
+          method, headers: { "User-Agent": userAgent },
+        });
+        await assertUnattributedRedirect(await referral(request, context), `/share/${item}?ref=${context.params.code}`);
+      }
+    }
+  }
+  assert.equal(fetch.mock.callCount(), 0);
 });
 
 test("keeps the intended page and emits scrubbed reasons across RPC rejection and response failures", async (t) => {
