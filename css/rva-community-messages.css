@@ -1,0 +1,206 @@
+.rva-messages-page {
+  background: #f4efe1;
+  color: #18372c;
+  font-family: system-ui, sans-serif;
+  margin: 0;
+}
+
+.rva-messages-page main {
+  margin: 0 auto;
+  max-width: 76rem;
+  padding: clamp(1rem, 3vw, 2.5rem);
+}
+
+.rva-messages-page main > header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.rva-messages-page main > header img {
+  height: auto;
+  max-width: min(55vw, 12rem);
+}
+
+.rva-messages-page footer {
+  margin-top: 2rem;
+}
+
+.rva-messages {
+  color: #18372c;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr);
+  margin-block: 1rem;
+}
+
+.rva-messages-menu,
+.rva-messages-thread,
+.rva-messages-sign-in {
+  background: #fffdf5;
+  border: 1px solid #ad9b71;
+  border-radius: 0.8rem;
+  min-width: 0;
+  padding: 1rem;
+}
+
+.rva-messages-sign-in {
+  max-width: 28rem;
+}
+
+.rva-messages h2 {
+  font-size: 1.2rem;
+  margin: 0 0 0.75rem;
+}
+
+.rva-messages button,
+.rva-messages-page button {
+  background: #214a37;
+  border: 1px solid #214a37;
+  border-radius: 0.45rem;
+  color: #fffdf5;
+  cursor: pointer;
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+}
+
+.rva-messages button[disabled],
+.rva-messages-page button[disabled] {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.rva-messages :focus-visible,
+.rva-messages-page :focus-visible {
+  outline: 3px solid #9b6815;
+  outline-offset: 2px;
+}
+
+.rva-messages-page a {
+  color: #214a37;
+}
+
+.rva-messages-open,
+.rva-messages-send,
+.rva-messages-sign-in form {
+  align-items: start;
+  display: grid;
+  gap: 0.65rem;
+  justify-items: start;
+  margin-block: 1rem;
+}
+
+.rva-messages label,
+.rva-messages-sign-in label {
+  display: block;
+  width: 100%;
+}
+
+.rva-messages textarea,
+.rva-messages select,
+.rva-messages-sign-in input {
+  background: #fff;
+  border: 1px solid #81765e;
+  border-radius: 0.35rem;
+  box-sizing: border-box;
+  color: #18372c;
+  display: block;
+  font: inherit;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  width: 100%;
+}
+
+.rva-messages textarea {
+  resize: vertical;
+}
+
+.rva-messages-list,
+.rva-messages-history {
+  display: grid;
+  gap: 0.65rem;
+  list-style: none;
+  margin: 0.75rem 0;
+  padding: 0;
+}
+
+.rva-messages-list button {
+  background: #f4efe1;
+  border-color: #ad9b71;
+  color: #18372c;
+  display: block;
+  overflow-wrap: anywhere;
+  text-align: left;
+  width: 100%;
+}
+
+.rva-messages-list button[aria-current='true'] {
+  background: #e4ede0;
+  border-color: #214a37;
+}
+
+.rva-messages-list span {
+  display: block;
+  font-size: 0.85em;
+}
+
+.rva-messages-unread {
+  font-weight: 700;
+}
+
+.rva-messages-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rva-message {
+  background: #f4efe1;
+  border-radius: 0.65rem;
+  min-width: 0;
+  padding: 0.75rem;
+}
+
+.rva-message-own {
+  background: #e4ede0;
+}
+
+.rva-message-meta {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rva-message-meta time {
+  font-size: 0.8em;
+}
+
+.rva-message-body {
+  margin: 0.35rem 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.rva-messages-status {
+  margin: 0.5rem 0;
+}
+
+.rva-messages-status:empty {
+  margin: 0;
+}
+
+.rva-messages [hidden],
+.rva-messages-page [hidden] {
+  display: none;
+}
+
+@media (max-width: 44rem) {
+  .rva-messages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
