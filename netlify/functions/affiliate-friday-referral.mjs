@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from "node:crypto";
 import production from "../../config/production.json" with { type: "json" };
-import { referralPaths, shareItem, shareReferralCode } from "../../lib/social-share.mjs";
+import { isSocialTrackingParameter, referralPaths, shareItem, shareReferralCode } from "../../lib/social-share.mjs";
 import { sha256, touchCookie, touchHash } from "./_shared/affiliate-referral-cookie.mjs";
 
 export const config = {
@@ -15,7 +15,6 @@ const previewHosts = new Map([
   [productionSite, "revitalizedacademy.netlify.app"],
   [previewSite, "revitalizedacademy-staging.netlify.app"],
 ]);
-const trackingKeys = new Set(["fbclid", "gclid", "msclkid", "ttclid"]);
 const destinations = referralPaths;
 const headers = {
   "Cache-Control": "private, no-store",
@@ -98,7 +97,7 @@ async function referralClick(request, url, context, env) {
     return rejected("ambiguous_referral_parameters");
   }
   for (const name of url.searchParams.keys()) {
-    if (name === "to" || name === "item" || trackingKeys.has(name) || /^utm_[a-z_]+$/.test(name)) continue;
+    if (name === "to" || name === "item" || isSocialTrackingParameter(name)) continue;
     return rejected(name === "next_hash" ? "unexpected_referral_hash" : "unsupported_referral_parameter");
   }
 

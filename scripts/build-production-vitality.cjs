@@ -29,7 +29,7 @@ for (const file of files) {
 fs.writeFileSync(path.join(output, 'runtime-config.js'), `window.RVA_PUBLIC_CONFIG = ${JSON.stringify(config)};\n`);
 buildSocialSharing(root, output).then(socialCards => {
   console.log(JSON.stringify({
-    files: files.length + socialCards + 2,
+    files: files.length + socialCards + 3,
     environment: config.environment,
     projectRef: config.projectRef,
     socialCards,

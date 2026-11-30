@@ -1,4 +1,4 @@
-const { readFile, writeFile, mkdir } = require('node:fs/promises');
+const { copyFile, readFile, writeFile, mkdir } = require('node:fs/promises');
 const { existsSync } = require('node:fs');
 const path = require('node:path');
 const sharp = require('sharp');
@@ -59,8 +59,10 @@ module.exports = async function buildSocialSharing(root, output, environment = p
   }).png().toBuffer();
   await mkdir(path.join(output, 'assets/social-share'), { recursive: true });
   await mkdir(path.join(output, 'js'), { recursive: true });
-  await writeFile(path.join(output, 'js/social-share-redirect.js'),
-    await readFile(path.join(root, 'js/social-share-redirect.js')));
+  await mkdir(path.join(output, 'css'), { recursive: true });
+  for (const asset of ['js/social-share-redirect.js', 'css/social-share.css']) {
+    await copyFile(path.join(root, asset), path.join(output, asset));
+  }
 
   await Promise.all(socialShareItems.map(async item => {
     const image = await renderShareCard(root, item, cardSize.width, cardSize.height, escapeHtml, logo);

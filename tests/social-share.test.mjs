@@ -71,16 +71,36 @@ test("personal share canonical and cache behavior keep consecutive referrals dis
   }
 });
 
-test("share page rejects unknown items and ignores malformed referral codes", async () => {
-  const unknown = share(new Request(origin + "/share/__proto__"), { params: { item: "__proto__" } });
-  assert.equal(unknown.status, 303);
-  assert.equal(unknown.headers.get("Location"), "/");
-  assert.equal(await unknown.text(), "");
-  const response = share(new Request(origin + "/share/longevity-matrix?ref=https%3A%2F%2Fevil.example"), {
-    params: { item: "longevity-matrix" },
-  });
-  const doc = new JSDOM(await response.text()).window.document;
-  assert.equal(doc.getElementById("share-continue").getAttribute("href"), "/#matrix");
+test("malformed share links fall back without leaking or attributing their inputs", async t => {
+  const warnings = t.mock.method(console, "warn", () => {});
+  for (const path of ["/share", "/share/", "/share/__proto__", "/share/%C0", "/share/website/extra"]) {
+    const response = share(new Request(origin + path), { requestId: "synthetic-route" });
+    assert.equal(response.status, 303, path);
+    assert.equal(response.headers.get("Location"), "/", path);
+    assert.equal(await response.text(), "", path);
+  }
+
+  for (const params of ["ref=malformed", `ref=${referralCode}&ref=${referralCode}`,
+    `ref=${referralCode}&next_hash=bad`, `ref=${referralCode}&extra=ignored`]) {
+    const response = share(new Request(`${origin}/share/longevity-matrix?${params}`), { requestId: "synthetic-query" });
+    const { window } = new JSDOM(await response.text());
+    try {
+      const { document } = window;
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get("Content-Type"), /^text\/html/);
+      assert.equal(document.getElementById("share-continue").getAttribute("href"), "/#matrix");
+      assert.equal(document.querySelector("link[rel=canonical]").href, `${origin}/share/longevity-matrix`);
+      assert.equal(document.querySelector("link[rel=stylesheet]").getAttribute("href"), "/css/social-share.css");
+      assert.equal(document.querySelector(".share-logo").alt, "ReVitalized Academy");
+      assert.equal(document.querySelector(".share-tagline").textContent, "Live Longer. Live Better.");
+    } finally {
+      window.close();
+    }
+  }
+  assert.equal(warnings.mock.callCount(), 9);
+  assert.deepEqual(warnings.mock.calls.at(-1).arguments, ["referral_share_rejected", {
+    requestId: "synthetic-query", reason: "unsupported_share_parameter",
+  }]);
 });
 
 test("build emits distinct 1200x630 PNGs and injects HTML tags in published pages", async () => {
@@ -93,6 +113,7 @@ test("build emits distinct 1200x630 PNGs and injects HTML tags in published page
     }
     assert.equal(await buildSocialSharing(root, output), socialShareItems.length);
     assert.match(await readFile(path.join(output, "js/social-share-redirect.js"), "utf8"), /location.replace/);
+    assert.match(await readFile(path.join(output, "css/social-share.css"), "utf8"), /#bd9446/);
     const contents = new Set();
     for (const item of socialShareItems) {
       const bytes = await readFile(path.join(output, `assets/social-share/${item.id}.png`));
@@ -140,9 +161,28 @@ test("Health & Hope overlay replaces stale metadata and preserves registration m
   assert.equal(metadata(html)["og:image"], preview + "/assets/social-share/health-hope-live.png");
 });
 
-test("ordinary Share Center issuance returns item card while preserving backend RPC inputs", async t => {
-  t.mock.method(globalThis, "fetch", async (_, options) => {
+test("issued canonical Share Center links render item cards and preserve the anonymous touch flow", async t => {
+  const candidate = "https://100000000000000000000000--revitalizedacademy.netlify.app";
+  const previewContext = {
+    deploy: { context: "deploy-preview" },
+    site: { id: "ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06" },
+  };
+  const touchCalls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
     const argumentsSent = JSON.parse(options.body);
+    if (String(url).endsWith("/affiliate_referral_touch")) {
+      assert.equal(String(url), "https://ferlxtisjxdvkjkgkqiy.supabase.co/rest/v1/rpc/affiliate_referral_touch");
+      assert.equal(options.headers.Authorization, "Bearer synthetic-preview-service-key");
+      const { p_data: touch } = argumentsSent;
+      assert.deepEqual(Object.keys(touch).sort(), ["code", "destination_key", "next_hash", "prior_hash"]);
+      assert.equal(touch.code, referralCode);
+      assert.equal(touch.prior_hash, null);
+      assert.match(touch.next_hash, /^[a-f0-9]{64}$/);
+      touchCalls.push(touch.destination_key);
+      return Response.json({ state: "issued", expires_at: "2099-01-01T00:00:00Z" });
+    }
+
+    assert.equal(String(url), "https://example.invalid/rest/v1/rpc/affiliate_friday_operation");
     assert.equal(argumentsSent.p_action, "links.issue");
     const selected = argumentsSent.p_input.destination_path;
     assert.deepEqual(argumentsSent.p_input, { destination_path: selected });
@@ -152,7 +192,8 @@ test("ordinary Share Center issuance returns item card while preserving backend 
     return Response.json({
       referral_code: referralCode,
       destination_path: selected,
-      url: `${preview}/r/${referralCode}?to=${destinationKey}`,
+      url: `${candidate}/r/${referralCode}?to=${destinationKey}`,
+      qr_png: "synthetic-original-qr",
     });
   });
   const previous = globalThis.Netlify;
@@ -160,6 +201,8 @@ test("ordinary Share Center issuance returns item card while preserving backend 
     RVA_AFFILIATE_OFFICE_SUPABASE_URL: "https://example.invalid",
     RVA_AFFILIATE_OFFICE_SUPABASE_PUBLIC_KEY: "synthetic-public-key",
     RVA_AFFILIATE_OFFICE_ENABLED: "true",
+    RVA_AFFILIATE_PREVIEW_ORIGIN: candidate,
+    RVA_AFFILIATE_PREVIEW_SERVICE_ROLE_KEY: "synthetic-preview-service-key",
   })[key] } };
   try {
     const cases = [
@@ -169,17 +212,39 @@ test("ordinary Share Center issuance returns item card while preserving backend 
       ...socialShareItems.map(item => [item.id, { share_item: item.id }]),
     ];
     for (const [id, payload] of cases) {
-      const response = await office(new Request(preview + "/api/affiliate-office/links", {
+      const response = await office(new Request(candidate + "/api/affiliate-office/links", {
         method: "POST",
         headers: { Authorization: "Bearer synthetic", "Idempotency-Key": "rva-test-key" },
         body: JSON.stringify(payload),
       }), { params: {} });
       assert.equal(response.status, 200, id);
       const issued = await response.json();
-      assert.equal(issued.url, `${preview}/share/${id}?ref=${referralCode}`);
-      assert.equal(issued.destination_path, shareItem(id).path);
-      assert.equal(issued.share_card.image, `${preview}/assets/social-share/${id}.png`);
+      const item = shareItem(id);
+      const canonical = `${candidate}/share/${id}?ref=${referralCode}`;
+      assert.equal(issued.url, payload.share_item ? canonical : `${candidate}/r/${referralCode}?to=${item.destination}`);
+      assert.equal(issued.qr_png, "synthetic-original-qr");
+      assert.equal(issued.share_url, canonical);
+      assert.equal(issued.destination_path, item.path);
+      assert.equal(issued.share_card.image, `${candidate}/assets/social-share/${id}.png`);
       assert.equal(new URL(issued.referral_url).searchParams.get("item"), id);
+
+      const beforeShare = touchCalls.length;
+      const page = share(new Request(canonical + "&fbclid=synthetic&utm_source=synthetic"), {});
+      assert.equal(page.status, 200);
+      assert.equal(touchCalls.length, beforeShare, "crawler HTML does not record a touch");
+      const { window } = new JSDOM(await page.text(), { url: canonical });
+      try {
+        assert.equal(window.document.querySelector('meta[property="og:image"]').content, issued.share_card.image);
+        const click = await referral(new Request(window.document.getElementById("share-continue").href), previewContext);
+        assert.equal(click.status, 303);
+        assert.equal(click.headers.get("Location"), item.path);
+        assert.equal(await click.text(), "");
+        assert.match(click.headers.get("Set-Cookie"), /Secure; HttpOnly; SameSite=Lax/);
+      } finally {
+        window.close();
+      }
+      assert.equal(touchCalls.length, beforeShare + 1);
+      assert.equal(touchCalls.at(-1), item.destination);
     }
 
     const rejected = await office(new Request(preview + "/api/affiliate-office/links", {

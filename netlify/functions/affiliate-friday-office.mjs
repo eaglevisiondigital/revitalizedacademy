@@ -85,9 +85,10 @@ export default async function office(request, context) {
   }
 
   let item = null;
+  const explicitShareItem = action === "links.issue" && Object.hasOwn(input, "share_item");
   let idempotencyKey = isWrite ? request.headers.get("Idempotency-Key") : null;
   if (action === "links.issue") {
-    if (Object.hasOwn(input, "share_item")) {
+    if (explicitShareItem) {
       item = shareItem(input.share_item);
       if (!item || (Object.hasOwn(input, "destination_path") && input.destination_path !== item.path)) {
         return json({ error: "invalid_affiliate_input" }, 400);
@@ -138,7 +139,9 @@ export default async function office(request, context) {
       return json({
         ...body,
         destination_path: item.path,
-        url: card.url,
+        // The existing Office client verifies the exact issued direct URL and its QR.
+        url: explicitShareItem ? card.url : body.url,
+        share_url: card.url,
         referral_url: issued.href,
         share_card: card,
       });

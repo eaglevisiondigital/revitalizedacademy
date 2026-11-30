@@ -20,6 +20,9 @@ const cases = [
   ["unknown-destination", casePath(0, "to=unsupported"), "/"],
   ["bad-browser-hash", casePath(0, "to=vitality-roadmap&next_hash=bad"), "/consult.html"],
   ["extra-browser-key", casePath(0, "to=vitality-roadmap&extra=ignored"), "/consult.html"],
+  ["duplicate-destination", casePath(0, "to=website&to=health-hope-live"), "/"],
+  ["unknown-share-item", casePath(0, "to=website&item=unknown"), "/"],
+  ["cross-destination-item", casePath(0, "to=website&item=vitality-roadmap"), "/"],
   ["missing-code", "/r?to=health-hope-live", "/health-hope-live"],
   ["empty-code", "/r/?to=health-hope-live", "/health-hope-live"],
   ["multi-segment", "/r/RVA-0000000000/extra?to=health-hope-live", "/health-hope-live"],
@@ -31,10 +34,12 @@ const cases = [
   ["rpc-hash-rejected", casePath(4, "to=vitality-roadmap"), "/consult.html"],
   ["rpc-execute-denied", casePath(5, "to=health-hope-live"), "/health-hope-live"],
   ["rpc-payload-rejected", casePath(6, "to=vitality-roadmap"), "/consult.html"],
-  ["constructed-bio-equivalent", casePath(0, "to=website"), "/"],
+  ["constructed-bio-equivalent", casePath(0, "to=website&fbclid=synthetic&utm_source=social"), "/"],
   ["issued-website", casePath(7, "to=website"), "/"],
   ["issued-event", casePath(7, "to=health-hope-live"), "/health-hope-live"],
   ["issued-service", casePath(7, "to=vitality-roadmap"), "/consult.html"],
+  ["issued-facebook-decoration", casePath(7, "to=vitality-roadmap&fbclid=synthetic"), "/consult.html"],
+  ["issued-facebook-and-utm-decoration", casePath(7, "to=vitality-roadmap&fbclid=synthetic&utm_source=facebook&utm_medium=social&utm_campaign=synthetic"), "/consult.html"],
 ];
 const logs = new Map();
 console.warn = (_, { requestId, reason }) => logs.set(requestId, reason);
@@ -45,6 +50,8 @@ globalThis.Netlify = { env: { get: name => ({
 globalThis.fetch = async (url, options) => {
   assert.equal(url, "https://ferlxtisjxdvkjkgkqiy.supabase.co/rest/v1/rpc/affiliate_referral_touch");
   const { p_data: data } = JSON.parse(options.body);
+  assert.deepEqual(Object.keys(data).sort(), ["code", "destination_key", "next_hash", "prior_hash"]);
+  assert.match(data.next_hash, /^[0-9a-f]{64}$/);
   const digit = Number(data.code.at(-1));
   if (digit === 7) return Response.json({ state: "issued", expires_at: "2099-01-01T00:00:00Z" });
   if (digit === 4 || digit === 6) return Response.json({ code: "22023", message: "referral_unavailable" }, { status: 400 });
