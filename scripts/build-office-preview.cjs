@@ -1,0 +1,246 @@
+#!/usr/bin/env node
+'use strict';
+
+// A deliberately bounded preview, not a replacement production artifact.
+// All browser source comes from the verified locked snapshot, except the two
+// named overlay groups. No authenticated record or grant is synthesized here.
+const fs = require('node:fs');
+const path = require('node:path');
+const { createHash } = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+
+const REPO = path.resolve(__dirname, '..');
+const MANIFEST = path.join(REPO, 'config/locked-deploy-6b08f18e7db6bef5873e5d1e.json');
+const PREVIEW_SUPABASE_URL = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
+const PRODUCTION_URL = 'https://voalfpxiyznnqfcqcymd.supabase.co';
+const PRODUCTION_KEY = 'sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd';
+const PRODUCTION_ORIGINS = ['https://revitalizedacademy.com', 'https://www.revitalizedacademy.com', 'https://revitalizedacademy.netlify.app'];
+const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js';
+const OFFICE_FILES = [
+  'model.mjs', 'icons.mjs', 'live-operations.mjs', 'live-office.mjs',
+  'pages.mjs', 'office.css', 'app.mjs', 'connected.mjs',
+  'affiliate-api-transport.mjs', 'operations-adapter.mjs', 'hhl-adapter.mjs', 'backend-contracts.mjs',
+].map(name => 'portal/affiliate-office/' + name);
+const SCRIPTS = [
+  'runtime-config.js', 'js/environment.js', 'portal/portal-mfa.js', 'portal/portal.js',
+  'portal/portal-permissions.js', 'portal/portal-staff-onboarding.js', 'portal/portal-account.js',
+];
+const STYLES = [
+  'portal/portal.css', 'portal/portal-staff-access.css', 'portal/portal-agreements.css',
+  'portal/portal-staff-onboarding.css', 'portal/portal-shell.css', 'portal/portal-polish.css',
+];
+const IMAGES = [
+  'revitalized-logo-dark-approved-v69.png', 'justyn-elle-professional-approved-102.png',
+  'revitalized-shield-approved-v69.png', 'revitalized-icon-approved.png',
+].map(name => 'assets/images/' + name);
+const OVERLAYS = new Set([...OFFICE_FILES, 'portal/portal-staff-onboarding.js']);
+const ROUTES = [
+  '/api/affiliate-office/session', '/api/affiliate-office/contacts',
+  '/api/affiliate-office/contacts/:contactId', '/api/affiliate-office/contacts/:contactId/notes',
+  '/api/affiliate-office/tasks', '/api/affiliate-office/tasks/:taskId',
+  '/api/affiliate-office/referral-profile', '/api/affiliate-office/links',
+];
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+const fail = message => { throw new Error(message); };
+
+function validateConfig(input = {}) {
+  for (const field of ['lockedStaticDir', 'outputDir', 'previewOrigin', 'previewSupabaseUrl', 'previewPublicKey']) {
+    if (typeof input[field] !== 'string' || !input[field] || input[field].trim() !== input[field]) fail('Missing or invalid ' + field);
+  }
+  let origin;
+  try { origin = new URL(input.previewOrigin); } catch { fail('Invalid previewOrigin'); }
+  const fixture = input.allowFixtureOrigin === true && /^[a-z0-9-]+\.example\.invalid$/.test(origin.hostname);
+  const hosted = /^(?:[a-z0-9][a-z0-9-]*--revitalizedacademy|revitalizedacademy-office-preview(?:-[a-z0-9-]+)?)\.netlify\.app$/.test(origin.hostname);
+  if (origin.origin !== input.previewOrigin || origin.protocol !== 'https:' || origin.username || origin.password || origin.port || (!fixture && !hosted) || PRODUCTION_ORIGINS.includes(input.previewOrigin)) fail('An explicit isolated RVA preview origin is required');
+  if (input.previewSupabaseUrl !== PREVIEW_SUPABASE_URL) fail('Only the approved preview Supabase project is allowed');
+  const key = input.previewPublicKey;
+  if (key === PRODUCTION_KEY) fail('Production public key is forbidden');
+  if (!/^sb_publishable_[A-Za-z0-9_-]{16,160}$/.test(key)) {
+    let claims;
+    try {
+      if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(key)) throw Error();
+      claims = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString('utf8'));
+    } catch { fail('Only a public publishable key or preview-project anon key is allowed'); }
+    if (claims.role !== 'anon' || claims.ref !== 'ferlxtisjxdvkjkgkqiy') fail('Only a preview-project anon key is allowed');
+  }
+  return { ...input, fixtureOnly: fixture, lockedStaticDir: path.resolve(input.lockedStaticDir), outputDir: path.resolve(input.outputDir) };
+}
+
+function noSymlinkAncestors(name) {
+  for (let current = name; ; current = path.dirname(current)) {
+    if (fs.existsSync(current) && fs.lstatSync(current).isSymbolicLink()) fail('Symlink paths are not accepted');
+    if (path.dirname(current) === current) break;
+  }
+}
+
+function rebind(text, c) {
+  return text.replaceAll(PRODUCTION_URL, c.previewSupabaseUrl)
+    .replaceAll(PRODUCTION_KEY, c.previewPublicKey)
+    .replaceAll(PRODUCTION_ORIGINS[1], c.previewOrigin)
+    .replaceAll(PRODUCTION_ORIGINS[2], c.previewOrigin)
+    .replaceAll(PRODUCTION_ORIGINS[0], c.previewOrigin);
+}
+
+function runtimeConfig(c) {
+  const config = {
+    environment: 'staging', supabaseUrl: c.previewSupabaseUrl, supabaseKey: c.previewPublicKey,
+    appOrigin: c.previewOrigin, paymentMode: 'synthetic', affiliateOfficeEnabled: true, affiliateReferralsEnabled: false,
+  };
+  for (const name of ['publicSiteOrigin', 'onboardingOrigin', 'authOrigin', 'recoveryOrigin', 'signupOrigin', 'signerOrigin', 'notificationOrigin']) config[name] = c.previewOrigin;
+  // This entry is only the Office. Keep Auth callbacks/hash parameters intact.
+  // The existing shared Auth code still decides whether the Office may open.
+  return 'window.RVA_PUBLIC_CONFIG = ' + JSON.stringify(config) + ';\n' +
+    '(function(){if(window.location.origin!==' + JSON.stringify(c.previewOrigin) + ')throw Error("Preview origin mismatch");' +
+    'const u=new URL(window.location.href);u.searchParams.set("workspace","affiliate");window.history.replaceState(null,"",u.href);})();\n';
+}
+
+function wrapper(c) {
+  return `// Preview-only binding fence. The imported candidate is copied byte-for-byte.
+import office from '../lib/affiliate-office-core.mjs';
+const origin = ${JSON.stringify(c.previewOrigin)};
+const project = ${JSON.stringify(c.previewSupabaseUrl)};
+const publicKey = ${JSON.stringify(c.previewPublicKey)};
+export const config = {
+  path: [
+    "/api/affiliate-office/session",
+    "/api/affiliate-office/contacts",
+    "/api/affiliate-office/contacts/:contactId",
+    "/api/affiliate-office/contacts/:contactId/notes",
+    "/api/affiliate-office/tasks",
+    "/api/affiliate-office/tasks/:taskId",
+    "/api/affiliate-office/referral-profile",
+    "/api/affiliate-office/links",
+  ],
+};
+function denied(status) {
+  return Response.json({ error: 'preview_binding_unavailable' }, { status, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } });
+}
+export default async function previewOffice(request, context) {
+  const env = globalThis.Netlify?.env;
+  if (new URL(request.url).origin !== origin || (request.headers.has('Origin') && request.headers.get('Origin') !== origin)) return denied(403);
+  if (env?.get('RVA_AFFILIATE_OFFICE_ENABLED') !== 'true' ||
+      env?.get('RVA_AFFILIATE_OFFICE_SUPABASE_URL') !== project ||
+      env?.get('RVA_AFFILIATE_OFFICE_SUPABASE_PUBLIC_KEY') !== publicKey) return denied(503);
+  const response = await office(request, context);
+  response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  return response;
+}
+`;
+}
+
+function buildPreview(input) {
+  const c = validateConfig(input);
+  noSymlinkAncestors(c.outputDir);
+  if (fs.existsSync(c.outputDir)) fail('outputDir must be fresh');
+  if (!fs.statSync(path.dirname(c.outputDir)).isDirectory()) fail('outputDir parent must exist');
+  const relative = path.relative(c.lockedStaticDir, c.outputDir);
+  if (!relative || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative))) fail('Output cannot be inside the locked source');
+  let receipt;
+  try {
+    receipt = JSON.parse(execFileSync('python3', [path.join(REPO, 'scripts/recover-locked-deploy.py'), '--verify-dir', c.lockedStaticDir], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
+  } catch { fail('Locked static source verification failed; no preview was written'); }
+  const manifestBytes = fs.readFileSync(MANIFEST);
+  if (hash(manifestBytes) !== receipt.manifest_sha256) fail('Manifest changed during locked source verification');
+  const manifest = JSON.parse(manifestBytes);
+  if (manifest.file_count !== receipt.file_count) fail('Verified locked file count mismatch');
+  const baseline = new Map(manifest.files.map(entry => [entry.path, entry]));
+  const files = [], pending = [], excludedScripts = [], excludedStyles = [];
+  function add(outputPath, bytes, sourcePath = null, sourceKind = 'generated', sourceBytes = null, transformations = []) {
+    bytes = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
+    const prior = sourcePath ? baseline.get(sourcePath) : null;
+    files.push({ path: outputPath, source_path: sourcePath, source_kind: sourceKind, baseline_sha256: prior?.sha256 || null,
+      source_sha256: sourceBytes ? hash(sourceBytes) : null, output_sha256: hash(bytes), bytes: bytes.length,
+      changed_from_baseline: prior ? prior.sha256 !== hash(bytes) : null, transformations });
+    pending.push([outputPath, bytes]);
+  }
+  const selected = ['portal/index.html', ...SCRIPTS, ...STYLES, ...OFFICE_FILES, ...IMAGES];
+  const csp = "default-src 'none'; script-src 'self' " + SDK + "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' " + c.previewSupabaseUrl + "; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'";
+  for (const name of selected) {
+    const entry = baseline.get(name);
+    if (!entry) fail('Selected source is absent from the locked manifest: ' + name);
+    const lockedBytes = fs.readFileSync(path.join(c.lockedStaticDir, name));
+    if (hash(lockedBytes) !== entry.sha256) fail('Locked source changed after verification');
+    const sourceFile = path.join(OVERLAYS.has(name) ? REPO : c.lockedStaticDir, name);
+    noSymlinkAncestors(sourceFile);
+    const bytes = OVERLAYS.has(name) ? fs.readFileSync(sourceFile) : lockedBytes;
+    const transformations = [];
+    let output = bytes;
+    if (/\.(?:html|js|mjs|css)$/.test(name)) {
+      let text = bytes.toString('utf8');
+      if (name === 'runtime-config.js') {
+        text = runtimeConfig(c); transformations.push('explicit preview public configuration and Office entry');
+      } else if (name !== 'js/environment.js') {
+        // environment.js intentionally retains its production DENY mapping.
+        const rebound = rebind(text, c);
+        if (rebound !== text) transformations.push('known production URL/public key/origin rebound to exact preview');
+        text = rebound;
+      }
+      if (name === 'portal/index.html') {
+        text = text.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, tag => {
+          const src = tag.match(/\bsrc=["']([^"']+)["']/i)?.[1];
+          const target = src && new URL(src, c.previewOrigin + '/portal/');
+          if (src === SDK || target && target.origin === c.previewOrigin && SCRIPTS.includes(target.pathname.slice(1))) return tag;
+          excludedScripts.push(src || '[inline script]'); return '';
+        }).replace(/<link\b[^>]*>/gi, tag => {
+          const rel = tag.match(/\brel=["']([^"']+)["']/i)?.[1];
+          const href = tag.match(/\bhref=["']([^"']+)["']/i)?.[1];
+          const target = href && new URL(href, c.previewOrigin + '/portal/');
+          if (target && target.origin === c.previewOrigin && (rel === 'stylesheet' ? STYLES.includes(target.pathname.slice(1)) : IMAGES.includes(target.pathname.slice(1)))) return tag;
+          excludedStyles.push(href || '[unresolved link]'); return '';
+        });
+        // Static Netlify headers remain authoritative; this also fences local
+        // HTML review. frame-ancestors is supported only in the HTTP header.
+        text = text.replace(/<head>/i, '<head>\n<meta http-equiv="Content-Security-Policy" content="' + csp.replace("; frame-ancestors 'none'", '') + '">');
+        if (!/<meta\s+name="robots"[^>]+noindex/i.test(text)) text = text.replace(/<head>/i, '<head>\n<meta name="robots" content="noindex,nofollow,noarchive">');
+        transformations.push('Office script/style allowlist; CSP; noindex');
+      }
+      output = Buffer.from(text);
+    }
+    add('public/' + name, output, name, OVERLAYS.has(name) ? 'repo_overlay' : 'locked_static', bytes, transformations);
+  }
+  const corePath = 'netlify/functions/affiliate-friday-office.mjs';
+  const core = fs.readFileSync(path.join(REPO, corePath));
+  add('netlify/lib/affiliate-office-core.mjs', core, null, 'unchanged_candidate_function', core);
+  add('netlify/functions/affiliate-friday-office.mjs', wrapper(c));
+  add('public/_headers', '/*\n  Content-Security-Policy: ' + csp + '\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n');
+  add('public/_redirects', '/ /portal/?workspace=affiliate 302\n');
+  add('public/robots.txt', 'User-agent: *\nDisallow: /\n');
+  add('netlify.toml', '"$schema" = "https://open-api.netlify.com/netlify.schema.json"\n[build]\n  publish = "public"\n[functions]\n  directory = "netlify/functions"\n  node_bundler = "esbuild"\n');
+  const evidence = {
+    schema_version: 1, scope: 'isolated Office preview only', fixture_only: c.fixtureOnly,
+    locked_deploy_id: manifest.deploy_id, locked_archive_sha256: manifest.archive_sha256,
+    locked_manifest_sha256: hash(manifestBytes), source_verification: receipt,
+    preview_origin: c.previewOrigin, preview_supabase_url: c.previewSupabaseUrl,
+    public_key_sha256: hash(c.previewPublicKey), public_key_validation: 'Public format only; publishable-key project ownership must be verified at source.',
+    candidate_function_source: corePath, candidate_function_sha256: hash(core), routes: ROUTES,
+    excluded_scripts: excludedScripts, excluded_styles_and_manifest: excludedStyles,
+    hosted_acceptance: false,
+    limitations: ['No production release or deployment.', 'No authenticated identity, grant, RPC contract, NDA signing or hosted browser acceptance is established by this build.', 'Public destinations and password-reset page are not packaged.'],
+    files,
+  };
+  // Everything is validated/read before creating this new output tree.
+  fs.mkdirSync(c.outputDir);
+  try {
+    for (const [name, bytes] of pending) {
+      const dest = path.join(c.outputDir, name);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, bytes, { flag: 'wx' });
+    }
+    fs.writeFileSync(path.join(c.outputDir, 'office-preview-manifest.json'), JSON.stringify(evidence, null, 2) + '\n', { flag: 'wx' });
+  } catch (error) { fs.rmSync(c.outputDir, { recursive: true, force: true }); throw error; }
+  return evidence;
+}
+
+module.exports = { buildPreview, validateConfig, PREVIEW_SUPABASE_URL, OFFICE_FILES, ROUTES };
+if (require.main === module) {
+  try {
+    const evidence = buildPreview({
+      lockedStaticDir: process.env.RVA_LOCKED_STATIC_DIR,
+      outputDir: process.env.RVA_OFFICE_PREVIEW_OUTPUT_DIR,
+      previewOrigin: process.env.RVA_OFFICE_PREVIEW_ORIGIN,
+      previewSupabaseUrl: process.env.RVA_OFFICE_PREVIEW_SUPABASE_URL,
+      previewPublicKey: process.env.RVA_OFFICE_PREVIEW_PUBLIC_KEY,
+    });
+    console.log(JSON.stringify({ status: 'built', scope: evidence.scope, file_count: evidence.files.length, hosted_acceptance: false }));
+  } catch (error) { console.error(error.message); process.exitCode = 1; }
+}

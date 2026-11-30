@@ -21,6 +21,10 @@ async function renderOnboarding(t, status) {
   let reads = 0;
   window.RA_PORTAL = {
     authClient: {
+      auth: {
+        getUser: async () => ({ data: { user: null }, error: null }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      },
       from(table) {
         assert.equal(table, 'my_staff_agreements');
         return {

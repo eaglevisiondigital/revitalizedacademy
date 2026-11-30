@@ -11,6 +11,7 @@
   let initialFlowType = initialHash.get("type") || initialQuery.get("type") || "";
   const initialAuthError = initialHash.get("error_description") || initialQuery.get("error_description") || "";
   const authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    global: { fetch: window.RA_MFA?.requestFetch || window.fetch.bind(window) },
     auth: {
       persistSession: true,
       autoRefreshToken: true,
@@ -21,6 +22,11 @@
   const el = (id) => document.getElementById(id);
   const authView = el("auth-view");
   const portalView = el("portal-view");
+  const sharedPortalPage = el("shared-portal-page");
+  const affiliateHost = el("affiliate-workspace");
+  const affiliateEnabled = window.RVA_PUBLIC_CONFIG?.affiliateOfficeEnabled === true;
+  const affiliateRequested = affiliateEnabled && initialQuery.get("workspace") === "affiliate";
+  if(affiliateEnabled)el("affiliate-workspace-link")?.classList.remove("hidden");
   const sessionRestoreCard = el("session-restore-card");
   const loginCard = el("login-card");
   const loginForm = el("login-form");
@@ -44,8 +50,23 @@
   let initialSessionSettled=false,settleInitialSession;
   const initialSessionReady=new Promise((resolve)=>{settleInitialSession=(session)=>{if(initialSessionSettled)return;initialSessionSettled=true;resolve(session||null);};});
   let staffSessionLoadKey=null,staffSessionLoadPromise=null;
+  let staffAccessState="ready",currentStaffAccess=null;
+  let affiliateWorkspace=null,affiliateWasVisible=false;
+  const accessDenied=error=>["42501","28000","PGRST301","PGRST302","PGRST303"].includes(error?.code)||[401,403].includes(error?.status);
+
+  function clearAffiliateWorkspace(){
+    const previous=affiliateWorkspace;
+    affiliateWorkspace=null;
+    previous?.dispose?.();
+    affiliateHost?.replaceChildren();
+    affiliateHost?.classList.add("hidden");
+    sharedPortalPage?.classList.remove("hidden");
+    if(previous?.title)document.title=previous.title;
+  }
 
   function resetStaffAccess(){
+    clearAffiliateWorkspace();
+    staffAccessState="ready";currentStaffAccess=null;
     sessionEpoch++;resolvingUser=null;currentUserId=null;staffDirectory=[];activeContactId=null;
     staffSessionLoadKey=null;staffSessionLoadPromise=null;
     document.dispatchEvent(new CustomEvent("ra:staff-access-reset"));
@@ -61,6 +82,7 @@
     return Boolean(
       token&&
       !terminatingSession&&
+      staffAccessState==="ready"&&
       currentUserId&&
       token.epoch===sessionEpoch&&
       token.userId===currentUserId&&
@@ -85,17 +107,21 @@
 
   function endStaffDocument(){
     if(terminatingSession)return;
+    const wasAffiliate=Boolean(affiliateWorkspace);
     terminatingSession=true;
     try{authStateSubscription?.unsubscribe();}catch{}
     authStateSubscription=null;
     try{authClient.auth.stopAutoRefresh?.();}catch{}
     resetStaffAccess();
     const restartUrl=new URL(window.location.pathname,window.location.origin);
+    if(affiliateRequested)restartUrl.searchParams.set("workspace","affiliate");
     restartUrl.searchParams.set("staff_session",String(Date.now()));
     const notice=document.createElement("main");
     notice.className="auth-card secure-session-restart";
     const heading=document.createElement("h1");heading.textContent="Securing your account change";
-    const copy=document.createElement("p");copy.textContent="Your previous staff workspace has been cleared. Continue to refresh access for the account that is now signed in.";
+    const copy=document.createElement("p");copy.textContent=wasAffiliate
+      ? "Your previous Affiliate Office has been cleared. Continue to refresh access for the account that is now signed in."
+      : "Your previous staff workspace has been cleared. Continue to refresh access for the account that is now signed in.";
     const link=document.createElement("a");link.className="primary-button";link.href=restartUrl.href;link.textContent="Continue securely";
     notice.append(heading,copy,link);
     document.body.replaceChildren(notice);
@@ -588,6 +614,8 @@
     loginForm.classList.add("hidden");
     passwordCard.classList.add("hidden");
     pendingCard.classList.remove("hidden");
+    el("pending-staff-copy")?.classList.remove("hidden");
+    el("affiliate-unavailable")?.classList.add("hidden");
   }
 
   function showPortal(staff) {
@@ -597,10 +625,60 @@
     el("staff-role").textContent = titleCase(staff.role);
   }
 
+  async function openAffiliateWorkspace(session,epoch,{explicit=false}={}){
+    if(!affiliateEnabled||!affiliateHost)return false;
+    // The shared Portal Auth client is the sole source of the current session.
+    const attempt={userId:session.user.id,title:document.title,ready:false,dispose:null,revalidate:null};
+    affiliateWorkspace=attempt;
+    const current=()=>!terminatingSession&&affiliateWorkspace===attempt&&sessionEpoch===epoch;
+    try{
+      const { connectLiveAffiliateOffice } = await import("/portal/affiliate-office/connected.mjs");
+      if(!current())return false;
+      const connection=connectLiveAffiliateOffice({
+        doc:document,win:window,host:affiliateHost,onSignOut:signOut,
+        getSession:async()=>{
+          if(!current())return null;
+          const {data,error}=await authClient.auth.getSession();
+          return !error&&current()&&data?.session?.user?.id===attempt.userId?data.session:null;
+        },
+        onAccessLost:()=>{
+          if(!current())return;
+          clearAffiliateWorkspace();
+          showPending();
+          if(explicit)showAffiliateUnavailable();
+        }
+      });
+      attempt.dispose=connection.dispose;
+      attempt.revalidate=connection.revalidate;
+      await connection.ready;
+      if(!current()){attempt.dispose();return false;}
+      attempt.ready=true;
+      affiliateWasVisible=true;
+      portalView.classList.add("hidden");
+      authView.classList.add("hidden");
+      sharedPortalPage?.classList.add("hidden");
+      affiliateHost.classList.remove("hidden");
+      affiliateHost.querySelector("#page-title")?.focus();
+      return true;
+    }catch{
+      if(current())clearAffiliateWorkspace();
+      return false;
+    }
+  }
+
+  function showAffiliateUnavailable(){
+    el("pending-staff-copy")?.classList.add("hidden");
+    el("affiliate-unavailable")?.classList.remove("hidden");
+  }
+
   async function resolveStaff(session) {
     if(terminatingSession)return;
-    if(currentUserId&&currentUserId!==session?.user?.id){endStaffDocument();return;}
+    const previousUser=currentUserId||affiliateWorkspace?.userId;
+    if(previousUser&&previousUser!==session?.user?.id){endStaffDocument();return;}
+    clearAffiliateWorkspace();
+    const renewing=Boolean(currentUserId&&currentUserId===session?.user?.id);
     const epoch=++sessionEpoch;resolvingUser=session?.user?.id||null;
+    if(renewing){staffAccessState="refreshing";document.dispatchEvent(new CustomEvent("ra:staff-access-refreshing"));}
     if (!session?.user) {
       showLogin();
       return;
@@ -614,18 +692,33 @@
       return;
     }
 
-    const { data: staffRows, error } = await authClient.rpc("get_my_staff_access");
+    if(affiliateRequested){
+      const opened=await openAffiliateWorkspace(session,epoch,{explicit:true});
+      if(!opened&&epoch===sessionEpoch&&!terminatingSession){showPending();showAffiliateUnavailable();}
+      return;
+    }
+
+    let accessResult;
+    try{accessResult=await authClient.rpc("get_my_staff_access");}catch{accessResult={error:{code:"NETWORK"}};}
+    const { data: staffRows, error } = accessResult;
     if(epoch!==sessionEpoch||terminatingSession)return;
     const staff = Array.isArray(staffRows) ? (staffRows[0] || null) : staffRows;
 
     if (error) {
+      if(renewing&&!accessDenied(error)){
+        staffAccessState="temporary";
+        document.dispatchEvent(new CustomEvent("ra:staff-access-unavailable"));
+        showStatus(portalStatus,"Staff access could not be rechecked. Private review is paused; reconnect without refreshing this page.","error");
+        return;
+      }
       showLogin();
       showStatus(loginStatus, "Your login worked, but staff access could not be checked. Please try again.", "error");
       return;
     }
 
     if (!staff) {
-      showPending();
+      if(!renewing&&await openAffiliateWorkspace(session,epoch))return;
+      if(epoch===sessionEpoch&&!terminatingSession)showPending();
       return;
     }
 
@@ -642,7 +735,18 @@
       return;
     }
 
+    if(renewing){
+      // A token renewal is not a dashboard navigation. Authoritative changes still
+      // tear down the document; unchanged access never rebuilds private components.
+      if(!currentStaffAccess||["role","contact_scope","onboarding_status"].some(key=>staff[key]!==currentStaffAccess[key])){endStaffDocument();return;}
+      currentStaffAccess={...staff};staffAccessState="ready";
+      document.dispatchEvent(new CustomEvent("ra:staff-access-refreshed"));
+      document.dispatchEvent(new CustomEvent("ra:permissions-refresh"));
+      return;
+    }
+
     currentUserId = session.user.id;
+    currentStaffAccess={...staff};staffAccessState="ready";
     await loadStaffDirectory();
     if(epoch!==sessionEpoch||terminatingSession)return;
     showPortal(staff);
@@ -661,14 +765,26 @@
   function restoreStaffSession(session,{force=false}={}){
     if(!session?.user)return Promise.resolve(false);
     const key=staffSessionKey(session);
-    if(!force&&currentUserId===session.user.id&&!portalView.classList.contains("hidden"))return Promise.resolve(true);
+    if(!force&&((currentUserId===session.user.id&&!portalView.classList.contains("hidden"))||
+      (affiliateWorkspace?.ready&&affiliateWorkspace.userId===session.user.id)))return Promise.resolve(true);
     if(staffSessionLoadKey===key&&staffSessionLoadPromise)return staffSessionLoadPromise;
     staffSessionLoadKey=key;
-    const pending=resolveStaff(session).then(()=>currentUserId===session.user.id);
+    const pending=resolveStaff(session).then(()=>currentUserId===session.user.id||
+      (affiliateWorkspace?.ready===true&&affiliateWorkspace.userId===session.user.id));
     staffSessionLoadPromise=pending.finally(()=>{
       if(staffSessionLoadKey===key)staffSessionLoadPromise=null;
     });
     return staffSessionLoadPromise;
+  }
+
+  async function reauthorizeStaffSession(){
+    const actor=currentUserId;if(!actor||terminatingSession)return false;
+    let result;try{result=await authClient.auth.getSession();}catch{return false;}
+    if(terminatingSession||currentUserId!==actor)return false;
+    if(result.error){if(accessDenied(result.error))endStaffDocument();return false;}
+    if(result.data?.session?.user?.id!==actor){endStaffDocument();return false;}
+    await restoreStaffSession(result.data.session,{force:true});
+    return !terminatingSession&&currentUserId===actor&&staffAccessState==="ready";
   }
 
   async function loadDashboard() {
@@ -935,11 +1051,14 @@
 
   window.RA_PORTAL = {
     authClient,
+    mfaTransportBound: Boolean(window.RA_MFA?.requestFetch),
     currentUserId: () => currentUserId,
     sessionEpoch: () => sessionEpoch,
     captureStaffSession,
     isStaffSessionCurrent,
     createAuthenticatedTaskGuard,
+    staffAccessStatus:()=>staffAccessState,
+    reauthorizeStaffSession,
     invalidateSession: endStaffDocument,
     openContact,
     loadDashboard,
@@ -1089,17 +1208,30 @@
     if(event==="INITIAL_SESSION")settleInitialSession(session);
     if (event === "SIGNED_OUT") {
       settleInitialSession(null);
-      if(currentUserId||resolvingUser){endStaffDocument();return;}
+      if(currentUserId||affiliateWorkspace||resolvingUser){endStaffDocument();return;}
       showLogin();
     } else if (event === "PASSWORD_RECOVERY") {
       showPasswordSetup();
     } else if (["INITIAL_SESSION","SIGNED_IN","TOKEN_REFRESHED"].includes(event) && session?.user) {
-      if(currentUserId&&currentUserId!==session.user.id){endStaffDocument();return;}
+      const previousUser=currentUserId||affiliateWorkspace?.userId;
+      if(previousUser&&previousUser!==session.user.id){endStaffDocument();return;}
+      if(event==="TOKEN_REFRESHED"&&affiliateWorkspace?.ready){
+        const active=affiliateWorkspace;
+        window.setTimeout(()=>{if(affiliateWorkspace===active)void active.revalidate();},0);
+        return;
+      }
       if(!portalView.classList.contains("hidden")&&event!=="TOKEN_REFRESHED")return;
       window.setTimeout(()=>void restoreStaffSession(session,{force:event==="TOKEN_REFRESHED"}),0);
     }
   });
   authStateSubscription=authStateResult?.data?.subscription||null;
+
+  window.addEventListener("pagehide",()=>{
+    if(affiliateWorkspace){sessionEpoch++;clearAffiliateWorkspace();}
+  });
+  window.addEventListener("pageshow",event=>{
+    if(event.persisted&&affiliateWasVisible)window.location.reload();
+  });
 
   (async function init() {
     sessionRestoreCard.classList.remove("hidden");

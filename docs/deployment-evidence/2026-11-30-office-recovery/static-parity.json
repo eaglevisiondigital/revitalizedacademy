@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "stage": "static-only-candidate",
+  "production_ready": false,
+  "function_bundles_included": false,
+  "baseline_deploy_id": "6b08f18e7db6bef5873e5d1e",
+  "baseline_archive_sha256": "8906345c2a2173111d69b77211eee2507053344f2bb3e08762a0d388f198c9c5",
+  "baseline_manifest_sha256": "627ee42dd3785ea3c1edb96e18dea9e20f5cf014aad1925cf1386332279f31c7",
+  "verified_baseline_files": 487,
+  "candidate_files": 487,
+  "unchanged_files": 486,
+  "added_files": [],
+  "removed_files": [],
+  "changes": [
+    {
+      "path": "portal/portal-staff-onboarding.js",
+      "before_sha256": "d4eb740611e2ca00abd4f20edd811f6bdf22156e43874db8cda70d5a4d08181e",
+      "after_sha256": "b2263b982edde13a7b18d9871b6bc3a2208274d090bace3647c33fbd14a4f7e2",
+      "bytes": 13647
+    }
+  ],
+  "remaining_release_gates": [
+    "Hosted synthetic Office session, response contract and render acceptance",
+    "Exact non-Office production function bundles and release inventory parity",
+    "Final reviewed release package and current authorization"
+  ]
+}

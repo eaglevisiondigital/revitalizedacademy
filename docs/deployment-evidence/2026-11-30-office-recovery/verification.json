@@ -1,0 +1,35 @@
+{
+  "checked_on": "2026-11-30",
+  "candidate_parent": "10eaf6f6f7d2cbb69ebb10d33cb87d543e7e1d70",
+  "locked_deploy_id": "6b08f18e7db6bef5873e5d1e",
+  "node_tests": {
+    "passed": 61,
+    "failed": 0,
+    "skipped": 0
+  },
+  "archive_integrity_tests": {
+    "passed": 15,
+    "failed": 0
+  },
+  "candidate_function_source_changes": 0,
+  "preview_function_count": 1,
+  "preview_office_route_count": 8,
+  "production_static": {
+    "files": 487,
+    "unchanged": 486,
+    "changed": [
+      "portal/portal-staff-onboarding.js"
+    ],
+    "added": 0,
+    "removed": 0
+  },
+  "production_build_guards": {
+    "missing_snapshot_rejected": true,
+    "preview_context_rejected": true,
+    "locked_input_in_output_rejected": true
+  },
+  "hosted_acceptance": false,
+  "production_deployed": false,
+  "preview_public_key_source": "Supabase get_publishable_keys for approved preview project; selected non-disabled publishable key",
+  "preview_runtime_values_configured": false
+}
