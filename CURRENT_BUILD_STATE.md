@@ -1,5 +1,9 @@
 # ReVitalized Academy — current build state
 
+## Round 14 V4 stage and calibration evidence
+
+The stacked V4 candidate selects Justyn's documented stage priorities before invoking the local scorer. Twenty-two focused and regression tests passed, including the fictional lead projection and separate coach plan. The serving V4 integration and hosted UI and export checks remain open. The saved revision receipt and approved source manifests are still required to lock calibration and generate the two requested Roadmaps. [Round 14 evidence](docs/health-hope-live/R14G-5-V4-EVIDENCE.md)
+
 ## Round 12 Founder revision recovery and V4 preparation
 
 The exact locked Portal assets and serving Founder Gateway were independently identified. The production backend appends encrypted whole-report revisions. An authorized export or an accepted temporary Owner recovery release is still needed for actual revision counts and reconciliation. The local V4 candidate prepares evidence-linked strengths and health priorities and a lead projection that never reads the 40-day plan. It has no hosted authority or export integration. V3 history and V4 generation and release gates remain in force. [Continuation and acceptance requirements](docs/health-hope-live/R12G-3-V4-FOUNDER-REVIEW-PREPARATION.md).
