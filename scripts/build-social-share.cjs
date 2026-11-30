@@ -45,10 +45,15 @@ async function renderShareCard(root, item, width, height, escapeHtml, logo) {
   return sharp(frame).composite(layers).png({ compressionLevel: 9 }).toBuffer();
 }
 
-module.exports = async function buildSocialSharing(root, output) {
+module.exports = async function buildSocialSharing(root, output, environment = process.env) {
   const { applySocialMeta, cardSize, escapeHtml, socialImagePath, socialOrigin, socialShareItems } =
     await import('../lib/social-share.mjs');
-  const origin = socialOrigin(process.env.DEPLOY_PRIME_URL);
+  const { CONTEXT, DEPLOY_URL, DEPLOY_PRIME_URL, SITE_NAME } = environment;
+  const isPreview = (CONTEXT && CONTEXT !== 'production') || SITE_NAME === 'rva-affiliate-friday-20261124';
+  const buildOrigin = isPreview
+    ? (DEPLOY_URL || DEPLOY_PRIME_URL)
+    : DEPLOY_PRIME_URL;
+  const origin = socialOrigin(buildOrigin);
   const logo = await sharp(path.join(root, logoFile)).resize(210, 61, {
     fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 },
   }).png().toBuffer();
