@@ -1,9 +1,22 @@
-[build]
-  command = "npm run build"
-  publish = "dist"
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
-[build.environment]
-  NODE_VERSION = "24"
+[build]
+  command = "node scripts/prepare-repdb.cjs && node scripts/build-production-vitality.cjs"
+  publish = "production-dist"
+
+[context.deploy-preview]
+  command = "node scripts/build-scheduling-preview.cjs"
+  publish = "preview-dist"
+
+[context.deploy-preview.functions]
+  directory = "netlify/preview-functions"
+
+[context.branch-deploy]
+  ignore = "test \"$BRANCH\" = 'codex/rva-r12-6' || test \"$BRANCH\" = 'codex/rva-sn-4'"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
 
 [[headers]]
   for = "/*"
@@ -68,7 +81,23 @@
     Referrer-Policy = "no-referrer"
     X-Robots-Tag = "noindex, nofollow, noarchive"
 
+[functions."exercise-library"]
+  included_files = ["netlify/private-repdb/exercises.json", "netlify/private-repdb/LICENSE-DATA.md"]
+
+[[redirects]]
+  from = "/pay/*"
+  to = "/pay/index.html"
+  status = 200
+
 [[headers]]
-  for = "/runtime-config.js"
+  for = "/pay/*"
   [headers.values]
     Cache-Control = "no-store"
+    Referrer-Policy = "no-referrer"
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+
+[[headers]]
+  for = "/api/payments/*"
+  [headers.values]
+    Cache-Control = "no-store"
+    Referrer-Policy = "no-referrer"

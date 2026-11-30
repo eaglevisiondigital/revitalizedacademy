@@ -185,7 +185,7 @@
 
     const failed = [
       membershipResult,summaryResult,goalsResult,habitsResult,assignmentsResult,
-      checkinsResult,progressResult,metricResult,fieldResult,sessionsResult,notesResult,capacityResult
+      checkinsResult,progressResult,metricResult,fieldResult,sessionsResult,notesResult
     ].find((result) => result.error);
 
     if (failed?.error) throw failed.error;

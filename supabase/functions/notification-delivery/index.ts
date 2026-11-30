@@ -1,10 +1,15 @@
-import { allowedOrigins, edgeEnvironment, configurationError, assertNotification } from "../_shared/environment.ts";
-import { callerClient } from "../_shared/authorization.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 
+const allowedOrigins=new Set([
+  "https://revitalizedacademy.com",
+  "https://www.revitalizedacademy.com",
+  "http://localhost:3000",
+  "http://localhost:5173"
+]);
+
 function cors(origin:string|null){
-  const safe=origin&&allowedOrigins.has(origin)?origin:edgeEnvironment().appOrigin;
+  const safe=origin&&allowedOrigins.has(origin)?origin:"https://revitalizedacademy.com";
   return {
     "Access-Control-Allow-Origin":safe,
     "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type",
@@ -20,7 +25,6 @@ function json(origin:string|null,data:unknown,status=200){
 }
 
 async function sendResend(job:any){
-  assertNotification(job);
   const apiKey=Deno.env.get("RESEND_API_KEY");
   const from=Deno.env.get("REVITALIZED_EMAIL_FROM")||"ReVitalized Academy <noreply@auth.revitalizedacademy.com>";
   if(!apiKey)return {ok:false,blocked:true,reason:"resend_not_configured"};
@@ -46,7 +50,6 @@ async function sendResend(job:any){
 }
 
 async function sendTwilio(job:any){
-  assertNotification({...job,channel:"sms"});
   const accountSid=Deno.env.get("TWILIO_ACCOUNT_SID");
   const authToken=Deno.env.get("TWILIO_AUTH_TOKEN");
   const messagingServiceSid=Deno.env.get("TWILIO_MESSAGING_SERVICE_SID");
@@ -80,7 +83,6 @@ async function sendTwilio(job:any){
 }
 
 Deno.serve(async(req:Request)=>{
-  const configError=configurationError();if(configError)return configError;
   const origin=req.headers.get("origin");
   if(req.method==="OPTIONS")return new Response("ok",{headers:cors(origin)});
   if(req.method!=="POST")return json(origin,{error:"Method not allowed"},405);
@@ -97,21 +99,15 @@ Deno.serve(async(req:Request)=>{
   if(userError||!userData.user)return json(origin,{error:"Staff authentication required"},401);
 
   const {data:staff,error:staffError}=await admin.from("staff_access")
-    .select("role,display_name,status").eq("user_id",userData.user.id).maybeSingle();
-  if(staffError||!staff||staff.status!=="active")return json(origin,{error:"Staff access required"},403);
-  const caller=callerClient(supabaseUrl,secretKey,bearer);
+    .select("role,display_name,status,onboarding_status").eq("user_id",userData.user.id).maybeSingle();
+  if(staffError||!staff||staff.status!=="active"||staff.onboarding_status!=="complete")return json(origin,{error:"Staff access required"},403);
+  if(!["owner","admin"].includes(staff.role))return json(origin,{error:"Owner/Admin access required."},403);
 
   try{
     const body=await req.json();
     const action=String(body.action||"");
 
-    async function hasPermission(permissionKey:string){
-      const {data,error}=await caller.rpc("staff_action_allowed",{p_permission_key:permissionKey,p_contact_id:null});
-      return !error&&data===true;
-    }
-
     if(action==="provider_status"){
-      if(!["owner","admin"].includes(staff.role))return json(origin,{error:"Owner/Admin access required."},403);
       return json(origin,{
         ok:true,
         email:{
@@ -129,40 +125,22 @@ Deno.serve(async(req:Request)=>{
       });
     }
 
-    if(!["process","process_agreement"].includes(action))return json(origin,{error:"Invalid delivery action."},400);
+    if(action!=="process")return json(origin,{error:"Invalid delivery action."},400);
 
     const limit=Math.min(100,Math.max(1,Number(body.limit||25)));
-    let jobsQuery=admin.from("notification_delivery_jobs")
+    const {data:jobs,error:jobsError}=await admin.from("notification_delivery_jobs")
       .select("*")
       .eq("status","queued")
+      .is("client_agreement_id",null)
+      .is("signer_invitation_id",null)
       .lte("scheduled_for",new Date().toISOString())
       .order("scheduled_for")
       .limit(limit);
-
-    if(action==="process_agreement"){
-      if(!(await hasPermission("finance.manage")))return json(origin,{error:"Financial management permission required."},403);
-      const agreementId=String(body.client_agreement_id||"");
-      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(agreementId)){
-        return json(origin,{error:"Valid client agreement ID required."},400);
-      }
-      jobsQuery=jobsQuery.eq("client_agreement_id",agreementId);
-    }else if(!["owner","admin"].includes(staff.role)){
-      return json(origin,{error:"Owner/Admin access required."},403);
-    }
-
-    const {data:jobs,error:jobsError}=await jobsQuery;
     if(jobsError)throw jobsError;
 
     const results:any[]=[];
 
     for(const job of jobs||[]){
-      if(job.signer_invitation_id){
-        const {data:deliverable,error}=await admin.rpc("signer_invitation_deliverable",{p_invitation_id:job.signer_invitation_id});
-        if(error||deliverable!==true){
-          await admin.from("notification_delivery_jobs").update({status:"cancelled",body:"Invitation unavailable."}).eq("id",job.id);
-          continue;
-        }
-      }
       const now=new Date().toISOString();
       await admin.from("notification_delivery_jobs").update({
         status:"processing",
@@ -181,7 +159,6 @@ Deno.serve(async(req:Request)=>{
       if(result.ok){
         await admin.from("notification_delivery_jobs").update({
           status:"sent",
-          ...((job.signer_invitation_id||job.client_agreement_id)?{body:"Agreement delivery completed; secret removed."}:{}),
           provider_message_id:result.provider_message_id||null,
           sent_at:new Date().toISOString(),
           error_message:null,

@@ -27,7 +27,7 @@
 
   const nav = [
     {key:"dashboard",label:"Dashboard",subs:[]},
-    {key:"people",label:"People",subs:[["Directory",".contacts-panel"],["Referrals","#referral-admin-panel"],["Family Requests","#family-requests-panel"]]},
+    {key:"people",label:"People",subs:[["Directory",".contacts-panel"],["Vitality Assessments","#vitality-assessments-panel"],["Referrals","#referral-admin-panel"],["Family Requests","#family-requests-panel"]]},
     {key:"journey",label:"Journey",subs:[["Pipeline",".journey-pipeline-panel"]]},
     {key:"coaching",label:"Coaching",subs:[["Work Desk",".work-desk-panel"],["Coach Companion",".companion-panel"]]},
     {key:"calendar",label:"Calendar",subs:[["Team Calendar","#team-calendar-panel"]]},
@@ -67,6 +67,17 @@
     }
     navEl.append(group);
   });
+
+  const contentNavigation=document.createElement("div");
+  contentNavigation.className="ra-nav-group";
+  const libraryHeading=document.createElement("div");libraryHeading.className="ra-sidebar-label";libraryHeading.textContent="Reusable Content";
+  contentNavigation.append(libraryHeading);
+  for(const [label,key] of [["Nutrition","nutrition-methodology"],["Foods","foods"],["Recipes","recipes"],["Meal Plans","meal-plans"],["Fitness","fitness-methodology"],["Exercises","exercises"],["Workouts","workouts"],["Fitness Programs","fitness"]]){
+    const shortcut=document.createElement("button");shortcut.type="button";shortcut.className="ra-nav-item";shortcut.dataset.workspace="programs";shortcut.dataset.target="#program-content-panel";shortcut.textContent=label;
+    shortcut.addEventListener("click",()=>document.querySelector('[data-program-content="'+key+'"]')?.click());
+    contentNavigation.append(shortcut);
+  }
+  navEl.append(contentNavigation);
 
   const footer = aside.querySelector(".ra-sidebar-footer");
   const settings = document.createElement("button");
@@ -126,7 +137,7 @@
   const metricsSection=content.querySelector('section[aria-labelledby="metrics-title"]');
   const workspaceMap = {
     dashboard:[metricsSection,dashboardGrid,content.querySelector(".work-desk-panel"),content.querySelector(".journey-pipeline-panel")],
-    people:[content.querySelector(".contacts-panel"),document.getElementById("referral-admin-panel"),document.getElementById("family-requests-panel")],
+    people:[content.querySelector(".contacts-panel"),document.getElementById("vitality-assessments-panel"),document.getElementById("referral-admin-panel"),document.getElementById("family-requests-panel")],
     journey:[content.querySelector(".journey-pipeline-panel")],
     coaching:[content.querySelector(".work-desk-panel"),content.querySelector(".companion-panel")],
     calendar:[document.getElementById("team-calendar-panel"),document.getElementById("staff-scheduling-setup")],
@@ -206,6 +217,7 @@
     }
     document.body.classList.remove("ra-mobile-nav-open");
     try{history.replaceState(null,"","#"+key);}catch(e){}
+    document.dispatchEvent(new CustomEvent("ra:workspace-changed",{detail:{workspace:key,target:target||null}}));
   }
 
   navEl.addEventListener("click",(event)=>{

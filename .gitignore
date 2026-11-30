@@ -1,8 +1,7 @@
-node_modules/
-.env
-.env.*
-!.env.example
-.DS_Store
+/production-dist/
+/preview-dist/
+/.netlify/
+/node_modules/
+/supabase/.temp/
 
-dist/
-.staging-private/
+/netlify/private-repdb/

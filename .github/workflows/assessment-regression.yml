@@ -7,7 +7,6 @@ on:
       - consult.html
       - js/vitality55.js
       - js/vitality-child.js
-      - js/revitalized-data.js
       - css/vitality55.css
       - netlify.toml
       - tests/**
@@ -17,7 +16,6 @@ on:
       - consult.html
       - js/vitality55.js
       - js/vitality-child.js
-      - js/revitalized-data.js
       - css/vitality55.css
       - netlify.toml
       - tests/**

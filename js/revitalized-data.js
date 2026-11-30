@@ -1,6 +1,6 @@
 (() => {
-  const ENDPOINT = (window.RVA_ENV.edgeBaseUrl + "/public-intake");
-  const API_KEY = window.RVA_ENV.supabaseKey;
+  const ENDPOINT = 'https://voalfpxiyznnqfcqcymd.supabase.co/functions/v1/public-intake';
+  const API_KEY = 'sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd';
 
   const updateWebinarCounter = (count) => {
     document.querySelectorAll('[data-webinar-priority-count]').forEach(el => el.textContent = String(count));
@@ -72,7 +72,7 @@
     }
 
     if (form.matches('[data-vitality-lead-form]')) {
-      if(window.RVA_RESUME)return; // The verified-draft contract owns its contact/workflow transaction.
+      if (window.RVA_RESUME) return; // Secure verified-draft flow owns contact/workflow creation.
       const fd = new FormData(form);
       send({
         type: 'vitality_start',
@@ -203,7 +203,7 @@
     }
 
     const sendProgress = () => {
-      if(window.RVA_RESUME)return;
+      if (window.RVA_RESUME) return;
       const person = identity();
       if (!person.email) return;
 
@@ -241,7 +241,7 @@
         sessionStorage.setItem('ra_vitality_identity_v1', JSON.stringify(person));
       } catch (_) {}
 
-      if(window.RVA_RESUME)return;
+      if (window.RVA_RESUME) return;
       send({
         type: 'vitality_complete',
         source: 'website_vitality_assessment',

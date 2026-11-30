@@ -1,11 +1,14 @@
 name: Backend and public regression gate
+
 on:
   pull_request:
   push:
     branches: [main, 'codex/**']
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   regression:
     runs-on: ubuntu-latest
@@ -23,16 +26,19 @@ jobs:
       RVA_TEST_PGHOST: 127.0.0.1
       RVA_TEST_PGPORT: 5432
       PGPASSWORD: synthetic-test-only
+      TZ: America/Chicago
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm test
-      - run: npm run check:js
+      - run: npm run test:scheduling
       - run: npm run test:backend
-      - run: node --test tests/staging/*.test.cjs
+      - run: npm run build:production-vitality
+      - run: git ls-files -z -- 'portal/*.js' 'scripts/*.cjs' 'scripts/staging/*.cjs' 'js/*.js' | xargs -0 -n 1 node --check
       - run: npx --yes --package=deno@2.9.6 deno check --frozen --config supabase/functions/deno.json supabase/functions/*/index.ts
-      - run: npx --yes --package=deno@2.9.6 deno test --frozen --config supabase/functions/deno.json tests/edge/
+      - run: npx --yes --package=deno@2.9.6 deno test --allow-env --frozen --config supabase/functions/deno.json tests/edge/

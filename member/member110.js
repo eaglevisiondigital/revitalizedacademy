@@ -1,13 +1,11 @@
 (() => {
   "use strict";
 
-  const SUPABASE_URL = window.RVA_ENV.supabaseUrl;
-  const PUBLISHABLE_KEY = window.RVA_ENV.supabaseKey;
+  const SUPABASE_URL = "https://voalfpxiyznnqfcqcymd.supabase.co";
+  const PUBLISHABLE_KEY = "sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd";
   const client = window.supabase.createClient(SUPABASE_URL, PUBLISHABLE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
-  window.RA_MEMBER_CLIENT = client;
-  window.RA_MEMBER_NUTRITION_ENABLED = false;
 
   const el = (id) => document.getElementById(id);
 
@@ -22,7 +20,7 @@
 
   function formatDate(value, withTime = false) {
     if (!value) return "";
-    const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? value+"T12:00:00" : value);
+    const date = new Date(value);
     if (Number.isNaN(date.getTime())) return "";
     return date.toLocaleString([], withTime
       ? { dateStyle: "medium", timeStyle: "short" }
@@ -30,9 +28,6 @@
   }
 
   function showOnly(view) {
-    if(view!=="rm-dashboard"){
-      clearMemberPrivateState();
-    }
     ["rm-auth","rm-dashboard","rm-denied"].forEach((id) => el(id).classList.add("hidden"));
     el(view).classList.remove("hidden");
   }
@@ -265,374 +260,6 @@
     });
   }
 
-  function renderAchievements(rows){
-    const card=el("rm-progress-achievements-card");
-    const target=el("rm-progress-achievements");
-    const count=el("rm-progress-achievement-count");
-    if(!card||!target||!count)return;
-    if(!progressVNextEnabled){
-      card.classList.add("hidden");
-      target.replaceChildren();
-      count.textContent="0 Wins";
-      return;
-    }
-    const items=Array.isArray(rows)?rows.slice(0,8):[];
-    card.classList.remove("hidden");
-    count.textContent=items.length+" Win"+(items.length===1?"":"s");
-    target.replaceChildren();
-    if(!items.length){
-      target.innerHTML='<div class="rm112-empty">Your achievements will appear here as you complete ReVitalized milestones.</div>';
-      return;
-    }
-    items.forEach((row)=>{
-      const item=document.createElement("div");item.className="rm194-achievement";
-      const icon=document.createElement("div");icon.className="rm194-achievement-icon";icon.textContent=row.icon_key==="check"?"✓":"★";
-      const copy=document.createElement("div");
-      const h=document.createElement("strong");h.textContent=row.title||"Achievement";
-      const p=document.createElement("span");p.textContent=row.description||"Milestone completed.";
-      const meta=document.createElement("small");meta.textContent=row.unlocked_at?"Unlocked "+formatDate(row.unlocked_at,true):title(row.category||"progress");
-      copy.append(h,p,meta);item.append(icon,copy);target.append(item);
-    });
-  }
-
-  function renderProgressInsights(rows){
-    const card=el("rm-progress-trends-card");
-    const target=el("rm-progress-trends");
-    const count=el("rm-progress-trend-count");
-    if(!card||!target||!count)return;
-    if(!progressVNextEnabled){
-      card.classList.add("hidden");
-      target.replaceChildren();
-      count.textContent="0 Trends";
-      return;
-    }
-    const items=Array.isArray(rows)?rows.slice(0,8):[];
-    card.classList.remove("hidden");
-    count.textContent=items.length+" Trend"+(items.length===1?"":"s");
-    target.replaceChildren();
-    if(!items.length){
-      target.innerHTML='<div class="rm112-empty">More tracked data is needed before 30-day comparisons can appear.</div>';
-      return;
-    }
-    items.forEach((row)=>{
-      const item=document.createElement("div");item.className="rm194-trend";
-      const top=document.createElement("div");
-      const h=document.createElement("strong");h.textContent=row.metric_label||title(row.metric_key);
-      const dir=document.createElement("span");dir.className="rm194-trend-direction";dir.textContent=title(row.direction||"insufficient_data");
-      top.append(h,dir);
-      const value=document.createElement("b");
-      value.textContent=(row.current_value===null||row.current_value===undefined)?"—":String(row.current_value)+(row.unit?" "+row.unit:"");
-      const p=document.createElement("small");
-      p.textContent=row.insight_text||"More data is needed to show a 30-day comparison.";
-      item.append(top,value,p);target.append(item);
-    });
-  }
-
-  async function loadProgressVNextEnhancements(loadSequence){
-    const flagResult=await client
-      .from("app_runtime_config")
-      .select("config_value")
-      .eq("config_key","feature_member_progress_vnext")
-      .eq("active",true)
-      .maybeSingle();
-    if(loadSequence!==dashboardLoadSequence)return;
-    progressVNextEnabled=Boolean(!flagResult.error&&flagResult.data?.config_value===true);
-    if(!progressVNextEnabled){
-      goalProgressById=new Map();
-      if(latestGoalRows.length)renderGoals(latestGoalRows);
-      renderAchievements([]);
-      renderProgressInsights([]);
-      return;
-    }
-
-    const [goalProgressResult,achievementsResult,insightsResult]=await Promise.all([
-      client.from("my_goal_progress").select("*"),
-      client.from("my_achievements").select("*").limit(12),
-      client.from("my_progress_insights").select("*").limit(12)
-    ]);
-
-    [
-      ["my_goal_progress",goalProgressResult],
-      ["my_achievements",achievementsResult],
-      ["my_progress_insights",insightsResult]
-    ].forEach(([name,result])=>{
-      if(result.error)console.warn("Progress vNext optional read unavailable:",name,result.error.message);
-    });
-
-    if(loadSequence!==dashboardLoadSequence)return;
-    goalProgressById=new Map((goalProgressResult.error?[]:(goalProgressResult.data||[])).map((row)=>[row.goal_id,row]));
-    if(latestGoalRows.length)renderGoals(latestGoalRows);
-    renderAchievements(achievementsResult.error?[]:(achievementsResult.data||[]));
-    renderProgressInsights(insightsResult.error?[]:(insightsResult.data||[]));
-  }
-
-  function renderFamilyCalendar(rows){
-    const section=el("rm-family-calendar");
-    const list=el("rm-family-calendar-list");
-    const count=el("rm-family-calendar-count");
-    if(!section||!list||!count)return;
-
-    if(!familyVNextEnabled){
-      section.classList.add("hidden");
-      list.replaceChildren();
-      count.textContent="0 Days";
-      return;
-    }
-
-    const items=Array.isArray(rows)?rows:[];
-    section.classList.remove("hidden");
-    count.textContent=items.length+" Day"+(items.length===1?"":"s");
-    list.replaceChildren();
-
-    if(!items.length){
-      list.innerHTML='<div class="rm112-empty">No shared family schedule items are coming up in the next 14 days.</div>';
-      return;
-    }
-
-    items.forEach((row)=>{
-      const item=document.createElement("div");
-      item.className="rm196-family-calendar-day";
-
-      const date=document.createElement("strong");
-      date.textContent=formatDate(row.item_date);
-
-      const total=document.createElement("span");
-      total.textContent=String(Number(row.item_count||0))+" Item"+(Number(row.item_count||0)===1?"":"s");
-
-      const detail=document.createElement("small");
-      detail.textContent=[
-        Number(row.coaching_sessions||0)?"Coaching "+Number(row.coaching_sessions):null,
-        Number(row.workouts||0)?"Workouts "+Number(row.workouts):null,
-        Number(row.meals||0)?"Meals "+Number(row.meals):null,
-        Number(row.goals_due||0)?"Goals Due "+Number(row.goals_due):null,
-        Number(row.challenges_ending||0)?"Challenges "+Number(row.challenges_ending):null
-      ].filter(Boolean).join(" · ")||"Shared schedule";
-
-      item.append(date,total,detail);
-      list.append(item);
-    });
-  }
-
-  async function loadFamilyVNextEnhancement(loadSequence,hasFamilyHub){
-    if(!hasFamilyHub){
-      familyVNextEnabled=false;
-    familyConsentRows=[];
-    familySharingRows=[];
-      renderFamilyCalendar([]);
-      return;
-    }
-
-    const flagResult=await client
-      .from("app_runtime_config")
-      .select("config_value")
-      .eq("config_key","feature_member_family_vnext")
-      .eq("active",true)
-      .maybeSingle();
-
-    if(loadSequence!==dashboardLoadSequence)return;
-    familyVNextEnabled=Boolean(!flagResult.error&&flagResult.data?.config_value===true);
-    if(!familyVNextEnabled){
-      renderFamilyCalendar([]);
-      return;
-    }
-
-    const today=new Date();
-    const end=new Date(today);
-    end.setDate(end.getDate()+13);
-    const iso=(date)=>date.toISOString().slice(0,10);
-
-    const result=await client
-      .from("my_family_calendar_summary")
-      .select("item_date,item_count,coaching_sessions,workouts,meals,goals_due,challenges_ending")
-      .gte("item_date",iso(today))
-      .lte("item_date",iso(end))
-      .order("item_date")
-      .limit(14);
-
-    if(loadSequence!==dashboardLoadSequence)return;
-    if(result.error){
-      console.warn("Family Hub vNext optional read unavailable:","my_family_calendar_summary",result.error.message);
-      renderFamilyCalendar([]);
-      return;
-    }
-    renderFamilyCalendar(result.data||[]);
-  }
-
-  function familyGrantKey(subjectContactId,granteeType,granteeContactId,scope){
-    return [subjectContactId,granteeType,granteeContactId||"",scope].join("|");
-  }
-
-  function familyGrantAllowed(subjectContactId,granteeType,granteeContactId,scope){
-    return familySharingRows.some((row)=>
-      row.subject_contact_id===subjectContactId
-      && row.grantee_type===granteeType
-      && (row.grantee_contact_id||null)===(granteeContactId||null)
-      && row.data_scope===scope
-      && row.allowed===true
-    );
-  }
-
-  function renderFamilyConsentCenter(){
-    const target=el("rm-family-consent-list");
-    const state=el("rm-family-consent-state");
-    if(!target||!state)return;
-    target.replaceChildren();
-
-    if(!familyHubEnabled){
-      state.textContent="Not available";
-      target.innerHTML='<div class="rm112-empty">Family privacy controls appear when Family Hub is included.</div>';
-      return;
-    }
-
-    if(!familyConsentRows.length){
-      state.textContent="Private by default";
-      target.innerHTML='<div class="rm112-empty">Family privacy settings are being prepared.</div>';
-      return;
-    }
-
-    const self=familyConsentRows.find((row)=>row.is_self);
-    const acceptedAdults=familyConsentRows.filter((row)=>!row.is_minor&&row.adult_consent_status==="accepted");
-    state.textContent=self?.adult_consent_status==="accepted"||self?.is_minor?"Sharing controls ready":"Consent required";
-
-    familyConsentRows.forEach((row)=>{
-      if(!row.is_self&&!row.can_manage_subject)return;
-
-      const card=document.createElement("article");
-      card.className="rm216-family-consent-card";
-
-      const head=document.createElement("div");
-      head.className="rm216-family-consent-card-head";
-      const copy=document.createElement("div");
-      const name=document.createElement("strong");
-      name.textContent=[row.first_name,row.last_name].filter(Boolean).join(" ")||"Family Member";
-      const meta=document.createElement("span");
-      meta.textContent=[
-        row.is_self?"You":title(row.relationship_type),
-        row.is_minor?"Child / Dependent":"Adult",
-        row.is_minor?"Guardian-managed":title(row.adult_consent_status||"pending")
-      ].filter(Boolean).join(" · ");
-      copy.append(name,meta);
-      head.append(copy);
-
-      if(row.is_self&&!row.is_minor&&row.adult_consent_status!=="accepted"){
-        const accept=document.createElement("button");
-        accept.type="button";
-        accept.textContent="Accept Family Hub";
-        accept.addEventListener("click",acceptFamilyHubConsent);
-        head.append(accept);
-      }
-
-      card.append(head);
-
-      const body=document.createElement("div");
-      body.className="rm216-family-consent-options";
-
-      if(row.is_minor&&row.current_user_is_guardian){
-        const coaching=document.createElement("label");
-        coaching.className="rm216-sharing-toggle";
-        const check=document.createElement("input");
-        check.type="checkbox";
-        check.checked=familyGrantAllowed(row.contact_id,"coaching_team",null,"health_progress");
-        check.addEventListener("change",()=>setFamilySharing(row.contact_id,"coaching_team",null,"health_progress",check.checked,check));
-        const text=document.createElement("span");
-        text.innerHTML="<strong>Share Health & Progress with coaching team</strong><small>Allows approved ReVitalized coaches assigned to this child to review configured health and progress information.</small>";
-        coaching.append(check,text);
-        body.append(coaching);
-      }
-
-      const canShareOwn=!row.is_minor&&row.is_self&&row.adult_consent_status==="accepted";
-      const canShareChild=row.is_minor&&row.current_user_is_guardian;
-
-      if(canShareOwn||canShareChild){
-        acceptedAdults
-          .filter((adult)=>adult.contact_id!==row.contact_id)
-          .forEach((adult)=>{
-            const label=document.createElement("label");
-            label.className="rm216-sharing-toggle";
-            const check=document.createElement("input");
-            check.type="checkbox";
-            check.checked=familyGrantAllowed(row.contact_id,"household_member",adult.contact_id,"health_progress");
-            check.addEventListener("change",()=>setFamilySharing(
-              row.contact_id,"household_member",adult.contact_id,"health_progress",check.checked,check
-            ));
-            const text=document.createElement("span");
-            const adultName=[adult.first_name,adult.last_name].filter(Boolean).join(" ")||"Household Adult";
-            const titleEl=document.createElement("strong");
-            titleEl.textContent="Share Health & Progress with "+adultName;
-            const help=document.createElement("small");
-            help.textContent="This adult must remain consented to Family Hub. You can change this later.";
-            text.append(titleEl,help);
-            label.append(check,text);
-            body.append(label);
-          });
-      }
-
-      if(!body.children.length){
-        const note=document.createElement("div");
-        note.className="rm216-family-consent-note";
-        note.textContent=row.is_self&&!row.is_minor&&row.adult_consent_status!=="accepted"
-          ?"Accept Family Hub before choosing what another adult may see."
-          :"No sharing options are available for this family member right now.";
-        body.append(note);
-      }
-
-      card.append(body);
-      target.append(card);
-    });
-  }
-
-  async function loadFamilyConsentCenter(){
-    const loadSequence=dashboardLoadSequence;
-    if(!familyHubEnabled){
-      familyConsentRows=[];familySharingRows=[];renderFamilyConsentCenter();return;
-    }
-    const [consentResult,sharingResult]=await Promise.all([
-      client.rpc("get_my_family_consent_center"),
-      client.rpc("get_my_family_sharing_grants")
-    ]);
-    if(loadSequence!==dashboardLoadSequence)return;
-    if(consentResult.error||sharingResult.error){
-      familyConsentRows=[];familySharingRows=[];renderFamilyConsentCenter();
-      return;
-    }
-    familyConsentRows=consentResult.data||[];
-    familySharingRows=sharingResult.data||[];
-    renderFamilyConsentCenter();
-  }
-
-  async function acceptFamilyHubConsent(event){
-    const button=event.currentTarget;
-    button.disabled=true;
-    showStatus(el("rm-family-consent-status"),"Saving Family Hub consent...");
-    const {error}=await client.rpc("accept_my_family_hub_membership");
-    button.disabled=false;
-    if(error){showStatus(el("rm-family-consent-status"),error.message,"error");return;}
-    showStatus(el("rm-family-consent-status"),"Family Hub consent accepted.","success");
-    await loadFamilyConsentCenter();
-    await loadDashboard();
-  }
-
-  async function setFamilySharing(subjectContactId,granteeType,granteeContactId,scope,allowed,control){
-    control.disabled=true;
-    showStatus(el("rm-family-consent-status"),"Updating family sharing...");
-    const {error}=await client.rpc("set_my_family_data_sharing",{
-      p_subject_contact_id:subjectContactId,
-      p_grantee_type:granteeType,
-      p_grantee_contact_id:granteeContactId,
-      p_data_scope:scope,
-      p_allowed:allowed
-    });
-    control.disabled=false;
-    if(error){
-      control.checked=!allowed;
-      showStatus(el("rm-family-consent-status"),error.message,"error");
-      return;
-    }
-    showStatus(el("rm-family-consent-status"),allowed?"Sharing enabled.":"Sharing removed.","success");
-    await loadFamilyConsentCenter();
-    await loadDashboard();
-  }
-
   function renderFamilyRequests(rows){
     const target=el("rm-family-requests");target.replaceChildren();
     if(!familyHubEnabled){
@@ -740,69 +367,6 @@
     el("rm-coaching-hub-unread").textContent=String(Number(hub?.unread_messages||0))+" Unread";
   }
 
-  function renderCoachingMomentum(row){
-    const target=el("rm-coaching-momentum");
-    if(!target)return;
-    target.replaceChildren();
-    target.classList.toggle("hidden",!coachingVNextEnabled);
-    if(!coachingVNextEnabled)return;
-
-    if(!row){
-      target.innerHTML='<div class="rm112-empty">Your coaching momentum will appear as you begin using your plan.</div>';
-      return;
-    }
-
-    const state=document.createElement("div");
-    state.className="rm195-momentum-state";
-    const label=document.createElement("span");
-    label.textContent="Momentum";
-    const value=document.createElement("strong");
-    value.textContent=title(row.momentum_state||"steady");
-    state.append(label,value);
-    target.append(state);
-
-    [
-      ["Plan Completion · 7 Days",row.plan_completion_7d===null||row.plan_completion_7d===undefined?"—":Math.round(Number(row.plan_completion_7d))+"%"],
-      ["Planned Days",row.planned_days_7d||0],
-      ["Fully Completed Days",row.full_days_7d||0],
-      ["Active Goals",row.active_goals||0],
-      ["Overdue Goals",row.overdue_goals||0],
-      ["Last Check-In",row.last_checkin_at?formatDate(row.last_checkin_at,true):"Not Yet"],
-      ["Last Progress Update",row.last_progress_at?formatDate(row.last_progress_at,true):"Not Yet"]
-    ].forEach(([name,val])=>{
-      const item=document.createElement("div");
-      item.className="rm195-momentum-stat";
-      const s=document.createElement("span");s.textContent=name;
-      const b=document.createElement("strong");b.textContent=String(val);
-      item.append(s,b);target.append(item);
-    });
-  }
-
-  async function loadCoachingVNextEnhancement(loadSequence){
-    const flagResult=await client
-      .from("app_runtime_config")
-      .select("config_value")
-      .eq("config_key","feature_member_coaching_vnext")
-      .eq("active",true)
-      .maybeSingle();
-
-    if(loadSequence!==dashboardLoadSequence)return;
-    coachingVNextEnabled=Boolean(!flagResult.error&&flagResult.data?.config_value===true);
-    if(!coachingVNextEnabled){
-      renderCoachingMomentum(null);
-      return;
-    }
-
-    const result=await client.from("my_coaching_momentum").select("*").maybeSingle();
-    if(loadSequence!==dashboardLoadSequence)return;
-    if(result.error){
-      console.warn("Coaching vNext optional read unavailable:","my_coaching_momentum",result.error.message);
-      renderCoachingMomentum(null);
-      return;
-    }
-    renderCoachingMomentum(result.data||null);
-  }
-
   function renderCoachingRequests(rows){
     const list=el("rm-coaching-requests");list.replaceChildren();
     const open=rows.filter(r=>["requested","scheduled"].includes(r.status));
@@ -897,45 +461,12 @@
   }
 
   let currentMember = null;
-  let memberAuthUserId = null;
-  let memberSessionRestoreTimer = null;
-  let memberSessionLoadKey = null;
-  let memberSessionLoadPromise = null;
-  let currentHealthContext = null;
   let activeSessionPrep = null;
   let activeHealthProvider = null;
   let healthPermissionRows = [];
   let latestHouseholdRows = [];
   let familyHubEnabled = false;
-  let homeVNextEnabled = false;
-  let progressVNextEnabled = false;
-  let coachingVNextEnabled = false;
-  let familyVNextEnabled = false;
-  let privacyCenterEnabled = false;
-  let progressPhotosVNextEnabled = false;
-  let progressPhotoUploadEnabled = false;
-  let progressPhotoPendingRequestId = null;
-  let calendarVNextEnabled = false;
-  let healthTrendsVNextEnabled = false;
-  let notificationRoutingVNextEnabled = false;
-  let calendarFilter = "all";
-  let latestCalendarRows = [];
-  let dashboardLoadSequence = 0;
-  let latestGoalRows = [];
-  let goalProgressById = new Map();
   let currentFamilyTarget = null;
-  let familyConsentRows = [];
-  let familySharingRows = [];
-  let latestCompanionQuestionTypes = [];
-  let latestCompanionRequests = [];
-  let latestCompanionFeedback = [];
-  let pendingProgressRequestId = null;
-  let pendingProgressPayloadKey = null;
-  let pendingProgressRecordedAt = null;
-  let pendingGoalRequestId = null;
-  let pendingGoalPayloadKey = null;
-  let pendingHabitRequestId = null;
-  let pendingHabitPayloadKey = null;
 
   function renderCoachingEntitlements(rows){
     const target=el("rm-coaching-entitlements");
@@ -993,74 +524,6 @@
       const chip=document.createElement("span");chip.className="rm112-chip";chip.textContent=title(row.status);
       top.append(heading,chip);item.append(top);
       if(row.description){const p=document.createElement("p");p.textContent=row.description;item.append(p);}
-      if(["answered","resolved"].includes(row.status)&&row.final_answer){
-        const existing=feedbackByRequest.get(row.request_id)||null;
-        const feedback=document.createElement("div");
-        feedback.className="rm201-ask-feedback";
-
-        const prompt=document.createElement("span");
-        prompt.textContent=existing
-          ?(existing.helpful?"You marked this response helpful.":"You asked for additional review.")
-          :"Was this response helpful?";
-
-        const actions=document.createElement("div");
-        actions.className="rm201-feedback-actions";
-
-        const helpful=document.createElement("button");
-        helpful.type="button";
-        helpful.textContent="Helpful";
-        helpful.classList.toggle("active",existing?.helpful===true);
-        helpful.addEventListener("click",()=>submitAskFeedback(row.request_id,true,null,null));
-
-        const review=document.createElement("button");
-        review.type="button";
-        review.textContent="Needs Review";
-        review.classList.toggle("active",existing?.helpful===false);
-
-        const form=document.createElement("form");
-        form.className="rm201-feedback-form hidden";
-
-        const reason=document.createElement("select");
-        [
-          ["not_relevant","Not Relevant"],
-          ["unclear","Unclear"],
-          ["incorrect","Incorrect"],
-          ["missing_context","Missing Context"],
-          ["too_generic","Too Generic"],
-          ["needs_coach","I Need My Coach"],
-          ["other","Other"]
-        ].forEach(([value,label])=>{
-          const option=document.createElement("option");
-          option.value=value;option.textContent=label;
-          reason.append(option);
-        });
-        reason.value=existing?.helpful===false&&existing.feedback_reason?existing.feedback_reason:"needs_coach";
-
-        const comment=document.createElement("textarea");
-        comment.rows=2;
-        comment.maxLength=2000;
-        comment.placeholder="Optional note for the ReVitalized team";
-        comment.value=existing?.helpful===false&&existing.comment?existing.comment:"";
-
-        const submit=document.createElement("button");
-        submit.type="submit";
-        submit.textContent="Send for Review";
-
-        const note=document.createElement("small");
-        note.textContent="Negative feedback can route the response to human review.";
-
-        form.append(reason,comment,submit,note);
-        form.addEventListener("submit",async(event)=>{
-          event.preventDefault();
-          await submitAskFeedback(row.request_id,false,reason.value,comment.value.trim()||null);
-        });
-        review.addEventListener("click",()=>form.classList.toggle("hidden"));
-
-        actions.append(helpful,review);
-        feedback.append(prompt,actions,form);
-        item.append(feedback);
-      }
-
       const meta=document.createElement("small");
       meta.textContent=["Version "+row.template_version,row.signed_at?"Signed "+formatDate(row.signed_at,true):""].filter(Boolean).join(" · ");
       item.append(meta);
@@ -1085,12 +548,8 @@
     el("rm-agreement-signer-name").value=row.merge_values?.client_name||"";
     el("rm-agreement-secondary-signer-name").value=row.merge_values?.secondary_client_name||"";
     const needsSecondary=Number(row.required_client_signatures||1)===2;
-    el("rm-agreement-secondary-signer-field").classList.add("hidden");
-    let invitationLink=el("rm-independent-signers");
-    if(!invitationLink){invitationLink=document.createElement("a");invitationLink.id="rm-independent-signers";invitationLink.href="/member/onboarding/";el("rm-agreement-sign-form").before(invitationLink);}
-    invitationLink.textContent="Manage the second adult’s invitation in the Signature Center";
-    invitationLink.classList.toggle("hidden",!needsSecondary);
-    el("rm-agreement-secondary-signer-name").required=false;
+    el("rm-agreement-secondary-signer-field").classList.toggle("hidden",!needsSecondary);
+    el("rm-agreement-secondary-signer-name").required=needsSecondary;
     el("rm-agreement-accept").checked=false;
     showStatus(el("rm-agreement-sign-status"),"");
 
@@ -1119,13 +578,17 @@
       signer_role:"primary_client",
       signer_name:el("rm-agreement-signer-name").value.trim()
     }];
-
+    if(Number(activeAgreement.required_client_signatures||1)===2){
+      signatures.push({
+        signer_role:"secondary_client",
+        signer_name:el("rm-agreement-secondary-signer-name").value.trim()
+      });
+    }
 
     const {data,error}=await client.functions.invoke("agreement-sign",{
       body:{
         action:"sign",
         client_agreement_id:activeAgreement.client_agreement_id,
-        expected_content_hash:activeAgreement.rendered_content_hash||activeAgreement.content_hash,
         signatures,
         accepted_terms:el("rm-agreement-accept").checked
       }
@@ -1274,7 +737,6 @@
   }
 
   function closeDocumentUpload(){
-    pendingDocumentUploadId=null;
     el("rm-document-upload-modal").classList.add("hidden");
     el("rm-document-upload-modal").setAttribute("aria-hidden","true");
   }
@@ -1286,54 +748,43 @@
     showStatus(el("rm-document-upload-status"),"");
   }
 
-  let pendingDocumentUploadId=null;
-
   async function uploadMemberDocument(event){
     event.preventDefault();
     if(!currentMember)return;
+    const file=el("rm-document-file").files?.[0];
+    if(!file)return;
+    if(file.size>26214400){showStatus(el("rm-document-upload-status"),"File must be 25 MB or smaller.","error");return;}
 
-    const file=el("rm-document-file").files?.[0]||null;
-    const status=el("rm-document-upload-status");
-    if(!file){showStatus(status,"Choose a file to upload.","error");return;}
-    if(file.size>26214400){showStatus(status,"File must be 25 MB or smaller.","error");return;}
+    const {data:{user}}=await client.auth.getUser();
+    const id=crypto.randomUUID();
+    const path=currentMember.contact_id+"/"+id+"/"+safeDocumentFilename(file.name);
+    const category=el("rm-document-category").value;
 
-    const allowed=new Set([
-      "application/pdf","image/jpeg","image/png","image/webp","text/plain",
-      "application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    ]);
-    if(!allowed.has(file.type)){showStatus(status,"That file type is not supported.","error");return;}
-
-    const {data:{session}}=await client.auth.getSession();
-    if(!session){showStatus(status,"Please sign in again before uploading a document.","error");return;}
-
-    if(!pendingDocumentUploadId)pendingDocumentUploadId=crypto.randomUUID();
-
-    const body=new FormData();
-    body.set("request_id",pendingDocumentUploadId);
-    body.set("title",el("rm-document-title").value.trim());
-    body.set("category",el("rm-document-category").value);
-    body.set("description",el("rm-document-description").value.trim());
-    body.set("file",file,file.name);
-
-    showStatus(status,"Uploading securely...");
-    const response=await fetch(window.RVA_ENV.edgeBaseUrl+"/member-document-upload",{
-      method:"POST",
-      headers:{
-        Authorization:"Bearer "+session.access_token,
-        apikey:PUBLISHABLE_KEY
-      },
-      body
+    showStatus(el("rm-document-upload-status"),"Preparing secure upload...");
+    const {error:rowError}=await client.from("client_documents").insert({
+      id,
+      contact_id:currentMember.contact_id,
+      membership_id:currentMember.membership_id||null,
+      category,
+      title:el("rm-document-title").value.trim(),
+      description:el("rm-document-description").value.trim()||null,
+      storage_path:path,
+      original_filename:file.name,
+      content_type:file.type||null,
+      size_bytes:file.size,
+      member_visible:true,
+      uploaded_by_user_id:user.id,
+      uploaded_by_contact_id:currentMember.contact_id
     });
-    let payload={};
-    try{payload=await response.json();}catch{}
-    if(!response.ok){
-      showStatus(status,payload.error||"Document could not be uploaded.","error");
-      return;
+    if(rowError){showStatus(el("rm-document-upload-status"),rowError.message,"error");return;}
+
+    const {error:uploadError}=await client.storage.from("client-documents").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});
+    if(uploadError){
+      await client.from("client_documents").update({status:"archived"}).eq("id",id);
+      showStatus(el("rm-document-upload-status"),uploadError.message,"error");return;
     }
 
-    pendingDocumentUploadId=null;
-    showStatus(status,"Document uploaded securely.","success");
+    showStatus(el("rm-document-upload-status"),"Document uploaded securely.","success");
     await loadDashboard();
     window.setTimeout(closeDocumentUpload,500);
   }
@@ -1364,7 +815,7 @@
 
     card.classList.remove("hidden");
     currentReferralCode=row.referral_code;
-    currentReferralShareUrl=row.share_url||((window.RVA_ENV.publicSiteOrigin + "/enroll?ref=")+encodeURIComponent(row.referral_code));
+    currentReferralShareUrl=row.share_url||("https://revitalizedacademy.com/enroll?ref="+encodeURIComponent(row.referral_code));
     currentReferralShareMessage=row.share_message||("I wanted to share ReVitalized Academy with you: "+currentReferralShareUrl);
 
     el("rm-referral-code").textContent=row.referral_code;
@@ -1451,12 +902,6 @@
     content.append(meta);
   }
 
-
-  let homeHealthSnapshot=[];
-  let homeRecentProgress=[];
-  let homeHealthTrendSeries=new Map();
-  let memberHealthMetricConfig=[];
-  let memberHealthMetricConfigLoaded=false;
 
   let communitySpaces=[];
   let communityFeed=[];
@@ -1658,9 +1103,6 @@
 
 
   let activeConversationId = null;
-  let pendingMessageRequestId = null;
-  let pendingMessageAttachmentRequestId = null;
-  let pendingMessageBody = null;
 
 
 
@@ -1728,164 +1170,12 @@
     return "Health-data connection support is being prepared.";
   }
 
-  function sparklinePoints(values,width=180,height=54){
-    if(!values.length)return "";
-    const min=Math.min(...values);
-    const max=Math.max(...values);
-    const range=max-min;
-    return values.map((value,index)=>{
-      const x=values.length===1?width/2:(index/(values.length-1))*width;
-      const y=range===0?height/2:height-((value-min)/range)*height;
-      return x.toFixed(1)+","+y.toFixed(1);
-    }).join(" ");
-  }
-
-  function renderHealthTrends(cards){
-    const section=el("rm-health-trends");
-    const target=el("rm-health-trends-grid");
-    const count=el("rm-health-trends-count");
-    if(!section||!target||!count)return;
-
-    target.replaceChildren();
-
-    if(!healthTrendsVNextEnabled){
-      section.classList.add("hidden");
-      count.textContent="0 Trends";
-      return;
-    }
-
-    const rows=Array.isArray(cards)?cards:[];
-    section.classList.remove("hidden");
-    count.textContent=rows.length+" Trend"+(rows.length===1?"":"s");
-
-    if(!rows.length){
-      target.innerHTML='<div class="rm112-empty">More approved health data is needed before trend charts can appear.</div>';
-      return;
-    }
-
-    rows.forEach((row)=>{
-      const card=document.createElement("div");
-      card.className="rm202-health-trend";
-
-      const top=document.createElement("div");
-      const label=document.createElement("strong");
-      label.textContent=row.metric_label||title(row.metric_key);
-      const value=document.createElement("span");
-      value.textContent=(row.current_value===null||row.current_value===undefined)
-        ?"—"
-        :String(row.current_value)+(row.unit?" "+row.unit:"");
-      top.append(label,value);
-
-      const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-      svg.setAttribute("viewBox","0 0 180 54");
-      svg.setAttribute("role","img");
-      svg.setAttribute("aria-label",(row.metric_label||row.metric_key)+" 30-day trend");
-      const line=document.createElementNS("http://www.w3.org/2000/svg","polyline");
-      line.setAttribute("points",sparklinePoints(row.trend_values||[]));
-      line.setAttribute("class","rm202-health-sparkline");
-      line.setAttribute("fill","none");
-      line.setAttribute("vector-effect","non-scaling-stroke");
-      svg.append(line);
-
-      const meta=document.createElement("small");
-      const change=row.absolute_change===null||row.absolute_change===undefined
-        ?"30-day comparison unavailable"
-        :"30-day change "+(Number(row.absolute_change)>0?"+":"")+row.absolute_change+(row.unit?" "+row.unit:"");
-      meta.textContent=[
-        change,
-        row.current_recorded_at?"Latest "+formatDate(row.current_recorded_at,true):null
-      ].filter(Boolean).join(" · ");
-
-      card.append(top,svg,meta);
-      target.append(card);
-    });
-  }
-
-  async function loadHealthTrendsVNext(loadSequence,biometricsEnabled){
-    if(!biometricsEnabled||!currentMember){
-      healthTrendsVNextEnabled=false;
-      homeHealthTrendSeries=new Map();
-      renderHomeHealthOverview();
-      renderHealthProgressOverview();
-      renderHealthTrends([]);
-      return;
-    }
-
-    const flagResult=await client
-      .from("app_runtime_config")
-      .select("config_value")
-      .eq("config_key","feature_member_health_trends_vnext")
-      .eq("active",true)
-      .maybeSingle();
-
-    if(loadSequence!==dashboardLoadSequence)return;
-    healthTrendsVNextEnabled=Boolean(!flagResult.error&&flagResult.data?.config_value===true);
-    if(!healthTrendsVNextEnabled){
-      homeHealthTrendSeries=new Map();
-      renderHomeHealthOverview();
-      renderHealthProgressOverview();
-      renderHealthTrends([]);
-      return;
-    }
-
-    const cardsResult=await client
-      .from("my_health_dashboard_cards_30d")
-      .select("metric_key,metric_label,unit,current_value,current_recorded_at,absolute_change")
-      .order("current_recorded_at",{ascending:false})
-      .limit(4);
-
-    if(loadSequence!==dashboardLoadSequence)return;
-    if(cardsResult.error){
-      console.warn("Health Trends vNext optional read unavailable:","my_health_dashboard_cards_30d",cardsResult.error.message);
-      homeHealthTrendSeries=new Map();
-      renderHomeHealthOverview();
-      renderHealthProgressOverview();
-      renderHealthTrends([]);
-      return;
-    }
-
-    const cards=cardsResult.data||[];
-    const withTrends=await Promise.all(cards.map(async(row)=>{
-      const {data,error}=await client.rpc("get_my_health_metric_trend",{
-        p_contact_id:currentMember.contact_id,
-        p_metric_key:row.metric_key,
-        p_days:30
-      });
-      return {
-        ...row,
-        trend_values:error?[]:(data||[])
-          .map((point)=>measuredNumber(point.value_numeric))
-          .filter((value)=>value!==null)
-      };
-    }));
-
-    if(loadSequence!==dashboardLoadSequence)return;
-    homeHealthTrendSeries=new Map(withTrends.map((row)=>[
-      String(row.metric_key||"").toLowerCase(),
-      Array.isArray(row.trend_values)?row.trend_values.filter(Number.isFinite):[]
-    ]));
-    renderHomeHealthOverview();
-    renderHealthProgressOverview();
-    renderHealthTrends(withTrends);
-  }
-
   function renderHealthConnections(rows,permissions=[],snapshot=[]){
     healthPermissionRows=permissions;
     const list=el("rm-health-connections");
     list.replaceChildren();
     const connected=rows.filter((row)=>row.status==="connected").length;
     el("rm-health-connection-count").textContent=connected+" Connected";
-
-    if(!rows.length){
-      const empty=document.createElement("div");
-      empty.className="rm214-connection-empty";
-      const titleEl=document.createElement("strong");
-      titleEl.textContent="No health provider connected yet";
-      const copy=document.createElement("span");
-      copy.textContent="When Apple Health, Android Health Connect or another approved source is connected, supported measurements will appear here automatically.";
-      empty.append(titleEl,copy);
-      list.append(empty);
-    }
 
     rows.forEach((row)=>{
       const item=document.createElement("div");
@@ -1959,293 +1249,7 @@
     renderHealthSnapshot(snapshot);
   }
 
-  function measuredNumber(value){
-    if(value===null||value===undefined)return null;
-    if(typeof value==="string"&&value.trim()==="")return null;
-    const numeric=Number(value);
-    return Number.isFinite(numeric)?numeric:null;
-  }
-
-  function homeProgressSeries(keys){
-    const rows=(Array.isArray(homeRecentProgress)?homeRecentProgress:[])
-      .filter((row)=>keys.includes(String(row.metric_key||"").toLowerCase()))
-      .slice()
-      .sort((a,b)=>new Date(a.recorded_at||0)-new Date(b.recorded_at||0));
-    return rows
-      .map((row)=>measuredNumber(row.value_numeric))
-      .filter((value)=>value!==null);
-  }
-
-  function renderMeasuredMiniChart(values,label){
-    const wrap=document.createElement("div");
-    wrap.className="rm212-mini-chart";
-    const series=Array.isArray(values)?values.filter(Number.isFinite):[];
-    if(series.length<2){
-      wrap.classList.add("empty");
-      const note=document.createElement("span");
-      note.textContent="Trend appears after more data";
-      wrap.append(note);
-      return wrap;
-    }
-
-    const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-    svg.setAttribute("viewBox","0 0 180 46");
-    svg.setAttribute("role","img");
-    svg.setAttribute("aria-label",label+" measured trend");
-    const line=document.createElementNS("http://www.w3.org/2000/svg","polyline");
-    line.setAttribute("points",sparklinePoints(series,180,46));
-    line.setAttribute("class","rm212-measured-sparkline");
-    line.setAttribute("fill","none");
-    line.setAttribute("vector-effect","non-scaling-stroke");
-    svg.append(line);
-    wrap.append(svg);
-    return wrap;
-  }
-
-  function healthMetricRow(keys){
-    const snapshot=(Array.isArray(homeHealthSnapshot)?homeHealthSnapshot:[])
-      .find((row)=>keys.includes(String(row.metric_key||"").toLowerCase()));
-    if(snapshot)return snapshot;
-
-    const progress=(Array.isArray(homeRecentProgress)?homeRecentProgress:[])
-      .filter((row)=>keys.includes(String(row.metric_key||"").toLowerCase()))
-      .slice()
-      .sort((a,b)=>new Date(b.recorded_at||0)-new Date(a.recorded_at||0))[0];
-    return progress||null;
-  }
-
-  function healthMetricSeries(keys){
-    let best=[];
-    for(const key of keys){
-      const wearable=homeHealthTrendSeries.get(key);
-      if(Array.isArray(wearable)&&wearable.length>best.length)best=wearable;
-    }
-    if(best.length>=2)return best;
-    return homeProgressSeries(keys);
-  }
-
-  function formatTrackedMetric(row){
-    if(!row)return "Awaiting data";
-    const raw=measuredNumber(row.value_numeric);
-    if(raw!==null)return String(raw)+(row.unit?" "+row.unit:"");
-    if(row.value_boolean===true)return "Yes";
-    if(row.value_boolean===false)return "No";
-    return "Awaiting data";
-  }
-
-  function renderHealthProgressOverview(){
-    if(window.RA_MEMBER_HEALTH_PROGRESS_ACTIVE)return;
-    const metricTarget=el("rm-health-progress-metrics");
-    const featureChart=el("rm-health-feature-chart");
-    if(!metricTarget||!featureChart)return;
-
-    const aliases={
-      weight:["weight"],
-      body_fat_percent:["body_fat_percent","body_fat","body_fat_percentage"],
-      steps:["steps","step_count"],
-      resting_heart_rate:["resting_heart_rate","resting_hr","heart_rate_resting"],
-      sleep_duration:["sleep_duration","sleep","sleep_hours"],
-      active_minutes:["active_minutes","exercise_minutes"],
-      active_energy:["active_energy","active_calories"],
-      water_intake:["water_intake","water","hydration"],
-      energy_level:["energy_level","energy"],
-      mood_score:["mood_score","mood"],
-      heart_rate_variability:["heart_rate_variability","hrv"],
-      respiratory_rate:["respiratory_rate"],
-      oxygen_saturation:["oxygen_saturation","spo2"],
-      vo2_max:["vo2_max","cardio_fitness"],
-      blood_pressure_systolic:["blood_pressure_systolic","systolic"],
-      blood_pressure_diastolic:["blood_pressure_diastolic","diastolic"],
-      blood_glucose:["blood_glucose","glucose"],
-      waist_circumference:["waist_circumference","waist"],
-      lean_body_mass:["lean_body_mass"],
-      protein_intake:["protein_intake","protein"],
-      fiber_intake:["fiber_intake","fiber"],
-      stress_level:["stress_level","stress"],
-      brain_fog:["brain_fog"],
-      digestion_score:["digestion_score","digestion"],
-      cravings_level:["cravings_level","cravings"],
-      pain_level:["pain_level","pain"]
-    };
-    const icons={
-      weight:"↘",body_fat_percent:"◌",steps:"↗",resting_heart_rate:"♥",
-      sleep_duration:"◔",active_minutes:"◷",active_energy:"✦",water_intake:"◌",
-      energy_level:"✦",mood_score:"◇",heart_rate_variability:"⌁",respiratory_rate:"≈",
-      oxygen_saturation:"○",vo2_max:"△",blood_pressure_systolic:"♥",blood_pressure_diastolic:"♥",
-      blood_glucose:"◆",waist_circumference:"◫",lean_body_mass:"◇",protein_intake:"P",
-      fiber_intake:"F",stress_level:"~",brain_fog:"◌",digestion_score:"◎",cravings_level:"◇",pain_level:"!"
-    };
-    const configured=(Array.isArray(memberHealthMetricConfig)?memberHealthMetricConfig:[])
-      .filter((row)=>row.tracking_mode!=="hidden")
-      .sort((a,b)=>Number(a.display_order??100)-Number(b.display_order??100));
-    const fallbackMetricDefs=[
-      {metric_key:"weight",label:"Weight",tracking_mode:"highlighted",display_order:10},
-      {metric_key:"steps",label:"Steps",tracking_mode:"available",display_order:20},
-      {metric_key:"resting_heart_rate",label:"Resting Heart Rate",tracking_mode:"available",display_order:30},
-      {metric_key:"sleep_duration",label:"Sleep Duration",tracking_mode:"highlighted",display_order:40},
-      {metric_key:"water_intake",label:"Water / Hydration",tracking_mode:"highlighted",display_order:70},
-      {metric_key:"energy_level",label:"Energy",tracking_mode:"highlighted",display_order:80},
-      {metric_key:"mood_score",label:"Mood",tracking_mode:"available",display_order:90}
-    ];
-    const metricDefs=(memberHealthMetricConfigLoaded?configured:fallbackMetricDefs).map((row)=>({
-      ...row,
-      keys:aliases[row.metric_key]||[row.metric_key],
-      icon:icons[row.metric_key]||"•"
-    }));
-
-    const featureDef=metricDefs.find((row)=>row.metric_key==="weight")
-      ||metricDefs.find((row)=>row.tracking_mode==="highlighted")
-      ||metricDefs[0]
-      ||null;
-
-    metricTarget.replaceChildren();
-
-    if(!featureDef){
-      el("rm-health-feature-label").textContent="Health Metrics";
-      el("rm-health-feature-value").textContent="No metrics selected";
-      el("rm-health-feature-meta").textContent="Configuration ready";
-      el("rm-health-feature-period").textContent="No active metrics";
-      featureChart.replaceChildren();
-      const empty=document.createElement("div");
-      empty.className="rm214-chart-empty";
-      empty.textContent="Your ReVitalized team has not enabled any Health & Progress metrics for this account.";
-      featureChart.append(empty);
-      return;
-    }
-
-    metricDefs.filter((def)=>def.metric_key!==featureDef.metric_key).forEach((def)=>{
-      const row=healthMetricRow(def.keys);
-      const series=healthMetricSeries(def.keys);
-      const card=document.createElement("div");
-      card.className="rm214-metric-card"+(row?" has-data":" awaiting");
-
-      const top=document.createElement("div");
-      const label=document.createElement("span");label.textContent=def.label;
-      const icon=document.createElement("b");icon.textContent=def.icon;
-      top.append(label,icon);
-
-      const value=document.createElement("strong");
-      value.textContent=formatTrackedMetric(row);
-
-      const chart=renderMeasuredMiniChart(series,def.label);
-      chart.classList.add("rm214-card-chart");
-
-      const meta=document.createElement("small");
-      meta.textContent=row
-        ?([row.provider_name,row.observed_at?formatDate(row.observed_at,true):row.recorded_at?formatDate(row.recorded_at,true):null].filter(Boolean).join(" · ")||"Latest recorded value")
-        :"No recorded value yet.";
-
-      card.append(top,value,chart,meta);
-      metricTarget.append(card);
-    });
-
-    const featureRow=healthMetricRow(featureDef.keys);
-    const featureSeries=healthMetricSeries(featureDef.keys);
-
-    const featureValue=measuredNumber(featureRow?.value_numeric);
-    const validWeightReadings=Math.max(featureSeries.length,featureValue!==null?1:0);
-
-    el("rm-health-feature-label").textContent=(featureDef.label||title(featureDef.metric_key))+" Trend";
-    el("rm-health-feature-value").textContent=formatTrackedMetric(featureRow);
-    el("rm-health-feature-meta").textContent=validWeightReadings>=2
-      ?validWeightReadings+" measured readings"
-      :(validWeightReadings===1?"1 measured reading":"Building baseline");
-    el("rm-health-feature-period").textContent=validWeightReadings>=2?"Measured history":"Recent history";
-
-    featureChart.replaceChildren();
-    if(featureSeries.length<2){
-      const empty=document.createElement("div");
-      empty.className="rm214-chart-empty";
-      empty.textContent=validWeightReadings===1
-        ?"Add another valid "+(featureDef.label||title(featureDef.metric_key))+" reading to begin the trend."
-        :"Your measured "+(featureDef.label||title(featureDef.metric_key))+" trend will appear here after at least two valid readings.";
-      featureChart.append(empty);
-    }else{
-      const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-      svg.setAttribute("viewBox","0 0 640 190");
-      svg.setAttribute("role","img");
-      svg.setAttribute("aria-label",(featureDef.label||title(featureDef.metric_key))+" measured trend");
-      const grid=document.createElementNS("http://www.w3.org/2000/svg","path");
-      grid.setAttribute("d","M0 38 H640 M0 76 H640 M0 114 H640 M0 152 H640");
-      grid.setAttribute("class","rm214-chart-grid");
-      const line=document.createElementNS("http://www.w3.org/2000/svg","polyline");
-      line.setAttribute("points",sparklinePoints(featureSeries,640,170));
-      line.setAttribute("class","rm214-chart-line");
-      line.setAttribute("fill","none");
-      line.setAttribute("vector-effect","non-scaling-stroke");
-      svg.append(grid,line);
-      featureChart.append(svg);
-    }
-  }
-
-  function renderHomeHealthOverview(){
-    const target=el("rm-home-health-metrics");
-    if(!target)return;
-    target.replaceChildren();
-
-    const snapshot=Array.isArray(homeHealthSnapshot)?homeHealthSnapshot:[];
-    const progress=Array.isArray(homeRecentProgress)?homeRecentProgress:[];
-
-    const preferred=[
-      {keys:["weight"],label:"Weight",icon:"↘"},
-      {keys:["steps","step_count"],label:"Steps",icon:"↗"},
-      {keys:["sleep","sleep_duration","sleep_hours"],label:"Sleep",icon:"◔"},
-      {keys:["water","water_intake","hydration"],label:"Water",icon:"◌"}
-    ];
-
-    const findSnapshot=(keys)=>snapshot.find((row)=>keys.includes(String(row.metric_key||"").toLowerCase()));
-    const findProgress=(keys)=>progress.find((row)=>keys.includes(String(row.metric_key||"").toLowerCase()));
-
-    preferred.forEach((item)=>{
-      const row=findSnapshot(item.keys)||findProgress(item.keys)||null;
-      const card=document.createElement("div");
-      card.className="rm212-health-metric"+(row?" has-data":" awaiting");
-
-      const top=document.createElement("div");
-      const label=document.createElement("span");label.textContent=item.label;
-      const icon=document.createElement("b");icon.textContent=item.icon;
-      top.append(label,icon);
-
-      const value=document.createElement("strong");
-      if(row){
-        const raw=row.value_numeric!==null&&row.value_numeric!==undefined
-          ?row.value_numeric
-          :(row.value_boolean===true?"Yes":row.value_boolean===false?"No":"—");
-        value.textContent=String(raw)+(row.unit?" "+row.unit:"");
-      }else{
-        value.textContent="Awaiting data";
-      }
-
-      let trend=[];
-      for(const key of item.keys){
-        const healthTrend=homeHealthTrendSeries.get(key);
-        if(Array.isArray(healthTrend)&&healthTrend.length>trend.length)trend=healthTrend;
-      }
-      if(trend.length<2)trend=homeProgressSeries(item.keys);
-      const spark=renderMeasuredMiniChart(trend,item.label);
-
-      const meta=document.createElement("small");
-      meta.textContent=row
-        ?([row.provider_name,row.observed_at?formatDate(row.observed_at,true):row.recorded_at?formatDate(row.recorded_at,true):null].filter(Boolean).join(" · ")||"Latest recorded value")
-        :"Will update automatically when data is available.";
-
-      card.append(top,value,spark,meta);
-      target.append(card);
-    });
-
-    const hasLiveData=snapshot.length>0||progress.length>0;
-    el("rm-home-health-score").textContent="—";
-    el("rm-home-health-status").textContent=hasLiveData?"Live health data available":"Building your baseline";
-    el("rm-home-health-source").textContent=hasLiveData
-      ?"Your approved measurements are updating this dashboard. A composite vitality score will appear only after a scoring model is defined."
-      :"Connect health data and log progress to begin. No vitality score is calculated yet.";
-    el("rm-home-health-ring").classList.toggle("live-data",hasLiveData);
-  }
-
   function renderHealthSnapshot(rows){
-    homeHealthSnapshot=Array.isArray(rows)?rows:[];
-    renderHomeHealthOverview();
-    renderHealthProgressOverview();
     const target=el("rm-health-data-snapshot");
     target.replaceChildren();
     el("rm-health-data-count").textContent=rows.length+" Metric"+(rows.length===1?"":"s");
@@ -2320,13 +1324,6 @@
     window.setTimeout(closeHealthPermissions,500);
   }
 
-  function updateQuietHoursUi(){
-    const enabled=el("pref-quiet-enabled").checked;
-    const fields=el("rm-quiet-hours-fields");
-    fields.classList.toggle("disabled",!enabled);
-    fields.querySelectorAll("input").forEach((input)=>{input.disabled=!enabled;});
-  }
-
   function renderNotificationPreferences(row){
     const values=row||{};
     el("pref-in-app-messages").checked=values.in_app_messages!==false;
@@ -2338,34 +1335,16 @@
     el("pref-sms-program").checked=Boolean(values.sms_program_updates);
     el("pref-email-billing").checked=values.email_billing_alerts!==false;
     el("pref-sms-billing").checked=Boolean(values.sms_billing_alerts);
-    el("pref-quiet-enabled").checked=Boolean(values.quiet_hours_enabled);
-    el("pref-quiet-start").value=values.quiet_hours_start?String(values.quiet_hours_start).slice(0,5):"21:00";
-    el("pref-quiet-end").value=values.quiet_hours_end?String(values.quiet_hours_end).slice(0,5):"07:00";
-    const browserTz=Intl.DateTimeFormat().resolvedOptions().timeZone||"";
-    el("pref-time-zone").value=values.time_zone||browserTz;
-    updateQuietHoursUi();
   }
 
   async function saveNotificationPreferences(event){
     event.preventDefault();
+    const {data:{user}}=await client.auth.getUser();
+    if(!user)return;
     const status=el("rm-notification-status");
-    const quietEnabled=el("pref-quiet-enabled").checked;
-    const quietStart=el("pref-quiet-start").value;
-    const quietEnd=el("pref-quiet-end").value;
-    const browserTz=Intl.DateTimeFormat().resolvedOptions().timeZone||"";
-    const timeZone=el("pref-time-zone").value.trim()||browserTz;
-
-    if(quietEnabled&&(!quietStart||!quietEnd)){
-      showStatus(status,"Choose both a quiet-hours start and end time.","error");
-      return;
-    }
-    if(!timeZone){
-      showStatus(status,"Add your time zone so reminders can respect local time.","error");
-      return;
-    }
-
     showStatus(status,"Saving...");
     const payload={
+      user_id:user.id,
       in_app_messages:el("pref-in-app-messages").checked,
       email_messages:el("pref-email-messages").checked,
       sms_messages:el("pref-sms-messages").checked,
@@ -2375,12 +1354,9 @@
       sms_program_updates:el("pref-sms-program").checked,
       email_billing_alerts:el("pref-email-billing").checked,
       sms_billing_alerts:el("pref-sms-billing").checked,
-      quiet_hours_enabled:quietEnabled,
-      quiet_hours_start:quietEnabled?quietStart:"",
-      quiet_hours_end:quietEnabled?quietEnd:"",
-      time_zone:timeZone
+      updated_at:new Date().toISOString()
     };
-    const {error}=await client.rpc("update_my_notification_preferences",{p_preferences:payload});
+    const {error}=await client.from("notification_preferences").upsert(payload,{onConflict:"user_id"});
     if(error){showStatus(status,error.message,"error");return;}
     showStatus(status,"Notification preferences saved.","success");
   }
@@ -2389,49 +1365,26 @@
     return String(name||"attachment").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"")||"attachment";
   }
 
-  async function uploadMessageAttachment(conversationId,messageId,file,requestId=crypto.randomUUID()){
+  async function uploadMessageAttachment(conversationId,messageId,file){
     if(!file)return null;
     if(file.size>10485760)throw new Error("Attachment must be 10 MB or smaller.");
+    const path=conversationId+"/"+messageId+"/"+safeFilename(file.name);
+    const {error:uploadError}=await client.storage.from("member-message-attachments").upload(path,file,{
+      contentType:file.type||"application/octet-stream",
+      upsert:false,
+      cacheControl:"3600"
+    });
+    if(uploadError)throw uploadError;
 
-    const allowed=new Set([
-      "application/pdf","image/jpeg","image/png","image/webp",
-      "audio/mpeg","audio/mp4","audio/x-m4a","audio/wav"
-    ]);
-    if(!allowed.has(file.type))throw new Error("That attachment type is not supported.");
-
-    const {data:{session}}=await client.auth.getSession();
-    if(!session)throw new Error("Please sign in again before uploading an attachment.");
-
-    const body=()=> {
-      const form=new FormData();
-      form.set("request_id",requestId);
-      form.set("conversation_id",conversationId);
-      form.set("message_id",messageId);
-      form.set("file",file,file.name);
-      return form;
-    };
-
-    let lastError=null;
-    for(let attempt=0;attempt<2;attempt++){
-      try{
-        const response=await fetch(window.RVA_ENV.edgeBaseUrl+"/member-message-attachment-upload",{
-          method:"POST",
-          headers:{
-            Authorization:"Bearer "+session.access_token,
-            apikey:PUBLISHABLE_KEY
-          },
-          body:body()
-        });
-        let payload={};
-        try{payload=await response.json();}catch{}
-        if(response.ok)return payload;
-        lastError=new Error(payload.error||"Attachment could not be uploaded.");
-        if(response.status<500)break;
-      }catch(error){
-        lastError=error;
-      }
-    }
-    throw lastError||new Error("Attachment could not be uploaded.");
+    const {data,error}=await client.from("member_message_attachments").insert({
+      message_id:messageId,
+      storage_path:path,
+      original_filename:file.name,
+      content_type:file.type||null,
+      size_bytes:file.size
+    }).select("*").single();
+    if(error)throw error;
+    return data;
   }
 
   async function signedAttachmentUrl(path){
@@ -2480,64 +1433,6 @@
     });
   }
 
-  function notificationRouteTarget(routeKey){
-    return ({
-      home:".rm185-app-home-card",
-      today:".rm170-today-card",
-      coaching:".rm183-coaching-hub-card",
-      messages:".rm120-message-grid",
-      notifications:"#rm-notifications",
-      courses:".rm185-learning-progress-card",
-      family_hub:"#rm-family-hub-card",
-      health:".rm123-health-card",
-      progress:".rm185-progress-center",
-      progress_photos:"#rm-progress-photos-card",
-      settings:".rm121-settings-card",
-      billing:"#rm-billing-card",
-      ask_revitalized:"#rm-ask-revitalized-card",
-      challenges:".rm124-challenges-card"
-    })[routeKey]||null;
-  }
-
-  async function openNotificationRoute(row){
-    const target=notificationRouteTarget(row.route_key);
-    if(!target)return;
-    if(row.status==="unread"){
-      await client.rpc("update_my_notification",{p_notification_id:row.id,p_action:"read"});
-    }
-    document.querySelector(target)?.scrollIntoView({behavior:"smooth",block:"start"});
-  }
-
-  async function loadNotificationRoutingVNext(loadSequence){
-    const flagResult=await client
-      .from("app_runtime_config")
-      .select("config_value")
-      .eq("config_key","feature_member_notification_routing_vnext")
-      .eq("active",true)
-      .maybeSingle();
-
-    if(loadSequence!==dashboardLoadSequence)return;
-    notificationRoutingVNextEnabled=Boolean(!flagResult.error&&flagResult.data?.config_value===true);
-    if(!notificationRoutingVNextEnabled)return;
-
-    const result=await client
-      .from("my_notification_routes")
-      .select("notification_id,notification_type,title,body,status,created_at,route_key,screen_name,feature_key")
-      .limit(100);
-
-    if(loadSequence!==dashboardLoadSequence)return;
-    if(result.error){
-      console.warn("Notification routing vNext optional read unavailable:",result.error.message);
-      return;
-    }
-
-    const rows=(result.data||[]).map((row)=>({
-      ...row,
-      id:row.notification_id
-    }));
-    renderNotifications(rows);
-  }
-
   function renderNotifications(rows){
     const list=el("rm-notifications");
     list.replaceChildren();
@@ -2571,16 +1466,6 @@
 
       const actions=document.createElement("div");
       actions.className="rm186-notification-actions";
-      if(notificationRoutingVNextEnabled&&row.route_key&&notificationRouteTarget(row.route_key)){
-        const open=document.createElement("button");
-        open.type="button";
-        open.textContent=row.screen_name?"Open "+row.screen_name:"Open";
-        open.addEventListener("click",async(event)=>{
-          event.stopPropagation();
-          await openNotificationRoute(row);
-        });
-        actions.append(open);
-      }
       if(row.status==="unread"){
         const read=document.createElement("button");read.type="button";read.textContent="Mark Read";
         read.addEventListener("click",async(event)=>{
@@ -2609,26 +1494,6 @@
     button.disabled=false;button.textContent=old;
     if(error){window.alert(error.message);return;}
     await loadDashboard();
-  }
-
-  async function openSupportConversation(){
-    const button=el("rm-support-open");
-    const old=button.textContent;
-    button.disabled=true;
-    button.textContent="Opening Support...";
-    try{
-      const {data,error}=await client.functions.invoke("member-support",{body:{action:"context"}});
-      if(error||!data?.ok)throw error||new Error(data?.error||"Support is temporarily unavailable.");
-      await openConversation({
-        conversation_id:data.conversation.id,
-        title:data.conversation.title||"ReVitalized Support"
-      });
-    }catch(error){
-      window.alert(error.message||"Support is temporarily unavailable.");
-    }finally{
-      button.disabled=false;
-      button.textContent=old;
-    }
   }
 
   async function openConversation(row){
@@ -2702,13 +1567,9 @@
 
   function closeConversation(){
     activeConversationId=null;
-    pendingMessageRequestId=null;
-    pendingMessageAttachmentRequestId=null;
-    pendingMessageBody=null;
     el("rm-message-modal").classList.add("hidden");
     el("rm-message-modal").setAttribute("aria-hidden","true");
     el("rm-message-body").value="";
-    el("rm-message-file").value="";
   }
 
 
@@ -2819,118 +1680,15 @@
     });
   }
 
-  let courseOpenSequence = 0;
-  let stopLessonPlayback;
-  let pendingLessonWrite = Promise.resolve();
-  let activeLessonButton;
-
-  function clearCoursePlayer(savePosition = false) {
-    stopLessonPlayback?.(savePosition);
-    stopLessonPlayback = null;
-    activeLessonButton = null;
-    const player = el("rm-course-player");
-    player.replaceChildren();
-    player.hidden = true;
-    el("rm-course-back").hidden = true;
-    el("rm-course-overview").hidden = false;
-    player.closest(".rm119-dialog").classList.remove("rva-course-active");
-  }
-
-  function closeCourse(savePosition = false) {
-    clearCoursePlayer(savePosition);
-    courseOpenSequence++;
+  function closeCourse() {
     el("rm-course-modal").classList.add("hidden");
     el("rm-course-modal").setAttribute("aria-hidden", "true");
   }
 
-  async function openCourseLesson(course, row, button) {
-    const courseSequence = ++courseOpenSequence;
-    const identitySequence = dashboardLoadSequence;
-    const userId = currentMember?.user_id;
-    if (!userId) return;
-    const currentIdentity = () => identitySequence === dashboardLoadSequence && currentMember?.user_id === userId;
-    const current = () => currentIdentity() && courseSequence === courseOpenSequence;
-    activeLessonButton = button;
-    const player = el("rm-course-player");
-    const back = el("rm-course-back");
-    player.textContent = "Loading lesson…";
-    player.hidden = false;
-    player.closest(".rm119-dialog").classList.add("rva-course-active");
-    el("rm-course-overview").hidden = true;
-    back.hidden = false;
-    back.focus();
-
-    const scope = { user_id: userId, enrollment_id: row.enrollment_id, lesson_id: row.lesson_id };
-    await pendingLessonWrite;
-    if (!current()) return;
-    const [content, resources, state] = await Promise.all([
-      client.from("learning_lessons").select("content_html,metadata").eq("id", row.lesson_id).maybeSingle(),
-      client.from("learning_lesson_resources").select("title,resource_url").eq("lesson_id", row.lesson_id).order("sort_order"),
-      client.from("member_lesson_workspace").select("notes,answers,playback_seconds")
-        .eq("user_id", userId).eq("enrollment_id", row.enrollment_id).eq("lesson_id", row.lesson_id).maybeSingle()
-    ]);
-    if (!current()) return;
-    if (content.error || !content.data || resources.error) {
-      player.textContent = "Lesson content could not be loaded.";
-      return;
-    }
-
-    const metadata = content.data.metadata || {};
-    const questions = Array.isArray(metadata.questions) ? metadata.questions.filter(question =>
-      typeof question?.id === "string" && question.id && typeof question.prompt === "string" && question.prompt) : [];
-    const written = document.createElement("template");
-    written.innerHTML = (content.data.content_html || "").replace(/<\/(?:p|div|li|h[1-6])>|<br\s*\/?>/gi, "$&\n");
-    written.content.querySelectorAll("script,style").forEach(node => node.remove());
-    async function save(values) {
-      if (!currentIdentity()) throw new Error("Member session changed");
-      const { error } = await client.from("member_lesson_workspace").upsert(
-        { ...scope, ...values }, { onConflict: "user_id,enrollment_id,lesson_id" }
-      );
-      if (error) throw error;
-    }
-
-    function queueSave(values) {
-      const write = pendingLessonWrite.then(() => save(values));
-      pendingLessonWrite = write.catch(() => {});
-      return write;
-    }
-
-    if (row.progress_status === "not_started") {
-      if (await markLessonStarted(row, current)) {
-        row.progress_status = "in_progress";
-        button.textContent = "Resume Lesson";
-        button.closest(".rm119-lesson").querySelector(".rm119-lesson-top span").textContent = title(row.progress_status);
-      }
-      if (!current()) return;
-    }
-    stopLessonPlayback = window.RVACourseWorkspace.render(player, {
-      ...row,
-      written_content: metadata.written_content || written.content.textContent.trim(),
-      questions,
-      resources: (resources.data || []).map(resource => ({ title: resource.title, url: resource.resource_url })),
-      ...state.data,
-      playback_seconds: state.data?.playback_seconds ?? (row.progress_status === "in_progress" ? row.progress_seconds : 0)
-    }, {
-      stateUnavailable: !!state.error,
-      saveWork: state.error ? undefined : (notes, answers) => queueSave({ notes, answers }),
-      savePlayback: state.error ? undefined : playback_seconds => queueSave({ playback_seconds }),
-      complete: row.progress_status === "completed" ? undefined : () => {
-        if (current()) void completeLesson(course, row);
-      }
-    });
-  }
-
   async function openCourse(course) {
-    const courseSequence = ++courseOpenSequence;
-    const identitySequence = dashboardLoadSequence;
-    clearCoursePlayer();
     el("rm-course-title").textContent = course.title;
     el("rm-course-description").textContent = course.description || "";
-    const percent = Math.round(Math.max(0, Math.min(100, Number(course.progress_percent) || 0)));
-    const progress = el("rm-course-progress");
-    progress.setAttribute("aria-valuenow", String(percent));
-    progress.querySelector("i").style.width = percent + "%";
-    el("rm-course-progress-label").textContent = percent + "% complete";
+    el("rm-course-progress").querySelector("i").style.width = Math.max(0,Math.min(100,Number(course.progress_percent || 0))) + "%";
     el("rm-course-lessons").innerHTML = '<div class="rm112-empty">Loading lessons...</div>';
     el("rm-course-modal").classList.remove("hidden");
     el("rm-course-modal").setAttribute("aria-hidden", "false");
@@ -2942,7 +1700,6 @@
       .order("module_order")
       .order("lesson_order");
 
-    if (courseSequence !== courseOpenSequence || identitySequence !== dashboardLoadSequence) return;
     if (error) {
       el("rm-course-lessons").innerHTML = '<div class="rm112-empty">Course lessons could not be loaded.</div>';
       return;
@@ -2986,12 +1743,14 @@
       const actions = document.createElement("div");
       actions.className = "rm119-lesson-actions";
 
-      if (window.RVACourseWorkspace && el("rm-course-player")) {
-        const open = document.createElement("button");
-        open.type = "button";
-        open.textContent = row.progress_status === "in_progress" ? "Resume Lesson" : "Open Lesson";
-        open.addEventListener("click", () => void openCourseLesson(course, row, open));
-        actions.append(open);
+      if (row.media_url) {
+        const media = document.createElement("a");
+        media.href = row.media_url;
+        media.target = "_blank";
+        media.rel = "noopener noreferrer";
+        media.textContent = row.progress_status === "in_progress" ? "Resume Lesson" : "Open Lesson";
+        media.addEventListener("click", () => markLessonStarted(row));
+        actions.append(media);
       }
 
       if (row.progress_status !== "completed") {
@@ -3008,27 +1767,23 @@
     });
   }
 
-  async function markLessonStarted(row, current) {
+  async function markLessonStarted(row) {
     const { data: { user } } = await client.auth.getUser();
-    if (!user || !current()) return false;
-    const now = new Date().toISOString();
-    const { error } = await client.from("lesson_progress").upsert({
+    await client.from("lesson_progress").upsert({
       enrollment_id: row.enrollment_id,
       contact_id: currentMember.contact_id,
       lesson_id: row.lesson_id,
-      status: "in_progress",
-      first_started_at: now,
-      last_activity_at: now,
-      created_by: user.id
-    }, { onConflict: "enrollment_id,lesson_id", ignoreDuplicates: true });
-    return !error && current();
+      status: row.progress_status === "completed" ? "completed" : "in_progress",
+      progress_seconds: Number(row.progress_seconds || 0),
+      completion_percent: Number(row.completion_percent || 0),
+      first_started_at: new Date().toISOString(),
+      last_activity_at: new Date().toISOString(),
+      created_by: user?.id || null
+    }, { onConflict: "enrollment_id,lesson_id" });
   }
 
   async function completeLesson(course, row) {
-    const memberContact = currentMember?.contact_id;
-    const identitySequence = dashboardLoadSequence;
     const { data: { user } } = await client.auth.getUser();
-    if (!user || !memberContact || identitySequence !== dashboardLoadSequence || currentMember?.contact_id !== memberContact) return;
     const { error } = await client.from("lesson_progress").upsert({
       enrollment_id: row.enrollment_id,
       contact_id: currentMember.contact_id,
@@ -3047,10 +1802,6 @@
       return;
     }
 
-    stopLessonPlayback?.(true);
-    stopLessonPlayback = null;
-    await pendingLessonWrite;
-    if (identitySequence !== dashboardLoadSequence || currentMember?.contact_id !== memberContact) return;
     await loadDashboard();
     const refreshed = currentCourses.find((c) => c.course_id === course.course_id) || course;
     await openCourse(refreshed);
@@ -3078,7 +1829,6 @@
   }
 
   function renderGoals(rows) {
-    latestGoalRows=Array.isArray(rows)?rows:[];
     const list = el("rm-goals");
     const history = el("rm-goal-history");
     list.replaceChildren();
@@ -3117,39 +1867,6 @@
         target.className="rm190-goal-target";
         target.textContent="Target: "+row.target_value+(row.target_unit?" "+row.target_unit:"");
         item.append(target);
-      }
-
-      const goalProgress=progressVNextEnabled?goalProgressById.get(row.id):null;
-      if(goalProgress){
-        const panel=document.createElement("div");
-        panel.className="rm194-goal-progress";
-
-        const state=document.createElement("span");
-        state.className="rm194-goal-state";
-        state.textContent=title(goalProgress.progress_state||"in_progress");
-        panel.append(state);
-
-        const detail=document.createElement("small");
-        if(goalProgress.current_value!==null&&goalProgress.current_value!==undefined){
-          detail.textContent="Current: "+goalProgress.current_value+(goalProgress.target_unit?" "+goalProgress.target_unit:"");
-        }else if(goalProgress.progress_state==="awaiting_data"){
-          detail.textContent="Add progress data to begin tracking this goal.";
-        }else{
-          detail.textContent="Progress is being tracked from your approved data.";
-        }
-        panel.append(detail);
-
-        if(goalProgress.completion_percent!==null&&goalProgress.completion_percent!==undefined){
-          const wrap=document.createElement("div");
-          wrap.className="rm194-goal-progressbar";
-          const fill=document.createElement("i");
-          fill.style.width=Math.max(0,Math.min(100,Number(goalProgress.completion_percent)))+"%";
-          wrap.append(fill);
-          const pct=document.createElement("b");
-          pct.textContent=Math.round(Number(goalProgress.completion_percent))+"%";
-          panel.append(wrap,pct);
-        }
-        item.append(panel);
       }
 
       const actions=document.createElement("div");
@@ -3378,39 +2095,7 @@
   function renderMetricOptions() {
     const select = el("rm-progress-metric");
     select.replaceChildren();
-
-    const configuredManual=new Set(
-      (Array.isArray(memberHealthMetricConfig)?memberHealthMetricConfig:[])
-        .filter((row)=>row.tracking_mode!=="hidden"&&row.allow_manual)
-        .map((row)=>row.metric_key)
-    );
-    const availableMetrics=metricCatalog.filter((metric)=>
-      memberHealthMetricConfigLoaded
-        ? configuredManual.has(metric.metric_key)
-        : metric.member_trackable!==false
-    );
-
-    if(!availableMetrics.length){
-      const option=document.createElement("option");
-      option.value="";
-      option.textContent="No trackable progress metrics are available yet";
-      option.disabled=true;
-      option.selected=true;
-      select.append(option);
-      select.disabled=true;
-      el("rm-progress-value").disabled=true;
-      el("rm-progress-note").disabled=true;
-      el("rm-progress-form").querySelector('button[type="submit"]').disabled=true;
-      el("rm-progress-unit").textContent="Your ReVitalized team can enable manual tracking metrics for this program.";
-      return;
-    }
-
-    select.disabled=false;
-    el("rm-progress-value").disabled=false;
-    el("rm-progress-note").disabled=false;
-    el("rm-progress-form").querySelector('button[type="submit"]').disabled=false;
-
-    availableMetrics.forEach((metric) => {
+    metricCatalog.forEach((metric) => {
       const option = document.createElement("option");
       option.value = metric.metric_key;
       option.textContent = metric.label;
@@ -3428,9 +2113,6 @@
   }
 
   function renderRecentProgress(rows) {
-    homeRecentProgress=Array.isArray(rows)?rows:[];
-    renderHomeHealthOverview();
-    renderHealthProgressOverview();
     const list = el("rm-recent-progress");
     list.replaceChildren();
     if (!rows.length) return;
@@ -3451,7 +2133,6 @@
   }
 
   async function renderCheckinForm() {
-    const loadSequence=dashboardLoadSequence;
     const container = el("rm-checkin-fields");
     container.replaceChildren();
 
@@ -3470,13 +2151,7 @@
       .eq("period_start", period.start)
       .maybeSingle();
 
-    if(loadSequence!==dashboardLoadSequence)return;
-    if(error){
-      // Optional weekly check-in state unavailable: show a nonfatal empty state.
-      container.innerHTML='<div class="rm112-empty">Weekly check-in is temporarily unavailable. Your dashboard is still available.</div>';
-      el("rm-checkin-submit").disabled=true;
-      return;
-    }
+    if (error) throw error;
 
     if (existing && existing.status !== "draft") {
       el("rm-checkin-state").textContent = "Submitted";
@@ -3583,8 +2258,6 @@
   }
 
   function openGoalModal(){
-    pendingGoalRequestId=null;
-    pendingGoalPayloadKey=null;
     el("rm-goal-form").reset();
     el("rm-goal-priority").value="2";
     showStatus(el("rm-goal-form-status"),"");
@@ -3593,54 +2266,29 @@
     el("rm-goal-title").focus();
   }
   function closeGoalModal(){
-    pendingGoalRequestId=null;
-    pendingGoalPayloadKey=null;
     el("rm-goal-modal").classList.add("hidden");
     el("rm-goal-modal").setAttribute("aria-hidden","true");
   }
   async function createGoal(event){
     event.preventDefault();
-    const form=event.currentTarget;
-    const submit=form.querySelector('button[type="submit"]');
     const status=el("rm-goal-form-status");
-    const rawValue=el("rm-goal-target-value").value;
-    const payload={
+    showStatus(status,"Creating goal...");
+    const value=el("rm-goal-target-value").value;
+    const {error}=await client.rpc("create_my_goal",{
       p_title:el("rm-goal-title").value.trim(),
       p_description:el("rm-goal-description").value.trim()||null,
-      p_target_value:rawValue===""?null:Number(rawValue),
+      p_target_value:value===""?null:Number(value),
       p_target_unit:el("rm-goal-target-unit").value.trim()||null,
       p_target_date:el("rm-goal-target-date").value||null,
       p_priority:Number(el("rm-goal-priority").value||2)
-    };
-    const payloadKey=JSON.stringify(payload);
-    if(!pendingGoalRequestId||pendingGoalPayloadKey!==payloadKey){
-      pendingGoalRequestId=crypto.randomUUID();
-      pendingGoalPayloadKey=payloadKey;
-    }
-
-    submit.disabled=true;
-    showStatus(status,"Creating goal...");
-    try{
-      const {error}=await client.rpc("create_my_goal_idempotent",{
-        p_request_id:pendingGoalRequestId,
-        ...payload
-      });
-      if(error)throw error;
-      pendingGoalRequestId=null;
-      pendingGoalPayloadKey=null;
-      showStatus(status,"Goal created.","success");
-      await loadDashboard();
-      window.setTimeout(closeGoalModal,450);
-    }catch(error){
-      showStatus(status,error?.message||"Goal could not be created.","error");
-    }finally{
-      submit.disabled=false;
-    }
+    });
+    if(error){showStatus(status,error.message,"error");return;}
+    showStatus(status,"Goal created.","success");
+    await loadDashboard();
+    window.setTimeout(closeGoalModal,450);
   }
 
   function openHabitModal(){
-    pendingHabitRequestId=null;
-    pendingHabitPayloadKey=null;
     el("rm-habit-form").reset();
     el("rm-habit-target").value="1";
     el("rm-habit-frequency").value="daily";
@@ -3652,48 +2300,25 @@
     el("rm-habit-title").focus();
   }
   function closeHabitModal(){
-    pendingHabitRequestId=null;
-    pendingHabitPayloadKey=null;
     el("rm-habit-modal").classList.add("hidden");
     el("rm-habit-modal").setAttribute("aria-hidden","true");
   }
   async function createHabit(event){
     event.preventDefault();
-    const form=event.currentTarget;
-    const submit=form.querySelector('button[type="submit"]');
     const status=el("rm-habit-form-status");
-    const payload={
+    showStatus(status,"Creating habit...");
+    const {error}=await client.rpc("create_my_habit",{
       p_title:el("rm-habit-title").value.trim(),
       p_category:el("rm-habit-category").value,
       p_frequency:el("rm-habit-frequency").value,
       p_target_per_period:Number(el("rm-habit-target").value||1),
       p_unit:el("rm-habit-unit").value.trim()||null,
       p_starts_on:el("rm-habit-start-date").value||new Date().toISOString().slice(0,10)
-    };
-    const payloadKey=JSON.stringify(payload);
-    if(!pendingHabitRequestId||pendingHabitPayloadKey!==payloadKey){
-      pendingHabitRequestId=crypto.randomUUID();
-      pendingHabitPayloadKey=payloadKey;
-    }
-
-    submit.disabled=true;
-    showStatus(status,"Creating habit...");
-    try{
-      const {error}=await client.rpc("create_my_habit_idempotent",{
-        p_request_id:pendingHabitRequestId,
-        ...payload
-      });
-      if(error)throw error;
-      pendingHabitRequestId=null;
-      pendingHabitPayloadKey=null;
-      showStatus(status,"Habit created.","success");
-      await loadDashboard();
-      window.setTimeout(closeHabitModal,450);
-    }catch(error){
-      showStatus(status,error?.message||"Habit could not be created.","error");
-    }finally{
-      submit.disabled=false;
-    }
+    });
+    if(error){showStatus(status,error.message,"error");return;}
+    showStatus(status,"Habit created.","success");
+    await loadDashboard();
+    window.setTimeout(closeHabitModal,450);
   }
 
   async function updateAssignmentStatus(row,status){
@@ -3748,8 +2373,6 @@
       const when=document.createElement("small");
       when.textContent=formatDate(row.scheduled_date)+" · "+title(row.status);
       item.append(when);
-      const details=document.createElement("button");details.type="button";details.textContent="View Meal";
-      details.addEventListener("click",()=>document.dispatchEvent(new CustomEvent("ra:member-assignment-open",{detail:{kind:"meal",id:row.meal_item_id}})));item.append(details);
 
       if(row.status==="planned"){
         const actions=document.createElement("div");
@@ -3818,8 +2441,6 @@
       const metaEl=document.createElement("small");
       metaEl.textContent=[formatDate(row.scheduled_date),row.duration_minutes?row.duration_minutes+" min":"",title(row.environment)].filter(Boolean).join(" · ");
       item.append(metaEl);
-      const details=document.createElement("button");details.type="button";details.textContent="View Workout";
-      details.addEventListener("click",()=>document.dispatchEvent(new CustomEvent("ra:member-assignment-open",{detail:{kind:"workout",id:row.workout_assignment_id}})));item.append(details);
 
       if(row.status==="assigned"){
         const actions=document.createElement("div");
@@ -3849,7 +2470,6 @@
 
   async function completeWorkout(row){
     if(!currentMember)return;
-    const owner=currentMember;
     const duration=window.prompt("How many minutes did you spend on this workout?",row.duration_minutes||"");
     if(duration===null)return;
     const minutes=Number(duration);
@@ -3858,23 +2478,21 @@
     const effort=window.prompt("Optional: effort from 1-10?","");
     const effortValue=effort?Number(effort):null;
     const {data:{user}}=await client.auth.getUser();
-    if(currentMember!==owner||!user)return;
     const {error}=await client.from("workout_completions").insert({
       assignment_id:row.workout_assignment_id,
-      contact_id:owner.contact_id,
+      contact_id:currentMember.contact_id,
       completed_at:new Date().toISOString(),
       duration_minutes:Math.round(minutes),
       effort_rating:Number.isFinite(effortValue)?Math.max(1,Math.min(10,Math.round(effortValue))):null,
       source:"member",
       created_by:user?.id||null
     });
-    if(currentMember!==owner)return;
     if(error){window.alert("Could not complete workout: "+error.message);return;}
     await loadDashboard();
   }
 
 
-  function renderAskReVitalized(questionTypes,requests,enabled,feedbackRows=[]){
+  function renderAskReVitalized(questionTypes,requests,enabled){
     const card=el("rm-ask-revitalized-card");
     if(!card)return;
     card.classList.toggle("hidden",!enabled);
@@ -3895,7 +2513,6 @@
     const history=el("rm-ask-history");
     history.replaceChildren();
     const rows=requests||[];
-    const feedbackByRequest=new Map((feedbackRows||[]).map((row)=>[row.request_id,row]));
     const open=rows.filter(r=>!["answered","resolved","cancelled"].includes(r.status)).length;
     el("rm-ask-summary").textContent=rows.length
       ? open+" Open · "+rows.filter(r=>["answered","resolved"].includes(r.status)).length+" Answered"
@@ -3955,82 +2572,6 @@
         item.append(note);
       }
 
-      if(["answered","resolved"].includes(row.status)&&row.final_answer){
-        const existing=feedbackByRequest.get(row.request_id)||null;
-        const feedback=document.createElement("div");
-        feedback.className="rm201-ask-feedback";
-
-        const prompt=document.createElement("span");
-        prompt.textContent=existing
-          ?(existing.helpful?"You marked this response helpful.":"You asked for additional review.")
-          :"Was this response helpful?";
-
-        const actions=document.createElement("div");
-        actions.className="rm201-feedback-actions";
-
-        const helpful=document.createElement("button");
-        helpful.type="button";
-        helpful.textContent="Helpful";
-        helpful.classList.toggle("active",existing?.helpful===true);
-        helpful.addEventListener("click",()=>submitAskFeedback(row.request_id,true,null,null));
-
-        const review=document.createElement("button");
-        review.type="button";
-        review.textContent="Needs Review";
-        review.classList.toggle("active",existing?.helpful===false);
-
-        const form=document.createElement("form");
-        form.className="rm201-feedback-form hidden";
-
-        const reason=document.createElement("select");
-        [
-          ["not_relevant","Not Relevant"],
-          ["unclear","Unclear"],
-          ["incorrect","Incorrect"],
-          ["missing_context","Missing Context"],
-          ["too_generic","Too Generic"],
-          ["needs_coach","I Need My Coach"],
-          ["other","Other"]
-        ].forEach(([value,label])=>{
-          const option=document.createElement("option");
-          option.value=value;
-          option.textContent=label;
-          reason.append(option);
-        });
-        reason.value=existing?.helpful===false&&existing.feedback_reason
-          ?existing.feedback_reason
-          :"needs_coach";
-
-        const comment=document.createElement("textarea");
-        comment.rows=2;
-        comment.maxLength=2000;
-        comment.placeholder="Optional note for the ReVitalized team";
-        comment.value=existing?.helpful===false&&existing.comment?existing.comment:"";
-
-        const submit=document.createElement("button");
-        submit.type="submit";
-        submit.textContent="Send for Review";
-
-        const note=document.createElement("small");
-        note.textContent="Negative feedback can route this response to human review.";
-
-        form.append(reason,comment,submit,note);
-        form.addEventListener("submit",async(event)=>{
-          event.preventDefault();
-          await submitAskFeedback(
-            row.request_id,
-            false,
-            reason.value,
-            comment.value.trim()||null
-          );
-        });
-
-        review.addEventListener("click",()=>form.classList.toggle("hidden"));
-        actions.append(helpful,review);
-        feedback.append(prompt,actions,form);
-        item.append(feedback);
-      }
-
       const meta=document.createElement("small");
       meta.textContent=[
         row.assigned_coach_name?"Coach: "+row.assigned_coach_name:null,
@@ -4039,20 +2580,6 @@
       item.append(meta);
       history.append(item);
     });
-  }
-
-  async function submitAskFeedback(requestId,helpful,reason=null,comment=null){
-    const {error}=await client.rpc("submit_my_companion_feedback",{
-      p_request_id:requestId,
-      p_helpful:helpful,
-      p_feedback_reason:helpful?null:reason,
-      p_comment:helpful?null:comment
-    });
-    if(error){
-      window.alert(error.message||"Feedback could not be saved.");
-      return;
-    }
-    await loadDashboard();
   }
 
   async function submitAskReVitalized(event){
@@ -4137,688 +2664,38 @@
     },700);
   }
 
-  function calendarCategory(itemType){
-    if(["appointment","coaching_session"].includes(itemType))return "coaching";
-    if(itemType==="workout")return "workouts";
-    if(itemType==="meal")return "meals";
-    if(itemType==="goal_due")return "goals";
-    if(itemType==="challenge_end")return "challenges";
-    return "other";
-  }
-
-  function renderMemberCalendar(){
-    const card=el("rm-calendar-card");
-    const list=el("rm-calendar-list");
-    const count=el("rm-calendar-count");
-    if(!card||!list||!count)return;
-
-    if(!calendarVNextEnabled){
-      card.classList.add("hidden");
-      list.replaceChildren();
-      count.textContent="0 Items";
-      return;
-    }
-
-    card.classList.remove("hidden");
-    const rows=latestCalendarRows.filter((row)=>calendarFilter==="all"||calendarCategory(row.item_type)===calendarFilter);
-    count.textContent=rows.length+" Item"+(rows.length===1?"":"s");
-    list.replaceChildren();
-
-    document.querySelectorAll("[data-calendar-filter]").forEach((button)=>{
-      button.classList.toggle("active",button.dataset.calendarFilter===calendarFilter);
-    });
-
-    if(!rows.length){
-      list.innerHTML='<div class="rm112-empty">No calendar items match this view in the next 30 days.</div>';
-      return;
-    }
-
-    let currentDate="";
-    rows.forEach((row)=>{
-      if(row.item_date!==currentDate){
-        currentDate=row.item_date;
-        const heading=document.createElement("div");
-        heading.className="rm199-calendar-date";
-        heading.textContent=formatDate(row.item_date);
-        list.append(heading);
-      }
-
-      const item=document.createElement("div");
-      item.className="rm199-calendar-item";
-
-      const type=document.createElement("span");
-      type.className="rm199-calendar-type";
-      type.textContent=title(calendarCategory(row.item_type));
-
-      const copy=document.createElement("div");
-      const h=document.createElement("strong");
-      h.textContent=row.title||title(row.item_type);
-      const meta=document.createElement("small");
-      meta.textContent=[
-        row.starts_at?formatDate(row.starts_at,true):"All Day",
-        row.status?title(row.status):null
-      ].filter(Boolean).join(" · ");
-      copy.append(h,meta);
-
-      item.append(type,copy);
-      if(row.location_url){
-        const link=document.createElement("a");
-        link.href=row.location_url;
-        link.target="_blank";
-        link.rel="noopener noreferrer";
-        link.textContent="Open →";
-        item.append(link);
-      }
-      list.append(item);
-    });
-  }
-
-  async function loadCalendarVNext(loadSequence){
-    const flagResult=await client
-      .from("app_runtime_config")
-      .select("config_value")
-      .eq("config_key","feature_member_calendar_vnext")
-      .eq("active",true)
-      .maybeSingle();
-
-    if(loadSequence!==dashboardLoadSequence)return;
-    calendarVNextEnabled=Boolean(!flagResult.error&&flagResult.data?.config_value===true);
-    if(!calendarVNextEnabled){
-      latestCalendarRows=[];
-      renderMemberCalendar();
-      return;
-    }
-
-    const today=new Date();
-    const end=new Date(today);
-    end.setDate(end.getDate()+29);
-    const iso=(date)=>date.toISOString().slice(0,10);
-
-    const result=await client
-      .from("my_calendar_feed_60d")
-      .select("source_id,item_type,title,status,starts_at,ends_at,item_date,all_day,location_url")
-      .gte("item_date",iso(today))
-      .lte("item_date",iso(end))
-      .order("item_date")
-      .order("starts_at")
-      .limit(100);
-
-    if(loadSequence!==dashboardLoadSequence)return;
-    if(result.error){
-      console.warn("Calendar vNext optional read unavailable:","my_calendar_feed_60d",result.error.message);
-      latestCalendarRows=[];
-      renderMemberCalendar();
-      return;
-    }
-
-    latestCalendarRows=result.data||[];
-    renderMemberCalendar();
-  }
-
-  function renderProgressPhotos(items){
-    const card=el("rm-progress-photos-card");
-    const list=el("rm-progress-photos-list");
-    const count=el("rm-progress-photos-count");
-    if(!card||!list||!count)return;
-
-    list.replaceChildren();
-
-    if(!progressPhotosVNextEnabled){
-      card.classList.add("hidden");
-      count.textContent="0 Photos";
-      return;
-    }
-
-    const rows=Array.isArray(items)?items:[];
-    card.classList.remove("hidden");
-    count.textContent=rows.length+" Photo"+(rows.length===1?"":"s");
-
-    if(!rows.length){
-      list.innerHTML='<div class="rm112-empty">No progress photos have been added yet.</div>';
-      return;
-    }
-
-    rows.forEach((row)=>{
-      const figure=document.createElement("figure");
-      figure.className="rm198-progress-photo";
-
-      if(row.signed_url){
-        const img=document.createElement("img");
-        img.src=row.signed_url;
-        img.alt=[row.set_label,row.angle?title(row.angle):null].filter(Boolean).join(" · ")||"Private progress photo";
-        img.loading="lazy";
-        img.decoding="async";
-        img.referrerPolicy="no-referrer";
-        figure.append(img);
-      }else{
-        const unavailable=document.createElement("div");
-        unavailable.className="rm198-progress-photo-unavailable";
-        unavailable.textContent="Preview unavailable";
-        figure.append(unavailable);
-      }
-
-      const caption=document.createElement("figcaption");
-      const h=document.createElement("strong");
-      h.textContent=row.set_label||"Progress Photo";
-      const meta=document.createElement("span");
-      meta.textContent=[
-        row.angle?title(row.angle):null,
-        row.captured_at?formatDate(row.captured_at,true):row.captured_on?formatDate(row.captured_on):null
-      ].filter(Boolean).join(" · ");
-      caption.append(h,meta);
-      figure.append(caption);
-      list.append(figure);
-    });
-  }
-
-  async function loadProgressPhotosVNext(loadSequence){
-    const flagResult=await client
-      .from("app_runtime_config")
-      .select("config_value")
-      .eq("config_key","feature_member_progress_photos_vnext")
-      .eq("active",true)
-      .maybeSingle();
-
-    if(loadSequence!==dashboardLoadSequence)return;
-    progressPhotosVNextEnabled=Boolean(!flagResult.error&&flagResult.data?.config_value===true);
-    const photoShortcut=el("rm-health-photos-shortcut");
-    if(photoShortcut)photoShortcut.classList.toggle("rm185-feature-hidden",!progressPhotosVNextEnabled);
-
-    if(!progressPhotosVNextEnabled){
-      progressPhotoUploadEnabled=false;
-      el("rm-progress-photo-upload")?.classList.add("hidden");
-      renderProgressPhotos([]);
-      return;
-    }
-
-    const uploadFlagResult=await client
-      .from("app_runtime_config")
-      .select("config_value")
-      .eq("config_key","feature_member_progress_photo_uploads")
-      .eq("active",true)
-      .maybeSingle();
-    progressPhotoUploadEnabled=Boolean(!uploadFlagResult.error&&uploadFlagResult.data?.config_value===true);
-    const uploadForm=el("rm-progress-photo-upload");
-    if(uploadForm){
-      uploadForm.classList.toggle("hidden",!progressPhotoUploadEnabled);
-      const captured=el("rm-progress-photo-date");
-      if(progressPhotoUploadEnabled&&captured&&!captured.value)captured.value=new Date().toISOString().slice(0,10);
-    }
-
-    const [setsResult,photosResult]=await Promise.all([
-      client.from("my_progress_photo_sets").select("set_id,label,captured_on,notes,photo_count").limit(12),
-      client.from("my_progress_photos").select("photo_id,set_id,angle,storage_path,captured_at").limit(12)
-    ]);
-
-    if(loadSequence!==dashboardLoadSequence)return;
-
-    if(setsResult.error||photosResult.error){
-      console.warn(
-        "Progress Photos vNext optional read unavailable:",
-        setsResult.error?.message||photosResult.error?.message
-      );
-      renderProgressPhotos([]);
-      return;
-    }
-
-    const labels=new Map((setsResult.data||[]).map((row)=>[row.set_id,row]));
-    const photos=photosResult.data||[];
-    const signed=await Promise.all(photos.map(async(row)=>{
-      const {data,error}=await client.storage
-        .from("progress-photos")
-        .createSignedUrl(row.storage_path,300);
-      return {
-        photo_id:row.photo_id,
-        set_id:row.set_id,
-        angle:row.angle,
-        captured_at:row.captured_at,
-        set_label:labels.get(row.set_id)?.label||"Progress Photo",
-        captured_on:labels.get(row.set_id)?.captured_on||null,
-        signed_url:error?null:(data?.signedUrl||null)
-      };
-    }));
-
-    if(loadSequence!==dashboardLoadSequence)return;
-    renderProgressPhotos(signed);
-  }
-
-  async function submitProgressPhotoSet(event){
-    event.preventDefault();
-    if(!progressPhotoUploadEnabled)return;
-
-    const status=el("rm-progress-photo-upload-status");
-    const files=[
-      ["front",el("rm-progress-photo-front").files?.[0]||null],
-      ["side",el("rm-progress-photo-side").files?.[0]||null],
-      ["back",el("rm-progress-photo-back").files?.[0]||null],
-      ["other",el("rm-progress-photo-other").files?.[0]||null]
-    ].filter(([,file])=>Boolean(file));
-
-    if(!files.length){
-      showStatus(status,"Choose at least one progress photo.","error");
-      return;
-    }
-
-    const allowed=new Set(["image/jpeg","image/png","image/webp"]);
-    for(const [,file] of files){
-      if(!allowed.has(file.type)){
-        showStatus(status,"Progress photos must be JPEG, PNG or WebP.","error");
-        return;
-      }
-      if(file.size>15728640){
-        showStatus(status,"Each progress photo must be 15 MB or smaller.","error");
-        return;
-      }
-    }
-
-    const {data:{session}}=await client.auth.getSession();
-    if(!session){
-      showStatus(status,"Please sign in again before uploading photos.","error");
-      return;
-    }
-
-    if(!progressPhotoPendingRequestId)progressPhotoPendingRequestId=crypto.randomUUID();
-    const body=new FormData();
-    body.set("request_id",progressPhotoPendingRequestId);
-    body.set("label",el("rm-progress-photo-label").value.trim());
-    body.set("captured_on",el("rm-progress-photo-date").value);
-    body.set("notes",el("rm-progress-photo-notes").value.trim());
-    files.forEach(([angle,file])=>body.set(angle,file,file.name));
-
-    showStatus(status,"Uploading private progress photos...");
-    const response=await fetch(window.RVA_ENV.edgeBaseUrl+"/progress-photo-upload",{
-      method:"POST",
-      headers:{
-        Authorization:"Bearer "+session.access_token,
-        apikey:PUBLISHABLE_KEY
-      },
-      body
-    });
-    let payload={};
-    try{payload=await response.json();}catch{}
-    if(!response.ok){
-      showStatus(status,payload.error||"Progress photos could not be uploaded.","error");
-      return;
-    }
-
-    progressPhotoPendingRequestId=null;
-    el("rm-progress-photo-upload").reset();
-    el("rm-progress-photo-date").value=new Date().toISOString().slice(0,10);
-    showStatus(status,"Progress photos saved privately.","success");
-    await loadDashboard();
-  }
-
-  function updatePrivacyProviderScope(){
-    const type=el("rm-privacy-request-type")?.value||"";
-    const field=el("rm-privacy-provider-field");
-    if(field)field.classList.toggle("hidden",type!=="health_data_delete");
-  }
-
-  function renderPrivacyCenter(row,exports=[]){
-    const section=el("rm-privacy-center");
-    if(!section)return;
-
-    if(!privacyCenterEnabled){
-      section.classList.add("hidden");
-      return;
-    }
-    section.classList.remove("hidden");
-
-    const connections=Array.isArray(row?.health_connections)?row.health_connections:[];
-    const requests=Array.isArray(row?.privacy_requests)?row.privacy_requests:[];
-
-    const summary=el("rm-privacy-health-summary");
-    summary.replaceChildren();
-    [
-      ["Stored Health Records",Number(row?.stored_health_observation_count||0)],
-      ["Latest Health Record",row?.latest_health_observation_at?formatDate(row.latest_health_observation_at,true):"None"]
-    ].forEach(([label,value])=>{
-      const item=document.createElement("div");
-      const s=document.createElement("span");s.textContent=label;
-      const b=document.createElement("strong");b.textContent=String(value);
-      item.append(s,b);summary.append(item);
-    });
-
-    const providerSelect=el("rm-privacy-provider");
-    providerSelect.replaceChildren();
-    const all=document.createElement("option");
-    all.value="";all.textContent="All connected providers";
-    providerSelect.append(all);
-
-    const providerList=el("rm-privacy-connections");
-    providerList.replaceChildren();
-    if(!connections.length){
-      providerList.innerHTML='<div class="rm112-empty">No connected health providers are associated with this account.</div>';
-    }else{
-      connections.forEach((row)=>{
-        const option=document.createElement("option");
-        option.value=row.provider_key;
-        option.textContent=row.provider_name||title(row.provider_key);
-        providerSelect.append(option);
-
-        const item=document.createElement("div");
-        item.className="rm197-privacy-provider";
-        const copy=document.createElement("div");
-        const h=document.createElement("strong");h.textContent=row.provider_name||title(row.provider_key);
-        const meta=document.createElement("span");
-        meta.textContent=[
-          title(row.status||"unknown"),
-          row.last_successful_sync_at?"Last sync "+formatDate(row.last_successful_sync_at,true):null
-        ].filter(Boolean).join(" · ");
-        copy.append(h,meta);
-        item.append(copy);
-
-        if(row.status==="connected"){
-          const button=document.createElement("button");
-          button.type="button";
-          button.className="secondary";
-          button.textContent="Disconnect";
-          button.addEventListener("click",()=>disconnectPrivacyProvider(row.provider_key,row.provider_name||row.provider_key));
-          item.append(button);
-        }
-        providerList.append(item);
-      });
-    }
-
-    const exportList=el("rm-privacy-exports");
-    exportList.replaceChildren();
-    const exportRows=Array.isArray(exports)?exports:[];
-    if(!exportRows.length){
-      exportList.innerHTML='<div class="rm112-empty">No data export packages are available yet.</div>';
-    }else{
-      exportRows.slice(0,8).forEach((row)=>{
-        const item=document.createElement("div");
-        item.className="rm197-privacy-request";
-
-        const copy=document.createElement("div");
-        const h=document.createElement("strong");
-        h.textContent="Data Export";
-        const meta=document.createElement("span");
-        meta.textContent=[
-          title(row.status),
-          row.file_size_bytes?Math.max(1,Math.round(Number(row.file_size_bytes)/1024))+" KB":null,
-          row.ready_at?"Ready "+formatDate(row.ready_at,true):row.created_at?"Requested "+formatDate(row.created_at,true):null,
-          row.expires_at?"Expires "+formatDate(row.expires_at,true):null
-        ].filter(Boolean).join(" · ");
-        copy.append(h,meta);
-        item.append(copy);
-
-        if(row.status==="ready"&&row.available_storage_path){
-          const button=document.createElement("button");
-          button.type="button";
-          button.className="secondary";
-          button.textContent="Download Export";
-          button.addEventListener("click",()=>downloadPrivacyExport(row.available_storage_path));
-          item.append(button);
-        }
-        exportList.append(item);
-      });
-    }
-
-    const requestList=el("rm-privacy-requests");
-    requestList.replaceChildren();
-    if(!requests.length){
-      requestList.innerHTML='<div class="rm112-empty">No privacy or data requests have been submitted.</div>';
-    }else{
-      requests.slice(0,12).forEach((row)=>{
-        const item=document.createElement("div");
-        item.className="rm197-privacy-request";
-        const copy=document.createElement("div");
-        const h=document.createElement("strong");h.textContent=title(row.request_type);
-        const meta=document.createElement("span");
-        meta.textContent=[
-          title(row.status),
-          row.requested_at?"Requested "+formatDate(row.requested_at,true):null,
-          row.completed_at?"Completed "+formatDate(row.completed_at,true):null
-        ].filter(Boolean).join(" · ");
-        copy.append(h,meta);item.append(copy);requestList.append(item);
-      });
-    }
-    updatePrivacyProviderScope();
-  }
-
-  async function downloadPrivacyExport(storagePath){
-    if(!storagePath)return;
-    const {data,error}=await client.storage
-      .from("privacy-exports")
-      .createSignedUrl(storagePath,300);
-    if(error||!data?.signedUrl){
-      showStatus(el("rm-privacy-status"),error?.message||"Your export download could not be prepared.","error");
-      return;
-    }
-    window.open(data.signedUrl,"_blank","noopener,noreferrer");
-  }
-
-  async function loadPrivacyCenterEnhancement(loadSequence){
-    const flagResult=await client
-      .from("app_runtime_config")
-      .select("config_value")
-      .eq("config_key","feature_member_privacy_center")
-      .eq("active",true)
-      .maybeSingle();
-
-    if(loadSequence!==dashboardLoadSequence)return;
-    privacyCenterEnabled=Boolean(!flagResult.error&&flagResult.data?.config_value===true);
-    if(!privacyCenterEnabled){
-      renderPrivacyCenter(null,[]);
-      return;
-    }
-
-    const [result,exportsResult]=await Promise.all([
-      client.from("my_privacy_center").select("*").maybeSingle(),
-      client.from("my_privacy_exports").select("export_id,status,file_size_bytes,expires_at,created_at,ready_at,available_storage_path").limit(8)
-    ]);
-    if(loadSequence!==dashboardLoadSequence)return;
-    if(result.error){
-      console.warn("Privacy Center optional read unavailable:","my_privacy_center",result.error.message);
-      renderPrivacyCenter(null,[]);
-      return;
-    }
-    if(exportsResult.error)console.warn("Privacy exports optional read unavailable:",exportsResult.error.message);
-    renderPrivacyCenter(result.data||null,exportsResult.error?[]:(exportsResult.data||[]));
-  }
-
-  async function submitPrivacyRequest(event){
-    event.preventDefault();
-    if(!privacyCenterEnabled)return;
-
-    const type=el("rm-privacy-request-type").value;
-    const provider=el("rm-privacy-provider").value;
-    const note=el("rm-privacy-note").value.trim();
-    const status=el("rm-privacy-status");
-
-    if(type==="account_delete"&&!window.confirm("Submit an account deletion request for staff review? This does not delete your account immediately."))return;
-    if(type==="health_data_delete"&&!window.confirm("Submit a health-data removal request for staff review? Disconnecting a provider and deleting stored history are separate actions."))return;
-
-    const scope=type==="health_data_delete"&&provider?{provider_key:provider}:{};
-    showStatus(status,"Submitting request...");
-    const {error}=await client.rpc("submit_my_privacy_request",{
-      p_request_type:type,
-      p_scope:scope,
-      p_member_note:note||null
-    });
-    if(error){
-      showStatus(status,error.message||"Your request could not be submitted.","error");
-      return;
-    }
-
-    el("rm-privacy-note").value="";
-    showStatus(status,"Request submitted for review.","success");
-    await loadPrivacyCenterEnhancement(dashboardLoadSequence);
-  }
-
-  async function disconnectPrivacyProvider(providerKey,providerName){
-    if(!window.confirm("Disconnect "+providerName+"? Future sync will stop and current metric consent for this provider will be revoked. Stored history is not deleted by this action."))return;
-    const status=el("rm-privacy-status");
-    showStatus(status,"Disconnecting provider...");
-    const {error}=await client.rpc("disconnect_my_health_provider",{
-      p_provider_key:providerKey,
-      p_revoke_all_metric_consents:true
-    });
-    if(error){
-      showStatus(status,error.message||"Provider could not be disconnected.","error");
-      return;
-    }
-    showStatus(status,"Provider disconnected. Existing stored history remains unless a separate removal request is approved.","success");
-    await loadDashboard();
-  }
-
-  function homeVNextTarget(actionType){
-    return ({
-      assignment_overdue:"#rm-assignments",
-      appointment_upcoming:"#rm-appointment",
-      workout_today:".rm170-today-card",
-      meal_today:".rm170-today-card",
-      habit_today:".rm170-today-card",
-      goal_follow_up:"#rm-goals",
-      continue_course:"#rm-courses",
-      ask_revitalized_follow_up:"#rm-ask-revitalized-card"
-    })[actionType]||".rm170-today-card";
-  }
-
-  function renderUpNext(rows){
-    const card=el("rm-up-next-card");
-    const list=el("rm-up-next-list");
-    const count=el("rm-up-next-count");
-    if(!card||!list||!count)return;
-
-    if(!homeVNextEnabled){
-      card.classList.add("hidden");
-      list.replaceChildren();
-      count.textContent="0 Upcoming";
-      return;
-    }
-
-    const items=Array.isArray(rows)?rows.slice(0,5):[];
-    card.classList.remove("hidden");
-    count.textContent=items.length+" Upcoming";
-    list.replaceChildren();
-
-    if(!items.length){
-      list.innerHTML='<div class="rm112-empty">Nothing is scheduled next yet. Upcoming coaching, workouts, meals and goals will appear here.</div>';
-      return;
-    }
-
-    items.forEach((row)=>{
-      const item=document.createElement("div");
-      item.className="rm193-up-next-item";
-
-      const when=document.createElement("div");
-      when.className="rm193-up-next-when";
-      const date=row.starts_at||row.item_date;
-      when.textContent=date?formatDate(date,Boolean(row.starts_at)):"Upcoming";
-
-      const copy=document.createElement("div");
-      const h=document.createElement("strong");
-      h.textContent=row.title||title(row.item_type||"upcoming");
-      const meta=document.createElement("span");
-      meta.textContent=title(row.item_type||"item");
-      copy.append(h,meta);
-
-      item.append(when,copy);
-      if(row.location_url){
-        const a=document.createElement("a");
-        a.href=row.location_url;
-        a.target="_blank";
-        a.rel="noopener noreferrer";
-        a.textContent="Open →";
-        item.append(a);
-      }
-      list.append(item);
-    });
-  }
-
-  function renderWeeklyProgressStory(story,fallback){
-    if(!homeVNextEnabled||!story){
-      renderWeeklySummary(fallback);
-      return;
-    }
-
-    const target=el("rm-weekly-summary");
-    target.replaceChildren();
-
-    const headline=document.createElement("div");
-    headline.className="rm193-week-story";
-    const h=document.createElement("strong");
-    h.textContent=story.summary_headline||"Your week at a glance.";
-    const p=document.createElement("span");
-    p.textContent=story.comparison_text||"Keep building consistency one action at a time.";
-    headline.append(h,p);
-    target.append(headline);
-
-    [
-      ["Plan Completion",story.plan_completion_7d===null||story.plan_completion_7d===undefined?"—":Math.round(Number(story.plan_completion_7d))+"%"],
-      ["Habit Check-Ins",story.habit_checkins||0],
-      ["Workouts",story.workouts_completed||0],
-      ["Meals",story.meals_completed||0],
-      ["Goals Completed",story.goals_completed||0],
-      ["Achievements",story.achievements_unlocked||0]
-    ].forEach(([label,value])=>{
-      const item=document.createElement("div");
-      item.className="rm170-week-stat";
-      const s=document.createElement("span");
-      s.textContent=label;
-      const b=document.createElement("strong");
-      b.textContent=String(value);
-      item.append(s,b);
-      target.append(item);
-    });
-  }
-
   function renderAttentionCenter(context){
-    const list=el("rm-attention-list");
-    list.replaceChildren();
+    const list=el("rm-attention-list");list.replaceChildren();
     const items=[];
-    const nextBest=homeVNextEnabled&&Array.isArray(context.nextBestActions)?context.nextBestActions:[];
-    const nextTypes=new Set(nextBest.map((row)=>row.action_type));
-    const agreements=(context.agreements||[]).filter((r)=>!["signed","waived"].includes(r.status));
+    const agreements=(context.agreements||[]).filter(r=>!["signed","waived"].includes(r.status));
     const unread=(context.conversations||[]).reduce((sum,r)=>sum+Number(r.unread_count||0),0);
     const overdue=Number(context.assignmentSummary?.overdue_count||0);
-    const family=(context.familyRequests||[]).filter((r)=>["submitted","in_review"].includes(r.status)).length;
+    const family=(context.familyRequests||[]).filter(r=>["submitted","in_review"].includes(r.status)).length;
     const billing=context.billing||null;
-    const unreadNotifications=(context.notifications||[]).filter((r)=>r.status==="unread").length;
+    const unreadNotifications=(context.notifications||[]).filter(r=>r.status==="unread").length;
 
-    if(agreements.length)items.push({priority:1,title:"Agreement Action Needed",detail:agreements.length+" agreement"+(agreements.length===1?"":"s")+" waiting for your review or signature.",target:".rm139-agreements-card",urgent:true});
-    if(billing&&(billing.status==="past_due"||Number(billing.failed_payment_count||0)>0))items.push({priority:2,title:"Billing Needs Attention",detail:"There is a billing item that needs to be reviewed.",target:"#rm-billing-card",urgent:true});
+    if(agreements.length)items.push({title:"Agreement Action Needed",detail:agreements.length+" agreement"+(agreements.length===1?"":"s")+" waiting for your review or signature.",target:".rm139-agreements-card",urgent:true});
+    if(billing&&(billing.status==="past_due"||Number(billing.failed_payment_count||0)>0))items.push({title:"Billing Needs Attention",detail:"There is a billing item that needs to be reviewed.",target:"#rm-billing-card",urgent:true});
+    if(overdue)items.push({title:"Overdue Coach Assignment",detail:overdue+" assignment"+(overdue===1?" is":"s are")+" overdue.",target:"#rm-assignments",urgent:true});
+    if(unread)items.push({title:"Unread Coaching Messages",detail:unread+" unread message"+(unread===1?"":"s")+" from your ReVitalized conversations.",target:".rm120-message-grid"});
+    if(family)items.push({title:"Family Hub Request",detail:family+" household request"+(family===1?" is":"s are")+" currently being reviewed.",target:"#rm-family-hub-card"});
+    if(unreadNotifications)items.push({title:"New Notifications",detail:unreadNotifications+" notification"+(unreadNotifications===1?"":"s")+" need your attention.",target:".rm120-message-grid"});
 
-    nextBest.forEach((row)=>items.push({
-      priority:10+Number(row.priority_rank||100),
-      title:row.title||"Next Action",
-      detail:row.description||"A ReVitalized action is ready for you.",
-      target:homeVNextTarget(row.action_type),
-      urgent:Number(row.priority_rank||100)<=20
-    }));
-
-    if(overdue&&!nextTypes.has("assignment_overdue"))items.push({priority:25,title:"Overdue Coach Assignment",detail:overdue+" assignment"+(overdue===1?" is":"s are")+" overdue.",target:"#rm-assignments",urgent:true});
-    if(unread)items.push({priority:90,title:"Unread Coaching Messages",detail:unread+" unread message"+(unread===1?"":"s")+" from your ReVitalized conversations.",target:".rm120-message-grid"});
-    if(family)items.push({priority:95,title:"Family Hub Request",detail:family+" household request"+(family===1?" is":"s are")+" currently being reviewed.",target:"#rm-family-hub-card"});
-    if(unreadNotifications)items.push({priority:100,title:"New Notifications",detail:unreadNotifications+" notification"+(unreadNotifications===1?"":"s")+" need your attention.",target:".rm120-message-grid"});
-
-    items.sort((a,b)=>a.priority-b.priority||a.title.localeCompare(b.title));
     el("rm-attention-count").textContent=items.length+" Item"+(items.length===1?"":"s");
-
     if(!items.length){
       list.innerHTML='<div class="rm187-attention-clear">You are caught up. No urgent member actions are waiting right now.</div>';
       return;
     }
-
-    items.slice(0,8).forEach((entry)=>{
-      const button=document.createElement("button");
-      button.type="button";
-      button.className="rm187-attention-item"+(entry.urgent?" urgent":"");
+    items.slice(0,6).forEach(entry=>{
+      const button=document.createElement("button");button.type="button";button.className="rm187-attention-item"+(entry.urgent?" urgent":"");
       button.dataset.memberJump=entry.target;
-      const dot=document.createElement("span");
-      dot.className="dot";
+      const dot=document.createElement("span");dot.className="dot";
       const copy=document.createElement("div");
-      const h=document.createElement("strong");
-      h.textContent=entry.title;
-      const p=document.createElement("span");
-      p.textContent=entry.detail;
+      const h=document.createElement("strong");h.textContent=entry.title;
+      const p=document.createElement("span");p.textContent=entry.detail;
       copy.append(h,p);
-      const open=document.createElement("b");
-      open.textContent="Open →";
-      button.append(dot,copy,open);
-      list.append(button);
+      const open=document.createElement("b");open.textContent="Open →";
+      button.append(dot,copy,open);list.append(button);
     });
   }
 
@@ -4828,8 +2705,8 @@
       ["Coaching",Boolean(access?.private_coaching_enabled||access?.group_coaching_enabled),".rm183-coaching-hub-card","Sessions, assignments and direct coaching support"],
       ["Community",Boolean(access?.community_enabled),".rm126-community-card","Member spaces, encouragement and shared wins"],
       ["Courses",Boolean(access?.courses_enabled),".rm185-learning-progress-card","Courses, lessons and learning progress"],
-      ["Nutrition",Boolean(access?.nutrition_enabled),"#rm-nutrition-card","Meal plans, meals and grocery support"],
-      ["Fitness",Boolean(access?.fitness_enabled),"#rm-fitness-card","Workout plans and fitness assignments"],
+      ["Nutrition",Boolean(access?.nutrition_enabled),".rm116-wellness-grid","Meal plans, meals and grocery support"],
+      ["Fitness",Boolean(access?.fitness_enabled),".rm116-wellness-grid","Workout plans and fitness assignments"],
       ["Challenges",Boolean(access?.challenges_enabled),".rm124-challenges-card","Accountability challenges and points"],
       ["Ask ReVitalized",Boolean(access?.ask_revitalized_enabled),"#rm-ask-revitalized-card","Program guidance and coaching escalation"],
       ["Family Hub",Boolean(access?.family_hub_enabled),"#rm-family-hub-card","Household profiles and family requests"],
@@ -5099,109 +2976,20 @@
       ['[data-member-jump="#rm-ask-revitalized-card"]',Boolean(access?.ask_revitalized_enabled)],
       ['[data-member-jump="#rm-family-hub-card"]',Boolean(access?.family_hub_enabled)],
       ['[data-member-jump="#rm-refuel-card"]',Boolean(access?.refuel_enabled)],
-      ['[data-member-jump="#rm-referral-card"]',Boolean(access?.ambassador_center_enabled)],
-      ['[data-member-screen="meal-plans"]',Boolean(access?.nutrition_enabled)],
-      ['[data-member-screen="recipes"]',Boolean(access?.nutrition_enabled)],
-      ['[data-member-screen="workouts"]',Boolean(access?.fitness_enabled)],
-      ['[data-member-screen="courses"]',Boolean(access?.courses_enabled)],
-      ['[data-member-screen="community"]',Boolean(access?.community_enabled)],
-      ['[data-member-screen="ai-coach"]',Boolean(access?.ask_revitalized_enabled)],
-      ['[data-member-screen="family"]',Boolean(access?.family_hub_enabled)],
-      ['[data-member-screen="refuel"]',Boolean(access?.refuel_enabled)],
-      ['[data-member-screen="ambassador"]',Boolean(access?.ambassador_center_enabled)],
-      ['#rm-home-health-overview [data-member-screen="meal-plans"]',Boolean(access?.nutrition_enabled)],
-      ['#rm-home-health-overview [data-member-screen="recipes"]',Boolean(access?.nutrition_enabled)],
-      ['#rm-home-health-overview [data-member-screen="workouts"]',Boolean(access?.fitness_enabled)]
+      ['[data-member-jump="#rm-referral-card"]',Boolean(access?.ambassador_center_enabled)]
     ];
     rules.forEach(([selector,allowed])=>{
       document.querySelectorAll(selector).forEach(node=>node.classList.toggle("rm185-feature-hidden",!allowed));
     });
-
-    if(document.querySelector('.rm210-sidebar-nav [data-member-screen].active.rm185-feature-hidden')){
-      setMemberScreen("home",{scroll:false});
-    }
   }
 
-  function renderJourneyCard(journey,error=null){
-    if(error){
-      el("rm-progress-chip").textContent="—";
-      el("rm-progress-bar").style.width="0%";
-      el("rm-next-step").textContent="Journey details are temporarily unavailable.";
-      el("rm-next-due").textContent="Your other member features are still available.";
-      el("rm-continue-journey").disabled=true;
-      return;
-    }
-    if(journey){
-      el("rm-progress-chip").textContent=Number(journey.progress_percent||0)+"%";
-      el("rm-progress-bar").style.width=Math.max(0,Math.min(100,Number(journey.progress_percent||0)))+"%";
-      el("rm-next-step").textContent=journey.current_step_name||"Journey complete";
-      el("rm-next-due").textContent=journey.current_step_due_at
-        ?"Due "+formatDate(journey.current_step_due_at,true)
-        :title(journey.journey_status);
-      el("rm-continue-journey").disabled=false;
-      return;
-    }
-    el("rm-progress-chip").textContent="Complete";
-    el("rm-progress-bar").style.width="100%";
-    el("rm-next-step").textContent="Your current onboarding journey is complete.";
-    el("rm-next-due").textContent="";
-    el("rm-continue-journey").disabled=true;
-  }
-
-  async function loadJourneyEnhancement(loadSequence){
-    const result=await client.from("my_member_journey").select("*").maybeSingle();
-    if(loadSequence!==dashboardLoadSequence)return;
-    if(result.error){
-      console.warn("Optional member module unavailable:","my_member_journey",result.error.message);
-      renderJourneyCard(null,result.error);
-      return;
-    }
-    renderJourneyCard(result.data||null);
-  }
-
-  async function loadHomeVNextEnhancements(loadSequence,attentionContext,weeklyFallback){
-    const flagResult=await client
-      .from("app_runtime_config")
-      .select("config_value")
-      .eq("config_key","feature_member_home_vnext")
-      .eq("active",true)
-      .maybeSingle();
-    if(loadSequence!==dashboardLoadSequence)return;
-    homeVNextEnabled=Boolean(!flagResult.error&&flagResult.data?.config_value===true);
-    if(!homeVNextEnabled){
-      renderUpNext([]);
-      return;
-    }
-
-    const [nextBestResult,upNextResult,weeklyStoryResult]=await Promise.all([
-      client.from("my_next_best_actions").select("*").order("action_order"),
-      client.from("my_up_next").select("*").limit(5),
-      client.from("my_weekly_progress_story").select("*").maybeSingle()
-    ]);
-    [
-      ["my_next_best_actions",nextBestResult],
-      ["my_up_next",upNextResult],
-      ["my_weekly_progress_story",weeklyStoryResult]
-    ].forEach(([name,result])=>{
-      if(result.error)console.warn("Home vNext optional read unavailable:",name,result.error.message);
-    });
-
-    if(loadSequence!==dashboardLoadSequence)return;
-
-    renderAttentionCenter({
-      ...attentionContext,
-      nextBestActions:nextBestResult.error?[]:(nextBestResult.data||[])
-    });
-    renderUpNext(upNextResult.error?[]:(upNextResult.data||[]));
-    renderWeeklyProgressStory(
-      weeklyStoryResult.error?null:(weeklyStoryResult.data||null),
-      weeklyFallback
-    );
-  }
-
-  async function loadDeferredMemberModules(loadSequence,context){
+  async function loadDashboard() {
     const [
+      bootstrapResult,
+      dashboardResult,
+      entitlementsResult,
       householdResult,
+      journeyResult,
       goalsResult,
       habitsResult,
       assignmentsResult,
@@ -5215,8 +3003,8 @@
       groceryResult,
       coursesResult,
       resourcesResult,
-      challengesResult,
       healthConnectionsResult,
+      challengesResult,
       communitySpacesResult,
       communityFeedResult,
       refuelResult,
@@ -5224,17 +3012,19 @@
       coachingEntitlementsResult,
       companionTypesResult,
       companionRequestsResult,
-      companionFeedbackResult,
       healthPermissionsResult,
-      healthSnapshotResult,
-      healthMetricConfigResult
-    ]=await Promise.all([
+      healthSnapshotResult
+    ] = await Promise.all([
+      client.from("my_app_bootstrap_v2").select("*").single(),
+      client.from("my_member_dashboard").select("*").maybeSingle(),
+      client.from("my_member_entitlements").select("*").order("label"),
       client.from("my_household").select("*").order("is_primary",{ascending:false}),
+      client.from("my_member_journey").select("*").maybeSingle(),
       client.from("my_goals").select("*"),
       client.from("my_habits").select("*"),
       client.from("my_client_assignments").select("*"),
       client.from("my_recent_progress").select("*").limit(8),
-      client.from("progress_metric_catalog").select("*").eq("active",true).order("display_order"),
+      client.from("progress_metric_catalog").select("*").eq("active",true).eq("member_trackable",true).order("display_order"),
       client.from("checkin_templates").select("*").eq("template_key","weekly-revitalized-checkin").eq("active",true).maybeSingle(),
       client.from("my_active_meal_plan").select("*").maybeSingle(),
       client.from("my_upcoming_meals").select("*"),
@@ -5243,8 +3033,8 @@
       client.from("my_grocery_list").select("*"),
       client.from("my_courses").select("*"),
       client.from("my_resources").select("*"),
-      client.from("my_challenges").select("*"),
       client.from("my_health_connection_center").select("*").order("provider_name"),
+      client.from("my_challenges").select("*"),
       client.from("my_community_spaces").select("*"),
       client.from("my_community_feed").select("*"),
       client.from("my_refuel_access").select("*").limit(1).maybeSingle(),
@@ -5252,211 +3042,18 @@
       client.from("my_coaching_entitlements").select("*"),
       client.from("my_companion_question_types").select("*").order("sort_order"),
       client.from("my_companion_requests").select("*").limit(20),
-      client.from("my_companion_feedback").select("*").limit(20),
       client.from("my_health_metric_permissions").select("*").order("provider_name").order("display_order"),
-      client.from("my_health_data_snapshot").select("*").order("label"),
-      client.rpc("get_my_health_metric_configuration")
-    ].map(request=>Promise.resolve(request).catch(()=>({data:null,error:{message:"Temporarily unavailable"}}))));
-
-    const results=[
-      ["my_household",householdResult],
-      ["my_goals",goalsResult],
-      ["my_habits",habitsResult],
-      ["my_client_assignments",assignmentsResult],
-      ["my_recent_progress",progressResult],
-      ["progress_metric_catalog",metricsResult],
-      ["checkin_templates",templateResult],
-      ["my_active_meal_plan",mealPlanResult],
-      ["my_upcoming_meals",mealsResult],
-      ["my_active_fitness_plan",fitnessPlanResult],
-      ["my_upcoming_workouts",workoutsResult],
-      ["my_grocery_list",groceryResult],
-      ["my_courses",coursesResult],
-      ["my_resources",resourcesResult],
-      ["my_challenges",challengesResult],
-      ["my_health_connection_center",healthConnectionsResult],
-      ["my_community_spaces",communitySpacesResult],
-      ["my_community_feed",communityFeedResult],
-      ["my_refuel_access",refuelResult],
-      ["my_documents",documentsResult],
-      ["my_coaching_entitlements",coachingEntitlementsResult],
-      ["my_companion_question_types",companionTypesResult],
-      ["my_companion_requests",companionRequestsResult],
-      ["my_companion_feedback",companionFeedbackResult],
-      ["my_health_metric_permissions",healthPermissionsResult],
-      ["my_health_data_snapshot",healthSnapshotResult],
-      ["get_my_health_metric_configuration",healthMetricConfigResult]
-    ];
-    // Deferred member module unavailable: retain section-local empty states,
-    // without putting private backend errors or identifiers in the console.
-    if(results.some(([,r])=>["401","PGRST301","PGRST303"].includes(String(r.error?.status||r.error?.code)))){
-      if(loadSequence===dashboardLoadSequence)showOnly("rm-denied");
-      return;
-    }
-
-    if(loadSequence!==dashboardLoadSequence)return;
-
-    renderHousehold(householdResult.error?[]:(householdResult.data||[]),context.householdType,context.hasFamilyHub);
-    void loadFamilyConsentCenter().catch(()=>{});
-    renderGoals(goalsResult.error?[]:(goalsResult.data||[]));
-    renderHabits(habitsResult.error?[]:(habitsResult.data||[]));
-    renderAssignments(assignmentsResult.error?[]:(assignmentsResult.data||[]));
-    renderChallenges(challengesResult.error?[]:(challengesResult.data||[]));
-    renderCourses(coursesResult.error?[]:(coursesResult.data||[]));
-    renderResources(resourcesResult.error?[]:(resourcesResult.data||[]));
-    renderMealPlan(
-      mealPlanResult.error?null:(mealPlanResult.data||null),
-      mealsResult.error?[]:(mealsResult.data||[]),
-      groceryResult.error?[]:(groceryResult.data||[])
-    );
-    renderFitnessPlan(
-      fitnessPlanResult.error?null:(fitnessPlanResult.data||null),
-      workoutsResult.error?[]:(workoutsResult.data||[])
-    );
-    renderCoachingEntitlements(coachingEntitlementsResult.error?[]:(coachingEntitlementsResult.data||[]));
-    renderDocuments(documentsResult.error?[]:(documentsResult.data||[]));
-    renderRefuel(refuelResult.error?null:(refuelResult.data||null));
-    renderCommunity(
-      communitySpacesResult.error?[]:(communitySpacesResult.data||[]),
-      communityFeedResult.error?[]:(communityFeedResult.data||[])
-    );
-    renderHealthConnections(
-      healthConnectionsResult.error?[]:(healthConnectionsResult.data||[]),
-      healthPermissionsResult.error?[]:(healthPermissionsResult.data||[]),
-      healthSnapshotResult.error?[]:(healthSnapshotResult.data||[])
-    );
-    latestCompanionQuestionTypes=companionTypesResult.error?[]:(companionTypesResult.data||[]);
-    latestCompanionRequests=companionRequestsResult.error?[]:(companionRequestsResult.data||[]);
-    latestCompanionFeedback=companionFeedbackResult.error?[]:(companionFeedbackResult.data||[]);
-    renderAskReVitalized(
-      latestCompanionQuestionTypes,
-      latestCompanionRequests,
-      context.askEnabled,
-      latestCompanionFeedback
-    );
-
-    memberHealthMetricConfig=healthMetricConfigResult.error?[]:(healthMetricConfigResult.data||[]);
-    memberHealthMetricConfigLoaded=!healthMetricConfigResult.error;
-    metricCatalog=metricsResult.error?[]:(metricsResult.data||[]);
-    renderMetricOptions();
-    renderRecentProgress(progressResult.error?[]:(progressResult.data||[]));
-    renderHealthProgressOverview();
-
-    checkinTemplate=templateResult.error?null:(templateResult.data||null);
-    checkinFields=[];
-    if(checkinTemplate?.id){
-      const {data:fields,error:fieldError}=await client
-        .from("checkin_template_fields")
-        .select("*")
-        .eq("template_id",checkinTemplate.id)
-        .order("display_order");
-      if(loadSequence!==dashboardLoadSequence)return;
-      if(fieldError){
-        // Optional weekly check-in fields unavailable: leave the form disabled.
-      }else{
-        checkinFields=fields||[];
-      }
-    }
-    if(loadSequence!==dashboardLoadSequence)return;
-    await renderCheckinForm();
-  }
-
-  // Invalidate ownership before any asynchronous access check. Optional loaders
-  // use the same generation, so an old account cannot repopulate private DOM.
-  function clearMemberPrivateState(){
-    closeCourse();
-    pendingLessonWrite=Promise.resolve();
-    const sequence=++dashboardLoadSequence;
-    currentMember=null;currentHealthContext=null;
-    window.RA_MEMBER_NUTRITION_ENABLED=false;
-    document.dispatchEvent(new CustomEvent("ra:member-access-reset"));
-    homeHealthSnapshot=[];homeRecentProgress=[];homeHealthTrendSeries=new Map();
-    latestGoalRows=[];goalProgressById=new Map();metricCatalog=[];
-    memberHealthMetricConfig=[];memberHealthMetricConfigLoaded=false;
-    healthPermissionRows=[];activeHealthProvider=null;activeSessionPrep=null;
-    latestHouseholdRows=[];familyConsentRows=[];familySharingRows=[];familyHubEnabled=false;
-    checkinTemplate=null;checkinFields=[];
-    currentFamilyTarget=null;pendingProgressRequestId=null;pendingProgressPayloadKey=null;pendingProgressRecordedAt=null;
-    pendingGoalRequestId=null;pendingGoalPayloadKey=null;pendingHabitRequestId=null;pendingHabitPayloadKey=null;
-    latestCalendarRows=[];latestCompanionRequests=[];latestCompanionFeedback=[];
-    for(const id of [
-      "rm-member-name","rm-first-name","rm-program-name","rm-sidebar-program",
-      "rm-goals","rm-habits","rm-goal-history","rm-habit-history","rm-recent-progress","rm-progress-snapshot",
-      "rm-progress-achievements","rm-progress-trends","rm-progress-photos-list",
-      "rm-health-connections","rm-health-data-snapshot","rm-health-trends-grid",
-      "rm-health-permission-list","rm-health-permissions-copy","rm-checkin-fields",
-      "rm-health-progress-metrics","rm-health-feature-chart","rm-health-feature-value",
-      "rm-health-feature-meta","rm-health-feature-period","rm-home-health-metrics",
-      "rm-session-history","rm-session-prep-meta","rm-coach","rm-assignments",
-      "rm-coaching-momentum","rm-coaching-requests","rm-appointment",
-      "rm-household","rm-family-consent-list","rm-family-sharing-list",
-      "rm-family-summary","rm-family-calendar-list","rm-family-requests",
-      "rm-hub-coach","rm-hub-open-assignments","rm-hub-due-soon","rm-hub-overdue",
-      "rm-progress-last-updated","rm-goal-active-count","rm-habit-active-count",
-      "rm-progress-metric","rm-progress-unit","rm-progress-status","rm-checkin-state",
-      "rm-health-permissions-status","rm-goal-status","rm-habit-status",
-      "rm-today-habits","rm-today-focus","rm-home-health-status","rm-home-health-source"
-    ])el(id)?.replaceChildren();
-    el("rm-dashboard").classList.add("hidden");
-    document.querySelectorAll('#rm-dashboard input:not([type="button"]):not([type="submit"]), #rm-dashboard textarea').forEach(input=>{
-      if(input.type==="checkbox"||input.type==="radio")input.checked=false;
-      else input.value="";
-    });
-    document.querySelectorAll('#rm-dashboard [id$="-modal"]').forEach(modal=>{
-      modal.classList.add("hidden");modal.setAttribute("aria-hidden","true");
-    });
-    return sequence;
-  }
-
-  async function loadDashboard() {
-    const loadSequence=clearMemberPrivateState();
-    try {
-    const {data:lifecycle,error:lifecycleError}=await client.rpc("member_paid_access_allowed");
-    if(loadSequence!==dashboardLoadSequence)return;
-    if(lifecycleError)throw lifecycleError;
-    if(lifecycle!==true){showOnly("rm-denied");return;}
-    homeVNextEnabled=false;
-    memberHealthMetricConfig=[];
-    memberHealthMetricConfigLoaded=false;
-    progressVNextEnabled=false;
-    coachingVNextEnabled=false;
-    familyVNextEnabled=false;
-    privacyCenterEnabled=false;
-    progressPhotosVNextEnabled=false;
-    progressPhotoUploadEnabled=false;
-    progressPhotoPendingRequestId=null;
-    calendarVNextEnabled=false;
-    healthTrendsVNextEnabled=false;
-    homeHealthTrendSeries=new Map();
-    notificationRoutingVNextEnabled=false;
-    calendarFilter="all";
-    latestCalendarRows=[];
-    goalProgressById=new Map();
-    latestGoalRows=[];
-    latestCompanionQuestionTypes=[];
-    latestCompanionRequests=[];
-    latestCompanionFeedback=[];
-    pendingProgressRequestId=null;
-    pendingProgressPayloadKey=null;
-    pendingProgressRecordedAt=null;
-    const [
-      bootstrapResult,
-      dashboardResult,
-      entitlementsResult
-    ]=await Promise.all([
-      client.from("my_app_bootstrap_v2").select("*").single(),
-      client.from("my_member_dashboard").select("*").maybeSingle(),
-      client.from("my_member_entitlements").select("*").order("label")
+      client.from("my_health_data_snapshot").select("*").order("label")
     ]);
 
-    if(loadSequence!==dashboardLoadSequence)return;
-    const requiredResults=[
-      ["my_app_bootstrap_v2",bootstrapResult],
-      ["my_member_dashboard",dashboardResult],
-      ["my_member_entitlements",entitlementsResult]
-    ];
-    const failed=requiredResults.find(([,result])=>result.error);
-    if(failed?.[1]?.error)throw failed[1].error;
+    const failed=[
+      bootstrapResult,dashboardResult,entitlementsResult,householdResult,journeyResult,goalsResult,habitsResult,
+      assignmentsResult,progressResult,metricsResult,templateResult,mealPlanResult,mealsResult,fitnessPlanResult,
+      workoutsResult,groceryResult,coursesResult,resourcesResult,healthConnectionsResult,challengesResult,
+      communitySpacesResult,communityFeedResult,refuelResult,documentsResult,coachingEntitlementsResult,
+      companionTypesResult,companionRequestsResult,healthPermissionsResult,healthSnapshotResult
+    ].find((r)=>r.error);
+    if(failed?.error) throw failed.error;
 
     const boot=bootstrapResult.data||{};
     const packed=(data)=>({data:data??null,error:null});
@@ -5501,7 +3098,6 @@
     el("rm-member-name").textContent = [member.first_name,member.last_name].filter(Boolean).join(" ");
     el("rm-first-name").textContent = member.first_name || "there";
     el("rm-program-name").textContent = member.program_name || "ReVitalized Academy";
-    if(el("rm-sidebar-program"))el("rm-sidebar-program").textContent=member.program_name || "ReVitalized Academy";
     el("rm-membership-status").textContent =
       title(member.membership_status || "active") +
       (member.commitment_ends_at ? " · Initial commitment through " + formatDate(member.commitment_ends_at) : "");
@@ -5524,12 +3120,26 @@
     renderCourseProgress(courseProgressResult.data||[]);
     renderCoachingRequests(coachingRequestsResult.data||[]);
     renderCoachingHub(assignmentSummaryResult.data||null,coachingHubResult.data||null);
+    renderCoachingEntitlements(coachingEntitlementsResult.data||[]);
     renderAgreements(agreementsResult.data||[]);
     renderBilling(billingResult.data||null,invoicesResult.data||[],paymentHistoryResult.data||[]);
+    renderDocuments(documentsResult.data||[]);
     renderReferralSummary(ambassadorResult.data||null,referralActivityResult.data||[]);
+    renderRefuel(refuelResult.data||null);
+    renderCommunity(communitySpacesResult.data||[],communityFeedResult.data||[]);
+    renderChallenges(challengesResult.data||[]);
+    renderHealthConnections(
+      healthConnectionsResult.data||[],
+      healthPermissionsResult.data||[],
+      healthSnapshotResult.data||[]
+    );
     renderNotificationPreferences(notificationPrefsResult.data||null);
     renderConversations(conversationsResult.data||[]);
     renderNotifications(notificationsResult.data||[]);
+    renderCourses(coursesResult.data||[]);
+    renderResources(resourcesResult.data||[]);
+    renderMealPlan(mealPlanResult.data||null,mealsResult.data||[],groceryResult.data||[]);
+    renderFitnessPlan(fitnessPlanResult.data||null,workoutsResult.data||[]);
     renderMembershipOverview(membershipOverviewResult.data||null);
     renderJourneyMilestones(journeyStatusResult.data||null);
     renderFamilyHubSummary(familyHubSummaryResult.data||null);
@@ -5544,95 +3154,70 @@
       notifications:notificationsResult.data||[]
     });
 
+    const journey = journeyResult.data;
+    if (journey) {
+      el("rm-progress-chip").textContent = Number(journey.progress_percent || 0) + "%";
+      el("rm-progress-bar").style.width = Math.max(0,Math.min(100,Number(journey.progress_percent || 0))) + "%";
+      el("rm-next-step").textContent = journey.current_step_name || "Journey complete";
+      el("rm-next-due").textContent = journey.current_step_due_at
+        ? "Due " + formatDate(journey.current_step_due_at, true)
+        : title(journey.journey_status);
+      el("rm-continue-journey").disabled = false;
+    } else {
+      el("rm-progress-chip").textContent = "Complete";
+      el("rm-progress-bar").style.width = "100%";
+      el("rm-next-step").textContent = "Your current onboarding journey is complete.";
+      el("rm-next-due").textContent = "";
+      el("rm-continue-journey").disabled = true;
+    }
+
     renderAppointment(appointmentResult.data);
     const activeEntitlements=entitlementsResult.data||[];
     const hasFamilyHub=activeEntitlements.some((row)=>row.entitlement_key==="family_profiles"&&row.status==="active");
-    const askEnabled=activeEntitlements.some((row)=>row.entitlement_key==="ai_advisor"&&row.status==="active");
-    const biometricsEnabled=Boolean(appAccessResult.data?.biometrics_enabled);
     renderEntitlements(activeEntitlements);
+    renderHousehold(householdResult.data || [], member.household_type,hasFamilyHub);
     renderFamilyRequests(familyRequestsResult.data||[]);
     renderDailyActions(dailyActionsResult.data||null);
-    renderUpNext([]);
     renderWeeklySummary(weeklySummaryResult.data||null);
     renderActivityTimeline(activityTimelineResult.data||[]);
     renderCoach(coachResult.data);
-    showOnly("rm-dashboard");
-    const attentionContext={
-      agreements:agreementsResult.data||[],
-      conversations:conversationsResult.data||[],
-      assignmentSummary:assignmentSummaryResult.data||null,
-      familyRequests:familyRequestsResult.data||[],
-      billing:billingResult.data||null,
-      notifications:notificationsResult.data||[]
-    };
-    window.RA_MEMBER_NUTRITION_ENABLED=Boolean(appAccessResult.data?.nutrition_enabled);
-    currentHealthContext={contactId:member.contact_id,userId:memberAuthUserId,biometricsEnabled,
-      nutritionEnabled:Boolean(appAccessResult.data?.nutrition_enabled)};
-    document.dispatchEvent(new CustomEvent("ra:member-dashboard-loaded",{detail:{
-      nutritionEnabled:Boolean(appAccessResult.data?.nutrition_enabled),healthContext:currentHealthContext
-    }}));
-    void loadJourneyEnhancement(loadSequence).catch(()=>{/* Optional transport failure; core remains usable. */});
-    void loadHomeVNextEnhancements(loadSequence,attentionContext,weeklySummaryResult.data||null).catch(()=>{/* Optional transport failure; core remains usable. */});
-    void loadProgressVNextEnhancements(loadSequence).catch(()=>{/* Optional transport failure; core remains usable. */});
-    void loadCoachingVNextEnhancement(loadSequence).catch(()=>{/* Optional transport failure; core remains usable. */});
-    void loadFamilyVNextEnhancement(loadSequence,hasFamilyHub).catch(()=>{/* Optional transport failure; core remains usable. */});
-    void loadPrivacyCenterEnhancement(loadSequence).catch(()=>{/* Optional transport failure; core remains usable. */});
-    void loadProgressPhotosVNext(loadSequence).catch(()=>{/* Optional transport failure; core remains usable. */});
-    void loadCalendarVNext(loadSequence).catch(()=>{/* Optional transport failure; core remains usable. */});
-    void loadHealthTrendsVNext(loadSequence,biometricsEnabled).catch(()=>{/* Optional transport failure; core remains usable. */});
-    void loadNotificationRoutingVNext(loadSequence).catch(()=>{/* Optional transport failure; core remains usable. */});
-    void loadDeferredMemberModules(loadSequence,{
-      askEnabled,
-      hasFamilyHub,
-      householdType:member.household_type
-    }).catch(()=>{/* Optional transport failures never deny the core dashboard. */});
-    }catch{
-      if(loadSequence===dashboardLoadSequence)showOnly("rm-denied");
+    renderGoals(goalsResult.data || []);
+    renderHabits(habitsResult.data || []);
+    renderAssignments(assignmentsResult.data || []);
+    const askEnabled=(entitlementsResult.data||[]).some((row)=>row.entitlement_key==="ai_advisor"&&row.status==="active");
+    renderAskReVitalized(companionTypesResult.data||[],companionRequestsResult.data||[],askEnabled);
+    metricCatalog = metricsResult.data || [];
+    renderMetricOptions();
+    renderRecentProgress(progressResult.data || []);
+
+    checkinTemplate = templateResult.data || null;
+    checkinFields = [];
+    if (checkinTemplate?.id) {
+      const { data: fields, error: fieldError } = await client
+        .from("checkin_template_fields")
+        .select("*")
+        .eq("template_id", checkinTemplate.id)
+        .order("display_order");
+      if (fieldError) throw fieldError;
+      checkinFields = fields || [];
     }
+    await renderCheckinForm();
+
+    showOnly("rm-dashboard");
   }
 
-  function memberSessionKey(session){
-    return session?.user?.id+":"+(session?.access_token||"current");
-  }
+  async function resolveSession() {
+    const { data: { session } } = await client.auth.getSession();
+    if (!session) {
+      showOnly("rm-auth");
+      return;
+    }
 
-  async function resolveSession(restoredSession=null,{force=false}={}) {
-    const sequence=dashboardLoadSequence;
-    try{
-      let session=restoredSession,error=null;
-      if(!session){
-        const result=await client.auth.getSession();
-        session=result.data?.session||null;error=result.error||null;
-      }
-      if(sequence!==dashboardLoadSequence)return false;
-      if(error||!session?.user){
-        memberAuthUserId=null;memberSessionLoadKey=null;memberSessionLoadPromise=null;
-        showOnly("rm-auth");
-        if(error)showStatus(el("rm-login-status"),"Your session could not be restored. Please sign in again.","error");
-        return false;
-      }
-
-      const nextUser=session.user.id;
-      if(memberAuthUserId&&memberAuthUserId!==nextUser)clearMemberPrivateState();
-      memberAuthUserId=nextUser;
-      const key=memberSessionKey(session);
-      if(!force&&memberSessionLoadKey===key&&currentMember)return true;
-      if(memberSessionLoadKey===key&&memberSessionLoadPromise){
-        await memberSessionLoadPromise;
-        return memberAuthUserId===nextUser&&Boolean(currentMember);
-      }
-
-      memberSessionLoadKey=key;
-      memberSessionLoadPromise=loadDashboard();
-      await memberSessionLoadPromise;
-      if(memberSessionLoadKey===key)memberSessionLoadPromise=null;
-      return memberAuthUserId===nextUser&&Boolean(currentMember);
-    }catch{
-      if(sequence===dashboardLoadSequence){
-        memberAuthUserId=null;memberSessionLoadKey=null;memberSessionLoadPromise=null;
-        showOnly("rm-auth");
-        showStatus(el("rm-login-status"),"Your session could not be restored. Please sign in again.","error");
-      }
-      return false;
+    try {
+      await loadDashboard();
+    } catch (error) {
+      showOnly("rm-denied");
+      console.error(error);
     }
   }
 
@@ -5641,7 +3226,7 @@
     const status = el("rm-login-status");
     showStatus(status, "Signing in...");
 
-    const { data, error } = await client.auth.signInWithPassword({
+    const { error } = await client.auth.signInWithPassword({
       email: el("rm-email").value.trim(),
       password: el("rm-password").value
     });
@@ -5652,53 +3237,13 @@
     }
 
     showStatus(status, "Signed in.", "success");
-    await resolveSession(data?.session||null);
-  });
-
-  function showMemberRecovery(show){
-    const login=el("rm-login-form");
-    const recovery=el("rm-member-recovery-form");
-    const confirmation=el("rm-member-recovery-confirmation");
-    login.classList.toggle("hidden",show);
-    recovery.classList.toggle("hidden",!show);
-    confirmation.classList.add("hidden");
-    showStatus(el("rm-login-status"),"");
-    showStatus(el("rm-member-recovery-status"),"");
-    if(show){
-      el("rm-member-recovery-email").value=el("rm-email").value.trim();
-      el("rm-member-recovery-email").focus();
-    }else el("rm-email").focus();
-  }
-
-  el("rm-member-recovery-open").addEventListener("click",()=>showMemberRecovery(true));
-  el("rm-member-recovery-back").addEventListener("click",()=>showMemberRecovery(false));
-  el("rm-member-recovery-confirmation-back").addEventListener("click",()=>showMemberRecovery(false));
-  let memberRecoveryPending=false;
-  el("rm-member-recovery-form").addEventListener("submit",async(event)=>{
-    event.preventDefault();
-    if(memberRecoveryPending)return;
-    const status=el("rm-member-recovery-status");
-    const form=el("rm-member-recovery-form"),submit=form.querySelector('button[type="submit"]');
-    const email=el("rm-member-recovery-email").value.trim().toLowerCase();
-    memberRecoveryPending=true;submit.disabled=true;
-    showStatus(status,"Requesting your secure reset link...");
-    const {data,error}=await client.functions.invoke("member-password-reset",{body:{email}});
-    if(error){
-      showStatus(status,"We could not send a reset link right now. Please try again.","error");
-      memberRecoveryPending=false;submit.disabled=false;
-      return;
-    }
-    showStatus(status,data?.message||"If that email belongs to an eligible member account, a password reset email will be sent.","success");
-    form.classList.add("hidden");
-    el("rm-member-recovery-confirmation").classList.remove("hidden");
-    memberRecoveryPending=false;submit.disabled=false;
+    await resolveSession();
   });
 
   async function signOut() {
-    memberAuthUserId=null;memberSessionLoadKey=null;memberSessionLoadPromise=null;
-    clearMemberPrivateState();
     await client.auth.signOut();
-    window.location.replace("/member/");
+    showOnly("rm-auth");
+    el("rm-password").value = "";
   }
 
 
@@ -5714,105 +3259,55 @@
   el("rm-health-permissions-form").addEventListener("submit",saveHealthPermissions);
   document.querySelectorAll("[data-health-permissions-close]").forEach((node)=>node.addEventListener("click",closeHealthPermissions));
 
-  el("pref-quiet-enabled").addEventListener("change",updateQuietHoursUi);
   el("rm-notification-form").addEventListener("submit",saveNotificationPreferences);
   el("rm-notifications-mark-all").addEventListener("click",markAllNotificationsRead);
 
-  async function createMemberMessageIdempotent(conversationId,body,requestId){
-    const {data:{user}}=await client.auth.getUser();
-    if(!user)throw new Error("Please sign in again before sending a message.");
+  el("rm-message-form").addEventListener("submit",async(event)=>{
+    event.preventDefault();
+    if(!activeConversationId||!currentMember)return;
+    const body=el("rm-message-body").value.trim();
+    if(!body)return;
 
+    const status=el("rm-message-status");
+    showStatus(status,"Sending...");
+    const {data:{user}}=await client.auth.getUser();
     const {data:message,error}=await client.from("member_messages").insert({
-      id:requestId,
-      conversation_id:conversationId,
+      conversation_id:activeConversationId,
       sender_user_id:user.id,
       sender_contact_id:currentMember.contact_id,
       body,
       message_type:"text"
     }).select("id").single();
 
-    if(!error&&message?.id)return message.id;
-    if(error?.code!=="23505")throw error||new Error("Message could not be sent.");
-
-    const {data:existing,error:existingError}=await client.from("member_messages")
-      .select("id,conversation_id,sender_user_id,body")
-      .eq("id",requestId)
-      .maybeSingle();
-    if(existingError)throw existingError;
-    if(
-      existing?.id===requestId
-      &&existing.conversation_id===conversationId
-      &&existing.sender_user_id===user.id
-      &&existing.body===body
-    )return existing.id;
-
-    throw new Error("Message retry identity conflict. Refresh the conversation before retrying.");
-  }
-
-  el("rm-message-form").addEventListener("submit",async(event)=>{
-    event.preventDefault();
-    if(!activeConversationId||!currentMember)return;
-
-    const body=el("rm-message-body").value.trim();
-    if(!body)return;
-
-    if(!pendingMessageRequestId||pendingMessageBody!==body){
-      pendingMessageRequestId=crypto.randomUUID();
-      pendingMessageAttachmentRequestId=null;
-      pendingMessageBody=body;
+    if(error){
+      showStatus(status,error.message,"error");
+      return;
     }
 
-    const status=el("rm-message-status");
-    const submit=event.currentTarget.querySelector('button[type="submit"]');
-    submit.disabled=true;
-
-    try{
-      showStatus(status,"Sending...");
-      const messageId=await createMemberMessageIdempotent(activeConversationId,body,pendingMessageRequestId);
-
-      const file=el("rm-message-file").files?.[0]||null;
-      if(file){
-        if(!pendingMessageAttachmentRequestId)pendingMessageAttachmentRequestId=crypto.randomUUID();
+    const file=el("rm-message-file").files?.[0]||null;
+    if(file){
+      try{
         showStatus(status,"Uploading attachment...");
-        await uploadMessageAttachment(
-          activeConversationId,
-          messageId,
-          file,
-          pendingMessageAttachmentRequestId
-        );
+        await uploadMessageAttachment(activeConversationId,message.id,file);
+      }catch(uploadError){
+        showStatus(status,"Message sent, but attachment failed: "+uploadError.message,"error");
+        return;
       }
-
-      el("rm-message-body").value="";
-      el("rm-message-file").value="";
-      pendingMessageRequestId=null;
-      pendingMessageAttachmentRequestId=null;
-      pendingMessageBody=null;
-      showStatus(status,"Sent.","success");
-
-      const conversation={
-        conversation_id:activeConversationId,
-        title:el("rm-message-title").textContent
-      };
-      await openConversation(conversation);
-      await loadDashboard();
-    }catch(error){
-      showStatus(status,error?.message||"Message could not be sent.","error");
-    }finally{
-      submit.disabled=false;
     }
+
+    el("rm-message-body").value="";
+    el("rm-message-file").value="";
+    showStatus(status,"Sent.","success");
+    const conversation={conversation_id:activeConversationId,title:el("rm-message-title").textContent};
+    await openConversation(conversation);
+    await loadDashboard();
   });
 
   document.querySelectorAll("[data-message-close]").forEach((node)=>node.addEventListener("click",closeConversation));
 
-  document.querySelectorAll("[data-course-close]").forEach(node => node.addEventListener("click", () => closeCourse(true)));
-  el("rm-course-back").addEventListener("click", () => {
-    const button = activeLessonButton;
-    clearCoursePlayer(true);
-    courseOpenSequence++;
-    button?.focus();
-  });
+  document.querySelectorAll("[data-course-close]").forEach((node) => node.addEventListener("click", closeCourse));
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !el("rm-course-modal").classList.contains("hidden")) closeCourse(true);
+    if (event.key === "Escape" && !el("rm-course-modal").classList.contains("hidden")) closeCourse();
     if (event.key === "Escape" && !el("rm-message-modal").classList.contains("hidden")) closeConversation();
   });
 
@@ -5835,137 +3330,21 @@
   el("rm-session-prep-form").addEventListener("submit",saveSessionPrep);
   document.querySelectorAll("[data-session-prep-close]").forEach((node)=>node.addEventListener("click",closeSessionPrep));
 
-  const MEMBER_SCREENS={
-    home:{kicker:"YOUR REVITALIZED DASHBOARD",title:"Your Health at a Glance",context:"Today",selectors:[".rm112-hero","#rm-home-health-overview","#rm-attention-card",".rm170-today-card","#rm-up-next-card","#rm-calendar-card",".rm185-app-home-card",".rm187-program-hub-card",".rm188-membership-overview-card",".rm170-week-grid",".rm112-journey-card","#rm-appointment"]},
-    coaching:{kicker:"COACHING",title:"Your Coaching Command Center",context:"Support",selectors:[".rm183-coaching-hub-card",".rm172-coaching-request-card",".rm185-session-history-card","#rm-coach","#rm-assignments","#rm-coaching-conversation-card"]},
-    community:{kicker:"COMMUNITY",title:"Encouragement, Wins & Connection",context:"Together",selectors:[".rm126-community-card"]},
-    courses:{kicker:"COURSES",title:"Your ReVitalized Learning",context:"Learn",selectors:[".rm185-learning-progress-card",".rm119-learning-grid","#rm-courses","#rm-resources"]},
-    "meal-plans":{kicker:"MEAL PLANS",title:"Your Nutrition Plan",context:"Fuel",selectors:["#rm-nutrition-diary-card",".rm116-wellness-grid","#rm-nutrition-card"]},
-    recipes:{kicker:"RECIPES",title:"Your Approved Recipe Library",context:"Explore",selectors:["#rm-recipes-card"]},
-    workouts:{kicker:"WORKOUTS",title:"Your Workout Plan",context:"Move",selectors:[".rm116-wellness-grid","#rm-fitness-card"]},
-    progress:{kicker:"PROGRESS",title:"Your Vitality & Momentum",context:"Progress",selectors:["#rm-health-progress-overview",".rm185-progress-center","#rm-health-life","#rm-progress-achievements-card","#rm-progress-trends-card","#rm-progress-photos-card","#rm-progress-form-card","#rm-checkin-fields","#rm-goals","#rm-habits",".rm124-challenges-card",".rm123-health-card"]},
-    refuel:{kicker:"REFUEL STORE",title:"Your ReFuel Experience",context:"Store",selectors:["#rm-refuel-card"]},
-    ambassador:{kicker:"AMBASSADOR CENTER",title:"Share ReVitalized & Track Your Impact",context:"Impact",selectors:["#rm-referral-card"]},
-    "ai-coach":{kicker:"AI COACH",title:"Guidance When You Need It",context:"Ask",selectors:["#rm-ask-revitalized-card"]},
-    family:{kicker:"FAMILY HUB",title:"Your ReVitalized Household",context:"Family",selectors:["#rm-family-hub-card","#rm-calendar-card"]},
-    notifications:{kicker:"NOTIFICATIONS",title:"Your Updates & Reminders",context:"Inbox",selectors:["#rm-notifications-card",".rm121-settings-card"]}
-  };
-  let activeMemberScreen="home";
-
-  function memberScreenRoots(){
-    const content=el("rm-member-content");
-    if(!content)return[];
-    return Array.from(content.children).filter((node)=>{
-      if(node.classList.contains("rm210-screen-heading"))return false;
-      if(node.matches(".rm119-modal,.rm120-modal,.rm126-modal"))return false;
-      return node.tagName==="SECTION"||node.classList.contains("rm112-grid");
-    });
-  }
-
-  function screenRootFor(node){
-    const content=el("rm-member-content");
-    if(!node||!content)return null;
-    let current=node;
-    while(current&&current.parentElement!==content)current=current.parentElement;
-    return current?.parentElement===content?current:null;
-  }
-
-  function setMemberScreen(name,{scroll=true}={}){
-    const config=MEMBER_SCREENS[name]||MEMBER_SCREENS.home;
-    activeMemberScreen=MEMBER_SCREENS[name]?name:"home";
-    const content=el("rm-member-content");
-    if(content)content.dataset.activeScreen=activeMemberScreen;
-
-    const allowed=new Set();
-    for(const selector of config.selectors){
-      document.querySelectorAll(selector).forEach((node)=>{
-        const root=screenRootFor(node);
-        if(root)allowed.add(root);
-      });
-    }
-
-    memberScreenRoots().forEach((root)=>{
-      root.classList.toggle("rm210-screen-hidden",!allowed.has(root));
-    });
-
-    const nutritionCard=el("rm-nutrition-card");
-    const fitnessCard=el("rm-fitness-card");
-    if(nutritionCard&&fitnessCard){
-      if(activeMemberScreen==="meal-plans"){
-        nutritionCard.classList.remove("rm210-screen-hidden");
-        fitnessCard.classList.add("rm210-screen-hidden");
-      }else if(activeMemberScreen==="workouts"){
-        fitnessCard.classList.remove("rm210-screen-hidden");
-        nutritionCard.classList.add("rm210-screen-hidden");
-      }else{
-        nutritionCard.classList.remove("rm210-screen-hidden");
-        fitnessCard.classList.remove("rm210-screen-hidden");
-      }
-    }
-
-    document.querySelectorAll(".rm210-sidebar-nav [data-member-screen]").forEach((button)=>{
-      button.classList.toggle("active",button.dataset.memberScreen===activeMemberScreen);
-    });
-
-    if(el("rm-screen-kicker"))el("rm-screen-kicker").textContent=config.kicker;
-    if(el("rm-screen-title"))el("rm-screen-title").textContent=config.title;
-    if(el("rm-screen-context"))el("rm-screen-context").textContent=config.context;
-
-    document.dispatchEvent(new CustomEvent("ra:member-screen-changed",{detail:{screen:activeMemberScreen}}));
-    const program=el("rm-program-name")?.textContent?.trim();
-    if(program&&el("rm-sidebar-program"))el("rm-sidebar-program").textContent=program;
-
-    if(scroll){
-      el("rm-member-content")?.scrollIntoView({behavior:"smooth",block:"start"});
-    }
-  }
-
-  function screenForTarget(selector){
-    const target=document.querySelector(selector);
-    if(!target)return null;
-
-    // Prefer an exact/card-specific selector match before considering shared
-    // layout containers such as the wellness grid.
-    for(const [name,config] of Object.entries(MEMBER_SCREENS)){
-      if(config.selectors.some((candidate)=>{
-        const match=document.querySelector(candidate);
-        return match===target;
-      }))return name;
-    }
-
-    for(const [name,config] of Object.entries(MEMBER_SCREENS)){
-      if(config.selectors.some((candidate)=>{
-        const match=document.querySelector(candidate);
-        return match&&(match.contains(target)||target.contains(match));
-      }))return name;
-    }
-
-    return null;
-  }
-
   function jumpToMemberSection(selector){
     const target=document.querySelector(selector);
     if(!target||target.classList.contains("hidden"))return;
-    const screen=screenForTarget(selector);
-    if(screen)setMemberScreen(screen,{scroll:false});
-    window.setTimeout(()=>target.scrollIntoView({behavior:"smooth",block:"start"}),40);
+    target.scrollIntoView({behavior:"smooth",block:"start"});
+    document.querySelectorAll(".rm183-member-nav [data-member-jump]").forEach((button)=>{
+      button.classList.toggle("active",button.dataset.memberJump===selector);
+    });
   }
 
   document.addEventListener("click",(event)=>{
-    const screenButton=event.target.closest("[data-member-screen]");
-    if(screenButton){
-      event.preventDefault();
-      setMemberScreen(screenButton.dataset.memberScreen);
-      return;
-    }
-
     const button=event.target.closest("[data-member-jump]");
     if(!button)return;
     event.preventDefault();
     jumpToMemberSection(button.dataset.memberJump);
   });
-
-  document.addEventListener("ra:member-dashboard-loaded",()=>setMemberScreen(activeMemberScreen,{scroll:false}));
 
   el("rm-add-goal").addEventListener("click",openGoalModal);
   el("rm-goal-form").addEventListener("submit",createGoal);
@@ -5974,14 +3353,6 @@
   el("rm-add-habit").addEventListener("click",openHabitModal);
   el("rm-habit-form").addEventListener("submit",createHabit);
   document.querySelectorAll("[data-habit-close]").forEach((node)=>node.addEventListener("click",closeHabitModal));
-
-  document.querySelectorAll("[data-calendar-filter]").forEach((button)=>button.addEventListener("click",()=>{
-    calendarFilter=button.dataset.calendarFilter||"all";
-    renderMemberCalendar();
-  }));
-
-  el("rm-privacy-request-type").addEventListener("change",updatePrivacyProviderScope);
-  el("rm-privacy-request-form").addEventListener("submit",submitPrivacyRequest);
 
   el("rm-member-profile-form").addEventListener("submit",saveMemberProfile);
   el("rm-member-change-password").addEventListener("click",()=>{
@@ -5996,7 +3367,6 @@
   });
   el("rm-member-password-form").addEventListener("submit",saveMemberPassword);
 
-  el("rm-support-open").addEventListener("click",openSupportConversation);
   el("rm-signout").addEventListener("click", signOut);
   el("rm-denied-signout").addEventListener("click", signOut);
 
@@ -6017,204 +3387,114 @@
   });
 
 
-  el("rm-progress-photo-upload").addEventListener("submit",submitProgressPhotoSet);
   el("rm-progress-metric").addEventListener("change", updateProgressUnit);
-
-  setMemberScreen("home",{scroll:false});
 
   el("rm-progress-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!currentMember) return;
 
-    const form=event.currentTarget;
-    const submit=form.querySelector('button[type="submit"]');
-    const status=el("rm-progress-status");
-    const metric=metricCatalog.find((row)=>row.metric_key===el("rm-progress-metric").value);
-    const value=Number(el("rm-progress-value").value);
-    const note=el("rm-progress-note").value.trim()||null;
+    const status = el("rm-progress-status");
+    showStatus(status, "Saving progress...");
 
-    if(!metric||!Number.isFinite(value)){
-      showStatus(status,"Enter a valid progress value.","error");
-      return;
-    }
-    if(metric.minimum_value!==null&&value<Number(metric.minimum_value)){
-      showStatus(status,"That value is below the expected range for this metric.","error");
-      return;
-    }
-    if(metric.maximum_value!==null&&value>Number(metric.maximum_value)){
-      showStatus(status,"That value is above the expected range for this metric.","error");
+    const metric = metricCatalog.find((row) => row.metric_key === el("rm-progress-metric").value);
+    const value = Number(el("rm-progress-value").value);
+
+    if (!metric || !Number.isFinite(value)) {
+      showStatus(status, "Enter a valid progress value.", "error");
       return;
     }
 
-    const payloadKey=JSON.stringify([metric.metric_key,value,note]);
-    if(!pendingProgressRequestId||pendingProgressPayloadKey!==payloadKey){
-      pendingProgressRequestId=crypto.randomUUID();
-      pendingProgressPayloadKey=payloadKey;
-      pendingProgressRecordedAt=new Date().toISOString();
+    if (metric.minimum_value !== null && value < Number(metric.minimum_value)) {
+      showStatus(status, "That value is below the expected range for this metric.", "error");
+      return;
     }
 
-    submit.disabled=true;
-    showStatus(status,"Saving progress...");
-    try{
-      const {data:{user}}=await client.auth.getUser();
-      if(!user)throw new Error("Please sign in again before saving progress.");
-
-      const row={
-        id:pendingProgressRequestId,
-        contact_id:currentMember.contact_id,
-        membership_id:currentMember.membership_id,
-        metric_key:metric.metric_key,
-        value_numeric:value,
-        recorded_at:pendingProgressRecordedAt,
-        source:"member",
-        created_by:user.id,
-        note
-      };
-
-      const {error}=await client.from("progress_entries").insert(row);
-      if(error){
-        if(error.code!=="23505")throw error;
-        const {data:existing,error:existingError}=await client.from("progress_entries")
-          .select("id,contact_id,metric_key,value_numeric,recorded_at,source,created_by,note")
-          .eq("id",pendingProgressRequestId)
-          .maybeSingle();
-        if(existingError)throw existingError;
-        const replayMatches=
-          existing?.id===row.id
-          &&existing.contact_id===row.contact_id
-          &&existing.metric_key===row.metric_key
-          &&Number(existing.value_numeric)===Number(row.value_numeric)
-          &&existing.recorded_at===row.recorded_at
-          &&existing.source==="member"
-          &&existing.created_by===user.id
-          &&(existing.note||null)===(row.note||null);
-        if(!replayMatches)throw new Error("Progress retry identity conflict. Refresh before retrying.");
-      }
-
-      pendingProgressRequestId=null;
-      pendingProgressPayloadKey=null;
-      pendingProgressRecordedAt=null;
-      el("rm-progress-value").value="";
-      el("rm-progress-note").value="";
-      showStatus(status,"Progress saved.","success");
-      await loadDashboard();
-    }catch(error){
-      showStatus(status,error?.message||"Progress could not be saved.","error");
-    }finally{
-      submit.disabled=false;
+    if (metric.maximum_value !== null && value > Number(metric.maximum_value)) {
+      showStatus(status, "That value is above the expected range for this metric.", "error");
+      return;
     }
+
+    const { data: { user } } = await client.auth.getUser();
+    const { error } = await client.from("progress_entries").insert({
+      contact_id: currentMember.contact_id,
+      membership_id: currentMember.membership_id,
+      metric_key: metric.metric_key,
+      value_numeric: value,
+      recorded_at: new Date().toISOString(),
+      source: "member",
+      created_by: user?.id || null,
+      note: el("rm-progress-note").value.trim() || null
+    });
+
+    if (error) {
+      showStatus(status, error.message, "error");
+      return;
+    }
+
+    el("rm-progress-value").value = "";
+    el("rm-progress-note").value = "";
+    showStatus(status, "Progress saved.", "success");
+    await loadDashboard();
   });
 
   el("rm-checkin-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    if(!currentMember||!checkinTemplate)return;
+    if (!currentMember || !checkinTemplate) return;
 
-    const form=event.currentTarget;
-    const submit=el("rm-checkin-submit");
-    const status=el("rm-checkin-status");
-    const responses={};
+    const status = el("rm-checkin-status");
+    showStatus(status, "Submitting your check-in...");
 
-    for(const field of checkinFields){
-      const name="checkin_"+field.field_key;
-      const inputs=[...form.querySelectorAll('[name="'+CSS.escape(name)+'"]')];
-      if(!inputs.length)continue;
+    const responses = {};
+    for (const field of checkinFields) {
+      const name = "checkin_" + field.field_key;
+      const inputs = [...event.currentTarget.querySelectorAll('[name="' + CSS.escape(name) + '"]')];
+      if (!inputs.length) continue;
 
-      let value="";
-      if(inputs[0].type==="radio"){
-        value=inputs.find((input)=>input.checked)?.value||"";
-      }else{
-        value=inputs[0].value.trim();
+      let value = "";
+      if (inputs[0].type === "radio") {
+        value = inputs.find((input) => input.checked)?.value || "";
+      } else {
+        value = inputs[0].value.trim();
       }
 
-      if(field.required&&!value){
-        showStatus(status,"Please complete all required check-in questions.","error");
+      if (field.required && !value) {
+        showStatus(status, "Please complete all required check-in questions.", "error");
         return;
       }
 
-      responses[field.field_key]=
-        ["rating","number","percent"].includes(field.field_type)&&value!==""
-          ?Number(value)
-          :value;
+      responses[field.field_key] =
+        ["rating","number","percent"].includes(field.field_type) && value !== ""
+          ? Number(value)
+          : value;
     }
 
-    const period=weekPeriod();
-    submit.disabled=true;
-    showStatus(status,"Submitting your check-in...");
+    const period = weekPeriod();
+    const { data: { user } } = await client.auth.getUser();
 
-    try{
-      const {data:{user}}=await client.auth.getUser();
-      if(!user)throw new Error("Please sign in again before submitting your check-in.");
+    const { error } = await client.from("client_checkins").insert({
+      contact_id: currentMember.contact_id,
+      membership_id: currentMember.membership_id,
+      template_id: checkinTemplate.id,
+      period_start: period.start,
+      period_end: period.end,
+      status: "submitted",
+      responses,
+      submitted_at: new Date().toISOString(),
+      created_by: user?.id || null
+    });
 
-      const row={
-        id:crypto.randomUUID(),
-        contact_id:currentMember.contact_id,
-        membership_id:currentMember.membership_id,
-        template_id:checkinTemplate.id,
-        period_start:period.start,
-        period_end:period.end,
-        status:"submitted",
-        responses,
-        submitted_at:new Date().toISOString(),
-        created_by:user.id
-      };
-
-      const {error}=await client.from("client_checkins").insert(row);
-      if(error){
-        if(error.code!=="23505")throw error;
-
-        const {data:existing,error:existingError}=await client.from("client_checkins")
-          .select("id,contact_id,template_id,period_start,status,responses")
-          .eq("contact_id",currentMember.contact_id)
-          .eq("template_id",checkinTemplate.id)
-          .eq("period_start",period.start)
-          .neq("status","draft")
-          .maybeSingle();
-        if(existingError)throw existingError;
-
-        const normalizeResponses=(value)=>JSON.stringify(
-          Object.keys(value||{}).sort().map((key)=>[key,value[key]])
-        );
-        const sameResponses=normalizeResponses(existing?.responses)===normalizeResponses(responses);
-        if(!existing||existing.status!=="submitted"||!sameResponses){
-          throw new Error("This week’s check-in has already been submitted with different answers.");
-        }
-      }
-
-      showStatus(status,"Check-in submitted to your coaching team.","success");
-      await loadDashboard();
-    }catch(error){
-      showStatus(status,error?.message||"Check-in could not be submitted.","error");
-    }finally{
-      submit.disabled=false;
-    }
-  });
-
-  document.addEventListener("ra:member-health-ready",()=>{
-    if(currentMember&&currentHealthContext)document.dispatchEvent(new CustomEvent("ra:member-health-context",{detail:{healthContext:currentHealthContext}}));
-  });
-  document.addEventListener("ra:member-access-lost",()=>showOnly("rm-denied"));
-  client.auth.onAuthStateChange((event, session) => {
-    if(event==="SIGNED_OUT"){
-      memberAuthUserId=null;memberSessionLoadKey=null;memberSessionLoadPromise=null;
-      if(memberSessionRestoreTimer!==null){window.clearTimeout(memberSessionRestoreTimer);memberSessionRestoreTimer=null;}
-      showOnly("rm-auth");
+    if (error) {
+      showStatus(status, error.code === "23505" ? "This week’s check-in has already been submitted." : error.message, "error");
       return;
     }
-    if(!["INITIAL_SESSION","SIGNED_IN","TOKEN_REFRESHED"].includes(event)||!session?.user)return;
-    if(memberSessionRestoreTimer!==null){window.clearTimeout(memberSessionRestoreTimer);memberSessionRestoreTimer=null;}
-    if(event==="TOKEN_REFRESHED")clearMemberPrivateState();
-    // Supabase auth callbacks must stay synchronous. Revalidate outside its lock.
-    window.setTimeout(()=>void resolveSession(session,{force:event==="TOKEN_REFRESHED"}),0);
+
+    showStatus(status, "Check-in submitted to your coaching team.", "success");
+    await loadDashboard();
   });
 
-  (async function initMemberSession(){
-    const restored=await resolveSession();
-    if(restored||memberAuthUserId)return;
-    // INITIAL_SESSION can arrive just after page initialization. Retry once so a
-    // valid persisted session never remains stranded on the sign-in screen.
-    memberSessionRestoreTimer=window.setTimeout(async()=>{
-      memberSessionRestoreTimer=null;
-      if(!memberAuthUserId)await resolveSession();
-    },350);
-  })();
+  client.auth.onAuthStateChange((_event, session) => {
+    if (!session) showOnly("rm-auth");
+  });
+
+  resolveSession();
 })();
