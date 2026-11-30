@@ -1,5 +1,9 @@
 # ReVitalized Academy — current build state
 
+## Round 12 Founder revision recovery and V4 preparation
+
+The exact locked Portal assets and serving Founder Gateway were independently identified. The production backend appends encrypted whole-report revisions. An authorized export or an accepted temporary Owner recovery release is still needed for actual revision counts and reconciliation. The local V4 candidate prepares evidence-linked strengths and health priorities and a lead projection that never reads the 40-day plan. It has no hosted authority or export integration. V3 history and V4 generation and release gates remain in force. [Continuation and acceptance requirements](docs/health-hope-live/R12G-3-V4-FOUNDER-REVIEW-PREPARATION.md).
+
 ## Round 11 Founder Roadmap restoration
 
 The [Round 11 re-verification](docs/health-hope-live/R11-2-FOUNDER-RESTORATION-REVERIFICATION.md) confirmed seven matching RPC definitions, the archived migration's ledger hash and both local regressions. The locked deployment's exact staff-review source, forward migration, matched isolated preview and usable synthetic fixtures remain open. The restoration build executes ONLY on David's commissioning word. The recorded work order scopes that commission to construction and preview proof. Production release and exact grant issuance require separate authorization.
