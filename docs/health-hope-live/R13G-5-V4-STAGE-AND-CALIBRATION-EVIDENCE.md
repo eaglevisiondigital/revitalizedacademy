@@ -1,6 +1,6 @@
 # Round 13 V4 stage preparation and calibration evidence
 
-This handoff stacks on [PR #162](https://github.com/eaglevisiondigital/revitalizedacademy/pull/162) at `2c559d1e4efdf3b5365da35a6e6eef787189c3bc`. That commit updates the private plan to retain phases and all four milestone reviews while preserving the lead projection. R13-1 confirmed the stack head and the retained Founder static source. R13-1 also carried the private revision receipt and qualified Owner runtime bindings as open.
+This handoff stacks on PR #162 at `2c559d1e4efdf3b5365da35a6e6eef787189c3bc`. That commit updates the private plan to retain phases and all four milestone reviews while preserving the lead projection. R13-1 confirmed the stack head and the retained Founder static source. R13-1 also carried the private revision receipt and qualified Owner runtime bindings as open. [PR #162](https://github.com/eaglevisiondigital/revitalizedacademy/pull/162) · [R13-1 reconciliation](https://github.com/eaglevisiondigital/revitalizedacademy/blob/codex/r13g-1-reconciliation/docs/RVA_ROUND13_R13-1_RECONCILIATION.md)
 
 ## Calibration input register
 
@@ -21,7 +21,7 @@ This handoff stacks on [PR #162](https://github.com/eaglevisiondigital/revitaliz
 
 Justyn's November 30 stage direction is recorded in `config/roadmap-v4-health-stages.json`. The V4 preparation order in `scripts/backend/v4-scoring-preparation.cjs:17–20` is `matchHealthStage(observations ?? {})` followed by `await computeTotalHealthScore(scoringInput, healthStage)`. Each signal group requires at least one explicitly observed signal and all groups for a pattern must match. The scorer receives the matched priorities before computing the total. Inputs are questionnaire-grounded observation flags supplied by the caller. Missing signals and conflicting patterns leave the stage unset. This avoids a stage hierarchy or classification based on the total score.
 
-The branch implements and tests the stage-first call path with a fictional scorer. The serving V4 generator, approved scorer and authoritative questionnaire-to-observation mapping have no connected implementation on the #162 source stack. The Founder Roadmap engineering owner carries the integration and must exercise the same stage-first call path through the authorized generator with verified mappings, without importing historical scoring assumptions.
+The branch implements and tests the stage-first call path with a fictional scorer. The serving V4 generator, approved scorer and authoritative questionnaire-to-observation mapping have no connected implementation on the #162 source stack. Historical `js/vitality-roadmap-processing.cjs` at `457e658` uses the B2.1 candidate engine and withholds numerical conversion and stage pending review. The Founder Roadmap engineering owner carries the integration and must exercise the same stage-first call path through the authorized generator with verified mappings. [Historical candidate processing source](https://github.com/eaglevisiondigital/revitalizedacademy/blob/457e658817cb5a8e7fca1d8abfd597bc73d6d153/js/vitality-roadmap-processing.cjs)
 
 ## Local and hosted evidence
 
