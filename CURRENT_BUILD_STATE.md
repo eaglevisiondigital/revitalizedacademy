@@ -1,5 +1,9 @@
 # ReVitalized Academy — current build state
 
+## Round 15 V4 verification
+
+The V4 source stack passes 22 focused and regression checks, including Justyn's stage-first patterns and the fictional lead and coach projections. The approved generator bindings and hosted UI and export checks are open. The scoped preview Knowledge Base aggregate returned `[]`, and the retained revision and approved source inventories are still required for calibration. The lock is held and this round generated zero Roadmaps. [Round 15 evidence](docs/health-hope-live/R15G-5-V4-EVIDENCE.md)
+
 ## Round 14 V4 stage and calibration evidence
 
 The stacked V4 candidate selects Justyn's documented stage priorities before invoking the local scorer. Twenty-two focused and regression tests passed, including the fictional lead projection and separate coach plan. The serving V4 integration and hosted UI and export checks remain open. The saved revision receipt and approved source manifests are still required to lock calibration and generate the two requested Roadmaps. [Round 14 evidence](docs/health-hope-live/R14G-5-V4-EVIDENCE.md)
