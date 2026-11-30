@@ -114,9 +114,10 @@
       list.replaceChildren();
       for (const row of threads) {
         const li = element('li');
-        const choice = button(row.title || kindNames[row.kind] || 'Conversation');
+        const title = row.title || kindNames[row.kind] || 'Conversation';
+        const choice = button(title);
         if (row.id === selectedId) choice.setAttribute('aria-current', 'true');
-        const names = Array.isArray(row.participant_names) && row.participant_names.join(', ');
+        const names = Array.isArray(row.participant_names) && row.participant_names.filter(name => name !== title).join(', ');
         if (names) choice.append(element('span', names));
         const unread = Number(row.unread_count) || 0;
         if (unread) choice.append(element('span', `${unread} unread`, 'rva-messages-unread'));
