@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import test from "node:test";
-import referral from "../netlify/functions/affiliate-friday-referral.mjs";
+import referral, { config } from "../netlify/functions/affiliate-friday-referral.mjs";
 import { sha256, touchCookie } from "../netlify/functions/_shared/affiliate-referral-cookie.mjs";
 
 const origin = "https://revitalizedacademy.com";
@@ -118,14 +118,47 @@ test("authenticates the Vitality start proxy using the deployed Edge signature f
 test("preserves the site, deploy and origin gates and rejects off-site Vitality starts", async (t) => {
   configure(t);
   const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({}));
-  assert.equal((await referral(new Request(click), { ...context, deploy: { context: "deploy-preview" } })).status, 404);
-  assert.equal((await referral(new Request(click), { ...context, site: { id: "other-site" } })).status, 404);
-  assert.equal((await referral(new Request(click.replace(origin, "https://example.invalid")), context)).status, 404);
+  for (const [url, netlifyContext] of [
+    [click, { ...context, deploy: { context: "deploy-preview" } }],
+    [click, { ...context, site: { id: "other-site" } }],
+    [click.replace(origin, "https://example.invalid"), context],
+  ]) {
+    await assertUnattributedRedirect(await referral(new Request(url), netlifyContext), "/consult.html");
+  }
   assert.equal((await referral(new Request(start, { method: "POST", headers: { Origin: "https://example.com" } }), context)).status, 403);
   const response = await referral(new Request(start), context);
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), { error: "referral_unavailable" });
   assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("only a configured first-party deploy preview uses the separate preview RPC credential", async (t) => {
+  const previewOrigin = "https://100000000000000000000000--revitalizedacademy.netlify.app";
+  const previewClick = click.replace(origin, previewOrigin);
+  const previewContext = { ...context, deploy: { context: "deploy-preview" } };
+  configure(t, {
+    RVA_AFFILIATE_PREVIEW_ORIGIN: previewOrigin,
+    RVA_AFFILIATE_PREVIEW_SERVICE_ROLE_KEY: "synthetic-preview-key",
+  });
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({
+    state: "issued", expires_at: "2030-11-20T12:00:00Z",
+  }));
+  await assertUnattributedRedirect(await referral(new Request(previewClick), context), "/consult.html");
+  await assertUnattributedRedirect(await referral(new Request(
+    previewClick.replace("100000000000000000000000", "200000000000000000000000"),
+  ), previewContext), "/consult.html");
+  const offSiteStart = new Request(start.replace(origin, previewOrigin), { method: "POST" });
+  assert.equal((await referral(offSiteStart, previewContext)).status, 404);
+  assert.equal(fetch.mock.callCount(), 0);
+
+  const response = await referral(new Request(previewClick), previewContext);
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("Location"), "/consult.html");
+  assert.equal(response.headers.get("Set-Cookie")?.split("=")[0], touchCookie);
+  assert.equal(fetch.mock.callCount(), 1);
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.equal(url, "https://ferlxtisjxdvkjkgkqiy.supabase.co/rest/v1/rpc/affiliate_referral_touch");
+  assert.equal(options.headers.Authorization, "Bearer synthetic-preview-key");
 });
 
 async function assertUnattributedRedirect(response, location) {
@@ -156,6 +189,41 @@ test("sends malformed and unsupported links to allowlisted pages without touchin
   ]);
   const logged = JSON.stringify(warn.mock.calls.map(call => call.arguments));
   assert.ok(!logged.includes(invalidCode) && !logged.includes("example.invalid"));
+});
+
+test("sends malformed attribution parameters and click POSTs to an empty 303 before contacting the RPC", async (t) => {
+  configure(t);
+  const warn = t.mock.method(console, "warn", () => {});
+  const fetch = t.mock.method(globalThis, "fetch", async () => { throw new Error("unexpected RPC"); });
+  const cases = [
+    ["&next_hash=bad", "unexpected_referral_hash"],
+    ["&extra=private", "unsupported_referral_parameter"],
+    ["&to=website", "ambiguous_referral_parameters"],
+    ["&item=website", "unsupported_share_item"],
+    ["&item=not-in-catalog", "unsupported_share_item"],
+  ];
+  for (const [query, reason] of cases) {
+    await assertUnattributedRedirect(await referral(new Request(click + query), context), "/consult.html");
+    assert.equal(warn.mock.calls.at(-1).arguments[1].reason, reason);
+  }
+  await assertUnattributedRedirect(await referral(new Request(click, { method: "POST" }), context), "/consult.html");
+  assert.equal(warn.mock.calls.at(-1).arguments[1].reason, "unsupported_referral_method");
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("matches missing and multi-segment referral paths and accepts HEAD without attribution", async (t) => {
+  configure(t);
+  t.mock.method(console, "warn", () => {});
+  const fetch = t.mock.method(globalThis, "fetch", async () => { throw new Error("unexpected RPC"); });
+  const routes = config.path.map(pathname => new URLPattern({ pathname }));
+  for (const pathname of ["/r", "/r/", "/r/RVA-0123456789/extra", "/r/%C0"]) {
+    assert.ok(routes.some(route => route.test({ pathname })), pathname);
+    await assertUnattributedRedirect(await referral(new Request(origin + pathname + "?to=health-hope-live"), context),
+      "/health-hope-live");
+  }
+  assert.ok(config.method.includes("HEAD"));
+  await assertUnattributedRedirect(await referral(new Request(click, { method: "HEAD" }), context), "/consult.html");
+  assert.equal(fetch.mock.callCount(), 0);
 });
 
 test("keeps the intended page and emits scrubbed reasons across RPC rejection and response failures", async (t) => {
