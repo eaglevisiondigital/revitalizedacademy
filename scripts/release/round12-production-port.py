@@ -31,6 +31,10 @@ EXPECTED_CONFLICTS = {
           'portal-wellness.js', 'portal-nutrition-review.js'), {'portal-work-desk.js', 'portal-coaching.js'}),
     ('portal-staff-onboarding.js', 'portal-shell.js', 'portal-recipe-builder.js', 'portal-content-composition.js'):
         (('portal-staff-onboarding.js', 'portal-shell.js'), {'portal-shell.js'}),
+    ('portal-agreements.js', 'portal-client-lifecycle.js', 'portal-payment-requests.js', 'portal-coach-capacity.js',
+     'portal-staff-onboarding.js', 'portal-shell.js', 'portal-recipe-builder.js', 'portal-content-composition.js'):
+        (('portal-agreements.js', 'portal-coach-capacity.js', 'portal-staff-onboarding.js', 'portal-shell.js'),
+         {'portal-coach-capacity.js', 'portal-shell.js'}),
 }
 
 
