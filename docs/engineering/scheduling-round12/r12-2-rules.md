@@ -36,12 +36,13 @@ PostgreSQL 17.12 loaded the tracked schema baseline and forward migrations into 
 ✔ a purpose daily cap uses the host's civil day and failed writes leave no partial booking
 ✔ a follow-up failure rolls back the booking, its reservations and its participant/notification writes
 ✔ a managed Health Advocate authority takes precedence over the standalone registry
+✔ confirmations and reminders link Health Advocates, hosts and verified clients to their own portals
 ✔ rollback in a populated local database archives Round 12 records and restores legacy configuration
-ℹ tests 11
-ℹ pass 11
+ℹ tests 12
+ℹ pass 12
 ℹ fail 0
 ```
 
-The full maintained PostgreSQL suite reported `252 tests`, `252 pass`, and `0 fail`.
+The full maintained PostgreSQL suite reported `253 tests`, `253 pass`, and `0 fail`.
 
 The preview project catalog identified PostgreSQL 17.12, the existing Health Advocate gate and reminder function, pg_cron availability, zero active jobs calling the legacy reminder function, zero future legacy reservations and zero conflict pairs. This was a read-only compatibility check. Hosted migration and scheduling walkthrough evidence are recorded by R12-6.

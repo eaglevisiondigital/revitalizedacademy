@@ -13,6 +13,7 @@ const founderA = randomUUID();
 const founderB = randomUUID();
 const advocateA = randomUUID();
 const advocateB = randomUUID();
+const seededPurposes = ["three_way_call", "meet_and_greet", "consultation"];
 const purposeIds = {};
 const chicago = "America/Chicago";
 const london = "Europe/London";
@@ -80,7 +81,7 @@ before(async () => {
     [[founderA, founderB, advocateA, advocateB]]
   );
   await db.query(
-    "INSERT INTO public.staff_access(user_id,role,display_name) VALUES ($1,'owner','Fixture Justyn'),($2,'owner','Fixture Elle')",
+    "INSERT INTO public.staff_access(user_id,role,display_name) VALUES ($1,'support','Fixture Justyn'),($2,'support','Fixture Elle')",
     [founderA, founderB]
   );
   await db.query(
@@ -90,7 +91,10 @@ before(async () => {
   await db.query("INSERT INTO public.scheduling_advocates(user_id,display_name) VALUES ($1,'Fixture Advocate A'),($2,'Fixture Advocate B')",
     [advocateA, advocateB]);
   weeklyDay = await scalar(db, "SELECT date_trunc('week',now() + interval '8 days')::date::text");
-  for (const row of (await db.query("SELECT purpose_key,id FROM public.scheduling_purposes")).rows) {
+  for (const row of (await db.query(
+    "SELECT purpose_key,id FROM public.scheduling_purposes WHERE purpose_key = ANY($1)",
+    [seededPurposes]
+  )).rows) {
     purposeIds[row.purpose_key] = row.id;
   }
 });
@@ -147,7 +151,7 @@ test("slot generation applies each host time zone, both buffers, overrides, exce
     [change, await whenLocal(1, "00:00"), await whenLocal(3, "00:00")]);
   assert.equal(preview.saved, false);
   assert(preview.slots.some((slot) => +new Date(slot.starts_at) === +new Date(change.exceptions[0].starts_at) + 15 * 60_000));
-  assert.equal(await scalar(db, "SELECT count(*)::int FROM public.staff_availability_exceptions"), 0);
+  assert.equal(await scalar(db, "SELECT count(*)::int FROM public.staff_availability_exceptions WHERE user_id=$1", [founderA]), 0);
   assert((await save(founderA, change)).saved);
   const overridden = await slots(purposeIds.three_way_call, 1, founderA);
   assert(!overridden.some((slot) => +new Date(slot.starts_at) < +new Date(change.exceptions[0].starts_at)));
@@ -170,7 +174,8 @@ test("spring-forward gaps do not generate fake slots and fall-back wall minutes 
 
 test("all three seeded purposes create a calendar row, participants, follow-up assignments, confirmations and reminders", async () => {
   const catalog = await asActor(advocateA, "SELECT public.rva_scheduling_list_purposes()");
-  assert.deepEqual(new Set(catalog.map((purpose) => purpose.purpose_key)), new Set(Object.keys(purposeIds)));
+  assert.deepEqual(new Set(catalog.filter((purpose) => seededPurposes.includes(purpose.purpose_key)).map((purpose) => purpose.purpose_key)),
+    new Set(seededPurposes));
   const cases = [
     ["three_way_call", threeWayAt, 3, 2],
     ["meet_and_greet", await whenLocal(0, "10:30"), 2, 1],
@@ -197,7 +202,9 @@ test("all three seeded purposes create a calendar row, participants, follow-up a
   await db.query("UPDATE private.scheduling_reminders SET due_at=now()-interval '1 minute' WHERE booking_id=$1", [conflictedBooking]);
   assert.equal(await scalar(db, "SELECT private.queue_upcoming_appointment_reminders()"), 2);
   assert.equal(await scalar(db, "SELECT private.queue_upcoming_appointment_reminders()"), 0);
-  assert.equal(await scalar(db, "SELECT count(*)::int FROM public.member_notifications WHERE source_type='scheduling_booking_reminder'"), 2);
+  assert.equal(await scalar(db, `SELECT count(*)::int FROM public.member_notifications n
+    JOIN private.scheduling_reminders r ON n.source_id=r.id
+    WHERE n.source_type='scheduling_booking_reminder' AND r.booking_id=$1`, [conflictedBooking]), 2);
 });
 
 test("configuration warns with affected booking names, requires matching acknowledgement and preserves existing dates/status", async () => {
@@ -317,6 +324,42 @@ test("a managed Health Advocate authority takes precedence over the standalone r
   } finally {
     await db.query("DROP FUNCTION private.affiliate_require_subject()");
   }
+});
+
+test("confirmations and reminders link Health Advocates, hosts and verified clients to their own portals", async () => {
+  const linkedClient = randomUUID();
+  const clientEmail = `${linkedClient}@example.invalid`;
+  await db.query("INSERT INTO auth.users(id,email,email_confirmed_at) VALUES ($1,$2,now())",
+    [linkedClient, clientEmail]);
+  const clientContact = await scalar(db, "SELECT contact_id FROM public.profiles WHERE user_id=$1", [linkedClient]);
+  const advocateContact = await scalar(db, "SELECT contact_id FROM public.profiles WHERE user_id=$1", [advocateA]);
+  await db.query("INSERT INTO public.client_access(contact_id,user_id,status) VALUES ($1,$2,'active')",
+    [clientContact, linkedClient]);
+  await scalar(db, "SELECT private.ensure_referral_profile($1,$2)", [advocateContact, advocateA]);
+  await db.query("INSERT INTO public.referrals(referrer_contact_id,referred_contact_id) VALUES ($1,$2)",
+    [advocateContact, clientContact]);
+
+  const booking = await asActor(advocateA, "SELECT public.rva_scheduling_book($1,$2,$3,$4)", [
+    purposeIds.three_way_call, founderA, await whenLocal(7, "09:15"),
+    { ...details("Linked client fixture", "three_way_call"), client_email: clientEmail }
+  ]);
+  const expected = {
+    [founderA]: "/portal/#calendar",
+    [advocateA]: "/portal/scheduling.html",
+    [linkedClient]: "/member/"
+  };
+  const links = (rows) => Object.fromEntries(rows.map((row) => [row.user_id, row.link_url]));
+  const confirmations = await db.query(
+    "SELECT user_id,link_url FROM public.member_notifications WHERE source_type='scheduling_booking' AND source_id=$1",
+    [booking.id]);
+  assert.deepEqual(links(confirmations.rows), expected);
+
+  await db.query("UPDATE private.scheduling_reminders SET due_at=now()-interval '1 minute' WHERE booking_id=$1", [booking.id]);
+  assert.equal(await scalar(db, "SELECT private.queue_upcoming_appointment_reminders()"), 3);
+  const reminders = await db.query(`SELECT n.user_id,n.link_url FROM public.member_notifications n
+    JOIN private.scheduling_reminders r ON n.source_id=r.id
+    WHERE n.source_type='scheduling_booking_reminder' AND r.booking_id=$1`, [booking.id]);
+  assert.deepEqual(links(reminders.rows), expected);
 });
 
 if (process.env.RVA_TEST_SCHEDULING_ROLLBACK === "1") {
