@@ -9,18 +9,20 @@ const click = `${origin}/r/RVA-0123456789?to=vitality-roadmap`;
 const start = `${origin}/api/affiliate-referral/vitality`;
 const secret = "a synthetic proxy key for unit tests";
 const context = {
+  requestId: "synthetic-netlify-request-id",
   site: { id: "ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06" },
   deploy: { context: "production" },
   params: { code: "RVA-0123456789" },
 };
 
-function configure(t) {
+function configure(t, overrides = {}) {
   const previous = globalThis.Netlify;
   const values = {
     RVA_AFFILIATE_ORIGIN: origin,
     RVA_AFFILIATE_REFERRALS_ENABLED: "true",
     RVA_AFFILIATE_FORM_PROXY_SECRET: secret,
     RVA_HHL_SUPABASE_SERVICE_ROLE_KEY: "synthetic-server-key",
+    ...overrides,
   };
   globalThis.Netlify = { env: { get: (key) => values[key] } };
   t.after(() => { globalThis.Netlify = previous; });
@@ -61,6 +63,32 @@ test("keeps a valid first touch without renewing or replacing its cookie", async
   assert.equal(response.headers.get("Set-Cookie"), null);
 });
 
+test("records an eligible code for each supported destination without forwarding social tracking parameters", async (t) => {
+  configure(t);
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ state: "retained" }));
+  const destinations = [
+    ["website", "/"],
+    ["health-hope-live", "/health-hope-live"],
+    ["vitality-roadmap", "/consult.html"],
+  ];
+  for (const [index, [destination, location]] of destinations.entries()) {
+    const code = `RVA-000000000${index}`;
+    const url = new URL(`/r/${code}`, origin);
+    url.searchParams.set("fbclid", "synthetic-social-tracking-value");
+    if (destination !== "website") url.searchParams.set("to", destination);
+    const response = await referral(new Request(url), { ...context, params: { code } });
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.get("Location"), location);
+    const [, options] = fetch.mock.calls[index].arguments;
+    const { p_data: data } = JSON.parse(options.body);
+    assert.deepEqual(Object.keys(data).sort(), ["code", "destination_key", "next_hash", "prior_hash"]);
+    assert.equal(data.code, code);
+    assert.equal(data.destination_key, destination);
+    assert.match(data.next_hash, /^[a-f0-9]{64}$/);
+  }
+  assert.equal(fetch.mock.callCount(), destinations.length);
+});
+
 test("authenticates the Vitality start proxy using the deployed Edge signature format", async (t) => {
   configure(t);
   const raw = JSON.stringify({ action: "start" });
@@ -87,11 +115,104 @@ test("authenticates the Vitality start proxy using the deployed Edge signature f
   assert.deepEqual(await response.json(), { ok: true });
 });
 
-test("holds referral writes outside production and rejects off-site start and redirect inputs", async (t) => {
+test("preserves the site, deploy and origin gates and rejects off-site Vitality starts", async (t) => {
   configure(t);
   const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({}));
   assert.equal((await referral(new Request(click), { ...context, deploy: { context: "deploy-preview" } })).status, 404);
-  assert.equal((await referral(new Request(click.replace("vitality-roadmap", "https://example.com")), context)).status, 404);
+  assert.equal((await referral(new Request(click), { ...context, site: { id: "other-site" } })).status, 404);
+  assert.equal((await referral(new Request(click.replace(origin, "https://example.invalid")), context)).status, 404);
   assert.equal((await referral(new Request(start, { method: "POST", headers: { Origin: "https://example.com" } }), context)).status, 403);
+  const response = await referral(new Request(start), context);
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: "referral_unavailable" });
   assert.equal(fetch.mock.callCount(), 0);
+});
+
+async function assertUnattributedRedirect(response, location) {
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("Location"), location);
+  assert.equal(response.headers.get("Set-Cookie"), null);
+  assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
+  assert.equal(await response.text(), "");
+}
+
+test("sends malformed and unsupported links to allowlisted pages without touching the RPC", async (t) => {
+  configure(t);
+  const warn = t.mock.method(console, "warn", () => {});
+  const fetch = t.mock.method(globalThis, "fetch", async () => { throw new Error("unexpected RPC"); });
+  const invalidCode = "synthetic-malformed-code";
+  const badContext = { ...context, params: { code: invalidCode } };
+  const badCode = await referral(new Request(click.replace(context.params.code, invalidCode)), badContext);
+  await assertUnattributedRedirect(badCode, "/consult.html");
+  for (const input of ["https://example.invalid", "//example.invalid", "__proto__", ""]) {
+    const response = await referral(new Request(click.replace("vitality-roadmap", encodeURIComponent(input))), context);
+    await assertUnattributedRedirect(response, "/");
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.deepEqual(warn.mock.calls.map(({ arguments: args }) => [args[0], args[1].reason, args[1].destination]), [
+    ["affiliate_referral_click_rejected", "invalid_code_format", "vitality-roadmap"],
+    ...Array.from({ length: 4 }, () => ["affiliate_referral_click_rejected", "unsupported_destination", "website"]),
+  ]);
+  const logged = JSON.stringify(warn.mock.calls.map(call => call.arguments));
+  assert.ok(!logged.includes(invalidCode) && !logged.includes("example.invalid"));
+});
+
+test("keeps the intended page and emits scrubbed reasons across RPC rejection and response failures", async (t) => {
+  const privateMarker = "synthetic-body-or-credential-do-not-log";
+  const rejectedByRpc = (status, code, message) => () => Response.json({ code, message, details: privateMarker }, { status });
+  const authorityRejected = rejectedByRpc(403, "42501", "referral_unavailable");
+  const refusals = [
+    ["revoked fixture", "rpc_role_or_authority_rejected", authorityRejected, 403],
+    ["suspended fixture", "rpc_role_or_authority_rejected", authorityRejected, 403, "health-hope-live", "/health-hope-live"],
+    ["pending fixture", "rpc_role_or_authority_rejected", authorityRejected, 403, "website", "/"],
+    ["malformed next_hash rejection", "rpc_payload_rejected", rejectedByRpc(400), 400],
+    ["non-service-role ACL rejection", "rpc_execute_permission_denied",
+      rejectedByRpc(403, "42501", "permission denied for function affiliate_referral_touch"), 403],
+    ["other forbidden response", "rpc_forbidden", () => new Response(privateMarker, { status: 403 }), 403],
+    ["credential rejection", "rpc_authentication_rejected", rejectedByRpc(401), 401],
+    ["RPC unavailable", "rpc_unavailable", rejectedByRpc(404), 404],
+    ["RPC unexpected status", "rpc_unexpected_status", rejectedByRpc(500), 500],
+    ["RPC transport failure", "rpc_request_failed", () => { throw new Error(privateMarker); }],
+    ["malformed response", "rpc_invalid_response", () => new Response(privateMarker)],
+    ["unexpected touch state", "rpc_unexpected_touch_state", () => Response.json(null)],
+    ["invalid issued expiry", "rpc_invalid_expiry", () => Response.json({ state: "issued", expires_at: null })],
+  ];
+  for (const [name, reason, reply, status, destination = "vitality-roadmap", location = "/consult.html"] of refusals) {
+    await t.test(name, async (subtest) => {
+      configure(subtest);
+      const warn = subtest.mock.method(console, "warn", () => {});
+      const fetch = subtest.mock.method(globalThis, "fetch", async () => reply());
+      const request = new Request(click.replace("vitality-roadmap", destination), {
+        headers: { Cookie: `${touchCookie}=${"a".repeat(64)}` },
+      });
+      const response = await referral(request, context);
+      await assertUnattributedRedirect(response, location);
+      assert.equal(fetch.mock.callCount(), 1);
+      assert.deepEqual(warn.mock.calls[0].arguments, [
+        "affiliate_referral_click_rejected", { requestId: context.requestId, reason, destination, upstreamStatus: status },
+      ]);
+    });
+  }
+});
+
+test("passes visitors to their intended page when attribution is unavailable by configuration", async (t) => {
+  for (const [overrides, reason] of [
+    [{ RVA_AFFILIATE_ORIGIN: undefined }, "referral_origin_unconfigured"],
+    [{ RVA_AFFILIATE_REFERRALS_ENABLED: "false" }, "referrals_disabled"],
+    [{ RVA_HHL_SUPABASE_SERVICE_ROLE_KEY: undefined }, "service_credential_unavailable"],
+  ]) {
+    await t.test(reason, async (subtest) => {
+      configure(subtest, overrides);
+      const warn = subtest.mock.method(console, "warn", () => {});
+      const fetch = subtest.mock.method(globalThis, "fetch", async () => { throw new Error("unexpected RPC"); });
+      await assertUnattributedRedirect(await referral(new Request(click), context), "/consult.html");
+      assert.equal(fetch.mock.callCount(), 0);
+      assert.deepEqual(warn.mock.calls[0].arguments, [
+        "affiliate_referral_click_rejected", {
+          requestId: context.requestId, reason, destination: "vitality-roadmap", upstreamStatus: undefined,
+        },
+      ]);
+    });
+  }
 });
