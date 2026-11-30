@@ -19,12 +19,20 @@ function previewOrigin(env) {
 function portalPreviewConfig(env, origin) {
  const key = env.RVA_PORTAL_PREVIEW_PUBLISHABLE_KEY;
  if (!key) return null;
+ const fallbackOrigins = [];
+ if (env.DEPLOY_URL) {
+  if (!/^[0-9a-f]{24}$/.test(env.DEPLOY_ID || '')) throw Error('Portal proof preview requires a Netlify deploy ID');
+  const permalink = 'https://' + env.DEPLOY_ID + '--' + previewSites.get(env.SITE_ID);
+  if (env.DEPLOY_URL !== permalink) throw Error('Portal proof permalink does not match the Netlify deploy');
+  fallbackOrigins.push(permalink);
+ }
  return {
   environment: 'staging',
   appOrigin: origin,
   supabaseUrl: 'https://' + portalPreviewProject + '.supabase.co',
   supabaseKey: key,
   paymentMode: 'synthetic',
+  fallbackOrigins,
  };
 }
 
@@ -46,8 +54,10 @@ function deploymentGuard(c,env=process.env){
   const portalConfig = portalPreviewConfig(env, preview);
   if (portalConfig) {
    if (c.environment !== 'staging' || c.projectRef !== portalPreviewProject || c.appOrigin !== preview ||
-       c.supabaseKey !== portalConfig.supabaseKey || c.paymentMode !== 'synthetic' || c.fallbackOrigins.length !== 0)
-    throw Error('Portal proof preview must use its isolated project, review origin and synthetic payments');
+       c.supabaseKey !== portalConfig.supabaseKey || c.paymentMode !== 'synthetic' ||
+       c.fallbackOrigins.length !== portalConfig.fallbackOrigins.length ||
+       c.fallbackOrigins[0] !== portalConfig.fallbackOrigins[0])
+    throw Error('Portal proof preview must use its isolated project, exact deploy origins and synthetic payments');
    return;
   }
   if (c.environment !== 'staging' || c.projectRef !== 'bvooallokgfktssadsrv' || c.appOrigin !== stagingOrigin ||
