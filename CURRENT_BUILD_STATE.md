@@ -1,5 +1,9 @@
 # ReVitalized Academy — current build state
 
+## Round 10 Founder Roadmap restoration
+
+The [restoration preparation record](docs/health-hope-live/R10-2-FOUNDER-RESTORATION-PREPARATION.md) pins the Round 9 scope and records the local build, historical renderer tests, matching preview and production RPC definitions, and the deployed staff-review source gap. The exact deployed staff-review bytes, an exact isolated candidate and synthetic restoration proof remain open. The restoration build executes ONLY on David's commissioning word. Production release and exact grant issuance require separate authorization.
+
 ## Round 9 Founder Roadmap
 
 The [read-only determination](docs/health-hope-live/R9-5-VERIFICATION.md) found two historical Founder reviewer roles with expired grants, zero active direct grants, and zero production timing rows at Monday, November 30, 12:00 PM CT. The latest direct grants expired November 13 at 5:00 PM CT. The calendar job has no Founder renewal authority. The [restoration build package](docs/health-hope-live/R9-5-FOUNDER-RESTORATION-BUILD.md) specifies the scoped, authorization-gated build. The Content Library management placement passed local verification. The [hosted proof routes](docs/health-hope-live/R9-5-AAL2-PROOF.md) still require the matched immutable preview, synthetic fixture and grant, and a reachable host.
