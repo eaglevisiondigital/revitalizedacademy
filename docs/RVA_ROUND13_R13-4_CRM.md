@@ -1,0 +1,43 @@
+# R13-4 Health Advocate CRM
+
+**Verdict — CARRIED.** The branch implements the CRM changes within the existing access model. Signed-in hosted rendering and the full Office-note view remain open. The product direction comes from Justyn's Nov 30 call. [R13-1 starting register](https://github.com/eaglevisiondigital/revitalizedacademy/blob/47488e3927b77c3d4c3a4c5624f749a2d4f111d3/docs/RVA_ROUND13_R13-1_RECONCILIATION.md)
+
+GitHub returned main at 79debed92925b920f9052d9c522a796bbf929223 and H10 draft PR #87 at f9518d2a841965f59ee8d0afc141da43fa286c67. H10 omits the current client's enrollment and payment request sections. This branch ports its existing feature code for the scoped Referral Growth report, table rendering and pagination onto current main. The new lead view opens the current People drawer. The original Nov 29 task page remains a named record gap held by the task owner. PR #87 supplies its independently visible implementation and published fixture record. [H10 draft](https://github.com/eaglevisiondigital/revitalizedacademy/pull/87)
+
+## Preview evidence
+
+Both hosted probes hit the allowlist gap.
+
+    curl -sS -o /dev/null -w 'H10 preview %{http_code}\n' --max-time 12 https://deploy-preview-87--revitalizedacademy.netlify.app/
+    curl: (56) CONNECT tunnel failed, response 403
+    H10 preview 000
+
+    curl -sS -o /dev/null -w 'preview Supabase %{http_code}\n' --max-time 15 https://ferlxtisjxdvkjkgkqiy.supabase.co/auth/v1/health
+    curl: (56) CONNECT tunnel failed, response 403
+    preview Supabase 000
+
+The Supabase management connector returned preview catalog metadata. The current People projection has ordinary assignee and source fields and omits original advocate attribution. The staff assignment RPC has an authenticated grant and an explicit per-contact staff check. The new projection was absent in that read. The existing Office contact function uses a subject-bound lookup.
+
+    {"private_usage":true,"staff_owner_rpc":true,"new_projection_installed":false}
+    where o.contact_id=p_contact_id and o.affiliate_user_id=u and c.record_kind='crm';
+    if result is null then raise exception 'contact_not_found' using errcode='P0002'; end if;
+
+## Per-item evidence and closure
+
+| Item | Evidence from this branch | Closing form |
+|---|---|---|
+| (a) Original lead attribution | People adds **Brought in by** alongside **Assigned** in the list and profile. Attribution reads the accepted touch, pinned form and first assigned conversion for tracked leads, or the server-side contacts.create receipt for Office leads. The local People assertions returned [["Unassigned","Synthetic Advocate A"],["Unassigned","Unassigned"]] before reassignment and [["Other Staff","Synthetic Advocate A"]] after. The local PostgreSQL fixture accepted a website touch used for a Roadmap and excluded a wrong-subject touch and a manually assigned organic lead. | **Diagnosed-and-owned.** The current People query omits the original intake record. The CRM engineer owns the hosted before/after acceptance. Restore preview access, capture the current signed-in defect, deploy the reviewed projection and portal to the isolated preview, then verify Office, tracked, organic and reassigned cases with synthetic identities. |
+| (b) Profile order | Baseline source places Coaching Access, Client Enrollment, Payment Requests and Secure Client Files ahead of the details and notes. Fixture rendering printed Profile: lead Austin, TX, US Synthetic Advocate A ["contact-details-section","contact-notes-section"] and Profile: client Hamilton, ON, CA Unassigned ["contact-details-section","contact-notes-section"]. The DOM check found all existing client sections below details and notes. | **Diagnosed-and-owned.** The drawer section order caused the extra scrolling. The CRM engineer owns the signed-in preview recheck with a synthetic lead and client. |
+| (c) Per-advocate leads | Referrals groups original leads newest first, with Today, Yesterday and Period total. Each entry opens the same People drawer and its authorized staff notes. The local UI asserted the order Office Lead, Previous Lead. The SQL fixture printed Scoped staff reads: [{"first_name":"Office","advocate_name":"Synthetic Advocate A","intake_type":"office"}] and Advocate-only identity: 42501 for both staff reports and private origin helper. The report requires active staff, existing Referrals and CRM permissions, and the existing per-contact staff check. | **Diagnosed-and-owned.** The CRM engineer owns hosted acceptance with two synthetic advocates and separate counts plus cross-advocate denial using the real Office role. Private Office notes use a separate table. The preview catalog identifies only the advocate operation as a public reader, with contact ownership and note authorship checks. The CRM permissions owner owns establishing a separately authorized staff rule before implementing private Office note access. |
+| (d) Lead leaderboard | Existing state **partial**. H10's tests returned 3 pass / 0 fail / 0 skip for the legacy conversion report, including permission-gated rendering and 501 visible rows. Preview also has a private ranking view over touches and conversions. The branch adds original lead counts, Today, This week, This month and custom dates in Central time. One named competition configures start, end and the metric in the current portal session. Fixture ranks and scores were A 1/2, B 1/2, C 3/1. The tracked-link competition returned A 1/1. | **Diagnosed-and-owned.** The previous views rank older referral activity or conversions. The CRM engineer owns hosted checks for the new lead ranks, tie, period ranges and competition metrics. |
+| (e) Terminology | People Source filter "Affiliate Office" and profile/CSV Source "affiliate_office" render "Health Advocate Office". A bare legacy "affiliate" source renders "Health Advocate". The Referrals kicker "REFERRALS & AMBASSADORS" becomes "HEALTH ADVOCATE REFERRALS". Dialog "Create referral / ambassador program" becomes "Create Health Advocate referral program". The "Active Ambassadors" metric becomes "Active referral profiles" because the aggregate counts profiles. Office-source CSV imports still map to the stored key. | **Diagnosed-and-owned.** The CRM engineer owns hosted wording and exports verification. The preview staff_assign_existing_affiliate_contact RPC still has "New affiliate lead assigned" and "Affiliate Office" in notification and email templates. The Office notifications owner must update future template copy through a reviewed migration and verify a synthetic preview job without external delivery. Rendered copy outside the inspected portal and that RPC, including unavailable Founder restoration assets, remains with the owning surface. |
+
+## Local verification
+
+- Running node --test tests/staff-advocate-crm.cjs returned tests 4, pass 4, fail 0, skipped 0. It exercises People rendering, the contact drawer, activity ranking and the portal permission guard with fictional responses.
+- The review SQL loaded in a disposable embedded PostgreSQL instance with tests/backend/staff-advocate-crm.sql and returned PostgreSQL fixture: 5 pass / 0 fail / 0 skip. This fixture models the observed catalog dependencies and scope checks.
+- Running npm run build:production-vitality locally produced {"files":397,"environment":"production","projectRef":"voalfpxiyznnqfcqcymd"}. The built JS syntax check and git diff --check exited 0. The build was local packaging verification.
+
+The SQL in supabase/preview-plans is a review package. Supabase CLI packages could not initialize their default configuration directory in this environment. The CRM engineer owns generating the forward migration with a working CLI, checking preview drift, and running the migration and application checks only against the isolated preview. Bind the browser to the approved preview project before any signed-in test. The current main portal defaults to production. Record the actual Supabase project and browser request hosts before creating any test records or exercising workflows.
+
+R13-2 reported a roster profile with a missing display name. The CRM uses the existing referral profile display label when present and shows "Health Advocate" when it is blank. The Share Center profile-data owner must confirm and populate the authoritative display label before named acceptance for that advocate. An aggregate read on the designated preview returned {"blank_referral_profile_count":0,"staff_directory_fallback_count":0}, so synthetic acceptance should include a deliberately blank profile in addition to normally named profiles. This handoff did not change any profile data.

@@ -1,0 +1,156 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+const { JSDOM } = require("jsdom");
+
+const read = name => readFileSync(join(__dirname, "..", name), "utf8");
+const event = (window, name) => new window.Event(name, { bubbles: true, cancelable: true });
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+function setup(t, { allowed = true } = {}) {
+  const dom = new JSDOM(read("portal/index.html"), {
+    url: "https://revitalizedacademy.com/portal/", runScripts: "outside-only"
+  });
+  t.after(() => dom.window.close());
+  const { window } = dom;
+  window.Date.now = () => Date.parse("2026-11-30T18:00:00Z");
+  const lead = { id: "lead-a", first_name: "Office", last_name: "Lead", lifecycle_stage: "lead",
+    first_source: "affiliate_office", city: "Austin", state: "TX", country: "US" };
+  const client = { id: "organic-client", first_name: "Organic", last_name: "Client", lifecycle_stage: "client",
+    first_source: "website", city: "Hamilton", state: "ON", country: "CA" };
+  const contacts = [lead, client];
+  const staff = { status: "active", display_name: "Synthetic Owner", user_id: "owner", role: "owner" };
+  const session = { access_token: "fixture", user: { id: "owner" } };
+  const attribution = [{ contact_id: lead.id, advocate_name: "Synthetic Advocate A" }];
+  const activity = [
+    ["lead-a", "Office Lead", "a", "2026-11-30T16:00:00Z", "office"],
+    ["lead-d", "New Tracked", "b", "2026-11-30T14:00:00Z", "tracked_link"],
+    ["lead-e", "Other Lead", "c", "2026-11-30T12:00:00Z", "tracked_link"],
+    ["lead-b", "Previous Lead", "a", "2026-11-29T18:00:00Z", "tracked_link"],
+    ["lead-c", "Earlier Office", "b", "2026-11-28T18:00:00Z", "office"]
+  ].map(([contact_id, first_name, advocate_key, brought_in_at, intake_type]) => ({
+    contact_id, first_name, advocate_key, brought_in_at, intake_type,
+    advocate_name: "Synthetic Advocate " + advocate_key.toUpperCase()
+  }));
+  const requests = [];
+  function query(table) {
+    const filters = {};
+    const chain = { eq(key, value) { filters[key] = value; return this; } };
+    for (const method of ["select", "order", "limit", "single", "maybeSingle", "range", "not"]) {
+      chain[method] = () => chain;
+    }
+    chain.then = resolve => {
+      let data = [];
+      if (table === "admin_people_directory") data = contacts.filter(row => !filters.first_source || row.first_source === filters.first_source);
+      if (table === "contacts") data = contacts.find(row => row.id === filters.id);
+      if (table === "staff_directory") data = [staff];
+      if (table === "contact_notes") data = [{ note: "Synthetic profile note", created_at: "2026-11-30T12:00:00Z", author_user_id: "owner" }];
+      resolve({ data, count: data?.length || 0 });
+    };
+    return chain;
+  }
+  const authClient = {
+    from: query,
+    rpc: async (name, args) => {
+      requests.push([name, args]);
+      if (name === "get_my_staff_access") return { data: staff };
+      if (name === "staff_advocate_attribution") {
+        return { data: attribution.filter(row => args.p_contact_ids.includes(row.contact_id)) };
+      }
+      if (name === "staff_advocate_lead_page") {
+        return { data: activity.filter(row => row.brought_in_at.slice(0, 10) >= args.p_start &&
+          row.brought_in_at.slice(0, 10) <= args.p_end) };
+      }
+      return { data: [] };
+    },
+    auth: {
+      getSession: async () => ({ data: { session } }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } })
+    }
+  };
+  window.supabase = { createClient: () => authClient };
+  for (const name of ["portal.js", "portal-people-directory.js", "portal-referral-report.js", "portal-advocate-leads.js"]) {
+    window.eval(read("portal/" + name));
+  }
+  window.RA_PORTAL.hasPermission = () => allowed;
+  return { window, document: window.document, lead, client, requests };
+}
+
+test("People shows Office attribution independently of staff assignment and preserves the organic fallback", async t => {
+  const { window, document, lead } = setup(t);
+  await tick();
+  const rows = () => [...document.querySelectorAll("#contacts-body tr")].map(row =>
+    [row.cells[5].textContent, row.cells[6].textContent]);
+  assert.deepEqual(rows(), [["Unassigned", "Synthetic Advocate A"], ["Unassigned", "Unassigned"]]);
+  const filter = document.getElementById("people-source-filter");
+  filter.value = "affiliate_office";
+  filter.dispatchEvent(event(window, "change"));
+  await tick();
+  assert.deepEqual(rows(), [["Unassigned", "Synthetic Advocate A"]]);
+  assert.equal(filter.selectedOptions[0].textContent, "Health Advocate Office");
+  lead.assigned_name = "Other Staff";
+  filter.dispatchEvent(event(window, "change"));
+  await tick();
+  assert.deepEqual(rows(), [["Other Staff", "Synthetic Advocate A"]]);
+  console.log("People rendered Office lead, organic lead, then reassigned Office lead:", JSON.stringify(rows()));
+});
+
+test("lead and client open the same existing profile with details and notes before client operations", async t => {
+  const { window, document, lead, client } = setup(t);
+  await tick();
+  const order = [...document.querySelectorAll("#contact-content > section")].map(section => section.id);
+  for (const id of ["client-coaching-access-section", "client-lifecycle-section", "payment-requests-section",
+    "client-agreements-section", "client-documents-section"]) {
+    assert(order.indexOf(id) > order.indexOf("contact-notes-section"));
+  }
+  assert.deepEqual(order.slice(0, 2), ["contact-details-section", "contact-notes-section"]);
+  for (const [contact, location, advocate] of [[lead, "Austin, TX, US", "Synthetic Advocate A"],
+    [client, "Hamilton, ON, CA", "Unassigned"]]) {
+    await window.RA_PORTAL.openContact(contact.id);
+    assert.equal(document.getElementById("contact-location").textContent, location);
+    assert.equal(document.getElementById("contact-advocate-name").textContent, advocate);
+    assert.match(document.getElementById("contact-notes-list").textContent, /Synthetic profile note/);
+    assert(!document.getElementById("contact-content").classList.contains("hidden"));
+    console.log("Profile:", contact.lifecycle_stage, location, advocate, JSON.stringify(order.slice(0, 2)));
+  }
+});
+
+test("Referrals ranks ties, keeps counts on a custom range, and opens the People profile", async t => {
+  const { window, document, requests } = setup(t);
+  await tick();
+  document.dispatchEvent(event(window, "ra:permissions-loaded"));
+  await tick();
+  const entries = () => [...document.querySelectorAll("#advocate-leaderboard tbody tr")].map(row =>
+    [...row.cells].map(cell => cell.textContent));
+  assert.deepEqual(entries(), [
+    ["Synthetic Advocate A", "1", "2", "1", "1", "2"],
+    ["Synthetic Advocate B", "1", "2", "1", "0", "2"],
+    ["Synthetic Advocate C", "3", "1", "1", "0", "1"]
+  ]);
+  console.log("Leaderboard ranks / score / today / yesterday / period:", JSON.stringify(entries()));
+  assert.deepEqual([...document.querySelectorAll("#advocate-leads details:first-child li button")]
+    .map(button => button.textContent), ["Office Lead", "Previous Lead"]);
+  document.querySelector("#advocate-leads button").click();
+  await tick();
+  assert.equal(document.getElementById("contact-location").textContent, "Austin, TX, US");
+  document.getElementById("advocate-competition-name").value = "November Share Competition";
+  document.getElementById("advocate-competition-start").value = "2026-11-28";
+  document.getElementById("advocate-competition-end").value = "2026-11-29";
+  document.getElementById("advocate-competition-metric").value = "tracked_link";
+  document.getElementById("advocate-competition-form").dispatchEvent(event(window, "submit"));
+  await tick();
+  assert.equal(document.querySelector("#advocate-leaderboard caption").textContent, "November Share Competition");
+  assert.deepEqual(entries(), [["Synthetic Advocate A", "1", "1", "1", "1", "1"]]);
+  assert(requests.some(([name, args]) => name === "staff_advocate_lead_page" && args.p_end === "2026-11-29"));
+  console.log("Competition result:", JSON.stringify(entries()));
+});
+
+test("no Referrals queries or private report DOM without the existing portal permissions", async t => {
+  const { window, document, requests } = setup(t, { allowed: false });
+  await tick();
+  document.dispatchEvent(event(window, "ra:permissions-loaded"));
+  await tick();
+  assert(!requests.some(([name]) => name === "staff_advocate_lead_page"));
+  assert(document.getElementById("advocate-lead-activity").classList.contains("hidden"));
+});
