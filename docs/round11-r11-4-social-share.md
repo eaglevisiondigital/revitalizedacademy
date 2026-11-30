@@ -6,6 +6,8 @@ GitHub advertised `a2e282e0df181e9f207d69049810eced88c2c7c3` for both `refs/pull
 
 The Round 10 inventory was the first eleven rows of the catalog below. Each generated a distinct 1200 × 630 PNG. Nine direct pages had metadata injected by the build or served by the local Health & Hope edge overlay. All eleven items had anonymous and synthetic personal share routes rendered as HTML by the share function. Hosted fetches returned no tags or image bytes. The public plans page also contained the three separately named, anchored offers added below. The Round 10 catalog lacked their item cards. The Share Center picker source and its deployed item inventory remained unavailable. [R10 local crawler record](round10-r10-4-social-share-local.jsonl)
 
+R11-1's published establishment at `30b2c2050b164a5d11137068d534240862fc0cc3` agrees with the independently read PR mapping, catalog, crawler results, fallback assignments, and register. [R11-1 establishment](https://github.com/eaglevisiondigital/revitalizedacademy/blob/30b2c2050b164a5d11137068d534240862fc0cc3/docs/RVA_ROUND11_R11-1_ESTABLISHMENT.md#v--r10-4-social-share-graphics)
+
 R10-4's fallback list, verbatim. [Committed source](round10-r10-4-social-share.md#fallbacks-and-missing-coverage)
 
 | Item | Owner | Observed state |
