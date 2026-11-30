@@ -1,5 +1,15 @@
 # Round 12 G12-2 Advocate Office candidate
 
+## DT continuation — function recovery and hosted preview
+
+The exact November 26 production release package closed the function custody gap. Netlify reports locked deploy `6b08f18e7db6bef5873e5d1e` with all 15 function digests matching the retained archives, including the Office function, and the same three schedules. The original Mac Founder checkout predates that release. The NDA-only static repair can preserve all 15 bundles and schedules. Production remains in place and has not passed a new signed-in Office test.
+
+The exact serving Office adapter verifies the bearer with Supabase Auth and adds `schema_version`, the verified `subject_user_id`, `request_id`, and `data` around the RPC result. The November 26 preview RPC has a bare session projection. The previous preview test supplied an already-wrapped RPC mock and overlooked that mismatch. The preview builder now packages an isolated adapter that verifies the real caller through the approved Supabase Auth endpoint, uses the same bearer for the unchanged Office RPC, and returns the account-bound envelope. It retains upstream denials and disables link issuance in this preview because public destination pages are excluded. The production function source and static repair stay unchanged.
+
+The corrected isolated preview is deployed as unpublished Netlify draft `6b0d7f3eac2b1998e8274e29` at [the Office preview](https://r12g2-recovery--revitalizedacademy.netlify.app/portal/?workspace=affiliate). It has one function and zero schedules. Its branch-specific Office runtime settings use only preview Supabase `ferlxtisjxdvkjkgkqiy`. The Portal returned HTTP 200 and the signed-out session function returned the expected HTTP 401. The shared production context values and the locked production pointer are unchanged. Local verification passed 62 Node tests and 15 archive-integrity tests.
+
+Hosted acceptance remains open for normal eligible synthetic sign-in, current NDA and role denial, the real session envelope, and visible Office rendering. The previous one-use fictional authority has expired. Use fresh approved preview-only fixtures against this exact draft, without sending email or affecting existing identities. Keep PR #163 draft and `[skip netlify]` and keep the production release held. [Non-sensitive acceptance receipt](deployment-evidence/2026-11-30-office-recovery/dt-continuation.json)
+
 The uploaded locked-deploy archive has closed the missing **static-source** input. The current recovery build preserves 486 of 487 deployed static files exactly and changes only three NDA display messages in the remaining file. The recovered Office client, shared Portal loader, MFA module and an explicitly isolated preview builder are now in this existing candidate lineage. **Hosted Office acceptance and production publication remain open.**
 
 ## November 30 uploaded-source recovery

@@ -20,6 +20,11 @@ const options = {
 };
 const jwt = claims => [Buffer.from('{"alg":"HS256"}').toString('base64url'), Buffer.from(JSON.stringify(claims)).toString('base64url'), 'synthetic_signature'].join('.');
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+const actor = '11111111-1111-4111-8111-111111111111';
+const otherActor = '22222222-2222-4222-8222-222222222222';
+const token = (overrides = {}) => jwt({ iss: PREVIEW_SUPABASE_URL + '/auth/v1', aud: 'authenticated',
+  role: 'authenticated', sub: actor, exp: Math.floor(Date.now() / 1000) + 180, ...overrides });
+const confirmedAt = '2026-11-25T17:00:00Z';
 
 test('preview configuration rejects absent bindings, production, secrets, wrong projects and ambiguous origins', () => {
   for (const field of ['lockedStaticDir', 'outputDir', 'previewOrigin', 'previewSupabaseUrl', 'previewPublicKey']) {
@@ -79,6 +84,9 @@ test('verified recovered Portal, NDA and Office compose into an isolated preview
     assert.equal(evidence.source_verification.status, 'verified');
     assert.deepEqual(fs.readFileSync(path.join(lockedStaticDir, 'portal/portal.js')), originalPortal);
     assert.deepEqual(fs.readFileSync(path.join(outputDir, 'netlify/lib/affiliate-office-core.mjs')), fs.readFileSync(path.join(repo, 'netlify/functions/affiliate-friday-office.mjs')));
+    const previewHandler = evidence.files.find(row => row.path === 'netlify/lib/office-preview-handler.mjs');
+    assert.equal(previewHandler.source_kind, 'preview_only');
+    assert.equal(previewHandler.source_sha256, digest(fs.readFileSync(path.join(repo, previewHandler.source_path))));
     for (const file of evidence.files) assert.equal(digest(fs.readFileSync(path.join(outputDir, file.path))), file.output_sha256);
     for (const file of OFFICE_FILES) assert.ok(evidence.files.some(row => row.path === 'public/' + file && row.source_kind === 'repo_overlay' && row.baseline_sha256));
     const nda = evidence.files.find(row => row.path === 'public/portal/portal-staff-onboarding.js');
@@ -186,29 +194,98 @@ test('verified recovered Portal, NDA and Office compose into an isolated preview
     st.after(() => { globalThis.Netlify = originalNetlify; });
     const values = { RVA_AFFILIATE_OFFICE_ENABLED: 'true', RVA_AFFILIATE_OFFICE_SUPABASE_URL: PREVIEW_SUPABASE_URL, RVA_AFFILIATE_OFFICE_SUPABASE_PUBLIC_KEY: publicKey };
     globalThis.Netlify = { env: { get: name => values[name] } };
-    const actor = '11111111-1111-4111-8111-111111111111';
-    let fetches = 0;
+    const bearer = token();
+    const fetches = [];
     st.mock.method(globalThis, 'fetch', async (url, init) => {
-      fetches++;
-      assert.equal(url.href, PREVIEW_SUPABASE_URL + '/rest/v1/rpc/affiliate_friday_operation');
-      assert.equal(init.headers.Authorization, 'Bearer synthetic-current-session');
+      fetches.push(url.pathname);
+      assert.equal(url.origin, PREVIEW_SUPABASE_URL);
+      assert.equal(init.headers.Authorization, 'Bearer ' + bearer);
       assert.equal(init.headers.apikey, publicKey);
       assert.equal(init.redirect, 'error');
+      if (url.pathname === '/auth/v1/user') {
+        assert.equal(init.body, undefined);
+        return Response.json({ id: actor, email_confirmed_at: confirmedAt });
+      }
+      assert.equal(url.pathname, '/rest/v1/rpc/affiliate_friday_operation');
       assert.equal(JSON.parse(init.body).p_action, 'session');
-      return Response.json({ schema_version: 1, subject_user_id: actor, request_id: 'synthetic-request-0001', data: {
-        access: 'limited', profile: { referral_code: 'RVA-0123456789' }, capabilities: ['contacts', 'tasks', 'personal_links'],
-      } });
+      return Response.json({ access: 'limited', profile: { referral_code: 'RVA-0123456789' },
+        capabilities: ['contacts', 'tasks', 'personal_links'] });
     });
     const api = createLiveAffiliateOperations({
-      getSession: async () => ({ user: { id: actor }, access_token: 'synthetic-current-session' }),
+      getSession: async () => ({ user: { id: actor }, access_token: bearer }),
       fetchImpl: async (url, init) => {
         assert.equal(new URL(url).origin, origin);
         return handler(new Request(url, init), { params: {} });
       },
     });
     try { assert.equal(await api.verifyAccess(), 'RVA-0123456789'); } finally { api.dispose(); }
-    assert.equal(fetches, 1);
+    assert.deepEqual(fetches, ['/auth/v1/user', '/rest/v1/rpc/affiliate_friday_operation']);
     assert.throws(() => createAffiliateApiTransport({ getSession: async () => null, origin: 'https://revitalizedacademy.com' }), error => error.code === 'invalid_origin');
+  });
+
+  await t.test('same-project Auth establishes the response subject and RPC owns access and NDA denials', async st => {
+    const { default: handler } = await import(pathToFileURL(path.join(outputDir, 'netlify/functions/affiliate-friday-office.mjs')));
+    const originalNetlify = globalThis.Netlify;
+    st.after(() => { globalThis.Netlify = originalNetlify; });
+    const values = { RVA_AFFILIATE_OFFICE_ENABLED: 'true', RVA_AFFILIATE_OFFICE_SUPABASE_URL: PREVIEW_SUPABASE_URL, RVA_AFFILIATE_OFFICE_SUPABASE_PUBLIC_KEY: publicKey };
+    globalThis.Netlify = { env: { get: name => values[name] } };
+    const calls = [];
+    const approvedUser = { id: actor, email_confirmed_at: confirmedAt };
+    let authResult = () => Response.json(approvedUser);
+    let rpcResult = () => Response.json({ code: '42501', message: 'private reason' }, { status: 403 });
+    st.mock.method(globalThis, 'fetch', async (url, init) => {
+      assert.equal(url.origin, PREVIEW_SUPABASE_URL);
+      calls.push({ path: url.pathname, authorization: init.headers.Authorization });
+      return url.pathname === '/auth/v1/user' ? authResult() : rpcResult();
+    });
+    const call = (bearer = token(), suffix = '/session', method = 'GET') => handler(new Request(origin + '/api/affiliate-office' + suffix,
+      { method, headers: { Authorization: 'Bearer ' + bearer, Origin: origin } }), {});
+    for (const claim of [{ iss: 'https://voalfpxiyznnqfcqcymd.supabase.co/auth/v1' }, { exp: 1 }, { role: 'anon' }, { aud: 'anon' }, { sub: 'unknown' }]) {
+      assert.equal((await call(token(claim))).status, 401);
+    }
+    for (const suffix of ['/links', '/links/']) {
+      const result = await call(token(), suffix, 'POST');
+      assert.equal(result.status, 403);
+      assert.deepEqual(await result.json(), { error: 'preview_link_issuance_unavailable' });
+    }
+    assert.deepEqual(calls, [], 'no foreign, invalid or link-issuance request reaches the provider');
+
+    for (const result of [
+      () => Response.json({ message: 'invalid session' }, { status: 401 }),
+      () => Response.json({ ...approvedUser, id: otherActor }),
+      () => Response.json({ id: actor }),
+    ]) {
+      authResult = result;
+      calls.length = 0;
+      const response = await call();
+      assert.equal(response.status, 401);
+      assert.deepEqual(calls.map(item => item.path), ['/auth/v1/user']);
+    }
+
+    authResult = () => Response.json(approvedUser);
+    calls.length = 0;
+    const bearer = token();
+    const response = await call(bearer);
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: 'affiliate_access_unavailable' });
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow, noarchive');
+    assert.deepEqual(calls, ['/auth/v1/user', '/rest/v1/rpc/affiliate_friday_operation']
+      .map(path => ({ path, authorization: 'Bearer ' + bearer })));
+
+    authResult = () => { throw Error('provider details that must not leave handler'); };
+    calls.length = 0;
+    const unavailable = await call(bearer);
+    assert.equal(unavailable.status, 503);
+    assert.deepEqual(await unavailable.json(), { error: 'preview_binding_unavailable' });
+    assert.deepEqual(calls.map(item => item.path), ['/auth/v1/user']);
+
+    authResult = () => Response.json(approvedUser);
+    rpcResult = () => Response.json({ schema_version: 1, subject_user_id: otherActor, request_id: 'fixture_wrong_subject', data: {} });
+    assert.equal((await call(bearer)).status, 503);
+    const alreadyBound = { schema_version: 1, subject_user_id: actor, request_id: 'fixture_request', data: { access: 'limited' } };
+    rpcResult = () => Response.json(alreadyBound);
+    assert.deepEqual(await (await call(bearer)).json(), alreadyBound);
   });
 
   // A second full verification proves the builder left the archive untouched.

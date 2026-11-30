@@ -97,9 +97,12 @@ function runtimeConfig(c) {
 function wrapper(c) {
   return `// Preview-only binding fence. The imported candidate is copied byte-for-byte.
 import office from '../lib/affiliate-office-core.mjs';
-const origin = ${JSON.stringify(c.previewOrigin)};
-const project = ${JSON.stringify(c.previewSupabaseUrl)};
-const publicKey = ${JSON.stringify(c.previewPublicKey)};
+import { createPreviewOffice } from '../lib/office-preview-handler.mjs';
+const bindings = {
+  origin: ${JSON.stringify(c.previewOrigin)},
+  project: ${JSON.stringify(c.previewSupabaseUrl)},
+  publicKey: ${JSON.stringify(c.previewPublicKey)},
+};
 export const config = {
   path: [
     "/api/affiliate-office/session",
@@ -112,19 +115,7 @@ export const config = {
     "/api/affiliate-office/links",
   ],
 };
-function denied(status) {
-  return Response.json({ error: 'preview_binding_unavailable' }, { status, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' } });
-}
-export default async function previewOffice(request, context) {
-  const env = globalThis.Netlify?.env;
-  if (new URL(request.url).origin !== origin || (request.headers.has('Origin') && request.headers.get('Origin') !== origin)) return denied(403);
-  if (env?.get('RVA_AFFILIATE_OFFICE_ENABLED') !== 'true' ||
-      env?.get('RVA_AFFILIATE_OFFICE_SUPABASE_URL') !== project ||
-      env?.get('RVA_AFFILIATE_OFFICE_SUPABASE_PUBLIC_KEY') !== publicKey) return denied(503);
-  const response = await office(request, context);
-  response.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
-  return response;
-}
+export default createPreviewOffice(bindings, office);
 `;
 }
 
@@ -201,6 +192,9 @@ function buildPreview(input) {
   const corePath = 'netlify/functions/affiliate-friday-office.mjs';
   const core = fs.readFileSync(path.join(REPO, corePath));
   add('netlify/lib/affiliate-office-core.mjs', core, null, 'unchanged_candidate_function', core);
+  const previewHandlerPath = 'scripts/office-preview-handler.mjs';
+  const previewHandler = fs.readFileSync(path.join(REPO, previewHandlerPath));
+  add('netlify/lib/office-preview-handler.mjs', previewHandler, previewHandlerPath, 'preview_only', previewHandler);
   add('netlify/functions/affiliate-friday-office.mjs', wrapper(c));
   add('public/_headers', '/*\n  Content-Security-Policy: ' + csp + '\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n');
   add('public/_redirects', '/ /portal/?workspace=affiliate 302\n');
@@ -215,7 +209,7 @@ function buildPreview(input) {
     candidate_function_source: corePath, candidate_function_sha256: hash(core), routes: ROUTES,
     excluded_scripts: excludedScripts, excluded_styles_and_manifest: excludedStyles,
     hosted_acceptance: false,
-    limitations: ['No production release or deployment.', 'No authenticated identity, grant, RPC contract, NDA signing or hosted browser acceptance is established by this build.', 'Public destinations and password-reset page are not packaged.'],
+    limitations: ['No production release or deployment.', 'No authenticated identity, grant, RPC contract, NDA signing or hosted browser acceptance is established by this build.', 'Referral link issuance is held. Public destinations and password-reset page are not packaged.'],
     files,
   };
   // Everything is validated/read before creating this new output tree.
