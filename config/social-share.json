@@ -73,7 +73,8 @@
     "title": "Free Help & Resources",
     "headline": ["Free Help", "& Resources"],
     "description": "Find videos, articles, podcasts, and practical education to help you better understand your health.",
-    "caption": "Practical health education"
+    "caption": "Practical health education",
+    "artwork": "assets/images/justyn-elle-approved-untouched.png"
   },
   "programs": {
     "path": "/plans.html",
@@ -114,5 +115,32 @@
     "headline": ["Holistic", "Foundations"],
     "description": "A self-paced ReVitalized Academy membership with education, tools, and family access.",
     "caption": "Self-paced education and family tools"
+  },
+  "vitality-accelerator": {
+    "path": "/plans.html#vitality-accelerator",
+    "destination": "website",
+    "kind": "product",
+    "title": "Vitality Accelerator",
+    "headline": ["Vitality", "Accelerator"],
+    "description": "Explore a 40-day coaching program with private guidance and live group support.",
+    "caption": "40 days of focused coaching"
+  },
+  "total-wellness-6": {
+    "path": "/plans.html#total-wellness-6",
+    "destination": "website",
+    "kind": "product",
+    "title": "6-Month Total Wellness Intensive",
+    "headline": ["Total Wellness", "Intensive"],
+    "description": "Explore six months of personalized coaching and a Longevity Lifestyle plan that evolves with you.",
+    "caption": "6-month intensive"
+  },
+  "total-wellness-12": {
+    "path": "/plans.html#total-wellness-12",
+    "destination": "website",
+    "kind": "product",
+    "title": "12-Month Total Wellness Intensive",
+    "headline": ["Total Wellness", "Intensive"],
+    "description": "Explore twelve months of personalized coaching, ongoing support, and a custom Longevity Lifestyle plan.",
+    "caption": "12-month intensive"
   }
 }

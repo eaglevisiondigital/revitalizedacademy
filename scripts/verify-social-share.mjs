@@ -181,15 +181,20 @@ async function main() {
   const plan = casesFor(origin, eventOrigin);
   const source = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   print({ mode, checkout: source, preview: origin, healthHopePreview: eventOrigin, cases: plan.length });
-  if (mode === "--dry-run") {
-    for (const entry of plan) print(entry);
-    print({ boundary: `GET ${plan[0].url} User-Agent: ${plan[0].agent}`, networkRequests: 0 });
-    return;
-  }
+  execFileSync("curl", ["--version"], { stdio: "ignore" });
   const directory = await mkdtemp(join(tmpdir(), "rva-social-proof-"));
   let server;
   let passed = 0;
   try {
+    if (mode === "--dry-run") {
+      for (const entry of plan) print(entry);
+      print({
+        boundary: `GET ${plan[0].url} User-Agent: ${plan[0].agent}`,
+        preflight: { curl: true, temporaryWorkspace: true },
+        networkRequests: 0,
+      });
+      return;
+    }
     if (mode === "--local") server = await localServer(join(directory, "publish"));
     const loopback = server ? "http://127.0.0.1:" + server.address().port : null;
     for (const entry of plan) {
