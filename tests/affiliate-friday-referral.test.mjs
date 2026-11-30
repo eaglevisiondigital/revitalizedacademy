@@ -248,6 +248,33 @@ test("matches missing and multi-segment referral paths and accepts HEAD without 
   assert.equal(fetch.mock.callCount(), 0);
 });
 
+test("serves item-specific previews to social crawlers and submits browser visits to authority", async (t) => {
+  configure(t);
+  t.mock.method(console, "warn", () => {});
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({
+    state: "issued", expires_at: "2030-11-20T12:00:00Z",
+  }));
+  const item = `${origin}/r/RVA-0123456789?to=website&item=holistic-foundations`;
+  for (const userAgent of ["facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)", "Twitterbot/1.0"]) {
+    const headers = { "User-Agent": userAgent };
+    for (const method of ["GET", "HEAD"]) {
+      await assertUnattributedRedirect(await referral(new Request(item + "&utm_source=social", { method, headers }), context),
+        "/share/holistic-foundations?ref=RVA-0123456789");
+    }
+    await assertUnattributedRedirect(await referral(new Request(item + "&item=programs", { headers }), context),
+      "/plans.html#holistic-foundations");
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+
+  const visitor = await referral(new Request(item, { headers: { "User-Agent": "Mozilla/5.0" } }), context);
+  assert.equal(visitor.status, 303);
+  assert.equal(visitor.headers.get("Location"), "/plans.html#holistic-foundations");
+  assert.match(visitor.headers.get("Set-Cookie"), new RegExp(`^${touchCookie}=`));
+  assert.equal(fetch.mock.callCount(), 1);
+  const [, options] = fetch.mock.calls[0].arguments;
+  assert.equal(JSON.parse(options.body).p_data.destination_key, "website");
+});
+
 test("keeps the intended page and emits scrubbed reasons across RPC rejection and response failures", async (t) => {
   const privateMarker = "synthetic-body-or-credential-do-not-log";
   const rejectedByRpc = (status, code, message) => () => Response.json({ code, message, details: privateMarker }, { status });

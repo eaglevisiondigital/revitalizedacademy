@@ -127,20 +127,27 @@ export default async function office(request, context) {
     });
     const body = await response.json();
     if (response.ok) {
-      const code = item && shareReferralCode(body?.referral_code);
-      if (!code || body.destination_path !== input.destination_path || typeof body.url !== "string" ||
-          !URL.canParse(body.url)) return json(body);
-      const issued = new URL(body.url);
+      const enveloped = body?.schema_version === 1 && Object.hasOwn(body, "data");
+      const data = enveloped ? body.data : body;
+      const reply = value => json(enveloped ? { ...body, data: value } : value);
+      if (action === "referral-profile" && data?.status === "active" && shareReferralCode(data.referral_code)) {
+        const shareItems = socialShareItems.map(({ id, title, path }) => ({ id, title, path }));
+        return reply({ ...data, share_items: shareItems });
+      }
+      const code = item && shareReferralCode(data?.referral_code);
+      if (!code || data.destination_path !== input.destination_path || typeof data.url !== "string" ||
+          !URL.canParse(data.url)) return json(body);
+      const issued = new URL(data.url);
       const referralOrigin = socialOrigin(issued.origin);
       if (issued.origin !== referralOrigin || issued.pathname !== `/r/${code}` ||
           (issued.searchParams.get("to") ?? "website") !== item.destination) return json(body);
       const card = cardMetadata(item, referralOrigin, { sharePage: true, referralCode: code });
       issued.searchParams.set("item", item.id);
-      return json({
-        ...body,
+      return reply({
+        ...data,
         destination_path: item.path,
         // The existing Office client verifies the exact issued direct URL and its QR.
-        url: explicitShareItem ? card.url : body.url,
+        url: explicitShareItem ? card.url : data.url,
         share_url: card.url,
         referral_url: issued.href,
         share_card: card,
