@@ -69,7 +69,7 @@ The fixture test verified two independent founder saves and the authorized admin
 
 ## Combined database and release-port results
 
-The combined database run used R12-6 source `57ce41a88b4645d1c7f046a61218f15b7c7df2f8` with R12-5 fixture isolation `587eb30c69e5c8189d77ccf33a1cca61ba704f8e` applied in a disposable checkout. The prior aggregate run had 11 failures from synthetic test data and mocked authority leaking across suites. The fixture isolation rolls back those changes, and role fixtures now distinguish founder-only authority from an admin grant.
+The final combined database run executed `npm run test:backend` on integrated source `09badf9d540b2453ebb2ae4af333f23fcec3f7de` with R12-5 fixture isolation `587eb30c69e5c8189d77ccf33a1cca61ba704f8e` included. The prior aggregate run had 11 failures from synthetic test data and mocked authority leaking across suites. The fixture isolation rolls back those changes, and role fixtures now distinguish founder-only authority from an admin grant.
 
 ```text
 ✔ slot generation applies each host time zone, both buffers, overrides, exceptions, effective dates, notice and horizon
@@ -84,11 +84,11 @@ skipped 0
 
 The PostgreSQL concurrency assertion used two sessions competing for the only slot. It required one success and one `23P01 SLOT_TAKEN`, then checked one booking with three participants, two follow-ups and two notifications.
 
-The offline port from `57ce41a88b4645d1c7f046a61218f15b7c7df2f8` onto current main `79debed92925b920f9052d9c522a796bbf929223` built 401 files and passed 46 frontend regressions with zero failures. Patch SHA-256 `b4bd74a5001736c10ac9e895ffd81dc3980c73e7917abc3ef6b715d203ad4b07`. The scope includes both forward migrations and both down files.
+The offline port from `57ce41a88b4645d1c7f046a61218f15b7c7df2f8` onto current main `79debed92925b920f9052d9c522a796bbf929223` built 401 files and passed 46 frontend regressions with zero failures. Patch SHA-256 `b4bd74a5001736c10ac9e895ffd81dc3980c73e7917abc3ef6b715d203ad4b07`. The portal, migration, rollback and port helper files were byte-identical between that source and `09badf9d540b2453ebb2ae4af333f23fcec3f7de`.
 
 ## Populated rollback rehearsal
 
-The disposable local PostgreSQL exercise loaded the recovered baseline, inserted a legacy availability rule, applied both forwards, edited that rule, and created a synthetic scheduling booking and project task. It then applied the two packaged downs in reverse order and asserted API removal, private archive isolation, legacy function restoration and retention of the prior availability and task record. The database was dropped by the rehearsal cleanup.
+The populated rollback rehearsal ran from `09badf9d540b2453ebb2ae4af333f23fcec3f7de`. Disposable local PostgreSQL loaded the recovered baseline, inserted a legacy availability rule, applied both forwards, edited that rule, and created a synthetic scheduling booking and project task. It then applied the two packaged downs in reverse order and asserted API removal, private archive isolation, legacy function restoration and retention of the prior availability and task record. The database was dropped by the rehearsal cleanup.
 
 ```text
 PASS forward order rules -> calendar and project tasks
@@ -96,6 +96,14 @@ PASS reverse rollback order calendar and project tasks -> rules
 PASS legacy calendar/reminder function and original availability preserved
 PASS private booking archive and owner-only project task retained
 ```
+
+
+| SQL in the tested release | SHA-256 |
+| --- | --- |
+| Rules forward | `6b9e36ed313e0cbf0c346ae19fbc7cdf4cf9195b4d2d3900c81c74599400a3d2` |
+| Calendar and projects forward | `557a2fb85e73ae982c8dbee7b48a881e651948f92c316fb3d568d856eaa6c5d7` |
+| Rules rollback | `e239d244399ce203b3cacc62c3aa74f901dfaad9002a7d98d90f8882a7294fdc` |
+| Calendar and projects rollback | `b0ac93898db019a98ac31ef53d129f9b629a019d7006fd8e66600cd8532e5997` |
 
 ## Hosted evidence status
 
