@@ -29,6 +29,8 @@ The environment's read-only opening configuration returned `allowed_hosts: []`, 
 
 The missing fixture, candidate and artifact inputs prevent one-pass readiness. Effective hosted configuration cannot be inferred from the deploy-preview label or the checked-in build defaults. No production release or sign-in ran.
 
+Netlify documents that automatic scheduled invocations run only on published deploys. Deploy Preview 92 therefore cannot produce the three automatic invocation records required by the inherited pack. Netlify allows manual preview invocations, but safe isolation has yet to be verified for the payment, retention and delivery jobs on this target. The three cron declarations and empty log result establish inventory and observation only. [Netlify scheduled-function limitations](https://docs.netlify.com/build/functions/scheduled-functions/#limitations)
+
 ## Staging dry run and regression tests
 
 `node scripts/check-round9-office-staging.cjs --dry-run` exited 0 and stopped just before Route A step 2, the anonymous GET to `https://6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app/portal/?workspace=affiliate`. The shared procedure checker covers both routes and reports:
@@ -72,6 +74,6 @@ The [committed Round 3 build record](round3-r3-1-advocate-office-acceptance.md#r
 ```text
 Advocate Office hosted acceptance; R9-1; it is a hosted proof run awaiting the allowlist step
 Office preview fixture readiness; R9-1; preview Auth read-back found zero exact alias matches, the Auth origin returned CONNECT 403, supported Auth Admin access was unavailable and the historical passing configuration is unestablished
-Office candidate preflight evidence; R9-1; verified immutable deploy source writes production defaults and has zero tracked Office module paths, deployed preview bindings and Office bytes remain unverified, and passive schedule logs returned no result
+Office candidate preflight evidence; R9-1; verified immutable deploy source writes production defaults and has zero tracked Office module paths, deployed preview bindings and Office bytes remain unverified, and the Deploy Preview cannot produce automatic scheduled invocations on Netlify
 Office release artifact; R9-1; current locked production has no source ZIP or commit ref, the files endpoint returned CONNECT 403, and complete deployed static bytes and matching non-Office bundles or a canonical archive remain unavailable
 ```

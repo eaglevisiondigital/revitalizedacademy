@@ -12,6 +12,8 @@ Office baseline PR #124 is `4c780069278bd3130d33d7883a6f0f4876ea73dd`. The immut
 
 ## Function evidence
 
+Netlify runs automatic schedules on published deploys. The immutable Deploy Preview cannot generate automatic invocation records. On this target only existing deploy-scoped invocation records qualify for passive collection. The payment, retention and delivery jobs require verified safe isolation before any manual invocation. [Netlify scheduled-function limitations](https://docs.netlify.com/build/functions/scheduled-functions/#limitations)
+
 | Function | Anonymous request or schedule evidence | Expected result |
 | --- | --- | --- |
 | affiliate-friday-office | GET `/api/affiliate-office/session` | 401, `affiliate_access_unavailable` |
