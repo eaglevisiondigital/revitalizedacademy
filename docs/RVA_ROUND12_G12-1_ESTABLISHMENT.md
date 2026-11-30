@@ -1,18 +1,18 @@
 # Round 12 general line establishment
 
-**G12-1 disposition: evidence published with one open source gap.** The Round 11 GitHub records establish the delivered drafts, the reported scope of the Founder commission, the hosted retries, and the open blocker register. The original task page is required for its own verdicts and final state.
+**G12-1 published the evidence and recorded one open source gap.** The Round 11 GitHub records establish the delivered drafts, the reported scope of the Founder commission, the hosted retries, and the open blocker register. The original task page is required for its own verdicts and final state.
 
 ## Task record gap
 
 The supplied Round 11 Codex task reference is `6b0cdf4f`. A direct Pages lookup returned `page_not_found`. Searches by the reference and the round name returned only the default Pages guide. The Codex task list rendered `Domain forbidden` in this environment. The task page remains unread. Its per-cycle verdict text, approval cards, questions, BLOCKED markers, exact replies after the 8:59 PM CST relay, closing text, and task state remain unverified. The published record below is sufficient to establish which hosted requests ran and the observed results independently of the task page.
 
-**Record holder:** Round 11 Codex task owner, through the engineering coordinator. **Closing input:** provide supported access to the original task or the complete source export, including all three cycles and the final task state. G12-1 can then compare the task-only statements to the pinned evidence below.
+The Round 11 Codex task owner can provide supported access through the engineering coordinator. G12-1 needs the original task or the complete source export, including all three cycles and the final task state. G12-1 can then compare the task-only statements to the pinned evidence below.
 
 ## Round 11 evidence by cycle
 
 ### Cycle 1
 
-The original register says: “The round remains open with **44 rows**, comprising **10 hosted proofs, 2 David actions and 32 owner or staging gaps**.” [Initial Round 11 blocker register](https://github.com/eaglevisiondigital/revitalizedacademy/blob/9115f401fac65067fa11973da0c7a4432d24b0d4/docs/health-hope-live-h14/R11-FINAL-BLOCKER-REGISTER.md)
+The original register records the verdict. “The round remains open with **44 rows**, comprising **10 hosted proofs, 2 David actions and 32 owner or staging gaps**.” [Initial Round 11 blocker register](https://github.com/eaglevisiondigital/revitalizedacademy/blob/9115f401fac65067fa11973da0c7a4432d24b0d4/docs/health-hope-live-h14/R11-FINAL-BLOCKER-REGISTER.md)
 
 | Handoff | Finding committed to GitHub |
 | --- | --- |
@@ -29,7 +29,7 @@ The original register says: “The round remains open with **44 rows**, comprisi
 
 The committed Founder record documents the commission and the stop at step 2, recovery of exact deployed source. It quotes `state=ready`, `context=production`, `locked=true`, `deploy_source=api`, `commit_ref=null`, and `has_source_zip=false`. The historical portal and deploy-file requests returned `curl_exit=56 CONNECT=403 HTTP=000`, and the dashboard returned `net::ERR_TUNNEL_CONNECTION_FAILED`. Its local output includes “Content Library tests 1 passed, 0 failed,” six Founder checks and `{ files: 321, environment: 'local' }`. Forward migration, matching preview and synthetic hosted acceptance remained pending. The published commission record scopes the work to source acquisition, isolated preview proof and a draft PR. [Execution record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/6f09bef082b9e311f3ce7c862b319842e78b6c11/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-COMMISSION-EXECUTION.md) · [Commission scope](https://github.com/eaglevisiondigital/revitalizedacademy/blob/beb032ebc478f662fab16e8214b924a8c8b4a51d/docs/health-hope-live-h14/R11-DAVID-LIST.md)
 
-The cycle 2 register says: “The round remains open with **43 rows**, comprising **10 hosted proofs, 1 David action and 32 owner or staging gaps**.” The commissioning relay at 8:44 PM CST on November 29, 2026 closed the commission row. The exact source and staging row stayed open. [Cycle 2 register](https://github.com/eaglevisiondigital/revitalizedacademy/blob/56d75bda9ad5cdb1dfd7cd8d25e32e72a221edae/docs/health-hope-live-h14/R11-FINAL-BLOCKER-REGISTER.md)
+The cycle 2 register records the verdict. “The round remains open with **43 rows**, comprising **10 hosted proofs, 1 David action and 32 owner or staging gaps**.” The commissioning relay at 8:44 PM CST on November 29, 2026 closed the commission row. The exact source and staging row stayed open. [Cycle 2 register](https://github.com/eaglevisiondigital/revitalizedacademy/blob/56d75bda9ad5cdb1dfd7cd8d25e32e72a221edae/docs/health-hope-live-h14/R11-FINAL-BLOCKER-REGISTER.md)
 
 ### Cycle 3
 
@@ -37,14 +37,14 @@ The final consolidation records a reported editor save of `6b0c1f0ebd18819b88c1e
 
 | Scope | Probe as recorded | Observed result |
 | --- | --- | --- |
-| Referral | Anonymous `HEAD /` against the saved host; Netlify identified historical PR #92 | `curl: (56) CONNECT tunnel failed, response 403` and `origin_http=000 connect_http=403`. Reached 0/7 hosted rejection and log cases and 0/10 generated links. The exact reported bio link is absent from this source. [Referral retry](https://github.com/eaglevisiondigital/revitalizedacademy/blob/89e2ebdd7402132b6b62faf84f950f391e7a1eec/docs/round11-r11-3-referral-release.md#hosted-rerun-after-the-environment-save) |
+| Referral | Anonymous `HEAD /` against the saved host. Netlify identified historical PR #92 | `curl: (56) CONNECT tunnel failed, response 403` and `origin_http=000 connect_http=403`. Reached 0/7 hosted rejection and log cases and 0/10 generated links. The exact reported bio link is absent from this source. [Referral retry](https://github.com/eaglevisiondigital/revitalizedacademy/blob/89e2ebdd7402132b6b62faf84f950f391e7a1eec/docs/round11-r11-3-referral-release.md#hosted-rerun-after-the-environment-save) |
 | Health Advocate Office | Two exact `GET /portal/?workspace=affiliate` requests against the saved host at 8:59:57 and 9:00:23 PM CST. The staging dry run exited `0` before the first request. | Both returned curl exit `56`, CONNECT `403`, origin HTTP `000`. Reached 0/15 function outcomes and 0/2 logins. No origin request ID was available. [Office retry](https://github.com/eaglevisiondigital/revitalizedacademy/blob/dc4696c11b09464846106fa6bae8650d81d84fa1/docs/round11-r11-5-office-hosted-rerun.md) |
 | Portal | Read-only GETs for the immutable migration preview's portal and runtime config and the PR #81 alias's portal, member page and runtime config | Each returned `curl_exit=56 origin_http=000 connect_http=403`. Reached 0/9 acceptance cases. [Portal and recovery retry](https://github.com/eaglevisiondigital/revitalizedacademy/blob/e756ddfdece1c353fd24e27d78556a1773b830e1/docs/RVA_ROUND11_R11-6_EVIDENCE.md#hosted-retry-after-the-reported-domain-save) |
 | Password recovery | Read-only GETs for the saved host's portal and preview Auth health | Each returned `curl_exit=56 origin_http=000 connect_http=403`. Reached zero hosted reset steps and no wrong-address control. [Portal and recovery retry](https://github.com/eaglevisiondigital/revitalizedacademy/blob/e756ddfdece1c353fd24e27d78556a1773b830e1/docs/RVA_ROUND11_R11-6_EVIDENCE.md#hosted-retry-after-the-reported-domain-save) |
 
 > All ten boundary requests returned curl exit `56`, proxy CONNECT `403`, and origin HTTP `000`. Zero hosted acceptance cases reached origin.
 
-The latest register says: “The round remains open with **43 rows**, comprising **10 hosted proofs, 1 live allowlist blocker and 32 owner or staging gaps**.” The reported editor action changed the remaining row's classification to live enforcement, with no reduction in row count. The environment owner can close that row by verifying the effective policy revision and the exact allowlisted host, then running a boundary GET that reaches origin. The owner evidence retains each workload's separate candidate and fixture gates. The register describes engineering status. The original Codex task's final state and closing text remain the source gap above. [Final register](https://github.com/eaglevisiondigital/revitalizedacademy/blob/beb032ebc478f662fab16e8214b924a8c8b4a51d/docs/health-hope-live-h14/R11-FINAL-BLOCKER-REGISTER.md)
+The latest register records the verdict. “The round remains open with **43 rows**, comprising **10 hosted proofs, 1 live allowlist blocker and 32 owner or staging gaps**.” The reported editor action changed the remaining row's classification to live enforcement, with no reduction in row count. The environment owner can close that row by verifying the effective policy revision and the exact allowlisted host, then running a boundary GET that reaches origin. The owner evidence retains each workload's separate candidate and fixture gates. The register describes engineering status. The original Codex task's final state and closing text remain the source gap above. [Final register](https://github.com/eaglevisiondigital/revitalizedacademy/blob/beb032ebc478f662fab16e8214b924a8c8b4a51d/docs/health-hope-live-h14/R11-FINAL-BLOCKER-REGISTER.md)
 
 ## GitHub and Netlify readback
 
