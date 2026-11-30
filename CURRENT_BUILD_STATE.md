@@ -1,5 +1,9 @@
 # ReVitalized Academy — current build state
 
+## Round 11 Founder Roadmap restoration
+
+The [Round 11 re-verification](docs/health-hope-live/R11-2-FOUNDER-RESTORATION-REVERIFICATION.md) confirmed seven matching RPC definitions, the archived migration's ledger hash and both local regressions. The locked deployment's exact staff-review source, forward migration, matched isolated preview and usable synthetic fixtures remain open. The restoration build executes ONLY on David's commissioning word. The recorded work order scopes that commission to construction and preview proof. Production release and exact grant issuance require separate authorization.
+
 ## Round 10 Founder Roadmap restoration
 
 The [restoration preparation record](docs/health-hope-live/R10-2-FOUNDER-RESTORATION-PREPARATION.md) pins the Round 9 scope and records the local build, historical renderer tests, matching preview and production RPC definitions, and the deployed staff-review source gap. The exact deployed staff-review bytes, an exact isolated candidate and synthetic restoration proof remain open. The restoration build executes ONLY on David's commissioning word. Production release and exact grant issuance require separate authorization.
