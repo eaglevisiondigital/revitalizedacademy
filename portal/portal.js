@@ -1,16 +1,15 @@
 (() => {
   "use strict";
 
-  const SUPABASE_URL = "https://voalfpxiyznnqfcqcymd.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd";
-  const PORTAL_URL = "https://revitalizedacademy.com/portal/";
+  const environment = window.RVA_ENV;
+  if (!environment) return;
   const RA_AUTH_BUILD = "181-custom-reset-v2";
 
   const initialHash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
   const initialQuery = new URLSearchParams(window.location.search);
   let initialFlowType = initialHash.get("type") || initialQuery.get("type") || "";
   const initialAuthError = initialHash.get("error_description") || initialQuery.get("error_description") || "";
-  const authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  const authClient = window.supabase.createClient(environment.supabaseUrl, environment.supabaseKey, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
@@ -875,7 +874,7 @@
 
     showStatus(loginStatus, "Sending password reset email...");
     const { error } = await authClient.auth.resetPasswordForEmail(email, {
-      redirectTo: "https://revitalizedacademy.com/portal/password-reset.html"
+      redirectTo: environment.recoveryRedirect
     });
     if (error) {
       showStatus(loginStatus, error.message || "We could not send the reset email right now.", "error");
@@ -883,7 +882,7 @@
     }
     showStatus(
       loginStatus,
-      "Check your inbox. The reset link will open a dedicated page where you can choose a new password.",
+      "If that email is on file, a reset link will be sent. Open the link to choose a new password.",
       "success"
     );
   });
