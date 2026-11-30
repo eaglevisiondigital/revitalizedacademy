@@ -1,9 +1,9 @@
 (() => {
   "use strict";
 
-  const SUPABASE_URL = window.RVA_ENV.supabaseUrl;
-  const SUPABASE_PUBLISHABLE_KEY = window.RVA_ENV.supabaseKey;
-  const PORTAL_URL = window.RVA_ENV.staffRedirect;
+  const environment = window.RVA_ENV;
+  if (!environment) return;
+  const PORTAL_URL = environment.staffRedirect;
   const RA_AUTH_BUILD = "181-custom-reset-v2";
 
   const initialHash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
@@ -11,7 +11,7 @@
   let initialFlowType = initialHash.get("type") || initialQuery.get("type") || "";
   let staffSetupRequested = initialQuery.get("setup") === "staff";
   const initialAuthError = initialHash.get("error_description") || initialQuery.get("error_description") || "";
-  const authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  const authClient = window.supabase.createClient(environment.supabaseUrl, environment.supabaseKey, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
@@ -850,7 +850,15 @@
       return;
     }
 
-    await requestStaffPasswordEmail(email,loginStatus);
+    showStatus(loginStatus, "Sending password reset email...");
+    const { error } = await authClient.auth.resetPasswordForEmail(email, {
+      redirectTo: environment.recoveryRedirect
+    });
+    if (error) {
+      showStatus(loginStatus, "We could not send the password reset email right now. Please try again.", "error");
+      return;
+    }
+    showStatus(loginStatus, "If that email is on file, a reset link will be sent. Open the link to choose a new password.", "success");
   });
 
   el("staff-setup-form").addEventListener("submit",async(event)=>{
