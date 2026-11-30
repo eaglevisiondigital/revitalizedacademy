@@ -11,19 +11,20 @@ Run the steps below once in order against the candidate's Netlify Deploy Preview
 | `DEPLOY_ID` | Netlify deploy built from `CANDIDATE_SHA`, confirmed from deploy metadata |
 | `PROJECT_REF` | `ferlxtisjxdvkjkgkqiy` |
 | `MIGRATION_RECEIPT` | Preview-only receipt of the exact migration filenames and hashes from the candidate |
-| `ALLOWLIST_RECEIPT` | Current preview-only read-only mail/SMS status with approved synthetic recipients confirmed or delivery disabled; record status without addresses |
+| `ALLOWLIST_RECEIPT` | Current preview-only read-only mail/SMS status with approved synthetic recipients confirmed or delivery disabled. Record the status without addresses. |
 | `JUSTYN_FIXTURE_UID`, `ELLE_FIXTURE_UID` | Two distinct existing synthetic founder fixture Auth IDs mapped to bookable founder rows, displayed as `R12 Fixture Justyn` and `R12 Fixture Elle` |
-| `ADMIN_FIXTURE_UID` | Authorized scheduling admin fixture Auth ID with no founder host row |
-| `ADVOCATE_A_UID`, `ADVOCATE_B_UID` | Two distinct active synthetic Health Advocate fixture Auth IDs |
+| `ADMIN_FIXTURE_UID` | Authorized scheduling admin fixture Auth ID displayed as `R12 Fixture Admin` with no founder host row |
+| `ADVOCATE_A_UID`, `ADVOCATE_B_UID` | Two distinct active synthetic Health Advocate fixture Auth IDs displayed as `R12 Fixture Advocate A` and `R12 Fixture Advocate B` |
 | `AUTH_ADMIN_CHANNEL`, `ADVOCATE_APPROVAL_RECEIPTS` | Approved preview Auth Admin access and the managed Health Advocate policy, NDA, role and release evidence for the two fixture users |
 | `LOGIN_JUSTYN`, `LOGIN_ELLE`, `LOGIN_ADMIN`, `LOGIN_ADVOCATE_A`, `LOGIN_ADVOCATE_B` | Corresponding existing login records in the approved private credential store |
-| `CLIENT_A`, `CLIENT_B` | Synthetic client labels `R12 Fixture Client A`, `R12 Fixture Client B` and the fixture-only email input from the private preview record; no real client contacts |
-| `RUN_ID`, `WEEK_START`, `D`, `CLOSED_DATE` | Unique run suffix; local week containing `D`, a day two to six days ahead in America/Chicago; `CLOSED_DATE` is the same weekday one week later |
+| `CLIENT_A`, `CLIENT_B` | Synthetic client labels `R12 Fixture Client A`, `R12 Fixture Client B` and the fixture-only email input from the private preview record |
+| `RUN_ID`, `WEEK_START`, `D`, `CLOSED_DATE` | Use a unique run suffix, a day `D` two to six days ahead in America/Chicago, and its local week. `CLOSED_DATE` is the same weekday one week later. |
 | `PURPOSE_NEW` | Title `R12 Fixture Review <RUN_ID>`, duration 30 min, minimum notice 0, horizon 14 days, zero buffers, Justyn fixture as host, Health Advocates may book, no outbound reminder, text location `Preview fixture room`, required question `What should we prepare?`, advocate follow-up `Record fixture next steps` due one day later |
+| `PREPARATION_ANSWERS` | Enter `Review synthetic booking acceptance` for a required preparation answer when the purpose asks for one. |
 | `COPY_DAY_SOURCE`, `COPY_DAY_TARGET`, `COPY_WEEK_SOURCE`, `COPY_WEEK_TARGET` | A configured recurring date and week, plus respective unused dates in separate later weeks of the fixture horizon. Do not overwrite `CLOSED_DATE`. |
-| `PURPOSE_THREE_WAY`, `PURPOSE_MEET`, `PURPOSE_CONSULT` | Existing seeded purpose identities for Three-way call, Meet and greet, Consultation. Record IDs and current rules before slot choice. |
+| `PURPOSE_THREE_WAY`, `PURPOSE_MEET`, `PURPOSE_CONSULT` | Existing seeded purpose identities `three_way_call`, `meet_and_greet`, `consultation`. Record IDs and current rules before slot choice. |
 | `SLOT_THREE_WAY`, `SLOT_MEET`, `SLOT_CONSULT`, `SLOT_B` | Unique future engine-returned host/start pairs selected during BOOK-01 and BOOK-03. Hold the exact `SLOT_THREE_WAY` selection in two tabs before confirming either. |
-| `BOOKING_A_ID`, `BOOKING_MEET_ID`, `BOOKING_CONSULT_ID`, `BOOKING_B_ID` | IDs captured from the four successful fixture bookings; retain matching calendar and follow-up IDs |
+| `BOOKING_A_ID`, `BOOKING_MEET_ID`, `BOOKING_CONSULT_ID`, `BOOKING_B_ID` | IDs captured from the four successful fixture bookings. Retain matching calendar and follow-up IDs. |
 | `PARTICIPANT_FIXTURE_BOOKING_ID` | Existing preview-only booking by another fixture in which `ADVOCATE_A_UID` participates |
 | `TASK_TITLE` | `R12 Fixture task <RUN_ID>`, due on `D`, assignee `ADVOCATE_A_UID` |
 
@@ -83,7 +84,7 @@ Evidence RLS-02 · Record the two founder configuration outcomes, authorized adm
 
 ### BOOK-01 · Book a Three-way call as a Health Advocate
 
-On `/portal/scheduling.html` sign in with `LOGIN_ADVOCATE_A` and open Book a call in two tabs at `#advocate-booking-panel`. Pick `PURPOSE_THREE_WAY`, choose the named Justyn fixture and `D`, fill `CLIENT_A` and required preparation answers. Choose the same engine-returned `SLOT_THREE_WAY` in both tabs. Confirm the first tab, keep the second ready for BOOK-02, and record `BOOKING_A_ID`. Verify one booking, three participant records linked to advocate, synthetic client, selected founder, and the follow-up tasks described by the purpose.
+On `/portal/scheduling.html` sign in with `LOGIN_ADVOCATE_A` and open Book a call in two tabs at `#advocate-booking-panel`. Pick `PURPOSE_THREE_WAY`, choose the named Justyn fixture and `D`, fill `CLIENT_A` and `PREPARATION_ANSWERS`. Choose the same engine-returned `SLOT_THREE_WAY` in both tabs. Confirm the first tab, keep the second ready for BOOK-02, and record `BOOKING_A_ID`. Verify one booking, three participant records linked to advocate, synthetic client, selected founder, and the follow-up tasks described by the purpose.
 
 Evidence BOOK-01 · Record confirmation, UTC start and host UID, booking/calendar/participant/task IDs. Record expected fixture notification rows as queued/delivered to an approved sink or suppressed by preview controls, as applicable.
 
@@ -101,7 +102,7 @@ Evidence BOOK-02 · Record the rejection and unchanged four counts. Database sim
 
 ### BOOK-03 · Book the other seeded purposes
 
-As `ADVOCATE_A_UID`, select `PURPOSE_MEET` and First available and confirm a returned `SLOT_MEET` with `CLIENT_A`. Book `PURPOSE_CONSULT` against returned `SLOT_CONSULT`, changing the host preference to the Elle fixture when eligible. As `ADVOCATE_B_UID`, book a separate private fixture appointment for `CLIENT_B` at `SLOT_B` to use in RLS-03. Confirm that each has its own calendar entry, participants and purpose-defined follow-ups.
+As `ADVOCATE_A_UID`, select `PURPOSE_MEET` and First available and confirm a returned `SLOT_MEET` with `CLIENT_A`. Book `PURPOSE_CONSULT` against returned `SLOT_CONSULT`, with named host `ELLE_FIXTURE_UID`. As `ADVOCATE_B_UID`, book a separate private fixture appointment for `CLIENT_B` at `SLOT_B` to use in RLS-03. Confirm that each has its own calendar entry, participants and purpose-defined follow-ups.
 
 Evidence BOOK-03 · Record the three booking IDs, host/start selections, calendar and task IDs and confirmation outcomes.
 

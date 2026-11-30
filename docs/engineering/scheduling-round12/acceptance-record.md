@@ -16,9 +16,9 @@ Cloud network control plane, observed November 29, 2026 at 11:17 p.m. CST. Polic
 | Scope | Command | Observed output |
 | --- | --- | --- |
 | Preview preflight | `node --test tests/r12-preview-preflight.cjs` | `tests 6`, `pass 6`, `fail 0` |
-| Ordered dry run | `node scripts/staging/r12-acceptance.cjs --dry-run https://deploy-preview-89--revitalizedacademy-staging.netlify.app 61c74e40c5eada1af0c095514f9d47a091c6267a` | `PRE-01 PASS plan=16 steps`; `NET-01 BOUNDARY first outbound request is GET /runtime-config.js from the exact preview origin; no request or sign-in made` |
+| Ordered dry run | `node scripts/staging/r12-acceptance.cjs --dry-run https://deploy-preview-89--revitalizedacademy-staging.netlify.app 61c74e40c5eada1af0c095514f9d47a091c6267a` | `PRE-01 PASS plan=16 steps` followed by `NET-01 BOUNDARY first outbound request is GET /runtime-config.js from the exact preview origin; no request or sign-in made` |
 | Read-only boundary request | Same origin and SHA, `--check-preview` | `NET-01 BLOCKED curl 56: CONNECT tunnel failed, response 403` |
-| H9 baseline backend regression | `npm run test:backend` in isolated local PostgreSQL 17, before Round 12 SQL | `Restored live baseline + forward migrations into an empty local database`; `tests 242`, `pass 242`, `fail 0` |
+| H9 baseline backend regression | `npm run test:backend` in isolated local PostgreSQL 17, before Round 12 SQL | `Restored live baseline + forward migrations into an empty local database`. `tests 242`, `pass 242`, `fail 0` |
 | Existing Edge regression attempt | `deno test --frozen --config supabase/functions/deno.json tests/edge/` | `error: JSR package manifest for '@supabase/functions-js' failed to load`, no suite result |
 
 The PR #89 origin and SHA identify the opening diagnostic. The integrated [draft PR #160](https://github.com/eaglevisiondigital/revitalizedacademy/pull/160) had initial GitHub-verified candidate `7f1ba83ed21537762cdf2777f27163e9ee4ef142`. The ordered plan also ran against its bound staging alias `https://deploy-preview-160--revitalizedacademy-staging.netlify.app`:
@@ -31,6 +31,18 @@ NET-01 BLOCKED curl 56: CONNECT tunnel failed, response 403
 
 The first two lines are from the dry run. The last line is from a separate read-only request. The future hosted run requires the final candidate's matching immutable deploy record and exact SHA.
 
+
+
+## Integrated frontend and build
+
+| Command or artifact | Output |
+| --- | --- |
+| `TZ=America/Chicago npm test` | `tests 567`, `pass 540`, `fail 0`, `skipped 27`. The same 27 historical snapshot cases were skipped at the starting line |
+| Focused booking, founder setup, calendar, work, sign-in and preflight cases | `tests 29`, `pass 29`, `fail 0` |
+| `npm run check:js` | `85 JavaScript files pass syntax checks.` |
+| Isolated deploy-preview build test with PR alias and immutable origin | `{ files: 327, environment: 'staging' }` |
+
+Focused output included the first founder's purpose and recurring week with a closure, the second founder's first limited window, a named conflict warning, all three advocate purpose submissions and stale-slot rejection, one booking appearing in both calendar modes, and a task and booking follow-up appearing together with source labels. The one-call integration test that loads the actual founder UI against disposable PostgreSQL separately verified these cases with the real scheduling RPCs.
 
 ## Scheduling permission and booking transaction cases
 
@@ -51,7 +63,7 @@ pass 8
 fail 0
 ```
 
-The fixture test verified two independent founder saves and the authorized admin's purpose edit, with matching audit actors. A founder's attempt to edit the other founder's time, an admin with an explicit permission denial, both advocate configuration access and unauthenticated access returned SQLSTATE `42501` or empty reads under RLS as specified by the test. Three actual booking RPCs on separate engine-returned slots wrote three calendar records, seven participants, four follow-ups and six in-app notification rows. Each replay returned `23P01 SLOT_TAKEN` and left all four counts unchanged. The separate live-concurrency test is in the rules handoff.
+The fixture test verified two independent founder saves and the authorized admin's purpose edit, with matching audit actors. A founder's attempt to edit the other founder's time, an admin with an explicit permission denial, both advocate configuration access and unauthenticated access returned SQLSTATE `42501` or empty reads under RLS as specified by the test. Three actual booking RPCs on separate engine-returned slots wrote three calendar records, seven participants, four follow-ups and six in-app notification rows. Each replay returned `23P01 SLOT_TAKEN` and left all four counts unchanged. The separate two-connection PostgreSQL race is in the rules handoff.
 
 
 ## Populated rollback rehearsal
