@@ -1,8 +1,17 @@
 (() => {
   "use strict";
 
-  const SUPABASE_URL = "https://voalfpxiyznnqfcqcymd.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd";
+  const crmPreview = document.documentElement.hasAttribute("data-rva-crm-preview");
+  const previewConfig = crmPreview ? window.RVA_ENV : null;
+  if (crmPreview && (
+    previewConfig?.environment !== "staging" ||
+    previewConfig.supabaseUrl !== "https://ferlxtisjxdvkjkgkqiy.supabase.co" ||
+    previewConfig.appOrigin !== window.location.origin ||
+    !previewConfig.supabaseKey
+  )) return;
+
+  const SUPABASE_URL = previewConfig?.supabaseUrl || "https://voalfpxiyznnqfcqcymd.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = previewConfig?.supabaseKey || "sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd";
   const PORTAL_URL = "https://revitalizedacademy.com/portal/";
   const RA_AUTH_BUILD = "181-custom-reset-v2";
 
@@ -878,7 +887,9 @@
     await restoreStaffSession(data.session);
   });
 
+  el("forgot-password").hidden = crmPreview;
   el("forgot-password").addEventListener("click", async () => {
+    if (crmPreview) return;
     const email = el("login-email").value.trim().toLowerCase();
     if (!email) {
       showStatus(loginStatus, "Enter your email address first.", "error");

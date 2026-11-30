@@ -1,6 +1,8 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
+const { execFileSync } = require("node:child_process");
+const { existsSync, mkdtempSync, readFileSync, rmSync } = require("node:fs");
+const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { JSDOM } = require("jsdom");
 
@@ -8,9 +10,9 @@ const read = name => readFileSync(join(__dirname, "..", name), "utf8");
 const event = (window, name) => new window.Event(name, { bubbles: true, cancelable: true });
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function setup(t, { allowed = true } = {}) {
-  const dom = new JSDOM(read("portal/index.html"), {
-    url: "https://revitalizedacademy.com/portal/", runScripts: "outside-only"
+function setup(t, { allowed = true, preview } = {}) {
+  const dom = new JSDOM(preview?.html || read("portal/index.html"), {
+    url: preview?.url || "https://revitalizedacademy.com/portal/", runScripts: "outside-only"
   });
   t.after(() => dom.window.close());
   const { window } = dom;
@@ -69,12 +71,19 @@ function setup(t, { allowed = true } = {}) {
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } })
     }
   };
-  window.supabase = { createClient: () => authClient };
+  const clients = [];
+  window.supabase = { createClient: (url, key) => {
+    clients.push([url, key]);
+    return authClient;
+  } };
+  if (preview?.scripts) {
+    for (const script of preview.scripts) window.eval(script);
+  }
   for (const name of ["portal.js", "portal-people-directory.js", "portal-referral-report.js", "portal-advocate-leads.js"]) {
     window.eval(read("portal/" + name));
   }
-  window.RA_PORTAL.hasPermission = () => allowed;
-  return { window, document: window.document, lead, client, requests };
+  if (window.RA_PORTAL) window.RA_PORTAL.hasPermission = () => allowed;
+  return { window, document: window.document, lead, client, requests, clients };
 }
 
 test("People shows Office attribution independently of staff assignment and preserves the organic fallback", async t => {
@@ -190,4 +199,40 @@ test("People CSV renders Health Advocate sources and reimports their stored sour
   const stored = Array.from(importArgs.p_rows, row => row.source);
   assert.deepEqual(stored, ["affiliate_office", "affiliate"]);
   console.log("People CSV preview labels:", JSON.stringify(labels), "stored keys:", JSON.stringify(stored));
+});
+
+test("CRM preview package accepts only its bound origin and Supabase project", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "rva-crm-preview-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const target = join(directory, "dist");
+  const origin = "https://crm-fixture--revitalizedacademy.netlify.app";
+  const previewDb = "https://ferlxtisjxdvkjkgkqiy.supabase.co";
+  const key = "sb_publishable_fixture";
+  const builder = join(__dirname, "..", "scripts", "build-crm-preview.cjs");
+  const options = { env: { ...process.env, RVA_CRM_PREVIEW_PUBLISHABLE_KEY: key }, encoding: "utf8" };
+  assert.throws(() => execFileSync(process.execPath, [builder, target, "https://revitalizedacademy.com"], {
+    ...options, stdio: "pipe"
+  }), /RVA Netlify preview origin/);
+  assert(!existsSync(target));
+
+  const summary = JSON.parse(execFileSync(process.execPath, [builder, target, origin], options));
+  assert.deepEqual(summary, { environment: "staging", projectRef: "ferlxtisjxdvkjkgkqiy", appOrigin: origin });
+  assert(!existsSync(join(target, "portal/password-reset.html")));
+  const html = readFileSync(join(target, "portal/index.html"), "utf8");
+  const scripts = ["runtime-config.js", "js/environment.js"].map(file => readFileSync(join(target, file), "utf8"));
+  const url = origin + "/portal/";
+  const bound = setup(t, { preview: { html, url, scripts } });
+  await tick();
+  assert.deepEqual(bound.clients, [[previewDb, key]]);
+  assert(bound.document.getElementById("forgot-password").hidden);
+  const policy = bound.document.querySelector('meta[http-equiv="Content-Security-Policy"]').content;
+  assert.equal(policy, `connect-src ${previewDb}; form-action 'none'; base-uri 'none'`);
+
+  const missingConfig = setup(t, { preview: { html, url } });
+  assert.deepEqual(missingConfig.clients, []);
+  const wrongOrigin = setup(t, { preview: { html, url: "https://other--revitalizedacademy.netlify.app/portal/",
+    scripts: [`window.RVA_ENV = { environment: "staging", appOrigin: "${origin}", supabaseUrl: "${previewDb}", supabaseKey: "${key}" };`] } });
+  assert.deepEqual(wrongOrigin.clients, []);
+  console.log("CRM preview package:", JSON.stringify(summary),
+    "bound auth clients:", bound.clients.length, "invalid bindings:", missingConfig.clients.length + wrongOrigin.clients.length);
 });
