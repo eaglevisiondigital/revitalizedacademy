@@ -134,6 +134,34 @@ create policy project_tasks_read on public.project_tasks for select to authentic
     or (select private.project_task_manager())
   ));
 
+create or replace function private.project_task_advocates(p_actor uuid, p_manages boolean)
+returns table (user_id uuid, display_name text)
+language plpgsql stable security invoker set search_path = pg_catalog
+as $$
+begin
+  -- Booking and task assignment use the same Health Advocate authority on managed deployments.
+  if to_regprocedure('private.affiliate_require_subject()') is not null then
+    if to_regprocedure('private.affiliate_current_authority(uuid)') is null
+      or to_regclass('private.affiliate_memberships') is null
+      or (not p_manages and private.scheduling_is_advocate() is not true) then
+      return;
+    end if;
+    return query execute $directory$
+      select distinct m.user_id, coalesce(nullif(btrim(r.display_name),''),'Health Advocate')
+      from private.affiliate_memberships m
+      left join public.referral_profiles r
+        on r.user_id = m.user_id and r.contact_id = m.contact_id and r.status = 'active'
+      where ($2 or m.user_id = $1) and private.affiliate_current_authority(m.user_id)
+    $directory$ using p_actor, p_manages;
+    return;
+  end if;
+
+  return query
+    select a.user_id, a.display_name from public.scheduling_advocates a
+    where a.active and (p_manages or a.user_id = p_actor);
+end;
+$$;
+
 create or replace function private.project_task_people()
 returns table (user_id uuid, display_name text, is_self boolean)
 language sql stable security definer set search_path = pg_catalog
@@ -147,10 +175,9 @@ as $$
       where s.status = 'active' and s.onboarding_status = 'complete' and (actor.manages or s.user_id = actor.id)
     union all
     select a.user_id, a.display_name, 2
-      from public.scheduling_advocates a cross join actor
-      where a.active and (actor.manages or a.user_id = actor.id)
+      from actor cross join lateral private.project_task_advocates(actor.id, actor.manages) a
   ), distinct_people as (
-    select distinct on (p.user_id) p.user_id, p.display_name from people p order by p.user_id, p.rank
+    select distinct on (p.user_id) p.user_id, p.display_name from people p order by p.user_id, p.rank, p.display_name
   )
   select p.user_id, p.display_name, p.user_id = private.scheduling_actor()
     from distinct_people p
@@ -224,7 +251,8 @@ as $$ select private.project_task_move(p_task_id, p_expected_status, p_status) $
 
 revoke all on function private.scheduling_calendar_manage(uuid), private.scheduling_calendar(timestamptz,timestamptz),
   private.scheduling_update_status(uuid,text,text,text), private.project_task_actor(),
-  private.project_task_manager(), private.project_task_people(), private.project_task_create(text,uuid,date),
+  private.project_task_manager(), private.project_task_advocates(uuid,boolean),
+  private.project_task_people(), private.project_task_create(text,uuid,date),
   private.project_task_move(uuid,text,text), public.rva_scheduling_calendar(timestamptz,timestamptz),
   public.rva_scheduling_update_status(uuid,text,text,text), public.rva_project_task_access(),
   public.rva_project_task_create(text,uuid,date), public.rva_project_task_move(uuid,text,text)
