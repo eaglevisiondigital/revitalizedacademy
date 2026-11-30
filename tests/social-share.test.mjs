@@ -23,10 +23,10 @@ function metadata(html) {
     .map(tag => [tag.getAttribute("property") ?? tag.getAttribute("name"), tag.content]));
 }
 
-test("both crawler agents receive complete, distinct server HTML for every catalog item", async () => {
+test("Facebook and X crawlers receive complete, distinct server HTML for every catalog item", async () => {
   const images = new Set();
   for (const item of socialShareItems) {
-    for (const agent of ["facebookexternalhit/1.1", "Twitterbot/1.0"]) {
+    for (const agent of ["facebookexternalhit/1.1", "Facebot", "Twitterbot/1.0"]) {
       const request = new Request(`${preview}/share/${item.id}?ref=${referralCode}`, {
         headers: { "User-Agent": agent },
       });
@@ -73,7 +73,7 @@ test("personal share canonical and cache behavior keep consecutive referrals dis
 
 test("recognized share decorations preserve continuation and crawler HTML stays on the card", async () => {
   const url = `${origin}/share/health-hope-live?ref=${referralCode}&gbraid=synthetic`;
-  for (const userAgent of ["facebookexternalhit/1.1", "Twitterbot/1.0", "Mozilla/5.0"]) {
+  for (const userAgent of ["facebookexternalhit/1.1", "Facebot", "Twitterbot/1.0", "Mozilla/5.0"]) {
     const response = share(new Request(url, { headers: { "User-Agent": userAgent } }), {});
     const { window } = new JSDOM(await response.text());
     try {
