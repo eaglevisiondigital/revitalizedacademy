@@ -180,6 +180,26 @@ test('host withdrawal and minimum notice explain the rejection and preserve clie
   assert.equal(api.reservations.length, 0);
 });
 
+test('purpose deactivation refreshes the catalog and retains the entered client details', async t => {
+  const api = rpcFixture();
+  const page = createPage(t, api);
+  await settle();
+  page.choose('purpose', purposes[0].id);
+  await settle();
+  page.selectSlot(hosts[0].user_id);
+  page.enterDetails();
+  assert.equal(page.get('client-name').maxLength, 160);
+  assert.equal(page.get('notes').maxLength, 4000);
+  api.handlers.rva_scheduling_list_purposes = () => ({ data: purposes.slice(1) });
+  api.fail('PURPOSE_UNAVAILABLE');
+  page.get('confirm').click();
+  await settle();
+  assert.equal(page.get('purpose').querySelector(`option[value="${purposes[0].id}"]`), null);
+  assert.match(page.get('status').textContent, /call purpose is no longer available/);
+  assert.equal(page.get('client-name').value, 'Fixture Client');
+  assert.equal(api.reservations.length, 0);
+});
+
 test('incomplete preparation prevents submission and a stale slot request never replaces the current result', async t => {
   const api = rpcFixture();
   let finishStaleRequest;

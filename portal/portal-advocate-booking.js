@@ -11,6 +11,7 @@
     SLOT_TAKEN: "Someone just booked that time. Choose another available time.",
     FOUNDER_UNAVAILABLE: "The selected host is unavailable for that time. Choose another available time.",
     MINIMUM_NOTICE: "That time no longer meets the minimum notice for this call. Choose a later time.",
+    PURPOSE_UNAVAILABLE: "That call purpose is no longer available. Choose another call purpose.",
     INVALID_DETAILS: "Check the client details and required preparation answers, then try again."
   };
 
@@ -78,11 +79,11 @@
   function formDetails(prefix) {
     return `
       <label for="${prefix}-client-name">Client name</label>
-      <input id="${prefix}-client-name" data-client-name required maxlength="180" autocomplete="off">
+      <input id="${prefix}-client-name" data-client-name required maxlength="160" autocomplete="off">
       <label for="${prefix}-client-email">Client email</label>
       <input id="${prefix}-client-email" data-client-email type="email" required maxlength="254" autocomplete="off">
       <label for="${prefix}-notes">Booking notes <span class="advocate-booking-optional">(optional)</span></label>
-      <textarea id="${prefix}-notes" data-booking-notes rows="3" maxlength="2000"></textarea>
+      <textarea id="${prefix}-notes" data-booking-notes rows="3" maxlength="4000"></textarea>
       <div class="advocate-booking-preparation" data-preparation></div>`;
   }
 
@@ -213,7 +214,7 @@
       status.className = `form-status ${type}`;
     }
 
-    async function loadPurposes() {
+    async function loadPurposes(message = "") {
       reload.hidden = true;
       setStatus("Loading call purposes…");
       try {
@@ -222,7 +223,7 @@
         purposes = result;
         fillOptions(purposeChoice, "Choose a call purpose", purposes.map(purpose => ({ value: purpose.id, label: purpose.title })));
         search.disabled = purposes.length === 0;
-        setStatus(purposes.length ? "" : "There are no call purposes available to book right now.");
+        setStatus(message || (purposes.length ? "" : "There are no call purposes available to book right now."), message ? "error" : "");
       } catch {
         if (!current()) return;
         setStatus("Call purposes could not be loaded. Try again.", "error");
@@ -323,7 +324,7 @@
     purposeChoice.addEventListener("change", updatePurpose);
     hostChoice.addEventListener("change", updateTimes);
     startDate.addEventListener("change", updateTimes);
-    reload.addEventListener("click", loadPurposes);
+    reload.addEventListener("click", () => void loadPurposes());
 
     form.addEventListener("submit", async event => {
       event.preventDefault();
@@ -363,7 +364,11 @@
       } catch (error) {
         if (!current()) return;
         const code = error?.message;
-        if (Object.hasOwn(bookingErrors, code)) {
+        if (code === "PURPOSE_UNAVAILABLE") {
+          purposeChoice.value = "";
+          updatePurpose();
+          await loadPurposes(bookingErrors[code]);
+        } else if (Object.hasOwn(bookingErrors, code)) {
           setStatus(bookingErrors[code], "error");
           if (code !== "INVALID_DETAILS") await loadSlots();
         } else {
@@ -373,7 +378,7 @@
       } finally {
         if (current()) {
           booking = false;
-          search.disabled = false;
+          search.disabled = !purposes.length;
           timePicker.disabled = false;
           details.disabled = !choice;
         }
