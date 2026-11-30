@@ -125,14 +125,16 @@ async function makePurpose(fx) {
   assert.deepEqual(fx.state.purposes[0].follow_up_tasks, [{ title: 'Send call summary', assignee_role: 'advocate', due_offset_minutes: 60, instructions: 'Include next steps' }]);
 }
 
-test('Justyn fixture previews and creates a purpose, saves a recurring week and closes one date', async t => {
+test('Justyn fixture previews and creates a purpose, saves Monday–Saturday windows and closes one date', async t => {
   const fx = await fixture(t, 'justyn');
   const { el, state, value, submit } = fx;
   assert.equal(el('host').value, 'justyn');
   assert.match(el('weekly').textContent, /Justyn fixture has no open availability/);
   await makePurpose(fx);
   el('setup').querySelector('[data-editor="availability"]').click();
-  for (const weekday of [1, 2, 3, 4, 5]) {
+  assert.deepEqual([...fx.select('availability', 'day').options].map(option => option.textContent),
+    ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
+  for (const weekday of [1, 2, 3, 4, 5, 6]) {
     value('availability', 'day', weekday);
     value('availability', 'start', '09:00');
     value('availability', 'end', '12:00');
@@ -140,7 +142,7 @@ test('Justyn fixture previews and creates a purpose, saves a recurring week and 
     value('availability', 'effective_until', '2027-12-31');
     await submit('availability');
   }
-  assert.deepEqual(state.rules.map(row => row.day_of_week), [1, 2, 3, 4, 5]);
+  assert.deepEqual(state.rules.map(row => row.day_of_week), [1, 2, 3, 4, 5, 6]);
   assert.ok(state.rules.every(row => row.user_id === 'justyn' && row.effective_until === '2027-12-31'));
   el('period').value = '31';
   el('period').dispatchEvent(new fx.window.Event('change'));
@@ -155,6 +157,34 @@ test('Justyn fixture previews and creates a purpose, saves a recurring week and 
   });
   await submit('availability');
   assert.match(el('dates').textContent, /2026-12-18 · Closed · Travel fixture/);
+});
+
+test('founder saves editable coaching, Meet and Greet, health consultation and private meeting templates as inactive purposes', async t => {
+  const { el, select, state, submit, value } = await fixture(t, 'justyn');
+  el('setup').querySelector('[data-editor="purposes"]').click();
+  const templates = [
+    { key: 'coaching30', title: '30-minute coaching', duration: 30 },
+    { key: 'coaching60', title: '60-minute coaching', duration: 60 },
+    { key: 'meetAndGreet', title: 'Meet and Greet', duration: 15 },
+    { key: 'healthConsultation', title: 'Health consultation', duration: 30 },
+    { key: 'healthConsultation', title: 'Extended health consultation', duration: 45, customize: true },
+    { key: 'privateMeeting', title: 'Private planning session', duration: 50, customize: true, bookableBy: ['founder'] }
+  ];
+  for (const [index, template] of templates.entries()) {
+    el('purpose-template').value = template.key;
+    el('new-purpose').click();
+    assert.equal(state.purposes.length, index, 'a template opens an unsaved draft');
+    assert.equal(select('purpose', 'active').checked, false);
+    if (template.customize) {
+      value('purpose', 'title', template.title);
+      value('purpose', 'duration_minutes', template.duration);
+    }
+    await submit('purpose');
+    const saved = state.purposes.at(-1);
+    assert.equal(state.purposes.length, index + 1);
+    assert.deepEqual([saved.title, saved.duration_minutes, saved.active, saved.bookable_by],
+      [template.title, template.duration, false, template.bookableBy || ['advocate']]);
+  }
 });
 
 test('Elle fixture opens her first limited window and cannot edit another founder’s window', async t => {

@@ -10,6 +10,13 @@
   const weekDays = [1, 2, 3, 4, 5, 6, 0];
   const roles = { advocate: 'Health Advocate', client: 'Client', host: 'Booked host' };
   const bookers = { advocate: 'Health Advocates', founder: 'Founders', admin: 'Administrators', coach: 'Coaches', client: 'Clients' };
+  const purposeTemplates = {
+    coaching30: { label: 'Coaching (30 minutes)', title: '30-minute coaching', duration: 30 },
+    coaching60: { label: 'Coaching (60 minutes)', title: '60-minute coaching', duration: 60 },
+    meetAndGreet: { label: 'Meet and Greet (15 minutes)', title: 'Meet and Greet', duration: 15 },
+    healthConsultation: { label: 'Health consultation (30–45 minutes)', title: 'Health consultation', duration: 30 },
+    privateMeeting: { label: 'Private meeting', title: 'Private meeting', bookableBy: ['founder'] }
+  };
   const formatters = new Map();
   const client = portal.authClient;
   const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -100,7 +107,10 @@
         <div class="staff-scheduling-card">
           <h3>Call purposes</h3>
           <div id="staff-scheduling-purpose-list"></div>
-          <div class="staff-scheduling-actions"><button type="button" class="secondary-button compact" id="staff-scheduling-new-purpose">Add call purpose</button></div>
+          <div class="staff-scheduling-toolbar">
+            <label>Meeting template <select id="staff-scheduling-purpose-template"><option value="">Custom call purpose</option></select></label>
+            <button type="button" class="secondary-button compact" id="staff-scheduling-new-purpose">Add call purpose</button>
+          </div>
         </div>
         <form id="staff-scheduling-purpose-form" class="staff-scheduling-card">
           <h3 id="staff-scheduling-purpose-title">New call purpose</h3>
@@ -543,7 +553,7 @@
     if (focus) row.querySelector('input, select').focus();
   }
 
-  function editPurpose(row = null, clone = false, focus = false) {
+  function editPurpose(row = null, clone = false, focus = false, template = null) {
     clearConflict();
     clearPreview();
     purposeForm.reset();
@@ -554,9 +564,12 @@
       for (const name of ['title', 'description', 'location', 'meeting_url', ...purposeNumbers]) assign(purposeForm, name, row[name]);
       assign(purposeForm, 'title', clone ? row.title.slice(0, 113) + ' (copy)' : row.title);
       control(purposeForm, 'active').checked = !clone && row.active;
+    } else if (template) {
+      assign(purposeForm, 'title', template.title);
+      if (template.duration) assign(purposeForm, 'duration_minutes', template.duration);
     }
     for (const [id, labels, name, active] of [
-      ['bookers', bookers, 'bookable_by', row?.bookable_by || ['advocate']],
+      ['bookers', bookers, 'bookable_by', row?.bookable_by || template?.bookableBy || ['advocate']],
       ['participants', roles, 'required_participants', row?.required_participants || ['client', 'host']]
     ]) {
       const group = get(id);
@@ -889,6 +902,8 @@
 
   const day = control(availabilityForm, 'day');
   for (const weekday of weekDays) option(day, weekday, dayNames[weekday]);
+  const purposeTemplate = get('purpose-template');
+  for (const [key, template] of Object.entries(purposeTemplates)) option(purposeTemplate, key, template.label);
   for (const zone of Intl.supportedValuesOf?.('timeZone') || ['America/Chicago', 'America/New_York', 'America/Denver', 'America/Los_Angeles', 'UTC']) {
     option(get('time-zones'), zone, zone);
   }
@@ -905,7 +920,7 @@
   get('preview-start').addEventListener('change', clearPreview);
   control(availabilityForm, 'mode').addEventListener('change', setWindowFields);
   get('new-window').addEventListener('click', () => editWindow(null, 'weekly', true));
-  get('new-purpose').addEventListener('click', () => editPurpose(null, false, true));
+  get('new-purpose').addEventListener('click', () => editPurpose(null, false, true, purposeTemplates[purposeTemplate.value]));
   get('preview-button').addEventListener('click', () => preview());
   get('preview-copy').addEventListener('click', () => preview(copyChange));
   get('preview-removal').addEventListener('click', () => preview(() => ({
