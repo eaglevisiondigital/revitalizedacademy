@@ -1,5 +1,9 @@
 # ReVitalized Academy — current build state
 
+## Round 9 Founder Roadmap
+
+The [read-only determination](docs/health-hope-live/R9-5-VERIFICATION.md) found two historical Founder reviewer roles with expired grants, zero active direct grants, and zero production timing rows at Monday, November 30, 12:00 PM CT. The latest direct grants expired November 13 at 5:00 PM CT. The calendar job has no Founder renewal authority. The [restoration build package](docs/health-hope-live/R9-5-FOUNDER-RESTORATION-BUILD.md) specifies the scoped, authorization-gated build. The Content Library management placement passed local verification. The [hosted proof routes](docs/health-hope-live/R9-5-AAL2-PROOF.md) still require the matched immutable preview, synthetic fixture and grant, and a reachable host.
+
 ## Round 8 Founder Roadmap
 
 The [read-only grant inspection](docs/health-hope-live/R8-5-VERIFICATION.md) found no production Founder grant active immediately before Monday, November 30 at noon Central in the inspected authorities. The latest direct Founder grants expired November 13 at 5:00 PM Central. The live authority for any separate Monday window and a usable extension remain unestablished. Content Library placement passed the local DOM regression. The [hosted proof](docs/health-hope-live/R8-5-AAL2-PROOF.md) still lacks the matching hosted source and synthetic preview inputs.
