@@ -1,0 +1,102 @@
+'use strict';
+
+const DRIVER_KEYS = Object.freeze([
+  'cellular_hydration', 'systemic_detoxification', 'electrobiology_rhythms',
+  'the_living_diet', 'functional_training', 'holistic_recovery',
+  'gastrointestinal_renovation', 'hormone_balancing', 'neural_repatterning',
+  'momentum_regimens', 'mentality_realignment', 'wise_budgeting',
+]);
+const HASH = /^[a-f0-9]{64}$/;
+const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const AUDIENCES = ['lead', 'client', 'coach'];
+
+function demand(ok, code) {
+  if (!ok) throw new Error(code);
+}
+
+function plainText(value, limit) {
+  return typeof value === 'string' && value.trim() && value.length <= limit;
+}
+
+function latestBinding(value, target) {
+  return value?.reportId === target.reportId && value?.revision === target.revision &&
+    value?.documentHash === target.documentHash;
+}
+
+function approvedPresentation(content, evidenceIds) {
+  demand(Array.isArray(evidenceIds) && evidenceIds.length > 0, 'V4_INCOMPLETE');
+  const validSources = new Set(evidenceIds);
+  const hasEvidence = item => Array.isArray(item?.evidenceRefs) &&
+    item.evidenceRefs.length > 0 && item.evidenceRefs.every(ref =>
+      typeof ref === 'string' && validSources.has(ref)
+    );
+  const {strengths, priorities} = content;
+  demand(Array.isArray(strengths) && strengths.length >= 1 && strengths.length <= 2 &&
+    strengths.every(item => plainText(item?.text, 720) &&
+      !/\n\s*\n/.test(item.text) && hasEvidence(item)), 'V4_INCOMPLETE');
+  demand(Array.isArray(priorities) && priorities.length >= 3 && priorities.length <= 4 &&
+    priorities.every(item => DRIVER_KEYS.includes(item?.driver) && item.driver !== 'wise_budgeting' &&
+      plainText(item.reason, 1200) && hasEvidence(item)) &&
+    new Set(priorities.map(item => item.driver)).size === priorities.length, 'V4_INCOMPLETE');
+  return {
+    strengths: strengths.map(item => item.text),
+    priorities: priorities.map(({driver, reason}) => ({driver, reason})),
+  };
+}
+
+function coachingPlan(plan, target) {
+  demand(latestBinding(plan, target), 'V4_PLAN_UNAVAILABLE');
+  const phases = plan.phases;
+  demand(Array.isArray(phases) && phases.length >= 1 && phases.length <= 40, 'V4_PLAN_UNAVAILABLE');
+  let nextDay = 1;
+  const result = phases.map(phase => {
+    const {from, through, title, guidance} = phase || {};
+    demand(from === nextDay && Number.isInteger(through) && through >= from && through <= 40 &&
+      plainText(title, 180) && plainText(guidance, 3500), 'V4_PLAN_UNAVAILABLE');
+    nextDay = through + 1;
+    return {from, through, title, guidance};
+  });
+  demand(nextDay === 41, 'V4_PLAN_UNAVAILABLE');
+  return result;
+}
+
+// Ports are server-owned. authorize resolves a current verified session, subject,
+// scoped audience and exact permitted revision from trusted records. Its client
+// result must bind current enrollment/consent and exact locked release.
+// readPresentation returns an integrity-verified snapshot and evidence ID list.
+// readPlan verifies the stored payload against its plan digest in the same
+// authorized revision. Its store operation is never invoked for a lead.
+function createV4ReviewProjection({authorize, readPresentation, readPlan}) {
+  demand([authorize, readPresentation, readPlan].every(port => typeof port === 'function'), 'V4_UNAVAILABLE');
+  return async ({session, reportId, revision, documentHash}) => {
+    demand(typeof session === 'string' && session.length > 0 &&
+      typeof reportId === 'string' && UUID.test(reportId) &&
+      Number.isSafeInteger(revision) && revision >= 1 &&
+      typeof documentHash === 'string' && HASH.test(documentHash), 'V4_DENIED');
+    const target = Object.freeze({reportId, revision, documentHash});
+    const check = async () => {
+      const proof = await authorize(session, target);
+      demand(latestBinding(proof, target) && AUDIENCES.includes(proof.audience) &&
+        typeof proof.subject === 'string' && UUID.test(proof.subject) &&
+        (proof.audience !== 'client' || (proof.activeClient === true && proof.exactLockedRelease === true)),
+        'V4_DENIED');
+      return {audience: proof.audience, subject: proof.subject};
+    };
+    const proof = await check();
+    const source = await readPresentation(target, proof.subject);
+    demand(latestBinding(source, target), 'V4_UNAVAILABLE');
+    const view = {
+      revision,
+      documentHash,
+      ...approvedPresentation(source.presentation ?? {}, source.evidenceIds),
+    };
+    if (proof.audience !== 'lead') {
+      view.coachingPlan = coachingPlan(await readPlan(target, proof.subject), target);
+    }
+    const current = await check();
+    demand(current.subject === proof.subject && current.audience === proof.audience, 'V4_DENIED');
+    return view;
+  };
+}
+
+module.exports = {createV4ReviewProjection};

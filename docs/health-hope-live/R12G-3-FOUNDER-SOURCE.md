@@ -1,5 +1,7 @@
 # G12-3 Founder restoration source
 
+**November 30 continuation.** The retained upload and exact serving image closed the static and gateway source gaps. The findings below preserve the earlier acquisition attempt. The authorized revision recovery and source-only V4 presentation are tracked in the [continuation record](R12G-3-V4-FOUNDER-REVIEW-PREPARATION.md).
+
 **Source acquisition blocked.** The currently published Netlify deploy `6b08f18e7db6bef5873e5d1e` has a record for a generated portal document. The accessible records did not establish the exact bytes of that document or its staff-review assets.
 
 ## Netlify and managed environment
