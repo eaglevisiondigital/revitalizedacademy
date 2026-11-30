@@ -1,0 +1,117 @@
+{
+  "website": {
+    "path": "/",
+    "file": "index.html",
+    "destination": "website",
+    "kind": "website",
+    "title": "ReVitalized Academy",
+    "headline": ["ReVitalized", "Academy"],
+    "description": "Get a clearer picture of your health with personalized longevity coaching, education, and practical support.",
+    "caption": "Personalized longevity coaching",
+    "artwork": "assets/images/home/hero-approved.png"
+  },
+  "health-hope-live": {
+    "path": "/health-hope-live",
+    "file": "health-hope-live.html",
+    "destination": "health-hope-live",
+    "kind": "event",
+    "title": "Health & Hope Live",
+    "headline": ["Health & Hope", "Live"],
+    "description": "Real stories, practical insights, and fresh encouragement. Join the free live conversation on Thursdays.",
+    "caption": "Real Stories. Real Hope.",
+    "artwork": "assets/images/justyn-elle-professional-approved-102.png"
+  },
+  "vitality-roadmap": {
+    "path": "/consult.html",
+    "file": "consult.html",
+    "destination": "vitality-roadmap",
+    "kind": "service",
+    "title": "Free Vitality Roadmap",
+    "headline": ["Free Vitality", "Roadmap"],
+    "description": "Start your free assessment to understand your health across the 12 Drivers of Health.",
+    "caption": "Start with clarity",
+    "artwork": "assets/images/vitality-roadmap-results-sample-v2.svg"
+  },
+  "founders": {
+    "path": "/founders.html",
+    "file": "founders.html",
+    "destination": "website",
+    "kind": "page",
+    "title": "Our Founders",
+    "headline": ["Our Founders"],
+    "description": "Meet the founders of ReVitalized Academy and learn what led them to longevity-focused health coaching.",
+    "caption": "The story behind ReVitalized Academy",
+    "artwork": "assets/images/about-our-founders-hero-approved.png"
+  },
+  "family-health": {
+    "path": "/families.html",
+    "file": "families.html",
+    "destination": "website",
+    "kind": "page",
+    "title": "Family Health",
+    "headline": ["Family Health"],
+    "description": "Explore healthier habits, a family longevity roadmap, and support for kids, teens, parents, and grandparents.",
+    "caption": "A healthier family, together",
+    "artwork": "assets/images/family-health77/approved-family-mobile.webp"
+  },
+  "client-stories": {
+    "path": "/stories.html",
+    "file": "stories.html",
+    "destination": "website",
+    "kind": "page",
+    "title": "Client Stories",
+    "headline": ["Client Stories"],
+    "description": "Hear ReVitalized Academy clients describe their experiences with personalized health coaching.",
+    "caption": "In their own words"
+  },
+  "free-help": {
+    "path": "/free-help.html",
+    "file": "free-help.html",
+    "destination": "website",
+    "kind": "page",
+    "title": "Free Help & Resources",
+    "headline": ["Free Help", "& Resources"],
+    "description": "Find videos, articles, podcasts, and practical education to help you better understand your health.",
+    "caption": "Practical health education"
+  },
+  "programs": {
+    "path": "/plans.html",
+    "file": "plans.html",
+    "destination": "website",
+    "kind": "page",
+    "title": "Coaching Programs",
+    "headline": ["Coaching", "Programs"],
+    "description": "Compare ReVitalized Academy programs to find the kind of support that fits your needs.",
+    "caption": "Explore your options",
+    "artwork": "assets/images/video-thumb-coaching-approved.png"
+  },
+  "start-your-journey": {
+    "path": "/enroll.html",
+    "file": "enroll.html",
+    "destination": "website",
+    "kind": "page",
+    "title": "Start Your Journey",
+    "headline": ["Start Your", "Journey"],
+    "description": "Explore your first step with ReVitalized Academy and choose the kind of support you want.",
+    "caption": "Your first step with ReVitalized Academy"
+  },
+  "longevity-matrix": {
+    "path": "/#matrix",
+    "destination": "website",
+    "kind": "feature",
+    "title": "The ReVitalized Longevity Matrix",
+    "headline": ["The Longevity", "Matrix"],
+    "description": "Explore the four focus areas of the ReVitalized Longevity Matrix.",
+    "caption": "A whole-picture framework",
+    "artwork": "assets/images/longevity-matrix-approved-2026.png"
+  },
+  "holistic-foundations": {
+    "path": "/plans.html#holistic-foundations",
+    "destination": "website",
+    "kind": "product",
+    "title": "Holistic Foundations",
+    "headline": ["Holistic", "Foundations"],
+    "description": "A self-paced ReVitalized Academy membership with education, tools, and family access.",
+    "caption": "Self-paced education and family tools"
+  }
+}
