@@ -17,6 +17,7 @@ function fixture(t, lookup) {
   const coach = { user_id: 'staff-a', display_name: 'Test Coach', role: 'coach' };
   window.RA_PORTAL = {
     authClient: {
+      rpc: async () => ({ data: [], error: null }),
       from(table) {
         const filters = [];
         const result = () => ({ data: lookup(table, filters) ?? [], error: null });
