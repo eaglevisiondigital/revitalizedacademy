@@ -24,41 +24,84 @@ function unavailable(status = 404) {
   return Response.json({ error: "referral_unavailable" }, { status, headers });
 }
 
-async function redirectReferral(request, url, code, env) {
-  const destination = url.searchParams.get("to") ?? "website";
-  if (!/^RVA-[A-F0-9]{10}$/.test(code ?? "") || !Object.hasOwn(destinations, destination)) {
-    return unavailable();
-  }
-  const serviceKey = env.get("RVA_HHL_SUPABASE_SERVICE_ROLE_KEY");
-  if (!serviceKey) return unavailable(503);
-
-  const token = randomBytes(32).toString("hex");
-  const result = await fetch(`${production.supabaseUrl}/rest/v1/rpc/affiliate_referral_touch`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_data: {
-      code,
-      destination_key: destination,
-      prior_hash: touchHash(request),
-      next_hash: sha256(token),
-    } }),
-    redirect: "error",
-    signal: AbortSignal.timeout(8000),
-  });
-  if ([400, 403, 404].includes(result.status)) return unavailable();
-  if (!result.ok) return unavailable(503);
-
-  const touch = await result.json();
+function redirectTo(location, cookie) {
   const responseHeaders = new Headers(headers);
-  if (touch.state === "issued") {
-    const expires = new Date(touch.expires_at);
-    if (!Number.isFinite(expires.getTime())) return unavailable(503);
-    responseHeaders.set("Set-Cookie", `${touchCookie}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Expires=${expires.toUTCString()}`);
-  } else if (touch.state !== "retained") {
-    return unavailable(503);
-  }
-  responseHeaders.set("Location", destinations[destination]);
+  responseHeaders.set("Location", location);
+  if (cookie) responseHeaders.set("Set-Cookie", cookie);
   return new Response(null, { status: 303, headers: responseHeaders });
+}
+
+const rpcRejections = {
+  400: "rpc_payload_rejected",
+  401: "rpc_authentication_rejected",
+  404: "rpc_unavailable",
+};
+
+async function rpcRejection(result) {
+  if (result.status !== 403) return rpcRejections[result.status] ?? "rpc_unexpected_status";
+  const error = await result.json().catch(() => null);
+  if (error?.code === "42501") {
+    if (error.message === "permission denied for function affiliate_referral_touch") return "rpc_execute_permission_denied";
+    if (error.message === "referral_unavailable") return "rpc_role_or_authority_rejected";
+  }
+  return "rpc_forbidden";
+}
+
+async function referralClick(request, url, context, env) {
+  const requestedDestination = url.searchParams.get("to") ?? "website";
+  const destinationAllowed = Object.hasOwn(destinations, requestedDestination);
+  const destination = destinationAllowed ? requestedDestination : "website";
+  const location = destinations[destination];
+
+  function rejected(reason, upstreamStatus) {
+    console.warn("affiliate_referral_click_rejected", {
+      requestId: context.requestId, reason, destination, upstreamStatus,
+    });
+    return redirectTo(location);
+  }
+
+  const code = context.params?.code;
+  if (!destinationAllowed) return rejected("unsupported_destination");
+  if (!/^RVA-[A-F0-9]{10}$/.test(code ?? "")) return rejected("invalid_code_format");
+  if (env?.get("RVA_AFFILIATE_ORIGIN") !== production.appOrigin) return rejected("referral_origin_unconfigured");
+  if (env.get("RVA_AFFILIATE_REFERRALS_ENABLED") !== "true") return rejected("referrals_disabled");
+  const serviceKey = env.get("RVA_HHL_SUPABASE_SERVICE_ROLE_KEY");
+  if (!serviceKey) return rejected("service_credential_unavailable");
+
+  let token;
+  let result;
+  try {
+    token = randomBytes(32).toString("hex");
+    result = await fetch(`${production.supabaseUrl}/rest/v1/rpc/affiliate_referral_touch`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_data: {
+        code,
+        destination_key: destination,
+        prior_hash: touchHash(request),
+        next_hash: sha256(token),
+      } }),
+      redirect: "error",
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    return rejected("rpc_request_failed");
+  }
+  if (!result.ok) return rejected(await rpcRejection(result), result.status);
+
+  let touch;
+  try {
+    touch = await result.json();
+  } catch {
+    return rejected("rpc_invalid_response");
+  }
+  if (touch?.state === "issued") {
+    const expires = new Date(typeof touch.expires_at === "string" ? touch.expires_at : NaN);
+    if (!Number.isFinite(expires.getTime())) return rejected("rpc_invalid_expiry");
+    return redirectTo(location, `${touchCookie}=${token}; Path=/; Secure; HttpOnly; SameSite=Lax; Expires=${expires.toUTCString()}`);
+  }
+  if (touch?.state === "retained") return redirectTo(location);
+  return rejected("rpc_unexpected_touch_state");
 }
 
 async function startVitality(request, secret) {
@@ -95,9 +138,13 @@ async function startVitality(request, secret) {
 
 export default async function referral(request, context) {
   const url = new URL(request.url);
-  const env = globalThis.Netlify?.env;
   if (context.deploy?.context !== "production" || context.site?.id !== productionSite ||
-      url.origin !== production.appOrigin || env?.get("RVA_AFFILIATE_ORIGIN") !== production.appOrigin ||
+      url.origin !== production.appOrigin) return unavailable();
+  const env = globalThis.Netlify?.env;
+  if (request.method === "GET" && url.pathname.startsWith("/r/")) {
+    return referralClick(request, url, context, env);
+  }
+  if (env?.get("RVA_AFFILIATE_ORIGIN") !== production.appOrigin ||
       env?.get("RVA_AFFILIATE_REFERRALS_ENABLED") !== "true") return unavailable();
   if (request.method === "POST" && request.headers.get("Origin") !== production.appOrigin) return unavailable(403);
 
@@ -105,7 +152,7 @@ export default async function referral(request, context) {
     if (url.pathname === "/api/affiliate-referral/vitality") {
       return await startVitality(request, env.get("RVA_AFFILIATE_FORM_PROXY_SECRET"));
     }
-    return await redirectReferral(request, url, context.params?.code, env);
+    return unavailable();
   } catch {
     return unavailable(503);
   }
