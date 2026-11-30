@@ -1,6 +1,6 @@
 # Round 14 Advocate Office login and release evidence
 
-**Partial. Notification items 1 and 3 are NOT PROVEN.** The Office candidate remains pinned to `ae1da9798c26b0ba9af1c711eb638042ae881009` in draft PR #163. This handoff stacks on draft PR #175 at `180f081ccdfd77a578c6f78f8e42ff4f54a48a15`, which adds evidence only. The Round 14 reconciliation establishes the inherited state. [R14-1 starting register](https://github.com/eaglevisiondigital/revitalizedacademy/blob/codex/r14g-1-reconciliation/docs/RVA_ROUND14_R14-1_RECONCILIATION.md) · [Office candidate](https://github.com/eaglevisiondigital/revitalizedacademy/pull/163) · [Prior handoff](https://github.com/eaglevisiondigital/revitalizedacademy/pull/175)
+**Partial. Notification items 1 and 3 are NOT PROVEN.** The Office candidate remains pinned to `ae1da9798c26b0ba9af1c711eb638042ae881009` in draft PR #163. This handoff stacks on draft PR #175 at `180f081ccdfd77a578c6f78f8e42ff4f54a48a15`, which adds evidence only. The Round 14 reconciliation establishes the inherited state. [R14-1 starting register](https://github.com/eaglevisiondigital/revitalizedacademy/blob/2d7974f3eb0f91f1a3da9401fb447901a3afbaaa/docs/RVA_ROUND14_R14-1_RECONCILIATION.md) · [Office candidate](https://github.com/eaglevisiondigital/revitalizedacademy/pull/163) · [Prior handoff](https://github.com/eaglevisiondigital/revitalizedacademy/pull/175)
 
 ## Release gates
 
@@ -24,6 +24,8 @@ http=000 connect=403
 ## Release and rollback
 
 Netlify project readback returned `currentDeploy.id=6b08f18e7db6bef5873e5d1e` and `state=ready`. The release is gated on package custody and hosted NDA observations. The candidate replaces the production archive's “Access remains restricted until Justyn approves your role and permissions” wording with copy that says “Workspace access is checked separately.” `git diff --exit-code ae1da9798c26b0ba9af1c711eb638042ae881009..HEAD -- portal netlify/functions netlify/lib scripts tests` exited `0`. The locked archive documents the wording at the recorded production pointer. The direct asset probe could not independently read the serving bytes.
+
+The R14-4 naming sweep surfaced additional legacy copy in this separate Office candidate. A source search returned `portal/index.html:135,2984,2987` for the Office access heading, footer link and landmark, `portal/portal.js:123` for account switching, `portal/affiliate-office/app.mjs:32,45` for access-ended and dashboard landmark text, and `portal/affiliate-office/pages.mjs:3` for “Your Affiliate Dashboard.” This is **diagnosed and owned** by Office release engineering with Portal CRM. The “Health Advocate” substitutions require a reviewed static inventory and candidate-bound hosted acceptance before release. The pinned recovery receipt covers the earlier three NDA messages in one file.
 
 1. Check out the immutable #163 candidate and stage the private release artifacts. The recovered snapshot and candidate use fresh output directories. Run the archive verification before assembly.
 
