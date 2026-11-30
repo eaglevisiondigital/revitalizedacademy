@@ -4,6 +4,8 @@
 
 Draft PR #89 at `61c74e40c5eada1af0c095514f9d47a091c6267a` supplies the staff coaching availability preflight and Team Calendar appointment board. The opening record inventories the legacy scheduling, calendar and My Work code and the newer hosted preview contracts. It records the product gaps, integration decisions and local baseline evidence. [Round 12 establishment](docs/engineering/RVA_ROUND12_R12_1_ESTABLISHMENT.md)
 
+The integrated Round 12 candidate adds the scheduling rules and booking transaction, founder setup, the Health Advocate booking workspace, scoped appointment views, and the project-task board and My Work sources. The candidate's deployment target and local and hosted evidence are recorded with the release package. [Release package](docs/engineering/scheduling-round12/release-package.md) · [Acceptance record](docs/engineering/scheduling-round12/acceptance-record.md)
+
 ## Member course workspace — migration branch
 
 The authenticated Courses screen opens each enrolled lesson in the member portal. The player keeps the video in view while lesson text, resources, written questions and personal notes scroll in their own pane. The course title and completion percentage stay visible above the player and teaching pane. Published lessons provide interactive prompts in the Lesson Q&A section through `learning_lessons.metadata.questions` as objects with a stable string `id` and a `prompt`.
