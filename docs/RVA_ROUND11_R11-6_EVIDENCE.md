@@ -81,6 +81,22 @@ Round 10 documented the exact recorded branch `codex/roadmap-v3-intelligence` an
 
 The [portal pack](RVA_ROUND11_R11-6_PORTAL_PACK.md) carries the nine ordered cases and the Route B evidence fields. The staging dry run checked the exact migration commit and prepared seven GETs, then stopped before the anonymous GET of `https://6b0c1db9d084eddf86eb6790--revitalizedacademy.netlify.app/portal/`. All seven separate diagnostic requests returned `curl_exit=56 origin_http=000 connect_http=403`. The [recovery pack](RVA_ROUND11_R11-6_RECOVERY_REPLAY.md) dry run verified local callback syntax, built script order and the fresh test record. Its first network step is the anonymous GET of `https://6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app/portal/`, which independently returned `curl_exit=56 origin_http=000 connect_http=403`. Hosted portal acceptance remains **0/9 reached**. The hosted recovery chain remains **not reached**. Both routes still require verified inputs beyond connectivity.
 
+## Hosted retry after the reported domain save
+
+DT relayed that `6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app` was saved in Additional allowed domains at 8:59 PM CST on November 29. At 9:00:02 PM CST the live managed environment still reported restricted and enforced `allowed_hosts=[]`, with `package_managers` as its preset and the reported domain absent from effective allowed hosts. The portal and recovery staging dry run verified migration commit `5016efd66f064ad8b1610a205ee75e5563233aec`. The subsequent anonymous GETs produced the following results.
+
+```text
+GET https://6b0c1db9d084eddf86eb6790--revitalizedacademy.netlify.app/portal/ curl_exit=56 origin_http=000 connect_http=403
+GET https://6b0c1db9d084eddf86eb6790--revitalizedacademy.netlify.app/runtime-config.js curl_exit=56 origin_http=000 connect_http=403
+GET https://deploy-preview-81--revitalizedacademy.netlify.app/portal/ curl_exit=56 origin_http=000 connect_http=403
+GET https://deploy-preview-81--revitalizedacademy.netlify.app/member/ curl_exit=56 origin_http=000 connect_http=403
+GET https://deploy-preview-81--revitalizedacademy.netlify.app/runtime-config.js curl_exit=56 origin_http=000 connect_http=403
+GET https://6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app/portal/ curl_exit=56 origin_http=000 connect_http=403
+GET https://ferlxtisjxdvkjkgkqiy.supabase.co/auth/v1/health curl_exit=56 origin_http=000 connect_http=403
+```
+
+Portal acceptance remained **0/9 reached** and recovery reached **zero hosted steps**. All 15 blocker rows below stand.
+
 ## Blocker register
 
 ```text
