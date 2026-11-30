@@ -135,3 +135,50 @@ links.permalink: https://6b0df2c967179585fa087737--revitalizedacademy.netlify.ap
 The successor's site and team configuration read-backs still show 38 site keys, zero matches for the required binding, and `No env var found matching key: RVA_R12_PREVIEW_PUBLISHABLE_KEY` at team level.
 
 S6-5 ran the focused frontend at `c4cf9e2de0fdebdf7c96e09adf4dec761b48697a`. It reported `ℹ tests 120`, `ℹ pass 120`, `ℹ fail 0`, `ℹ skipped 0`. The new test is `an authorized host can manage their bookers in the restricted scheduling workspace`. The pure UI/session patch left the database and rollback suite inputs byte-identical, as `git diff --exit-code dfc7290 c4cf9e2 -- 'supabase/migrations/**' 'supabase/rollbacks/**' 'tests/backend/**' 'scripts/backend/**'` exited `0`. The separate rollback rehearsal remains S5-5's 13-of-13 evidence and was not rerun. [S6-5 verified local policy evidence](https://github.com/eaglevisiondigital/revitalizedacademy/blob/f0a950ef0af8472b977a80b90645d9de960885ab/docs/engineering/scheduling-next6/s6-5-d10-booking-policy.md)
+
+## Closing exact-head checks
+
+Both Actions workflows completed successfully on the new head. GitHub's jobs record `conclusion: success` for focused scheduling `npm run test:scheduling`, backend `npm run test:backend`, offline production static build `npm run build:production-vitality`, JavaScript syntax, the frozen all-functions Edge type check, the frozen Edge suite, and the assessment regression. The offline static build is a CI artifact check. [Regression job](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46523220015/job/142217279269) · [Assessment job](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46523219757/job/142217277846)
+
+```text
+HEAD is now at 96a88a1 Merge c4cf9e2de0fdebdf7c96e09adf4dec761b48697a into 79debed92925b920f9052d9c522a796bbf929223
+Backend and public regression gate 46523220015, job 142217279269: status: completed, conclusion: success
+Focused frontend
+✔ an authorized host can manage their bookers in the restricted scheduling workspace (39.37384ms)
+✔ a minimal purpose and default reminder follow database field constraints (250.085703ms)
+ℹ tests 120
+ℹ pass 120
+ℹ fail 0
+ℹ skipped 0
+Database
+✔ founder scheduling screen persists synthetic setup with the actual scheduling RPCs (1228.121214ms)
+ℹ tests 277
+ℹ pass 277
+ℹ fail 0
+ℹ skipped 0
+Edge
+ok | 40 passed | 0 failed (104ms)
+Assessment regression checks 46523219757, job 142217277846: status: completed, conclusion: success
+# tests 20
+# pass 20
+# fail 0
+# skipped 0
+```
+
+The closing count is 120 focused frontend, up one against Next5 and two against Next4. The new standalone session host-booker case explains the Round 6 increase. The editable templates case explains the Next5 increase. The R12 count is a different, broader frontend suite. Database 277, Edge 40 and assessment 20 each match Next5. The database total is three above Next4, and 11 above R12, using the case additions in the reconciliation above. The unchanged rollback suite carries the separate recorded 13 passes from Next5, one above Next4. [Final code delta](https://github.com/eaglevisiondigital/revitalizedacademy/compare/dfc729005e94b2665d1a5fa3d4d613b2dc9fb56c...c4cf9e2de0fdebdf7c96e09adf4dec761b48697a)
+
+**MODE B closing.** The PR is draft, conflict-free, evidence-linked and green on GitHub Actions. Merge-ready acceptance is open because its exact-candidate Deploy Preview failed and remains unpublished. Its detailed failure log remains a named gap and the Netlify project maintainer owns the scoped-input clearing action above. [Updated draft](https://github.com/eaglevisiondigital/revitalizedacademy/pull/160) · [Netlify successor](https://app.netlify.com/projects/revitalizedacademy/deploys/6b0df2c967179585fa087737)
+
+## Verified PR description
+
+The Round 6 proof section below was inserted after the existing PR introduction, ahead of the unchanged prior-round record. An independent GitHub read returned an exact full-body match at `updated_at: 2026-11-30T22:07:51Z` and echoed `draft: true`, `mergeable: true`, `merged: false`, head `c4cf9e2de0fdebdf7c96e09adf4dec761b48697a`, base `79debed92925b920f9052d9c522a796bbf929223`, and merge ref `96a88a120a5c3ee0125657848856547233189fd3`. A separate reread still showed both Actions workflows successful and Netlify status `failure`. [Verified PR description](https://github.com/eaglevisiondigital/revitalizedacademy/pull/160)
+
+```markdown
+### Scheduling Next Round 6 proof · MODE B
+
+- **Hosted scheduling proof is open.** Both corrected Netlify allowlist targets and the preview Supabase host returned `HTTP/1.1 403 Forbidden` and `curl: (56) CONNECT tunnel failed, response 403`. The 18 booking checks and the hosted D10 policy steps did not run. David owns the Codex allowlist Publish action. [Probe and exact Publish action](https://github.com/eaglevisiondigital/revitalizedacademy/blob/384feb63a3eaa30d52c8ee77cd86ba16f6ee085e/docs/engineering/scheduling-next6/s6-2-hosted-booking-proof.md) · [One-pass verification package](https://github.com/eaglevisiondigital/revitalizedacademy/blob/384feb63a3eaa30d52c8ee77cd86ba16f6ee085e/docs/engineering/scheduling-next6/s6-2-one-pass-hosted-verification.md)
+- **Preview migration proof is open.** S6-3 verified the two pinned migration files and their paired rollbacks. The holder of working Supabase access to `ferlxtisjxdvkjkgkqiy` owns the provider apply receipts, ledger and index read-back, and live double-booking controls. The R12-2 and R12-5 migration owners own the approved concurrent appointments index and rollback source gap. [Receipt evidence and standing clearing action](https://github.com/eaglevisiondigital/revitalizedacademy/blob/db32760575189a08b1c9758a03c299ff4fdfa8b3/docs/engineering/scheduling-next6/s6-3-preview-migration-receipt.md)
+- **D10 local proof advanced.** The candidate preserves explicitly granted host booker-management controls in the standalone scheduling session. D10 policy-completeness remains open on native device push delivery, the authoritative closer roster and rank controls, and the hosted expiry scheduler receipt. David and Justyn own the production expiry setting of 30, 45, or 60 minutes. [Reissued D10 policy table](https://github.com/eaglevisiondigital/revitalizedacademy/blob/f0a950ef0af8472b977a80b90645d9de960885ab/docs/engineering/scheduling-next6/s6-5-d10-booking-policy.md)
+- **GitHub source reconciliation and exact-candidate Actions are green.** GitHub reports `mergeable: true` with zero conflicts at `c4cf9e2de0fdebdf7c96e09adf4dec761b48697a` against `main`. Both PR-triggered workflows returned `conclusion: success`. The exact-candidate outputs record 277 database, 120 focused frontend, 40 Edge and 20 assessment passes with zero failures. The frozen all-functions Edge type check and both carried R12 local acceptance controls passed. The separate 13-case rollback proof from Next5 carries forward with its inputs unchanged. [Regression job](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46523220015/job/142217279269) · [Assessment job](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46523219757/job/142217277846)
+- **Merge-ready acceptance remains open on preview publication.** Exact-head Netlify deploy `6b0df2c967179585fa087737` reports `state: error`, `published_at: null` and `Failed during stage 'building site': Build script returned non-zero exit code: 2`. The required `RVA_R12_PREVIEW_PUBLISHABLE_KEY` binding is absent from the site and team scopes. The Netlify project maintainer owns capturing the detailed log, supplying the approved preview-scoped input, and returning a successful exact-candidate publication receipt. [Merge-readiness evidence](https://github.com/eaglevisiondigital/revitalizedacademy/blob/2a66a132b61ded485639eaa3fbc9ef6077e450ed/docs/engineering/scheduling-next6/s6-4-merge-readiness.md) · [Changed-head deploy](https://app.netlify.com/projects/revitalizedacademy/deploys/6b0df2c967179585fa087737)
+```
