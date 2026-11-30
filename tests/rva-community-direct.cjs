@@ -49,7 +49,9 @@ function harness(t, respond, options = {}) {
 
 test('care inbox lists authorized care rows, real unread counts, and role-labelled recipients', async t => {
   const fixture = harness(t, name => {
-    if (name === 'community_list_threads') return rpcResponse([thread('team', 'care', 2), thread('family', 'household')]);
+    if (name === 'community_list_threads') return rpcResponse([
+      { ...thread('team', 'care', 2), title: 'Assigned member' }, thread('family', 'household')
+    ]);
     if (name === 'community_care_recipients') return rpcResponse([
       { user_id: 'coach', display_name: 'Assigned Coach', role: 'coach' },
       { user_id: 'advocate', display_name: 'Assigned Advocate', role: 'health_advocate' },
@@ -58,6 +60,7 @@ test('care inbox lists authorized care rows, real unread counts, and role-labell
   });
   await flush();
   assert.equal(fixture.root.querySelector('.rva-messages-unread').textContent, '2 unread');
+  assert.equal(fixture.root.querySelector('.rva-messages-list button').textContent, 'Assigned member2 unread');
   assert.doesNotMatch(fixture.root.textContent, /Conversation family/);
   assert.deepEqual([...fixture.root.querySelectorAll('select option')].slice(1).map(o => o.text), [
     'Assigned Coach · Coach', 'Assigned Advocate · Health Advocate', 'Assigned Support · Staff'
