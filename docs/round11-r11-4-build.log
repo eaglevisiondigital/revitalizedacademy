@@ -1,0 +1,5 @@
+
+> build:production-vitality
+> node scripts/build-production-vitality.cjs
+
+{"files":410,"environment":"production","projectRef":"voalfpxiyznnqfcqcymd","socialCards":14}

@@ -110,8 +110,7 @@ test("build emits distinct 1200x630 PNGs and injects HTML tags in published page
     const artwork = await sharp(roadmapCard).extract({ left: 810, top: 200, width: 220, height: 190 }).png().toBuffer();
     const { channels } = await sharp(artwork).stats();
     assert.ok(channels.some(channel => channel.stdev > 3), "Roadmap artwork renders inside its card");
-    for (const id of ["longevity-matrix", "holistic-foundations"]) {
-      const item = shareItem(id);
+    for (const item of socialShareItems.filter(({ path }) => path.includes("#"))) {
       const page = new URL(item.path, origin);
       const target = path.join(output, page.pathname === "/" ? "index.html" : page.pathname.slice(1));
       const doc = new JSDOM(await readFile(target, "utf8")).window.document;
@@ -165,8 +164,7 @@ test("ordinary Share Center issuance returns item card while preserving backend 
       ["website", { destination_path: "/" }],
       ["health-hope-live", { destination_path: "/health-hope-live" }],
       ["vitality-roadmap", { destination_path: "/consult.html" }],
-      ["longevity-matrix", { share_item: "longevity-matrix" }],
-      ["holistic-foundations", { share_item: "holistic-foundations" }],
+      ...socialShareItems.map(({ id }) => [id, { share_item: id }]),
     ];
     for (const [id, payload] of cases) {
       const response = await office(new Request(preview + "/api/affiliate-office/links", {

@@ -1,0 +1,49 @@
+✔ passes a signed-in advocate's session to the production RPC (100.526289ms)
+✔ keeps database authorization failures distinct from upstream failures (1.337732ms)
+✔ does not send anonymous or unconfigured preview requests upstream (0.503902ms)
+✔ uses the URL contact ID and forwards the write idempotency key (1.144179ms)
+✔ records the destination and only stores a hash of the issued cookie (72.422507ms)
+✔ keeps a valid first touch without renewing or replacing its cookie (1.137329ms)
+✔ records an eligible code for each supported destination without forwarding social tracking parameters (2.470533ms)
+✔ authenticates the Vitality start proxy using the deployed Edge signature format (4.22165ms)
+✔ preserves the site, deploy and origin gates and rejects off-site Vitality starts (1.532476ms)
+✔ sends malformed and unsupported links to allowlisted pages without touching the RPC (1.635852ms)
+▶ keeps the intended page and emits scrubbed reasons across RPC rejection and response failures
+  ✔ revoked fixture (1.022885ms)
+  ✔ suspended fixture (0.570703ms)
+  ✔ pending fixture (0.658205ms)
+  ✔ malformed next_hash rejection (0.528179ms)
+  ✔ non-service-role ACL rejection (0.466275ms)
+  ✔ other forbidden response (0.603342ms)
+  ✔ credential rejection (0.824566ms)
+  ✔ RPC unavailable (0.607608ms)
+  ✔ RPC unexpected status (0.381506ms)
+  ✔ RPC transport failure (0.7548ms)
+  ✔ malformed response (6.246219ms)
+  ✔ unexpected touch state (29.943762ms)
+  ✔ invalid issued expiry (0.5691ms)
+✔ keeps the intended page and emits scrubbed reasons across RPC rejection and response failures (44.793103ms)
+▶ passes visitors to their intended page when attribution is unavailable by configuration
+  ✔ referral_origin_unconfigured (1.215397ms)
+  ✔ referrals_disabled (0.220263ms)
+  ✔ service_credential_unavailable (0.183508ms)
+✔ passes visitors to their intended page when attribution is unavailable by configuration (2.042396ms)
+(node:6814) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///workspace/work/r11-4/netlify/edge-functions/health-hope-social.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/work/r11-4/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ both crawler agents receive complete, distinct server HTML for every catalog item (791.795198ms)
+✔ personal share canonical and cache behavior keep consecutive referrals distinct (17.376946ms)
+✔ share page rejects unknown items and ignores malformed referral codes (4.923229ms)
+✔ build emits distinct 1200x630 PNGs and injects HTML tags in published pages (3307.807579ms)
+✔ Health & Hope overlay replaces stale metadata and preserves registration markup (5.517746ms)
+✔ ordinary Share Center issuance returns item card while preserving backend RPC inputs (28.415534ms)
+✔ issued, retained and rejected referrals use the same allowlisted item landing (2.570163ms)
+ℹ tests 35
+ℹ suites 0
+ℹ pass 35
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5842.906476
