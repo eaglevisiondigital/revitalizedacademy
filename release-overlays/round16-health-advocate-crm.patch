@@ -1,0 +1,249 @@
+diff --git a/portal/affiliate-office/app.mjs b/portal/affiliate-office/app.mjs
+index 730cd6686bb2efc772b8f8cb12cf5a736e8a574c..498be6193d35f78f4e45de39b356c8e37330e8a4 100644
+--- a/portal/affiliate-office/app.mjs
++++ b/portal/affiliate-office/app.mjs
+@@ -29,7 +29,7 @@ export function createOffice(doc,win,options={}){
+   const current=()=>{if(disposed)throw new Error('OFFICE_CLOSED');return live?options.liveView():authorizedView(model,identity);};
+   const toast=message=>{const node=doc.getElementById('office-status');if(node){node.textContent=message;win.clearTimeout(toastTimer);toastTimer=win.setTimeout(()=>{if(node.isConnected)node.textContent='';},5000);}};
+   function closeDialog(){const d=doc.getElementById('office-dialog');if(d){if(typeof d.close==='function')d.close();else d.removeAttribute('open');d.replaceChildren();}if(lastDialogTrigger?.isConnected)lastDialogTrigger.focus();lastDialogTrigger=null;}
+-  function block(){epoch++;revokeDownloads();closeDialog();state.favorites.clear();state.query='';state.category='all';state.tab='all';state.menu=false;root.innerHTML=live?'<main class="session-blocked"><h1>Affiliate access ended</h1><p>Your previous workspace has been cleared.</p><a href="/portal/">Return to Portal</a></main>':'<main class="session-blocked"><h1>Preview access ended</h1><p>The previous affiliate workspace has been cleared. A different account or revoked session cannot retain its data.</p><p class="muted">Local fictional preview only. No production permissions have changed.</p></main>';}
++  function block(){epoch++;revokeDownloads();closeDialog();state.favorites.clear();state.query='';state.category='all';state.tab='all';state.menu=false;root.innerHTML=live?'<main class="session-blocked"><h1>Health Advocate access ended</h1><p>Your previous workspace has been cleared.</p><a href="/portal/">Return to Portal</a></main>':'<main class="session-blocked"><h1>Preview access ended</h1><p>The previous Health Advocate workspace has been cleared. A different account or revoked session cannot retain its data.</p><p class="muted">Local fictional preview only. No production permissions have changed.</p></main>';}
+   const navLink=(page,bottom=false)=>`<a href="#${escapeHtml(page.id)}" data-action="navigate" data-page="${escapeHtml(page.id)}" ${state.page===page.id?'aria-current="page"':''}>${icon(iconNames[page.id]||page.icon)}<span>${escapeHtml(bottom?bottomLabels[page.id]||page.label:page.label)}</span></a>`;
+   function render({focusHeading=false,focusSearch=false,selection=null}={}){
+     if(disposed)return;
+@@ -40,16 +40,16 @@ export function createOffice(doc,win,options={}){
+     const description=live?options.descriptionFor?.(page.id)||page.description:page.description;
+     root.innerHTML=`<div class="office-shell${state.menu?' menu-open':''}${live?' affiliate-live':''}">
+       <button class="menu-scrim" data-action="close-menu" aria-label="Close navigation"></button>
+-      <aside class="office-sidebar" id="office-navigation" aria-label="Affiliate navigation">
++      <aside class="office-sidebar" id="office-navigation" aria-label="Health Advocate navigation">
+         <button class="sidebar-close" data-action="close-menu" aria-label="Close navigation">${icon('close')}</button>
+-        <a class="office-brand" href="#dashboard" data-action="navigate" data-page="dashboard" aria-label="ReVitalized Academy affiliate dashboard"><img src="${LOGO}" alt="ReVitalized Academy"></a>
+-        <div class="nav-caption">AFFILIATE OPERATIONS</div><nav class="office-nav" aria-label="All affiliate pages">${PAGE_DEFINITIONS.map(p=>navLink(p)).join('')}</nav>
++        <a class="office-brand" href="#dashboard" data-action="navigate" data-page="dashboard" aria-label="ReVitalized Academy Health Advocate dashboard"><img src="${LOGO}" alt="ReVitalized Academy"></a>
++        <div class="nav-caption">HEALTH ADVOCATE OPERATIONS</div><nav class="office-nav" aria-label="All Health Advocate Office pages">${PAGE_DEFINITIONS.map(p=>navLink(p)).join('')}</nav>
+         <p class="sidebar-note">Share health. Build connection.<br>Make a meaningful impact.</p>
+       </aside>
+-      <header class="office-topbar"><div class="office-heading"><a href="#dashboard" class="mobile-brand" data-action="navigate" data-page="dashboard" aria-label="ReVitalized Academy dashboard"><img src="${LOGO}" alt="ReVitalized Academy"></a><span class="home-square">${icon('dashboard')}</span><div><strong>Affiliate Back Office</strong><small>ReVitalized Academy</small></div></div><div class="topbar-actions"><span class="topbar-name">${escapeHtml(view.profile?.displayName||(live?'Affiliate':'Sample Affiliate'))}</span><span class="role-pill">Affiliate</span><a href="#profile-settings" data-action="navigate" data-page="profile-settings">Account</a>${live?'<button type="button" class="button subtle" data-affiliate-action="sign-out">Sign out</button>':`<button class="icon-button notification-button" data-action="notifications" aria-label="Notifications">${icon('bell')}</button>`}<button class="icon-button menu-toggle" data-action="toggle-menu" aria-controls="office-navigation" aria-expanded="${state.menu}" aria-label="Open affiliate menu">${icon('menu')}</button></div></header>
++      <header class="office-topbar"><div class="office-heading"><a href="#dashboard" class="mobile-brand" data-action="navigate" data-page="dashboard" aria-label="ReVitalized Academy dashboard"><img src="${LOGO}" alt="ReVitalized Academy"></a><span class="home-square">${icon('dashboard')}</span><div><strong>Health Advocate Office</strong><small>ReVitalized Academy</small></div></div><div class="topbar-actions"><span class="topbar-name">${escapeHtml(view.profile?.displayName||(live?'Health Advocate':'Sample Health Advocate'))}</span><span class="role-pill">Health Advocate</span><a href="#profile-settings" data-action="navigate" data-page="profile-settings">Account</a>${live?'<button type="button" class="button subtle" data-affiliate-action="sign-out">Sign out</button>':`<button class="icon-button notification-button" data-action="notifications" aria-label="Notifications">${icon('bell')}</button>`}<button class="icon-button menu-toggle" data-action="toggle-menu" aria-controls="office-navigation" aria-expanded="${state.menu}" aria-label="Open Health Advocate menu">${icon('menu')}</button></div></header>
+       ${live?'':'<div class="preview-strip"><strong>Fictional local preview</strong><span>Sample activity only · No live accounts, messages or financial transactions</span></div>'}
+-      <main id="main-content" class="office-main" tabindex="-1"><section class="page-hero" aria-labelledby="page-title"><div class="hero-copy"><div class="eyebrow">${escapeHtml(page.eyebrow||'Affiliate Back Office')}</div><h1 id="page-title" tabindex="-1">${escapeHtml(page.title)}</h1><p>${escapeHtml(description)}</p></div>${live?'':`<img class="hero-portrait" src="${PORTRAIT}" alt="" aria-hidden="true"><div class="range-control">${icon('calendar')}<div><label for="office-range">Activity period<select id="office-range" data-action="range"><option value="7" ${state.range==='7'?'selected':''}>Last 7 days</option><option value="30" ${state.range==='30'?'selected':''}>Last 30 days</option><option value="90" ${state.range==='90'?'selected':''}>Last 90 days</option></select></label><small class="range-caption">${escapeHtml(view.rangeLabel||'Fictional activity')}</small></div></div>`}</section><div class="page-content" id="page-content">${typeof options.renderPage==='function'?options.renderPage(page.id,{...state,model:view},renderPage):renderPage(page.id,{...state,model:view})}</div></main>
+-      <nav class="mobile-bottom-nav" aria-label="Quick affiliate pages">${(bottomIds.includes(page.id)?bottomIds:[...bottomIds.slice(0,3),page.id,bottomIds[4]]).map(id=>pageById(id)).filter(Boolean).map(p=>navLink(p,true)).join('')}</nav><dialog class="office-dialog" id="office-dialog" aria-labelledby="dialog-title"></dialog><div class="toast" id="office-status" role="status" aria-live="polite" aria-atomic="true"></div>
++      <main id="main-content" class="office-main" tabindex="-1"><section class="page-hero" aria-labelledby="page-title"><div class="hero-copy"><div class="eyebrow">${escapeHtml(page.eyebrow||'Health Advocate Office')}</div><h1 id="page-title" tabindex="-1">${escapeHtml(page.title)}</h1><p>${escapeHtml(description)}</p></div>${live?'':`<img class="hero-portrait" src="${PORTRAIT}" alt="" aria-hidden="true"><div class="range-control">${icon('calendar')}<div><label for="office-range">Activity period<select id="office-range" data-action="range"><option value="7" ${state.range==='7'?'selected':''}>Last 7 days</option><option value="30" ${state.range==='30'?'selected':''}>Last 30 days</option><option value="90" ${state.range==='90'?'selected':''}>Last 90 days</option></select></label><small class="range-caption">${escapeHtml(view.rangeLabel||'Fictional activity')}</small></div></div>`}</section><div class="page-content" id="page-content">${typeof options.renderPage==='function'?options.renderPage(page.id,{...state,model:view},renderPage):renderPage(page.id,{...state,model:view})}</div></main>
++      <nav class="mobile-bottom-nav" aria-label="Quick Health Advocate Office pages">${(bottomIds.includes(page.id)?bottomIds:[...bottomIds.slice(0,3),page.id,bottomIds[4]]).map(id=>pageById(id)).filter(Boolean).map(p=>navLink(p,true)).join('')}</nav><dialog class="office-dialog" id="office-dialog" aria-labelledby="dialog-title"></dialog><div class="toast" id="office-status" role="status" aria-live="polite" aria-atomic="true"></div>
+     </div>`;
+     doc.title=`${page.title} · ReVitalized Academy${live?'':' · Local Preview'}`;
+     if(focusHeading)doc.getElementById('page-title')?.focus();
+diff --git a/portal/affiliate-office/live-office.mjs b/portal/affiliate-office/live-office.mjs
+index 8a4110694115764ee6af7b241696ec47b8d1c666..df5a88068f39762cc561eaeea72901a2d879624c 100644
+--- a/portal/affiliate-office/live-office.mjs
++++ b/portal/affiliate-office/live-office.mjs
+@@ -11,7 +11,7 @@ const descriptions = {
+   'qr-link-tools': 'Find your personal links for approved public pages.',
+   'payouts-credits': 'Payouts and credits are unavailable.',
+   'content-library': 'Approved share materials will appear when available.',
+-  reports: 'Affiliate reporting is unavailable.',
++  reports: 'Health Advocate reporting is unavailable.',
+   'profile-settings': 'View your personal referral code.'
+ };
+
+@@ -32,6 +32,10 @@ const select = (label, name, values, value, prompt = '') =>
+ const form = (name, label, fields, id = '') =>
+   `<form data-affiliate-form="${e(name)}" data-id="${e(id)}" autocomplete="off"><div class="affiliate-forms">${fields}</div><button class="button primary" type="submit">${e(label)}</button></form>`;
+ const contactName = row => [row.first_name, row.last_name].filter(Boolean).join(' ') || 'Contact';
++const recordLabel = value => String(value || '')
++  .replace(/^affiliate(?:[_ -]office)?$/i, label =>
++    label.toLowerCase() === 'affiliate' ? 'Health Advocate' : 'Health Advocate Office')
++  .replaceAll('_', ' ').replace(/^\w/, letter => letter.toUpperCase());
+
+ function localDateInput(raw) {
+   if (!raw || !Number.isFinite(Date.parse(raw))) return '';
+@@ -110,15 +114,25 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
+   function contactDetails() {
+     const contact = state.contact;
+     if (!contact) return '';
++    const readout = [
++      ['Email', contact.email], ['Phone', contact.phone],
++      ['Lead stage', recordLabel(contact.lifecycle_stage)],
++      ['Follow-up stage', STAGES[contact.follow_up_status]],
++      ['Next follow-up', contact.next_follow_up_at && dateLabel(contact.next_follow_up_at)],
++      ['Source', recordLabel(contact.source_surface)],
++      ['Created', contact.created_at && dateLabel(contact.created_at)],
++      ['Last updated', contact.updated_at && dateLabel(contact.updated_at)]
++    ].map(([label, value]) => `<div><dt>${e(label)}</dt><dd>${e(value || 'Not recorded')}</dd></div>`).join('');
+     const stage = form('stage-contact', 'Save follow-up stage',
+       select('Follow-up stage', 'follow_up_status', STAGES, contact.follow_up_status), contact.id);
+     const notes = state.notes.map(note => `<li class="affiliate-note"><p>${e(note.body)}</p><small>${e(dateLabel(note.created_at))}</small></li>`).join('');
+     const noteForm = form('create-note', 'Add note',
+-      '<label class="field wide">Affiliate follow-up note<textarea name="body" maxlength="4000" required></textarea></label>', contact.id);
+-    return panel(contactName(contact), actionRow(action('Close contact', 'close-contact')) + contactForm(contact) + stage) +
+-      panel('Affiliate notes', `<p>Use these notes for contact follow-up. Keep health and assessment details in their approved systems.</p>
++      '<label class="field wide">Follow-up note<textarea name="body" maxlength="4000" required></textarea></label>', contact.id);
++    return panel(contactName(contact), actionRow(action('Close contact', 'close-contact')) + `<dl>${readout}</dl>`) +
++      panel('Follow-up history', `<p>Use these notes for contact follow-up. Keep health and assessment details in their approved systems.</p>
+         ${notes ? `<ul class="affiliate-list">${notes}</ul>` : '<p>No notes to display.</p>'}
+-        ${state.nextNotes ? action('Load more notes', 'more-notes') : ''}${noteForm}`);
++        ${state.nextNotes ? action('Load more notes', 'more-notes') : ''}${noteForm}`) +
++      panel('Edit contact', contactForm(contact) + stage);
+   }
+
+   function tasks() {
+@@ -158,12 +172,12 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
+     const status = '<p class="affiliate-status" data-affiliate-status role="status" aria-live="polite">' + e(state.status) + '</p>';
+     switch (pageId) {
+       case 'dashboard':
+-        return status + tasks() + panel('My contacts', contactList() +
++        return status + contactDetails() + tasks() + panel('My contacts', contactList() +
+           (state.nextContacts ? action('Load more contacts', 'more-contacts') : '') +
+-          '<p><a href="#referrals" data-action="navigate" data-page="referrals">Manage contacts</a></p>') + contactDetails();
++          '<p><a href="#referrals" data-action="navigate" data-page="referrals">Manage contacts</a></p>');
+       case 'referrals':
+-        return status + panel('My contacts', contactList() +
+-          (state.nextContacts ? action('Load more contacts', 'more-contacts') : '') + contactForm()) + contactDetails();
++        return status + contactDetails() + panel('My contacts', contactList() +
++          (state.nextContacts ? action('Load more contacts', 'more-contacts') : '') + contactForm());
+       case 'share-center':
+       case 'qr-link-tools':
+         return status + links();
+@@ -420,7 +434,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
+         root: host,
+         liveView: () => {
+           if (disposed) throw new Error('OFFICE_CLOSED');
+-          return { profile: { displayName: 'Affiliate' } };
++          return { profile: { displayName: 'Health Advocate' } };
+         },
+         descriptionFor: pageId => descriptions[pageId],
+         renderPage(pageId) {
+diff --git a/portal/affiliate-office/pages.mjs b/portal/affiliate-office/pages.mjs
+index 53ae66e368c62ef331256956f5deaec5636ca4da..fefc812199e3e507e1398fc5bdf48c752d1a39fb 100644
+--- a/portal/affiliate-office/pages.mjs
++++ b/portal/affiliate-office/pages.mjs
+@@ -1,11 +1,11 @@
+ import { deriveView, sourceAvailable } from './model.mjs';
+ export const PAGE_DEFINITIONS=Object.freeze([
+-  ['dashboard','Dashboard','Your Affiliate Dashboard','Share health, hope and practical resources. See your own invitation activity.','Welcome back','home'],
++  ['dashboard','Dashboard','Your Health Advocate Dashboard','Share health, hope and practical resources. See your own invitation activity.','Welcome back','home'],
+   ['share-center','Share Center','Share, Invite & Grow Health & Hope Live','Find approved resources and prepare a thoughtful invitation.','Share Center / Health & Hope Live','share'],
+   ['referrals','Referrals','Referrals','Track your invitation activity and Registered Guest registrations.','Referrals','users'],
+   ['health-hope-live','Health & Hope Live','Health & Hope Live','Share upcoming events and follow your own registration counts.','Health & Hope Live','calendar'],
+-  ['campaigns','Campaigns','Campaigns','Browse current approved campaigns and choose resources for your network.','Affiliate Back Office','megaphone'],
+-  ['qr-link-tools','QR / Link Tools','QR / Link Tools','Prepare an approved invitation link or QR code.','Affiliate Back Office','link'],
++  ['campaigns','Campaigns','Campaigns','Browse current approved campaigns and choose resources for your network.','Health Advocate Office','megaphone'],
++  ['qr-link-tools','QR / Link Tools','QR / Link Tools','Prepare an approved invitation link or QR code.','Health Advocate Office','link'],
+   ['payouts-credits','Payouts & Credits','Payouts & Credits','Your future earnings, payout and credit workspace. Financial services remain inactive.','Payouts & Credits','wallet'],
+   ['content-library','Content Library','Content Library','Browse current approved graphics, captions and invitation resources.','Content Library','library'],
+   ['reports','Reports','Reports & Performance','Understand your own invitation activity, registrations and event results.','Reports','chart'],
+@@ -27,7 +27,7 @@ function chart(model) {
+ }
+ function linkPanel(model,id='link-hhl') {
+   const link=model.links.find(item=>item.id===id);
+-  return panel('Your unique invitation link',link?`<p class="muted">This fictional invitation preserves your affiliate and session attribution.</p><div class="link-field"><code>${e(link.url)}</code>${button('Copy link','copy-link',link.id,true)}</div><div class="link-tools"><img class="qr-image" src="/qr.svg?url=${encodeURIComponent(link.url)}" alt="QR code for the fictional invitation link" width="88" height="88">${button('View QR code','qr',link.id)}${button('Prepare invitation','prepare-share',link.id)}</div>`:'<p class="empty-state">No current approved invitation is available.</p>');
++  return panel('Your unique invitation link',link?`<p class="muted">This fictional invitation preserves your Health Advocate and session attribution.</p><div class="link-field"><code>${e(link.url)}</code>${button('Copy link','copy-link',link.id,true)}</div><div class="link-tools"><img class="qr-image" src="/qr.svg?url=${encodeURIComponent(link.url)}" alt="QR code for the fictional invitation link" width="88" height="88">${button('View QR code','qr',link.id)}${button('Prepare invitation','prepare-share',link.id)}</div>`:'<p class="empty-state">No current approved invitation is available.</p>');
+ }
+ function eventPanel(model) {
+   const event=model.events.find(row=>row.published);
+@@ -54,9 +54,9 @@ function links(model) {
+ }
+ function profile(model,context) {
+   const tab=['all','profile'].includes(context.tab)?'profile':context.tab;
+-  const tabs=[['profile','Profile'],['links','Affiliate links'],['payout','Payout settings'],['notifications','Notifications'],['security','Security'],['preferences','Preferences']];
++  const tabs=[['profile','Profile'],['links','Health Advocate links'],['payout','Payout settings'],['notifications','Notifications'],['security','Security'],['preferences','Preferences']];
+   const content=tab==='links'?linkPanel(model,'link-join'):tab==='payout'?panel('Payout settings','<p>Financial account details are not available in this local preview.</p>'):tab==='security'?panel('Security & password','<p>No password, MFA or production session changes can be made from this detached preview.</p>'):tab==='notifications'?panel('Notification preferences','<p>In-app preview only. No messages are sent.</p>'):tab==='preferences'?panel('Account preferences','<p>English (United States) · Accessible responsive layout.</p>'):panel('Personal information',`<form data-profile-form><label class="field">Display name<input name="displayName" maxlength="60" value="${e(model.profile.displayName)}" autocomplete="off" required></label><label class="field">Introduction<textarea name="bio" maxlength="180">${e(model.profile.bio)}</textarea></label><p class="muted">Synthetic profile fields only. Changes are held in this tab and disappear on reload.</p>${button('Save local preview','profile-save','profile',true)}</form>`);
+-  return `<div class="tabs">${tabs.map(([id,label])=>`<button class="tab ${tab===id?'active':''}" type="button" data-action="tab" data-tab="${id}" data-value="${id}" aria-pressed="${tab===id}">${label}</button>`).join('')}</div><div class="panel-grid">${panel('Your affiliate profile',`<div class="profile-summary"><span class="profile-initial" aria-hidden="true">S</span><div><h3>${e(model.profile.displayName)}</h3><span class="badge">Affiliate preview</span><p class="muted">Own account · fictional identity</p></div></div>`)}${linkPanel(model,'link-join')}</div>${content}`;
++  return `<div class="tabs">${tabs.map(([id,label])=>`<button class="tab ${tab===id?'active':''}" type="button" data-action="tab" data-tab="${id}" data-value="${id}" aria-pressed="${tab===id}">${label}</button>`).join('')}</div><div class="panel-grid">${panel('Your Health Advocate profile',`<div class="profile-summary"><span class="profile-initial" aria-hidden="true">S</span><div><h3>${e(model.profile.displayName)}</h3><span class="badge">Sample Health Advocate</span><p class="muted">Own account · fictional identity</p></div></div>`)}${linkPanel(model,'link-join')}</div>${content}`;
+ }
+ export function renderPage(id,context={}) {
+   const definition=PAGE_DEFINITIONS.find(page=>page.id===id);
+diff --git a/tests/advocate-own-contact-readout.cjs b/tests/advocate-own-contact-readout.cjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d67b5e5460e03397068ac6d489c0a58ea42ffdd
+--- /dev/null
++++ b/tests/advocate-own-contact-readout.cjs
+@@ -0,0 +1,87 @@
++const assert = require('node:assert/strict');
++const { test } = require('node:test');
++const { JSDOM } = require('jsdom');
++
++test('the Office shows an authorized contact and paginated follow-up history', async t => {
++  const { connectLiveAffiliateOffice } = await import('../portal/affiliate-office/live-office.mjs');
++  const origin = 'https://revitalizedacademy.com';
++  const actor = 'synthetic-advocate-a';
++  const contact = {
++    id: 'own-lead-a', first_name: 'Synthetic', last_name: 'Lead',
++    email: 'lead-a@example.test', phone: '+15550101000',
++    lifecycle_stage: 'lead', follow_up_status: 'needs_follow_up',
++    next_follow_up_at: '2026-12-01T16:00:00Z', source_surface: 'affiliate_office',
++    created_at: '2026-11-29T16:00:00Z', updated_at: '2026-11-30T16:00:00Z'
++  };
++  const note = (id, body) => ({ id, contact_id: contact.id, body, created_at: contact.updated_at });
++  const dom = new JSDOM('<main id="office"></main>', { url: origin + '/portal/#referrals' });
++  const win = dom.window;
++  const doc = win.document;
++  const host = doc.getElementById('office');
++  const requests = [];
++  const office = connectLiveAffiliateOffice({
++    doc, win, host,
++    getSession: async () => ({ user: { id: actor }, access_token: 'synthetic-fixture' }),
++    fetchImpl: async (value, options) => {
++      const url = new URL(value);
++      assert.equal(url.origin, origin);
++      assert.equal(options.method, 'GET');
++      const endpoint = url.pathname.replace(/^\/api\/affiliate-office/, '');
++      const cursor = url.searchParams.get('cursor');
++      requests.push([endpoint, cursor]);
++      let data;
++      switch (endpoint) {
++        case '/session':
++          data = { access: 'limited', capabilities: ['contacts', 'tasks', 'personal_links'],
++            profile: { referral_code: 'RVA-0000000000' } };
++          break;
++        case '/contacts':
++          data = { items: [contact], next_cursor: null };
++          break;
++        case '/contacts/own-lead-a':
++          data = contact;
++          break;
++        case '/contacts/own-lead-a/notes':
++          data = cursor
++            ? { items: [note('note-older', 'Earlier follow-up')], next_cursor: null }
++            : { items: [note('note-latest', 'Latest follow-up')], next_cursor: 'earlier-notes' };
++          break;
++        default:
++          assert.fail(`Unexpected fixture endpoint ${endpoint}`);
++      }
++      return Response.json({ schema_version: 1, subject_user_id: actor,
++        request_id: 'synthetic-request', data });
++    }
++  });
++  t.after(() => { office.dispose(); win.close(); });
++  await office.ready;
++  const tick = () => new Promise(resolve => setImmediate(resolve));
++  await tick();
++  assert.equal(host.querySelector('.role-pill').textContent, 'Health Advocate');
++  assert.equal(host.querySelector('.office-nav').getAttribute('aria-label'), 'All Health Advocate Office pages');
++  host.querySelector('.office-nav [data-page="dashboard"]').click();
++  assert.equal(host.querySelector('#page-title').textContent, 'Your Health Advocate Dashboard');
++  host.querySelector('.office-nav [data-page="referrals"]').click();
++  await tick();
++  host.querySelector('[data-affiliate-action="open-contact"]').click();
++  await tick();
++
++  const headings = [...host.querySelectorAll('#page-content section h2')]
++    .slice(0, 3).map(node => node.textContent);
++  assert.deepEqual(headings, ['Synthetic Lead', 'Follow-up history', 'Edit contact']);
++  const values = [...host.querySelectorAll('#page-content dl dd')].map(node => node.textContent);
++  assert.deepEqual(values.slice(0, 4), [contact.email, contact.phone, 'Lead', 'Needs follow-up']);
++  assert.equal(values[5], 'Health Advocate Office');
++  assert(values.slice(4).every(value => value !== 'Not recorded'));
++
++  host.querySelector('[data-affiliate-action="more-notes"]').click();
++  await tick();
++  const notes = [...host.querySelectorAll('#page-content .affiliate-note p')].map(node => node.textContent);
++  assert.deepEqual(notes, ['Latest follow-up', 'Earlier follow-up']);
++  assert(!host.querySelector('[data-affiliate-action="more-notes"]'));
++  assert.deepEqual(requests.filter(([path]) => path.endsWith('/notes')), [
++    ['/contacts/own-lead-a/notes', null], ['/contacts/own-lead-a/notes', 'earlier-notes']
++  ]);
++  console.log('Own-contact sections', JSON.stringify(headings), 'source', values[5],
++    'notes', JSON.stringify(notes));
++});
