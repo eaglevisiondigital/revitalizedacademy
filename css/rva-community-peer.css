@@ -26,11 +26,15 @@
   margin-block: .75rem 0;
 }
 
+.rva-community-peer-actions,
 .rva-community-peer form {
   align-items: flex-end;
   display: flex;
   flex-wrap: wrap;
   gap: .5rem;
+}
+
+.rva-community-peer form {
   margin-block-start: .75rem;
 }
 
