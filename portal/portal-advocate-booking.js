@@ -11,7 +11,6 @@
     SLOT_TAKEN: "Someone just booked that time. Choose another available time.",
     FOUNDER_UNAVAILABLE: "The selected host is unavailable for that time. Choose another available time.",
     BOOKER_INELIGIBLE: "This host’s booking access has changed. Choose another host.",
-    REQUEST_MODE_UNAVAILABLE: "This host cannot accept requests right now. Choose an open block to book instantly.",
     MINIMUM_NOTICE: "That time no longer meets the minimum notice for this call. Choose a later time.",
     PURPOSE_UNAVAILABLE: "That call purpose is no longer available. Choose another call purpose.",
     INVALID_DETAILS: "Check the client details and required preparation answers, then try again."

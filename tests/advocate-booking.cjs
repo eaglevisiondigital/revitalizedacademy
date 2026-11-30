@@ -424,6 +424,10 @@ test('booker sees approval and expiry and can return to open slots for the affec
   assert.deepEqual(slots.map(slot => slot.dataset.bookingMode), ['instant']);
   assert.equal(api.calls.at(-1).args.p_purpose_id, purposes[0].id);
   assert.equal(api.calls.at(-1).args.p_host_user_id, hosts[0].user_id);
+  rows[0].status = 'completed';
+  page.panel.querySelector('[data-request-refresh]').click();
+  await settle();
+  assert.match(page.panel.textContent, /Approved booking completed/);
 });
 
 test('expiry notification link opens the fresh booking page filtered to instant slots', async t => {

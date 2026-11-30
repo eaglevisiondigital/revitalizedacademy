@@ -11,6 +11,9 @@
   const requestStates = {
     requested: "Awaiting host approval",
     scheduled: "Approved and booked",
+    completed: "Approved booking completed",
+    no_show: "Approved booking marked no show",
+    cancelled: "Approved booking cancelled",
     declined: "Declined",
     auto_declined: "Expired without approval"
   };
@@ -154,8 +157,10 @@
         booked(result.booking_id || result.id);
       } else if (result.status === "auto_declined") {
         announce(requestStatus, "The request expired before it could be approved.");
-      } else {
+      } else if (result.status === "declined") {
         announce(requestStatus, "Booking request declined.");
+      } else {
+        announce(requestStatus, "This booking request is no longer pending.");
       }
     } catch {
       if (current(next)) announce(requestStatus, "This request could not be updated. Check its current status before trying again.", true);
