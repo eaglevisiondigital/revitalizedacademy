@@ -2,6 +2,16 @@
 
 G12-5 is partial. Production account and grant readback completed under a read-only connection. The hosted Office session and hosted recovery acceptance remain open. The prior-round source and hosted results follow the [G12-1 establishment record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/7dafd5a46e47e09e55fc78c43ec97b8d6cad7636/docs/RVA_ROUND12_G12-1_ESTABLISHMENT.md).
 
+## Per-person login proof continuation
+
+On November 30 at 9:03:16 a.m. CST, the production Supabase connector rechecked the nine scoped roster entries. Each resolved to one confirmed Auth account with an active membership, current authority, and valid Office policy. The expected outcome for each eligible account is an Office render after normal authenticated sign-in. The follow-up found **0 of 9 account-holder renders or signed-in access outcomes**. Individual account evidence belongs in the private record.
+
+Netlify `get_project` and `get_deploy` pinned production at `6b08f18e7db6bef5873e5d1e`, `state=ready`, `locked=true`, `context=production`. Netlify `get_request_logs`, scoped to the production Office session route and `GET` from midnight to 9:02 a.m. CST on November 30, returned `requests=9, HTTP 200=4, HTTP 403=5, function_invocations=9, function_log_lines=0`. An exact request-ID lookup independently returned the prior `GET 403` from November 28 at 1:33:15 p.m. CST. These logs record the function responses and provide no account attribution or browser-render event. A scoped Pages search surfaced no matching account-holder evidence record.
+
+Each missing private receipt requires the account holder's ordinary signed-in session, recorded time and time zone, environment and immutable deploy, the Office session response status and redacted request ID when available, and the visible Office or access outcome. G12-2 owns Office acceptance and the production incident. The roster's account holders or an operator observing their authorized sessions own the nine account-specific receipts.
+
+The separate production password-recovery sequence remains supported by the prior Auth and API-edge evidence below. The external delivery receipt remains open with the mail provider. No further reset request was initiated.
+
 ## Current authorization readback
 
 The production Supabase connector ran SELECT-only joins across the handoff's named Auth, referral profile, and Health Advocate membership records. It evaluated the existing stable read-only authority and policy-template predicates. Of 10 scoped identities, 10 had one confirmed Auth match. Nine had active profiles and memberships and passed both the current authority and Office policy template predicates. The remaining identity is scoped to account recovery and returned no membership row and `current_authority=false`. The production migration version used for two of the scoped grants returned `migration_matches=1`.
