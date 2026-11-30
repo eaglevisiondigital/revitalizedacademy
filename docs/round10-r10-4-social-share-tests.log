@@ -1,0 +1,48 @@
+✔ passes a signed-in advocate's session to the production RPC (74.575789ms)
+✔ keeps database authorization failures distinct from upstream failures (2.255387ms)
+✔ does not send anonymous or unconfigured preview requests upstream (0.964118ms)
+✔ uses the URL contact ID and forwards the write idempotency key (1.918632ms)
+✔ records the destination and only stores a hash of the issued cookie (54.376401ms)
+✔ keeps a valid first touch without renewing or replacing its cookie (1.390027ms)
+✔ records an eligible code for each supported destination without forwarding social tracking parameters (3.455329ms)
+✔ authenticates the Vitality start proxy using the deployed Edge signature format (3.394267ms)
+✔ preserves the site, deploy and origin gates and rejects off-site Vitality starts (2.349619ms)
+✔ sends malformed and unsupported links to allowlisted pages without touching the RPC (5.05396ms)
+▶ keeps the intended page and emits scrubbed reasons across RPC rejection and response failures
+  ✔ revoked fixture (1.277579ms)
+  ✔ suspended fixture (0.864068ms)
+  ✔ pending fixture (2.882058ms)
+  ✔ malformed next_hash rejection (1.727033ms)
+  ✔ non-service-role ACL rejection (0.808284ms)
+  ✔ other forbidden response (0.980683ms)
+  ✔ credential rejection (0.526761ms)
+  ✔ RPC unavailable (0.566371ms)
+  ✔ RPC unexpected status (0.781484ms)
+  ✔ RPC transport failure (2.283209ms)
+  ✔ malformed response (6.320081ms)
+  ✔ unexpected touch state (0.559069ms)
+  ✔ invalid issued expiry (0.702315ms)
+✔ keeps the intended page and emits scrubbed reasons across RPC rejection and response failures (23.486479ms)
+▶ passes visitors to their intended page when attribution is unavailable by configuration
+  ✔ referral_origin_unconfigured (0.435935ms)
+  ✔ referrals_disabled (0.383456ms)
+  ✔ service_credential_unavailable (0.229544ms)
+✔ passes visitors to their intended page when attribution is unavailable by configuration (1.504079ms)
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to /workspace/work/r10-4/package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ both crawler agents receive complete, distinct server HTML for every catalog item (442.218153ms)
+✔ personal share canonical and cache behavior keep consecutive referrals distinct (12.771449ms)
+✔ share page rejects unknown items and ignores malformed referral codes (3.721439ms)
+✔ build emits distinct 1200x630 PNGs and injects HTML tags in published pages (985.284979ms)
+✔ Health & Hope overlay replaces stale metadata and preserves registration markup (5.592217ms)
+✔ ordinary Share Center issuance returns item card while preserving backend RPC inputs (5.783836ms)
+✔ issued, retained and rejected referrals use the same allowlisted item landing (2.75707ms)
+ℹ tests 35
+ℹ suites 0
+ℹ pass 35
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2285.789143
