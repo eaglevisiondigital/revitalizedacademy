@@ -1,5 +1,6 @@
 import { createHmac, randomBytes } from "node:crypto";
 import production from "../../config/production.json" with { type: "json" };
+import { referralDestination, referralPaths } from "../../lib/social-share.mjs";
 import { sha256, touchCookie, touchHash } from "./_shared/affiliate-referral-cookie.mjs";
 
 export const config = {
@@ -8,11 +9,7 @@ export const config = {
 };
 
 const productionSite = "ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06";
-const destinations = {
-  website: "/",
-  "health-hope-live": "/health-hope-live",
-  "vitality-roadmap": "/consult.html",
-};
+const destinations = referralPaths;
 const headers = {
   "Cache-Control": "private, no-store",
   "Referrer-Policy": "no-referrer",
@@ -51,7 +48,9 @@ async function referralClick(request, url, context, env) {
   const requestedDestination = url.searchParams.get("to") ?? "website";
   const destinationAllowed = Object.hasOwn(destinations, requestedDestination);
   const destination = destinationAllowed ? requestedDestination : "website";
-  const location = destinations[destination];
+  const location = destinationAllowed
+    ? referralDestination(destinations[destination], destination, url.searchParams.get("item"))
+    : destinations.website;
 
   function rejected(reason, upstreamStatus) {
     console.warn("affiliate_referral_click_rejected", {

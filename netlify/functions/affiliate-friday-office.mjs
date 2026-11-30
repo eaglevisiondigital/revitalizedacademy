@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { cardMetadata, referralPaths, shareItem, shareReferralCode, socialOrigin, socialShareItems } from "../../lib/social-share.mjs";
+
 const base = "/api/affiliate-office";
 const routes = {
   "/session": { GET: "session" },
@@ -81,6 +84,25 @@ export default async function office(request, context) {
     return json({ error: "invalid_affiliate_input" }, 400);
   }
 
+  let item = null;
+  let idempotencyKey = isWrite ? request.headers.get("Idempotency-Key") : null;
+  if (action === "links.issue") {
+    if (Object.hasOwn(input, "share_item")) {
+      item = shareItem(input.share_item);
+      if (!item || (Object.hasOwn(input, "destination_path") && input.destination_path !== item.path)) {
+        return json({ error: "invalid_affiliate_input" }, 400);
+      }
+      delete input.share_item;
+      input.destination_path = referralPaths[item.destination];
+      if (item.path !== input.destination_path && /^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$/.test(idempotencyKey ?? "")) {
+        idempotencyKey = createHash("sha256").update(`share-item\n${item.id}\n${idempotencyKey}`).digest("hex");
+      }
+    } else {
+      item = socialShareItems.find(entry => entry.path === input.destination_path &&
+        entry.path === referralPaths[entry.destination]);
+    }
+  }
+
   const env = globalThis.Netlify?.env;
   const supabaseUrl = env?.get("RVA_AFFILIATE_OFFICE_SUPABASE_URL");
   const supabaseKey = env?.get("RVA_AFFILIATE_OFFICE_SUPABASE_PUBLIC_KEY");
@@ -97,13 +119,30 @@ export default async function office(request, context) {
       body: JSON.stringify({
         p_action: action,
         p_input: input,
-        p_idempotency_key: isWrite ? request.headers.get("Idempotency-Key") : null,
+        p_idempotency_key: idempotencyKey,
       }),
       signal: AbortSignal.timeout(8000),
       redirect: "error",
     });
     const body = await response.json();
-    if (response.ok) return json(body);
+    if (response.ok) {
+      const code = item && shareReferralCode(body?.referral_code);
+      if (!code || body.destination_path !== input.destination_path || typeof body.url !== "string" ||
+          !URL.canParse(body.url)) return json(body);
+      const issued = new URL(body.url);
+      const referralOrigin = socialOrigin(issued.origin);
+      if (issued.origin !== referralOrigin || issued.pathname !== `/r/${code}` ||
+          (issued.searchParams.get("to") ?? "website") !== item.destination) return json(body);
+      const card = cardMetadata(item, referralOrigin, { sharePage: true, referralCode: code });
+      issued.searchParams.set("item", item.id);
+      return json({
+        ...body,
+        destination_path: item.path,
+        url: card.url,
+        referral_url: issued.href,
+        share_card: card,
+      });
+    }
     if (response.status === 401) return json({ error: "affiliate_access_unavailable" }, 401);
     if (body && Object.hasOwn(errors, body.code)) {
       const [status, error] = errors[body.code];

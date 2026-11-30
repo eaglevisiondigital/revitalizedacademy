@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { resolve } = require('../js/environment.js');
+const buildSocialSharing = require('./build-social-share.cjs');
 
 const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'production-dist');
@@ -26,4 +27,14 @@ for (const file of files) {
   fs.writeFileSync(target, bytes);
 }
 fs.writeFileSync(path.join(output, 'runtime-config.js'), `window.RVA_PUBLIC_CONFIG = ${JSON.stringify(config)};\n`);
-console.log(JSON.stringify({ files: files.length + 1, environment: config.environment, projectRef: config.projectRef }));
+buildSocialSharing(root, output).then(socialCards => {
+  console.log(JSON.stringify({
+    files: files.length + socialCards + 2,
+    environment: config.environment,
+    projectRef: config.projectRef,
+    socialCards,
+  }));
+}).catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
