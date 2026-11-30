@@ -1,0 +1,197 @@
+.rva-community-groups,
+.rva-community-moderation {
+  --rva-community-green: #15382d;
+  --rva-community-cream: #fbf7ec;
+  --rva-community-gold: #a16b18;
+  --rva-community-border: #d7dfd4;
+  color: var(--rva-community-green);
+}
+
+.rva-community-layout {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(0, 3fr);
+  gap: 1.5rem;
+  margin-block-start: 1rem;
+}
+
+.rva-community-group-list {
+  align-self: start;
+  border: 1px solid var(--rva-community-border);
+  border-radius: 1rem;
+  padding: 1rem;
+  background: var(--rva-community-cream);
+}
+
+.rva-community-group-list h3,
+.rva-community-group-detail h3,
+.rva-community-report h3 {
+  margin: 0 0 .5rem;
+}
+
+.rva-community-group-list h3:not(:first-child) {
+  margin-block-start: 1rem;
+}
+
+.rva-community-group-list button {
+  display: block;
+  width: 100%;
+  margin-block-start: .5rem;
+  text-align: start;
+}
+
+.rva-community-button {
+  min-height: 2.5rem;
+  border: 1px solid #8a9a90;
+  border-radius: .45rem;
+  padding: .3rem .7rem;
+  background: #fff;
+  color: #15382d;
+  cursor: pointer;
+  font: inherit;
+}
+
+.rva-community-button[aria-current="true"] {
+  border-color: #15382d;
+  background: #15382d;
+  color: #fffbf1;
+}
+
+.rva-community-button:hover:not(:disabled, [aria-current="true"]) {
+  background: #f1f5ef;
+}
+
+.rva-community-button:disabled {
+  cursor: default;
+  opacity: .6;
+}
+
+.rva-community-button:focus-visible,
+.rva-community-groups :is(summary, textarea, input, select, a):focus-visible,
+.rva-community-moderation :is(textarea, select):focus-visible,
+.rva-community-content-actions :is(summary, textarea):focus-visible,
+.rva-community-terms :is(summary, input, a):focus-visible {
+  outline: 2px solid #a16b18;
+  outline-offset: 2px;
+}
+
+.rva-community-action-form,
+.rva-community-list {
+  display: grid;
+  gap: .75rem;
+  margin-block: .75rem;
+}
+
+.rva-community-action-form > button,
+.rva-community-action-form > label {
+  justify-self: start;
+}
+
+.rva-community-action-form > label {
+  display: grid;
+  gap: .35rem;
+  width: min(100%, 45rem);
+}
+
+.rva-community-action-form :is(textarea, input, select),
+.rva-community-controls select {
+  width: 100%;
+  border: 1px solid #8a9a90;
+  border-radius: .35rem;
+  padding: .5rem;
+  background: #fff;
+  color: #15382d;
+  font: inherit;
+}
+
+.rva-community-action-form textarea {
+  resize: vertical;
+}
+
+.rva-community-controls,
+.rva-community-meta,
+.rva-community-agreement,
+.rva-community-action-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem .85rem;
+}
+
+.rva-community-agreement {
+  margin-block: .5rem;
+}
+
+.rva-community-action-list {
+  display: grid;
+  gap: .5rem;
+  padding: 0;
+}
+
+.rva-community-action-list > li {
+  justify-content: space-between;
+  list-style: none;
+}
+
+.rva-community-meta {
+  margin: 0 0 .35rem;
+  font-size: .9rem;
+  color: #405849;
+}
+
+.rva-community-post,
+.rva-community-report {
+  min-width: 0;
+  border: 1px solid #d7dfd4;
+  border-radius: .7rem;
+  padding: .8rem;
+  background: #fff;
+}
+
+.rva-community-text,
+.rva-community-terms-copy {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.rva-community-report blockquote {
+  margin-inline: 0;
+  border-inline-start: .2rem solid #a16b18;
+  padding-inline-start: .65rem;
+}
+
+.rva-community-replies > .rva-community-post {
+  margin-block: .5rem;
+  border-inline-start: .2rem solid #a16b18;
+}
+
+.rva-community-content-actions,
+.rva-community-terms,
+.rva-community-blocks,
+.rva-community-manage {
+  margin-block: .5rem .75rem;
+}
+
+.rva-community-content-actions summary,
+.rva-community-terms summary,
+.rva-community-blocks summary,
+.rva-community-groups summary {
+  width: fit-content;
+  min-height: 1.5rem;
+  cursor: pointer;
+  color: #244d3c;
+}
+
+.rva-community-status:empty {
+  display: none;
+}
+
+.rva-community-error {
+  color: #8b292c;
+}
+
+@media (max-width: 700px) {
+  .rva-community-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+}
