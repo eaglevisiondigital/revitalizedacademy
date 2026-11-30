@@ -123,3 +123,48 @@ afd53d1 Remove cohort from enrollment program comparison
 868ebad Remove cohort option from enrollment
 e5c9e1a Remove $1,000 cohort plan and rebalance programs page
 ```
+
+## Integration commits and exact main comparison
+
+- `0ccc035219755716f87525ea774308bc08f18d11` is the conflict resolution commit. Its parents are the opening draft head and current main.
+- `b76d4251ccfa58131278acf1cd0d62400d33e572` aligns the logout regression with the preserved NDA module's published asset version.
+
+The first integration QA run reproduced an asset cache assertion expecting `/portal\.js\?v=193/`. After aligning the changed runtime's asset pin at 194, the same test surfaced a preserved NDA asset constraint expecting 145. Main's NDA fix publishes 146. The fixture expectations now match both maintained assets.
+
+```text
+✔ cache versions publish the guarded core and all five repaired modules (2.709434ms)
+ℹ tests 5
+ℹ pass 5
+ℹ fail 0
+```
+
+GitHub returned `draft: true`, `state: open`, `base: main`, `base_sha: 79debed92925b920f9052d9c522a796bbf929223` when the existing PR was retargeted. Its generated merge ref then proved a clean comparison for the first retargeted head.
+
+```text
+$ git ls-remote origin refs/pull/160/head refs/pull/160/merge
+b76d4251ccfa58131278acf1cd0d62400d33e572  refs/pull/160/head
+53d4cc743e28608d6a15fa49a9441ee7d5935e63  refs/pull/160/merge
+$ git show -s --format='%H%n%P%n%T' refs/remotes/origin/rva-sn-4/gh-merge
+53d4cc743e28608d6a15fa49a9441ee7d5935e63
+79debed92925b920f9052d9c522a796bbf929223 b76d4251ccfa58131278acf1cd0d62400d33e572
+881d16bb039322f77b9847258f8e04f7421b3044
+$ git diff --exit-code HEAD refs/remotes/origin/rva-sn-4/gh-merge
+exit 0
+```
+
+Immediately before the retarget, GitHub had queued [Enrollment Build 82 QA](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46483364852/job/142076314485) comparing the new head to the old H9 base. Its exact failure was `AssertionError [ERR_ASSERTION]: Missing plan: Vitality Accelerator Cohort`. Main intentionally removed the cohort in the commits itemized above. The new comparison to main shows zero changed paths matching that workflow's trigger. The enrollment static check's historical cohort assertion is owned by the Enrollment Build 82 workflow maintainer.
+
+## Offline preview artifact
+
+The Deploy Preview builder validates the PR number, source branch, site, immutable host, full Git SHA and exact preview project. On its bundled pages, the content security policy permits external connections only to that isolated Supabase project. The Netlify config resolver and packaged schema reported distinct build and function directories for the two contexts.
+
+```text
+production    production-dist   netlify/functions
+deploy-preview    preview-dist   netlify/preview-functions
+netlify.toml valid against Netlify schema
+ℹ tests 2
+ℹ pass 2
+ℹ fail 0
+```
+
+This was an offline candidate build. The immutable successor preview hostname and hosted acceptance remain open. The hosted operator must record Netlify's deploy URL, compare its `/scheduling-build.json` head to the exact candidate, confirm the runtime project and preview-only CSP, and then use the fixture procedure in S-3. The original Netlify host named in the bundle served PR #92.
