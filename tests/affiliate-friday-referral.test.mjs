@@ -89,6 +89,28 @@ test("records an eligible code for each supported destination without forwarding
   assert.equal(fetch.mock.callCount(), destinations.length);
 });
 
+test("preserves attribution for both social query patterns observed in the referral incident", async (t) => {
+  configure(t);
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({
+    state: "issued", expires_at: "2030-11-20T12:00:00Z",
+  }));
+  for (const decoration of [
+    "&fbclid=synthetic",
+    "&fbclid=synthetic&utm_source=facebook&utm_medium=social&utm_campaign=synthetic",
+  ]) {
+    const response = await referral(new Request(click + decoration), context);
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.get("Location"), "/consult.html");
+    assert.ok(response.headers.get("Set-Cookie")?.startsWith(touchCookie + "="));
+    const [, options] = fetch.mock.calls.at(-1).arguments;
+    const { p_data } = JSON.parse(options.body);
+    assert.deepEqual(Object.keys(p_data).sort(), ["code", "destination_key", "next_hash", "prior_hash"]);
+    assert.equal(p_data.destination_key, "vitality-roadmap");
+    assert.match(p_data.next_hash, /^[a-f0-9]{64}$/);
+  }
+  assert.equal(fetch.mock.callCount(), 2);
+});
+
 test("authenticates the Vitality start proxy using the deployed Edge signature format", async (t) => {
   configure(t);
   const raw = JSON.stringify({ action: "start" });
