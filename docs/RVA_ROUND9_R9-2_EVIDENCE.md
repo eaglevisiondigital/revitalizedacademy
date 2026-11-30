@@ -47,6 +47,7 @@ Local regression output for the current migration SHA and the separately identif
 
 ```text
 81 JavaScript files pass syntax checks.
+Full frontend: tests 537, pass 510, fail 0, skipped 27
 Targeted frontend: tests 71, pass 71, fail 0
 R9-2 environment and Content Library: tests 31, pass 31, fail 0
 Review artifact: { files: 321, environment: 'staging' }
