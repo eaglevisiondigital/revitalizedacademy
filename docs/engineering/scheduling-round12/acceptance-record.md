@@ -45,6 +45,18 @@ fail 0
 
 The fixture test verified two independent founder saves and the authorized admin's purpose edit, with matching audit actors. A founder's attempt to edit the other founder's time, an admin with an explicit permission denial, both advocate configuration access and unauthenticated access returned SQLSTATE `42501` or empty reads under RLS as specified by the test. Three actual booking RPCs on separate engine-returned slots wrote three calendar records, seven participants, four follow-ups and six in-app notification rows. Each replay returned `23P01 SLOT_TAKEN` and left all four counts unchanged. The separate live-concurrency test is in the rules handoff.
 
+
+## Populated rollback rehearsal
+
+The disposable local PostgreSQL exercise loaded the recovered baseline, inserted a legacy availability rule, applied both forwards, edited that rule, and created a synthetic scheduling booking and project task. It then applied the two packaged downs in reverse order and asserted API removal, private archive isolation, legacy function restoration and retention of the prior availability and task record. The database was dropped by the rehearsal cleanup.
+
+```text
+PASS forward order rules -> calendar and project tasks
+PASS reverse rollback order calendar and project tasks -> rules
+PASS legacy calendar/reminder function and original availability preserved
+PASS private booking archive and owner-only project task retained
+```
+
 ## Hosted evidence status
 
 | Steps | Required observation | State |

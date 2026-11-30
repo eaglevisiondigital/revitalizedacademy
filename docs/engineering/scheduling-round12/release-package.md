@@ -1,14 +1,16 @@
 # ReVitalized Academy Round 12 scheduling release package
 
-The GitHub draft candidate is the source for the production artifact and migration review. This package covers the app, the scheduling and project-task migrations, rollback, the preview acceptance sequence and per-case evidence. Production publish is David's standing release step after the hosted proof and all acceptance items pass.
+The GitHub draft candidate is the source for the production artifact and migration review. This package covers the app, the scheduling and project-task migrations, rollback, the preview acceptance sequence and per-case evidence.
 
 ## Candidate and inputs
 
 | Identifier | Required record |
 | --- | --- |
 | `CANDIDATE_SHA` | Integrated Round 12 draft branch head, verified on GitHub |
+| `RVA_REPO_PATH` | Local repository path containing the verified candidate and current main refs |
 | `CURRENT_MAIN_SHA` | Live production branch head immediately before release reconciliation |
 | `RELEASE_SHA` | Reconciled release head containing current main and the complete verified scheduling change |
+| `PORT_WORKTREE`, `PORT_PATCH` | New disposable worktree and patch file for the offline production port |
 | `PRIOR_DEPLOY_ID` | Previous working production frontend deploy ID |
 | `PRODUCTION_PROJECT_REF` | `voalfpxiyznnqfcqcymd`, for the future approved release only |
 | `PREVIEW_PROJECT_REF` | `ferlxtisjxdvkjkgkqiy`, fixture tests only |
@@ -20,11 +22,23 @@ The round starts from [draft PR #89](https://github.com/eaglevisiondigital/revit
 
 ## Ordered production release
 
-1. Resolve all evidence blockers in the [acceptance record](acceptance-record.md). Verify the release head against GitHub and the immutable preview deploy receipt, including the frontend artifact source SHA and exact migration hashes. Establish the scheduling diff against `CURRENT_MAIN_SHA` and review unrelated H9 branch history out of the production diff.
-2. Before any production writes, confirm a restore point `BACKUP_ID`, `PRIOR_DEPLOY_ID`, the current scheduling and task schema and migration ledger, extension availability, and pre-existing overlap inventory. Verify that production host bindings and roles identify the intended active staff accounts. Do not seed preview identities, calendar windows, task records, notification configuration or client data into production.
-3. Compare installed migration history to the exact reviewed scheduling files. Apply the verified forward SQL in the order below, recording migration IDs, checksums, application time and the outcome after each. Halt on an error before publishing the frontend.
-4. Confirm migration-only post-deploy checks below. Verify the released production runtime config references the production project and origin and the artifact excludes source SQL, test fixtures, credentials and private docs.
-5. At David's publish step, publish the approved artifact built from `RELEASE_SHA`. Verify the active frontend deploy ID and run the remaining read-only checks. Keep real notifications and active workflows under their existing operating rules. Production is never the target for fixture bookings.
+1. Resolve all evidence blockers in the [acceptance record](acceptance-record.md). Verify the integrated candidate against GitHub and its preview deploy receipt, including source SHA and exact migration hashes. Recheck current main before creating the scoped release port.
+2. On the current production source head, run the offline, scoped reconciliation and inspect the resulting patch. The port helper must report the verified main head expected by the package. If main has moved, reconcile and verify against its new full head before release.
+
+   ```sh
+   python3 scripts/release/round12-production-port.py \
+     --repo "$RVA_REPO_PATH" --candidate "$CANDIDATE_SHA" \
+     --target "$PORT_WORKTREE" --output "$PORT_PATCH" \
+     --rollback supabase/rollbacks/20261130051918_round12_calendar_and_project_tasks.sql \
+     --rollback supabase/rollbacks/20261130051859_round12_scheduling_rules.sql
+   ```
+
+   From the scoped release worktree, verify the production mapping by offline build, rerun the scheduling and existing production lifecycle test gates, rehearse the two down files in their listed reverse order on disposable PostgreSQL, and record the exact reconciled `RELEASE_SHA`. The integrated preview build and reconciled release artifact both require test evidence. The future release uses reviewed production mapping and compares its scheduling behavior to the hosted isolated fixture sequence.
+
+3. Before any production writes, confirm a restore point `BACKUP_ID`, `PRIOR_DEPLOY_ID`, the current scheduling and task schema and migration ledger, extension availability, and pre-existing overlap inventory. Verify that production host bindings and roles identify the intended active staff accounts. Do not seed preview identities, calendar windows, task records, notification configuration or client data into production.
+4. Compare installed migration history to the exact reviewed scheduling files. Apply the verified forward SQL in the order below, recording migration IDs, checksums, application time and the outcome after each. Halt on an error before publishing the frontend.
+5. Confirm migration-only post-deploy checks below. Verify the released production runtime config references the production project and origin and the artifact excludes source SQL, test fixtures, credentials and private docs.
+6. At David's publish step, publish the approved artifact built from `RELEASE_SHA`. Verify the active frontend deploy ID and run the remaining read-only checks. Keep real notifications and active workflows under their existing operating rules. Production is never the target for fixture bookings.
 
 ## Migration order and rollback
 
