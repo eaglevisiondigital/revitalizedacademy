@@ -72,7 +72,7 @@
             <label>Time zone <input name="time_zone" list="staff-scheduling-time-zones" required></label>
             <label data-window-fields="weekly">Effective from <input name="effective_from" type="date"></label>
             <label data-window-fields="weekly">Effective through <input name="effective_until" type="date"></label>
-            <label data-window-fields="dated" hidden>Reason <input name="reason" maxlength="500" placeholder="Travel, holiday or family time"></label>
+            <label data-window-fields="dated" hidden>Reason <input name="reason" maxlength="1000" placeholder="Travel, holiday or family time"></label>
             <label class="staff-scheduling-check" data-window-fields="weekly"><input name="active" type="checkbox" checked> Window open for booking</label>
           </div>
           <datalist id="staff-scheduling-time-zones"></datalist>
@@ -105,16 +105,16 @@
         <form id="staff-scheduling-purpose-form" class="staff-scheduling-card">
           <h3 id="staff-scheduling-purpose-title">New call purpose</h3>
           <div class="staff-scheduling-grid">
-            <label>Name <input name="title" required maxlength="150"></label>
+            <label>Name <input name="title" required maxlength="120"></label>
             <label>Description <textarea name="description" rows="2" maxlength="1000"></textarea></label>
-            <label>Duration in minutes <input name="duration_minutes" type="number" min="5" max="480" value="30" required></label>
+            <label>Duration in minutes <input name="duration_minutes" type="number" min="5" max="720" value="30" required></label>
             <label>Location <input name="location" maxlength="500"></label>
             <label>Meeting link <input name="meeting_url" type="url" maxlength="1000"></label>
-            <label>Buffer before in minutes <input name="buffer_before_minutes" type="number" min="0" max="1440" value="0" required></label>
-            <label>Buffer after in minutes <input name="buffer_after_minutes" type="number" min="0" max="1440" value="0" required></label>
-            <label>Minimum notice in minutes <input name="minimum_notice_minutes" type="number" min="0" max="525600" value="0" required></label>
-            <label>Booking horizon in days <input name="booking_horizon_days" type="number" min="1" max="365" value="30" required></label>
-            <label>Maximum bookings per host per day <input name="max_bookings_per_host_per_day" type="number" min="1" max="100" placeholder="No limit"></label>
+            <label>Buffer before in minutes <input name="buffer_before_minutes" type="number" min="0" max="480" value="0" required></label>
+            <label>Buffer after in minutes <input name="buffer_after_minutes" type="number" min="0" max="480" value="0" required></label>
+            <label>Minimum notice in minutes <input name="minimum_notice_minutes" type="number" min="0" max="129600" value="60" required></label>
+            <label>Booking horizon in days <input name="booking_horizon_days" type="number" min="1" max="366" value="30" required></label>
+            <label>Maximum bookings per host per day <input name="max_bookings_per_host_per_day" type="number" min="1" max="288" placeholder="No limit"></label>
           </div>
           <div class="staff-scheduling-grid">
             <fieldset id="staff-scheduling-purpose-hosts"><legend>Eligible hosts</legend></fieldset>
@@ -270,14 +270,18 @@
     const host = selectedHost();
     availabilityForm.hidden = !host?.can_edit;
     copyForm.hidden = !host?.can_edit;
+    if (!host?.can_edit) {
+      const message = host ? `${host.display_name} manages their own availability.` : 'No scheduling hosts have been configured.';
+      weekly.append(node('p', message, 'staff-scheduling-empty'));
+      return;
+    }
     const { rules, exceptions } = currentWindows();
     if (!rules.some(rule => rule.active && (!rule.effective_until || rule.effective_until >= today(hostZone(host)))) &&
         !exceptions.some(row => row.exception_type !== 'unavailable' && Date.parse(row.ends_at) > Date.now())) {
-      const message = node('p', host ? `${host.display_name} has no open availability.` : 'No scheduling hosts have been configured.', 'staff-scheduling-empty');
+      const message = node('p', `${host.display_name} has no open availability.`, 'staff-scheduling-empty');
       weekly.append(message);
-      if (host?.can_edit) weekly.append(action('Add first window', () => editWindow(null, 'weekly', true)));
+      weekly.append(action('Add first window', () => editWindow(null, 'weekly', true)));
     }
-    if (!host) return;
     const first = get('start-date').value || today(hostZone(host));
     const last = addDays(first, Number(get('period').value));
     for (const day of weekDays) {
@@ -288,18 +292,16 @@
         const dates = row.effective_from || row.effective_until
           ? ` · ${row.effective_from || 'Any start'} to ${row.effective_until || 'open-ended'}` : '';
         const state = row.active ? '' : ' · Closed';
-        const controls = host.can_edit ? [action('Edit', () => editWindow(row, 'weekly', true)),
-          action('Remove', () => saveAvailability({ host_user_id: host.user_id, delete_rule_ids: [row.id] }))] : [];
+        const controls = [action('Edit', () => editWindow(row, 'weekly', true)),
+          action('Remove', () => saveAvailability({ host_user_id: host.user_id, delete_rule_ids: [row.id] }))];
         appendEntry(section, `${row.start_time.slice(0, 5)}–${row.end_time.slice(0, 5)} ${row.time_zone}${dates}${state}`, controls);
       }
-      if (host.can_edit) {
-        const add = action('Add window', () => {
-          editWindow(null, 'weekly', true);
-          assign(availabilityForm, 'day', day);
-        });
-        add.setAttribute('aria-label', `Add ${dayNames[day]} window`);
-        section.append(add);
-      }
+      const add = action('Add window', () => {
+        editWindow(null, 'weekly', true);
+        assign(availabilityForm, 'day', day);
+      });
+      add.setAttribute('aria-label', `Add ${dayNames[day]} window`);
+      section.append(add);
       weekly.append(section);
     }
     const labels = { override: 'Replacement window', available: 'Extra window', unavailable: 'Partial closure', closed: 'Closed' };
@@ -309,12 +311,12 @@
       const dates = local.through === local.day ? local.day : `${local.day}–${local.through}`;
       const times = local.mode === 'closed' ? '' : ` · ${local.start}–${local.end}`;
       const reason = row.reason ? ` · ${row.reason}` : '';
-      const controls = host.can_edit ? [action('Edit', () => editWindow(row, local.mode, true)),
-        action('Remove', () => saveAvailability({ host_user_id: host.user_id, delete_exception_ids: [row.id] }))] : [];
+      const controls = [action('Edit', () => editWindow(row, local.mode, true)),
+        action('Remove', () => saveAvailability({ host_user_id: host.user_id, delete_exception_ids: [row.id] }))];
       appendEntry(dated, `${dates} · ${labels[local.mode]}${times}${reason}`, controls);
     }
     if (!dated.childElementCount) dated.append(node('p', 'No date-specific changes in this period.', 'staff-scheduling-empty'));
-    if (host.can_edit) dated.append(action('Add a date-specific change', () => editWindow(null, 'override', true)));
+    dated.append(action('Add a date-specific change', () => editWindow(null, 'override', true)));
   }
 
   function setWindowFields() {
@@ -326,6 +328,9 @@
       label.firstElementChild.disabled = label.hidden;
     }
     control(availabilityForm, 'date').required = !weekly;
+    const zone = control(availabilityForm, 'time_zone');
+    zone.readOnly = !weekly;
+    if (!weekly) zone.value = hostZone();
   }
 
   function editWindow(row = null, mode = 'weekly', focus = false) {
@@ -482,10 +487,11 @@
     'minimum_notice_minutes', 'booking_horizon_days', 'max_bookings_per_host_per_day'];
   const repeatFields = {
     preparation_questions: [['label', 'Question', 'text'], ['required', 'Required answer', 'checkbox']],
-    reminders: [['minutes_before', 'Minutes before booking', 'number', 0]],
+    reminders: [['minutes_before', 'Minutes before booking', 'number', 1, 43200, 60]],
     follow_up_tasks: [['title', 'To-do title', 'text'], ['assignee_role', 'Assign to', { advocate: roles.advocate, host: roles.host }],
-      ['due_offset_minutes', 'Minutes after booking starts', 'number', 0], ['instructions', 'Instructions', 'text']]
+      ['due_offset_minutes', 'Minutes after booking starts', 'number', 0, 525600, 0], ['instructions', 'Instructions', 'text']]
   };
+  const repeatLimits = { preparation_questions: 30, reminders: 10, follow_up_tasks: 30 };
 
   function check(parent, name, key, label, checked = false) {
     const wrapper = node('label', null, 'staff-scheduling-check');
@@ -501,9 +507,11 @@
 
   function addRepeat(group, record = {}, focus = false) {
     const list = purposeForm.querySelector(`[data-repeat-list="${group}"]`);
+    const add = purposeForm.querySelector(`[data-repeat="${group}"]`);
+    if (list.childElementCount >= repeatLimits[group]) return;
     const row = node('div', null, 'staff-scheduling-repeat-row');
     if (record.key) row.dataset.key = record.key;
-    for (const [key, caption, type, minimum] of repeatFields[group]) {
+    for (const [key, caption, type, minimum, maximum, initial] of repeatFields[group]) {
       const wrapper = node('label');
       const field = node(typeof type === 'object' ? 'select' : 'input');
       field.dataset.field = key;
@@ -513,8 +521,9 @@
         field.type = type;
         if (type === 'number') {
           field.min = minimum;
-          field.value = minimum;
-        } else if (type === 'text') field.maxLength = key === 'instructions' ? 2000 : 250;
+          field.max = maximum;
+          field.value = initial;
+        } else if (type === 'text') field.maxLength = key === 'instructions' ? 4000 : 240;
       }
       if (type === 'checkbox') {
         wrapper.className = 'staff-scheduling-check';
@@ -528,8 +537,9 @@
       row.append(wrapper);
     }
     const singular = { preparation_questions: 'question', reminders: 'reminder', follow_up_tasks: 'follow-up' };
-    row.append(action(`Remove ${singular[group]}`, () => { row.remove(); draftChanged(); }));
+    row.append(action(`Remove ${singular[group]}`, () => { row.remove(); add.disabled = false; draftChanged(); }));
     list.append(row);
+    add.disabled = list.childElementCount >= repeatLimits[group];
     if (focus) row.querySelector('input, select').focus();
   }
 
@@ -542,7 +552,7 @@
     get('purpose-title').textContent = clone ? 'Clone call purpose' : row ? 'Edit call purpose' : 'New call purpose';
     if (row) {
       for (const name of ['title', 'description', 'location', 'meeting_url', ...purposeNumbers]) assign(purposeForm, name, row[name]);
-      assign(purposeForm, 'title', clone ? row.title + ' (copy)' : row.title);
+      assign(purposeForm, 'title', clone ? row.title.slice(0, 113) + ' (copy)' : row.title);
       control(purposeForm, 'active').checked = !clone && row.active;
     }
     for (const [id, labels, name, active] of [
@@ -569,6 +579,7 @@
     enableHosts();
     for (const key of Object.keys(repeatFields)) {
       purposeForm.querySelector(`[data-repeat-list="${key}"]`).replaceChildren();
+      purposeForm.querySelector(`[data-repeat="${key}"]`).disabled = false;
       for (const entry of row?.[key] || []) addRepeat(key, entry);
     }
     if (focus) control(purposeForm, 'title').focus();
@@ -576,13 +587,17 @@
 
   function slug(text) {
     const key = text.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-    return key.slice(0, 80) || 'call';
+    if (!key) return 'call';
+    return (/^[a-z][a-z0-9_]/.test(key) ? key : `call_${key}`).slice(0, 63);
   }
 
   function nextKey(label, used) {
     const base = slug(label);
     let key = base;
-    for (let i = 2; used.has(key); i += 1) key = base.slice(0, 74) + '_' + i;
+    for (let i = 2; used.has(key); i += 1) {
+      const suffix = `_${i}`;
+      key = base.slice(0, 63 - suffix.length) + suffix;
+    }
     used.add(key);
     return key;
   }
@@ -608,16 +623,18 @@
     const anyone = control(purposeForm, 'either_founder').checked;
     const hostIds = anyone ? [] : checked('eligible_host_ids');
     const audiences = checked('bookable_by');
+    const meetingUrl = read('meeting_url');
     if (!title) throw new Error('Enter a name for the call purpose.');
     if (!anyone && !hostIds.length) throw new Error('Select either founder or at least one named host.');
     if (!audiences.length) throw new Error('Select who can book this purpose.');
+    if (meetingUrl && !/^https:\/\/\S+$/.test(meetingUrl)) throw new Error('Enter an HTTPS meeting link.');
     return { purpose: {
       id: purposeId || undefined,
       purpose_key: purposeKey || nextKey(title, new Set(config.purposes.map(row => row.purpose_key))),
       title,
-      description: read('description') || null,
+      description: read('description'),
       location: read('location') || null,
-      meeting_url: read('meeting_url') || null,
+      meeting_url: meetingUrl || null,
       active: control(purposeForm, 'active').checked,
       eligible_host_ids: hostIds,
       bookable_by: audiences,

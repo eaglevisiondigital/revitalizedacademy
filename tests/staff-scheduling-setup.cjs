@@ -175,6 +175,7 @@ test('Elle fixture opens her first limited window and cannot edit another founde
   el('host').dispatchEvent(new window.Event('change'));
   assert.equal(el('availability-form').hidden, true);
   assert.equal(el('copy-form').hidden, true);
+  assert.match(el('weekly').textContent, /Justyn fixture manages their own availability/);
 });
 
 test('named conflict warning blocks silent edits, supports cancel and requires confirmation of a new conflict', async t => {
@@ -220,6 +221,17 @@ test('founder can clone, deactivate and reactivate data-backed purposes', async 
   button(el('purpose-list'), 'Deactivate').click();
   await tick();
   assert.equal(state.purposes.filter(row => row.active).length, 1);
+});
+
+test('a minimal purpose and default reminder follow database field constraints', async t => {
+  const { el, state, value, submit } = await fixture(t, 'justyn');
+  el('setup').querySelector('[data-editor="purposes"]').click();
+  value('purpose', 'title', '3 Way Call');
+  el('purpose-form').querySelector('[data-repeat="reminders"]').click();
+  await submit('purpose');
+  assert.equal(state.purposes[0].description, '');
+  assert.equal(state.purposes[0].purpose_key, 'call_3_way_call');
+  assert.deepEqual(state.purposes[0].reminders, [{ minutes_before: 60 }]);
 });
 
 test('copy day and week preserve local hours through daylight changes and leave the source in place', async t => {
