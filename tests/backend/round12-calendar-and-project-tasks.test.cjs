@@ -133,3 +133,45 @@ test('project assignment appears to its assignee alongside only that user’s bo
   await assert.rejects(asUser(null, 'select * from public.project_tasks', [], 'anon'), { code: '42501' });
   assert.deepEqual(await asUser(fixtures.first, 'select * from public.project_tasks', [], 'authenticated', true), []);
 });
+
+test('managed Health Advocate directory uses approved membership with a scoped display name and no registry dependency', async () => {
+  const canonical = await actor('preview-approved-canonical');
+  const revoked = await actor('preview-revoked-canonical', 'advocate');
+  await query(`create table private.affiliate_memberships (
+    user_id uuid primary key references auth.users(id), contact_id uuid references public.contacts(id), active boolean
+  )`);
+  await query(`create function private.affiliate_current_authority(p_user_id uuid) returns boolean
+    language sql stable security definer set search_path = pg_catalog as $$
+      select exists (select 1 from private.affiliate_memberships a where a.user_id = p_user_id and a.active)
+    $$`);
+  await query(`create function private.affiliate_require_subject() returns uuid
+    language plpgsql stable security definer set search_path = pg_catalog as $$
+    begin
+      if not private.affiliate_current_authority(auth.uid()) then
+        raise exception using errcode = '42501', message = 'Synthetic membership is unavailable.';
+      end if;
+      return auth.uid();
+    end;
+    $$`);
+  for (const [id, name, active] of [[canonical, 'Approved Advocate', true], [revoked, 'Revoked Advocate', false]]) {
+    const contact = (await query(`insert into public.contacts (first_name,last_name,email)
+      values ('Private','Contact',$1) returning id`, [id + '@example.invalid'])).rows[0].id;
+    await query('insert into private.affiliate_memberships values ($1,$2,$3)', [id, contact, active]);
+    await query(`insert into public.referral_profiles (contact_id,user_id,referral_code,display_name)
+      values ($1,$2,$3,$4)`, [contact, id, id.replaceAll('-', ''), name]);
+  }
+
+  const people = user => asUser(user, 'select * from public.rva_project_task_access()');
+  assert.deepEqual(await people(canonical), [{ user_id: canonical, display_name: 'Approved Advocate', is_self: true }]);
+  assert.deepEqual(await people(revoked), []);
+  assert.deepEqual(await people(fixtures.first), []);
+  const managerChoices = await people(fixtures.admin);
+  assert.deepEqual(managerChoices.find(row => row.user_id === canonical), {
+    user_id: canonical, display_name: 'Approved Advocate', is_self: false
+  });
+  assert(!managerChoices.some(row => row.user_id === revoked || row.user_id === fixtures.first));
+  assert.equal((await asUser(canonical, "select public.rva_project_task_create('My approved assignment',$1,null) as id", [canonical])).length, 1);
+  assert.equal((await asUser(fixtures.admin, "select public.rva_project_task_create('Managed assignment',$1,null) as id", [canonical])).length, 1);
+  await assert.rejects(asUser(fixtures.admin, "select public.rva_project_task_create('Unavailable assignment',$1,null)", [revoked]), { code: '42501' });
+  await assert.rejects(asUser(canonical, 'select * from private.project_task_advocates($1,true)', [canonical]), { code: '42501' });
+});

@@ -12,6 +12,7 @@ drop function if exists public.rva_project_task_move(uuid,text,text);
 drop function if exists private.project_task_create(text,uuid,date);
 drop function if exists private.project_task_move(uuid,text,text);
 drop function if exists private.project_task_people();
+drop function if exists private.project_task_advocates(uuid,boolean);
 drop policy if exists project_tasks_read on public.project_tasks;
 revoke all on table public.project_tasks from public, anon, authenticated;
 drop function if exists private.project_task_manager();
