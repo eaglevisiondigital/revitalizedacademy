@@ -60,6 +60,8 @@ curl: (56) CONNECT tunnel failed, response 403
 
 The S6-5 closing table is reproduced below. It records the host-control repair and local proof, with hosted checks pending. [Verification, build, and proof outputs][s6-5]
 
+S5-5's meeting-type proof returned `✔ founder saves editable coaching, Meet and Greet, health consultation and private meeting templates as inactive purposes (456.53025ms)` and `✔ configured Meet and Greet and consultation lengths carry through slots and confirmed bookings (969.298535ms)`. [Policy and test source][s5-5]
+
 | Policy element | Closing state | Evidence or clearing owner |
 | --- | --- | --- |
 | (a) Instant host open blocks | VERIFIED FROM S5-5 | `dfc7290`, `D10 accepts instant booking inside a host open block without a configured request deadline`. The open-window, listing and booking logic stands on re-read. |
