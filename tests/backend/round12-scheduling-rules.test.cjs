@@ -366,7 +366,17 @@ if (process.env.RVA_TEST_SCHEDULING_ROLLBACK === "1") {
   const { readFileSync } = require("node:fs");
   const { join } = require("node:path");
   const teamRollback = "20261130211614_d10_team_scheduling_hosts.sql";
+  const advocateRollback = "20261130224709_d10_advocate_team_hosts.sql";
   const rollbackSql = (filename) => readFileSync(join(__dirname, "../../supabase/rollbacks", filename), "utf8");
+
+  test("advocate host rollback preserves existing scheduling-only host assignments", async () => {
+    await db.query(`INSERT INTO public.scheduling_hosts(user_id,host_type,time_zone,identity_kind,require_booker_approval)
+      VALUES ($1,'team',$2,'advocate',true)`, [advocateA, chicago]);
+    await assert.rejects(db.query(rollbackSql(advocateRollback)), /D10_ADVOCATE_TEAM_ROLLBACK_CONFIGURED_HOSTS/);
+    await db.query("ROLLBACK");
+    assert.equal(await scalar(db, "SELECT identity_kind FROM public.scheduling_hosts WHERE user_id=$1", [advocateA]), "advocate");
+    await db.query("DELETE FROM public.scheduling_hosts WHERE user_id=$1", [advocateA]);
+  });
 
   test("team scheduling rollback refuses to erase an active explicit booker policy", async () => {
     await db.query("UPDATE public.scheduling_hosts SET require_booker_approval=true WHERE user_id=$1", [founderA]);
@@ -381,6 +391,7 @@ if (process.env.RVA_TEST_SCHEDULING_ROLLBACK === "1") {
     const previousCoachingCount = await scalar(db, "SELECT count(*)::int FROM public.coaching_sessions");
     assert(previousBookingCount >= 5);
     const rollbacks = [
+      advocateRollback,
       teamRollback,
       "20261130202000_d10_booking_policy.sql",
       "20261130051918_round12_calendar_and_project_tasks.sql",

@@ -15,10 +15,12 @@ for file in \
   supabase/migrations/20261130051918_round12_calendar_and_project_tasks.sql \
   supabase/migrations/20261130202000_d10_booking_policy.sql \
   supabase/migrations/20261130211614_d10_team_scheduling_hosts.sql \
+  supabase/migrations/20261130224709_d10_advocate_team_hosts.sql \
   supabase/rollbacks/20261130051859_round12_scheduling_rules.sql \
   supabase/rollbacks/20261130051918_round12_calendar_and_project_tasks.sql \
   supabase/rollbacks/20261130202000_d10_booking_policy.sql \
   supabase/rollbacks/20261130211614_d10_team_scheduling_hosts.sql \
+  supabase/rollbacks/20261130224709_d10_advocate_team_hosts.sql \
   portal/portal-scheduling-setup.js \
   tests/backend/d10-scheduling-policy.test.cjs \
   tests/backend/helpers/d10-notification-routing.cjs \

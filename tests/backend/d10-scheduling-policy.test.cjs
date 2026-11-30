@@ -356,6 +356,96 @@ test('provisioned team hosts apply individual booker approval to host lists, slo
     VALUES ($1,'team','UTC',true)`, [ids.peer]), { code: '42501' });
 });
 
+test('an explicitly provisioned Health Advocate can host without unrelated staff access', async () => {
+  const host = ids.seniorAdvocate;
+  const admin = ids.manager;
+  await query("INSERT INTO public.scheduling_advocates(user_id,display_name) VALUES ($1,'Fixture Senior Health Advocate')", [host]);
+  assert.equal((await rpc(host, 'SELECT public.rva_scheduling_access()')).manage_bookers, false);
+  await query(`INSERT INTO public.scheduling_hosts(user_id,host_type,time_zone,identity_kind,require_booker_approval)
+    VALUES ($1,'team','UTC','advocate',true)`, [host]);
+  assert.equal(await scalar('SELECT count(*)::int FROM public.staff_access WHERE user_id=$1', [host]), 0);
+  assert.equal((await rpc(host, 'SELECT public.rva_scheduling_access()')).manage_bookers, true);
+  await assert.rejects(rpc(host, 'SELECT public.rva_scheduling_get_config()'), { code: '42501' });
+  await assert.rejects(actor(host, 'SELECT * FROM private.scheduling_rostered_hosts(null)'), { code: '42501' });
+  const config = await rpc(ids.justyn, 'SELECT public.rva_scheduling_get_config()');
+  assert(config.hosts.some(item => item.user_id === host && item.display_name === 'Fixture Senior Health Advocate'));
+
+  await query(`INSERT INTO public.staff_permission_catalog(permission_key,label,category)
+    VALUES ('staff.manage','Manage staff','Staff') ON CONFLICT DO NOTHING`);
+  await query(`INSERT INTO public.staff_role_permission_defaults(role,permission_key,allowed)
+    VALUES ('admin','staff.manage',true) ON CONFLICT (role,permission_key) DO UPDATE SET allowed=true`);
+  await query("INSERT INTO public.staff_access(user_id,role,display_name) VALUES ($1,'admin','Fixture Admin')", [admin]);
+  const availability = { host_user_id: host, rules: [{
+    day_of_week: new Date(iso(0, '12:00')).getUTCDay(), start_time: '09:00', end_time: '13:00',
+    time_zone: 'UTC', effective_from: dates[0]
+  }] };
+  await assert.rejects(rpc(host, 'SELECT public.rva_scheduling_save_config($1)', [availability]), { code: '42501' });
+  assert.equal((await rpc(admin, 'SELECT public.rva_scheduling_save_config($1)', [availability])).saved, true);
+  await query(`INSERT INTO private.scheduling_booker_preferences(host_user_id,booker_user_id,enabled)
+    VALUES ($1,$2,false)`, [host, ids.booker]);
+  const saved = await rpc(ids.justyn, 'SELECT public.rva_scheduling_save_config($1)', [{ purpose: {
+    purpose_key: 'd10_scheduling_only_host', title: 'Synthetic team booking', active: true, duration_minutes: 30,
+    eligible_host_ids: [host], bookable_by: ['advocate'], minimum_notice_minutes: 0
+  } }]);
+  purposes.advocate_host = saved.purpose_id;
+
+  assert.deepEqual(await slots(ids.booker, host, 'advocate_host', 0), []);
+  await rpc(host, 'SELECT public.rva_scheduling_set_booker($1,true)', [ids.booker]);
+  assert.equal(slotAt(await slots(ids.booker, host, 'advocate_host', 0), 0, '09:30').booking_mode, 'instant');
+  await assert.rejects(book(ids.peer, host, 'advocate_host', 0, '09:30'), { code: '42501' });
+  await configureFixtureTimeout(30);
+  const pending = await book(ids.booker, host, 'advocate_host', 0, '14:00');
+  assert.equal(pending.status, 'requested');
+  assert((await requests(host)).some(row => row.id === pending.id && row.can_decide));
+  assert.equal(await scalar(`SELECT link_url FROM public.member_notifications WHERE user_id=$1
+    AND source_id=$2 AND notification_type='scheduling_booking_request'`, [host, pending.id]), '/portal/scheduling.html');
+
+  await query('UPDATE public.scheduling_advocates SET active=false WHERE user_id=$1', [host]);
+  assert.equal((await rpc(host, 'SELECT public.rva_scheduling_access()')).manage_bookers, false);
+  assert.deepEqual(await slots(ids.booker, host, 'advocate_host', 0), []);
+  await assert.rejects(decide(host, pending.id, true), { code: '42501' });
+  await query('UPDATE public.scheduling_advocates SET active=true WHERE user_id=$1', [host]);
+  assert.equal((await decide(host, pending.id, true)).status, 'scheduled');
+  assert.deepEqual(await outcomes(host, pending.id, 0), { calendar: 1, todos: 0 });
+  assert.equal(await scalar(`SELECT link_url FROM public.member_notifications WHERE user_id=$1
+    AND source_id=$2 AND notification_type='scheduling_booking_confirmed'`, [host, pending.id]), '/portal/scheduling.html');
+});
+
+test('scheduling-only host assignments follow current managed advocate authority and preserve staff cascade', async () => {
+  const host = ids.seniorAdvocate;
+  const staffHost = ids.manager;
+  await query("INSERT INTO public.scheduling_advocates(user_id,display_name) VALUES ($1,'Local fallback')", [host]);
+  await query(`INSERT INTO public.scheduling_hosts(user_id,host_type,time_zone,identity_kind,require_booker_approval)
+    VALUES ($1,'team','UTC','advocate',true)`, [host]);
+  assert.equal((await rpc(host, 'SELECT public.rva_scheduling_access()')).manage_bookers, true);
+
+  // These local fixture functions match the managed directory's checked interface.
+  await query(`CREATE TABLE private.affiliate_memberships (user_id uuid primary key, contact_id uuid, active boolean);
+    CREATE FUNCTION private.affiliate_current_authority(p_user uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+      SELECT EXISTS (SELECT 1 FROM private.affiliate_memberships m WHERE m.user_id=p_user AND m.active)
+    $$;
+    CREATE FUNCTION private.affiliate_require_subject() RETURNS uuid LANGUAGE plpgsql STABLE AS $$
+      BEGIN
+        IF NOT private.affiliate_current_authority(auth.uid()) THEN
+          RAISE EXCEPTION 'fixture authority unavailable' USING ERRCODE='42501';
+        END IF;
+        RETURN auth.uid();
+      END
+    $$`);
+  assert.equal((await rpc(host, 'SELECT public.rva_scheduling_access()')).manage_bookers, false);
+  await query('INSERT INTO private.affiliate_memberships(user_id,active) VALUES ($1,true)', [host]);
+  assert.equal((await rpc(host, 'SELECT public.rva_scheduling_access()')).manage_bookers, true);
+  await query('UPDATE private.affiliate_memberships SET active=false WHERE user_id=$1', [host]);
+  assert.equal((await rpc(host, 'SELECT public.rva_scheduling_access()')).manage_bookers, false);
+
+  await query("INSERT INTO public.staff_access(user_id,role,display_name) VALUES ($1,'support','Fixture Manager')", [staffHost]);
+  await query(`INSERT INTO public.scheduling_hosts(user_id,host_type,time_zone,require_booker_approval)
+    VALUES ($1,'team','UTC',true)`, [staffHost]);
+  assert.equal((await rpc(staffHost, 'SELECT public.rva_scheduling_access()')).manage_bookers, true);
+  await query('DELETE FROM public.staff_access WHERE user_id=$1', [staffHost]);
+  assert.equal(await scalar('SELECT count(*)::int FROM public.scheduling_hosts WHERE user_id=$1', [staffHost]), 0);
+});
+
 test('configured Meet and Greet and consultation lengths carry through slots and confirmed bookings', async () => {
   for (const [day, key, title, minutes] of [
     [0, 'meet_greet', 'Meet and Greet', 15],
