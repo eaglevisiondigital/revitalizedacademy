@@ -1,5 +1,7 @@
 # Round 11 Founder Roadmap restoration re-verification
 
+[Commission and execution record](R11-2-FOUNDER-RESTORATION-COMMISSION-EXECUTION.md) records the subsequent commissioning word and current disposition. The re-verification below describes the state at the original Round 11 close.
+
 ## Predecessor and exact scope
 
 GitHub's pull ref for [PR #141](https://github.com/eaglevisiondigital/revitalizedacademy/pull/141) and its branch `codex/rva-founder-roadmap-restoration` both resolved to `ce2c40e9cb822ae8d9b3cd19d5e9754394054bf7`. The R10-2 record states: “Without it there is no reviewed forward migration, isolated candidate or candidate-specific preview acceptance to execute.” The PR body corroborates that the exact deployed staff-review source is still required. The Round 11 bundle describes a prepared, one-pass package. The committed record documents a previously specified scope and an unmet construction input. [R10-2 preparation record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/ce2c40e9cb822ae8d9b3cd19d5e9754394054bf7/docs/health-hope-live/R10-2-FOUNDER-RESTORATION-PREPARATION.md#ordered-preflight-and-observed-output)
