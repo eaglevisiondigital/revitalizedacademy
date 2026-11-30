@@ -121,3 +121,15 @@ PASS private booking archive and owner-only project task retained
 | WORK-01 | Assigned project task and generated follow-up appear together in My Work | No hosted result |
 | RLS-03 | Advocates only see their own and participant bookings and their own tasks | No hosted result |
 | CLOSE-01 | Run evidence and fixture row inventory | No hosted result |
+
+## Verdict
+
+NOT PRODUCTION READY
+
+The hosted run is the round's single remaining proof item. R12-6 owns execution of the staged sequence and capture of founder configuration, booking, calendar and My Work evidence on the exact preview.
+
+| Hosted proof prerequisite | Owner | Current evidence |
+| --- | --- | --- |
+| Matching immutable candidate deploy and working preview transport | R12-6 | The PR #160 alias stopped at NET-01 with CONNECT 403. No exact immutable runtime could be verified. |
+| Approved preview forward migration application and receipt | R12-2 and R12-5 | Read-only check at 11:47 p.m. CST found 213 entries ending at `20261128142526`. Both Round 12 tables and configuration/task RPCs were absent. Both forward files passed with their reversals in disposable PostgreSQL. |
+| Preview Auth fixtures and notification isolation | R12-6 | The opening catalog had zero eligible staff and Health Advocates. The supported Auth route and preview notification recipient controls could not be verified. |
