@@ -15,7 +15,7 @@
   });
   const submit = form.querySelector('button[type="submit"]');
   const signOut = element("scheduling-sign-out");
-  const noAccess = Object.freeze({ advocate: false, book: false, configure: false });
+  const noAccess = Object.freeze({ advocate: false, book: false, configure: false, manage_bookers: false });
   let access = noAccess;
   let userId = null;
   let authVersion = 0;
@@ -69,7 +69,12 @@
         return;
       }
       feedback.textContent = "";
-      publishAccess(Object.freeze({ advocate, book: book === true, configure: false }), session.user.id);
+      publishAccess(Object.freeze({
+        advocate,
+        book: book === true,
+        configure: false,
+        manage_bookers: result.data?.manage_bookers === true
+      }), session.user.id);
     } catch {
       if (version === authVersion) feedback.textContent = "Scheduling access could not be checked. Try signing in again.";
     } finally {

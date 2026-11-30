@@ -5,6 +5,7 @@ const { JSDOM } = require('jsdom');
 
 const page = fs.readFileSync('portal/scheduling.html', 'utf8');
 const script = fs.readFileSync('portal/scheduling-session.js', 'utf8');
+const requestScript = fs.readFileSync('portal/portal-scheduling-requests.js', 'utf8');
 const origin = 'https://deploy-preview-123--revitalizedacademy-staging.netlify.app';
 
 function load(t, result = { data: { advocate: false, configure: false } }) {
@@ -15,7 +16,7 @@ function load(t, result = { data: { advocate: false, configure: false } }) {
   const calls = [];
   const events = [];
   const client = {
-    rpc(name) { calls.push(name); return Promise.resolve(result); },
+    rpc(name) { calls.push(name); return Promise.resolve(typeof result === 'function' ? result(name) : result); },
     auth: {
       onAuthStateChange(callback) { listener = callback; },
       async signOut(options) {
@@ -81,7 +82,12 @@ test('a delayed authority result cannot reopen scheduling after sign-out', async
 });
 
 test('a structurally eligible client enters the restricted scheduling workspace without advocate rights', async (t) => {
-  const fixture = load(t, { data: { advocate: false, book: true, configure: false } });
+  const fixture = load(t, name => {
+    if (name === 'rva_scheduling_access') return { data: { advocate: false, book: true, configure: false } };
+    assert.equal(name, 'rva_scheduling_list_requests');
+    return { data: [] };
+  });
+  fixture.window.eval(requestScript);
   fixture.emit('SIGNED_IN', { user: { id: 'assigned-client' } });
   await fixture.settle();
   assert(!fixture.document.querySelector('#portal-view').classList.contains('hidden'));
@@ -89,4 +95,32 @@ test('a structurally eligible client enters the restricted scheduling workspace 
   assert.equal(fixture.window.RA_PORTAL.schedulingAccess().advocate, false);
   assert.equal(fixture.window.RA_PORTAL.schedulingAccess().book, true);
   assert.equal(fixture.window.RA_PORTAL.schedulingAccess().configure, false);
+  assert.equal(fixture.document.querySelector('[data-bookers]').hidden, true);
+  assert.deepEqual(fixture.calls, ['rva_scheduling_access', 'rva_scheduling_list_requests']);
+});
+
+test('an authorized host can manage their bookers in the restricted scheduling workspace', async (t) => {
+  const responses = {
+    rva_scheduling_access: { advocate: true, book: true, configure: false, manage_bookers: true },
+    rva_scheduling_list_bookers: [{ user_id: 'fixture-booker', display_name: 'Fixture Booker', enabled: true }],
+    rva_scheduling_list_requests: []
+  };
+  const fixture = load(t, name => {
+    assert(Object.hasOwn(responses, name), `unexpected RPC ${name}`);
+    return { data: responses[name] };
+  });
+  fixture.window.eval(requestScript);
+  fixture.emit('SIGNED_IN', { user: { id: 'fixture-host' } });
+  await fixture.settle();
+
+  const bookers = fixture.document.querySelector('[data-bookers]');
+  assert.equal(fixture.window.RA_PORTAL.schedulingAccess().configure, false);
+  assert.equal(bookers.hidden, false);
+  assert.equal(bookers.querySelector('label').textContent, 'Fixture Booker');
+  assert.equal(bookers.querySelector('input').checked, true);
+
+  fixture.document.querySelector('#scheduling-sign-out').click();
+  await fixture.settle();
+  assert.equal(bookers.hidden, true);
+  assert.equal(bookers.querySelector('label'), null);
 });
