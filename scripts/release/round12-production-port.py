@@ -85,6 +85,21 @@ def update_build(target, assets):
     build.write_text(source.replace(original, replacement))
 
 
+def restore_coach_capacity(target):
+    path = target / 'portal/portal-coaching.js'
+    source = path.read_text()
+    notes = ('client.from("coaching_session_notes").select("*").eq("contact_id", contactId)'
+             '.order("created_at", { ascending: false }).limit(20)')
+    original = f'{notes}\n    ]);'
+    request = 'client.from("admin_coach_capacity").select("*")'
+    if request in source:
+        return
+    if source.count(original) != 1 or 'coachCapacity = capacityResult.data || [];' not in source:
+        raise ValueError('Unexpected coach capacity loader in the production portal')
+    path.write_text(source.replace(original, f'{notes},\n      {request}\n    ]);'))
+    print('Restored the H9 capacity request required by the production coaching loader')
+
+
 def apply_port(repo, candidate, target, assets, sql_paths):
     git(repo, 'worktree', 'add', '--detach', str(target), PRODUCTION_HEAD)
     patch = git(repo, 'diff', '--binary', H9_PREDECESSOR, candidate, '--', 'portal/', *sql_paths).stdout
@@ -95,6 +110,7 @@ def apply_port(repo, candidate, target, assets, sql_paths):
             raise ValueError(application.stderr.decode().strip())
         portal_index_conflicts(target / PORTAL_INDEX)
         git(target, 'add', PORTAL_INDEX)
+    restore_coach_capacity(target)
     update_build(target, assets)
     git(target, 'diff', 'HEAD', '--check')
     git(target, 'diff', 'HEAD', '--exit-code', '--', *PROTECTED_PATHS)
