@@ -4,6 +4,8 @@
 
 ## Prior work and relationship
 
+[R16-1's reconciliation record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/d6726cd1c58657a2dbc6318a4c4560baccdd5432/docs/RVA_ROUND16_R16-1_RECONCILIATION.md) verified the inherited draft and candidate heads. The original task page returned HTTP 403. Inherited R15 closing facts here are supported by the published drafts and corroborated where available with Netlify metadata.
+
 **INDEPENDENT** of unshipped R15-2, draft [#187](https://github.com/eaglevisiondigital/revitalizedacademy/pull/187) at `411b1b2fafdc182735d4f3870c735c0a664de0f9`, on release assembly, Office authorization, and recovery. The handoff uses its record of prior evidence. This branch starts at `79debed92925b920f9052d9c522a796bbf929223` and imports no R15 changes. The sources for the Office candidate and inherited proofs are [#163](https://github.com/eaglevisiondigital/revitalizedacademy/pull/163), [#175](https://github.com/eaglevisiondigital/revitalizedacademy/pull/175), and [#181](https://github.com/eaglevisiondigital/revitalizedacademy/pull/181). The published [R15 consolidation draft](https://github.com/eaglevisiondigital/revitalizedacademy/pull/190) says, “R15-2 and R15-3 reported that neither production exception ran.”
 
 ## Release gates
