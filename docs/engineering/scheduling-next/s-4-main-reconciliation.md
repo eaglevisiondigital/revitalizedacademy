@@ -167,4 +167,84 @@ netlify.toml valid against Netlify schema
 ℹ fail 0
 ```
 
-This was an offline candidate build. The immutable successor preview hostname and hosted acceptance remain open. The hosted operator must record Netlify's deploy URL, compare its `/scheduling-build.json` head to the exact candidate, confirm the runtime project and preview-only CSP, and then use the fixture procedure in S-3. The original Netlify host named in the bundle served PR #92.
+This was an offline candidate build. At that checkpoint a serving successor and hosted acceptance were unverified. The hosted operator must record Netlify's deploy URL, compare its `/scheduling-build.json` head to the exact candidate, confirm the runtime project and preview-only CSP, and then use the fixture procedure in S-3. The original Netlify host named in the bundle served PR #92.
+
+## GitHub close at the PR head
+
+GitHub returned `state: open`, `draft: true`, `mergeable: true`, `base: main`, `head_sha: b6aa796d5ece46bf8fa55d4ebe032d9bdaa10cf1` and `merge_commit_sha: c5856c2c5534a52ced2e4dcb4f55a9a2788aa464`. The close count is zero. The advertised merge ref joins both expected heads and its tree exactly matches the candidate. Both branch updates were fast-forwards and `main` stayed at `79debed92925b920f9052d9c522a796bbf929223`. [PR #160](https://github.com/eaglevisiondigital/revitalizedacademy/pull/160)
+
+```text
+$ git show -s --format='%H%n%P%n%T' refs/remotes/origin/rva-sn-4/gh-merge-current
+c5856c2c5534a52ced2e4dcb4f55a9a2788aa464
+79debed92925b920f9052d9c522a796bbf929223 b6aa796d5ece46bf8fa55d4ebe032d9bdaa10cf1
+35b019460d80f0b9ffffd5e5ecd13125eff059f7
+$ git rev-parse 'HEAD^{tree}'
+35b019460d80f0b9ffffd5e5ecd13125eff059f7
+$ git diff --exit-code HEAD refs/remotes/origin/rva-sn-4/gh-merge-current
+exit 0
+```
+
+The exact-head GitHub Actions results were:
+
+| Workflow run | Observed result |
+| --- | --- |
+| Backend and public regression gate [46483666446](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46483666446/job/142077384900) | `status: completed`, `conclusion: success` for the job, including both suites, the offline artifact build, JS syntax, Deno check and Deno test. |
+| Assessment regression checks [46483666417](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46483666417/job/142077384849) | `status: completed`, `conclusion: success`. The job output reports `# tests 20`, `# pass 20`, `# fail 0`, `# skipped 0`. |
+| Enrollment Build 82 QA | GitHub's PR-triggered workflow list at the retargeted exact head contained only the two workflows above. Enrollment’s original failure belongs to the prior SHA and is recorded above. |
+| Netlify Deploy Preview [6b0dbeff3a693f25d01bec26](https://app.netlify.com/projects/revitalizedacademy/deploys/6b0dbeff3a693f25d01bec26) | Exact GitHub status `context: netlify/revitalizedacademy/deploy-preview`, `state: failure`. |
+
+The regression job reported the following output on the current candidate:
+
+```text
+✔ a minimal purpose and default reminder follow database field constraints (329.611973ms)
+ℹ tests 113
+ℹ pass 113
+ℹ fail 0
+ℹ skipped 0
+
+Restored live baseline + forward migrations into an empty local database.
+✔ Both founders and authorized admin can configure, with host ownership and matching audit actors (149.297242ms)
+✔ founder scheduling screen persists synthetic setup with the actual scheduling RPCs (1428.845443ms)
+ℹ tests 266
+ℹ pass 266
+ℹ fail 0
+ℹ skipped 0
+
+{"files":401,"environment":"production","projectRef":"voalfpxiyznnqfcqcymd"}
+ok | 40 passed | 0 failed (112ms)
+```
+
+The Round 12 frontend count was 540 pass, zero fail, 27 skip. The reconciled tree uses an explicit 12-file frontend command covering the reviewed scheduling port, staging preflight, preview packaging, staff session and logout, production client lifecycle, Vitality resume and assessment. It excludes historical preview-only features that are outside the reviewed production port. The new total is 427 fewer passes and 27 fewer skips due to that scope change. Both the opening 540 and successor 113 counts also reproduced locally. [Opening job](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46376813756/job/141706152782)
+
+The backend total matches Round 12 at 266 pass and zero fail. Its pinned fixture supplies the historical preview schema in a disposable loopback database. The two exact migrations, both rollbacks, founder setup JS and the four scheduling tests are loaded from the current checkout. Main’s production migration tree contains exactly the two Round 12 additions. The exact-head Edge result is 40 pass, 11 fewer than the opening 51 because the reconciled tree retains the main-side Edge handlers and fixtures. The local full type check produced `error: JSR package manifest for '@supabase/functions-js' failed to load. Import 'https://jsr.io/@supabase/functions-js/meta.json' failed.` GitHub succeeded at both the frozen type check and test. [Exact-head regression](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46483666446/job/142077384900)
+
+## Provider preview and merge-ready state
+
+The Netlify control plane returned:
+
+```text
+"context":"deploy-preview"
+"review_id":160
+"commit_ref":"b6aa796d5ece46bf8fa55d4ebe032d9bdaa10cf1"
+"state":"error"
+"published_at":null
+"error_message":"Failed during stage 'building site': Build script returned non-zero exit code: 2"
+"permalink":"https://6b0dbeff3a693f25d01bec26--revitalizedacademy.netlify.app"
+"alias":"https://deploy-preview-160--revitalizedacademy.netlify.app"
+```
+
+The site-level config listed 38 variables with no `RVA_R12_PREVIEW_PUBLISHABLE_KEY` entry. For that key the team-level lookup returned `No env var found matching key: RVA_R12_PREVIEW_PUBLISHABLE_KEY`. The offline candidate guard rejects an absent key. Detailed build stdout was unavailable through the connected deployment tools, so the exact provider-side exception remains a record gap. The Netlify project maintainer owns the build log and the closing action. Read the exact failed build log and provide the correct preview project's publishable key to the Deploy Preview build context through Netlify configuration, in coordination with the working preview Supabase access holder. Then rebuild and verify the exact candidate and isolated runtime inputs on a serving immutable preview. [Failed deploy](https://app.netlify.com/projects/revitalizedacademy/deploys/6b0dbeff3a693f25d01bec26)
+
+Source conflict acceptance is complete. The separate failed preview status leaves the full check set and merge-ready acceptance open. PR #160 remains open and draft.
+
+### GitHub PR description read-back
+
+```markdown
+Integrates all six Round 12 scheduling handoffs and reconciles the production-line candidate with `main`. The PR remains a draft. The rollout keeps the established approval, preview proof, and production release steps.
+
+### Scheduling next-round proof
+
+- **Preview migration receipts remain open.** Supabase project discovery returned `Project not found` for `ferlxtisjxdvkjkgkqiy`. The two pinned scheduling migrations and rollbacks are packaged. Their SQL contains the scheduling host-reservation exclusion constraint. The separately specified concurrent `public.appointments` index SQL and rollback are a named source gap. The holder of working preview Supabase access owns the two migration receipts. The R12-2 and R12-5 migration owners own the index source reconciliation. [S-2 evidence](https://github.com/eaglevisiondigital/revitalizedacademy/blob/6658e4ff47b00f490b67c686b28a6e3467238008/docs/engineering/scheduling-next/s-2-preview-migrations.md)
+- **Hosted acceptance remains open.** The engineer environment returned `curl: (56) CONNECT tunnel failed, response 403`. All 18 live steps remain unrun. Netlify identifies the successor deploy as PR #160 at `b6aa796d5ece46bf8fa55d4ebe032d9bdaa10cf1` and reports `state: error`, `published_at: null`, and `Failed during stage 'building site': Build script returned non-zero exit code: 2`. The earlier scheduling host named in the bundle belongs to PR #92. [S-3 evidence](https://github.com/eaglevisiondigital/revitalizedacademy/blob/3f645bdc38ceede3595a7e0276bf2badaf337783/docs/engineering/scheduling-next/s-3-hosted-acceptance.md) · [Successor preview deploy](https://app.netlify.com/projects/revitalizedacademy/deploys/6b0dbeff3a693f25d01bec26)
+- **The source conflict reconciliation is complete.** The opening 40 paths have documented decisions. GitHub publishes a merge ref against the retargeted `main` base. GitHub Actions reported `conclusion: success` for the regression and assessment workflows. The separate `netlify/revitalizedacademy/deploy-preview` commit status reports `failure`, so merge-ready acceptance remains open. [Regression](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46483666446/job/142077384900) · [Assessment](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46483666417/job/142077384849) · [S-4 reconciliation](https://github.com/eaglevisiondigital/revitalizedacademy/blob/b6aa796d5ece46bf8fa55d4ebe032d9bdaa10cf1/docs/engineering/scheduling-next/s-4-main-reconciliation.md)
+```
