@@ -19,6 +19,18 @@ The initial check used the full SHA from each owning handoff and exact `git ls-r
 
 The Founder commission moved R11-2 to `6f09bef082b9e311f3ce7c862b319842e78b6c11`. The reported head matched both `refs/heads/rva-round11-r11-2` and `refs/pull/149/head`. [R11-2 execution record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/6f09bef082b9e311f3ce7c862b319842e78b6c11/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-COMMISSION-EXECUTION.md)
 
+## Hosted retry head verification
+
+The post-save check matched all eight open draft PR metadata records to their advertised GitHub branch and pull heads before the consolidation update. R11-1, R11-4 and R11-7 still match the opening table. R11-2 still matches the Founder commission follow-up above. The three retry commits matched as follows.
+
+| Handoff | Draft PR | Reported SHA | Advertised branch SHA | Advertised pull SHA | Result |
+| --- | --- | --- | --- | --- | --- |
+| R11-3 | [#147](https://github.com/eaglevisiondigital/revitalizedacademy/pull/147) | `89e2ebdd7402132b6b62faf84f950f391e7a1eec` | `89e2ebdd7402132b6b62faf84f950f391e7a1eec` | `89e2ebdd7402132b6b62faf84f950f391e7a1eec` | Match |
+| R11-5 | [#151](https://github.com/eaglevisiondigital/revitalizedacademy/pull/151) | `dc4696c11b09464846106fa6bae8650d81d84fa1` | `dc4696c11b09464846106fa6bae8650d81d84fa1` | `dc4696c11b09464846106fa6bae8650d81d84fa1` | Match |
+| R11-6 | [#153](https://github.com/eaglevisiondigital/revitalizedacademy/pull/153) | `e756ddfdece1c353fd24e27d78556a1773b830e1` | `e756ddfdece1c353fd24e27d78556a1773b830e1` | `e756ddfdece1c353fd24e27d78556a1773b830e1` | Match |
+
+R11-8’s prior branch and draft #154 resolved to `56d75bda9ad5cdb1dfd7cd8d25e32e72a221edae` before the retry consolidation. The accompanying rerun report supplies the new R11-8 commit and its independent post-push readback.
+
 ## Round 10 bases
 
 The comparison claims are from [R11-1 evidence (draft #148)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/30b2c2050b164a5d11137068d534240862fc0cc3/docs/RVA_ROUND11_R11-1_ESTABLISHMENT.md). The branch and pull head agreed at all eight full SHA values.

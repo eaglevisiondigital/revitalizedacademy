@@ -1,10 +1,12 @@
 # Round 11 David list
 
-## Part one · Open Round 11 David action
+## Part one · Round 11 allowlist status
 
 ```text
-Codex environment host allowlist; David; add host 6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app to the revitalizedacademy Codex environment's restricted HTTP custom host list
+Codex environment host allowlist; David; the exact host 6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app was reported saved at 8:59 PM CST and the current enforced revision 1 still reports allowed_hosts=[] and the named preview requests returned curl 56, CONNECT 403, origin HTTP 000
 ```
+
+[Owner retry evidence](R11-STAGING-INVENTORY.md#hosted-retry-after-the-reported-environment-save)
 
 ### Closed Founder commission
 

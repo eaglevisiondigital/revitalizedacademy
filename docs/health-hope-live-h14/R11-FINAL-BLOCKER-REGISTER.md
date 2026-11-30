@@ -1,28 +1,30 @@
 # Round 11 final blocker register
 
-The round remains open with **43 rows**, comprising **10 hosted proofs, 1 David action and 32 owner or staging gaps**. The initial Round 11 close recorded 44 rows with 2 David actions. David’s commissioning word at 8:44 PM CST on November 29, 2026 closed the Founder commission row. The separate source and candidate staging row stays open. [Initial Round 11 register](https://github.com/eaglevisiondigital/revitalizedacademy/blob/9115f401fac65067fa11973da0c7a4432d24b0d4/docs/health-hope-live-h14/R11-FINAL-BLOCKER-REGISTER.md) · [R11-2 execution record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/6f09bef082b9e311f3ce7c862b319842e78b6c11/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-COMMISSION-EXECUTION.md)
+The round remains open with **43 rows**, comprising **10 hosted proofs, 1 live allowlist blocker and 32 owner or staging gaps**. The initial Round 11 close recorded 44 rows with 2 David actions. David’s commissioning word at 8:44 PM CST on November 29, 2026 closed the Founder commission row. The separate source and candidate staging row stays open. [Initial Round 11 register](https://github.com/eaglevisiondigital/revitalizedacademy/blob/9115f401fac65067fa11973da0c7a4432d24b0d4/docs/health-hope-live-h14/R11-FINAL-BLOCKER-REGISTER.md) · [R11-2 execution record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/6f09bef082b9e311f3ce7c862b319842e78b6c11/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-COMMISSION-EXECUTION.md)
 
 The Round 10 baseline had 43 rows, comprising 10 hosted proofs, 2 David actions and 31 owner or staging gaps. The initial Round 11 reconciliation carried 41 rows, restated the two David actions exactly and added the distinct Round 10 transcript gap. The reconciliation below preserves every original item-and-owner pair and records the commission closure.
 
+DT reported the exact editor save at 8:59 PM CST. The runtime still reported a current, enforced revision 1 with an empty custom list, and all three owner retries stopped at CONNECT 403. The live allowlist blocker therefore remains open. [Hosted retry and evidence](R11-STAGING-INVENTORY.md#hosted-retry-after-the-reported-environment-save)
+
 ## Assembly basis
 
-The owner evidence below supplies the current rows. The inherited Round 9 task transcript stays carried under R11-1 because its owner record establishes no transcript access or closure. The fresh R11-1 row concerns the distinct Round 10 transcript. The three inherited R9-5 AAL2 and Content Library rows are assigned to R11-2 for this round. Its fresh preview readbacks corroborate the input gap and shared blocked first GET. Both original migration remote and Edge rows retain their separate owners. The remaining David row agrees with the separate David list. [Round 10 final register](R10-FINAL-BLOCKER-REGISTER.md) · [Draft PR #146](https://github.com/eaglevisiondigital/revitalizedacademy/pull/146) · [David list](R11-DAVID-LIST.md)
+The owner evidence below supplies the current rows. The inherited Round 9 task transcript stays carried under R11-1 because its owner record establishes no transcript access or closure. The fresh R11-1 row concerns the distinct Round 10 transcript. The three inherited R9-5 AAL2 and Content Library rows are assigned to R11-2 for this round. Its fresh preview readbacks corroborate the input gap and shared blocked first GET. Both original migration remote and Edge rows retain their separate owners. The remaining allowlist row records the reported editor save and the observed live gate under its original owner. [Round 10 final register](R10-FINAL-BLOCKER-REGISTER.md) · [Draft PR #146](https://github.com/eaglevisiondigital/revitalizedacademy/pull/146) · [David list](R11-DAVID-LIST.md)
 
 | Handoff | Owner record |
 | --- | --- |
 | R11-1 | [R11-1 evidence (draft #148)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/30b2c2050b164a5d11137068d534240862fc0cc3/docs/RVA_ROUND11_R11-1_ESTABLISHMENT.md) |
 | R11-2 | [Initial R11-2 evidence](https://github.com/eaglevisiondigital/revitalizedacademy/blob/d6a380dbfa123f75d56504c16f303d6e3724277b/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-REVERIFICATION.md) · [Commissioned execution (draft #149)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/6f09bef082b9e311f3ce7c862b319842e78b6c11/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-COMMISSION-EXECUTION.md) |
-| R11-3 | [R11-3 evidence (draft #147)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/629901f7e45bff754c7bd606c59395e6e737f2e2/docs/round11-r11-3-referral-release.md) |
+| R11-3 | [R11-3 evidence (draft #147)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/629901f7e45bff754c7bd606c59395e6e737f2e2/docs/round11-r11-3-referral-release.md) · [R11-3 retry record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/89e2ebdd7402132b6b62faf84f950f391e7a1eec/docs/round11-r11-3-referral-release.md#hosted-rerun-after-the-environment-save) |
 | R11-4 | [R11-4 evidence (draft #150)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/fcaaf84a214768d543b74a805cac57ad6a8160c3/docs/round11-r11-4-social-share.md) |
-| R11-5 | [R11-5 evidence (draft #151)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/2ae632f37f7aaba8a88b1a150942b2e5cc5fb234/docs/round11-r11-5-office-evidence.md) |
-| R11-6 | [R11-6 evidence (draft #153)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/b56236b58747798bda4cd6aa36051e9378f350af/docs/RVA_ROUND11_R11-6_EVIDENCE.md) |
+| R11-5 | [R11-5 evidence (draft #151)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/2ae632f37f7aaba8a88b1a150942b2e5cc5fb234/docs/round11-r11-5-office-evidence.md) · [R11-5 retry record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/dc4696c11b09464846106fa6bae8650d81d84fa1/docs/round11-r11-5-office-hosted-rerun.md) |
+| R11-6 | [R11-6 evidence (draft #153)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/b56236b58747798bda4cd6aa36051e9378f350af/docs/RVA_ROUND11_R11-6_EVIDENCE.md) · [R11-6 retry record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/e756ddfdece1c353fd24e27d78556a1773b830e1/docs/RVA_ROUND11_R11-6_EVIDENCE.md#hosted-retry-after-the-reported-domain-save) |
 | R11-7 | [R11-7 evidence (draft #152)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/b4cbb85c066e2973eb2ea9fcd8fefbaca1b366f5/docs/HOLISTIC_CLARITY_R11_EVIDENCE.md) |
 | R11-8 | [R11-8 carried lines](R11-CARRIED-LINES.md) |
 
 ## Open items
 
 ```text
-Codex environment host allowlist; David; add host 6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app to the revitalizedacademy Codex environment's restricted HTTP custom host list
+Codex environment host allowlist; David; the exact host 6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app was reported saved at 8:59 PM CST and the current enforced revision 1 still reports allowed_hosts=[] and the named preview requests returned curl 56, CONNECT 403, origin HTTP 000
 Round 9 historical Codex task transcript; R11-1; this session has no accessible task-history reader or supplied export for task 6b0cccc5-0830-83e9-ab37-3e9457d6403f, so transcript-only evidence remains unestablished
 Founder restoration source and candidate staging; R11-2; exact active staff-review bytes for locked deploy 6b08f18e7db6bef5873e5d1e remain unavailable. Netlify metadata has commit_ref=null and has_source_zip=false, immutable portal and deploy-files requests stopped at CONNECT 403, and the dashboard returned net::ERR_TUNNEL_CONNECTION_FAILED. The exact source is required before the forward migration, matched isolated candidate and synthetic restoration proof.
 Referral hosted visitor and function-log proof; R11-3; it is a hosted proof run awaiting the allowlist step
@@ -71,7 +73,7 @@ Round 10 historical Codex task transcript; R11-1; no task-history reader or supp
 
 | Original item | Original owner | Disposition | Current item or closure evidence | Current owner |
 | --- | --- | --- | --- | --- |
-| Codex environment host allowlist | David | Restated exactly | Codex environment host allowlist | David |
+| Codex environment host allowlist | David | Exact host save reported, live policy still blocked | [Codex environment host allowlist](R11-STAGING-INVENTORY.md#hosted-retry-after-the-reported-environment-save) | David |
 | Founder Roadmap restoration build commission | David | Restated exactly at initial close, then closed | [Commission relayed November 29, 2026 at 8:44 PM CST](https://github.com/eaglevisiondigital/revitalizedacademy/blob/6f09bef082b9e311f3ce7c862b319842e78b6c11/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-COMMISSION-EXECUTION.md) | David |
 | Round 9 historical Codex task transcript | R10-1 | Carried | Round 9 historical Codex task transcript | R11-1 |
 | Founder restoration source and candidate staging | R10-2 | Carried | Founder restoration source and candidate staging | R11-2 |
