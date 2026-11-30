@@ -1,5 +1,6 @@
 import {
-  cardMetadata, escapeHtml, isSocialTrackingParameter, shareItem, shareReferralCode, socialMetaTags, socialOrigin,
+  cardMetadata, escapeHtml, isSocialCrawler, isSocialTrackingParameter, shareItem, shareReferralCode, socialMetaTags,
+  socialOrigin,
 } from "../../lib/social-share.mjs";
 
 export const config = {
@@ -51,6 +52,7 @@ export default function socialShare(request, context) {
 
   const options = { sharePage: true, referralCode: code };
   const card = cardMetadata(item, origin, options);
+  const continuationScript = isSocialCrawler(request) ? "" : '<script src="/js/social-share-redirect.js" defer></script>';
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -60,7 +62,7 @@ export default function socialShare(request, context) {
 <link rel="canonical" href="${escapeHtml(card.url)}">
 <link rel="stylesheet" href="/css/social-share.css">
 ${socialMetaTags(item, origin, options)}
-<script src="/js/social-share-redirect.js" defer></script>
+${continuationScript}
 </head>
 <body>
 <main>
@@ -79,6 +81,7 @@ ${socialMetaTags(item, origin, options)}
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'",
       "Referrer-Policy": "no-referrer",
+      "Vary": "User-Agent",
       "X-Content-Type-Options": "nosniff",
     },
   });

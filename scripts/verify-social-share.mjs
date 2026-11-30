@@ -45,6 +45,8 @@ function casesFor(origin, eventOrigin) {
       ["anonymous share", sharePath],
       ["synthetic personal share", personalPath],
       ["synthetic direct referral", directPath, personalPath],
+      ...(item.destination === item.id ? [["synthetic legacy direct referral",
+        `/r/${syntheticCode}?${new URLSearchParams({ to: item.destination, gbraid: "synthetic" })}`, personalPath]] : []),
     ];
     return paths.flatMap(([surface, path, canonicalPath = path]) => agents.map(agent => ({
       item: item.id,

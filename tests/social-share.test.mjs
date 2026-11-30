@@ -71,6 +71,28 @@ test("personal share canonical and cache behavior keep consecutive referrals dis
   }
 });
 
+test("recognized share decorations preserve continuation and crawler HTML stays on the card", async () => {
+  const url = `${origin}/share/health-hope-live?ref=${referralCode}&gbraid=synthetic`;
+  for (const userAgent of ["facebookexternalhit/1.1", "Twitterbot/1.0", "Mozilla/5.0"]) {
+    const response = share(new Request(url, { headers: { "User-Agent": userAgent } }), {});
+    const { window } = new JSDOM(await response.text());
+    try {
+      const { document } = window;
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("Vary"), "User-Agent");
+      assert.equal(document.querySelector('link[rel="canonical"]').href,
+        `${origin}/share/health-hope-live?ref=${referralCode}`);
+      const continuation = new URL(document.getElementById("share-continue").href, origin);
+      assert.equal(continuation.pathname, `/r/${referralCode}`);
+      assert.equal(continuation.searchParams.get("to"), "health-hope-live");
+      assert.equal(continuation.searchParams.get("gbraid"), null);
+      assert.equal(!!document.querySelector('script[src="/js/social-share-redirect.js"]'), userAgent === "Mozilla/5.0");
+    } finally {
+      window.close();
+    }
+  }
+});
+
 test("malformed share links fall back without leaking or attributing their inputs", async t => {
   const warnings = t.mock.method(console, "warn", () => {});
   for (const path of ["/share", "/share/", "/share/__proto__", "/share/%C0", "/share/website/extra"]) {
