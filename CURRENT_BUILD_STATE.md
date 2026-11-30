@@ -1,5 +1,9 @@
 # ReVitalized Academy — current build state
 
+## Holistic Clarity, client migration and Health Spectrum — Round 10
+
+The 44-record retrieval ledger and private population dry run were re-verified without original lesson material. Module 1's local player checks passed 14/14, and the historical preview's first GET returned proxy CONNECT 403. A matching immutable candidate and enrolled synthetic client remain unverified. The frozen migration frontend passed 510/510 executed checks, its database gate passed 242/242 and the frozen Edge subset passed 18/18. Full frozen Edge resolution and the exact-head GitHub workflow gate remain open. The JUSTYN-SUPPLIED Health Spectrum definition stands, with 24/24 V2 reference checks and a still-unavailable V3 source. [Round 10 record](docs/HOLISTIC_CLARITY_R10_EVIDENCE.md)
+
 ## Holistic Clarity source transport and proof — Round 9
 
 The 44 source identities and retrieval URLs are verified against the pinned inventory. The original archive, outline and resource placements remain outstanding, and the ledger shows 0 complete drafts, 0 structured drafts and 44 `content-not-in-repo` rows. The private population script passed a 44-record synthetic dry run, including the separate Module 1 and later draft states. Both hosted routes still require the matching preview binding, original content and synthetic enrollment. All three preview connectivity probes reached CONNECT 403. [Round 9 execution evidence](docs/HOLISTIC_CLARITY_R9_EVIDENCE.md)
