@@ -71,3 +71,7 @@ The effective list contained package-manager hosts and omitted all three probed 
 5. Confirm the settings page shows the published state with both entries listed.
 
 A fresh probe from the engineer environment returning a status line instead of CONNECT 403, quoted, as the next round's first action.
+
+### One-pass verification package
+
+[One-pass hosted booking verification](s6-2-one-pass-hosted-verification.md) pins the candidate and exact-head preview permalink, gives role-matched fixture and input sources, and specifies the ordered 18 observations and evidence form. The future operator first re-reads the matching provider publication and preview backend status. This round's record contains only the three transport probes.
