@@ -4,6 +4,12 @@ const previewSites = new Map([
  ['ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', 'revitalizedacademy.netlify.app'],
 ]);
 const stagingOrigin = 'https://beta.revitalizedacademy.com';
+const schedulingPreviewRef = 'ferlxtisjxdvkjkgkqiy';
+
+function isSchedulingPreview(env) {
+ const schedulingBranch = /^codex\/rva-r12-[1-6]$/;
+ return Boolean(env.NETLIFY && [env.HEAD, env.BRANCH].some(branch => schedulingBranch.test(branch || '')));
+}
 
 function previewOrigin(env) {
  if (!env.NETLIFY || env.CONTEXT !== 'deploy-preview') return null;
@@ -17,6 +23,11 @@ function previewOrigin(env) {
 
 function config(env=process.env){
  const preview = previewOrigin(env);
+ if (isSchedulingPreview(env)) {
+  if (!preview) throw Error('Round 12 requires an approved Netlify Deploy Preview');
+  return resolve({environment:'staging', supabaseUrl:`https://${schedulingPreviewRef}.supabase.co`,
+   supabaseKey:env.RVA_R12_PREVIEW_PUBLISHABLE_KEY, appOrigin:preview, paymentMode:'synthetic'});
+ }
  if (preview) return resolve({...require('../../config/staging-preview.json'), fallbackOrigins:[preview]});
  const environment=env.RVA_ENVIRONMENT;
  if(environment==='production')return resolve(require('../../config/production.json'));
@@ -26,6 +37,12 @@ function config(env=process.env){
 function deploymentGuard(c,env=process.env){
  if(!env.NETLIFY)return;
  const preview = previewOrigin(env);
+ if (isSchedulingPreview(env)) {
+  if (!preview || c.environment !== 'staging' || c.projectRef !== schedulingPreviewRef ||
+      c.appOrigin !== preview || c.paymentMode !== 'synthetic' || c.fallbackOrigins.length)
+   throw Error('Round 12 preview requires the approved scheduling project and synthetic payments');
+  return;
+ }
  if (preview) {
   if (c.environment !== 'staging' || c.projectRef !== 'bvooallokgfktssadsrv' || c.appOrigin !== stagingOrigin ||
       c.paymentMode !== 'synthetic' || c.fallbackOrigins.length !== 1 || c.fallbackOrigins[0] !== preview)

@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="portal-messaging.css?v=105">
   <link rel="stylesheet" href="portal-journey.css?v=118">
   <link rel="stylesheet" href="portal-action-center.css?v=109">
-  <link rel="stylesheet" href="portal-work-desk.css?v=146">
+  <link rel="stylesheet" href="portal-work-desk.css?v=20261130">
   <link rel="stylesheet" href="portal-client-foundation.css?v=113">
   <link rel="stylesheet" href="portal-coaching.css?v=115">
   <link rel="stylesheet" href="portal-wellness.css?v=120">
@@ -37,7 +37,9 @@
   <link rel="stylesheet" href="portal-staff-access.css?v=154">
   <link rel="stylesheet" href="portal-referrals.css?v=130">
   <link rel="stylesheet" href="portal-family-requests.css?v=159">
-  <link rel="stylesheet" href="portal-team-calendar.css?v=20261129">
+  <link rel="stylesheet" href="portal-team-calendar.css?v=20261130">
+  <link rel="stylesheet" href="portal-scheduling-setup.css?v=20261130">
+  <link rel="stylesheet" href="portal-advocate-booking.css?v=20261130">
   <link rel="stylesheet" href="portal-documents.css?v=136">
   <link rel="stylesheet" href="portal-billing.css?v=137">
   <link rel="stylesheet" href="portal-agreements.css?v=144">
@@ -82,6 +84,7 @@
           <button id="forgot-password" class="text-button" type="button">Forgot your password?</button>
           <p id="login-status" class="form-status" aria-live="polite"></p>
         </form>
+        <a href="scheduling.html" class="text-button">Health Advocate Scheduling</a>
       </div>
 
       <div id="password-card" class="auth-card password-card hidden">
@@ -2726,7 +2729,7 @@
                 <option value="cancelled">Cancelled</option>
               </select>
             </label>
-            <button id="calendar-board-toggle" class="secondary-button compact" type="button" aria-pressed="false" aria-controls="team-calendar-list">Kanban board</button>
+            <button id="calendar-board-toggle" class="secondary-button compact" type="button" aria-pressed="false" aria-controls="team-calendar-list">Appointment board</button>
             <button id="calendar-refresh" class="secondary-button compact" type="button">Refresh</button>
           </div>
 
@@ -2735,6 +2738,8 @@
             <div class="empty-state">Loading team schedule...</div>
           </div>
         </section>
+
+        <section id="staff-scheduling-setup" class="staff-scheduling" hidden></section>
 
         <section id="team-workload-panel" class="panel team-workload-panel hidden" aria-labelledby="team-workload-title">
           <div class="panel-heading team-workload-heading">
@@ -2871,6 +2876,7 @@
                 <option value="Onboarding">Onboarding</option>
                 <option value="Reminders">Reminders</option>
                 <option value="Follow-Up">Follow-Up</option>
+                <option value="Project">Project</option>
               </select>
             </label>
             <label>
@@ -2889,6 +2895,7 @@
           <div id="work-desk-list" class="work-desk-list">
             <div class="empty-state">Loading work queue...</div>
           </div>
+          <div id="project-task-board"></div>
         </section>
 
         <section class="panel journey-pipeline-panel" aria-labelledby="journey-pipeline-title">
@@ -3056,7 +3063,7 @@
   <script defer src="portal-journey.js?v=118"></script>
   <script defer src="portal-pipeline.js?v=167"></script>
   <script defer src="portal-action-center.js?v=133"></script>
-  <script defer src="portal-work-desk.js?v=160"></script>
+  <script defer src="portal-work-desk.js?v=20261130"></script>
   <script defer src="portal-client-foundation.js?v=113"></script>
   <script defer src="portal-coaching.js?v=20261129"></script>
   <script defer src="portal-wellness.js?v=119"></script>
@@ -3080,13 +3087,16 @@
   <script defer src="portal-permissions.js?v=132"></script>
   <script defer src="portal-referrals.js?v=166"></script>
   <script defer src="portal-family-requests.js?v=166"></script>
-  <script defer src="portal-team-calendar.js?v=20261129"></script>
+  <script defer src="portal-team-calendar.js?v=20261130"></script>
+  <script defer src="portal-advocate-booking.js?v=20261130"></script>
+  <script defer src="portal-scheduling-setup.js?v=20261130"></script>
   <script defer src="portal-documents.js?v=136"></script>
   <script defer src="portal-billing.js?v=137"></script>
   <script defer src="portal-client-billing.js?v=138"></script>
   <script defer src="portal-agreements.js?v=150"></script>
   <script defer src="portal-coach-capacity.js?v=140"></script>
   <script defer src="portal-staff-onboarding.js?v=144"></script>
-  <script defer src="portal-shell.js?v=161"></script>\n  <script defer src="portal-account.js?v=181"></script>
+  <script defer src="portal-shell.js?v=20261130"></script>
+  <script defer src="portal-account.js?v=181"></script>
 </body>
 </html>
