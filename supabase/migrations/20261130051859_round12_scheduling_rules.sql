@@ -700,7 +700,12 @@ begin
   select recipient,'scheduling_booking_confirmed',purpose.title || ' confirmed',
          'Your call is scheduled for ' || to_char(booking.starts_at at time zone booking.time_zone,'Mon FMDD, YYYY at FMHH12:MI AM')
          || ' (' || booking.time_zone || ').',
-         '/portal/', 'scheduling_booking',booking.id
+         case
+           when recipient = host.user_id then '/portal/#calendar'
+           when recipient = actor then '/portal/scheduling.html'
+           else '/member/'
+         end,
+         'scheduling_booking',booking.id
   from (select distinct recipient from unnest(array[actor,host.user_id,client_user]) recipient
         where recipient is not null) confirmed;
 
@@ -1043,7 +1048,7 @@ declare
   queued integer;
 begin
   with due as (
-    select r.id,r.user_id,b.purpose_title,b.starts_at,b.time_zone
+    select r.id,r.user_id,b.purpose_title,b.starts_at,b.time_zone,b.host_user_id,b.advocate_user_id
     from private.scheduling_reminders r join public.scheduling_bookings b on b.id = r.booking_id
     where r.queued_at is null and r.due_at <= statement_timestamp()
       and b.status = 'scheduled' and b.starts_at > statement_timestamp()
@@ -1054,7 +1059,13 @@ begin
     insert into public.member_notifications(user_id,notification_type,title,body,link_url,source_type,source_id)
     select user_id,'appointment_reminder',purpose_title || ' reminder',
       'Your call is scheduled for ' || to_char(starts_at at time zone time_zone,'Mon FMDD, YYYY at FMHH12:MI AM')
-      || ' (' || time_zone || ').','/portal/','scheduling_booking_reminder',id
+      || ' (' || time_zone || ').',
+      case
+        when user_id = host_user_id then '/portal/#calendar'
+        when user_id = advocate_user_id then '/portal/scheduling.html'
+        else '/member/'
+      end,
+      'scheduling_booking_reminder',id
     from due
     on conflict (user_id,notification_type,source_type,source_id) where source_id is not null do nothing
     returning source_id
