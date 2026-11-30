@@ -66,6 +66,26 @@ fail 0
 The fixture test verified two independent founder saves and the authorized admin's purpose edit, with matching audit actors. A founder's attempt to edit the other founder's time, an admin with an explicit permission denial, both advocate configuration access and unauthenticated access returned SQLSTATE `42501` or empty reads under RLS as specified by the test. Three actual booking RPCs on separate engine-returned slots wrote three calendar records, seven participants, four follow-ups and six in-app notification rows. Each replay returned `23P01 SLOT_TAKEN` and left all four counts unchanged. The separate two-connection PostgreSQL race is in the rules handoff.
 
 
+
+## Combined database and release-port results
+
+The combined database run used R12-6 source `57ce41a88b4645d1c7f046a61218f15b7c7df2f8` with R12-5 fixture isolation `587eb30c69e5c8189d77ccf33a1cca61ba704f8e` applied in a disposable checkout. The prior aggregate run had 11 failures from synthetic test data and mocked authority leaking across suites. The fixture isolation rolls back those changes, and role fixtures now distinguish founder-only authority from an admin grant.
+
+```text
+✔ slot generation applies each host time zone, both buffers, overrides, exceptions, effective dates, notice and horizon
+✔ spring-forward gaps do not generate fake slots and fall-back wall minutes map to both real ranges
+✔ two simultaneous attempts on one last slot yield exactly one booking, with zero duplicate consequences
+✔ confirmations and reminders link Health Advocates, hosts and verified clients to their own portals
+tests 266
+pass 266
+fail 0
+skipped 0
+```
+
+The PostgreSQL concurrency assertion used two sessions competing for the only slot. It required one success and one `23P01 SLOT_TAKEN`, then checked one booking with three participants, two follow-ups and two notifications.
+
+The offline port from `57ce41a88b4645d1c7f046a61218f15b7c7df2f8` onto current main `79debed92925b920f9052d9c522a796bbf929223` built 401 files and passed 46 frontend regressions with zero failures. Patch SHA-256 `b4bd74a5001736c10ac9e895ffd81dc3980c73e7917abc3ef6b715d203ad4b07`. The scope includes both forward migrations and both down files.
+
 ## Populated rollback rehearsal
 
 The disposable local PostgreSQL exercise loaded the recovered baseline, inserted a legacy availability rule, applied both forwards, edited that rule, and created a synthetic scheduling booking and project task. It then applied the two packaged downs in reverse order and asserted API removal, private archive isolation, legacy function restoration and retention of the prior availability and task record. The database was dropped by the rehearsal cleanup.
