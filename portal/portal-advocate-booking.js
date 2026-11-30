@@ -215,6 +215,8 @@
     const receipt = panel.querySelector("#advocate-booking-receipt");
     const purposeDescription = panel.querySelector("[data-description]");
     const purposeFacts = panel.querySelector("[data-summary]");
+    const openedFromExpiry = new URLSearchParams(window.location.search).get("open") === "1";
+    openOnly.checked = openedFromExpiry;
     const today = dateInputValue(new Date());
     startDate.min = today;
     startDate.value = today;
@@ -451,6 +453,11 @@
     });
 
     await loadPurposes();
+    if (current() && openedFromExpiry && purposes.length) {
+      setStatus("Choose a call purpose to find an open block.");
+      purposeChoice.focus({ preventScroll: true });
+      panel.scrollIntoView?.({ block: "start" });
+    }
   }
 
   function onAccess(access) {

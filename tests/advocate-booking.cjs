@@ -64,9 +64,9 @@ function rpcFixture() {
   };
 }
 
-function createPage(t, api, access = { advocate: true }) {
+function createPage(t, api, access = { advocate: true }, url) {
   const dom = new JSDOM('<section id="advocate-booking-panel" class="hidden"></section><section id="preview"></section>', {
-    runScripts: 'outside-only'
+    runScripts: 'outside-only', url
   });
   t.after(() => dom.window.close());
   const { window } = dom;
@@ -424,4 +424,19 @@ test('booker sees approval and expiry and can return to open slots for the affec
   assert.deepEqual(slots.map(slot => slot.dataset.bookingMode), ['instant']);
   assert.equal(api.calls.at(-1).args.p_purpose_id, purposes[0].id);
   assert.equal(api.calls.at(-1).args.p_host_user_id, hosts[0].user_id);
+});
+
+test('expiry notification link opens the fresh booking page filtered to instant slots', async t => {
+  const api = rpcFixture();
+  api.handlers.rva_scheduling_list_slots = () => ({ data: [
+    { ...slotFor(hosts[0]), booking_mode: 'instant' }, { ...slotFor(hosts[0]), booking_mode: 'request' }
+  ] });
+  const page = createPage(t, api, undefined, 'https://example.invalid/portal/scheduling.html?open=1');
+  await settle();
+  assert.equal(page.document.activeElement, page.get('purpose'));
+  assert.match(page.get('status').textContent, /Choose a call purpose to find an open block/);
+  page.choose('purpose', purposes[0].id);
+  await settle();
+  assert(page.document.querySelector('[data-open-only]').checked);
+  assert.deepEqual(page.slots().map(slot => slot.dataset.bookingMode), ['instant']);
 });
