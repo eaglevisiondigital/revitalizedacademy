@@ -31,7 +31,14 @@ async function renderShareCard(root, item, width, height, escapeHtml, logo) {
 
   const layers = [{ input: logo, left: 85, top: 65 }];
   if (item.artwork) {
-    const artwork = await sharp(path.join(root, item.artwork))
+    const assetPath = path.join(root, item.artwork);
+    let source = assetPath;
+    if (item.artworkFormat === 'embedded-webp') {
+      const embedded = (await readFile(assetPath, 'utf8')).match(/data:image\/webp;base64,([A-Za-z0-9+/=]+)["']/);
+      if (!embedded) throw new Error(`Missing embedded WebP artwork for ${item.id}`);
+      source = Buffer.from(embedded[1], 'base64');
+    }
+    const artwork = await sharp(source)
       .resize(456, 470, { fit: 'contain', background: palette.cream }).png().toBuffer();
     layers.push({ input: artwork, left: 664, top: 80 });
   }

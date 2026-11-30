@@ -106,6 +106,10 @@ test("build emits distinct 1200x630 PNGs and injects HTML tags in published page
       }
     }
     assert.equal(contents.size, socialShareItems.length);
+    const roadmapCard = path.join(output, "assets/social-share/vitality-roadmap.png");
+    const artwork = await sharp(roadmapCard).extract({ left: 810, top: 200, width: 220, height: 190 }).png().toBuffer();
+    const { channels } = await sharp(artwork).stats();
+    assert.ok(channels.some(channel => channel.stdev > 3), "Roadmap artwork renders inside its card");
     for (const id of ["longevity-matrix", "holistic-foundations"]) {
       const item = shareItem(id);
       const page = new URL(item.path, origin);
@@ -189,12 +193,17 @@ test("ordinary Share Center issuance returns item card while preserving backend 
   }
 });
 
-test("valid item referral executes the original touch with unchanged destination key and cookie", async t => {
+test("issued, retained and rejected referrals use the same allowlisted item landing", async t => {
+  let outcome = "issued";
+  let touches = 0;
+  t.mock.method(console, "warn", () => {});
   t.mock.method(globalThis, "fetch", async (_, options) => {
+    touches += 1;
     const { p_data } = JSON.parse(options.body);
     assert.equal(p_data.destination_key, "website");
     assert.equal(p_data.code, referralCode);
-    return Response.json({ state: "issued", expires_at: "2099-01-01T00:00:00Z" });
+    if (outcome === "rejected") return Response.json({ code: "42501", message: "referral_unavailable" }, { status: 403 });
+    return Response.json({ state: outcome, expires_at: "2099-01-01T00:00:00Z" });
   });
   const previous = globalThis.Netlify;
   globalThis.Netlify = { env: { get: key => ({
@@ -214,6 +223,20 @@ test("valid item referral executes the original touch with unchanged destination
     assert.match(response.headers.get("Set-Cookie"), /Secure; HttpOnly; SameSite=Lax/);
     const unknown = await referral(new Request(`${origin}/r/${referralCode}?to=website&item=https://external.example`), context);
     assert.equal(unknown.headers.get("Location"), "/");
+
+    for (const state of ["retained", "rejected"]) {
+      outcome = state;
+      const next = await referral(new Request(`${origin}/r/${referralCode}?to=website&item=holistic-foundations`), context);
+      assert.equal(next.status, 303);
+      assert.equal(next.headers.get("Location"), "/plans.html#holistic-foundations");
+      assert.equal(next.headers.get("Set-Cookie"), null);
+    }
+    const unsupported = await referral(new Request(
+      `${origin}/r/${referralCode}?to=unsupported&item=holistic-foundations`), context);
+    assert.equal(unsupported.status, 303);
+    assert.equal(unsupported.headers.get("Location"), "/");
+    assert.equal(unsupported.headers.get("Set-Cookie"), null);
+    assert.equal(touches, 4);
   } finally {
     globalThis.Netlify = previous;
   }

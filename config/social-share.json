@@ -30,7 +30,8 @@
     "headline": ["Free Vitality", "Roadmap"],
     "description": "Start your free assessment to understand your health across the 12 Drivers of Health.",
     "caption": "Start with clarity",
-    "artwork": "assets/images/vitality-roadmap-results-sample-v2.svg"
+    "artwork": "assets/images/vitality-roadmap-results-sample-v2.svg",
+    "artworkFormat": "embedded-webp"
   },
   "founders": {
     "path": "/founders.html",
