@@ -13,16 +13,19 @@ const start = '2030-01-07T15:00:00Z';
 const until = '2030-01-08T00:00:00Z';
 
 async function asUser(userId, sql, params = [], role = 'authenticated', anonymous = false) {
-  await query('BEGIN');
+  await query('SAVEPOINT portal_actor');
   try {
     await query(role === 'authenticated' ? 'SET LOCAL ROLE authenticated' : 'SET LOCAL ROLE anon');
     const claims = JSON.stringify({ sub: userId, role, is_anonymous: anonymous });
-    await query("select set_config('request.jwt.claim.sub',$1,true), set_config('request.jwt.claims',$2,true)", [userId || '', claims]);
+    await query("select set_config('request.jwt.claim.sub',$1,true), set_config('request.jwt.claims',$2,true), set_config('request.jwt.claim.role',$3,true)", [userId || '', claims, role]);
     const result = await query(sql, params);
-    await query('COMMIT');
+    await query('RESET ROLE');
+    await query("select set_config('request.jwt.claim.sub','',true), set_config('request.jwt.claims','',true), set_config('request.jwt.claim.role','',true)");
+    await query('RELEASE SAVEPOINT portal_actor');
     return result.rows;
   } catch (error) {
-    await query('ROLLBACK');
+    await query('ROLLBACK TO SAVEPOINT portal_actor');
+    await query('RELEASE SAVEPOINT portal_actor');
     throw error;
   }
 }
@@ -56,6 +59,7 @@ async function makeBooking(host, advocate, clientName, hoursAfterStart) {
 
 before(async () => {
   await db.connect();
+  await query('BEGIN');
   fixtures.justyn = await actor('preview-justyn', 'founder');
   fixtures.elle = await actor('preview-elle', 'founder');
   fixtures.admin = await actor('preview-admin', 'admin');
@@ -65,16 +69,23 @@ before(async () => {
   await query(`insert into public.staff_permission_catalog(permission_key,category,label,description)
     values ('staff.manage','Staff','Manage staff','Local test fixture') on conflict (permission_key) do nothing`);
   await query(`insert into public.staff_permission_overrides(user_id,permission_key,allowed,updated_by)
-    values ($1,'staff.manage',true,$1)`, [fixtures.admin]);
+    values ($1,'staff.manage',true,$1),($2,'staff.manage',false,$1),($3,'staff.manage',false,$1)`,
+    [fixtures.admin, fixtures.justyn, fixtures.elle]);
   fixtures.purpose = (await query(`insert into public.scheduling_purposes (purpose_key,title,duration_minutes)
-    values ('r12_calendar_fixture','Three-way call',30) returning id`)).rows[0].id;
+    values ($1,'Three-way call',30) returning id`, ['r12_calendar_' + randomUUID().replaceAll('-', '')])).rows[0].id;
   fixtures.ownBooking = await makeBooking(fixtures.justyn, fixtures.first, 'Own client', 0);
   fixtures.participantBooking = await makeBooking(fixtures.elle, fixtures.second, 'Participating client', 1);
   fixtures.otherBooking = await makeBooking(fixtures.elle, fixtures.second, 'Other client', 2);
   await query(`insert into public.scheduling_booking_participants (booking_id,participant_role,user_id,display_name)
     values ($1,'client',$2,'Preview Participant')`, [fixtures.participantBooking, fixtures.first]);
 });
-after(() => db.end());
+after(async () => {
+  try {
+    await query('ROLLBACK');
+  } finally {
+    await db.end();
+  }
+});
 
 const calendar = user => asUser(user,
   'select * from public.rva_scheduling_calendar($1,$2)', [start, until]);
