@@ -30,8 +30,8 @@ test('staff invitation landing provides a guided password-setup recovery path',(
   assert.match(html,/Email My Password Setup Link/);
   assert.match(html,/portal\.js\?v=191/);
   assert.match(core,/initialQuery\.get\("setup"\) === "staff"/);
-  assert.match(core,/functions\.invoke\("staff-password-reset"/);
-  assert.doesNotMatch(core,/auth\.resetPasswordForEmail/);
+  const staffSetupHandler = core.match(/el\("staff-setup-form"\)\.addEventListener[\s\S]*?\n  \}\);/)?.[0] || '';
+  assert.match(staffSetupHandler,/requestStaffPasswordEmail\(email,staffSetupStatus\)/);
   if(staffHandler){
     assert.match(staffHandler,/staffRedirect\+"\?setup=staff"/);
     assert.match(staffHandler,/emailRedirectTo:staffSetupRedirect/);

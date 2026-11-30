@@ -29,15 +29,15 @@ test('Netlify review builds bind only to the isolated staging project and exact 
  assert.throws(() => config({...env, DEPLOY_PRIME_URL: 'https://revitalizedacademy.com'}), /preview URL/);
  assert.throws(() => deploymentGuard(preview, {...env, SITE_ID: 'production-site'}), /site identity/);
  assert.throws(() => deploymentGuard({...preview, paymentMode: 'existing'}, env), /synthetic payments/);
- const linkedOrigin = 'https://deploy-preview-81--revitalizedacademy.netlify.app';
- const linked = {...env, SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', DEPLOY_PRIME_URL: linkedOrigin, RVA_ENVIRONMENT: 'production'};
+ const linkedOrigin = 'https://deploy-preview-82--revitalizedacademy.netlify.app';
+ const linked = {...env, REVIEW_ID: '82', SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', DEPLOY_PRIME_URL: linkedOrigin, RVA_ENVIRONMENT: 'production'};
  const linkedPreview = config(linked);
  deploymentGuard(linkedPreview, linked);
  assert.equal(linkedPreview.projectRef, preview.projectRef);
  assert.equal(linkedPreview.paymentMode, 'synthetic');
  assert.deepEqual(linkedPreview.fallbackOrigins, [linkedOrigin]);
 });
-test('opt-in linked portal proof preview uses only its review origin and approved project', () => {
+test('migration review requires the approved preview project and pins the recovery origin', () => {
  const origin = 'https://deploy-preview-81--revitalizedacademy.netlify.app';
  const review = {
   NETLIFY: 'true',
@@ -48,11 +48,13 @@ test('opt-in linked portal proof preview uses only its review origin and approve
   RVA_ENVIRONMENT: 'production',
   RVA_PORTAL_PREVIEW_PUBLISHABLE_KEY: 'sb_publishable_synthetic_test_key',
  };
+ assert.throws(() => config({...review, RVA_PORTAL_PREVIEW_PUBLISHABLE_KEY: ''}), /Migration review requires RVA_PORTAL_PREVIEW_PUBLISHABLE_KEY for ferlxtisjxdvkjkgkqiy/);
  const proof = config(review);
  deploymentGuard(proof, review);
  assert.equal(proof.projectRef, 'ferlxtisjxdvkjkgkqiy');
  assert.deepEqual(proof.allowedOrigins, [origin]);
  assert.equal(proof.staffRedirect, origin + '/portal/');
+ assert.equal(proof.recoveryRedirect, origin + '/portal/password-reset.html');
  assert.equal(proof.paymentMode, 'synthetic');
  assert.throws(() => deploymentGuard({...proof, projectRef: 'bvooallokgfktssadsrv'}, review), /isolated project/);
  assert.throws(() => config({...review, RVA_PORTAL_PREVIEW_PUBLISHABLE_KEY: 'sb_secret_synthetic_test_key'}), /publishable or anon/);

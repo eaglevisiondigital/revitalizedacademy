@@ -4,6 +4,7 @@ const previewSites = new Map([
  ['ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', 'revitalizedacademy.netlify.app'],
 ]);
 const stagingOrigin = 'https://beta.revitalizedacademy.com';
+const migrationReviewOrigin = 'https://deploy-preview-81--revitalizedacademy.netlify.app';
 const portalPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 
 function previewOrigin(env) {
@@ -18,6 +19,7 @@ function previewOrigin(env) {
 
 function portalPreviewConfig(env, origin) {
  const key = env.RVA_PORTAL_PREVIEW_PUBLISHABLE_KEY;
+ if (origin === migrationReviewOrigin && !key) throw Error('Migration review requires RVA_PORTAL_PREVIEW_PUBLISHABLE_KEY for ' + portalPreviewProject);
  if (!key) return null;
  const fallbackOrigins = [];
  if (env.DEPLOY_URL) {

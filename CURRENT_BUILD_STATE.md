@@ -1,5 +1,9 @@
 # ReVitalized Academy — current build state
 
+## Portal review project and password recovery — Round 10
+
+The migration review build requires its dedicated public build input and targets Supabase project `ferlxtisjxdvkjkgkqiy`. The public portal password recovery uses the validated runtime Auth project and callback. The staff invitation setup still uses its existing dedicated path. The historical PR #81 deploy needs a new compatible preview and verified synthetic fixtures before hosted acceptance. [Execution evidence and outstanding inputs](docs/RVA_ROUND10_R10-6_EVIDENCE.md).
+
 ## Member course workspace — migration branch
 
 The authenticated Courses screen opens each enrolled lesson in the member portal. The player keeps the video in view while lesson text, resources, written questions and personal notes scroll in their own pane. The course title and completion percentage stay visible above the player and teaching pane. Published lessons provide interactive prompts in the Lesson Q&A section through `learning_lessons.metadata.questions` as objects with a stable string `id` and a `prompt`.
