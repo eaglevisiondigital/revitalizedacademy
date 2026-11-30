@@ -317,6 +317,13 @@
     return String(value||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
   }
 
+  function importSource(value){
+    const label=value.toLowerCase();
+    if(label==="health advocate office")return "affiliate_office";
+    if(label==="health advocate")return "affiliate";
+    return value;
+  }
+
   function previewImport(file,text){
     const parsed=csvParse(text).filter(row=>row.some(cell=>String(cell).trim()!==""));
     if(parsed.length<2){portal.showStatus(el("people-import-status"),"The CSV needs a header row and at least one data row.","error");return;}
@@ -340,7 +347,7 @@
         if(!supported.has(header))return;
         const value=String(cells[index]??"").trim();
         if(header==="tags")item.tags=value.split(/[;,]/).map(v=>v.trim()).filter(Boolean);
-        else item[header]=header==="source"&&value==="Health Advocate Office"?"affiliate_office":value;
+        else item[header]=header==="source"?importSource(value):value;
       });
       return item;
     }).filter(row=>Object.values(row).some(v=>Array.isArray(v)?v.length:Boolean(v)));
@@ -361,7 +368,8 @@
     const tbody=document.createElement("tbody");
     importRows.slice(0,10).forEach(row=>{
       const tr=document.createElement("tr");
-      [row.first_name,row.last_name,row.email,row.phone,row.lifecycle_stage||"lead",row.source||"csv_import",(row.tags||[]).join(", ")].forEach(value=>{
+      const source=portal.healthAdvocateSource(row.source||"csv_import");
+      [row.first_name,row.last_name,row.email,row.phone,row.lifecycle_stage||"lead",source,(row.tags||[]).join(", ")].forEach(value=>{
         const td=document.createElement("td");td.textContent=value||"";tr.append(td);
       });
       tbody.append(tr);

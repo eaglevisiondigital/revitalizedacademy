@@ -82,7 +82,8 @@ test("People shows Office attribution independently of staff assignment and pres
   await tick();
   const rows = () => [...document.querySelectorAll("#contacts-body tr")].map(row =>
     [row.cells[5].textContent, row.cells[6].textContent]);
-  assert.deepEqual(rows(), [["Unassigned", "Synthetic Advocate A"], ["Unassigned", "Unassigned"]]);
+  const before = rows();
+  assert.deepEqual(before, [["Unassigned", "Synthetic Advocate A"], ["Unassigned", "Unassigned"]]);
   const filter = document.getElementById("people-source-filter");
   filter.value = "affiliate_office";
   filter.dispatchEvent(event(window, "change"));
@@ -93,7 +94,7 @@ test("People shows Office attribution independently of staff assignment and pres
   filter.dispatchEvent(event(window, "change"));
   await tick();
   assert.deepEqual(rows(), [["Other Staff", "Synthetic Advocate A"]]);
-  console.log("People rendered Office lead, organic lead, then reassigned Office lead:", JSON.stringify(rows()));
+  console.log("People before reassignment:", JSON.stringify(before), "after:", JSON.stringify(rows()));
 });
 
 test("lead and client open the same existing profile with details and notes before client operations", async t => {
@@ -153,4 +154,40 @@ test("no Referrals queries or private report DOM without the existing portal per
   await tick();
   assert(!requests.some(([name]) => name === "staff_advocate_lead_page"));
   assert(document.getElementById("advocate-lead-activity").classList.contains("hidden"));
+});
+
+test("People CSV renders Health Advocate sources and reimports their stored source keys", async t => {
+  const { window, document, client, requests } = setup(t);
+  await tick();
+  client.first_source = "affiliate";
+  let csv;
+  window.Blob = class {
+    constructor(parts) { csv = parts.join(""); }
+  };
+  window.URL.createObjectURL = () => "blob:synthetic-people-export";
+  window.URL.revokeObjectURL = () => {};
+  window.HTMLAnchorElement.prototype.click = () => {};
+  document.getElementById("people-export").click();
+  await tick();
+  assert.match(csv, /"Health Advocate Office"/);
+  assert.match(csv, /"Health Advocate"/);
+
+  document.getElementById("people-import").click();
+  const input = document.getElementById("people-import-file");
+  Object.defineProperty(input, "files", { value: [{
+    name: "synthetic-people.csv", size: csv.length, text: async () => csv
+  }] });
+  input.dispatchEvent(event(window, "change"));
+  await tick();
+
+  const labels = [...document.querySelectorAll("#people-import-preview tbody tr")]
+    .map(row => row.cells[5].textContent);
+  assert.deepEqual(labels, ["Health Advocate Office", "Health Advocate"]);
+  window.confirm = () => true;
+  document.getElementById("people-import-form").dispatchEvent(event(window, "submit"));
+  await tick();
+  const [, importArgs] = requests.find(([name]) => name === "import_people_batch");
+  const stored = Array.from(importArgs.p_rows, row => row.source);
+  assert.deepEqual(stored, ["affiliate_office", "affiliate"]);
+  console.log("People CSV preview labels:", JSON.stringify(labels), "stored keys:", JSON.stringify(stored));
 });
