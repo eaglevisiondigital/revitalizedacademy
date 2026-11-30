@@ -1,0 +1,290 @@
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const { after, afterEach, before, beforeEach, test } = require('node:test');
+const { Client } = require('pg');
+const { assertD10NotificationRouting } = require('./helpers/d10-notification-routing.cjs');
+
+if (!/^rva_gate_\d+_\d+$/.test(process.env.RVA_TEST_DATABASE || '')
+    || !['127.0.0.1', 'localhost', '/tmp', '/private/tmp'].includes(process.env.PGHOST)) {
+  throw new Error('Disposable local scheduling test database required.');
+}
+
+const db = new Client();
+const ids = Object.fromEntries(['justyn', 'elle', 'coach', 'booker', 'peer', 'emptyHost', 'client']
+  .map(name => [name, randomUUID()]));
+const purposes = {};
+const dates = [];
+const query = (sql, args = []) => db.query(sql, args);
+const iso = (day, time) => `${dates[day]}T${time}:00Z`;
+
+async function scalar(sql, args = []) {
+  return Object.values((await query(sql, args)).rows[0])[0];
+}
+
+async function actor(id, sql, args = []) {
+  await query('SAVEPOINT booking_actor');
+  try {
+    await query('SET LOCAL ROLE authenticated');
+    await query("SELECT set_config('request.jwt.claim.sub',$1,true), set_config('request.jwt.claim.role','authenticated',true)", [id]);
+    const result = await query(sql, args);
+    await query('RESET ROLE');
+    await query("SELECT set_config('request.jwt.claim.sub','',true), set_config('request.jwt.claim.role','',true)");
+    return result.rows;
+  } catch (error) {
+    await query('ROLLBACK TO SAVEPOINT booking_actor');
+    throw error;
+  } finally {
+    await query('RELEASE SAVEPOINT booking_actor');
+  }
+}
+
+async function rpc(id, sql, args = []) {
+  return Object.values((await actor(id, sql, args))[0])[0];
+}
+
+function slots(booker, host, purpose, day) {
+  return rpc(booker, 'SELECT public.rva_scheduling_list_slots($1,$2,$3,$4)',
+    [purposes[purpose], iso(day, '08:00'), iso(day, '17:00'), host]);
+}
+
+function slotAt(choices, day, time) {
+  return choices.find(slot => Date.parse(slot.starts_at) === Date.parse(iso(day, time)));
+}
+
+function book(booker, host, purpose, day, time) {
+  return rpc(booker, 'SELECT public.rva_scheduling_book($1,$2,$3,$4)',
+    [purposes[purpose], host, iso(day, time), {
+      client_name: 'Synthetic D10 booking',
+      client_email: 'd10-fixture@example.invalid',
+      answers: {}
+    }]);
+}
+
+function decide(host, id, approve) {
+  return rpc(host, 'SELECT public.rva_scheduling_decide_request($1,$2)', [id, approve]);
+}
+
+function requests(user) {
+  return rpc(user, 'SELECT public.rva_scheduling_list_requests()');
+}
+
+function configureFixtureTimeout(minutes) {
+  return query('UPDATE private.scheduling_booking_policy SET request_auto_decline_minutes=$1', [minutes]);
+}
+
+async function outcomes(user, id, day) {
+  const calendar = await actor(user,
+    'SELECT item_id FROM public.rva_scheduling_calendar($1,$2) WHERE item_id=$3',
+    [iso(day, '08:00'), iso(day, '17:00'), id]);
+  const todos = await actor(user, 'SELECT id FROM public.scheduling_booking_tasks WHERE booking_id=$1', [id]);
+  return { calendar: calendar.length, todos: todos.length };
+}
+
+before(async () => {
+  await db.connect();
+  await query('BEGIN');
+  await query(`INSERT INTO auth.users(id,email,email_confirmed_at)
+    SELECT id,id||'@example.invalid',now() FROM unnest($1::uuid[]) id`, [Object.values(ids)]);
+  await query(`INSERT INTO public.staff_access(user_id,role,display_name)
+    SELECT id,'support',name FROM unnest($1::uuid[],$2::text[]) AS staff(id,name)`,
+  [[ids.justyn, ids.elle, ids.coach, ids.emptyHost], ['Fixture Justyn', 'Fixture Elle', 'Fixture Coach', 'Fixture Empty Host']]);
+  await query(`INSERT INTO public.scheduling_hosts(user_id,host_type,time_zone)
+    SELECT id,kind,'UTC' FROM unnest($1::uuid[],$2::text[]) AS host(id,kind)`,
+  [[ids.justyn, ids.elle, ids.coach, ids.emptyHost], ['founder', 'founder', 'coach', 'founder']]);
+  await query(`INSERT INTO public.scheduling_advocates(user_id,display_name)
+    VALUES ($1,'Fixture Bookable Advocate'),($2,'Fixture Other Advocate')`, [ids.booker, ids.peer]);
+  const contact = await scalar(`INSERT INTO public.contacts(first_name,last_name,email)
+    VALUES ('Synthetic','D10 Advocate',$1) RETURNING id`, ['structure-' + ids.booker + '@example.invalid']);
+  await query(`INSERT INTO public.referral_profiles(contact_id,user_id,referral_code,display_name)
+    VALUES ($1,$2,$3,'Fixture Bookable Advocate')`, [contact, ids.booker, ids.booker.replaceAll('-', '')]);
+  await query('INSERT INTO public.client_coach_assignments(contact_id,coach_user_id) VALUES ($1,$2)',
+    [contact, ids.coach]);
+
+  const dateRows = await query(`SELECT ((now() AT TIME ZONE 'UTC')::date + offset_day)::text AS day
+    FROM generate_series(3,10) AS offset_day ORDER BY offset_day`);
+  dates.push(...dateRows.rows.map(row => row.day));
+  for (const host of [ids.justyn, ids.elle, ids.coach]) {
+    await query(`INSERT INTO public.staff_availability_rules
+      (user_id,day_of_week,start_time,end_time,time_zone,effective_from)
+      SELECT $1,weekday,'09:00','13:00','UTC',$2 FROM generate_series(0,6) AS weekday`, [host, dates[0]]);
+  }
+
+  for (const [key, duration, hosts] of [
+    ['half_hour', 30, [ids.justyn, ids.elle, ids.emptyHost]],
+    ['full_hour', 60, [ids.justyn]],
+    ['coach_call', 30, [ids.coach]]
+  ]) {
+    purposes[key] = await scalar(`INSERT INTO public.scheduling_purposes
+      (purpose_key,title,active,duration_minutes,eligible_host_ids,bookable_by,minimum_notice_minutes,follow_up_tasks)
+      VALUES ('d10_'||$1,'Synthetic policy call',true,$2,$3,ARRAY['advocate'],0,
+        '[{"title":"Prepare follow-up","assignee_role":"advocate","due_offset_minutes":60}]')
+      RETURNING id`, [key, duration, hosts]);
+  }
+});
+
+beforeEach(() => query('SAVEPOINT d10_case'));
+afterEach(async () => {
+  await query('ROLLBACK TO SAVEPOINT d10_case');
+  await query('RELEASE SAVEPOINT d10_case');
+});
+
+after(async () => {
+  try {
+    await query('ROLLBACK');
+  } finally {
+    await db.end();
+  }
+});
+
+test('D10 accepts instant booking inside a host open block without a configured request deadline', async () => {
+  assert.equal(await scalar('SELECT request_auto_decline_minutes FROM private.scheduling_booking_policy'), null);
+  const inside = slotAt(await slots(ids.booker, ids.justyn, 'half_hour', 0), 0, '09:30');
+  assert.equal(inside.booking_mode, 'instant');
+  assert.deepEqual(await slots(ids.booker, ids.emptyHost, 'half_hour', 0), []);
+  const confirmed = await book(ids.booker, ids.justyn, 'half_hour', 0, '09:30');
+  assert.equal(confirmed.status, 'scheduled');
+  assert.deepEqual(await outcomes(ids.booker, confirmed.id, 0), { calendar: 1, todos: 1 });
+  await assert.rejects(book(ids.peer, ids.justyn, 'half_hour', 0, '09:30'), /SLOT_TAKEN/);
+  await query('SAVEPOINT policy_invalid_config');
+  try {
+    await assert.rejects(query('UPDATE private.scheduling_booking_policy SET request_auto_decline_minutes=35'),
+      { code: '23514' });
+  } finally {
+    await query('ROLLBACK TO SAVEPOINT policy_invalid_config');
+    await query('RELEASE SAVEPOINT policy_invalid_config');
+  }
+});
+
+test('D10 request stays separate until its host approves, then generates one calendar entry and follow-up', async () => {
+  // Synthetic fixture value. Production minutes remain unset.
+  await configureFixtureTimeout(30);
+  const outside = slotAt(await slots(ids.booker, ids.justyn, 'half_hour', 1), 1, '14:00');
+  assert.equal(outside.booking_mode, 'request');
+  const pending = await book(ids.booker, ids.justyn, 'half_hour', 1, '14:00');
+  assert.equal(pending.status, 'requested');
+  assert((await requests(ids.booker)).some(request => request.id === pending.id && request.status === 'requested'));
+  assert((await requests(ids.justyn)).some(request => request.id === pending.id));
+  assert(!(await requests(ids.peer)).some(request => request.id === pending.id));
+  assert.deepEqual(await outcomes(ids.booker, pending.id, 1), { calendar: 0, todos: 0 });
+  assert.deepEqual(await outcomes(ids.justyn, pending.id, 1), { calendar: 0, todos: 0 });
+  await assert.rejects(decide(ids.peer, pending.id, true), { code: '42501' });
+  await assert.rejects(decide(ids.elle, pending.id, true), { code: '42501' });
+  assert.equal((await decide(ids.justyn, pending.id, true)).status, 'scheduled');
+  assert.deepEqual(await outcomes(ids.booker, pending.id, 1), { calendar: 1, todos: 1 });
+  assert.deepEqual(await outcomes(ids.justyn, pending.id, 1), { calendar: 1, todos: 0 });
+});
+
+test('D10 manual decline returns the slot and creates no calendar entry or follow-up', async () => {
+  await configureFixtureTimeout(30);
+  const pending = await book(ids.booker, ids.justyn, 'half_hour', 2, '14:00');
+  assert.equal(pending.status, 'requested');
+  assert.equal(slotAt(await slots(ids.peer, ids.justyn, 'half_hour', 2), 2, '14:00'), undefined);
+  const declined = await decide(ids.justyn, pending.id, false);
+  assert.equal(declined.status, 'declined');
+  assert((await requests(ids.booker)).some(request => request.id === pending.id && request.status === 'declined'));
+  assert.equal(slotAt(await slots(ids.peer, ids.justyn, 'half_hour', 2), 2, '14:00').booking_mode, 'request');
+  assert.deepEqual(await outcomes(ids.booker, pending.id, 2), { calendar: 0, todos: 0 });
+});
+
+test('D10 expiry uses the configured deadline, releases the request slot, and directs the booker to open availability', async () => {
+  // A different synthetic value proves the duration is read from configuration.
+  await configureFixtureTimeout(45);
+  const pending = await book(ids.booker, ids.justyn, 'half_hour', 3, '14:00');
+  const minutes = await scalar(`SELECT round(extract(epoch FROM
+    (request_expires_at-statement_timestamp()))/60)::int
+    FROM public.scheduling_bookings WHERE id=$1`, [pending.id]);
+  assert.equal(minutes, 45);
+  assert.equal(await scalar('SELECT private.scheduling_expire_requests()'), 0);
+  await query("UPDATE public.scheduling_bookings SET request_expires_at=statement_timestamp()-interval '1 minute' WHERE id=$1",
+    [pending.id]);
+  assert.equal(await scalar('SELECT private.scheduling_expire_requests()'), 1);
+  assert.equal(await scalar('SELECT private.scheduling_expire_requests()'), 0);
+  assert((await requests(ids.booker)).some(request => request.id === pending.id && request.status === 'auto_declined'));
+  const choices = await slots(ids.booker, ids.justyn, 'half_hour', 3);
+  assert.equal(slotAt(choices, 3, '09:30').booking_mode, 'instant');
+  assert.equal(slotAt(choices, 3, '14:00').booking_mode, 'request');
+  assert.deepEqual(await outcomes(ids.booker, pending.id, 3), { calendar: 0, todos: 0 });
+  const notice = (await query(`SELECT body,link_url FROM public.member_notifications
+    WHERE source_id=$1 AND user_id=$2 AND notification_type='scheduling_booking_auto_declined'`, [pending.id, ids.booker])).rows;
+  assert.equal(notice.length, 1);
+  assert.match(notice[0].body, /open (availability|hours|window|block)/i);
+  assert.equal(notice[0].link_url, '/portal/scheduling.html?open=1');
+});
+
+test('D10 rejects ineligible bookers at the coach RPC, honors the coach toggle, and allows both founders', async () => {
+  const ownBookers = await rpc(ids.coach, 'SELECT public.rva_scheduling_list_bookers()');
+  assert(ownBookers.some(booker => booker.user_id === ids.booker));
+  assert(!ownBookers.some(booker => booker.user_id === ids.peer));
+  await assert.rejects(book(ids.peer, ids.coach, 'coach_call', 4, '09:30'), { code: '42501' });
+  await assert.rejects(rpc(ids.peer, 'SELECT public.rva_scheduling_set_booker($1,true)', [ids.booker]),
+    { code: '42501' });
+  await rpc(ids.coach, 'SELECT public.rva_scheduling_set_booker($1,false)', [ids.booker]);
+  assert.deepEqual(await slots(ids.booker, ids.coach, 'coach_call', 4), []);
+  await assert.rejects(book(ids.booker, ids.coach, 'coach_call', 4, '09:30'), { code: '42501' });
+  await rpc(ids.coach, 'SELECT public.rva_scheduling_set_booker($1,true)', [ids.booker]);
+  const audit = (await query(`SELECT operation,new_value->>'enabled' AS enabled
+    FROM public.scheduling_config_audit WHERE actor_user_id=$1 AND record_id=$2
+    AND configuration='scheduling_booker_preferences' ORDER BY occurred_at`, [ids.coach, ids.booker])).rows;
+  assert.deepEqual(audit, [{ operation: 'INSERT', enabled: 'false' }, { operation: 'UPDATE', enabled: 'true' }]);
+  assert.equal((await book(ids.booker, ids.coach, 'coach_call', 4, '09:30')).status, 'scheduled');
+  assert.equal((await book(ids.justyn, ids.coach, 'coach_call', 4, '10:30')).status, 'scheduled');
+  assert.equal((await book(ids.elle, ids.coach, 'coach_call', 4, '11:30')).status, 'scheduled');
+});
+
+test('D10 grants a client an allowed call after verified membership and a current coach assignment', async () => {
+  const contact = await scalar('SELECT contact_id FROM public.profiles WHERE user_id=$1', [ids.client]);
+  await query("UPDATE public.scheduling_purposes SET bookable_by=ARRAY['advocate','client'] WHERE id=$1",
+    [purposes.coach_call]);
+  await assert.rejects(book(ids.client, ids.coach, 'coach_call', 4, '12:30'), { code: '42501' });
+
+  // Prepare a local membership with synthetic waivers. No external payment or email occurs.
+  const program = 'd10-fixture-' + randomUUID();
+  await query("INSERT INTO public.program_catalog(program_code,name,program_type) VALUES($1,'Synthetic D10 program','membership')", [program]);
+  await query("INSERT INTO public.journey_definitions(journey_key,name,audience) VALUES($1,'Synthetic D10 journey','client')", [program]);
+  const journey = await scalar('INSERT INTO public.contact_journeys(contact_id,journey_key) VALUES($1,$2) RETURNING id',
+    [contact, program]);
+  const activation = await scalar(`INSERT INTO public.journey_enrollment_activations
+    (contact_id,journey_id,program_code,program_name,payment_status,agreement_status)
+    VALUES ($1,$2,$3,'Synthetic D10 program','waived','waived') RETURNING id`, [contact, journey, program]);
+  await query('UPDATE public.client_access SET user_id=$1,needs_onboarding_claim=false WHERE contact_id=$2',
+    [ids.client, contact]);
+  await query('SELECT private.refresh_client_lifecycle($1)', [activation]);
+  assert.equal(await rpc(ids.client, 'SELECT public.member_paid_access_allowed()'), true);
+  await assert.rejects(book(ids.client, ids.coach, 'coach_call', 4, '12:30'), { code: '42501' });
+
+  await query('INSERT INTO public.client_coach_assignments(contact_id,coach_user_id) VALUES ($1,$2)', [contact, ids.coach]);
+  const access = await rpc(ids.client, 'SELECT public.rva_scheduling_access()');
+  assert.equal(access.advocate, false);
+  assert.equal(access.book, true);
+  const offered = slotAt(await slots(ids.client, ids.coach, 'coach_call', 4), 4, '12:30');
+  assert.equal(offered.booking_mode, 'instant');
+  assert.equal((await book(ids.client, ids.coach, 'coach_call', 4, '12:30')).status, 'scheduled');
+  await query("UPDATE public.client_coach_assignments SET status='inactive',ended_at=now() WHERE contact_id=$1", [contact]);
+  await assert.rejects(book(ids.client, ids.coach, 'coach_call', 5, '09:30'), { code: '42501' });
+});
+
+test('D10 matching preparation blocks a 30-minute instant slot and a 60-minute request slot', async () => {
+  await configureFixtureTimeout(30);
+  await book(ids.booker, ids.justyn, 'half_hour', 5, '09:30');
+  const instantChoices = await slots(ids.booker, ids.justyn, 'half_hour', 5);
+  assert.equal(slotAt(instantChoices, 5, '10:15'), undefined);
+  assert.equal(slotAt(instantChoices, 5, '10:30').booking_mode, 'instant');
+  await assert.rejects(book(ids.booker, ids.justyn, 'half_hour', 5, '10:15'), /SLOT_TAKEN/);
+
+  await book(ids.booker, ids.justyn, 'half_hour', 6, '12:30');
+  const requestChoices = await slots(ids.booker, ids.justyn, 'full_hour', 6);
+  assert.equal(slotAt(requestChoices, 6, '13:45'), undefined);
+  assert.equal(slotAt(requestChoices, 6, '14:00').booking_mode, 'request');
+  await assert.rejects(book(ids.booker, ids.justyn, 'full_hour', 6, '13:45'), /SLOT_TAKEN/);
+});
+
+test('D10 new request creates one private website notice and routes push only to the host’s registered device', async () => {
+  await configureFixtureTimeout(30);
+  await assertD10NotificationRouting({
+    db,
+    asActor: rpc,
+    host: ids.justyn,
+    peer: ids.elle,
+    createRequest: async () => (await book(ids.booker, ids.justyn, 'half_hour', 7, '14:00')).id
+  });
+});

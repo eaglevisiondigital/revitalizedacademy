@@ -179,7 +179,7 @@ test("all three seeded purposes create a calendar row, participants, follow-up a
   const cases = [
     ["three_way_call", threeWayAt, 3, 2],
     ["meet_and_greet", await whenLocal(0, "10:30"), 2, 1],
-    ["consultation", await whenLocal(0, "11:30"), 2, 1]
+    ["consultation", await whenLocal(0, "11:45"), 2, 1]
   ];
   for (const [purpose, start, participantCount, taskCount] of cases) {
     const booked = await book(advocateA, purpose, founderA, start, "Scheduling Fixture " + purpose);
@@ -282,10 +282,10 @@ test("legacy coaching without an end reserves sixty minutes across scopes and ca
 
 test("a purpose daily cap uses the host's civil day and failed writes leave no partial booking", async () => {
   assert((await save(founderA, { purpose: { id: purposeIds.consultation, max_bookings_per_host_per_day: 1 } })).saved);
-  const first = await whenLocal(3, "11:30");
-  const next = await whenLocal(3, "12:15");
+  const first = await whenLocal(8, "09:00");
+  const next = await whenLocal(8, "12:00");
   await book(advocateA, "consultation", founderA, first, "Day cap winner");
-  assert(!(await slots(purposeIds.consultation, 3, founderA)).some((slot) => +new Date(slot.starts_at) === +next));
+  assert(!(await slots(purposeIds.consultation, 8, founderA)).some((slot) => +new Date(slot.starts_at) === +next));
   await assert.rejects(book(advocateB, "consultation", founderA, next, "Day cap reject"), /SLOT_TAKEN/);
   assert.equal(await scalar(db, "SELECT count(*)::int FROM public.scheduling_bookings WHERE client_name='Day cap reject'"), 0);
 });
@@ -369,6 +369,8 @@ if (process.env.RVA_TEST_SCHEDULING_ROLLBACK === "1") {
     const previousBookingCount = await scalar(db, "SELECT count(*)::int FROM public.scheduling_bookings");
     const previousCoachingCount = await scalar(db, "SELECT count(*)::int FROM public.coaching_sessions");
     assert(previousBookingCount >= 5);
+    const d10Rollback = readFileSync(join(__dirname, "../../supabase/rollbacks/20261130202000_d10_booking_policy.sql"), "utf8");
+    await db.query(d10Rollback);
     const rollback = readFileSync(join(__dirname, "../../supabase/rollbacks/20261130051859_round12_scheduling_rules.sql"), "utf8");
     await db.query(rollback);
     assert.equal(await scalar(db, "SELECT to_regclass('public.scheduling_bookings')"), null);

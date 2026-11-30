@@ -9,12 +9,17 @@ trap 'rm -rf -- "$fixture"' EXIT
 # Main and the Round 12 preview have different historical migration chains.
 # The pinned fixture supplies the prior schema. Scheduling SQL and tests are taken from this checkout.
 git -C "$root" archive "$fixture_commit" | tar -x -C "$fixture"
+mkdir -p "$fixture/tests/backend/helpers"
 for file in \
   supabase/migrations/20261130051859_round12_scheduling_rules.sql \
   supabase/migrations/20261130051918_round12_calendar_and_project_tasks.sql \
+  supabase/migrations/20261130202000_d10_booking_policy.sql \
   supabase/rollbacks/20261130051859_round12_scheduling_rules.sql \
   supabase/rollbacks/20261130051918_round12_calendar_and_project_tasks.sql \
+  supabase/rollbacks/20261130202000_d10_booking_policy.sql \
   portal/portal-scheduling-setup.js \
+  tests/backend/d10-scheduling-policy.test.cjs \
+  tests/backend/helpers/d10-notification-routing.cjs \
   tests/backend/r12-permissions.test.cjs \
   tests/backend/round12-calendar-and-project-tasks.test.cjs \
   tests/backend/round12-founder-ui.test.cjs \
