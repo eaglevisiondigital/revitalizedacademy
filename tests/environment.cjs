@@ -50,6 +50,12 @@ test('Round 12 Netlify review uses its exact preview project and denies fallback
  assert.equal(preview.paymentMode, 'synthetic');
  assert.deepEqual(preview.allowedOrigins, [origin]);
  deploymentGuard(preview, candidate);
+ const immutable = 'https://0123456789abcdef01234567--revitalizedacademy-staging.netlify.app';
+ const immutableCandidate = {...candidate, DEPLOY_URL: immutable};
+ const immutablePreview = config(immutableCandidate);
+ assert.deepEqual(immutablePreview.allowedOrigins, [origin, immutable]);
+ deploymentGuard(immutablePreview, immutableCandidate);
+ assert.throws(() => config({...candidate, DEPLOY_URL: 'https://0123456789abcdef01234567--other.netlify.app'}), /immutable preview URL/);
  assert.throws(() => config({...candidate, RVA_R12_PREVIEW_PUBLISHABLE_KEY: ''}), /Missing RVA configuration/);
  assert.throws(() => config({...candidate, CONTEXT: 'production'}), /requires an approved Netlify Deploy Preview/);
  assert.throws(() => config({...candidate, CONTEXT: 'branch-deploy'}), /requires an approved Netlify Deploy Preview/);

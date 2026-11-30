@@ -21,12 +21,22 @@ function previewOrigin(env) {
  return origin;
 }
 
+function schedulingDeployOrigins(env) {
+ if (!env.DEPLOY_URL) return [];
+ const url = new URL(env.DEPLOY_URL);
+ const suffix = '--' + previewSites.get(env.SITE_ID);
+ const deployId = url.hostname.slice(0, -suffix.length);
+ if (url.origin !== env.DEPLOY_URL || url.protocol !== 'https:' || !url.hostname.endsWith(suffix) || !/^[a-f0-9]{24}$/.test(deployId))
+  throw Error('Round 12 immutable preview URL does not match the approved site');
+ return [url.origin];
+}
+
 function config(env=process.env){
  const preview = previewOrigin(env);
  if (isSchedulingPreview(env)) {
   if (!preview) throw Error('Round 12 requires an approved Netlify Deploy Preview');
   return resolve({environment:'staging', supabaseUrl:`https://${schedulingPreviewRef}.supabase.co`,
-   supabaseKey:env.RVA_R12_PREVIEW_PUBLISHABLE_KEY, appOrigin:preview, paymentMode:'synthetic'});
+   supabaseKey:env.RVA_R12_PREVIEW_PUBLISHABLE_KEY, appOrigin:preview, paymentMode:'synthetic', fallbackOrigins:schedulingDeployOrigins(env)});
  }
  if (preview) return resolve({...require('../../config/staging-preview.json'), fallbackOrigins:[preview]});
  const environment=env.RVA_ENVIRONMENT;
@@ -38,8 +48,10 @@ function deploymentGuard(c,env=process.env){
  if(!env.NETLIFY)return;
  const preview = previewOrigin(env);
  if (isSchedulingPreview(env)) {
+  const [deployOrigin] = preview ? schedulingDeployOrigins(env) : [];
   if (!preview || c.environment !== 'staging' || c.projectRef !== schedulingPreviewRef ||
-      c.appOrigin !== preview || c.paymentMode !== 'synthetic' || c.fallbackOrigins.length)
+      c.appOrigin !== preview || c.paymentMode !== 'synthetic' || c.fallbackOrigins.length !== Number(Boolean(deployOrigin)) ||
+      c.fallbackOrigins[0] !== deployOrigin)
    throw Error('Round 12 preview requires the approved scheduling project and synthetic payments');
   return;
  }
