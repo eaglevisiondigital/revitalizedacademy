@@ -1,0 +1,18 @@
+# Round 9 Advocate Office release package
+
+Release status is **blocked**. The [Round 9 evidence](round9-r9-1-office-evidence.md) records the missing locked production bytes and unpublished release artifact independently of hosted acceptance. The capture and release order below is pinned to the currently published deployment.
+
+| Item | Verified identifier or state |
+| --- | --- |
+| Production site | `ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06` |
+| Current pointer and rollback reference | `6b08f18e7db6bef5873e5d1e`, ready and locked, no source ZIP or commit reference |
+| Recovery handler | `netlify/functions/affiliate-friday-office.mjs` at PR #92 `af1070f8b969960141b0183fce98e1b403f8b9b2` |
+| Preserved runtime | All static bytes and Office modules, the 14 other function bundles, effective headers and redirects, 19 routes and 3 schedules |
+| Approval-ready candidate | No immutable unpublished release candidate has been verified |
+
+1. Read the [Netlify project](https://app.netlify.com/projects/revitalizedacademy) and [immutable production deploy](https://app.netlify.com/projects/revitalizedacademy/deploys/6b08f18e7db6bef5873e5d1e). Capture UTC, current pointer, status, lock and origin as `r9-1-production-before`. Stop if the pointer differs from the compared baseline.
+2. Obtain the complete locked production static manifest and bytes and either the locked function bundles or the exact canonical release archive. In a private staging copy replace only the Office handler with the pinned PR #92 source. Prepare one immutable, ready, unpublished candidate. Verify its identity, frontend and function configuration in the expected target environment and the effective headers and redirects. Confirm preserved artifacts independently against the deploy API or release archive.
+3. Build the two evidence manifests specified in the [release manifest format](round6-r6-1-office-release-package.md#ordered-preparation). Run `node scripts/compare-round6-office-release.cjs baseline.json candidate.json`. Capture both IDs, the comparison output and effective settings evidence as `r9-1-release-parity`. The expected result is one changed function digest for `affiliate-friday-office`, unchanged non-Office bundles, unchanged static bytes and unchanged routes and schedules.
+4. Require the full [engineer preview acceptance](round9-r9-1-office-route-a.md) or [DT preview acceptance](round9-r9-1-office-route-b.md) from this round. Attach the acceptance record and re-read the production pointer and lock immediately before release. Publish the exact compared candidate only after both acceptance and artifact gates pass under the incident authorization.
+5. From the project and candidate readbacks, capture UTC, production origin, immutable candidate and previous deploy IDs, lock state and environment binding as `r9-1-production-after`. Verify the pointer from a fresh read. Verify both approved preexisting login patterns with redacted Office render, session response and matched request-ID evidence. Record read-only grants under migration `20261129005439` through the existing proof procedure. Each grant-holder's own sign-in remains their action. Use the [Round 4 root-cause evidence](round4-r4-1-office-release-stage.md#root-cause-evidence) and the actual deployed behavior for the release record.
+6. Retain the previous deploy ID `6b08f18e7db6bef5873e5d1e` as the release owner's rollback reference. After an owner rollback, capture the trigger, rejected candidate ID, timestamp, restored pointer and lock, and the repeated smoke result. If a candidate fails while unpublished, confirm the baseline remains current.
