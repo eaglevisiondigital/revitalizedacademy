@@ -1,0 +1,122 @@
+.advocate-booking-panel {
+  max-width: 64rem;
+}
+
+.advocate-booking-fields {
+  display: grid;
+  gap: 1rem;
+}
+
+.advocate-booking-fields [hidden],
+.advocate-booking-panel > [hidden] {
+  display: none;
+}
+
+.advocate-booking-fields fieldset {
+  display: grid;
+  gap: .65rem;
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid #ddcfb7;
+  border-radius: .75rem;
+}
+
+.advocate-booking-fields legend {
+  padding-inline: .35rem;
+  color: var(--green-deep, #0d3527);
+  font-weight: 750;
+}
+
+.advocate-booking-fields label:not(.advocate-booking-slot) {
+  display: grid;
+  gap: .35rem;
+  color: var(--green-deep, #0d3527);
+  font-weight: 650;
+}
+
+.advocate-booking-fields input:not([type="radio"]),
+.advocate-booking-fields select,
+.advocate-booking-fields textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .6rem .75rem;
+  color: var(--green-deep, #0d3527);
+  background: #fff;
+  border: 1px solid #bdd0c3;
+  border-radius: .45rem;
+  font: inherit;
+}
+
+.advocate-booking-fields textarea {
+  resize: vertical;
+}
+
+.advocate-booking-fields :focus-visible,
+.advocate-booking-receipt a:focus-visible {
+  outline: 3px solid var(--gold, #b18845);
+  outline-offset: 2px;
+}
+
+.advocate-booking-fields .advocate-booking-description,
+.advocate-booking-fields .panel-note {
+  margin: 0;
+}
+
+.advocate-booking-fields [data-slots],
+.advocate-booking-fields [data-preview-slots] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: .5rem;
+}
+
+.advocate-booking-slot {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 2.75rem;
+  padding: .5rem .65rem;
+  color: var(--green-deep, #0d3527);
+  background: #fff;
+  border: 1px solid #bdd0c3;
+  border-radius: .45rem;
+  cursor: pointer;
+}
+
+.advocate-booking-slot:has(input:checked) {
+  background: var(--cream, #fcf5ee);
+  border-color: var(--gold, #b18845);
+}
+
+.advocate-booking-slot input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--green, #154734);
+}
+
+.advocate-booking-optional {
+  font-weight: 400;
+}
+
+.advocate-booking-preparation {
+  display: grid;
+  gap: .65rem;
+}
+
+.advocate-booking-fields .primary-button {
+  justify-self: start;
+}
+
+.advocate-booking-receipt {
+  padding: .85rem 1rem;
+  color: var(--green-deep, #0d3527);
+  background: var(--cream, #fcf5ee);
+  border: 1px solid var(--gold, #b18845);
+  border-radius: .75rem;
+}
+
+.advocate-booking-receipt p {
+  margin: .35rem 0;
+}
