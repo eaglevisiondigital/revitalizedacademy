@@ -1,6 +1,6 @@
 # Round 11 GitHub head verification
 
-This check used the full SHA from each owning handoff and exact `git ls-remote origin` results for the branch and pull head. The accompanying round report records the final R11-8 commit, branch readback and pull-ref readback because the commit SHA depends on the contents of this file.
+The initial check used the full SHA from each owning handoff and exact `git ls-remote origin` results for the branch and pull head. The accompanying round report records the current R11-8 commit, branch readback and pull-ref readback because the commit SHA depends on the contents of this file.
 
 ## Round 11 handoffs
 
@@ -14,6 +14,10 @@ This check used the full SHA from each owning handoff and exact `git ls-remote o
 | R11-6 | [#153](https://github.com/eaglevisiondigital/revitalizedacademy/pull/153) | `rva-round11-r11-6` | `b56236b58747798bda4cd6aa36051e9378f350af` | `b56236b58747798bda4cd6aa36051e9378f350af` | `b56236b58747798bda4cd6aa36051e9378f350af` | Match |
 | R11-7 | [#152](https://github.com/eaglevisiondigital/revitalizedacademy/pull/152) | `rva-round11-r11-7` | `b4cbb85c066e2973eb2ea9fcd8fefbaca1b366f5` | `b4cbb85c066e2973eb2ea9fcd8fefbaca1b366f5` | `b4cbb85c066e2973eb2ea9fcd8fefbaca1b366f5` | Match |
 | R11-8 | [Branch](https://github.com/eaglevisiondigital/revitalizedacademy/tree/rva-round11-r11-8) | `rva-round11-r11-8` | Round report | Round report | Round report | Post-push verification |
+
+## Follow-up head verification
+
+The Founder commission moved R11-2 to `6f09bef082b9e311f3ce7c862b319842e78b6c11`. The reported head matched both `refs/heads/rva-round11-r11-2` and `refs/pull/149/head`. [R11-2 execution record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/6f09bef082b9e311f3ce7c862b319842e78b6c11/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-COMMISSION-EXECUTION.md)
 
 ## Round 10 bases
 

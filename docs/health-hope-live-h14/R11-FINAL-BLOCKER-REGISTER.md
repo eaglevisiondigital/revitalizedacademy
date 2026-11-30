@@ -1,15 +1,17 @@
 # Round 11 final blocker register
 
-The round remains open with **44 rows**, comprising **10 hosted proofs, 2 David actions and 32 owner or staging gaps**. The Round 10 baseline had 43 rows, comprising 10 hosted proofs, 2 David actions and 31 owner or staging gaps. The reconciliation accounts for all 43 original item-and-owner pairs. It carried 41 rows, restated the two David actions exactly and added the distinct Round 10 transcript gap.
+The round remains open with **43 rows**, comprising **10 hosted proofs, 1 David action and 32 owner or staging gaps**. The initial Round 11 close recorded 44 rows with 2 David actions. David’s commissioning word at 8:44 PM CST on November 29, 2026 closed the Founder commission row. The separate source and candidate staging row stays open. [Initial Round 11 register](https://github.com/eaglevisiondigital/revitalizedacademy/blob/9115f401fac65067fa11973da0c7a4432d24b0d4/docs/health-hope-live-h14/R11-FINAL-BLOCKER-REGISTER.md) · [R11-2 execution record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/6f09bef082b9e311f3ce7c862b319842e78b6c11/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-COMMISSION-EXECUTION.md)
+
+The Round 10 baseline had 43 rows, comprising 10 hosted proofs, 2 David actions and 31 owner or staging gaps. The initial Round 11 reconciliation carried 41 rows, restated the two David actions exactly and added the distinct Round 10 transcript gap. The reconciliation below preserves every original item-and-owner pair and records the commission closure.
 
 ## Assembly basis
 
-The owner evidence below supplies the current rows. The inherited Round 9 task transcript stays carried under R11-1 because its owner record establishes no transcript access or closure. The fresh R11-1 row concerns the distinct Round 10 transcript. The three inherited R9-5 AAL2 and Content Library rows are assigned to R11-2 for this round. Its fresh preview readbacks corroborate the input gap and shared blocked first GET. Both original migration remote and Edge rows retain their separate owners. The two David rows agree with the separate David list. [Round 10 final register](R10-FINAL-BLOCKER-REGISTER.md) · [Draft PR #146](https://github.com/eaglevisiondigital/revitalizedacademy/pull/146) · [David list](R11-DAVID-LIST.md)
+The owner evidence below supplies the current rows. The inherited Round 9 task transcript stays carried under R11-1 because its owner record establishes no transcript access or closure. The fresh R11-1 row concerns the distinct Round 10 transcript. The three inherited R9-5 AAL2 and Content Library rows are assigned to R11-2 for this round. Its fresh preview readbacks corroborate the input gap and shared blocked first GET. Both original migration remote and Edge rows retain their separate owners. The remaining David row agrees with the separate David list. [Round 10 final register](R10-FINAL-BLOCKER-REGISTER.md) · [Draft PR #146](https://github.com/eaglevisiondigital/revitalizedacademy/pull/146) · [David list](R11-DAVID-LIST.md)
 
 | Handoff | Owner record |
 | --- | --- |
 | R11-1 | [R11-1 evidence (draft #148)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/30b2c2050b164a5d11137068d534240862fc0cc3/docs/RVA_ROUND11_R11-1_ESTABLISHMENT.md) |
-| R11-2 | [R11-2 evidence (draft #149)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/d6a380dbfa123f75d56504c16f303d6e3724277b/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-REVERIFICATION.md) |
+| R11-2 | [Initial R11-2 evidence](https://github.com/eaglevisiondigital/revitalizedacademy/blob/d6a380dbfa123f75d56504c16f303d6e3724277b/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-REVERIFICATION.md) · [Commissioned execution (draft #149)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/6f09bef082b9e311f3ce7c862b319842e78b6c11/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-COMMISSION-EXECUTION.md) |
 | R11-3 | [R11-3 evidence (draft #147)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/629901f7e45bff754c7bd606c59395e6e737f2e2/docs/round11-r11-3-referral-release.md) |
 | R11-4 | [R11-4 evidence (draft #150)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/fcaaf84a214768d543b74a805cac57ad6a8160c3/docs/round11-r11-4-social-share.md) |
 | R11-5 | [R11-5 evidence (draft #151)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/2ae632f37f7aaba8a88b1a150942b2e5cc5fb234/docs/round11-r11-5-office-evidence.md) |
@@ -21,9 +23,8 @@ The owner evidence below supplies the current rows. The inherited Round 9 task t
 
 ```text
 Codex environment host allowlist; David; add host 6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app to the revitalizedacademy Codex environment's restricted HTTP custom host list
-Founder Roadmap restoration build commission; David; send BUILD to DT in chat to commission the scoped build below
 Round 9 historical Codex task transcript; R11-1; this session has no accessible task-history reader or supplied export for task 6b0cccc5-0830-83e9-ab37-3e9457d6403f, so transcript-only evidence remains unestablished
-Founder restoration source and candidate staging; R11-2; the locked production deploy has commit_ref=null and has_source_zip=false, its immutable portal GET returned origin=000 CONNECT 403, and neither the current branch nor the historical renderer establishes the exact active staff-review bytes required for the forward migration, matched isolated preview and synthetic restoration proof
+Founder restoration source and candidate staging; R11-2; exact active staff-review bytes for locked deploy 6b08f18e7db6bef5873e5d1e remain unavailable. Netlify metadata has commit_ref=null and has_source_zip=false, immutable portal and deploy-files requests stopped at CONNECT 403, and the dashboard returned net::ERR_TUNNEL_CONNECTION_FAILED. The exact source is required before the forward migration, matched isolated candidate and synthetic restoration proof.
 Referral hosted visitor and function-log proof; R11-3; it is a hosted proof run awaiting the allowlist step
 Exact patched preview and private generated-link inputs; R11-3; the approved host serves the PR #92 predecessor, no isolated patched deployment with verified preview-only binding and all ten authorized Share Center fixture mappings was established, and zero of ten hosted link cases are verified
 Referral membership-state rejection diagnostics; R11-3; preview routine metadata confirms revoked, suspended and pending share the same generic 42501 referral_unavailable, and a private state-specific diagnostic contract is absent
@@ -71,7 +72,7 @@ Round 10 historical Codex task transcript; R11-1; no task-history reader or supp
 | Original item | Original owner | Disposition | Current item or closure evidence | Current owner |
 | --- | --- | --- | --- | --- |
 | Codex environment host allowlist | David | Restated exactly | Codex environment host allowlist | David |
-| Founder Roadmap restoration build commission | David | Restated exactly | Founder Roadmap restoration build commission | David |
+| Founder Roadmap restoration build commission | David | Restated exactly at initial close, then closed | [Commission relayed November 29, 2026 at 8:44 PM CST](https://github.com/eaglevisiondigital/revitalizedacademy/blob/6f09bef082b9e311f3ce7c862b319842e78b6c11/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-COMMISSION-EXECUTION.md) | David |
 | Round 9 historical Codex task transcript | R10-1 | Carried | Round 9 historical Codex task transcript | R11-1 |
 | Founder restoration source and candidate staging | R10-2 | Carried | Founder restoration source and candidate staging | R11-2 |
 | Referral hosted visitor and function-log proof | R10-3 | Carried | Referral hosted visitor and function-log proof | R11-3 |

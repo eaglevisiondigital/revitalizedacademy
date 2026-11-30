@@ -1,13 +1,14 @@
 # Round 11 David list
 
-## Part one · Round 11 David rows
+## Part one · Open Round 11 David action
 
 ```text
 Codex environment host allowlist; David; add host 6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app to the revitalizedacademy Codex environment's restricted HTTP custom host list
-Founder Roadmap restoration build commission; David; send BUILD to DT in chat to commission the scoped build below
 ```
 
-The restoration build executes ONLY on David's commissioning word. The recorded single action is to send `BUILD` to DT in chat to commission the R9-5 scoped restoration build. It covers append-only saved-document read and cited feedback for the two historical Founder reviewer roles only, scoped to exact approved saved versions, subjects and current consent. The mechanism is a forward migration with an exact-scope issuance operation held by default and fresh AAL2 Owner issuance and revocation. The predecessor authorizes source work, isolated preview proof and a draft PR on that word. It requires separate release and exact grant-issuance authorization. No commissioning word was relayed. The exact active staff-review source, new migration, matched isolated candidate and synthetic restoration proof remain outstanding. [R11-2 evidence (draft #149)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/d6a380dbfa123f75d56504c16f303d6e3724277b/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-REVERIFICATION.md)
+### Closed Founder commission
+
+DT relayed David’s commissioning word for the R9-5 scoped restoration build at 8:44 PM CST on November 29, 2026. The word covers source work, isolated preview proof and a draft PR for append-only saved-document read and cited feedback for the two historical Founder reviewer roles, limited to exact approved saved versions, subjects and current consent. The mechanism is a forward migration with an exact-scope issuance operation held by default and fresh AAL2 Owner issuance and revocation. Production release and exact grant issuance require separate authorization. R11-2 began the commissioned work and stopped at exact deployed source recovery. The forward migration, matched isolated candidate and synthetic restoration proof depend on that source. [R11-2 commissioned execution (draft #149)](https://github.com/eaglevisiondigital/revitalizedacademy/blob/6f09bef082b9e311f3ce7c862b319842e78b6c11/docs/health-hope-live/R11-2-FOUNDER-RESTORATION-COMMISSION-EXECUTION.md)
 
 ## Part two · Standing items
 
