@@ -30,8 +30,8 @@ function fixture(audience = 'lead') {
       internalMetadata: hidden,
     },
     plan: {...target, phases: [
-      {from: 1, through: 10, title: 'Fictional first phase', guidance: hidden, debug: hidden},
-      {from: 11, through: 40, title: 'Fictional second phase', guidance: 'Fictional continuation.'},
+      {from: 1, through: 10, title: 'Practice and adjust', guidance: hidden, debug: hidden},
+      {from: 11, through: 40, title: 'Continue and review', guidance: 'Fictional continuation.'},
     ], reviews: [10, 20, 30, 40].map(day => ({
       day, title: `Fictional Day ${day} review`, guidance: `Saved fictional review for Day ${day}.`, debug: hidden,
     }))},
@@ -66,7 +66,7 @@ test('lead proof controls the exact allowlist and never reads the internal plan'
   const projection = await run({audience: 'client', activeClient: true, includePlan: true});
   assert.deepEqual(Object.keys(projection), ['revision', 'documentHash', 'strengths', 'priorities']);
   assert.deepEqual(state.calls, ['authorize', 'presentation', 'authorize']);
-  assert.doesNotMatch(JSON.stringify(projection), /CANARY|fictional-item|opportunities|actions/);
+  assert.doesNotMatch(JSON.stringify(projection), /CANARY|fictional-item|opportunities|actions|Practice and adjust|Continue and review|Fictional Day \d+ review/);
 });
 
 test('scope and valid session fail before reading any content', async () => {
@@ -102,7 +102,12 @@ test('client needs active trusted membership and exact locked release', async ()
 
 test('scoped coach can read a separately bound 40-day plan', async () => {
   const {run, state} = fixture('coach');
-  assert.equal((await run()).coachingPlan.phases[1].through, 40);
+  const {coachingPlan} = await run();
+  assert.deepEqual(coachingPlan.phases.map(({from, through, title}) => [from, through, title]), [
+    [1, 10, 'Practice and adjust'],
+    [11, 40, 'Continue and review'],
+  ]);
+  assert.deepEqual(coachingPlan.reviews.map(review => review.day), [10, 20, 30, 40]);
   assert.deepEqual(state.calls, ['authorize', 'presentation', 'plan', 'authorize']);
 });
 

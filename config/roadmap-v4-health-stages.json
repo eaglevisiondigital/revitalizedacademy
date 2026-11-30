@@ -1,0 +1,23 @@
+{
+  "source": "Justyn Oliver's November 30, 2026 V4 health-stage direction",
+  "patterns": [
+    {
+      "stage": "Impaired",
+      "signalGroups": [
+        ["mostlyBrainSymptoms"],
+        ["issuesLimitedToBrain"]
+      ],
+      "priorities": ["Brain health", "Cognitive function", "Hydration", "Minerals"],
+      "context": "Symptoms are mostly brain-related. Recovery can be quick with simple changes."
+    },
+    {
+      "stage": "Dysregulated",
+      "signalGroups": [
+        ["gutInvolvement"],
+        ["bloating", "digestiveIssues", "gutInflammation"]
+      ],
+      "priorities": ["Toxic exposure review", "Overall diet review"],
+      "context": "Gut symptoms are present through the gut-brain axis."
+    }
+  ]
+}
