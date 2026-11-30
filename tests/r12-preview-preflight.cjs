@@ -63,6 +63,17 @@ test('Round 12 preview checks only the requested preview runtime and exact Supab
   assert.match(log.at(-1), /NET-02 PASS.*401/);
 });
 
+test('Round 12 preview accepts an exact immutable Netlify deploy origin', () => {
+  const immutable = 'https://0123456789abcdef01234567--revitalizedacademy-staging.netlify.app';
+  const log = [];
+  run(['--check-preview', immutable, head], {
+    request: (url) => url.startsWith(immutable) ? runtime({fallbackOrigins: [immutable]}) : {status: 200},
+    write: (line) => log.push(line),
+  });
+  assert.match(log.at(-2), /NET-01 PASS/);
+  assert.match(log.at(-1), /NET-02 PASS.*200/);
+});
+
 test('Round 12 preview preflight never echoes malformed runtime data', () => {
   assert.throws(() => run(['--check-preview', origin, head], {
     request: () => ({status: 200, body: 'window.RVA_PUBLIC_CONFIG = {"bad":KEY_CANARY};'}),

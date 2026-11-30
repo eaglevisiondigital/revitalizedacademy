@@ -5,7 +5,7 @@ const {spawnSync} = require('node:child_process');
 const previewProject = 'ferlxtisjxdvkjkgkqiy';
 const supabaseOrigin = 'https://' + previewProject + '.supabase.co';
 const planFile = join(__dirname, '../../docs/engineering/scheduling-round12/hosted-acceptance.md');
-const previewPattern = /^https:\/\/deploy-preview-[1-9]\d*--revitalizedacademy(?:-staging)?\.netlify\.app$/;
+const previewPattern = /^https:\/\/(?:deploy-preview-[1-9]\d*|[a-f0-9]{24})--revitalizedacademy(?:-staging)?\.netlify\.app$/;
 const steps = [
   'PRE-01', 'NET-01', 'NET-02', 'PRE-02', 'RLS-01', 'FOUNDER-01', 'FOUNDER-02',
   'RLS-02', 'BOOK-01', 'CAL-01', 'BOOK-02', 'BOOK-03', 'FOUNDER-03',

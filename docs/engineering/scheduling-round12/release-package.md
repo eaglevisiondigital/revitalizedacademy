@@ -30,8 +30,8 @@ The round starts from [draft PR #89](https://github.com/eaglevisiondigital/revit
 
 | Order | Forward file | Rollback |
 | --- | --- | --- |
-| 1 | `supabase/migrations/20261130051859_round12_scheduling_rules.sql` | R12-2 scheduling rules down SQL |
-| 2 | `supabase/migrations/20261130051918_round12_calendar_and_project_tasks.sql` | R12-5 calendar and project tasks down SQL |
+| 1 | `supabase/migrations/20261130051859_round12_scheduling_rules.sql` | `supabase/rollbacks/20261130051859_round12_scheduling_rules.sql` |
+| 2 | `supabase/migrations/20261130051918_round12_calendar_and_project_tasks.sql` | `supabase/rollbacks/20261130051918_round12_calendar_and_project_tasks.sql` |
 
 Use the down files in reverse order. Before running any down SQL, restore the prior frontend and verify no active clients can call removed RPCs. Inspect whether bookings, calendar rows, audit events or project tasks were created after rollout. Preserve those records using a supported forward repair or an approved recovery plan. Any data-destructive downgrade requires a verified restore point and an explicit data recovery review. After rollback, verify the prior calendar and work surfaces, migration ledger and durable records.
 

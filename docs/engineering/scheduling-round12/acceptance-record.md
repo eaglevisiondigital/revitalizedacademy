@@ -1,0 +1,63 @@
+# Round 12 acceptance record
+
+The [release package](release-package.md) records release and rollback steps. Hosted acceptance runs in a single ordered sequence documented in [the preview pack](hosted-acceptance.md).
+
+## Starting state and access
+
+Cloud network control plane, observed November 29, 2026 at 11:17 p.m. CST. Policy restricted and enforced, spec version 1 desired and observed, observations current, package-manager preset enabled, and custom allowed hosts empty. No approved preview host appeared in the custom allowlist. These values were read without modifying the environment.
+
+- The two PR #89 Netlify Deploy Preview host probes and the approved Supabase preview host probe returned `curl: (56) CONNECT tunnel failed, response 403` with HTTP `000`.
+- The connector's project metadata lookup returned `NotFoundException: Project not found`. Its project URL and read-only ledger commands confirmed the exact preview ref and returned 213 historical migration entries.
+- Read-only preview aggregate checks observed zero eligible staff or advocates, zero active future appointments and zero existing overlap pairs. No eligible fixture identities or secret/runtime variable bindings were observed. The actual recipient allowlist was inaccessible.
+- No hosted Auth operation, fixture mutation, notification or production check was attempted.
+
+## Executed local and boundary evidence
+
+| Scope | Command | Observed output |
+| --- | --- | --- |
+| Preview preflight | `node --test tests/r12-preview-preflight.cjs` | `tests 6`, `pass 6`, `fail 0` |
+| Ordered dry run | `node scripts/staging/r12-acceptance.cjs --dry-run https://deploy-preview-89--revitalizedacademy-staging.netlify.app 61c74e40c5eada1af0c095514f9d47a091c6267a` | `PRE-01 PASS plan=16 steps`; `NET-01 BOUNDARY first outbound request is GET /runtime-config.js from the exact preview origin; no request or sign-in made` |
+| Read-only boundary request | Same origin and SHA, `--check-preview` | `NET-01 BLOCKED curl 56: CONNECT tunnel failed, response 403` |
+| H9 baseline backend regression | `npm run test:backend` in isolated local PostgreSQL 17, before Round 12 SQL | `Restored live baseline + forward migrations into an empty local database`; `tests 242`, `pass 242`, `fail 0` |
+| Existing Edge regression attempt | `deno test --frozen --config supabase/functions/deno.json tests/edge/` | `error: JSR package manifest for '@supabase/functions-js' failed to load`, no suite result |
+
+The old PR #89 URL and SHA identify the inputs used to exercise the preflight and prove the boundary. The future hosted run requires the integrated candidate's matching deploy record and exact SHA.
+
+
+## Scheduling permission and booking transaction cases
+
+The focused permission suite ran on disposable PostgreSQL 17 with the baseline and both scheduling migrations. The tested SQL digests were `315feef9094a89874f647a4289d1c7ea3096fe4bfb81e23e9862d02283990fe1` (rules) and `5e2afa3c4be4db4238b2deaacaf33118bce9b1c7ce220c383e4a9282fb091800` (calendar and tasks). Command was `RVA_TEST_FILE=r12-permissions.test.cjs npm run test:backend` with the repository test runner's loopback connection.
+
+```text
+Restored live baseline + forward migrations into an empty local database.
+✔ RLS denies an advocate raw availability reads, inserts and full-table maintenance
+✔ RLS gives advocates their own and participant appointments only on both calendar and base reads
+✔ RLS gives advocates their assigned project tasks and booking follow-ups only
+✔ RLS denies signed-out routes for configuration, calendar, appointments and project tasks
+✔ Anonymous Auth sessions cannot see appointments or project task assignments
+✔ All three seeded purposes produce scoped calendar, participant, notification and follow-up records atomically
+✔ Both founders and authorized admin can configure, with host ownership and matching audit actors
+✔ Advocates see only active, bookable purposes, with no raw configuration access
+tests 8
+pass 8
+fail 0
+```
+
+The fixture test verified two independent founder saves and the authorized admin's purpose edit, with matching audit actors. A founder's attempt to edit the other founder's time, an admin with an explicit permission denial, both advocate configuration access and unauthenticated access returned SQLSTATE `42501` or empty reads under RLS as specified by the test. Three actual booking RPCs on separate engine-returned slots wrote three calendar records, seven participants, four follow-ups and six in-app notification rows. Each replay returned `23P01 SLOT_TAKEN` and left all four counts unchanged. The separate live-concurrency test is in the rules handoff.
+
+## Hosted evidence status
+
+| Steps | Required observation | State |
+| --- | --- | --- |
+| PRE-01 | Ordered plan and safety preflight to network boundary | Executed locally |
+| NET-01 | Hosted runtime bound to the approved preview ref | Blocked at preview transport |
+| NET-02 and PRE-02 | Approved Auth host alive, exact deploy and migration, fixture and outbound controls confirmed | No hosted result |
+| RLS-01 | Anonymous browser and API denial | No hosted result |
+| FOUNDER-01 and FOUNDER-02 | Two founders configure purpose and availability, with audit | No hosted result |
+| RLS-02 | Authorized admin configures, advocates cannot access configuration | No hosted result |
+| BOOK-01, BOOK-02 and BOOK-03 | Seeded purpose bookings, participants, follow-ups and duplicate prevention | No hosted result |
+| CAL-01 | The same booking appears in the calendar and correct status column | No hosted result |
+| FOUNDER-03 | Conflict warning names the booking and preserves it | No hosted result |
+| WORK-01 | Assigned project task and generated follow-up appear together in My Work | No hosted result |
+| RLS-03 | Advocates only see their own and participant bookings and their own tasks | No hosted result |
+| CLOSE-01 | Run evidence and fixture row inventory | No hosted result |
