@@ -2,6 +2,17 @@
 
 **Disposition.** The local regression is reproduced. The hosted release gate and locked artifact comparison remain open. Production was read through Netlify deployment metadata. The hosted probe was a `HEAD` on the historical preview's home page. No referral touch or production write ran.
 
+## Hosted rerun after the environment save
+
+DT reported saving the approved preview host to Additional allowed domains at 8:59 PM CST on November 29, 2026. The current managed instance still reported desired and observed revision `1`, `observations_current=true`, enforced restricted mode, `allowed_hosts=[]`, and the `package_managers` preset. The approved host was absent from the effective host list. A fresh anonymous `HEAD` returned the following before origin.
+
+```text
+curl: (56) CONNECT tunnel failed, response 403
+origin_http=000 connect_http=403 url=https://6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app/
+```
+
+Netlify's deployment record independently confirmed the host's ready deploy `6b0c1f0ebd18819b88c1e767` is PR #92 at `af1070f8b969960141b0183fce98e1b403f8b9b2`, with `context=deploy-preview`. It precedes the referral fix. The rerun reached 0 of 7 hosted rejection cases and 0 of 10 generated-link cases. The 24/24 and 53/53 local regression results below are the original Round 11 evidence. A patched isolated deploy, approved preview binding, private fixture mapping and case-specific diagnostics remain independently open. No hosted referral case or production release ran. [Netlify deploy](https://app.netlify.com/projects/revitalizedacademy/deploys/6b0c1f0ebd18819b88c1e767)
+
 ## Part A. Predecessor state
 
 | GitHub PR | Branch or role | Head read from GitHub |
