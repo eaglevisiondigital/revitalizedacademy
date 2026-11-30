@@ -1,0 +1,165 @@
+diff --git a/lib/social-share.mjs b/lib/social-share.mjs
+index 8c9f7d4879a4319c21ffc5f951bc8cf7353cc1bf..57e11a180b187c275632d6052c663be3d19b9514 100644
+--- a/lib/social-share.mjs
++++ b/lib/social-share.mjs
+@@ -8,6 +8,8 @@ const approvedNetlifyNames = [
+ ];
+ const trackingKeys = new Set([
+   "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "ttclid", "twclid", "li_fat_id", "igshid",
++  "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id",
++  "utm_source_platform", "utm_creative_format", "utm_marketing_tactic",
+ ]);
+ const socialCrawler = /(?:^|\s)(?:(?:facebookexternalhit|twitterbot)\/\d+(?:\.\d+)*|facebot)(?:\s|$)/i;
+
+@@ -21,7 +23,7 @@ export const cardSize = { width: 1200, height: 630 };
+ export const socialShareItems = Object.entries(catalog).map(([id, entry]) => ({ id, ...entry }));
+
+ export function isSocialTrackingParameter(name) {
+-  return trackingKeys.has(name) || /^utm_[a-z_]+$/.test(name);
++  return trackingKeys.has(name);
+ }
+
+ export function isSocialCrawler(request) {
+diff --git a/netlify/functions/affiliate-friday-referral.mjs b/netlify/functions/affiliate-friday-referral.mjs
+index c4323156497607dfb1811944584d8494dcea36fd..d23556c8b4de71e8b64fc98317f4265a742cc10f 100644
+--- a/netlify/functions/affiliate-friday-referral.mjs
++++ b/netlify/functions/affiliate-friday-referral.mjs
+@@ -73,7 +73,7 @@ function clickCode(pathname) {
+ }
+
+ async function referralClick(request, url, context, env) {
+-  const requestedDestination = url.searchParams.get("to") ?? "website";
++  const requestedDestination = url.searchParams.get("to") || "website";
+   const destinationAllowed = Object.hasOwn(destinations, requestedDestination);
+   const destination = destinationAllowed ? requestedDestination : "website";
+   const itemId = url.searchParams.get("item");
+diff --git a/scripts/verify-referral-visitor-local.mjs b/scripts/verify-referral-visitor-local.mjs
+index 1e9aa476f1172280c8af64a7c5e52415a182f593..557976314932441c321fbf3a1d6e3de64780fa99 100644
+--- a/scripts/verify-referral-visitor-local.mjs
++++ b/scripts/verify-referral-visitor-local.mjs
+@@ -20,6 +20,7 @@ const cases = [
+   ["unknown-destination", casePath(0, "to=unsupported"), "/"],
+   ["bad-browser-hash", casePath(0, "to=vitality-roadmap&next_hash=bad"), "/consult.html"],
+   ["extra-browser-key", casePath(0, "to=vitality-roadmap&extra=ignored"), "/consult.html"],
++  ["rejected-unknown-utm-key", casePath(7, "to=website&utm_custom=synthetic"), "/"],
+   ["duplicate-destination", casePath(0, "to=website&to=health-hope-live"), "/"],
+   ["unknown-share-item", casePath(0, "to=website&item=unknown"), "/"],
+   ["cross-destination-item", casePath(0, "to=website&item=vitality-roadmap"), "/"],
+@@ -36,6 +37,7 @@ const cases = [
+   ["rpc-payload-rejected", casePath(6, "to=vitality-roadmap"), "/consult.html"],
+   ["constructed-bio-equivalent", casePath(0, "to=website&fbclid=synthetic&utm_source=social"), "/"],
+   ["issued-website", casePath(7, "to=website"), "/"],
++  ["issued-legacy-empty-destination", casePath(7, "to="), "/"],
+   ["issued-event", casePath(7, "to=health-hope-live"), "/health-hope-live"],
+   ["issued-service", casePath(7, "to=vitality-roadmap"), "/consult.html"],
+   ["issued-facebook-decoration", casePath(7, "to=vitality-roadmap&fbclid=synthetic"), "/consult.html"],
+diff --git a/scripts/verify-social-share.mjs b/scripts/verify-social-share.mjs
+index 32fbe7cee0b0bdb4acb0a5a94dd065af90cb54b5..9e5c702a30aa68751ec796b02163c98f2d88e834 100644
+--- a/scripts/verify-social-share.mjs
++++ b/scripts/verify-social-share.mjs
+@@ -47,6 +47,8 @@ function casesFor(origin, eventOrigin) {
+       ["synthetic direct referral", directPath, personalPath],
+       ...(item.destination === item.id ? [["synthetic legacy direct referral",
+         `/r/${syntheticCode}?${new URLSearchParams({ to: item.destination, gbraid: "synthetic" })}`, personalPath]] : []),
++      ...(item.id === "website" ? [["synthetic legacy empty destination",
++        `/r/${syntheticCode}?to=`, personalPath]] : []),
+     ];
+     return paths.flatMap(([surface, path, canonicalPath = path]) => agents.map(agent => ({
+       item: item.id,
+diff --git a/tests/affiliate-friday-referral.test.mjs b/tests/affiliate-friday-referral.test.mjs
+index 75aba17f3b68d3d2b4d383be5e1048ed9e7d1ff3..f242a5bffac9d76e90f275b9e719a843daeb6568 100644
+--- a/tests/affiliate-friday-referral.test.mjs
++++ b/tests/affiliate-friday-referral.test.mjs
+@@ -89,6 +89,24 @@ test("records an eligible code for each supported destination without forwarding
+   assert.equal(fetch.mock.callCount(), destinations.length);
+ });
+
++test("keeps a single empty legacy destination on the website authority path", async (t) => {
++  configure(t);
++  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ state: "retained" }));
++  const url = `${origin}/r/${context.params.code}?to=`;
++  const visitor = await referral(new Request(url), context);
++  assert.equal(visitor.status, 303);
++  assert.equal(visitor.headers.get("Location"), "/");
++  assert.equal(fetch.mock.callCount(), 1);
++  const [, options] = fetch.mock.calls[0].arguments;
++  const { p_data: data } = JSON.parse(options.body);
++  assert.deepEqual(Object.keys(data).sort(), ["code", "destination_key", "next_hash", "prior_hash"]);
++  assert.equal(data.destination_key, "website");
++
++  const crawler = await referral(new Request(url, { headers: { "User-Agent": "Facebot" } }), context);
++  await assertUnattributedRedirect(crawler, `/share/website?ref=${context.params.code}`);
++  assert.equal(fetch.mock.callCount(), 1);
++});
++
+ test("preserves attribution for both social query patterns observed in the referral incident", async (t) => {
+   configure(t);
+   const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({
+@@ -97,6 +115,8 @@ test("preserves attribution for both social query patterns observed in the refer
+   for (const decoration of [
+     "&fbclid=synthetic",
+     "&fbclid=synthetic&utm_source=facebook&utm_medium=social&utm_campaign=synthetic",
++    "&utm_term=synthetic&utm_content=synthetic&utm_id=synthetic&utm_source_platform=synthetic" +
++      "&utm_creative_format=synthetic&utm_marketing_tactic=synthetic",
+     ...["dclid", "gbraid", "wbraid", "twclid", "li_fat_id", "igshid"].map(key => `&${key}=synthetic`),
+   ]) {
+     const response = await referral(new Request(click + decoration), context);
+@@ -109,7 +129,7 @@ test("preserves attribution for both social query patterns observed in the refer
+     assert.equal(p_data.destination_key, "vitality-roadmap");
+     assert.match(p_data.next_hash, /^[a-f0-9]{64}$/);
+   }
+-  assert.equal(fetch.mock.callCount(), 8);
++  assert.equal(fetch.mock.callCount(), 9);
+ });
+
+ test("authenticates the Vitality start proxy using the deployed Edge signature format", async (t) => {
+@@ -201,14 +221,14 @@ test("sends malformed and unsupported links to allowlisted pages without touchin
+   const badContext = { ...context, params: { code: invalidCode } };
+   const badCode = await referral(new Request(click.replace(context.params.code, invalidCode)), badContext);
+   await assertUnattributedRedirect(badCode, "/consult.html");
+-  for (const input of ["https://example.invalid", "//example.invalid", "__proto__", ""]) {
++  for (const input of ["https://example.invalid", "//example.invalid", "__proto__"]) {
+     const response = await referral(new Request(click.replace("vitality-roadmap", encodeURIComponent(input))), context);
+     await assertUnattributedRedirect(response, "/");
+   }
+   assert.equal(fetch.mock.callCount(), 0);
+   assert.deepEqual(warn.mock.calls.map(({ arguments: args }) => [args[0], args[1].reason, args[1].destination]), [
+     ["affiliate_referral_click_rejected", "invalid_code_format", "vitality-roadmap"],
+-    ...Array.from({ length: 4 }, () => ["affiliate_referral_click_rejected", "unsupported_destination", "website"]),
++    ...Array.from({ length: 3 }, () => ["affiliate_referral_click_rejected", "unsupported_destination", "website"]),
+   ]);
+   const logged = JSON.stringify(warn.mock.calls.map(call => call.arguments));
+   assert.ok(!logged.includes(invalidCode) && !logged.includes("example.invalid"));
+@@ -221,7 +241,9 @@ test("sends malformed attribution parameters and click POSTs to an empty 303 bef
+   const cases = [
+     ["&next_hash=bad", "unexpected_referral_hash"],
+     ["&extra=private", "unsupported_referral_parameter"],
++    ["&utm_custom=synthetic", "unsupported_referral_parameter"],
+     ["&to=website", "ambiguous_referral_parameters"],
++    ["&to=", "ambiguous_referral_parameters"],
+     ["&item=website", "unsupported_share_item"],
+     ["&item=not-in-catalog", "unsupported_share_item"],
+   ];
+diff --git a/tests/social-share.test.mjs b/tests/social-share.test.mjs
+index 319fddd8875e86582a4b8c06d106e8f34677daf6..b5447f414db616e88223c7359b8d3cfba8ca2301 100644
+--- a/tests/social-share.test.mjs
++++ b/tests/social-share.test.mjs
+@@ -103,7 +103,8 @@ test("malformed share links fall back without leaking or attributing their input
+   }
+
+   for (const params of ["ref=malformed", `ref=${referralCode}&ref=${referralCode}`,
+-    `ref=${referralCode}&next_hash=bad`, `ref=${referralCode}&extra=ignored`]) {
++    `ref=${referralCode}&next_hash=bad`, `ref=${referralCode}&extra=ignored`,
++    `ref=${referralCode}&utm_custom=synthetic`]) {
+     const response = share(new Request(`${origin}/share/longevity-matrix?${params}`), { requestId: "synthetic-query" });
+     const { window } = new JSDOM(await response.text());
+     try {
+@@ -119,7 +120,7 @@ test("malformed share links fall back without leaking or attributing their input
+       window.close();
+     }
+   }
+-  assert.equal(warnings.mock.callCount(), 9);
++  assert.equal(warnings.mock.callCount(), 10);
+   assert.deepEqual(warnings.mock.calls.at(-1).arguments, ["referral_share_rejected", {
+     requestId: "synthetic-query", reason: "unsupported_share_parameter",
+   }]);
