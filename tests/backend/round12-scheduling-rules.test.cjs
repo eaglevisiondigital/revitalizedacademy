@@ -369,10 +369,14 @@ if (process.env.RVA_TEST_SCHEDULING_ROLLBACK === "1") {
     const previousBookingCount = await scalar(db, "SELECT count(*)::int FROM public.scheduling_bookings");
     const previousCoachingCount = await scalar(db, "SELECT count(*)::int FROM public.coaching_sessions");
     assert(previousBookingCount >= 5);
-    const d10Rollback = readFileSync(join(__dirname, "../../supabase/rollbacks/20261130202000_d10_booking_policy.sql"), "utf8");
-    await db.query(d10Rollback);
-    const rollback = readFileSync(join(__dirname, "../../supabase/rollbacks/20261130051859_round12_scheduling_rules.sql"), "utf8");
-    await db.query(rollback);
+    const rollbacks = [
+      "20261130202000_d10_booking_policy.sql",
+      "20261130051918_round12_calendar_and_project_tasks.sql",
+      "20261130051859_round12_scheduling_rules.sql"
+    ];
+    for (const filename of rollbacks) {
+      await db.query(readFileSync(join(__dirname, "../../supabase/rollbacks", filename), "utf8"));
+    }
     assert.equal(await scalar(db, "SELECT to_regclass('public.scheduling_bookings')"), null);
     assert.equal(await scalar(db, "SELECT to_regprocedure('public.rva_scheduling_get_config()')"), null);
     assert.equal(await scalar(db, "SELECT count(*)::int FROM private.scheduling_rollback_archive WHERE source='public.scheduling_bookings'"), previousBookingCount);
