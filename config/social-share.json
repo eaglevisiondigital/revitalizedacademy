@@ -114,5 +114,35 @@
     "headline": ["Holistic", "Foundations"],
     "description": "A self-paced ReVitalized Academy membership with education, tools, and family access.",
     "caption": "Self-paced education and family tools"
+  },
+  "vitality-accelerator": {
+    "path": "/plans.html#vitality-accelerator",
+    "destination": "website",
+    "kind": "service",
+    "title": "Vitality Accelerator",
+    "headline": ["Vitality", "Accelerator"],
+    "description": "A focused 40-day coaching experience for individuals or couples with private guidance and group support.",
+    "caption": "40 days of focused coaching",
+    "artwork": "assets/images/video-thumb-coaching-approved.png"
+  },
+  "total-wellness-6": {
+    "path": "/plans.html#total-wellness-6",
+    "destination": "website",
+    "kind": "service",
+    "title": "6-Month Total Wellness Intensive",
+    "headline": ["6-Month", "Wellness Intensive"],
+    "description": "Six months of personalized coaching and a wellness plan that evolves with you.",
+    "caption": "Ongoing, personalized coaching",
+    "artwork": "assets/images/video-thumb-coaching-approved.png"
+  },
+  "total-wellness-12": {
+    "path": "/plans.html#total-wellness-12",
+    "destination": "website",
+    "kind": "service",
+    "title": "12-Month Total Wellness Intensive",
+    "headline": ["12-Month", "Wellness Intensive"],
+    "description": "A year of private coaching with Justyn and Elle and a custom plan across the 12 Drivers of Health.",
+    "caption": "Private coaching and a custom plan",
+    "artwork": "assets/images/video-thumb-coaching-approved.png"
   }
 }

@@ -25,7 +25,7 @@ function print(record) {
 function previewOrigin(value) {
   const url = new URL(value);
   if (url.href !== url.origin + "/" ||
-      !/^https:\/\/[a-f0-9]{24}--(?:revitalizedacademy|rva-affiliate-friday-20261124)\.netlify\.app$/.test(url.origin) ||
+      !/^https:\/\/[a-f0-9]{24}--(?:revitalizedacademy(?:-staging)?|rva-affiliate-friday-20261124)\.netlify\.app$/.test(url.origin) ||
       url.origin !== socialOrigin(url.href)) {
     throw new Error("Use the immutable URL of an approved Netlify preview.");
   }

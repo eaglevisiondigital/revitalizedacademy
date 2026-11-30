@@ -9,7 +9,10 @@ export const config = {
 
 export default function socialShare(request, context) {
   const item = shareItem(context.params?.item);
-  if (!item) return new Response("Share page unavailable.", { status: 404 });
+  if (!item) return new Response(null, {
+    status: 303,
+    headers: { Location: "/", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" },
+  });
 
   const requestUrl = new URL(request.url);
   const origin = socialOrigin(requestUrl.origin);

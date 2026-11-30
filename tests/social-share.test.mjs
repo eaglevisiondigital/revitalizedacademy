@@ -73,7 +73,9 @@ test("personal share canonical and cache behavior keep consecutive referrals dis
 
 test("share page rejects unknown items and ignores malformed referral codes", async () => {
   const unknown = share(new Request(origin + "/share/__proto__"), { params: { item: "__proto__" } });
-  assert.equal(unknown.status, 404);
+  assert.equal(unknown.status, 303);
+  assert.equal(unknown.headers.get("Location"), "/");
+  assert.equal(await unknown.text(), "");
   const response = share(new Request(origin + "/share/longevity-matrix?ref=https%3A%2F%2Fevil.example"), {
     params: { item: "longevity-matrix" },
   });
@@ -110,8 +112,7 @@ test("build emits distinct 1200x630 PNGs and injects HTML tags in published page
     const artwork = await sharp(roadmapCard).extract({ left: 810, top: 200, width: 220, height: 190 }).png().toBuffer();
     const { channels } = await sharp(artwork).stats();
     assert.ok(channels.some(channel => channel.stdev > 3), "Roadmap artwork renders inside its card");
-    for (const id of ["longevity-matrix", "holistic-foundations"]) {
-      const item = shareItem(id);
+    for (const item of socialShareItems.filter(entry => entry.path.includes("#"))) {
       const page = new URL(item.path, origin);
       const target = path.join(output, page.pathname === "/" ? "index.html" : page.pathname.slice(1));
       const doc = new JSDOM(await readFile(target, "utf8")).window.document;
@@ -165,8 +166,7 @@ test("ordinary Share Center issuance returns item card while preserving backend 
       ["website", { destination_path: "/" }],
       ["health-hope-live", { destination_path: "/health-hope-live" }],
       ["vitality-roadmap", { destination_path: "/consult.html" }],
-      ["longevity-matrix", { share_item: "longevity-matrix" }],
-      ["holistic-foundations", { share_item: "holistic-foundations" }],
+      ...socialShareItems.map(item => [item.id, { share_item: item.id }]),
     ];
     for (const [id, payload] of cases) {
       const response = await office(new Request(preview + "/api/affiliate-office/links", {
@@ -223,6 +223,7 @@ test("issued, retained and rejected referrals use the same allowlisted item land
     assert.match(response.headers.get("Set-Cookie"), /Secure; HttpOnly; SameSite=Lax/);
     const unknown = await referral(new Request(`${origin}/r/${referralCode}?to=website&item=https://external.example`), context);
     assert.equal(unknown.headers.get("Location"), "/");
+    assert.equal(unknown.headers.get("Set-Cookie"), null);
 
     for (const state of ["retained", "rejected"]) {
       outcome = state;
@@ -236,7 +237,7 @@ test("issued, retained and rejected referrals use the same allowlisted item land
     assert.equal(unsupported.status, 303);
     assert.equal(unsupported.headers.get("Location"), "/");
     assert.equal(unsupported.headers.get("Set-Cookie"), null);
-    assert.equal(touches, 4);
+    assert.equal(touches, 3);
   } finally {
     globalThis.Netlify = previous;
   }

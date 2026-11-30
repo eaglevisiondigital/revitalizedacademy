@@ -1,14 +1,21 @@
 import { createHmac, randomBytes } from "node:crypto";
 import production from "../../config/production.json" with { type: "json" };
-import { referralDestination, referralPaths } from "../../lib/social-share.mjs";
+import { referralPaths, shareItem, shareReferralCode } from "../../lib/social-share.mjs";
 import { sha256, touchCookie, touchHash } from "./_shared/affiliate-referral-cookie.mjs";
 
 export const config = {
-  path: ["/r/:code", "/api/affiliate-referral/vitality"],
-  method: ["GET", "POST"],
+  path: ["/r", "/r/*", "/api/affiliate-referral/vitality"],
+  method: ["GET", "HEAD", "POST"],
 };
 
 const productionSite = "ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06";
+const previewSite = "071b252e-a922-4846-a784-8dca1edad377";
+const previewSupabaseUrl = "https://ferlxtisjxdvkjkgkqiy.supabase.co";
+const previewHosts = new Map([
+  [productionSite, "revitalizedacademy.netlify.app"],
+  [previewSite, "revitalizedacademy-staging.netlify.app"],
+]);
+const trackingKeys = new Set(["fbclid", "gclid", "msclkid", "ttclid"]);
 const destinations = referralPaths;
 const headers = {
   "Cache-Control": "private, no-store",
@@ -44,13 +51,36 @@ async function rpcRejection(result) {
   return "rpc_forbidden";
 }
 
+function isProductionOrigin(url, context) {
+  return context.deploy?.context === "production" && context.site?.id === productionSite &&
+    url.origin === production.appOrigin;
+}
+
+function isPreviewOrigin(url, context) {
+  const host = previewHosts.get(context.site?.id);
+  if (context.deploy?.context !== "deploy-preview" || !host || url.protocol !== "https:" || url.port ||
+      !url.hostname.endsWith(`--${host}`)) return false;
+  return /^(?:[a-f0-9]{24}|deploy-preview-\d+)$/.test(url.hostname.slice(0, -host.length - 2));
+}
+
+function clickCode(pathname) {
+  const [, segment] = /^\/r\/([^/]+)\/?$/.exec(pathname) ?? [];
+  if (!segment) return null;
+  try {
+    return shareReferralCode(decodeURIComponent(segment));
+  } catch {
+    return null;
+  }
+}
+
 async function referralClick(request, url, context, env) {
   const requestedDestination = url.searchParams.get("to") ?? "website";
   const destinationAllowed = Object.hasOwn(destinations, requestedDestination);
   const destination = destinationAllowed ? requestedDestination : "website";
-  const location = destinationAllowed
-    ? referralDestination(destinations[destination], destination, url.searchParams.get("item"))
-    : destinations.website;
+  const itemId = url.searchParams.get("item");
+  const item = shareItem(itemId);
+  const matchingItem = destinationAllowed && item?.destination === destination;
+  const location = matchingItem ? item.path : destinations[destination];
 
   function rejected(reason, upstreamStatus) {
     console.warn("affiliate_referral_click_rejected", {
@@ -59,19 +89,40 @@ async function referralClick(request, url, context, env) {
     return redirectTo(location);
   }
 
-  const code = context.params?.code;
+  if (request.method !== "GET") return rejected("unsupported_referral_method");
+  const code = clickCode(url.pathname);
   if (!destinationAllowed) return rejected("unsupported_destination");
-  if (!/^RVA-[A-F0-9]{10}$/.test(code ?? "")) return rejected("invalid_code_format");
-  if (env?.get("RVA_AFFILIATE_ORIGIN") !== production.appOrigin) return rejected("referral_origin_unconfigured");
-  if (env.get("RVA_AFFILIATE_REFERRALS_ENABLED") !== "true") return rejected("referrals_disabled");
-  const serviceKey = env.get("RVA_HHL_SUPABASE_SERVICE_ROLE_KEY");
+  if (!code) return rejected("invalid_code_format");
+  if (itemId !== null && !matchingItem) return rejected("unsupported_share_item");
+  if (url.searchParams.getAll("to").length > 1 || url.searchParams.getAll("item").length > 1) {
+    return rejected("ambiguous_referral_parameters");
+  }
+  for (const name of url.searchParams.keys()) {
+    if (name === "to" || name === "item" || trackingKeys.has(name) || /^utm_[a-z_]+$/.test(name)) continue;
+    return rejected(name === "next_hash" ? "unexpected_referral_hash" : "unsupported_referral_parameter");
+  }
+
+  let supabaseUrl;
+  let serviceKey;
+  if (isProductionOrigin(url, context)) {
+    if (env?.get("RVA_AFFILIATE_ORIGIN") !== production.appOrigin) return rejected("referral_origin_unconfigured");
+    if (env.get("RVA_AFFILIATE_REFERRALS_ENABLED") !== "true") return rejected("referrals_disabled");
+    supabaseUrl = production.supabaseUrl;
+    serviceKey = env.get("RVA_HHL_SUPABASE_SERVICE_ROLE_KEY");
+  } else if (isPreviewOrigin(url, context)) {
+    if (env?.get("RVA_AFFILIATE_PREVIEW_ORIGIN") !== url.origin) return rejected("preview_origin_unconfigured");
+    supabaseUrl = previewSupabaseUrl;
+    serviceKey = env.get("RVA_AFFILIATE_PREVIEW_SERVICE_ROLE_KEY");
+  } else {
+    return rejected("referral_context_unavailable");
+  }
   if (!serviceKey) return rejected("service_credential_unavailable");
 
   let token;
   let result;
   try {
     token = randomBytes(32).toString("hex");
-    result = await fetch(`${production.supabaseUrl}/rest/v1/rpc/affiliate_referral_touch`, {
+    result = await fetch(`${supabaseUrl}/rest/v1/rpc/affiliate_referral_touch`, {
       method: "POST",
       headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, "Content-Type": "application/json" },
       body: JSON.stringify({ p_data: {
@@ -137,12 +188,11 @@ async function startVitality(request, secret) {
 
 export default async function referral(request, context) {
   const url = new URL(request.url);
-  if (context.deploy?.context !== "production" || context.site?.id !== productionSite ||
-      url.origin !== production.appOrigin) return unavailable();
   const env = globalThis.Netlify?.env;
-  if (request.method === "GET" && url.pathname.startsWith("/r/")) {
+  if (url.pathname === "/r" || url.pathname.startsWith("/r/")) {
     return referralClick(request, url, context, env);
   }
+  if (!isProductionOrigin(url, context)) return unavailable();
   if (env?.get("RVA_AFFILIATE_ORIGIN") !== production.appOrigin ||
       env?.get("RVA_AFFILIATE_REFERRALS_ENABLED") !== "true") return unavailable();
   if (request.method === "POST" && request.headers.get("Origin") !== production.appOrigin) return unavailable(403);
