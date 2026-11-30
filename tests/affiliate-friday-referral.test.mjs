@@ -285,7 +285,7 @@ test("serves destination cards without touches for legacy referral crawler reque
     ["?to=health-hope-live", "health-hope-live"],
     ["?to=vitality-roadmap", "vitality-roadmap"],
   ];
-  for (const userAgent of ["facebookexternalhit/1.1", "Twitterbot/1.0"]) {
+  for (const userAgent of ["facebookexternalhit/1.1", "Facebot", "Twitterbot/1.0"]) {
     for (const method of ["GET", "HEAD"]) {
       for (const [query, item] of paths) {
         const request = new Request(`${origin}/r/${context.params.code}${query}`, {

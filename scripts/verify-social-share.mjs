@@ -15,7 +15,7 @@ const historicalOrigin = "https://6b0c1f0ebd18819b88c1e767--revitalizedacademy.n
 const isolatedOrigin = "https://rva-affiliate-friday-20261124.netlify.app";
 const eventSource = "42bfbd0cbd95b28ea5d27c17b3aecaf9fa99c8f9:health-hope-live.html";
 const syntheticCode = "RVA-0000000000";
-const agents = ["facebookexternalhit/1.1", "Twitterbot/1.0"];
+const agents = ["facebookexternalhit/1.1", "Facebot", "Twitterbot/1.0"];
 const [mode, candidate] = process.argv.slice(2);
 
 function print(record) {
@@ -62,10 +62,13 @@ function casesFor(origin, eventOrigin) {
         "og:image": itemOrigin + imagePath,
         "og:url": itemOrigin + canonicalPath,
         "og:type": "website",
+        "og:site_name": "ReVitalized Academy",
+        "og:image:alt": `${item.title} – ReVitalized Academy`,
         "twitter:card": "summary_large_image",
         "twitter:title": title,
         "twitter:description": item.description,
         "twitter:image": itemOrigin + imagePath,
+        "twitter:image:alt": `${item.title} – ReVitalized Academy`,
         "og:image:type": "image/png",
         "og:image:width": "1200",
         "og:image:height": "630",
@@ -111,6 +114,10 @@ async function checkCase(entry, directory, loopback) {
   if (html.status === "200" && /^text\/html(?:;|$)/i.test(html.type)) {
     const { window } = new JSDOM(bytes.toString("utf8"));
     try {
+      if (new URL(entry.canonical).pathname.startsWith("/share/") &&
+          window.document.querySelector('script[src="/js/social-share-redirect.js"]')) {
+        errors.push("crawler auto-continuation");
+      }
       tags = Object.fromEntries(Object.keys(expected).map(name => {
         const values = [...window.document.querySelectorAll("head meta")]
           .filter(tag => [tag.getAttribute("property"), tag.getAttribute("name")].includes(name))
