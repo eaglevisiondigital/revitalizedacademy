@@ -9,6 +9,7 @@ const DRIVER_KEYS = Object.freeze([
 const HASH = /^[a-f0-9]{64}$/;
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const AUDIENCES = ['lead', 'client', 'coach'];
+const REVIEW_DAYS = Object.freeze([10, 20, 30, 40]);
 
 function demand(ok, code) {
   if (!ok) throw new Error(code);
@@ -35,7 +36,9 @@ function approvedPresentation(content, evidenceIds) {
     strengths.every(item => plainText(item?.text, 720) &&
       !/\n\s*\n/.test(item.text) && hasEvidence(item)), 'V4_INCOMPLETE');
   demand(Array.isArray(priorities) && priorities.length >= 3 && priorities.length <= 4 &&
-    priorities.every(item => DRIVER_KEYS.includes(item?.driver) && item.driver !== 'wise_budgeting' &&
+    // Any of the twelve Drivers may be a cited individual priority. This
+    // presentation choice does not alter source scores or budget scoring rules.
+    priorities.every(item => DRIVER_KEYS.includes(item?.driver) &&
       plainText(item.reason, 1200) && hasEvidence(item)) &&
     new Set(priorities.map(item => item.driver)).size === priorities.length, 'V4_INCOMPLETE');
   return {
@@ -57,7 +60,14 @@ function coachingPlan(plan, target) {
     return {from, through, title, guidance};
   });
   demand(nextDay === 41, 'V4_PLAN_UNAVAILABLE');
-  return result;
+  demand(Array.isArray(plan.reviews) && plan.reviews.length === REVIEW_DAYS.length, 'V4_PLAN_UNAVAILABLE');
+  const reviews = REVIEW_DAYS.map(day => {
+    const review = plan.reviews.find(item => item?.day === day);
+    demand(review && plainText(review.title, 180) && plainText(review.guidance, 3500), 'V4_PLAN_UNAVAILABLE');
+    return {day, title: review.title, guidance: review.guidance};
+  });
+  // Return only the saved plan fields; do not synthesize missing review content.
+  return {phases: result, reviews};
 }
 
 // Ports are server-owned. authorize resolves a current verified session, subject,
@@ -66,6 +76,7 @@ function coachingPlan(plan, target) {
 // readPresentation returns an integrity-verified snapshot and evidence ID list.
 // readPlan verifies the stored payload against its plan digest in the same
 // authorized revision. Its store operation is never invoked for a lead.
+// The private result retains phases and the four dated reviews together.
 function createV4ReviewProjection({authorize, readPresentation, readPlan}) {
   demand([authorize, readPresentation, readPlan].every(port => typeof port === 'function'), 'V4_UNAVAILABLE');
   return async ({session, reportId, revision, documentHash}) => {

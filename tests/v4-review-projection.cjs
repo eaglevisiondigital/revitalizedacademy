@@ -32,7 +32,9 @@ function fixture(audience = 'lead') {
     plan: {...target, phases: [
       {from: 1, through: 10, title: 'Fictional first phase', guidance: hidden, debug: hidden},
       {from: 11, through: 40, title: 'Fictional second phase', guidance: 'Fictional continuation.'},
-    ]},
+    ], reviews: [10, 20, 30, 40].map(day => ({
+      day, title: `Fictional Day ${day} review`, guidance: `Saved fictional review for Day ${day}.`, debug: hidden,
+    }))},
     calls: [],
   };
   const project = createV4ReviewProjection({
@@ -92,15 +94,62 @@ test('client needs active trusted membership and exact locked release', async ()
   await assert.rejects(run(), /V4_DENIED/);
   state.proof.exactLockedRelease = true;
   const result = await run();
-  assert.deepEqual(result.coachingPlan.map(({from, through}) => [from, through]), [[1, 10], [11, 40]]);
-  assert.equal(result.coachingPlan[0].guidance, hidden);
-  assert.equal(Object.hasOwn(result.coachingPlan[0], 'debug'), false);
+  assert.deepEqual(result.coachingPlan.phases.map(({from, through}) => [from, through]), [[1, 10], [11, 40]]);
+  assert.equal(result.coachingPlan.phases[0].guidance, hidden);
+  assert.equal(Object.hasOwn(result.coachingPlan.phases[0], 'debug'), false);
+  assert.deepEqual(result.coachingPlan.reviews, state.plan.reviews.map(({day, title, guidance}) => ({day, title, guidance})));
 });
 
 test('scoped coach can read a separately bound 40-day plan', async () => {
   const {run, state} = fixture('coach');
-  assert.equal((await run()).coachingPlan[1].through, 40);
+  assert.equal((await run()).coachingPlan.phases[1].through, 40);
   assert.deepEqual(state.calls, ['authorize', 'presentation', 'plan', 'authorize']);
+});
+
+test('saved milestone reviews are preserved in day order without mutating the private source', async () => {
+  const {run, state} = fixture('coach');
+  state.plan.reviews.reverse();
+  const before = structuredClone(state.plan);
+  const {coachingPlan} = await run();
+  assert.deepEqual(coachingPlan.reviews.map(review => review.day), [10, 20, 30, 40]);
+  for (const review of coachingPlan.reviews) {
+    assert.equal(review.title, `Fictional Day ${review.day} review`);
+    assert.equal(review.guidance, `Saved fictional review for Day ${review.day}.`);
+    assert.deepEqual(Object.keys(review), ['day', 'title', 'guidance']);
+  }
+  assert.deepEqual(state.plan, before);
+});
+
+test('continuous 40-day coverage does not substitute for four complete milestone reviews', async () => {
+  const {run, state} = fixture('coach');
+  state.plan.phases = [{from: 1, through: 40, title: 'Fictional continuous phase', guidance: 'Fictional guidance.'}];
+  const complete = structuredClone(state.plan.reviews);
+  delete state.plan.reviews;
+  await assert.rejects(run(), /V4_PLAN_UNAVAILABLE/);
+  for (const day of [10, 20, 30, 40]) {
+    state.plan.reviews = complete.filter(review => review.day !== day);
+    await assert.rejects(run(), /V4_PLAN_UNAVAILABLE/);
+  }
+  state.plan.reviews = complete;
+  assert.equal((await run()).coachingPlan.phases.length, 1);
+});
+
+test('duplicate, off-day, coercible, extra or empty milestone reviews fail closed', async () => {
+  const {run, state} = fixture('client');
+  const complete = structuredClone(state.plan.reviews);
+  const invalid = [
+    [complete[0], complete[0], complete[2], complete[3]],
+    complete.map(review => review.day === 20 ? {...review, day: 21} : review),
+    complete.map(review => ({...review, day: String(review.day)})),
+    [...complete, {...complete[3]}],
+    complete.map(review => review.day === 30 ? {...review, guidance: ' '} : review),
+    complete.map(review => review.day === 10 ? {...review, title: ''} : review),
+    complete.map(review => review.day === 40 ? {...review, guidance: 'x'.repeat(3501)} : review),
+  ];
+  for (const reviews of invalid) {
+    state.plan.reviews = reviews;
+    await assert.rejects(run(), /V4_PLAN_UNAVAILABLE/);
+  }
 });
 
 test('revocation during plan loading prevents a response', async () => {
@@ -142,10 +191,31 @@ test('strengths and priorities require questionnaire references and bounded form
   await assert.rejects(run(), /V4_INCOMPLETE/);
 });
 
-test('priority Drivers are distinct health Drivers; Wise Budgeting is outside this list', async () => {
+test('all twelve Drivers can be individual priorities while source and budget scoring data stay unchanged', async () => {
+  const {run, state} = fixture();
+  const drivers = [
+    'cellular_hydration', 'systemic_detoxification', 'electrobiology_rhythms',
+    'the_living_diet', 'functional_training', 'holistic_recovery',
+    'gastrointestinal_renovation', 'hormone_balancing', 'neural_repatterning',
+    'momentum_regimens', 'mentality_realignment', 'wise_budgeting',
+  ];
+  state.document.drivers = Object.fromEntries(drivers.map(driver => [driver, {
+    score: null, stage: null, budgetSeparate: driver === 'wise_budgeting',
+  }]));
+  state.document.calculation = {overall: null, policyApproved: false};
+  for (const driver of drivers) {
+    state.document.presentation.priorities = [driver, ...drivers.filter(key => key !== driver).slice(0, 2)]
+      .map(key => ({driver: key, reason: 'Fictional individual priority.', evidenceRefs: ['fictional-item-2']}));
+    const before = structuredClone(state.document);
+    assert.equal((await run()).priorities[0].driver, driver);
+    assert.deepEqual(state.document, before);
+  }
+});
+
+test('priority Drivers must be recognized and distinct with three or four entries', async () => {
   const {run, state} = fixture();
   const {priorities} = state.document.presentation;
-  priorities[1].driver = 'wise_budgeting';
+  priorities[1].driver = 'unknown_driver';
   await assert.rejects(run(), /V4_INCOMPLETE/);
   priorities[1].driver = priorities[0].driver;
   await assert.rejects(run(), /V4_INCOMPLETE/);
