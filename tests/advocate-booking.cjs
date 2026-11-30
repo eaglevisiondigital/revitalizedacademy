@@ -5,6 +5,7 @@ const { test } = require('node:test');
 const { JSDOM } = require('jsdom');
 
 const script = fs.readFileSync(path.join(__dirname, '../portal/portal-advocate-booking.js'), 'utf8');
+const requestScript = fs.readFileSync(path.join(__dirname, '../portal/portal-scheduling-requests.js'), 'utf8');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 const hosts = [
   { user_id: 'founder-justyn', display_name: 'Fixture Justyn', host_type: 'founder', time_zone: 'America/Chicago' },
@@ -262,4 +263,165 @@ test('founder preview shares host, slot and preparation controls without booking
   assert.match(preview.querySelector('[data-preparation]').textContent, /What is the main goal/);
   assert.equal(preview.querySelector('button').disabled, true);
   assert.equal(api.calls.length, 0);
+});
+
+test('request-mode selection and receipt stay distinct from a confirmed appointment', async t => {
+  const api = rpcFixture();
+  api.handlers.rva_scheduling_list_slots = () => ({ data: [{ ...slotFor(hosts[0]), booking_mode: 'request' }] });
+  api.handlers.rva_scheduling_book = () => ({ data: {
+    ...slotFor(hosts[0]), id: 'request-1', status: 'requested', request_expires_at: '2099-03-15T15:30:00Z',
+    meeting_url: 'https://example.invalid/confirmed-only'
+  } });
+  const page = createPage(t, api);
+  const requested = [];
+  const confirmed = [];
+  page.document.addEventListener('ra:scheduling-requested', event => requested.push(event.detail.bookingId));
+  page.document.addEventListener('ra:scheduling-booked', event => confirmed.push(event.detail.bookingId));
+  await settle();
+  page.choose('purpose', purposes[0].id);
+  await settle();
+  assert.match(page.slots()[0].parentElement.textContent, /Host approval required/);
+  page.selectSlot(hosts[0].user_id);
+  page.enterDetails();
+  assert.equal(page.get('confirm').textContent, 'Request booking');
+  page.get('confirm').click();
+  await settle();
+  assert.equal(page.get('status').textContent, 'Booking request sent. Awaiting host approval.');
+  assert.match(page.get('receipt').textContent, /Awaiting host approval until/);
+  assert.equal(page.get('receipt').querySelector('a'), null);
+  assert.deepEqual(requested, ['request-1']);
+  assert.deepEqual(confirmed, []);
+  page.document.dispatchEvent(new page.window.CustomEvent('ra:scheduling-request-status', {
+    detail: { id: 'request-1', status: 'auto_declined' }
+  }));
+  assert(page.get('receipt').hidden);
+  assert.match(page.get('status').textContent, /Booking request expired/);
+});
+
+function requestFor(id, overrides = {}) {
+  return {
+    id,
+    purpose_id: purposes[0].id,
+    purpose_title: purposes[0].title,
+    host_user_id: hosts[0].user_id,
+    host_display_name: hosts[0].display_name,
+    advocate_user_id: 'fixture-advocate',
+    requester_display_name: 'Fixture Advocate',
+    starts_at: startsAt,
+    ends_at: endsAt,
+    status: 'requested',
+    request_expires_at: '2099-03-15T15:30:00Z',
+    can_decide: false,
+    ...overrides
+  };
+}
+
+function createRequestPage(t, { user, advocate = false, manageBookers = false, rows, bookingApi = rpcFixture() }) {
+  const { window } = new JSDOM(`
+    <button type="button" id="scheduling-requests-notice" hidden></button>
+    <section id="scheduling-requests-panel" class="hidden"></section>
+    <section id="advocate-booking-panel" class="hidden"></section>`, { runScripts: 'outside-only' });
+  t.after(() => window.close());
+  const { document } = window;
+  const calls = [];
+  const access = { book: true, advocate, manage_bookers: manageBookers };
+  let actor = user;
+  let bookerEnabled = true;
+  window.RA_PORTAL = {
+    schedulingWorkspace: advocate ? 'advocate' : undefined,
+    schedulingAccess: advocate ? () => access : undefined,
+    currentUserId: () => actor,
+    authClient: {
+      async rpc(name, args) {
+        calls.push({ name, args: args && JSON.parse(JSON.stringify(args)) });
+        if (name === 'rva_scheduling_access') return { data: access };
+        if (name === 'rva_scheduling_list_requests') return { data: rows };
+        if (name === 'rva_scheduling_list_bookers') return { data: [{ user_id: 'assigned-booker', display_name: 'Assigned Bookers', enabled: bookerEnabled }] };
+        if (name === 'rva_scheduling_set_booker') {
+          bookerEnabled = args.p_enabled;
+          return { data: true };
+        }
+        if (name === 'rva_scheduling_decide_request') {
+          const row = rows.find(item => item.id === args.p_request_id);
+          row.status = args.p_approve ? 'scheduled' : 'declined';
+          row.can_decide = false;
+          return { data: { id: row.id, status: row.status } };
+        }
+        return bookingApi.rpc(name, args);
+      }
+    }
+  };
+  window.eval(script);
+  window.eval(requestScript);
+  return {
+    window, document, calls,
+    panel: document.querySelector('#scheduling-requests-panel'),
+    notice: document.querySelector('#scheduling-requests-notice'),
+    signOut() {
+      actor = null;
+      document.dispatchEvent(new window.CustomEvent('ra:staff-access-reset'));
+    }
+  };
+}
+
+test('staff host receives a website request notice, can approve or decline, and can disable a structural booker', async t => {
+  const rows = [requestFor('request-1', { can_decide: true }), requestFor('request-2', { can_decide: true })];
+  const page = createRequestPage(t, { user: hosts[0].user_id, manageBookers: true, rows });
+  const confirmations = [];
+  page.document.addEventListener('ra:scheduling-booked', event => confirmations.push(event.detail.bookingId));
+  await settle();
+  assert(!page.notice.hidden);
+  assert.equal(page.notice.textContent, '2 booking requests');
+  assert(!page.document.querySelector('#advocate-booking-panel').classList.contains('hidden'));
+  page.notice.click();
+  assert.equal(page.document.activeElement.id, 'scheduling-requests-title');
+  const buttonsNamed = label => [...page.panel.querySelectorAll('button')].filter(button => button.textContent === label);
+  buttonsNamed('Approve booking')[0].click();
+  await settle();
+  assert.match(page.panel.textContent, /Approved and booked/);
+  assert.equal(page.notice.textContent, '1 booking request');
+  buttonsNamed('Decline request')[0].click();
+  await settle();
+  assert.match(page.panel.textContent, /Declined/);
+  assert(page.notice.hidden);
+  assert.deepEqual(confirmations, ['request-1']);
+  assert.deepEqual(page.calls.filter(call => call.name === 'rva_scheduling_decide_request').map(call => call.args), [
+    { p_request_id: 'request-1', p_approve: true }, { p_request_id: 'request-2', p_approve: false }
+  ]);
+  page.panel.querySelector('[data-booker-list] input').click();
+  await settle();
+  assert.deepEqual(page.calls.find(call => call.name === 'rva_scheduling_set_booker').args,
+    { p_booker_user_id: 'assigned-booker', p_enabled: false });
+  assert.match(page.panel.querySelector('[data-booker-status]').textContent, /Booking access updated/);
+  page.signOut();
+  assert(page.panel.classList.contains('hidden'));
+  assert.equal(page.panel.querySelector('[data-request-list]').textContent, '');
+  assert.equal(page.panel.querySelector('[data-booker-list]').textContent, '');
+});
+
+test('booker sees approval and expiry and can return to open slots for the affected host', async t => {
+  const rows = [requestFor('request-1'), requestFor('request-2')];
+  const api = rpcFixture();
+  api.handlers.rva_scheduling_list_slots = () => ({ data: [
+    { ...slotFor(hosts[0]), booking_mode: 'instant' }, { ...slotFor(hosts[0]), booking_mode: 'request' }
+  ] });
+  const page = createRequestPage(t, { user: 'fixture-advocate', advocate: true, rows, bookingApi: api });
+  const confirmations = [];
+  page.document.addEventListener('ra:scheduling-booked', event => confirmations.push(event.detail.bookingId));
+  await settle();
+  assert(page.notice.hidden);
+  assert.match(page.panel.textContent, /Awaiting host approval/);
+  assert.doesNotMatch(page.panel.textContent, /Approve booking|Decline request|Who can book you.*Assigned Bookers/);
+  rows[0].status = 'scheduled';
+  rows[1].status = 'auto_declined';
+  page.panel.querySelector('[data-request-refresh]').click();
+  await settle();
+  assert.deepEqual(confirmations, ['request-1']);
+  assert.match(page.panel.textContent, /Expired without approval. Choose an open block to book instantly/);
+  [...page.panel.querySelectorAll('button')].find(button => button.textContent === 'Choose an open block').click();
+  await settle();
+  const slots = [...page.document.querySelectorAll('[name="advocate-booking-slot"]')];
+  assert.deepEqual(slots.map(slot => slot.dataset.bookingMode), ['instant']);
+  assert.equal(api.calls.at(-1).args.p_purpose_id, purposes[0].id);
+  assert.equal(api.calls.at(-1).args.p_host_user_id, hosts[0].user_id);
 });

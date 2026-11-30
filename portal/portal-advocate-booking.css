@@ -96,6 +96,27 @@
   accent-color: var(--green, #154734);
 }
 
+.advocate-booking-mode {
+  display: block;
+  line-height: 1.35;
+  font-weight: 650;
+}
+
+.advocate-booking-fields label.advocate-booking-filter,
+.scheduling-booker {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+}
+
+.advocate-booking-fields .advocate-booking-filter input,
+.scheduling-booker input {
+  flex: none;
+  width: 1rem;
+  min-height: 1rem;
+  accent-color: var(--green, #154734);
+}
+
 .advocate-booking-optional {
   font-weight: 400;
 }
@@ -119,4 +140,34 @@
 
 .advocate-booking-receipt p {
   margin: .35rem 0;
+}
+
+.scheduling-request-list,
+.scheduling-booker-list {
+  display: grid;
+  gap: .6rem;
+  padding: 0;
+  list-style: none;
+}
+
+.scheduling-request {
+  padding: .85rem 1rem;
+  border: 1px solid #ddcfb7;
+  border-radius: .75rem;
+}
+
+.scheduling-request[data-pending] {
+  background: var(--cream, #fcf5ee);
+  border-color: var(--gold, #b18845);
+}
+
+.scheduling-request p {
+  margin: .25rem 0;
+}
+
+.scheduling-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  margin-top: .55rem;
 }

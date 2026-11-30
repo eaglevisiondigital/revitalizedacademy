@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="portal.css?v=174">
   <link rel="stylesheet" href="portal-team-calendar.css?v=20261130">
   <link rel="stylesheet" href="portal-work-desk.css?v=20261130">
-  <link rel="stylesheet" href="portal-advocate-booking.css?v=20261130">
+  <link rel="stylesheet" href="portal-advocate-booking.css?v=20261130d10">
 </head>
 <body>
   <main class="portal-page">
@@ -39,11 +39,13 @@
           <img class="auth-logo" width="156" src="../assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
         </a>
         <div class="portal-header-actions">
+          <button id="scheduling-requests-notice" class="secondary-button" type="button" aria-controls="scheduling-requests-panel" hidden></button>
           <button type="button" id="scheduling-sign-out" class="secondary-button">Sign out</button>
         </div>
       </header>
       <div class="portal-content">
         <section id="advocate-booking-panel" class="panel advocate-booking-panel hidden" aria-labelledby="advocate-booking-title"></section>
+        <section id="scheduling-requests-panel" class="panel advocate-booking-panel hidden" aria-labelledby="scheduling-requests-title"></section>
         <section id="team-calendar-panel" class="panel team-calendar-panel hidden" aria-labelledby="team-calendar-title">
           <div class="panel-heading team-calendar-heading">
             <div>
@@ -145,8 +147,9 @@
   </main>
   <noscript>Scheduling requires JavaScript.</noscript>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
-  <script defer src="scheduling-session.js?v=20261130"></script>
-  <script defer src="portal-advocate-booking.js?v=20261130"></script>
+  <script defer src="scheduling-session.js?v=20261130d10"></script>
+  <script defer src="portal-advocate-booking.js?v=20261130d10"></script>
+  <script defer src="portal-scheduling-requests.js?v=20261130d10"></script>
   <script defer src="portal-team-calendar.js?v=20261130"></script>
   <script defer src="portal-work-desk.js?v=20261130"></script>
 </body>

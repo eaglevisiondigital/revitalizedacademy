@@ -79,3 +79,14 @@ test('a delayed authority result cannot reopen scheduling after sign-out', async
   assert.equal(fixture.window.RA_PORTAL.currentUserId(), null);
   assert(!fixture.events.includes(true));
 });
+
+test('a structurally eligible client enters the restricted scheduling workspace without advocate rights', async (t) => {
+  const fixture = load(t, { data: { advocate: false, book: true, configure: false } });
+  fixture.emit('SIGNED_IN', { user: { id: 'assigned-client' } });
+  await fixture.settle();
+  assert(!fixture.document.querySelector('#portal-view').classList.contains('hidden'));
+  assert.equal(fixture.window.RA_PORTAL.currentUserId(), 'assigned-client');
+  assert.equal(fixture.window.RA_PORTAL.schedulingAccess().advocate, false);
+  assert.equal(fixture.window.RA_PORTAL.schedulingAccess().book, true);
+  assert.equal(fixture.window.RA_PORTAL.schedulingAccess().configure, false);
+});

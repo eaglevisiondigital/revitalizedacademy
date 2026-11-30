@@ -9,7 +9,7 @@
   const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const weekDays = [1, 2, 3, 4, 5, 6, 0];
   const roles = { advocate: 'Health Advocate', client: 'Client', host: 'Booked host' };
-  const bookers = { advocate: 'Health Advocates', founder: 'Founders', admin: 'Administrators', coach: 'Coaches' };
+  const bookers = { advocate: 'Health Advocates', founder: 'Founders', admin: 'Administrators', coach: 'Coaches', client: 'Clients' };
   const formatters = new Map();
   const client = portal.authClient;
   const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });

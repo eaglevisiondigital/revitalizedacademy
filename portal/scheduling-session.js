@@ -15,7 +15,7 @@
   });
   const submit = form.querySelector('button[type="submit"]');
   const signOut = element("scheduling-sign-out");
-  const noAccess = Object.freeze({ advocate: false, configure: false });
+  const noAccess = Object.freeze({ advocate: false, book: false, configure: false });
   let access = noAccess;
   let userId = null;
   let authVersion = 0;
@@ -41,10 +41,11 @@
   function publishAccess(nextAccess, nextUserId = null) {
     access = nextAccess;
     userId = nextUserId;
-    element("auth-view").classList.toggle("hidden", nextAccess.advocate);
-    element("portal-view").classList.toggle("hidden", !nextAccess.advocate);
+    const allowed = nextAccess.advocate || nextAccess.book;
+    element("auth-view").classList.toggle("hidden", allowed);
+    element("portal-view").classList.toggle("hidden", !allowed);
     document.dispatchEvent(new CustomEvent("ra:scheduling-access", { detail: access }));
-    document.dispatchEvent(new CustomEvent(nextAccess.advocate ? "ra:permissions-loaded" : "ra:staff-access-reset"));
+    document.dispatchEvent(new CustomEvent(allowed ? "ra:permissions-loaded" : "ra:staff-access-reset"));
   }
 
   async function resolveSession(session, version) {
@@ -54,19 +55,21 @@
       submit.disabled = false;
       return;
     }
-    if (access.advocate && userId === session.user.id) return;
+    if ((access.advocate || access.book) && userId === session.user.id) return;
     publishAccess(noAccess);
     submit.disabled = true;
     try {
       const result = await authClient.rpc("rva_scheduling_access");
       if (version !== authVersion) return;
-      if (result.error || result.data?.advocate !== true) {
+      const advocate = result.data?.advocate === true;
+      const book = result.data?.book ?? advocate;
+      if (result.error || (!advocate && book !== true)) {
         feedback.textContent = result.error ? "Scheduling access could not be checked. Try signing in again." :
-          "This account does not have Health Advocate scheduling access.";
+          "This account does not have Health Advocate or client scheduling access.";
         return;
       }
       feedback.textContent = "";
-      publishAccess(Object.freeze({ advocate: true, configure: false }), session.user.id);
+      publishAccess(Object.freeze({ advocate, book: book === true, configure: false }), session.user.id);
     } catch {
       if (version === authVersion) feedback.textContent = "Scheduling access could not be checked. Try signing in again.";
     } finally {

@@ -10,6 +10,8 @@
   const bookingErrors = {
     SLOT_TAKEN: "Someone just booked that time. Choose another available time.",
     FOUNDER_UNAVAILABLE: "The selected host is unavailable for that time. Choose another available time.",
+    BOOKER_INELIGIBLE: "This host’s booking access has changed. Choose another host.",
+    REQUEST_MODE_UNAVAILABLE: "This host cannot accept requests right now. Choose an open block to book instantly.",
     MINIMUM_NOTICE: "That time no longer meets the minimum notice for this call. Choose a later time.",
     PURPOSE_UNAVAILABLE: "That call purpose is no longer available. Choose another call purpose.",
     INVALID_DETAILS: "Check the client details and required preparation answers, then try again."
@@ -56,8 +58,15 @@
       input.id = `${prefix}-slot-${index}`;
       input.dataset.startsAt = slot.starts_at;
       input.dataset.hostUserId = slot.host_user_id;
+      const isRequest = slot.booking_mode === "request";
+      input.dataset.bookingMode = isRequest ? "request" : "instant";
       input.addEventListener("change", () => onChoose(slot));
-      row.append(input, `${slotTime(slot)} · ${slot.host_name}`);
+      const description = document.createElement("span");
+      const mode = document.createElement("small");
+      mode.className = "advocate-booking-mode";
+      mode.textContent = isRequest ? "Host approval required" : "Instant booking";
+      description.append(`${slotTime(slot)} · ${slot.host_name}`, mode);
+      row.append(input, description);
       container.append(row);
     });
   }
@@ -101,20 +110,23 @@
             <legend>Booking details</legend>
             ${formDetails("advocate-booking-preview")}
           </fieldset>
-          <button class="primary-button" type="button" disabled>Confirm booking</button>
+          <button class="primary-button" type="button" data-preview-action disabled>Confirm booking</button>
         </div>`;
       fillOptions(container.querySelector("[data-preview-purpose]"), purpose.title, []);
       container.querySelector("[data-preview-description]").textContent = purpose.description || "";
       container.querySelector("[data-preview-summary]").textContent = purposeSummary(purpose);
       const hostPreference = container.querySelector("[data-preview-host]");
       const details = container.querySelector("[data-preview-details]");
+      const action = container.querySelector("[data-preview-action]");
       fillOptions(hostPreference, "First available", hosts.map(host => ({ value: host.user_id, label: host.display_name })));
       renderPreparation(container.querySelector("[data-preparation]"), purpose);
       function showTimes() {
         const matching = slots.filter(slot => !hostPreference.value || slot.host_user_id === hostPreference.value);
         details.hidden = true;
+        action.textContent = "Confirm booking";
         container.querySelector("[data-preview-empty]").hidden = matching.length > 0;
-        renderSlots(container.querySelector("[data-preview-slots]"), matching, "advocate-booking-preview", () => {
+        renderSlots(container.querySelector("[data-preview-slots]"), matching, "advocate-booking-preview", slot => {
+          action.textContent = slot.booking_mode === "request" ? "Request booking" : "Confirm booking";
           details.hidden = false;
         });
       }
@@ -129,6 +141,8 @@
 
   let active = false;
   let generation = 0;
+  let openTimes;
+  let showRequestOutcome;
 
   async function rpc(name, args) {
     const { data, error } = await portal.authClient.rpc(name, args);
@@ -139,6 +153,8 @@
   function reset() {
     active = false;
     generation += 1;
+    openTimes = null;
+    showRequestOutcome = null;
     panel.classList.add("hidden");
     panel.replaceChildren();
   }
@@ -165,6 +181,7 @@
         </fieldset>
         <fieldset class="advocate-booking-slots" data-time-picker hidden>
           <legend>Available times</legend>
+          <label class="advocate-booking-filter"><input type="checkbox" data-open-only> Show open blocks only</label>
           <p class="panel-note" data-slot-status role="status"></p>
           <div data-slots></div>
         </fieldset>
@@ -191,6 +208,8 @@
     const timePicker = panel.querySelector("[data-time-picker]");
     const slotStatus = panel.querySelector("[data-slot-status]");
     const slotList = panel.querySelector("[data-slots]");
+    const openOnly = panel.querySelector("[data-open-only]");
+    const confirm = panel.querySelector("#advocate-booking-confirm");
     const status = panel.querySelector("#advocate-booking-status");
     const reload = panel.querySelector("[data-reload]");
     const receipt = panel.querySelector("#advocate-booking-receipt");
@@ -253,11 +272,15 @@
           ...range
         });
         if (!current() || request !== slotGeneration) return;
-        slotStatus.textContent = slots.length ? "" : "No times are available in this week. Try another date or host.";
-        renderSlots(slotList, slots, "advocate-booking", slot => {
+        const visible = openOnly.checked ? slots.filter(slot => slot.booking_mode !== "request") : slots;
+        slotStatus.textContent = visible.length ? "" : openOnly.checked
+          ? "No open blocks are available this week. Try another date or host."
+          : "No times are available in this week. Try another date or host.";
+        renderSlots(slotList, visible, "advocate-booking", slot => {
           clearReceipt();
           setStatus();
           choice = slot;
+          confirm.textContent = slot.booking_mode === "request" ? "Request booking" : "Confirm booking";
           details.hidden = false;
           details.disabled = false;
         });
@@ -276,6 +299,7 @@
     function clearReceipt() {
       receipt.hidden = true;
       receipt.replaceChildren();
+      delete receipt.dataset.requestId;
     }
 
     function revealReceipt(confirmation, purpose) {
@@ -284,6 +308,16 @@
       const time = document.createElement("p");
       time.textContent = slotTime(confirmation);
       receipt.replaceChildren(summary, time);
+      if (confirmation.status === "requested") {
+        receipt.dataset.requestId = confirmation.id;
+        const pending = document.createElement("p");
+        pending.textContent = confirmation.request_expires_at
+          ? `Awaiting host approval until ${timeFormat.format(new Date(confirmation.request_expires_at))}.`
+          : "Awaiting host approval.";
+        receipt.append(pending);
+        receipt.hidden = false;
+        return;
+      }
       if (confirmation.location) {
         const location = document.createElement("p");
         location.textContent = confirmation.location;
@@ -300,11 +334,12 @@
       receipt.hidden = false;
     }
 
-    function updatePurpose() {
+    function updatePurpose(hostId = "") {
       const purpose = selectedPurpose();
       clearReceipt();
       setStatus();
       fillOptions(hostChoice, "First available", (purpose?.hosts || []).map(host => ({ value: host.user_id, label: host.display_name })));
+      if ([...hostChoice.options].some(option => option.value === hostId)) hostChoice.value = hostId;
       hostChoice.disabled = !purpose;
       startDate.disabled = !purpose;
       purposeDescription.textContent = purpose?.description || "";
@@ -321,10 +356,38 @@
       loadSlots();
     }
 
-    purposeChoice.addEventListener("change", updatePurpose);
+    purposeChoice.addEventListener("change", () => updatePurpose());
     hostChoice.addEventListener("change", updateTimes);
     startDate.addEventListener("change", updateTimes);
+    openOnly.addEventListener("change", updateTimes);
     reload.addEventListener("click", () => void loadPurposes());
+
+    openTimes = ({ purposeId, hostId }) => {
+      if (!current() || booking) return;
+      openOnly.checked = true;
+      if (purposes.some(purpose => purpose.id === purposeId)) {
+        purposeChoice.value = purposeId;
+        updatePurpose(hostId);
+      } else if (selectedPurpose()) {
+        updateTimes();
+      } else {
+        setStatus("Choose a call purpose to find an open block.");
+      }
+      purposeChoice.focus();
+      panel.scrollIntoView?.({ block: "start" });
+    };
+
+    showRequestOutcome = ({ id, status }) => {
+      if (id !== receipt.dataset.requestId) return;
+      const messages = {
+        scheduled: "Booking approved and added to Calendar.",
+        declined: "Booking request declined. Choose an open block to book instantly.",
+        auto_declined: "Booking request expired. Choose an open block to book instantly."
+      };
+      if (!Object.hasOwn(messages, status)) return;
+      clearReceipt();
+      setStatus(messages[status], status === "scheduled" ? "success" : "");
+    };
 
     form.addEventListener("submit", async event => {
       event.preventDefault();
@@ -344,7 +407,7 @@
       search.disabled = true;
       timePicker.disabled = true;
       details.disabled = true;
-      setStatus("Confirming your booking…");
+      setStatus(choice.booking_mode === "request" ? "Sending your request…" : "Confirming your booking…");
       try {
         const confirmation = await rpc("rva_scheduling_book", {
           p_purpose_id: purpose.id,
@@ -353,13 +416,15 @@
           p_details: payload
         });
         if (!current()) return;
+        const pending = confirmation.status === "requested";
         revealReceipt(confirmation, purpose);
-        setStatus("Booking confirmed.", "success");
+        setStatus(pending ? "Booking request sent. Awaiting host approval." : "Booking confirmed.", "success");
         clientName.value = "";
         clientEmail.value = "";
         notes.value = "";
         renderPreparation(preparation, purpose);
-        document.dispatchEvent(new CustomEvent("ra:scheduling-booked", { detail: { bookingId: confirmation.id } }));
+        const eventName = pending ? "ra:scheduling-requested" : "ra:scheduling-booked";
+        document.dispatchEvent(new CustomEvent(eventName, { detail: { bookingId: confirmation.id } }));
         await loadSlots();
       } catch (error) {
         if (!current()) return;
@@ -372,7 +437,7 @@
           setStatus(bookingErrors[code], "error");
           if (code !== "INVALID_DETAILS") await loadSlots();
         } else {
-          setStatus("We couldn’t confirm the result. Check Calendar before trying again.", "error");
+          setStatus("We couldn’t confirm the result. Check Calendar and Booking requests before trying again.", "error");
           await loadSlots();
         }
       } finally {
@@ -389,11 +454,13 @@
   }
 
   function onAccess(access) {
-    if (access?.advocate) start();
+    if (access?.book ?? access?.advocate) start();
     else reset();
   }
 
   document.addEventListener("ra:scheduling-access", event => onAccess(event.detail));
   document.addEventListener("ra:staff-access-reset", reset);
+  document.addEventListener("ra:scheduling-open-times", event => openTimes?.(event.detail));
+  document.addEventListener("ra:scheduling-request-status", event => showRequestOutcome?.(event.detail));
   onAccess(portal.schedulingAccess?.());
 })();

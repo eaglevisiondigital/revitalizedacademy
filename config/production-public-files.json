@@ -315,6 +315,7 @@
   "portal/portal-referrals.js",
   "portal/portal-refuel.css",
   "portal/portal-refuel.js",
+  "portal/portal-scheduling-requests.js",
   "portal/portal-scheduling-setup.css",
   "portal/portal-scheduling-setup.js",
   "portal/portal-shell.css",
