@@ -132,6 +132,6 @@ test('cache versions publish the guarded core and all five repaired modules',()=
     /portal-community\.js\?v=167/,
     /portal-refuel\.js\?v=167/,
     /portal-permissions\.js\?v=133/,
-    /portal-staff-onboarding\.js\?v=145/
+    /portal-staff-onboarding\.js\?v=146/
   ])assert.match(source,expected);
 });
