@@ -111,6 +111,22 @@ test("preserves attribution for both social query patterns observed in the refer
   assert.equal(fetch.mock.callCount(), 2);
 });
 
+test("preserves attribution for the tracking keys accepted by the recovered release repair", async (t) => {
+  configure(t);
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ state: "retained" }));
+  const keys = ["dclid", "gbraid", "wbraid", "twclid", "li_fat_id", "igshid"];
+  for (const key of keys) {
+    const response = await referral(new Request(`${click}&${key}=synthetic`), context);
+    assert.equal(response.status, 303);
+    assert.equal(response.headers.get("Location"), "/consult.html");
+    assert.equal(await response.text(), "");
+    const { p_data: data } = JSON.parse(fetch.mock.calls.at(-1).arguments[1].body);
+    assert.deepEqual(Object.keys(data).sort(), ["code", "destination_key", "next_hash", "prior_hash"]);
+    assert.equal(data.destination_key, "vitality-roadmap");
+  }
+  assert.equal(fetch.mock.callCount(), keys.length);
+});
+
 test("authenticates the Vitality start proxy using the deployed Edge signature format", async (t) => {
   configure(t);
   const raw = JSON.stringify({ action: "start" });
