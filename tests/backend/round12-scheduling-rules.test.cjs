@@ -363,19 +363,31 @@ test("confirmations and reminders link Health Advocates, hosts and verified clie
 });
 
 if (process.env.RVA_TEST_SCHEDULING_ROLLBACK === "1") {
+  const { readFileSync } = require("node:fs");
+  const { join } = require("node:path");
+  const teamRollback = "20261130211614_d10_team_scheduling_hosts.sql";
+  const rollbackSql = (filename) => readFileSync(join(__dirname, "../../supabase/rollbacks", filename), "utf8");
+
+  test("team scheduling rollback refuses to erase an active explicit booker policy", async () => {
+    await db.query("UPDATE public.scheduling_hosts SET require_booker_approval=true WHERE user_id=$1", [founderA]);
+    await assert.rejects(db.query(rollbackSql(teamRollback)), /D10_TEAM_ROLLBACK_CONFIGURED_HOSTS/);
+    await db.query("ROLLBACK");
+    assert.equal(await scalar(db, "SELECT require_booker_approval FROM public.scheduling_hosts WHERE user_id=$1", [founderA]), true);
+    await db.query("UPDATE public.scheduling_hosts SET require_booker_approval=false WHERE user_id=$1", [founderA]);
+  });
+
   test("rollback in a populated local database archives Round 12 records and restores legacy configuration", async () => {
-    const { readFileSync } = require("node:fs");
-    const { join } = require("node:path");
     const previousBookingCount = await scalar(db, "SELECT count(*)::int FROM public.scheduling_bookings");
     const previousCoachingCount = await scalar(db, "SELECT count(*)::int FROM public.coaching_sessions");
     assert(previousBookingCount >= 5);
     const rollbacks = [
+      teamRollback,
       "20261130202000_d10_booking_policy.sql",
       "20261130051918_round12_calendar_and_project_tasks.sql",
       "20261130051859_round12_scheduling_rules.sql"
     ];
     for (const filename of rollbacks) {
-      await db.query(readFileSync(join(__dirname, "../../supabase/rollbacks", filename), "utf8"));
+      await db.query(rollbackSql(filename));
     }
     assert.equal(await scalar(db, "SELECT to_regclass('public.scheduling_bookings')"), null);
     assert.equal(await scalar(db, "SELECT to_regprocedure('public.rva_scheduling_get_config()')"), null);

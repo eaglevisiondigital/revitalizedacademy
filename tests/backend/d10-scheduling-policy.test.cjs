@@ -10,7 +10,12 @@ if (!/^rva_gate_\d+_\d+$/.test(process.env.RVA_TEST_DATABASE || '')
 }
 
 const db = new Client();
-const ids = Object.fromEntries(['justyn', 'elle', 'coach', 'booker', 'peer', 'emptyHost', 'client']
+const teamHosts = {
+  seniorAdvocate: 'Fixture Senior Health Advocate',
+  manager: 'Fixture Manager',
+  executive: 'Fixture Executive'
+};
+const ids = Object.fromEntries(['justyn', 'elle', 'coach', 'booker', 'peer', 'emptyHost', 'client', ...Object.keys(teamHosts)]
   .map(name => [name, randomUUID()]));
 const purposes = {};
 const dates = [];
@@ -287,4 +292,105 @@ test('D10 new request creates one private website notice and routes push only to
     peer: ids.elle,
     createRequest: async () => (await book(ids.booker, ids.justyn, 'half_hour', 7, '14:00')).id
   });
+});
+
+test('provisioned team hosts apply individual booker approval to host lists, slots and bookings', async () => {
+  const hostIds = Object.keys(teamHosts).map(tier => ids[tier]);
+  await query(`INSERT INTO public.staff_access(user_id,role,display_name)
+    SELECT id,'support',name FROM unnest($1::uuid[],$2::text[]) AS staff(id,name)`,
+  [hostIds, Object.values(teamHosts)]);
+  await query(`INSERT INTO public.scheduling_hosts(user_id,host_type,time_zone,require_booker_approval)
+    SELECT id,'team','UTC',true FROM unnest($1::uuid[]) AS hosts(id)`, [hostIds]);
+  await query(`INSERT INTO public.staff_availability_rules
+    (user_id,day_of_week,start_time,end_time,time_zone,effective_from)
+    SELECT id,weekday,'09:00','13:00','UTC',$2
+    FROM unnest($1::uuid[]) AS hosts(id) CROSS JOIN generate_series(0,6) AS weekday`, [hostIds, dates[0]]);
+  await query(`INSERT INTO private.scheduling_booker_preferences(host_user_id,booker_user_id,enabled)
+    SELECT id,$2,true FROM unnest($1::uuid[]) AS hosts(id)`, [hostIds, ids.booker]);
+
+  for (const [key, eligibleHosts] of [['founder_scope', []], ['team_scope', hostIds]]) {
+    purposes[key] = await scalar(`INSERT INTO public.scheduling_purposes
+      (purpose_key,title,active,duration_minutes,eligible_host_ids,bookable_by,minimum_notice_minutes)
+      VALUES ('d10_'||$1,'Synthetic host scope',true,30,$2,ARRAY['advocate'],0) RETURNING id`, [key, eligibleHosts]);
+  }
+  const listHosts = async (booker, purpose) => {
+    const listed = await rpc(booker, 'SELECT public.rva_scheduling_list_purposes()');
+    return (listed.find(row => row.id === purposes[purpose])?.hosts || []).map(host => host.user_id);
+  };
+  assert.deepEqual(new Set(await listHosts(ids.booker, 'founder_scope')), new Set([ids.justyn, ids.elle, ids.emptyHost]));
+  assert.deepEqual(new Set(await listHosts(ids.booker, 'team_scope')), new Set(hostIds));
+  assert.deepEqual(await listHosts(ids.peer, 'team_scope'), []);
+  for (const host of hostIds) {
+    assert.equal(slotAt(await slots(ids.booker, host, 'team_scope', 0), 0, '09:30').booking_mode, 'instant');
+    assert.deepEqual(await slots(ids.peer, host, 'team_scope', 0), []);
+    await assert.rejects(book(ids.peer, host, 'team_scope', 0, '09:30'), { code: '42501' });
+    assert.equal((await book(ids.booker, host, 'team_scope', 0, '09:30')).status, 'scheduled');
+  }
+
+  const listed = await rpc(ids.executive, 'SELECT public.rva_scheduling_list_bookers()');
+  assert.deepEqual(listed.map(({ user_id, enabled }) => ({ user_id, enabled })),
+    [{ user_id: ids.booker, enabled: true }]);
+  await assert.rejects(rpc(ids.executive, 'SELECT public.rva_scheduling_set_booker($1,true)', [ids.peer]),
+    { code: '42501' });
+  await rpc(ids.executive, 'SELECT public.rva_scheduling_set_booker($1,false)', [ids.booker]);
+  assert.deepEqual(await slots(ids.booker, ids.executive, 'team_scope', 0), []);
+  await assert.rejects(book(ids.booker, ids.executive, 'team_scope', 0, '11:30'), { code: '42501' });
+  assert.equal(slotAt(await slots(ids.booker, ids.manager, 'team_scope', 0), 0, '11:30').booking_mode, 'instant');
+  await rpc(ids.executive, 'SELECT public.rva_scheduling_set_booker($1,true)', [ids.booker]);
+  assert.equal((await book(ids.booker, ids.executive, 'team_scope', 0, '11:30')).status, 'scheduled');
+
+  await configureFixtureTimeout(30);
+  const pending = await book(ids.booker, ids.executive, 'team_scope', 1, '14:00');
+  assert.equal(pending.status, 'requested');
+  await rpc(ids.executive, 'SELECT public.rva_scheduling_set_booker($1,false)', [ids.booker]);
+  await assert.rejects(decide(ids.executive, pending.id, true), { code: '42501' });
+  await rpc(ids.executive, 'SELECT public.rva_scheduling_set_booker($1,true)', [ids.booker]);
+  await query('UPDATE public.scheduling_advocates SET active=false WHERE user_id=$1', [ids.booker]);
+  assert.deepEqual(await rpc(ids.executive, 'SELECT public.rva_scheduling_list_bookers()'), []);
+  await assert.rejects(decide(ids.executive, pending.id, true), { code: '42501' });
+  assert.deepEqual(await outcomes(ids.executive, pending.id, 1), { calendar: 0, todos: 0 });
+  await query('UPDATE public.scheduling_advocates SET active=true WHERE user_id=$1', [ids.booker]);
+  assert.equal((await decide(ids.executive, pending.id, true)).status, 'scheduled');
+
+  await assert.rejects(actor(ids.peer, `INSERT INTO public.scheduling_hosts(user_id,host_type,time_zone,require_booker_approval)
+    VALUES ($1,'team','UTC',true)`, [ids.peer]), { code: '42501' });
+});
+
+test('configured Meet and Greet and consultation lengths carry through slots and confirmed bookings', async () => {
+  for (const [day, key, title, minutes] of [
+    [0, 'meet_greet', 'Meet and Greet', 15],
+    [1, 'consult_short', 'Health Consultation', 30],
+    [2, 'consult_long', 'Health Consultation', 45]
+  ]) {
+    const saved = await rpc(ids.justyn, 'SELECT public.rva_scheduling_save_config($1)', [{ purpose: {
+      purpose_key: `d10_fixture_${key}`,
+      title,
+      active: true,
+      duration_minutes: minutes,
+      eligible_host_ids: [ids.justyn],
+      bookable_by: ['advocate'],
+      minimum_notice_minutes: 0
+    } }]);
+    assert.equal(saved.saved, true);
+    purposes[key] = saved.purpose_id;
+    const offered = slotAt(await slots(ids.booker, ids.justyn, key, day), day, '09:30');
+    assert.equal((Date.parse(offered.ends_at) - Date.parse(offered.starts_at)) / 60_000, minutes);
+    const confirmed = await book(ids.booker, ids.justyn, key, day, '09:30');
+    assert.equal(confirmed.status, 'scheduled');
+    assert.equal(await scalar(`SELECT extract(epoch FROM (ends_at-starts_at))::integer / 60
+      FROM public.scheduling_bookings WHERE id=$1`, [confirmed.id]), minutes);
+  }
+});
+
+test('explicit coach approval tightens booker scope and preserves the structural rule and founder access', async () => {
+  await query('UPDATE public.scheduling_hosts SET require_booker_approval=true WHERE user_id=$1', [ids.coach]);
+  assert.deepEqual(await slots(ids.booker, ids.coach, 'coach_call', 0), []);
+  await assert.rejects(book(ids.booker, ids.coach, 'coach_call', 0, '09:30'), { code: '42501' });
+  await rpc(ids.coach, 'SELECT public.rva_scheduling_set_booker($1,true)', [ids.booker]);
+  await query(`INSERT INTO private.scheduling_booker_preferences(host_user_id,booker_user_id,enabled)
+    VALUES ($1,$2,true)`, [ids.coach, ids.peer]);
+  await assert.rejects(book(ids.peer, ids.coach, 'coach_call', 0, '09:30'), { code: '42501' });
+  assert.equal((await book(ids.booker, ids.coach, 'coach_call', 0, '09:30')).status, 'scheduled');
+  assert.equal((await book(ids.justyn, ids.coach, 'coach_call', 0, '10:30')).status, 'scheduled');
+  assert.equal((await book(ids.elle, ids.coach, 'coach_call', 0, '11:30')).status, 'scheduled');
 });
