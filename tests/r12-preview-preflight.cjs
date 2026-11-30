@@ -12,6 +12,7 @@ const runtime = (patch = {}) => ({
     appOrigin: origin,
     supabaseUrl: `https://${projectRef}.supabase.co`,
     paymentMode: 'synthetic',
+    supabaseKey: 'sb_publishable_test_fixture',
     projectRef,
     ...patch,
   }) + ';\n',
@@ -38,7 +39,9 @@ test('Round 12 preview rejects foreign projects, unapproved origins and live pay
   for (const patch of [
     {projectRef: 'bvooallokgfktssadsrv'},
     {supabaseUrl: 'https://bvooallokgfktssadsrv.supabase.co'},
-    {appOrigin: 'https://beta.revitalizedacademy.com'},
+    {appOrigin: 'https://beta.revitalizedacademy.com', fallbackOrigins: [origin]},
+    {notificationOrigin: 'https://revitalizedacademy.com'},
+    {supabaseKey: 'sb_secret_test_fixture'},
     {paymentMode: 'existing'},
     {environment: 'production'},
   ]) {

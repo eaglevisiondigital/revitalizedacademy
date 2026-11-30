@@ -1,6 +1,7 @@
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
 const {spawnSync} = require('node:child_process');
+const {resolve} = require('../../js/environment.js');
 
 const previewProject = 'ferlxtisjxdvkjkgkqiy';
 const supabaseOrigin = 'https://' + previewProject + '.supabase.co';
@@ -31,11 +32,18 @@ function validateArgument(origin, head) {
 function verifyRuntime(source, origin) {
   const assignment = source.match(/^window\.RVA_PUBLIC_CONFIG = (\{[^\r\n]*\});\s*$/);
   if (!assignment) throw new Error('Preview runtime configuration is missing or unrecognized');
-  const config = JSON.parse(assignment[1]);
-  const allowed = [config.appOrigin, ...(Array.isArray(config.fallbackOrigins) ? config.fallbackOrigins : [])];
+  const sourceConfig = JSON.parse(assignment[1]);
+  const error = 'Preview runtime does not bind the requested host to the approved isolated project';
+  let config;
+  try {
+    config = resolve(sourceConfig);
+  } catch {
+    throw new Error(error);
+  }
   if (config.environment !== 'staging' || config.supabaseUrl !== supabaseOrigin ||
-      config.projectRef !== previewProject || config.paymentMode !== 'synthetic' || !allowed.includes(origin)) {
-    throw new Error('Preview runtime does not bind the requested host to the approved isolated project');
+      sourceConfig.projectRef !== previewProject || config.paymentMode !== 'synthetic' ||
+      !config.allowedOrigins.includes(origin) || !config.allowedOrigins.every((host) => previewPattern.test(host))) {
+    throw new Error(error);
   }
 }
 

@@ -21,7 +21,15 @@ Cloud network control plane, observed November 29, 2026 at 11:17 p.m. CST. Polic
 | H9 baseline backend regression | `npm run test:backend` in isolated local PostgreSQL 17, before Round 12 SQL | `Restored live baseline + forward migrations into an empty local database`; `tests 242`, `pass 242`, `fail 0` |
 | Existing Edge regression attempt | `deno test --frozen --config supabase/functions/deno.json tests/edge/` | `error: JSR package manifest for '@supabase/functions-js' failed to load`, no suite result |
 
-The old PR #89 URL and SHA identify the inputs used to exercise the preflight and prove the boundary. The future hosted run requires the integrated candidate's matching deploy record and exact SHA.
+The PR #89 origin and SHA identify the opening diagnostic. The integrated [draft PR #160](https://github.com/eaglevisiondigital/revitalizedacademy/pull/160) had initial GitHub-verified candidate `7f1ba83ed21537762cdf2777f27163e9ee4ef142`. The ordered plan also ran against its bound staging alias `https://deploy-preview-160--revitalizedacademy-staging.netlify.app`:
+
+```text
+PRE-01 PASS plan=16 steps
+NET-01 BOUNDARY first outbound request is GET /runtime-config.js from the exact preview origin; no request or sign-in made
+NET-01 BLOCKED curl 56: CONNECT tunnel failed, response 403
+```
+
+The first two lines are from the dry run. The last line is from a separate read-only request. The future hosted run requires the final candidate's matching immutable deploy record and exact SHA.
 
 
 ## Scheduling permission and booking transaction cases
