@@ -81,3 +81,46 @@ test("uses the URL contact ID and forwards the write idempotency key", async (t)
   assert.equal(rpc.mock.callCount(), 1);
   assert.equal(response.status, 200);
 });
+
+const previewProject = "https://ferlxtisjxdvkjkgkqiy.supabase.co";
+const activeMembership = { state: "active", status: 200 };
+const unavailableMemberships = ["pending", "suspended", "revoked"].map((state) => ({ state, status: 403 }));
+
+for (const membership of [activeMembership, ...unavailableMemberships]) {
+  test(`session route forwards the preview fixture and returns HTTP ${membership.status} for the mocked ${membership.state} decision`, async (t) => {
+    const previous = globalThis.Netlify;
+    const values = {
+      RVA_AFFILIATE_OFFICE_ENABLED: "true",
+      RVA_AFFILIATE_OFFICE_SUPABASE_URL: previewProject,
+      RVA_AFFILIATE_OFFICE_SUPABASE_PUBLIC_KEY: "test-publishable-key",
+    };
+    globalThis.Netlify = { env: { get: (key) => values[key] } };
+    t.after(() => { globalThis.Netlify = previous; });
+
+    const fixture = `Bearer local-${membership.state}-fixture`;
+    const rpc = t.mock.method(globalThis, "fetch", async (url, options) => {
+      assert.equal(url.origin, previewProject);
+      assert.equal(url.pathname, "/rest/v1/rpc/affiliate_friday_operation");
+      assert.equal(options.headers.Authorization, fixture);
+      assert.deepEqual(JSON.parse(options.body), {
+        p_action: "session",
+        p_input: {},
+        p_idempotency_key: null,
+      });
+      return membership === activeMembership
+        ? Response.json(session)
+        : Response.json({ code: "42501" }, { status: 403 });
+    });
+
+    const request = new Request(`https://preview.example.invalid${config.path[0]}`, {
+      headers: { Authorization: fixture },
+    });
+    const response = await office(request, { deploy: { context: "deploy-preview" } });
+    assert.equal(rpc.mock.callCount(), 1);
+    assert.equal(response.status, membership.status);
+    assert.equal(response.headers.get("Cache-Control"), "no-store");
+    assert.deepEqual(await response.json(), membership === activeMembership
+      ? session
+      : { error: "affiliate_access_unavailable" });
+  });
+}
