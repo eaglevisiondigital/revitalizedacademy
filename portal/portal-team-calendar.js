@@ -17,6 +17,12 @@
   let availabilityIssues=new Map();
 
   function title(v){return portal.titleCase(v||"");}
+  function canUseCalendar(){
+    if(!isAdvocate())return portal.hasPermission?.("crm.view")||portal.hasPermission?.("coaching.view");
+    const access=portal.schedulingAccess?.();
+    return portal.currentUserId()&&(access?.advocate||access?.book);
+  }
+
   function stat(label,value){
     const card=document.createElement("div");
     card.className="team-calendar-stat";
@@ -158,6 +164,7 @@
   }
 
   async function updateStatus(row,statusValue){
+    if(!canUseCalendar())return;
     const reason=window.prompt("Optional internal note for this schedule change:","");
     if(reason===null)return;
     const args={
@@ -207,7 +214,7 @@
   async function load(){
     const sequence=++loadSequence;
     const advocate=isAdvocate();
-    if(advocate?!portal.currentUserId():!(portal.hasPermission?.("crm.view")||portal.hasPermission?.("coaching.view"))){
+    if(!canUseCalendar()){
       panel.classList.add("hidden");
       return;
     }

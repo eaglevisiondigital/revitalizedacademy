@@ -10,6 +10,7 @@
   if (!workList) return;
 
   const advocate = portal.schedulingWorkspace === "advocate";
+  const panel = workList.closest(".work-desk-panel");
   const board = el("project-task-board");
   const projectStatuses = { todo: "To do", in_progress: "In progress", done: "Done" };
   const emptyResult = { data: [] };
@@ -25,6 +26,12 @@
 
   function currentUserId() {
     return portal.currentUserId();
+  }
+
+  function canUseWork() {
+    if (!advocate) return true;
+    const access = portal.schedulingAccess?.();
+    return Boolean(access?.advocate || access?.book);
   }
 
   function personName(row) {
@@ -289,7 +296,7 @@
 
   async function createProjectTask(event) {
     event.preventDefault();
-    if (projectAction || !currentUserId() || !assignees.length) return;
+    if (projectAction || !currentUserId() || !canUseWork() || !assignees.length) return;
     const form = event.currentTarget;
     const title = el("project-task-title").value.trim();
     if (!title) {
@@ -319,7 +326,7 @@
   }
 
   async function moveProjectTask(task, next, button) {
-    if (projectAction || !currentUserId()) return;
+    if (projectAction || !currentUserId() || !canUseWork()) return;
     const actionSession = session;
     projectAction = true;
     button.disabled = true;
@@ -350,7 +357,9 @@
 
   async function load() {
     const userId = currentUserId();
-    if (!userId) return;
+    const allowed = Boolean(userId) && canUseWork();
+    if (advocate) panel?.classList.toggle("hidden", !allowed);
+    if (!allowed) return;
     const sequence = ++loadingSequence;
     if (!rows.length) workList.innerHTML = '<div class="empty-state">Loading work queue...</div>';
 
@@ -441,6 +450,7 @@
   }
 
   async function completeWork(row, button) {
+    if (!canUseWork()) return;
     if (row.source === "project") {
       await moveProjectTask(row, "done", button);
       return;
@@ -529,6 +539,7 @@
   document.addEventListener("ra:contact-closed", load);
   document.addEventListener("ra:scheduling-booked", load);
   document.addEventListener("ra:staff-access-reset", () => {
+    if (advocate) panel?.classList.add("hidden");
     loadingSequence++;
     session++;
     rows = [];

@@ -31,6 +31,7 @@ function fixture(t, userId, store, staff = false) {
   const rpcCalls = [];
   window.RA_PORTAL = {
     schedulingWorkspace: staff ? 'staff' : 'advocate',
+    schedulingAccess: () => ({ advocate: !staff, book: !staff }),
     currentUserId: () => userId,
     hasPermission: () => staff,
     staffDirectory: () => [],

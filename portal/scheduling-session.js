@@ -16,6 +16,7 @@
   const submit = form.querySelector('button[type="submit"]');
   const signOut = element("scheduling-sign-out");
   const noAccess = Object.freeze({ advocate: false, book: false, configure: false, manage_bookers: false });
+  const canEnter = (access) => access.advocate || access.book || access.manage_bookers;
   let access = noAccess;
   let userId = null;
   let authVersion = 0;
@@ -41,7 +42,7 @@
   function publishAccess(nextAccess, nextUserId = null) {
     access = nextAccess;
     userId = nextUserId;
-    const allowed = nextAccess.advocate || nextAccess.book;
+    const allowed = canEnter(nextAccess);
     element("auth-view").classList.toggle("hidden", allowed);
     element("portal-view").classList.toggle("hidden", !allowed);
     document.dispatchEvent(new CustomEvent("ra:scheduling-access", { detail: access }));
@@ -55,26 +56,26 @@
       submit.disabled = false;
       return;
     }
-    if ((access.advocate || access.book) && userId === session.user.id) return;
+    if (canEnter(access) && userId === session.user.id) return;
     publishAccess(noAccess);
     submit.disabled = true;
     try {
       const result = await authClient.rpc("rva_scheduling_access");
       if (version !== authVersion) return;
       const advocate = result.data?.advocate === true;
-      const book = result.data?.book ?? advocate;
-      if (result.error || (!advocate && book !== true)) {
+      const nextAccess = Object.freeze({
+        advocate,
+        book: (result.data?.book ?? advocate) === true,
+        configure: false,
+        manage_bookers: result.data?.manage_bookers === true
+      });
+      if (result.error || !canEnter(nextAccess)) {
         feedback.textContent = result.error ? "Scheduling access could not be checked. Try signing in again." :
-          "This account does not have Health Advocate or client scheduling access.";
+          "This account does not have Health Advocate, client, or host scheduling access.";
         return;
       }
       feedback.textContent = "";
-      publishAccess(Object.freeze({
-        advocate,
-        book: book === true,
-        configure: false,
-        manage_bookers: result.data?.manage_bookers === true
-      }), session.user.id);
+      publishAccess(nextAccess, session.user.id);
     } catch {
       if (version === authVersion) feedback.textContent = "Scheduling access could not be checked. Try signing in again.";
     } finally {

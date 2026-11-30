@@ -223,11 +223,11 @@
 
   function start(access) {
     const user = portal.currentUserId();
-    if (!user || (advocateWorkspace && !access?.advocate && !access?.book)) return stop();
+    const manageBookers = access?.manage_bookers === true;
+    if (!user || (advocateWorkspace && !access?.advocate && !access?.book && !manageBookers)) return stop();
     if (session?.user === user) return;
     stop();
     const canBook = Boolean(access?.book ?? access?.advocate);
-    const manageBookers = Boolean(access?.manage_bookers);
     const next = { user, canBook, manageBookers, requestSequence: 0, states: new Map(), deciding: new Set() };
     session = next;
     bookers.hidden = !manageBookers;
