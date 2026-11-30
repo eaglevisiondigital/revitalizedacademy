@@ -17,6 +17,11 @@
     peerStatus.setAttribute("role", "status");
     const preference = node(document, "button", "Turn on peer messaging");
     preference.type = "button";
+    const reloadPeers = node(document, "button", "Refresh peers");
+    reloadPeers.type = "button";
+    const peerActions = node(document, "div");
+    peerActions.className = "rva-community-peer-actions";
+    peerActions.append(preference, reloadPeers);
     const form = node(document, "form");
     const label = node(document, "label", "Member");
     const recipient = node(document, "select");
@@ -27,7 +32,7 @@
     form.append(label, openPeer);
     peer.append(node(document, "h2", "Peer messaging"),
       node(document, "p", "Turn on peer messaging to find and be found by members who have also opted in."),
-      preference, form, peerStatus);
+      peerActions, form, peerStatus);
 
     const household = node(document, "section");
     const openHousehold = node(document, "button", "Open my family space");
@@ -59,6 +64,8 @@
     function updateControls() {
       preference.textContent = enabled ? "Turn off peer messaging" : "Turn on peer messaging";
       preference.disabled = Boolean(operation) || enabled === null || (!enabled && !termsAccepted);
+      reloadPeers.disabled = Boolean(operation);
+      reloadPeers.hidden = enabled === false && termsAccepted;
       form.hidden = !enabled || !termsAccepted;
       recipient.disabled = Boolean(operation) || !enabled || !termsAccepted || recipient.options.length < 2;
       openPeer.disabled = recipient.disabled || !recipient.value;
@@ -66,7 +73,6 @@
     }
 
     function setRecipients(rows) {
-      const selection = recipient.value;
       const placeholder = node(document, "option", "Choose a member");
       placeholder.value = "";
       recipient.replaceChildren(placeholder);
@@ -75,7 +81,6 @@
         option.value = row.user_id;
         recipient.append(option);
       }
-      if (rows.some(row => row.user_id === selection)) recipient.value = selection;
     }
 
     async function loadPeers() {
@@ -132,6 +137,7 @@
         await load();
       }, peerStatus, "Peer messaging settings could not be updated. Refresh to check your preference.");
     });
+    reloadPeers.addEventListener("click", refresh);
 
     recipient.addEventListener("change", updateControls);
     form.addEventListener("submit", event => {
@@ -144,7 +150,7 @@
         if (!conversation) throw new Error("A conversation was not returned.");
         await threads.openConversation(conversation);
         if (!destroyed) peerStatus.textContent = "Peer messaging is on.";
-      }, peerStatus, "This peer conversation is unavailable. Refresh to see which members are available.");
+      }, peerStatus, "This peer conversation is unavailable. Refresh peers to see who is available.");
     });
 
     openHousehold.addEventListener("click", () => {
@@ -159,8 +165,7 @@
       }, householdStatus, "A family space is unavailable for your account.");
     });
 
-    updateControls();
-    refresh();
+    run(loadPeers, peerStatus, "Peer messaging settings could not be loaded.");
     return {
       refresh,
       destroy() {
