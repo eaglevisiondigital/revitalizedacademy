@@ -1,0 +1,163 @@
+--- a/portal/affiliate-office/affiliate-api-transport.mjs
++++ b/portal/affiliate-office/affiliate-api-transport.mjs
+@@ -169,6 +169,13 @@
+     return request('POST', '/links', body, options);
+   }
+
++  function issueShareLink(input, options) {
++    const body = selected(input, ['share_item']);
++    if (typeof body.share_item !== 'string' || body.share_item.length > 100 ||
++        !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(body.share_item)) fail('invalid_share_item');
++    return request('POST', '/links', body, options);
++  }
++
+   return Object.freeze({
+     readAccess: () => request('GET', '/session'),
+     listContacts: page => request('GET', listPath('contacts', page)),
+@@ -182,6 +189,7 @@
+     updateTask: (id, input, options) => request('PATCH', recordPath('tasks', id), taskFields(input, taskUpdateFields), options),
+     readReferralProfile: () => request('GET', '/referral-profile'),
+     issueLink,
++    issueShareLink,
+     invalidate,
+     dispose() { disposed = true; invalidate('disposed'); }
+   });
+--- a/portal/affiliate-office/live-operations.mjs
++++ b/portal/affiliate-office/live-operations.mjs
+@@ -76,6 +76,14 @@
+   return { url: value.url, qrPng: pngDataUrl(value.qr_png) };
+ }
+
++function shareItems(profile) {
++  if (!Array.isArray(profile.share_items)) return [];
++  return profile.share_items.filter(item => object(item) && typeof item.id === 'string' &&
++    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.id) && item.id.length <= 100 &&
++    typeof item.title === 'string' && item.title.length > 0 && item.title.length <= 180 &&
++    typeof item.path === 'string' && item.path.startsWith('/') && !item.path.startsWith('//'));
++}
++
+ export function createLiveAffiliateOperations({ getSession, fetchImpl, onAccessLost, makeKey }) {
+   const api = createAffiliateApiTransport({ getSession, fetchImpl, onAccessLost });
+   const pending = new Map();
+@@ -116,13 +124,17 @@
+     } finally { entry.active = false; }
+   }
+
+-  async function readProfile() {
++  async function readVerifiedProfile() {
+     const profile = await api.readReferralProfile();
+     if (profile?.status !== 'active' || referralCode(profile) !== code) {
+       api.invalidate('referral_identity_changed');
+       reject('referral_identity_changed');
+     }
+-    return code;
++    return profile;
++  }
++
++  async function readProfile() {
++    return referralCode(await readVerifiedProfile());
+   }
+
+   return Object.freeze({
+@@ -140,6 +152,21 @@
+     updateTask: (taskId, fields) => write('task-' + taskId, fields,
+       (body, options) => api.updateTask(taskId, body, options)),
+     readProfile,
++    listShareItems: async () => shareItems(await readVerifiedProfile()),
++    async issueShareLink(itemId) {
++      const profile = await readVerifiedProfile();
++      const item = shareItems(profile).find(entry => entry.id === itemId);
++      if (!item) reject('invalid_share_item');
++      const result = await write('share-' + item.id, { share_item: item.id }, api.issueShareLink);
++      const expected = new URL('/share/' + item.id, PRODUCTION_ORIGIN);
++      expected.searchParams.set('ref', referralCode(profile));
++      const image = new URL('/assets/social-share/' + item.id + '.png', PRODUCTION_ORIGIN).href;
++      if (result?.referral_code !== profile.referral_code || result.destination_path !== item.path ||
++          result.url !== expected.href || result.share_card?.url !== expected.href || result.share_card.image !== image) {
++        reject('unverified_link');
++      }
++      return { url: expected.href, image };
++    },
+     async issueLink(path) {
+       if (!Object.hasOwn(DESTINATIONS, path)) reject('invalid_destination');
+       const verified = await readProfile();
+--- a/portal/affiliate-office/live-office.mjs
++++ b/portal/affiliate-office/live-office.mjs
+@@ -58,6 +58,7 @@
+   const requestVersion = { contacts: 0, tasks: 0, contact: 0 };
+   const state = {
+     contacts: [], tasks: [], notes: [], contact: null, taskId: null, links: new Map(),
++    shareItems: [], shareItem: null,
+     nextContacts: null, nextTasks: null, nextNotes: null, page: '', status: '', busy: false
+   };
+   let disposed = false, office, code, stylesheet, timer, validating = false;
+@@ -89,6 +90,8 @@
+     state.nextNotes = null;
+     state.page = '';
+     state.links.clear();
++    state.shareItems = [];
++    state.shareItem = null;
+     state.status = '';
+     code = null;
+     api.dispose();
+@@ -154,6 +157,18 @@
+     return cards;
+   }
+
++  function itemLinks() {
++    if (!state.shareItems.length) return '';
++    const names = Object.fromEntries(state.shareItems.map(item => [item.id, item.title]));
++    const link = state.links.get('share-' + state.shareItem);
++    const picker = form('issue-share-link', 'Create share link',
++      select('Share an approved page or program', 'share_item', names, state.shareItem, 'Choose an item'));
++    const result = link ? `<label class="field">Personal share link<input type="url" class="affiliate-issued-url" value="${e(link.url)}" readonly></label>
++      ${actionRow(action('Copy link', 'copy-link', 'share-' + state.shareItem))}
++      <img src="${e(link.image)}" alt="${e(names[state.shareItem])} social share card" width="360" height="189">` : '';
++    return panel('Share a page or program', picker + result);
++  }
++
+   function content(pageId) {
+     const status = '<p class="affiliate-status" data-affiliate-status role="status" aria-live="polite">' + e(state.status) + '</p>';
+     switch (pageId) {
+@@ -165,6 +180,7 @@
+         return status + panel('My contacts', contactList() +
+           (state.nextContacts ? action('Load more contacts', 'more-contacts') : '') + contactForm()) + contactDetails();
+       case 'share-center':
++        return status + links() + itemLinks();
+       case 'qr-link-tools':
+         return status + links();
+       case 'health-hope-live':
+@@ -233,6 +249,16 @@
+     state.contact = null;
+     state.notes = [];
+     state.taskId = null;
++    if (pageId === 'share-center') {
++      void api.listShareItems().then(items => {
++        if (state.page !== pageId || disposed) return;
++        state.shareItems = items;
++        redraw();
++      }).catch(error => {
++        if (state.page === pageId) status(errorMessage(error));
++      });
++      return;
++    }
+     if (!['dashboard', 'referrals'].includes(pageId)) return;
+     status('Loading…');
+     void Promise.all([fetchContacts(), ...(pageId === 'dashboard' ? [fetchTasks()] : [])]).then(() => {
+@@ -361,6 +387,16 @@
+     let written = false;
+     try {
+       switch (affiliateForm) {
++        case 'issue-share-link': {
++          const item = input.get('share_item');
++          const link = await api.issueShareLink(item);
++          if (disposed) return;
++          state.shareItem = item;
++          state.links.set('share-' + item, link);
++          status('');
++          redraw();
++          return;
++        }
+         case 'create-contact': await api.createContact(contactInput(input)); break;
+         case 'update-contact': {
+           if (state.contact?.id !== id) return;

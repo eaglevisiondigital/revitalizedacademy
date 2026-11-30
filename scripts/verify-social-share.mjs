@@ -37,24 +37,28 @@ function casesFor(origin, eventOrigin) {
     const itemOrigin = item.id === "health-hope-live" ? eventOrigin : origin;
     const sharePath = "/share/" + item.id;
     const imagePath = "/assets/social-share/" + item.id + ".png";
+    const personalPath = sharePath + "?ref=" + syntheticCode;
+    const directPath = `/r/${syntheticCode}?${new URLSearchParams({ to: item.destination, item: item.id })}`;
     const title = item.id === "website" ? item.title : item.title + " | ReVitalized Academy";
     const paths = [
       ...(item.file ? [["direct", item.path]] : []),
       ["anonymous share", sharePath],
-      ["synthetic personal share", sharePath + "?ref=" + syntheticCode],
+      ["synthetic personal share", personalPath],
+      ["synthetic direct referral", directPath, personalPath],
     ];
-    return paths.flatMap(([surface, path]) => agents.map(agent => ({
+    return paths.flatMap(([surface, path, canonicalPath = path]) => agents.map(agent => ({
       item: item.id,
       type: item.kind,
       surface,
       agent,
       url: itemOrigin + path,
+      canonical: itemOrigin + canonicalPath,
       image: itemOrigin + imagePath,
       expected: {
         "og:title": title,
         "og:description": item.description,
         "og:image": itemOrigin + imagePath,
-        "og:url": itemOrigin + path,
+        "og:url": itemOrigin + canonicalPath,
         "og:type": "website",
         "twitter:card": "summary_large_image",
         "twitter:title": title,
@@ -72,23 +76,35 @@ async function retrieve(url, agent, saved, loopback) {
   const target = new URL(url);
   const address = loopback ? loopback + target.pathname + target.search : url;
   const args = ["--silent", "--show-error", "--max-time", "12", "--user-agent", agent,
-    "--output", saved, "--write-out", "%{http_code}\t%{http_connect}\t%{content_type}"];
+    "--output", saved, "--write-out", "%{http_code}\t%{http_connect}\t%{content_type}\t%{redirect_url}"];
   if (loopback) args.push("--noproxy", "127.0.0.1", "--header", "Host: " + target.host);
   try {
     const { stdout } = await run("curl", [...args, address]);
-    const [status, connect, type] = stdout.split("\t");
-    return { status, connect, type, bytes: await readFile(saved) };
+    const [status, connect, type, redirect] = stdout.split("\t");
+    return { status, connect, type, redirect, bytes: await readFile(saved) };
   } catch (error) {
-    const [status, connect, type] = (error.stdout ?? "").split("\t");
-    return { status, connect, type, curlExit: error.code, error: error.stderr?.trim() ?? error.message };
+    const [status, connect, type, redirect] = (error.stdout ?? "").split("\t");
+    return { status, connect, type, redirect, curlExit: error.code, error: error.stderr?.trim() ?? error.message };
   }
 }
 
 async function checkCase(entry, directory, loopback) {
   const { expected, ...record } = entry;
-  const { bytes, ...html } = await retrieve(entry.url, entry.agent, join(directory, "page"), loopback);
-  const { bytes: imageBytes, ...image } = await retrieve(entry.image, entry.agent, join(directory, "image"), loopback);
   const errors = [];
+  let result = await retrieve(entry.url, entry.agent, join(directory, "page"), loopback);
+  let redirect = null;
+  if (entry.url !== entry.canonical) {
+    const target = new URL(entry.canonical);
+    const expectedRedirect = loopback ? loopback + target.pathname + target.search : target.href;
+    redirect = { status: result.status, location: result.redirect === expectedRedirect ? target.href : result.redirect };
+    if (result.status !== "303" || result.redirect !== expectedRedirect || result.bytes?.length !== 0) {
+      errors.push("referral redirect");
+    } else {
+      result = await retrieve(entry.canonical, entry.agent, join(directory, "page"), loopback);
+    }
+  }
+  const { bytes, ...html } = result;
+  const { bytes: imageBytes, ...image } = await retrieve(entry.image, entry.agent, join(directory, "image"), loopback);
   let tags = null;
   if (html.status === "200" && /^text\/html(?:;|$)/i.test(html.type)) {
     const { window } = new JSDOM(bytes.toString("utf8"));
@@ -118,13 +134,14 @@ async function checkCase(entry, directory, loopback) {
   } else {
     errors.push("image response");
   }
-  print({ ...record, html, tags, image: { url: record.image, ...image, dimensions }, errors });
+  print({ ...record, redirect, html, tags, image: { url: record.image, ...image, dimensions }, errors });
   return errors.length === 0;
 }
 
 async function localServer(publish) {
   const { default: buildSocialSharing } = await import("./build-social-share.cjs");
   const { default: healthHopeSocial } = await import("../netlify/edge-functions/health-hope-social.ts");
+  const { default: referral } = await import("../netlify/functions/affiliate-friday-referral.mjs");
   const { default: share } = await import("../netlify/functions/social-share.mjs");
   await mkdir(publish);
   for (const { id, file } of socialShareItems) {
@@ -146,6 +163,8 @@ async function localServer(publish) {
       let response;
       if (path.startsWith("/share/")) {
         response = share(request, { params: { item: path.slice("/share/".length) } });
+      } else if (path.startsWith("/r/")) {
+        response = await referral(request, {});
       } else if (path === "/health-hope-live") {
         response = await healthHopeSocial(request, {
           next: () => new Response(eventPage, { headers: { "Content-Type": "text/html" } }),

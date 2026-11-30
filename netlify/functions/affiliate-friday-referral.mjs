@@ -22,6 +22,7 @@ const headers = {
   "X-Content-Type-Options": "nosniff",
   "X-Robots-Tag": "noindex, nofollow",
 };
+const socialCrawler = /(?:^|\s)(?:facebookexternalhit|twitterbot)\/\d+(?:\.\d+)*(?:\s|$)/i;
 
 function unavailable(status = 404) {
   return Response.json({ error: "referral_unavailable" }, { status, headers });
@@ -88,7 +89,10 @@ async function referralClick(request, url, context, env) {
     return redirectTo(location);
   }
 
-  if (request.method !== "GET") return rejected("unsupported_referral_method");
+  const isCrawler = socialCrawler.test(request.headers.get("User-Agent") ?? "");
+  if (request.method !== "GET" && !(request.method === "HEAD" && isCrawler && matchingItem)) {
+    return rejected("unsupported_referral_method");
+  }
   const code = clickCode(url.pathname);
   if (!destinationAllowed) return rejected("unsupported_destination");
   if (!code) return rejected("invalid_code_format");
@@ -99,6 +103,11 @@ async function referralClick(request, url, context, env) {
   for (const name of url.searchParams.keys()) {
     if (name === "to" || name === "item" || isSocialTrackingParameter(name)) continue;
     return rejected(name === "next_hash" ? "unexpected_referral_hash" : "unsupported_referral_parameter");
+  }
+
+  if (isCrawler && matchingItem) {
+    const params = new URLSearchParams({ ref: code });
+    return redirectTo(`/share/${item.id}?${params}`);
   }
 
   let supabaseUrl;
