@@ -11,7 +11,7 @@
 
 ## Starting and current preview receipts
 
-Next16's receipt stated “Zero applies, zero provider receipts, zero preview ledger or catalog reads, and zero hosted fixture runs.” The historical follow-up response reported `"configured_project_ref":null`, `"appointments":null` and `"appointment_indexes":[]`. That response did not establish an exact preview binding. [Next16 starting receipt][prior] · [SF-2 scope and SQL][sf2]
+Next16's receipt stated “Zero applies, zero provider receipts, zero preview ledger or catalog reads, and zero hosted fixture runs.” The historical follow-up response reported `"configured_project_ref":null`, `"appointments":null` and `"appointment_indexes":[]`. That response did not establish an exact preview binding. [S17-1 opening evidence][establishment] · [Next16 starting receipt][prior] · [SF-2 scope and SQL][sf2]
 
 S17-2 ran this direct route probe before hosted work. [S17-2 gate record][gate]
 
@@ -19,7 +19,7 @@ S17-2 ran this direct route probe before hosted work. [S17-2 gate record][gate]
 curl --silent --show-error --max-time 15 --dump-header - --write-out '\nconnect=%{http_connect} HTTP=%{http_code}\n' 'https://ferlxtisjxdvkjkgkqiy.supabase.co/rest/v1/'
 ```
 
-Curl exit 56, output verbatim:
+Curl exited `56` and returned the following output.
 
 ```text
 HTTP/1.1 403 Forbidden
@@ -60,12 +60,12 @@ The original two versions absent from the historical preview record were `202611
 
 ### Source comparison
 
-The LOCAL comparison used the established byte-verification script with the refreshed candidate and live main. It exited `0`. The package carries forward without SQL changes.
+The LOCAL comparison used the established byte-verification script with amended candidate `a51a4f00c229375c6ad8835dae93aa49a1dcdc56` and live main. It exited `0`. The package carries forward without SQL changes.
 
 ```sh
 set -o pipefail
 git show ef55cfdfae0e363782b6e2f74e8d2c6b938d1d29:docs/engineering/scheduling-next13/s13-3-local-overlap/verify-migration-package.py |
-  sed -e 's/93be693f7890cf553fb70293ca43dcef34361ead/6e185a3c215ca2a8b8c21e662fe76e2a1efb3c85/' \
+  sed -e 's/93be693f7890cf553fb70293ca43dcef34361ead/a51a4f00c229375c6ad8835dae93aa49a1dcdc56/' \
       -e 's/1c685b61afc511e24e4e410a9ade2608c8790c0c/bb35770b986bfd8a01601103818adabda407f8ca/' |
   python -
 ```
@@ -118,7 +118,7 @@ The shipped guard belongs on `private.scheduling_host_reservations`. The booking
 
 ## LOCAL database proof for step 10
 
-The runner applies the pinned test-platform baseline and all nine candidate forward blobs in a disposable PostgreSQL server with networking disabled and no published port. It uses a pending request and an independent instant booking in separate sessions. The lock observation establishes that the instant booking actually reached the overlapping insert before the first transaction committed. The new rehearsal supplements Next16's sequential cross-source result. [Local runner](s17-3-local/run-reservation-concurrency.sh) · [Local fixture SQL](s17-3-local/reservation-concurrency.sql) · [Next16 cross-source controls][prior]
+The runner applies the pinned test-platform baseline and all nine candidate forward blobs in a disposable PostgreSQL server with networking disabled and no published port. It uses a pending request and an independent instant booking in separate sessions. The lock observation establishes that the instant booking actually reached the overlapping insert before the first transaction committed. The new rehearsal supplements Next16's sequential cross-source result and Next13's concurrent scheduled-to-scheduled case. [Local runner](s17-3-local/run-reservation-concurrency.sh) · [Local fixture SQL](s17-3-local/reservation-concurrency.sql) · [Next16 cross-source controls][prior]
 
 ```sh
 bash docs/engineering/scheduling-next17/s17-3-local/run-reservation-concurrency.sh \
@@ -141,15 +141,29 @@ summary: 5 pass / 0 fail / 0 skip
 disposable_container_removed=true
 ```
 
+The rehearsal executed at local refreshed head `6e185a3c215ca2a8b8c21e662fe76e2a1efb3c85`. Its exact migration inputs also cover amended head `a51a4f00c229375c6ad8835dae93aa49a1dcdc56`. The head-to-head diff showed a frontend regression-test change and identical migrations and rollbacks. The fixture revision was pinned independently of both candidate heads.
+
+```sh
+git diff --name-status 6e185a3c215ca2a8b8c21e662fe76e2a1efb3c85 a51a4f00c229375c6ad8835dae93aa49a1dcdc56
+git diff --exit-code 6e185a3c215ca2a8b8c21e662fe76e2a1efb3c85 a51a4f00c229375c6ad8835dae93aa49a1dcdc56 -- supabase/migrations supabase/rollbacks &&
+  printf 'migration_and_rollback_diff_exit=0\n'
+```
+
+```text
+M	tests/post-logout-module-guards.cjs
+migration_and_rollback_diff_exit=0
+```
+
 For hosted step 10, the index-backed portion stays diagnosed-and-owned pending the exact provider, catalog and fixture receipts. If the ordinary application later supplies a hosted `SLOT_TAKEN` with a duplicate readback, record that application response and retain the index-backed gap until the provider evidence closes. [S17-2 gate record][gate] · [Standing receipt and catalog checks][queries]
 
+[establishment]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/772e352b8a6b2f4e383d48f6cfaa9adbe30d80eb/docs/engineering/scheduling-next17/s17-1-establishment.md#migration-receipt-pinned-sql-and-index
 [prior]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/06e0688677d568e68a275414980d3681f2ba3daf/docs/engineering/scheduling-next16/s16-3-preview-migration-receipt.md
 [gate]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/e05d0d9445b9db06b95501593e0aa96d1d38640a/docs/engineering/scheduling-next17/s17-2-gate.md
 [sf2]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/0628455e6cc522120757f9888dc8eeceba816cc6/docs/engineering/scheduling-followup/sf-2-preview-migrations.md
 [queries]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/7c453ad845e21e6d75074579ae67104240e9c339/docs/engineering/scheduling-next12/s12-3-preview-migration-receipt.md#single-clearing-action-and-provider-receipt-form
 [package]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/7c453ad845e21e6d75074579ae67104240e9c339/docs/engineering/scheduling-next12/s12-3-production-migration-set.md
 [exclusion]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/c1c145e86c85a0009953d14ab35e5499dd7f8426/supabase/migrations/20261130051859_round12_scheduling_rules.sql#L130-L140
-[rpc]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/6e185a3c215ca2a8b8c21e662fe76e2a1efb3c85/supabase/migrations/20261201074308_scheduling_window_booking_controls.sql#L453-L458
+[rpc]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/a51a4f00c229375c6ad8835dae93aa49a1dcdc56/supabase/migrations/20261201074308_scheduling_window_booking_controls.sql#L453-L458
 [f1]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/7c453ad845e21e6d75074579ae67104240e9c339/docs/engineering/scheduling-next12/s12-3-production-migration-set.md#supabasemigrations20261130051859_round12_scheduling_rulessql
 [r1]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/7c453ad845e21e6d75074579ae67104240e9c339/docs/engineering/scheduling-next12/s12-3-production-migration-set.md#supabaserollbacks20261130051859_round12_scheduling_rulessql
 [f2]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/7c453ad845e21e6d75074579ae67104240e9c339/docs/engineering/scheduling-next12/s12-3-production-migration-set.md#supabasemigrations20261130051918_round12_calendar_and_project_taskssql
