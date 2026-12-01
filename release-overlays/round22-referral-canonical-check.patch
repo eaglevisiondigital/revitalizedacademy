@@ -1,0 +1,22 @@
+diff --git a/tests/social-share.test.mjs b/tests/social-share.test.mjs
+index b5447f414db616e88223c7359b8d3cfba8ca2301..c7a03a1d5da889b9e08082082ad43af4589e3ef4 100644
+--- a/tests/social-share.test.mjs
++++ b/tests/social-share.test.mjs
+@@ -252,11 +252,16 @@ test("issued canonical Share Center links render item cards and preserve the ano
+       assert.equal(new URL(issued.referral_url).searchParams.get("item"), id);
+
+       const beforeShare = touchCalls.length;
+-      const page = share(new Request(canonical + "&fbclid=synthetic&utm_source=synthetic"), {});
++      const decorated = new URL(canonical);
++      for (const key of ["fbclid", "utm_source", "dclid", "gbraid", "wbraid", "twclid", "li_fat_id", "igshid"]) {
++        decorated.searchParams.set(key, "synthetic");
++      }
++      const page = share(new Request(decorated), {});
+       assert.equal(page.status, 200);
+       assert.equal(touchCalls.length, beforeShare, "crawler HTML does not record a touch");
+       const { window } = new JSDOM(await page.text(), { url: canonical });
+       try {
++        assert.equal(window.document.querySelector('meta[property="og:url"]').content, canonical);
+         assert.equal(window.document.querySelector('meta[property="og:image"]').content, issued.share_card.image);
+         const click = await referral(new Request(window.document.getElementById("share-continue").href), previewContext);
+         assert.equal(click.status, 303);
