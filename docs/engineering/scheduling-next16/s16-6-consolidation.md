@@ -55,6 +55,14 @@ The draft candidate remains `93be693f7890cf553fb70293ca43dcef34361ead` against l
 | Assessment | 20 / 0 / 0 |
 | Rollback rehearsal | 14 / 0 / 0 |
 
+## Draft PR description readback
+
+The S16-6 release and consolidation records first landed at `a77be201aba74a881d78a286990d925d2be5608a`. After the update, a separate GitHub `get_pr_info` read returned the submitted 64,037-byte body exactly. The single 3,760-byte Next16 proof section appears directly before Next15. Removing that insertion reproduces the 60,277-byte historical description byte for byte. [Draft PR][pr]
+
+```json
+{"headingOccurrences":1,"bodyMatches":true,"historicalBodyMatches":true,"sectionImmediatelyBeforeNext15":true,"head":"93be693f7890cf553fb70293ca43dcef34361ead","base":"main","mergeComparison":"18dcd66181b7578791d6327e08201fec1a2afe77","draft":true,"state":"open","merged":false,"mergeable":true,"updated_at":"2026-12-01T12:53:18Z"}
+```
+
 ## Hosted proof and local remainder
 
 All 24 rows carry `FAIL — not run` at the HOSTED PREVIEW surface. The classifications below compare Next15's local closure to Next16's. Exact commands, outputs, fixture names and gaps for each row are in the linked record and one-pass package. [Per-step evidence][local] · [One-pass verification][onepass]
@@ -110,9 +118,10 @@ D10-A's ruled release configuration is 45 minutes. The installed LOCAL job evide
 | 6b | Synthetic roster capability closed locally. Approved closer roster diagnosed-and-owned. |
 | 6c | Typical Monday–Saturday availability closed locally. |
 | 7a | Persisted window settings closed locally. Copy diagnosed-and-fixed on its handoff and diagnosed-and-owned for the live candidate. |
-| 7b and assignment scope | Purpose controls, changes, audit, empty-window state and My Work closed locally within the scope of their recorded fixture tests. |
+| 7b | Purpose controls, changes, audit and empty-window state closed locally. |
+| Recorded assignment scope | Board task assignment and My Work closed locally. |
 
-The original copy repair was `3ec357d48edcb0f90d5074f399c8816af6a7a2c9` on `codex/rva-sn13-5` at `288ce706bb398985c12c9d6d2ebaafbf515d8d38`. Next16's approved handoff branch ports the change and adds the Berlin clock-change differential. The current PR still reproduces the bug. Scheduling Release Engineering owns a candidate incorporating the repair and new exact-head verification. [Original repair and Next16 differential][policy]
+The original copy repair was `3ec357d48edcb0f90d5074f399c8816af6a7a2c9` on `codex/rva-sn13-5` at `288ce706bb398985c12c9d6d2ebaafbf515d8d38`. Next16's verified handoff branch ports the change and adds the Berlin clock-change differential. The current PR still reproduces the bug. Scheduling Release Engineering owns a candidate incorporating the repair and new exact-head verification. [Original repair and Next16 differential][policy]
 
 ## David list
 
