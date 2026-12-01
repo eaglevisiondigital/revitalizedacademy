@@ -1,5 +1,9 @@
 # ReVitalized Academy — current build state
 
+## Recipe meal types staging candidate — Round 24
+
+The local staging candidate adds Remedy and Desserts to staff recipe authoring and aligns the published-recipe filter. The preview database catalog accepts both values. The beta deploy and the two hosted draft saves remain open. [R24-7 evidence](docs/operations/r24g-7-meal-types-20261130.md)
+
 ## Branded beta domain deployed — 2026-10-06
 
 `beta.revitalizedacademy.com` is the primary domain for Netlify staging site `071b252e-a922-4846-a784-8dca1edad377`. DNS resolves to the existing `revitalizedacademy-staging.netlify.app` site and Netlify-managed Let's Encrypt HTTPS is active. The original Netlify hostname remains an exact emergency fallback.
