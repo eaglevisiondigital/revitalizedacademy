@@ -4,7 +4,7 @@ The [Round 31 register in Draft #245](https://github.com/eaglevisiondigital/revi
 
 ## Round 32 opening disposition
 
-The production application gate stands at `CONNECT 200 / HTTP 200` on December 1, 2026 at 05:05:55 CST. Netlify confirmed production deploy `6b08f18e7db6bef5873e5d1e` current, ready and locked. GitHub main verified at `1c685b61afc511e24e4e410a9ade2608c8790c0c`. The [R32-1 establishment](r32g-1-record-20261201.md) quotes the prior production and hosted dispositions. The closed doc-only set carries 18 merged, 2 closed unmerged and 0 held.
+The production application gate returned `CONNECT 200 / HTTP 200` on December 1, 2026 at the published opening probe at 05:05:55 CST and on the independent recheck at 05:18:15 CST. Netlify confirmed production deploy `6b08f18e7db6bef5873e5d1e` current, ready and locked. GitHub main verified at `1c685b61afc511e24e4e410a9ade2608c8790c0c`. The [R32-1 establishment](r32g-1-record-20261201.md) quotes the prior production and hosted dispositions. The closed doc-only set carries 18 merged, 2 closed unmerged and 0 held.
 
 ## Carried opening rows
 
