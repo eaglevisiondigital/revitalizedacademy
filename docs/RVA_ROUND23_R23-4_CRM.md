@@ -1,6 +1,6 @@
 # Round 23 Health Advocate CRM handoff
 
-**CARRIED.** All five CRM items require signed-in hosted preview evidence. The portal and Auth routes stopped at the proxy. The designated preview database returned read-only catalog and aggregate inventory evidence. The working register's five CRM drafts are open and need hosted acceptance. R23-4 made zero production, deployment, migration, permission, notification and fixture changes. [R22 working register][reg] [R22 execution ledger][ledger] [R21 ordering][ordering]
+**CARRIED.** All five CRM items require signed-in hosted preview evidence. The portal and Auth routes stopped at the proxy. The designated preview database returned read-only catalog and aggregate inventory evidence. The working register's five CRM drafts are open and need hosted acceptance. R23-4 made zero production, deployment, migration, permission, notification and fixture changes. [R23 establishment record][establishment] [R22 working register][reg] [R22 execution ledger][ledger] [R21 ordering][ordering]
 
 Justyn supplied items (a)–(e) on November 30. His Basecamp response asks for the full contact record and follow-up history in the context of staff assigning an existing contact to an advocate. This is Justyn's input. The original November 29 Staff Referrals Breakdown and Leaderboard State task remains a named record gap held by the task owner. Basecamp searches in the RVA project for the exact title, “Leaderboard State” and “referrals breakdown” returned `total_count=0` for each. The Round 20 record supplies the available continuity. [R20 CRM record][r20]
 
@@ -74,6 +74,7 @@ R23 ran these commands as local re-observations on the prior candidate:
 - V4 and recipe source selections are **INDEPENDENT** of R23-4. Portal crossover with the wholesale older #185/#191/#198 drafts stays unresolved. The narrower source composition was already reviewed locally in R22.
 - New draft PR: **NONE**. #212 is the standing cumulative review. This handoff adds a scoped evidence record and does not claim a hosted acceptance or a replacement code candidate.
 
+[establishment]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/b2425aaea79f1f2d3cde0dee15f5c813d1775c00/docs/operations/r23g-1-reconciliation-20261130.md
 [reg]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/225
 [ledger]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/226
 [ordering]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/224
