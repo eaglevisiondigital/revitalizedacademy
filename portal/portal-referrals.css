@@ -27,3 +27,32 @@
 .referral-program-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
 @media(max-width:900px){.referral-admin-item{grid-template-columns:1fr 1fr}.referral-admin-actions{justify-content:flex-start}.referral-admin-metrics{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:620px){.referral-admin-item{grid-template-columns:1fr}.referral-admin-metrics{grid-template-columns:1fr 1fr}.referral-program-grid{grid-template-columns:1fr}.referral-program-modal{padding:7px}.referral-program-dialog{padding:22px 13px}}
+
+.referral-admin-report{margin:16px 0 24px}
+.referral-admin-report h3{margin:0 0 8px;color:#294134;font-size:18px}
+.referral-admin-breakdown{display:grid;grid-template-columns:3fr 2fr;gap:12px}
+.referral-admin-table{min-width:0;overflow-x:auto;margin:0 0 12px}
+.referral-admin-table table{width:100%;border-collapse:collapse;font-size:13px;color:#30463a}
+.referral-admin-table caption{text-align:left;font-weight:700;padding:7px 0}
+.referral-admin-table th,.referral-admin-table td{text-align:left;padding:7px 9px;border-bottom:1px solid #e2e9e5}
+.referral-admin-table thead{background:#eef3ef}
+.referral-admin-table tbody th{font-weight:500;overflow-wrap:anywhere}
+@media(max-width:620px){.referral-admin-breakdown{grid-template-columns:minmax(0,1fr);gap:0}}
+
+.advocate-lead-activity {
+  background: #fffaf0;
+  border: 1px solid #dfd1b0;
+  border-radius: 14px;
+  color: #154734;
+  margin: 12px 0;
+  padding: 14px;
+}
+.advocate-lead-activity h3 { margin: 0 0 10px; }
+.advocate-report-controls { align-items: end; display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.advocate-report-controls label { display: grid; gap: 4px; }
+.advocate-report-controls [hidden] { display: none; }
+.advocate-report-controls input, .advocate-report-controls select { min-height: 32px; max-width: 100%; }
+.advocate-lead-group { border-top: 1px solid #dfd1b0; padding: 8px 0; }
+.advocate-lead-group summary, .advocate-lead-activity > details summary { cursor: pointer; font-weight: 700; }
+.advocate-lead-group ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.advocate-lead-group li { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
