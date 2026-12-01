@@ -1,8 +1,17 @@
 (() => {
   "use strict";
 
-  const SUPABASE_URL = "https://voalfpxiyznnqfcqcymd.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd";
+  const crmPreview = document.documentElement.hasAttribute("data-rva-crm-preview");
+  const previewConfig = crmPreview ? window.RVA_ENV : null;
+  if (crmPreview && (
+    previewConfig?.environment !== "staging" ||
+    previewConfig.supabaseUrl !== "https://ferlxtisjxdvkjkgkqiy.supabase.co" ||
+    previewConfig.appOrigin !== window.location.origin ||
+    !previewConfig.supabaseKey
+  )) return;
+
+  const SUPABASE_URL = previewConfig?.supabaseUrl || "https://voalfpxiyznnqfcqcymd.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = previewConfig?.supabaseKey || "sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd";
   const PORTAL_URL = "https://revitalizedacademy.com/portal/";
   const RA_AUTH_BUILD = "181-custom-reset-v2";
 
@@ -127,8 +136,14 @@
     return String(value || "Not started").replaceAll("_", " ");
   }
 
+  function healthAdvocateSource(value) {
+    const source = String(value || "");
+    return source.replace(/^affiliate(?:[_ -]office)?$/i,
+      label => label.toLowerCase() === "affiliate" ? "Health Advocate" : "Health Advocate Office");
+  }
+
   function titleCase(value) {
-    return cleanLabel(value).replace(/\b\w/g, (letter) => letter.toUpperCase());
+    return cleanLabel(healthAdvocateSource(value)).replace(/\b\w/g, (letter) => letter.toUpperCase());
   }
 
   function formatDate(value, includeTime = false) {
@@ -386,6 +401,7 @@
 
   async function openContact(contactId) {
     if (!contactId) return;
+    const epoch = sessionEpoch;
     activeContactId = contactId;
     contactDrawer.classList.remove("hidden");
     contactDrawer.setAttribute("aria-hidden", "false");
@@ -403,7 +419,8 @@
       notesResult,
       tasksResult,
       tagsResult,
-      activityResult
+      activityResult,
+      attributionResult
     ] = await Promise.all([
       authClient.from("contacts").select("*").eq("id", contactId).single(),
       authClient.from("workflow_records").select("id,workflow_type,status,current_step,completion_percent,last_activity_at,completed_at").eq("contact_id", contactId).order("created_at", { ascending: false }),
@@ -412,9 +429,11 @@
       authClient.from("contact_notes").select("id,note,created_at,author_user_id").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(30),
       authClient.from("follow_up_tasks").select("id,title,due_at,status,priority,assigned_to,created_by,created_at,completed_at").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(30),
       authClient.from("contact_tags").select("id,tag,source,rule_key,created_at").eq("contact_id", contactId).order("tag"),
-      authClient.from("contact_activity").select("id,activity_type,title,detail,actor_user_id,metadata,created_at").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(40)
+      authClient.from("contact_activity").select("id,activity_type,title,detail,actor_user_id,metadata,created_at").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(40),
+      authClient.rpc("staff_advocate_attribution", { p_contact_ids: [contactId] })
     ]);
 
+    if (terminatingSession || epoch !== sessionEpoch || activeContactId !== contactId) return;
     const failed = [contactResult, workflowsResult, webinarResult, refuelResult, notesResult, tasksResult, tagsResult, activityResult].find((result) => result.error);
     if (failed?.error) {
       contactLoading.textContent = "This contact record could not be loaded. " + failed.error.message;
@@ -436,9 +455,12 @@
     el("contact-email").textContent = contact.email || "Not provided";
     el("contact-phone").textContent = contact.phone || "Not provided";
     el("contact-location").textContent = [contact.city, contact.state, contact.country].filter(Boolean).join(", ") || "Not provided";
-    el("contact-source").textContent = contact.last_source || contact.first_source || "Not recorded";
+    el("contact-source").textContent = healthAdvocateSource(contact.last_source || contact.first_source) || "Not recorded";
     el("contact-created").textContent = formatDate(contact.created_at, true);
     el("contact-assigned-name").textContent = staffName(contact.assigned_to);
+    el("contact-advocate-name").textContent = attributionResult.error
+      ? "Attribution unavailable"
+      : attributionResult.data?.[0]?.advocate_name || "Unassigned";
 
     const emailAction = el("contact-email-action");
     if (contact.email) {
@@ -865,7 +887,9 @@
     await restoreStaffSession(data.session);
   });
 
+  el("forgot-password").hidden = crmPreview;
   el("forgot-password").addEventListener("click", async () => {
+    if (crmPreview) return;
     const email = el("login-email").value.trim().toLowerCase();
     if (!email) {
       showStatus(loginStatus, "Enter your email address first.", "error");
@@ -946,6 +970,7 @@
     logActivity,
     showStatus,
     titleCase,
+    healthAdvocateSource,
     formatDate,
     personName,
     makeBadge,

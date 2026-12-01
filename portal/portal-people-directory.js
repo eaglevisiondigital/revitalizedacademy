@@ -16,12 +16,13 @@
   let savedViews=[];
   let importRows=[];
   let importFilename="";
+  let loadGeneration=0;
 
   function dateText(value){
     return value?portal.formatDate(value,true):"—";
   }
 
-  function render(rows){
+  function render(rows,attribution,failed){
     const body=el("contacts-body");
     body.replaceChildren();
 
@@ -29,7 +30,7 @@
     if(!rows.length){
       const tr=document.createElement("tr");
       const td=document.createElement("td");
-      td.colSpan=10;
+      td.colSpan=11;
       td.className="empty-state";
       td.textContent="No people match this view.";
       tr.append(td); body.append(tr);
@@ -65,12 +66,14 @@
       const assess=document.createElement("td"); assess.textContent=portal.titleCase(row.vitality_status||"not_started");
       const enroll=document.createElement("td"); enroll.textContent=portal.titleCase(row.enrollment_status||"not_started");
       const assigned=document.createElement("td"); assigned.textContent=row.assigned_name||"Unassigned";
+      const advocate=document.createElement("td");
+      advocate.textContent=failed?"Attribution unavailable":attribution.get(row.id)||"Unassigned";
       const enrolled=document.createElement("td"); enrolled.textContent=dateText(row.enrolled_at);
       const activity=document.createElement("td"); activity.textContent=dateText(row.last_activity_at);
       const follow=document.createElement("td"); follow.textContent=row.next_follow_up_at?dateText(row.next_follow_up_at):portal.titleCase(row.follow_up_status||"");
       const created=document.createElement("td"); created.textContent=dateText(row.created_at);
 
-      tr.append(selectTd,name,stage,assess,enroll,assigned,enrolled,activity,follow,created);
+      tr.append(selectTd,name,stage,assess,enroll,assigned,advocate,enrolled,activity,follow,created);
       tr.addEventListener("click",()=>portal.openContact(row.id));
       body.append(tr);
     });
@@ -94,6 +97,10 @@
   }
 
   async function load(){
+    const user=portal.currentUserId();
+    if(!user)return;
+    const generation=++loadGeneration;
+    const isCurrent=()=>user===portal.currentUserId()&&generation===loadGeneration;
     const search=el("people-search-input").value.trim();
     let q=client.from("admin_people_directory").select("*",{count:"exact"});
 
@@ -138,12 +145,19 @@
     }
 
     const {data,error,count}=await q;
+    if(!isCurrent())return;
     if(error){
       el("people-result-count").textContent="People could not be loaded.";
       return;
     }
+    const rows=data||[];
+    const result=rows.length
+      ?await client.rpc("staff_advocate_attribution",{p_contact_ids:rows.map(row=>row.id)})
+      :{data:[]};
+    if(!isCurrent())return;
+    const attribution=new Map((result.data||[]).map(row=>[row.contact_id,row.advocate_name]));
     total=count||0;
-    render(data||[]);
+    render(rows,attribution,Boolean(result.error));
     updateBulkBar();
     el("people-result-count").textContent=(mode==="recent"?"Showing recent people · ":"All people · ")+total+" total";
     el("people-page-label").textContent=mode==="recent"?"Recent 25":"Page "+(page+1);
@@ -242,7 +256,7 @@
     const rows=(data||[]).map((r)=>[
       r.first_name||"",r.last_name||"",r.email||"",r.phone||"",r.lifecycle_stage||"",
       r.vitality_status||"not_started",r.enrollment_status||"not_started",r.assigned_name||"",
-      r.first_source||"",r.created_at||"",r.enrolled_at||"",r.last_activity_at||"",r.next_follow_up_at||""
+      portal.healthAdvocateSource(r.first_source),r.created_at||"",r.enrolled_at||"",r.last_activity_at||"",r.next_follow_up_at||""
     ]);
     const esc=(v)=>'"'+String(v).replace(/"/g,'""')+'"';
     const csv=[headers,...rows].map((row)=>row.map(esc).join(",")).join("\n");
@@ -303,6 +317,13 @@
     return String(value||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");
   }
 
+  function importSource(value){
+    const label=value.toLowerCase();
+    if(label==="health advocate office")return "affiliate_office";
+    if(label==="health advocate")return "affiliate";
+    return value;
+  }
+
   function previewImport(file,text){
     const parsed=csvParse(text).filter(row=>row.some(cell=>String(cell).trim()!==""));
     if(parsed.length<2){portal.showStatus(el("people-import-status"),"The CSV needs a header row and at least one data row.","error");return;}
@@ -326,7 +347,7 @@
         if(!supported.has(header))return;
         const value=String(cells[index]??"").trim();
         if(header==="tags")item.tags=value.split(/[;,]/).map(v=>v.trim()).filter(Boolean);
-        else item[header]=value;
+        else item[header]=header==="source"?importSource(value):value;
       });
       return item;
     }).filter(row=>Object.values(row).some(v=>Array.isArray(v)?v.length:Boolean(v)));
@@ -347,7 +368,8 @@
     const tbody=document.createElement("tbody");
     importRows.slice(0,10).forEach(row=>{
       const tr=document.createElement("tr");
-      [row.first_name,row.last_name,row.email,row.phone,row.lifecycle_stage||"lead",row.source||"csv_import",(row.tags||[]).join(", ")].forEach(value=>{
+      const source=portal.healthAdvocateSource(row.source||"csv_import");
+      [row.first_name,row.last_name,row.email,row.phone,row.lifecycle_stage||"lead",source,(row.tags||[]).join(", ")].forEach(value=>{
         const td=document.createElement("td");td.textContent=value||"";tr.append(td);
       });
       tbody.append(tr);

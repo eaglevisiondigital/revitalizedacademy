@@ -10,6 +10,7 @@
   let pipeline=[];
   let rewards=[];
   let metrics={};
+  let loadGeneration=0;
 
   function setStatus(id,message,type=""){
     const target=el(id);
@@ -37,7 +38,7 @@
     el("referral-admin-metrics").replaceChildren(
       stat("Total Referrals",metrics.total_referrals||0),
       stat("Converted",metrics.converted_referrals||0),
-      stat("Active Ambassadors",metrics.active_ambassadors||0),
+      stat("Active referral profiles",metrics.active_ambassadors||0),
       stat("Pending Rewards",metrics.pending_rewards||0),
       stat("Issued Rewards",metrics.issued_rewards||0)
     );
@@ -49,6 +50,9 @@
 
   function renderPipeline(){
     renderMetrics();
+    const report=el("referral-admin-report");
+    window.RA_REFERRAL_REPORT.render(report,pipeline,portal.titleCase);
+    report.classList.remove("hidden");
     const list=el("referral-admin-list");
     list.replaceChildren();
 
@@ -112,23 +116,56 @@
     });
   }
 
+  async function fetchPipeline(isCurrent){
+    const rows=[];
+    let cursor;
+    while(isCurrent()){
+      let query=client.from("admin_referral_pipeline").select("*").order("referral_id").limit(500);
+      if(cursor)query=query.gt("referral_id",cursor);
+      const result=await query;
+      if(result.error)return result;
+      rows.push(...result.data);
+      if(result.data.length<500)break;
+      cursor=result.data.at(-1).referral_id;
+    }
+    return {data:rows.sort((a,b)=>(Date.parse(b.first_touch_at)||0)-(Date.parse(a.first_touch_at)||0))};
+  }
+
   async function load(){
-    if(!(portal.hasPermission?.("referrals.manage")??false)){
-      el("referral-admin-panel").classList.add("hidden");
+    const generation=++loadGeneration;
+    const user=portal.currentUserId();
+    const panel=el("referral-admin-panel");
+    const report=el("referral-admin-report");
+    const list=el("referral-admin-list");
+    const canManage=()=>Boolean(user&&user===portal.currentUserId()&&portal.hasPermission?.("referrals.manage"));
+    const isCurrent=()=>generation===loadGeneration&&canManage();
+    panel.classList.toggle("hidden",!canManage());
+    if(!canManage()){
+      pipeline=[];
+      rewards=[];
+      metrics={};
+      report.classList.add("hidden");
+      report.querySelectorAll(".referral-admin-table").forEach(table=>table.replaceChildren());
+      list.replaceChildren();
+      el("referral-admin-metrics").replaceChildren();
       return;
     }
 
-    el("referral-admin-panel").classList.remove("hidden");
-
     const [pipelineResult,rewardResult,metricsResult]=await Promise.all([
-      client.from("admin_referral_pipeline").select("*").order("first_touch_at",{ascending:false}),
+      fetchPipeline(isCurrent),
       client.from("admin_referral_rewards").select("*").order("created_at",{ascending:false}),
       client.from("admin_referral_metrics").select("*").maybeSingle()
     ]);
+    if(!isCurrent())return;
 
-    const failed=[pipelineResult,rewardResult,metricsResult].find((r)=>r.error);
-    if(failed?.error){
-      el("referral-admin-list").innerHTML='<div class="empty-state">Referral data could not be loaded. '+failed.error.message+'</div>';
+    const failed=[pipelineResult,rewardResult,metricsResult].some(result=>result.error);
+    if(failed){
+      report.classList.add("hidden");
+      el("referral-admin-metrics").replaceChildren();
+      const error=document.createElement("div");
+      error.className="empty-state";
+      error.textContent="Referral data could not be loaded.";
+      list.replaceChildren(error);
       return;
     }
 
@@ -211,6 +248,7 @@
   el("referral-program-form").addEventListener("submit",publishProgram);
   document.querySelectorAll("[data-referral-program-close]").forEach((node)=>node.addEventListener("click",closeModal));
 
+  document.addEventListener("ra:staff-access-reset",load);
   document.addEventListener("ra:permissions-loaded",load);
   document.addEventListener("ra:dashboard-loaded",load);
   window.setTimeout(load,1150);
