@@ -58,7 +58,7 @@ The consolidation ran `git ls-remote origin 'refs/heads/codex/rva-sn15-*' refs/p
 | `codex/rva-sn15-3` | `7cbb07646a4823ca7d9807bc9764272b75752a60` | Preview applies and provider receipts remain at zero. Exact-candidate LOCAL PostgreSQL rehearsal returned `5 pass / 0 fail / 0 skip`. A distinct booker on the same host and time received `23P01`, and the identical time succeeded for a different host. [Migration receipt][schema] |
 | `codex/rva-sn15-4` | `28952da7c0bcec3f3e222aeddb64f4c30bcc305a` | GitHub reported `mergeable:true` and both exact-head Actions runs returned `completed, success`. The five newly executed local suites passed with zero failures and skips. The separate Netlify status returned `failure`. [Merge-readiness evidence][checks] |
 | `codex/rva-sn15-5` | `56c1990df321d0f1e1750ee55fdbfcd44e2601c0` | Reissued all 13 D10 rows and reproduced a mixed-zone copy defect on PR #160. The isolated fix passed `12/0/0` focused and `127/0/0` scheduling tests. Scheduling Release Engineering owns approved candidate integration and exact-head verification. [D10 policy and repair][policy] |
-| `codex/rva-sn15-6` | This document's branch | Reissues the release package and records the draft PR readback after publication of this evidence. [Release package](release-package.md) |
+| `codex/rva-sn15-6` | This document's branch | Reissued the release package and recorded the independently verified draft PR proof. [Release package](release-package.md) |
 
 ## Next14 starting record
 
@@ -78,7 +78,7 @@ On December 1, 2026, the five LOCAL commands independently ran on that clean can
 | Assessment | 20 / 0 / 0 |
 | Rollback | 14 / 0 / 0 |
 
-The conflict-free comparison and standing checks satisfy two bundle criteria for merge readiness. The third criterion is recording this round's proof on the draft PR. Netlify publication remains gated and the timezone copy fix is still confined to the handoff branch. [Draft PR][pr] · [Copy regression and fix][policy]
+The conflict-free comparison, green standing suites and independently read back Next15 proof on the draft PR satisfy the bundle's three merge-readiness criteria. The separate Netlify publication is still gated, and the availability-copy fix is confined to the handoff branch. [Draft PR][pr] · [Copy regression and fix][policy]
 
 ## Mode L proof and migration closing
 
@@ -106,6 +106,22 @@ Existing action-board item 11, carried for the record.
 > 2. Under Builds > Deploy Previews, add the variable named exactly RVA_R12_PREVIEW_PUBLISHABLE_KEY, with the same preview publishable key value David entered in the Codex environment.
 > 3. Rebuild the PR #160 deploy preview.
 > 4. The published deploy receipt, with a matching /scheduling-build.json at the candidate head, is the evidence the gate has lifted.
+
+## Draft PR proof readback
+
+GitHub inserted `Scheduling Next Round 15 proof · MODE L` immediately before the historical Next14 section of the PR description. An independent GitHub read matched the submitted description. Removing the insertion recovered all 56,192 historical bytes. The title, base, head, open draft status and comparison remained intact. The proof section links the initially verified handoff commit `b187af0f52a9eb99840c663954ff99d16b51fed4`. [Draft PR #160][pr] · [Initial evidence commit](https://github.com/eaglevisiondigital/revitalizedacademy/commit/b187af0f52a9eb99840c663954ff99d16b51fed4)
+
+```json
+{"body_match":true,"old_bytes_preserved":true,"metadata_unchanged":true,"old_body_bytes":56192,"new_body_bytes":60277,"insert_bytes":4085,"state":"open","draft":true,"merged":false,"mergeable":true,"base":"main","head_sha":"93be693f7890cf553fb70293ca43dcef34361ead","updated_at":"2026-12-01T11:56:08Z"}
+```
+
+`git ls-remote origin refs/heads/main refs/pull/160/head refs/pull/160/merge` independently returned the unchanged GitHub refs.
+
+```text
+1c685b61afc511e24e4e410a9ade2608c8790c0c    refs/heads/main
+93be693f7890cf553fb70293ca43dcef34361ead    refs/pull/160/head
+18dcd66181b7578791d6327e08201fec1a2afe77    refs/pull/160/merge
+```
 
 [establishment]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/e9becf7b0c58a7cf9cb990fe5c9e485c835bcabe/docs/engineering/scheduling-next15/s15-1-establishment.md
 [gate]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/fb45f291ae96f58350cb93b901eeb502615db7cf/docs/engineering/scheduling-next15/s15-2-gate.md
