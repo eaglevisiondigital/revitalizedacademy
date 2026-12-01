@@ -2,7 +2,7 @@
 
 **MODE A · Packaged and unapplied.** The production switch-over reserves execution for the authorized release owner. Preview application and the separate concurrent-index migration remain open. This package quotes the complete forward and rollback bodies in order. [Preview receipt and diagnosed-and-owned items](s10-3-preview-migration-receipt.md)
 
-Opening draft PR #160 head `629210135fc51db2b51797ad941467c0ddf90326` contains the six carried pairs. The 3 additive pair(s) are staged on S10-5 at `93be693f7890cf553fb70293ca43dcef34361ead` and require inclusion in the release candidate. Check its inclusion and these file digests against the final candidate before switch-over. [Draft PR #160](https://github.com/eaglevisiondigital/revitalizedacademy/pull/160)
+Closing candidate `93be693f7890cf553fb70293ca43dcef34361ead` contains all 9 forward and rollback pairs. Each raw SQL blob matches the source shown below byte for byte. [Draft PR #160](https://github.com/eaglevisiondigital/revitalizedacademy/pull/160)
 
 | Order | Scope | Full forward SQL | Paired rollback |
 | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ MATCH supabase/rollbacks/20261201075104_scheduling_meet_and_greet_default.sql by
 Opening diff vs main 1c685b61afc511e24e4e410a9ade2608c8790c0c: 6 forward files and 6 paired rollbacks, all added
 Carried forward/rollback blobs against both S9-3 and S8-3 manifests: 12/12 exact byte counts and SHA-256 digests
 Pinned Round 12 blobs against original branch commits and both prior complete SQL fences: 4/4 exact bytes
-Opening candidate: 12 carried blobs. S10-5 branch: 6 additive blobs
+Closing candidate blobs: 18/18 exact matches
 This package's complete SQL fences against source blobs: 18/18 exact bytes, including final newlines
 ~~~
 

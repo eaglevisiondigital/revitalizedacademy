@@ -79,6 +79,14 @@ HTTP/1.1 403 Forbidden
 
 The only route observation is the S10-2 gate probe. No provider apply, catalog query, fixture write, or fallback route was attempted. Preview migration receipts acquired 0, failed applies 0, applies executed 0. Database fixture results 0 executed. The D10-A configuration, window-controls and untouched Meet and Greet seed migrations each require separate preview receipts.
 
+Closing candidate incorporation was verified separately from the opening refs. The command `git ls-remote --exit-code origin refs/heads/main refs/heads/codex/rva-r12-6 refs/pull/160/head` returned the following. All nine forward-and-rollback pairs in the release package match the closing GitHub-verified candidate, including the three S10-5 additions. [Closing candidate](https://github.com/eaglevisiondigital/revitalizedacademy/commit/93be693f7890cf553fb70293ca43dcef34361ead) · [Local byte comparison][sql]
+
+~~~text
+93be693f7890cf553fb70293ca43dcef34361ead	refs/heads/codex/rva-r12-6
+1c685b61afc511e24e4e410a9ade2608c8790c0c	refs/heads/main
+93be693f7890cf553fb70293ca43dcef34361ead	refs/pull/160/head
+~~~
+
 ## Pinned-SQL discrepancy
 
 The two Round 12 files are `20261130051859_round12_scheduling_rules.sql` from `codex/rva-r12-2`, followed by `20261130051918_round12_calendar_and_project_tasks.sql` from `codex/rva-r12-5`. They are quoted in full in the ordered package, followed by candidate dependencies. The exact SQL shipped by R12-2 defines this exclusion constraint on `private.scheduling_host_reservations`. [Full SQL and rollbacks][sql] · [Pinned rule][rules]
