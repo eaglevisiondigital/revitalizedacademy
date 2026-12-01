@@ -1,6 +1,6 @@
 # RVA General Round 29 closing statement
 
-> **GATE STANDING.** On December 1, 2026 at 03:26:51 CST, the production probe from the executing Cloud environment returned CONNECT 200 / HTTP 200, Netlify request 01M8REVAV25TRY7FDVMN70ZXBZ. The two hosted preview controls returned CONNECT 200 / HTTP 200 and CONNECT 200 / HTTP 500.
+> **GATE STANDING.** On December 1, 2026 at 03:26:51 CST, the production probe from the executing Cloud environment returned `CONNECT 200 / HTTP 200`, Netlify request `01M8REVAV25TRY7FDVMN70ZXBZ`. The two hosted preview controls returned `CONNECT 200 / HTTP 200` and `CONNECT 200 / HTTP 500`. The production result corroborates R27-1 at 02:17:39 CST. [R27-1][prior-gate]
 
 R29-1 recorded both hosted controls at 03:26:52 CST, requests 01M8REVB07MVQVC8DG7J7TSNNS and 01M8REVB4VYW2GA1D4SA2QCQ60. The enforced policy included the production application origin. [R29-1 opening record][r1]
 
@@ -14,7 +14,7 @@ R29-1 recorded both hosted controls at 03:26:52 CST, requests 01M8REVB07MVQVC8DG
 
 | Production proof | Reconciled counts, evidence and owners |
 | --- | --- |
-| Health Advocate Office sign-ins | **NOT PROVEN.** 9 ordinary paths = 0 sign-in receipts + 0 failed account attempts + 9 blocked; 0 unclassified and 0 reset delivery receipts. Production signed-out Office returned CONNECT 200 / HTTP 401 at 03:30:51 CST, request 01M8RF2KGS52QS4PV49CM8MZZ7. Each account holder through DT owns an authorized ordinary session. Production Observability owns subject-bound Office receipts. Managed Environment Engineering owns ordinary Auth egress for this Cloud surface. Production Mail Operations owns same-attempt delivery evidence for applicable recovery. [R29-2][r2] |
+| Health Advocate Office sign-ins | **NOT PROVEN.** 9 ordinary paths = 0 sign-in receipts + 0 failed account attempts + 9 blocked, with 0 unclassified and 0 reset delivery receipts. Production signed-out Office returned CONNECT 200 / HTTP 401 at 03:30:51 CST, request 01M8RF2KGS52QS4PV49CM8MZZ7. Each account holder through DT owns an authorized ordinary session. Production Observability owns subject-bound Office receipts. Managed Environment Engineering owns ordinary Auth egress for this Cloud surface. Production Mail Operations owns same-attempt delivery evidence for applicable recovery. [R29-2][r2] |
 | Referral links | **NOT PROVEN. CHARTER FAILURE of R29-3.** 27 required = 0 attempted + 27 individually unattempted, with 0 passed, 0 failed and 0 touch receipts. Share Center Engineering owns each current canonical URL, expected Health Advocate and touch applicability. On production at 03:31:08-09 CST, the three anonymous controls returned CONNECT 200 / HTTP 200. Netlify inventory showed the referral function and no share function. Canonical linkage to the absent function remains unestablished. Private Release Custody owns Archive 3 and its manifest. Netlify Release owns the isolated two-function preview. [R29-3][r3] |
 | Signed-in CRM and dependent Health Advocate Office | **NOT PROVEN.** 5 CRM = 0 run + 5 blocked, 1 Office = 0 run + 1 blocked, each with 0 passed, 0 failed and 0 signed-in receipts. At 03:31:36 CST production Office returned CONNECT 200 / HTTP 401, request 01M8RF40TAHAQR94VFQNJPTGPA. CRM Engineering owns authorized grant-holder sessions and approved fictional cases. Managed Environment Engineering owns ordinary Auth reachability. Office Notifications owns approved delivery-blocked wording evidence. Founder Restoration owns the carried asset inventory. [R29-4][r4] |
 
@@ -26,7 +26,7 @@ R29-1 recorded both hosted controls at 03:26:52 CST, requests 01M8REVB07MVQVC8DG
 
 ## Hosted closures
 
-- **Meal types.** Exact #230 c198a4bc passed 2/2 local built-asset checks with eight options. The isolated hosted candidate remains blocked by the staging deploy guard, eligible preview binding and CONNECT 403 / HTTP 000. Preview Platform owns the candidate deploy and binding. Managed Environment Engineering owns serving and Auth reachability. The hosted preview catalog verified eight values with review_events_exists=false and zero recipe custom triggers. Recipe Engineering owns the authorized fictional staff session and snapshot-capable save path. Remedy and Desserts each blocked before submission, 0 attempted, 0 passed, 0 failed and 2 blocked, with zero snapshot and readback receipts. Beta deploy provenance shows six choices. Production confirmed six choices at 03:32:25 CST with CONNECT 200 / HTTP 200, request 01M8RF5G2EYMHBD0089BN4JHH3, so both production saves were blocked at selection. [R29-6][r6]
+- **Meal types.** Exact #230 c198a4bc passed 2/2 local built-asset checks with eight options. The isolated hosted candidate remains blocked by the staging deploy guard, missing eligible preview binding and CONNECT 403 / HTTP 000. Preview Platform owns the candidate deploy and binding. Managed Environment Engineering owns serving and Auth reachability. The hosted preview catalog verified eight values with review_events_exists=false and zero recipe custom triggers. Recipe Engineering owns the authorized fictional staff session and snapshot-capable save path. Remedy and Desserts each blocked before submission, 0 attempted, 0 passed, 0 failed and 2 blocked, with zero snapshot and readback receipts. Beta deploy provenance shows six choices. Production confirmed six choices at 03:32:25 CST with CONNECT 200 / HTTP 200, request 01M8RF5G2EYMHBD0089BN4JHH3, so both production saves were blocked at selection. [R29-6][r6]
 - **V4.** Exact #214 2a6c9bf6 passed 21/21 local checks. The authenticated hosted preview Portal and Gateway route is blocked. Its three fresh probes returned CONNECT 403 / HTTP 000 at 03:31:56 CST and the pinned deploy inventory lacked a V4 Gateway. Founder Roadmap Engineering, Preview Platform and Managed Environment Engineering own the serving configuration, complete isolated package and reachability. Calibration has zero approved locks, Johnny and Alex each have zero full V4 runs, and hosted data separation and Founder restoration each have zero receipts. The authorized Mac session owns the private export record gap. [R29-5][r5]
 
 ## Inherited evidence and exact returns
@@ -63,7 +63,14 @@ GitHub returned all six exact incoming heads after each had reported. Independen
 | R29-5 | codex/r29g-5-v4 | 114d08597c38d96d950ab6c1747c0c28e6e53b08 | [V4][r5] |
 | R29-6 | codex/r29g-6-meal-types | 0bc49dfd005a08e88cd52521354c303f947e4d2e | [Meal types][r6] |
 
-<!-- Draft vehicles inserted after GitHub readback. -->
+| Draft | Title | Head branch | Base and base SHA | Verified opening head |
+| --- | --- | --- | --- | --- |
+| [#241](https://github.com/eaglevisiondigital/revitalizedacademy/pull/241) | [skip netlify] RVA General Round 29 working register and production gate | `codex/r29g-1-record` | `main` `1c685b61afc511e24e4e410a9ade2608c8790c0c` | `511aaa9c12584bba56d04eb102f99b6d65511d09` |
+| [#242](https://github.com/eaglevisiondigital/revitalizedacademy/pull/242) | [skip netlify] RVA General Round 29 consolidation and execution ledger | `codex/r29g-7-consolidation` | `main` `1c685b61afc511e24e4e410a9ade2608c8790c0c` | `053298f9d749ebaf7e0b83923eb39cca6635b78f` |
+
+GitHub independently returned both PRs as open, draft and unmerged. The consolidation row gives its verified opening head. Draft #242 identifies the sealed head and links to this statement.
+
+Round 29 made zero merges, production deployments, publishes, production configuration changes or readiness notifications. GitHub main ended at 1c685b61afc511e24e4e410a9ade2608c8790c0c. At 03:38 CST on December 1, Netlify reported production deploy 6b08f18e7db6bef5873e5d1e with currentDeploy.state=current, context=production, state=ready and locked=true. [GitHub main][main] [Production Netlify deploy][production]
 
 ## Register and execution ledger
 
