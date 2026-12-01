@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { chmodSync, readFileSync, renameSync, statSync, writeFileSync } = require('node:fs');
 const { after, afterEach, before, beforeEach, test } = require('node:test');
 const { Client } = require('pg');
 const { assertD10NotificationRouting } = require('./helpers/d10-notification-routing.cjs');
@@ -205,6 +206,79 @@ test('D10-A uses the installed 45-minute deadline, releases the request slot, an
   assert.match(notice[0].body, /open (availability|hours|window|block)/i);
   assert.equal(notice[0].link_url, `/portal/scheduling.html?open=1&purpose=${purposes.half_hour}&host=${ids.justyn}`);
 });
+
+const clockFile = process.env.RVA_TEST_FAKE_CLOCK_FILE;
+if (clockFile) {
+  test('D10-A job distinguishes approved, due, and later requests at the 45-minute boundary', async t => {
+    const originalClock = readFileSync(clockFile);
+    const clockPermissions = statSync(clockFile).mode & 0o777;
+    const setClock = value => {
+      writeFileSync(`${clockFile}.next`, value);
+      chmodSync(`${clockFile}.next`, clockPermissions);
+      renameSync(`${clockFile}.next`, clockFile);
+    };
+    const setTime = async time => {
+      setClock(`${time.toISOString().slice(0, 19).replace('T', ' ')}\n`);
+      assert.deepEqual(await scalar('SELECT statement_timestamp()'), time);
+    };
+    const row = async id => (await query(`SELECT status,created_at,request_expires_at,updated_at
+      FROM public.scheduling_bookings WHERE id=$1`, [id])).rows[0];
+    const noticeKinds = async id => (await query(`SELECT notification_type FROM public.member_notifications
+      WHERE source_id=$1 ORDER BY notification_type`, [id])).rows.map(record => record.notification_type);
+
+    try {
+      const opened = await scalar("SELECT date_trunc('second', statement_timestamp())");
+      await setTime(opened);
+      assert.equal(await scalar('SELECT private.scheduling_request_timeout()'), 45);
+      const expires = new Date(opened.getTime() + 45 * 60_000);
+      const laterExpires = new Date(expires.getTime() + 1000);
+      const approved = await book(ids.booker, ids.justyn, 'half_hour', 0, '14:00');
+      const due = await book(ids.booker, ids.justyn, 'half_hour', 1, '14:00');
+      const lateApproval = await book(ids.booker, ids.justyn, 'half_hour', 2, '14:00');
+      assert.equal((await decide(ids.justyn, approved.id, true)).status, 'scheduled');
+      assert.equal((await decide(ids.justyn, approved.id, true)).status, 'scheduled');
+      assert.deepEqual(await outcomes(ids.booker, approved.id, 0), { calendar: 1, todos: 1 });
+
+      await setTime(new Date(opened.getTime() + 1000));
+      const later = await book(ids.booker, ids.justyn, 'half_hour', 3, '14:00');
+      assert.deepEqual((await row(due.id)).created_at, opened);
+      assert.deepEqual((await row(due.id)).request_expires_at, expires);
+      assert.deepEqual((await row(later.id)).request_expires_at, laterExpires);
+
+      await setTime(new Date(expires.getTime() - 1000));
+      const beforeCount = await scalar('SELECT private.scheduling_expire_requests()');
+      assert.equal(beforeCount, 0);
+      assert.equal((await row(due.id)).status, 'requested');
+
+      await setTime(expires);
+      assert.equal((await decide(ids.justyn, lateApproval.id, true)).status, 'auto_declined');
+      const dueCount = await scalar('SELECT private.scheduling_expire_requests()');
+      assert.equal(dueCount, 1);
+      assert.equal(await scalar('SELECT private.scheduling_expire_requests()'), 0);
+      assert.deepEqual(await row(due.id), {
+        status: 'auto_declined', created_at: opened, request_expires_at: expires, updated_at: expires
+      });
+      assert.equal((await row(later.id)).status, 'requested');
+      assert.equal((await row(approved.id)).status, 'scheduled');
+      assert.deepEqual(await outcomes(ids.booker, lateApproval.id, 2), { calendar: 0, todos: 0 });
+      assert.deepEqual(await outcomes(ids.booker, due.id, 1), { calendar: 0, todos: 0 });
+      assert.deepEqual(await noticeKinds(due.id), ['scheduling_booking_auto_declined', 'scheduling_booking_request']);
+      const returnLink = await scalar(`SELECT link_url FROM public.member_notifications
+        WHERE source_id=$1 AND user_id=$2 AND notification_type='scheduling_booking_auto_declined'`, [due.id, ids.booker]);
+      assert.equal(returnLink, `/portal/scheduling.html?open=1&purpose=${purposes.half_hour}&host=${ids.justyn}`);
+      assert.equal(slotAt(await slots(ids.booker, ids.justyn, 'half_hour', 1), 1, '09:30').booking_mode, 'instant');
+
+      await setTime(laterExpires);
+      const laterCount = await scalar('SELECT private.scheduling_expire_requests()');
+      assert.equal(laterCount, 1);
+      assert.equal((await row(later.id)).status, 'auto_declined');
+      t.diagnostic(`config=45; submitted=${opened.toISOString()}; deadline=${expires.toISOString()}; job before=${beforeCount}; at deadline=${dueCount}; at second deadline=${laterCount}`);
+      t.diagnostic(`job target=${due.id}; late approval=auto_declined; approved control=scheduled (one Calendar item, one follow-up); later control=requested until ${laterExpires.toISOString()}; return=${returnLink}`);
+    } finally {
+      setClock(originalClock);
+    }
+  });
+}
 
 test('window-specific timezone, buffers, and capacity agree in listing and booking and keep conflicts by name', async () => {
   const day = 5;
