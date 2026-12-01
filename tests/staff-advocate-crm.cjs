@@ -198,6 +198,27 @@ test("Referrals clears stale counts and preserves competition validation after a
   });
 });
 
+test("Referrals preserves competition validation through a permissions refresh during initial loading", async t => {
+  let finishPage;
+  const pendingPage = new Promise(resolve => { finishPage = resolve; });
+  const { window, document, requests } = setup(t, { onLeadPage: () => pendingPage });
+  await tick();
+  document.dispatchEvent(event(window, "ra:permissions-loaded"));
+  await tick();
+
+  document.getElementById("advocate-competition-name").value = " ";
+  document.getElementById("advocate-competition-form").dispatchEvent(event(window, "submit"));
+  document.dispatchEvent(event(window, "ra:permissions-loaded"));
+  finishPage();
+  await tick();
+
+  const reportCalls = requests.filter(([name]) => name === "staff_advocate_lead_page").length;
+  const status = document.getElementById("advocate-report-status").textContent;
+  assert.deepEqual({ reportCalls, status }, { reportCalls: 1, status: "Enter a competition name." });
+  assert.equal(document.querySelectorAll("#advocate-leaderboard tbody tr").length, 0);
+  console.log("Referrals permissions refresh:", JSON.stringify({ reportCalls, status }));
+});
+
 test("no Referrals queries or private report DOM without the existing portal permissions", async t => {
   const { window, document, requests } = setup(t, { allowed: false });
   await tick();

@@ -27,7 +27,7 @@
   };
   let generation = 0;
   let selectedPeriod = null;
-  let rendered = false;
+  let reportRequested = false;
 
   function dayKey(value) {
     const parts = Object.fromEntries(calendar.formatToParts(new Date(value)).map(part => [part.type, part.value]));
@@ -158,6 +158,7 @@
     panel.classList.toggle("hidden", !allowed);
     if (!allowed) return;
 
+    reportRequested = true;
     if (period.name === "") {
       clearResults("Enter a competition name.");
       return;
@@ -181,9 +182,9 @@
       if (!isCurrent()) return;
       render(periodRows, recentRows, today, yesterday, period);
       status.textContent = period.start + " to " + period.end + " · Central time";
-      rendered = true;
     } catch {
       if (!isCurrent()) return;
+      reportRequested = false;
       clearResults("Health Advocate activity could not be loaded.");
     }
   }
@@ -207,7 +208,7 @@
 
   function reset() {
     generation++;
-    rendered = false;
+    reportRequested = false;
     selectedPeriod = null;
     periodForm.reset();
     competitionForm.reset();
@@ -218,7 +219,7 @@
 
   document.addEventListener("ra:permissions-loaded", () => {
     if (!canView()) reset();
-    else if (!rendered) void load();
+    else if (!reportRequested) void load();
   });
   document.addEventListener("ra:staff-access-reset", reset);
 })();
