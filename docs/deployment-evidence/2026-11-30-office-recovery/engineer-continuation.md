@@ -1,0 +1,36 @@
+# G12-2 engineer continuation
+
+This continuation began from the GitHub-read draft PR #163 head `22b4e37537837c83d35069edd2634acc7885fa98`. The DT receipt records the earlier run. This report records the independently repeated checks and which release conditions they establish. [Draft PR #163](https://github.com/eaglevisiondigital/revitalizedacademy/pull/163) [DT receipt](dt-continuation.json)
+
+## Exact deployment and observed behavior
+
+Netlify `get_deploy_for_site` on preview `6b0d7f3eac2b1998e8274e29` returned `state=ready`, `context=deploy-preview`, `branch=r12g2-recovery`, `commit_ref=null` and `published_at=null`. The inventory returned one Office function, eight Office route entries and zero schedules. The branch alias is `https://r12g2-recovery--revitalizedacademy.netlify.app`. This confirms an isolated deploy context. Because Netlify returns no commit reference or source ZIP, DT's receipt remains the record linking the deploy contents to the checked-in builder and manifest. [Preview deploy](https://app.netlify.com/projects/revitalizedacademy/deploys/6b0d7f3eac2b1998e8274e29)
+
+Netlify `get_counts`, filtered to `branch=r12g2-recovery`, exact URL and method `GET` between 7:50:50 and 9:02:40 a.m. Central on November 30, returned `Portal: 200=4`, `runtime-config.js: 200=6`, and `Office session: 401=3, 403=2, 200=1`. The individual Office results included `09:01:19.648 200`, `09:01:22.395 403` and `09:01:24.385 403` Central, each with `has_function_invocation=true` and zero application log entries. The `09:05:47.042 403` and `09:06:52.885 401` follow-up results also had a function invocation and zero application log entries. Those observations establish that hosted routes responded. They give no case attribution, body envelope, or rendered-interface evidence.
+
+The managed environment was on observed revision `1`, restricted and enforced with `allowed_hosts=[]`. Running `curl -sS --max-time 15 -o /dev/null -w 'origin_http=%{http_code} CONNECT=%{http_connect}\n'` against the exact branch alias Portal, runtime config, and Office session paths and against `https://ferlxtisjxdvkjkgkqiy.supabase.co/auth/v1/health` gave the same result for each:
+
+```text
+curl: (56) CONNECT tunnel failed, response 403
+origin_http=000 CONNECT=403
+```
+
+The official Supabase Auth dashboard navigation independently stopped at `net::ERR_TUNNEL_CONNECTION_FAILED`, before a sign-in or Admin screen. The managed network owner has the closing action for the preview and Auth HTTPS boundary. Portal engineering can then read the runtime configuration and verify the published client binds to the same isolated Supabase origin before any browser sign-in.
+
+## Synthetic Auth and Office acceptance
+
+Supabase `get_project_url` returned `https://ferlxtisjxdvkjkgkqiy.supabase.co`. The parent project's `list_branches` returned that ref as `is_default=false`, `persistent=false`, `status=MIGRATIONS_FAILED`. Direct project `get_project` returned `NotFoundException: Project not found`. The SQL connector has limited read-only catalog access and no supported Auth Admin create-user or confirmation operation. The managed environment reported zero secret bindings. Preview Auth engineering owns verifying the branch's Auth availability and the applicable migration state, then provisioning the approved fixtures through a supported Admin path with no external mail. No hosted fixtures or runtime credentials were created by this continuation. A later aggregate read of the preview-only `rva-%@example.invalid` cohort created after deployment returned three newly observed confirmed Auth records, one with a 9:01 a.m. last-sign-in time and two with 9:06 a.m. last-sign-in times Central. Aggregate current required NDA/Office membership pairs were `sent/none (1)` and `signed/revoked (2)`. That establishes synthetic Auth activity and current fixture states. A correlated evidence receipt would be needed to connect any previous eligible or pending grant to individual session responses and visible UI. The currently revoked records cannot be used as eligible or pending fixtures.
+
+| Preview case | Required proof | This run |
+| --- | --- | --- |
+| Eligible Health Advocate | Normal sign-in, session `200`, schema version and subject/request ID validated against that synthetic session, usable Office visible | Blocked before normal sign-in |
+| Unsigned NDA | Normal sign-in, required NDA review shown, no Office access or successful Office session | Blocked before normal sign-in |
+| Signed NDA, pending role | Normal sign-in, signed NDA acknowledged and separate access state shown, no Office access or successful Office session | Blocked before normal sign-in |
+
+`npm run test:locked-static` returned `Ran 15 tests` and `OK`. The complete `npm run test:office-recovery` returned `49 pass, 1 fail, 1 skipped`. The failure was `Recover the locked deploy first, or set RVA_RECOVERED_STATIC_DIR to its extracted static directory.` The archive-backed preview build test also lacked its extracted input. Running the seven source-only test files with `node --test` returned `49 pass, 0 fail, 1 skipped`, with only the archive-backed case skipped. GitHub Actions Assessment regression #120 completed with `conclusion=success` on the starting head. DT's separately reported `62` Node passes remain prior-run evidence. [GitHub run #120](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46432963021)
+
+## Release custody and production gate
+
+The same Netlify deploy lookup independently returned the locked production deploy `6b08f18e7db6bef5873e5d1e` as `state=ready`, `locked=true`, `context=production`, `commit_ref=null`, `has_source_zip=false`, with 15 functions and three schedules. Netlify `get_project` separately returned `currentDeploy.id=6b08f18e7db6bef5873e5d1e`, `state=ready`. DT's report states that all 15 digest matches were independently obtained against its retained package. The current checkout, attachment inventory, GitHub Actions workflow artifact lists #116 and #120 (`artifacts: []` each), and two targeted Drive searches (`results: []` each) contain no authenticated pointer to that package, its source or the extracted static archive. The locked Netlify files API probe also gave `exit=56, origin_http=000 CONNECT=403`. DT or the release custodian owns providing the already-recovered server package through approved private custody. Without it, the release engineer cannot independently compare the unpublished package's bytes or commit the exact serving Office function source. [Locked deploy](https://app.netlify.com/projects/revitalizedacademy/deploys/6b08f18e7db6bef5873e5d1e)
+
+The production release gate stays open until the three hosted cases and release preservation pass, including the unchanged unrelated function bundles, schedules, effective headers/redirects and static bytes. The release record then needs the new deployment and the prior known-good recovery receipt, plus redacted, account-holder evidence that a previously failing Health Advocate and the previously working pattern both open the live Office in their usual sessions. Netlify count data alone cannot establish either pattern. Production changes, sign-in under another person's identity and external notifications did not occur in this continuation.

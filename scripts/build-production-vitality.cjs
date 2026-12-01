@@ -1,29 +1,39 @@
+'use strict';
+
+// The older checked-in public-file manifest predates the locked manual deploy.
+// This recovery lineage builds from its verified private snapshot so that an
+// Office-only repair cannot remove current Founder, referral or site assets.
 const fs = require('node:fs');
 const path = require('node:path');
-const { resolve } = require('../js/environment.js');
-
+const { prepare } = require('./prepare-office-static.cjs');
 const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'production-dist');
-const files = require('../config/production-public-files.json');
-const config = resolve(require('../config/production.json'));
+const source = process.env.RVA_LOCKED_STATIC_DIR;
 
-if (config.environment !== 'production' || config.projectRef !== 'voalfpxiyznnqfcqcymd' || config.appOrigin !== 'https://revitalizedacademy.com') {
-  throw new Error('Production public configuration mismatch');
-}
+if (!source) throw Error('RVA_LOCKED_STATIC_DIR is required. Recover the locked deploy with npm run recover:locked-static; the historical public-file manifest is not a safe recovery build input.');
+if (process.env.CONTEXT && process.env.CONTEXT !== 'production') throw Error('Production recovery output is not allowed in this deploy context. Use build:office-preview with explicit isolated bindings.');
+const sourcePath = path.resolve(source);
+if (sourcePath === output || sourcePath.startsWith(output + path.sep)) throw Error('The locked input must remain outside the generated production output');
+try {
+  const existing = fs.lstatSync(output);
+  if (existing.isSymbolicLink() || !existing.isDirectory()) throw Error('Production output must be a regular directory');
+} catch (error) { if (error.code !== 'ENOENT') throw error; }
 
-fs.rmSync(output, { recursive: true, force: true });
-fs.mkdirSync(output, { recursive: true });
-for (const file of files) {
-  if (file.includes('..') || file.startsWith('/') || !/^[a-zA-Z0-9._/-]+$/.test(file)) throw new Error(`Unsafe public path: ${file}`);
-  const source = path.join(root, file);
-  const target = path.join(output, file);
-  if (!fs.existsSync(source) || fs.lstatSync(source).isSymbolicLink()) throw new Error(`Invalid public source: ${file}`);
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  let bytes = fs.readFileSync(source);
-  if (file === 'consult.html' || file === 'portal/index.html') {
-    bytes = Buffer.from(bytes.toString().replace(/<head([^>]*)>/i, '<head$1>\n<script src="/runtime-config.js"></script>\n<script src="/js/environment.js"></script>'));
-  }
-  fs.writeFileSync(target, bytes);
-}
-fs.writeFileSync(path.join(output, 'runtime-config.js'), `window.RVA_PUBLIC_CONFIG = ${JSON.stringify(config)};\n`);
-console.log(JSON.stringify({ files: files.length + 1, environment: config.environment, projectRef: config.projectRef }));
+const temporary = fs.mkdtempSync(path.join(root, '.office-static-build-'));
+try {
+  const candidate = path.join(temporary, 'candidate');
+  const receipt = prepare({ source, output: candidate });
+  // Validation finishes before the previously generated output is replaced.
+  fs.rmSync(output, { recursive: true, force: true });
+  fs.renameSync(path.join(candidate, 'public'), output);
+  fs.copyFileSync(path.join(candidate, 'static-recovery-evidence.json'), path.join(root, 'production-dist-recovery-evidence.json'));
+  console.log(JSON.stringify({
+    files: receipt.candidate_files,
+    unchanged_files: receipt.unchanged_files,
+    changed_files: receipt.changes.map(entry => entry.path),
+    environment: 'production',
+    baseline_deploy_id: receipt.baseline_deploy_id,
+    production_ready: false,
+    reason: 'Static candidate only; hosted acceptance and function preservation remain required',
+  }));
+} finally { fs.rmSync(temporary, { recursive: true, force: true }); }

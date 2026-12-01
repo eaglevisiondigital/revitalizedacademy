@@ -1,6 +1,8 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script src="/runtime-config.js"></script>
+<script src="/js/environment.js"></script>
   <meta name="ra-build" content="183">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -49,9 +51,10 @@
   <link rel="stylesheet" href="portal-polish.css?v=171">
 <link rel="stylesheet" href="portal-client-lifecycle.css?v=101">
 <link rel="stylesheet" href="portal-payment-requests.css?v=102">
+  <link rel="stylesheet" href="/css/vitality-roadmap-workspace.css?v=100">
 </head>
 <body>
-  <main class="portal-page">
+  <main id="shared-portal-page" class="portal-page">
     <section id="auth-view" class="auth-view">
       <div class="auth-brand">
         <a href="../" aria-label="ReVitalized Academy home">
@@ -123,10 +126,15 @@
       </div>
 
       <div id="pending-card" class="auth-card hidden">
-        <div class="auth-copy">
+        <div id="pending-staff-copy" class="auth-copy">
           <p class="eyebrow">ACCOUNT ACTIVE</p>
           <h2>Staff access is pending.</h2>
           <p>Your login is working, but this account has not yet been assigned an approved ReVitalized staff role.</p>
+        </div>
+        <div id="affiliate-unavailable" class="auth-copy hidden">
+          <h2>Affiliate Office access is unavailable.</h2>
+          <p>Contact a ReVitalized Academy administrator if you expected access.</p>
+          <p><a href="/portal/">Return to Portal</a></p>
         </div>
         <div class="pending-actions">
           <button id="pending-password" class="secondary-button" type="button">Set or Change Password</button>
@@ -146,6 +154,7 @@
           <span id="staff-name" class="staff-name"></span>
           <span id="staff-role" class="role-chip"></span>
           <button id="account-button" class="header-link" type="button">Account</button>
+          <a class='header-link' href='/portal/health-hope-live'>Health &amp; Hope Live</a>
           <button id="logout-button" class="header-link" type="button">Sign Out</button>
         </div>
       </header>
@@ -601,6 +610,9 @@
                     <option value="applicant">Applicant</option>
                     <option value="client">Client</option>
                     <option value="inactive">Inactive</option>
+                    <option value="registered_guest" disabled>Registered Guest</option>
+                    <option value="engaged_guest" disabled>Engaged Guest</option>
+                    <option value="prospective_client" disabled>Prospective Client</option>
                   </select>
                 </label>
                 <label>
@@ -2504,7 +2516,7 @@
               <h2 id="program-catalog-title">Current Programs</h2>
               <p class="panel-note">The five coaching and membership options currently offered through ReVitalized Academy.</p>
             </div>
-            <a class="secondary-button compact program-catalog-site-link" href="../plans.html" target="_blank" rel="noopener">View Website Programs</a>
+            <a class='secondary-button compact program-catalog-site-link' href='/plans' rel='noopener' target='_blank'>View Website Programs</a>
           </div>
           <div id="program-catalog-summary" class="program-catalog-summary"></div>
           <div id="program-catalog-list" class="program-catalog-list">
@@ -2914,7 +2926,7 @@
               <select id="people-type-filter"><option value="">All people</option><option value="crm">CRM People</option><option value="staff">Staff</option><option value="system">System</option></select>
             </label>
             <label><span>Stage</span>
-              <select id="people-stage-filter"><option value="">All stages</option><option value="lead">Lead</option><option value="assessment_lead">Assessment Lead</option><option value="webinar_lead">Webinar Lead</option><option value="applicant">Applicant</option><option value="client">Client</option><option value="inactive">Inactive</option></select>
+              <select id="people-stage-filter"><option value="">All stages</option><option value="lead">Lead</option><option value="assessment_lead">Assessment Lead</option><option value="webinar_lead">Webinar Lead</option><option value="applicant">Applicant</option><option value="client">Client</option><option value="inactive">Inactive</option><option value="registered_guest">Registered Guest</option><option value="engaged_guest">Engaged Guest</option><option value="prospective_client">Prospective Client</option></select>
             </label>
             <label><span>Assigned</span><select id="people-assigned-filter"><option value="">All staff</option><option value="unassigned">Unassigned</option></select></label>
             <label><span>Source</span><select id="people-source-filter"><option value="">All sources</option></select></label>
@@ -2969,8 +2981,10 @@
           <p id="portal-status" class="form-status" aria-live="polite"></p>
         </section>
       </div>
+      <footer id="affiliate-workspace-link" class="hidden" aria-label="Workspaces"><a class="header-link" href="/portal/?workspace=affiliate">Affiliate Office</a></footer>
     </section>
   </main>
+  <section id="affiliate-workspace" class="hidden" aria-label="Affiliate Office"></section>
 
 
       <div id="program-content-modal" class="program-content-modal hidden" aria-hidden="true">
@@ -3014,36 +3028,38 @@
   <noscript>This portal requires JavaScript.</noscript>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
-  <script defer src="portal.js?v=nda-onboarding-20261015"></script>
+  <script defer src="portal-mfa.js?v=d2b9e29ac19ecc82"></script>
+  <script defer src="portal.js?v=account-mfa-affiliate-c404e21ae08af8a2"></script>
+  <script defer src="owner-auth-diagnostic.js?v=temporary-owner-check-20261106"></script>
   <script defer src="portal-messaging.js?v=107"></script>
   <script defer src="portal-journey.js?v=118"></script>
   <script defer src="portal-pipeline.js?v=167"></script>
   <script defer src="portal-action-center.js?v=130"></script>
-  <script defer src="portal-work-desk.js?v=160"></script>
+  <script defer src="portal-work-desk.js?v=161"></script>
   <script defer src="portal-client-foundation.js?v=113"></script>
   <script defer src="portal-coaching.js?v=115"></script>
   <script defer src="portal-wellness.js?v=117"></script>
   <script defer src="portal-overrides.js?v=118"></script>
   <script defer src="portal-learning.js?v=119"></script>
-  <script defer src="portal-member-messaging.js?v=166"></script>
-  <script defer src="portal-companion.js?v=122"></script>
+  <script defer src="portal-member-messaging.js?v=167"></script>
+  <script defer src="portal-companion.js?v=123"></script>
   <script defer src="portal-health-integrations.js?v=123"></script>
   <script defer src="portal-challenges.js?v=124"></script>
   <script defer src="portal-executive.js?v=167"></script>
   <script defer src="portal-community.js?v=167"></script>
   <script defer src="portal-refuel.js?v=167"></script>
   <script defer src="portal-exercise-library.js?v=100"></script>
-  <script defer src="portal-programs.js?v=179"></script>
+  <script defer src="portal-programs.js?v=180"></script>
   <script defer src="portal-food-database.js?v=101"></script>
   <script defer src="portal-content-sync.js?v=100"></script>
   <script defer src="portal-people.js?v=133"></script>
-  <script defer src="portal-people-directory.js?v=144"></script>
+  <script defer src="portal-people-directory.js?v=145"></script>
   <script defer src="vitality-question-catalog.js?v=100"></script>
-  <script defer src="portal-vitality-assessments.js?v=101"></script>
-  <script defer src="portal-staff-access.js?v=181"></script>
-  <script defer src="portal-permissions.js?v=133"></script>
+  <script defer src="portal-vitality-assessments.js?v=102"></script>
+  <script defer src="portal-staff-access.js?v=182"></script>
+  <script defer src="portal-permissions.js?v=134"></script>
   <script defer src="portal-referrals.js?v=166"></script>
-  <script defer src="portal-family-requests.js?v=166"></script>
+  <script defer src="portal-family-requests.js?v=167"></script>
   <script defer src="portal-team-calendar.js?v=166"></script>
   <script defer src="portal-documents.js?v=136"></script>
   <script defer src="portal-billing.js?v=137"></script>
@@ -3057,5 +3073,38 @@
   <script defer src="portal-recipe-builder.js?v=104"></script>
   <script defer src="portal-content-composition.js?v=102"></script>
   <script defer src="portal-account.js?v=181"></script>
+  <script defer src="/js/vitality-roadmap-view.js?v=founder-v2-gated-20261027"></script>
+  <script defer src="/js/vitality-roadmap-b4-source-map.js?v=100"></script>
+  <script defer src="/js/vitality-roadmap-b4-coverage.js?v=100"></script>
+  <script defer src="portal-roadmap-founder.js?v=101"></script>
+  <link rel="stylesheet" href="portal-roadmap-verification.css?v=101">
+  <script defer src="portal-roadmap-verification.js?v=101"></script>
+  <link rel="stylesheet" href="portal-roadmap-scoring-lab.css?v=102">
+  <script defer src="portal-roadmap-scoring-lab-reference.js?v=100"></script>
+  <script defer src="portal-roadmap-scoring-lab-view.js?v=100"></script>
+  <script defer src="portal-roadmap-scoring-lab.js?v=102"></script>
+  <script defer src="portal-roadmap-scoring-lab-bootstrap.js?v=100"></script>
+  <link rel="stylesheet" href="portal-roadmap-calibration.css?v=100">
+  <script defer src="portal-roadmap-processing.js?v=explicit-revision-two-20261031"></script>
+  <script defer src="portal-roadmap-processing-bootstrap.js?v=explicit-revision-two-20261031"></script>
+  <link rel="stylesheet" href="portal-roadmap-processing.css?v=100">
+  <script defer src="portal-roadmap-calibration.js?v=saved-review-handoff-20261028"></script>
+  <script defer src="portal-roadmap-saved-review.js?v=alex-independent-versions-20261101"></script>
+  <script defer src="portal-roadmap-owner-recovery.js?v=alex-r2-same-owner-20261029"></script>
+  <script defer src="portal-roadmap-owner-continuation.js?v=alex-continuation-review-20261101"></script>
+  <script defer src="portal-roadmap-calibration-bootstrap.js?v=101"></script>
+<script defer src="owner-custody-binding.js?v=2ecdf22b4ee979db"></script>
+<script defer src="owner-custody-run.js?v=8b7fa0f6a34e67dc"></script>
+<!-- RVA PRODUCTION FOUNDER NUMERICAL REVIEW -->
+<link rel="stylesheet" href="/portal/v3-founder-review/workspace.css?v=1e4d959502aeaf16">
+<script defer src="/portal/v3-founder-review/vitality-roadmap-view.js?v=d3db20ca5f3fa434"></script>
+<script defer src="/portal/v3-founder-review/vitality-roadmap-b4-source-map.js?v=cbeab7a1c4a9efaa"></script>
+<script defer src="/portal/v3-founder-review/vitality-roadmap-b4-coverage.js?v=2fe30c8bfc9a39da"></script>
+<script defer src="/portal/v3-founder-review/v3-stage2-normal-projection.js?v=62ae17f4b999c44c"></script>
+<script defer src="/portal/v3-founder-review/v3-stage2-normal-view.js?v=9d9b2aaf3eaf4f0c"></script>
+<script defer src="/portal/v3-founder-review/b4-canonical-edit-contract.js?v=e4c3bbf6353a24d1"></script>
+<script defer src="/portal/v3-founder-review/v3-numeric-review.js?v=f58fabebf0be72f4"></script>
+<script defer src="/portal/v3-founder-review/host.js?v=24022b6ac12608b9"></script>
+<script defer src="/portal/v3-founder-review/founder.js?v=34451feb53f93a22"></script>
 </body>
 </html>
