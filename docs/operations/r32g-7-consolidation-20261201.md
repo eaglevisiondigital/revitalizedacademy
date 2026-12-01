@@ -81,13 +81,16 @@ GitHub confirmed both PRs open, draft and unmerged at the opening heads shown. D
 
 ### Concurrent GitHub ref updates
 
-After the six handoffs reported, GitHub showed later documentation-only fast-forwards on the refs below. The six-head table and draft table record the verified inputs and PR opening heads. The later commits preserve those inputs in ancestry. Their recorded rechecks leave the disposition counts intact. The closing uses the pinned owning-agent reports.
+After the six handoffs reported, the December 1, 2026 GitHub readback at 05:22:31 CST showed the six later documentation-only fast-forwards below. The six-head table and draft table record the verified inputs and PR opening heads. The later commits preserve those inputs in ancestry. Their recorded rechecks leave the disposition counts intact. The closing uses the pinned owning-agent reports.
 
 | Ref | Later GitHub head observed during closing | Evidence added in that commit |
 | --- | --- | --- |
 | `codex/r32g-1-record` and Draft #247 | `7b9301d35aef2188ae8912bae2bd30c8e465dd34` | A recorded production gate recheck at 05:18:15 CST and the two hosted preview controls at 05:18:16 CST. [Later record][later-r1] |
 | `codex/r32g-2-logins` | `6ec32ca51c28ffce0a113d095b9aff1b325f5904` | A recorded signed-out production recheck at 05:19:41 CST, including Office HTTP 401 and the same nine blocked paths. [Later record][later-r2] |
+| `codex/r32g-3-referral-links` | `1988a77e06d2f060b1206e1cfb3681b5d073f64c` | Recorded production and hosted preview control rechecks at 05:20:12-13 CST, with all 27 canonical links still blocked before attempt. [Later record][later-r3] |
+| `codex/r32g-4-crm` | `f8e060d3fd3316c1cdf523a1e7b36270efb5b09e` | A recorded production access recheck at 05:20:14 CST, including signed-out Office HTTP 401 and the same five blocked CRM checks and one blocked dependent Office check. [Later record][later-r4] |
 | `codex/r32g-5-v4` | `5209ae5cf74642800df714a52f1134908706c4c1` | Recorded 21 local passes at 05:20:27 CST and the same hosted preview access boundary at 05:20:08 CST. [Later record][later-r5] |
+| `codex/r32g-6-meal-types` | `478608084e6b63c6c8ba198f9554d046b8313bb1` | Recorded two local passes, the eight-value preview database recheck and 05:21:09-10 CST serving probes. The exact hosted candidate and both saves remained blocked, and production served six choices. [Later record][later-r6] |
 
 The [Round 32 execution ledger](r32g-7-ledger-20261201.md) reconciles 40 tuples across the inherited register and prior ledger. GitHub returned 80 of 80 branch and pull head refs and 40 of 40 matching PR records. 40 = 18 merged + 2 closed unmerged + 20 open drafts. The 20 inherited drafts comprise 15 blocked application drafts + 3 proven historical placements + 2 proven supporting records. The doc-only set stays 18 merged + 2 closed unmerged + 0 held. Round 32 opened two new evidence draft vehicles and closed zero application drafts. [Round 32 working register][working] [Draft #245][pr245] [Draft #246][pr246]
 
@@ -114,4 +117,7 @@ Round 32 made zero merges, production deployments, production publishes, product
 [production]: https://app.netlify.com/projects/revitalizedacademy/deploys/6b08f18e7db6bef5873e5d1e
 [later-r1]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/7b9301d35aef2188ae8912bae2bd30c8e465dd34/docs/operations/r32g-1-record-20261201.md
 [later-r2]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/6ec32ca51c28ffce0a113d095b9aff1b325f5904/docs/operations/r32g-2-logins-20261201.md
+[later-r3]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/1988a77e06d2f060b1206e1cfb3681b5d073f64c/docs/operations/r32g-3-referral-evidence-20261201.md
+[later-r4]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/f8e060d3fd3316c1cdf523a1e7b36270efb5b09e/docs/RVA_ROUND32_R32-4_CRM.md
 [later-r5]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/5209ae5cf74642800df714a52f1134908706c4c1/docs/operations/r32g-5-v4-20261201.md
+[later-r6]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/478608084e6b63c6c8ba198f9554d046b8313bb1/docs/operations/r32g-6-meal-types-20261201.md
