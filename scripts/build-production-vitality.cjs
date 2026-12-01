@@ -1,8 +1,8 @@
 'use strict';
 
 // The older checked-in public-file manifest predates the locked manual deploy.
-// This recovery lineage builds from its verified private snapshot so that an
-// Office-only repair cannot remove current Founder, referral or site assets.
+// Build from the verified private snapshot to preserve current Founder,
+// referral and site assets when applying the reviewed static overlays.
 const fs = require('node:fs');
 const path = require('node:path');
 const { prepare } = require('./prepare-office-static.cjs');
@@ -22,7 +22,7 @@ try {
 const temporary = fs.mkdtempSync(path.join(root, '.office-static-build-'));
 try {
   const candidate = path.join(temporary, 'candidate');
-  const receipt = prepare({ source, output: candidate });
+  const receipt = prepare({ source, output: candidate, includeRecipeMealTypes: true });
   // Validation finishes before the previously generated output is replaced.
   fs.rmSync(output, { recursive: true, force: true });
   fs.renameSync(path.join(candidate, 'public'), output);
