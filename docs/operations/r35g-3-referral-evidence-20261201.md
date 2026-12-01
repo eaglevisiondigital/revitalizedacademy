@@ -76,6 +76,17 @@ The following landing classes and roster positions are from the standing record.
 | 26 | 9 | `/health-hope-live` | BLOCKED before attempt. Share Center Engineering owns row 26's current approved URL, expected destination and Health Advocate, issuance status, and click or touch applicability. |
 | 27 | 9 | `/consult.html` | BLOCKED before attempt. Share Center Engineering owns row 27's current approved URL, expected destination and Health Advocate, issuance status, and click or touch applicability. |
 
+## Follow-up request for a single production referral receipt
+
+The follow-up resumed after the coordinator checked the exact #163 version on production. It used the ordinary signed-out Office endpoints to establish whether an approved personal link was accessible. Both responses exposed only the quoted error field. [Locked production deploy][prod]
+
+| Surface and time | Ordinary GET | Raw response and request identifier |
+| --- | --- | --- |
+| Production, 2026-12-01 07:21:33 CST | `https://revitalizedacademy.com/api/affiliate-office/session` | Proxy `HTTP/1.1 200 OK`, origin `HTTP/2 401`, body `{"error":"sign_in_required"}`, `x-nf-request-id: 01M8RW92BPCRZPHV2YQ7RCW5CX`, `curl_exit=0`. |
+| Production, 2026-12-01 07:21:33 CST | `https://revitalizedacademy.com/api/affiliate-office/links` | Proxy `HTTP/1.1 200 OK`, origin `HTTP/2 404`, body `{"error":"not_available"}`, `x-nf-request-id: 01M8RW92HKFW727VZPMEBKFB0Y`, `curl_exit=0`. |
+
+The first personal-link attempt stopped at input retrieval. No authorized grant-holder session was available and no approved row was returned. The immediate input owner is Share Center Engineering, which can provide an approved personal production URL, expected destination and Health Advocate, issuance status, and touch applicability as a protected row. Referral Engineering can then visit the approved URL and correlate attribution and any applicable touch receipt on production. The 27-row result remains 0 attempted, 0 passed, 0 failed, 27 blocked and 0 receipts. [R35-1 opening record][r35-1] [Round 21 custody record][r21]
+
 ## Local instrument verification
 
 The inherited manual attempt sheet at `46b92adcf0896242d34ca3c9a1be8e0a5e3bb4a1` calls for the originating deploy ID, timestamp, an ordinary fresh signed-out context, navigation and eventual landing proof, expected and observed Health Advocate attribution, and a correlated click or touch receipt where the design requires it. The counting template and the reconciler stand at `1988a77e06d2f060b1206e1cfb3681b5d073f64c`. The local check returned `Local reconciler syntax passed; 11 validation assertions; no network requests or production receipts.` It exercised empty input, all 27 fictional successful rows, failure classification, and rejection of ineligible receipts and duplicate positions or URLs. [Manual attempt sheet][run-sheet] [Standing counting template][r32] [Local reconciler source][reconciler]
