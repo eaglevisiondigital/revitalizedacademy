@@ -144,6 +144,12 @@
     return portal.hasPermission?.("referrals.manage") && portal.hasPermission?.("crm.view");
   }
 
+  function clearResults(message) {
+    board.replaceChildren();
+    groups.replaceChildren();
+    status.textContent = message;
+  }
+
   async function load(period = selectedPeriod || { ...dates(el("advocate-period").value), metric: "all" }) {
     const user = portal.currentUserId();
     const request = ++generation;
@@ -152,12 +158,16 @@
     panel.classList.toggle("hidden", !allowed);
     if (!allowed) return;
 
+    if (period.name === "") {
+      clearResults("Enter a competition name.");
+      return;
+    }
     if (!period.start || !period.end || period.start > period.end) {
-      status.textContent = "Choose a valid start and end date.";
+      clearResults("Choose a valid start and end date.");
       return;
     }
     selectedPeriod = period;
-    status.textContent = "Loading Health Advocate leads…";
+    clearResults("Loading Health Advocate leads…");
     const today = dayKey(Date.now());
     const yesterday = shiftDay(today, -1);
     try {
@@ -174,9 +184,7 @@
       rendered = true;
     } catch {
       if (!isCurrent()) return;
-      board.replaceChildren();
-      groups.replaceChildren();
-      status.textContent = "Health Advocate activity could not be loaded.";
+      clearResults("Health Advocate activity could not be loaded.");
     }
   }
 
@@ -190,13 +198,9 @@
   });
   competitionForm.addEventListener("submit", event => {
     event.preventDefault();
-    const name = el("advocate-competition-name").value.trim();
-    if (!name) {
-      status.textContent = "Enter a competition name.";
-      return;
-    }
     void load({
-      name, start: el("advocate-competition-start").value, end: el("advocate-competition-end").value,
+      name: el("advocate-competition-name").value.trim(),
+      start: el("advocate-competition-start").value, end: el("advocate-competition-end").value,
       metric: el("advocate-competition-metric").value
     });
   });
@@ -208,9 +212,7 @@
     periodForm.reset();
     competitionForm.reset();
     periodForm.querySelectorAll("[data-advocate-date]").forEach(label => { label.hidden = true; });
-    board.replaceChildren();
-    groups.replaceChildren();
-    status.textContent = "";
+    clearResults("");
     panel.classList.add("hidden");
   }
 

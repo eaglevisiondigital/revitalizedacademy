@@ -10,7 +10,7 @@ const read = name => readFileSync(join(__dirname, "..", name), "utf8");
 const event = (window, name) => new window.Event(name, { bubbles: true, cancelable: true });
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
-function setup(t, { allowed = true, preview } = {}) {
+function setup(t, { allowed = true, preview, onLeadPage } = {}) {
   const dom = new JSDOM(preview?.html || read("portal/index.html"), {
     url: preview?.url || "https://revitalizedacademy.com/portal/", runScripts: "outside-only"
   });
@@ -61,8 +61,10 @@ function setup(t, { allowed = true, preview } = {}) {
         return { data: attribution.filter(row => args.p_contact_ids.includes(row.contact_id)) };
       }
       if (name === "staff_advocate_lead_page") {
-        return { data: activity.filter(row => row.brought_in_at.slice(0, 10) >= args.p_start &&
+        const result = { data: activity.filter(row => row.brought_in_at.slice(0, 10) >= args.p_start &&
           row.brought_in_at.slice(0, 10) <= args.p_end) };
+        if (onLeadPage) await onLeadPage(args);
+        return result;
       }
       return { data: [] };
     },
@@ -154,6 +156,46 @@ test("Referrals ranks ties, keeps counts on a custom range, and opens the People
   assert.deepEqual(entries(), [["Synthetic Advocate A", "1", "1", "1", "1", "1"]]);
   assert(requests.some(([name, args]) => name === "staff_advocate_lead_page" && args.p_end === "2026-11-29"));
   console.log("Competition result:", JSON.stringify(entries()));
+});
+
+test("Referrals clears stale counts and preserves competition validation after an older request resolves", async t => {
+  let finishPage;
+  const pendingPage = new Promise(resolve => { finishPage = resolve; });
+  const { window, document } = setup(t, {
+    onLeadPage: args => args.p_end === "2026-11-28" ? pendingPage : undefined
+  });
+  const el = id => document.getElementById(id);
+  await tick();
+  document.dispatchEvent(event(window, "ra:permissions-loaded"));
+  await tick();
+  const countRows = () => el("advocate-leaderboard").querySelectorAll("tbody tr").length;
+  const countGroups = () => el("advocate-leads").children.length;
+  const initial = [countRows(), countGroups()];
+
+  el("advocate-period").value = "custom";
+  el("advocate-start").value = "2026-11-28";
+  el("advocate-end").value = "2026-11-28";
+  el("advocate-period-form").dispatchEvent(event(window, "submit"));
+  const loading = [countRows(), countGroups()];
+
+  el("advocate-competition-name").value = " ";
+  el("advocate-competition-start").value = "2026-11-28";
+  el("advocate-competition-end").value = "2026-11-28";
+  el("advocate-competition-form").dispatchEvent(event(window, "submit"));
+  finishPage();
+  await tick();
+  const rejected = [countRows(), countGroups(), el("advocate-report-status").textContent];
+
+  el("advocate-competition-name").value = "ReVitalize November";
+  el("advocate-competition-form").dispatchEvent(event(window, "submit"));
+  await tick();
+  const corrected = [countRows(), countGroups(), el("advocate-leaderboard").querySelector("caption").textContent];
+  const state = { initial, loading, rejected, corrected };
+  console.log("Referrals report transition:", JSON.stringify(state));
+  assert.deepEqual(state, {
+    initial: [3, 3], loading: [0, 0], rejected: [0, 0, "Enter a competition name."],
+    corrected: [1, 3, "ReVitalize November"]
+  });
 });
 
 test("no Referrals queries or private report DOM without the existing portal permissions", async t => {
