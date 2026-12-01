@@ -527,29 +527,39 @@ test('scheduling-only host assignments follow current managed advocate authority
   assert.equal(await scalar('SELECT count(*)::int FROM public.scheduling_hosts WHERE user_id=$1', [staffHost]), 0);
 });
 
-test('configured Meet and Greet and consultation lengths carry through slots and confirmed bookings', async () => {
-  for (const [day, key, title, minutes] of [
-    [0, 'meet_greet', 'Meet and Greet', 15],
-    [1, 'consult_short', 'Health Consultation', 30],
-    [2, 'consult_long', 'Health Consultation', 45]
-  ]) {
+test('configured meeting types retain their duration through ordinary availability and confirmed bookings', async t => {
+  const cases = [
+    { key: 'coaching_30', title: '30-minute coaching', minutes: 30 },
+    { key: 'coaching_60', title: '60-minute coaching', minutes: 60 },
+    { key: 'meet_greet', title: 'Meet and Greet', minutes: 15 },
+    { key: 'consult_short', title: 'Health Consultation', minutes: 30 },
+    { key: 'consult_long', title: 'Health Consultation', minutes: 45 },
+    { key: 'private_planning', title: 'Private planning session', minutes: 50, audience: 'founder' }
+  ];
+  for (const [day, { key, title, minutes, audience = 'advocate' }] of cases.entries()) {
+    const booker = audience === 'founder' ? ids.justyn : ids.booker;
     const saved = await rpc(ids.justyn, 'SELECT public.rva_scheduling_save_config($1)', [{ purpose: {
       purpose_key: `d10_fixture_${key}`,
       title,
       active: true,
       duration_minutes: minutes,
       eligible_host_ids: [ids.justyn],
-      bookable_by: ['advocate'],
+      bookable_by: [audience],
       minimum_notice_minutes: 0
     } }]);
     assert.equal(saved.saved, true);
     purposes[key] = saved.purpose_id;
-    const offered = slotAt(await slots(ids.booker, ids.justyn, key, day), day, '09:30');
+    const offered = slotAt(await slots(booker, ids.justyn, key, day), day, '10:00');
+    assert.equal(offered.booking_mode, 'instant');
     assert.equal((Date.parse(offered.ends_at) - Date.parse(offered.starts_at)) / 60_000, minutes);
-    const confirmed = await book(ids.booker, ids.justyn, key, day, '09:30');
+    const confirmed = await book(booker, ids.justyn, key, day, '10:00');
     assert.equal(confirmed.status, 'scheduled');
     assert.equal(await scalar(`SELECT extract(epoch FROM (ends_at-starts_at))::integer / 60
       FROM public.scheduling_bookings WHERE id=$1`, [confirmed.id]), minutes);
+    t.diagnostic(JSON.stringify({
+      purpose: key, audience, minutes, purposeId: saved.purpose_id, bookingId: confirmed.id,
+      startsAt: offered.starts_at, mode: offered.booking_mode, status: confirmed.status
+    }));
   }
 });
 

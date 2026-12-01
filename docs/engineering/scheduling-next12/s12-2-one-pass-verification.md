@@ -1,0 +1,24 @@
+# S12-2 continuation of the one-pass verification package
+
+**MODE L.** The [standing S11-2 package](https://github.com/eaglevisiondigital/revitalizedacademy/blob/c0622a645d2a51bd04ff4b03dbda03ea82787637/docs/engineering/scheduling-next11/s11-2-one-pass-verification.md) remains the runbook. Use its six start conditions, fixture and input table, 24 ordered action and evidence rows, and recording form with the dependency updates below. The exact candidate and bundle-designated gate hostname are unchanged. This package is prepared for a future hosted run.
+
+## Current pins and dependencies
+
+1. At run start re-read draft PR #160 and its Netlify deployment, then record the full candidate SHA, review ID, immutable HTTPS origin and published time. Current pin: `93be693f7890cf553fb70293ca43dcef34361ead`. Current designated gate hostname: `6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app`. Require a published deploy with that commit and review ID, and HTTP 200 for `/scheduling-build.json` with matching full head and project ref on the approved origin. The [opening gate](s12-2-gate.md) records the unpublished candidate. If the provider publishes on an origin that does not match the designated hostname, Scheduling Release Engineering owns recording an approved exact-head origin and matching receipt before running. Record the reason for any changed head or host. Do not substitute an alternate origin to get around a refusal.
+2. Require direct access to `ferlxtisjxdvkjkgkqiy.supabase.co` before fixture sign-in. The current direct route returned `curl: (56) CONNECT tunnel failed, response 403`, `http_code=000`, `http_connect=403`. The Managed Cloud Environment administrator owns restoring and verifying the direct route.
+3. Replace all S11-3 references for step 10 in the standing package with the [S12-3 preview migration receipt](https://github.com/eaglevisiondigital/revitalizedacademy/blob/7c453ad845e21e6d75074579ae67104240e9c339/docs/engineering/scheduling-next12/s12-3-preview-migration-receipt.md). The index-backed result requires the preview provider receipts and index readback. With the migration receipt diagnosed-and-owned, exercise the ordinary UI conflict if that surface accepts the submission and rejects the overlap. Quote its actual response and surviving record count and record `FAIL — surface rejection observed, index-backed protection unproven`, with the S12-3 owner. If the UI excludes a stale slot before submitting, quote the exclusion and mark the conflict response unrun. Require no duplicates in either case. Use the [S12-3 record](https://github.com/eaglevisiondigital/revitalizedacademy/blob/7c453ad845e21e6d75074579ae67104240e9c339/docs/engineering/scheduling-next12/s12-3-preview-migration-receipt.md) for all other migration dependencies.
+4. Use the same named fixture mappings and credentials routes as the standing package. Current private preview Auth mappings, role approval, E's empty baseline, client/auditor input, approved closer roster and delivery isolation lack provider readback while the preview route is blocked. The designated preview fixture administrator owns the private store and approved synthetic enrollments. Preview Scheduling and authorized staff access administration own the synthetic roster, eligibility and availability. The native app and push maintainer owns authentic device registration and actual delivery evidence for step 20, under synthetic-only isolation.
+5. For step 23 use the RULED value of `private.scheduling_booking_policy.request_auto_decline_minutes = 45`. Quote the request ID, UTC submission and deadline, the scheduler's actual processing and decline time, and the booker's rendered return to open blocks. Use real time or the authorized scheduler/test-clock surface for the preview fixture. On a waiting or observability failure mark the step FAIL and state the missing evidence.
+
+
+## Exact-head origin record gap
+
+The Netlify deploy ID encoded in the designated hostname returned these identity fields from the provider's deploy lookup.
+
+```json
+{"id":"6b0c1f0ebd18819b88c1e767","review_id":92,"context":"deploy-preview","commit_ref":"af1070f8b969960141b0183fce98e1b403f8b9b2"}
+```
+
+Scheduling Release Engineering owns the missing approved origin record for the published PR #160 candidate. The record belongs with the exact-head deploy receipt and matching build marker in the release package. Carry the bundle-designated hostname for the conditional gate check, and require approved exact-head binding before any hosted action.
+
+No fixture, action sequence or evidence form changes. The local check read the immutable S11-2 Markdown directly from Git and returned SHA-256 `e586f2b5b97c0286401cb6d4299389e5183105f9f13f08731a9def801033f75d`. An ordered-row check returned `Canonical package: 24 ordered action and evidence rows (1–24).` [Local evidence and remainder](s12-2-local-remainder.md)
