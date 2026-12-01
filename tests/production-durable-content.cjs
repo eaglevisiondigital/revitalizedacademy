@@ -36,6 +36,48 @@ test('methodology editing retains existing key and exposes only schema-supported
 test('Recipe Builder opens from list and image thumbnail keeps alt text',async()=>{
  const p=harness();await tick();p.d.querySelector('[data-program-content="recipes"]').click();assert.equal(p.d.querySelector('.program-content-thumb').alt,'A dish');[...p.d.querySelectorAll('#program-content-list button')].find(b=>b.textContent==='Build Recipe').click();await tick();assert(p.d.querySelector('.recipe-builder-modal'));assert(p.calls.some(c=>c.table==='recipe_ingredients'));assert.deepEqual(p.errors,[]);p.dom.window.close();
 });
+test('recipe meal types survive Create, Recipes and Edit', async () => {
+  const p = harness();
+  p.rows.nutrition_methodologies[0].name = 'The Living Diet';
+  p.w.RA_PORTAL.titleCase = value => value.charAt(0).toUpperCase() + value.slice(1);
+  const expected = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Beverage', 'Other', 'Remedy', 'Desserts'];
+
+  try {
+    await tick();
+    for (const [key, label] of [['remedy', 'Remedy'], ['desserts', 'Desserts']]) {
+      open(p, 'recipes');
+      const mealType = p.d.getElementById('content-meal-type');
+      const methodology = p.d.getElementById('content-methodology');
+      assert.equal(methodology.selectedOptions[0].textContent, 'The Living Diet');
+      assert.deepEqual(Array.from(mealType.options, option => option.textContent), expected);
+
+      const title = `Fixture ${label}`;
+      mealType.value = key;
+      submit(p, title);
+      await tick();
+      const insert = p.calls.filter(call => call.table === 'recipes' && call.mutation?.[0] === 'insert').at(-1);
+      assert.equal(insert.mutation[1].meal_type, key);
+      assert.equal(insert.mutation[1].status, 'draft');
+
+      p.rows.recipes.push({ ...insert.mutation[1], id: key });
+      await p.w.RA_PROGRAM_CONTENT.reload();
+      const row = Array.from(p.d.querySelectorAll('#program-content-list article'))
+        .find(item => item.querySelector('strong')?.textContent === title);
+      assert.equal(row.querySelector('.program-content-copy-text span').textContent, label);
+      assert.equal(row.querySelector(':scope > span').textContent, label);
+
+      row.querySelector('.program-content-row-actions button').click();
+      await tick();
+      const edited = p.d.getElementById('content-meal-type');
+      assert.equal(edited.value, key);
+      assert.equal(edited.selectedOptions[0].textContent, label);
+      p.d.getElementById('program-content-cancel').click();
+    }
+    assert.deepEqual(p.errors, []);
+  } finally {
+    p.dom.window.close();
+  }
+});
 test('unauthorized staff cannot open or submit authoring and mutation attempts remain absent',async()=>{
  const p=harness(false);await tick();open(p,'foods');assert(p.d.getElementById('program-content-modal').classList.contains('hidden'));submit(p);await tick();assert.equal(p.calls.filter(c=>c.mutation).length,0);assert(p.d.getElementById('program-content-new').classList.contains('hidden'));p.dom.window.close();
 });
