@@ -479,6 +479,7 @@
     if (!source || !target || target < today(zone) || target < addDays(source, days)) {
       throw new Error('Choose a destination after the source period, starting today or later.');
     }
+    const dayShift = (Date.parse(target) - Date.parse(source)) / 86400000;
     const { rules, exceptions } = currentWindows();
     const targetStart = intervalForDay(target, zone).start;
     const targetEnd = intervalForDay(addDays(target, days - 1), zone).end;
@@ -498,14 +499,20 @@
       const sourceDay = intervalForDay(from, zone);
       const destination = intervalForDay(to, zone);
       const sourceExceptions = overlapping(exceptions, sourceDay.start, sourceDay.end);
-      const shift = (instant, end) => localInstant(to, wallTime(instant, zone).slice(11), zone, end);
       const copy = (start, end, type, row) => {
         start = new Date(start).toISOString();
         end = new Date(end).toISOString();
         if (start >= sourceDay.end || end <= sourceDay.start) return;
-        const startsAt = start <= sourceDay.start ? destination.start : shift(start, false);
-        const endsAt = end >= sourceDay.end ? destination.end : shift(end, true);
-        copied.push(copiedWindow(startsAt, endsAt, type, row, zone));
+        const windowZone = row.time_zone || zone;
+        const shift = (instant, isEnd) => {
+          const local = wallTime(instant, windowZone);
+          return localInstant(addDays(local.slice(0, 10), dayShift), local.slice(11), windowZone, isEnd);
+        };
+        const shiftedStart = start < sourceDay.start ? destination.start : shift(start, false);
+        const shiftedEnd = end > sourceDay.end ? destination.end : shift(end, true);
+        const startsAt = shiftedStart < destination.start ? destination.start : shiftedStart;
+        const endsAt = shiftedEnd > destination.end ? destination.end : shiftedEnd;
+        if (startsAt < endsAt) copied.push(copiedWindow(startsAt, endsAt, type, row, windowZone));
       };
       const firstAdded = copied.length;
       if (!sourceExceptions.some(row => row.exception_type === 'override')) {

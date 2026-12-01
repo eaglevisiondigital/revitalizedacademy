@@ -246,7 +246,7 @@ test('weekly and date-specific openings retain window limits, including zero, wh
   value('copy', 'target', '2026-12-04');
   await submit('copy');
   const copied = state.exceptions.find(row => row.starts_at === '2026-12-04T17:00:00.000Z');
-  assert.equal(copied.time_zone, 'America/Chicago');
+  assert.equal(copied.time_zone, 'America/Los_Angeles');
   assert.equal(copied.max_bookings, 4);
 
   button(el('dates'), 'Edit').click();
@@ -339,6 +339,108 @@ test('copy day and week preserve local hours through daylight changes and leave 
     ['2027-03-12T15:00:00.000Z', '2027-03-15T14:00:00.000Z', '2027-03-19T14:00:00.000Z', '2027-03-22T14:00:00.000Z']);
   assert.ok(state.exceptions.filter(row => row.exception_type === 'override')
     .every(row => row.max_bookings === 1 && row.buffer_after_minutes === 0));
+});
+
+test('copy day and week preserve each opening time zone across different daylight transitions', async t => {
+  const { state, submit, value } = await fixture(t, 'justyn');
+  value('availability', 'day', '5');
+  value('availability', 'time_zone', 'Europe/London');
+  value('availability', 'start', '09:00');
+  value('availability', 'end', '10:00');
+  value('availability', 'max_bookings', '2');
+  await submit('availability');
+
+  value('copy', 'source', '2027-03-12');
+  value('copy', 'target', '2027-03-15');
+  await submit('copy');
+  assert.deepEqual(state.exceptions.map(({ starts_at, ends_at, time_zone, max_bookings }) =>
+    [starts_at, ends_at, time_zone, max_bookings]), [
+    ['2027-03-15T09:00:00.000Z', '2027-03-15T10:00:00.000Z', 'Europe/London', 2]
+  ]);
+
+  value('availability', 'mode', 'override');
+  value('availability', 'date', '2027-03-14');
+  value('availability', 'time_zone', 'Asia/Tokyo');
+  value('availability', 'start', '01:00');
+  value('availability', 'end', '02:00');
+  value('availability', 'minimum_notice_minutes', '45');
+  await submit('availability');
+
+  value('copy', 'days', '7');
+  value('copy', 'source', '2027-03-12');
+  value('copy', 'target', '2027-03-19');
+  await submit('copy');
+  assert.deepEqual(state.exceptions.filter(row => row.time_zone === 'Asia/Tokyo')
+    .map(({ starts_at, ends_at, minimum_notice_minutes }) => [starts_at, ends_at, minimum_notice_minutes]), [
+    ['2027-03-13T16:00:00.000Z', '2027-03-13T17:00:00.000Z', 45],
+    ['2027-03-20T16:00:00.000Z', '2027-03-20T17:00:00.000Z', 45]
+  ]);
+});
+
+test('copying an opening into a repeated local hour keeps both endpoints and booking controls', async t => {
+  const { state, submit, value } = await fixture(t, 'justyn');
+  value('availability', 'mode', 'override');
+  value('availability', 'date', '2027-10-31');
+  value('availability', 'time_zone', 'America/Los_Angeles');
+  value('availability', 'start', '01:15');
+  value('availability', 'end', '01:45');
+  const limits = {
+    max_bookings: 2,
+    buffer_before_minutes: 0,
+    buffer_after_minutes: 15,
+    minimum_notice_minutes: 45,
+    booking_horizon_days: 7
+  };
+  for (const [name, setting] of Object.entries(limits)) value('availability', name, setting);
+  await submit('availability');
+
+  value('copy', 'source', '2027-10-31');
+  value('copy', 'target', '2027-11-07');
+  await submit('copy');
+
+  assert.equal(state.exceptions.length, 2);
+  const [original, copied] = state.exceptions;
+  assert.equal(original.starts_at, '2027-10-31T08:15:00.000Z');
+  assert.deepEqual(Object.fromEntries(Object.keys(limits).map(name => [name, copied[name]])), limits);
+  assert.deepEqual([copied.starts_at, copied.ends_at, copied.time_zone], [
+    '2027-11-07T08:15:00.000Z', '2027-11-07T09:45:00.000Z', 'America/Los_Angeles'
+  ]);
+});
+
+test('mixed-zone copying preserves the existing window past the destination day boundary', async t => {
+  const { state, submit, value } = await fixture(t, 'justyn');
+  value('availability', 'mode', 'override');
+  value('availability', 'date', '2027-03-12');
+  value('availability', 'time_zone', 'America/Phoenix');
+  value('availability', 'start', '20:45');
+  value('availability', 'end', '22:00');
+  value('availability', 'max_bookings', '2');
+  await submit('availability');
+
+  value('availability', 'mode', 'available');
+  value('availability', 'date', '2027-03-15');
+  value('availability', 'through_date', '2027-03-16');
+  value('availability', 'time_zone', 'America/Toronto');
+  value('availability', 'start', '22:30');
+  value('availability', 'end', '03:00');
+  value('availability', 'minimum_notice_minutes', '60');
+  await submit('availability');
+  const [source, destination] = state.exceptions;
+  assert.equal(destination.starts_at, '2027-03-16T02:30:00.000Z');
+
+  value('copy', 'source', '2027-03-12');
+  value('copy', 'target', '2027-03-15');
+  await submit('copy');
+
+  const [original, preserved, copied] = state.exceptions;
+  assert.deepEqual(original, source);
+  assert.notEqual(preserved.id, destination.id);
+  assert.deepEqual([preserved.starts_at, preserved.ends_at, preserved.time_zone, preserved.minimum_notice_minutes], [
+    '2027-03-16T05:00:00.000Z', '2027-03-16T07:00:00.000Z', 'America/Toronto', 60
+  ]);
+  assert.deepEqual([copied.starts_at, copied.ends_at, copied.time_zone, copied.max_bookings], [
+    '2027-03-16T03:45:00.000Z', '2027-03-16T05:00:00.000Z', 'America/Phoenix', 2
+  ]);
 });
 
 test('a denied RPC leaves scheduling setup hidden', async t => {
