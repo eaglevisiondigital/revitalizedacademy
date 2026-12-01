@@ -377,6 +377,36 @@ test('copy day and week preserve each opening time zone across different dayligh
   ]);
 });
 
+test('copying an opening into a repeated local hour keeps both endpoints and booking controls', async t => {
+  const { state, submit, value } = await fixture(t, 'justyn');
+  value('availability', 'mode', 'override');
+  value('availability', 'date', '2027-10-31');
+  value('availability', 'time_zone', 'America/Los_Angeles');
+  value('availability', 'start', '01:15');
+  value('availability', 'end', '01:45');
+  const limits = {
+    max_bookings: 2,
+    buffer_before_minutes: 0,
+    buffer_after_minutes: 15,
+    minimum_notice_minutes: 45,
+    booking_horizon_days: 7
+  };
+  for (const [name, setting] of Object.entries(limits)) value('availability', name, setting);
+  await submit('availability');
+
+  value('copy', 'source', '2027-10-31');
+  value('copy', 'target', '2027-11-07');
+  await submit('copy');
+
+  assert.equal(state.exceptions.length, 2);
+  const [original, copied] = state.exceptions;
+  assert.equal(original.starts_at, '2027-10-31T08:15:00.000Z');
+  assert.deepEqual(Object.fromEntries(Object.keys(limits).map(name => [name, copied[name]])), limits);
+  assert.deepEqual([copied.starts_at, copied.ends_at, copied.time_zone], [
+    '2027-11-07T08:15:00.000Z', '2027-11-07T09:45:00.000Z', 'America/Los_Angeles'
+  ]);
+});
+
 test('a denied RPC leaves scheduling setup hidden', async t => {
   const { el, calls } = await fixture(t, 'advocate', { denyConfig: true });
   assert.equal(el('setup').hidden, true);
