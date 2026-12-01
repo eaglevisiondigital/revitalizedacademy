@@ -178,6 +178,16 @@ S17-5 reissued all fourteen rows with their designated LOCAL and HOSTED PREVIEW 
 
 The fresh exact-candidate availability-copy differential exited 1 at 0/1/0, using `America/Chicago` and ending at `14:45Z` where the Lord Howe fixture expected `Australia/Lord_Howe` and `15:15Z`. S17-5 port `d4b82d8bb00321b90414a25496168979a2352c1b` and regression `c820ed5aaa07a0ae6c195727502e3ca57ee946ba` passed 14/0/0 focused and 51/0/0 application policy checks on the handoff. Scheduling Release Engineering owns candidate integration, exact-head regression checks and hosted copy acceptance. [Copy differential and branch repair][policy]
 
+## Draft PR description readback
+
+The consolidation and release package first landed at `88a2ec1b56ed95a15aaa6fe7690bcf96bddb9dd5`. GitHub accepted the single Next17 proof insertion ahead of Next16. A separate `get_pr_info` read returned the 65,349-byte submitted body exactly. Removing the 1,312-byte insertion restored all 64,037 prior bytes. The PR remains an open, unmerged draft at the refreshed head. [Draft PR][pr]
+
+```json
+{"headingOccurrences":1,"bodyMatches":true,"historicalBodyMatches":true,"sectionImmediatelyBeforeNext16":true,"priorBodyBytes":64037,"addedProofBytes":1312,"updatedBodyBytes":65349,"keyValuePatternMatchesInAddedSection":0,"head":"a51a4f00c229375c6ad8835dae93aa49a1dcdc56","base":"main","baseSha":"bb35770b986bfd8a01601103818adabda407f8ca","mergeComparison":"166e9967497c2b3d8e5a0310fc26feb8df69dd32","draft":true,"state":"open","merged":false,"mergeable":true,"updated_at":"2026-12-01T14:08:18Z"}
+```
+
+The LOCAL records check counted 24 ordered hosted-unrun rows, including 18 CLOSED LOCAL, 2 HOSTED-ONLY and 4 DIAGNOSED-AND-OWNED, and 14 policy rows. `git diff --cached --check` exited 0 before the release artifacts were committed.
+
 ## David list
 
 > In your Codex environment settings for the revitalizedacademy environment, add the current PR #160 preview host (`6b0ed26456a14862ba9b02d2--revitalizedacademy.netlify.app`) to the allowed domains, and Publish
