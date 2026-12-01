@@ -163,6 +163,15 @@ Existing action-board item 11, added December 1, 2026 at approximately 02:31 CST
 > 3. Rebuild the PR #160 deploy preview.
 > 4. The published deploy receipt, with a matching /scheduling-build.json at the candidate head, is the evidence the gate has lifted.
 
+
+## Draft PR proof readback
+
+The GitHub connector inserted the Next13 proof immediately before the Next12 heading. An independent GitHub read returned the exact submitted body. Removing the insertion restored the complete historical description byte for byte. The inserted block pins both documents to `03f56312a5ade0c58e4619a3ba0e8c1ecefe0fcf`. [Draft PR #160][pr]
+
+```json
+{"body_match":true,"old_bytes_preserved":true,"metadata_unchanged":true,"old_body_bytes":48900,"new_body_bytes":52240,"insert_bytes":3340,"state":"open","draft":true,"merged":false,"mergeable":true,"head_sha":"93be693f7890cf553fb70293ca43dcef34361ead","updated_at":"2026-12-01T10:48:43Z"}
+```
+
 [pr]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/160
 [deploy]: https://app.netlify.com/projects/revitalizedacademy/deploys/6b0e7d6e8dbb5c8f46eb8ffa
 [production]: https://app.netlify.com/projects/revitalizedacademy/deploys/6b08f18e7db6bef5873e5d1e
