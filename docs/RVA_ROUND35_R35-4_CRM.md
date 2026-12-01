@@ -47,6 +47,17 @@ Each row requires dated, sanitized production evidence of the listed expectation
 
 No signed-in failure was observed that attributes a required production change to one of those functions or routines. If an ordinary signed-in receipt establishes such a failure, the evidence must name the delta item and the exact release action David would need to authorize. The November 29 Staff Referrals Breakdown and Leaderboard State assignment and the Round 25 per-access outcome mapping stay recorded as gaps with Engineering Coordination and the originating task holders. [Carried lineage][r32-crm]
 
+### Fresh production attempt after the version check
+
+At 07:21:54 CST on December 1, 2026, the task inputs and Cloud configuration supplied no authorized production session and no approved fictional cases. Cloud identified only the isolated-preview publishable-key binding and no outbound identities. The fresh ordinary production attempt stopped at the dependent Office session step:
+
+- Request: `GET https://revitalizedacademy.com/api/affiliate-office/session`
+- Result: `CONNECT 200 / HTTP 401, exit=0`
+- Response: `content-type: application/json; charset=utf-8`, `x-nf-request-id: 01M8RW9Q77SG953GV14H5QT75Z`
+- Raw body: `{"error":"sign_in_required"}`
+
+This is signed-out production evidence. The retest leaves CRM at 0 run and 5 blocked, dependent Office at 0 run and 1 blocked, and signed-in receipts at 0. CRM Engineering owns the ordinary authorized staff and Office sessions and approved fictional cases. Managed Environment Engineering owns Cloud Auth reachability. Office Notifications and Founder Restoration own the check 5 wording and asset evidence. [Production Office session][office]
+
 [opening]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/fabcdd5736fd0e3aae64bbf250f3640acee32730/docs/operations/r35g-1-record-20261201.md#r35-4-crm-and-office
 [r33-open]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/d551c6a99d6375b69ab70ae89e8b1ce0fe426883/docs/operations/r33g-1-record-20261201.md#r33-4-opening-evidence
 [r33-crm]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/e9e26912b23003c2861f8159079610134ed37faf/docs/RVA_ROUND33_R33-4_CRM.md
