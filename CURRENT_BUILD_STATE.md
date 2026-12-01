@@ -1,3 +1,7 @@
+## HISTORICAL LOCAL EVIDENCE — Round 15 V4 Roadmap candidate
+
+Round 15 reported 22 local checks passed for Justyn's stage-first patterns and the fictional lead and coach projections. Its scoped preview Knowledge Base aggregate returned `[]`. The approved generator bindings, approved source inventory, private revision evidence, and hosted UI and export verification remained open. Round 15 left calibration unlocked and generated zero V4 Roadmaps. [Round 15 evidence](docs/health-hope-live/R15G-5-V4-EVIDENCE.md)
+
 ## RECONCILED / VALIDATED — Holistic Foundations Pricing v2 technical release — 2026-10-12
 
 The Pricing v2 candidate is reconciled onto exact accepted production source `83ad058c1514846a9978dc0132e7b94b060545a8` (Netlify deploy `6acd526473b23c9fbbbb5c6f`). The accepted session-restoration and post-logout files remain byte-identical. The catalog-driven lifecycle integration preserves the null-safe logout cleanup and advances only the changed lifecycle asset to `portal-client-lifecycle.js?v=103`.
