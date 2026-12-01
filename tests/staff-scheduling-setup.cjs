@@ -246,7 +246,7 @@ test('weekly and date-specific openings retain window limits, including zero, wh
   value('copy', 'target', '2026-12-04');
   await submit('copy');
   const copied = state.exceptions.find(row => row.starts_at === '2026-12-04T17:00:00.000Z');
-  assert.equal(copied.time_zone, 'America/Chicago');
+  assert.equal(copied.time_zone, 'America/Los_Angeles');
   assert.equal(copied.max_bookings, 4);
 
   button(el('dates'), 'Edit').click();
@@ -339,6 +339,42 @@ test('copy day and week preserve local hours through daylight changes and leave 
     ['2027-03-12T15:00:00.000Z', '2027-03-15T14:00:00.000Z', '2027-03-19T14:00:00.000Z', '2027-03-22T14:00:00.000Z']);
   assert.ok(state.exceptions.filter(row => row.exception_type === 'override')
     .every(row => row.max_bookings === 1 && row.buffer_after_minutes === 0));
+});
+
+test('copy day and week preserve each opening time zone across different daylight transitions', async t => {
+  const { state, submit, value } = await fixture(t, 'justyn');
+  value('availability', 'day', '5');
+  value('availability', 'time_zone', 'Europe/London');
+  value('availability', 'start', '09:00');
+  value('availability', 'end', '10:00');
+  value('availability', 'max_bookings', '2');
+  await submit('availability');
+
+  value('copy', 'source', '2027-03-12');
+  value('copy', 'target', '2027-03-15');
+  await submit('copy');
+  assert.deepEqual(state.exceptions.map(({ starts_at, ends_at, time_zone, max_bookings }) =>
+    [starts_at, ends_at, time_zone, max_bookings]), [
+    ['2027-03-15T09:00:00.000Z', '2027-03-15T10:00:00.000Z', 'Europe/London', 2]
+  ]);
+
+  value('availability', 'mode', 'override');
+  value('availability', 'date', '2027-03-14');
+  value('availability', 'time_zone', 'Asia/Tokyo');
+  value('availability', 'start', '01:00');
+  value('availability', 'end', '02:00');
+  value('availability', 'minimum_notice_minutes', '45');
+  await submit('availability');
+
+  value('copy', 'days', '7');
+  value('copy', 'source', '2027-03-12');
+  value('copy', 'target', '2027-03-19');
+  await submit('copy');
+  assert.deepEqual(state.exceptions.filter(row => row.time_zone === 'Asia/Tokyo')
+    .map(({ starts_at, ends_at, minimum_notice_minutes }) => [starts_at, ends_at, minimum_notice_minutes]), [
+    ['2027-03-13T16:00:00.000Z', '2027-03-13T17:00:00.000Z', 45],
+    ['2027-03-20T16:00:00.000Z', '2027-03-20T17:00:00.000Z', 45]
+  ]);
 });
 
 test('a denied RPC leaves scheduling setup hidden', async t => {
