@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#154734">
+  <title>Health Advocate Scheduling | ReVitalized Academy</title>
+  <link rel="icon" type="image/png" href="../assets/images/revitalized-icon-approved.png">
+  <link rel="stylesheet" href="portal.css?v=174">
+  <link rel="stylesheet" href="portal-team-calendar.css?v=20261130">
+  <link rel="stylesheet" href="portal-work-desk.css?v=20261130">
+  <link rel="stylesheet" href="portal-advocate-booking.css?v=20261130d10">
+</head>
+<body>
+  <main class="portal-page">
+    <section id="auth-view" class="auth-view" aria-labelledby="scheduling-sign-in-title">
+      <div class="auth-brand">
+        <a href="../" aria-label="ReVitalized Academy home">
+          <img src="../assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
+        </a>
+        <span>Live Longer. Live Better.</span>
+      </div>
+      <div class="auth-card">
+        <div class="auth-copy">
+          <h1 id="scheduling-sign-in-title">Health Advocate Scheduling</h1>
+        </div>
+        <form id="scheduling-login" class="portal-form">
+          <label><span>Email address</span><input id="scheduling-email" type="email" autocomplete="username" required></label>
+          <label><span>Password</span><input id="scheduling-password" type="password" autocomplete="current-password" required></label>
+          <button type="submit" class="primary-button" disabled>Sign in</button>
+          <p id="scheduling-sign-in-status" class="form-status" role="status"></p>
+        </form>
+      </div>
+    </section>
+    <div id="portal-view" class="hidden">
+      <header class="portal-header">
+        <a href="../" aria-label="ReVitalized Academy home">
+          <img class="auth-logo" width="156" src="../assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
+        </a>
+        <div class="portal-header-actions">
+          <button id="scheduling-requests-notice" class="secondary-button" type="button" aria-controls="scheduling-requests-panel" hidden></button>
+          <button type="button" id="scheduling-sign-out" class="secondary-button">Sign out</button>
+        </div>
+      </header>
+      <div class="portal-content">
+        <section id="advocate-booking-panel" class="panel advocate-booking-panel hidden" aria-labelledby="advocate-booking-title"></section>
+        <section id="scheduling-requests-panel" class="panel advocate-booking-panel hidden" aria-labelledby="scheduling-requests-title"></section>
+        <section id="team-calendar-panel" class="panel team-calendar-panel hidden" aria-labelledby="team-calendar-title">
+          <div class="panel-heading team-calendar-heading">
+            <div>
+              <p class="section-kicker">TEAM CALENDAR</p>
+              <h2 id="team-calendar-title">My appointments</h2>
+              <p class="panel-note">Appointments you booked or are invited to join.</p>
+            </div>
+            <div id="team-calendar-conflict-chip" class="team-calendar-conflict-chip">0 conflicts</div>
+          </div>
+
+          <div class="team-calendar-toolbar">
+            <div class="team-calendar-tabs">
+              <button id="calendar-view-today" class="work-tab active" type="button">Today</button>
+              <button id="calendar-view-week" class="work-tab" type="button">Next 7 Days</button>
+              <button id="calendar-view-upcoming" class="work-tab" type="button">Upcoming</button>
+            </div>
+            <label><span>Staff</span><select id="calendar-staff-filter"><option value="">All staff</option></select></label>
+            <label><span>Type</span>
+              <select id="calendar-type-filter">
+                <option value="">All types</option>
+                <option value="application_interview">Application Interview</option>
+                <option value="consultation">Consultation</option>
+                <option value="coaching_session">Coaching Session</option>
+              </select>
+            </label>
+            <label><span>Status</span>
+              <select id="calendar-status-filter">
+                <option value="">All statuses</option>
+                <option value="requested">Requested</option>
+                <option value="scheduled">Scheduled</option>
+                <option value="completed">Completed</option>
+                <option value="no_show">No Show</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </label>
+            <button id="calendar-board-toggle" class="secondary-button compact" type="button" aria-pressed="false" aria-controls="team-calendar-list">Appointment board</button>
+            <button id="calendar-refresh" class="secondary-button compact" type="button">Refresh</button>
+          </div>
+
+          <div id="team-calendar-summary" class="team-calendar-summary"></div>
+          <div id="team-calendar-list" class="team-calendar-list">
+            <div class="empty-state">Loading team schedule...</div>
+          </div>
+        </section>
+
+        <section id="work-desk-panel" class="panel work-desk-panel hidden" aria-labelledby="work-desk-title">
+          <div class="panel-heading work-desk-heading">
+            <div>
+              <h2 id="work-desk-title">My Work</h2>
+              <p class="panel-note">Booking follow-ups and project tasks assigned to you.</p>
+            </div>
+            <div class="work-desk-tabs" role="tablist" aria-label="Work queue view">
+              <button id="work-tab-mine" class="work-tab active" type="button" role="tab" aria-selected="true">My Work</button>
+              <button id="work-tab-team" class="work-tab hidden" type="button" role="tab" aria-selected="false">Team Work</button>
+            </div>
+          </div>
+
+          <div id="work-desk-stats" class="work-desk-stats"></div>
+
+          <div class="work-desk-toolbar">
+            <label>
+              <span>Category</span>
+              <select id="work-category-filter">
+                <option value="">All categories</option>
+                <option value="Report Review">Report Review</option>
+                <option value="Check-In Review">Check-In Review</option>
+                <option value="Coaching">Coaching</option>
+                <option value="Scheduling">Scheduling</option>
+                <option value="Calls">Calls</option>
+                <option value="Email">Email</option>
+                <option value="Text">Text</option>
+                <option value="Enrollment">Enrollment</option>
+                <option value="Onboarding">Onboarding</option>
+                <option value="Reminders">Reminders</option>
+                <option value="Follow-Up">Follow-Up</option>
+                <option value="Project">Project</option>
+              </select>
+            </label>
+            <label>
+              <span>Due</span>
+              <select id="work-due-filter">
+                <option value="">All open work</option>
+                <option value="overdue">Overdue</option>
+                <option value="today">Due today</option>
+                <option value="soon">Next 72 hours</option>
+                <option value="upcoming">Upcoming</option>
+              </select>
+            </label>
+            <button id="work-refresh" class="secondary-button compact" type="button">Refresh Work</button>
+          </div>
+
+          <div id="work-desk-list" class="work-desk-list">
+            <div class="empty-state">Loading work queue...</div>
+          </div>
+          <div id="project-task-board"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <noscript>Scheduling requires JavaScript.</noscript>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="scheduling-session.js?v=20261130d10s7"></script>
+  <script defer src="portal-advocate-booking.js?v=20261130d10s8"></script>
+  <script defer src="portal-scheduling-requests.js?v=20261130d10s7"></script>
+  <script defer src="portal-team-calendar.js?v=20261130d10s7"></script>
+  <script defer src="portal-work-desk.js?v=20261130d10s7"></script>
+</body>
+</html>

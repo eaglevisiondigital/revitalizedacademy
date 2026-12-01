@@ -1,6 +1,18 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [build]
   command = "node scripts/prepare-repdb.cjs && node scripts/build-production-vitality.cjs"
   publish = "production-dist"
+
+[context.deploy-preview]
+  command = "node scripts/build-scheduling-preview.cjs"
+  publish = "preview-dist"
+
+[context.deploy-preview.functions]
+  directory = "netlify/preview-functions"
+
+[context.branch-deploy]
+  ignore = "test \"$BRANCH\" = 'codex/rva-r12-6' || test \"$BRANCH\" = 'codex/rva-sn-4'"
 
 [functions]
   directory = "netlify/functions"

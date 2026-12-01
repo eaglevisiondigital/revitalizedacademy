@@ -3,6 +3,8 @@
   "private": true,
   "scripts": {
     "test": "node --test tests/vitality-resume.cjs tests/assessment-person.cjs",
+    "test:scheduling": "node --test tests/advocate-booking.cjs tests/r12-preview-preflight.cjs tests/round12-calendar-and-project-tasks.cjs tests/rva-r12-scheduling-session.cjs tests/staff-availability-board.cjs tests/staff-scheduling-setup.cjs tests/scheduling-preview-build.cjs tests/staff-session-runtime.cjs tests/post-logout-module-guards.cjs tests/production-client-lifecycle.cjs tests/vitality-resume.cjs tests/assessment-person.cjs",
+    "test:backend": "bash scripts/backend/run-scheduling-regression.sh",
     "check:edge": "deno check --config supabase/functions/deno.json supabase/functions/vitality-resume/index.ts",
     "test:edge": "deno test --config supabase/functions/deno.json tests/edge/vitality_resume_test.ts",
     "build:production-vitality": "node scripts/build-production-vitality.cjs",
