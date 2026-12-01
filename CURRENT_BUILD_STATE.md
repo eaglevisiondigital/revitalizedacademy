@@ -1,5 +1,9 @@
 # ReVitalized Academy — current build state
 
+## Recipe meal types staging candidate — Round 25
+
+The preview database still accepts all eight meal types. The dedicated beta site still serves the six-option staging revision. The reviewable eight-option candidate remains in draft #230. The matching hosted build and both draft save and readback checks remain open. [R25-7 evidence](docs/operations/r25g-7-meal-types-20261201.md)
+
 ## Recipe meal types staging candidate — Round 24
 
 The local staging candidate adds Remedy and Desserts to staff recipe authoring and aligns the published-recipe filter. The preview database catalog accepts both values. The beta deploy and the two hosted draft saves remain open. [R24-7 evidence](docs/operations/r24g-7-meal-types-20261130.md)
