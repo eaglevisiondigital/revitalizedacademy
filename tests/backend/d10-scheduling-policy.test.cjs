@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { readFileSync, renameSync, writeFileSync } = require('node:fs');
 const { after, afterEach, before, beforeEach, test } = require('node:test');
 const { Client } = require('pg');
 const { assertD10NotificationRouting } = require('./helpers/d10-notification-routing.cjs');
@@ -185,15 +186,53 @@ test('D10-A uses the installed 45-minute deadline, releases the request slot, an
   t.diagnostic(`private.scheduling_booking_policy.request_auto_decline_minutes = ${configuredMinutes}`);
   assert.equal(await scalar('SELECT private.scheduling_request_timeout()'), 45);
   const pending = await book(ids.booker, ids.justyn, 'half_hour', 3, '14:00');
-  const minutes = await scalar(`SELECT round(extract(epoch FROM
-    (request_expires_at-statement_timestamp()))/60)::int
-    FROM public.scheduling_bookings WHERE id=$1`, [pending.id]);
-  assert.equal(minutes, 45);
-  assert.equal(await scalar('SELECT private.scheduling_expire_requests()'), 0);
-  await query("UPDATE public.scheduling_bookings SET request_expires_at=statement_timestamp()-interval '1 minute' WHERE id=$1",
-    [pending.id]);
-  assert.equal(await scalar('SELECT private.scheduling_expire_requests()'), 1);
-  assert.equal(await scalar('SELECT private.scheduling_expire_requests()'), 0);
+  const bookingRow = async () => (await query(`SELECT status,created_at,request_expires_at,updated_at
+    FROM public.scheduling_bookings WHERE id=$1`, [pending.id])).rows[0];
+  const submitted = await bookingRow();
+  assert.equal(submitted.status, 'requested');
+  const observedAt = await scalar('SELECT statement_timestamp()');
+  assert.equal(Math.round((submitted.request_expires_at - observedAt) / 60_000), configuredMinutes);
+  const runExpiry = () => scalar('SELECT private.scheduling_expire_requests()');
+  assert.equal(await runExpiry(), 0);
+
+  const clockFile = process.env.RVA_TEST_FAKE_CLOCK_FILE;
+  if (clockFile) {
+    const originalClock = readFileSync(clockFile);
+    const setClock = value => {
+      writeFileSync(`${clockFile}.next`, value);
+      renameSync(`${clockFile}.next`, clockFile);
+    };
+    const runAt = async at => {
+      setClock(`${at.toISOString().slice(0, 19).replace('T', ' ')}\n`);
+      assert.deepEqual(await scalar('SELECT statement_timestamp()'), at);
+      return runExpiry();
+    };
+    try {
+      const deadline = submitted.request_expires_at;
+      const before = new Date(deadline.getTime() - 1000);
+      assert.equal(deadline.getTime() - submitted.created_at.getTime(), 45 * 60_000);
+      const beforeCount = await runAt(before);
+      assert.equal(beforeCount, 0);
+      assert.equal((await bookingRow()).status, 'requested');
+      const atCount = await runAt(deadline);
+      assert.equal(atCount, 1);
+      const expired = await bookingRow();
+      assert.equal(expired.status, 'auto_declined');
+      assert.deepEqual(expired.request_expires_at, deadline);
+      assert.deepEqual(expired.updated_at, deadline);
+      assert.equal(await runExpiry(), 0);
+      t.diagnostic(`request=${pending.id} submitted=${submitted.created_at.toISOString()} deadline=${deadline.toISOString()}`);
+      t.diagnostic(`private.scheduling_expire_requests(): ${before.toISOString()} -> ${beforeCount} (requested), ${deadline.toISOString()} -> ${atCount} (${expired.status}), repeat -> 0`);
+    } finally {
+      setClock(originalClock);
+    }
+  } else {
+    // The ordinary regression checks the job's state transition. Timing proof uses the local database process clock.
+    await query("UPDATE public.scheduling_bookings SET request_expires_at=statement_timestamp()-interval '1 minute' WHERE id=$1",
+      [pending.id]);
+    assert.equal(await runExpiry(), 1);
+    assert.equal(await runExpiry(), 0);
+  }
   assert((await requests(ids.booker)).some(request => request.id === pending.id && request.status === 'auto_declined'));
   const choices = await slots(ids.booker, ids.justyn, 'half_hour', 3);
   assert.equal(slotAt(choices, 3, '09:30').booking_mode, 'instant');
@@ -204,6 +243,9 @@ test('D10-A uses the installed 45-minute deadline, releases the request slot, an
   assert.equal(notice.length, 1);
   assert.match(notice[0].body, /open (availability|hours|window|block)/i);
   assert.equal(notice[0].link_url, `/portal/scheduling.html?open=1&purpose=${purposes.half_hour}&host=${ids.justyn}`);
+  if (clockFile) {
+    t.diagnostic(`booker notice=${JSON.stringify(notice[0])} reopened instant=${iso(3, '09:30')}, former requested slot released=${iso(3, '14:00')}`);
+  }
 });
 
 test('window-specific timezone, buffers, and capacity agree in listing and booking and keep conflicts by name', async () => {
@@ -318,28 +360,43 @@ test('D10 grants a client an allowed call after verified membership and a curren
   await assert.rejects(book(ids.client, ids.coach, 'coach_call', 5, '09:30'), { code: '42501' });
 });
 
-test('D10 matching preparation blocks a 30-minute instant slot and a 60-minute request slot', async () => {
-  await book(ids.booker, ids.justyn, 'half_hour', 5, '09:30');
+test('D10 matching preparation refuses overlap and books at the boundary in both modes', async t => {
+  const protectedInstant = await book(ids.booker, ids.justyn, 'half_hour', 5, '10:30');
   const instantChoices = await slots(ids.booker, ids.justyn, 'half_hour', 5);
   assert.equal(slotAt(instantChoices, 5, '10:15'), undefined);
-  assert.equal(slotAt(instantChoices, 5, '10:30').booking_mode, 'instant');
+  assert.equal(slotAt(instantChoices, 5, '09:30').booking_mode, 'instant');
   await assert.rejects(book(ids.booker, ids.justyn, 'half_hour', 5, '10:15'), /SLOT_TAKEN/);
+  const adjacentInstant = await book(ids.booker, ids.justyn, 'half_hour', 5, '09:30');
+  assert.equal(adjacentInstant.status, 'scheduled');
 
-  await book(ids.booker, ids.justyn, 'half_hour', 6, '12:30');
+  const firstRequest = await book(ids.booker, ids.justyn, 'half_hour', 6, '12:30');
   const requestChoices = await slots(ids.booker, ids.justyn, 'full_hour', 6);
   assert.equal(slotAt(requestChoices, 6, '13:45'), undefined);
   assert.equal(slotAt(requestChoices, 6, '14:00').booking_mode, 'request');
   await assert.rejects(book(ids.booker, ids.justyn, 'full_hour', 6, '13:45'), /SLOT_TAKEN/);
+  const nextRequest = await book(ids.booker, ids.justyn, 'full_hour', 6, '14:00');
+  assert.equal(nextRequest.status, 'requested');
+
+  for (const { first, next, minutes, refused } of [
+    { first: adjacentInstant, next: protectedInstant, minutes: 30, refused: iso(5, '10:15') },
+    { first: firstRequest, next: nextRequest, minutes: 60, refused: iso(6, '13:45') }
+  ]) {
+    const occupiedStart = await scalar('SELECT occupied_start FROM public.scheduling_bookings WHERE id=$1', [next.id]);
+    assert.equal(occupiedStart.toISOString(), new Date(first.ends_at).toISOString());
+    assert.equal((new Date(next.starts_at) - occupiedStart) / 60_000, minutes);
+    t.diagnostic(`first=${first.id} ${first.starts_at} ${first.status}, next=${next.id} ${next.starts_at} ${next.status}, prep=${minutes} minutes from ${occupiedStart.toISOString()}, refused=${refused} SLOT_TAKEN`);
+  }
 });
 
-test('D10 new request creates one private website notice and routes push only to the host’s registered device', async () => {
-  await assertD10NotificationRouting({
+test('D10 new request creates one private website notice and routes push only to the host’s registered device', async t => {
+  const routing = await assertD10NotificationRouting({
     db,
     asActor: rpc,
     host: ids.justyn,
     peer: ids.elle,
     createRequest: async () => (await book(ids.booker, ids.justyn, 'half_hour', 7, '14:00')).id
   });
+  t.diagnostic(JSON.stringify(routing));
 });
 
 test('provisioned team hosts apply individual booker approval to host lists, slots and bookings', async () => {
@@ -527,27 +584,37 @@ test('scheduling-only host assignments follow current managed advocate authority
   assert.equal(await scalar('SELECT count(*)::int FROM public.scheduling_hosts WHERE user_id=$1', [staffHost]), 0);
 });
 
-test('configured Meet and Greet and consultation lengths carry through slots and confirmed bookings', async () => {
+test('configured coaching, Meet and Greet, consultation and private lengths carry through confirmed bookings', async t => {
   for (const [day, key, title, minutes] of [
     [0, 'meet_greet', 'Meet and Greet', 15],
     [1, 'consult_short', 'Health Consultation', 30],
-    [2, 'consult_long', 'Health Consultation', 45]
+    [2, 'consult_long', 'Health Consultation', 45],
+    [3, 'coach_short', 'Coaching', 30],
+    [4, 'coach_long', 'Coaching', 60],
+    [5, 'private_custom', 'Custom private meeting', 75]
   ]) {
+    const host = key.startsWith('coach_') ? ids.coach : ids.justyn;
+    const privateMeeting = key === 'private_custom';
+    const booker = privateMeeting ? ids.elle : ids.booker;
     const saved = await rpc(ids.justyn, 'SELECT public.rva_scheduling_save_config($1)', [{ purpose: {
       purpose_key: `d10_fixture_${key}`,
       title,
       active: true,
       duration_minutes: minutes,
-      eligible_host_ids: [ids.justyn],
-      bookable_by: ['advocate'],
+      eligible_host_ids: [host],
+      bookable_by: privateMeeting ? ['founder'] : ['advocate'],
       minimum_notice_minutes: 0
     } }]);
     assert.equal(saved.saved, true);
     purposes[key] = saved.purpose_id;
-    const offered = slotAt(await slots(ids.booker, ids.justyn, key, day), day, '09:30');
+    if (privateMeeting) {
+      await assert.rejects(book(ids.booker, host, key, day, '09:30'), { code: '42501' });
+    }
+    const offered = slotAt(await slots(booker, host, key, day), day, '09:30');
     assert.equal((Date.parse(offered.ends_at) - Date.parse(offered.starts_at)) / 60_000, minutes);
-    const confirmed = await book(ids.booker, ids.justyn, key, day, '09:30');
+    const confirmed = await book(booker, host, key, day, '09:30');
     assert.equal(confirmed.status, 'scheduled');
+    t.diagnostic(`${title}: ${minutes} minutes, purpose=${saved.purpose_id}, booking=${confirmed.id}, status=${confirmed.status}`);
     assert.equal(await scalar(`SELECT extract(epoch FROM (ends_at-starts_at))::integer / 60
       FROM public.scheduling_bookings WHERE id=$1`, [confirmed.id]), minutes);
   }

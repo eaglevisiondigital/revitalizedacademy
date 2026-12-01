@@ -58,6 +58,7 @@ async function assertD10NotificationRouting({ db, asActor, host, peer, createReq
   assert.equal(await asActor(host, pushCount, [notification.id]), 2);
   assert.equal(await asActor(peer, websiteCount, [notification.id]), 0);
   assert.equal(await asActor(peer, pushCount, [notification.id]), 0);
+  return { requestId, websiteNotice: notification, deviceDeliveryJobs: deliveryRows };
 }
 
 module.exports = { assertD10NotificationRouting };
