@@ -1,0 +1,83 @@
+diff --git a/portal/affiliate-office/app.mjs b/portal/affiliate-office/app.mjs
+index 730cd6686bb2efc772b8f8cb12cf5a736e8a574c..498be6193d35f78f4e45de39b356c8e37330e8a4 100644
+--- a/portal/affiliate-office/app.mjs
++++ b/portal/affiliate-office/app.mjs
+@@ -32 +32 @@ export function createOffice(doc,win,options={}){
+-  function block(){epoch++;revokeDownloads();closeDialog();state.favorites.clear();state.query='';state.category='all';state.tab='all';state.menu=false;root.innerHTML=live?'<main class="session-blocked"><h1>Affiliate access ended</h1><p>Your previous workspace has been cleared.</p><a href="/portal/">Return to Portal</a></main>':'<main class="session-blocked"><h1>Preview access ended</h1><p>The previous affiliate workspace has been cleared. A different account or revoked session cannot retain its data.</p><p class="muted">Local fictional preview only. No production permissions have changed.</p></main>';}
++  function block(){epoch++;revokeDownloads();closeDialog();state.favorites.clear();state.query='';state.category='all';state.tab='all';state.menu=false;root.innerHTML=live?'<main class="session-blocked"><h1>Health Advocate access ended</h1><p>Your previous workspace has been cleared.</p><a href="/portal/">Return to Portal</a></main>':'<main class="session-blocked"><h1>Preview access ended</h1><p>The previous Health Advocate workspace has been cleared. A different account or revoked session cannot retain its data.</p><p class="muted">Local fictional preview only. No production permissions have changed.</p></main>';}
+@@ -43 +43 @@ export function createOffice(doc,win,options={}){
+-      <aside class="office-sidebar" id="office-navigation" aria-label="Affiliate navigation">
++      <aside class="office-sidebar" id="office-navigation" aria-label="Health Advocate navigation">
+@@ -45,2 +45,2 @@ export function createOffice(doc,win,options={}){
+-        <a class="office-brand" href="#dashboard" data-action="navigate" data-page="dashboard" aria-label="ReVitalized Academy affiliate dashboard"><img src="${LOGO}" alt="ReVitalized Academy"></a>
+-        <div class="nav-caption">AFFILIATE OPERATIONS</div><nav class="office-nav" aria-label="All affiliate pages">${PAGE_DEFINITIONS.map(p=>navLink(p)).join('')}</nav>
++        <a class="office-brand" href="#dashboard" data-action="navigate" data-page="dashboard" aria-label="ReVitalized Academy Health Advocate dashboard"><img src="${LOGO}" alt="ReVitalized Academy"></a>
++        <div class="nav-caption">HEALTH ADVOCATE OPERATIONS</div><nav class="office-nav" aria-label="All Health Advocate Office pages">${PAGE_DEFINITIONS.map(p=>navLink(p)).join('')}</nav>
+@@ -49 +49 @@ export function createOffice(doc,win,options={}){
+-      <header class="office-topbar"><div class="office-heading"><a href="#dashboard" class="mobile-brand" data-action="navigate" data-page="dashboard" aria-label="ReVitalized Academy dashboard"><img src="${LOGO}" alt="ReVitalized Academy"></a><span class="home-square">${icon('dashboard')}</span><div><strong>Affiliate Back Office</strong><small>ReVitalized Academy</small></div></div><div class="topbar-actions"><span class="topbar-name">${escapeHtml(view.profile?.displayName||(live?'Affiliate':'Sample Affiliate'))}</span><span class="role-pill">Affiliate</span><a href="#profile-settings" data-action="navigate" data-page="profile-settings">Account</a>${live?'<button type="button" class="button subtle" data-affiliate-action="sign-out">Sign out</button>':`<button class="icon-button notification-button" data-action="notifications" aria-label="Notifications">${icon('bell')}</button>`}<button class="icon-button menu-toggle" data-action="toggle-menu" aria-controls="office-navigation" aria-expanded="${state.menu}" aria-label="Open affiliate menu">${icon('menu')}</button></div></header>
++      <header class="office-topbar"><div class="office-heading"><a href="#dashboard" class="mobile-brand" data-action="navigate" data-page="dashboard" aria-label="ReVitalized Academy dashboard"><img src="${LOGO}" alt="ReVitalized Academy"></a><span class="home-square">${icon('dashboard')}</span><div><strong>Health Advocate Office</strong><small>ReVitalized Academy</small></div></div><div class="topbar-actions"><span class="topbar-name">${escapeHtml(view.profile?.displayName||(live?'Health Advocate':'Sample Health Advocate'))}</span><span class="role-pill">Health Advocate</span><a href="#profile-settings" data-action="navigate" data-page="profile-settings">Account</a>${live?'<button type="button" class="button subtle" data-affiliate-action="sign-out">Sign out</button>':`<button class="icon-button notification-button" data-action="notifications" aria-label="Notifications">${icon('bell')}</button>`}<button class="icon-button menu-toggle" data-action="toggle-menu" aria-controls="office-navigation" aria-expanded="${state.menu}" aria-label="Open Health Advocate menu">${icon('menu')}</button></div></header>
+@@ -51,2 +51,2 @@ export function createOffice(doc,win,options={}){
+-      <main id="main-content" class="office-main" tabindex="-1"><section class="page-hero" aria-labelledby="page-title"><div class="hero-copy"><div class="eyebrow">${escapeHtml(page.eyebrow||'Affiliate Back Office')}</div><h1 id="page-title" tabindex="-1">${escapeHtml(page.title)}</h1><p>${escapeHtml(description)}</p></div>${live?'':`<img class="hero-portrait" src="${PORTRAIT}" alt="" aria-hidden="true"><div class="range-control">${icon('calendar')}<div><label for="office-range">Activity period<select id="office-range" data-action="range"><option value="7" ${state.range==='7'?'selected':''}>Last 7 days</option><option value="30" ${state.range==='30'?'selected':''}>Last 30 days</option><option value="90" ${state.range==='90'?'selected':''}>Last 90 days</option></select></label><small class="range-caption">${escapeHtml(view.rangeLabel||'Fictional activity')}</small></div></div>`}</section><div class="page-content" id="page-content">${typeof options.renderPage==='function'?options.renderPage(page.id,{...state,model:view},renderPage):renderPage(page.id,{...state,model:view})}</div></main>
+-      <nav class="mobile-bottom-nav" aria-label="Quick affiliate pages">${(bottomIds.includes(page.id)?bottomIds:[...bottomIds.slice(0,3),page.id,bottomIds[4]]).map(id=>pageById(id)).filter(Boolean).map(p=>navLink(p,true)).join('')}</nav><dialog class="office-dialog" id="office-dialog" aria-labelledby="dialog-title"></dialog><div class="toast" id="office-status" role="status" aria-live="polite" aria-atomic="true"></div>
++      <main id="main-content" class="office-main" tabindex="-1"><section class="page-hero" aria-labelledby="page-title"><div class="hero-copy"><div class="eyebrow">${escapeHtml(page.eyebrow||'Health Advocate Office')}</div><h1 id="page-title" tabindex="-1">${escapeHtml(page.title)}</h1><p>${escapeHtml(description)}</p></div>${live?'':`<img class="hero-portrait" src="${PORTRAIT}" alt="" aria-hidden="true"><div class="range-control">${icon('calendar')}<div><label for="office-range">Activity period<select id="office-range" data-action="range"><option value="7" ${state.range==='7'?'selected':''}>Last 7 days</option><option value="30" ${state.range==='30'?'selected':''}>Last 30 days</option><option value="90" ${state.range==='90'?'selected':''}>Last 90 days</option></select></label><small class="range-caption">${escapeHtml(view.rangeLabel||'Fictional activity')}</small></div></div>`}</section><div class="page-content" id="page-content">${typeof options.renderPage==='function'?options.renderPage(page.id,{...state,model:view},renderPage):renderPage(page.id,{...state,model:view})}</div></main>
++      <nav class="mobile-bottom-nav" aria-label="Quick Health Advocate Office pages">${(bottomIds.includes(page.id)?bottomIds:[...bottomIds.slice(0,3),page.id,bottomIds[4]]).map(id=>pageById(id)).filter(Boolean).map(p=>navLink(p,true)).join('')}</nav><dialog class="office-dialog" id="office-dialog" aria-labelledby="dialog-title"></dialog><div class="toast" id="office-status" role="status" aria-live="polite" aria-atomic="true"></div>
+diff --git a/portal/affiliate-office/live-office.mjs b/portal/affiliate-office/live-office.mjs
+index 8a4110694115764ee6af7b241696ec47b8d1c666..a782ca4006c84223966a44eb0fc6a3e341ee1d2d 100644
+--- a/portal/affiliate-office/live-office.mjs
++++ b/portal/affiliate-office/live-office.mjs
+@@ -14 +14 @@ const descriptions = {
+-  reports: 'Affiliate reporting is unavailable.',
++  reports: 'Health Advocate reporting is unavailable.',
+@@ -117 +117 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
+-      '<label class="field wide">Affiliate follow-up note<textarea name="body" maxlength="4000" required></textarea></label>', contact.id);
++      '<label class="field wide">Follow-up note<textarea name="body" maxlength="4000" required></textarea></label>', contact.id);
+@@ -119 +119 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
+-      panel('Affiliate notes', `<p>Use these notes for contact follow-up. Keep health and assessment details in their approved systems.</p>
++      panel('Follow-up history', `<p>Use these notes for contact follow-up. Keep health and assessment details in their approved systems.</p>
+@@ -423 +423 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
+-          return { profile: { displayName: 'Affiliate' } };
++          return { profile: { displayName: 'Health Advocate' } };
+diff --git a/portal/affiliate-office/pages.mjs b/portal/affiliate-office/pages.mjs
+index 53ae66e368c62ef331256956f5deaec5636ca4da..fefc812199e3e507e1398fc5bdf48c752d1a39fb 100644
+--- a/portal/affiliate-office/pages.mjs
++++ b/portal/affiliate-office/pages.mjs
+@@ -3 +3 @@ export const PAGE_DEFINITIONS=Object.freeze([
+-  ['dashboard','Dashboard','Your Affiliate Dashboard','Share health, hope and practical resources. See your own invitation activity.','Welcome back','home'],
++  ['dashboard','Dashboard','Your Health Advocate Dashboard','Share health, hope and practical resources. See your own invitation activity.','Welcome back','home'],
+@@ -7,2 +7,2 @@ export const PAGE_DEFINITIONS=Object.freeze([
+-  ['campaigns','Campaigns','Campaigns','Browse current approved campaigns and choose resources for your network.','Affiliate Back Office','megaphone'],
+-  ['qr-link-tools','QR / Link Tools','QR / Link Tools','Prepare an approved invitation link or QR code.','Affiliate Back Office','link'],
++  ['campaigns','Campaigns','Campaigns','Browse current approved campaigns and choose resources for your network.','Health Advocate Office','megaphone'],
++  ['qr-link-tools','QR / Link Tools','QR / Link Tools','Prepare an approved invitation link or QR code.','Health Advocate Office','link'],
+@@ -30 +30 @@ function linkPanel(model,id='link-hhl') {
+-  return panel('Your unique invitation link',link?`<p class="muted">This fictional invitation preserves your affiliate and session attribution.</p><div class="link-field"><code>${e(link.url)}</code>${button('Copy link','copy-link',link.id,true)}</div><div class="link-tools"><img class="qr-image" src="/qr.svg?url=${encodeURIComponent(link.url)}" alt="QR code for the fictional invitation link" width="88" height="88">${button('View QR code','qr',link.id)}${button('Prepare invitation','prepare-share',link.id)}</div>`:'<p class="empty-state">No current approved invitation is available.</p>');
++  return panel('Your unique invitation link',link?`<p class="muted">This fictional invitation preserves your Health Advocate and session attribution.</p><div class="link-field"><code>${e(link.url)}</code>${button('Copy link','copy-link',link.id,true)}</div><div class="link-tools"><img class="qr-image" src="/qr.svg?url=${encodeURIComponent(link.url)}" alt="QR code for the fictional invitation link" width="88" height="88">${button('View QR code','qr',link.id)}${button('Prepare invitation','prepare-share',link.id)}</div>`:'<p class="empty-state">No current approved invitation is available.</p>');
+@@ -57 +57 @@ function profile(model,context) {
+-  const tabs=[['profile','Profile'],['links','Affiliate links'],['payout','Payout settings'],['notifications','Notifications'],['security','Security'],['preferences','Preferences']];
++  const tabs=[['profile','Profile'],['links','Health Advocate links'],['payout','Payout settings'],['notifications','Notifications'],['security','Security'],['preferences','Preferences']];
+@@ -59 +59 @@ function profile(model,context) {
+-  return `<div class="tabs">${tabs.map(([id,label])=>`<button class="tab ${tab===id?'active':''}" type="button" data-action="tab" data-tab="${id}" data-value="${id}" aria-pressed="${tab===id}">${label}</button>`).join('')}</div><div class="panel-grid">${panel('Your affiliate profile',`<div class="profile-summary"><span class="profile-initial" aria-hidden="true">S</span><div><h3>${e(model.profile.displayName)}</h3><span class="badge">Affiliate preview</span><p class="muted">Own account · fictional identity</p></div></div>`)}${linkPanel(model,'link-join')}</div>${content}`;
++  return `<div class="tabs">${tabs.map(([id,label])=>`<button class="tab ${tab===id?'active':''}" type="button" data-action="tab" data-tab="${id}" data-value="${id}" aria-pressed="${tab===id}">${label}</button>`).join('')}</div><div class="panel-grid">${panel('Your Health Advocate profile',`<div class="profile-summary"><span class="profile-initial" aria-hidden="true">S</span><div><h3>${e(model.profile.displayName)}</h3><span class="badge">Sample Health Advocate</span><p class="muted">Own account · fictional identity</p></div></div>`)}${linkPanel(model,'link-join')}</div>${content}`;
+diff --git a/portal/index.html b/portal/index.html
+index efaaeecdebc324f7c19fd2c25c283b182abc5ee4..ad4726d74bfe166375bc46585a7c7b6eb1d875a3 100644
+--- a/portal/index.html
++++ b/portal/index.html
+@@ -135 +135 @@
+-          <h2>Affiliate Office access is unavailable.</h2>
++          <h2>Health Advocate Office access is unavailable.</h2>
+@@ -2984 +2984 @@
+-      <footer id="affiliate-workspace-link" class="hidden" aria-label="Workspaces"><a class="header-link" href="/portal/?workspace=affiliate">Affiliate Office</a></footer>
++      <footer id="affiliate-workspace-link" class="hidden" aria-label="Workspaces"><a class="header-link" href="/portal/?workspace=affiliate">Health Advocate Office</a></footer>
+@@ -2987 +2987 @@
+-  <section id="affiliate-workspace" class="hidden" aria-label="Affiliate Office"></section>
++  <section id="affiliate-workspace" class="hidden" aria-label="Health Advocate Office"></section>
+@@ -3032 +3032 @@
+-  <script defer src="portal.js?v=account-mfa-affiliate-c404e21ae08af8a2"></script>
++  <script defer src="portal.js?v=account-mfa-affiliate-c404e21ae08af8a2-r17-copy"></script>
+diff --git a/portal/portal.js b/portal/portal.js
+index 69bbcdf42cdf09401fc626da5346de73d2c0a3a5..b48ee43f03f62d52c94e6c21f975318e881fefc9 100644
+--- a/portal/portal.js
++++ b/portal/portal.js
+@@ -123 +123 @@
+-      ? "Your previous Affiliate Office has been cleared. Continue to refresh access for the account that is now signed in."
++      ? "Your previous Health Advocate Office has been cleared. Continue to refresh access for the account that is now signed in."
