@@ -123,6 +123,14 @@ Local evidence covers eligible hosts, booker scoping, instant booking, pending r
 
 The opening draft description was 65,349 UTF-8 bytes. Its 1,312-byte Next17 proof section is preserved byte for byte in this branch. The draft proof update uses a short reference to that archive so the new proof fits. [Archived Next17 PR proof](s17-pr-proof-archive.md)
 
+GitHub accepted the description-only update. A separate `get_pr_info` returned the submitted body exactly, with one Next18 proof section and the original head and base. Replacing the 1,402-byte Next18 proof and archive reference with the archived 1,312-byte section reconstructed all 65,349 original description bytes. The exact archive was compared to the old section before the edit. The new description is 65,439 UTF-8 bytes. [Draft PR][pr]
+
+~~~json
+{"url":"https://github.com/eaglevisiondigital/revitalizedacademy/pull/160","bodyMatches":true,"oldBodyRecoveredExactly":true,"oldBodyBytes":65349,"newBodyBytes":65439,"head":"a51a4f00c229375c6ad8835dae93aa49a1dcdc56","base":"bb35770b986bfd8a01601103818adabda407f8ca","draft":true,"state":"open","merged":false,"mergeable":true,"next18ProofSectionCount":1,"updated_at":"2026-12-01T15:04:46Z"}
+~~~
+
+The LOCAL record check reported `Source records: 24/24 ordered hosted rows (one partial FAIL, 23 unrun), 14/14 D10 rows` and `Next17 proof preservation: 1,312 source bytes`. `git diff --check HEAD^ HEAD` exited 0 before the update.
+
 ## David list
 
 Empty. The exact preview host responded, item 11 is closed, and the production switch-over preconditions remain open. [Release package and order](release-package.md#production-switch-over-on-davids-word)
