@@ -40,7 +40,13 @@ DT subsequently authorized the exact #163 head through the GitHub merge path whi
 
 > Failed during stage 'building site': Build script returned non-zero exit code: 2
 
-The exact merged commit's build was rerun locally at 07:32:14 CST. RepDB prepared 609 licensed exercises. The second stage exited 1 on the same `RVA_LOCKED_STATIC_DIR is required` guard quoted above. The direct hosted build-log API request at 07:31:22 CST returned `CONNECT 403 / HTTP 000` with raw `curl: (56) CONNECT tunnel failed, response 403`. The local guard is verified, and the underlying hosted diagnostic remains unverified. Netlify Release owns the official hosted build log and binding of the verified release archive through Private Release Custody and DT. [Exact merged build diagnosis][login-build] [Netlify candidate][candidate163]
+The exact merged commit's build was rerun locally at 07:32:14 CST. RepDB prepared 609 licensed exercises. The second stage exited 1 on the same `RVA_LOCKED_STATIC_DIR is required` guard quoted above. The direct hosted build-log API request at 07:31:22 CST returned `CONNECT 403 / HTTP 000` with raw `curl: (56) CONNECT tunnel failed, response 403`. At 07:38 CST DT confirmed that the exact hosted candidate failed at `scripts/build-production-vitality.cjs:13` for missing `RVA_LOCKED_STATIC_DIR`. [Exact merged build diagnosis][login-build] [Netlify candidate][candidate163]
+
+The complete locked archive was unavailable in the task workspace and connected Drive. Partial recovery matched 386 of the 487 manifest files. The required root files `_headers`, `_redirects` and archived `netlify.toml` each returned public HTTP 404 and had no matching Git blob. At 07:42:16 CST the exact build with the partial directory staged 609 RepDB exercises, then exited 1 at manifest verification:
+
+> {"error":"Directory is missing manifest files or directories","status":"error"}
+
+DT and Private Release Custody own the exact 149,054,638-byte locked static ZIP for deploy `6b08f18e7db6bef5873e5d1e` or its full verified extraction. The ZIP SHA-256 is `8906345c2a2173111d69b77211eee2507053344f2bb3e08762a0d388f198c9c5`. Netlify Release owns verification of 487 files and 29 directories against the locked manifest, provisioning the complete directory on the actual Netlify worker, rebuilding the same commit and checking candidate parity. DT owns setting `RVA_LOCKED_STATIC_DIR` to the verified absolute worker path with Builds scope in the Production context and retains manual publication and proofs. The retry follows worker-local verification and binding. [Archive recovery and build evidence][login-archive] [Locked static manifest][locked-manifest] [Netlify candidate][candidate163]
 
 ## Round 35 first report lines and proof disposition
 
@@ -67,7 +73,7 @@ The subsequent direct meal instruction produced a scoped production-build candid
 
 **Part A.** No allowlist input remains for the production application gate, which stands proven open on R27-1, R29-1, R31-1, Round 32, Round 33 and R35-1's `CONNECT 200 / HTTP 200` confirmations. [Earlier production gates][r33] [Round 35 gate][r1]
 
-**Part B.** DT authorized the exact #163 merge while production remains locked and retained the manual production publish and proof. The GitHub merge and commit-triggered Netlify build corroborate the current build linkage to the live build repo. David through DT owns resolving the historical Netlify project ID and `dfowler4232/revitalizedacademy` record from the original configuration. The subsequent meal direction prioritizes a scoped release. The verified locked inputs, current recipe schema and encrypted-save acceptance are the named execution gates. Prior Roadmap sequence, membership, payout consultation, bio URL custody, CRM visibility scope, pricing and Quebec exclusion carry from the standing record. [Repository direction][r1] [Scoped release][login-build] [Meal evidence][r6] [Standing decisions][r33]
+**Part B.** DT authorized the exact #163 merge while production remains locked and retained manual publication and production proof. DT owns supplying the verified locked static directory through Private Release Custody and binding its actual Netlify worker path under Builds scope in the Production context. Netlify Release owns worker provisioning, exact-commit rebuild and parity. The GitHub merge and commit-triggered Netlify build corroborate the current build linkage to the live build repo. David through DT owns resolving the historical Netlify project ID and `dfowler4232/revitalizedacademy` record from the original configuration. The subsequent meal direction prioritizes a scoped release. The verified locked inputs, current recipe schema and encrypted-save acceptance are the named execution gates. Prior Roadmap sequence, membership, payout consultation, bio URL custody, CRM visibility scope, pricing and Quebec exclusion carry from the standing record. [Repository direction][r1] [Worker input evidence][login-archive] [Meal evidence][r6] [Standing decisions][r33]
 
 ## Handoff and vehicle readback
 
@@ -76,7 +82,7 @@ GitHub verified the six pushed handoff refs in eaglevisiondigital/revitalizedaca
 | Handoff | Branch | Verified head |
 | --- | --- | --- |
 | [R35-1][r1] | `codex/r35g-1-record` | `fabcdd5736fd0e3aae64bbf250f3640acee32730` |
-| [R35-2][r2] | `codex/r35g-2-logins` | `a77eb79bd2a368352c8ce285c24fb433a821e0aa` |
+| [R35-2][r2] | `codex/r35g-2-logins` | `be89f2fae8c1445192992066f14cb8686410627f` |
 | [R35-3][r3] | `codex/r35g-3-referral-links` | `99aae588d38941d0953cac7b900c9161ab563568` |
 | [R35-4][r4] | `codex/r35g-4-crm` | `0632fe7c07a2a9fb09d1da567019e4606d74b99a` |
 | [R35-5][r5] | `codex/r35g-5-v4` | `5212b98e19115ea7bda05714263c5b24db2803c2` |
@@ -93,24 +99,26 @@ The meal addendum's scoped release vehicle is eaglevisiondigital/revitalizedacad
 
 Round 35 made one authorized merge, #163, and zero production publishes, production configuration changes or readiness notifications. The one production-context candidate build failed. GitHub main in eaglevisiondigital/revitalizedacademy ends at `bb35770b986bfd8a01601103818adabda407f8ca`. Netlify project readback shows production deploy `6b08f18e7db6bef5873e5d1e` current and ready. Exact deploy reports `context=production`, `locked=true` and `published_at=2026-11-27T03:02:06.229Z`. [GitHub main][main] [Netlify candidate][candidate163] [Netlify production deploy][production]
 
-**FAILED AT BUILDING THE SCOPED PR #163 PRODUCTION RELEASE.** The readiness notification is **HELD**. Netlify production-context candidate `6b0ecbcc88bebad999b2a66b` ended `error` with "Failed during stage 'building site': Build script returned non-zero exit code: 2". Netlify Release owns the hosted diagnosis and binding of verified production-equivalent inputs, including Private Release Custody's archive through DT. DT retains manual publication and production receipts. [Netlify candidate][candidate163] [Raw local prerequisite and release ownership][login-build]
+**FAILED AT BUILDING THE SCOPED PR #163 PRODUCTION RELEASE.** The readiness notification is **HELD**. DT confirmed missing `RVA_LOCKED_STATIC_DIR` at Netlify the hosted `scripts/build-production-vitality.cjs:13` failure. The attempt to recover its contents verified 386 of 487 files and failed with "Directory is missing manifest files or directories". DT and Private Release Custody own the complete locked input. Netlify Release owns provisioning, exact-commit rebuild and parity, and DT owns the Production-context Builds binding, manual publication and production receipts. [Netlify candidate][candidate163] [Archive recovery and build evidence][login-archive]
 
 The remaining path requires a verified normal release, nine ordinary authorized holder sign-ins and applicable matched recovery delivery, 27 protected production referral attempts with destination, attribution and applicable touch evidence, and five authorized production CRM checks plus dependent Office role-scope proof. The addendum's three requested receipts need timestamped, URL-bound evidence from those ordinary production runs. [Login][r2] [Referral][r3] [CRM][r4]
 
 [r1]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/fabcdd5736fd0e3aae64bbf250f3640acee32730/docs/operations/r35g-1-record-20261201.md
 [charters]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/fabcdd5736fd0e3aae64bbf250f3640acee32730/docs/operations/r35g-1-record-20261201.md#namings-standing-after-seven-proof-rounds
-[r2]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/a77eb79bd2a368352c8ce285c24fb433a821e0aa/docs/operations/r35g-2-logins-20261201.md
+[r2]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/be89f2fae8c1445192992066f14cb8686410627f/docs/operations/r35g-2-logins-20261201.md
 [r3]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/99aae588d38941d0953cac7b900c9161ab563568/docs/operations/r35g-3-referral-evidence-20261201.md
 [r4]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/0632fe7c07a2a9fb09d1da567019e4606d74b99a/docs/RVA_ROUND35_R35-4_CRM.md
 [r5]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/5212b98e19115ea7bda05714263c5b24db2803c2/docs/operations/r35g-5-v4-20261201.md
 [r6]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/1836729ee8ab27a61c430e80dfa312fe087d5b39/docs/operations/r35g-6-meal-types-20261201.md
 [r33]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/01a0ccda549bba110703e2678dfa5b5a1b341453/docs/operations/r33g-7-consolidation-20261201.md
-[login-addendum]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/a77eb79bd2a368352c8ce285c24fb433a821e0aa/docs/operations/r35g-2-logins-20261201.md#dt-addendum--exact-pr-163-release-and-production-sign-in
-[login-build]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/a77eb79bd2a368352c8ce285c24fb433a821e0aa/docs/operations/r35g-2-logins-20261201.md#dt-authorization-follow-up--merged-build-diagnosis
+[login-addendum]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/be89f2fae8c1445192992066f14cb8686410627f/docs/operations/r35g-2-logins-20261201.md#dt-addendum--exact-pr-163-release-and-production-sign-in
+[login-build]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/be89f2fae8c1445192992066f14cb8686410627f/docs/operations/r35g-2-logins-20261201.md#dt-authorization-follow-up--merged-build-diagnosis
+[login-archive]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/be89f2fae8c1445192992066f14cb8686410627f/docs/operations/r35g-2-logins-20261201.md#dt-0738-cst-follow-up--confirmed-hosted-cause-and-worker-input
 [pr163]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/163
 [merge163]: https://github.com/eaglevisiondigital/revitalizedacademy/commit/bb35770b986bfd8a01601103818adabda407f8ca
 [candidate163]: https://app.netlify.com/sites/ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06/deploys/6b0ecbcc88bebad999b2a66b
 [parity]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/d4598c5e01c2bdf9abdbc5ae9ff50830ab98e557/docs/deployment-evidence/2026-11-30-office-recovery/static-parity.json
+[locked-manifest]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/bb35770b986bfd8a01601103818adabda407f8ca/config/locked-deploy-6b08f18e7db6bef5873e5d1e.json
 [pr247]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/247
 [pr248]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/248
 [pr251]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/251
