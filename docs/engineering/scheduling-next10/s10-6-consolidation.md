@@ -75,6 +75,24 @@ The Codex environment key entry and two-host allowlist Publish are evidenced as 
 4. Return only the by-name readback showing the variable, **Deploy Previews**, and **Builds**.
 5. Rebuild PR #160 with the changed input and return a successful exact-head Netlify deploy record plus the HTTP response and `/scheduling-build.json` for that published deployment. Match the head and preview project before S10-2 uses the surface.
 
+## Draft PR proof record read-back
+
+The GitHub update wrote the Round 10 proof to draft PR #160. At 02:04:51 CST on December 1, an independent GitHub PR metadata read returned the submitted description verbatim. The bytes from the Round 9 heading through the rest of the historical proof were identical to the pre-update description.
+
+```text
+body_match=true
+round_9_and_earlier_match=true
+UTF-8 SHA-256 c1e6a6eb3381bfe398852ef0b94f2f104961bfb6565a68348a9fe964cbdf08c8
+state=open
+draft=true
+merged=false
+mergeable=true
+head_sha=93be693f7890cf553fb70293ca43dcef34361ead
+updated_at=2026-12-01T08:04:39Z
+```
+
+[Updated draft PR #160](https://github.com/eaglevisiondigital/revitalizedacademy/pull/160)
+
 ## Full gate and probe evidence
 
 MODE A, hosted work CAN run now (the readback is non-empty and both corrected Netlify preview probes return origin status lines).

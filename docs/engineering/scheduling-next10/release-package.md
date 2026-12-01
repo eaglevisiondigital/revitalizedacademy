@@ -17,7 +17,7 @@ Hosted booking acceptance stands at **0/18 carried steps and 0/24 total**. The 2
 | Hosted booking proof | Mode A acceptance record with **0/18** and **0/24**. The existing one-pass artifact identifies the historical fixture sequence. The Next10 acceptance record carries the expanded 24-step proof requirements. |
 | Production baseline | Netlify returned current deploy **6b08f18e7db6bef5873e5d1e**, **state: ready**, **locked: true**. Its production publication is dated November 26, 2026 at 21:02 CST. |
 
-[Draft PR #160][pr] · [Checks and publication][s104] · [Regression job][regression] · [Assessment job][assessment] · [Preview receipt and owners][s103] · [Full ordered SQL and rollback files][sql] · [24-step acceptance record][s102] · [Inherited one-pass artifact and hash][s101] · [Locked production deploy][production]
+[Draft PR #160][pr] · [Checks and publication][s104] · [Regression job][regression] · [Assessment job][assessment] · [Preview receipt and owners][s103] · [Full ordered SQL and rollback files][sql] · [24-step acceptance record][s102] · [Inherited one-pass artifact][onepass] · [Hash and provenance][s101] · [Locked production deploy][production]
 
 ## David's production switch-over
 
@@ -32,7 +32,7 @@ Hosted booking acceptance stands at **0/18 carried steps and 0/24 total**. The 2
 
 ## David list
 
-The Codex binding and two-host Netlify allowlist passed their read-backs. The remaining scoped binding and rebuild belong to David when he is the authorized Netlify project admin, or to the authorized Netlify project admin. The exact steps are quoted in the consolidation. The switch-over word is contingent on a later ready verdict. [Scoped provider action](s10-6-consolidation.md#david-list)
+The Codex binding and two-host Netlify allowlist passed their read-backs. The remaining scoped binding and rebuild belong to David when he is the authorized Netlify project admin, or to the authorized Netlify project admin. The exact steps are quoted in the consolidation. [Scoped provider action](s10-6-consolidation.md#david-list)
 
 [pr]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/160
 [s101]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/70ca2a665abeaa03deca9e8ab1218e236106ebe9/docs/engineering/scheduling-next10/s10-1-establishment.md#s9-2--mode-readback-and-hosted-proof
@@ -43,3 +43,4 @@ The Codex binding and two-host Netlify allowlist passed their read-backs. The re
 [regression]: https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46602393204/job/142486620484
 [assessment]: https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46602393299/job/142486621126
 [production]: https://app.netlify.com/projects/revitalizedacademy/deploys/6b08f18e7db6bef5873e5d1e
+[onepass]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/732016fec5c56cde8acd4aee36c1a1e5c4d5264a/docs/engineering/scheduling-next8/s8-2-one-pass-hosted-verification.md
