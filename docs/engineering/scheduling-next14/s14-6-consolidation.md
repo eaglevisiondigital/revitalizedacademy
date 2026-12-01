@@ -166,6 +166,14 @@ Existing action-board item 11, carried for the record.
 > 3. Rebuild the PR #160 deploy preview.
 > 4. The published deploy receipt, with a matching /scheduling-build.json at the candidate head, is the evidence the gate has lifted.
 
+## Draft PR proof readback
+
+The GitHub connector inserted Next14 immediately before the Next13 heading. An independent GitHub read matched the submitted description exactly. Removing the insertion recovered all 52,240 historical bytes. The readback preserved the title, base, head, draft and open status, and the existing comparison state. The PR proof record now completes the bundle's conflict-free, exact-head standing-check and posted-proof criteria. The separate Netlify check remains failed and production readiness remains blocked. The description links the initial published evidence at `88b857a53d39c3279782f62b6c65bbee5d3cb61c`. [Draft PR #160][pr]
+
+```json
+{"body_match":true,"old_bytes_preserved":true,"metadata_unchanged":true,"old_body_bytes":52240,"new_body_bytes":56192,"insert_bytes":3952,"state":"open","draft":true,"merged":false,"mergeable":true,"head_sha":"93be693f7890cf553fb70293ca43dcef34361ead","updated_at":"2026-12-01T11:24:07Z"}
+```
+
 [establishment]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/289b39c714b7a940fdc125b4e0e222ad8b4c8f2b/docs/engineering/scheduling-next14/s14-1-establishment.md
 [gate]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/86c6df8e69f61701e92cd1678bd1c4100f239955/docs/engineering/scheduling-next14/s14-2-gate.md
 [local]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/86c6df8e69f61701e92cd1678bd1c4100f239955/docs/engineering/scheduling-next14/s14-2-local-remainder.md
