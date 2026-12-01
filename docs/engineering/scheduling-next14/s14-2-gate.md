@@ -4,7 +4,7 @@ MODE L, the gate still stands CLOSED and this round closes the non-hosted remain
 
 ## Gate evidence
 
-The designated hosted proof surface is the PR #160 Deploy Preview at `https://6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app` and its preview database route. The 2026-12-01 starting check used the Netlify deploy record, GitHub exact-head status, and the direct preview Supabase route.
+The bundle-designated gate host is `https://6b0c1f0ebd18819b88c1e767--revitalizedacademy.netlify.app`. The [S14-4 provider readback](https://github.com/eaglevisiondigital/revitalizedacademy/blob/41754e5ce737f9d46e5cd2ea9f367bfdc7e81ad1/docs/engineering/scheduling-next14/s14-4-merge-readiness.md#preview-origin-mismatch) identifies that host with PR #92 and treats the exact-head PR #160 deploy as a separate, unpublished record. The 2026-12-01 starting check used the Netlify deploy record, GitHub exact-head status, and the direct preview Supabase route.
 
 `git ls-remote origin refs/heads/codex/rva-r12-6` returned the live candidate:
 
@@ -38,7 +38,7 @@ The unfiltered latest Netlify deploy listing placed this deploy first and report
 {"context":"netlify/revitalizedacademy/deploy-preview","state":"failure","target_url":"https://app.netlify.com/projects/revitalizedacademy/deploys/6b0e7d6e8dbb5c8f46eb8ffa"}
 ```
 
-The live deploy record does not expose the binding for `RVA_R12_PREVIEW_PUBLISHABLE_KEY`. The [prior recorded build evidence](../scheduling-next13/s13-2-gate.md) supplies the historical variable state. The build receipt check is conditional on publication, so there was no `/scheduling-build.json` result at this head.
+The live deploy record does not expose the binding for `RVA_R12_PREVIEW_PUBLISHABLE_KEY`. The [prior recorded build evidence](https://github.com/eaglevisiondigital/revitalizedacademy/blob/1eb21a949300ff679a3aaf8b15ae5422a61e9832/docs/engineering/scheduling-next13/s13-2-gate.md) supplies the historical variable state. The build receipt check is conditional on publication, so there was no `/scheduling-build.json` result at this head.
 
 Direct preview Supabase route, expected surface HOSTED PREVIEW:
 
