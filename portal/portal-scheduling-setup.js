@@ -17,6 +17,15 @@
     healthConsultation: { label: 'Health consultation (30–45 minutes)', title: 'Health consultation', duration: 30 },
     privateMeeting: { label: 'Private meeting', title: 'Private meeting', bookableBy: ['founder'] }
   };
+  const windowLimits = [
+    ['max_bookings', 'Maximum bookings in this window', 1, 288, 'No additional limit'],
+    ['buffer_before_minutes', 'Buffer before in minutes', 0, 480, 'Use call purpose'],
+    ['buffer_after_minutes', 'Buffer after in minutes', 0, 480, 'Use call purpose'],
+    ['minimum_notice_minutes', 'Minimum notice in minutes', 0, 129600, 'Use call purpose'],
+    ['booking_horizon_days', 'Booking horizon in days', 1, 366, 'Use call purpose']
+  ];
+  const windowLimitNames = windowLimits.map(([name]) => name);
+  const openingModes = new Set(['weekly', 'override', 'available']);
   const formatters = new Map();
   const client = portal.authClient;
   const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -81,6 +90,17 @@
             <label data-window-fields="weekly">Effective through <input name="effective_until" type="date"></label>
             <label data-window-fields="dated" hidden>Reason <input name="reason" maxlength="1000" placeholder="Travel, holiday or family time"></label>
             <label class="staff-scheduling-check" data-window-fields="weekly"><input name="active" type="checkbox" checked> Window open for booking</label>
+          </div>
+          <div id="staff-scheduling-window-limits">
+            <details>
+              <summary>Booking limits and buffers</summary>
+              <fieldset aria-label="Window booking settings">
+                <div class="staff-scheduling-grid">
+                  ${windowLimits.map(([name, label, min, max, placeholder]) =>
+                    `<label>${label}<input name="${name}" type="number" min="${min}" max="${max}" placeholder="${placeholder}"></label>`).join('')}
+                </div>
+              </fieldset>
+            </details>
           </div>
           <datalist id="staff-scheduling-time-zones"></datalist>
           <div class="staff-scheduling-actions">
@@ -172,6 +192,7 @@
 
   const get = id => root.querySelector('#staff-scheduling-' + id);
   const availabilityForm = get('availability-form');
+  const windowLimitPanel = get('window-limits');
   const purposeForm = get('purpose-form');
   const copyForm = get('copy-form');
   const hostSelect = get('host');
@@ -292,7 +313,8 @@
       weekly.append(message);
       weekly.append(action('Add first window', () => editWindow(null, 'weekly', true)));
     }
-    const first = get('start-date').value || today(hostZone(host));
+    const zone = hostZone(host);
+    const first = get('start-date').value || today(zone);
     const last = addDays(first, Number(get('period').value));
     for (const day of weekDays) {
       const section = node('section', null, 'staff-scheduling-day');
@@ -316,14 +338,16 @@
     }
     const labels = { override: 'Replacement window', available: 'Extra window', unavailable: 'Partial closure', closed: 'Closed' };
     for (const row of exceptions) {
-      const local = exceptionDisplay(row, hostZone(host));
-      if (local.through < first || local.day >= last) continue;
+      const local = exceptionDisplay(row, row.time_zone || zone);
+      const hostDates = row.time_zone && row.time_zone !== zone ? exceptionDisplay(row, zone) : local;
+      if (hostDates.through < first || hostDates.day >= last) continue;
       const dates = local.through === local.day ? local.day : `${local.day}–${local.through}`;
       const times = local.mode === 'closed' ? '' : ` · ${local.start}–${local.end}`;
+      const timeZone = row.time_zone && row.time_zone !== zone ? ` · ${row.time_zone}` : '';
       const reason = row.reason ? ` · ${row.reason}` : '';
       const controls = [action('Edit', () => editWindow(row, local.mode, true)),
         action('Remove', () => saveAvailability({ host_user_id: host.user_id, delete_exception_ids: [row.id] }))];
-      appendEntry(dated, `${dates} · ${labels[local.mode]}${times}${reason}`, controls);
+      appendEntry(dated, `${dates} · ${labels[local.mode]}${times}${timeZone}${reason}`, controls);
     }
     if (!dated.childElementCount) dated.append(node('p', 'No date-specific changes in this period.', 'staff-scheduling-empty'));
     dated.append(action('Add a date-specific change', () => editWindow(null, 'override', true)));
@@ -338,9 +362,8 @@
       label.firstElementChild.disabled = label.hidden;
     }
     control(availabilityForm, 'date').required = !weekly;
-    const zone = control(availabilityForm, 'time_zone');
-    zone.readOnly = !weekly;
-    if (!weekly) zone.value = hostZone();
+    windowLimitPanel.hidden = !openingModes.has(mode);
+    windowLimitPanel.querySelector('fieldset').disabled = windowLimitPanel.hidden;
   }
 
   function editWindow(row = null, mode = 'weekly', focus = false) {
@@ -352,10 +375,10 @@
     get('window-title').textContent = row ? 'Edit availability' : 'Add availability';
     get('new-window').hidden = !row;
     get('preview-removal').hidden = !row;
-    const zone = hostZone();
+    const zone = row?.time_zone || hostZone();
     const date = get('start-date').value || today(zone);
     assign(availabilityForm, 'mode', mode);
-    assign(availabilityForm, 'time_zone', row?.time_zone || zone);
+    assign(availabilityForm, 'time_zone', zone);
     assign(availabilityForm, 'date', date);
     assign(availabilityForm, 'day', new Date(`${date}T12:00:00Z`).getUTCDay());
     assign(availabilityForm, 'start', '09:00');
@@ -373,6 +396,8 @@
       assign(availabilityForm, 'through_date', existing.through);
       assign(availabilityForm, 'reason', row.reason);
     }
+    for (const name of windowLimitNames) assign(availabilityForm, name, row?.[name]);
+    windowLimitPanel.querySelector('details').open = windowLimitNames.some(name => row?.[name] != null);
     setWindowFields();
     if (focus) control(availabilityForm, 'mode').focus();
   }
@@ -387,6 +412,10 @@
     const zone = value(form, 'time_zone').trim();
     try { formatter(zone); } catch { throw new Error('Enter a valid time zone, such as America/Chicago.'); }
     const change = { host_user_id: owner.user_id };
+    const limits = openingModes.has(mode) ? Object.fromEntries(windowLimitNames.map(name => {
+      const field = value(form, name);
+      return [name, field === '' ? null : Number(field)];
+    })) : {};
     const nextKind = mode === 'weekly' ? 'rule' : 'exception';
     const keepingId = nextKind === availabilityKind;
     if (availabilityId && !keepingId) change[`delete_${availabilityKind}_ids`] = [availabilityId];
@@ -403,7 +432,8 @@
         time_zone: zone,
         active: control(form, 'active').checked,
         effective_from: from || null,
-        effective_until: through || null
+        effective_until: through || null,
+        ...limits
       }];
       return change;
     }
@@ -419,8 +449,10 @@
       id: keepingId ? availabilityId : undefined,
       starts_at: startsAt,
       ends_at: endsAt,
+      time_zone: zone,
       exception_type: closed ? 'unavailable' : mode,
-      reason: value(form, 'reason').trim() || null
+      reason: value(form, 'reason').trim() || null,
+      ...limits
     }];
     return change;
   }
@@ -430,6 +462,11 @@
       start: localInstant(day, '00:00', zone),
       end: localInstant(addDays(day, 1), '00:00', zone)
     };
+  }
+
+  function copiedWindow(start, end, type, source, zone) {
+    const limits = openingModes.has(type) ? Object.fromEntries(windowLimitNames.map(name => [name, source[name] ?? null])) : {};
+    return { starts_at: start, ends_at: end, time_zone: zone, exception_type: type, reason: source.reason ?? null, ...limits };
   }
 
   function copyChange() {
@@ -451,8 +488,9 @@
     const copied = [];
     // Preserve the portions of existing exceptions outside the destination dates.
     for (const row of replace) {
-      if (Date.parse(row.starts_at) < Date.parse(targetStart)) copied.push({ starts_at: row.starts_at, ends_at: targetStart, exception_type: row.exception_type, reason: row.reason });
-      if (Date.parse(row.ends_at) > Date.parse(targetEnd)) copied.push({ starts_at: targetEnd, ends_at: row.ends_at, exception_type: row.exception_type, reason: row.reason });
+      const originalZone = row.time_zone || zone;
+      if (Date.parse(row.starts_at) < Date.parse(targetStart)) copied.push(copiedWindow(row.starts_at, targetStart, row.exception_type, row, originalZone));
+      if (Date.parse(row.ends_at) > Date.parse(targetEnd)) copied.push(copiedWindow(targetEnd, row.ends_at, row.exception_type, row, originalZone));
     }
     for (let offset = 0; offset < days; offset += 1) {
       const from = addDays(source, offset);
@@ -461,13 +499,13 @@
       const destination = intervalForDay(to, zone);
       const sourceExceptions = overlapping(exceptions, sourceDay.start, sourceDay.end);
       const shift = (instant, end) => localInstant(to, wallTime(instant, zone).slice(11), zone, end);
-      const copy = (start, end, type, reason) => {
+      const copy = (start, end, type, row) => {
         start = new Date(start).toISOString();
         end = new Date(end).toISOString();
         if (start >= sourceDay.end || end <= sourceDay.start) return;
         const startsAt = start <= sourceDay.start ? destination.start : shift(start, false);
         const endsAt = end >= sourceDay.end ? destination.end : shift(end, true);
-        copied.push({ starts_at: startsAt, ends_at: endsAt, exception_type: type, reason });
+        copied.push(copiedWindow(startsAt, endsAt, type, row, zone));
       };
       const firstAdded = copied.length;
       if (!sourceExceptions.some(row => row.exception_type === 'override')) {
@@ -478,16 +516,16 @@
           for (const localDay of ruleDates) {
             if (new Date(`${localDay}T12:00:00Z`).getUTCDay() !== rule.day_of_week ||
               (rule.effective_from && localDay < rule.effective_from) || (rule.effective_until && localDay > rule.effective_until)) continue;
-            copy(localInstant(localDay, rule.start_time, ruleZone), localInstant(localDay, rule.end_time, ruleZone, true), 'override', null);
+            copy(localInstant(localDay, rule.start_time, ruleZone), localInstant(localDay, rule.end_time, ruleZone, true), 'override', rule);
           }
         }
       }
-      for (const row of sourceExceptions) copy(row.starts_at, row.ends_at, row.exception_type, row.reason);
+      for (const row of sourceExceptions) copy(row.starts_at, row.ends_at, row.exception_type, row);
       if (!copied.slice(firstAdded).some(row => row.exception_type === 'override')) {
         // A source with extra openings and no underlying weekly window is reproduced with replacement windows.
         const extra = copied.slice(firstAdded).filter(row => row.exception_type === 'available');
         for (const row of extra) row.exception_type = 'override';
-        if (!extra.length) copied.push({ starts_at: destination.start, ends_at: destination.end, exception_type: 'unavailable', reason: 'Copied closed day' });
+        if (!extra.length) copied.push(copiedWindow(destination.start, destination.end, 'unavailable', { reason: 'Copied closed day' }, zone));
       }
     }
     return { host_user_id: host.user_id, exceptions: copied, delete_exception_ids: replace.map(row => row.id) };

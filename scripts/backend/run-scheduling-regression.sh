@@ -18,6 +18,8 @@ for file in \
   supabase/migrations/20261130224709_d10_advocate_team_hosts.sql \
   supabase/migrations/20261201001949_d10_request_outcome_links.sql \
   supabase/migrations/20261201073914_d10a_booking_request_timeout.sql \
+  supabase/migrations/20261201074308_scheduling_window_booking_controls.sql \
+  supabase/migrations/20261201075104_scheduling_meet_and_greet_default.sql \
   supabase/rollbacks/20261130051859_round12_scheduling_rules.sql \
   supabase/rollbacks/20261130051918_round12_calendar_and_project_tasks.sql \
   supabase/rollbacks/20261130202000_d10_booking_policy.sql \
@@ -25,6 +27,8 @@ for file in \
   supabase/rollbacks/20261130224709_d10_advocate_team_hosts.sql \
   supabase/rollbacks/20261201001949_d10_request_outcome_links.sql \
   supabase/rollbacks/20261201073914_d10a_booking_request_timeout.sql \
+  supabase/rollbacks/20261201074308_scheduling_window_booking_controls.sql \
+  supabase/rollbacks/20261201075104_scheduling_meet_and_greet_default.sql \
   portal/portal-scheduling-setup.js \
   tests/backend/d10-scheduling-policy.test.cjs \
   tests/backend/helpers/d10-notification-routing.cjs \

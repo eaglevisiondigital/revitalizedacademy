@@ -179,8 +179,10 @@ test('D10 manual decline returns the slot and creates no calendar entry or follo
   assert.equal(link, `/portal/?open=1&purpose=${purposes.half_hour}&host=${ids.justyn}#calendar`);
 });
 
-test('D10-A uses the installed 45-minute deadline, releases the request slot, and directs the booker to open availability', async () => {
-  assert.equal(await scalar('SELECT request_auto_decline_minutes FROM private.scheduling_booking_policy'), 45);
+test('D10-A uses the installed 45-minute deadline, releases the request slot, and directs the booker to open availability', async t => {
+  const configuredMinutes = await scalar('SELECT request_auto_decline_minutes FROM private.scheduling_booking_policy');
+  assert.equal(configuredMinutes, 45);
+  t.diagnostic(`private.scheduling_booking_policy.request_auto_decline_minutes = ${configuredMinutes}`);
   assert.equal(await scalar('SELECT private.scheduling_request_timeout()'), 45);
   const pending = await book(ids.booker, ids.justyn, 'half_hour', 3, '14:00');
   const minutes = await scalar(`SELECT round(extract(epoch FROM
@@ -202,6 +204,66 @@ test('D10-A uses the installed 45-minute deadline, releases the request slot, an
   assert.equal(notice.length, 1);
   assert.match(notice[0].body, /open (availability|hours|window|block)/i);
   assert.equal(notice[0].link_url, `/portal/scheduling.html?open=1&purpose=${purposes.half_hour}&host=${ids.justyn}`);
+});
+
+test('window-specific timezone, buffers, and capacity agree in listing and booking and keep conflicts by name', async () => {
+  const day = 5;
+  const window = {
+    starts_at: iso(day, '09:00'), ends_at: iso(day, '15:00'), exception_type: 'override',
+    time_zone: 'America/Chicago', max_bookings: 2, buffer_before_minutes: 45, buffer_after_minutes: 15,
+    minimum_notice_minutes: 0, booking_horizon_days: 20
+  };
+  const save = (value, keep = false) => rpc(ids.justyn, 'SELECT public.rva_scheduling_save_config($1,$2)', [value, keep]);
+  assert.equal((await save({ host_user_id: ids.justyn, exceptions: [window] })).saved, true);
+  const row = (await query('SELECT * FROM public.staff_availability_exceptions WHERE user_id=$1', [ids.justyn])).rows[0];
+  assert.equal(row.minimum_notice_minutes, 0);
+  const choices = await slots(ids.booker, ids.justyn, 'half_hour', day);
+  assert.equal(slotAt(choices, day, '09:30'), undefined);
+  assert.equal(slotAt(choices, day, '09:45').time_zone, 'America/Chicago');
+  assert.equal(slotAt(choices, day, '15:30').booking_mode, 'request');
+  const first = await book(ids.booker, ids.justyn, 'half_hour', day, '09:45');
+  assert.equal(first.status, 'scheduled');
+  assert.equal(await scalar('SELECT extract(epoch FROM ends_at-occupied_start)::int FROM public.scheduling_bookings WHERE id=$1', [first.id]), 4500);
+  assert.equal(await scalar('SELECT extract(epoch FROM occupied_end-ends_at)::int FROM public.scheduling_bookings WHERE id=$1', [first.id]), 900);
+  await assert.rejects(book(ids.peer, ids.justyn, 'half_hour', day, '11:00'), /SLOT_TAKEN/);
+  const second = await book(ids.peer, ids.justyn, 'half_hour', day, '11:15');
+  assert.equal(second.status, 'scheduled');
+  assert.equal(slotAt(await slots(ids.booker, ids.justyn, 'half_hour', day), day, '13:00'), undefined);
+  await assert.rejects(book(ids.booker, ids.justyn, 'half_hour', day, '13:00'), /SLOT_TAKEN/);
+
+  const change = { host_user_id: ids.justyn, exceptions: [{ ...window, id: row.id, max_bookings: 1 }] };
+  const proposed = await save(change);
+  assert.equal(proposed.saved, false);
+  assert(proposed.conflicts.some(conflict => conflict.id === second.id && conflict.person_name === 'Synthetic D10 booking'));
+  assert(!proposed.conflicts.some(conflict => conflict.id === first.id));
+  assert.equal((await save({ ...change, confirmed_conflict_ids: [second.id] }, true)).saved, true);
+  assert.equal(await scalar('SELECT status FROM public.scheduling_bookings WHERE id=$1', [second.id]), 'scheduled');
+  assert.equal(await scalar(`SELECT new_value->>'max_bookings' FROM public.scheduling_config_audit
+    WHERE configuration='staff_availability_exceptions' AND record_id=$1 AND operation='UPDATE'`, [row.id]), '1');
+});
+
+test('weekly notices and horizons replace inherited limits without turning ineligible openings into requests', async () => {
+  const day = 6;
+  const row = (await query(`SELECT * FROM public.staff_availability_rules
+    WHERE user_id=$1 AND day_of_week=extract(dow FROM $2::date)`, [ids.justyn, dates[day]])).rows[0];
+  const save = (settings) => rpc(ids.justyn, 'SELECT public.rva_scheduling_save_config($1)', [{
+    host_user_id: ids.justyn,
+    rules: [{ id: row.id, day_of_week: row.day_of_week, start_time: row.start_time, end_time: row.end_time,
+      time_zone: row.time_zone, effective_from: dates[0], ...settings }]
+  }]);
+  assert.equal((await save({ booking_horizon_days: 1, buffer_before_minutes: 0 })).saved, true);
+  assert.equal(slotAt(await slots(ids.booker, ids.justyn, 'half_hour', day), day, '09:30'), undefined);
+  await assert.rejects(book(ids.booker, ids.justyn, 'half_hour', day, '09:30'), /FOUNDER_UNAVAILABLE/);
+  assert.equal((await save({ minimum_notice_minutes: 129600 })).saved, true);
+  assert.deepEqual((await query('SELECT booking_horizon_days,buffer_before_minutes FROM public.staff_availability_rules WHERE id=$1', [row.id])).rows[0],
+    { booking_horizon_days: 1, buffer_before_minutes: 0 });
+  await assert.rejects(book(ids.booker, ids.justyn, 'half_hour', day, '09:30'), /MINIMUM_NOTICE/);
+  assert.equal((await save({ minimum_notice_minutes: 0, booking_horizon_days: null })).saved, true);
+  assert.equal(slotAt(await slots(ids.booker, ids.justyn, 'half_hour', day), day, '09:30').booking_mode, 'instant');
+  assert.equal((await book(ids.booker, ids.justyn, 'half_hour', day, '09:30')).status, 'scheduled');
+  const far = await rpc(ids.booker, `SELECT public.rva_scheduling_list_slots($1,
+    statement_timestamp()+interval '400 days',statement_timestamp()+interval '401 days',$2)`, [purposes.half_hour, ids.justyn]);
+  assert.deepEqual(far, []);
 });
 
 test('D10 rejects ineligible bookers at the coach RPC, honors the coach toggle, and allows both founders', async () => {

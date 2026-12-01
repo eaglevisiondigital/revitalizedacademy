@@ -153,7 +153,8 @@ test('Justyn fixture previews and creates a purpose, saves Monday–Saturday win
   await tick();
   assert.equal(state.exceptions.length, 0);
   assert.deepEqual(fx.calls.at(-1).args.p_change.exceptions[0], {
-    starts_at: '2026-12-18T06:00:00.000Z', ends_at: '2026-12-19T06:00:00.000Z', exception_type: 'unavailable', reason: 'Travel fixture'
+    starts_at: '2026-12-18T06:00:00.000Z', ends_at: '2026-12-19T06:00:00.000Z', time_zone: 'America/Chicago',
+    exception_type: 'unavailable', reason: 'Travel fixture'
   });
   await submit('availability');
   assert.match(el('dates').textContent, /2026-12-18 · Closed · Travel fixture/);
@@ -200,12 +201,64 @@ test('Elle fixture opens her first limited window and cannot edit another founde
   await submit('availability');
   assert.equal(state.rules.length, 0);
   assert.deepEqual(state.exceptions[0], { id: 'exception-1', user_id: 'elle', starts_at: '2027-03-15T19:00:00.000Z',
-    ends_at: '2027-03-15T19:45:00.000Z', exception_type: 'available', reason: null });
+    ends_at: '2027-03-15T19:45:00.000Z', time_zone: 'America/New_York', exception_type: 'available', reason: null,
+    max_bookings: null, buffer_before_minutes: null, buffer_after_minutes: null, minimum_notice_minutes: null, booking_horizon_days: null });
   el('host').value = 'justyn';
   el('host').dispatchEvent(new window.Event('change'));
   assert.equal(el('availability-form').hidden, true);
   assert.equal(el('copy-form').hidden, true);
   assert.match(el('weekly').textContent, /Justyn fixture manages their own availability/);
+});
+
+test('weekly and date-specific openings retain window limits, including zero, while closures omit them', async t => {
+  const { el, select, state, submit, value } = await fixture(t, 'justyn');
+  const limits = {
+    max_bookings: 2, buffer_before_minutes: 0, buffer_after_minutes: 15, minimum_notice_minutes: 0, booking_horizon_days: 30
+  };
+  const panel = el('window-limits');
+  for (const [name, setting] of Object.entries(limits)) value('availability', name, setting);
+  value('availability', 'day', '1');
+  await submit('availability');
+  for (const [name, setting] of Object.entries(limits)) assert.equal(state.rules[0][name], setting, name);
+
+  button(el('weekly'), 'Edit').click();
+  assert.equal(panel.querySelector('details').open, true);
+  for (const [name, setting] of Object.entries(limits)) assert.equal(select('availability', name).value, String(setting), name);
+  value('availability', 'buffer_after_minutes', '');
+  await submit('availability');
+  assert.equal(state.rules[0].buffer_after_minutes, null);
+
+  value('copy', 'source', '2026-11-30');
+  value('copy', 'target', '2026-12-03');
+  await submit('copy');
+  for (const name of Object.keys(limits)) assert.equal(state.exceptions[0][name], state.rules[0][name], name);
+
+  button(el('dates'), 'Edit').click();
+  assert.equal(select('availability', 'minimum_notice_minutes').value, '0');
+  value('availability', 'max_bookings', 4);
+  value('availability', 'time_zone', 'America/Los_Angeles');
+  await submit('availability');
+  assert.equal(state.exceptions[0].max_bookings, 4);
+  assert.equal(state.exceptions[0].starts_at, '2026-12-03T17:00:00.000Z');
+  assert.match(el('dates').textContent, /09:00–17:00 · America\/Los_Angeles/);
+
+  value('copy', 'source', '2026-12-03');
+  value('copy', 'target', '2026-12-04');
+  await submit('copy');
+  const copied = state.exceptions.find(row => row.starts_at === '2026-12-04T17:00:00.000Z');
+  assert.equal(copied.time_zone, 'America/Chicago');
+  assert.equal(copied.max_bookings, 4);
+
+  button(el('dates'), 'Edit').click();
+  assert.equal(select('availability', 'time_zone').value, 'America/Los_Angeles');
+  assert.equal(select('availability', 'start').value, '09:00');
+  value('availability', 'mode', 'unavailable');
+  assert.equal(panel.hidden, true);
+  assert.equal(panel.querySelector('fieldset').disabled, true);
+  await submit('availability');
+  const closure = state.exceptions.find(row => row.exception_type === 'unavailable');
+  assert.equal(closure.time_zone, 'America/Los_Angeles');
+  for (const name of Object.keys(limits)) assert.equal(Object.hasOwn(closure, name), false, name);
 });
 
 test('named conflict warning blocks silent edits, supports cancel and requires confirmation of a new conflict', async t => {
@@ -270,6 +323,8 @@ test('copy day and week preserve local hours through daylight changes and leave 
   value('availability', 'date', '2027-03-12');
   value('availability', 'start', '09:00');
   value('availability', 'end', '10:00');
+  value('availability', 'max_bookings', 1);
+  value('availability', 'buffer_after_minutes', 0);
   await submit('availability');
   value('copy', 'source', '2027-03-12');
   value('copy', 'target', '2027-03-15');
@@ -282,6 +337,8 @@ test('copy day and week preserve local hours through daylight changes and leave 
   assert.equal(state.exceptions.length, 9);
   assert.deepEqual(state.exceptions.filter(row => row.exception_type === 'override').map(row => row.starts_at),
     ['2027-03-12T15:00:00.000Z', '2027-03-15T14:00:00.000Z', '2027-03-19T14:00:00.000Z', '2027-03-22T14:00:00.000Z']);
+  assert.ok(state.exceptions.filter(row => row.exception_type === 'override')
+    .every(row => row.max_bookings === 1 && row.buffer_after_minutes === 0));
 });
 
 test('a denied RPC leaves scheduling setup hidden', async t => {

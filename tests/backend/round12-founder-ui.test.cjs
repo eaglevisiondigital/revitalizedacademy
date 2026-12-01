@@ -164,11 +164,14 @@ test('founder scheduling screen persists synthetic setup with the actual schedul
   const availableHostIds = new Set(slots.map(slot => slot.host_user_id));
   assert.deepEqual(availableHostIds, new Set([justyn, elle]));
   t.diagnostic('Availability draft preview includes both eligible founders’ genuine slots.');
+  const instant = preview.slots.find(slot => slot.host_user_id === justyn && slot.booking_mode === 'instant');
+  assert.ok(instant, 'Justyn has an instant slot in the window being edited');
   const booked = await rpcAs(advocate, 'rva_scheduling_book', {
-    p_purpose_id: purpose.id, p_host_user_id: justyn, p_starts_at: preview.slots[0].starts_at,
+    p_purpose_id: purpose.id, p_host_user_id: justyn, p_starts_at: instant.starts_at,
     p_details: { client_name: 'Jordan SQL Fixture', client_email: 'jordan@example.invalid', answers: {} }
   });
   assert.equal(booked.error, null, JSON.stringify(booked.error));
+  assert.equal(booked.data.status, 'scheduled');
   justynUi.el('setup').querySelector('[data-editor="availability"]').click();
   const edit = [...justynUi.el('weekly').querySelectorAll('button')].find(button => button.textContent === 'Edit');
   edit.click();
@@ -181,7 +184,7 @@ test('founder scheduling screen persists synthetic setup with the actual schedul
   assert.equal(justynUi.el('status').textContent, 'Availability updated.');
   assert.equal(await scalar(mondayStart, [justyn]), '10:00:00');
   const [final] = (await db.query('SELECT starts_at,status FROM public.scheduling_bookings WHERE id=$1', [booked.data.id])).rows;
-  assert.equal(+final.starts_at, +new Date(preview.slots[0].starts_at));
+  assert.equal(+final.starts_at, +new Date(instant.starts_at));
   assert.equal(final.status, 'scheduled');
   t.diagnostic('The warning named Jordan SQL Fixture. Confirmation saved the availability change while preserving the booked time and status.');
   const advocateUi = await browser(t, advocate);

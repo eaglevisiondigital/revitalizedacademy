@@ -176,6 +176,7 @@ test("all three seeded purposes create a calendar row, participants, follow-up a
   const catalog = await asActor(advocateA, "SELECT public.rva_scheduling_list_purposes()");
   assert.deepEqual(new Set(catalog.filter((purpose) => seededPurposes.includes(purpose.purpose_key)).map((purpose) => purpose.purpose_key)),
     new Set(seededPurposes));
+  assert.equal(catalog.find(purpose => purpose.purpose_key === "meet_and_greet").duration_minutes, 15);
   const cases = [
     ["three_way_call", threeWayAt, 3, 2],
     ["meet_and_greet", await whenLocal(0, "10:30"), 2, 1],
@@ -210,12 +211,12 @@ test("all three seeded purposes create a calendar row, participants, follow-up a
 test("configuration warns with affected booking names, requires matching acknowledgement and preserves existing dates/status", async () => {
   const change = {
     host_user_id: founderA,
-    exceptions: [{ starts_at: await whenLocal(0, "09:00"), ends_at: await whenLocal(0, "10:30"), exception_type: "unavailable" }]
+    exceptions: [{ starts_at: await whenLocal(0, "09:00"), ends_at: await whenLocal(0, "10:05"), exception_type: "unavailable" }]
   };
   const before = await scalar(db, "SELECT count(*)::int FROM public.scheduling_config_audit");
   const warning = await save(founderA, change);
   assert.equal(warning.saved, false);
-  assert.equal(warning.conflicts[0].id, conflictedBooking);
+  assert.deepEqual(warning.conflicts.map(conflict => conflict.id), [conflictedBooking]);
   assert.equal(warning.conflicts[0].person_name, "Scheduling Fixture three_way_call");
   assert.equal(await scalar(db, "SELECT count(*)::int FROM public.scheduling_config_audit"), before);
   assert.equal((await save(founderA, { ...change, confirmed_conflict_ids: [] }, true)).saved, false);
@@ -369,7 +370,10 @@ if (process.env.RVA_TEST_SCHEDULING_ROLLBACK === "1") {
   const advocateRollback = "20261130224709_d10_advocate_team_hosts.sql";
   const outcomeLinkRollback = "20261201001949_d10_request_outcome_links.sql";
   const d10aMigration = "20261201073914_d10a_booking_request_timeout.sql";
+  const windowRollback = "20261201074308_scheduling_window_booking_controls.sql";
+  const greetMigration = "20261201075104_scheduling_meet_and_greet_default.sql";
   const rollbackSql = (filename) => readFileSync(join(__dirname, "../../supabase/rollbacks", filename), "utf8");
+  const forwardSql = (filename) => readFileSync(join(__dirname, "../../supabase/migrations", filename), "utf8");
 
   test("advocate host rollback preserves existing scheduling-only host assignments", async () => {
     await db.query(`INSERT INTO public.scheduling_hosts(user_id,host_type,time_zone,identity_kind,require_booker_approval)
@@ -392,12 +396,33 @@ if (process.env.RVA_TEST_SCHEDULING_ROLLBACK === "1") {
     const previousBookingCount = await scalar(db, "SELECT count(*)::int FROM public.scheduling_bookings");
     const previousCoachingCount = await scalar(db, "SELECT count(*)::int FROM public.coaching_sessions");
     assert(previousBookingCount >= 5);
+    const meetDuration = () => scalar(db, "SELECT duration_minutes FROM public.scheduling_purposes WHERE id=$1", [purposeIds.meet_and_greet]);
+    assert.equal(await meetDuration(), 15);
+    await db.query(rollbackSql(greetMigration));
+    assert.equal(await meetDuration(), 20);
+    await db.query(forwardSql(greetMigration));
+    assert.equal(await meetDuration(), 15);
+    const durationEdit = { purpose: { id: purposeIds.meet_and_greet, duration_minutes: 17 } };
+    const affectedMeetings = await save(founderA, durationEdit);
+    assert.equal(affectedMeetings.saved, false);
+    assert(affectedMeetings.conflicts.length > 0);
+    assert((await save(founderA, { ...durationEdit, confirmed_conflict_ids: affectedMeetings.conflicts.map(booking => booking.id) }, true)).saved);
+    await db.query(rollbackSql(greetMigration));
+    assert.equal(await meetDuration(), 17);
+    await db.query(forwardSql(greetMigration));
+    assert.equal(await meetDuration(), 17);
+    await db.query(rollbackSql(greetMigration));
+    await db.query("UPDATE public.staff_availability_rules SET max_bookings=2 WHERE user_id=$1", [founderA]);
+    await assert.rejects(db.query(rollbackSql(windowRollback)), /SCHEDULING_WINDOW_ROLLBACK_CONFIGURED_WINDOWS/);
+    await db.query("ROLLBACK");
+    assert.equal(await scalar(db, "SELECT max_bookings FROM public.staff_availability_rules WHERE user_id=$1 LIMIT 1", [founderA]), 2);
+    await db.query("UPDATE public.staff_availability_rules SET max_bookings=NULL WHERE user_id=$1", [founderA]);
+    await db.query(rollbackSql(windowRollback));
     assert.equal(await scalar(db, "SELECT private.scheduling_request_timeout()"), 45);
     await db.query(rollbackSql(d10aMigration));
     assert.equal(await scalar(db, "SELECT private.scheduling_request_timeout()"), null);
     await db.query("UPDATE private.scheduling_booking_policy SET request_auto_decline_minutes=60");
-    const forwardSql = readFileSync(join(__dirname, "../../supabase/migrations", d10aMigration), "utf8");
-    await db.query(forwardSql);
+    await db.query(forwardSql(d10aMigration));
     assert.equal(await scalar(db, "SELECT private.scheduling_request_timeout()"), 45);
     await assert.rejects(db.query("UPDATE private.scheduling_booking_policy SET request_auto_decline_minutes=60"), {code:"23514"});
     await db.query(rollbackSql(d10aMigration));
