@@ -147,7 +147,7 @@ test('D10 accepts the first instant booking inside a host open block', async () 
   await assert.rejects(book(ids.peer, ids.justyn, 'half_hour', 0, '09:30'), /SLOT_TAKEN/);
 });
 
-test('D10 request stays separate until its host approves, then generates one calendar entry and follow-up', async () => {
+test('D10 request stays separate until its host approves, then generates one calendar entry and follow-up', async t => {
   const outside = slotAt(await slots(ids.booker, ids.justyn, 'half_hour', 1), 1, '14:00');
   assert.equal(outside.booking_mode, 'request');
   const pending = await book(ids.booker, ids.justyn, 'half_hour', 1, '14:00');
@@ -155,13 +155,27 @@ test('D10 request stays separate until its host approves, then generates one cal
   assert((await requests(ids.booker)).some(request => request.id === pending.id && request.status === 'requested'));
   assert((await requests(ids.justyn)).some(request => request.id === pending.id));
   assert(!(await requests(ids.peer)).some(request => request.id === pending.id));
-  assert.deepEqual(await outcomes(ids.booker, pending.id, 1), { calendar: 0, todos: 0 });
+  const pendingBookerWork = await outcomes(ids.booker, pending.id, 1);
+  assert.deepEqual(pendingBookerWork, { calendar: 0, todos: 0 });
   assert.deepEqual(await outcomes(ids.justyn, pending.id, 1), { calendar: 0, todos: 0 });
+  assert.equal(await scalar('SELECT count(*)::int FROM private.scheduling_request_payloads WHERE booking_id=$1', [pending.id]), 1);
   await assert.rejects(decide(ids.peer, pending.id, true), { code: '42501' });
   await assert.rejects(decide(ids.elle, pending.id, true), { code: '42501' });
-  assert.equal((await decide(ids.justyn, pending.id, true)).status, 'scheduled');
-  assert.deepEqual(await outcomes(ids.booker, pending.id, 1), { calendar: 1, todos: 1 });
+  const approved = await decide(ids.justyn, pending.id, true);
+  assert.equal(approved.status, 'scheduled');
+  assert.equal(approved.id, pending.id);
+  const approvedBookerWork = await outcomes(ids.booker, pending.id, 1);
+  assert.deepEqual(approvedBookerWork, { calendar: 1, todos: 1 });
   assert.deepEqual(await outcomes(ids.justyn, pending.id, 1), { calendar: 1, todos: 0 });
+  await decide(ids.justyn, pending.id, true);
+  assert.deepEqual(await outcomes(ids.booker, pending.id, 1), approvedBookerWork);
+  assert.equal(await scalar('SELECT count(*)::int FROM private.scheduling_request_payloads WHERE booking_id=$1', [pending.id]), 0);
+  t.diagnostic(JSON.stringify({
+    requestId: pending.id, mode: outside.booking_mode,
+    before: { status: pending.status, ...pendingBookerWork },
+    after: { status: approved.status, ...approvedBookerWork },
+    approvalReplay: 'same single calendar entry and follow-up'
+  }));
 });
 
 test('D10 manual decline returns the slot and creates no calendar entry or follow-up', async () => {
@@ -332,14 +346,15 @@ test('D10 matching preparation blocks a 30-minute instant slot and a 60-minute r
   await assert.rejects(book(ids.booker, ids.justyn, 'full_hour', 6, '13:45'), /SLOT_TAKEN/);
 });
 
-test('D10 new request creates one private website notice and routes push only to the host’s registered device', async () => {
-  await assertD10NotificationRouting({
+test('D10 new request creates one private website notice and routes push only to the host’s registered device', async t => {
+  const routing = await assertD10NotificationRouting({
     db,
     asActor: rpc,
     host: ids.justyn,
     peer: ids.elle,
     createRequest: async () => (await book(ids.booker, ids.justyn, 'half_hour', 7, '14:00')).id
   });
+  t.diagnostic(JSON.stringify(routing));
 });
 
 test('provisioned team hosts apply individual booker approval to host lists, slots and bookings', async () => {
