@@ -38,6 +38,54 @@ for(const [kind,id,table,child]of [['meal-plans','meals-a','meal_plan_template_i
 test('beta composition delayed read cannot repopulate a closed dialog',async t=>{const h=harness(t,[composition]);let finish;h.state.overrides.workout_templates=()=>new Promise(r=>finish=r);const pending=h.w.RA_CONTENT_COMPOSITION.open('workouts',{id:'workout-a'});await tick();h.w.RA_CONTENT_COMPOSITION.close();finish({data:h.state.tables.workout_templates[0]});await pending;assert.equal(h.d.querySelector('.beta-composition'),null);});
 test('beta composition requires content permission and clears on staff reset',async t=>{const h=harness(t,[composition]);h.state.rights.clear();await h.w.RA_CONTENT_COMPOSITION.open('workouts',{id:'workout-a'});assert.equal(h.d.querySelector('dialog'),null);h.state.rights.add('learning.manage');await h.w.RA_CONTENT_COMPOSITION.open('workouts',{id:'workout-a'});h.event('ra:staff-access-reset');assert.equal(h.d.querySelector('dialog'),null);});
 test('beta Recipe edit hydrates zero nutrition and preserves lifecycle fields',async t=>{const h=harness(t,['portal/portal-programs.js']);await tick();h.d.querySelector('[data-program-content="recipes"]').click();h.d.querySelector('.program-content-row-actions button').click();await tick();assert.equal(h.d.querySelector('[data-nutrient-key="energy_kcal"]').value,'0');h.d.getElementById('program-content-title-input').value='Updated recipe';h.d.getElementById('program-content-form').dispatchEvent(new h.w.Event('submit',{cancelable:true}));await tick();await tick();const call=h.state.calls.find(c=>c.table==='recipes'&&c.op==='update');assert(call);assert.equal(call.payload.title,'Updated recipe');assert.equal(call.payload.nutrition.energy_kcal,0);for(const key of ['status','created_by','methodology_id'])assert(!Object.hasOwn(call.payload,key));assert(call.filters.some(([key])=>key==='updated_at'));});
+test('beta recipe meal types survive Create, Recipes and Edit', async t=>{
+ const {d,w,state}=harness(t,['portal/portal-programs.js']);
+ state.tables.nutrition_methodologies[0].name='The Living Diet';
+ w.RA_PORTAL.titleCase=value=>String(value).replace(/^./,letter=>letter.toUpperCase());
+ await tick();
+ d.querySelector('[data-program-content="recipes"]').click();
+ for(const [value,label] of [['remedy','Remedy'],['desserts','Desserts']]){
+  d.getElementById('program-content-new').click();
+  const select=d.getElementById('content-meal-type');
+  assert.deepEqual(Array.from(select.options,option=>option.text),[
+   'Breakfast','Lunch','Dinner','Snack','Beverage','Other','Remedy','Desserts'
+  ]);
+  const methodology=d.getElementById('content-methodology');
+  methodology.value='synthetic-method';
+  assert.equal(methodology.selectedOptions[0].text,'The Living Diet');
+  const title=`Synthetic ${label}`;
+  d.getElementById('program-content-title-input').value=title;
+  select.value=value;
+  d.getElementById('program-content-form').requestSubmit();
+  await tick();
+  assert.equal(state.tables.recipes.find(recipe=>recipe.title===title)?.meal_type,value);
+  const row=Array.from(d.querySelectorAll('.program-content-row')).find(item=>item.querySelector('strong')?.textContent===title);
+  assert.deepEqual(Array.from(row.querySelectorAll('.program-content-copy-text span, :scope > span:first-of-type'),item=>item.textContent),[label,label]);
+  row.querySelector('.program-content-row-actions .edit').click();
+  await tick();
+  assert.equal(d.getElementById('content-meal-type').value,value);
+ }
+});
+test('beta member recipe filter exposes and matches all recipe meal types', async t=>{
+ const memberHtml=fs.readFileSync(root+'/member/index.html','utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
+ const dom=new JSDOM(memberHtml,{runScripts:'outside-only',url:'http://localhost/member/'});
+ t.after(()=>dom.window.close());
+ const w=dom.window,d=w.document,{state}=installBetaFixture(w);
+ const keys=['breakfast','lunch','dinner','snack','beverage','other','remedy','desserts'];
+ state.tables.recipes=keys.map(meal_type=>({id:meal_type,title:`Synthetic ${meal_type}`,status:'published',meal_type}));
+ state.tables.recipes.push({id:'draft',title:'Synthetic draft',status:'draft',meal_type:'remedy'});
+ w.eval(fs.readFileSync(root+'/member/member-recipes.js','utf8'));
+ d.dispatchEvent(new w.CustomEvent('ra:member-screen-changed',{detail:{screen:'recipes'}}));
+ await tick();
+ const select=d.getElementById('rm-recipes-filter');
+ assert.deepEqual(Array.from(select.options,option=>option.value),['all',...keys]);
+ for(const key of ['beverage','remedy','desserts']){
+  select.value=key;
+  select.dispatchEvent(new w.Event('change'));
+  assert.deepEqual(Array.from(d.querySelectorAll('.rm-recipes-item h3'),item=>item.textContent),[`Synthetic ${key}`]);
+  assert.equal(d.querySelector('.rm-recipes-kicker').textContent,key.toUpperCase());
+ }
+});
 test('beta Recipe ingredient delayed load cannot restore closed private DOM',async t=>{const h=harness(t,['portal/portal-recipe-builder.js']);let finish;h.state.overrides.recipe_ingredients=()=>new Promise(r=>finish=r);const pending=h.w.RA_RECIPE_BUILDER.open(h.state.tables.recipes[0]);await tick();h.w.RA_RECIPE_BUILDER.close();finish({data:[{ingredient:'STALE PRIVATE'}]});await pending;assert.equal(h.d.querySelector('.recipe-builder-modal'),null);assert(!h.d.body.textContent.includes('STALE PRIVATE'));});
 for(const kind of ['meal','workout'])test('beta member '+kind+' detail is usable, text-safe and cleared on reset',async t=>{const h=harness(t,['member/member-assigned-content.js']);h.event('ra:member-dashboard-loaded',{healthContext:{contactId:'contact-a',userId:'member-a'}});h.event('ra:member-assignment-open',{kind,id:'assigned-a'});await tick();assert.match(h.d.querySelector('dialog').textContent,kind==='meal'?/Mix carefully/:/Move safely/);assert(h.state.calls.some(c=>c.name==='get_my_assigned_'+kind));assert(!h.state.calls.some(c=>c.table));h.event('ra:member-access-reset');assert.equal(h.d.querySelector('dialog'),null);});
 test('beta member delayed assignment response cannot cross account transition',async t=>{const h=harness(t,['member/member-assigned-content.js']);let finish;h.state.overrides.get_my_assigned_meal=()=>new Promise(r=>finish=r);h.event('ra:member-dashboard-loaded',{healthContext:{contactId:'a',userId:'a'}});h.event('ra:member-assignment-open',{kind:'meal',id:'a'});h.event('ra:member-access-reset');h.event('ra:member-dashboard-loaded',{healthContext:{contactId:'b',userId:'b'}});finish({data:{title:'PRIVATE A'}});await tick();assert(!h.d.body.textContent.includes('PRIVATE A'));assert.equal(h.d.querySelector('dialog'),null);});
