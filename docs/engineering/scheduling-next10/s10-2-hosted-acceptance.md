@@ -100,4 +100,18 @@ insert into private.scheduling_booking_policy default values;
       else format('/portal/scheduling.html?open=1&purpose=%s&host=%s',booking.purpose_id,booking.host_user_id) end,
 ```
 
-D10-A is ruled at **45 minutes**. S10-5 owns pinning and verifying the value in the candidate and packaging deployment of its configuration. The opening migration's schema accepts 45 minutes but seeds no value. `tests/backend/d10-scheduling-policy.test.cjs` at the opening candidate contains `await configureFixtureTimeout(45);` and then directly edits `request_expires_at` before invoking the expiry function. That fixture test source is local and provides no hosted timing evidence. Step 23 requires an untouched pending request observed through normal expiry or a legitimate provider-hosted job or time-control surface, plus the rendered return path. [S10-5 branch](https://github.com/eaglevisiondigital/revitalizedacademy/tree/codex/rva-sn10-5)
+D10-A is ruled at **45 minutes**. `git show 708b6a3ba7e1c82f614f32c610d3cb1386580ed0:supabase/migrations/20261201073914_d10a_booking_request_timeout.sql` showed S10-5's configuration change to `private.scheduling_booking_policy.request_auto_decline_minutes`:
+
+```sql
+    request_auto_decline_minutes = 45
+where singleton;
+```
+
+```sql
+  alter column request_auto_decline_minutes set default 45,
+  alter column request_auto_decline_minutes set not null,
+  add constraint scheduling_booking_policy_d10a_timeout
+    check (request_auto_decline_minutes = 45);
+```
+
+The opening migration's schema accepts 45 minutes and seeds no value. S10-5's forward migration seeds and enforces 45 in source. S10-5's local fixture test source reads the installed policy value and edits the fixture `request_expires_at` before invoking its expiry function. Step 23 requires an untouched pending request observed through normal expiry or a legitimate provider-hosted job or time-control surface, plus the rendered return path. [S10-5 migration](https://github.com/eaglevisiondigital/revitalizedacademy/blob/708b6a3ba7e1c82f614f32c610d3cb1386580ed0/supabase/migrations/20261201073914_d10a_booking_request_timeout.sql)
