@@ -90,7 +90,7 @@ The live command `git ls-remote origin refs/heads/codex/r{15,16,17,18,19}g-4-crm
 - V4 and recipe selections are **INDEPENDENT** of this CRM evidence change. R22's narrow source composition stands as local evidence.
 - New draft PR **NONE**. #212 stands as the cumulative review draft. This handoff adds evidence only, leaving the inherited draft refs, source, grants and deploys at their starting states.
 
-[r24-register]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/codex/r24g-1-reconciliation/docs/operations/r24g-1-reconciliation-20261130.md
+[r24-register]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/d3d9177d0a298ebd7640bf1f7a3f5aac181124de/docs/operations/r24g-1-reconciliation.md
 [r23]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/99fdb2c4e3aabcfcbc34a0b8c7b8b989ff46f7e6/docs/RVA_ROUND23_R23-4_CRM.md
 [r23-ledger]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/229
 [r22]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/2bc9603e71b86dc061dd624ad1252a369d67d2e9/docs/RVA_ROUND22_R22-4_CRM.md
