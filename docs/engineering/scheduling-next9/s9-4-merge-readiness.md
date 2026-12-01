@@ -111,3 +111,35 @@ Assessment
 | Rollback | Separate local control | 12 | 13 | 13 carried | 14 | 14 | Next5 added an active booker policy guard. Next6 reused byte-identical inputs. Next7 added an existing host assignment preservation case. Next8 extended one populated case to restore the prior notification URL function. |
 
 The latest carried rollback output is `ℹ tests 14`, `ℹ pass 14`, `ℹ fail 0`, and `ℹ skipped 0`. The regression job also passed the two carried R12 local controls. [R12 acceptance](https://github.com/eaglevisiondigital/revitalizedacademy/blob/b6aa796/docs/engineering/scheduling-round12/acceptance-record.md) · [Prior suite reconciliation](https://github.com/eaglevisiondigital/revitalizedacademy/blob/4fafcc4286c7f6cb9e4c74eba3b3ac68f2ed059f/docs/engineering/scheduling-next8/s8-4-merge-readiness.md#suite-reconciliation-at-opening) · [Prior closing exact-head checks and rollback](https://github.com/eaglevisiondigital/revitalizedacademy/blob/4fafcc4286c7f6cb9e4c74eba3b3ac68f2ed059f/docs/engineering/scheduling-next8/s8-4-merge-readiness.md#closing-exact-head-checks)
+
+## Closing GitHub and Deploy Preview state
+
+GitHub returned the following after the description update. The candidate and base are the same commits as the opening read. The two prior exact-candidate Actions results and the rollback rehearsal carry forward. GitHub's Deploy Preview status again points to the same failed provider record. Merge-ready acceptance remains open on exact-head publication, with the scoped key and publication owned as stated above. [Verified draft PR #160](https://github.com/eaglevisiondigital/revitalizedacademy/pull/160) · [Current Deploy Preview record](https://app.netlify.com/projects/revitalizedacademy/deploys/6b0e1351a188bf3730108d1c)
+
+```text
+state: open
+draft: true
+merged: false
+mergeable: true
+base: main
+base_sha: 79debed92925b920f9052d9c522a796bbf929223
+head: codex/rva-r12-6
+head_sha: 629210135fc51db2b51797ad941467c0ddf90326
+merge_commit_sha: ccb3a7ac4ae98be46759e8b9c503a548d5d6eba4
+Actions 46544701717: status: completed, conclusion: success
+Actions 46544701707: status: completed, conclusion: success
+netlify/revitalizedacademy/deploy-preview: failure
+updated_at: 2026-12-01T02:12:16Z
+```
+
+An independent read of the PR returned an exact match with the submitted body. The previously recorded text and history remained byte identical after adding the following section. [Verified description](https://github.com/eaglevisiondigital/revitalizedacademy/pull/160)
+
+```markdown
+### Scheduling Next Round 9 proof · MODE B
+
+- **Hosted booking proof is open at 0/18.** The current Codex environment returned `"allowed_hosts": []`. Both corrected Netlify allowlist targets and the preview Supabase host returned `HTTP/1.1 403 Forbidden` and `curl: (56) CONNECT tunnel failed, response 403`. David owns the Codex allowlist Publish action. Hosted booking and D10 policy verification did not run. [Opening probe and exact Publish action](https://github.com/eaglevisiondigital/revitalizedacademy/blob/732016fec5c56cde8acd4aee36c1a1e5c4d5264a/docs/engineering/scheduling-next9/s9-2-hosted-probe.md) · [One-pass hosted verification](https://github.com/eaglevisiondigital/revitalizedacademy/blob/732016fec5c56cde8acd4aee36c1a1e5c4d5264a/docs/engineering/scheduling-next8/s8-2-one-pass-hosted-verification.md)
+- **Preview migration receipt is open.** The two pinned SQL files and their rollbacks match the Round 12 source byte for byte. The holder of working Supabase access to preview project `ferlxtisjxdvkjkgkqiy` owns the apply receipts, ledger and index read-back, and three double-booking fixture results. The R12-2 and R12-5 migration owners hold the approved concurrent appointments index SQL and rollback source gap. [Receipt evidence and owner action](https://github.com/eaglevisiondigital/revitalizedacademy/blob/981a9d1d949eeb486edaee492b12b852213b3716/docs/engineering/scheduling-next9/s9-3-preview-migration-receipt.md) · [Ordered SQL and rollbacks](https://github.com/eaglevisiondigital/revitalizedacademy/blob/981a9d1d949eeb486edaee492b12b852213b3716/docs/engineering/scheduling-next9/s9-3-production-migration-set.md)
+- **D10 policy completeness is open.** The unchanged candidate's quoted local proof covers instant and request bookings, approval and decline, configurable expiry, coach eligibility and host controls, the preparation buffer, meeting types, and Monday–Saturday availability. The native app integration maintainer owns registration, provider dispatch, and device delivery proof. The scheduling owner and authorized staff access administrator own the actual closer roster, identity matches and per-person tier configuration. The preview database access holder owns managed expiry registration and firing evidence. David and Justyn own the production choice of 30, 45, or 60 minutes. [Policy-completeness table](https://github.com/eaglevisiondigital/revitalizedacademy/blob/e733854a92b3ceead85d85c3f2d8ac87392edd3b/docs/engineering/scheduling-next9/s9-5-d10-booking-policy.md#closing-policy-completeness-table)
+- **GitHub reports zero source conflicts.** Draft PR #160 remains at `629210135fc51db2b51797ad941467c0ddf90326` against `main` at `79debed92925b920f9052d9c522a796bbf929223` with `mergeable: true`. The two existing exact-candidate Actions workflows returned `conclusion: success`. Their logs report 280 database, 123 focused frontend, 40 Edge and 20 assessment passes, each with zero failures. The frozen Edge type check and two carried R12 local controls passed on the candidate. The separate local rollback record has 14 passes. [Regression job](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46544701707/job/142292234191) · [Assessment job](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/46544701717/job/142292234342)
+- **Merge readiness is open on Deploy Preview publication.** Exact-head deploy `6b0e1351a188bf3730108d1c` returned `state: error`, `published_at: null`, and `Failed during stage 'building site': Build script returned non-zero exit code: 2`. The authenticated site and team by-name lookups confirmed `RVA_R12_PREVIEW_PUBLISHABLE_KEY` absent. The holder of Netlify admin access to `revitalizedacademy` owns the Deploy Preview Builds binding and exact-head publication receipt. The Netlify project maintainer holds the detailed failed command and first exception. [Key and publication evidence](https://github.com/eaglevisiondigital/revitalizedacademy/blob/codex/rva-sn9-4/docs/engineering/scheduling-next9/s9-4-merge-readiness.md) · [Exact-head Netlify deploy](https://app.netlify.com/projects/revitalizedacademy/deploys/6b0e1351a188bf3730108d1c)
+```
