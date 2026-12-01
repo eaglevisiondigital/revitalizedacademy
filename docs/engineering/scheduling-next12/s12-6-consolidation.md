@@ -118,6 +118,28 @@ Existing action-board item 11 remains with David for the preview Supabase projec
 
 The production switch-over is packaged and unexecuted. Netlify's current locked production baseline remains deploy `6b08f18e7db6bef5873e5d1e`, published November 26, 2026 at 21:02 CST. [Release package](release-package.md) · [Production baseline][production]
 
+## Draft PR proof record readback
+
+The GitHub connector inserted the Next12 proof immediately before the existing Next11 proof. An independent GitHub metadata read returned the exact submitted body. Removing that one insertion restored the previous description byte for byte. The body links to the consolidated release evidence at `de260d16d2f8caf6e57fab4a9896c82a8255e4fd`. [Draft PR #160][pr]
+
+```text
+body_match=true
+old_bytes_preserved=true
+body_utf8_bytes=48900
+body_sha256=447fd550230d9c4e7a76755f96ef5cc8f53626ed0b3e3d0fb438e588781f9362
+state=open
+draft=true
+merged=false
+mergeable=true
+head_sha=93be693f7890cf553fb70293ca43dcef34361ead
+base=main
+unchanged_title=true
+updated_at=2026-12-01T10:01:40Z
+prior_body_utf8_bytes=44404
+prior_body_sha256=774b0243c6aa11d70aa27af1983fa24d567bfe0cf72de78377d778d787309910
+insertion_occurrences=1
+```
+
 [pr]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/160
 [establishment]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/620d74f103826b9ca97d6e7bea56cc75a79bc9c3/docs/engineering/scheduling-next12/s12-1-establishment.md
 [gate]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/bf2a9e0243da91758f25eb1b49df58c75b726c2b/docs/engineering/scheduling-next12/s12-2-gate.md
