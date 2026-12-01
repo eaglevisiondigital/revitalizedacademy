@@ -34,7 +34,7 @@ Netlify `get-project` and `get-deploy` returned the following fresh read-only in
 
 ## Staged hosted acceptance
 
-The preserved R21 script and R22 handoff are the source for the next eligible pass. R21 staged 27 unique canonical URLs across nine authorized roster slots and three destinations, with 11 matching issue receipts. The other 16 URLs were derived from the live issuer rule. The R21 handoff differentiates the older signed-out receipts from its staged issuance evidence and says no new hosted visitor chains, touch matches or crawler receipts ran during R21. The bundle describes 27 tested URLs and 11 signed-out receipts. Neither record supplies a qualifying no-session visitor chain and matching touch for this pass. R22 ran no real-link requests and found no item-level issuance update. [R21-3][r21] · [R22-3][r22]
+The R23-1 establishment record reconciles the inherited referral evidence and the state of the preserved R21 script and R22 handoff for the next eligible pass. R21 staged 27 unique canonical URLs across nine authorized roster slots and three destinations, with 11 matching issue receipts. The other 16 URLs were derived from the live issuer rule. The R21 handoff differentiates the older signed-out receipts from its staged issuance evidence and says no new hosted visitor chains, touch matches or crawler receipts ran during R21. The bundle describes 27 tested URLs and 11 signed-out receipts. Neither record supplies a qualifying no-session visitor chain and matching touch for this pass. R22 ran no real-link requests and found no item-level issuance update. [R23-1 establishment record][establishment] · [R21-3][r21] · [R22-3][r22]
 
 | Stage | R23 closing evidence and owner |
 | --- | --- |
@@ -49,7 +49,7 @@ R15's 67 Node checks covered referral, sharing, Office, session, payment and ove
 
 ## Ordered drafts
 
-All six PRs were read from GitHub as `open`, `draft=true`, `merged=false`. The full heads below are both the R22 ledger's starting heads and the live R23 end readback from `git ls-remote origin refs/pull/<number>/head`. GitHub's combined-status and pull-request workflow calls supplied the current status observations. Check-run detail not returned by those calls is carried only as a historical entry where recorded. No existing draft head moved. [Working register #225][register] · [R22 ledger #226][ledger] · [Ordering #224][ordering]
+All six PRs were read from GitHub as `open`, `draft=true`, `merged=false`. The full heads below are both the R22 ledger's starting heads and the live R23 end readback from `git ls-remote origin refs/pull/<number>/head`. GitHub's combined-status and pull-request workflow calls supplied the current status observations. Check-run detail not returned by those calls is carried only as a historical entry where recorded. No existing draft head moved. [R23-1 establishment record][establishment] · [Working register #225][register] · [R22 ledger #226][ledger] · [Ordering #224][ordering]
 
 | Order, draft and live head | R22 work and preceding checks | R23 evidence and closing ownership |
 | --- | --- | --- |
@@ -64,6 +64,7 @@ The local composition applied the #204, #209 and #218 patches in the recorded se
 
 **STACKS-UNVERIFIED** on #194, #197, #204, #209, #218 and R22-3 for the visitor, canonical-link and share-card source comparison. **STACKS-UNVERIFIED** on #189 for the restored local canonical fixture. Earlier work from #136, #138, #140, #143, #165, #176 and #183 is carried through the R21 sequence. R12 continuity `20becbead150979984f9f57cba14a55106fb7edf` reads live at `refs/pull/166/head`. **INDEPENDENT** of prior drafts for managed egress, deployment metadata, authority, grants and migrations. R23 ran zero hosted route checks, real-link test clicks, authority or database changes, production releases, merges or external contacts. The existing drafts and recovery PR already hold the source candidates. This evidence record uses the dedicated R23 branch and opens no duplicate draft PR.
 
+[establishment]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/b2425aaea79f1f2d3cde0dee15f5c813d1775c00/docs/operations/r23g-1-reconciliation-20261130.md
 [r21]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/1fd12c2925edd8331a94fc749776a302e5f8227f/docs/RVA_ROUND21_R21-3_REFERRAL_READINESS.md
 [r22]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/f100d93e5dce202f305788d975bc9660c6bf69cf/docs/operations/r22g-3-referral-readiness-20261130.md
 [register]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/225
