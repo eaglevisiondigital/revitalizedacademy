@@ -1,6 +1,6 @@
 # RVA General Round 28 closing statement
 
-> GATE STANDING. On 2026-12-01 at 02:51:58 CST, the production probe from the executing Cloud environment returned CONNECT=200 HTTP=200. The hosted preview controls returned CONNECT=200 HTTP=200 and CONNECT=200 HTTP=500.
+> **GATE STANDING.** On 2026-12-01 at 02:51:58 CST, the production probe from the executing Cloud environment returned `CONNECT=200 HTTP=200`. The hosted preview controls returned `CONNECT=200 HTTP=200` and `CONNECT=200 HTTP=500`.
 
 The production host was in the observed effective Cloud policy. Both hosted preview controls connected, including the one whose origin returned HTTP 500. These were root-page reachability checks. [R28-1 opening record][r1] [R27-1 production probe][prior-gate]
 
@@ -16,7 +16,7 @@ The production host was in the observed effective Cloud policy. Both hosted prev
 | --- | --- |
 | Health Advocate Office sign-ins | **NOT PROVEN.** 9 paths = 0 Office sign-in receipts + 0 failed account attempts + 9 blocked, 0 unclassified, 0 reset delivery receipts. At 02:56:39 CST the Portal, Office landing and recovery forms returned CONNECT 200 / HTTP 200, and the signed-out Office session returned CONNECT 200 / HTTP 401. Each holder through DT owns ordinary authorized sign-in, Production Observability owns the subject-bound dashboard receipt and historical private roster mapping, Managed Environment Engineering owns ordinary Auth reachability, and Production Mail Operations owns delivery evidence where a holder's path requires recovery. [R28-2][r2] |
 | Referral links | **NOT PROVEN.** 27 = 0 attempted + 27 individually unattempted, with 0 passed, 0 failed and 0 touch receipts. The three anonymous landings at 02:56:52 CST returned CONNECT 200 / HTTP 200. Share Center Engineering owns all 27 protected rows with the exact URL, expected Health Advocate and touch applicability. On the locked production deploy the control-plane inventory showed the referral function and lacked the share function. Netlify Release owns the two-function isolated preview after Private Release Custody transfers the exact Archive 3 package and manifest. [R28-3][r3] |
-| CRM and dependent Health Advocate Office | **NOT PROVEN.** 5 CRM = 0 run + 5 blocked, 1 Office = 0 run + 1 blocked, 0 passed and 0 failed for each, and 0 signed-in receipts. At 02:56:55 CST the unsigned Office session returned CONNECT 200 / HTTP 401, request 01M8RD4G13TW1GFXR3WJD5R30X. CRM Engineering owns permitted grant-holder sessions and approved fictional cases for all checks. Managed Environment Engineering owns ordinary Auth reachability. Office Notifications and Founder Restoration own the naming check's delivery-blocked wording and Founder asset returns. Production Netlify inventory showed both Office functions, while the separate #212 hosted preview lacked both. The three routine absences are carried preview evidence. [R28-4][r4] |
+| CRM and dependent Health Advocate Office | **NOT PROVEN.** 5 CRM = 0 run + 5 blocked, 1 Office = 0 run + 1 blocked, 0 passed and 0 failed for each, and 0 signed-in receipts. At 02:56:55 CST the unsigned Office session returned CONNECT 200 / HTTP 401, request 01M8RD4G13TW1GFXR3WJD5R30X. CRM Engineering owns permitted grant-holder sessions and approved fictional cases for all checks. Managed Environment Engineering owns ordinary Auth reachability. Office Notifications and Founder Restoration own the naming check's delivery-blocked wording and Founder asset returns. Production Netlify inventory showed the Office and referral functions, while the separate #212 hosted preview lacked both. The three routine absences are carried preview evidence. [R28-4][r4] |
 
 **NOT READY, readiness notification HELD.** Round 28 proved 0 of 3 production proofs. Each unavailable attempt has an item-level blocker and owner in its pushed handoff.
 
@@ -61,9 +61,14 @@ At the consolidation start, GitHub ls-remote matched all six pushed incoming hea
 | R28-5 | codex/r28g-5-v4 | 060163cb996cef314fe2b7fb87633721934235b8 [V4][r5] |
 | R28-6 | codex/r28g-6-meal-types | ed2eb76d8c85c4e2d1bedf064f282b7904eb2d4d [Meal types][r6] |
 
-<!-- ROUND28_DRAFT_VEHICLES -->
+| Draft | Title | Head branch | Base and base SHA | Verified opening head |
+| --- | --- | --- | --- | --- |
+| [#239](https://github.com/eaglevisiondigital/revitalizedacademy/pull/239) | [skip netlify] RVA General Round 28 working register and production gate | `codex/r28g-1-record` | `main` `1c685b61afc511e24e4e410a9ade2608c8790c0c` | `2c262c675073e500df5b293a812ce35cf754a1ac` |
+| [#240](https://github.com/eaglevisiondigital/revitalizedacademy/pull/240) | [skip netlify] RVA General Round 28 consolidation and execution ledger | `codex/r28g-7-consolidation` | `main` `1c685b61afc511e24e4e410a9ade2608c8790c0c` | `7b6f68a7eaa3fdc5aa47d5937f92083293b4fe3e` |
 
-Round 28 made zero merges, production deployments, publishes or configuration changes and sent zero readiness notifications. GitHub main returned 1c685b61afc511e24e4e410a9ade2608c8790c0c. At the consolidation read Netlify reported currentDeploy.state=current and deploy 6b08f18e7db6bef5873e5d1e with context=production, state=ready and locked=true. [GitHub main][main] [Production Netlify deploy][production]
+GitHub independently read both as open drafts. The consolidation row records its verified opening head. The [consolidation draft](https://github.com/eaglevisiondigital/revitalizedacademy/pull/240) records the sealed head and links to this statement.
+
+Round 28 made zero merges, production deployments, publishes or configuration changes and sent zero readiness notifications. GitHub main returned 1c685b61afc511e24e4e410a9ade2608c8790c0c. At the consolidation read around 02:59 CST Netlify reported currentDeploy.state=current and deploy 6b08f18e7db6bef5873e5d1e with context=production, state=ready and locked=true. [GitHub main][main] [Production Netlify deploy][production]
 
 ## Register and execution ledger
 
