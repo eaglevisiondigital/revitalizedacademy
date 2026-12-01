@@ -105,6 +105,24 @@ Netlify returned "state=ready context=production locked=true published_at=2026-1
 | Production | 05:10:20 | /consult.html CONNECT=200 HTTP=200 request_id=01M8RMRSZWDXWGKAA8WDJ4Y4MS curl_exit=0 |
 | Production | 05:10:21 | /api/affiliate-office/session CONNECT=200 HTTP=401 request_id=01M8RMRT7FJS7CN1BHT1HMX1B7 curl_exit=0 |
 
+### R32-3 verification from the current Cloud run
+
+The scoped workspace input search found zero candidate inventory or archive filenames. Google Drive's non-trashed filename filter for `r21-3-canonical-inventory.json`, `canonical-inventory`, `Archive 3` and `referral-repair` returned `results=[]`. The four separate Basecamp searches for the exact filename, canonical inventory, Archive 3 and referral-repair also returned `results=[]`. The Round 31 referral branch tree carried the evidence record, and the protected inventory and exact archive remain with the named custodians above. [Round 31 record][r31-3] [Release package contract][release]
+
+| Surface | December 1, 2026 CST | Quoted GET evidence |
+| --- | --- | --- |
+| Production | 05:20:12 | `/ CONNECT=200 HTTP=200 request_id=01M8RNAW74KK1CSC8WHJ3BGAEB curl_exit=0` |
+| Production | 05:20:13 | `/health-hope-live CONNECT=200 HTTP=200 request_id=01M8RNAWFZWHTH0JNWCR5KPM84 curl_exit=0` |
+| Production | 05:20:13 | `/consult.html CONNECT=200 HTTP=200 request_id=01M8RNAWP6ZQFA57ST89E1ER37 curl_exit=0` |
+| Production | 05:20:13 | `/api/affiliate-office/session CONNECT=200 HTTP=401 request_id=01M8RNAWWV5164XKQ2VWV9TYE3 curl_exit=0` |
+| Hosted preview | 05:20:13 | `6b0c1f0ebd18819b88c1e767 CONNECT=200 HTTP=200 request_id=01M8RNAX2Y3M6ZA2AMXMYJREEY curl_exit=0` |
+| Hosted preview | 05:20:13 | `6b0dbeff3a693f25d01bec26 CONNECT=200 HTTP=500 request_id=01M8RNAX681T27W7MH8EJCBDV4 curl_exit=0` |
+| Hosted preview | 05:20:13 | `6b0e3309723e98137e463846 CONNECT=403 HTTP=000 curl_exit=56` |
+
+The current Netlify production readback confirmed `state=ready context=production locked=true` for `6b08f18e7db6bef5873e5d1e`, with 15 functions including `affiliate-friday-referral`. The `6b0c1f0ebd18819b88c1e767` preview also returned 15 functions including that function alone of the required pair. The `6b0dbeff3a693f25d01bec26` preview returned `state=error` and zero functions. The #218 preview and the five carried ready controls returned six functions each and neither required function. Netlify Release still owns the isolated two-function package after Private Release Custody supplies the exact Archive 3 and paired manifest. [Locked deploy][production] [Deploy inventory][deploys]
+
+Local validation matched the opening quotation verbatim to the pinned R32-1 record and matched 27 individually owned positions to the table below. Node syntax checking and nine fictional-fixture assertions passed for the receipt reconciler. The production controls establish reachability and the signed-out session boundary. The approved canonical URL and expected attribution remain missing for all 27 positions. The production disposition below stands at zero attempts and zero receipts.
+
 ## Per-position production reconciliation
 
 **NOT PROVEN. CHARTER FAILURE of R32-3's production proof.** 27 required = 0 attempted + 27 individually blocked before attempt. 0 attempted = 0 passed + 0 failed. Counts for attribution and click or touch receipts are both 0. The signed-out production session HTTP 401 and scoped custody checks named above establish the current protected input boundary. The unattempted condition stands independently of each row's named blocker. The exact protected return below identifies the remaining path for each position. Share Center Engineering owns transfer and Referral Engineering owns the receipt correlation. [Pinned position inventory][r30]
