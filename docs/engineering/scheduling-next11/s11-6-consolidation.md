@@ -69,6 +69,22 @@ The required LOCAL checks were rerun on clean candidate `93be693f7890cf553fb7029
 
 The row-by-row table distinguishes local behavior and configuration, carried re-observations, and required preview behavior. D10-A's installed value reads `private.scheduling_booking_policy.request_auto_decline_minutes = 45`. On isolated PostgreSQL process time, the job's actual entry point reported `12:44:59Z -> 0 (requested), 12:45:00Z -> 1 (auto_declined), repeat -> 0`. The resulting notice offered the original host and purpose's open slots. The 30- and 60-minute buffer cases rejected overlaps with `SLOT_TAKEN` and admitted the exact edges. The website notice and device job named the same host. The native job was `queued`, `attempt_count:0`, `sent_at:null`. The native integration owner must provide the approved registrar, provider sender and device-side receipt. The preview database administrator owns managed job timing evidence after the gate clears. [Policy table and evidence][policy]
 
+| Policy row | Current evidence surface and status |
+| --- | --- |
+| 1a. Instant open blocks | LOCAL scheduling RPC accepted the first booking and returned `SLOT_TAKEN` for its competitor. Hosted steps 8–10 await publication and the preview receipt. |
+| 1b. Outside-hours requests | LOCAL request started `requested` with zero calendar and follow-up rows. Hosted step 19 awaits publication. |
+| 2a. Approval and booker status | LOCAL approved request became `scheduled` with one calendar item and one follow-up. Repeat approval preserved this single pair. Hosted steps 19–21 await publication. |
+| 2b. Website and native notice | LOCAL produced one private website notice and one queued job for the same host. The app/push maintainer owns the authenticated registrar, provider sender and device receipt. Hosted step 20 remains open. |
+| 2c. Manual follow-up | A LOCAL scoped source search for automated 20–30-minute follow-up returned no matches, exit 1. The booker's call or text remains a team practice. |
+| 3. D10-A | LOCAL job trigger proved the ruled 45-minute boundary and open-block return link. Preview database administration owns the managed job and hosted timing for step 23. |
+| 4. Oversight and founder coach access | LOCAL tests exercised structural booker eligibility, host toggle, and both founders' access. Hosted step 16 awaits preview and role fixtures. |
+| 5. Prep buffer | LOCAL tests returned `SLOT_TAKEN` for overlapping 30- and 60-minute prep intervals and admitted the exact boundaries. Hosted step 22 awaits preview. |
+| 6a. Editable meeting types | LOCAL configured and booked 30/60-minute coaching, 15-minute Meet and Greet, 30/45-minute consultation, and a custom founder-only 75-minute purpose. Hosted step 18 awaits preview. |
+| 6b. Closer population and permissions | LOCAL tested synthetic closer tiers and individually scoped permissions. Scheduling and staff access administration own the actual approved roster and its permissions. |
+| 6c. Monday–Saturday | LOCAL UI re-observed weekly selection for Monday through Saturday and a one-date closure. Hosted step 4 awaits preview. |
+| 7a. Weekly and dated opening controls | LOCAL founder UI and PostgreSQL persisted separate time zones, caps, buffers, notices and horizons. Hosted steps 4–5 await preview. |
+| 7b. Purpose, conflict, audit, empty host | LOCAL exercised the full purpose fields, named conflict, unchanged scheduled booking, audit row and an enabled host with zero slots. Hosted steps 3–7 and 14–16 await preview. |
+
 ## David list
 
 Action-board item 11 is the remaining David-owned action for the existing preview Supabase publishable key, with its Netlify binding limited to Builds and Deploy Previews.
@@ -79,6 +95,23 @@ Action-board item 11 is the remaining David-owned action for the existing previe
 > 4. The published deploy receipt, with a matching /scheduling-build.json at the candidate head, is the evidence the gate has lifted.
 
 The production switch-over and its preconditions are specified in the [release package](release-package.md). The locked baseline remains in place and production SQL remains unapplied. [Production baseline][production]
+
+## Draft PR proof record readback
+
+S11-6 inserted the Next11 proof before the Round 10 heading and preserved the previous description byte for byte. GitHub independently read back the exact submitted description. The prior body was 40,458 UTF-8 bytes with SHA-256 `c1e6a6eb3381bfe398852ef0b94f2f104961bfb6565a68348a9fe964cbdf08c8`. [Draft PR #160][pr]
+
+```text
+body_match=true
+old_bytes_preserved=true
+body_utf8_bytes=44404
+body_sha256=774b0243c6aa11d70aa27af1983fa24d567bfe0cf72de78377d778d787309910
+state=open
+draft=true
+merged=false
+mergeable=true
+head_sha=93be693f7890cf553fb70293ca43dcef34361ead
+updated_at=2026-12-01T09:17:39Z
+```
 
 [pr]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/160
 [s111]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/6338445de5ea5adf1058d9b30e8c57641bbf5e89/docs/engineering/scheduling-next11/s11-1-establishment.md
