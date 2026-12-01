@@ -22,7 +22,7 @@ David's action board item 11 is DONE. The gate-lifted execution stands on DT's r
 
 [Netlify deploy record](https://app.netlify.com/projects/revitalizedacademy/deploys/6b0ec55d77d6525df715d7a1)
 
-## Direct current preview probe
+## Direct opening preview probe
 
 Command on the selected Codex Cloud environment:
 
@@ -45,7 +45,7 @@ d, response 403
 connect=403 HTTP=000
 ```
 
-No build receipt bytes were returned. The enforced runtime policy omits the exact permalink. The clearing action belongs to David: “In your Codex environment settings for the revitalizedacademy environment, add the current PR #160 preview host (`6b0ec55d77d6525df715d7a1--revitalizedacademy.netlify.app`) to the allowed domains, and Publish”. Any change in the provider permalink requires a fresh named record before executing proof.
+No build receipt bytes were returned. The enforced runtime policy omitted the opening permalink. The refreshed candidate's current provider permalink and clearing action are recorded below.
 
 ## Direct preview Supabase probe
 
@@ -78,3 +78,43 @@ The Managed Cloud Environment admin owns restoring the direct preview Supabase r
 bb35770b986bfd8a01601103818adabda407f8ca	refs/heads/main
 93be693f7890cf553fb70293ca43dcef34361ead	refs/pull/160/head
 ```
+
+## Refreshed candidate provider record and direct probe
+
+The required evidence surface for this check is HOSTED PREVIEW provider metadata and direct access to the provider's current immutable permalink. `git ls-remote origin refs/heads/codex/rva-r12-6 refs/pull/160/head` returned both refs at the same full SHA.
+
+```text
+a51a4f00c229375c6ad8835dae93aa49a1dcdc56	refs/heads/codex/rva-r12-6
+a51a4f00c229375c6ad8835dae93aa49a1dcdc56	refs/pull/160/head
+```
+
+Netlify Open Deployments listed the newest candidate-branch preview as `state: ready` with the matching immutable provider URL. Netlify Get Deploy returned the following fields.
+
+```json
+{"id":"6b0ed26456a14862ba9b02d2","state":"ready","updated_at":"2026-12-01T13:58:14.417Z","error_message":null,"commit_ref":"a51a4f00c229375c6ad8835dae93aa49a1dcdc56","review_id":160,"branch":"codex/rva-r12-6","published_at":null,"context":"deploy-preview","links":{"permalink":"https://6b0ed26456a14862ba9b02d2--revitalizedacademy.netlify.app"},"deploy_source":"api"}
+```
+
+The provider record exposes no variable-binding fields. The refreshed deploy's immutable permalink supersedes the opening permalink.
+
+```sh
+curl --silent --show-error --max-time 15 --dump-header - --write-out '\nconnect=%{http_connect} HTTP=%{http_code}\n' 'https://6b0ed26456a14862ba9b02d2--revitalizedacademy.netlify.app/scheduling-build.json' 2>&1
+```
+
+Curl exited 56 and returned the following.
+
+```text
+HTTP/1.1 403 Forbidden
+content-length: 16
+content-type: text/plain
+date: Tue, 01 Dec 2026 13:58:23 GMT
+server: envoy
+connection: close
+
+curl: (56) CONNECT tunnel failed, response 403
+
+connect=403 HTTP=000
+```
+
+No build receipt bytes were returned on the current head. David owns this action: “In your Codex environment settings for the revitalizedacademy environment, add the current PR #160 preview host (`6b0ed26456a14862ba9b02d2--revitalizedacademy.netlify.app`) to the allowed domains, and Publish”. The Managed Cloud Environment admin owns the independent Supabase route restoration. Hosted acceptance remains 0/18 carried and 0/24 total, with all 24 hosted steps unrun.
+
+[Current Netlify deploy record](https://app.netlify.com/projects/revitalizedacademy/deploys/6b0ed26456a14862ba9b02d2)
