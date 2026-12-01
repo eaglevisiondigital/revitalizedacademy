@@ -75,6 +75,23 @@ The R31-4 check sheet pins the six expected observations and exact fixture retur
 
 The current access boundary supplies no failing signed-in function or routine to diagnose and establishes no David-owned production release decision for this proof. The November 29 Staff Referrals Breakdown and Leaderboard State assignment and the Round 25 per-access outcome mapping remain RECORD GAPS held by the originating task holders and Engineering Coordination. The evidence consists of read-only production entry controls, Netlify deployment metadata and immutable GitHub source records. [Carried R30-4 gaps][r30]
 
+## Independent verification at 05:20:14 CST on December 1, 2026
+
+The production Portal offered the ordinary sign-in form. The signed-out Office session returned HTTP 401. [Production Portal][portal] [Production Office session][office-session]
+
+| Surface | Route | Quoted GET result |
+| --- | --- | --- |
+| Production | `/portal/` | `CONNECT=200 HTTP=200 request_id=01M8RNAXJ2ABGTNXPNR0HHA31F sign_in_text_present=True password_input_present=True` |
+| Production | `/portal/?workspace=affiliate` | `CONNECT=200 HTTP=200 request_id=01M8RNAXJJGMWZBZMY61641NN3 sign_in_text_present=True password_input_present=True` |
+| Production | `/api/affiliate-office/session` | `CONNECT=200 HTTP=401 request_id=01M8RNAXMR3YRZAPR18BKJBA78` |
+| Production | `/runtime-config.js` | `CONNECT=200 HTTP=200 request_id=01M8RNAXKD41ZZ8MXH02K4JQ19 production_auth_hostname_present=True` |
+
+The available task inputs supplied zero authorized grant-holder sessions and zero approved fictional case references. The current Cloud environment status reported `mode=restricted`, `state=enforced`, zero secret bindings, zero outbound identities, the production site in `effective_allowed_hosts` and the production Auth hostname absent from that list. The available runtime binding serves preview only. CRM Engineering owns the ordinary session and fictional case return for each row above. Managed Environment Engineering owns Cloud Auth reachability. Office Notifications and Founder Restoration own the wording and inventory evidence for check 5.
+
+Netlify readback returned `context=production state=ready locked=true` and confirmed both functions among 15 on the production deploy. The #212 hosted preview returned `context=deploy-preview state=ready published_at=null` with six functions, excluding both Office and referral functions. The local Git objects at the GitHub-verified #163 and #212 heads match the function and staged routine blobs listed above. The hosted runtime routine behavior remains unverified. [Production deploy][production] [Hosted #212 deploy][preview] [#163 functions][functions] [#212 SQL plan][plan]
+
+**Production proof NOT PROVEN.** CRM: 5 required = 0 run + 5 blocked. Dependent Office: 1 required = 0 run + 1 blocked. Both sets reconcile 0 run = 0 passed + 0 failed, with zero signed-in receipts. The return for each check is listed in the staged check table. The access boundary precedes all signed-in check steps, so this evidence does not establish a production release change for CRM or Office.
+
 [opening]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/f15c45dd1c6db8655cca06c9285c70037970bda5/docs/operations/r32g-1-record-20261201.md#crm-and-office-establishment-for-r32-4
 [r31-1]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/88c6cb0f269dc8d39f6111d0e0f084232f962b54/docs/operations/r31g-1-record-20261201.md
 [r31-4]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/5c0206af8e03b8d63c3cefb956643d1708c1c336/docs/RVA_ROUND31_R31-4_CRM.md
