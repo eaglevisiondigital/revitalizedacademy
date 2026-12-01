@@ -35,6 +35,8 @@ The production Portal assets confirmed the configured ordinary Auth dependency a
 | Founder restoration | The archive transfer record is present. Private Release Custody owns the six remaining digest-pinned assets and integrated Gateway/runtime. Founder Roadmap Engineering owns the hosted encrypted draft revision and preserved-history receipt after bindings and route access. [R27-5][r5] |
 | Meal-type save and version gaps | Preview Platform owns exact hosted serving and binding. Managed Environment Engineering owns access to the candidate route and Auth. Recipe Engineering owns the snapshot-capable save path, both named receipts and inherited migration version reconciliation. [R27-6][r6] |
 
+The account setup dispositions in the Round 27 inputs carry two outstanding signed NDAs, the co-founder exemption, and the staff grant holder's still-open profile, tracked link, and advocate NDA coverage. Ordinary-login receipts are tracked separately in R27-2. The prior R12 continuity record and preview grant rollback stay recorded with their provenance in the prior ledger. [Round 26 execution ledger][ledger] [R27-2][r2]
+
 ## David list
 
 **Part A.** No allowlist input remains for the `revitalizedacademy.com` gate. The ordinary Auth origin is a separate access dependency with Managed Environment Engineering. [R27-1][r1] [R27-2][r2] [R27-4][r4]
@@ -57,7 +59,9 @@ GitHub readback matched all six incoming pushed heads, with zero unverified head
 | Draft | Title | Branch | Base and base SHA | Verified opening head |
 | --- | --- | --- | --- | --- |
 | [#237](https://github.com/eaglevisiondigital/revitalizedacademy/pull/237) | [skip netlify] RVA General Round 27 working register and production gate | `codex/r27g-1-gate` | `main` `1c685b61afc511e24e4e410a9ade2608c8790c0c` | `a5d6adb249d600375cfe3d62722700b1c7a73d28` |
-| Pending draft creation | [skip netlify] RVA General Round 27 consolidation and execution ledger | `codex/r27g-7-consolidation` | `main` `1c685b61afc511e24e4e410a9ade2608c8790c0c` | Pending GitHub readback |
+| [#238](https://github.com/eaglevisiondigital/revitalizedacademy/pull/238) | [skip netlify] RVA General Round 27 consolidation and execution ledger | `codex/r27g-7-consolidation` | `main` `1c685b61afc511e24e4e410a9ade2608c8790c0c` | `b4ba08992d6a07fe42219af7d538f6387ebc6ee5` |
+
+Both GitHub PR reads reported open drafts. The consolidation row records the opening head. The [current consolidation draft](https://github.com/eaglevisiondigital/revitalizedacademy/pull/238) records the sealed head and links to this statement.
 
 Round 27 made no merges, production deployments, publishes, or configuration changes. GitHub `main` reads `1c685b61afc511e24e4e410a9ade2608c8790c0c`. Around 02:24 CST Netlify reported the current production pointer `6b08f18e7db6bef5873e5d1e`, with deploy `context=production state=ready locked=true`. [GitHub main][main] [Production deploy][prod]
 
