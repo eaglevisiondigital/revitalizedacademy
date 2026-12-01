@@ -40,7 +40,9 @@ DT owes manual publication of the eligible Office build after Netlify Release re
 | Vehicle | Branch | Base | GitHub head | Title |
 | --- | --- | --- | --- | --- |
 | Working register [#255][working-pr] | `codex/r36g-1-record` | `main` `bb35770b986bfd8a01601103818adabda407f8ca` | `ee1f95e89b923b5e5b52b59a74dac207b41c8495` | `[skip netlify] RVA General Round 36 working register and production gate` |
-| Consolidation | `codex/r36g-7-consolidation` | `main` `bb35770b986bfd8a01601103818adabda407f8ca` | `refs/heads/codex/r36g-7-consolidation` | `[skip netlify] RVA General Round 36 consolidation and execution ledger` |
+| Consolidation [#256][closing-pr] | `codex/r36g-7-consolidation` | `main` `bb35770b986bfd8a01601103818adabda407f8ca` | `refs/pull/256/head`, pinned in the PR description | `[skip netlify] RVA General Round 36 consolidation and execution ledger` |
+
+GitHub reported `c043cc8c535ad0280f0efd6ffb870a0b56cbf999` as Draft #256's opening head, containing the committed closing statement and ledger. The PR-head ref and its PR description identify the subsequently verified final head. [Consolidation draft][closing-pr]
 
 [ledger]: r36g-7-ledger-20261201.md
 [r1]: https://github.com/eaglevisiondigital/revitalizedacademy/blob/ee1f95e89b923b5e5b52b59a74dac207b41c8495/docs/operations/r36g-1-record-20261201.md
@@ -58,3 +60,4 @@ DT owes manual publication of the eligible Office build after Netlify Release re
 [meal-pr]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/254
 [working-pr]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/255
 [r35-ledger]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/252
+[closing-pr]: https://github.com/eaglevisiondigital/revitalizedacademy/pull/256
