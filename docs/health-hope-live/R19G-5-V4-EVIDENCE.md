@@ -79,6 +79,8 @@ $ node --test --test-reporter=spec tests/v4-scoring-preparation.cjs tests/v4-rev
 ℹ skipped 0
 ```
 
+The repository's general regression command, `NODE_PATH=/workspace/revitalizedacademy/node_modules npm test`, returned `ℹ tests 54`, `ℹ pass 54`, `ℹ fail 0`, `ℹ skipped 0`. This is local regression coverage.
+
 | Exact-version artifact, both requested Roadmaps | Closing form and owner |
 | --- | --- |
 | Separately stored coach plan and milestones | **Named record gap.** Founder Roadmap engineering owns both generated revision IDs and the bound storage proof after calibration. |
