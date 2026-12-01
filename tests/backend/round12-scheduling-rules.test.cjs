@@ -367,6 +367,7 @@ if (process.env.RVA_TEST_SCHEDULING_ROLLBACK === "1") {
   const { join } = require("node:path");
   const teamRollback = "20261130211614_d10_team_scheduling_hosts.sql";
   const advocateRollback = "20261130224709_d10_advocate_team_hosts.sql";
+  const outcomeLinkRollback = "20261201001949_d10_request_outcome_links.sql";
   const rollbackSql = (filename) => readFileSync(join(__dirname, "../../supabase/rollbacks", filename), "utf8");
 
   test("advocate host rollback preserves existing scheduling-only host assignments", async () => {
@@ -390,6 +391,11 @@ if (process.env.RVA_TEST_SCHEDULING_ROLLBACK === "1") {
     const previousBookingCount = await scalar(db, "SELECT count(*)::int FROM public.scheduling_bookings");
     const previousCoachingCount = await scalar(db, "SELECT count(*)::int FROM public.coaching_sessions");
     assert(previousBookingCount >= 5);
+    await db.query(rollbackSql(outcomeLinkRollback));
+    const notificationDefinition = await scalar(db, `SELECT pg_get_functiondef(
+      'private.scheduling_notify_request(public.scheduling_bookings,text)'::regprocedure)`);
+    assert.match(notificationDefinition, /\/portal\/scheduling\.html\?open=1'/);
+    assert.doesNotMatch(notificationDefinition, /&purpose=/);
     const rollbacks = [
       advocateRollback,
       teamRollback,

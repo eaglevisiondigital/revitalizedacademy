@@ -181,6 +181,7 @@ test('D10 request stays separate until its host approves, then generates one cal
 
 test('D10 manual decline returns the slot and creates no calendar entry or follow-up', async () => {
   await configureFixtureTimeout(30);
+  await query("INSERT INTO public.staff_access(user_id,role,display_name) VALUES ($1,'support','Fixture staff booker')", [ids.booker]);
   const pending = await book(ids.booker, ids.justyn, 'half_hour', 2, '14:00');
   assert.equal(pending.status, 'requested');
   assert.equal(slotAt(await slots(ids.peer, ids.justyn, 'half_hour', 2), 2, '14:00'), undefined);
@@ -189,6 +190,9 @@ test('D10 manual decline returns the slot and creates no calendar entry or follo
   assert((await requests(ids.booker)).some(request => request.id === pending.id && request.status === 'declined'));
   assert.equal(slotAt(await slots(ids.peer, ids.justyn, 'half_hour', 2), 2, '14:00').booking_mode, 'request');
   assert.deepEqual(await outcomes(ids.booker, pending.id, 2), { calendar: 0, todos: 0 });
+  const link = await scalar(`SELECT link_url FROM public.member_notifications
+    WHERE source_id=$1 AND user_id=$2 AND notification_type='scheduling_booking_declined'`, [pending.id, ids.booker]);
+  assert.equal(link, `/portal/?open=1&purpose=${purposes.half_hour}&host=${ids.justyn}#calendar`);
 });
 
 test('D10 expiry uses the configured deadline, releases the request slot, and directs the booker to open availability', async () => {
@@ -213,7 +217,7 @@ test('D10 expiry uses the configured deadline, releases the request slot, and di
     WHERE source_id=$1 AND user_id=$2 AND notification_type='scheduling_booking_auto_declined'`, [pending.id, ids.booker])).rows;
   assert.equal(notice.length, 1);
   assert.match(notice[0].body, /open (availability|hours|window|block)/i);
-  assert.equal(notice[0].link_url, '/portal/scheduling.html?open=1');
+  assert.equal(notice[0].link_url, `/portal/scheduling.html?open=1&purpose=${purposes.half_hour}&host=${ids.justyn}`);
 });
 
 test('D10 rejects ineligible bookers at the coach RPC, honors the coach toggle, and allows both founders', async () => {
@@ -354,6 +358,41 @@ test('provisioned team hosts apply individual booker approval to host lists, slo
 
   await assert.rejects(actor(ids.peer, `INSERT INTO public.scheduling_hosts(user_id,host_type,time_zone,require_booker_approval)
     VALUES ($1,'team','UTC',true)`, [ids.peer]), { code: '42501' });
+});
+
+test('configured team host rosters can narrow across synthetic closer tiers', async () => {
+  const bookers = [ids.booker, ids.peer, ids.client];
+  await query("INSERT INTO public.scheduling_advocates(user_id,display_name) VALUES ($1,'Fixture third booker')", [ids.client]);
+  const tiers = Object.entries(teamHosts);
+  const hostIds = tiers.map(([tier]) => ids[tier]);
+  purposes.tier_scope = await scalar(`INSERT INTO public.scheduling_purposes
+    (purpose_key,title,active,duration_minutes,eligible_host_ids,bookable_by,minimum_notice_minutes)
+    VALUES ('d10_tier_scope','Fixture tier scope',true,30,$1,ARRAY['advocate'],0) RETURNING id`, [hostIds]);
+
+  for (const [index, [tier, label]] of tiers.entries()) {
+    const host = ids[tier];
+    const roster = bookers.slice(0, bookers.length - index);
+    await query("INSERT INTO public.staff_access(user_id,role,display_name) VALUES ($1,'support',$2)", [host, label]);
+    await query(`INSERT INTO public.scheduling_hosts(user_id,host_type,time_zone,require_booker_approval)
+      VALUES ($1,'team','UTC',true)`, [host]);
+    await query(`INSERT INTO public.staff_availability_rules
+      (user_id,day_of_week,start_time,end_time,time_zone,effective_from)
+      SELECT $1,weekday,'09:00','13:00','UTC',$2 FROM generate_series(0,6) AS weekday`, [host, dates[0]]);
+    await query(`INSERT INTO private.scheduling_booker_preferences(host_user_id,booker_user_id,enabled)
+      SELECT $1,booker,true FROM unnest($2::uuid[]) AS booker`, [host, roster]);
+
+    const visible = await rpc(host, 'SELECT public.rva_scheduling_list_bookers()');
+    assert.deepEqual(new Set(visible.filter(row => row.enabled).map(row => row.user_id)), new Set(roster));
+    for (const [day, booker] of bookers.entries()) {
+      if (roster.includes(booker)) {
+        assert.equal(slotAt(await slots(booker, host, 'tier_scope', day), day, '09:30').booking_mode, 'instant');
+        assert.equal((await book(booker, host, 'tier_scope', day, '09:30')).status, 'scheduled');
+      } else {
+        assert.deepEqual(await slots(booker, host, 'tier_scope', day), []);
+        await assert.rejects(book(booker, host, 'tier_scope', day, '09:30'), { code: '42501' });
+      }
+    }
+  }
 });
 
 test('an explicitly provisioned Health Advocate can host without unrelated staff access', async () => {

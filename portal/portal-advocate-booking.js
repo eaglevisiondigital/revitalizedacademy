@@ -214,8 +214,9 @@
     const receipt = panel.querySelector("#advocate-booking-receipt");
     const purposeDescription = panel.querySelector("[data-description]");
     const purposeFacts = panel.querySelector("[data-summary]");
-    const openedFromExpiry = new URLSearchParams(window.location.search).get("open") === "1";
-    openOnly.checked = openedFromExpiry;
+    const query = new URLSearchParams(window.location.search);
+    const recovery = query.get("open") === "1" ? { purposeId: query.get("purpose"), hostId: query.get("host") } : null;
+    openOnly.checked = Boolean(recovery);
     const today = dateInputValue(new Date());
     startDate.min = today;
     startDate.value = today;
@@ -224,6 +225,7 @@
     let slotGeneration = 0;
     let choice = null;
     let booking = false;
+    let recoveryOpened = false;
 
     function selectedPurpose() {
       return purposes.find(purpose => purpose.id === purposeChoice.value);
@@ -244,6 +246,10 @@
         fillOptions(purposeChoice, "Choose a call purpose", purposes.map(purpose => ({ value: purpose.id, label: purpose.title })));
         search.disabled = purposes.length === 0;
         setStatus(message || (purposes.length ? "" : "There are no call purposes available to book right now."), message ? "error" : "");
+        if (recovery && !recoveryOpened && purposes.length) {
+          recoveryOpened = true;
+          openTimes(recovery);
+        }
       } catch {
         if (!current()) return;
         setStatus("Call purposes could not be loaded. Try again.", "error");
@@ -366,15 +372,16 @@
     openTimes = ({ purposeId, hostId }) => {
       if (!current() || booking) return;
       openOnly.checked = true;
-      if (purposes.some(purpose => purpose.id === purposeId)) {
+      const purpose = purposes.find(item => item.id === purposeId);
+      if (purpose?.hosts?.some(host => host.user_id === hostId)) {
         purposeChoice.value = purposeId;
         updatePurpose(hostId);
-      } else if (selectedPurpose()) {
-        updateTimes();
       } else {
+        purposeChoice.value = "";
+        updatePurpose();
         setStatus("Choose a call purpose to find an open block.");
       }
-      purposeChoice.focus();
+      purposeChoice.focus({ preventScroll: true });
       panel.scrollIntoView?.({ block: "start" });
     };
 
@@ -452,11 +459,6 @@
     });
 
     await loadPurposes();
-    if (current() && openedFromExpiry && purposes.length) {
-      setStatus("Choose a call purpose to find an open block.");
-      purposeChoice.focus({ preventScroll: true });
-      panel.scrollIntoView?.({ block: "start" });
-    }
   }
 
   function onAccess(access) {

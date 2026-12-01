@@ -444,3 +444,38 @@ test('expiry notification link opens the fresh booking page filtered to instant 
   assert(page.document.querySelector('[data-open-only]').checked);
   assert.deepEqual(page.slots().map(slot => slot.dataset.bookingMode), ['instant']);
 });
+
+test('request outcome links select the original purpose and host and show only instant slots', async t => {
+  const purposeId = purposes[1].id;
+  const hostId = hosts[1].user_id;
+  for (const pathname of ['/portal/scheduling.html', '/portal/']) {
+    const api = rpcFixture();
+    api.handlers.rva_scheduling_list_slots = () => ({ data: [
+      { ...slotFor(hosts[1]), booking_mode: 'instant' }, { ...slotFor(hosts[1]), booking_mode: 'request' }
+    ] });
+    const page = createPage(t, api, undefined,
+      `https://example.invalid${pathname}?open=1&purpose=${purposeId}&host=${hostId}#calendar`);
+    await settle();
+    assert.equal(page.get('purpose').value, purposeId);
+    assert.equal(page.get('host').value, hostId);
+    assert.equal(api.calls.at(-1).args.p_purpose_id, purposeId);
+    assert.equal(api.calls.at(-1).args.p_host_user_id, hostId);
+    assert.deepEqual(page.slots().map(slot => slot.dataset.bookingMode), ['instant']);
+  }
+});
+
+test('request outcome links for unlisted purposes or hosts wait for a new selection', async t => {
+  for (const [purposeId, hostId] of [
+    ['unlisted-purpose', hosts[1].user_id], [purposes[1].id, 'unlisted-host']
+  ]) {
+    const api = rpcFixture();
+    const page = createPage(t, api, undefined,
+      `https://example.invalid/portal/scheduling.html?open=1&purpose=${purposeId}&host=${hostId}`);
+    await settle();
+    assert.equal(page.get('purpose').value, '');
+    assert.equal(page.get('host').value, '');
+    assert.match(page.get('status').textContent, /Choose a call purpose to find an open block/);
+    assert(page.document.querySelector('[data-open-only]').checked);
+    assert.equal(api.calls.some(call => call.name === 'rva_scheduling_list_slots'), false);
+  }
+});
