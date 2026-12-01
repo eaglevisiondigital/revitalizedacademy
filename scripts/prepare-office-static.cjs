@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 
-// Prepare only the static part of the Office repair. This does not publish or
-// rebuild the unrelated functions from an older source tree.
+// Prepare reviewed static overlays on the verified locked release.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -11,6 +10,24 @@ const root = path.resolve(__dirname, '..');
 const manifestPath = path.join(root, 'config/locked-deploy-6b08f18e7db6bef5873e5d1e.json');
 const OVERLAYS = Object.freeze(['portal/portal-staff-onboarding.js']);
 const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+const lockedRecipeOptions = '<option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>' +
+  '<option value="dinner">Dinner</option><option value="snack">Snack</option><option value="beverage">Beverage</option>' +
+  '<option value="other">Other</option>';
+const additionalRecipeOptions = '<option value="remedy">Remedy</option><option value="desserts">Desserts</option>';
+const recipeEdits = new Map([
+  ['portal/portal-programs.js', [
+    '<select id="content-meal-type">' + lockedRecipeOptions + '</select>',
+    '<select id="content-meal-type">' + lockedRecipeOptions + additionalRecipeOptions + '</select>',
+  ]],
+  ['portal/index.html', ['src="portal-programs.js?v=180"', 'src="portal-programs.js?v=181"']],
+]);
+
+function applyRecipeEdit(bytes, file, [before, after]) {
+  const text = bytes.toString('utf8');
+  const start = text.indexOf(before);
+  if (start < 0 || start !== text.lastIndexOf(before)) throw Error('Expected one locked meal-type marker in ' + file);
+  return Buffer.from(text.slice(0, start) + after + text.slice(start + before.length));
+}
 
 function rejectSymlinks(value) {
   let current = path.resolve(value);
@@ -22,7 +39,7 @@ function rejectSymlinks(value) {
   }
 }
 
-function prepare({ source, output }) {
+function prepare({ source, output, includeRecipeMealTypes = false }) {
   if (!source || !output) throw Error('Explicit source and fresh output directories are required');
   source = path.resolve(source);
   output = path.resolve(output);
@@ -38,18 +55,24 @@ function prepare({ source, output }) {
   const baseline = JSON.parse(manifestBytes);
   if (verified.file_count !== baseline.file_count) throw Error('Verified file count mismatch');
   const changes = [];
+  const expectedOverlays = includeRecipeMealTypes ? [...OVERLAYS, ...recipeEdits.keys()] : OVERLAYS;
   const planned = baseline.files.map(entry => {
     const overlay = OVERLAYS.includes(entry.path);
     const file = path.join(overlay ? root : source, entry.path);
     rejectSymlinks(file);
     if (!fs.lstatSync(file).isFile()) throw Error('Nonregular source file: ' + entry.path);
-    const bytes = fs.readFileSync(file);
-    const sha256 = digest(bytes);
-    if (!overlay && (sha256 !== entry.sha256 || bytes.length !== entry.bytes)) throw Error('Baseline changed during preparation: ' + entry.path);
+    const original = fs.readFileSync(file);
+    const originalSha256 = digest(original);
+    if (!overlay && (originalSha256 !== entry.sha256 || original.length !== entry.bytes)) throw Error('Baseline changed during preparation: ' + entry.path);
+    const edit = includeRecipeMealTypes && recipeEdits.get(entry.path);
+    const bytes = edit ? applyRecipeEdit(original, entry.path, edit) : original;
+    const sha256 = edit ? digest(bytes) : originalSha256;
     if (sha256 !== entry.sha256) changes.push({ path: entry.path, before_sha256: entry.sha256, after_sha256: sha256, bytes: bytes.length });
     return { path: entry.path, bytes, sha256 };
   });
-  if (changes.length !== 1 || changes[0].path !== OVERLAYS[0]) throw Error('Expected the single reviewed onboarding-copy delta');
+  if (changes.length !== expectedOverlays.length || changes.some(entry => !expectedOverlays.includes(entry.path))) {
+    throw Error('Prepared static changes do not match the reviewed overlay paths');
+  }
   fs.mkdirSync(output, { mode: 0o700 });
   try {
     const publicDirectory = path.join(output, 'public');
@@ -74,6 +97,7 @@ function prepare({ source, output }) {
       added_files: [], removed_files: [], changes,
       remaining_release_gates: [
         'Hosted synthetic Office session, response contract and render acceptance',
+        ...(includeRecipeMealTypes ? ['Confirmed production recipe constraint and hosted Remedy and Desserts acceptance'] : []),
         'Exact non-Office production function bundles and release inventory parity',
         'Final reviewed release package and current authorization',
       ],
