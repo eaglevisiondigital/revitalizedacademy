@@ -128,8 +128,8 @@ test("founder saves recurring windows, empty host remains valid, purpose and ava
 test("slot generation applies each host time zone, both buffers, overrides, exceptions, effective dates, notice and horizon", async () => {
   const all = await asActor(advocateA, "SELECT public.rva_scheduling_list_slots($1,$2,$3,null)",
     [purposeIds.three_way_call, await whenLocal(0, "00:00", london), await whenLocal(1, "00:00")]);
-  const justyn = all.filter((slot) => slot.host_user_id === founderA);
-  const elle = all.filter((slot) => slot.host_user_id === founderB);
+  const justyn = all.filter((slot) => slot.host_user_id === founderA && slot.booking_mode === "instant");
+  const elle = all.filter((slot) => slot.host_user_id === founderB && slot.booking_mode === "instant");
   threeWayAt = await whenLocal(0, "09:15");
   assert.equal(+new Date(justyn[0].starts_at), +threeWayAt);
   assert.equal(+new Date(justyn.at(-1).starts_at), +await whenLocal(0, "12:15"));
@@ -153,11 +153,11 @@ test("slot generation applies each host time zone, both buffers, overrides, exce
   assert(preview.slots.some((slot) => +new Date(slot.starts_at) === +new Date(change.exceptions[0].starts_at) + 15 * 60_000));
   assert.equal(await scalar(db, "SELECT count(*)::int FROM public.staff_availability_exceptions WHERE user_id=$1", [founderA]), 0);
   assert((await save(founderA, change)).saved);
-  const overridden = await slots(purposeIds.three_way_call, 1, founderA);
+  const overridden = (await slots(purposeIds.three_way_call, 1, founderA)).filter((slot) => slot.booking_mode === "instant");
   assert(!overridden.some((slot) => +new Date(slot.starts_at) < +new Date(change.exceptions[0].starts_at)));
   assert(!overridden.some((slot) => +new Date(slot.starts_at) > +new Date(change.exceptions[1].starts_at) - 45 * 60_000
     && +new Date(slot.starts_at) < +new Date(change.exceptions[1].ends_at) + 15 * 60_000));
-  assert.equal((await slots(purposeIds.three_way_call, 2, founderA)).length, 1);
+  assert.equal((await slots(purposeIds.three_way_call, 2, founderA)).filter((slot) => slot.booking_mode === "instant").length, 1);
   assert.equal((await slots(purposeIds.three_way_call, 4, founderA)).length, 0);
   assert.equal((await slots(purposeIds.three_way_call, 35, founderA)).length, 0);
   await assert.rejects(book(advocateA, "three_way_call", founderA, new Date(), "Too Soon"), /MINIMUM_NOTICE/);
@@ -235,7 +235,7 @@ test("two simultaneous attempts on one last slot yield exactly one booking, with
       exception_type: "override"
     }]
   })).saved);
-  assert.equal((await slots(purposeIds.three_way_call, 5, founderA)).length, 1);
+  assert.equal((await slots(purposeIds.three_way_call, 5, founderA)).filter((slot) => slot.booking_mode === "instant").length, 1);
   const first = new Client();
   const second = new Client();
   try {
@@ -368,6 +368,7 @@ if (process.env.RVA_TEST_SCHEDULING_ROLLBACK === "1") {
   const teamRollback = "20261130211614_d10_team_scheduling_hosts.sql";
   const advocateRollback = "20261130224709_d10_advocate_team_hosts.sql";
   const outcomeLinkRollback = "20261201001949_d10_request_outcome_links.sql";
+  const d10aMigration = "20261201073914_d10a_booking_request_timeout.sql";
   const rollbackSql = (filename) => readFileSync(join(__dirname, "../../supabase/rollbacks", filename), "utf8");
 
   test("advocate host rollback preserves existing scheduling-only host assignments", async () => {
@@ -391,6 +392,16 @@ if (process.env.RVA_TEST_SCHEDULING_ROLLBACK === "1") {
     const previousBookingCount = await scalar(db, "SELECT count(*)::int FROM public.scheduling_bookings");
     const previousCoachingCount = await scalar(db, "SELECT count(*)::int FROM public.coaching_sessions");
     assert(previousBookingCount >= 5);
+    assert.equal(await scalar(db, "SELECT private.scheduling_request_timeout()"), 45);
+    await db.query(rollbackSql(d10aMigration));
+    assert.equal(await scalar(db, "SELECT private.scheduling_request_timeout()"), null);
+    await db.query("UPDATE private.scheduling_booking_policy SET request_auto_decline_minutes=60");
+    const forwardSql = readFileSync(join(__dirname, "../../supabase/migrations", d10aMigration), "utf8");
+    await db.query(forwardSql);
+    assert.equal(await scalar(db, "SELECT private.scheduling_request_timeout()"), 45);
+    await assert.rejects(db.query("UPDATE private.scheduling_booking_policy SET request_auto_decline_minutes=60"), {code:"23514"});
+    await db.query(rollbackSql(d10aMigration));
+    assert.equal(await scalar(db, "SELECT private.scheduling_request_timeout()"), 60);
     await db.query(rollbackSql(outcomeLinkRollback));
     const notificationDefinition = await scalar(db, `SELECT pg_get_functiondef(
       'private.scheduling_notify_request(public.scheduling_bookings,text)'::regprocedure)`);

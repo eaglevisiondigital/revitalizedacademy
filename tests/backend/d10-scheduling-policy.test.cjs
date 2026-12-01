@@ -73,10 +73,6 @@ function requests(user) {
   return rpc(user, 'SELECT public.rva_scheduling_list_requests()');
 }
 
-function configureFixtureTimeout(minutes) {
-  return query('UPDATE private.scheduling_booking_policy SET request_auto_decline_minutes=$1', [minutes]);
-}
-
 async function outcomes(user, id, day) {
   const calendar = await actor(user,
     'SELECT item_id FROM public.rva_scheduling_calendar($1,$2) WHERE item_id=$3',
@@ -141,8 +137,7 @@ after(async () => {
   }
 });
 
-test('D10 accepts instant booking inside a host open block without a configured request deadline', async () => {
-  assert.equal(await scalar('SELECT request_auto_decline_minutes FROM private.scheduling_booking_policy'), null);
+test('D10 accepts the first instant booking inside a host open block', async () => {
   const inside = slotAt(await slots(ids.booker, ids.justyn, 'half_hour', 0), 0, '09:30');
   assert.equal(inside.booking_mode, 'instant');
   assert.deepEqual(await slots(ids.booker, ids.emptyHost, 'half_hour', 0), []);
@@ -150,19 +145,9 @@ test('D10 accepts instant booking inside a host open block without a configured 
   assert.equal(confirmed.status, 'scheduled');
   assert.deepEqual(await outcomes(ids.booker, confirmed.id, 0), { calendar: 1, todos: 1 });
   await assert.rejects(book(ids.peer, ids.justyn, 'half_hour', 0, '09:30'), /SLOT_TAKEN/);
-  await query('SAVEPOINT policy_invalid_config');
-  try {
-    await assert.rejects(query('UPDATE private.scheduling_booking_policy SET request_auto_decline_minutes=35'),
-      { code: '23514' });
-  } finally {
-    await query('ROLLBACK TO SAVEPOINT policy_invalid_config');
-    await query('RELEASE SAVEPOINT policy_invalid_config');
-  }
 });
 
 test('D10 request stays separate until its host approves, then generates one calendar entry and follow-up', async () => {
-  // Synthetic fixture value. Production minutes remain unset.
-  await configureFixtureTimeout(30);
   const outside = slotAt(await slots(ids.booker, ids.justyn, 'half_hour', 1), 1, '14:00');
   assert.equal(outside.booking_mode, 'request');
   const pending = await book(ids.booker, ids.justyn, 'half_hour', 1, '14:00');
@@ -180,7 +165,6 @@ test('D10 request stays separate until its host approves, then generates one cal
 });
 
 test('D10 manual decline returns the slot and creates no calendar entry or follow-up', async () => {
-  await configureFixtureTimeout(30);
   await query("INSERT INTO public.staff_access(user_id,role,display_name) VALUES ($1,'support','Fixture staff booker')", [ids.booker]);
   const pending = await book(ids.booker, ids.justyn, 'half_hour', 2, '14:00');
   assert.equal(pending.status, 'requested');
@@ -195,9 +179,9 @@ test('D10 manual decline returns the slot and creates no calendar entry or follo
   assert.equal(link, `/portal/?open=1&purpose=${purposes.half_hour}&host=${ids.justyn}#calendar`);
 });
 
-test('D10 expiry uses the configured deadline, releases the request slot, and directs the booker to open availability', async () => {
-  // A different synthetic value proves the duration is read from configuration.
-  await configureFixtureTimeout(45);
+test('D10-A uses the installed 45-minute deadline, releases the request slot, and directs the booker to open availability', async () => {
+  assert.equal(await scalar('SELECT request_auto_decline_minutes FROM private.scheduling_booking_policy'), 45);
+  assert.equal(await scalar('SELECT private.scheduling_request_timeout()'), 45);
   const pending = await book(ids.booker, ids.justyn, 'half_hour', 3, '14:00');
   const minutes = await scalar(`SELECT round(extract(epoch FROM
     (request_expires_at-statement_timestamp()))/60)::int
@@ -273,7 +257,6 @@ test('D10 grants a client an allowed call after verified membership and a curren
 });
 
 test('D10 matching preparation blocks a 30-minute instant slot and a 60-minute request slot', async () => {
-  await configureFixtureTimeout(30);
   await book(ids.booker, ids.justyn, 'half_hour', 5, '09:30');
   const instantChoices = await slots(ids.booker, ids.justyn, 'half_hour', 5);
   assert.equal(slotAt(instantChoices, 5, '10:15'), undefined);
@@ -288,7 +271,6 @@ test('D10 matching preparation blocks a 30-minute instant slot and a 60-minute r
 });
 
 test('D10 new request creates one private website notice and routes push only to the host’s registered device', async () => {
-  await configureFixtureTimeout(30);
   await assertD10NotificationRouting({
     db,
     asActor: rpc,
@@ -343,7 +325,6 @@ test('provisioned team hosts apply individual booker approval to host lists, slo
   await rpc(ids.executive, 'SELECT public.rva_scheduling_set_booker($1,true)', [ids.booker]);
   assert.equal((await book(ids.booker, ids.executive, 'team_scope', 0, '11:30')).status, 'scheduled');
 
-  await configureFixtureTimeout(30);
   const pending = await book(ids.booker, ids.executive, 'team_scope', 1, '14:00');
   assert.equal(pending.status, 'requested');
   await rpc(ids.executive, 'SELECT public.rva_scheduling_set_booker($1,false)', [ids.booker]);
@@ -432,7 +413,6 @@ test('an explicitly provisioned Health Advocate can host without unrelated staff
   await rpc(host, 'SELECT public.rva_scheduling_set_booker($1,true)', [ids.booker]);
   assert.equal(slotAt(await slots(ids.booker, host, 'advocate_host', 0), 0, '09:30').booking_mode, 'instant');
   await assert.rejects(book(ids.peer, host, 'advocate_host', 0, '09:30'), { code: '42501' });
-  await configureFixtureTimeout(30);
   const pending = await book(ids.booker, host, 'advocate_host', 0, '14:00');
   assert.equal(pending.status, 'requested');
   assert((await requests(host)).some(row => row.id === pending.id && row.can_decide));
