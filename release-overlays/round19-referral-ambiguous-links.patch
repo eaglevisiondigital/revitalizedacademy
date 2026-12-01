@@ -1,0 +1,117 @@
+diff --git a/netlify/functions/affiliate-friday-referral.mjs b/netlify/functions/affiliate-friday-referral.mjs
+index d23556c8b4de71e8b64fc98317f4265a742cc10f..d2502f275f00459706797251c61027655d25dddd 100644
+--- a/netlify/functions/affiliate-friday-referral.mjs
++++ b/netlify/functions/affiliate-friday-referral.mjs
+@@ -74,9 +74,10 @@ function clickCode(pathname) {
+
+ async function referralClick(request, url, context, env) {
+-  const requestedDestination = url.searchParams.get("to") || "website";
+-  const destinationAllowed = Object.hasOwn(destinations, requestedDestination);
++  const destinationParameters = url.searchParams.getAll("to");
++  const itemParameters = url.searchParams.getAll("item");
++  const requestedDestination = destinationParameters[0] || "website";
++  const destinationAllowed = destinationParameters.length <= 1 && Object.hasOwn(destinations, requestedDestination);
+   const destination = destinationAllowed ? requestedDestination : "website";
+-  const itemId = url.searchParams.get("item");
+-  const item = shareItem(itemId);
++  const item = itemParameters.length === 1 ? shareItem(itemParameters[0]) : null;
+   const matchingItem = destinationAllowed && item?.destination === destination;
+   const location = matchingItem ? item.path : destinations[destination];
+@@ -93,11 +94,11 @@ async function referralClick(request, url, context, env) {
+     return rejected("unsupported_referral_method");
+   }
++  if (destinationParameters.length > 1 || itemParameters.length > 1) {
++    return rejected("ambiguous_referral_parameters");
++  }
+   const code = clickCode(url.pathname);
+   if (!destinationAllowed) return rejected("unsupported_destination");
+   if (!code) return rejected("invalid_code_format");
+-  if (itemId !== null && !matchingItem) return rejected("unsupported_share_item");
+-  if (url.searchParams.getAll("to").length > 1 || url.searchParams.getAll("item").length > 1) {
+-    return rejected("ambiguous_referral_parameters");
+-  }
++  if (itemParameters.length === 1 && !matchingItem) return rejected("unsupported_share_item");
+   for (const name of url.searchParams.keys()) {
+     if (name === "to" || name === "item" || isSocialTrackingParameter(name)) continue;
+diff --git a/scripts/verify-referral-visitor-local.mjs b/scripts/verify-referral-visitor-local.mjs
+index 557976314932441c321fbf3a1d6e3de64780fa99..19b504f19fbefb8e208cfb5fcfe508bea56a5716 100644
+--- a/scripts/verify-referral-visitor-local.mjs
++++ b/scripts/verify-referral-visitor-local.mjs
+@@ -23,4 +23,8 @@ const cases = [
+   ["rejected-unknown-utm-key", casePath(7, "to=website&utm_custom=synthetic"), "/"],
+   ["duplicate-destination", casePath(0, "to=website&to=health-hope-live"), "/"],
++  ["duplicate-destination-event-first", casePath(0, "to=health-hope-live&to=website"), "/"],
++  ["duplicate-destination-with-item", casePath(0, "to=website&to=vitality-roadmap&item=longevity-matrix"), "/"],
++  ["duplicate-item-website", casePath(0, "to=website&item=longevity-matrix&item=founders"), "/"],
++  ["duplicate-item-known-destination", casePath(0, "to=vitality-roadmap&item=vitality-roadmap&item=website"), "/consult.html"],
+   ["unknown-share-item", casePath(0, "to=website&item=unknown"), "/"],
+   ["cross-destination-item", casePath(0, "to=website&item=vitality-roadmap"), "/"],
+diff --git a/scripts/verify-social-share.mjs b/scripts/verify-social-share.mjs
+index 9e5c702a30aa68751ec796b02163c98f2d88e834..1b00db6fd35cdf4fbf2d01c12e8f3577029a378f 100644
+--- a/scripts/verify-social-share.mjs
++++ b/scripts/verify-social-share.mjs
+@@ -48,6 +48,9 @@ function casesFor(origin, eventOrigin) {
+       ...(item.destination === item.id ? [["synthetic legacy direct referral",
+         `/r/${syntheticCode}?${new URLSearchParams({ to: item.destination, gbraid: "synthetic" })}`, personalPath]] : []),
+-      ...(item.id === "website" ? [["synthetic legacy empty destination",
+-        `/r/${syntheticCode}?to=`, personalPath]] : []),
++      ...(item.id === "website" ? [
++        ["synthetic legacy empty destination", `/r/${syntheticCode}?to=`, personalPath],
++        ["synthetic ambiguous destinations", `/r/${syntheticCode}?to=health-hope-live&to=website`, item.path],
++        ["synthetic ambiguous items", `/r/${syntheticCode}?to=website&item=longevity-matrix&item=founders`, item.path],
++      ] : []),
+     ];
+     return paths.flatMap(([surface, path, canonicalPath = path]) => agents.map(agent => ({
+diff --git a/tests/affiliate-friday-referral.test.mjs b/tests/affiliate-friday-referral.test.mjs
+index f242a5bffac9d76e90f275b9e719a843daeb6568..24af2746451a8000a00de9986896878d3f7c493b 100644
+--- a/tests/affiliate-friday-referral.test.mjs
++++ b/tests/affiliate-friday-referral.test.mjs
+@@ -90,4 +90,24 @@ test("records an eligible code for each supported destination without forwarding
+ });
+
++test("uses only unambiguous destinations and share items for visitor navigation", async (t) => {
++  configure(t);
++  const fetch = t.mock.method(globalThis, "fetch", async () => { throw new Error("unexpected RPC"); });
++  const warning = t.mock.method(console, "warn", () => {});
++  const path = `${origin}/r/${context.params.code}`;
++  const cases = [
++    ["to=health-hope-live&to=website", "/"],
++    ["to=website&to=health-hope-live&item=longevity-matrix", "/"],
++    ["to=website&item=longevity-matrix&item=founders", "/"],
++    ["to=vitality-roadmap&item=vitality-roadmap&item=website", "/consult.html"],
++  ];
++  for (const [query, destination] of cases) {
++    const response = await referral(new Request(`${path}?${query}`), context);
++    await assertUnattributedRedirect(response, destination);
++  }
++  assert.equal(fetch.mock.callCount(), 0);
++  assert.deepEqual(warning.mock.calls.map(call => call.arguments[1].reason),
++    cases.map(() => "ambiguous_referral_parameters"));
++});
++
+ test("keeps a single empty legacy destination on the website authority path", async (t) => {
+   configure(t);
+@@ -243,11 +263,11 @@ test("sends malformed attribution parameters and click POSTs to an empty 303 bef
+     ["&extra=private", "unsupported_referral_parameter"],
+     ["&utm_custom=synthetic", "unsupported_referral_parameter"],
+-    ["&to=website", "ambiguous_referral_parameters"],
+-    ["&to=", "ambiguous_referral_parameters"],
++    ["&to=website", "ambiguous_referral_parameters", "/"],
++    ["&to=", "ambiguous_referral_parameters", "/"],
+     ["&item=website", "unsupported_share_item"],
+     ["&item=not-in-catalog", "unsupported_share_item"],
+   ];
+-  for (const [query, reason] of cases) {
+-    await assertUnattributedRedirect(await referral(new Request(click + query), context), "/consult.html");
++  for (const [query, reason, destination = "/consult.html"] of cases) {
++    await assertUnattributedRedirect(await referral(new Request(click + query), context), destination);
+     assert.equal(warn.mock.calls.at(-1).arguments[1].reason, reason);
+   }
+@@ -285,6 +305,5 @@ test("serves item-specific previews to social crawlers and submits browser visit
+         "/share/holistic-foundations?ref=RVA-0123456789");
+     }
+-    await assertUnattributedRedirect(await referral(new Request(item + "&item=programs", { headers }), context),
+-      "/plans.html#holistic-foundations");
++    await assertUnattributedRedirect(await referral(new Request(item + "&item=programs", { headers }), context), "/");
+   }
+   assert.equal(fetch.mock.callCount(), 0);
