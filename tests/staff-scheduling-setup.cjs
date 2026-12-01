@@ -480,3 +480,30 @@ test('a denied RPC leaves scheduling setup hidden', async t => {
   assert.equal(el('setup').hidden, true);
   assert.deepEqual(calls.map(call => call.name), ['rva_scheduling_get_config']);
 });
+
+test('availability copy keeps the host-day selection and a half-hour repeated window boundary', async t => {
+  const { state, submit, value } = await fixture(t, 'justyn');
+  value('availability', 'mode', 'override');
+  value('availability', 'date', '2027-03-28');
+  value('availability', 'time_zone', 'Australia/Lord_Howe');
+  value('availability', 'start', '01:35');
+  value('availability', 'end', '01:45');
+  value('availability', 'max_bookings', '2');
+  value('availability', 'minimum_notice_minutes', '0');
+  await submit('availability');
+  const [source] = state.exceptions;
+  assert.deepEqual([source.starts_at, source.ends_at], [
+    '2027-03-27T14:35:00.000Z', '2027-03-27T14:45:00.000Z'
+  ]);
+
+  value('copy', 'source', '2027-03-27');
+  value('copy', 'target', '2027-04-03');
+  await submit('copy');
+
+  assert.equal(state.exceptions.length, 2);
+  const [original, copied] = state.exceptions;
+  assert.deepEqual(original, source);
+  assert.deepEqual([copied.starts_at, copied.ends_at, copied.time_zone, copied.max_bookings, copied.minimum_notice_minutes], [
+    '2027-04-03T14:35:00.000Z', '2027-04-03T15:15:00.000Z', 'Australia/Lord_Howe', 2, 0
+  ]);
+});
