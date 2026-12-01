@@ -1,0 +1,30 @@
+{
+  "checked_pr_head": "de5e5e41ffb6dd054cc2e770e3324285fb265a60",
+  "production": {
+    "deploy": "6b08f18e7db6bef5873e5d1e",
+    "locked": true,
+    "function_digests_matching": 15,
+    "schedules": 3,
+    "pointer_unchanged": true
+  },
+  "preview": {
+    "deploy": "6b0d7f3eac2b1998e8274e29",
+    "context": "deploy-preview",
+    "published": false,
+    "origin": "https://r12g2-recovery--revitalizedacademy.netlify.app",
+    "supabase_project": "ferlxtisjxdvkjkgkqiy",
+    "manifest_sha256": "ae22f7ea35a765d1a67098d91801b7fdd9ab8dc889439e3ee4f7e797feffcffe",
+    "functions": [
+      "affiliate-friday-office"
+    ],
+    "schedules": [],
+    "portal_http": 200,
+    "anonymous_session_http": 401,
+    "signed_in_acceptance": "pending_current_authorized_fictional_fixture"
+  },
+  "local": {
+    "node_pass": 62,
+    "archive_pass": 15,
+    "production_functions_changed": 0
+  }
+}

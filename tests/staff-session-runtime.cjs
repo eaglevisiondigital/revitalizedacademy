@@ -92,6 +92,7 @@ function harness(t,hub,options={}){
     staffRedirect:'https://revitalizedacademy.com/portal/'
   };
   w.supabase={createClient(_url,_key,config){clientOptions=config;return client;}};
+  w.fetch=async()=>{throw new Error('Unexpected network request in the shared Auth fixture');};
   w.eval(source);
   if(options.autoInitial!==false)w.setTimeout(()=>listener?.('INITIAL_SESSION',makeSession(state.user,hub.token)),0);
   t.after(()=>{hub.detach(state);dom.window.close();});

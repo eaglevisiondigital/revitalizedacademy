@@ -1,0 +1,49 @@
+[
+  {
+    "name": "affiliate-friday-office",
+    "mainFile": "netlify/functions/affiliate-friday-office.mjs",
+    "routes": [
+      {
+        "pattern": "/api/affiliate-office/session",
+        "literal": "/api/affiliate-office/session",
+        "methods": []
+      },
+      {
+        "pattern": "/api/affiliate-office/contacts",
+        "literal": "/api/affiliate-office/contacts",
+        "methods": []
+      },
+      {
+        "pattern": "/api/affiliate-office/contacts/:contactId",
+        "expression": "^\\/api\\/affiliate-office\\/contacts(?:\\/([^\\/]+?))\\/?$",
+        "methods": []
+      },
+      {
+        "pattern": "/api/affiliate-office/contacts/:contactId/notes",
+        "expression": "^\\/api\\/affiliate-office\\/contacts(?:\\/([^\\/]+?))\\/notes\\/?$",
+        "methods": []
+      },
+      {
+        "pattern": "/api/affiliate-office/tasks",
+        "literal": "/api/affiliate-office/tasks",
+        "methods": []
+      },
+      {
+        "pattern": "/api/affiliate-office/tasks/:taskId",
+        "expression": "^\\/api\\/affiliate-office\\/tasks(?:\\/([^\\/]+?))\\/?$",
+        "methods": []
+      },
+      {
+        "pattern": "/api/affiliate-office/referral-profile",
+        "literal": "/api/affiliate-office/referral-profile",
+        "methods": []
+      },
+      {
+        "pattern": "/api/affiliate-office/links",
+        "literal": "/api/affiliate-office/links",
+        "methods": []
+      }
+    ],
+    "runtime": "js"
+  }
+]
