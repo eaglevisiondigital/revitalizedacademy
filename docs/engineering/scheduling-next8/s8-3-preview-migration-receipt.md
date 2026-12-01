@@ -119,3 +119,7 @@ where indexes.schemaname = 'public' and indexes.tablename = 'appointments'
 order by indexes.indexname;
 ~~~
 ~~~~
+
+## S8-5 candidate dependency
+
+PR #160 advanced to `629210135fc51db2b51797ad941467c0ddf90326`. The carried pinned SQL and rollbacks and the three existing D10 pairs matched the opening candidate byte for byte. The new `20261201001949_d10_request_outcome_links.sql` forward and rollback matched S8-5’s code commit `629210135fc51db2b51797ad941467c0ddf90326`. The preview Supabase access holder also owns the independent provider receipt and ledger read-back for this newly added D10 forward. After its dependencies stand applied, the holder uses the verified preview project and the same committed-response and history procedure above to apply and read back version `20261201001949`. Its local evidence does not establish live apply or the requested concurrent appointments index. [Closing-candidate comparison](s8-3-production-migration-set.md#closing-candidate-byte-comparison)

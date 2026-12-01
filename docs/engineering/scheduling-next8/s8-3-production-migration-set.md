@@ -1,6 +1,6 @@
 # S8-3 production migration set (MODE B)
 
-The two pinned Round 12 receipt files and their paired rollbacks are quoted in full below. Three D10 candidate dependencies follow the pinned pair. The complete forward and rollback files are linked at their verified candidate commit. The comparison baseline is the prior verified package and Git sources. Preview provider applies and the approved concurrent appointments index source remain open. [S8-3 preview receipt and index gap](s8-3-preview-migration-receipt.md)
+The two pinned Round 12 receipt files and their paired rollbacks are quoted in full below. Four D10 candidate dependencies follow the pinned pair at the closing head. The complete forward and rollback files are linked at their verified candidate commit. The comparison baseline is the prior verified package and Git sources. Preview provider applies and the approved concurrent appointments index source remain open. [S8-3 preview receipt and index gap](s8-3-preview-migration-receipt.md)
 
 | Order | Scope | Forward SQL | Rollback SQL |
 | --- | --- | --- | --- |
@@ -9,8 +9,9 @@ The two pinned Round 12 receipt files and their paired rollbacks are quoted in f
 | 3 | D10 booking policy dependency | [`supabase/migrations/20261130202000_d10_booking_policy.sql`](https://github.com/eaglevisiondigital/revitalizedacademy/blob/8755969591c92029a16731f534ec76ed5a2ab50b/supabase/migrations/20261130202000_d10_booking_policy.sql) | [`supabase/rollbacks/20261130202000_d10_booking_policy.sql`](https://github.com/eaglevisiondigital/revitalizedacademy/blob/8755969591c92029a16731f534ec76ed5a2ab50b/supabase/rollbacks/20261130202000_d10_booking_policy.sql) |
 | 4 | D10 team-host dependency | [`supabase/migrations/20261130211614_d10_team_scheduling_hosts.sql`](https://github.com/eaglevisiondigital/revitalizedacademy/blob/8755969591c92029a16731f534ec76ed5a2ab50b/supabase/migrations/20261130211614_d10_team_scheduling_hosts.sql) | [`supabase/rollbacks/20261130211614_d10_team_scheduling_hosts.sql`](https://github.com/eaglevisiondigital/revitalizedacademy/blob/8755969591c92029a16731f534ec76ed5a2ab50b/supabase/rollbacks/20261130211614_d10_team_scheduling_hosts.sql) |
 | 5 | Scheduling-only host dependency | [`supabase/migrations/20261130224709_d10_advocate_team_hosts.sql`](https://github.com/eaglevisiondigital/revitalizedacademy/blob/8755969591c92029a16731f534ec76ed5a2ab50b/supabase/migrations/20261130224709_d10_advocate_team_hosts.sql) | [`supabase/rollbacks/20261130224709_d10_advocate_team_hosts.sql`](https://github.com/eaglevisiondigital/revitalizedacademy/blob/8755969591c92029a16731f534ec76ed5a2ab50b/supabase/rollbacks/20261130224709_d10_advocate_team_hosts.sql) |
+| 6 | S8-5 D10 request recovery links | [`supabase/migrations/20261201001949_d10_request_outcome_links.sql`](https://github.com/eaglevisiondigital/revitalizedacademy/blob/629210135fc51db2b51797ad941467c0ddf90326/supabase/migrations/20261201001949_d10_request_outcome_links.sql) | [`supabase/rollbacks/20261201001949_d10_request_outcome_links.sql`](https://github.com/eaglevisiondigital/revitalizedacademy/blob/629210135fc51db2b51797ad941467c0ddf90326/supabase/rollbacks/20261201001949_d10_request_outcome_links.sql) |
 
-The calendar and tasks file alters the scheduling bookings table created by the rules file. Run the named transactional forwards in order through the approved production release sequence after authorization and retain the provider response and migration ledger read-back for each. The S8-5 candidate changes require their own final-candidate verification and preview receipt. This package records the ten files carried into the round.
+The calendar and tasks file alters the scheduling bookings table created by the rules file. Run the named transactional forwards in order through the approved production release sequence after authorization and retain the provider response and migration ledger read-back for each. The S8-5 forward follows the five opening files and updates the booker’s notification recovery link to preserve the request’s exact host and meeting purpose. Its paired rollback restores the opening function. The S8-5 forward requires a separate preview receipt.
 
 The approved predecessor index name, exact concurrent replacement SQL, version, sequence and rollback remain a named record gap held by the R12-2 and R12-5 migration owners. After their approved source establishes the order, run the `CREATE UNIQUE INDEX CONCURRENTLY` statement by itself in autocommit on a direct or session-mode connection for the verified target. It cannot execute inside a transaction block. Confirm the resulting index is unique and valid and read back the exact definition before registering the migration version. [Preview preflight and fixture requirements](s8-3-preview-migration-receipt.md#standing-single-clearing-action) · [PostgreSQL index creation](https://www.postgresql.org/docs/current/sql-createindex.html#SQL-CREATEINDEX-CONCURRENTLY)
 
@@ -34,6 +35,18 @@ MATCH supabase/rollbacks/20261130224709_d10_advocate_team_hosts.sql bytes=5776 b
 R12 source blobs: 4/4 exact matches, including trailing newlines
 S7-3 packaged SQL: 8/8 exact matches, including trailing newlines
 S7-5 additive pair: 2/2 exact matches, including trailing newlines
+~~~
+
+## Closing candidate byte comparison
+
+The five opening forward-and-rollback pairs at `8755969591c92029a16731f534ec76ed5a2ab50b` match the GitHub-verified PR #160 candidate `629210135fc51db2b51797ad941467c0ddf90326`. The S8-5 pair matches the raw files on its code commit `629210135fc51db2b51797ad941467c0ddf90326`, including their final newlines. The release comparison uses approved repository SQL as its baseline. The preview provider receipts remain open. [Closing candidate](https://github.com/eaglevisiondigital/revitalizedacademy/commit/629210135fc51db2b51797ad941467c0ddf90326) · [S8-5 source commit](https://github.com/eaglevisiondigital/revitalizedacademy/commit/629210135fc51db2b51797ad941467c0ddf90326)
+
+~~~text
+Opening-file comparison: 10/10 exact matches, including trailing newlines
+MATCH supabase/migrations/20261201001949_d10_request_outcome_links.sql bytes=1592 blob=3532c14d80d9f86bc6115a4e5911a582e49386f7 SHA-256=538a7c92166a68bc6cbab51bd49f1461db14b9ef22e97e58ac28886db0ef5ce6
+MATCH supabase/rollbacks/20261201001949_d10_request_outcome_links.sql bytes=1294 blob=92203f39c03beb0fcf5cb319d6822d6b303175b2 SHA-256=8ba1cf9dc45aa4491ae3be0e3798caffcf31552e563d7b81a78cc36b6abf39e2
+S8-5 additive pair: 2/2 exact matches, including trailing newlines
+S8-5 rollback restores the opening notification function signature and body byte for byte from supabase/migrations/20261130202000_d10_booking_policy.sql
 ~~~
 
 ## supabase/migrations/20261130051859_round12_scheduling_rules.sql
