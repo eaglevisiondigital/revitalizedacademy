@@ -7,22 +7,44 @@ const thankYou = fs.readFileSync('enrollment-thank-you.html', 'utf8');
 const css = fs.readFileSync('css/enrollment82.css', 'utf8');
 const js = fs.readFileSync('js/enrollment82.js', 'utf8');
 
-const requiredPrograms = [
-  'Holistic Foundations',
-  'Vitality Accelerator Cohort',
-  'Vitality Accelerator',
-  '6-Month Intensive',
-  '12-Month Intensive'
+const approvedPrograms = [
+  {
+    code: 'holistic-foundations',
+    label: 'Holistic Foundations',
+    value: 'Holistic Foundations',
+    terms: ['$25', '$89/month', '6-month minimum']
+  },
+  {
+    code: 'vitality-accelerator',
+    label: 'Vitality Accelerator',
+    value: 'Vitality Accelerator',
+    terms: ['$2,000', 'one time']
+  },
+  {
+    code: 'total-wellness-6',
+    label: '6-Month Intensive',
+    value: 'Total Wellness Intensive — 6 Month',
+    terms: ['Personalized investment']
+  },
+  {
+    code: 'total-wellness-12',
+    label: '12-Month Intensive',
+    value: 'Total Wellness Intensive — 12 Month',
+    terms: ['Personalized investment']
+  }
 ];
-requiredPrograms.forEach((name) => assert(plans.includes(name), `Missing plan: ${name}`));
+for (const { code, label, terms } of approvedPrograms) {
+  const card = plans.match(new RegExp(`<article\\b[^>]*\\bid="${code}"[^>]*>([\\s\\S]*?)<\\/article>`));
+  assert(card && card[1].includes(label), `Missing plan: ${label}`);
+  assert(card[1].includes(`href="enroll.html?plan=${code}"`), `Missing enrollment link for ${label}`);
+  for (const term of terms) {
+    assert(card[1].includes(term), `Missing term for ${label}: ${term}`);
+  }
+}
 
-assert(plans.includes('$25'), 'Holistic Foundations public price missing');
-assert(plans.includes('$89/month'), 'Holistic Foundations monthly payment option missing');
-assert(plans.includes('6-month minimum'), 'Holistic Foundations minimum commitment missing');
 assert(enroll.includes('$25/week or $89/month · 6-month minimum'), 'Enrollment Foundations billing summary missing');
-assert(plans.includes('$1,000'), 'Cohort public price missing');
-assert(plans.includes('$2,000'), 'Accelerator public price missing');
-assert(plans.includes('Personalized investment'), 'Private pricing language missing');
+assert(enroll.includes('$2,000 · 40-day private + group'), 'Enrollment Accelerator billing summary missing');
+assert(!plans.includes('Vitality Accelerator Cohort'), 'Retired cohort appears on the public programs page');
 ['$7,500', '$30,000', '$1,250', '$2,500', '$3,750', '$10,000', '$20,000'].forEach((amount) => {
   assert(!plans.includes(amount), `Private/high-tier amount leaked on public programs page: ${amount}`);
   assert(!enroll.includes(amount), `Private/high-tier amount leaked on enrollment page: ${amount}`);
@@ -33,9 +55,13 @@ assert(enroll.includes('data-netlify="true"'), 'Netlify form detection missing')
 assert(enroll.includes('action="enrollment-thank-you.html"'), 'Confirmation route missing');
 assert(enroll.includes('name="enrollment_stage" value="initial-lead-capture"'), 'Lead-capture stage marker missing');
 
-const planValues = [...enroll.matchAll(/name="program_interest" value="([^"]+)"/g)].map((m) => m[1]);
-assert.strictEqual(planValues.length, 6, `Expected 6 program choices including undecided; found ${planValues.length}`);
-assert(planValues.includes("I'm not sure yet"), 'Undecided plan option missing');
+const expectedChoices = [
+  ...approvedPrograms.map(({ value, code }) => [value, code]),
+  ["I'm not sure yet", 'not-sure']
+];
+const planChoices = [...enroll.matchAll(/name="program_interest"\s+value="([^"]+)"\s+data-plan="([^"]+)"/g)]
+  .map(([, value, code]) => [value, code]);
+assert.deepStrictEqual(planChoices, expectedChoices, 'Enrollment choices differ from the approved plans and undecided option');
 
 const requiredLeadFields = ['full_name', 'email', 'phone', 'age', 'sex', 'biggest_goals', 'program_interest', 'start_timeline'];
 requiredLeadFields.forEach((name) => assert(enroll.includes(`name="${name}"`), `Missing Step 1 field: ${name}`));
@@ -49,7 +75,10 @@ assert(css.includes('--ra-gold:#b18845'), 'Approved gold styling missing');
 assert(enroll.includes('css/enrollment82-program-picker.css?v=82.1'), 'Premium program picker stylesheet missing');
 assert(enroll.includes('Which path feels closest to where you want to begin?'), 'Premium program picker heading missing');
 assert(fs.existsSync('css/enrollment82-program-picker.css'), 'Program picker refinement CSS missing');
-assert(js.includes("allowedPlans"), 'Plan preselection logic missing');
+const planAllowlist = js.match(/const allowedPlans\s*=\s*new Set\(\[([\s\S]*?)\]\);/);
+assert(planAllowlist && js.includes('allowedPlans.has(requestedPlan)'), 'Plan preselection logic missing');
+const allowedCodes = [...planAllowlist[1].matchAll(/'([^']+)'/g)].map(([, code]) => code);
+assert.deepStrictEqual(allowedCodes, expectedChoices.map(([, code]) => code), 'Plan preselection differs from the enrollment choices');
 assert(js.includes("utm_source"), 'Attribution capture missing');
 
 const protectedFiles = ['consult.html','js/vitality55.js','css/vitality55.css','disclaimer.html','tests/assessment-person.cjs','.github/workflows/assessment-regression.yml','BUILD71-ASSESSMENT-RESTORE.md'];
