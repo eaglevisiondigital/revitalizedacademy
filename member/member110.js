@@ -144,7 +144,7 @@
       meta.textContent=h.completed_today?"Completed today":[h.target?String(h.target):null,h.unit||null].filter(Boolean).join(" ")||title(h.frequency||"daily");
       copy.append(name,meta);
       const btn=document.createElement("button");btn.type="button";btn.className=h.completed_today?"":"primary";btn.disabled=Boolean(h.completed_today);btn.textContent=h.completed_today?"Done":"Check In";
-      btn.addEventListener("click",()=>saveHabitCheckin(h.habit_id,h.target,btn,el("rm-today-status")));
+      btn.addEventListener("click",()=>saveHabitCheckin(h.habit_id,h.target,btn,el("rm-today-habit-status")));
       item.append(copy,btn);habitList.append(item);
     });
 
@@ -5396,7 +5396,7 @@
       "rm-progress-last-updated","rm-goal-active-count","rm-habit-active-count",
       "rm-progress-metric","rm-progress-unit","rm-progress-status","rm-checkin-state",
       "rm-health-permissions-status","rm-goal-status","rm-habit-status",
-      "rm-today-habits","rm-today-focus","rm-today-status","rm-home-health-status","rm-home-health-source"
+      "rm-today-habits","rm-today-focus","rm-today-habit-status","rm-home-health-status","rm-home-health-source"
     ])el(id)?.replaceChildren();
     el("rm-dashboard").classList.add("hidden");
     document.querySelectorAll('#rm-dashboard input:not([type="button"]):not([type="submit"]), #rm-dashboard textarea').forEach(input=>{

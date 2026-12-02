@@ -46,6 +46,7 @@ for (const selector of ['#rm-today-habits', '#rm-habits']) {
     await tick();
     const habit = member.d.querySelector(selector);
     assert.match(habit.textContent, /Walk after lunch/);
+    member.el('rm-today-status').textContent = 'Meal completed.';
     habit.querySelector('button').click();
     await tick();
 
@@ -58,6 +59,7 @@ for (const selector of ['#rm-today-habits', '#rm-habits']) {
     assert.equal(member.d.querySelector('#rm-today-habits button').textContent, 'Done');
     assert.match(member.d.querySelector('#rm-habits button').textContent, /Logged Today/);
     assert.equal(member.d.querySelector('#rm-habits button').disabled, true);
+    assert.equal(member.el('rm-today-status').textContent, 'Meal completed.');
   });
 }
 
@@ -74,7 +76,7 @@ test('an in-flight habit check-in accepts one click and can be retried after fai
   finish({ error: { message: 'Synthetic check-in transport failure' } });
   await tick();
   assert.equal(button.disabled, false);
-  assert.match(member.el('rm-today-status').textContent, /Try again/);
+  assert.match(member.el('rm-today-habit-status').textContent, /Try again/);
   button.click();
   finish({ data: 'checkin-id' });
   await tick();
@@ -92,7 +94,7 @@ test('a late habit check-in response cannot reload a signed-out member dashboard
   finish({ data: 'checkin-id' });
   await tick();
   assert.equal(member.calls.length, callsAfterLogout);
-  assert.equal(member.el('rm-today-status').textContent, '');
+  assert.equal(member.el('rm-today-habit-status').textContent, '');
   assert.equal(member.el('rm-today-habits').textContent, '');
   assert.equal(member.el('rm-habits').textContent, '');
 });
