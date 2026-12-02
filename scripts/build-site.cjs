@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path');
-const {config,deploymentGuard}=require('./staging/config.cjs');
+const {config,deploymentGuard,isHabitPreview}=require('./staging/config.cjs');
 const root=path.resolve(__dirname,'..');
 function build(env=process.env,output=path.join(root,'dist')){
  const c=config(env);deploymentGuard(c,env);
@@ -17,6 +17,12 @@ function build(env=process.env,output=path.join(root,'dist')){
   }else fs.copyFileSync(source,target);
  }
  fs.writeFileSync(path.join(output,'runtime-config.js'),'window.RVA_PUBLIC_CONFIG = '+JSON.stringify(c)+';\n');
+ if(isHabitPreview(env)){
+  const policy = `connect-src 'self' ${c.supabaseUrl} wss://${c.projectRef}.supabase.co; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'`;
+  fs.writeFileSync(path.join(output,'_headers'), `/*\n  Content-Security-Policy: ${policy}\n  X-Robots-Tag: noindex, nofollow, noarchive\n`);
+  fs.writeFileSync(path.join(output,'habit-preview-build.json'),JSON.stringify({commit:env.COMMIT_REF,projectRef:c.projectRef})+'\n');
+  return {files:files.length+3,environment:c.environment};
+ }
  return {files:files.length+1,environment:c.environment};
 }
 module.exports={build};

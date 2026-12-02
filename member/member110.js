@@ -144,7 +144,7 @@
       meta.textContent=h.completed_today?"Completed today":[h.target?String(h.target):null,h.unit||null].filter(Boolean).join(" ")||title(h.frequency||"daily");
       copy.append(name,meta);
       const btn=document.createElement("button");btn.type="button";btn.className=h.completed_today?"":"primary";btn.disabled=Boolean(h.completed_today);btn.textContent=h.completed_today?"Done":"Check In";
-      btn.addEventListener("click",()=>completeHabit(h));
+      btn.addEventListener("click",()=>saveHabitCheckin(h.habit_id,h.target,btn,el("rm-today-status")));
       item.append(copy,btn);habitList.append(item);
     });
 
@@ -193,17 +193,30 @@
     }
   }
 
-  async function completeHabit(habit){
-    showStatus(el("rm-today-status"),"Saving habit check-in...");
-    const {error}=await client.rpc("check_in_my_habit",{
-      p_habit_id:habit.habit_id,
-      p_value:Number(habit.target||1),
-      p_note:null,
-      p_checkin_date:new Date().toISOString().slice(0,10)
-    });
-    if(error){showStatus(el("rm-today-status"),error.message,"error");return;}
-    showStatus(el("rm-today-status"),"Habit completed.","success");
-    await loadDashboard();
+  async function saveHabitCheckin(habitId,target,button,status){
+    if(!currentMember||pendingHabitCheckins.has(habitId))return;
+    const loadSequence=dashboardLoadSequence;
+    pendingHabitCheckins.add(habitId);
+    button.disabled=true;
+    showStatus(status,"Saving habit check-in...");
+    try{
+      const {error}=await client.rpc("check_in_my_habit",{
+        p_habit_id:habitId,
+        p_value:Number(target||1),
+        p_note:null,
+        p_checkin_date:new Date().toISOString().slice(0,10)
+      });
+      if(loadSequence!==dashboardLoadSequence)return;
+      if(error)throw error;
+      await loadDashboard();
+    }catch{
+      if(loadSequence===dashboardLoadSequence)showStatus(status,"Could not save this habit check-in. Try again.","error");
+    }finally{
+      if(loadSequence===dashboardLoadSequence){
+        pendingHabitCheckins.delete(habitId);
+        button.disabled=false;
+      }
+    }
   }
 
   async function completeMeal(meal){
@@ -921,6 +934,7 @@
   let calendarFilter = "all";
   let latestCalendarRows = [];
   let dashboardLoadSequence = 0;
+  const pendingHabitCheckins = new Set();
   let latestGoalRows = [];
   let goalProgressById = new Map();
   let currentFamilyTarget = null;
@@ -3259,7 +3273,7 @@
       const doneToday = Number(row.today_value || 0) > 0;
       button.textContent = doneToday ? "Logged Today ✓" : "Mark Today";
       button.disabled = doneToday;
-      button.addEventListener("click", () => markHabit(row));
+      button.addEventListener("click", () => saveHabitCheckin(row.id,row.target_per_period,button,el("rm-habit-status")));
       actions.append(button);
 
       const pause=document.createElement("button");
@@ -3554,20 +3568,6 @@
       return y + "-" + m + "-" + d;
     };
     return { start: iso(start), end: iso(end) };
-  }
-
-  async function markHabit(row) {
-    const {error}=await client.rpc("check_in_my_habit",{
-      p_habit_id:row.id,
-      p_value:1,
-      p_note:null,
-      p_checkin_date:new Date().toISOString().slice(0,10)
-    });
-    if(error){
-      window.alert("Could not log this habit: "+error.message);
-      return;
-    }
-    await loadDashboard();
   }
 
   async function updateGoalStatus(row,status){
@@ -5367,6 +5367,7 @@
     closeCourse();
     pendingLessonWrite=Promise.resolve();
     const sequence=++dashboardLoadSequence;
+    pendingHabitCheckins.clear();
     currentMember=null;currentHealthContext=null;
     window.RA_MEMBER_NUTRITION_ENABLED=false;
     document.dispatchEvent(new CustomEvent("ra:member-access-reset"));
@@ -5395,7 +5396,7 @@
       "rm-progress-last-updated","rm-goal-active-count","rm-habit-active-count",
       "rm-progress-metric","rm-progress-unit","rm-progress-status","rm-checkin-state",
       "rm-health-permissions-status","rm-goal-status","rm-habit-status",
-      "rm-today-habits","rm-today-focus","rm-home-health-status","rm-home-health-source"
+      "rm-today-habits","rm-today-focus","rm-today-status","rm-home-health-status","rm-home-health-source"
     ])el(id)?.replaceChildren();
     el("rm-dashboard").classList.add("hidden");
     document.querySelectorAll('#rm-dashboard input:not([type="button"]):not([type="submit"]), #rm-dashboard textarea').forEach(input=>{

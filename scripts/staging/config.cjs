@@ -4,6 +4,12 @@ const previewSites = new Map([
  ['ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', 'revitalizedacademy.netlify.app'],
 ]);
 const stagingOrigin = 'https://beta.revitalizedacademy.com';
+const habitPreviewBranch = 'codex/rva-habit-tracking-20261202';
+const habitPreviewProject = 'ferlxtisjxdvkjkgkqiy';
+
+function isHabitPreview(env) {
+ return Boolean(env.NETLIFY && (env.HEAD || env.BRANCH) === habitPreviewBranch);
+}
 
 function previewOrigin(env) {
  if (!env.NETLIFY || env.CONTEXT !== 'deploy-preview') return null;
@@ -15,7 +21,33 @@ function previewOrigin(env) {
  return origin;
 }
 
+function habitPreviewOrigins(env) {
+ const alias = previewOrigin(env);
+ if (!alias || !env.DEPLOY_URL || !/^[0-9a-f]{40}$/.test(env.COMMIT_REF || '')) {
+  throw Error('Habit tracking requires an unpublished Netlify Deploy Preview with a commit and immutable URL');
+ }
+ const host = previewSites.get(env.SITE_ID);
+ const prefix = 'https://';
+ const suffix = '--' + host;
+ const deployId = env.DEPLOY_URL.slice(prefix.length, -suffix.length);
+ if (!/^[0-9a-f]{24}$/.test(deployId) || env.DEPLOY_URL !== prefix + deployId + suffix) {
+  throw Error('Habit tracking Deploy Preview URL does not match the approved site');
+ }
+ return [alias, env.DEPLOY_URL];
+}
+
 function config(env=process.env){
+ if (isHabitPreview(env)) {
+  const [appOrigin, immutableOrigin] = habitPreviewOrigins(env);
+  return resolve({
+   environment:'staging',
+   supabaseUrl:'https://' + habitPreviewProject + '.supabase.co',
+   supabaseKey:env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
+   appOrigin,
+   paymentMode:'synthetic',
+   fallbackOrigins:[immutableOrigin],
+  });
+ }
  const preview = previewOrigin(env);
  if (preview) return resolve({...require('../../config/staging-preview.json'), fallbackOrigins:[preview]});
  const environment=env.RVA_ENVIRONMENT;
@@ -25,6 +57,15 @@ function config(env=process.env){
 }
 function deploymentGuard(c,env=process.env){
  if(!env.NETLIFY)return;
+ if (isHabitPreview(env)) {
+  const [alias, immutableOrigin] = habitPreviewOrigins(env);
+  if (c.environment !== 'staging' || c.projectRef !== habitPreviewProject ||
+      c.appOrigin !== alias || c.paymentMode !== 'synthetic' ||
+      c.fallbackOrigins.length !== 1 || c.fallbackOrigins[0] !== immutableOrigin) {
+   throw Error('Habit tracking preview requires the isolated Supabase project and synthetic payments');
+  }
+  return;
+ }
  const preview = previewOrigin(env);
  if (preview) {
   if (c.environment !== 'staging' || c.projectRef !== 'bvooallokgfktssadsrv' || c.appOrigin !== stagingOrigin ||
@@ -38,4 +79,4 @@ function deploymentGuard(c,env=process.env){
  if(env.BRANCH!==(c.environment==='staging'?'codex/staging':'main'))throw Error('Netlify branch does not match environment');
  if(c.environment==='local')throw Error('Local builds cannot deploy to Netlify');
 }
-module.exports={config,deploymentGuard};
+module.exports={config,deploymentGuard,isHabitPreview};

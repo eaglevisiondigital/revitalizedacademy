@@ -1290,10 +1290,15 @@
                   <label><span>Target</span><input id="coaching-habit-target" type="number" min="0.1" step="0.1" value="1"></label>
                   <label><span>Unit</span><input id="coaching-habit-unit" type="text" maxlength="60" placeholder="walk, oz, servings..."></label>
                 </div>
-                <button class="secondary-button compact-action" type="submit">Add Habit</button>
+                <button id="coaching-add-habit" class="secondary-button compact-action" type="submit">Add Habit</button>
                 <p id="coaching-habit-status" class="form-status" aria-live="polite"></p>
               </form>
               <div id="coaching-habit-list" class="coaching-list"></div>
+              <section id="coaching-habit-checkin-section" class="coaching-list hidden" aria-labelledby="coaching-habit-checkin-title">
+                <h3 id="coaching-habit-checkin-title">Habit check-ins</h3>
+                <p id="coaching-habit-checkin-status" class="form-status" role="status"></p>
+                <div id="coaching-habit-checkins" class="coaching-list"></div>
+              </section>
             </section>
           </div>
 
@@ -3057,7 +3062,7 @@
   <script defer src="portal-action-center.js?v=133"></script>
   <script defer src="portal-work-desk.js?v=160"></script>
   <script defer src="portal-client-foundation.js?v=113"></script>
-  <script defer src="portal-coaching.js?v=116"></script>
+  <script defer src="portal-coaching.js?v=117"></script>
   <script defer src="portal-wellness.js?v=119"></script>
   <script defer src="portal-nutrition-review.js?v=103"></script>
   <script defer src="portal-overrides.js?v=118"></script>
