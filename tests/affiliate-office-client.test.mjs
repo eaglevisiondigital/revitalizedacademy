@@ -100,7 +100,7 @@ test('contact and task reads preserve pagination and require valid envelopes', a
   ]);
 });
 
-test('a granted owner can open setup without Office data, and losing full authority clears rendered data', async t => {
+test('an eligible owner explicitly signs the Office NDA before the scoped workspace opens', async t => {
   const { window } = new JSDOM('<section id="office"></section>', { url: origin + '/portal/', pretendToBeVisual: true });
   const host = window.document.getElementById('office');
   const original = globalThis.Netlify;
@@ -110,7 +110,8 @@ test('a granted owner can open setup without Office data, and losing full author
     RVA_AFFILIATE_OFFICE_SUPABASE_PUBLIC_KEY: 'synthetic-public-key',
   })[name] } };
   t.after(() => { globalThis.Netlify = original; window.close(); });
-  const routes = [], lost = [];
+  const routes = [], lost = [], setupCalls = [];
+  const termsHash = 'a'.repeat(64);
   let granted = true, full = false, staffRole = 'owner';
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url.origin, 'https://synthetic-office.supabase.invalid');
@@ -136,6 +137,15 @@ test('a granted owner can open setup without Office data, and losing full author
   const mount = () => connectLiveAffiliateOffice({
     doc: window.document, win: window, host, getSession: async () => session,
     onAccessLost: reason => lost.push(reason),
+    ownerOfficeSetup: async (action, signature) => {
+      setupCalls.push([action, signature]);
+      if (action === 'view') {
+        return { name: 'Fictional NDA', version: '1', content_text: 'Review <these> terms.', content_hash: termsHash };
+      }
+      assert.deepEqual(signature, { p_signer_name: 'Fixture Owner', p_expected_hash: termsHash, p_accepted_terms: true });
+      full = true;
+      return { ok: true };
+    },
     fetchImpl: async (url, options) => {
       routes.push(new URL(url).pathname);
       return office(new Request(url, options), {});
@@ -144,15 +154,26 @@ test('a granted owner can open setup without Office data, and losing full author
   const connection = mount();
   t.after(() => connection.dispose());
   await connection.ready;
-  assert.match(host.textContent, /Your Advocate profile needs to be activated/);
+  assert.match(host.textContent, /Activate Advocate Office access/);
   assert.equal(host.querySelectorAll('form').length, 0);
   assert.deepEqual(routes, ['/api/affiliate-office/session']);
 
-  full = true;
-  await connection.revalidate();
+  host.querySelector('[data-affiliate-action="review-setup"]').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(host.querySelector('.affiliate-agreement-text').textContent, 'Review <these> terms.');
+  assert.deepEqual(setupCalls, [['view', undefined]]);
+  assert.deepEqual(routes, ['/api/affiliate-office/session'], 'review cannot expose Office records');
+  const setupForm = host.querySelector('[data-affiliate-form="sign-setup"]');
+  setupForm.elements.signer_name.value = ' Fixture Owner ';
+  setupForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  assert.equal(setupCalls.length, 1, 'the signer must actively accept the agreement');
+  setupForm.elements.accepted_terms.checked = true;
+  setupForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   for (let index = 0; index < 10 && !host.textContent.includes('Fictional Contact'); index++) {
     await new Promise(resolve => setImmediate(resolve));
   }
+  assert.equal(setupCalls.length, 2);
+  assert.ok(routes.includes('/api/affiliate-office/tasks'));
   assert.match(host.textContent, /Fictional Contact/);
 
   full = false;

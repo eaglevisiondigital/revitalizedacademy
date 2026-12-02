@@ -1,4 +1,5 @@
 import { createOffice, escapeHtml as e } from './app.mjs';
+import { icon } from './icons.mjs';
 import { createLiveAffiliateOperations } from './operations-adapter.mjs';
 import { DESTINATIONS, PRIORITIES, STAGES } from './live-operations.mjs';
 
@@ -22,8 +23,9 @@ const contactFields = {
   phone: ['Phone', 'tel', 32]
 };
 const taskStates = { open: 'Open', completed: 'Completed', cancelled: 'Cancelled' };
-const panel = (title, body) => `<section class="panel"><h2>${e(title)}</h2>${body}</section>`;
+const panel = (title, body, symbol) => `<section class="panel"><h2>${symbol ? icon(symbol, 'affiliate-panel-icon') : ''}${e(title)}</h2>${body}</section>`;
 const action = (label, name, value = '') => `<button type="button" class="button subtle" data-affiliate-action="${e(name)}" data-value="${e(value)}">${e(label)}</button>`;
+const pageLink = (label, page, symbol) => `<a class="button" href="#${e(page)}" data-action="navigate" data-page="${e(page)}">${icon(symbol)}${e(label)}</a>`;
 const field = (label, name, value, { type = 'text', max, required = false } = {}) =>
   `<label class="field">${e(label)}<input name="${e(name)}" type="${e(type)}" value="${e(value)}"${max ? ` maxlength="${max}"` : ''}${required ? ' required' : ''}></label>`;
 const select = (label, name, values, value, prompt = '') =>
@@ -54,13 +56,13 @@ function dateLabel(raw) {
     : 'No due date';
 }
 
-export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAccessLost, onSignOut, fetchImpl }) {
+export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAccessLost, onSignOut, ownerOfficeSetup, personalLinksEnabled = true, fetchImpl }) {
   const requestVersion = { contacts: 0, tasks: 0, contact: 0 };
   const state = {
     contacts: [], tasks: [], notes: [], contact: null, taskId: null, links: new Map(),
     nextContacts: null, nextTasks: null, nextNotes: null, page: '', status: '', busy: false
   };
-  let disposed = false, office, code, stylesheet, timer, validating = false;
+  let disposed = false, office, code, stylesheet, timer, validation, setupAgreement;
   const api = createLiveAffiliateOperations({
     getSession, fetchImpl: fetchImpl || win.fetch.bind(win), makeKey: () => win.crypto.randomUUID(),
     onAccessLost: reason => {
@@ -91,6 +93,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     state.page = '';
     state.links.clear();
     state.status = '';
+    setupAgreement = null;
     code = null;
     api.dispose();
   }
@@ -135,7 +138,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       `<p>Times shown in ${e(zone)}.</p>${rows ? `<ul class="affiliate-list">${rows}</ul>` : '<p>No tasks to display.</p>'}
       ${state.nextTasks ? action('Load more tasks', 'more-tasks') : ''}
       ${task || state.contacts.length ? form(task ? 'update-task' : 'create-task', task ? 'Save task' : 'Add task', fields, task?.id) : '<p>Add a contact before creating a task.</p>'}
-      ${task ? action('Close task editor', 'close-task') : ''}`);
+      ${task ? action('Close task editor', 'close-task') : ''}`, 'calendar');
   }
 
   function links(only) {
@@ -149,27 +152,33 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       const body = link
         ? `<label class="field">Personal referral link<input type="url" class="affiliate-issued-url" value="${e(link.url)}" readonly></label>
            ${actionRow(action('Copy link', 'copy-link', path))}${qr}`
-        : action('Get personal link', 'issue-link', path);
-      return panel(destination.name, body);
+        : personalLinksEnabled ? action('Get personal link', 'issue-link', path) : '';
+      const symbol = path === '/health-hope-live' ? 'heart' : path === '/' ? 'dashboard' : 'link';
+      return panel(destination.name, body, symbol);
     }).join('');
     return cards;
   }
 
   function content(pageId) {
     const status = '<p class="affiliate-status" data-affiliate-status role="status" aria-live="polite">' + e(state.status) + '</p>';
+    const linkAvailability = personalLinksEnabled ? '' : '<p class="muted">Personal link creation is unavailable in this preview.</p>';
     switch (pageId) {
       case 'dashboard':
-        return status + tasks() + panel('My contacts', contactList() +
-          (state.nextContacts ? action('Load more contacts', 'more-contacts') : '') +
-          '<p><a href="#referrals" data-action="navigate" data-page="referrals">Manage contacts</a></p>') + contactDetails();
+        return status + `<nav class="affiliate-action-row" aria-label="Quick actions">
+          ${pageLink('Manage contacts', 'referrals', 'referrals')}
+          ${pageLink('Personal links', 'share-center', 'share')}
+          ${pageLink('QR tools', 'qr-link-tools', 'link')}
+        </nav><div class="panel-grid wide-left affiliate-work-grid">${tasks()}${panel('My contacts', contactList() +
+          (state.nextContacts ? action('Load more contacts', 'more-contacts') : ''), 'referrals')}</div>` + contactDetails();
       case 'referrals':
-        return status + panel('My contacts', contactList() +
-          (state.nextContacts ? action('Load more contacts', 'more-contacts') : '') + contactForm()) + contactDetails();
+        return status + `<div class="panel-grid wide-left affiliate-work-grid">${panel('My contacts', contactList() +
+          (state.nextContacts ? action('Load more contacts', 'more-contacts') : ''), 'referrals')}
+          ${panel('Add a contact', contactForm())}</div>` + contactDetails();
       case 'share-center':
       case 'qr-link-tools':
-        return status + links();
+        return status + linkAvailability + `<div class="content-grid affiliate-destinations">${links()}</div>`;
       case 'health-hope-live':
-        return status + links('/health-hope-live');
+        return status + linkAvailability + links('/health-hope-live');
       case 'profile-settings':
         return status + panel('Personal referral code', `<p><strong>${e(code)}</strong></p><p><a href="/portal/">Return to Portal</a></p>`);
       default:
@@ -243,13 +252,12 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     });
   }
 
-  async function revalidate() {
-    if (disposed || doc.hidden || validating) return;
-    validating = true;
+  async function validateAccess() {
     try {
       const verified = await api.verifyAccess();
       if (!disposed && !code && verified) {
         code = verified;
+        setupAgreement = null;
         renderWorkspace();
         host.querySelector('#page-title')?.focus();
       }
@@ -259,7 +267,56 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
         dispose();
         onAccessLost?.('access_unconfirmed');
       }
-    } finally { validating = false; }
+    } finally { validation = null; }
+  }
+
+  function revalidate() {
+    if (disposed || doc.hidden) return;
+    validation ??= validateAccess();
+    return validation;
+  }
+
+  async function reviewSetup(button) {
+    button.disabled = true;
+    try {
+      const agreement = await ownerOfficeSetup('view');
+      if (disposed || code) return;
+      if (typeof agreement?.name !== 'string' || typeof agreement.version !== 'string' ||
+          typeof agreement.content_text !== 'string' || !agreement.content_text.trim() ||
+          !/^[a-f0-9]{64}$/.test(agreement.content_hash)) throw new Error('SETUP_UNAVAILABLE');
+      setupAgreement = agreement;
+      renderWorkspace();
+      host.querySelector('#advocate-setup-agreement')?.focus();
+    } catch {
+      status('This account could not start Office setup. Check that your profile is active and ask an owner to review your Office access.');
+    } finally { button.disabled = false; }
+  }
+
+  async function signSetup(target) {
+    if (!setupAgreement || state.busy) return;
+    const input = new win.FormData(target);
+    if (!input.has('accepted_terms')) return;
+    const submit = target.querySelector('[type="submit"]');
+    state.busy = true;
+    submit.disabled = true;
+    status('Activating Advocate Office…');
+    try {
+      const result = await ownerOfficeSetup('sign', {
+        p_signer_name: input.get('signer_name').trim(),
+        p_expected_hash: setupAgreement.content_hash,
+        p_accepted_terms: true
+      });
+      if (disposed) return;
+      if (result?.ok !== true) throw new Error('SETUP_UNCONFIRMED');
+      await revalidate();
+      if (!code && !disposed) await revalidate();
+      if (!code) status('Office access could not be confirmed. Reload the Office to check your access.');
+    } catch {
+      status('Office activation could not be confirmed. Reopen the agreement to check for changes before trying again.');
+    } finally {
+      state.busy = false;
+      submit.disabled = false;
+    }
   }
 
   async function copyLink(path, button) {
@@ -315,6 +372,10 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       onSignOut?.();
       return;
     }
+    if (!code && affiliateAction === 'review-setup' && ownerOfficeSetup && !state.busy && !button.disabled) {
+      await reviewSetup(button);
+      return;
+    }
     if (!code || state.busy) return;
     state.busy = true;
     button.disabled = true;
@@ -328,6 +389,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
         case 'open-task': state.taskId = value; break;
         case 'close-task': state.taskId = null; break;
         case 'issue-link': {
+          if (!personalLinksEnabled) return;
           const link = await api.issueLink(value);
           if (disposed) return;
           state.links.set(value, link);
@@ -360,6 +422,10 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     const target = event.target.closest?.('[data-affiliate-form]');
     if (!target || disposed) return;
     event.preventDefault();
+    if (!code && target.dataset.affiliateForm === 'sign-setup') {
+      await signSetup(target);
+      return;
+    }
     if (!code || state.busy) return;
     const input = new win.FormData(target);
     const { affiliateForm, id } = target.dataset;
@@ -419,12 +485,23 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
   function renderWorkspace() {
     if (!code) {
       doc.title = 'Advocate Office · ReVitalized Academy';
+      const setup = setupAgreement ? `<section class="panel" aria-labelledby="advocate-setup-agreement">
+        <h2 id="advocate-setup-agreement" tabindex="-1">${e(setupAgreement.name)}</h2>
+        <p>Version ${e(setupAgreement.version)}</p>
+        <div class="affiliate-agreement-text" tabindex="0" aria-label="Agreement text">${e(setupAgreement.content_text)}</div>
+        ${form('sign-setup', 'Sign and activate Office',
+          field('Type your full name', 'signer_name', '', { max: 240, required: true }) +
+          '<label class="affiliate-accept wide"><input name="accepted_terms" type="checkbox" required> I have read and agree to this NDA and am signing it electronically.</label>')}
+      </section>` : '';
       host.innerHTML = `<main class="office-main affiliate-live">
         <section class="page-hero" aria-labelledby="page-title"><div class="hero-copy">
           <h1 id="page-title" tabindex="-1">Advocate Office</h1>
-          <p>Your Advocate profile needs to be activated before you can manage contacts, tasks, or personal links.</p>
+          <p>Activate Advocate Office access to manage contacts, tasks, and personal links.</p>
         </div></section>
+        ${setup}
+        <p class="affiliate-status" data-affiliate-status role="status" aria-live="polite"></p>
         <div class="panel actions">
+          ${ownerOfficeSetup ? action(setupAgreement ? 'Reload agreement' : 'Review Advocate Office NDA', 'review-setup') : ''}
           <a class="button" href="/portal/">Return to staff dashboard</a>
           ${action('Sign out', 'sign-out')}
         </div>

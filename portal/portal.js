@@ -635,10 +635,22 @@
       if(!current())return false;
       const connection=connectLiveAffiliateOffice({
         doc:document,win:window,host:advocateHost,onSignOut:signOut,
+        personalLinksEnabled:window.RVA_PUBLIC_CONFIG?.affiliateReferralsEnabled!==false,
         getSession:async()=>{
           if(!current())return null;
           const {data,error}=await authClient.auth.getSession();
           return !error&&current()&&data?.session?.user?.id===attempt.userId?data.session:null;
+        },
+        ownerOfficeSetup:async(action,signature={})=>{
+          if(!current())return null;
+          const {data:auth,error:sessionError}=await authClient.auth.getSession();
+          if(sessionError||!current()||auth?.session?.user?.id!==attempt.userId)return null;
+          const {data,error}=await authClient.rpc("advocate_owner_office_setup",{
+            p_action:action,...signature
+          }).setHeader("Authorization","Bearer "+auth.session.access_token);
+          if(!current())return null;
+          if(error)throw error;
+          return data;
         },
         onAccessLost:()=>{
           if(!current())return;
