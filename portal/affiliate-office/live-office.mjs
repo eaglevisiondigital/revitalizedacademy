@@ -11,7 +11,7 @@ const descriptions = {
   'qr-link-tools': 'Find your personal links for approved public pages.',
   'payouts-credits': 'Payouts and credits are unavailable.',
   'content-library': 'Approved share materials will appear when available.',
-  reports: 'Affiliate reporting is unavailable.',
+  reports: 'Advocate reporting is unavailable.',
   'profile-settings': 'View your personal referral code.'
 };
 
@@ -77,7 +77,8 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     doc.removeEventListener('visibilitychange', revalidate);
     host.removeEventListener('click', clicked);
     host.removeEventListener('submit', submitted);
-    office?.destroy();
+    if (office) office.destroy();
+    else host.replaceChildren();
     stylesheet?.remove();
     state.contacts = [];
     state.tasks = [];
@@ -114,9 +115,9 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       select('Follow-up stage', 'follow_up_status', STAGES, contact.follow_up_status), contact.id);
     const notes = state.notes.map(note => `<li class="affiliate-note"><p>${e(note.body)}</p><small>${e(dateLabel(note.created_at))}</small></li>`).join('');
     const noteForm = form('create-note', 'Add note',
-      '<label class="field wide">Affiliate follow-up note<textarea name="body" maxlength="4000" required></textarea></label>', contact.id);
+      '<label class="field wide">Advocate follow-up note<textarea name="body" maxlength="4000" required></textarea></label>', contact.id);
     return panel(contactName(contact), actionRow(action('Close contact', 'close-contact')) + contactForm(contact) + stage) +
-      panel('Affiliate notes', `<p>Use these notes for contact follow-up. Keep health and assessment details in their approved systems.</p>
+      panel('Advocate notes', `<p>Use these notes for contact follow-up. Keep health and assessment details in their approved systems.</p>
         ${notes ? `<ul class="affiliate-list">${notes}</ul>` : '<p>No notes to display.</p>'}
         ${state.nextNotes ? action('Load more notes', 'more-notes') : ''}${noteForm}`);
   }
@@ -245,7 +246,14 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
   async function revalidate() {
     if (disposed || doc.hidden || validating) return;
     validating = true;
-    try { await api.verifyAccess(); }
+    try {
+      const verified = await api.verifyAccess();
+      if (!disposed && !code && verified) {
+        code = verified;
+        renderWorkspace();
+        host.querySelector('#page-title')?.focus();
+      }
+    }
     catch {
       if (!disposed) {
         dispose();
@@ -307,7 +315,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       onSignOut?.();
       return;
     }
-    if (state.busy) return;
+    if (!code || state.busy) return;
     state.busy = true;
     button.disabled = true;
     try {
@@ -352,7 +360,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     const target = event.target.closest?.('[data-affiliate-form]');
     if (!target || disposed) return;
     event.preventDefault();
-    if (state.busy) return;
+    if (!code || state.busy) return;
     const input = new win.FormData(target);
     const { affiliateForm, id } = target.dataset;
     const submit = target.querySelector('[type="submit"]');
@@ -408,6 +416,35 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     }
   }
 
+  function renderWorkspace() {
+    if (!code) {
+      doc.title = 'Advocate Office · ReVitalized Academy';
+      host.innerHTML = `<main class="office-main affiliate-live">
+        <section class="page-hero" aria-labelledby="page-title"><div class="hero-copy">
+          <h1 id="page-title" tabindex="-1">Advocate Office</h1>
+          <p>Your Advocate profile needs to be activated before you can manage contacts, tasks, or personal links.</p>
+        </div></section>
+        <div class="panel actions">
+          <a class="button" href="/portal/">Return to staff dashboard</a>
+          ${action('Sign out', 'sign-out')}
+        </div>
+      </main>`;
+      return;
+    }
+    office = createOffice(doc, win, {
+      root: host,
+      liveView: () => {
+        if (disposed) throw new Error('OFFICE_CLOSED');
+        return { profile: { displayName: 'Advocate' } };
+      },
+      descriptionFor: pageId => descriptions[pageId],
+      renderPage(pageId) {
+        onPage(pageId);
+        return content(pageId);
+      }
+    });
+  }
+
   async function initialize() {
     try {
       code = await api.verifyAccess();
@@ -416,18 +453,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       stylesheet.rel = 'stylesheet';
       stylesheet.href = '/portal/affiliate-office/office.css';
       doc.head.append(stylesheet);
-      office = createOffice(doc, win, {
-        root: host,
-        liveView: () => {
-          if (disposed) throw new Error('OFFICE_CLOSED');
-          return { profile: { displayName: 'Affiliate' } };
-        },
-        descriptionFor: pageId => descriptions[pageId],
-        renderPage(pageId) {
-          onPage(pageId);
-          return content(pageId);
-        }
-      });
+      renderWorkspace();
       host.addEventListener('click', clicked);
       host.addEventListener('submit', submitted);
       doc.addEventListener('visibilitychange', revalidate);

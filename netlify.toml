@@ -6,6 +6,13 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
 
+[context."codex/rva-advocate-office-20261202"]
+  command = "node scripts/build-netlify-office-preview.cjs"
+  publish = "office-preview/public"
+
+[context."codex/rva-advocate-office-20261202".functions]
+  directory = "office-preview/netlify/functions"
+
 [[headers]]
   for = "/*"
   [headers.values]

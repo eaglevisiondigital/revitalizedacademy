@@ -9,6 +9,8 @@
   let permissions={};
   let observing=false;
   let startupTimer=null;
+  const officeEntries=["advocate-office-header","advocate-office-footer"]
+    .map(id=>document.getElementById(id)).filter(Boolean);
 
   function has(key){
     return Boolean(permissions[key]);
@@ -33,8 +35,14 @@
     ["#client-challenges-section","health.progress.manage"]
   ];
 
+  function setOfficeVisibility(allowed){
+    const visible=allowed&&window.RVA_PUBLIC_CONFIG?.affiliateOfficeEnabled===true;
+    officeEntries.forEach(node=>node.classList.toggle("hidden",!visible));
+  }
+
   function applyVisibility(){
     if(!portal.captureStaffSession())return;
+    setOfficeVisibility(has("referrals.manage")&&portal.staffAccessStatus()==="ready"&&!portal.staffAgreementRequired());
     selectorMap.forEach(([selector,key])=>{
       document.querySelectorAll(selector).forEach((node)=>{
         const allowed=has(key);
@@ -69,8 +77,11 @@
   async function loadPermissions(){
     const task=tasks.begin();
     if(!task)return;
-    const {data,error}=await client.from("my_staff_permissions_view").select("*");
+    let result;
+    try{result=await client.from("my_staff_permissions_view").select("*");}
+    catch(error){result={error};}
     if(!tasks.current(task))return;
+    const {data,error}=result;
     if(error){
       console.error("Staff permissions failed",error);
       permissions={};
@@ -97,6 +108,7 @@
   function teardown(){
     tasks.cancel();
     permissions={};
+    setOfficeVisibility(false);
     observer.disconnect();
     observing=false;
     if(startupTimer!==null)window.clearTimeout(startupTimer);
@@ -115,6 +127,8 @@
   document.addEventListener("ra:contact-opened",applyVisibility);
   document.addEventListener("ra:permissions-refresh",loadPermissions);
   document.addEventListener("ra:staff-access-reset",teardown);
+  document.addEventListener("ra:staff-access-unavailable",()=>setOfficeVisibility(false));
+  document.addEventListener("ra:staff-session-ready",initialize);
   document.addEventListener("ra:dashboard-loaded",initialize);
   startupTimer=window.setTimeout(initialize,250);
 })();

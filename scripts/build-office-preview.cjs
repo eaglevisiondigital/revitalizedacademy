@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
-// A deliberately bounded preview, not a replacement production artifact.
-// All browser source comes from the verified locked snapshot, except the two
-// named overlay groups. No authenticated record or grant is synthesized here.
+// A bounded preview of the shared Portal and Office. A verified locked source
+// supports release comparisons. Repository source is an explicit preview option.
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
@@ -23,7 +22,8 @@ const OFFICE_FILES = [
 ].map(name => 'portal/affiliate-office/' + name);
 const SCRIPTS = [
   'runtime-config.js', 'js/environment.js', 'portal/portal-mfa.js', 'portal/portal.js',
-  'portal/portal-permissions.js', 'portal/portal-staff-onboarding.js', 'portal/portal-account.js',
+  'portal/portal-permissions.js', 'portal/portal-staff-access.js', 'portal/portal-staff-onboarding.js', 'portal/portal-account.js',
+  'portal/portal-shell.js',
 ];
 const STYLES = [
   'portal/portal.css', 'portal/portal-staff-access.css', 'portal/portal-agreements.css',
@@ -33,7 +33,10 @@ const IMAGES = [
   'revitalized-logo-dark-approved-v69.png', 'justyn-elle-professional-approved-102.png',
   'revitalized-shield-approved-v69.png', 'revitalized-icon-approved.png',
 ].map(name => 'assets/images/' + name);
-const OVERLAYS = new Set([...OFFICE_FILES, 'portal/portal-staff-onboarding.js']);
+const OVERLAYS = new Set([
+  ...OFFICE_FILES, 'portal/index.html', 'portal/portal.js', 'portal/portal-permissions.js',
+  'portal/portal-staff-access.js', 'portal/portal-staff-onboarding.js',
+]);
 const ROUTES = [
   '/api/affiliate-office/session', '/api/affiliate-office/contacts',
   '/api/affiliate-office/contacts/:contactId', '/api/affiliate-office/contacts/:contactId/notes',
@@ -44,7 +47,11 @@ const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const fail = message => { throw new Error(message); };
 
 function validateConfig(input = {}) {
-  for (const field of ['lockedStaticDir', 'outputDir', 'previewOrigin', 'previewSupabaseUrl', 'previewPublicKey']) {
+  const repositorySource = input.repositorySource === true;
+  if (repositorySource && input.lockedStaticDir !== undefined) fail('Choose one preview source');
+  const fields = ['outputDir', 'previewOrigin', 'previewSupabaseUrl', 'previewPublicKey'];
+  if (!repositorySource) fields.push('lockedStaticDir');
+  for (const field of fields) {
     if (typeof input[field] !== 'string' || !input[field] || input[field].trim() !== input[field]) fail('Missing or invalid ' + field);
   }
   let origin;
@@ -63,7 +70,8 @@ function validateConfig(input = {}) {
     } catch { fail('Only a public publishable key or preview-project anon key is allowed'); }
     if (claims.role !== 'anon' || claims.ref !== 'ferlxtisjxdvkjkgkqiy') fail('Only a preview-project anon key is allowed');
   }
-  return { ...input, fixtureOnly: fixture, lockedStaticDir: path.resolve(input.lockedStaticDir), outputDir: path.resolve(input.outputDir) };
+  return { ...input, repositorySource, fixtureOnly: fixture,
+    lockedStaticDir: repositorySource ? null : path.resolve(input.lockedStaticDir), outputDir: path.resolve(input.outputDir) };
 }
 
 function noSymlinkAncestors(name) {
@@ -87,21 +95,20 @@ function runtimeConfig(c) {
     appOrigin: c.previewOrigin, paymentMode: 'synthetic', affiliateOfficeEnabled: true, affiliateReferralsEnabled: false,
   };
   for (const name of ['publicSiteOrigin', 'onboardingOrigin', 'authOrigin', 'recoveryOrigin', 'signupOrigin', 'signerOrigin', 'notificationOrigin']) config[name] = c.previewOrigin;
-  // This entry is only the Office. Keep Auth callbacks/hash parameters intact.
-  // The existing shared Auth code still decides whether the Office may open.
-  return 'window.RVA_PUBLIC_CONFIG = ' + JSON.stringify(config) + ';\n' +
-    '(function(){if(window.location.origin!==' + JSON.stringify(c.previewOrigin) + ')throw Error("Preview origin mismatch");' +
-    'const u=new URL(window.location.href);u.searchParams.set("workspace","affiliate");window.history.replaceState(null,"",u.href);})();\n';
+  // Keep the requested workspace, Auth callback query and hash intact.
+  return '(function(){if(window.location.origin!==' + JSON.stringify(c.previewOrigin) + ')throw Error("Preview origin mismatch");' +
+    'window.RVA_PUBLIC_CONFIG = ' + JSON.stringify(config) + ';})();\n';
 }
 
 function wrapper(c) {
   return `// Preview-only binding fence. The imported candidate is copied byte-for-byte.
-import office from '../lib/affiliate-office-core.mjs';
+import { createAffiliateOfficeHandler } from '../lib/affiliate-office-core.mjs';
 import { createPreviewOffice } from '../lib/office-preview-handler.mjs';
 const bindings = {
   origin: ${JSON.stringify(c.previewOrigin)},
   project: ${JSON.stringify(c.previewSupabaseUrl)},
   publicKey: ${JSON.stringify(c.previewPublicKey)},
+  useBuildBindings: ${c.useBuildBindings === true},
 };
 export const config = {
   path: [
@@ -115,7 +122,9 @@ export const config = {
     "/api/affiliate-office/links",
   ],
 };
-export default createPreviewOffice(bindings, office);
+export default createPreviewOffice(bindings, createAffiliateOfficeHandler({
+  supabaseUrl: bindings.project, supabaseKey: bindings.publicKey,
+}));
 `;
 }
 
@@ -124,17 +133,21 @@ function buildPreview(input) {
   noSymlinkAncestors(c.outputDir);
   if (fs.existsSync(c.outputDir)) fail('outputDir must be fresh');
   if (!fs.statSync(path.dirname(c.outputDir)).isDirectory()) fail('outputDir parent must exist');
-  const relative = path.relative(c.lockedStaticDir, c.outputDir);
-  if (!relative || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative))) fail('Output cannot be inside the locked source');
-  let receipt;
-  try {
-    receipt = JSON.parse(execFileSync('python3', [path.join(REPO, 'scripts/recover-locked-deploy.py'), '--verify-dir', c.lockedStaticDir], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
-  } catch { fail('Locked static source verification failed; no preview was written'); }
-  const manifestBytes = fs.readFileSync(MANIFEST);
-  if (hash(manifestBytes) !== receipt.manifest_sha256) fail('Manifest changed during locked source verification');
-  const manifest = JSON.parse(manifestBytes);
-  if (manifest.file_count !== receipt.file_count) fail('Verified locked file count mismatch');
-  const baseline = new Map(manifest.files.map(entry => [entry.path, entry]));
+  let receipt = null, manifest = null, manifestSha256 = null;
+  const baseline = new Map();
+  if (!c.repositorySource) {
+    const relative = path.relative(c.lockedStaticDir, c.outputDir);
+    if (!relative || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative))) fail('Output cannot be inside the locked source');
+    try {
+      receipt = JSON.parse(execFileSync('python3', [path.join(REPO, 'scripts/recover-locked-deploy.py'), '--verify-dir', c.lockedStaticDir], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
+    } catch { fail('Locked static source verification failed; no preview was written'); }
+    const manifestBytes = fs.readFileSync(MANIFEST);
+    manifestSha256 = hash(manifestBytes);
+    if (manifestSha256 !== receipt.manifest_sha256) fail('Manifest changed during locked source verification');
+    manifest = JSON.parse(manifestBytes);
+    if (manifest.file_count !== receipt.file_count) fail('Verified locked file count mismatch');
+    for (const entry of manifest.files) baseline.set(entry.path, entry);
+  }
   const files = [], pending = [], excludedScripts = [], excludedStyles = [];
   function add(outputPath, bytes, sourcePath = null, sourceKind = 'generated', sourceBytes = null, transformations = []) {
     bytes = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
@@ -147,19 +160,30 @@ function buildPreview(input) {
   const selected = ['portal/index.html', ...SCRIPTS, ...STYLES, ...OFFICE_FILES, ...IMAGES];
   const csp = "default-src 'none'; script-src 'self' " + SDK + "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' " + c.previewSupabaseUrl + "; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'";
   for (const name of selected) {
-    const entry = baseline.get(name);
-    if (!entry) fail('Selected source is absent from the locked manifest: ' + name);
-    const lockedBytes = fs.readFileSync(path.join(c.lockedStaticDir, name));
-    if (hash(lockedBytes) !== entry.sha256) fail('Locked source changed after verification');
-    const sourceFile = path.join(OVERLAYS.has(name) ? REPO : c.lockedStaticDir, name);
-    noSymlinkAncestors(sourceFile);
-    const bytes = OVERLAYS.has(name) ? fs.readFileSync(sourceFile) : lockedBytes;
+    let bytes;
+    let sourceKind = 'repository';
+    if (!c.repositorySource) {
+      const entry = baseline.get(name);
+      if (!entry) fail('Selected source is absent from the locked manifest: ' + name);
+      const lockedBytes = fs.readFileSync(path.join(c.lockedStaticDir, name));
+      if (hash(lockedBytes) !== entry.sha256) fail('Locked source changed after verification');
+      sourceKind = OVERLAYS.has(name) ? 'repo_overlay' : 'locked_static';
+      if (sourceKind === 'locked_static') bytes = lockedBytes;
+    }
+    if (c.repositorySource && name === 'runtime-config.js') {
+      sourceKind = 'generated';
+      bytes = Buffer.alloc(0);
+    } else if (!bytes) {
+      const sourceFile = path.join(REPO, name);
+      noSymlinkAncestors(sourceFile);
+      bytes = fs.readFileSync(sourceFile);
+    }
     const transformations = [];
     let output = bytes;
     if (/\.(?:html|js|mjs|css)$/.test(name)) {
       let text = bytes.toString('utf8');
       if (name === 'runtime-config.js') {
-        text = runtimeConfig(c); transformations.push('explicit preview public configuration and Office entry');
+        text = runtimeConfig(c); transformations.push('explicit preview public configuration');
       } else if (name !== 'js/environment.js') {
         // environment.js intentionally retains its production DENY mapping.
         const rebound = rebind(text, c);
@@ -183,11 +207,13 @@ function buildPreview(input) {
         // HTML review. frame-ancestors is supported only in the HTTP header.
         text = text.replace(/<head>/i, '<head>\n<meta http-equiv="Content-Security-Policy" content="' + csp.replace("; frame-ancestors 'none'", '') + '">');
         if (!/<meta\s+name="robots"[^>]+noindex/i.test(text)) text = text.replace(/<head>/i, '<head>\n<meta name="robots" content="noindex,nofollow,noarchive">');
-        transformations.push('Office script/style allowlist; CSP; noindex');
+        text = text.replace('Live ReVitalized Academy 1.0 Data', 'Isolated preview data');
+        transformations.push('Office script/style allowlist; CSP; noindex; preview data label');
       }
       output = Buffer.from(text);
     }
-    add('public/' + name, output, name, OVERLAYS.has(name) ? 'repo_overlay' : 'locked_static', bytes, transformations);
+    const sourcePath = sourceKind === 'generated' ? null : name;
+    add('public/' + name, output, sourcePath, sourceKind, sourcePath && bytes, transformations);
   }
   const corePath = 'netlify/functions/affiliate-friday-office.mjs';
   const core = fs.readFileSync(path.join(REPO, corePath));
@@ -197,13 +223,14 @@ function buildPreview(input) {
   add('netlify/lib/office-preview-handler.mjs', previewHandler, previewHandlerPath, 'preview_only', previewHandler);
   add('netlify/functions/affiliate-friday-office.mjs', wrapper(c));
   add('public/_headers', '/*\n  Content-Security-Policy: ' + csp + '\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n');
-  add('public/_redirects', '/ /portal/?workspace=affiliate 302\n');
+  add('public/_redirects', '/ /portal/ 302\n');
   add('public/robots.txt', 'User-agent: *\nDisallow: /\n');
   add('netlify.toml', '"$schema" = "https://open-api.netlify.com/netlify.schema.json"\n[build]\n  publish = "public"\n[functions]\n  directory = "netlify/functions"\n  node_bundler = "esbuild"\n');
   const evidence = {
     schema_version: 1, scope: 'isolated Office preview only', fixture_only: c.fixtureOnly,
-    locked_deploy_id: manifest.deploy_id, locked_archive_sha256: manifest.archive_sha256,
-    locked_manifest_sha256: hash(manifestBytes), source_verification: receipt,
+    source: c.repositorySource ? 'repository' : 'verified_locked_static_with_overlays',
+    locked_deploy_id: manifest?.deploy_id ?? null, locked_archive_sha256: manifest?.archive_sha256 ?? null,
+    locked_manifest_sha256: manifestSha256, source_verification: receipt,
     preview_origin: c.previewOrigin, preview_supabase_url: c.previewSupabaseUrl,
     public_key_sha256: hash(c.previewPublicKey), public_key_validation: 'Public format only; publishable-key project ownership must be verified at source.',
     candidate_function_source: corePath, candidate_function_sha256: hash(core), routes: ROUTES,
@@ -230,6 +257,7 @@ if (require.main === module) {
   try {
     const evidence = buildPreview({
       lockedStaticDir: process.env.RVA_LOCKED_STATIC_DIR,
+      repositorySource: process.env.RVA_OFFICE_PREVIEW_REPOSITORY_SOURCE === 'true',
       outputDir: process.env.RVA_OFFICE_PREVIEW_OUTPUT_DIR,
       previewOrigin: process.env.RVA_OFFICE_PREVIEW_ORIGIN,
       previewSupabaseUrl: process.env.RVA_OFFICE_PREVIEW_SUPABASE_URL,
