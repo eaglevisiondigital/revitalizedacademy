@@ -60,4 +60,18 @@ Deno.serve(createHandler({
     if (error) throw sqlError(error);
     return data;
   },
+  async recoverPreviewLink(fields, userId, redirectTo) {
+    const { data, error } = await admin.auth.admin.getUserById(userId);
+    if (error || data.user?.email?.toLowerCase() !== fields.email) {
+      throw new OnboardingError(503, 'The reserved preview account could not be confirmed.');
+    }
+    if (data.user.email_confirmed_at) return undefined;
+    const { data: link, error: linkError } = await admin.auth.admin.generateLink({
+      type: 'magiclink', email: fields.email, options: { redirectTo },
+    });
+    if (linkError || link.user?.id !== userId) {
+      throw new OnboardingError(503, 'A new link for the reserved preview account could not be confirmed.');
+    }
+    return link.properties?.action_link;
+  },
 }));

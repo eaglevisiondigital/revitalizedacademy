@@ -6,8 +6,9 @@ const { buildPreview, PREVIEW_SUPABASE_URL } = require('./build-office-preview.c
 
 const previewBranch = 'codex/rva-advocate-office-20261202';
 const previewOrigin = process.env.DEPLOY_PRIME_URL;
+const previewBranches = [process.env.HEAD, process.env.BRANCH];
 
-if (process.env.CONTEXT !== 'deploy-preview' || process.env.BRANCH !== previewBranch ||
+if (process.env.CONTEXT !== 'deploy-preview' || !previewBranches.includes(previewBranch) ||
     !/^https:\/\/deploy-preview-[1-9]\d*--revitalizedacademy\.netlify\.app$/.test(previewOrigin || '')) {
   throw new Error('This build requires the Advocate Office Netlify pull request preview');
 }

@@ -39,6 +39,11 @@ function fixture() {
       assert(actor.userId === owner && userId === advocate && invitationId === invitation);
       return { user_id: advocate, referral_profile_id: profile, staff_status: 'active', onboarding_status: 'pending' };
     },
+    async recoverPreviewLink(fields, userId, redirectTo) {
+      calls.push('recover');
+      assert(fields.email === recipient.email && userId === advocate && redirectTo === `${origin}/portal/`);
+      return `${project}/auth/v1/verify?type=magiclink&token=example&redirect_to=${encodeURIComponent(redirectTo)}`;
+    },
   };
   return { calls, deps };
 }
@@ -75,5 +80,15 @@ Deno.test('retry resumes a previously reserved Auth account and does not create 
   const { calls, deps } = fixture();
   deps.stage = () => Promise.resolve({ invitation_id: invitation, auth_user_id: advocate, provisioned: false });
   const response = await createHandler(deps)(request());
-  assert(response.status === 200 && calls.join() === 'verify,provision');
+  const body = await response.json();
+  assert(response.status === 200 && calls.join() === 'verify,provision,recover');
+  assert(new URL(body.preview_invite_url).searchParams.get('type') === 'magiclink');
+});
+
+Deno.test('an unbound provider redirect is never returned to the owner', async () => {
+  const { deps } = fixture();
+  deps.invite = () => Promise.resolve({ userId: advocate,
+    actionLink: `${project}/auth/v1/verify?type=invite&token=private&redirect_to=https%3A%2F%2Frevitalizedacademy.com%2Fportal%2F` });
+  const response = await createHandler(deps)(request());
+  assert(response.status === 502 && !(await response.text()).includes('private'));
 });

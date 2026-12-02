@@ -18,6 +18,7 @@ type Dependencies = {
   stage: (actor: Identity, fields: Fields) => Promise<Stage>;
   invite: (fields: Fields, invitationId: string, redirectTo: string, preview: boolean) => Promise<AuthInvite>;
   provision: (actor: Identity, userId: string, invitationId: string) => Promise<Provision>;
+  recoverPreviewLink: (fields: Fields, userId: string, redirectTo: string) => Promise<string | undefined>;
 };
 
 export class OnboardingError extends Error {
@@ -37,11 +38,15 @@ function field(body: Record<string, unknown>, name: string, max: number) {
 
 function safeActionLink(value: string | undefined, redirectTo: string) {
   if (!value) return undefined;
-  const url = new URL(value);
-  if (url.origin !== PREVIEW_PROJECT || url.pathname !== '/auth/v1/verify' || url.username || url.password || url.hash || url.searchParams.get('redirect_to') !== redirectTo) {
-    throw new OnboardingError(502, 'The preview invitation link could not be verified. Check the preview Auth redirect allowlist.');
+  try {
+    const url = new URL(value);
+    if (url.origin === PREVIEW_PROJECT && url.pathname === '/auth/v1/verify' && !url.username && !url.password && !url.hash &&
+        url.searchParams.get('redirect_to') === redirectTo && !!url.searchParams.get('token') &&
+        ['invite', 'magiclink', 'signup'].includes(url.searchParams.get('type') ?? '')) return url.href;
+  } catch {
+    // An invalid provider link never leaves the server.
   }
-  return url.href;
+  throw new OnboardingError(502, 'The preview invitation link could not be verified. Check the preview Auth redirect allowlist.');
 }
 
 export function createHandler(deps: Dependencies) {
@@ -93,6 +98,9 @@ export function createHandler(deps: Dependencies) {
         actionLink = invite.actionLink;
       }
       const provision = await deps.provision(actor, userId, stage.invitation_id);
+      if (preview && !actionLink && stage.auth_user_id && provision.onboarding_status === 'pending') {
+        actionLink = await deps.recoverPreviewLink(fields, userId, redirectTo);
+      }
       return json({ ok: true, ...provision, already_provisioned: stage.provisioned, ...(preview ? { preview_invite_url: safeActionLink(actionLink, redirectTo) } : {}) });
     } catch (error) {
       if (error instanceof OnboardingError) return json({ error: error.message }, error.status);

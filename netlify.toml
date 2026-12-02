@@ -13,6 +13,14 @@
 [context."codex/rva-advocate-office-20261202".functions]
   directory = "office-preview/netlify/functions"
 
+# Checkouts for this GitHub pull request can use its synthetic Git ref.
+[context."pull/258/head"]
+  command = "node scripts/build-netlify-office-preview.cjs"
+  publish = "office-preview/public"
+
+[context."pull/258/head".functions]
+  directory = "office-preview/netlify/functions"
+
 [[headers]]
   for = "/*"
   [headers.values]
