@@ -41,7 +41,7 @@ test('content builder supports workout focus and equipment metadata',()=>{
 });
 
 test('migration adds media to recipes foods exercises workouts and programs',()=>{
-  const sql=read('supabase/migrations/20261003165000_content_builder_nutrition_fitness_media.sql');
+  const sql=read('supabase/environment-migrations/habit-preview/20261003165000_content_builder_nutrition_fitness_media.sql');
   for(const table of ['recipes','food_catalog','exercise_catalog','workout_templates','fitness_programs']){
     assert.match(sql,new RegExp('alter table public\\.'+table));
   }

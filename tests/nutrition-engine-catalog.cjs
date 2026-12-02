@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const read=(p)=>fs.readFileSync(p,'utf8');
 
 test('Nutrition Engine migration defines scalable nutrient catalog and diary',()=>{
-  const sql=read('supabase/migrations/20261004013000_nutrition_engine_nutrient_catalog.sql');
+  const sql=read('supabase/environment-migrations/habit-preview/20261004013000_nutrition_engine_nutrient_catalog.sql');
   assert.match(sql,/create table if not exists public\.nutrition_nutrient_catalog/);
   assert.match(sql,/create table if not exists public\.client_nutrient_targets/);
   assert.match(sql,/create table if not exists public\.nutrition_diary_items/);
@@ -13,7 +13,7 @@ test('Nutrition Engine migration defines scalable nutrient catalog and diary',()
 });
 
 test('approved methodology shells are seeded without invented guidance',()=>{
-  const sql=read('supabase/migrations/20261004013000_nutrition_engine_nutrient_catalog.sql');
+  const sql=read('supabase/environment-migrations/habit-preview/20261004013000_nutrition_engine_nutrient_catalog.sql');
   assert.match(sql,/'the-living-diet','The Living Diet','1\.0','draft'/);
   assert.match(sql,/'functional-fitness','Functional Fitness','1\.0','draft'/);
   assert.doesNotMatch(sql,/insert into public\.nutrition_methodologies\([^)]*philosophy/i);
@@ -21,7 +21,7 @@ test('approved methodology shells are seeded without invented guidance',()=>{
 });
 
 test('food catalog supports source barcode and serving metadata',()=>{
-  const sql=read('supabase/migrations/20261004013000_nutrition_engine_nutrient_catalog.sql');
+  const sql=read('supabase/environment-migrations/habit-preview/20261004013000_nutrition_engine_nutrient_catalog.sql');
   assert.match(sql,/brand text/);
   assert.match(sql,/barcode text/);
   assert.match(sql,/serving_size numeric/);
@@ -33,7 +33,7 @@ test('food catalog supports source barcode and serving metadata',()=>{
 });
 
 test('recipe ingredients can link catalog foods for future calculated nutrition',()=>{
-  const sql=read('supabase/migrations/20261004013000_nutrition_engine_nutrient_catalog.sql');
+  const sql=read('supabase/environment-migrations/habit-preview/20261004013000_nutrition_engine_nutrient_catalog.sql');
   assert.match(sql,/add column if not exists food_id uuid references public\.food_catalog/);
   assert.match(sql,/add column if not exists weight_grams numeric/);
 });

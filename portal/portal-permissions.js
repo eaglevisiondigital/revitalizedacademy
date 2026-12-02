@@ -4,9 +4,14 @@
   const portal=window.RA_PORTAL;
   if(!portal)return;
   const client=portal.authClient;
+  const tasks=portal.createAuthenticatedTaskGuard();
+  const environment=window.RVA_ENV;
+  const isolated=Boolean(environment && environment.environment!=="production");
 
   let permissions={};
-  let permissionEpoch=0, loadedPermissions=null;
+  let loadedPermissions=null;
+  let observing=false;
+  let startupTimer=null;
 
   function has(key){
     return Boolean(permissions[key]);
@@ -32,6 +37,7 @@
   ];
 
   function applyVisibility(){
+    if(!portal.captureStaffSession())return;
     selectorMap.forEach(([selector,key])=>{
       document.querySelectorAll(selector).forEach((node)=>{
         const allowed=has(key);
@@ -57,24 +63,21 @@
     });
 
     const financial=document.getElementById("action-center-operational");
-    if(financial){
-      const financialAllowed =
-        has("finance.view") ||
-        ["owner","admin","financial"].includes(portal.currentStaffRole?.() || "");
-      financial.classList.toggle("permission-hidden",!financialAllowed);
-      if(!financialAllowed)financial.setAttribute("aria-hidden","true");
-      else financial.removeAttribute("aria-hidden");
+    if(financial&&!has("finance.view")){
+      financial.classList.add("permission-hidden");
+      financial.setAttribute("aria-hidden","true");
     }
   }
 
   async function loadPermissions(){
-    const epoch=++permissionEpoch;
+    const task=tasks.begin();
+    if(!task)return;
     const {data,error}=await client.from("my_staff_permissions_view").select("*");
-    if(epoch!==permissionEpoch)return;
+    if(!tasks.current(task))return;
     if(error){
       console.error("Staff permissions failed",error);
       permissions={};
-      if(loadedPermissions!==null){portal.invalidateSession?.();return;}
+      if(isolated&&loadedPermissions!==null){portal.invalidateSession?.();return;}
       applyVisibility();
       return;
     }
@@ -84,7 +87,7 @@
     ]));
 
     const signature=JSON.stringify(Object.entries(nextPermissions).sort());
-    if(loadedPermissions!==null&&signature!==loadedPermissions){portal.invalidateSession?.();return;}
+    if(isolated&&loadedPermissions!==null&&signature!==loadedPermissions){portal.invalidateSession?.();return;}
     loadedPermissions=signature;permissions=nextPermissions;
     applyVisibility();
     document.dispatchEvent(new CustomEvent("ra:permissions-loaded",{
@@ -93,12 +96,33 @@
   }
 
   const observer=new MutationObserver(()=>applyVisibility());
-  observer.observe(document.body,{subtree:true,childList:true});
+  function startObserver(){
+    if(observing||!portal.captureStaffSession())return;
+    observer.observe(document.body,{subtree:true,childList:true});
+    observing=true;
+  }
+  function teardown(){
+    tasks.cancel();
+    permissions={};
+    loadedPermissions=null;
+    observer.disconnect();
+    observing=false;
+    if(startupTimer!==null)window.clearTimeout(startupTimer);
+    startupTimer=null;
+  }
+
+  function initialize(){
+    if(startupTimer!==null)window.clearTimeout(startupTimer);
+    startupTimer=null;
+    if(!portal.captureStaffSession())return;
+    startObserver();
+    applyVisibility();
+    loadPermissions();
+  }
 
   document.addEventListener("ra:contact-opened",applyVisibility);
-  document.addEventListener("ra:dashboard-loaded",applyVisibility);
   document.addEventListener("ra:permissions-refresh",loadPermissions);
-
-  document.addEventListener("ra:staff-access-reset",()=>{permissionEpoch++;permissions={};loadedPermissions=null;applyVisibility();});
-  window.setTimeout(loadPermissions,250);
+  document.addEventListener("ra:staff-access-reset",teardown);
+  document.addEventListener("ra:dashboard-loaded",initialize);
+  startupTimer=window.setTimeout(initialize,250);
 })();

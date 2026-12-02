@@ -239,6 +239,7 @@
  const leadForm = document.querySelector('[data-vitality-lead-form]');
  const assessmentForm = document.querySelector('[data-assessment-form]');
  const assessmentStage = document.querySelector('[data-assessment-stage]');
+ const contactIdentityFields=['first_name','last_name','email','phone','referral_source','sales_rep_name','referral_source_other'];
  const entry = document.querySelector('[data-assessment-entry]');
  const recoveryPanel = document.querySelector('[data-recovery-panel]');
  const progress = document.querySelector('[data-assessment-progress]');
@@ -317,7 +318,7 @@
  const routeNote = assessmentForm.querySelector('[data-child-route-note]');
  routeNote.hidden = assessmentPerson().choice !== 'My child';
  routeNote.textContent = isChild
- ? 'Children’s Vitality Assessment · ages 0–18. Answer for your child’s age and development; not applicable and prefer not to answer are available. Changing between child and adult questions clears answers from the previous question set.'
+ ? 'Children’s Vitality Roadmap · ages 0–18. Answer for your child’s age and development; not applicable and prefer not to answer are available. Changing between child and adult questions clears answers from the previous question set.'
  : 'Children ages 0–18 use the children’s questions. Adult children ages 19 and older use the adult assessment. Enter their age to select the question set.';
  if (isChild && !childAssessment) return; // Never silently fall back to adult questions.
  if (nextPathway !== activePathway) {
@@ -597,21 +598,34 @@
  if (leadForm) {
  const button = leadForm.querySelector('button[type="submit"]');
  const error = leadForm.querySelector('.vitality-error');
+ let submittingLead=false,leadAccepted=false;
+ const referralSource=leadForm.elements.referral_source;
+ const referralDetails=[
+  {value:'Sales Rep',container:leadForm.querySelector('[data-sales-rep-field]'),input:leadForm.elements.sales_rep_name},
+  {value:'Other',container:leadForm.querySelector('[data-referral-other-field]'),input:leadForm.elements.referral_source_other}
+ ];
+ const updateReferralFields=()=>referralDetails.forEach(detail=>{
+  const active=referralSource.value===detail.value;
+  detail.container.hidden=!active;detail.input.disabled=!active;detail.input.required=active;
+  if(!active)detail.input.value='';
+ });
+ referralSource.addEventListener('change',updateReferralFields);updateReferralFields();
  leadForm.addEventListener('submit', async (event) => {
  event.preventDefault();
- if (!leadForm.reportValidity()) return;
+ if (submittingLead||leadAccepted||!leadForm.reportValidity()) return;
+ submittingLead=true;error.classList.remove('show');
  button.disabled = true;
  const original = button.innerHTML;
- button.textContent = 'Saving…';
+ button.textContent = 'Saving your assessment…';
  try {
- await postForm(leadForm);
  if(window.RVA_RESUME){
-  const identity=Object.fromEntries(['first_name','last_name','email','phone'].map(name=>[name,leadForm.elements[name].value]));
+  const identity=Object.fromEntries(contactIdentityFields.map(name=>[name,leadForm.elements[name].value]));
   await window.RVA_RESUME.start(identity);
-  button.disabled=false;button.innerHTML=original;
+  leadAccepted=true;
   return;
  }
- ['first_name','last_name','email','phone'].forEach((name) => {
+ await postForm(leadForm);
+ contactIdentityFields.forEach((name) => {
  assessmentForm.querySelector(`[data-copy-field="${name}"]`).value = leadForm.elements[name].value;
  });
  hideEntry();
@@ -623,6 +637,7 @@
  showSection(0);
  } catch (submissionError) {
  error.classList.add('show');
+ submittingLead=false;
  button.disabled = false;
  button.innerHTML = original;
  }
@@ -637,7 +652,7 @@
   complete:showCompleted,
   restore:(identity,snapshot)=>{
    hideEntry();
-   for(const name of ['first_name','last_name','email','phone'])assessmentForm.querySelector(`[data-copy-field="${name}"]`).value=identity[name]||'';
+   for(const name of contactIdentityFields)assessmentForm.querySelector(`[data-copy-field="${name}"]`).value=identity[name]||'';
    const fields=snapshot.fields||{};
    const set=(name,rows)=>{
     const controls=Array.from(assessmentForm.querySelectorAll(`[name="${CSS.escape(name)}"]`));

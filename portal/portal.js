@@ -1,9 +1,17 @@
 (() => {
   "use strict";
 
-  const SUPABASE_URL = window.RVA_ENV.supabaseUrl;
-  const SUPABASE_PUBLISHABLE_KEY = window.RVA_ENV.supabaseKey;
-  const PORTAL_URL = window.RVA_ENV.staffRedirect;
+  const environment = window.RVA_ENV;
+  const productionOrigins = [
+    "https://revitalizedacademy.com",
+    "https://www.revitalizedacademy.com",
+    "https://revitalizedacademy.netlify.app"
+  ];
+  if (!environment && (window.RVA_PUBLIC_CONFIG || !productionOrigins.includes(window.location.origin))) return;
+
+  const isolated = Boolean(environment && environment.environment !== "production");
+  const SUPABASE_URL = environment ? environment.supabaseUrl : "https://voalfpxiyznnqfcqcymd.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = environment ? environment.supabaseKey : "sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd";
   const RA_AUTH_BUILD = "181-custom-reset-v2";
 
   const initialHash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
@@ -11,7 +19,9 @@
   let initialFlowType = initialHash.get("type") || initialQuery.get("type") || "";
   let staffSetupRequested = initialQuery.get("setup") === "staff";
   const initialAuthError = initialHash.get("error_description") || initialQuery.get("error_description") || "";
+  const requestFetch = window.RA_MFA?.requestFetch || window.fetch?.bind(window);
   const authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    ...(requestFetch ? { global: { fetch: requestFetch } } : {}),
     auth: {
       persistSession: true,
       autoRefreshToken: true,
@@ -22,6 +32,13 @@
   const el = (id) => document.getElementById(id);
   const authView = el("auth-view");
   const portalView = el("portal-view");
+  const sharedPortalPage = el("shared-portal-page");
+  const affiliateHost = el("affiliate-workspace");
+  const affiliateEnabled = window.RVA_PUBLIC_CONFIG?.affiliateOfficeEnabled === true;
+  const affiliateRequested = affiliateEnabled && initialQuery.get("workspace") === "affiliate";
+  if(affiliateEnabled)el("affiliate-workspace-link")?.classList.remove("hidden");
+  const sessionRestoreCard = el("session-restore-card");
+  const loginCard = el("login-card");
   const loginForm = el("login-form");
   const passwordCard = el("password-card");
   const staffSetupCard = el("staff-setup-card");
@@ -30,47 +47,93 @@
   const passwordStatus = el("password-status");
   const staffSetupStatus = el("staff-setup-status");
   const portalStatus = el("portal-status");
-  const accountModal = el("account-modal");
-  const accountOverview = el("account-overview");
-  const accountPasswordPanel = el("account-password-panel");
-  const accountPasswordStatus = el("account-password-status");
-
   const contactDrawer = el("contact-drawer");
   const contactContent = el("contact-content");
   const contactLoading = el("contact-loading");
   let activeContactId = null;
   let currentUserId = null;
   let staffDirectory = [];
-  let sessionEpoch=0, resolvingUser=null, terminatingSession=false, authStateSubscription=null;
+  let sessionEpoch=0,resolvingUser=null,terminatingSession=false,authStateSubscription=null;
+  let initialSessionSettled=false,settleInitialSession;
+  const initialSessionReady=new Promise((resolve)=>{settleInitialSession=(session)=>{if(initialSessionSettled)return;initialSessionSettled=true;resolve(session||null);};});
+  let staffSessionLoadKey=null,staffSessionLoadPromise=null;
+  let staffAccessState="ready",currentStaffAccess=null;
+  let affiliateWorkspace=null,affiliateWasVisible=false;
+  const accessDenied=error=>["42501","28000","PGRST301","PGRST302","PGRST303"].includes(error?.code)||[401,403].includes(error?.status);
+
+  function clearAffiliateWorkspace(){
+    const previous=affiliateWorkspace;
+    affiliateWorkspace=null;
+    previous?.dispose?.();
+    affiliateHost?.replaceChildren();
+    affiliateHost?.classList.add("hidden");
+    sharedPortalPage?.classList.remove("hidden");
+    if(previous?.title)document.title=previous.title;
+  }
+
   function resetStaffAccess(){
+    clearAffiliateWorkspace();
+    staffAccessState="ready";currentStaffAccess=null;
     sessionEpoch++;resolvingUser=null;currentUserId=null;staffDirectory=[];activeContactId=null;
+    staffSessionLoadKey=null;staffSessionLoadPromise=null;
     document.dispatchEvent(new CustomEvent("ra:staff-access-reset"));
     document.dispatchEvent(new CustomEvent("ra:contact-closed"));
   }
+
+  function captureStaffSession(){
+    if(terminatingSession||!currentUserId||!portalView?.isConnected||portalView.classList.contains("hidden"))return null;
+    return Object.freeze({epoch:sessionEpoch,userId:currentUserId});
+  }
+
+  function isStaffSessionCurrent(token){
+    return Boolean(
+      token&&
+      !terminatingSession&&
+      staffAccessState==="ready"&&
+      currentUserId&&
+      token.epoch===sessionEpoch&&
+      token.userId===currentUserId&&
+      portalView?.isConnected&&
+      !portalView.classList.contains("hidden")
+    );
+  }
+
+  function createAuthenticatedTaskGuard(){
+    let taskEpoch=0;
+    return {
+      begin(){
+        const session=captureStaffSession();
+        return session?Object.freeze({taskEpoch:++taskEpoch,session}):null;
+      },
+      current(task){
+        return Boolean(task&&task.taskEpoch===taskEpoch&&isStaffSessionCurrent(task.session));
+      },
+      cancel(){taskEpoch++;}
+    };
+  }
+
   function endStaffDocument(){
     if(terminatingSession)return;
+    const wasAffiliate=Boolean(affiliateWorkspace);
     terminatingSession=true;
-    // A document that cannot finish navigation must not keep refreshing the prior
-    // staff session or listening to shared auth changes in another member tab.
     try{authStateSubscription?.unsubscribe();}catch{}
     authStateSubscription=null;
     try{authClient.auth.stopAutoRefresh?.();}catch{}
     resetStaffAccess();
-    // A fresh document prevents closures in every portal module retaining another account's data.
-    // Use a unique URL so browsers cannot optimize a same-URL replace into a no-op and leave the
-    // user stranded on the temporary security notice during an account transition.
     const restartUrl=new URL(window.location.pathname,window.location.origin);
+    if(affiliateRequested)restartUrl.searchParams.set("workspace","affiliate");
     restartUrl.searchParams.set("staff_session",String(Date.now()));
     const notice=document.createElement("main");
     notice.className="auth-card secure-session-restart";
     const heading=document.createElement("h1");heading.textContent="Securing your account change";
-    const copy=document.createElement("p");copy.textContent="Your previous staff workspace has been cleared. Continue to refresh access for the account that is now signed in.";
+    const copy=document.createElement("p");copy.textContent=wasAffiliate
+      ? "Your previous Affiliate Office has been cleared. Continue to refresh access for the account that is now signed in."
+      : "Your previous staff workspace has been cleared. Continue to refresh access for the account that is now signed in.";
     const link=document.createElement("a");link.className="primary-button";link.href=restartUrl.href;link.textContent="Continue securely";
     notice.append(heading,copy,link);
     document.body.replaceChildren(notice);
     window.location.replace(restartUrl.href);
   }
-
 
 
   const metricDefinitions = [
@@ -434,7 +497,7 @@
 
     const journeyGrid = el("contact-journey-grid");
     journeyGrid.replaceChildren(
-      makeJourneyCard("Vitality assessment", vitality?.status, vitality ? (vitality.completion_percent || 0) + "% complete" + (vitality.current_step ? " · " + vitality.current_step : "") : "Not started"),
+      makeJourneyCard("Vitality roadmap", vitality?.status, vitality ? (vitality.completion_percent || 0) + "% complete" + (vitality.current_step ? " · " + vitality.current_step : "") : "Not started"),
       makeJourneyCard("Enrollment", enrollment?.status, enrollment ? (enrollment.completion_percent || 0) + "% complete" + (enrollment.current_step ? " · " + enrollment.current_step : "") : "Not started"),
       makeJourneyCard("Webinar", webinar?.status, webinar ? "Payment: " + titleCase(webinar.payment_status) : "No registration"),
       makeJourneyCard("ReFuel", refuel?.status, refuel ? "Joined " + formatDate(refuel.created_at) : "No interest record")
@@ -532,6 +595,8 @@
     resetStaffAccess();
     authView.classList.remove("hidden");
     portalView.classList.add("hidden");
+    sessionRestoreCard.classList.add("hidden");
+    loginCard.classList.add("hidden");
     loginForm.classList.add("hidden");
     staffSetupCard.classList.add("hidden");
     pendingCard.classList.add("hidden");
@@ -544,6 +609,8 @@
     resetStaffAccess();
     authView.classList.remove("hidden");
     portalView.classList.add("hidden");
+    sessionRestoreCard.classList.add("hidden");
+    loginCard.classList.add("hidden");
     loginForm.classList.add("hidden");
     passwordCard.classList.add("hidden");
     pendingCard.classList.add("hidden");
@@ -557,6 +624,8 @@
     resetStaffAccess();
     authView.classList.remove("hidden");
     portalView.classList.add("hidden");
+    sessionRestoreCard.classList.add("hidden");
+    loginCard.classList.remove("hidden");
     loginForm.classList.remove("hidden");
     staffSetupCard.classList.add("hidden");
     passwordCard.classList.add("hidden");
@@ -568,10 +637,15 @@
     resetStaffAccess();
     authView.classList.remove("hidden");
     portalView.classList.add("hidden");
+    sessionRestoreCard.classList.add("hidden");
+    loginCard.classList.add("hidden");
     loginForm.classList.add("hidden");
     staffSetupCard.classList.add("hidden");
     passwordCard.classList.add("hidden");
     pendingCard.classList.remove("hidden");
+    el("pending-password").classList.toggle("hidden", isolated);
+    el("pending-staff-copy")?.classList.remove("hidden");
+    el("affiliate-unavailable")?.classList.add("hidden");
   }
 
   function showPortal(staff) {
@@ -581,32 +655,99 @@
     el("staff-role").textContent = titleCase(staff.role);
   }
 
+  async function openAffiliateWorkspace(session,epoch,{explicit=false}={}){
+    if(!affiliateEnabled||!affiliateHost)return false;
+    // The shared Portal Auth client is the sole source of the current session.
+    const attempt={userId:session.user.id,title:document.title,ready:false,dispose:null,revalidate:null};
+    affiliateWorkspace=attempt;
+    const current=()=>!terminatingSession&&affiliateWorkspace===attempt&&sessionEpoch===epoch;
+    try{
+      const { connectLiveAffiliateOffice } = await import("/portal/affiliate-office/connected.mjs");
+      if(!current())return false;
+      const connection=connectLiveAffiliateOffice({
+        doc:document,win:window,host:affiliateHost,onSignOut:signOut,
+        getSession:async()=>{
+          if(!current())return null;
+          const {data,error}=await authClient.auth.getSession();
+          return !error&&current()&&data?.session?.user?.id===attempt.userId?data.session:null;
+        },
+        onAccessLost:()=>{
+          if(!current())return;
+          clearAffiliateWorkspace();
+          showPending();
+          if(explicit)showAffiliateUnavailable();
+        }
+      });
+      attempt.dispose=connection.dispose;
+      attempt.revalidate=connection.revalidate;
+      await connection.ready;
+      if(!current()){attempt.dispose();return false;}
+      attempt.ready=true;
+      affiliateWasVisible=true;
+      portalView.classList.add("hidden");
+      authView.classList.add("hidden");
+      sharedPortalPage?.classList.add("hidden");
+      affiliateHost.classList.remove("hidden");
+      affiliateHost.querySelector("#page-title")?.focus();
+      return true;
+    }catch{
+      if(current())clearAffiliateWorkspace();
+      return false;
+    }
+  }
+
+  function showAffiliateUnavailable(){
+    el("pending-staff-copy")?.classList.add("hidden");
+    el("affiliate-unavailable")?.classList.remove("hidden");
+  }
+
   async function resolveStaff(session) {
     if(terminatingSession)return;
-    if(currentUserId&&currentUserId!==session?.user?.id){endStaffDocument();return;}
+    const previousUser=currentUserId||affiliateWorkspace?.userId;
+    if(previousUser&&previousUser!==session?.user?.id){endStaffDocument();return;}
+    clearAffiliateWorkspace();
+    const renewing=Boolean(currentUserId&&currentUserId===session?.user?.id);
     const epoch=++sessionEpoch;resolvingUser=session?.user?.id||null;
+    if(renewing){staffAccessState="refreshing";document.dispatchEvent(new CustomEvent("ra:staff-access-refreshing"));}
     if (!session?.user) {
       showLogin();
       return;
     }
 
-    if (initialFlowType === "invite" || initialFlowType === "recovery" || staffSetupRequested) {
+    const metadata=session.user.user_metadata||{};
+    const pendingProductionInvite=!isolated && metadata.staff_invite===true && metadata.staff_invite_completed!==true;
+    if (initialFlowType === "invite" || initialFlowType === "recovery" || staffSetupRequested || pendingProductionInvite) {
       showPasswordSetup();
       return;
     }
 
-    const { data: staffRows, error } = await authClient.rpc("get_my_staff_access");
+    if(affiliateRequested){
+      const opened=await openAffiliateWorkspace(session,epoch,{explicit:true});
+      if(!opened&&epoch===sessionEpoch&&!terminatingSession){showPending();showAffiliateUnavailable();}
+      return;
+    }
+
+    let accessResult;
+    try{accessResult=await authClient.rpc("get_my_staff_access");}catch{accessResult={error:{code:"NETWORK"}};}
+    const { data: staffRows, error } = accessResult;
     if(epoch!==sessionEpoch||terminatingSession)return;
     const staff = Array.isArray(staffRows) ? (staffRows[0] || null) : staffRows;
 
     if (error) {
+      if(renewing&&!accessDenied(error)){
+        staffAccessState="temporary";
+        document.dispatchEvent(new CustomEvent("ra:staff-access-unavailable"));
+        showStatus(portalStatus,"Staff access could not be rechecked. Private review is paused; reconnect without refreshing this page.","error");
+        return;
+      }
       showLogin();
       showStatus(loginStatus, "Your login worked, but staff access could not be checked. Please try again.", "error");
       return;
     }
 
     if (!staff) {
-      showPending();
+      if(!renewing&&await openAffiliateWorkspace(session,epoch))return;
+      if(epoch===sessionEpoch&&!terminatingSession)showPending();
       return;
     }
 
@@ -623,12 +764,56 @@
       return;
     }
 
+    if(renewing){
+      // A token renewal is not a dashboard navigation. Authoritative changes still
+      // tear down the document; unchanged access never rebuilds private components.
+      if(!currentStaffAccess||["role","contact_scope","onboarding_status"].some(key=>staff[key]!==currentStaffAccess[key])){endStaffDocument();return;}
+      currentStaffAccess={...staff};staffAccessState="ready";
+      document.dispatchEvent(new CustomEvent("ra:staff-access-refreshed"));
+      document.dispatchEvent(new CustomEvent("ra:permissions-refresh"));
+      return;
+    }
+
     currentUserId = session.user.id;
+    currentStaffAccess={...staff};staffAccessState="ready";
     await loadStaffDirectory();
     if(epoch!==sessionEpoch||terminatingSession)return;
     showPortal(staff);
-    document.dispatchEvent(new CustomEvent("ra:permissions-refresh"));
+    // The required staff agreement must be available before operational data
+    // queries succeed: pending coaches are intentionally denied dashboard reads.
+    document.dispatchEvent(new CustomEvent("ra:staff-session-ready", {
+      detail: { ndaRequired: staff.role === "coach" && staff.onboarding_status === "pending" }
+    }));
     await loadDashboard();
+  }
+
+  function staffSessionKey(session){
+    return session?.user?.id+":"+(session?.access_token||"current");
+  }
+
+  function restoreStaffSession(session,{force=false}={}){
+    if(!session?.user)return Promise.resolve(false);
+    const key=staffSessionKey(session);
+    if(!force&&((currentUserId===session.user.id&&!portalView.classList.contains("hidden"))||
+      (affiliateWorkspace?.ready&&affiliateWorkspace.userId===session.user.id)))return Promise.resolve(true);
+    if(staffSessionLoadKey===key&&staffSessionLoadPromise)return staffSessionLoadPromise;
+    staffSessionLoadKey=key;
+    const pending=resolveStaff(session).then(()=>currentUserId===session.user.id||
+      (affiliateWorkspace?.ready===true&&affiliateWorkspace.userId===session.user.id));
+    staffSessionLoadPromise=pending.finally(()=>{
+      if(staffSessionLoadKey===key)staffSessionLoadPromise=null;
+    });
+    return staffSessionLoadPromise;
+  }
+
+  async function reauthorizeStaffSession(){
+    const actor=currentUserId;if(!actor||terminatingSession)return false;
+    let result;try{result=await authClient.auth.getSession();}catch{return false;}
+    if(terminatingSession||currentUserId!==actor)return false;
+    if(result.error){if(accessDenied(result.error))endStaffDocument();return false;}
+    if(result.data?.session?.user?.id!==actor){endStaffDocument();return false;}
+    await restoreStaffSession(result.data.session,{force:true});
+    return !terminatingSession&&currentUserId===actor&&staffAccessState==="ready";
   }
 
   async function loadDashboard() {
@@ -642,8 +827,8 @@
       authClient.from("admin_due_tasks").select("*").limit(12),
       authClient.from("admin_contact_overview").select("*").order("created_at", { ascending: false }).limit(100)
     ]);
-
     if(epoch!==sessionEpoch||terminatingSession)return;
+
     const firstError = [metricsResult, followupResult, tasksResult, contactsResult].find((result) => result.error);
     if (firstError?.error) {
       showStatus(portalStatus, "Some dashboard data could not be loaded. " + firstError.error.message, "error");
@@ -822,7 +1007,7 @@
     }
 
     showStatus(loginStatus, "");
-    await resolveStaff(data.session);
+    await restoreStaffSession(data.session);
   });
 
   async function requestStaffPasswordEmail(email,statusTarget){
@@ -850,7 +1035,20 @@
       return;
     }
 
-    await requestStaffPasswordEmail(email,loginStatus);
+    if (isolated) {
+      await requestStaffPasswordEmail(email, loginStatus);
+      return;
+    }
+
+    showStatus(loginStatus, "Sending password reset email...");
+    const { error } = await authClient.auth.resetPasswordForEmail(email, {
+      redirectTo: "https://revitalizedacademy.com/portal/password-reset.html"
+    });
+    if (error) {
+      showStatus(loginStatus, error.message || "We could not send the reset email right now.", "error");
+      return;
+    }
+    showStatus(loginStatus, "Check your inbox. The reset link will open a dedicated page where you can choose a new password.", "success");
   });
 
   el("staff-setup-form").addEventListener("submit",async(event)=>{
@@ -900,46 +1098,8 @@
     window.history.replaceState({}, document.title, window.location.pathname);
     showStatus(passwordStatus, "Password saved. Opening your dashboard...", "success");
     const session=(await authClient.auth.getSession()).data.session;
-    await resolveStaff(session || (data.user ? { user:data.user } : null));
+    await restoreStaffSession(session || (data.user ? { user:data.user } : null));
   });
-
-  async function openAccount() {
-    const [{ data: userData, error: userError }, { data: staff, error: staffError }] = await Promise.all([
-      authClient.auth.getUser(),
-      authClient.from("staff_access").select("role, display_name, status").maybeSingle()
-    ]);
-
-    if (userError || staffError || !userData?.user) {
-      showStatus(portalStatus, "Account details could not be loaded. Please refresh and try again.", "error");
-      return;
-    }
-
-    el("account-name").textContent = staff?.display_name || "Staff member";
-    el("account-email").textContent = userData.user.email || "Not available";
-    el("account-role").textContent = titleCase(staff?.role || "staff");
-    accountOverview.classList.remove("hidden");
-    accountPasswordPanel.classList.add("hidden");
-    showStatus(accountPasswordStatus, "");
-    accountModal.classList.remove("hidden");
-    accountModal.setAttribute("aria-hidden", "false");
-  }
-
-  function closeAccount() {
-    accountModal.classList.add("hidden");
-    accountModal.setAttribute("aria-hidden", "true");
-    accountOverview.classList.remove("hidden");
-    accountPasswordPanel.classList.add("hidden");
-    el("account-new-password").value = "";
-    el("account-confirm-password").value = "";
-    showStatus(accountPasswordStatus, "");
-  }
-
-  function showAccountPassword() {
-    accountOverview.classList.add("hidden");
-    accountPasswordPanel.classList.remove("hidden");
-    showStatus(accountPasswordStatus, "");
-    el("account-new-password").focus();
-  }
 
   async function signOut() {
     if(terminatingSession)return;
@@ -953,10 +1113,14 @@
 
   window.RA_PORTAL = {
     authClient,
-    openAccount,
-    closeAccount,
+    mfaTransportBound: Boolean(window.RA_MFA?.requestFetch),
     currentUserId: () => currentUserId,
     sessionEpoch: () => sessionEpoch,
+    captureStaffSession,
+    isStaffSessionCurrent,
+    createAuthenticatedTaskGuard,
+    staffAccessStatus:()=>staffAccessState,
+    reauthorizeStaffSession,
     invalidateSession: endStaffDocument,
     openContact,
     loadDashboard,
@@ -1090,80 +1254,52 @@
 
   el("logout-button").addEventListener("click", signOut);
   el("pending-logout").addEventListener("click", signOut);
+  el("pending-password").addEventListener("click", () => {
+    if (!isolated) showPasswordSetup();
+  });
   el("refresh-button").addEventListener("click", loadDashboard);
-  el("account-button").addEventListener("click", (event) => {
-    if (window.RA_ACCOUNT?.open) return;
-    event.preventDefault();
-    openAccount();
-  });
-  el("account-close").addEventListener("click", closeAccount);
-  el("account-done")?.addEventListener("click", closeAccount);
-  document.querySelectorAll("[data-account-close]").forEach((node) => node.addEventListener("click", closeAccount));
-  el("account-change-password").addEventListener("click", showAccountPassword);
-  el("account-password-cancel").addEventListener("click", () => {
-    accountPasswordPanel.classList.add("hidden");
-    accountOverview.classList.remove("hidden");
-    showStatus(accountPasswordStatus, "");
-  });
-
-  el("account-password-form").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const password = el("account-new-password").value;
-    const confirm = el("account-confirm-password").value;
-
-    if (password !== confirm) {
-      showStatus(accountPasswordStatus, "The passwords do not match.", "error");
-      return;
-    }
-
-    showStatus(accountPasswordStatus, "Saving your new password...");
-    const { error } = await authClient.auth.updateUser({ password });
-
-    if (error) {
-      showStatus(accountPasswordStatus, error.message, "error");
-      return;
-    }
-
-    el("account-new-password").value = "";
-    el("account-confirm-password").value = "";
-    showStatus(accountPasswordStatus, "Password updated successfully.", "success");
-    window.setTimeout(() => {
-      accountPasswordPanel.classList.add("hidden");
-      accountOverview.classList.remove("hidden");
-      showStatus(accountPasswordStatus, "");
-    }, 900);
-  });
+  // portal-account.js owns all Account entry and profile/password interactions.
 
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (document.querySelector(".message-modal:not(.hidden)")) return;
     if (!contactDrawer.classList.contains("hidden")) closeContact();
-    else if (!accountModal.classList.contains("hidden")) closeAccount();
+
   });
-  let sessionRestoreTimer = null;
 
-  function resolveRestoredStaffSession(session) {
-    if (!session?.user) return;
-    if (!portalView.classList.contains("hidden") || !passwordCard.classList.contains("hidden")) return;
-    window.setTimeout(() => resolveStaff(session), 0);
-  }
-
-  const {data:authStateData}=authClient.auth.onAuthStateChange((event, session) => {
+  const authStateResult=authClient.auth.onAuthStateChange((event, session) => {
     if(terminatingSession)return;
+    if(event==="INITIAL_SESSION")settleInitialSession(session);
     if (event === "SIGNED_OUT") {
-      if(currentUserId||resolvingUser){endStaffDocument();return;}
+      settleInitialSession(null);
+      if(currentUserId||affiliateWorkspace||resolvingUser){endStaffDocument();return;}
       showLogin();
     } else if (event === "PASSWORD_RECOVERY") {
       showPasswordSetup();
     } else if (["INITIAL_SESSION","SIGNED_IN","TOKEN_REFRESHED"].includes(event) && session?.user) {
-      if(currentUserId&&currentUserId!==session.user.id){endStaffDocument();return;}
-      if(event==="TOKEN_REFRESHED"&&currentUserId){window.setTimeout(()=>resolveStaff(session),0);return;}
-      resolveRestoredStaffSession(session);
+      const previousUser=currentUserId||affiliateWorkspace?.userId;
+      if(previousUser&&previousUser!==session.user.id){endStaffDocument();return;}
+      if(event==="TOKEN_REFRESHED"&&affiliateWorkspace?.ready){
+        const active=affiliateWorkspace;
+        window.setTimeout(()=>{if(affiliateWorkspace===active)void active.revalidate();},0);
+        return;
+      }
+      if(!portalView.classList.contains("hidden")&&event!=="TOKEN_REFRESHED")return;
+      window.setTimeout(()=>void restoreStaffSession(session,{force:event==="TOKEN_REFRESHED"}),0);
     }
   });
-  authStateSubscription=authStateData?.subscription||null;
+  authStateSubscription=authStateResult?.data?.subscription||null;
+
+  window.addEventListener("pagehide",()=>{
+    if(affiliateWorkspace){sessionEpoch++;clearAffiliateWorkspace();}
+  });
+  window.addEventListener("pageshow",event=>{
+    if(event.persisted&&affiliateWasVisible)window.location.reload();
+  });
 
   (async function init() {
+    sessionRestoreCard.classList.remove("hidden");
+    loginCard.classList.add("hidden");
     const { data, error } = await authClient.auth.getSession();
 
     if (initialAuthError && !data?.session) {
@@ -1185,27 +1321,36 @@
       }
       return;
     }
-
-    if (data?.session?.user) {
-      await resolveStaff(data.session);
+    if(data?.session?.user){
+      settleInitialSession(data.session);
+      await restoreStaffSession(data.session);
       return;
     }
 
-    // Supabase can emit INITIAL_SESSION just after page initialization. Give that
-    // persisted-session event a brief chance to arrive before showing login.
-    sessionRestoreTimer = window.setTimeout(async () => {
-      const { data: retryData, error: retryError } = await authClient.auth.getSession();
-      if (retryError) {
+    const initialSession=await Promise.race([
+      initialSessionReady,
+      new Promise((resolve)=>window.setTimeout(()=>resolve(null),staffSetupRequested?350:2000))
+    ]);
+    if(initialSession?.user){
+      await restoreStaffSession(initialSession);
+      return;
+    }
+
+    const {data:retryData,error:retryError}=await authClient.auth.getSession();
+    if(retryError){
+      if(staffSetupRequested){
+        showStaffSetupRecovery("The secure setup session could not be restored. Request one password setup email below.");
+      }else{
         showLogin();
-        showStatus(loginStatus, "Unable to restore your session. Please sign in.", "error");
-        return;
+        showStatus(loginStatus,"Unable to restore your session. Please sign in.","error");
       }
-      if (retryData?.session?.user) {
-        await resolveStaff(retryData.session);
-        return;
-      }
-      if(staffSetupRequested)showStaffSetupRecovery();
-      else showLogin();
-    }, 350);
+      return;
+    }
+    if(retryData?.session?.user){
+      await restoreStaffSession(retryData.session);
+      return;
+    }
+    if(staffSetupRequested)showStaffSetupRecovery();
+    else showLogin();
   })();
 })();

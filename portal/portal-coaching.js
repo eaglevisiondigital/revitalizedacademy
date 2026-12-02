@@ -1001,11 +1001,13 @@
     });
   });
   document.addEventListener("ra:contact-closed", resetContact);
-  document.addEventListener("ra:permissions-refresh", () => {
+  function pauseHabitReview() {
     permissionsRefreshing = true;
     clearHabitCheckins();
     el("coaching-habit-checkin-section").classList.add("hidden");
-  });
+  }
+  document.addEventListener("ra:staff-access-refreshing", pauseHabitReview);
+  document.addEventListener("ra:permissions-refresh", pauseHabitReview);
   document.addEventListener("ra:permissions-loaded", () => {
     permissionsRefreshing = false;
     if (el("coaching-modal").classList.contains("hidden")) return;

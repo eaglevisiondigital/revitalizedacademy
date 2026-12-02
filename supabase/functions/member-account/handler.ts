@@ -1,44 +1,9 @@
-import { allowedOrigins, edgeEnvironment, configurationError } from "../_shared/environment.ts";
-import { callerClient } from "../_shared/authorization.ts";
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2.57.4";
-
-function cors(origin: string | null) {
-  const safe = origin && allowedOrigins.has(origin) ? origin : edgeEnvironment().appOrigin;
-  return {
-    "Access-Control-Allow-Origin": safe,
-    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Vary": "Origin"
-  };
-}
-
-function json(origin: string | null, data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "no-store" }
-  });
-}
-
-export async function handleRequest(req:Request){
-  const configError=configurationError();if(configError)return configError;
-  const origin=req.headers.get("origin");
-  if(req.method==="OPTIONS")return new Response("ok",{headers:cors(origin)});
-  if(req.method!=="POST")return json(origin,{error:"Sign in at /member/onboarding/ to open your enrollment."},405);
-  if(origin&&!allowedOrigins.has(origin))return json(origin,{error:"Origin not allowed"},403);
-  const url=Deno.env.get("SUPABASE_URL");
-  const keys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}");
-  const key=keys.default||Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if(!url||!key)return json(origin,{error:"Service configuration unavailable"},500);
-  const bearer=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
-  const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data,error}=await admin.auth.getUser(bearer);
-  if(error||!data.user)return json(origin,{error:"Authentication required"},401);
-  try{
-    const body=await req.json();
-    const caller=callerClient(url,key,bearer);
-    const {error:claimError}=await caller.rpc("claim_onboarding_enrollment",{p_token:String(body.token||"")});
-    if(claimError)return json(origin,{error:claimError.message},403);
-    return json(origin,{ok:true,login_url:"/member/onboarding/"});
-  }catch{return json(origin,{error:"Unable to open enrollment"},400);}
-}
+import {configurationError,edgeEnvironment} from '../_shared/environment.ts';
+export type Dependencies={verified:(bearer:string)=>Promise<boolean>;claim:(bearer:string,token:string)=>Promise<void>};
+export function createHandler(deps:Dependencies){return async(req:Request)=>{
+ const bad=configurationError();if(bad)return bad;const env=edgeEnvironment(),origin=req.headers.get('origin'),headers={'Access-Control-Allow-Origin':env.appOrigin,'Access-Control-Allow-Headers':'authorization,x-client-info,apikey,content-type','Access-Control-Allow-Methods':'POST,OPTIONS','Content-Type':'application/json','Cache-Control':'no-store','Vary':'Origin'};const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
+ if(env.environment!=='production'||env.appOrigin!=='https://revitalizedacademy.com')return json({error:'Production lifecycle configuration required'},503);
+ if(origin!==env.appOrigin)return json({error:'Origin not allowed'},403);if(req.method==='OPTIONS')return json({});if(req.method!=='POST')return json({error:'Sign in through the Enrollment & Signature Center.'},405);
+ const bearer=(req.headers.get('authorization')||'').replace(/^Bearer\s+/i,'');if(!bearer||!(await deps.verified(bearer)))return json({error:'Verified sign-in required'},401);
+ try{const raw=await req.text();if(raw.length>1024)return json({error:'Request too large'},413);const body=JSON.parse(raw);if(!/^[a-f0-9]{64}$/.test(body.token||''))return json({error:'Enrollment invitation unavailable'},403);await deps.claim(bearer,body.token);return json({ok:true,login_url:'/member/onboarding/'});}catch{return json({error:'Enrollment invitation unavailable for this verified account'},403);}
+};}

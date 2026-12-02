@@ -1,7 +1,2 @@
-// Existing journey activation URLs now lead to verified, restricted onboarding.
-(() => {
-  "use strict";
-  const token=(new URLSearchParams(window.location.search).get("token")||"").trim();
-  window.history.replaceState(null,"",window.location.pathname);
-  window.location.replace("/member/onboarding/"+(/^[a-f0-9]{64}$/i.test(token)?"#enroll="+encodeURIComponent(token.toLowerCase()):""));
-})();
+// Legacy activation URL enters the same verified-email enrollment flow.
+(()=>{'use strict';const hash=new URLSearchParams(location.hash.slice(1)),query=new URLSearchParams(location.search);const token=hash.get('token')||query.get('token');history.replaceState(null,'',location.pathname);location.replace('/member/onboarding/'+(/^[a-f0-9]{64}$/i.test(token||'')?'#enroll='+token.toLowerCase():''));})();

@@ -3,16 +3,27 @@
 <head>
   <script>
     // Remove the credential before analytics, error reporting or navigation.
-    (() => { const m = location.hash.match(/^#resume=([a-f0-9]{64})$/); if (m) window.RVA_RESUME_LINK = m[1]; if (location.hash.startsWith('#resume=')) history.replaceState(null, '', location.pathname + location.search); })();
+    (() => {
+      const m = location.hash.match(/^#resume=([a-f0-9]{64})$/);
+      if (m) {
+        window.RVA_RESUME_LINK = m[1];
+        // Opaque credential only: preserve across a reload during script loading/exchange.
+        // No identity or answers enter browser storage. Clear after exchange or denial.
+        try { sessionStorage.setItem('rva_vitality_pending_link_v1', m[1]); } catch (_) {}
+      }
+      if (location.hash.startsWith('#resume=') && !m) window.RVA_RESUME_INVALID_LINK = true;
+      if (location.hash.startsWith('#resume=')) history.replaceState(null, '', location.pathname + location.search);
+    })();
   </script>
   <meta name="referrer" content="no-referrer">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Complete the ReVitalized Academy Free Vitality Assessment to identify patterns across the 12 Drivers of Health and prepare for your Vitality Roadmap Consultation.">
-  <title>Free Vitality Assessment | ReVitalized Academy</title>
+  <meta name="description" content="Begin Step 1 of your ReVitalized Academy Free Vitality Roadmap to identify patterns across the 12 Drivers of Health and prepare for your Vitality Roadmap Consultation.">
+  <title>Free Vitality Roadmap | ReVitalized Academy</title>
   <link rel="stylesheet" href="css/styles.css?v=71">
-  <link rel="stylesheet" href="css/vitality55.css?v=87">
+  <link rel="stylesheet" href="css/vitality55.css?v=89">
   <link rel="stylesheet" href="css/header-glass.css?v=20260910-3">
+  <link rel="stylesheet" href="css/vitality-report-preview.css?v=4">
 </head>
 <body>
   <header class="site-header">
@@ -27,24 +38,24 @@
       <a href="free-help.html">Free Help</a>
       <a href="index.html#faq">FAQ</a>
     </nav>
-    <a class="btn btn-primary header-cta vitality-primary-cta" href="consult.html" aria-current="page">Free Vitality Assessment</a>
+    <a class="btn btn-primary header-cta vitality-primary-cta" href="consult.html" aria-current="page">Free Vitality Roadmap</a>
   </header>
   <main class="vitality-page">
     <div class="vitality-shell">
       <a class="vitality-brand" href="index.html" aria-label="ReVitalized Academy home"><img src="assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy"></a>
       <section class="vitality-card" aria-live="polite">
         <header class="vitality-card-head">
-          <span class="vitality-kicker">FREE VITALITY ASSESSMENT</span>
+          <span class="vitality-kicker">FREE VITALITY ROADMAP · STEP 1: ASSESSMENT</span>
           <h1>Start with <span>clarity.</span></h1>
-          <p>Discover what your body may be telling you and which areas of your lifestyle deserve a closer look.</p>
+          <p>Step 1 of your Free Vitality Roadmap is a secure health and lifestyle questionnaire to help you understand your starting point.</p>
         </header>
         <div class="vitality-entry" data-assessment-entry aria-label="Choose how to begin">
-          <button class="vitality-next" type="button" data-start-new aria-controls="vitality-contact" aria-expanded="false">Start New Vitality Assessment</button>
-          <button class="vitality-entry-secondary" type="button" data-open-resume aria-controls="vitality-recovery" aria-expanded="false">Resume Existing Vitality Assessment</button>
+          <button class="vitality-next" type="button" data-start-new aria-controls="vitality-contact" aria-expanded="false">Start New Vitality Roadmap</button>
+          <button class="vitality-entry-secondary" type="button" data-open-resume aria-controls="vitality-recovery" aria-expanded="false">Resume Existing Vitality Roadmap</button>
         </div>
         <section class="vitality-recovery" id="vitality-recovery" data-recovery-panel aria-labelledby="resume-heading" hidden>
-          <h2 id="resume-heading">Resume Your Vitality Assessment</h2>
-          <p id="resume-help">Enter the email address you used when you started. We’ll send you a private link to continue where you left off.</p>
+          <h2 id="resume-heading">Resume Your Vitality Roadmap</h2>
+          <p id="resume-help">Enter the email address you used when you started. We’ll send you a private link to continue Step 1 where you left off.</p>
           <form data-resume-request>
             <label for="resume-email">Email address</label>
             <input id="resume-email" name="resume_email" type="email" autocomplete="email" aria-describedby="resume-help" maxlength="254" required>
@@ -56,7 +67,7 @@
           <div class="active" data-progress-contact>1 · Contact</div><div class="future" data-progress-assessment>2 · Assessment</div><div class="future" data-progress-complete>3 · Complete</div>
         </div>
         <div class="vitality-body" id="vitality-contact" data-lead-step hidden>
-          <div class="vitality-step-heading"><span class="vitality-step-count">STEP 1 OF 3</span><h2>Where should we contact you?</h2><p>Enter <strong>your own contact information</strong>, even if you are completing this for someone else. When you select <strong>Save &amp; Continue</strong>, your contact information is saved immediately. You will choose who the assessment is for next.</p></div>
+          <div class="vitality-step-heading"><span class="vitality-step-count">STEP 1 OF 3</span><h2>Where should we contact you?</h2><p>Enter <strong>your own contact information</strong>, even if you are completing this for someone else. When you select <strong>Save &amp; Continue</strong>, your contact information is saved immediately. Check your email and open your private link to choose who the assessment is for next.</p></div>
           <form name="vitality-lead" method="POST" data-netlify="true" netlify-honeypot="bot-field" data-vitality-lead-form>
             <input type="hidden" name="form-name" value="vitality-lead"><input type="hidden" name="lead_source" value="Free Vitality Assessment"><input type="hidden" name="assessment_status" value="Lead captured - assessment not yet completed">
             <p hidden><label>Don’t fill this out: <input name="bot-field"></label></p>
@@ -65,10 +76,21 @@
               <div class="vitality-field"><label for="lead-last">Last name</label><input id="lead-last" name="last_name" autocomplete="family-name" required></div>
               <div class="vitality-field"><label for="lead-email">Email</label><input id="lead-email" name="email" type="email" autocomplete="email" aria-describedby="lead-email-help" required><span class="vitality-field-help" id="lead-email-help">So we can send your results and a few helpful next steps straight to you.</span></div>
               <div class="vitality-field"><label for="lead-phone">Cell phone</label><input id="lead-phone" name="phone" type="tel" autocomplete="tel" aria-describedby="lead-phone-help" required><span class="vitality-field-help" id="lead-phone-help">So we can personally check in and help you make sense of your results.</span></div>
+              <div class="vitality-field vitality-referral-source"><label for="lead-referral-source">How did you hear about ReVitalized Academy?</label><select id="lead-referral-source" name="referral_source" required><option value="">Select one</option><option>Facebook</option><option>Instagram</option><option>Google Search</option><option>YouTube</option><option>LinkedIn</option><option>TikTok</option><option>Friend / Family</option><option>Existing Client</option><option>Event / Webinar</option><option>Church / Community</option><option>Podcast</option><option>Email</option><option>Sales Rep</option><option>Other</option></select></div>
+              <div class="vitality-field vitality-referral-detail" data-sales-rep-field hidden><label for="lead-sales-rep">Sales Rep Name</label><input id="lead-sales-rep" name="sales_rep_name" maxlength="160" disabled></div>
+              <div class="vitality-field vitality-referral-detail" data-referral-other-field hidden><label for="lead-referral-other">Please tell us how you heard about us</label><input id="lead-referral-other" name="referral_source_other" maxlength="240" disabled></div>
             </div>
             <div class="vitality-actions"><button class="vitality-next" type="submit">Save &amp; Continue <span aria-hidden="true">→</span></button><span class="vitality-assurance"><strong>Your information saves at this step.</strong><br>Then verify your email with a private link. No member account is required.</span></div>
             <div class="vitality-error" role="alert">We couldn’t save your information. Please check your connection and try again.</div>
           </form>
+          <section class="vitality-email-confirmation" data-start-confirmation tabindex="-1" aria-labelledby="check-email-heading" hidden>
+            <h2 id="check-email-heading">Check Your Email</h2>
+            <p data-start-email-copy></p>
+            <p>It may take a minute to arrive. Check your inbox and spam folder. <strong>Please do not start a new assessment.</strong></p>
+            <p>Use the most recent email. Older links are no longer valid after a replacement is sent. For your security, requests are limited to three links per hour.</p>
+            <button class="vitality-next" type="button" data-start-resend disabled>Resend Secure Link</button>
+            <p data-start-resend-status role="status" aria-live="polite"></p>
+          </section>
         </div>
         <div class="vitality-assessment" data-assessment-step hidden>
           <div class="vitality-assessment-toolbar">
@@ -78,7 +100,7 @@
           <p class="vitality-person-context" data-person-context hidden></p>
           <form name="vitality-assessment" method="POST" data-netlify="true" netlify-honeypot="bot-field" data-assessment-form autocomplete="off">
             <input type="hidden" name="form-name" value="vitality-assessment"><input type="hidden" name="assessment_resume_id" value=""><input type="hidden" name="lead_source" value="Free Vitality Assessment"><input type="hidden" name="assessment_pathway" value="Adult"><input type="hidden" name="assessment_version" value="Vitality Roadmap PDF - September 2026">
-            <input type="hidden" name="first_name" data-copy-field="first_name"><input type="hidden" name="last_name" data-copy-field="last_name"><input type="hidden" name="email" data-copy-field="email"><input type="hidden" name="phone" data-copy-field="phone">
+            <input type="hidden" name="first_name" data-copy-field="first_name"><input type="hidden" name="last_name" data-copy-field="last_name"><input type="hidden" name="email" data-copy-field="email"><input type="hidden" name="phone" data-copy-field="phone"><input type="hidden" name="referral_source" data-copy-field="referral_source"><input type="hidden" name="sales_rep_name" data-copy-field="sales_rep_name"><input type="hidden" name="referral_source_other" data-copy-field="referral_source_other">
             <input type="hidden" name="completed_by" data-completed-by><input type="hidden" name="assessment_for_name" data-assessment-for-name>
             <input type="hidden" name="assessment_status" value="Complete - coach review requested"><input type="hidden" name="submitted_at" data-submitted-at><input type="hidden" name="coach_review_flags" data-coach-review-flags value="None reported">
             <textarea name="assessment_summary" data-assessment-summary hidden></textarea>
@@ -150,8 +172,9 @@
     })();
   </script>
   <script src="js/vitality-child.js?v=nodash-20260921"></script>
-  <script src="js/vitality55.js?v=resume-2"></script>
-  <script src="js/vitality-resume.js?v=2"></script>
+  <script src="js/vitality55.js?v=reliability-1"></script>
+  <script src="js/vitality-resume.js?v=3"></script>
   <script src="js/revitalized-data.js?v=20261005" defer></script>
+  <script defer src="js/vitality-report-preview.js?v=4"></script>
 </body>
 </html>

@@ -27,7 +27,7 @@ test('trend review uses secure RPC and no direct private table reads',()=>{
 });
 
 test('migration defines methodology defaults and coach override precedence',()=>{
-  const sql=read('supabase/migrations/20261004062000_nutrition_targets_trends_reports.sql');
+  const sql=read('supabase/environment-migrations/habit-preview/20261004062000_nutrition_targets_trends_reports.sql');
   assert.match(sql,/create table if not exists public\.nutrition_methodology_targets/);
   assert.match(sql,/case ct\.source when 'coach' then 1 when 'program' then 2/);
   assert.match(sql,/admin_set_client_nutrient_target/);

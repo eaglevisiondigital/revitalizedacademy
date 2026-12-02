@@ -19,7 +19,8 @@ test('current account module owns both header and sidebar Account entry points',
   assert.match(account,/window\.RA_ACCOUNT=\{open:openAccount,close:closeAccount\}/);
 });
 
-test('legacy portal Account handler is guarded when current module exists',()=>{
+test('Portal leaves Account interaction to its dedicated module without another click handler',()=>{
   const core=read('portal/portal.js');
-  assert.match(core,/if \(window\.RA_ACCOUNT\?\.open\) return;/);
+  assert.doesNotMatch(core,/el\("account-button"\)\.addEventListener/);
+  assert.doesNotMatch(core,/el\("account-password-form"\)\.addEventListener/);
 });

@@ -5,7 +5,7 @@
   const summary=document.getElementById("program-catalog-summary");
   if(!portal||!root||!summary)return;
   const client=portal.authClient;
-  const canManagePrograms=()=>portal.hasPermission?.("learning.manage") ?? ["owner","admin","coach"].includes(String(portal.currentStaffRole?.()||"").toLowerCase());
+  const canManagePrograms=()=>portal.hasPermission?.("learning.manage")===true;
 
   const describe=(row)=>{
     const code=row.program_code;
@@ -475,14 +475,16 @@
   const dynamicFields=document.getElementById("program-content-dynamic-fields");
   const formStatus=document.getElementById("program-content-form-status");
   const contentSources={
+    "nutrition-methodology":{table:"nutrition_methodologies",label:"Nutrition Methodology",select:"id,name,version,status,philosophy",order:"name",nameField:"name",descriptionField:false},
+    "fitness-methodology":{table:"fitness_methodologies",label:"Fitness Methodology",select:"id,name,version,status,philosophy",order:"name",nameField:"name",descriptionField:false},
     courses:{table:"learning_courses",label:"Courses",select:"id,title,description,status,estimated_minutes,version",order:"title"},
     challenges:{table:"wellness_challenges",label:"Challenges",select:"id,title,description,status,scope,starts_on,ends_on",order:"title"},
     "meal-plans":{table:"meal_plan_templates",label:"Meal Plans",select:"id,title,description,status,days_count",order:"title"},
     recipes:{table:"recipes",label:"Recipes",select:"id,methodology_id,title,status,meal_type,servings,prep_minutes,cook_minutes,image_url,image_alt,nutrition,nutrition_calculated_at,nutrition_calculation_meta",order:"title",descriptionField:false},
-    foods:{table:"food_catalog",label:"Foods & Ingredients",select:"id,name,category,guidance_status,serving_guidance,image_url,image_alt,nutrition,active",order:"name",nameField:"name",createdBy:false},
+    foods:{table:"food_catalog",label:"Foods & Ingredients",select:"id,methodology_id,name,category,guidance_status,serving_guidance,image_url,image_alt,nutrition,active,provider,fdc_id,source_data_type,source_version,revitalized_approved",order:"name",nameField:"name",createdBy:false},
     fitness:{table:"fitness_programs",label:"Fitness Programs",select:"id,title,description,status,difficulty,environment,weeks,image_url,image_alt",order:"title"},
     workouts:{table:"workout_templates",label:"Workouts",select:"id,title,description,status,category,difficulty,environment,duration_minutes,image_url,image_alt,workout_type,muscle_groups,equipment",order:"title"},
-    exercises:{table:"exercise_catalog",label:"Exercises",select:"id,name,category,status,difficulty,environment,equipment,instructions,restriction_notes,video_url,tags,image_url,image_alt,primary_muscle_group,secondary_muscle_groups,movement_type,low_impact",order:"name",nameField:"name"},
+    exercises:{table:"exercise_catalog",label:"Exercises",select:"id,name,category,status,difficulty,environment,equipment,instructions,restriction_notes,video_url,tags,image_url,image_alt,primary_muscle_group,secondary_muscle_groups,movement_type,low_impact,exercise_provider,provider_exercise_id,exercise_source_version,exercise_source,revitalized_approved,rva_muscles,functional_movement,coaching_cues",order:"name",nameField:"name"},
     resources:{table:"resource_library",label:"Resources",select:"id,title,description,status,resource_type,resource_url,category",order:"title"}
   };
   let contentCache={};
@@ -543,15 +545,17 @@
   function renderDynamicFields(){
     if(!dynamicFields||!contentType)return;
     const type=contentType.value;
-    contentDescription?.closest("label")?.classList.toggle("hidden",["recipes","foods","exercises"].includes(type));
-    if(type==="courses"){
+    contentDescription?.closest("label")?.classList.toggle("hidden",["recipes","foods","exercises","nutrition-methodology","fitness-methodology"].includes(type));
+    if(type==="nutrition-methodology"||type==="fitness-methodology"){
+      dynamicFields.innerHTML='<label><span>Version</span><input id="content-version" type="text" value="1.0" maxlength="30" required></label><label class="wide"><span>Philosophy / reusable guidance</span><textarea id="content-philosophy" rows="8" maxlength="20000"></textarea></label>';
+    }else if(type==="courses"){
       dynamicFields.innerHTML='<label><span>Estimated minutes</span><input id="content-estimated-minutes" type="number" min="0" step="1"></label><label><span>Version</span><input id="content-version" type="text" value="1.0" maxlength="30"></label>';
     }else if(type==="challenges"){
       dynamicFields.innerHTML='<label><span>Scope</span><select id="content-scope"><option value="individual">Individual</option><option value="household">Household</option><option value="both">Individual + Household</option></select></label><label><span>Goal type</span><select id="content-goal-type"><option value="custom">Custom</option><option value="metric">Metric</option></select></label><label><span>Starts on</span><input id="content-starts-on" type="date" required></label><label><span>Ends on</span><input id="content-ends-on" type="date" required></label><label><span>Target metric key</span><input id="content-target-key" type="text" maxlength="80" placeholder="steps, water_oz, workouts..."></label><label><span>Target value</span><input id="content-target-value" type="number" min="0" step="0.01"></label><label><span>Unit</span><input id="content-unit" type="text" maxlength="40"></label><label><span>Points available</span><input id="content-points" type="number" min="0" step="1" value="100"></label>';
     }else if(type==="meal-plans"){
       dynamicFields.innerHTML='<label class="wide"><span>Nutrition methodology</span><select id="content-methodology" required>'+methodologyOptions(nutritionMethodologies)+'</select></label><label><span>Days in plan</span><input id="content-days" type="number" min="1" max="90" step="1" value="7"></label>';
     }else if(type==="recipes"){
-      dynamicFields.innerHTML='<label class="wide"><span>Nutrition methodology</span><select id="content-methodology" required>'+methodologyOptions(nutritionMethodologies)+'</select></label><label><span>Meal type</span><select id="content-meal-type"><option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option><option value="snack">Snack</option><option value="beverage">Beverage</option><option value="other">Other</option></select></label><label><span>Servings</span><input id="content-servings" type="number" min="0.1" step="0.1"></label><label><span>Prep minutes</span><input id="content-prep" type="number" min="0" step="1"></label><label><span>Cook minutes</span><input id="content-cook" type="number" min="0" step="1"></label><label class="wide"><span>Main image URL</span><input id="content-image-url" type="url" maxlength="1200" placeholder="https://..."></label><label class="wide"><span>Image alt text</span><input id="content-image-alt" type="text" maxlength="240" placeholder="Grilled chicken bowl"></label>'+nutritionFieldsMarkup()+'<label class="wide"><span>Instructions</span><textarea id="content-instructions" rows="5"></textarea></label>';
+      dynamicFields.innerHTML='<label class="wide"><span>Nutrition methodology</span><select id="content-methodology" required>'+methodologyOptions(nutritionMethodologies)+'</select></label><label><span>Meal type</span><select id="content-meal-type"><option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option><option value="snack">Snack</option><option value="beverage">Beverage</option><option value="other">Other</option><option value="remedy">Remedy</option><option value="desserts">Desserts</option></select></label><label><span>Servings</span><input id="content-servings" type="number" min="0.1" step="0.1"></label><label><span>Prep minutes</span><input id="content-prep" type="number" min="0" step="1"></label><label><span>Cook minutes</span><input id="content-cook" type="number" min="0" step="1"></label><label class="wide"><span>Main image URL</span><input id="content-image-url" type="url" maxlength="1200" placeholder="https://..."></label><label class="wide"><span>Image alt text</span><input id="content-image-alt" type="text" maxlength="240" placeholder="Grilled chicken bowl"></label>'+nutritionFieldsMarkup()+'<label class="wide"><span>Instructions</span><textarea id="content-instructions" rows="5"></textarea></label>';
     }else if(type==="foods"){
       dynamicFields.innerHTML='<label class="wide"><span>Nutrition methodology</span><select id="content-methodology" required>'+methodologyOptions(nutritionMethodologies)+'</select></label><label><span>Brand (optional)</span><input id="content-brand" type="text" maxlength="160"></label><label><span>Category</span><input id="content-category" type="text" maxlength="80" placeholder="Protein, Produce, Grain..."></label><label><span>Barcode / UPC</span><input id="content-barcode" type="text" maxlength="80"></label><label><span>Serving size</span><input id="content-serving-size" type="number" min="0" step="0.01" placeholder="1"></label><label><span>Serving unit</span><input id="content-serving-unit" type="text" maxlength="40" placeholder="cup, tbsp, oz..."></label><label><span>Grams per serving</span><input id="content-grams-serving" type="number" min="0" step="0.01" placeholder="Preferred for recipe calculation"></label><label class="wide"><span>Serving guidance</span><input id="content-serving-guidance" type="text" maxlength="240" placeholder="3 oz cooked, 1 cup..."></label><label><span>Nutrition data source</span><input id="content-data-source" type="text" maxlength="120" placeholder="USDA, manufacturer label, ReVitalized custom"></label><label><span>Source record ID</span><input id="content-source-record-id" type="text" maxlength="180"></label><label class="program-content-check"><input id="content-source-verified" type="checkbox"><span>Source verified</span></label><label class="wide"><span>Ingredient image URL (optional)</span><input id="content-image-url" type="url" maxlength="1200" placeholder="https://..."></label><label class="wide"><span>Image alt text</span><input id="content-image-alt" type="text" maxlength="240"></label>'+nutritionFieldsMarkup();
     }else if(type==="fitness"){
@@ -563,11 +567,12 @@
     }else{
       dynamicFields.innerHTML='<label><span>Resource type</span><select id="content-resource-type"><option value="pdf">PDF</option><option value="video">Video</option><option value="audio">Audio</option><option value="worksheet">Worksheet</option><option value="link">Link</option><option value="guide">Guide</option><option value="other">Other</option></select></label><label><span>Category</span><input id="content-resource-category" type="text" maxlength="80" placeholder="Getting Started, Nutrition, Coaching..."></label><label class="wide"><span>Resource URL</span><input id="content-resource-url" type="url" maxlength="1000" placeholder="https://..." required></label>';
     }
+    if(type==="exercises")window.RA_EXERCISE_LIBRARY?.fields(dynamicFields);
   }
 
   function openContentModal(){
     if(!contentModal||!canManagePrograms())return;
-    contentEpoch++; contentEdit=null; contentBusy=false; contentType.disabled=false;
+    contentEpoch++; contentEdit=null; contentBusy=false; contentType.disabled=false;contentTitle.disabled=false;
     document.getElementById("program-content-modal-title").textContent="Create new content";
     contentForm.querySelector('[type="submit"]').textContent="Save Draft";
     if(contentType)contentType.value=activeContent;
@@ -583,7 +588,7 @@
   function closeContentModal(){
     contentEpoch++; contentEdit=null; contentBusy=false;
     if(!contentModal)return;
-    contentType.disabled=false;
+    contentType.disabled=false;contentTitle.disabled=false;
     contentModal.classList.add("hidden");
     contentModal.setAttribute("aria-hidden","true");
     contentForm?.reset();
@@ -610,9 +615,12 @@
       if(key==="recipes"&&data.nutrition_calculated_at&&input.dataset.nutrientKey)input.disabled=true;
       if(input.type==="checkbox")input.checked=value===true;
       else input.value=Array.isArray(value)?value.join(", "):value??"";
+      if(key==="foods"&&data.provider==='usda_fdc'&&(input.dataset.nutrientKey||["content-brand","content-barcode","content-serving-size","content-serving-unit","content-grams-serving","content-data-source","content-source-record-id","content-source-verified"].includes(input.id)))input.disabled=true;
     });
+    if(key==="exercises"){dynamicFields.querySelector(".exercise-local-fields")?.remove();window.RA_EXERCISE_LIBRARY?.fields(dynamicFields,data);}
     // Composition remains bound to its original methodology.
     const methodology=document.getElementById("content-methodology");if(methodology)methodology.disabled=true;
+    if(key==="foods"&&data.provider==='usda_fdc'){contentTitle.disabled=true;portal.showStatus(formStatus,"USDA composition is read-only. Use Refresh from Source to update it.");}
   }
 
   async function updateContentStatus(key,row,nextStatus){
@@ -903,7 +911,10 @@
 
   function renderContent(){
     if(!contentList)return;
-    const rows=contentCache[activeContent]||[];
+    window.RA_FOOD_DATABASE?.tools(activeContent);
+    window.RA_EXERCISE_LIBRARY?.tools(activeContent);
+    window.RA_CONTENT_SYNC?.tools();
+    const rows=(contentCache[activeContent]||[]).filter(row=>activeContent!=="foods"||!window.RA_FOOD_DATABASE||window.RA_FOOD_DATABASE.matches(row)).filter(row=>activeContent!=="exercises"||!window.RA_EXERCISE_LIBRARY||window.RA_EXERCISE_LIBRARY.matches(row));
     contentTabs.forEach(b=>b.classList.toggle("active",b.dataset.programContent===activeContent));
     contentList.replaceChildren();
     if(!rows.length){
@@ -916,10 +927,11 @@
     rows.forEach(row=>{
       const item=document.createElement("article");item.className="program-content-row";
       const copy=document.createElement("div");copy.className="program-content-copy";
-      if(row.image_url){
+      const imageUrl=row.image_url||(activeContent==="exercises"?row.exercise_source?.images?.[0]:null);
+      if(imageUrl){
         const image=document.createElement("img");
         image.className="program-content-thumb";
-        image.src=row.image_url;
+        image.src=imageUrl;
         image.alt=row.image_alt||row.title||row.name||"Content image";
         image.loading="lazy";
         copy.append(image);
@@ -932,7 +944,9 @@
       const rowState=activeContent==="foods"?(row.active?"active":"inactive"):String(row.status||"draft").toLowerCase();
       const status=document.createElement("span");status.className="program-content-status "+rowState;status.textContent=portal.titleCase(rowState);
       const actions=document.createElement("div");actions.className="program-content-row-actions";
-      if(["meal-plans","recipes","foods","fitness","workouts","exercises"].includes(activeContent)&&canManagePrograms()){
+      if(activeContent==="foods")window.RA_FOOD_DATABASE?.decorate(row,text,actions);
+      if(activeContent==="exercises")window.RA_EXERCISE_LIBRARY?.decorate(row,text,actions);
+      if(["meal-plans","recipes","foods","fitness","workouts","exercises","nutrition-methodology","fitness-methodology"].includes(activeContent)&&canManagePrograms()&&(activeContent!=="exercises"||window.RA_EXERCISE_LIBRARY?.canManage(row))){
         const key=activeContent;
         const edit=document.createElement("button");edit.type="button";edit.className="edit";edit.textContent="Edit";
         edit.addEventListener("click",()=>editContent(key,row));actions.append(edit);
@@ -959,7 +973,7 @@
         toggle.textContent=row.active?"Deactivate":"Activate";
         toggle.addEventListener("click",()=>updateContentStatus(activeContent,row,row.active?"inactive":"active"));
         actions.append(toggle);
-      }else{
+      }else if(activeContent!=="exercises"||window.RA_EXERCISE_LIBRARY?.canManage(row)){
         const statusValue=String(row.status||"draft").toLowerCase();
         if(statusValue!=="published"&&statusValue!=="active"){
           const publish=document.createElement("button");publish.type="button";publish.className="publish";publish.textContent="Publish";
@@ -971,6 +985,7 @@
           actions.append(archive);
         }
       }
+      window.RA_CONTENT_SYNC?.decorate(activeContent,row,copy,actions);
       item.append(copy,detail,status,actions);
       contentList.append(item);
     });
@@ -1053,7 +1068,12 @@
     if(source.createdBy!==false)common.created_by=portal.currentUserId();
     let payload={...common};
 
-    if(key==="courses"){
+    if(key==="nutrition-methodology"||key==="fitness-methodology"){
+      payload.methodology_key=contentEdit?.methodology_key||slugify(title);
+      payload.version=document.getElementById("content-version")?.value.trim()||"1.0";
+      payload.philosophy=document.getElementById("content-philosophy")?.value.trim()||null;
+      payload.status="draft";
+    }else if(key==="courses"){
       payload.course_key=slugify(title);
       payload.version=document.getElementById("content-version")?.value.trim()||"1.0";
       const minutes=document.getElementById("content-estimated-minutes")?.value;
@@ -1126,6 +1146,7 @@
       payload.image_alt=document.getElementById("content-image-alt")?.value.trim()||null;
     }else if(key==="exercises"){
       payload.methodology_id=document.getElementById("content-methodology")?.value||null;
+      Object.assign(payload,window.RA_EXERCISE_LIBRARY?.payload()||{});
       payload.movement_type=document.getElementById("content-movement-type")?.value||"strength";
       payload.category=legacyExerciseCategory(payload.movement_type);
       payload.primary_muscle_group=document.getElementById("content-primary-muscle")?.value||"full_body";
@@ -1157,11 +1178,13 @@
     }
 
     const calculatedRecipe=key==="recipes"&&contentEdit?.nutrition_calculated_at;
+    const recalculateEditedRecipe=calculatedRecipe&&Number(payload.servings)!==Number(contentEdit.servings);
     if(contentEdit){
       payload.updated_at=new Date().toISOString();
       if(calculatedRecipe)delete payload.nutrition;
       delete payload.status;delete payload.active;delete payload.created_by;delete payload.guidance_status;delete payload.tags;
       delete payload.methodology_id;
+      if(key==="foods"&&contentEdit.provider==='usda_fdc')for(const field of ['name','brand','barcode','nutrition','serving_size','serving_unit','grams_per_serving','data_source','source_record_id','source_verified'])delete payload[field];
     }
     contentBusy=true;
     portal.showStatus(formStatus,contentEdit?"Saving changes...":"Saving draft...");
@@ -1171,7 +1194,7 @@
       if(epoch!==contentEpoch)return;
       if(error)throw error;
       if(!data?.length)throw new Error("This content changed or access was removed. Reopen it before saving.");
-      if(calculatedRecipe){
+      if(recalculateEditedRecipe){
         const calculation=await client.rpc("recalculate_recipe_nutrition",{p_recipe_id:contentEdit.id});
         if(epoch!==contentEpoch)return;
         if(calculation.error)throw new Error("Recipe saved, but nutrition needs recalculation: "+calculation.error.message);
@@ -1199,9 +1222,11 @@
   document.getElementById("program-content-close")?.addEventListener("click",closeContentModal);
   document.getElementById("program-content-cancel")?.addEventListener("click",closeContentModal);
   document.querySelectorAll("[data-program-content-close]").forEach(node=>node.addEventListener("click",closeContentModal));
-  document.addEventListener("ra:dashboard-loaded",syncContentManagementAccess);
+  document.addEventListener("ra:dashboard-loaded",()=>{syncContentManagementAccess();loadContent();});
+  document.addEventListener("ra:permissions-loaded",()=>{syncContentManagementAccess();loadContent();});
 
-  document.addEventListener("ra:staff-access-reset",()=>{contentReadEpoch++;closeContentModal();contentCache={};contentList?.replaceChildren();contentSummary?.replaceChildren();});
+  document.addEventListener("ra:staff-access-reset",()=>{contentReadEpoch++;nutritionMethodologies=[];fitnessMethodologies=[];nutritionNutrients=[];closeContentModal();contentCache={};contentList?.replaceChildren();contentSummary?.replaceChildren();});
+  window.RA_PROGRAM_CONTENT={reload:loadContent,render:renderContent};
   load();
   loadProgramAccess();
   loadContent();

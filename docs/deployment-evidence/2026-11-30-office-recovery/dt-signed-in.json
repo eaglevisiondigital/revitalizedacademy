@@ -1,0 +1,49 @@
+{
+  "preview_deploy": "6b0d7f3eac2b1998e8274e29",
+  "preview_supabase": "ferlxtisjxdvkjkgkqiy",
+  "browser": "Chromium",
+  "signed_out_http": 401,
+  "fictional_accounts_created": 3,
+  "eligible": {
+    "auth_http": 200,
+    "session_http": 200,
+    "exact_subject_envelope": true,
+    "office_visible": true,
+    "logout_http": 204
+  },
+  "unsigned": {
+    "auth_http": 200,
+    "session_http": 403,
+    "exact_denial_body": true,
+    "office_visible": false,
+    "nda_screen_verified": false
+  },
+  "signed_role_pending": {
+    "auth_http": 200,
+    "session_http": 403,
+    "exact_denial_body": true,
+    "office_visible": false,
+    "nda_screen_verified": false
+  },
+  "preview_catalog": {
+    "staff_rpc_execute": true,
+    "staff_rpc_invoker": true,
+    "staff_table_select": false,
+    "staff_table_rls": true,
+    "nda_view_select": true
+  },
+  "cleanup": {
+    "memberships_revoked": true,
+    "policy_retired": true,
+    "all_three_signins_disabled": true,
+    "active_test_sessions": 0
+  },
+  "production_netlify_deploy": "6b08f18e7db6bef5873e5d1e",
+  "production_changes": false,
+  "preview_permissions_changed": false,
+  "private_evidence_sha256": {
+    "first_run": "d5288763765ee84b4cabc6d61dd1cf91a500b63c97c2af10ce25995f23c82207",
+    "denial_retest": "4ba9adc187ed1e1cd7084a8b2e9641e8061c7e4f5d2665667f42c39dbd8b876c",
+    "catalog": "e7530ed04e18e92300516b01ca8476e1483467f005769feec87048eef47e4e75"
+  }
+}

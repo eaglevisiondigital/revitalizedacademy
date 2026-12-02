@@ -1,0 +1,161 @@
+{
+  "task_id": "01a0df6c-7089-7d21-9318-865f54ca8100",
+  "recorded_at_utc": "2026-11-30 19:46:33 UTC",
+  "prior_pr163_head": "ae1da9798c26b0ba9af1c711eb638042ae881009",
+  "pr162_head": "2c559d1e4efdf3b5365da35a6e6eef787189c3bc",
+  "production": {
+    "source": "Netlify get_project and get_deploy_for_site in this continuation",
+    "checked_after_utc": "2026-11-30T19:38:40Z",
+    "deploy_id": "6b08f18e7db6bef5873e5d1e",
+    "state": "ready",
+    "locked": true,
+    "context": "production",
+    "current_pointer_matches": true,
+    "functions": [
+      {
+        "name": "affiliate-friday-office",
+        "sha256": "9ac0f1065db277bbb3fa4e64413aac176401cc21c777eae94ed91acd0115f091",
+        "route_count": 8
+      },
+      {
+        "name": "affiliate-friday-referral",
+        "sha256": "6ceb229b34f295c279681fd0945ccf443f462d4ddda1fc5c51d8eecc1b94f123",
+        "route_count": 2
+      },
+      {
+        "name": "exercise-library",
+        "sha256": "294852417ef3f9f78a072da658f00cc832acfb7edec124ad3208adb6feb0c777",
+        "route_count": 0
+      },
+      {
+        "name": "food-database",
+        "sha256": "a10b0a859a334f3155fad7f2c075c95c6b491ba6c12dc4929cdb2cb9b290a98c",
+        "route_count": 0
+      },
+      {
+        "name": "health-hope-live",
+        "sha256": "42e6f284a938b223fe072888222daba968e6c6d782e010394d49d17d810d0f96",
+        "route_count": 1
+      },
+      {
+        "name": "health-hope-live-retention",
+        "sha256": "269c79cdd66440f53c5b14ac90b10a6e98a6cf645b096068c0d3c6412d76d65a",
+        "route_count": 0
+      },
+      {
+        "name": "health-hope-live-worker",
+        "sha256": "44f7f32f452b1e52634b75f55263bba3dfe3702962f754509a53ae144ced3d85",
+        "route_count": 0
+      },
+      {
+        "name": "payment-webhook",
+        "sha256": "183e6d7ec7a1c00c679528d204e2af266ff84232808bc4f8cbb032f9cd44591e",
+        "route_count": 1
+      },
+      {
+        "name": "payment-worker",
+        "sha256": "835173f42e3e1462b34625eb9f55142d6701727e8547eda6d0a08923a2781ace",
+        "route_count": 0
+      },
+      {
+        "name": "payments",
+        "sha256": "1e979578c323965ea134fd379aa0e546fc3dcf7223acd69ac012054d19147d3c",
+        "route_count": 7
+      },
+      {
+        "name": "reusable-content-sync",
+        "sha256": "c132f51bfbbcbc577d329b75025433609df7c70b0ea25c7b1488e11e70585d76",
+        "route_count": 0
+      },
+      {
+        "name": "roadmap-founder",
+        "sha256": "ae975136ede534bc66937d9a4acb61ad07a5da4cd521907fbc3bcaa4d307692a",
+        "route_count": 0
+      },
+      {
+        "name": "roadmap-processing",
+        "sha256": "ee2ed8b71ba392a6347a6f83ad93f4c896ec47992a34a7184bc302fde27f93c9",
+        "route_count": 0
+      },
+      {
+        "name": "roadmap-scoring-lab",
+        "sha256": "465b10d0aa4f1c80330680c8ddbe62affad23b3e6e8106cca04c2b0be0134920",
+        "route_count": 0
+      },
+      {
+        "name": "roadmap-verification",
+        "sha256": "1848c212d9965a5832c1084ced399db32a905d7928815c754e5f92cc1804a1ad",
+        "route_count": 0
+      }
+    ],
+    "schedules": [
+      {
+        "cron": "* * * * *",
+        "name": "payment-worker"
+      },
+      {
+        "cron": "* * * * *",
+        "name": "health-hope-live-worker"
+      },
+      {
+        "cron": "* * * * *",
+        "name": "health-hope-live-retention"
+      }
+    ],
+    "production_mutations_by_this_continuation": false
+  },
+  "supplied_source": {
+    "filename": "Archive 3.zip",
+    "bytes": 372258006,
+    "sha256": "4685cb240df80fadcac32dd7f69e7f4cbf8ab571f86f7ebe3365b65ca8283c8a",
+    "complete_deployed_server_package_custody": false
+  },
+  "prior_hosted_preview": {
+    "source": "dt-signed-in.json at ae1da9798c26b0ba9af1c711eb638042ae881009",
+    "deploy_id": "6b0d7f3eac2b1998e8274e29",
+    "eligible_auth_and_office_reported_pass": true,
+    "eligible_subject_envelope_reported_pass": true,
+    "unsigned_session_reported_status": 403,
+    "signed_role_pending_session_reported_status": 403,
+    "both_denial_nda_screens_verified": false,
+    "fixtures_cleaned_and_signins_disabled": true,
+    "real_production_login_proof": false
+  },
+  "canonical_referral_http_proof": {
+    "evidence": "Private per-person workbook with first-hop and final request IDs retained separately",
+    "people": 9,
+    "chains": 27,
+    "passed": 27,
+    "expected_redirect_status": 303,
+    "expected_final_status": 200,
+    "all_final_documents_html": true,
+    "cookie_retained": 27,
+    "first_touch_retained_on_subsequent_destinations": 18,
+    "first_touch_initial_requests_not_applicable": 9,
+    "response_start_utc": "2026-11-30T15:38:11.123Z",
+    "response_end_utc": "2026-11-30T15:39:14.243Z",
+    "expected_locked_deploy_id": "6b08f18e7db6bef5873e5d1e",
+    "responses_expose_deploy_id": false,
+    "javascript_forms_or_conversion_proof": false,
+    "actual_production_login_and_office_pass_count": 0
+  },
+  "tracking_query_issue": {
+    "historical_http_404_count": 20,
+    "source_parser_rejects_non_to_query_keys": true,
+    "production_repair_deployed": false
+  },
+  "release_requirements": [
+    "Complete signed-in preview NDA-screen acceptance using current authorized fixtures.",
+    "Use DT's retained exact release package or a fresh reviewed digest-reuse release through an authenticated publisher; preserve all unrelated function digests, routes, schedules and static bytes.",
+    "Verify the changed referral handler on hosted tracking-query cases before production promotion.",
+    "Record a previously failing real Advocate's normal production login and visible Office; retain per-person evidence separately.",
+    "Complete browser and form attribution proof without treating HTTP-only receipts as conversion evidence."
+  ],
+  "caroline": {
+    "authorized_route": "Founder editor version history through the approved Owner recovery route",
+    "actual_revision_chain_retrieved": false,
+    "owner_signin_request": "canceled",
+    "new_temporary_grant_issued": false,
+    "v4_roadmap_generated": false
+  }
+}

@@ -1,9 +1,22 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [build]
+  command = "node scripts/prepare-repdb.cjs && node scripts/build-production-vitality.cjs"
+  publish = "production-dist"
+
+[context."codex/rva-habit-tracking-20261202"]
   command = "npm run build"
   publish = "dist"
 
-[build.environment]
+[context."codex/rva-habit-tracking-20261202".environment]
   NODE_VERSION = "24"
+
+[context."codex/rva-habit-tracking-20261202".functions]
+  directory = "netlify/habit-preview-functions"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
 
 [[headers]]
   for = "/*"
@@ -67,6 +80,27 @@
     Cache-Control = "no-store"
     Referrer-Policy = "no-referrer"
     X-Robots-Tag = "noindex, nofollow, noarchive"
+
+[functions."exercise-library"]
+  included_files = ["netlify/private-repdb/exercises.json", "netlify/private-repdb/LICENSE-DATA.md"]
+
+[[redirects]]
+  from = "/pay/*"
+  to = "/pay/index.html"
+  status = 200
+
+[[headers]]
+  for = "/pay/*"
+  [headers.values]
+    Cache-Control = "no-store"
+    Referrer-Policy = "no-referrer"
+    X-Robots-Tag = "noindex, nofollow, noarchive"
+
+[[headers]]
+  for = "/api/payments/*"
+  [headers.values]
+    Cache-Control = "no-store"
+    Referrer-Policy = "no-referrer"
 
 [[headers]]
   for = "/runtime-config.js"

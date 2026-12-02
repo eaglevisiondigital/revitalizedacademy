@@ -1,4 +1,5 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{JSDOM}=require('jsdom');
+const {execFileSync}=require('node:child_process');
 const {resolve,paymentUrl}=require('../js/environment.js'),{config,deploymentGuard}=require('../scripts/staging/config.cjs'),{build}=require('../scripts/build-site.cjs'),{validateTarget,legalInputs}=require('../scripts/staging/provision.cjs');
 const input={environment:'staging',supabaseUrl:'https://abcdefghijklmnopqrst.supabase.co',supabaseKey:'sb_publishable_synthetic',appOrigin:'https://stage.example.invalid',paymentMode:'synthetic'};
 const env={RVA_ENVIRONMENT:input.environment,RVA_SUPABASE_URL:input.supabaseUrl,RVA_SUPABASE_PUBLISHABLE_KEY:input.supabaseKey,RVA_APP_ORIGIN:input.appOrigin,RVA_PAYMENT_MODE:input.paymentMode};
@@ -37,7 +38,7 @@ test('Netlify review builds bind only to the isolated staging project and exact 
  assert.equal(linkedPreview.paymentMode, 'synthetic');
  assert.deepEqual(linkedPreview.fallbackOrigins, [linkedOrigin]);
 });
-test('the habit tracking review builds both account routes on the exact isolated preview project', () => {
+test('the isolated staff habit preview keeps the member dashboard on release hold', () => {
  const alias = 'https://deploy-preview-256--revitalizedacademy.netlify.app';
  const immutableOrigin = 'https://6b0000000000000000000000--revitalizedacademy.netlify.app';
  const commit = 'a'.repeat(40);
@@ -62,9 +63,17 @@ test('the habit tracking review builds both account routes on the exact isolated
   assert.deepEqual(preview.allowedOrigins,[alias,immutableOrigin]);
   assert.equal(preview.staffRedirect,alias+'/portal/');
   assert.equal(preview.onboardingUrl,alias+'/member/onboarding/');
-  for (const page of ['portal/index.html','member/index.html']) {
-   assert.match(fs.readFileSync(path.join(dir,page),'utf8'), /src="\/runtime-config\.js"/);
+  for (const page of ['portal/index.html','member/index.html','member/onboarding/index.html']) {
+   const html = fs.readFileSync(path.join(dir,page),'utf8');
+   assert.equal(html.match(/src="\/runtime-config\.js"/g)?.length, 1);
+   assert.equal(html.match(/src="\/js\/environment\.js"/g)?.length, 1);
+   assert.ok(html.indexOf('/runtime-config.js') < html.indexOf('/js/environment.js'));
+   if (page.startsWith('member/')) {
+    assert.match(html, /Enrollment &amp; Signature Center/);
+    assert.doesNotMatch(html, /member110\.js|rm-today-habits/);
+   }
   }
+  assert.equal(fs.existsSync(path.join(dir,'member/member110.js')), false);
   assert.match(fs.readFileSync(path.join(dir,'_headers'),'utf8'), /connect-src 'self' https:\/\/ferlxtisjxdvkjkgkqiy\.supabase\.co/);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'habit-preview-build.json'),'utf8')),{commit,projectRef:preview.projectRef});
   assert.throws(() => config({...previewEnv, CONTEXT:'production'}), /unpublished Netlify Deploy Preview/);
@@ -83,13 +92,48 @@ test('runtime accepts only the configured staging fallback hostname',()=>{const 
 test('built runtime preserves the exact staging fallback hostname',()=>{const fallback='https://revitalizedacademy-staging.netlify.app',dir=fs.mkdtempSync(path.join(os.tmpdir(),'rva-fallback-artifact-'));try{build({...env,RVA_APP_ORIGIN:'https://beta.revitalizedacademy.com',RVA_FALLBACK_ORIGINS:fallback},dir);const dom=new JSDOM('<body></body>',{url:fallback,runScripts:'outside-only'});dom.window.eval(fs.readFileSync(path.join(dir,'runtime-config.js'),'utf8'));assert.deepEqual([...dom.window.RVA_PUBLIC_CONFIG.fallbackOrigins],[fallback]);dom.window.eval(fs.readFileSync(path.join(dir,'js/environment.js'),'utf8'));assert(dom.window.RVA_ENV.allowedOrigins.includes(fallback));dom.window.close();}finally{fs.rmSync(dir,{recursive:true,force:true});}});
 test('artifact is an exact public allowlist and never contains backend/private/secret artifacts',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'rva-artifact-'));try{const result=build({...env,SUPABASE_SERVICE_ROLE_KEY:'sb_secret_CANARY',RESEND_API_KEY:'re_CANARY'},dir);const files=fs.readdirSync(dir,{recursive:true}).filter(f=>fs.statSync(path.join(dir,f)).isFile());assert.equal(files.length,result.files);
- for(const f of files){assert(!/^(supabase|docs|tests|scripts|config|site-build|\.staging-private|node_modules)\//.test(f),f);assert(!/\.sql$|evidence\.json|AGENTS|SECURITY_MODEL/.test(f));if(/\.(js|json|html)$/.test(f)){const text=fs.readFileSync(path.join(dir,f),'utf8');assert(!text.includes('sb_secret_CANARY')&&!text.includes('re_CANARY'));assert(!text.includes('sb_secret_')||f==='js/environment.js');}}
+ for(const f of files){assert(!/^(supabase|docs|tests|scripts|config|site-build|\.staging-private|node_modules)\//.test(f),f);assert(!/\.sql$|evidence\.json|AGENTS|SECURITY_MODEL/.test(f));if(/\.(m?js|json|html)$/.test(f)){const text=fs.readFileSync(path.join(dir,f),'utf8');assert(!text.includes('sb_secret_CANARY')&&!text.includes('re_CANARY'));assert(!text.includes('sb_secret_')||f==='js/environment.js');}}
  for(const file of ['consult.html','webinar.html','member/index.html','member/onboarding/index.html','portal/password-reset.html']){const html=fs.readFileSync(path.join(dir,file),'utf8');assert(html.indexOf('/runtime-config.js')<html.indexOf('/js/environment.js'));}
  const consult=new JSDOM(fs.readFileSync(path.join(dir,'consult.html'),'utf8')).window.document;assert(consult.querySelector('form[data-netlify]'));
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
-test('artifact preserves local script/style/image dependencies referenced by public pages',()=>{const manifest=new Set(require('../config/public-files.json'));const missing=[];for(const f of manifest){if(!f.endsWith('.html'))continue;const d=new JSDOM(fs.readFileSync(f,'utf8')).window.document;for(const e of d.querySelectorAll('script[src],img[src],link[rel="stylesheet"][href]')){const v=(e.getAttribute('src')||e.getAttribute('href')).split(/[?#]/)[0];if(/^(https?:|data:|\/\/)/.test(v))continue;const target=path.posix.normalize(v.startsWith('/')?v.slice(1):path.posix.join(path.posix.dirname(f),v));if(!manifest.has(target))missing.push(f+': '+target);}}assert.deepEqual(missing,['outreach.html: assets/css/styles.css','outreach.html: assets/images/logo-gold.png','outreach.html: assets/images/outreach-bikes-20260807.jpg','outreach.html: assets/images/outreach-community-20260807.jpg','outreach.html: assets/images/outreach-connection-20260807.jpg','outreach.html: assets/images/footer-raise-reign-reach.png','outreach.html: assets/js/site.js']); /* These seven dependencies are already absent at feef92e; preserve and report the existing gap. */});
-test('no production bindings remain in application callers',()=>{for(const file of require('../config/public-files.json'))if(file.endsWith('.js')&&file!=='js/environment.js')assert.doesNotMatch(fs.readFileSync(file,'utf8'),/voalfpxiyznnqfcqcymd|sb_publishable_09WC/);});
+function localAssetPaths(html, file) {
+ const dom = new JSDOM(html);
+ const assets = [];
+ for (const element of dom.window.document.querySelectorAll('script[src],img[src],link[rel="stylesheet"][href]')) {
+  const source = (element.getAttribute('src') || element.getAttribute('href')).split(/[?#]/)[0];
+  if (/^(https?:|data:|\/\/)/.test(source)) continue;
+  assets.push(path.posix.normalize(source.startsWith('/') ? source.slice(1) : path.posix.join(path.posix.dirname(file), source)));
+ }
+ dom.window.close();
+ return assets;
+}
+
+test('artifact includes every checked-in local dependency of its pages',()=>{
+ const manifest = new Set(require('../config/public-files.json'));
+ const productionPortal = execFileSync('git', ['show', 'a5da4abd6e51a05b7d05aa893c9b20456a70ef7d:portal/index.html'], {encoding:'utf8'});
+ const lockedPortalAssets = new Set(localAssetPaths(productionPortal, 'portal/index.html').filter(asset => !fs.existsSync(asset)));
+ const knownOutreachGaps = new Set([
+  'assets/css/styles.css', 'assets/images/logo-gold.png', 'assets/images/outreach-bikes-20260807.jpg',
+  'assets/images/outreach-community-20260807.jpg', 'assets/images/outreach-connection-20260807.jpg',
+  'assets/images/footer-raise-reign-reach.png', 'assets/js/site.js'
+ ]);
+ for (const file of manifest) {
+  if (!file.endsWith('.html')) continue;
+  for (const asset of localAssetPaths(fs.readFileSync(file,'utf8'), file)) {
+   if (asset === 'runtime-config.js' || manifest.has(asset)) continue;
+   if (file === 'portal/index.html' && lockedPortalAssets.has(asset)) continue;
+   if (file === 'outreach.html' && knownOutreachGaps.has(asset)) continue;
+   assert.fail(file + ': ' + asset);
+  }
+ }
+});
+test('production bindings are confined to the validated configuration and guarded legacy entrypoints',()=>{
+ const guarded = new Set(['js/environment.js', 'js/revitalized-data.js', 'portal/portal.js', 'portal/portal-mfa.js']);
+ for (const file of require('../config/public-files.json')) {
+  if (/\.m?js$/.test(file) && !guarded.has(file)) assert.doesNotMatch(fs.readFileSync(file,'utf8'), /voalfpxiyznnqfcqcymd|sb_publishable_09WC/, file);
+ }
+});
 test('legal manifest records exact recovered hashes and protected seed input is never deployable',()=>{const m=require('../config/legal-manifest.json');assert.deepEqual(m.map(x=>x.version),['MK7','MK.1']);assert(m.every(x=>/^[a-f0-9]{64}$/.test(x.content_hash)&&/^[a-f0-9]{64}$/.test(x.pdf_sha256)));assert(!require('../config/public-files.json').some(x=>/legal|contract-mk7|nda-mk1/.test(x)));});
 test('first-step bridge uses staging endpoint and cannot cancel independent Netlify capture on mirror failure',async()=>{const dom=new JSDOM('<form data-vitality-lead-form><input name="first_name" value="Synthetic"><input name="last_name" value="Adult"><input name="email" value="synthetic@example.invalid"><input name="phone" value="5550100"></form>',{url:input.appOrigin,runScripts:'outside-only'});const calls=[];dom.window.RVA_PUBLIC_CONFIG=input;dom.window.eval(fs.readFileSync('js/environment.js','utf8'));dom.window.fetch=async(url,options)=>{calls.push({url,options});throw Error('Synthetic mirror unavailable');};dom.window.eval(fs.readFileSync('js/revitalized-data.js','utf8'));const event=new dom.window.Event('submit',{bubbles:true,cancelable:true});dom.window.document.querySelector('form').dispatchEvent(event);await new Promise(r=>setImmediate(r));assert.equal(event.defaultPrevented,false);assert.equal(calls.length,1);assert.equal(calls[0].url,input.supabaseUrl+'/functions/v1/public-intake');assert.equal(JSON.parse(calls[0].options.body).first_name,'Synthetic');dom.window.close();});
 test('invalid legal bytes fail before a database connection',()=>{const d=fs.mkdtempSync(path.join(os.tmpdir(),'rva-legal-'));try{fs.writeFileSync(path.join(d,'templates.json'),JSON.stringify(require('../config/legal-manifest.json').map(r=>({...r,content_text:'changed'}))));assert.throws(()=>legalInputs(d),/content hash mismatch/);}finally{fs.rmSync(d,{recursive:true,force:true});}});

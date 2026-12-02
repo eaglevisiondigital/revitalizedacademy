@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const read=(p)=>fs.readFileSync(p,'utf8');
 
 test('recipe calculation migration adds snapshot and calculation metadata',()=>{
-  const sql=read('supabase/migrations/20261004030000_recipe_ingredient_calculation_engine.sql');
+  const sql=read('supabase/environment-migrations/habit-preview/20261004030000_recipe_ingredient_calculation_engine.sql');
   assert.match(sql,/nutrition_multiplier numeric/);
   assert.match(sql,/nutrition_snapshot jsonb/);
   assert.match(sql,/nutrition_calculated_at timestamptz/);
@@ -12,7 +12,7 @@ test('recipe calculation migration adds snapshot and calculation metadata',()=>{
 });
 
 test('recipe calculation RPC is permission gated and aggregates food nutrition',()=>{
-  const sql=read('supabase/migrations/20261004030000_recipe_ingredient_calculation_engine.sql');
+  const sql=read('supabase/environment-migrations/habit-preview/20261004030000_recipe_ingredient_calculation_engine.sql');
   assert.match(sql,/private\.staff_has_permission\(\(select auth\.uid\(\)\), 'learning\.manage'\)/);
   assert.match(sql,/jsonb_each_text\(r\.nutrition\)/);
   assert.match(sql,/r\.weight_grams \/ r\.grams_per_serving/);
@@ -22,7 +22,7 @@ test('recipe calculation RPC is permission gated and aggregates food nutrition',
 });
 
 test('recipe ingredient writes require learning manage',()=>{
-  const sql=read('supabase/migrations/20261004030000_recipe_ingredient_calculation_engine.sql');
+  const sql=read('supabase/environment-migrations/habit-preview/20261004030000_recipe_ingredient_calculation_engine.sql');
   assert.match(sql,/recipe_ingredients_staff_insert/);
   assert.match(sql,/recipe_ingredients_staff_update/);
   assert.match(sql,/recipe_ingredients_staff_delete/);

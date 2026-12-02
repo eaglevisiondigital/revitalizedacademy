@@ -28,10 +28,11 @@ test('staff invitation landing provides a guided password-setup recovery path',(
   assert.match(html,/id="staff-setup-card"/);
   assert.match(html,/Finish setting up your staff account/);
   assert.match(html,/Email My Password Setup Link/);
-  assert.match(html,/portal\.js\?v=191/);
+  assert.match(html,/portal\.js\?v=194/);
   assert.match(core,/initialQuery\.get\("setup"\) === "staff"/);
   assert.match(core,/functions\.invoke\("staff-password-reset"/);
-  assert.doesNotMatch(core,/auth\.resetPasswordForEmail/);
+  assert.match(core,/if \(isolated\) \{\s+await requestStaffPasswordEmail\(email, loginStatus\);\s+return;/);
+  assert.match(core,/auth\.resetPasswordForEmail\(email, \{\s+redirectTo: "https:\/\/revitalizedacademy\.com\/portal\/password-reset\.html"/);
   if(staffHandler){
     assert.match(staffHandler,/staffRedirect\+"\?setup=staff"/);
     assert.match(staffHandler,/emailRedirectTo:staffSetupRedirect/);
@@ -56,12 +57,13 @@ test('staff reset email sends a branded one-time token that the password page ex
   assert.doesNotMatch(resetFunction,/href="'\+actionUrl\.href\+'/);
 });
 
-test('normal sign-in does not loop on stale invitation metadata',()=>{
+test('isolated preview sign-in does not loop on stale invitation metadata',()=>{
   const resolve=core.match(/async function resolveStaff\(session\)[\s\S]*?\n  async function loadDashboard/)?.[0]||'';
   assert.doesNotMatch(resolve,/invitedUser/);
   assert.match(resolve,/staffSetupRequested/);
   assert.match(html,/We could not match this account to staff access/);
-  assert.doesNotMatch(html,/id="pending-password"/);
+  assert.match(html,/id="pending-password" class="secondary-button hidden"/);
+  assert.match(core,/el\("pending-password"\)\.classList\.toggle\("hidden", isolated\)/);
 });
 
 test('setup callback without a browser session shows the guided recovery form and uses the branded reset function',async(t)=>{

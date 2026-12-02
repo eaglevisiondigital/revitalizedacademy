@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta name="ra-build" content="182">
+<script src="/runtime-config.js"></script>
+<script src="/js/environment.js"></script>
+  <meta name="ra-build" content="183">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
@@ -31,9 +33,12 @@
   <link rel="stylesheet" href="portal-executive.css?v=156">
   <link rel="stylesheet" href="portal-community.css?v=126">
   <link rel="stylesheet" href="portal-refuel.css?v=127">
-  <link rel="stylesheet" href="portal-programs.css?v=166">
+  <link rel="stylesheet" href="portal-programs.css?v=168">
+  <link rel="stylesheet" href="portal-exercise-library.css?v=100">
+  <link rel="stylesheet" href="portal-food-database.css?v=100">
   <link rel="stylesheet" href="portal-recipe-ingestion.css?v=1">
   <link rel="stylesheet" href="portal-people.css?v=154">
+  <link rel="stylesheet" href="portal-vitality-assessments.css?v=101">
   <link rel="stylesheet" href="portal-staff-access.css?v=154">
   <link rel="stylesheet" href="portal-referrals.css?v=130">
   <link rel="stylesheet" href="portal-family-requests.css?v=159">
@@ -45,9 +50,12 @@
   <link rel="stylesheet" href="portal-staff-onboarding.css?v=144">
   <link rel="stylesheet" href="portal-shell.css?v=166">
   <link rel="stylesheet" href="portal-polish.css?v=171">
+<link rel="stylesheet" href="portal-client-lifecycle.css?v=101">
+<link rel="stylesheet" href="portal-payment-requests.css?v=102">
+  <link rel="stylesheet" href="/css/vitality-roadmap-workspace.css?v=100">
 </head>
 <body>
-  <main class="portal-page">
+  <main id="shared-portal-page" class="portal-page">
     <section id="auth-view" class="auth-view">
       <div class="auth-brand">
         <a href="../" aria-label="ReVitalized Academy home">
@@ -56,7 +64,15 @@
         <span>STAFF PORTAL</span>
       </div>
 
-      <div class="auth-card">
+      <div id="session-restore-card" class="auth-card">
+        <div class="auth-copy">
+          <p class="eyebrow">SECURE ACCESS</p>
+          <h1>Restoring your session…</h1>
+          <p>We’re securely reconnecting your ReVitalized Academy staff workspace.</p>
+        </div>
+      </div>
+
+      <div id="login-card" class="auth-card hidden">
         <div class="auth-copy">
           <p class="eyebrow">REVITALIZED ACADEMY</p>
           <h1>Welcome back.</h1>
@@ -128,12 +144,18 @@
       </div>
 
       <div id="pending-card" class="auth-card hidden">
-        <div class="auth-copy">
+        <div id="pending-staff-copy" class="auth-copy">
           <p class="eyebrow">ACCOUNT ACTIVE</p>
           <h2>We could not match this account to staff access.</h2>
           <p>You are signed in, but this email is not connected to an active ReVitalized staff profile. Reopen the newest staff invitation or ask an owner to verify the invited email.</p>
         </div>
+        <div id="affiliate-unavailable" class="auth-copy hidden">
+          <h2>Affiliate Office access is unavailable.</h2>
+          <p>Contact a ReVitalized Academy administrator if you expected access.</p>
+          <p><a href="/portal/">Return to Portal</a></p>
+        </div>
         <div class="pending-actions">
+          <button id="pending-password" class="secondary-button hidden" type="button">Set or Change Password</button>
           <button id="pending-logout" class="text-button" type="button">Sign Out</button>
         </div>
       </div>
@@ -150,6 +172,7 @@
           <span id="staff-name" class="staff-name"></span>
           <span id="staff-role" class="role-chip"></span>
           <button id="account-button" class="header-link" type="button">Account</button>
+          <a class='header-link' href='/portal/health-hope-live'>Health &amp; Hope Live</a>
           <button id="logout-button" class="header-link" type="button">Sign Out</button>
         </div>
       </header>
@@ -546,6 +569,8 @@
               <div id="client-coaching-entitlement-list" class="client-coaching-entitlement-list"></div>
             </section>
 
+            <section id="client-lifecycle-section" class="contact-section" hidden><div class="contact-section-heading"><div><p class="section-kicker">CLIENT ENROLLMENT</p><h3>Program &amp; Next Steps</h3></div></div><dl id="lifecycle-state" class="lifecycle-summary"></dl><p id="lifecycle-next" class="lifecycle-next"></p><div class="lifecycle-actions"><button id="lifecycle-choose-program" class="primary-button" type="button">Start Enrollment / Choose Program</button><button id="lifecycle-prepare-agreement" class="secondary-button" type="button" disabled>Prepare / Send Agreement</button></div><form id="lifecycle-enrollment-form" hidden><h4>Holistic Foundations</h4><label>Plan<select id="lifecycle-plan" required><option value="">Choose an approved plan</option></select></label><div id="lifecycle-plan-detail" class="lifecycle-plan-detail" aria-live="polite"></div><section id="lifecycle-annual-override" class="lifecycle-override" hidden><h5>Annual eligibility override</h5><p>Owner/Admin only. Approval is audited and does not enable an agreement, payment, or access.</p><label>Reason<textarea id="lifecycle-override-reason" minlength="12" maxlength="1000"></textarea></label><button id="lifecycle-override-save" class="secondary-button" type="button">Approve Annual Eligibility</button></section><p>This saves plan intent only. Price, currency, commitment and merchant route are resolved by the server. No agreement is issued, no charge occurs and no paid access is activated while the release gates are held.</p><button id="lifecycle-save-enrollment" class="primary-button" type="submit">Save Enrollment</button></form><p id="lifecycle-status" role="status" aria-live="polite"></p></section>
+            <section id="payment-requests-section" class="contact-section hidden"><h3>Payment Requests</h3><div id="payment-requests-list"></div><button id="payment-request-create" type="button" class="primary-button">Create Payment Request</button><p id="payment-requests-status" class="form-status" aria-live="polite"></p></section>
             <section id="client-agreements-section" class="contact-section client-agreements-section hidden">
               <div class="contact-section-heading">
                 <div>
@@ -681,6 +706,9 @@
                     <option value="applicant">Applicant</option>
                     <option value="client">Client</option>
                     <option value="inactive">Inactive</option>
+                    <option value="registered_guest" disabled>Registered Guest</option>
+                    <option value="engaged_guest" disabled>Engaged Guest</option>
+                    <option value="prospective_client" disabled>Prospective Client</option>
                   </select>
                 </label>
                 <label>
@@ -812,6 +840,21 @@
               <div id="contact-activity-list" class="activity-list"></div>
             </section>
           </div>
+        </aside>
+      </div>
+
+
+      <div id="vitality-review-drawer" class="vitality-review-drawer hidden" aria-hidden="true">
+        <div class="vitality-review-backdrop" data-vitality-review-close></div>
+        <aside class="vitality-review-dialog" role="dialog" aria-modal="true" aria-labelledby="vitality-review-title">
+          <div class="vitality-review-topbar">
+            <div>
+              <p class="eyebrow">PRIVATE HEALTH REVIEW</p>
+              <h2 id="vitality-review-title">Vitality Roadmap</h2>
+            </div>
+            <button class="vitality-review-close" type="button" data-vitality-review-close aria-label="Close Vitality Roadmap review">×</button>
+          </div>
+          <div id="vitality-review-content" class="vitality-review-content"></div>
         </aside>
       </div>
 
@@ -2015,7 +2058,7 @@
                 <span>Journey route</span>
                 <select id="people-journey">
                   <option value="">Lead only · no journey yet</option>
-                  <option value="assessment_first">Vitality Assessment First</option>
+                  <option value="assessment_first">Vitality Roadmap First</option>
                   <option value="coaching_application">Coaching Application</option>
                   <option value="direct_membership">Direct Membership / Enrollment</option>
                 </select>
@@ -2364,7 +2407,15 @@
                   <label><span>Effective date</span><input id="contract-effective-date" type="date"></label>
                   <label><span>Primary client</span><input id="contract-client-name" type="text" maxlength="240"></label>
                   <label><span>Secondary client · Husband/Wife only</span><input id="contract-secondary-client-name" type="text" maxlength="240" placeholder="Leave blank for individual client"></label>
-                  <label><span>Program</span><input id="contract-program-name" type="text" maxlength="160" readonly></label>
+                  <label><span>Program level</span>
+                    <select id="contract-program-level">
+                      <option value="">Select level</option>
+                      <option value="Level 1">Level 1</option>
+                      <option value="Level 2">Level 2</option>
+                      <option value="Level 3">Level 3</option>
+                    </select>
+                  </label>
+                  <label class="hidden"><span>Enrolled program</span><input id="contract-program-name" readonly></label>
                   <label><span>Monthly fee</span><input id="contract-monthly-fee" type="number" min="0" step="0.01"></label>
                   <label><span>Term / duration</span><input id="contract-term-duration" type="text" maxlength="120" placeholder="Example: 6 months"></label>
                   <label><span>Good Faith deposit</span><input id="contract-good-faith-deposit" type="number" min="0" step="0.01"></label>
@@ -2571,7 +2622,7 @@
               <h2 id="program-catalog-title">Current Programs</h2>
               <p class="panel-note">The five coaching and membership options currently offered through ReVitalized Academy.</p>
             </div>
-            <a class="secondary-button compact program-catalog-site-link" href="../plans.html" target="_blank" rel="noopener">View Website Programs</a>
+            <a class='secondary-button compact program-catalog-site-link' href='/plans' rel='noopener' target='_blank'>View Website Programs</a>
           </div>
           <div id="program-catalog-summary" class="program-catalog-summary"></div>
           <div id="program-catalog-list" class="program-catalog-list">
@@ -2609,9 +2660,11 @@
             <button type="button" data-program-content="meal-plans">Meal Plans</button>
             <button type="button" data-program-content="recipes">Recipes</button>
             <button type="button" data-program-content="foods">Foods &amp; Ingredients</button>
+            <button type="button" data-program-content="nutrition-methodology">Nutrition Methodology</button>
             <button type="button" data-program-content="fitness">Fitness Programs</button>
             <button type="button" data-program-content="workouts">Workouts</button>
             <button type="button" data-program-content="exercises">Exercises</button>
+            <button type="button" data-program-content="fitness-methodology">Fitness Methodology</button>
             <button type="button" data-program-content="resources">Resources</button>
           </div>
           <div id="program-content-list" class="program-content-list">
@@ -2908,6 +2961,27 @@
           </div>
         </section>
 
+        <section id="vitality-assessments-panel" class="panel vitality-assessments-panel" aria-labelledby="vitality-assessments-title">
+          <div class="panel-heading vitality-assessments-heading">
+            <div>
+              <p class="section-kicker">PRIVATE HEALTH REVIEW</p>
+              <h2 id="vitality-assessments-title">Vitality Roadmaps</h2>
+              <p class="panel-note">Review completed public Vitality Roadmaps and monitor unfinished assessment status within your approved contact scope.</p>
+            </div>
+            <button id="vitality-assessments-refresh" class="secondary-button compact" type="button">Refresh</button>
+          </div>
+          <div class="vitality-assessments-controls" role="group" aria-label="Filter Vitality Roadmaps">
+            <button class="vitality-filter active" type="button" data-vitality-filter="all">All</button>
+            <button class="vitality-filter" type="button" data-vitality-filter="in_progress">In Progress</button>
+            <button class="vitality-filter" type="button" data-vitality-filter="completed">Completed</button>
+            <button class="vitality-filter" type="button" data-vitality-filter="needs_review">Needs Review</button>
+          </div>
+          <p id="vitality-assessments-status" class="form-status vitality-assessments-status" aria-live="polite"></p>
+          <div id="vitality-assessments-list" class="vitality-assessments-list">
+            <div class="empty-state">Open this workspace to load secure Vitality Roadmap records.</div>
+          </div>
+        </section>
+
         <section class="panel contacts-panel" aria-labelledby="contacts-title">
           <div class="panel-heading contacts-heading">
             <div>
@@ -2924,6 +2998,7 @@
                 <span class="sr-only">Search people</span>
                 <input id="people-search-input" type="search" placeholder="Search name, email or phone...">
               </label>
+              <button id="people-add-client" class="primary-button compact" type="button" hidden>Add Client</button>
               <button id="people-add-button" class="primary-button compact" type="button">Add Person</button>
             </div>
           </div>
@@ -2958,7 +3033,7 @@
               <select id="people-type-filter"><option value="">All people</option><option value="crm">CRM People</option><option value="staff">Staff</option><option value="system">System</option></select>
             </label>
             <label><span>Stage</span>
-              <select id="people-stage-filter"><option value="">All stages</option><option value="lead">Lead</option><option value="assessment_lead">Assessment Lead</option><option value="webinar_lead">Webinar Lead</option><option value="applicant">Applicant</option><option value="client">Client</option><option value="inactive">Inactive</option></select>
+              <select id="people-stage-filter"><option value="">All stages</option><option value="lead">Lead</option><option value="assessment_lead">Assessment Lead</option><option value="webinar_lead">Webinar Lead</option><option value="applicant">Applicant</option><option value="client">Client</option><option value="inactive">Inactive</option><option value="registered_guest">Registered Guest</option><option value="engaged_guest">Engaged Guest</option><option value="prospective_client">Prospective Client</option></select>
             </label>
             <label><span>Assigned</span><select id="people-assigned-filter"><option value="">All staff</option><option value="unassigned">Unassigned</option></select></label>
             <label><span>Source</span><select id="people-source-filter"><option value="">All sources</option></select></label>
@@ -3013,8 +3088,10 @@
           <p id="portal-status" class="form-status" aria-live="polite"></p>
         </section>
       </div>
+      <footer id="affiliate-workspace-link" class="hidden" aria-label="Workspaces"><a class="header-link" href="/portal/?workspace=affiliate">Affiliate Office</a></footer>
     </section>
   </main>
+  <section id="affiliate-workspace" class="hidden" aria-label="Affiliate Office"></section>
 
 
       <div id="program-content-modal" class="program-content-modal hidden" aria-hidden="true">
@@ -3033,9 +3110,11 @@
                   <option value="meal-plans">Meal Plan</option>
                   <option value="recipes">Recipe</option>
                   <option value="foods">Food / Ingredient</option>
+                  <option value="nutrition-methodology">Nutrition Methodology</option>
                   <option value="fitness">Fitness Program</option>
                   <option value="workouts">Workout</option>
                   <option value="exercises">Exercise</option>
+                  <option value="fitness-methodology">Fitness Methodology</option>
                   <option value="resources">Resource</option>
                 </select>
               </label>
@@ -3052,45 +3131,89 @@
         </section>
       </div>
 
+<div id="lifecycle-create-modal" class="lifecycle-modal" hidden><section class="lifecycle-dialog" role="dialog" aria-modal="true" aria-labelledby="lifecycle-create-title"><h2 id="lifecycle-create-title">Add Client</h2><p>Create or reuse the matching contact, then choose a program. Invitations and billing are separate steps.</p><form id="lifecycle-create-form"><div class="lifecycle-grid"><label>First name<input id="lifecycle-first-name" autocomplete="given-name" maxlength="100" required></label><label>Last name<input id="lifecycle-last-name" autocomplete="family-name" maxlength="100" required></label><label>Email address<input id="lifecycle-email" type="email" autocomplete="email" maxlength="254" required></label><label>Phone<input id="lifecycle-phone" type="tel" autocomplete="tel" maxlength="32" required></label><label>Country<select id="lifecycle-country" autocomplete="country" required><option value="">Select country</option><option value="CA">Canada</option><option value="US">United States</option><option value="GB">United Kingdom</option></select></label><label class="lifecycle-wide">How did you hear about ReVitalized Academy?<select id="lifecycle-referral" required><option value="">Select one</option><option>Facebook</option><option>Instagram</option><option>Google Search</option><option>YouTube</option><option>LinkedIn</option><option>TikTok</option><option>Friend / Family</option><option>Existing Client</option><option>Event / Webinar</option><option>Church / Community</option><option>Podcast</option><option>Email</option><option>Sales Rep</option><option>Other</option></select></label><label class="lifecycle-wide" hidden>Sales Rep Name<input id="lifecycle-sales-rep" maxlength="160"></label><label class="lifecycle-wide" hidden>Please tell us how you heard about us<input id="lifecycle-other-source" maxlength="240"></label></div><div class="lifecycle-actions"><button id="lifecycle-create-save" type="submit" class="primary-button">Save Client</button><button id="lifecycle-create-close" type="button" class="secondary-button">Cancel</button></div><p id="lifecycle-create-status" role="status" aria-live="polite"></p></form></section></div>
   <noscript>This portal requires JavaScript.</noscript>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
-  <script defer src="portal.js?v=191"></script>
+  <script defer src="portal-mfa.js?v=195"></script>
+  <script defer src="portal.js?v=194"></script>
+  <script defer src="owner-auth-diagnostic.js?v=temporary-owner-check-20261106"></script>
   <script defer src="portal-messaging.js?v=107"></script>
   <script defer src="portal-journey.js?v=118"></script>
   <script defer src="portal-pipeline.js?v=167"></script>
-  <script defer src="portal-action-center.js?v=133"></script>
-  <script defer src="portal-work-desk.js?v=160"></script>
+  <script defer src="portal-action-center.js?v=130"></script>
+  <script defer src="portal-work-desk.js?v=161"></script>
   <script defer src="portal-client-foundation.js?v=113"></script>
-  <script defer src="portal-coaching.js?v=117"></script>
+  <script defer src="portal-coaching.js?v=118"></script>
   <script defer src="portal-wellness.js?v=119"></script>
   <script defer src="portal-nutrition-review.js?v=103"></script>
   <script defer src="portal-overrides.js?v=118"></script>
   <script defer src="portal-learning.js?v=119"></script>
-  <script defer src="portal-member-messaging.js?v=166"></script>
-  <script defer src="portal-companion.js?v=122"></script>
-  <script defer src="portal-health-integrations.js?v=125"></script>
+  <script defer src="portal-member-messaging.js?v=167"></script>
+  <script defer src="portal-companion.js?v=123"></script>
+  <script defer src="portal-health-integrations.js?v=123"></script>
   <script defer src="portal-challenges.js?v=124"></script>
-  <script defer src="portal-executive.js?v=166"></script>
-  <script defer src="portal-community.js?v=166"></script>
-  <script defer src="portal-refuel.js?v=166"></script>
-  <script defer src="portal-programs.js?v=174"></script>
-  <script defer src="portal-recipe-builder.js?v=102"></script>
-  <script defer src="portal-recipe-ingestion.js?v=1"></script>
-  <script defer src="portal-content-composition.js?v=2"></script>
-  <script defer src="portal-people.js?v=136"></script>
-  <script defer src="portal-people-directory.js?v=144"></script>
+  <script defer src="portal-executive.js?v=167"></script>
+  <script defer src="portal-community.js?v=167"></script>
+  <script defer src="portal-refuel.js?v=167"></script>
+  <script defer src="portal-exercise-library.js?v=100"></script>
+  <script defer src="portal-programs.js?v=181"></script>
+  <script defer src="portal-food-database.js?v=101"></script>
+  <script defer src="portal-content-sync.js?v=100"></script>
+  <script defer src="portal-people.js?v=133"></script>
+  <script defer src="portal-people-directory.js?v=145"></script>
+  <script defer src="vitality-question-catalog.js?v=100"></script>
+  <script defer src="portal-vitality-assessments.js?v=102"></script>
   <script defer src="portal-staff-access.js?v=183"></script>
-  <script defer src="portal-permissions.js?v=132"></script>
+  <script defer src="portal-permissions.js?v=135"></script>
   <script defer src="portal-referrals.js?v=166"></script>
-  <script defer src="portal-family-requests.js?v=166"></script>
+  <script defer src="portal-family-requests.js?v=167"></script>
   <script defer src="portal-team-calendar.js?v=166"></script>
   <script defer src="portal-documents.js?v=136"></script>
   <script defer src="portal-billing.js?v=137"></script>
   <script defer src="portal-client-billing.js?v=138"></script>
-  <script defer src="portal-agreements.js?v=150"></script>
+  <script defer src="portal-agreements.js?v=147"></script>
+  <script defer src="portal-client-lifecycle.js?v=103"></script>
+  <script defer src="portal-payment-requests.js?v=102"></script>
   <script defer src="portal-coach-capacity.js?v=140"></script>
-  <script defer src="portal-staff-onboarding.js?v=144"></script>
-  <script defer src="portal-shell.js?v=161"></script>\n  <script defer src="portal-account.js?v=181"></script>
+  <script defer src="portal-staff-onboarding.js?v=146"></script>
+  <script defer src="portal-shell.js?v=162"></script>
+  <script defer src="portal-recipe-builder.js?v=104"></script>
+  <script defer src="portal-recipe-ingestion.js?v=1"></script>
+  <script defer src="portal-content-composition.js?v=102"></script>
+  <script defer src="portal-account.js?v=181"></script>
+  <script defer src="/js/vitality-roadmap-view.js?v=founder-v2-gated-20261027"></script>
+  <script defer src="/js/vitality-roadmap-b4-source-map.js?v=100"></script>
+  <script defer src="/js/vitality-roadmap-b4-coverage.js?v=100"></script>
+  <script defer src="portal-roadmap-founder.js?v=101"></script>
+  <link rel="stylesheet" href="portal-roadmap-verification.css?v=101">
+  <script defer src="portal-roadmap-verification.js?v=101"></script>
+  <link rel="stylesheet" href="portal-roadmap-scoring-lab.css?v=102">
+  <script defer src="portal-roadmap-scoring-lab-reference.js?v=100"></script>
+  <script defer src="portal-roadmap-scoring-lab-view.js?v=100"></script>
+  <script defer src="portal-roadmap-scoring-lab.js?v=102"></script>
+  <script defer src="portal-roadmap-scoring-lab-bootstrap.js?v=100"></script>
+  <link rel="stylesheet" href="portal-roadmap-calibration.css?v=100">
+  <script defer src="portal-roadmap-processing.js?v=explicit-revision-two-20261031"></script>
+  <script defer src="portal-roadmap-processing-bootstrap.js?v=explicit-revision-two-20261031"></script>
+  <link rel="stylesheet" href="portal-roadmap-processing.css?v=100">
+  <script defer src="portal-roadmap-calibration.js?v=saved-review-handoff-20261028"></script>
+  <script defer src="portal-roadmap-saved-review.js?v=alex-independent-versions-20261101"></script>
+  <script defer src="portal-roadmap-owner-recovery.js?v=alex-r2-same-owner-20261029"></script>
+  <script defer src="portal-roadmap-owner-continuation.js?v=alex-continuation-review-20261101"></script>
+  <script defer src="portal-roadmap-calibration-bootstrap.js?v=101"></script>
+<script defer src="owner-custody-binding.js?v=2ecdf22b4ee979db"></script>
+<script defer src="owner-custody-run.js?v=8b7fa0f6a34e67dc"></script>
+<!-- RVA PRODUCTION FOUNDER NUMERICAL REVIEW -->
+<link rel="stylesheet" href="/portal/v3-founder-review/workspace.css?v=1e4d959502aeaf16">
+<script defer src="/portal/v3-founder-review/vitality-roadmap-view.js?v=d3db20ca5f3fa434"></script>
+<script defer src="/portal/v3-founder-review/vitality-roadmap-b4-source-map.js?v=cbeab7a1c4a9efaa"></script>
+<script defer src="/portal/v3-founder-review/vitality-roadmap-b4-coverage.js?v=2fe30c8bfc9a39da"></script>
+<script defer src="/portal/v3-founder-review/v3-stage2-normal-projection.js?v=62ae17f4b999c44c"></script>
+<script defer src="/portal/v3-founder-review/v3-stage2-normal-view.js?v=9d9b2aaf3eaf4f0c"></script>
+<script defer src="/portal/v3-founder-review/b4-canonical-edit-contract.js?v=e4c3bbf6353a24d1"></script>
+<script defer src="/portal/v3-founder-review/v3-numeric-review.js?v=f58fabebf0be72f4"></script>
+<script defer src="/portal/v3-founder-review/host.js?v=24022b6ac12608b9"></script>
+<script defer src="/portal/v3-founder-review/founder.js?v=34451feb53f93a22"></script>
 </body>
 </html>

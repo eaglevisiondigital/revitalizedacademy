@@ -1,3 +1,21 @@
+/production-dist/
+/production-dist-recovery-evidence.json
+/.office-static-build-*/
+/.netlify/
+/node_modules/
+/supabase/.temp/
+
+/netlify/private-repdb/
+
+# Private locked-deploy input and locally prepared recovery candidates.
+/recovered-production-dist/
+/office-static-candidate/
+/office-preview/
+/recovery-evidence/
+__pycache__/
+*.pyc
+
+# Isolated preview build and local environment files.
 node_modules/
 .env
 .env.*
