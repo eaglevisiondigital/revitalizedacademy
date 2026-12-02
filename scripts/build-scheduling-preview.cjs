@@ -52,6 +52,12 @@ function build(env = process.env, output = path.join(root, 'preview-dist')) {
       let html = fs.readFileSync(source, 'utf8');
       for (const script of runtimeScripts) html = html.replace(script + '\n', '');
       html = html.replace(/<head([^>]*)>/i, `<head$1>\n${headContent}`);
+      if (file === 'index.html') {
+        html = html.replace('</header>', `</header>
+ <nav aria-label="Scheduling preview" style="padding: 12px 28px; text-align: center">
+  <a class="btn btn-primary" href="/portal/scheduling.html">Scheduling sign in</a>
+ </nav>`);
+      }
       fs.writeFileSync(target, html);
     } else {
       fs.copyFileSync(source, target);

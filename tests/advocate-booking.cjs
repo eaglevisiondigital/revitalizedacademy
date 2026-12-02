@@ -64,13 +64,18 @@ function rpcFixture() {
   };
 }
 
-function createPage(t, api, access = { advocate: true }, url) {
+function createPage(t, api, access = { advocate: true }, url, timeZone) {
   const dom = new JSDOM('<section id="advocate-booking-panel" class="hidden"></section><section id="preview"></section>', {
     runScripts: 'outside-only', url
   });
   t.after(() => dom.window.close());
   const { window } = dom;
   const { document } = window;
+  if (timeZone) {
+    window.Intl.DateTimeFormat = function (locale, options) {
+      return new Intl.DateTimeFormat(locale || 'en-US', { timeZone, ...options });
+    };
+  }
   window.RA_PORTAL = { authClient: api, schedulingAccess: () => access };
   window.eval(script);
   const get = id => document.getElementById(`advocate-booking-${id}`);
@@ -136,6 +141,35 @@ for (const purpose of purposes) {
     assert.equal(page.get('client-name').value, '');
   });
 }
+
+test('founder preview and advocate booking display one server instant in each browser time zone', async t => {
+  const api = rpcFixture();
+  const host = hosts[1];
+  const purpose = purposes[0];
+  const founder = createPage(t, api, { advocate: false }, undefined, 'America/Los_Angeles');
+  const advocate = createPage(t, api, undefined, undefined, 'America/New_York');
+  await settle();
+
+  const preview = founder.document.getElementById('preview');
+  founder.window.RVA_BOOKING_PREVIEW.render(preview, { purpose, slots: [slotFor(host)] });
+  assert.match(preview.textContent, /9:00 AM PDT.*9:30 AM PDT/);
+
+  advocate.choose('purpose', purpose.id);
+  advocate.choose('host', host.user_id);
+  await settle();
+  const slot = advocate.slots()[0];
+  assert.equal(slot.dataset.startsAt, startsAt);
+  assert.match(slot.parentElement.textContent, /12:00 PM EDT.*12:30 PM EDT/);
+  advocate.selectSlot(host.user_id);
+  advocate.enterDetails();
+  advocate.get('confirm').click();
+  await settle();
+
+  const booking = api.calls.find(call => call.name === 'rva_scheduling_book');
+  assert.equal(booking.args.p_starts_at, startsAt);
+  assert.equal(api.reservations[0].calendar.starts_at, startsAt);
+  assert.match(advocate.get('receipt').textContent, /12:00 PM EDT.*12:30 PM EDT/);
+});
 
 test('last slot taken refreshes availability and retains details without showing a second confirmation', async t => {
   const api = rpcFixture();

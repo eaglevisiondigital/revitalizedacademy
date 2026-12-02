@@ -1,5 +1,8 @@
 begin;
 
+drop trigger scheduling_stamp_request_deadline on public.scheduling_bookings;
+drop function private.scheduling_stamp_request_deadline();
+
 alter table private.scheduling_booking_policy
   drop constraint scheduling_booking_policy_d10a_timeout,
   alter column request_auto_decline_minutes drop not null,

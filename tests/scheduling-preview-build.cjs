@@ -32,6 +32,8 @@ test('scheduling preview artifacts use the isolated project and exact candidate 
     assert.equal((html.match(/src="\/runtime-config\.js"/g) || []).length, 1);
     assert.equal((html.match(/src="\/js\/environment\.js"/g) || []).length, 1);
   }
+  assert.match(read('index.html'), /<a [^>]*href="\/portal\/scheduling\.html">Scheduling sign in<\/a>/);
+  assert.match(read('portal/scheduling.html'), /<form id="scheduling-login"/);
   assert.match(read('_headers'), new RegExp(`connect-src 'self' https://${projectRef}\\.supabase\\.co`));
   assert.match(read('_headers'), /worker-src 'none'/);
   assert.doesNotMatch(read('portal/portal.js'), /voalfpxiyznnqfcqcymd/);

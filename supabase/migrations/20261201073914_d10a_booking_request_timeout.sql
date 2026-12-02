@@ -18,4 +18,25 @@ alter table private.scheduling_booking_policy
   add constraint scheduling_booking_policy_d10a_timeout
     check (request_auto_decline_minutes = 45);
 
+-- Stamp the request at insertion so transaction start time and validation
+-- latency cannot change the length of the approval window.
+create function private.scheduling_stamp_request_deadline()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  new.created_at := clock_timestamp();
+  new.updated_at := new.created_at;
+  new.request_expires_at := new.created_at + make_interval(mins => private.scheduling_request_timeout());
+  if new.occupied_start < new.request_expires_at then
+    raise exception 'FOUNDER_UNAVAILABLE' using errcode = '22023';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.scheduling_stamp_request_deadline() from public,anon,authenticated;
+
+create trigger scheduling_stamp_request_deadline before insert on public.scheduling_bookings
+for each row when (new.status = 'requested' and new.request_expires_at is not null)
+execute function private.scheduling_stamp_request_deadline();
+
 commit;

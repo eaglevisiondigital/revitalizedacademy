@@ -185,14 +185,30 @@ test('D10-A uses the installed 45-minute deadline, releases the request slot, an
   t.diagnostic(`private.scheduling_booking_policy.request_auto_decline_minutes = ${configuredMinutes}`);
   assert.equal(await scalar('SELECT private.scheduling_request_timeout()'), 45);
   const pending = await book(ids.booker, ids.justyn, 'half_hour', 3, '14:00');
-  const minutes = await scalar(`SELECT round(extract(epoch FROM
-    (request_expires_at-statement_timestamp()))/60)::int
-    FROM public.scheduling_bookings WHERE id=$1`, [pending.id]);
-  assert.equal(minutes, 45);
+  const deadline = (await query(`SELECT request_expires_at,
+    extract(epoch FROM request_expires_at-created_at)::int AS seconds,
+    created_at > transaction_timestamp() AND updated_at=created_at AS stamped_at_creation
+    FROM public.scheduling_bookings WHERE id=$1`, [pending.id])).rows[0];
+  assert.equal(deadline.seconds, 2700);
+  assert.equal(deadline.stamped_at_creation, true);
+  assert.equal(Date.parse(pending.request_expires_at), +deadline.request_expires_at);
   assert.equal(await scalar('SELECT private.scheduling_expire_requests()'), 0);
-  await query("UPDATE public.scheduling_bookings SET request_expires_at=statement_timestamp()-interval '1 minute' WHERE id=$1",
-    [pending.id]);
-  assert.equal(await scalar('SELECT private.scheduling_expire_requests()'), 1);
+  await query(`CREATE FUNCTION pg_temp.run_expiry_at(booking_id uuid, remaining_seconds integer)
+    RETURNS integer LANGUAGE plpgsql AS $$
+    BEGIN
+      UPDATE public.scheduling_bookings
+      SET created_at=statement_timestamp()-interval '45 minutes'+make_interval(secs=>remaining_seconds),
+          request_expires_at=statement_timestamp()+make_interval(secs=>remaining_seconds)
+      WHERE id=booking_id;
+      RETURN private.scheduling_expire_requests();
+    END;
+    $$`);
+  const advanceDeadline = (remainingSeconds) =>
+    scalar('SELECT pg_temp.run_expiry_at($1,$2)', [pending.id, remainingSeconds]);
+  assert.equal(await advanceDeadline(1), 0);
+  assert((await requests(ids.booker)).some(request => request.id === pending.id && request.status === 'requested'));
+  assert.equal(await advanceDeadline(0), 1);
+  t.diagnostic('45-minute threshold with fixture clock: requested at 44:59, auto_declined at 45:00');
   assert.equal(await scalar('SELECT private.scheduling_expire_requests()'), 0);
   assert((await requests(ids.booker)).some(request => request.id === pending.id && request.status === 'auto_declined'));
   const choices = await slots(ids.booker, ids.justyn, 'half_hour', 3);
@@ -204,6 +220,43 @@ test('D10-A uses the installed 45-minute deadline, releases the request slot, an
   assert.equal(notice.length, 1);
   assert.match(notice[0].body, /open (availability|hours|window|block)/i);
   assert.equal(notice[0].link_url, `/portal/scheduling.html?open=1&purpose=${purposes.half_hour}&host=${ids.justyn}`);
+});
+
+test('a recurring window keeps its configured zone and can be booked from another zone at the same instant', async t => {
+  const day = 7;
+  const hostZone = 'America/Chicago';
+  const bookerZone = 'Asia/Tokyo';
+  const weekday = await scalar('SELECT extract(dow FROM $1::date)::int', [dates[day]]);
+  assert.equal((await rpc(ids.emptyHost, 'SELECT public.rva_scheduling_save_config($1)', [{
+    host_user_id: ids.emptyHost,
+    rules: [{ day_of_week: weekday, start_time: '10:00', end_time: '12:00', time_zone: hostZone,
+      effective_from: dates[day], effective_until: dates[day] }]
+  }])).saved, true);
+  const instant = await scalar("SELECT ($1::date + time '10:00') AT TIME ZONE $2", [dates[day], hostZone]);
+  const slot = (await slots(ids.booker, ids.emptyHost, 'half_hour', day))
+    .find(choice => Date.parse(choice.starts_at) === +instant);
+  assert(slot);
+  assert.equal(slot.booking_mode, 'instant');
+  assert.equal(slot.time_zone, hostZone);
+
+  const bookerTime = await scalar(`SELECT to_char($1::timestamptz AT TIME ZONE $2,
+    'YYYY-MM-DD"T"HH24:MI:SS') || '+09:00'`, [instant, bookerZone]);
+  const booked = await rpc(ids.booker, 'SELECT public.rva_scheduling_book($1,$2,$3,$4)',
+    [purposes.half_hour, ids.emptyHost, bookerTime,
+      { client_name: 'Synthetic cross-zone booking', client_email: 'd10-fixture@example.invalid', answers: {} }]);
+  assert.equal(booked.status, 'scheduled');
+  assert.equal(Date.parse(booked.starts_at), +instant);
+  for (const [user, zone, expected] of [[ids.emptyHost, hostZone, `${dates[day]}T10:00:00`],
+    [ids.booker, bookerZone, bookerTime.slice(0, -6)]]) {
+    const [row] = await actor(user, `SELECT scheduled_start, time_zone,
+      to_char(scheduled_start AT TIME ZONE $4,'YYYY-MM-DD"T"HH24:MI:SS') AS local_start
+      FROM public.rva_scheduling_calendar($1,$2) WHERE item_id=$3`,
+    [iso(day, '08:00'), iso(day, '17:00'), booked.id, zone]);
+    assert.equal(+row.scheduled_start, +instant);
+    assert.equal(row.time_zone, hostZone);
+    assert.equal(row.local_start, expected);
+    t.diagnostic(`${row.local_start} ${zone} maps to ${instant.toISOString()}`);
+  }
 });
 
 test('window-specific timezone, buffers, and capacity agree in listing and booking and keep conflicts by name', async () => {

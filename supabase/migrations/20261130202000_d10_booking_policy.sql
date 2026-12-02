@@ -712,11 +712,12 @@ alter table public.push_delivery_jobs add constraint push_delivery_jobs_token_or
   check (push_token is not null or (status = 'blocked' and block_reason is not null
     and block_reason in ('device_push_disabled','missing_push_token')));
 
--- Local fixture databases can run expiry directly. Managed databases use the existing pg_cron extension.
+-- Local fixtures can run expiry directly. Poll frequently on managed databases
+-- to avoid leaving an overdue request or its reservation visible for another minute.
 do $schedule$
 begin
   if to_regclass('cron.job') is not null then
-    perform cron.schedule('rva-d10-expire-booking-requests','* * * * *','select private.scheduling_expire_requests()');
+    perform cron.schedule('rva-d10-expire-booking-requests','5 seconds','select private.scheduling_expire_requests()');
   end if;
 end;
 $schedule$;

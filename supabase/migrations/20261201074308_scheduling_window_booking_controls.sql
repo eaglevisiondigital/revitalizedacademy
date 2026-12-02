@@ -18,7 +18,7 @@ alter table public.staff_availability_exceptions
     check (exception_type <> 'unavailable' or
       (max_bookings,buffer_before_minutes,buffer_after_minutes,minimum_notice_minutes,booking_horizon_days) is null);
 
--- Retain each configured window's own limits and original occurrence for capacity.
+-- Retain each configured window's zone, limits and original occurrence for capacity.
 -- Unconfigured spans keep the established merged availability behavior.
 create function private.scheduling_open_window_options(
   host_id uuid, lower_at timestamptz, upper_at timestamptz
@@ -76,7 +76,8 @@ create function private.scheduling_open_window_options(
       and extract(dow from d.local_day) = r.day_of_week
       and (r.effective_from is null or d.local_day::date >= r.effective_from)
       and (r.effective_until is null or d.local_day::date <= r.effective_until)
-      and (r.max_bookings is not null or r.buffer_before_minutes is not null or r.buffer_after_minutes is not null
+      and (r.time_zone <> host.time_zone
+        or r.max_bookings is not null or r.buffer_before_minutes is not null or r.buffer_after_minutes is not null
         or r.minimum_notice_minutes is not null or r.booking_horizon_days is not null)
     union all
     select part.opened,w.occurrence,e.effective_zone,e.max_bookings,e.buffer_before_minutes,
