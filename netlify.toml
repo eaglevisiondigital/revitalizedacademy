@@ -14,11 +14,11 @@
   directory = "office-preview/netlify/functions"
 
 # Checkouts for this GitHub pull request can use its synthetic Git ref.
-[context."pull/258/head"]
+[context."pull/259/head"]
   command = "node scripts/build-netlify-office-preview.cjs"
   publish = "office-preview/public"
 
-[context."pull/258/head".functions]
+[context."pull/259/head".functions]
   directory = "office-preview/netlify/functions"
 
 [[headers]]
