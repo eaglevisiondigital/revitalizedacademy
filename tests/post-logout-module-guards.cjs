@@ -30,8 +30,14 @@ function harness(t,{user='owner-a',staffStatus='active',delayModules=false}={}){
   virtualConsole.on('jsdomError',error=>{if(!/navigation/i.test(error.message))messages.push('jsdom: '+error.message);});
   const dom=new JSDOM(html,{url:'https://revitalizedacademy.com/portal/#dashboard',runScripts:'outside-only',virtualConsole});
   const w=dom.window;
+  const staffReady=new Promise(resolve=>w.document.addEventListener('ra:staff-session-ready',resolve,{once:true}));
   const calls=new Map(),deferred=[];
-  let activeUser=user,listener=null;
+  let activeUser=user;
+  const listeners=new Set();
+  const emit=(event,nextUser)=>{
+    activeUser=nextUser;
+    for(const callback of [...listeners])callback(event,session(activeUser));
+  };
   const data={
     staff_directory:[{user_id:user,display_name:'Fixture Owner',role:'owner',contact_scope:'all'}],
     admin_dashboard_metrics:{},admin_followup_queue:[],admin_due_tasks:[],admin_contact_overview:[],
@@ -59,21 +65,24 @@ function harness(t,{user='owner-a',staffStatus='active',delayModules=false}={}){
     auth:{
       getSession:async()=>({data:{session:session(activeUser)},error:null}),
       getUser:async()=>({data:{user:session(activeUser)?.user||null},error:null}),
-      onAuthStateChange:callback=>{listener=callback;return {data:{subscription:{unsubscribe(){listener=null;}}}};},
+      onAuthStateChange:callback=>{
+        listeners.add(callback);
+        return {data:{subscription:{unsubscribe(){listeners.delete(callback);}}}};
+      },
       signInWithPassword:async()=>({data:{session:session(activeUser)},error:null}),
-      signOut:async()=>{activeUser=null;listener?.('SIGNED_OUT',null);return {error:null};},
+      signOut:async()=>{emit('SIGNED_OUT',null);return {error:null};},
       stopAutoRefresh(){}
     }
   };
   w.RVA_ENV={supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co',supabaseKey:'public-fixture',staffRedirect:'https://revitalizedacademy.com/portal/'};
   w.supabase={createClient:()=>client};
+  w.fetch=async()=>{throw new Error('Unexpected network request in the shared Auth fixture');};
   w.eval(read('portal/portal.js'));
   for(const file of modules)w.eval(read(file));
-  w.setTimeout(()=>listener?.('INITIAL_SESSION',session(activeUser)),0);
+  w.setTimeout(()=>emit('INITIAL_SESSION',activeUser),0);
   t.after(()=>dom.window.close());
   return {
-    w,messages,calls,deferred,
-    emit(event,nextUser){activeUser=nextUser;listener?.(event,session(nextUser));},
+    w,messages,calls,deferred,staffReady,emit,
     resolveDeferred(){for(const resolve of deferred.splice(0))resolve();}
   };
 }
@@ -108,9 +117,9 @@ test('logout cancels stale module responses before errors or detached-DOM repain
   assert.deepEqual(h.messages,[]);
 });
 
-test('account transition tears down the old module epoch and a fresh account initializes cleanly',async t=>{
+test('account transition tears down the old module epoch and a fresh account initializes cleanly',{timeout:10000},async t=>{
   const oldAccount=harness(t,{delayModules:true});
-  await wait(60);
+  await oldAccount.staffReady;
   oldAccount.emit('SIGNED_IN','owner-b');
   oldAccount.resolveDeferred();
   await wait(80);
@@ -118,6 +127,7 @@ test('account transition tears down the old module epoch and a fresh account ini
   assert.deepEqual(oldAccount.messages,[]);
 
   const newAccount=harness(t,{user:'owner-b'});
+  await newAccount.staffReady;
   await wait(120);
   assert.equal(newAccount.w.RA_PORTAL.currentUserId(),'owner-b');
   for(const table of guardedTables)assert.ok((newAccount.calls.get(table)||0)>0,table+' did not reinitialize');
@@ -127,11 +137,11 @@ test('account transition tears down the old module epoch and a fresh account ini
 test('cache versions publish the guarded core and all five repaired modules',()=>{
   const source=read('portal/index.html');
   for(const expected of [
-    /portal\.js\?v=193/,
+    /portal\.js\?v=account-mfa-affiliate-scheduling-20261201/,
     /portal-executive\.js\?v=167/,
     /portal-community\.js\?v=167/,
     /portal-refuel\.js\?v=167/,
-    /portal-permissions\.js\?v=133/,
-    /portal-staff-onboarding\.js\?v=145/
+    /portal-permissions\.js\?v=134/,
+    /portal-staff-onboarding\.js\?v=146/
   ])assert.match(source,expected);
 });

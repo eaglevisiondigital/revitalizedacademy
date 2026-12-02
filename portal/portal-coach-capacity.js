@@ -23,7 +23,7 @@
   const days=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 
   function closeCapacity(){
-    capacityStaff=null;capacity=null;availability=[];
+    capacityStaff=null;capacity=null;availability=[];exceptions=[];
     el("staff-capacity-modal").classList.add("hidden");
     el("staff-capacity-modal").setAttribute("aria-hidden","true");
     setStatus("staff-capacity-status","");
@@ -47,7 +47,7 @@
   function renderCapacity(){
     if(!capacityStaff)return;
     el("staff-capacity-title").textContent=(capacityStaff.display_name||"Coach")+" · Capacity";
-    el("staff-capacity-meta").textContent="Configure workload limits and recurring availability. Limits can be left blank until Justyn and Elle decide the right capacity.";
+    el("staff-capacity-meta").textContent="Configure workload limits here. Booking windows and date-specific changes are managed in Calendar under Scheduling setup.";
 
     el("capacity-max-clients").value=capacity?.max_active_clients??"";
     el("capacity-max-day").value=capacity?.max_sessions_per_day??"";
@@ -57,37 +57,30 @@
     el("capacity-timezone").value=capacity?.time_zone||"";
     el("capacity-accepting").checked=capacity?.accepts_new_clients!==false;
     el("capacity-notes").value=capacity?.notes||"";
-    el("availability-timezone").value=capacity?.time_zone||availability[0]?.time_zone||"";
-
     const list=el("staff-availability-list");
     list.replaceChildren();
     if(!availability.length){
       list.innerHTML='<div class="empty-state">No recurring availability windows configured yet.</div>';
-      return;
     }
 
     availability.forEach((row)=>{
       const item=document.createElement("div");item.className="staff-availability-row";
       const day=document.createElement("strong");day.textContent=days[row.day_of_week]||"Day";
       const time=document.createElement("span");time.textContent=row.start_time.slice(0,5)+" – "+row.end_time.slice(0,5)+" · "+row.time_zone;
-      const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";
-      remove.disabled=!(portal.hasPermission?.("staff.manage")??false)&&row.user_id!==portal.currentUserId();
-      remove.addEventListener("click",()=>removeAvailability(row));
-      item.append(day,time,remove);list.append(item);
+      item.append(day,time);list.append(item);
     });
 
     const exceptionList=el("staff-exception-list");
     exceptionList.replaceChildren();
     if(!exceptions.length){
-      exceptionList.innerHTML='<div class="empty-state">No upcoming unavailable blocks.</div>';
+      exceptionList.innerHTML='<div class="empty-state">No upcoming date-specific changes.</div>';
     }else{
       exceptions.forEach((row)=>{
         const item=document.createElement("div");item.className="staff-availability-row";
-        const label=document.createElement("strong");label.textContent="Unavailable";
+        const label=document.createElement("strong");
+        label.textContent=({available:"Extra availability",unavailable:"Unavailable",override:"Replacement window"})[row.exception_type]||"Availability change";
         const time=document.createElement("span");time.textContent=portal.formatDate(row.starts_at,true)+" – "+portal.formatDate(row.ends_at,true)+(row.reason?" · "+row.reason:"");
-        const remove=document.createElement("button");remove.type="button";remove.textContent="Remove";
-        remove.addEventListener("click",()=>removeException(row));
-        item.append(label,time,remove);exceptionList.append(item);
+        item.append(label,time);exceptionList.append(item);
       });
     }
   }
@@ -131,64 +124,6 @@
     setStatus("staff-capacity-status","Capacity saved.","success");
     await loadCapacity(capacityStaff.user_id);
     document.dispatchEvent(new CustomEvent("ra:dashboard-loaded"));
-  }
-
-  async function addAvailability(event){
-    event.preventDefault();
-    if(!capacityStaff)return;
-    const canManage=(portal.hasPermission?.("staff.manage")??false)||capacityStaff.user_id===portal.currentUserId();
-    if(!canManage)return;
-
-    const tz=el("availability-timezone").value.trim()||el("capacity-timezone").value.trim();
-    if(!tz){window.alert("Enter the time zone for this availability window.");return;}
-
-    const {error}=await client.from("staff_availability_rules").insert({
-      user_id:capacityStaff.user_id,
-      day_of_week:Number(el("availability-day").value),
-      start_time:el("availability-start").value,
-      end_time:el("availability-end").value,
-      time_zone:tz,
-      active:true,
-      created_by:portal.currentUserId()
-    });
-    if(error){window.alert(error.message);return;}
-    event.currentTarget.reset();
-    el("availability-timezone").value=capacity?.time_zone||tz;
-    await loadCapacity(capacityStaff.user_id);
-  }
-
-
-  async function addException(event){
-    event.preventDefault();
-    if(!capacityStaff)return;
-    const start=el("exception-start").value;
-    const end=el("exception-end").value;
-    if(!start||!end)return;
-    const {error}=await client.from("staff_availability_exceptions").insert({
-      user_id:capacityStaff.user_id,
-      starts_at:new Date(start).toISOString(),
-      ends_at:new Date(end).toISOString(),
-      exception_type:"unavailable",
-      reason:el("exception-reason").value.trim()||null,
-      created_by:portal.currentUserId()
-    });
-    if(error){window.alert(error.message);return;}
-    event.currentTarget.reset();
-    await loadCapacity(capacityStaff.user_id);
-  }
-
-  async function removeException(row){
-    if(!window.confirm("Remove this unavailable block?"))return;
-    const {error}=await client.from("staff_availability_exceptions").delete().eq("id",row.id);
-    if(error){window.alert(error.message);return;}
-    await loadCapacity(capacityStaff.user_id);
-  }
-
-  async function removeAvailability(row){
-    if(!window.confirm("Remove this recurring availability window?"))return;
-    const {error}=await client.from("staff_availability_rules").delete().eq("id",row.id);
-    if(error){window.alert(error.message);return;}
-    await loadCapacity(capacityStaff.user_id);
   }
 
   async function loadClientEntitlements(contactId){
@@ -275,8 +210,6 @@
 
   document.addEventListener("ra:open-capacity",openCapacity);
   el("staff-capacity-form").addEventListener("submit",saveCapacity);
-  el("staff-availability-form").addEventListener("submit",addAvailability);
-  el("staff-exception-form").addEventListener("submit",addException);
   document.querySelectorAll("[data-staff-capacity-close]").forEach(n=>n.addEventListener("click",closeCapacity));
 
   document.addEventListener("ra:contact-opened",(event)=>{

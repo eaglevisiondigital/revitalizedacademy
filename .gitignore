@@ -1,4 +1,5 @@
 /production-dist/
+/preview-dist/
 /production-dist-recovery-evidence.json
 /.office-static-build-*/
 /.netlify/

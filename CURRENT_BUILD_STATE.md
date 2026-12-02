@@ -1,3 +1,7 @@
+## Round 12 scheduling candidate
+
+The production-line candidate includes founder scheduling setup, Health Advocate booking, Team Calendar appointment status, and the project task board and My Work integration. [Round 12 release package](docs/engineering/scheduling-round12/release-package.md) · [Main reconciliation](docs/engineering/scheduling-next/s-4-main-reconciliation.md)
+
 ## RECONCILED / VALIDATED — Holistic Foundations Pricing v2 technical release — 2026-10-12
 
 The Pricing v2 candidate is reconciled onto exact accepted production source `83ad058c1514846a9978dc0132e7b94b060545a8` (Netlify deploy `6acd526473b23c9fbbbb5c6f`). The accepted session-restoration and post-logout files remain byte-identical. The catalog-driven lifecycle integration preserves the null-safe logout cleanup and advances only the changed lifecycle asset to `portal-client-lifecycle.js?v=103`.
