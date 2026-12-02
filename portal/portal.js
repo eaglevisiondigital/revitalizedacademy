@@ -1,16 +1,29 @@
 (() => {
   "use strict";
 
-  const SUPABASE_URL = "https://voalfpxiyznnqfcqcymd.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd";
-  const PORTAL_URL = "https://revitalizedacademy.com/portal/";
-  const RA_AUTH_BUILD = "181-custom-reset-v2";
+  const environment = window.RVA_ENV;
+  const productionOrigins = ["https://revitalizedacademy.com", "https://www.revitalizedacademy.com", "https://revitalizedacademy.netlify.app"];
+  const binding = environment?.allowedOrigins?.includes(window.location.origin) ? environment
+    : !window.RVA_PUBLIC_CONFIG && productionOrigins.includes(window.location.origin) ? {
+      supabaseUrl: "https://voalfpxiyznnqfcqcymd.supabase.co",
+      supabaseKey: "sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd",
+      recoveryRedirect: "https://revitalizedacademy.com/portal/password-reset.html"
+    } : null;
+  if (!binding || !window.supabase) {
+    document.querySelector("#session-restore-card h1").textContent = "Staff sign-in unavailable";
+    document.querySelector("#session-restore-card .auth-copy p:last-child").textContent = "Reload the page and try again.";
+    return;
+  }
 
   const initialHash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
   const initialQuery = new URLSearchParams(window.location.search);
   let initialFlowType = initialHash.get("type") || initialQuery.get("type") || "";
   const initialAuthError = initialHash.get("error_description") || initialQuery.get("error_description") || "";
-  const authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  if (initialFlowType === "recovery") {
+    window.location.replace(binding.recoveryRedirect + window.location.search + window.location.hash);
+    return;
+  }
+  const authClient = window.supabase.createClient(binding.supabaseUrl, binding.supabaseKey, {
     global: { fetch: window.RA_MFA?.requestFetch || window.fetch.bind(window) },
     auth: {
       persistSession: true,
@@ -687,7 +700,7 @@
     const metadata=session.user.user_metadata||{};
     const invitedUser=metadata.staff_invite===true && metadata.staff_invite_completed!==true;
 
-    if (initialFlowType === "invite" || initialFlowType === "recovery" || invitedUser) {
+    if (initialFlowType === "invite" || invitedUser) {
       showPasswordSetup();
       return;
     }
@@ -981,27 +994,27 @@
     await restoreStaffSession(data.session);
   });
 
-  el("forgot-password").addEventListener("click", async () => {
-    const email = el("login-email").value.trim().toLowerCase();
-    if (!email) {
+  el("forgot-password").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    const input = el("login-email");
+    const email = input.value.trim().toLowerCase();
+    if (!email || !input.validity.valid) {
       showStatus(loginStatus, "Enter your email address first.", "error");
-      el("login-email").focus();
+      input.focus();
       return;
     }
 
     showStatus(loginStatus, "Sending password reset email...");
-    const { error } = await authClient.auth.resetPasswordForEmail(email, {
-      redirectTo: "https://revitalizedacademy.com/portal/password-reset.html"
-    });
-    if (error) {
-      showStatus(loginStatus, error.message || "We could not send the reset email right now.", "error");
-      return;
+    button.disabled = true;
+    try {
+      const { error } = await authClient.auth.resetPasswordForEmail(email, { redirectTo: binding.recoveryRedirect });
+      if (error) throw error;
+      showStatus(loginStatus, "If an account uses this email, you’ll receive a password reset link shortly.", "success");
+    } catch {
+      showStatus(loginStatus, "We could not request a reset link right now. Please try again shortly.", "error");
+    } finally {
+      button.disabled = false;
     }
-    showStatus(
-      loginStatus,
-      "Check your inbox. The reset link will open a dedicated page where you can choose a new password.",
-      "success"
-    );
   });
 
   el("password-form").addEventListener("submit", async (event) => {
@@ -1210,8 +1223,6 @@
       settleInitialSession(null);
       if(currentUserId||affiliateWorkspace||resolvingUser){endStaffDocument();return;}
       showLogin();
-    } else if (event === "PASSWORD_RECOVERY") {
-      showPasswordSetup();
     } else if (["INITIAL_SESSION","SIGNED_IN","TOKEN_REFRESHED"].includes(event) && session?.user) {
       const previousUser=currentUserId||affiliateWorkspace?.userId;
       if(previousUser&&previousUser!==session.user.id){endStaffDocument();return;}
