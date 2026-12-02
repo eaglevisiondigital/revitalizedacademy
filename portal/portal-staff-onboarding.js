@@ -17,6 +17,28 @@
     if(target)portal.showStatus(target,message,type);
   }
 
+  async function agreementAction(task,row,action,signerName=null,acceptedTerms=false){
+    const {data}=window.RVA_PUBLIC_CONFIG?.affiliateOfficeEnabled===true
+      ?await client.auth.getSession()
+      :{};
+    if(!tasks.current(task))return {};
+    if(data?.session?.user?.user_metadata?.rva_advocate_invite){
+      let expectedHash=null;
+      if(action==="sign"){
+        const documentText=el("staff-onboarding-document-content").textContent;
+        const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(documentText));
+        expectedHash=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+        if(!tasks.current(task))return {};
+      }
+      return client.rpc("advocate_agreement_action",{
+        p_agreement_id:row.staff_agreement_id,p_action:action,p_signer_name:signerName,
+        p_expected_hash:expectedHash,p_accepted_terms:acceptedTerms
+      });
+    }
+    return client.functions.invoke("staff-agreement-sign",{body:{action,staff_agreement_id:row.staff_agreement_id,
+      ...(action==="sign"?{signer_name:signerName,accepted_terms:acceptedTerms}:{})}});
+  }
+
   function hide(){
     const modal=el("staff-onboarding-modal");
     if(!modal)return;
@@ -73,9 +95,7 @@
     el("staff-onboarding-accept").checked=false;
     setStatus("");
 
-    const {error}=await client.functions.invoke("staff-agreement-sign",{
-      body:{action:"view",staff_agreement_id:row.staff_agreement_id}
-    });
+    const {error}=await agreementAction(task,row,"view");
     if(tasks.current(task)&&error)console.error("Staff agreement view update failed",error);
   }
 
@@ -124,14 +144,8 @@
     if(!task)return;
 
     setStatus("Signing agreement...");
-    const {data,error}=await client.functions.invoke("staff-agreement-sign",{
-      body:{
-        action:"sign",
-        staff_agreement_id:active.staff_agreement_id,
-        signer_name:el("staff-onboarding-signer-name").value.trim(),
-        accepted_terms:el("staff-onboarding-accept").checked
-      }
-    });
+    const {data,error}=await agreementAction(task,active,"sign",
+      el("staff-onboarding-signer-name").value.trim(),el("staff-onboarding-accept").checked);
 
     if(!tasks.current(task))return;
 
@@ -140,6 +154,10 @@
       return;
     }
 
+    if(data.office_granted===false){
+      setStatus("Agreement signed. An Owner needs to review your Advocate Office access.","success");
+      return;
+    }
     setStatus("Agreement signed. Activating your staff access...","success");
     reloadTimer=window.setTimeout(()=>{
       if(tasks.current(task))window.location.reload();

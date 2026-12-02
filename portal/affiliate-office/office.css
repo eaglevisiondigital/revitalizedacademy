@@ -25,6 +25,11 @@ figure.trend-chart{height:auto;min-height:180px}figure.trend-chart svg{height:au
 
 .affiliate-live .page-hero{display:block;min-height:0}
 .affiliate-live .hero-copy{max-width:70ch}
+.affiliate-live .has-live-portrait{display:flex;min-height:148px}
+.affiliate-live .has-live-portrait .hero-copy{max-width:calc(100% - 180px)}
+.affiliate-live .has-live-portrait .hero-portrait{position:absolute;right:24px;bottom:0;width:176px;height:146px;opacity:.95}
+.affiliate-live .page-hero h1{width:fit-content}
+.affiliate-live .page-hero h1:focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:2px}
 .affiliate-live .affiliate-forms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
 .affiliate-live .affiliate-forms .wide{grid-column:1/-1}
 .affiliate-live .affiliate-list{display:grid;gap:10px;list-style:none;padding:0}
@@ -32,11 +37,20 @@ figure.trend-chart{height:auto;min-height:180px}figure.trend-chart svg{height:au
 .affiliate-live .affiliate-note{white-space:pre-wrap;display:block!important;border-bottom:1px solid var(--line);padding-bottom:10px}
 .affiliate-live .affiliate-links{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .affiliate-live .affiliate-status{min-height:1.4em;margin:6px 0}
+.affiliate-live .affiliate-agreement-text{max-height:22rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border:1px solid var(--line);border-radius:7px;background:#fff;line-height:1.6}
+.affiliate-live .affiliate-agreement-text:focus-visible{outline:3px solid #bd8e2e;outline-offset:3px}
+.affiliate-live .affiliate-accept{display:flex;gap:8px;align-items:baseline;font-size:12px}
+.affiliate-live .affiliate-panel-icon{margin-right:9px;color:var(--green)}
+.affiliate-live .affiliate-work-grid{align-items:start}
+.affiliate-live .affiliate-destinations{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
+.affiliate-live .affiliate-list>li+li{padding-top:10px;border-top:1px solid var(--line)}
 .affiliate-live .affiliate-action-row{display:flex;gap:8px;flex-wrap:wrap}
 .affiliate-live .affiliate-qr{margin-top:12px}
 .affiliate-live .affiliate-qr summary{cursor:pointer}
 .affiliate-live .affiliate-qr img{display:block;margin:10px 0;max-width:100%;height:auto}
 @media(max-width:600px){
+  .affiliate-live .has-live-portrait .hero-copy{max-width:72%;padding-right:0}
+  .affiliate-live .has-live-portrait .hero-portrait{right:0;width:32%;height:120px;opacity:.85}
   .affiliate-live .affiliate-forms{grid-template-columns:1fr}
   .affiliate-live .affiliate-list>li{flex-wrap:wrap}
   .affiliate-live .office-topbar .topbar-actions>.button{padding:6px;min-height:36px}

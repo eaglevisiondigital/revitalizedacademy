@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { JSDOM } from 'jsdom';
 import office from '../netlify/functions/affiliate-friday-office.mjs';
 import { createLiveAffiliateOperations } from '../portal/affiliate-office/live-operations.mjs';
+import { connectLiveAffiliateOffice } from '../portal/affiliate-office/live-office.mjs';
 
 // Compose the recovered deployed client with the candidate function. These tests
 // use only synthetic in-memory RPC responses; they do not establish the hosted
@@ -33,8 +35,11 @@ function fixture(t, upstream, getSession = async () => session) {
   t.after(() => { globalThis.Netlify = original; });
   const seen = [], lost = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
-    assert.equal(url.href, 'https://synthetic-office.supabase.invalid/rest/v1/rpc/affiliate_friday_operation');
+    assert.equal(url.origin, 'https://synthetic-office.supabase.invalid');
     assert.equal(options.headers.Authorization, 'Bearer synthetic-current-token');
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: actor, email_confirmed_at: '2026-11-30' });
+    if (url.pathname === '/rest/v1/rpc/get_my_staff_access') return Response.json([]);
+    assert.equal(url.pathname, '/rest/v1/rpc/affiliate_friday_operation');
     const payload = JSON.parse(options.body);
     seen.push(payload);
     return upstream(payload);
@@ -52,22 +57,22 @@ function fixture(t, upstream, getSession = async () => session) {
   return { api, seen, lost };
 }
 
-test('recovered live client rejects the bare session shape used by the handler unit mocks', async t => {
+test('the handler wraps the bare database session shape for the live client', async t => {
   const { api, seen } = fixture(t, () => Response.json(limited));
-  await assert.rejects(api.verifyAccess(), error => error.code === 'invalid_response');
+  assert.equal(await api.verifyAccess(), 'RVA-0123456789');
   assert.equal(seen.length, 1);
   assert.equal(seen[0].p_action, 'session');
 });
 
-test('recovered live client accepts a correctly bound RPC envelope through the unchanged handler', async t => {
+test('the live client accepts an RPC envelope bound to the verified caller', async t => {
   const { api, seen } = fixture(t, () => Response.json(envelope(limited)));
   assert.equal(await api.verifyAccess(), 'RVA-0123456789');
   assert.deepEqual(seen, [{ p_action: 'session', p_input: {}, p_idempotency_key: null }]);
 });
 
-test('the client rejects an envelope bound to a different account', async t => {
+test('the handler rejects an upstream envelope bound to a different account', async t => {
   const { api } = fixture(t, () => Response.json(envelope(limited, other)));
-  await assert.rejects(api.verifyAccess(), error => error.code === 'invalid_response');
+  await assert.rejects(api.verifyAccess(), error => error.code === 'request_failed' && error.status === 503);
 });
 
 test('an upstream authorization denial remains a 403 access loss', async t => {
@@ -93,6 +98,94 @@ test('contact and task reads preserve pagination and require valid envelopes', a
     { p_action: 'contacts.list', p_input: { limit: 50 }, p_idempotency_key: null },
     { p_action: 'tasks.list', p_input: { limit: 50 }, p_idempotency_key: null },
   ]);
+});
+
+test('an eligible owner explicitly signs the Office NDA before the scoped workspace opens', async t => {
+  const { window } = new JSDOM('<section id="office"></section>', { url: origin + '/portal/', pretendToBeVisual: true });
+  const host = window.document.getElementById('office');
+  const original = globalThis.Netlify;
+  globalThis.Netlify = { env: { get: name => ({
+    RVA_AFFILIATE_OFFICE_ENABLED: 'true',
+    RVA_AFFILIATE_OFFICE_SUPABASE_URL: 'https://synthetic-office.supabase.invalid',
+    RVA_AFFILIATE_OFFICE_SUPABASE_PUBLIC_KEY: 'synthetic-public-key',
+  })[name] } };
+  t.after(() => { globalThis.Netlify = original; window.close(); });
+  const routes = [], lost = [], setupCalls = [];
+  const termsHash = 'a'.repeat(64);
+  let granted = true, full = false, staffRole = 'owner';
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url.origin, 'https://synthetic-office.supabase.invalid');
+    assert.equal(options.headers.Authorization, 'Bearer synthetic-current-token');
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: actor, email_confirmed_at: '2026-11-30' });
+    if (url.pathname === '/rest/v1/rpc/get_my_staff_access') {
+      return Response.json([{ role: staffRole, status: 'active', onboarding_status: 'complete' }]);
+    }
+    if (url.pathname === '/rest/v1/my_staff_permissions_view') {
+      assert.equal(url.searchParams.get('permission_key'), 'eq.referrals.manage');
+      return Response.json([{ allowed: granted }]);
+    }
+    assert.equal(url.pathname, '/rest/v1/rpc/affiliate_friday_operation');
+    const { p_action } = JSON.parse(options.body);
+    if (!full) return Response.json({ code: '42501' }, { status: 403 });
+    if (p_action === 'session') return Response.json(limited);
+    if (p_action === 'contacts.list') return Response.json({
+      items: [{ id: 'fictional-contact', first_name: 'Fictional Contact' }], next_cursor: null,
+    });
+    return Response.json({ items: [], next_cursor: null });
+  });
+
+  const mount = () => connectLiveAffiliateOffice({
+    doc: window.document, win: window, host, getSession: async () => session,
+    onAccessLost: reason => lost.push(reason),
+    ownerOfficeSetup: async (action, signature) => {
+      setupCalls.push([action, signature]);
+      if (action === 'view') {
+        return { name: 'Fictional NDA', version: '1', content_text: 'Review <these> terms.', content_hash: termsHash };
+      }
+      assert.deepEqual(signature, { p_signer_name: 'Fixture Owner', p_expected_hash: termsHash, p_accepted_terms: true });
+      full = true;
+      return { ok: true };
+    },
+    fetchImpl: async (url, options) => {
+      routes.push(new URL(url).pathname);
+      return office(new Request(url, options), {});
+    },
+  });
+  const connection = mount();
+  t.after(() => connection.dispose());
+  await connection.ready;
+  assert.match(host.textContent, /Activate Advocate Office access/);
+  assert.equal(host.querySelectorAll('form').length, 0);
+  assert.deepEqual(routes, ['/api/affiliate-office/session']);
+
+  host.querySelector('[data-affiliate-action="review-setup"]').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(host.querySelector('.affiliate-agreement-text').textContent, 'Review <these> terms.');
+  assert.deepEqual(setupCalls, [['view', undefined]]);
+  assert.deepEqual(routes, ['/api/affiliate-office/session'], 'review cannot expose Office records');
+  const setupForm = host.querySelector('[data-affiliate-form="sign-setup"]');
+  setupForm.elements.signer_name.value = ' Fixture Owner ';
+  setupForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  assert.equal(setupCalls.length, 1, 'the signer must actively accept the agreement');
+  setupForm.elements.accepted_terms.checked = true;
+  setupForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  for (let index = 0; index < 10 && !host.textContent.includes('Fictional Contact'); index++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.equal(setupCalls.length, 2);
+  assert.ok(routes.includes('/api/affiliate-office/tasks'));
+  assert.match(host.textContent, /Fictional Contact/);
+
+  full = false;
+  await connection.revalidate();
+  assert.equal(host.textContent, '');
+  assert.deepEqual(lost, ['access_denied']);
+
+  granted = false;
+  await assert.rejects(mount().ready, error => error.status === 403);
+  granted = true;
+  staffRole = 'coach';
+  await assert.rejects(mount().ready, error => error.status === 403);
 });
 
 for (const change of ['sign-out', 'account-switch']) {

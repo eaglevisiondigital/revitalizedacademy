@@ -55,7 +55,8 @@ function harness(t,hub,options={}){
     admin_dashboard_metrics:{},
     admin_followup_queue:[],
     admin_due_tasks:[],
-    admin_contact_overview:options.contacts||[]
+    admin_contact_overview:options.contacts||[],
+    my_staff_permissions_view:options.permissions||[]
   };
   const query=table=>{
     const chain={};
@@ -93,7 +94,9 @@ function harness(t,hub,options={}){
   };
   w.supabase={createClient(_url,_key,config){clientOptions=config;return client;}};
   w.fetch=async()=>{throw new Error('Unexpected network request in the shared Auth fixture');};
+  if(options.officeEnabled!==undefined)w.RVA_PUBLIC_CONFIG={affiliateOfficeEnabled:options.officeEnabled};
   w.eval(source);
+  if(options.officeEnabled!==undefined)w.eval(read('portal/portal-permissions.js'));
   if(options.autoInitial!==false)w.setTimeout(()=>listener?.('INITIAL_SESSION',makeSession(state.user,hub.token)),0);
   t.after(()=>{hub.detach(state);dom.window.close();});
   return {
@@ -147,6 +150,35 @@ test('duplicate restore events do not issue duplicate staff bootstrap requests',
   h.emit('SIGNED_IN','owner-a');
   await wait();
   assert.equal(h.staffAccessCalls(),1);
+});
+
+test('the Advocate Office links require the enabled workspace and the current staff permission',async t=>{
+  const owner=authHub();
+  const coach={status:'active',display_name:'Synthetic Advocate',role:'coach',contact_scope:'assigned',onboarding_status:'complete'};
+  const grants=[{permission_key:'referrals.manage',allowed:true}];
+  const allowedOwner=harness(t,owner,{officeEnabled:true,permissions:grants});
+  const allowedCoach=harness(t,authHub('advocate'),{officeEnabled:true,staff:coach,permissions:[...grants]});
+  const missingGrant=harness(t,authHub('other-coach'),{officeEnabled:true,staff:coach,permissions:[{permission_key:'referrals.manage',allowed:false}]});
+  const flagOff=harness(t,authHub('flag-off'),{officeEnabled:false,staff:coach,permissions:[...grants]});
+  const pendingAgreement=harness(t,authHub('pending-coach'),{officeEnabled:true,staff:{...coach,onboarding_status:'pending'},permissions:[...grants]});
+  await wait();
+  const header=h=>h.w.document.getElementById('advocate-office-header');
+  const footer=h=>h.w.document.getElementById('advocate-office-footer');
+  for(const h of [allowedOwner,allowedCoach]){
+    assert.equal(header(h).textContent,'Advocate Office');
+    assert.equal(new URL(header(h).href).searchParams.get('workspace'),'affiliate');
+    assert(!header(h).classList.contains('hidden'));
+    assert(!footer(h).classList.contains('hidden'));
+  }
+  for(const h of [missingGrant,flagOff,pendingAgreement]){
+    assert(header(h).classList.contains('hidden'));
+    assert(footer(h).classList.contains('hidden'));
+  }
+  grants[0].allowed=false;
+  owner.emit('TOKEN_REFRESHED','owner-a','fresh-owner-token');
+  await wait();
+  assert(header(allowedOwner).classList.contains('hidden'));
+  assert(footer(allowedOwner).classList.contains('hidden'));
 });
 
 test('token refresh preserves visible workspace while reauthorizing, then fails closed if revoked',async t=>{

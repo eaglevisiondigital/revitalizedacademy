@@ -131,8 +131,8 @@
           <h2>Staff access is pending.</h2>
           <p>Your login is working, but this account has not yet been assigned an approved ReVitalized staff role.</p>
         </div>
-        <div id="affiliate-unavailable" class="auth-copy hidden">
-          <h2>Affiliate Office access is unavailable.</h2>
+        <div id="advocate-unavailable" class="auth-copy hidden">
+          <h2>Advocate Office access is unavailable.</h2>
           <p>Contact a ReVitalized Academy administrator if you expected access.</p>
           <p><a href="/portal/">Return to Portal</a></p>
         </div>
@@ -155,6 +155,7 @@
           <span id="staff-role" class="role-chip"></span>
           <button id="account-button" class="header-link" type="button">Account</button>
           <a class='header-link' href='/portal/health-hope-live'>Health &amp; Hope Live</a>
+          <a id="advocate-office-header" class="header-link hidden" href="/portal/?workspace=affiliate">Advocate Office</a>
           <button id="logout-button" class="header-link" type="button">Sign Out</button>
         </div>
       </header>
@@ -1989,9 +1990,9 @@
         <div class="staff-admin-backdrop" data-staff-invite-close></div>
         <section class="staff-admin-dialog" role="dialog" aria-modal="true" aria-labelledby="staff-invite-title">
           <button class="staff-admin-close" type="button" data-staff-invite-close aria-label="Close staff invitation">×</button>
-          <p class="eyebrow">STAFF INVITATION</p>
+          <p id="staff-invite-eyebrow" class="eyebrow">STAFF INVITATION</p>
           <h2 id="staff-invite-title">Add a ReVitalized team member</h2>
-          <p class="staff-admin-intro">This creates a staff account directly. It does not send the person through the lead or sales journey.</p>
+          <p id="staff-invite-intro" class="staff-admin-intro">This creates a staff account directly. It does not send the person through the lead or sales journey.</p>
 
           <form id="staff-invite-form" class="staff-admin-form">
             <div class="staff-admin-grid">
@@ -2035,6 +2036,7 @@
               <button class="primary-button" type="submit">Send Staff Invitation</button>
             </div>
             <p id="staff-invite-status" class="form-status" aria-live="polite"></p>
+            <p id="staff-invite-preview" hidden><a id="staff-invite-preview-link" rel="noreferrer">Open fictional invitation</a></p>
           </form>
         </section>
       </div>
@@ -2601,7 +2603,10 @@
               <h2 id="staff-access-title">Team Permissions</h2>
               <p class="panel-note">Invite staff directly, assign a role, and control exactly what each person can access.</p>
             </div>
-            <button id="staff-invite-button" class="primary-button compact" type="button">Invite Staff</button>
+            <div class="staff-admin-actions">
+              <button id="staff-advocate-invite-button" class="secondary-button compact" type="button" hidden>Invite Advocate</button>
+              <button id="staff-invite-button" class="primary-button compact" type="button">Invite Staff</button>
+            </div>
           </div>
           <div id="staff-access-summary" class="staff-access-summary"></div>
           <div id="staff-access-list" class="staff-access-list">
@@ -2981,10 +2986,10 @@
           <p id="portal-status" class="form-status" aria-live="polite"></p>
         </section>
       </div>
-      <footer id="affiliate-workspace-link" class="hidden" aria-label="Workspaces"><a class="header-link" href="/portal/?workspace=affiliate">Affiliate Office</a></footer>
+      <footer id="advocate-office-footer" class="hidden" aria-label="Workspaces"><a class="header-link" href="/portal/?workspace=affiliate">Advocate Office</a></footer>
     </section>
   </main>
-  <section id="affiliate-workspace" class="hidden" aria-label="Affiliate Office"></section>
+  <section id="advocate-workspace" class="hidden" aria-label="Advocate Office"></section>
 
 
       <div id="program-content-modal" class="program-content-modal hidden" aria-hidden="true">
@@ -3029,7 +3034,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
   <script defer src="portal-mfa.js?v=d2b9e29ac19ecc82"></script>
-  <script defer src="portal.js?v=account-mfa-affiliate-c404e21ae08af8a2"></script>
+  <script defer src="portal.js?v=advocate-office-20261202"></script>
   <script defer src="owner-auth-diagnostic.js?v=temporary-owner-check-20261106"></script>
   <script defer src="portal-messaging.js?v=107"></script>
   <script defer src="portal-journey.js?v=118"></script>
@@ -3056,8 +3061,8 @@
   <script defer src="portal-people-directory.js?v=145"></script>
   <script defer src="vitality-question-catalog.js?v=100"></script>
   <script defer src="portal-vitality-assessments.js?v=102"></script>
-  <script defer src="portal-staff-access.js?v=182"></script>
-  <script defer src="portal-permissions.js?v=134"></script>
+  <script defer src="portal-staff-access.js?v=advocate-onboarding-20261202"></script>
+  <script defer src="portal-permissions.js?v=135"></script>
   <script defer src="portal-referrals.js?v=166"></script>
   <script defer src="portal-family-requests.js?v=167"></script>
   <script defer src="portal-team-calendar.js?v=166"></script>
@@ -3068,7 +3073,7 @@
   <script defer src="portal-client-lifecycle.js?v=103"></script>
   <script defer src="portal-payment-requests.js?v=102"></script>
   <script defer src="portal-coach-capacity.js?v=140"></script>
-  <script defer src="portal-staff-onboarding.js?v=146"></script>
+  <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202"></script>
   <script defer src="portal-shell.js?v=162"></script>
   <script defer src="portal-recipe-builder.js?v=104"></script>
   <script defer src="portal-content-composition.js?v=102"></script>
