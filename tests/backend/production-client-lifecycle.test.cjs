@@ -1,5 +1,8 @@
 const {test,before,after,beforeEach,afterEach}=require('node:test');
 const assert=require('node:assert/strict');const {randomUUID,randomBytes,createHash}=require('node:crypto');const {Client}=require('pg');
+const { resolve } = require('node:path');
+const baselineMetadata = resolve(process.env.RVA_BACKEND_FIXTURE_ROOT || resolve(__dirname, '../..'),
+  'supabase/baselines/2026-09-26/metadata.json');
 if(!/^rva_gate_\d+_\d+$/.test(process.env.RVA_TEST_DATABASE||'')||process.env.PGHOST!=='127.0.0.1')throw Error('Disposable local database required');
 const db=new Client(),q=(s,p=[])=>db.query(s,p),value=async(s,p=[])=>Object.values((await q(s,p)).rows[0])[0];
 let owner,admin,coach,member,other,contact,program;
@@ -9,7 +12,7 @@ async function actor(uid,sql,args=[],role='authenticated'){
  catch(e){await q('rollback to lifecycle_actor');await q('release lifecycle_actor');throw e;}
 }
 async function user(role,email){const id=randomUUID();await q('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[id,email||id+'@example.invalid']);if(role){await q("insert into staff_access(user_id,role,status,onboarding_status,contact_scope) values($1,$2,'active','complete',$3)",[id,role,role==='coach'?'assigned':'all']);await q("update staff_access set onboarding_status='complete' where user_id=$1",[id]);}return id;}
-async function seedPermissions(){const m=require('../../supabase/baselines/2026-09-26/metadata.json');for(const r of m.permission_catalog){const k=Object.keys(r);await q('insert into staff_permission_catalog('+k.join(',')+') values('+k.map((_,i)=>'$'+(i+1)).join(',')+') on conflict do nothing',Object.values(r));}for(const r of m.permission_defaults)await q('insert into staff_role_permission_defaults(role,permission_key,allowed) values($1,$2,$3) on conflict do nothing',[r.role,r.permission_key,r.allowed]);}
+async function seedPermissions(){const m=require(baselineMetadata);for(const r of m.permission_catalog){const k=Object.keys(r);await q('insert into staff_permission_catalog('+k.join(',')+') values('+k.map((_,i)=>'$'+(i+1)).join(',')+') on conflict do nothing',Object.values(r));}for(const r of m.permission_defaults)await q('insert into staff_role_permission_defaults(role,permission_key,allowed) values($1,$2,$3) on conflict do nothing',[r.role,r.permission_key,r.allowed]);}
 before(()=>db.connect());
 after(()=>db.end());beforeEach(async()=>{await q('begin');await seedPermissions();owner=await user('owner');admin=await user('admin');coach=await user('coach');member=await user();other=await user();contact=await value("insert into contacts(first_name,last_name,email,country) values('Local','Client',$1,'CA') returning id",['client-'+randomUUID()+'@example.invalid']);program='holistic-foundations';await q("insert into program_catalog(program_code,name,program_type,default_commitment_months) values($1,'Local Foundations','membership',6) on conflict(program_code) do nothing",[program]);await q("insert into journey_definitions(journey_key,name,audience) values('direct_membership','Local membership','client') on conflict do nothing");await q("insert into journey_step_definitions(journey_key,step_key,step_order,name,step_type,required) values('direct_membership','application_capture',1,'Contact','form',true),('direct_membership','payment_agreement',2,'Agreement','form',true) on conflict do nothing");});afterEach(()=>q('rollback'));
 const create='select public.create_production_client($1,$2) id',save='select public.save_production_client_plan_intent($1,$2) state';

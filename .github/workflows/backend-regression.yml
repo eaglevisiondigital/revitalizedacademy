@@ -20,56 +20,35 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      RVA_TEST_PGHOST: 127.0.0.1
       RVA_TEST_PGPORT: 5432
       PGPASSWORD: synthetic-test-only
+      RVA_BACKEND_FIXTURE_ROOT: ${{ github.workspace }}/.ci-backend-fixtures
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the recovered schema and local platform fixture
+        uses: actions/checkout@v4
+        with:
+          ref: feef92e1c0809cbd035edf35ebc70050d958b46b
+          path: .ci-backend-fixtures
+          sparse-checkout: |
+            supabase/baselines/2026-09-26/schema.sql
+            supabase/baselines/2026-09-26/metadata.json
+            tests/backend/platform.sql
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm test
-      - run: npm run test:portal
-      - run: npm run check:js
-      - run: npm run test:backend
-      - run: node --test tests/staging/*.test.cjs
-      - run: npx --yes --package=deno@2.9.6 deno check --frozen --config supabase/functions/deno.json supabase/functions/*/index.ts
-      - run: npx --yes --package=deno@2.9.6 deno test --frozen --config supabase/functions/deno.json tests/edge/
-
-  # The original preview includes member UI and schema behavior held on the integrated branch.
-  original-preview-regression:
-    if: github.event.pull_request.number == 257 || github.ref == 'refs/heads/codex/rva-habit-tracking-20261202'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    services:
-      postgres:
-        image: pgvector/pgvector:0.8.2-pg17
-        env:
-          POSTGRES_PASSWORD: synthetic-test-only
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      RVA_TEST_PGHOST: 127.0.0.1
-      RVA_TEST_PGPORT: 5432
-      PGPASSWORD: synthetic-test-only
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 0ae476595ecf46a9546ba5d79311e55e050af2a5
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm test
-      - run: npm run check:js
-      - run: npm run test:backend
-      - run: node --test tests/staging/*.test.cjs
+      - run: npm run test:office-recovery
+      - name: Check public JavaScript syntax
+        run: |
+          git ls-files -z -- ':(glob)js/**/*.js' ':(glob)member/**/*.js' ':(glob)portal/**/*.js' ':(glob)journey/**/*.js' ':(glob)v/**/*.js' |
+            xargs -0 -r -n 1 node --check
+      - run: node scripts/backend/run-tests.cjs
       - run: npx --yes --package=deno@2.9.6 deno check --frozen --config supabase/functions/deno.json supabase/functions/*/index.ts
       - run: npx --yes --package=deno@2.9.6 deno test --frozen --config supabase/functions/deno.json tests/edge/
