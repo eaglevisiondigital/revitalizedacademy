@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="portal-executive.css?v=156">
   <link rel="stylesheet" href="portal-community.css?v=126">
   <link rel="stylesheet" href="portal-refuel.css?v=127">
-  <link rel="stylesheet" href="portal-programs.css?v=168">
+  <link rel="stylesheet" href="portal-programs.css?v=169">
   <link rel="stylesheet" href="portal-exercise-library.css?v=100">
   <link rel="stylesheet" href="portal-food-database.css?v=100">
   <link rel="stylesheet" href="portal-recipe-ingestion.css?v=1">
@@ -2705,8 +2705,11 @@
               <h2 id="program-content-title">Content Library</h2>
               <p class="panel-note">Manage the courses, challenges, meal plans, recipes, fitness programs, workouts and resources used across the ReVitalized member experience.</p>
             </div>
-            <button id="program-content-new" class="primary-button compact" type="button">New Content</button>
-        <button id="program-content-import-recipes" class="secondary-button compact" type="button" hidden>Import Recipes</button>
+            <div class="program-content-actions">
+              <button id="companion-manage-knowledge" class="secondary-button compact permission-hidden" type="button" aria-hidden="true" aria-haspopup="dialog">Manage Knowledge</button>
+              <button id="program-content-new" class="primary-button compact" type="button">New Content</button>
+              <button id="program-content-import-recipes" class="secondary-button compact" type="button" hidden>Import Recipes</button>
+            </div>
           </div>
           <div id="program-content-summary" class="program-content-summary"></div>
           <div class="program-content-tabs" role="tablist" aria-label="Client experience content">
@@ -2925,10 +2928,9 @@
           <div class="panel-heading companion-heading">
             <div>
               <p class="section-kicker">COACH COMPANION</p>
-              <h2 id="companion-title">Human Review &amp; Approved Knowledge</h2>
+              <h2 id="companion-title">Human Review</h2>
               <p class="panel-note">Questions that need a coach stay here until a human resolves them.</p>
             </div>
-            <button id="companion-manage-knowledge" class="secondary-button compact" type="button">Manage Knowledge</button>
           </div>
 
           <div id="companion-summary" class="companion-summary"></div>
@@ -3208,7 +3210,7 @@
   <script defer src="portal-overrides.js?v=118"></script>
   <script defer src="portal-learning.js?v=119"></script>
   <script defer src="portal-member-messaging.js?v=167"></script>
-  <script defer src="portal-companion.js?v=123"></script>
+  <script defer src="portal-companion.js?v=124"></script>
   <script defer src="portal-health-integrations.js?v=123"></script>
   <script defer src="portal-challenges.js?v=124"></script>
   <script defer src="portal-executive.js?v=167"></script>
@@ -3223,7 +3225,7 @@
   <script defer src="vitality-question-catalog.js?v=100"></script>
   <script defer src="portal-vitality-assessments.js?v=102"></script>
   <script defer src="portal-staff-access.js?v=183-advocate-onboarding-20261202"></script>
-  <script defer src="portal-permissions.js?v=dashboard-switcher-135"></script>
+  <script defer src="portal-permissions.js?v=content-library-136"></script>
   <script defer src="portal-referrals.js?v=166"></script>
   <script defer src="portal-family-requests.js?v=167"></script>
   <script defer src="portal-team-calendar.js?v=166"></script>
@@ -3237,7 +3239,7 @@
   <script defer src="portal-invoices.js"></script>
   <script defer src="portal-coach-capacity.js?v=140"></script>
   <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202-146"></script>
-  <script defer src="portal-shell.js?v=advocate-shell"></script>
+  <script defer src="portal-shell.js?v=content-library"></script>
   <script defer src="portal-recipe-builder.js?v=104"></script>
   <script defer src="portal-recipe-ingestion.js?v=1"></script>
   <script defer src="portal-content-composition.js?v=102"></script>
