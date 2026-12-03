@@ -41,6 +41,11 @@ const portalAdditions = [
   'portal/portal-dashboard-switcher.css',
   sharedShell,
 ];
+const paymentOverlays = ['pay/index.html', 'pay/payment.js', 'pay/payment.css'];
+const paymentAdditions = [
+  'pay/nmi-card.js', 'pay/coaching/index.html', 'pay/coaching/membership.js',
+  'portal/portal-invoices.js', 'portal/portal-coaching-membership.js',
+];
 const labels = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Beverage', 'Other'];
 const options = names => names.map(label => '<option value="' + label.toLowerCase() + '">' + label + '</option>').join('');
 const selector = html => html.match(/<select id="content-meal-type">[\s\S]*?<\/select>/)[0];
@@ -49,19 +54,19 @@ function fixture(t, additionalLockedFiles = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-meal-recovery-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const locked = path.join(root, 'locked');
-  const lockedDirectories = ['portal', 'portal/affiliate-office'];
-  for (const directory of ['config', 'scripts', 'portal/affiliate-office', ...lockedDirectories.map(dir => 'locked/' + dir)]) {
+  const lockedDirectories = ['portal', 'portal/affiliate-office', 'pay'];
+  for (const directory of ['config', 'scripts', 'portal/affiliate-office', 'pay/coaching', ...lockedDirectories.map(dir => 'locked/' + dir)]) {
     fs.mkdirSync(path.join(root, directory), { recursive: true });
   }
   for (const script of ['build-production-vitality.cjs', 'prepare-office-static.cjs', 'advocate-workspace-label-edits.cjs', 'recover-locked-deploy.py']) {
     fs.copyFileSync(path.join(__dirname, '../scripts', script), path.join(root, 'scripts', script));
   }
   fs.mkdirSync(path.join(root, 'assets/social-share'), { recursive: true });
-  for (const file of [...officeOverlays, ...officeModuleEdits, ...portalAdditions, shareCatalog, ...shareCards]) {
+  for (const file of [...officeOverlays, ...officeModuleEdits, ...portalAdditions, ...paymentOverlays, ...paymentAdditions, shareCatalog, ...shareCards]) {
     fs.copyFileSync(path.join(__dirname, '..', file), path.join(root, file));
   }
   const baseline = {
-    ...Object.fromEntries(officeOverlays.map(file => [file, '// locked ' + file + '\n'])),
+    ...Object.fromEntries([...officeOverlays, ...paymentOverlays].map(file => [file, '// locked ' + file + '\n'])),
     ...Object.fromEntries(officeModuleEdits.map(file => [file, [
       '// Preserve locked Office behavior',
       ...ADVOCATE_OFFICE_EDITS.get(file).map(([before]) => before),
@@ -84,18 +89,18 @@ function fixture(t, additionalLockedFiles = {}) {
   return { root, locked, baseline };
 }
 
-test('the production build stages the exact reviewed Office shell, recipe and referral share changes', t => {
+test('the production build stages the reviewed Office, recipe, referral and payment files', t => {
   const { root, locked, baseline } = fixture(t);
   const receipt = JSON.parse(execFileSync(process.execPath, ['scripts/build-production-vitality.cjs'], {
     cwd: root, env: { ...process.env, CONTEXT: 'production', RVA_LOCKED_STATIC_DIR: locked }, encoding: 'utf8',
   }));
   const built = file => fs.readFileSync(path.join(root, 'production-dist', file), 'utf8');
-  const additions = [...shareCards, ...portalAdditions];
-  assert.deepEqual(receipt.changed_files.sort(), [...officeOverlays, ...officeModuleEdits, programs].sort());
+  const additions = [...shareCards, ...portalAdditions, ...paymentAdditions];
+  assert.deepEqual(receipt.changed_files.sort(), [...officeOverlays, ...officeModuleEdits, ...paymentOverlays, programs].sort());
   assert.deepEqual(receipt.added_files, additions);
   assert.equal(receipt.files, Object.keys(baseline).length + additions.length);
   assert.equal(receipt.production_ready, false);
-  for (const file of [...officeOverlays, ...additions]) {
+  for (const file of [...officeOverlays, ...paymentOverlays, ...additions]) {
     assert.deepEqual(fs.readFileSync(path.join(root, 'production-dist', file)), fs.readFileSync(path.join(root, file)), file);
   }
   const evidence = JSON.parse(fs.readFileSync(path.join(root, 'production-dist-recovery-evidence.json'), 'utf8'));

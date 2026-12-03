@@ -33,6 +33,18 @@ const PORTAL_ADDITIONS = Object.freeze([
   'portal/portal-dashboard-switcher.css',
   'portal/affiliate-office/shell.css',
 ]);
+const PAYMENT_OVERLAYS = Object.freeze([
+  'pay/index.html',
+  'pay/payment.js',
+  'pay/payment.css',
+]);
+const PAYMENT_ADDITIONS = Object.freeze([
+  'pay/nmi-card.js',
+  'pay/coaching/index.html',
+  'pay/coaching/membership.js',
+  'portal/portal-invoices.js',
+  'portal/portal-coaching-membership.js',
+]);
 const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const lockedRecipeOptions = '<option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>' +
   '<option value="dinner">Dinner</option><option value="snack">Snack</option><option value="beverage">Beverage</option>' +
@@ -78,9 +90,10 @@ function prepare({ source, output, includeRecipeMealTypes = false, includeReferr
   const baseline = JSON.parse(manifestBytes);
   if (verified.file_count !== baseline.file_count) throw Error('Verified file count mismatch');
   const changes = [];
-  const expectedChanges = new Set(includeRecipeMealTypes ? [...OVERLAYS, ...recipeEdits.keys()] : OVERLAYS);
+  const overlays = new Set([...OVERLAYS, ...(includePortalAdditions ? PAYMENT_OVERLAYS : [])]);
+  const expectedChanges = new Set([...overlays, ...(includeRecipeMealTypes ? recipeEdits.keys() : [])]);
   const planned = baseline.files.map(entry => {
-    const overlay = OVERLAYS.includes(entry.path);
+    const overlay = overlays.has(entry.path);
     // These two Office modules have unrelated behavior changes in the repository.
     const officeEdit = overlay && ADVOCATE_OFFICE_EDITS.has(entry.path);
     const useRepoCopy = overlay && !officeEdit;
@@ -118,7 +131,7 @@ function prepare({ source, output, includeRecipeMealTypes = false, includeReferr
   const additions = [];
   if (includePortalAdditions) {
     const baselinePaths = new Set(baseline.files.map(entry => entry.path));
-    for (const asset of PORTAL_ADDITIONS) {
+    for (const asset of [...PORTAL_ADDITIONS, ...PAYMENT_ADDITIONS]) {
       if (baselinePaths.has(asset)) throw Error('Portal addition would replace a locked asset: ' + asset);
       const file = path.join(root, asset);
       rejectSymlinks(file);
@@ -133,6 +146,7 @@ function prepare({ source, output, includeRecipeMealTypes = false, includeReferr
     fs.mkdirSync(publicDirectory);
     for (const directory of baseline.directories) fs.mkdirSync(path.join(publicDirectory, directory), { recursive: true });
     if (shareCards.length) fs.mkdirSync(path.join(publicDirectory, 'assets/social-share'), { recursive: true });
+    for (const addition of additions) fs.mkdirSync(path.dirname(path.join(publicDirectory, addition.path)), { recursive: true });
     for (const entry of [...planned, ...shareCards, ...additions]) {
       const target = path.join(publicDirectory, entry.path);
       fs.writeFileSync(target, entry.bytes, { flag: 'wx' });
