@@ -13,9 +13,11 @@ const OVERLAYS = Object.freeze([
   'portal/portal.js',
   'portal/portal-staff-onboarding.js',
   'portal/portal-staff-access.js',
+  'portal/portal-permissions.js',
+]);
+const PORTAL_ADDITIONS = Object.freeze([
   'portal/portal-dashboard-switcher.js',
   'portal/portal-dashboard-switcher.css',
-  'portal/portal-permissions.js',
 ]);
 const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const lockedRecipeOptions = '<option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>' +
@@ -46,7 +48,7 @@ function rejectSymlinks(value) {
   }
 }
 
-function prepare({ source, output, includeRecipeMealTypes = false, includeReferralShareCards = false }) {
+function prepare({ source, output, includeRecipeMealTypes = false, includeReferralShareCards = false, includePortalAdditions = false }) {
   if (!source || !output) throw Error('Explicit source and fresh output directories are required');
   source = path.resolve(source);
   output = path.resolve(output);
@@ -94,13 +96,25 @@ function prepare({ source, output, includeRecipeMealTypes = false, includeReferr
       shareCards.push({ path: asset, bytes, sha256: digest(bytes) });
     }
   }
+  const additions = [];
+  if (includePortalAdditions) {
+    const baselinePaths = new Set(baseline.files.map(entry => entry.path));
+    for (const asset of PORTAL_ADDITIONS) {
+      if (baselinePaths.has(asset)) throw Error('Portal addition would replace a locked asset: ' + asset);
+      const file = path.join(root, asset);
+      rejectSymlinks(file);
+      if (!fs.lstatSync(file).isFile()) throw Error('Nonregular portal addition: ' + asset);
+      const bytes = fs.readFileSync(file);
+      additions.push({ path: asset, bytes, sha256: digest(bytes) });
+    }
+  }
   fs.mkdirSync(output, { mode: 0o700 });
   try {
     const publicDirectory = path.join(output, 'public');
     fs.mkdirSync(publicDirectory);
     for (const directory of baseline.directories) fs.mkdirSync(path.join(publicDirectory, directory), { recursive: true });
     if (shareCards.length) fs.mkdirSync(path.join(publicDirectory, 'assets/social-share'), { recursive: true });
-    for (const entry of [...planned, ...shareCards]) {
+    for (const entry of [...planned, ...shareCards, ...additions]) {
       const target = path.join(publicDirectory, entry.path);
       fs.writeFileSync(target, entry.bytes, { flag: 'wx' });
       if (digest(fs.readFileSync(target)) !== entry.sha256) throw Error('Written file mismatch: ' + entry.path);
@@ -114,9 +128,9 @@ function prepare({ source, output, includeRecipeMealTypes = false, includeReferr
       baseline_archive_sha256: baseline.archive_sha256,
       baseline_manifest_sha256: digest(manifestBytes),
       verified_baseline_files: verified.file_count,
-      candidate_files: planned.length + shareCards.length,
+      candidate_files: planned.length + shareCards.length + additions.length,
       unchanged_files: planned.length - changes.length,
-      added_files: shareCards.map(entry => ({ path: entry.path, sha256: entry.sha256, bytes: entry.bytes.length })),
+      added_files: [...shareCards, ...additions].map(entry => ({ path: entry.path, sha256: entry.sha256, bytes: entry.bytes.length })),
       removed_files: [], changes,
       remaining_release_gates: [
         'Hosted synthetic Office session, response contract and render acceptance',

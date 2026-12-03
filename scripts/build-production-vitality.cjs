@@ -23,7 +23,7 @@ const temporary = fs.mkdtempSync(path.join(root, '.office-static-build-'));
 try {
   const candidate = path.join(temporary, 'candidate');
   const receipt = prepare({
-    source, output: candidate, includeRecipeMealTypes: true, includeReferralShareCards: true,
+    source, output: candidate, includeRecipeMealTypes: true, includeReferralShareCards: true, includePortalAdditions: true,
   });
   // Validation finishes before the previously generated output is replaced.
   fs.rmSync(output, { recursive: true, force: true });
