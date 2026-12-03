@@ -1,0 +1,118 @@
+'use strict';
+
+const { spawnSync } = require('node:child_process');
+const { readdirSync } = require('node:fs');
+const path = require('node:path');
+const { Client } = require('pg');
+const { prepare } = require('../prepare-repdb.cjs');
+
+const root = path.resolve(__dirname, '../..');
+const fixtureRoot = path.resolve(process.env.RVA_BACKEND_FIXTURE_ROOT || root);
+const migrationsDirectory = 'supabase/migrations';
+const platformFiles = [
+  path.join(fixtureRoot, 'tests/backend/platform.sql'),
+  path.join(fixtureRoot, 'supabase/baselines/2026-09-26/schema.sql'),
+];
+const lifecycleMigration = '20261007224150_production_client_lifecycle_v1.sql';
+const syncTest = 'content-sync.test.cjs';
+
+function restore(files, env) {
+  const args = ['-X', '-v', 'ON_ERROR_STOP=1'];
+  for (const file of [...platformFiles, ...files]) {
+    if (path.basename(file) === lifecycleMigration) {
+      // The recovered schema has no program data. Later migrations expect this catalog row.
+      args.push('-c', `
+        insert into public.program_catalog(program_code, name, program_type, default_commitment_months)
+        values ('holistic-foundations', 'Holistic Foundations', 'membership', 6)
+        on conflict do nothing
+      `);
+    }
+    args.push('-f', file);
+  }
+  const result = spawnSync('psql', args, { cwd: root, env, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(result.stderr || result.stdout || 'PostgreSQL restore failed');
+}
+
+function runTest(file, env) {
+  const result = spawnSync(process.execPath, ['--test', `tests/backend/${file}`], {
+    cwd: root,
+    env,
+    stdio: 'inherit',
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exitCode = 1;
+}
+
+async function main() {
+  const port = Number(process.env.RVA_TEST_PGPORT || 55439);
+  const connection = { host: '127.0.0.1', port, user: 'postgres' };
+  const admin = new Client({ ...connection, database: 'postgres' });
+  const databases = [];
+  let sequence = Date.now();
+
+  await prepare();
+  await admin.connect();
+
+  async function createDatabase(name, template) {
+    const templateClause = template ? ` TEMPLATE "${template}"` : '';
+    await admin.query(`CREATE DATABASE "${name}"${templateClause}`);
+    databases.push(name);
+    return {
+      ...process.env,
+      PGHOST: connection.host,
+      PGPORT: String(connection.port),
+      PGUSER: connection.user,
+      PGDATABASE: name,
+      RVA_TEST_DATABASE: name,
+    };
+  }
+
+  try {
+    const productionFiles = readdirSync(path.join(root, migrationsDirectory))
+      .filter(file => file.endsWith('.sql')).sort()
+      .map(file => path.join(migrationsDirectory, file));
+    const template = `rva_gate_${process.pid}_${sequence++}`;
+    restore(productionFiles, await createDatabase(template));
+    console.log(`Restored the recovered schema and ${productionFiles.length} production migrations.`);
+
+    const productionTests = readdirSync(path.join(root, 'tests/backend'))
+      .filter(file => file.endsWith('.test.cjs') && file !== syncTest).sort();
+    for (const file of productionTests) {
+      // Some tests commit across sessions, so each file starts from the same fixture.
+      const name = `rva_gate_${process.pid}_${sequence++}`;
+      runTest(file, await createDatabase(name, template));
+    }
+
+    const productionDb = `rva_sync_production_${process.pid}`;
+    const betaDb = `rva_sync_beta_${process.pid}`;
+    const betaFiles = [
+      `${migrationsDirectory}/20261006164158_production_durable_content.sql`,
+      `${migrationsDirectory}/20261007050706_fooddata_central_recipe_nutrition.sql`,
+      `${migrationsDirectory}/20261007072413_food_source_unchanged_refresh_audit.sql`,
+      'supabase/environment-migrations/beta/20261007073534_reusable_content_sync_receive.sql',
+      'supabase/environment-migrations/beta/20261007201539_repdb_exercise_library.sql',
+    ];
+    const productionEnv = await createDatabase(productionDb, template);
+    restore(betaFiles, await createDatabase(betaDb));
+    runTest(syncTest, {
+      ...productionEnv,
+      RVA_SYNC_PGPORT: String(port),
+      RVA_SYNC_PRODUCTION_DB: productionDb,
+      RVA_SYNC_BETA_DB: betaDb,
+    });
+  } finally {
+    try {
+      for (const database of databases.reverse()) {
+        await admin.query(`DROP DATABASE "${database}" WITH (FORCE)`);
+      }
+    } finally {
+      await admin.end();
+    }
+  }
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
