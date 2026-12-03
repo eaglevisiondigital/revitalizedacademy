@@ -13,6 +13,8 @@ const OVERLAYS = Object.freeze([
   'portal/portal.js',
   'portal/portal-staff-onboarding.js',
   'portal/portal-staff-access.js',
+  'portal/portal-dashboard-switcher.js',
+  'portal/portal-dashboard-switcher.css',
   'portal/portal-permissions.js',
 ]);
 const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
