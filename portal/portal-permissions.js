@@ -9,8 +9,8 @@
   let permissions={};
   let observing=false;
   let startupTimer=null;
-  const officeEntries=["advocate-office-header","advocate-office-footer"]
-    .map(id=>document.getElementById(id)).filter(Boolean);
+  const officeFooter=document.getElementById("advocate-office-footer");
+  const switcher=window.RVA_DASHBOARD_SWITCHER;
 
   function has(key){
     return Boolean(permissions[key]);
@@ -37,7 +37,11 @@
 
   function setOfficeVisibility(allowed){
     const visible=allowed&&window.RVA_PUBLIC_CONFIG?.affiliateOfficeEnabled===true;
-    officeEntries.forEach(node=>node.classList.toggle("hidden",!visible));
+    officeFooter?.classList.toggle("hidden",!visible);
+  }
+
+  function clearDashboardChoices(){
+    portal.updateDashboardChoices?.({advocate:false,healthHope:false});
   }
 
   function applyVisibility(){
@@ -77,6 +81,14 @@
   async function loadPermissions(){
     const task=tasks.begin();
     if(!task)return;
+    const getSession=async()=>{
+      if(!tasks.current(task))return null;
+      const {data,error}=await client.auth.getSession();
+      const session=data?.session;
+      return !error&&tasks.current(task)&&session?.user?.id===task.session.userId?session:null;
+    };
+    const update=available=>{if(tasks.current(task))portal.updateDashboardChoices?.(available);};
+    if(switcher)void switcher.checkHealthHope({getSession}).then(healthHope=>update({healthHope}));
     let result;
     try{result=await client.from("my_staff_permissions_view").select("*");}
     catch(error){result={error};}
@@ -85,6 +97,7 @@
     if(error){
       console.error("Staff permissions failed",error);
       permissions={};
+      update({advocate:false});
       applyVisibility();
       return;
     }
@@ -92,6 +105,10 @@
     permissions=Object.fromEntries((data||[]).map((row)=>[
       row.permission_key,Boolean(row.allowed)
     ]));
+
+    if(switcher&&has("referrals.manage")&&!portal.staffAgreementRequired()){
+      void switcher.checkAdvocate({getSession}).then(advocate=>update({advocate}));
+    }else update({advocate:false});
 
     applyVisibility();
     document.dispatchEvent(new CustomEvent("ra:permissions-loaded",{
@@ -109,6 +126,7 @@
     tasks.cancel();
     permissions={};
     setOfficeVisibility(false);
+    clearDashboardChoices();
     observer.disconnect();
     observing=false;
     if(startupTimer!==null)window.clearTimeout(startupTimer);
@@ -127,7 +145,11 @@
   document.addEventListener("ra:contact-opened",applyVisibility);
   document.addEventListener("ra:permissions-refresh",loadPermissions);
   document.addEventListener("ra:staff-access-reset",teardown);
-  document.addEventListener("ra:staff-access-unavailable",()=>setOfficeVisibility(false));
+  document.addEventListener("ra:staff-access-refreshing",clearDashboardChoices);
+  document.addEventListener("ra:staff-access-unavailable",()=>{
+    setOfficeVisibility(false);
+    clearDashboardChoices();
+  });
   document.addEventListener("ra:staff-session-ready",initialize);
   document.addEventListener("ra:dashboard-loaded",initialize);
   startupTimer=window.setTimeout(initialize,250);

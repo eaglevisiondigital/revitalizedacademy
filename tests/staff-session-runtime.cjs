@@ -93,8 +93,16 @@ function harness(t,hub,options={}){
     staffRedirect:'https://revitalizedacademy.com/portal/'
   };
   w.supabase={createClient(_url,_key,config){clientOptions=config;return client;}};
-  w.fetch=async()=>{throw new Error('Unexpected network request in the shared Auth fixture');};
+  w.fetch=async(url,init)=>{
+    assert.equal(new URL(url,w.location.href).pathname,'/api/health-hope-live/staff');
+    assert.equal(init.method,'POST');
+    assert.deepEqual(JSON.parse(init.body),{action:'overview',data:{query:''}});
+    assert.equal(new Headers(init.headers).get('Authorization'),`Bearer ${hub.token}`);
+    return options.healthHope?Response.json(options.healthHope):new Response(null,{status:403});
+  };
   if(options.officeEnabled!==undefined)w.RVA_PUBLIC_CONFIG={affiliateOfficeEnabled:options.officeEnabled};
+  w.eval(read('portal/portal-dashboard-switcher.js'));
+  w.RVA_DASHBOARD_SWITCHER.checkAdvocate=async()=>options.officeEnabled===true&&Boolean(options.officeAccess);
   w.eval(source);
   if(options.officeEnabled!==undefined)w.eval(read('portal/portal-permissions.js'));
   if(options.autoInitial!==false)w.setTimeout(()=>listener?.('INITIAL_SESSION',makeSession(state.user,hub.token)),0);
@@ -152,33 +160,40 @@ test('duplicate restore events do not issue duplicate staff bootstrap requests',
   assert.equal(h.staffAccessCalls(),1);
 });
 
-test('the Advocate Office links require the enabled workspace and the current staff permission',async t=>{
+const paths={account:'/portal/',advocate:'/portal/?workspace=affiliate','health-hope-live':'/portal/health-hope-live'};
+function assertDashboards(h,expected){
+  const switcher=h.w.document.querySelector('#portal-view [data-dashboard-switcher]');
+  assert.equal(switcher.querySelector('summary').textContent.trim(),'Account');
+  const entries=[...switcher.querySelectorAll('a[data-dashboard]')].filter(link=>!link.closest('[hidden],.hidden'));
+  assert.deepEqual(entries.map(link=>link.dataset.dashboard).sort(),[...expected].sort());
+  assert.equal(switcher.querySelector('[aria-current="page"]').dataset.dashboard,'account');
+  for(const link of entries)assert.equal(link.getAttribute('href'),paths[link.dataset.dashboard]);
+}
+
+test('staff dashboard options follow the current account grants and route checks',async t=>{
   const owner=authHub();
-  const coach={status:'active',display_name:'Synthetic Advocate',role:'coach',contact_scope:'assigned',onboarding_status:'complete'};
+  const coach={status:'active',display_name:'Synthetic Staff',role:'coach',contact_scope:'assigned',onboarding_status:'complete'};
   const grants=[{permission_key:'referrals.manage',allowed:true}];
-  const allowedOwner=harness(t,owner,{officeEnabled:true,permissions:grants});
-  const allowedCoach=harness(t,authHub('advocate'),{officeEnabled:true,staff:coach,permissions:[...grants]});
-  const missingGrant=harness(t,authHub('other-coach'),{officeEnabled:true,staff:coach,permissions:[{permission_key:'referrals.manage',allowed:false}]});
-  const flagOff=harness(t,authHub('flag-off'),{officeEnabled:false,staff:coach,permissions:[...grants]});
-  const pendingAgreement=harness(t,authHub('pending-coach'),{officeEnabled:true,staff:{...coach,onboarding_status:'pending'},permissions:[...grants]});
+  const ownerOptions={officeEnabled:true,officeAccess:true,healthHope:{sessions:[]},permissions:grants};
+  const allowedOwner=harness(t,owner,ownerOptions);
+  const allowedCoach=harness(t,authHub('coach'),{officeEnabled:true,staff:coach,permissions:[...grants]});
+  const advocate=harness(t,authHub('advocate'),{officeEnabled:true,officeAccess:true,staff:coach,permissions:[...grants]});
+  const missingGrant=harness(t,authHub('other-coach'),{officeEnabled:true,officeAccess:true,staff:coach,permissions:[{permission_key:'referrals.manage',allowed:false}]});
+  const flagOff=harness(t,authHub('flag-off'),{officeEnabled:false,officeAccess:true,staff:coach,permissions:[...grants]});
+  const pendingAgreement=harness(t,authHub('pending-coach'),{officeEnabled:true,officeAccess:true,staff:{...coach,onboarding_status:'pending'},permissions:[...grants]});
   await wait();
-  const header=h=>h.w.document.getElementById('advocate-office-header');
-  const footer=h=>h.w.document.getElementById('advocate-office-footer');
-  for(const h of [allowedOwner,allowedCoach]){
-    assert.equal(header(h).textContent,'Advocate Office');
-    assert.equal(new URL(header(h).href).searchParams.get('workspace'),'affiliate');
-    assert(!header(h).classList.contains('hidden'));
-    assert(!footer(h).classList.contains('hidden'));
-  }
-  for(const h of [missingGrant,flagOff,pendingAgreement]){
-    assert(header(h).classList.contains('hidden'));
-    assert(footer(h).classList.contains('hidden'));
-  }
+  assertDashboards(allowedOwner,['account','advocate','health-hope-live']);
+  assertDashboards(advocate,['account','advocate']);
+  for(const h of [allowedCoach,missingGrant,flagOff,pendingAgreement])assertDashboards(h,['account']);
   grants[0].allowed=false;
   owner.emit('TOKEN_REFRESHED','owner-a','fresh-owner-token');
   await wait();
-  assert(header(allowedOwner).classList.contains('hidden'));
-  assert(footer(allowedOwner).classList.contains('hidden'));
+  assertDashboards(allowedOwner,['account','health-hope-live']);
+
+  ownerOptions.healthHope={};
+  owner.emit('TOKEN_REFRESHED','owner-a','next-owner-token');
+  await wait();
+  assertDashboards(allowedOwner,['account']);
 });
 
 test('token refresh preserves visible workspace while reauthorizing, then fails closed if revoked',async t=>{
@@ -219,6 +234,8 @@ test('logout clears private state across tabs and remains logged out after a new
   await wait();
   assert(!afterRefresh.w.document.getElementById('login-card').classList.contains('hidden'));
   assert(afterRefresh.w.document.getElementById('portal-view').classList.contains('hidden'));
+  assert.equal(afterRefresh.w.document.querySelector('[data-dashboard-switcher]').closest('.hidden').id,'portal-view');
+  assert.equal(afterRefresh.w.document.querySelector('#logout-button').closest('.hidden').id,'portal-view');
 });
 
 test('different-account event destroys the prior staff document before resolving the new account',async t=>{

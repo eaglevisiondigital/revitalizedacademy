@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Health &amp; Hope Live | Staff</title>
+<script src="/runtime-config.js">
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js" defer>
+</script>
+<script src="/portal/portal-dashboard-switcher.js" defer>
+</script>
+<script src="/portal/health-hope-live.js?v=7" defer>
+</script>
+<link rel="stylesheet" href="/css/health-hope-live.css?v=1">
+<link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
+<link rel="stylesheet" href="/portal/health-hope-live.css?v=4">
+</head>
+<body class="hhl-page hhl-staff-page">
+<a class="hhl-skip" href="#hhl-staff-main">Skip to event workspace</a>
+<header class="hhl-header hhl-shell hhl-staff-nav">
+<a class="hhl-staff-brand" href="/portal/">
+<picture>
+<source media="(max-width: 650px)" srcset="/assets/images/revitalized-shield-approved-v69.png">
+<img src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy" width="210">
+</picture>
+</a>
+<nav aria-label="Staff navigation">
+<a id="hhl-portal-link" href="/portal/"><svg class="hhl-nav-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="m14 6-6 6 6 6"/></svg>Staff Portal</a>
+<div id="hhl-dashboard-switcher" data-dashboard-switcher hidden></div>
+<a class="hhl-public-page-link" href="/health-hope-live" aria-label="Public Event Page"><span>Public Event Page</span><svg class="hhl-nav-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M14 5h5v5M19 5l-9 9M19 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4"/></svg></a>
+<button id="hhl-staff-logout" class="dashboard-sign-out" type="button" hidden>Sign Out</button>
+</nav>
+</header>
+<main id="hhl-staff-main" class="hhl-shell hhl-staff">
+<section class="hhl-staff-intro" aria-labelledby="hhl-staff-title">
+<div><p class="hhl-staff-kicker">ReVitalized Academy · Internal Workspace</p>
+<h1 id="hhl-staff-title">Health <span>&amp;</span> Hope Live</h1>
+<p class="hhl-staff-subtitle">A welcoming experience. Thoughtfully managed.</p>
+<p class="hhl-staff-schedule">Every Thursday <span aria-hidden="true">·</span> 6:30 PM Eastern <span aria-hidden="true">·</span> 30 Minutes <span aria-hidden="true">·</span> Free on Zoom</p></div>
+<div class="hhl-staff-principles"><span>Registered Guests</span><span>Verified Attendance</span><span>Private Staff Workspace</span></div>
+</section>
+<p class="hhl-staff-boundary">Registrants are Registered Guests. Registration and attendance never enroll someone as a client or grant client access. Relationship progression requires a deliberate authorized action.</p>
+<p id="hhl-staff-status" role="status">Checking staff access…</p>
+<a id="hhl-sign-in" href="/portal/" hidden>Sign in through the staff portal</a>
+<section id="hhl-staff-workspace" hidden>
+<div class="hhl-workspace-toolbar"><div><p class="hhl-staff-kicker">Your Event Workspace</p><h2>Event Operations</h2></div><div class="hhl-workspace-actions"><p id="hhl-review-count"></p><button id="hhl-staff-refresh" type="button"><span aria-hidden="true">↻</span> Refresh</button></div></div>
+<section id="hhl-staff-management" hidden>
+<details id="hhl-acceptance-panel" hidden><summary><span class="hhl-control-icon" aria-hidden="true">◇</span><span class="hhl-control-copy"><span class="hhl-control-title">Controlled registration acceptance</span><span class="hhl-control-description">One protected synthetic test. Public registration stays held.</span></span></summary><div id="hhl-acceptance-case"></div></details>
+<details><summary><span class="hhl-control-icon" aria-hidden="true">◈</span><span class="hhl-control-copy"><span class="hhl-control-title">Event retention and provider cleanup</span><span class="hhl-control-description">Review the twelve-month policy, maintenance and provider records.</span></span></summary><p>Identifiable session history expires 12 months after the session. Provider cleanup must be verified before the deadline; an overdue item holds new registrations and delivery.</p><button id="hhl-privacy-refresh" type="button">Review retention readiness</button><div id="hhl-privacy-queue"></div></details>
+<details>
+<summary><span class="hhl-control-icon" aria-hidden="true">+</span><span class="hhl-control-copy"><span class="hhl-control-title">Prepare upcoming Thursday drafts</span><span class="hhl-control-description">Create upcoming sessions for review before publication.</span></span></summary>
+<p id="hhl-meeting-setup"></p>
+<form id="hhl-weekly-form" class="hhl-form-card">
+<label>First Thursday (Eastern)<input name="first_thursday" type="date" required>
+</label>
+<label>Number of weeks<input name="weeks" type="number" min="1" max="12" value="12" required>
+</label>
+<label>Override provided recurring Zoom joining link (optional)<input name="manual_join_url" type="url" maxlength="2048" autocomplete="off">
+</label>
+<label>Reason<input name="reason" minlength="5" maxlength="500" required>
+</label>
+<button type="submit" class="hhl-button">Prepare drafts</button>
+</form>
+<p>Existing dates, including canceled sessions, are preserved. New sessions stay in draft until reviewed and published.</p>
+</details>
+<details>
+<summary><span class="hhl-control-icon" aria-hidden="true">▦</span><span class="hhl-control-copy"><span class="hhl-control-title">Schedule a session or exception</span><span class="hhl-control-description">Review dates, joining details and schedule changes.</span></span></summary>
+<form id="hhl-session-form" class="hhl-form-card">
+<input name="id" type="hidden">
+<input name="revision" type="hidden">
+<label>Original Thursday date (Eastern)<input name="regular_date" type="date" required>
+</label>
+<label>Rescheduled start, if needed (Eastern)<input name="eastern_start" type="datetime-local">
+</label>
+<label>Registration closes, if earlier (Eastern)<input name="eastern_close" type="datetime-local">
+</label>
+<label>Status<select name="status">
+<option value="draft">Draft</option>
+<option value="published">Published</option>
+<option value="cancelled">Canceled</option>
+</select>
+</label>
+<label>Joining mode<select name="join_mode">
+<option value="manual">Staff-managed Zoom link</option>
+<option value="zoom">Zoom registration per occurrence</option>
+</select>
+</label>
+<label>Private Zoom joining link (manual mode)<input name="manual_join_url" type="url" maxlength="2048" autocomplete="off">
+</label>
+<label>Zoom meeting ID<input name="zoom_meeting_id" inputmode="numeric" maxlength="12">
+</label>
+<label>Zoom occurrence ID<input name="zoom_occurrence_id" maxlength="100">
+</label>
+<label>Public schedule note<input name="public_note" maxlength="200">
+</label>
+<label>Reason for this change<input name="reason" minlength="5" maxlength="500" required>
+</label>
+<button class="hhl-button" type="submit">Save session</button>
+<button type="reset">Clear form</button>
+</form>
+<p>New sessions begin in draft. Zoom sessions must pass validation before publication. Changes create a new revision and replace pending notifications.</p>
+</details>
+<details>
+<summary><span class="hhl-control-icon" aria-hidden="true">≡</span><span class="hhl-control-copy"><span class="hhl-control-title">Event release controls</span><span class="hhl-control-description">Review independent registration and integration controls.</span></span></summary>
+<p>Runtime release flags independently hold registration, Zoom and notifications. Changing these database controls alone cannot activate a held integration.</p>
+<form id="hhl-settings-form" class="hhl-form-card">
+<label class="hhl-checkbox">
+<input type="checkbox" name="registration_enabled">Registration</label>
+<label class="hhl-checkbox">
+<input type="checkbox" name="zoom_enabled">Zoom integration</label>
+<label class="hhl-checkbox">
+<input type="checkbox" name="notifications_enabled">Event notifications</label>
+<label>Reason<input name="reason" minlength="5" maxlength="500" required>
+</label>
+<button class="hhl-button" type="submit">Save controls</button>
+</form>
+</details>
+<details>
+<summary><span class="hhl-control-icon" aria-hidden="true">✓</span><span class="hhl-control-copy"><span class="hhl-control-title">Attendance and identity review</span><span class="hhl-control-description">Reconcile participation from verified evidence.</span></span></summary>
+<button type="button" id="hhl-load-reviews">Load review queue</button>
+<div id="hhl-reviews">
+</div>
+</details>
+</section>
+<section class="hhl-session-section" aria-labelledby="hhl-sessions-title"><div class="hhl-section-heading"><div><p class="hhl-staff-kicker">The Weekly Calendar</p><h2 id="hhl-sessions-title">Sessions</h2></div><p>Session publication is separate from public registration and integration release controls.</p></div>
+<div id="hhl-staff-sessions">
+</div></section>
+<section class="hhl-participation-section" aria-labelledby="hhl-participation-title"><p class="hhl-staff-kicker">People &amp; Participation</p><h2 id="hhl-participation-title">Participation History</h2>
+<p>Registration counts represent separate sessions. Attendance is credited only from a matched Zoom identity or a documented staff review. Up to 100 matching people are shown. Search by name, email or contact reference to find older history.</p>
+<form id="hhl-people-search" class="hhl-review-form">
+<label for="hhl-people-query">Find a participant</label>
+<input id="hhl-people-query" name="query" maxlength="160" autocomplete="off" placeholder="Name, email or contact reference">
+<button type="submit">Search history</button>
+</form>
+<div id="hhl-staff-people">
+</div></section>
+<section id="hhl-history-panel" hidden>
+<h2>Selected person’s event history</h2>
+<div id="hhl-staff-history">
+</div>
+<div id="hhl-private-join" hidden>
+</div>
+<button id="hhl-history-close" type="button">Close history</button>
+</section>
+</section>
+</main>
+</body>
+</html>

@@ -91,12 +91,6 @@
     if(window.RA_ACCOUNT?.open)return;
 
     event.preventDefault();
-    const accountButton=document.getElementById("account-button");
-    if(accountButton){
-      accountButton.click();
-      return;
-    }
-
     const modal=document.getElementById("account-modal");
     if(modal){
       modal.classList.remove("hidden");
@@ -224,6 +218,12 @@
     const btn=event.target.closest("button[data-workspace]");
     if(!btn)return;
     setWorkspace(btn.dataset.workspace,btn.dataset.target||null);
+  });
+
+  document.getElementById("staff-dashboard-switcher")?.addEventListener("click",event=>{
+    if(!event.target.closest('[data-dashboard="account"]')||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();
+    setWorkspace("dashboard");
   });
 
   portalView.classList.add("ra-shell-ready");
