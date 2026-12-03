@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import office from '../netlify/functions/affiliate-friday-office.mjs';
@@ -101,8 +102,13 @@ test('contact and task reads preserve pagination and require valid envelopes', a
 });
 
 test('an eligible owner explicitly signs the Office NDA before the scoped workspace opens', async t => {
-  const { window } = new JSDOM('<section id="office"></section>', { url: origin + '/portal/', pretendToBeVisual: true });
+  const { window } = new JSDOM('<section id="office"></section>', {
+    url: origin + '/portal/?workspace=affiliate', pretendToBeVisual: true, runScripts: 'outside-only',
+  });
   const host = window.document.getElementById('office');
+  window.eval(readFileSync(new URL('../portal/portal-dashboard-switcher.js', import.meta.url), 'utf8'));
+  const dashboardControls = window.document.createElement('div');
+  window.RVA_DASHBOARD_SWITCHER.mount(dashboardControls, { current: 'advocate', staffRole: 'owner', healthHope: true });
   const original = globalThis.Netlify;
   globalThis.Netlify = { env: { get: name => ({
     RVA_AFFILIATE_OFFICE_ENABLED: 'true',
@@ -137,7 +143,7 @@ test('an eligible owner explicitly signs the Office NDA before the scoped worksp
   });
 
   const mount = () => connectLiveAffiliateOffice({
-    doc: window.document, win: window, host, getSession: async () => session,
+    doc: window.document, win: window, host, dashboardControls, getSession: async () => session,
     onAccessLost: reason => lost.push(reason),
     ownerOfficeSetup: async (action, signature) => {
       setupCalls.push([action, signature]);
@@ -159,6 +165,7 @@ test('an eligible owner explicitly signs the Office NDA before the scoped worksp
   t.after(() => connection.dispose());
   await connection.ready;
   assert.match(host.textContent, /Activate Advocate Office access/);
+  assert.equal(host.querySelector('.office-setup-header details'), dashboardControls.firstElementChild);
   assert.equal(host.querySelectorAll('form').length, 0);
   assert.deepEqual(routes, ['/api/affiliate-office/session']);
 
@@ -182,6 +189,15 @@ test('an eligible owner explicitly signs the Office NDA before the scoped worksp
   assert.equal(host.querySelector('.office-heading strong').textContent, 'Advocate Office');
   assert.equal(host.querySelector('h1').textContent, 'Your Advocate Dashboard');
   assert.equal(host.querySelector('.nav-caption').textContent, 'ADVOCATE OPERATIONS');
+  const switcher = host.querySelector('.office-topbar .dashboard-switcher');
+  assert.equal(switcher.querySelector('summary').textContent, 'Advocate');
+  assert.deepEqual([...switcher.querySelectorAll('nav a')].map(link => [
+    link.textContent, link.getAttribute('href'), link.getAttribute('aria-current'),
+  ]), [
+    ['Owner', '/portal/', null],
+    ['Health & Hope Live', '/portal/health-hope-live', null],
+    ['Advocate', '/portal/?workspace=affiliate', 'page'],
+  ]);
 
   host.querySelector('[data-affiliate-action="open-contact"]').click();
   await new Promise(resolve => setImmediate(resolve));
@@ -190,6 +206,7 @@ test('an eligible owner explicitly signs the Office NDA before the scoped worksp
   assert.doesNotMatch(host.textContent, /\baffiliate\b/i);
 
   host.querySelector('.office-nav [data-page="reports"]').click();
+  assert.equal(host.querySelector('.office-topbar .dashboard-switcher'), switcher);
   assert.match(host.textContent, /Advocate reporting is unavailable/);
   assert.doesNotMatch(host.textContent, /\baffiliate\b/i);
 
