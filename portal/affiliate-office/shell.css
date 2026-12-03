@@ -393,6 +393,24 @@
   }
 }
 
+@media (max-width: 500px) {
+  .affiliate-live .office-dashboard-header .office-heading {
+    min-width: 0;
+  }
+
+  .affiliate-live .office-dashboard-header .mobile-brand {
+    flex: 0 0 32px;
+  }
+
+  .affiliate-live .office-dashboard-header .office-heading > div {
+    display: block;
+  }
+
+  .affiliate-live .office-dashboard-header .office-heading small {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .office-sidebar {
     transition: none;

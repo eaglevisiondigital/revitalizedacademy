@@ -1,10 +1,11 @@
-// Local browser regression using the checked-in dashboards and a synthetic session.
+// Browser regression using the checked-in or built dashboards and a synthetic session.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require(process.env.RVA_PLAYWRIGHT_PATH || 'playwright');
 
-const root = path.resolve(__dirname, '..');
+const builtStaticRoot = process.env.RVA_DASHBOARD_STATIC_ROOT;
+const staticRoot = path.resolve(builtStaticRoot || path.join(__dirname, '..'));
 const origin = 'https://revitalizedacademy.com';
 const sdkOrigin = 'https://cdn.jsdelivr.net';
 const fixturePath = '/__dashboard_switcher_fixture';
@@ -13,6 +14,7 @@ const portalPath = '/portal/';
 const officePath = '/portal/?workspace=affiliate';
 const hopePath = '/portal/health-hope-live';
 const dashboards = { account: 'Owner', 'health-hope-live': 'Health & Hope Live', advocate: 'Advocate Office' };
+const destinations = { account: portalPath, 'health-hope-live': hopePath, advocate: officePath };
 const allDashboards = Object.keys(dashboards);
 const allowedScripts = new Set([
   '/runtime-config.js', '/js/environment.js', '/portal/portal-mfa.js', '/portal/portal.js',
@@ -76,7 +78,7 @@ function fixtureSdk(prefix) {
 }
 
 function dashboardDocument(filename, requestUrl) {
-  return fs.readFileSync(path.join(root, filename), 'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, tag => {
+  return fs.readFileSync(path.join(staticRoot, filename), 'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, tag => {
     const src = tag.match(/\bsrc=["']([^"']+)/i)?.[1];
     if (!src) return '';
     const url = new URL(src, requestUrl);
@@ -128,7 +130,7 @@ async function serveFixture(context) {
       assert.ok(url.pathname === portalPath || url.pathname === hopePath, url.pathname);
       return route.fulfill({ contentType: 'text/html', body: dashboardDocument(filename, url) });
     }
-    const file = path.join(root, url.pathname);
+    const file = path.join(staticRoot, url.pathname);
     const contentType = contentTypes[path.extname(file)];
     if (!contentType || !fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
     return route.fulfill({ contentType, path: file });
@@ -149,6 +151,7 @@ function buttonPaint(anchor) {
 
 async function checkDashboard(page, current, expected, operationsLabel = 'Owner') {
   const labels = { ...dashboards, account: operationsLabel };
+  if (current === 'advocate') labels.advocate = 'Advocate';
   const { header, summary, signOut } = headerControls(page);
   await summary.waitFor();
   await signOut.waitFor();
@@ -162,7 +165,9 @@ async function checkDashboard(page, current, expected, operationsLabel = 'Owner'
   await summary.click();
   assert.deepEqual(await links.evaluateAll(anchors => anchors.map(anchor => anchor.dataset.dashboard)), expected);
   assert.deepEqual(await links.allTextContents(), expected.map(dashboard => labels[dashboard]));
-  assert.equal(await header.locator('a[aria-current="page"]').innerText(), labels[current]);
+  assert.deepEqual(await links.evaluateAll(anchors => anchors.map(anchor => anchor.getAttribute('href'))),
+    expected.map(dashboard => destinations[dashboard]));
+  assert.equal(await header.locator('a[data-dashboard][aria-current="page"]').getAttribute('data-dashboard'), current);
   if (current === 'account') {
     const homeLinks = page.locator('#portal-workspace-entries a');
     assert.deepEqual(await homeLinks.evaluateAll(anchors => anchors.map(anchor => anchor.dataset.dashboard)), expected);
@@ -251,10 +256,25 @@ async function run() {
       await setSession(page, 'owner');
       await checkDashboard(page, 'account', allDashboards); checkedStates++;
       await choose(page, 'advocate');
-      await page.waitForURL(url => url.searchParams.get('workspace') === 'affiliate');
+      await page.waitForURL(origin + officePath);
+      await checkDashboard(page, 'advocate', allDashboards); checkedStates++;
+      const officeTitle = headerControls(page).header.locator('.office-heading strong');
+      await officeTitle.waitFor();
+      assert.equal(await officeTitle.innerText(), 'Advocate Office');
+      await page.locator('#advocate-workspace a[data-page="profile-settings"]:visible').first().click();
+      await page.waitForURL(origin + officePath + '#profile-settings');
+      await checkDashboard(page, 'advocate', allDashboards); checkedStates++;
+      await choose(page, 'advocate');
+      await page.waitForURL(origin + officePath);
+      await checkDashboard(page, 'advocate', allDashboards); checkedStates++;
+      await choose(page, 'health-hope-live');
+      await page.waitForURL(origin + hopePath);
+      await checkDashboard(page, 'health-hope-live', allDashboards); checkedStates++;
+      await choose(page, 'advocate');
+      await page.waitForURL(origin + officePath);
       await checkDashboard(page, 'advocate', allDashboards); checkedStates++;
       await choose(page, 'account');
-      await page.waitForURL(url => url.pathname === portalPath && !url.searchParams.has('workspace'));
+      await page.waitForURL(origin + portalPath);
       await checkDashboard(page, 'account', allDashboards); checkedStates++;
       assert.equal(await page.locator('body').getAttribute('data-ra-workspace'), 'dashboard');
       await choose(page, 'health-hope-live');
@@ -277,14 +297,17 @@ async function run() {
       await checkDashboard(page, 'advocate', ['advocate']); checkedStates++;
       await signOut(page); checkedStates++;
 
-      await setSession(page, 'owner-setup');
-      await choose(page, 'advocate');
-      await page.waitForURL(url => url.searchParams.get('workspace') === 'affiliate');
-      await checkDashboard(page, 'advocate', allDashboards); checkedStates++;
-      await page.getByRole('button', { name: 'Review Advocate Office NDA' }).waitFor();
-      await choose(page, 'account');
-      await page.waitForURL(url => url.pathname === portalPath && !url.searchParams.has('workspace'));
-      await checkDashboard(page, 'account', allDashboards); checkedStates++;
+      // The repository Office also implements the NDA activation flow.
+      if (!builtStaticRoot) {
+        await setSession(page, 'owner-setup');
+        await choose(page, 'advocate');
+        await page.waitForURL(origin + officePath);
+        await checkDashboard(page, 'advocate', allDashboards); checkedStates++;
+        await page.getByRole('button', { name: 'Review Advocate Office NDA' }).waitFor();
+        await choose(page, 'account');
+        await page.waitForURL(origin + portalPath);
+        await checkDashboard(page, 'account', allDashboards); checkedStates++;
+      }
 
       assert.deepEqual(errors, []);
       await context.close();

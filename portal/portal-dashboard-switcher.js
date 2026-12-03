@@ -22,6 +22,7 @@
     }
 
     function labelFor(dashboard) {
+      if (dashboard.id === current && dashboard.homeLabel) return dashboard.homeLabel;
       return dashboard.label ?? (grants.staffRole === "owner" ? "Owner" : "Staff");
     }
 

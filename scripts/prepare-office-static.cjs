@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const { ADVOCATE_LABEL_EDITS, applyAdvocateLabelEdits } = require('./advocate-workspace-label-edits.cjs');
+const { ADVOCATE_OFFICE_EDITS, applyAdvocateOfficeEdits } = require('./advocate-workspace-label-edits.cjs');
 const root = path.resolve(__dirname, '..');
 const manifestPath = path.join(root, 'config/locked-deploy-6b08f18e7db6bef5873e5d1e.json');
 const OVERLAYS = Object.freeze([
@@ -82,8 +82,8 @@ function prepare({ source, output, includeRecipeMealTypes = false, includeReferr
   const planned = baseline.files.map(entry => {
     const overlay = OVERLAYS.includes(entry.path);
     // These two Office modules have unrelated behavior changes in the repository.
-    const labelEdit = overlay && ADVOCATE_LABEL_EDITS.has(entry.path);
-    const useRepoCopy = overlay && !labelEdit;
+    const officeEdit = overlay && ADVOCATE_OFFICE_EDITS.has(entry.path);
+    const useRepoCopy = overlay && !officeEdit;
     const file = path.join(useRepoCopy ? root : source, entry.path);
     rejectSymlinks(file);
     if (!fs.lstatSync(file).isFile()) throw Error('Nonregular source file: ' + entry.path);
@@ -92,7 +92,7 @@ function prepare({ source, output, includeRecipeMealTypes = false, includeReferr
     if (!useRepoCopy && (originalSha256 !== entry.sha256 || original.length !== entry.bytes)) throw Error('Baseline changed during preparation: ' + entry.path);
     const edit = includeRecipeMealTypes && recipeEdits.get(entry.path);
     let bytes = original;
-    if (labelEdit) bytes = applyAdvocateLabelEdits(original, entry.path);
+    if (officeEdit) bytes = applyAdvocateOfficeEdits(original, entry.path);
     if (edit) bytes = applyRecipeEdit(original, entry.path, edit);
     const sha256 = bytes === original ? originalSha256 : digest(bytes);
     if (sha256 !== entry.sha256) changes.push({ path: entry.path, before_sha256: entry.sha256, after_sha256: sha256, bytes: bytes.length });
