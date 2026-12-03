@@ -9,7 +9,8 @@ export const config = {
 
 const productionSite = "ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06";
 const brand = "ReVitalized Academy";
-const crawler = /(?:^|[\s(])(?:facebookexternalhit|facebot|meta-externalagent|meta-externalfetcher|twitterbot|linkedinbot|slackbot-linkexpanding|discordbot|telegrambot)(?=$|[\s/;)])/i;
+// Signal and WhatsApp can appear anywhere in the user agent.
+const crawler = /(?:^|[\s(])(?:facebookexternalhit|facebot|meta-externalagent|meta-externalfetcher|twitterbot|linkedinbot|slackbot-linkexpanding|discordbot|telegrambot)(?=$|[\s/;)])|signal|whatsapp/i;
 const referralPath = /^\/r\/RVA-[A-F0-9]{10}$/;
 const trackingKeys = new Set([
   "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "ttclid", "twclid", "li_fat_id", "igshid",

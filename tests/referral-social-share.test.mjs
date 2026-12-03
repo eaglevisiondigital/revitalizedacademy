@@ -96,6 +96,33 @@ test("serves social crawler cards on GET and passes HEAD through", async (t) => 
   assert.equal(fetch.mock.callCount(), 0);
 });
 
+test("serves the destination share image to Signal and WhatsApp", async (t) => {
+  configure(t);
+  const agents = [
+    "Signal/7.0",
+    "Signal-Android/7.0",
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Signal/7.0",
+    "Preview-sIgNaL-iOS/7.0",
+    "WhatsApp/2.0",
+    "Preview-wHaTsApP-iOS/2.0",
+  ];
+  const destinations = [
+    ["", "website"],
+    ["?to=health-hope-live", "health-hope-live"],
+    ["?to=vitality-roadmap", "vitality-roadmap"],
+  ];
+  for (const agent of agents) {
+    for (const [query, destination] of destinations) {
+      const response = await socialShare(crawlerRequest(`${referralPath}${query}`, agent), context);
+      const description = `${agent} requesting ${destination}`;
+      assert.equal(response?.status, 200, description);
+      const { document } = new JSDOM(await response.text()).window;
+      const image = document.head.querySelector('meta[property="og:image"]')?.content;
+      assert.equal(image, `${origin}/assets/social-share/${destination}.png`, description);
+    }
+  }
+});
+
 test("leaves ineligible requests to the existing routing", async (t) => {
   configure(t);
   for (const target of ["/", "/r/not-a-code", `${referralPath}/extra`, "/api/affiliate-referral/vitality",
@@ -118,6 +145,18 @@ test("keeps the existing referral origin and enablement gates", async (t) => {
 test("passes through when advocate referrals are disabled", async (t) => {
   configure(t, { RVA_AFFILIATE_REFERRALS_ENABLED: "false" });
   assert.equal(await socialShare(crawlerRequest(), context), undefined);
+});
+
+test("redirects a plain browser to the default referral destination", async (t) => {
+  configure(t);
+  t.mock.method(globalThis, "fetch", async () => Response.json({
+    state: "issued", expires_at: "2030-11-20T12:00:00Z",
+  }));
+  const browser = crawlerRequest(referralPath, "Mozilla/5.0");
+  assert.equal(await socialShare(browser, context), undefined);
+  const response = await referral(browser, context);
+  assert.equal(response.status, 303);
+  assert.equal(response.headers.get("Location"), "/");
 });
 
 test("allows browser redirects, touch attribution, and first-touch retention to run as before", async (t) => {
