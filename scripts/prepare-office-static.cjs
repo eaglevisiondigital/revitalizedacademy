@@ -45,6 +45,9 @@ const PAYMENT_ADDITIONS = Object.freeze([
   'portal/portal-invoices.js',
   'portal/portal-coaching-membership.js',
 ]);
+const RELEASE_ADDITIONS = Object.freeze([
+  'brand-guide/index.html',
+]);
 const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const lockedRecipeOptions = '<option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>' +
   '<option value="dinner">Dinner</option><option value="snack">Snack</option><option value="beverage">Beverage</option>' +
@@ -74,7 +77,10 @@ function rejectSymlinks(value) {
   }
 }
 
-function prepare({ source, output, includeRecipeMealTypes = false, includeReferralShareCards = false, includePortalAdditions = false }) {
+function prepare({
+  source, output, includeRecipeMealTypes = false, includeReferralShareCards = false,
+  includePortalAdditions = false, includeReleaseAdditions = false,
+}) {
   if (!source || !output) throw Error('Explicit source and fresh output directories are required');
   source = path.resolve(source);
   output = path.resolve(output);
@@ -114,10 +120,10 @@ function prepare({ source, output, includeRecipeMealTypes = false, includeReferr
   if (changes.length !== expectedChanges.size || changes.some(entry => !expectedChanges.has(entry.path))) {
     throw Error('Prepared static changes do not match the reviewed overlay paths');
   }
+  const baselinePaths = new Set(baseline.files.map(entry => entry.path));
   const shareCards = [];
   if (includeReferralShareCards) {
     const destinations = Object.keys(require('../config/referral-social-share.json'));
-    const baselinePaths = new Set(baseline.files.map(entry => entry.path));
     for (const destination of destinations) {
       const asset = `assets/social-share/${destination}.png`;
       if (baselinePaths.has(asset)) throw Error('Share card would replace a locked asset: ' + asset);
@@ -128,25 +134,26 @@ function prepare({ source, output, includeRecipeMealTypes = false, includeReferr
       shareCards.push({ path: asset, bytes, sha256: digest(bytes) });
     }
   }
-  const additions = [];
-  if (includePortalAdditions) {
-    const baselinePaths = new Set(baseline.files.map(entry => entry.path));
-    for (const asset of [...PORTAL_ADDITIONS, ...PAYMENT_ADDITIONS]) {
-      if (baselinePaths.has(asset)) throw Error('Portal addition would replace a locked asset: ' + asset);
-      const file = path.join(root, asset);
-      rejectSymlinks(file);
-      if (!fs.lstatSync(file).isFile()) throw Error('Nonregular portal addition: ' + asset);
-      const bytes = fs.readFileSync(file);
-      additions.push({ path: asset, bytes, sha256: digest(bytes) });
-    }
-  }
+  const additionGroups = [
+    [includePortalAdditions ? [...PORTAL_ADDITIONS, ...PAYMENT_ADDITIONS] : [], 'Portal addition'],
+    [includeReleaseAdditions ? RELEASE_ADDITIONS : [], 'Release addition'],
+  ];
+  const additions = additionGroups.flatMap(([paths, label]) => paths.map(asset => {
+    if (baselinePaths.has(asset)) throw Error(label + ' would replace a locked asset: ' + asset);
+    const file = path.join(root, asset);
+    rejectSymlinks(file);
+    if (!fs.lstatSync(file).isFile()) throw Error('Nonregular ' + label.toLowerCase() + ': ' + asset);
+    const bytes = fs.readFileSync(file);
+    return { path: asset, bytes, sha256: digest(bytes) };
+  }));
   fs.mkdirSync(output, { mode: 0o700 });
   try {
     const publicDirectory = path.join(output, 'public');
     fs.mkdirSync(publicDirectory);
     for (const directory of baseline.directories) fs.mkdirSync(path.join(publicDirectory, directory), { recursive: true });
-    if (shareCards.length) fs.mkdirSync(path.join(publicDirectory, 'assets/social-share'), { recursive: true });
-    for (const addition of additions) fs.mkdirSync(path.dirname(path.join(publicDirectory, addition.path)), { recursive: true });
+    for (const entry of [...shareCards, ...additions]) {
+      fs.mkdirSync(path.dirname(path.join(publicDirectory, entry.path)), { recursive: true });
+    }
     for (const entry of [...planned, ...shareCards, ...additions]) {
       const target = path.join(publicDirectory, entry.path);
       fs.writeFileSync(target, entry.bytes, { flag: 'wx' });
