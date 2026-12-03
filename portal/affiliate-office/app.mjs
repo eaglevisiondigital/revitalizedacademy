@@ -38,7 +38,7 @@ export function createOffice(doc,win,options={}){
     const page=pageById(state.page)||PAGE_DEFINITIONS[0];state.page=page.id;
     const previousQuery=state.query;
     const description=live?options.descriptionFor?.(page.id)||page.description:page.description;
-    const officeTitle=live?'Advocate Office':'Advocate Back Office';
+    const officeTitle='Advocate Office';
     const dashboardControls=live&&options.dashboardControls;
     const accountLink='<a href="#profile-settings" data-action="navigate" data-page="profile-settings">Account</a>';
     const signOut='<button type="button" class="dashboard-sign-out" data-affiliate-action="sign-out">Sign Out</button>';

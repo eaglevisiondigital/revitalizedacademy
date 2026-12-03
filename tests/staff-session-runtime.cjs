@@ -117,6 +117,22 @@ function harness(t,hub,options={}){
   };
 }
 
+test('Health & Hope Live mounts the shared dashboard switcher in its staff header', t => {
+  const dom = new JSDOM(read('portal/health-hope-live.html'), {
+    url: 'https://revitalizedacademy.com/portal/health-hope-live',
+  });
+  t.after(() => dom.window.close());
+  const { document, Node } = dom.window;
+  const mount = document.querySelector('header #hhl-dashboard-switcher[data-dashboard-switcher]');
+  assert.ok(mount?.hidden, 'keep the switcher hidden until session access is verified');
+  assert.ok(document.querySelector('link[rel="stylesheet"][href="/portal/portal-dashboard-switcher.css"]'));
+  const switcher = document.querySelector('script[defer][src="/portal/portal-dashboard-switcher.js"]');
+  const page = document.querySelector('script[defer][src^="/portal/health-hope-live.js"]');
+  assert.ok(switcher && page);
+  assert.ok(switcher.compareDocumentPosition(page) & Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.ok(document.querySelector('header a[href="/health-hope-live"][aria-label="Public Event Page"]'));
+});
+
 test('staff auth client keeps persistent storage and automatic token refresh enabled',async t=>{
   const h=harness(t,authHub());
   await wait();

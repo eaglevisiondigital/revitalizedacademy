@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { JSDOM } from "jsdom";
-import socialShare from "../netlify/edge-functions/referral-social-share.js";
+import socialShare, { config } from "../netlify/edge-functions/referral-social-share.js";
 import referral from "../netlify/functions/affiliate-friday-referral.mjs";
 import { sha256, touchCookie } from "../netlify/functions/_shared/affiliate-referral-cookie.mjs";
 
@@ -81,18 +81,17 @@ test("renders a complete branded card for each referral destination", async (t) 
   assert.equal(fetch.mock.callCount(), 0);
 });
 
-test("matches social crawler user agents on GET and returns headers only on HEAD", async (t) => {
+test("serves social crawler cards on GET and passes HEAD through", async (t) => {
   configure(t);
   const fetch = t.mock.method(globalThis, "fetch", () => assert.fail("A crawler should never write a touch"));
+  assert.deepEqual(config.methods, ["GET"]);
   for (const agent of [crawler, "Facebot", "Twitterbot/1.0", "LinkedInBot", "LinkedInBot/1.0",
     "Slackbot-LinkExpanding 1.0", "Discordbot/2.0", "TelegramBot (like TwitterBot)",
     "meta-externalagent/1.1", "meta-externalfetcher/1.1"]) {
     const get = await socialShare(crawlerRequest(referralPath, agent), context);
     const head = await socialShare(crawlerRequest(referralPath, agent, "HEAD"), context);
     assert.equal(get?.status, 200, agent);
-    assert.equal(head?.status, 200, agent);
-    assert.deepEqual([...head.headers], [...get.headers], agent);
-    assert.equal(await head.text(), "", agent);
+    assert.equal(head, undefined, agent);
   }
   assert.equal(fetch.mock.callCount(), 0);
 });
