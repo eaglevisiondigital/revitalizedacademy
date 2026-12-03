@@ -69,7 +69,7 @@ ${tags}
 }
 
 export default function referralSocialShare(request, context) {
-  if (!config.method.includes(request.method) || !crawler.test(request.headers.get("User-Agent") ?? "")) return;
+  if (!config.methods.includes(request.method) || !crawler.test(request.headers.get("User-Agent") ?? "")) return;
 
   const url = new URL(request.url);
   if (url.origin !== production.appOrigin || context.deploy?.context !== "production" ||
@@ -87,6 +87,7 @@ export default function referralSocialShare(request, context) {
   if (destination !== "website") referralUrl.searchParams.set("to", destination);
 
   // A preview request never enters the redirect handler that records a touch.
+  return new Response(renderCard(destination, referralUrl), {
     headers: {
       "Cache-Control": "private, no-store",
       "Content-Type": "text/html; charset=utf-8",
