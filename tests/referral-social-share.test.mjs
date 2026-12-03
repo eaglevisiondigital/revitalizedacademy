@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { JSDOM } from "jsdom";
@@ -68,8 +69,8 @@ test("renders a complete branded card for each referral destination", async (t) 
     assert.equal(document.querySelector("main a")?.href, canonical.href);
     assert.equal(property("og:image"), image);
     assert.equal(property("og:image:type"), "image/png");
-    assert.equal(property("og:image:width"), "1200");
-    assert.equal(property("og:image:height"), "630");
+    assert.equal(property("og:image:width"), "1254");
+    assert.equal(property("og:image:height"), "1254");
     assert.ok(property("og:image:alt")?.trim());
     assert.equal(named("twitter:card"), "summary_large_image");
     assert.equal(named("twitter:title"), title);
@@ -162,12 +163,18 @@ test("allows browser redirects, touch attribution, and first-touch retention to 
   assert.equal(touches.size, 1);
 });
 
-test("all advertised share images are 1200×630 PNGs", async () => {
-  for (const destination of ["website", "health-hope-live", "vitality-roadmap"]) {
+test("all advertised share images match the supplied 1254×1254 PNGs", async () => {
+  const hashes = {
+    website: "75eb7e23a11c2ab74b79b9581367651766711de98c66edec0924b3a1e93cbce3",
+    "health-hope-live": "3aa85d3042585f4f29dd536a5a10461b5cd765d5806d36b801f6f2912bd57507",
+    "vitality-roadmap": "5230c82fa48dd667bcbc72a3662304ea175f25923b4e96f177a6b2dcc3c908b5",
+  };
+  for (const [destination, hash] of Object.entries(hashes)) {
     const bytes = await readFile(new URL(`../assets/social-share/${destination}.png`, import.meta.url));
     assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", destination);
     assert.equal(bytes.toString("ascii", 12, 16), "IHDR", destination);
-    assert.equal(bytes.readUInt32BE(16), 1200, destination);
-    assert.equal(bytes.readUInt32BE(20), 630, destination);
+    assert.equal(bytes.readUInt32BE(16), 1254, destination);
+    assert.equal(bytes.readUInt32BE(20), 1254, destination);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), hash, destination);
   }
 });

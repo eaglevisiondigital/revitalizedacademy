@@ -35,8 +35,8 @@ function renderCard(destination, referralUrl) {
     "og:site_name": brand,
     "og:image": image,
     "og:image:type": "image/png",
-    "og:image:width": 1200,
-    "og:image:height": 630,
+    "og:image:width": 1254,
+    "og:image:height": 1254,
     "og:image:alt": alt,
   };
   const twitter = {
