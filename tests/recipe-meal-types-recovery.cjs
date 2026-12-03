@@ -42,6 +42,11 @@ const portalAdditions = [
   'portal/portal-dashboard-switcher.css',
   sharedShell,
 ];
+const paymentOverlays = ['pay/index.html', 'pay/payment.js', 'pay/payment.css'];
+const paymentAdditions = [
+  'pay/nmi-card.js', 'pay/coaching/index.html', 'pay/coaching/membership.js',
+  'portal/portal-invoices.js', 'portal/portal-coaching-membership.js',
+];
 const labels = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Beverage', 'Other'];
 const options = names => names.map(label => '<option value="' + label.toLowerCase() + '">' + label + '</option>').join('');
 const selector = html => html.match(/<select id="content-meal-type">[\s\S]*?<\/select>/)[0];
@@ -51,20 +56,23 @@ function fixture(t, additionalLockedFiles = {}) {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const locked = path.join(root, 'locked');
   const lockedDirectories = [...new Set([
-    'portal', 'portal/affiliate-office', ...Object.keys(additionalLockedFiles).map(path.dirname),
+    'portal', 'portal/affiliate-office', 'pay', ...Object.keys(additionalLockedFiles).map(path.dirname),
   ])];
-  for (const directory of ['config', 'scripts', 'portal/affiliate-office', 'brand-guide', ...lockedDirectories.map(dir => 'locked/' + dir)]) {
+  for (const directory of ['config', 'scripts', 'portal/affiliate-office', 'pay/coaching', 'brand-guide', ...lockedDirectories.map(dir => 'locked/' + dir)]) {
     fs.mkdirSync(path.join(root, directory), { recursive: true });
   }
   for (const script of ['build-production-vitality.cjs', 'prepare-office-static.cjs', 'advocate-workspace-label-edits.cjs', 'recover-locked-deploy.py']) {
     fs.copyFileSync(path.join(__dirname, '../scripts', script), path.join(root, 'scripts', script));
   }
   fs.mkdirSync(path.join(root, 'assets/social-share'), { recursive: true });
-  for (const file of [...officeOverlays, ...officeModuleEdits, ...portalAdditions, shareCatalog, ...shareCards, brandGuide]) {
+  for (const file of [
+    ...officeOverlays, ...officeModuleEdits, ...portalAdditions, ...paymentOverlays, ...paymentAdditions,
+    shareCatalog, ...shareCards, brandGuide,
+  ]) {
     fs.copyFileSync(path.join(__dirname, '..', file), path.join(root, file));
   }
   const baseline = {
-    ...Object.fromEntries(officeOverlays.map(file => [file, '// locked ' + file + '\n'])),
+    ...Object.fromEntries([...officeOverlays, ...paymentOverlays].map(file => [file, '// locked ' + file + '\n'])),
     ...Object.fromEntries(officeModuleEdits.map(file => [file, [
       '// Preserve locked Office behavior',
       ...ADVOCATE_OFFICE_EDITS.get(file).map(([before]) => before),
@@ -93,12 +101,12 @@ test('the production build stages the exact reviewed overlays and additions', t 
     cwd: root, env: { ...process.env, CONTEXT: 'production', RVA_LOCKED_STATIC_DIR: locked }, encoding: 'utf8',
   }));
   const built = file => fs.readFileSync(path.join(root, 'production-dist', file), 'utf8');
-  const additions = [...shareCards, ...portalAdditions, brandGuide];
-  assert.deepEqual(receipt.changed_files.sort(), [...officeOverlays, ...officeModuleEdits, programs].sort());
+  const additions = [...shareCards, ...portalAdditions, ...paymentAdditions, brandGuide];
+  assert.deepEqual(receipt.changed_files.sort(), [...officeOverlays, ...officeModuleEdits, ...paymentOverlays, programs].sort());
   assert.deepEqual(receipt.added_files, additions);
   assert.equal(receipt.files, Object.keys(baseline).length + additions.length);
   assert.equal(receipt.production_ready, false);
-  for (const file of [...officeOverlays, ...additions]) {
+  for (const file of [...officeOverlays, ...paymentOverlays, ...additions]) {
     assert.deepEqual(fs.readFileSync(path.join(root, 'production-dist', file)), fs.readFileSync(path.join(root, file)), file);
   }
   const evidence = JSON.parse(fs.readFileSync(path.join(root, 'production-dist-recovery-evidence.json'), 'utf8'));

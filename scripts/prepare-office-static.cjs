@@ -33,6 +33,18 @@ const PORTAL_ADDITIONS = Object.freeze([
   'portal/portal-dashboard-switcher.css',
   'portal/affiliate-office/shell.css',
 ]);
+const PAYMENT_OVERLAYS = Object.freeze([
+  'pay/index.html',
+  'pay/payment.js',
+  'pay/payment.css',
+]);
+const PAYMENT_ADDITIONS = Object.freeze([
+  'pay/nmi-card.js',
+  'pay/coaching/index.html',
+  'pay/coaching/membership.js',
+  'portal/portal-invoices.js',
+  'portal/portal-coaching-membership.js',
+]);
 const RELEASE_ADDITIONS = Object.freeze([
   'brand-guide/index.html',
 ]);
@@ -84,9 +96,10 @@ function prepare({
   const baseline = JSON.parse(manifestBytes);
   if (verified.file_count !== baseline.file_count) throw Error('Verified file count mismatch');
   const changes = [];
-  const expectedChanges = new Set(includeRecipeMealTypes ? [...OVERLAYS, ...recipeEdits.keys()] : OVERLAYS);
+  const overlays = new Set([...OVERLAYS, ...(includePortalAdditions ? PAYMENT_OVERLAYS : [])]);
+  const expectedChanges = new Set([...overlays, ...(includeRecipeMealTypes ? recipeEdits.keys() : [])]);
   const planned = baseline.files.map(entry => {
-    const overlay = OVERLAYS.includes(entry.path);
+    const overlay = overlays.has(entry.path);
     // These two Office modules have unrelated behavior changes in the repository.
     const officeEdit = overlay && ADVOCATE_OFFICE_EDITS.has(entry.path);
     const useRepoCopy = overlay && !officeEdit;
@@ -122,7 +135,7 @@ function prepare({
     }
   }
   const additionGroups = [
-    [includePortalAdditions ? PORTAL_ADDITIONS : [], 'Portal addition'],
+    [includePortalAdditions ? [...PORTAL_ADDITIONS, ...PAYMENT_ADDITIONS] : [], 'Portal addition'],
     [includeReleaseAdditions ? RELEASE_ADDITIONS : [], 'Release addition'],
   ];
   const additions = additionGroups.flatMap(([paths, label]) => paths.map(asset => {
