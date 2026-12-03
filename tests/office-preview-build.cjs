@@ -171,7 +171,9 @@ async function exercisePreview(t, source) {
       const office = createOffice(document, dom.window, { root: mount });
       try {
         assert.equal(mount.querySelector('.role-pill').textContent, 'Advocate');
-        assert.equal(mount.querySelector('.office-heading strong').textContent, 'Advocate Back Office');
+        assert.equal(mount.querySelector('.office-heading strong').textContent, 'Advocate Office');
+        assert.equal(mount.querySelector('h1').textContent, 'Your Advocate Dashboard');
+        assert.equal(mount.querySelector('.nav-caption').textContent, 'ADVOCATE OPERATIONS');
         for (const { id } of PAGE_DEFINITIONS) {
           office.navigate(id, { hash: false, focus: false });
           assertNoOldCopy();

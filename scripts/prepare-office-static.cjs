@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
+const { ADVOCATE_LABEL_EDITS, applyAdvocateLabelEdits } = require('./advocate-workspace-label-edits.cjs');
 const root = path.resolve(__dirname, '..');
 const manifestPath = path.join(root, 'config/locked-deploy-6b08f18e7db6bef5873e5d1e.json');
 const OVERLAYS = Object.freeze([
@@ -14,6 +15,14 @@ const OVERLAYS = Object.freeze([
   'portal/portal-staff-onboarding.js',
   'portal/portal-staff-access.js',
   'portal/portal-permissions.js',
+  'portal/health-hope-live.html',
+  'portal/health-hope-live.js',
+  'portal/health-hope-live.css',
+  'portal/affiliate-office/app.mjs',
+  'portal/affiliate-office/live-office.mjs',
+  'portal/affiliate-office/pages.mjs',
+  'portal/affiliate-office/model.mjs',
+  'portal/affiliate-office/hhl-adapter.mjs',
 ]);
 const PORTAL_ADDITIONS = Object.freeze([
   'portal/portal-dashboard-switcher.js',
@@ -67,15 +76,20 @@ function prepare({ source, output, includeRecipeMealTypes = false, includeReferr
   const expectedChanges = new Set(includeRecipeMealTypes ? [...OVERLAYS, ...recipeEdits.keys()] : OVERLAYS);
   const planned = baseline.files.map(entry => {
     const overlay = OVERLAYS.includes(entry.path);
-    const file = path.join(overlay ? root : source, entry.path);
+    // These two Office modules have unrelated behavior changes in the repository.
+    const labelEdit = overlay && ADVOCATE_LABEL_EDITS.has(entry.path);
+    const useRepoCopy = overlay && !labelEdit;
+    const file = path.join(useRepoCopy ? root : source, entry.path);
     rejectSymlinks(file);
     if (!fs.lstatSync(file).isFile()) throw Error('Nonregular source file: ' + entry.path);
     const original = fs.readFileSync(file);
     const originalSha256 = digest(original);
-    if (!overlay && (originalSha256 !== entry.sha256 || original.length !== entry.bytes)) throw Error('Baseline changed during preparation: ' + entry.path);
+    if (!useRepoCopy && (originalSha256 !== entry.sha256 || original.length !== entry.bytes)) throw Error('Baseline changed during preparation: ' + entry.path);
     const edit = includeRecipeMealTypes && recipeEdits.get(entry.path);
-    const bytes = edit ? applyRecipeEdit(original, entry.path, edit) : original;
-    const sha256 = edit ? digest(bytes) : originalSha256;
+    let bytes = original;
+    if (labelEdit) bytes = applyAdvocateLabelEdits(original, entry.path);
+    if (edit) bytes = applyRecipeEdit(original, entry.path, edit);
+    const sha256 = bytes === original ? originalSha256 : digest(bytes);
     if (sha256 !== entry.sha256) changes.push({ path: entry.path, before_sha256: entry.sha256, after_sha256: sha256, bytes: bytes.length });
     return { path: entry.path, bytes, sha256 };
   });

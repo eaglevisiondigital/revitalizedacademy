@@ -112,6 +112,7 @@ test('an eligible owner explicitly signs the Office NDA before the scoped worksp
   t.after(() => { globalThis.Netlify = original; window.close(); });
   const routes = [], lost = [], setupCalls = [];
   const termsHash = 'a'.repeat(64);
+  const contact = { id: 'fictional-contact', first_name: 'Fictional Contact' };
   let granted = true, full = false, staffRole = 'owner';
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url.origin, 'https://synthetic-office.supabase.invalid');
@@ -129,8 +130,9 @@ test('an eligible owner explicitly signs the Office NDA before the scoped worksp
     if (!full) return Response.json({ code: '42501' }, { status: 403 });
     if (p_action === 'session') return Response.json(limited);
     if (p_action === 'contacts.list') return Response.json({
-      items: [{ id: 'fictional-contact', first_name: 'Fictional Contact' }], next_cursor: null,
+      items: [contact], next_cursor: null,
     });
+    if (p_action === 'contacts.read') return Response.json(contact);
     return Response.json({ items: [], next_cursor: null });
   });
 
@@ -147,8 +149,10 @@ test('an eligible owner explicitly signs the Office NDA before the scoped worksp
       return { ok: true };
     },
     fetchImpl: async (url, options) => {
-      routes.push(new URL(url).pathname);
-      return office(new Request(url, options), {});
+      const { pathname } = new URL(url);
+      routes.push(pathname);
+      const [, contactId] = pathname.match(/\/contacts\/([^/]+)/) || [];
+      return office(new Request(url, options), { params: { contactId } });
     },
   });
   const connection = mount();
@@ -175,6 +179,19 @@ test('an eligible owner explicitly signs the Office NDA before the scoped worksp
   assert.equal(setupCalls.length, 2);
   assert.ok(routes.includes('/api/affiliate-office/tasks'));
   assert.match(host.textContent, /Fictional Contact/);
+  assert.equal(host.querySelector('.office-heading strong').textContent, 'Advocate Office');
+  assert.equal(host.querySelector('h1').textContent, 'Your Advocate Dashboard');
+  assert.equal(host.querySelector('.nav-caption').textContent, 'ADVOCATE OPERATIONS');
+
+  host.querySelector('[data-affiliate-action="open-contact"]').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(host.textContent, /Advocate notes/);
+  assert.match(host.textContent, /Advocate follow-up note/);
+  assert.doesNotMatch(host.textContent, /\baffiliate\b/i);
+
+  host.querySelector('.office-nav [data-page="reports"]').click();
+  assert.match(host.textContent, /Advocate reporting is unavailable/);
+  assert.doesNotMatch(host.textContent, /\baffiliate\b/i);
 
   full = false;
   await connection.revalidate();

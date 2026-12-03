@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
+const { ADVOCATE_LABEL_EDITS } = require('../scripts/advocate-workspace-label-edits.cjs');
 
 const deployId = '6b08f18e7db6bef5873e5d1e';
 const index = 'portal/index.html';
@@ -19,6 +20,20 @@ const officeOverlays = [
   'portal/portal-staff-onboarding.js',
   'portal/portal-staff-access.js',
   'portal/portal-permissions.js',
+  'portal/health-hope-live.html',
+  'portal/health-hope-live.js',
+  'portal/health-hope-live.css',
+  'portal/affiliate-office/pages.mjs',
+  'portal/affiliate-office/model.mjs',
+  'portal/affiliate-office/hhl-adapter.mjs',
+];
+const labelOverlays = [
+  'portal/affiliate-office/app.mjs',
+  'portal/affiliate-office/live-office.mjs',
+];
+const portalAdditions = [
+  'portal/portal-dashboard-switcher.js',
+  'portal/portal-dashboard-switcher.css',
 ];
 const labels = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Beverage', 'Other'];
 const options = names => names.map(label => '<option value="' + label.toLowerCase() + '">' + label + '</option>').join('');
@@ -28,16 +43,23 @@ function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-meal-recovery-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const locked = path.join(root, 'locked');
-  for (const directory of ['config', 'scripts', 'portal', 'locked/portal']) fs.mkdirSync(path.join(root, directory), { recursive: true });
-  for (const script of ['build-production-vitality.cjs', 'prepare-office-static.cjs', 'recover-locked-deploy.py']) {
+  const lockedDirectories = ['portal', 'portal/affiliate-office'];
+  for (const directory of ['config', 'scripts', 'portal/affiliate-office', ...lockedDirectories.map(dir => 'locked/' + dir)]) {
+    fs.mkdirSync(path.join(root, directory), { recursive: true });
+  }
+  for (const script of ['build-production-vitality.cjs', 'prepare-office-static.cjs', 'advocate-workspace-label-edits.cjs', 'recover-locked-deploy.py']) {
     fs.copyFileSync(path.join(__dirname, '../scripts', script), path.join(root, 'scripts', script));
   }
   fs.mkdirSync(path.join(root, 'assets/social-share'), { recursive: true });
-  for (const file of [...officeOverlays, shareCatalog, ...shareCards]) {
+  for (const file of [...officeOverlays, ...labelOverlays, ...portalAdditions, shareCatalog, ...shareCards]) {
     fs.copyFileSync(path.join(__dirname, '..', file), path.join(root, file));
   }
   const baseline = {
     ...Object.fromEntries(officeOverlays.map(file => [file, '// locked ' + file + '\n'])),
+    ...Object.fromEntries(labelOverlays.map(file => [file, [
+      '// Preserve locked Office behavior',
+      ...ADVOCATE_LABEL_EDITS.get(file).map(([before]) => before),
+    ].join('\n')])),
     [index]: '<script defer src="portal-programs.js?v=180"></script>\n<!-- locked portal markup -->\n',
     [programs]: 'const guard = portal.createAuthenticatedTaskGuard();\nconst form = \'<select id="content-meal-type">' + options(labels) + '</select>\';\n',
     'index.html': 'unrelated locked static file',
@@ -48,30 +70,41 @@ function fixture(t) {
   });
   fs.writeFileSync(path.join(root, 'config', 'locked-deploy-' + deployId + '.json'), JSON.stringify({
     schema_version: 1, deploy_id: deployId, archive_sha256: '0'.repeat(64), archive_bytes: 1,
-    file_count: files.length, directory_count: 1, total_bytes: files.reduce((sum, file) => sum + file.bytes, 0),
-    directories: ['portal'], files,
+    file_count: files.length, directory_count: lockedDirectories.length,
+    total_bytes: files.reduce((sum, file) => sum + file.bytes, 0),
+    directories: lockedDirectories, files,
   }));
   return { root, locked, baseline };
 }
 
-test('the production build stages the reviewed Office, recipe and referral share changes', t => {
+test('the production build stages the reviewed Office, recipe, switcher and referral share changes', t => {
   const { root, locked, baseline } = fixture(t);
   const receipt = JSON.parse(execFileSync(process.execPath, ['scripts/build-production-vitality.cjs'], {
     cwd: root, env: { ...process.env, CONTEXT: 'production', RVA_LOCKED_STATIC_DIR: locked }, encoding: 'utf8',
   }));
   const built = file => fs.readFileSync(path.join(root, 'production-dist', file), 'utf8');
-  assert.deepEqual(receipt.changed_files.sort(), [...officeOverlays, programs].sort());
-  assert.deepEqual(receipt.added_files, shareCards);
-  assert.equal(receipt.files, Object.keys(baseline).length + shareCards.length);
+  const additions = [...shareCards, ...portalAdditions];
+  assert.deepEqual(receipt.changed_files.sort(), [...officeOverlays, ...labelOverlays, programs].sort());
+  assert.deepEqual(receipt.added_files, additions);
+  assert.equal(receipt.files, Object.keys(baseline).length + additions.length);
   assert.equal(receipt.production_ready, false);
-  for (const file of [...officeOverlays, ...shareCards]) {
+  for (const file of [...officeOverlays, ...additions]) {
     assert.deepEqual(fs.readFileSync(path.join(root, 'production-dist', file)), fs.readFileSync(path.join(root, file)), file);
   }
   const evidence = JSON.parse(fs.readFileSync(path.join(root, 'production-dist-recovery-evidence.json'), 'utf8'));
-  assert.deepEqual(evidence.added_files, shareCards.map(card => {
-    const bytes = fs.readFileSync(path.join(root, 'production-dist', card));
-    return { path: card, sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
+  assert.deepEqual(evidence.added_files, additions.map(file => {
+    const bytes = fs.readFileSync(path.join(root, 'production-dist', file));
+    return { path: file, sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
   }));
+  assert.deepEqual(evidence.removed_files, []);
+  assert.match(built('portal/health-hope-live.html'), /id="hhl-dashboard-switcher" data-dashboard-switcher/);
+  for (const file of labelOverlays) {
+    assert.equal(built(file), [
+      '// Preserve locked Office behavior',
+      ...ADVOCATE_LABEL_EDITS.get(file).map(([, after]) => after),
+    ].join('\n'));
+    assert.equal(fs.readFileSync(path.join(locked, file), 'utf8'), baseline[file]);
+  }
   const html = built(index);
   assert.match(html, /Advocate Office/);
   assert.doesNotMatch(html, /Affiliate Office/);
@@ -89,7 +122,7 @@ test('standalone Office recovery copies the reviewed Office files and keeps lock
   const receipt = JSON.parse(execFileSync(process.execPath, ['scripts/prepare-office-static.cjs', '--source', locked, '--output', output], {
     cwd: root, encoding: 'utf8',
   }));
-  assert.deepEqual(receipt.changes.map(change => change.path).sort(), [...officeOverlays].sort());
+  assert.deepEqual(receipt.changes.map(change => change.path).sort(), [...officeOverlays, ...labelOverlays].sort());
   assert.deepEqual(receipt.added_files, []);
   for (const file of officeOverlays) {
     assert.deepEqual(fs.readFileSync(path.join(output, 'public', file)), fs.readFileSync(path.join(root, file)), file);
