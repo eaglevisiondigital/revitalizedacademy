@@ -3,7 +3,7 @@ import cards from "../../config/referral-social-share.json" with { type: "json" 
 
 export const config = {
   path: "/r/:code",
-  method: ["GET", "HEAD"],
+  methods: ["GET"],
   onError: "bypass",
 };
 
@@ -87,7 +87,6 @@ export default function referralSocialShare(request, context) {
   if (destination !== "website") referralUrl.searchParams.set("to", destination);
 
   // A preview request never enters the redirect handler that records a touch.
-  return new Response(request.method === "HEAD" ? null : renderCard(destination, referralUrl), {
     headers: {
       "Cache-Control": "private, no-store",
       "Content-Type": "text/html; charset=utf-8",
