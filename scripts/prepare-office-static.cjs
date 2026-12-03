@@ -8,7 +8,13 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const manifestPath = path.join(root, 'config/locked-deploy-6b08f18e7db6bef5873e5d1e.json');
-const OVERLAYS = Object.freeze(['portal/portal-staff-onboarding.js']);
+const OVERLAYS = Object.freeze([
+  'portal/index.html',
+  'portal/portal.js',
+  'portal/portal-staff-onboarding.js',
+  'portal/portal-staff-access.js',
+  'portal/portal-permissions.js',
+]);
 const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const lockedRecipeOptions = '<option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>' +
   '<option value="dinner">Dinner</option><option value="snack">Snack</option><option value="beverage">Beverage</option>' +
@@ -19,7 +25,6 @@ const recipeEdits = new Map([
     '<select id="content-meal-type">' + lockedRecipeOptions + '</select>',
     '<select id="content-meal-type">' + lockedRecipeOptions + additionalRecipeOptions + '</select>',
   ]],
-  ['portal/index.html', ['src="portal-programs.js?v=180"', 'src="portal-programs.js?v=181"']],
 ]);
 
 function applyRecipeEdit(bytes, file, [before, after]) {
@@ -55,7 +60,7 @@ function prepare({ source, output, includeRecipeMealTypes = false }) {
   const baseline = JSON.parse(manifestBytes);
   if (verified.file_count !== baseline.file_count) throw Error('Verified file count mismatch');
   const changes = [];
-  const expectedOverlays = includeRecipeMealTypes ? [...OVERLAYS, ...recipeEdits.keys()] : OVERLAYS;
+  const expectedChanges = new Set(includeRecipeMealTypes ? [...OVERLAYS, ...recipeEdits.keys()] : OVERLAYS);
   const planned = baseline.files.map(entry => {
     const overlay = OVERLAYS.includes(entry.path);
     const file = path.join(overlay ? root : source, entry.path);
@@ -70,7 +75,7 @@ function prepare({ source, output, includeRecipeMealTypes = false }) {
     if (sha256 !== entry.sha256) changes.push({ path: entry.path, before_sha256: entry.sha256, after_sha256: sha256, bytes: bytes.length });
     return { path: entry.path, bytes, sha256 };
   });
-  if (changes.length !== expectedOverlays.length || changes.some(entry => !expectedOverlays.includes(entry.path))) {
+  if (changes.length !== expectedChanges.size || changes.some(entry => !expectedChanges.has(entry.path))) {
     throw Error('Prepared static changes do not match the reviewed overlay paths');
   }
   fs.mkdirSync(output, { mode: 0o700 });

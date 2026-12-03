@@ -6,10 +6,17 @@ const test = require('node:test');
 const { JSDOM, VirtualConsole } = require('jsdom');
 
 const repository = path.resolve(__dirname, '..');
-const recovered = path.resolve(process.env.RVA_RECOVERED_STATIC_DIR || path.join(repository, 'recovered-production-dist'));
+const configuredRecovery = process.env.RVA_RECOVERED_STATIC_DIR || process.env.RVA_LOCKED_STATIC_DIR;
+const recovered = path.resolve(configuredRecovery || path.join(repository, 'recovered-production-dist'));
+if (!configuredRecovery && !fs.existsSync(recovered)) {
+  test('recovered Portal staff onboarding', {
+    skip: 'Set RVA_LOCKED_STATIC_DIR to the recovered locked snapshot',
+  });
+  return;
+}
 const readRecovered = file => fs.readFileSync(path.join(recovered, file), 'utf8');
 assert.ok(fs.existsSync(path.join(recovered, 'portal/index.html')),
-  'Recover the locked deploy first, or set RVA_RECOVERED_STATIC_DIR to its extracted static directory.');
+  'Recover the locked deploy first, or set RVA_LOCKED_STATIC_DIR to its extracted static directory.');
 const html = readRecovered('portal/index.html');
 const core = readRecovered('portal/portal.js');
 const original = readRecovered('portal/portal-staff-onboarding.js');
