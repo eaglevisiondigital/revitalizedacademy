@@ -1,17 +1,27 @@
 (() => {
   "use strict";
 
-  const SUPABASE_URL = "https://voalfpxiyznnqfcqcymd.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd";
-  const PORTAL_URL = "https://revitalizedacademy.com/portal/";
+  const environment = window.RVA_ENV;
+  const productionOrigins = [
+    "https://revitalizedacademy.com",
+    "https://www.revitalizedacademy.com",
+    "https://revitalizedacademy.netlify.app"
+  ];
+  if (!environment && (window.RVA_PUBLIC_CONFIG || !productionOrigins.includes(window.location.origin))) return;
+
+  const isolated = Boolean(environment && environment.environment !== "production");
+  const SUPABASE_URL = environment ? environment.supabaseUrl : "https://voalfpxiyznnqfcqcymd.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = environment ? environment.supabaseKey : "sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd";
   const RA_AUTH_BUILD = "181-custom-reset-v2";
 
   const initialHash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
   const initialQuery = new URLSearchParams(window.location.search);
   let initialFlowType = initialHash.get("type") || initialQuery.get("type") || "";
+  let staffSetupRequested = initialQuery.get("setup") === "staff";
   const initialAuthError = initialHash.get("error_description") || initialQuery.get("error_description") || "";
+  const requestFetch = window.RA_MFA?.requestFetch || window.fetch?.bind(window);
   const authClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-    global: { fetch: window.RA_MFA?.requestFetch || window.fetch.bind(window) },
+    ...(requestFetch ? { global: { fetch: requestFetch } } : {}),
     auth: {
       persistSession: true,
       autoRefreshToken: true,
@@ -35,15 +45,12 @@
   const loginCard = el("login-card");
   const loginForm = el("login-form");
   const passwordCard = el("password-card");
+  const staffSetupCard = el("staff-setup-card");
   const pendingCard = el("pending-card");
   const loginStatus = el("login-status");
   const passwordStatus = el("password-status");
+  const staffSetupStatus = el("staff-setup-status");
   const portalStatus = el("portal-status");
-  const accountModal = el("account-modal");
-  const accountOverview = el("account-overview");
-  const accountPasswordPanel = el("account-password-panel");
-  const accountPasswordStatus = el("account-password-status");
-
   const contactDrawer = el("contact-drawer");
   const contactContent = el("contact-content");
   const contactLoading = el("contact-loading");
@@ -234,10 +241,12 @@
   }
 
   async function loadStaffDirectory() {
+    const epoch=sessionEpoch;
     const { data, error } = await authClient
       .from("staff_directory")
       .select("user_id,display_name,role")
       .order("display_name");
+    if(epoch!==sessionEpoch||terminatingSession)return;
     if (error) {
       staffDirectory = [];
       return;
@@ -417,6 +426,7 @@
 
   async function openContact(contactId) {
     if (!contactId) return;
+    const epoch=sessionEpoch;
     activeContactId = contactId;
     contactDrawer.classList.remove("hidden");
     contactDrawer.setAttribute("aria-hidden", "false");
@@ -446,6 +456,7 @@
       authClient.from("contact_activity").select("id,activity_type,title,detail,actor_user_id,metadata,created_at").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(40)
     ]);
 
+    if(epoch!==sessionEpoch||activeContactId!==contactId||terminatingSession)return;
     const failed = [contactResult, workflowsResult, webinarResult, refuelResult, notesResult, tasksResult, tagsResult, activityResult].find((result) => result.error);
     if (failed?.error) {
       contactLoading.textContent = "This contact record could not be loaded. " + failed.error.message;
@@ -592,9 +603,25 @@
     sessionRestoreCard.classList.add("hidden");
     loginCard.classList.add("hidden");
     loginForm.classList.add("hidden");
+    staffSetupCard.classList.add("hidden");
     pendingCard.classList.add("hidden");
     passwordCard.classList.remove("hidden");
     el("new-password").focus();
+  }
+
+  function showStaffSetupRecovery(message="") {
+    if(currentUserId){endStaffDocument();return;}
+    resetStaffAccess();
+    authView.classList.remove("hidden");
+    portalView.classList.add("hidden");
+    sessionRestoreCard.classList.add("hidden");
+    loginCard.classList.add("hidden");
+    loginForm.classList.add("hidden");
+    passwordCard.classList.add("hidden");
+    pendingCard.classList.add("hidden");
+    staffSetupCard.classList.remove("hidden");
+    showStatus(staffSetupStatus,message);
+    el("staff-setup-email").focus();
   }
 
   function showLogin() {
@@ -605,6 +632,7 @@
     sessionRestoreCard.classList.add("hidden");
     loginCard.classList.remove("hidden");
     loginForm.classList.remove("hidden");
+    staffSetupCard.classList.add("hidden");
     passwordCard.classList.add("hidden");
     pendingCard.classList.add("hidden");
   }
@@ -617,8 +645,10 @@
     sessionRestoreCard.classList.add("hidden");
     loginCard.classList.add("hidden");
     loginForm.classList.add("hidden");
+    staffSetupCard.classList.add("hidden");
     passwordCard.classList.add("hidden");
     pendingCard.classList.remove("hidden");
+    el("pending-password").classList.toggle("hidden", isolated);
     el("pending-staff-copy")?.classList.remove("hidden");
     el("advocate-unavailable")?.classList.add("hidden");
   }
@@ -727,9 +757,8 @@
     }
 
     const metadata=session.user.user_metadata||{};
-    const invitedUser=metadata.staff_invite===true && metadata.staff_invite_completed!==true;
-
-    if (initialFlowType === "invite" || initialFlowType === "recovery" || invitedUser) {
+    const pendingProductionInvite=!isolated && metadata.staff_invite===true && metadata.staff_invite_completed!==true;
+    if (initialFlowType === "invite" || initialFlowType === "recovery" || staffSetupRequested || pendingProductionInvite) {
       showPasswordSetup();
       return;
     }
@@ -1023,11 +1052,33 @@
     await restoreStaffSession(data.session);
   });
 
+  async function requestStaffPasswordEmail(email,statusTarget){
+    showStatus(statusTarget, "Sending a secure password setup email...");
+    const { data, error } = await authClient.functions.invoke("staff-password-reset", {
+      body:{email}
+    });
+    if (error) {
+      showStatus(statusTarget, "We could not send the password setup email right now. Please try again.", "error");
+      return false;
+    }
+    showStatus(
+      statusTarget,
+      data?.message || "If that email belongs to a staff account, a secure password setup email will be sent.",
+      "success"
+    );
+    return true;
+  }
+
   el("forgot-password").addEventListener("click", async () => {
     const email = el("login-email").value.trim().toLowerCase();
     if (!email) {
       showStatus(loginStatus, "Enter your email address first.", "error");
       el("login-email").focus();
+      return;
+    }
+
+    if (isolated) {
+      await requestStaffPasswordEmail(email, loginStatus);
       return;
     }
 
@@ -1039,11 +1090,21 @@
       showStatus(loginStatus, error.message || "We could not send the reset email right now.", "error");
       return;
     }
-    showStatus(
-      loginStatus,
-      "Check your inbox. The reset link will open a dedicated page where you can choose a new password.",
-      "success"
-    );
+    showStatus(loginStatus, "Check your inbox. The reset link will open a dedicated page where you can choose a new password.", "success");
+  });
+
+  el("staff-setup-form").addEventListener("submit",async(event)=>{
+    event.preventDefault();
+    const email=el("staff-setup-email").value.trim().toLowerCase();
+    if(!email){showStatus(staffSetupStatus,"Enter the email address that received the staff invitation.","error");return;}
+    await requestStaffPasswordEmail(email,staffSetupStatus);
+  });
+  el("staff-setup-back").addEventListener("click",()=>{
+    staffSetupRequested=false;
+    const cleanUrl=new URL(window.location.href);
+    cleanUrl.searchParams.delete("setup");
+    window.history.replaceState({},document.title,cleanUrl.pathname+cleanUrl.search+cleanUrl.hash);
+    showLogin();
   });
 
   el("password-form").addEventListener("submit", async (event) => {
@@ -1075,6 +1136,7 @@
     await authClient.rpc("complete_my_staff_invitation");
 
     initialFlowType = "";
+    staffSetupRequested = false;
     window.history.replaceState({}, document.title, window.location.pathname);
     showStatus(passwordStatus, "Password saved. Opening your dashboard...", "success");
     const session=(await authClient.auth.getSession()).data.session;
@@ -1236,6 +1298,9 @@
 
   el("logout-button").addEventListener("click", signOut);
   el("pending-logout").addEventListener("click", signOut);
+  el("pending-password").addEventListener("click", () => {
+    if (!isolated) showPasswordSetup();
+  });
   el("refresh-button").addEventListener("click", loadDashboard);
   // portal-account.js owns all Account entry and profile/password interactions.
 
@@ -1245,7 +1310,6 @@
     if (!contactDrawer.classList.contains("hidden")) closeContact();
 
   });
-  el("pending-password").addEventListener("click", showPasswordSetup);
 
   const authStateResult=authClient.auth.onAuthStateChange((event, session) => {
     if(terminatingSession)return;
@@ -1281,14 +1345,24 @@
     sessionRestoreCard.classList.remove("hidden");
     loginCard.classList.add("hidden");
     const { data, error } = await authClient.auth.getSession();
+
     if (initialAuthError && !data?.session) {
-      showLogin();
-      showStatus(loginStatus, "That invitation link has already been used or has expired. Use Forgot your password? to finish setting up access, or ask an owner to resend access.", "error");
+      if(staffSetupRequested){
+        showStaffSetupRecovery("That invitation link could not open a password screen. Request one secure password setup email below.");
+      }else{
+        showLogin();
+        showStatus(loginStatus, "That invitation link has already been used or has expired. Use Forgot your password? to finish setting up access, or ask an owner to resend access.", "error");
+      }
       return;
     }
+
     if (error) {
-      showLogin();
-      showStatus(loginStatus, "Unable to restore your session. Please sign in.", "error");
+      if(staffSetupRequested){
+        showStaffSetupRecovery("The secure setup session could not be restored. Request one password setup email below.");
+      }else{
+        showLogin();
+        showStatus(loginStatus, "Unable to restore your session. Please sign in.", "error");
+      }
       return;
     }
     if(data?.session?.user){
@@ -1299,7 +1373,7 @@
 
     const initialSession=await Promise.race([
       initialSessionReady,
-      new Promise((resolve)=>window.setTimeout(()=>resolve(null),2000))
+      new Promise((resolve)=>window.setTimeout(()=>resolve(null),staffSetupRequested?350:2000))
     ]);
     if(initialSession?.user){
       await restoreStaffSession(initialSession);
@@ -1308,14 +1382,19 @@
 
     const {data:retryData,error:retryError}=await authClient.auth.getSession();
     if(retryError){
-      showLogin();
-      showStatus(loginStatus,"Unable to restore your session. Please sign in.","error");
+      if(staffSetupRequested){
+        showStaffSetupRecovery("The secure setup session could not be restored. Request one password setup email below.");
+      }else{
+        showLogin();
+        showStatus(loginStatus,"Unable to restore your session. Please sign in.","error");
+      }
       return;
     }
     if(retryData?.session?.user){
       await restoreStaffSession(retryData.session);
       return;
     }
-    showLogin();
+    if(staffSetupRequested)showStaffSetupRecovery();
+    else showLogin();
   })();
 })();

@@ -88,6 +88,7 @@ function harness(t,hub,options={}){
   };
 
   w.RVA_ENV={
+    environment:'production',
     supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co',
     supabaseKey:'public-fixture',
     staffRedirect:'https://revitalizedacademy.com/portal/'
@@ -268,4 +269,54 @@ test('different-account event destroys the prior staff document before resolving
   assert(!h.w.document.body.textContent.includes('PRIVATE OWNER A'));
   assert.equal(h.w.document.getElementById('portal-view'),null);
   assert(h.stopped());
+});
+
+test('Portal Auth and MFA share the validated preview project and only use legacy bindings on production hosts',async t=>{
+  const productionOrigin='https://revitalizedacademy.com';
+  const productionProject='https://voalfpxiyznnqfcqcymd.supabase.co';
+  const previewOrigin='https://deploy-preview-257--revitalizedacademy.netlify.app';
+  const previewProject='https://ferlxtisjxdvkjkgkqiy.supabase.co';
+  const previewConfig={
+    environment:'staging',supabaseUrl:previewProject,supabaseKey:'sb_publishable_fixture',
+    appOrigin:previewOrigin,paymentMode:'synthetic'
+  };
+  for(const [origin,publicConfig,project] of [
+    [previewOrigin,undefined,null],
+    [previewOrigin,{...previewConfig,supabaseUrl:productionProject},null],
+    [productionOrigin,previewConfig,null],
+    [previewOrigin,previewConfig,previewProject],
+    [productionOrigin,undefined,productionProject]
+  ]){
+    const dom=new JSDOM(html,{url:origin+'/portal/',runScripts:'outside-only'});
+    const w=dom.window;
+    t.after(()=>w.close());
+    const clients=[];
+    w.supabase={createClient:url=>{
+      clients.push(url);
+      return {auth:{
+        getSession:async()=>({data:{session:null},error:new Error('Signed out')}),
+        onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})
+      }};
+    }};
+    if(publicConfig){
+      w.RVA_PUBLIC_CONFIG=publicConfig;
+      const environmentScript=read('js/environment.js');
+      if(project)w.eval(environmentScript);
+      else assert.throws(()=>w.eval(environmentScript));
+    }
+    w.eval(read('portal/portal-mfa.js'));
+    w.eval(source);
+    assert.deepEqual(clients,project?[project]:[]);
+    if(project){
+      const now=Math.floor(Date.now()/1000);
+      const claims={iss:project+'/auth/v1',aud:'authenticated',sub:'fixture',
+        session_id:'11111111-1111-4111-8111-111111111111',exp:now+3600,aal:'aal1'};
+      assert(w.RA_MFA.claimsOK(claims,'fixture',now));
+      if(project===previewProject)assert.equal(w.RA_MFA.claimsOK({...claims,iss:productionProject+'/auth/v1'},'fixture',now),false);
+    }else{
+      assert.equal(w.RA_PORTAL,undefined);
+      assert.equal(w.RA_MFA,undefined);
+    }
+  }
+  await wait(0);
 });

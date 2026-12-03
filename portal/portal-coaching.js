@@ -21,6 +21,10 @@
   let sessions = [];
   let notes = [];
   let coachCapacity = [];
+  let contactVersion = 0;
+  let coachingLoad = 0;
+  let habitCheckinLoad = 0;
+  let permissionsRefreshing = false;
 
   function setStatus(id, message, type = "") {
     const target = el(id);
@@ -55,16 +59,24 @@
     return value ? new Date(value).toISOString() : null;
   }
 
+  function clearHabitCheckins() {
+    habitCheckinLoad++;
+    el("coaching-habit-checkins").replaceChildren();
+    setStatus("coaching-habit-checkin-status", "");
+  }
+
   function closeModal() {
+    clearHabitCheckins();
     el("coaching-modal").classList.add("hidden");
     el("coaching-modal").setAttribute("aria-hidden", "true");
   }
 
   function openModal(scrollToSessions = false) {
-    if (!contact || !membership) return;
+    if (!contact || !membership || !portal.hasPermission("coaching.view")) return;
     renderManager();
     el("coaching-modal").classList.remove("hidden");
     el("coaching-modal").setAttribute("aria-hidden", "false");
+    loadHabitCheckins();
     if (scrollToSessions) {
       window.setTimeout(() => {
         el("coaching-sessions-block").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -126,9 +138,16 @@
     setStatus("client-coaching-status", "");
   }
 
-  async function loadCoaching(contactId, contactRecord = contact) {
-    contact = contactRecord || contact;
-    if (!contactId) return;
+  function captureContact() {
+    const version = contactVersion;
+    const actor = portal.currentUserId();
+    return () => Boolean(actor && portal.currentUserId() === actor && contactVersion === version);
+  }
+
+  async function loadCoaching(contactId) {
+    const request = ++coachingLoad;
+    const current = captureContact();
+    if (!current()) return false;
 
     const accessResult = await client
       .from("client_access")
@@ -136,23 +155,16 @@
       .eq("contact_id", contactId)
       .maybeSingle();
 
+    if (!current() || request !== coachingLoad) return false;
     if (accessResult.error) throw accessResult.error;
-    access = accessResult.data || null;
-    membership = null;
-    summary = null;
-    goals = [];
-    habits = [];
-    assignments = [];
-    checkins = [];
-    progress = [];
-    metricCatalog = [];
-    checkinFieldMap = new Map();
-    sessions = [];
-    notes = [];
+    const nextAccess = accessResult.data || null;
 
-    if (!access?.membership_id) {
+    if (!nextAccess?.membership_id) {
+      access = nextAccess;
+      membership = null;
+      closeModal();
       renderSummary();
-      return;
+      return true;
     }
 
     const [
@@ -169,7 +181,7 @@
       notesResult,
       capacityResult
     ] = await Promise.all([
-      client.from("client_memberships").select("*").eq("id", access.membership_id).maybeSingle(),
+      client.from("client_memberships").select("*").eq("id", nextAccess.membership_id).maybeSingle(),
       client.from("admin_client_coaching_summary").select("*").eq("contact_id", contactId).maybeSingle(),
       client.from("client_goals").select("*").eq("contact_id", contactId).order("priority").order("created_at", { ascending: false }),
       client.from("client_habits").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }),
@@ -179,16 +191,19 @@
       client.from("progress_metric_catalog").select("*").eq("active", true).order("display_order"),
       client.from("checkin_template_fields").select("field_key,label,display_order").order("display_order"),
       client.from("coaching_sessions").select("*").eq("contact_id", contactId).order("scheduled_start", { ascending: false }).limit(15),
-      client.from("coaching_session_notes").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(20)
+      client.from("coaching_session_notes").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(20),
+      client.from("admin_coach_capacity").select("*")
     ]);
 
+    if (!current() || request !== coachingLoad) return false;
     const failed = [
       membershipResult,summaryResult,goalsResult,habitsResult,assignmentsResult,
-      checkinsResult,progressResult,metricResult,fieldResult,sessionsResult,notesResult
+      checkinsResult,progressResult,metricResult,fieldResult,sessionsResult,notesResult,capacityResult
     ].find((result) => result.error);
 
     if (failed?.error) throw failed.error;
 
+    access = nextAccess;
     membership = membershipResult.data || null;
     summary = summaryResult.data || null;
     goals = goalsResult.data || [];
@@ -197,12 +212,14 @@
     checkins = checkinsResult.data || [];
     progress = progressResult.data || [];
     metricCatalog = metricResult.data || [];
-    (fieldResult.data || []).forEach((row) => checkinFieldMap.set(row.field_key, row.label));
+    checkinFieldMap = new Map((fieldResult.data || []).map((row) => [row.field_key, row.label]));
     sessions = sessionsResult.data || [];
     notes = notesResult.data || [];
     coachCapacity = capacityResult.data || [];
 
+    if (!membership) closeModal();
     renderSummary();
+    return true;
   }
 
   function empty(message) {
@@ -307,6 +324,49 @@
       item.append(actions);
       list.append(item);
     });
+  }
+
+  async function loadHabitCheckins() {
+    clearHabitCheckins();
+    const current = captureContact();
+    const request = habitCheckinLoad;
+    const canRender = () => current() && request === habitCheckinLoad && !permissionsRefreshing &&
+      portal.hasPermission("coaching.view") && portal.hasPermission("health.private.view");
+    el("coaching-habit-checkin-section").classList.toggle("hidden", !canRender());
+    if (!canRender()) return;
+
+    const list = el("coaching-habit-checkins");
+    setStatus("coaching-habit-checkin-status", "Loading habit check-ins...");
+    try {
+      const { data, error } = await client.rpc("read_coaching_habit_checkins", { p_contact_id: contact.id });
+      if (!canRender()) return;
+      if (error) throw error;
+      if (!data?.length) {
+        setStatus("coaching-habit-checkin-status", "No habit check-ins yet.");
+        return;
+      }
+
+      const habitsById = new Map(habits.map((habit) => [habit.id, habit]));
+      for (const checkin of data) {
+        const habit = habitsById.get(checkin.habit_id);
+        const row = document.createElement("div");
+        row.className = "coaching-item";
+        const name = document.createElement("strong");
+        name.textContent = habit?.title || "Habit";
+        const meta = document.createElement("small");
+        const date = document.createElement("time");
+        date.dateTime = checkin.checkin_date;
+        date.textContent = portal.formatDate(checkin.checkin_date + "T12:00:00");
+        meta.append(date, " · " + checkin.value + (habit?.unit ? " " + habit.unit : ""));
+        row.append(name, meta);
+        list.append(row);
+      }
+      setStatus("coaching-habit-checkin-status", "");
+    } catch {
+      if (!canRender()) return;
+      list.replaceChildren();
+      setStatus("coaching-habit-checkin-status", "Habit check-ins could not be loaded.", "error");
+    }
   }
 
   function renderAssignments() {
@@ -580,6 +640,7 @@
   function renderManager() {
     if (!membership) return;
 
+    el("coaching-habit-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
     populateCoachSelect(el("coaching-primary-coach"), membership.assigned_coach_id || "");
     populateCoachSelect(el("coaching-session-coach"), membership.assigned_coach_id || portal.currentUserId() || "");
     renderGoals();
@@ -594,7 +655,7 @@
 
   async function refreshAll() {
     if (!contact?.id) return;
-    await loadCoaching(contact.id, contact);
+    if (!(await loadCoaching(contact.id))) return;
     renderManager();
     await portal.loadDashboard();
   }
@@ -676,34 +737,44 @@
 
   async function addHabit(event) {
     event.preventDefault();
-    if (!membership) return;
+    const form = event.currentTarget;
+    const submit = el("coaching-add-habit");
+    const current = captureContact();
+    if (!current() || !membership || submit.disabled || permissionsRefreshing || !portal.hasPermission("coaching.manage")) return;
 
     const titleValue = el("coaching-habit-title").value.trim();
     if (!titleValue) return;
 
     setStatus("coaching-habit-status", "Adding habit...");
-    const { error } = await client.from("client_habits").insert({
-      contact_id: contact.id,
-      membership_id: membership.id,
-      title: titleValue,
-      category: el("coaching-habit-category").value.trim() || null,
-      frequency: el("coaching-habit-frequency").value,
-      target_per_period: Number(el("coaching-habit-target").value || 1),
-      unit: el("coaching-habit-unit").value.trim() || null,
-      status: "active",
-      created_by: portal.currentUserId()
-    });
-
-    if (error) {
-      setStatus("coaching-habit-status", error.message, "error");
+    submit.disabled = true;
+    try {
+      const { error } = await client.from("client_habits").insert({
+        contact_id: contact.id,
+        membership_id: membership.id,
+        title: titleValue,
+        category: el("coaching-habit-category").value.trim() || null,
+        frequency: el("coaching-habit-frequency").value,
+        target_per_period: Number(el("coaching-habit-target").value || 1),
+        unit: el("coaching-habit-unit").value.trim() || null,
+        status: "active",
+        created_by: portal.currentUserId()
+      });
+      if (!current()) return;
+      if (error) throw error;
+    } catch (error) {
+      if (current()) setStatus("coaching-habit-status", error.message || "Unable to add habit.", "error");
       return;
+    } finally {
+      if (current()) submit.disabled = false;
     }
 
-    event.currentTarget.reset();
-    el("coaching-habit-frequency").value = "daily";
-    el("coaching-habit-target").value = "1";
+    form.reset();
     setStatus("coaching-habit-status", "Habit added.", "success");
-    await refreshAll();
+    try {
+      await refreshAll();
+    } catch {
+      if (current()) setStatus("coaching-habit-status", "Habit added. Reopen the client record to refresh the list.", "success");
+    }
   }
 
   async function updateHabit(id, statusValue) {
@@ -894,14 +965,8 @@
     await refreshAll();
   }
 
-  document.addEventListener("ra:contact-opened", (event) => {
-    loadCoaching(event.detail.contactId, event.detail.contact).catch((error) => {
-      console.error("Coaching workspace load failed", error);
-      setStatus("client-coaching-status", error.message || "Coaching data could not be loaded.", "error");
-    });
-  });
-
-  document.addEventListener("ra:contact-closed", () => {
+  function resetContact() {
+    contactVersion++;
     contact = null;
     access = null;
     membership = null;
@@ -911,10 +976,47 @@
     assignments = [];
     checkins = [];
     progress = [];
+    metricCatalog = [];
+    checkinFieldMap = new Map();
     sessions = [];
     notes = [];
+    coachCapacity = [];
+    el("coaching-habit-list").replaceChildren();
+    el("coaching-habit-form").reset();
+    el("coaching-add-habit").disabled = false;
+    setStatus("coaching-habit-status", "");
+    setStatus("client-coaching-status", "");
     el("client-coaching-section").classList.add("hidden");
     closeModal();
+  }
+
+  document.addEventListener("ra:contact-opened", (event) => {
+    resetContact();
+    contact = event.detail.contact;
+    const current = captureContact();
+    loadCoaching(event.detail.contactId).catch((error) => {
+      if (!current()) return;
+      console.error("Coaching workspace load failed", error);
+      setStatus("client-coaching-status", error.message || "Coaching data could not be loaded.", "error");
+    });
+  });
+  document.addEventListener("ra:contact-closed", resetContact);
+  function pauseHabitReview() {
+    permissionsRefreshing = true;
+    clearHabitCheckins();
+    el("coaching-habit-checkin-section").classList.add("hidden");
+  }
+  document.addEventListener("ra:staff-access-refreshing", pauseHabitReview);
+  document.addEventListener("ra:permissions-refresh", pauseHabitReview);
+  document.addEventListener("ra:permissions-loaded", () => {
+    permissionsRefreshing = false;
+    if (el("coaching-modal").classList.contains("hidden")) return;
+    if (!portal.hasPermission("coaching.view")) {
+      closeModal();
+      return;
+    }
+    el("coaching-habit-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
+    loadHabitCheckins();
   });
 
   el("client-manage-coaching").addEventListener("click", () => openModal(false));

@@ -23,12 +23,12 @@
   <link rel="stylesheet" href="portal-work-desk.css?v=146">
   <link rel="stylesheet" href="portal-client-foundation.css?v=113">
   <link rel="stylesheet" href="portal-coaching.css?v=115">
-  <link rel="stylesheet" href="portal-wellness.css?v=117">
+  <link rel="stylesheet" href="portal-wellness.css?v=120">
   <link rel="stylesheet" href="portal-overrides.css?v=118">
   <link rel="stylesheet" href="portal-learning.css?v=119">
   <link rel="stylesheet" href="portal-member-messaging.css?v=121">
   <link rel="stylesheet" href="portal-companion.css?v=122">
-  <link rel="stylesheet" href="portal-health-integrations.css?v=123">
+  <link rel="stylesheet" href="portal-health-integrations.css?v=126">
   <link rel="stylesheet" href="portal-challenges.css?v=124">
   <link rel="stylesheet" href="portal-executive.css?v=156">
   <link rel="stylesheet" href="portal-community.css?v=126">
@@ -36,6 +36,7 @@
   <link rel="stylesheet" href="portal-programs.css?v=168">
   <link rel="stylesheet" href="portal-exercise-library.css?v=100">
   <link rel="stylesheet" href="portal-food-database.css?v=100">
+  <link rel="stylesheet" href="portal-recipe-ingestion.css?v=1">
   <link rel="stylesheet" href="portal-people.css?v=154">
   <link rel="stylesheet" href="portal-vitality-assessments.css?v=101">
   <link rel="stylesheet" href="portal-staff-access.css?v=154">
@@ -143,11 +144,28 @@
         </form>
       </div>
 
+      <div id="staff-setup-card" class="auth-card password-card hidden">
+        <div class="auth-copy">
+          <p class="eyebrow">STAFF ACCOUNT SETUP</p>
+          <h2>Finish setting up your staff account.</h2>
+          <p>Your email link was accepted. If the password screen did not open automatically, request one secure password setup email below.</p>
+        </div>
+        <form id="staff-setup-form" class="portal-form">
+          <label>
+            <span>Invited email address</span>
+            <input id="staff-setup-email" type="email" autocomplete="email" required>
+          </label>
+          <button class="primary-button" type="submit">Email My Password Setup Link</button>
+          <button id="staff-setup-back" class="text-button" type="button">Return to Sign In</button>
+          <p id="staff-setup-status" class="form-status" aria-live="polite"></p>
+        </form>
+      </div>
+
       <div id="pending-card" class="auth-card hidden">
         <div id="pending-staff-copy" class="auth-copy">
           <p class="eyebrow">ACCOUNT ACTIVE</p>
-          <h2>Staff access is pending.</h2>
-          <p>Your login is working, but this account has not yet been assigned an approved ReVitalized staff role.</p>
+          <h2>We could not match this account to staff access.</h2>
+          <p>You are signed in, but this email is not connected to an active ReVitalized staff profile. Reopen the newest staff invitation or ask an owner to verify the invited email.</p>
         </div>
         <div id="advocate-unavailable" class="auth-copy hidden">
           <h2>Advocate Office access is unavailable.</h2>
@@ -155,7 +173,7 @@
           <p><a href="/portal/">Return to Portal</a></p>
         </div>
         <div class="pending-actions">
-          <button id="pending-password" class="secondary-button" type="button">Set or Change Password</button>
+          <button id="pending-password" class="secondary-button hidden" type="button">Set or Change Password</button>
           <button id="pending-logout" class="text-button" type="button">Sign Out</button>
         </div>
       </div>
@@ -423,6 +441,52 @@
               <p id="client-wellness-status" class="form-status" aria-live="polite"></p>
             </section>
 
+            <section id="client-nutrition-review-section" class="contact-section client-nutrition-review-section hidden">
+              <div class="client-nutrition-review-head">
+                <div>
+                  <strong>Nutrition Review</strong>
+                  <span>Review logged nutrition, nutrient targets and trends. Target editing requires coach override access.</span>
+                </div>
+                <button id="client-nutrition-review-toggle" class="secondary-button compact-action" type="button" aria-controls="client-nutrition-review-panel" aria-expanded="false">Review Nutrition</button>
+              </div>
+
+              <div id="client-nutrition-review-panel" class="client-nutrition-review-panel hidden">
+                <div class="client-nutrition-review-toolbar">
+                  <button id="client-nutrition-prev" class="secondary-button compact-action" type="button" aria-label="Previous day">‹</button>
+                  <input id="client-nutrition-date" type="date" aria-label="Nutrition review date">
+                  <button id="client-nutrition-next" class="secondary-button compact-action" type="button" aria-label="Next day">›</button>
+                  <button id="client-nutrition-today" class="secondary-button compact-action" type="button">Today</button>
+                </div>
+                <div id="client-nutrition-review-summary" class="client-nutrition-review-summary"></div>
+                <div id="client-nutrition-review-items" class="client-nutrition-review-items"></div>
+
+                <div class="client-nutrition-subsection-head">
+                  <div>
+                    <strong>Nutrient Targets</strong>
+                    <span>Program defaults and client-specific coach overrides.</span>
+                  </div>
+                  <span id="client-nutrition-target-access" class="status-badge">Read Only</span>
+                </div>
+                <div id="client-nutrition-targets" class="client-nutrition-targets"></div>
+
+                <div class="client-nutrition-subsection-head">
+                  <div>
+                    <strong>Nutrition Trends</strong>
+                    <span>Actual logged-day averages and trends only.</span>
+                  </div>
+                  <div class="client-nutrition-range-actions">
+                    <button type="button" class="secondary-button compact-action active" data-nutrition-days="7">7 Days</button>
+                    <button type="button" class="secondary-button compact-action" data-nutrition-days="30">30 Days</button>
+                  </div>
+                </div>
+                <div id="client-nutrition-trends-summary" class="client-nutrition-trends-summary"></div>
+                <div id="client-nutrition-trends" class="client-nutrition-trends"></div>
+
+                <p id="client-nutrition-review-status" class="form-status" aria-live="polite"></p>
+              </div>
+
+            </section>
+
 
             <section id="client-learning-section" class="contact-section client-learning-section hidden">
               <div class="contact-section-heading">
@@ -480,6 +544,38 @@
                 <div><span>Needs attention</span><strong id="client-health-attention">0</strong></div>
                 <div><span>Last successful sync</span><strong id="client-health-last-sync">None</strong></div>
                 <div><span>Observations · 24h</span><strong id="client-health-observations">0</strong></div>
+              </div>
+
+              <div class="client-health-review-head">
+                <div>
+                  <strong>Client Health &amp; Progress</strong>
+                  <span>Review the same configured measurements the client sees, with latest readings and descriptive 30-day change.</span>
+                </div>
+                <button id="client-health-review-toggle" class="secondary-button compact-action" type="button">Review Progress</button>
+              </div>
+              <div id="client-health-review-panel" class="client-health-review-panel hidden">
+                <div id="client-health-review-summary" class="client-health-review-summary"></div>
+                <div id="client-health-review-list" class="client-health-review-list"></div>
+                <p id="client-health-review-status" class="form-status" aria-live="polite"></p>
+              </div>
+
+              <div class="client-health-metric-manager-head">
+                <div>
+                  <strong>Health &amp; Progress Metrics</strong>
+                  <span>Choose what this client sees and can manually track. Program defaults stay intact unless you create a client override.</span>
+                </div>
+                <button id="client-health-metrics-toggle" class="primary-button compact-action" type="button">Manage Health Metrics</button>
+              </div>
+
+              <div id="client-health-metrics-panel" class="client-health-metrics-panel hidden">
+                <div class="client-health-metrics-legend">
+                  <span><b>Highlighted</b> featured prominently</span>
+                  <span><b>Available</b> visible in Health &amp; Progress</span>
+                  <span><b>Hidden</b> not shown to the client</span>
+                </div>
+                <div id="client-health-metrics-summary" class="client-health-metrics-summary"></div>
+                <div id="client-health-metrics-list" class="client-health-metrics-list"></div>
+                <p id="client-health-metrics-status" class="form-status" aria-live="polite"></p>
               </div>
             </section>
 
@@ -1059,7 +1155,7 @@
                   <select id="activation-payment-status">
                     <option value="pending">Pending</option>
                     <option value="authorized">Authorized</option>
-                    <option value="paid">Paid</option>
+                    <option value="paid">Paid · Record Payment</option>
                     <option value="failed">Failed</option>
                     <option value="refunded">Refunded</option>
                     <option value="cancelled">Cancelled</option>
@@ -1289,10 +1385,15 @@
                   <label><span>Target</span><input id="coaching-habit-target" type="number" min="0.1" step="0.1" value="1"></label>
                   <label><span>Unit</span><input id="coaching-habit-unit" type="text" maxlength="60" placeholder="walk, oz, servings..."></label>
                 </div>
-                <button class="secondary-button compact-action" type="submit">Add Habit</button>
+                <button id="coaching-add-habit" class="secondary-button compact-action" type="submit">Add Habit</button>
                 <p id="coaching-habit-status" class="form-status" aria-live="polite"></p>
               </form>
               <div id="coaching-habit-list" class="coaching-list"></div>
+              <section id="coaching-habit-checkin-section" class="coaching-list hidden" aria-labelledby="coaching-habit-checkin-title">
+                <h3 id="coaching-habit-checkin-title">Habit check-ins</h3>
+                <p id="coaching-habit-checkin-status" class="form-status" role="status"></p>
+                <div id="coaching-habit-checkins" class="coaching-list"></div>
+              </section>
             </section>
           </div>
 
@@ -1403,7 +1504,7 @@
           <button class="wellness-close" type="button" data-wellness-close aria-label="Close wellness manager">×</button>
           <p class="eyebrow">NUTRITION &amp; FITNESS</p>
           <h2 id="wellness-title">Client Wellness Plans</h2>
-          <p class="wellness-intro">Assign only published ReVitalized methodology, meal-plan templates and fitness programs. Draft content stays unavailable to clients.</p>
+          <p class="wellness-intro">Assign published meal-plan templates and fitness programs. Draft content stays unavailable to clients.</p>
 
           <div class="wellness-two-col">
             <section class="wellness-block">
@@ -2131,6 +2232,10 @@
                   <option value="none">No People Access</option>
                 </select>
               </label>
+              <label>
+                <span>Pending staff email</span>
+                <input id="staff-edit-email" type="email" maxlength="320" autocomplete="off">
+              </label>
               <label class="staff-admin-wide">
                 <span>Reason for role/status change</span>
                 <input id="staff-edit-reason" type="text" maxlength="2000" placeholder="Required when changing access">
@@ -2140,6 +2245,7 @@
               <button id="staff-save-role" class="secondary-button" type="button">Save Role</button>
               <button id="staff-save-status" class="secondary-button" type="button">Save Status</button>
               <button id="staff-save-contact-scope" class="secondary-button" type="button">Save People Scope</button>
+              <button id="staff-reconcile-email" class="secondary-button" type="button">Update Email &amp; Reissue Setup</button>
             </div>
             <p id="staff-account-status" class="form-status" aria-live="polite"></p>
           </section>
@@ -2600,6 +2706,7 @@
               <p class="panel-note">Manage the courses, challenges, meal plans, recipes, fitness programs, workouts and resources used across the ReVitalized member experience.</p>
             </div>
             <button id="program-content-new" class="primary-button compact" type="button">New Content</button>
+        <button id="program-content-import-recipes" class="secondary-button compact" type="button" hidden>Import Recipes</button>
           </div>
           <div id="program-content-summary" class="program-content-summary"></div>
           <div class="program-content-tabs" role="tablist" aria-label="Client experience content">
@@ -3085,9 +3192,9 @@
   <noscript>This portal requires JavaScript.</noscript>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
-  <script defer src="portal-mfa.js?v=d2b9e29ac19ecc82"></script>
+  <script defer src="portal-mfa.js?v=195"></script>
   <script defer src="/portal/portal-dashboard-switcher.js"></script>
-  <script defer src="portal.js?v=dashboard-switcher"></script>
+  <script defer src="portal.js?v=dashboard-switcher-194"></script>
   <script defer src="owner-auth-diagnostic.js?v=temporary-owner-check-20261106"></script>
   <script defer src="portal-messaging.js?v=107"></script>
   <script defer src="portal-journey.js?v=118"></script>
@@ -3095,8 +3202,9 @@
   <script defer src="portal-action-center.js?v=130"></script>
   <script defer src="portal-work-desk.js?v=161"></script>
   <script defer src="portal-client-foundation.js?v=113"></script>
-  <script defer src="portal-coaching.js?v=115"></script>
-  <script defer src="portal-wellness.js?v=117"></script>
+  <script defer src="portal-coaching.js?v=118"></script>
+  <script defer src="portal-wellness.js?v=119"></script>
+  <script defer src="portal-nutrition-review.js?v=103"></script>
   <script defer src="portal-overrides.js?v=118"></script>
   <script defer src="portal-learning.js?v=119"></script>
   <script defer src="portal-member-messaging.js?v=167"></script>
@@ -3114,8 +3222,8 @@
   <script defer src="portal-people-directory.js?v=145"></script>
   <script defer src="vitality-question-catalog.js?v=100"></script>
   <script defer src="portal-vitality-assessments.js?v=102"></script>
-  <script defer src="portal-staff-access.js?v=advocate-onboarding-20261202"></script>
-  <script defer src="portal-permissions.js?v=dashboard-switcher"></script>
+  <script defer src="portal-staff-access.js?v=183-advocate-onboarding-20261202"></script>
+  <script defer src="portal-permissions.js?v=dashboard-switcher-135"></script>
   <script defer src="portal-referrals.js?v=166"></script>
   <script defer src="portal-family-requests.js?v=167"></script>
   <script defer src="portal-team-calendar.js?v=166"></script>
@@ -3128,9 +3236,10 @@
   <script defer src="portal-payment-requests.js?v=102"></script>
   <script defer src="portal-invoices.js"></script>
   <script defer src="portal-coach-capacity.js?v=140"></script>
-  <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202"></script>
+  <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202-146"></script>
   <script defer src="portal-shell.js?v=advocate-shell"></script>
   <script defer src="portal-recipe-builder.js?v=104"></script>
+  <script defer src="portal-recipe-ingestion.js?v=1"></script>
   <script defer src="portal-content-composition.js?v=102"></script>
   <script defer src="portal-account.js?v=dashboard-switcher"></script>
   <script defer src="/js/vitality-roadmap-view.js?v=founder-v2-gated-20261027"></script>

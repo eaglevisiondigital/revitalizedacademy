@@ -1,12 +1,17 @@
 /* Account-bound TOTP. Uses the existing Portal Auth client; never stores OTP/QR/secret. */
 (function(root,factory){
   'use strict';
-  const api=factory(root);
-  if(typeof module==='object'&&module.exports)module.exports=api;
+  const commonjs=typeof module==='object'&&module.exports;
+  const environment=root.RVA_ENV;
+  const productionOrigins=['https://revitalizedacademy.com','https://www.revitalizedacademy.com','https://revitalizedacademy.netlify.app'];
+  if(!commonjs&&!environment&&(root.RVA_PUBLIC_CONFIG||!productionOrigins.includes(root.location.origin)))return;
+  const projectUrl=environment?environment.supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co';
+  const api=factory(root,projectUrl);
+  if(commonjs)module.exports=api;
   else { root.RA_MFA=api; if(root.document.readyState==='loading')root.document.addEventListener('DOMContentLoaded',()=>api.mount(root),{once:true});else api.mount(root); }
-})(typeof window==='object'?window:globalThis,function(root){
+})(typeof window==='object'?window:globalThis,function(root,projectUrl){
   'use strict';
-  const ISSUER='https://voalfpxiyznnqfcqcymd.supabase.co/auth/v1';
+  const ISSUER=projectUrl+'/auth/v1';
   const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const fail=code=>{throw new Error(code);};
   function data(result){if(!result||result.error||!result.data)fail('MFA_AUTH_UNAVAILABLE');return result.data;}

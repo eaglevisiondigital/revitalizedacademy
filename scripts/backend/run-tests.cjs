@@ -9,12 +9,33 @@ const { prepare } = require('../prepare-repdb.cjs');
 const root = path.resolve(__dirname, '../..');
 const fixtureRoot = path.resolve(process.env.RVA_BACKEND_FIXTURE_ROOT || root);
 const migrationsDirectory = 'supabase/migrations';
+const previewDirectory = 'supabase/environment-migrations/habit-preview';
 const platformFiles = [
   path.join(fixtureRoot, 'tests/backend/platform.sql'),
   path.join(fixtureRoot, 'supabase/baselines/2026-09-26/schema.sql'),
 ];
 const lifecycleMigration = '20261007224150_production_client_lifecycle_v1.sql';
 const syncTest = 'content-sync.test.cjs';
+const previewTests = new Set([
+  'authorization.test.cjs',
+  'beta-core.test.cjs',
+  'habit-tracking.test.cjs',
+  'lifecycle.test.cjs',
+  'member-health-progress.test.cjs',
+  'membership-entitlement-origin.test.cjs',
+  'nutrition-diary.test.cjs',
+  'nutrition-targets-trends.test.cjs',
+]);
+const sharedPreviewMigrations = new Set([
+  '20261005110245_vitality_assessment_secure_resume.sql',
+  '20261128070000_recipe_import_review_queue.sql',
+  '20261128070500_recipe_import_source_dedupe.sql',
+  '20261202124000_scoped_habit_tracking.sql',
+]);
+
+function migrationNames(directory) {
+  return readdirSync(path.join(root, directory)).filter(file => file.endsWith('.sql')).sort();
+}
 
 function restore(files, env) {
   const args = ['-X', '-v', 'ON_ERROR_STOP=1'];
@@ -69,18 +90,25 @@ async function main() {
   }
 
   try {
-    const productionFiles = readdirSync(path.join(root, migrationsDirectory))
-      .filter(file => file.endsWith('.sql')).sort()
+    // Preview tests exercise enrollment and member features from the isolated preview lineage.
+    const previewFiles = [...migrationNames(previewDirectory), ...sharedPreviewMigrations].sort()
+      .map(file => path.join(root, sharedPreviewMigrations.has(file) ? migrationsDirectory : previewDirectory, file));
+    const previewTemplate = `rva_gate_${process.pid}_${sequence++}`;
+    restore(previewFiles, await createDatabase(previewTemplate));
+    console.log(`Restored the isolated habit-preview schema and ${previewFiles.length} migrations.`);
+
+    const productionFiles = migrationNames(migrationsDirectory)
       .map(file => path.join(migrationsDirectory, file));
-    const template = `rva_gate_${process.pid}_${sequence++}`;
-    restore(productionFiles, await createDatabase(template));
+    const productionTemplate = `rva_gate_${process.pid}_${sequence++}`;
+    restore(productionFiles, await createDatabase(productionTemplate));
     console.log(`Restored the recovered schema and ${productionFiles.length} production migrations.`);
 
-    const productionTests = readdirSync(path.join(root, 'tests/backend'))
+    const tests = readdirSync(path.join(root, 'tests/backend'))
       .filter(file => file.endsWith('.test.cjs') && file !== syncTest).sort();
-    for (const file of productionTests) {
+    for (const file of tests) {
       // Some tests commit across sessions, so each file starts from the same fixture.
       const name = `rva_gate_${process.pid}_${sequence++}`;
+      const template = previewTests.has(file) ? previewTemplate : productionTemplate;
       runTest(file, await createDatabase(name, template));
     }
 
@@ -93,7 +121,7 @@ async function main() {
       'supabase/environment-migrations/beta/20261007073534_reusable_content_sync_receive.sql',
       'supabase/environment-migrations/beta/20261007201539_repdb_exercise_library.sql',
     ];
-    const productionEnv = await createDatabase(productionDb, template);
+    const productionEnv = await createDatabase(productionDb, productionTemplate);
     restore(betaFiles, await createDatabase(betaDb));
     runTest(syncTest, {
       ...productionEnv,

@@ -5,8 +5,11 @@
   if(!portal)return;
   const client=portal.authClient;
   const tasks=portal.createAuthenticatedTaskGuard();
+  const environment=window.RVA_ENV;
+  const isolated=Boolean(environment && environment.environment!=="production");
 
   let permissions={};
+  let loadedPermissions=null;
   let observing=false;
   let startupTimer=null;
   const switcher=window.RVA_DASHBOARD_SWITCHER;
@@ -91,13 +94,19 @@
       console.error("Staff permissions failed",error);
       permissions={};
       update({advocate:false});
+      if(isolated&&loadedPermissions!==null){portal.invalidateSession?.();return;}
       applyVisibility();
       return;
     }
 
-    permissions=Object.fromEntries((data||[]).map((row)=>[
+    const nextPermissions=Object.fromEntries((data||[]).map((row)=>[
       row.permission_key,Boolean(row.allowed)
     ]));
+
+    const signature=JSON.stringify(Object.entries(nextPermissions).sort());
+    if(isolated&&loadedPermissions!==null&&signature!==loadedPermissions){portal.invalidateSession?.();return;}
+    loadedPermissions=signature;
+    permissions=nextPermissions;
 
     if(switcher&&has("referrals.manage")&&!portal.staffAgreementRequired()){
       void switcher.checkAdvocate({getSession}).then(advocate=>update({advocate}));
@@ -118,6 +127,7 @@
   function teardown(){
     tasks.cancel();
     permissions={};
+    loadedPermissions=null;
     clearDashboardChoices();
     observer.disconnect();
     observing=false;

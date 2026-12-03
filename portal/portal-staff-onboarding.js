@@ -36,7 +36,10 @@
       });
     }
     return client.functions.invoke("staff-agreement-sign",{body:{action,staff_agreement_id:row.staff_agreement_id,
-      ...(action==="sign"?{signer_name:signerName,accepted_terms:acceptedTerms}:{})}});
+      ...(action==="sign"?{
+        expected_content_hash:row.rendered_content_hash||row.content_hash,
+        signer_name:signerName,accepted_terms:acceptedTerms
+      }:{})}});
   }
 
   function hide(){

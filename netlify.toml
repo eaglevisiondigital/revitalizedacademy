@@ -1,6 +1,18 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [build]
   command = "node scripts/prepare-repdb.cjs && node scripts/build-production-vitality.cjs"
   publish = "production-dist"
+
+[context."codex/rva-habit-tracking-20261202"]
+  command = "npm run build"
+  publish = "dist"
+
+[context."codex/rva-habit-tracking-20261202".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-habit-tracking-20261202".functions]
+  directory = "netlify/habit-preview-functions"
 
 [functions]
   directory = "netlify/functions"
@@ -132,3 +144,8 @@
   [headers.values]
     Cache-Control = "no-store"
     Referrer-Policy = "no-referrer"
+
+[[headers]]
+  for = "/runtime-config.js"
+  [headers.values]
+    Cache-Control = "no-store"
