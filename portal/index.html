@@ -53,6 +53,22 @@
 <link rel="stylesheet" href="portal-payment-requests.css?v=102">
   <link rel="stylesheet" href="/css/vitality-roadmap-workspace.css?v=100">
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
+  <style>
+    #account-mfa [data-mfa="inspect"] {
+      grid-column: 1 / -1;
+      justify-self: start;
+      max-width: 100%;
+      padding-block: 8px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 560px) {
+      #account-modal .account-dialog {
+        max-height: 100%;
+        overflow-y: auto;
+      }
+    }
+  </style>
 </head>
 <body>
   <main id="shared-portal-page" class="portal-page">
