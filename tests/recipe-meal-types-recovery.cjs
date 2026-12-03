@@ -13,6 +13,7 @@ const deployId = '6b08f18e7db6bef5873e5d1e';
 const index = 'portal/index.html';
 const programs = 'portal/portal-programs.js';
 const sharedShell = 'portal/affiliate-office/shell.css';
+const brandGuide = 'brand-guide/index.html';
 const shareCatalog = 'config/referral-social-share.json';
 const shareCards = Object.keys(require('../' + shareCatalog)).map(destination => `assets/social-share/${destination}.png`);
 const officeOverlays = [
@@ -41,6 +42,11 @@ const portalAdditions = [
   'portal/portal-dashboard-switcher.css',
   sharedShell,
 ];
+const paymentOverlays = ['pay/index.html', 'pay/payment.js', 'pay/payment.css'];
+const paymentAdditions = [
+  'pay/nmi-card.js', 'pay/coaching/index.html', 'pay/coaching/membership.js',
+  'portal/portal-invoices.js', 'portal/portal-coaching-membership.js',
+];
 const labels = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Beverage', 'Other'];
 const options = names => names.map(label => '<option value="' + label.toLowerCase() + '">' + label + '</option>').join('');
 const selector = html => html.match(/<select id="content-meal-type">[\s\S]*?<\/select>/)[0];
@@ -49,19 +55,24 @@ function fixture(t, additionalLockedFiles = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-meal-recovery-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const locked = path.join(root, 'locked');
-  const lockedDirectories = ['portal', 'portal/affiliate-office'];
-  for (const directory of ['config', 'scripts', 'portal/affiliate-office', ...lockedDirectories.map(dir => 'locked/' + dir)]) {
+  const lockedDirectories = [...new Set([
+    'portal', 'portal/affiliate-office', 'pay', ...Object.keys(additionalLockedFiles).map(path.dirname),
+  ])];
+  for (const directory of ['config', 'scripts', 'portal/affiliate-office', 'pay/coaching', 'brand-guide', ...lockedDirectories.map(dir => 'locked/' + dir)]) {
     fs.mkdirSync(path.join(root, directory), { recursive: true });
   }
   for (const script of ['build-production-vitality.cjs', 'prepare-office-static.cjs', 'advocate-workspace-label-edits.cjs', 'recover-locked-deploy.py']) {
     fs.copyFileSync(path.join(__dirname, '../scripts', script), path.join(root, 'scripts', script));
   }
   fs.mkdirSync(path.join(root, 'assets/social-share'), { recursive: true });
-  for (const file of [...officeOverlays, ...officeModuleEdits, ...portalAdditions, shareCatalog, ...shareCards]) {
+  for (const file of [
+    ...officeOverlays, ...officeModuleEdits, ...portalAdditions, ...paymentOverlays, ...paymentAdditions,
+    shareCatalog, ...shareCards, brandGuide,
+  ]) {
     fs.copyFileSync(path.join(__dirname, '..', file), path.join(root, file));
   }
   const baseline = {
-    ...Object.fromEntries(officeOverlays.map(file => [file, '// locked ' + file + '\n'])),
+    ...Object.fromEntries([...officeOverlays, ...paymentOverlays].map(file => [file, '// locked ' + file + '\n'])),
     ...Object.fromEntries(officeModuleEdits.map(file => [file, [
       '// Preserve locked Office behavior',
       ...ADVOCATE_OFFICE_EDITS.get(file).map(([before]) => before),
@@ -84,18 +95,18 @@ function fixture(t, additionalLockedFiles = {}) {
   return { root, locked, baseline };
 }
 
-test('the production build stages the exact reviewed Office shell, recipe and referral share changes', t => {
+test('the production build stages the exact reviewed overlays and additions', t => {
   const { root, locked, baseline } = fixture(t);
   const receipt = JSON.parse(execFileSync(process.execPath, ['scripts/build-production-vitality.cjs'], {
     cwd: root, env: { ...process.env, CONTEXT: 'production', RVA_LOCKED_STATIC_DIR: locked }, encoding: 'utf8',
   }));
   const built = file => fs.readFileSync(path.join(root, 'production-dist', file), 'utf8');
-  const additions = [...shareCards, ...portalAdditions];
-  assert.deepEqual(receipt.changed_files.sort(), [...officeOverlays, ...officeModuleEdits, programs].sort());
+  const additions = [...shareCards, ...portalAdditions, ...paymentAdditions, brandGuide];
+  assert.deepEqual(receipt.changed_files.sort(), [...officeOverlays, ...officeModuleEdits, ...paymentOverlays, programs].sort());
   assert.deepEqual(receipt.added_files, additions);
   assert.equal(receipt.files, Object.keys(baseline).length + additions.length);
   assert.equal(receipt.production_ready, false);
-  for (const file of [...officeOverlays, ...additions]) {
+  for (const file of [...officeOverlays, ...paymentOverlays, ...additions]) {
     assert.deepEqual(fs.readFileSync(path.join(root, 'production-dist', file)), fs.readFileSync(path.join(root, file)), file);
   }
   const evidence = JSON.parse(fs.readFileSync(path.join(root, 'production-dist-recovery-evidence.json'), 'utf8'));
@@ -112,6 +123,14 @@ test('the production build stages the exact reviewed Office shell, recipe and re
     return { path: file, sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
   }));
   assert.deepEqual(evidence.removed_files, []);
+  const guide = built(brandGuide);
+  assert.match(guide, /<meta\b[^>]*\bname="robots"[^>]*\bcontent="noindex,\s*nofollow"/i);
+  const pdf = guide.match(/href="data:application\/pdf;base64,([A-Za-z0-9+/=]+)"\s+download="RVA-Brand-Guide\.pdf"/);
+  const markdown = guide.match(/href="data:text\/markdown;charset=utf-8;base64,([A-Za-z0-9+/=]+)"\s+download="RVA-Brand-Guide\.md"/);
+  assert.ok(pdf, 'the packaged guide embeds a PDF download');
+  assert.ok(markdown, 'the packaged guide embeds a Markdown download');
+  assert.equal(Buffer.from(pdf[1], 'base64').toString('ascii', 0, 5), '%PDF-');
+  assert.ok(Buffer.from(markdown[1], 'base64').toString('utf8').trim(), 'the embedded Markdown is non-empty');
   assert.match(built('portal/health-hope-live.html'), /id="hhl-dashboard-switcher" data-dashboard-switcher/);
   for (const file of officeModuleEdits) {
     assert.equal(built(file), [
@@ -131,6 +150,17 @@ test('the production build stages the exact reviewed Office shell, recipe and re
   assert.equal(selector(fs.readFileSync(path.join(__dirname, '..', programs), 'utf8')), expected);
   assert.equal(built('index.html'), baseline['index.html']);
   assert.equal(fs.readFileSync(path.join(locked, programs), 'utf8'), baseline[programs]);
+});
+
+test('a release addition cannot replace a locked file', t => {
+  const { root, locked, baseline } = fixture(t, { [brandGuide]: 'locked brand guide' });
+  const { prepare } = require(path.join(root, 'scripts/prepare-office-static.cjs'));
+  const output = path.join(root, 'office-static');
+  assert.throws(() => prepare({ source: locked, output, includeReleaseAdditions: true }), {
+    message: 'Release addition would replace a locked asset: ' + brandGuide,
+  });
+  assert.equal(fs.existsSync(output), false);
+  assert.equal(fs.readFileSync(path.join(locked, brandGuide), 'utf8'), baseline[brandGuide]);
 });
 
 test('standalone Office recovery copies the reviewed Office files and keeps locked recipes', t => {

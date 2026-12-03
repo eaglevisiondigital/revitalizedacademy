@@ -33,6 +33,21 @@ const PORTAL_ADDITIONS = Object.freeze([
   'portal/portal-dashboard-switcher.css',
   'portal/affiliate-office/shell.css',
 ]);
+const PAYMENT_OVERLAYS = Object.freeze([
+  'pay/index.html',
+  'pay/payment.js',
+  'pay/payment.css',
+]);
+const PAYMENT_ADDITIONS = Object.freeze([
+  'pay/nmi-card.js',
+  'pay/coaching/index.html',
+  'pay/coaching/membership.js',
+  'portal/portal-invoices.js',
+  'portal/portal-coaching-membership.js',
+]);
+const RELEASE_ADDITIONS = Object.freeze([
+  'brand-guide/index.html',
+]);
 const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const lockedRecipeOptions = '<option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>' +
   '<option value="dinner">Dinner</option><option value="snack">Snack</option><option value="beverage">Beverage</option>' +
@@ -62,7 +77,10 @@ function rejectSymlinks(value) {
   }
 }
 
-function prepare({ source, output, includeRecipeMealTypes = false, includeReferralShareCards = false, includePortalAdditions = false }) {
+function prepare({
+  source, output, includeRecipeMealTypes = false, includeReferralShareCards = false,
+  includePortalAdditions = false, includeReleaseAdditions = false,
+}) {
   if (!source || !output) throw Error('Explicit source and fresh output directories are required');
   source = path.resolve(source);
   output = path.resolve(output);
@@ -78,9 +96,10 @@ function prepare({ source, output, includeRecipeMealTypes = false, includeReferr
   const baseline = JSON.parse(manifestBytes);
   if (verified.file_count !== baseline.file_count) throw Error('Verified file count mismatch');
   const changes = [];
-  const expectedChanges = new Set(includeRecipeMealTypes ? [...OVERLAYS, ...recipeEdits.keys()] : OVERLAYS);
+  const overlays = new Set([...OVERLAYS, ...(includePortalAdditions ? PAYMENT_OVERLAYS : [])]);
+  const expectedChanges = new Set([...overlays, ...(includeRecipeMealTypes ? recipeEdits.keys() : [])]);
   const planned = baseline.files.map(entry => {
-    const overlay = OVERLAYS.includes(entry.path);
+    const overlay = overlays.has(entry.path);
     // These two Office modules have unrelated behavior changes in the repository.
     const officeEdit = overlay && ADVOCATE_OFFICE_EDITS.has(entry.path);
     const useRepoCopy = overlay && !officeEdit;
@@ -101,10 +120,10 @@ function prepare({ source, output, includeRecipeMealTypes = false, includeReferr
   if (changes.length !== expectedChanges.size || changes.some(entry => !expectedChanges.has(entry.path))) {
     throw Error('Prepared static changes do not match the reviewed overlay paths');
   }
+  const baselinePaths = new Set(baseline.files.map(entry => entry.path));
   const shareCards = [];
   if (includeReferralShareCards) {
     const destinations = Object.keys(require('../config/referral-social-share.json'));
-    const baselinePaths = new Set(baseline.files.map(entry => entry.path));
     for (const destination of destinations) {
       const asset = `assets/social-share/${destination}.png`;
       if (baselinePaths.has(asset)) throw Error('Share card would replace a locked asset: ' + asset);
@@ -115,24 +134,26 @@ function prepare({ source, output, includeRecipeMealTypes = false, includeReferr
       shareCards.push({ path: asset, bytes, sha256: digest(bytes) });
     }
   }
-  const additions = [];
-  if (includePortalAdditions) {
-    const baselinePaths = new Set(baseline.files.map(entry => entry.path));
-    for (const asset of PORTAL_ADDITIONS) {
-      if (baselinePaths.has(asset)) throw Error('Portal addition would replace a locked asset: ' + asset);
-      const file = path.join(root, asset);
-      rejectSymlinks(file);
-      if (!fs.lstatSync(file).isFile()) throw Error('Nonregular portal addition: ' + asset);
-      const bytes = fs.readFileSync(file);
-      additions.push({ path: asset, bytes, sha256: digest(bytes) });
-    }
-  }
+  const additionGroups = [
+    [includePortalAdditions ? [...PORTAL_ADDITIONS, ...PAYMENT_ADDITIONS] : [], 'Portal addition'],
+    [includeReleaseAdditions ? RELEASE_ADDITIONS : [], 'Release addition'],
+  ];
+  const additions = additionGroups.flatMap(([paths, label]) => paths.map(asset => {
+    if (baselinePaths.has(asset)) throw Error(label + ' would replace a locked asset: ' + asset);
+    const file = path.join(root, asset);
+    rejectSymlinks(file);
+    if (!fs.lstatSync(file).isFile()) throw Error('Nonregular ' + label.toLowerCase() + ': ' + asset);
+    const bytes = fs.readFileSync(file);
+    return { path: asset, bytes, sha256: digest(bytes) };
+  }));
   fs.mkdirSync(output, { mode: 0o700 });
   try {
     const publicDirectory = path.join(output, 'public');
     fs.mkdirSync(publicDirectory);
     for (const directory of baseline.directories) fs.mkdirSync(path.join(publicDirectory, directory), { recursive: true });
-    if (shareCards.length) fs.mkdirSync(path.join(publicDirectory, 'assets/social-share'), { recursive: true });
+    for (const entry of [...shareCards, ...additions]) {
+      fs.mkdirSync(path.dirname(path.join(publicDirectory, entry.path)), { recursive: true });
+    }
     for (const entry of [...planned, ...shareCards, ...additions]) {
       const target = path.join(publicDirectory, entry.path);
       fs.writeFileSync(target, entry.bytes, { flag: 'wx' });
