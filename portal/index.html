@@ -47,12 +47,13 @@
   <link rel="stylesheet" href="portal-agreements.css?v=144">
   <link rel="stylesheet" href="portal-coach-capacity.css?v=140">
   <link rel="stylesheet" href="portal-staff-onboarding.css?v=144">
-  <link rel="stylesheet" href="portal-shell.css?v=166">
-  <link rel="stylesheet" href="portal-polish.css?v=171">
+  <link rel="stylesheet" href="portal-shell.css?v=advocate-shell">
+  <link rel="stylesheet" href="portal-polish.css?v=advocate-shell">
 <link rel="stylesheet" href="portal-client-lifecycle.css?v=101">
 <link rel="stylesheet" href="portal-payment-requests.css?v=102">
   <link rel="stylesheet" href="/css/vitality-roadmap-workspace.css?v=100">
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
+  <link rel="stylesheet" href="/portal/affiliate-office/shell.css">
   <style>
     #account-mfa [data-mfa="inspect"] {
       grid-column: 1 / -1;
@@ -162,19 +163,43 @@
       <p class="auth-footer">ReVitalized Academy secure operations portal</p>
     </section>
 
-    <section id="portal-view" class="portal-view hidden">
-      <header class="portal-header staff-dashboard-header">
-        <a class="portal-logo" href="../">
-          <picture>
-            <source media="(max-width: 500px)" srcset="../assets/images/revitalized-icon-approved.png">
-            <img src="../assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
-          </picture>
-        </a>
-        <div class="portal-header-actions">
-          <span id="staff-name" class="staff-name"></span>
-          <span id="staff-role" class="role-chip"></span>
+    <section id="portal-view" class="portal-view office-shell hidden">
+      <button class="menu-scrim" type="button" aria-label="Close navigation" tabindex="-1"></button>
+      <aside class="office-sidebar ra-sidebar" id="staff-office-navigation" aria-label="ReVitalized Academy portal navigation">
+        <button class="sidebar-close" type="button" aria-label="Close navigation">
+          <svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m5 5 14 14M19 5 5 19"/></svg>
+        </button>
+        <div class="office-brand ra-sidebar-brand">
+          <img src="../assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
+        </div>
+        <div class="nav-caption ra-sidebar-label">Operations</div>
+        <nav class="office-nav ra-sidebar-nav" aria-label="Staff workspaces"></nav>
+        <div class="office-nav ra-sidebar-footer"></div>
+      </aside>
+      <header class="office-topbar office-dashboard-header">
+        <div class="office-heading ra-header-context">
+          <a class="mobile-brand" href="../">
+            <picture>
+              <source media="(max-width: 500px)" srcset="../assets/images/revitalized-icon-approved.png">
+              <img src="../assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
+            </picture>
+          </a>
+          <span class="home-square">
+            <svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/></svg>
+          </span>
+          <div>
+            <strong id="ra-header-title">Dashboard</strong>
+            <small>ReVitalized Academy Operations</small>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span id="staff-name" class="topbar-name"></span>
+          <span id="staff-role" class="role-pill"></span>
           <div id="staff-dashboard-switcher" data-dashboard-switcher></div>
           <button id="logout-button" class="dashboard-sign-out" type="button">Sign Out</button>
+          <button class="icon-button menu-toggle ra-mobile-menu" type="button" aria-label="Open navigation" aria-controls="staff-office-navigation" aria-expanded="false">
+            <svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
         </div>
       </header>
 
@@ -2461,7 +2486,7 @@
         </section>
       </div>
 
-      <div class="portal-content">
+      <div class="portal-content office-main">
         <div class="portal-intro">
           <div>
             <p class="eyebrow">REVITALIZED ACADEMY PLATFORM • v1.0</p>
@@ -3094,7 +3119,7 @@
   <script defer src="portal-payment-requests.js?v=102"></script>
   <script defer src="portal-coach-capacity.js?v=140"></script>
   <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202"></script>
-  <script defer src="portal-shell.js?v=dashboard-switcher"></script>
+  <script defer src="portal-shell.js?v=advocate-shell"></script>
   <script defer src="portal-recipe-builder.js?v=104"></script>
   <script defer src="portal-content-composition.js?v=102"></script>
   <script defer src="portal-account.js?v=dashboard-switcher"></script>

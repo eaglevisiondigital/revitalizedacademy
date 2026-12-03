@@ -35,6 +35,13 @@
 [context."pull/261/head".functions]
   directory = "office-preview/netlify/functions"
 
+[context."codex/rva-advocate-shell-health-hope-20261203"]
+  command = "node scripts/build-netlify-office-preview.cjs"
+  publish = "office-preview/public"
+
+[context."codex/rva-advocate-shell-health-hope-20261203".functions]
+  directory = "office-preview/netlify/functions"
+
 [[headers]]
   for = "/*"
   [headers.values]

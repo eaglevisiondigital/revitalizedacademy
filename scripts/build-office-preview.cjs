@@ -15,7 +15,10 @@ const PRODUCTION_URL = 'https://voalfpxiyznnqfcqcymd.supabase.co';
 const PRODUCTION_KEY = 'sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd';
 const PRODUCTION_ORIGINS = ['https://revitalizedacademy.com', 'https://www.revitalizedacademy.com', 'https://revitalizedacademy.netlify.app'];
 const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js';
+const WORKSPACE_FIXTURE = 'workspace-preview-fixture.js';
 const HEALTH_HOPE_PAGE = 'portal/health-hope-live.html';
+const SHARED_SHELL_CSS = 'portal/affiliate-office/shell.css';
+const OFFICE_STYLE = 'portal/affiliate-office/office.css';
 const OFFICE_FILES = [
   'model.mjs', 'icons.mjs', 'live-operations.mjs', 'live-office.mjs',
   'pages.mjs', 'office.css', 'app.mjs', 'connected.mjs',
@@ -29,7 +32,7 @@ const SCRIPTS = [
 const STYLES = [
   'portal/portal.css', 'portal/portal-staff-access.css', 'portal/portal-agreements.css',
   'portal/portal-staff-onboarding.css', 'portal/portal-shell.css', 'portal/portal-polish.css', 'portal/portal-dashboard-switcher.css',
-  'portal/health-hope-live.css', 'css/health-hope-live.css',
+  'portal/health-hope-live.css', 'css/health-hope-live.css', SHARED_SHELL_CSS,
 ];
 const IMAGES = [
   'revitalized-logo-dark-approved-v69.png', 'justyn-elle-professional-approved-102.png',
@@ -38,9 +41,9 @@ const IMAGES = [
 const OVERLAYS = new Set([
   ...OFFICE_FILES, 'portal/index.html', 'portal/portal.js', 'portal/portal-permissions.js',
   'portal/portal-staff-access.js', 'portal/portal-staff-onboarding.js', 'portal/portal-account.js', 'portal/portal-shell.js',
-  HEALTH_HOPE_PAGE, 'portal/health-hope-live.js', 'portal/health-hope-live.css',
+  'portal/portal-shell.css', 'portal/portal-polish.css', HEALTH_HOPE_PAGE, 'portal/health-hope-live.js', 'portal/health-hope-live.css',
 ]);
-const ADDITIONS = new Set(['portal/portal-dashboard-switcher.js', 'portal/portal-dashboard-switcher.css']);
+const ADDITIONS = new Set(['portal/portal-dashboard-switcher.js', 'portal/portal-dashboard-switcher.css', SHARED_SHELL_CSS]);
 const ROUTES = [
   '/api/affiliate-office/session', '/api/affiliate-office/contacts',
   '/api/affiliate-office/contacts/:contactId', '/api/affiliate-office/contacts/:contactId/notes',
@@ -162,7 +165,9 @@ function buildPreview(input) {
     pending.push([outputPath, bytes]);
   }
   const selected = ['portal/index.html', HEALTH_HOPE_PAGE, ...SCRIPTS, ...STYLES, ...OFFICE_FILES, ...IMAGES];
-  const csp = "default-src 'none'; script-src 'self' " + SDK + "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' " + c.previewSupabaseUrl + "; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'";
+  const scriptSource = c.workspaceFixture ? "'self'" : "'self' " + SDK;
+  const connectSource = c.workspaceFixture ? "'none'" : "'self' " + c.previewSupabaseUrl;
+  const csp = `default-src 'none'; script-src ${scriptSource}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src ${connectSource}; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'`;
   for (const name of selected) {
     let bytes;
     let sourceKind = 'repository';
@@ -204,13 +209,15 @@ function buildPreview(input) {
         text = text.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, tag => {
           const src = tag.match(/\bsrc=["']([^"']+)["']/i)?.[1];
           const target = src && new URL(src, c.previewOrigin + '/portal/');
+          if (src === SDK && c.workspaceFixture) return `<script src="/${WORKSPACE_FIXTURE}" defer></script>`;
           if (src === SDK || target && target.origin === c.previewOrigin && SCRIPTS.includes(target.pathname.slice(1))) return tag;
           excludedScripts.push(src || '[inline script]'); return '';
         }).replace(/<link\b[^>]*>/gi, tag => {
           const rel = tag.match(/\brel=["']([^"']+)["']/i)?.[1];
           const href = tag.match(/\bhref=["']([^"']+)["']/i)?.[1];
           const target = href && new URL(href, c.previewOrigin + '/portal/');
-          if (target && target.origin === c.previewOrigin && (rel === 'stylesheet' ? STYLES.includes(target.pathname.slice(1)) : IMAGES.includes(target.pathname.slice(1)))) return tag;
+          const asset = target?.pathname.slice(1);
+          if (target?.origin === c.previewOrigin && (rel === 'stylesheet' ? STYLES.includes(asset) || asset === OFFICE_STYLE : IMAGES.includes(asset))) return tag;
           excludedStyles.push(href || '[unresolved link]'); return '';
         });
         // Static Netlify headers remain authoritative; this also fences local
@@ -227,31 +234,42 @@ function buildPreview(input) {
   }
   const corePath = 'netlify/functions/affiliate-friday-office.mjs';
   const core = fs.readFileSync(path.join(REPO, corePath));
-  add('netlify/lib/affiliate-office-core.mjs', core, null, 'unchanged_candidate_function', core);
-  const previewHandlerPath = 'scripts/office-preview-handler.mjs';
-  const previewHandler = fs.readFileSync(path.join(REPO, previewHandlerPath));
-  add('netlify/lib/office-preview-handler.mjs', previewHandler, previewHandlerPath, 'preview_only', previewHandler);
-  add('netlify/functions/affiliate-friday-office.mjs', wrapper(c));
+  if (c.workspaceFixture) {
+    const fixturePath = 'scripts/' + WORKSPACE_FIXTURE;
+    const fixture = fs.readFileSync(path.join(REPO, fixturePath));
+    add('public/' + WORKSPACE_FIXTURE, fixture, fixturePath, 'preview_only', fixture);
+  } else {
+    add('netlify/lib/affiliate-office-core.mjs', core, null, 'unchanged_candidate_function', core);
+    const previewHandlerPath = 'scripts/office-preview-handler.mjs';
+    const previewHandler = fs.readFileSync(path.join(REPO, previewHandlerPath));
+    add('netlify/lib/office-preview-handler.mjs', previewHandler, previewHandlerPath, 'preview_only', previewHandler);
+    add('netlify/functions/affiliate-friday-office.mjs', wrapper(c));
+  }
   add('public/_headers', '/*\n  Content-Security-Policy: ' + csp + '\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n');
-  add('public/_redirects', '/ /portal/ 302\n/portal/health-hope-live /portal/health-hope-live.html 200\n');
+  const entry = c.workspaceFixture ? '/portal/?shell-preview=1' : '/portal/';
+  add('public/_redirects', `/ ${entry} 302\n/portal/health-hope-live /portal/health-hope-live.html 200\n`);
   add('public/robots.txt', 'User-agent: *\nDisallow: /\n');
   add('netlify.toml', '"$schema" = "https://open-api.netlify.com/netlify.schema.json"\n[build]\n  publish = "public"\n[functions]\n  directory = "netlify/functions"\n  node_bundler = "esbuild"\n');
   const evidence = {
-    schema_version: 1, scope: 'isolated Office preview only', fixture_only: c.fixtureOnly,
+    schema_version: 1, scope: c.workspaceFixture ? 'synthetic workspace review' : 'isolated Office preview only', fixture_only: c.fixtureOnly || c.workspaceFixture === true,
     source: c.repositorySource ? 'repository' : 'verified_locked_static_with_overlays',
     locked_deploy_id: manifest?.deploy_id ?? null, locked_archive_sha256: manifest?.archive_sha256 ?? null,
     locked_manifest_sha256: manifestSha256, source_verification: receipt,
     preview_origin: c.previewOrigin, preview_supabase_url: c.previewSupabaseUrl,
     public_key_sha256: hash(c.previewPublicKey), public_key_validation: 'Public format only; publishable-key project ownership must be verified at source.',
-    candidate_function_source: corePath, candidate_function_sha256: hash(core), routes: ROUTES,
+    candidate_function_source: c.workspaceFixture ? null : corePath, candidate_function_sha256: c.workspaceFixture ? null : hash(core),
+    routes: c.workspaceFixture ? [] : ROUTES,
     excluded_scripts: excludedScripts, excluded_styles_and_manifest: excludedStyles,
     hosted_acceptance: false,
-    limitations: ['No production release or deployment.', 'No authenticated identity, grant, RPC contract, NDA signing or hosted browser acceptance is established by this build.', 'The Health & Hope Live API, public destinations, and password-reset page are not packaged. Referral link issuance is held.'],
+    limitations: c.workspaceFixture
+      ? ['Browser-only synthetic session and read-only fixture responses. No credentials, APIs, database, or external service is connected.']
+      : ['No production release or deployment.', 'No authenticated identity, grant, RPC contract, NDA signing or hosted browser acceptance is established by this build.', 'The Health & Hope Live API, public destinations, and password-reset page are not packaged. Referral link issuance is held.'],
     files,
   };
   // Everything is validated/read before creating this new output tree.
   fs.mkdirSync(c.outputDir);
   try {
+    if (c.workspaceFixture) fs.mkdirSync(path.join(c.outputDir, 'netlify/functions'), { recursive: true });
     for (const [name, bytes] of pending) {
       const dest = path.join(c.outputDir, name);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
