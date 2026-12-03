@@ -10,7 +10,7 @@
     "prepare:office-static": "node scripts/prepare-office-static.cjs",
     "build:office-preview": "node scripts/build-office-preview.cjs",
     "test:locked-static": "python3 -m unittest discover -s tests -p locked_deploy_recovery_test.py -q",
-    "test:office-recovery": "node --test tests/affiliate-friday-office.test.mjs tests/affiliate-office-client.test.mjs tests/affiliate-friday-referral.test.mjs tests/staff-onboarding-agreements.cjs tests/recovered-staff-onboarding.cjs tests/staff-session-runtime.cjs tests/payments-v1.test.mjs tests/office-preview-build.cjs tests/recipe-meal-types-recovery.cjs",
+    "test:office-recovery": "node --test tests/affiliate-friday-office.test.mjs tests/affiliate-office-client.test.mjs tests/affiliate-friday-referral.test.mjs tests/referral-social-share.test.mjs tests/staff-onboarding-agreements.cjs tests/recovered-staff-onboarding.cjs tests/staff-session-runtime.cjs tests/payments-v1.test.mjs tests/office-preview-build.cjs tests/recipe-meal-types-recovery.cjs",
     "test:production-content": "node --test tests/production-durable-content.cjs",
     "test:production-content:database": "node scripts/test-production-durable-content.cjs",
     "test:production-content:browser": "node tests/production-durable-content-browser.cjs",

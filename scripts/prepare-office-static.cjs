@@ -44,7 +44,7 @@ function rejectSymlinks(value) {
   }
 }
 
-function prepare({ source, output, includeRecipeMealTypes = false }) {
+function prepare({ source, output, includeRecipeMealTypes = false, includeReferralShareCards = false }) {
   if (!source || !output) throw Error('Explicit source and fresh output directories are required');
   source = path.resolve(source);
   output = path.resolve(output);
@@ -78,12 +78,27 @@ function prepare({ source, output, includeRecipeMealTypes = false }) {
   if (changes.length !== expectedChanges.size || changes.some(entry => !expectedChanges.has(entry.path))) {
     throw Error('Prepared static changes do not match the reviewed overlay paths');
   }
+  const shareCards = [];
+  if (includeReferralShareCards) {
+    const destinations = Object.keys(require('../config/referral-social-share.json'));
+    const baselinePaths = new Set(baseline.files.map(entry => entry.path));
+    for (const destination of destinations) {
+      const asset = `assets/social-share/${destination}.png`;
+      if (baselinePaths.has(asset)) throw Error('Share card would replace a locked asset: ' + asset);
+      const file = path.join(root, asset);
+      rejectSymlinks(file);
+      if (!fs.lstatSync(file).isFile()) throw Error('Nonregular share card: ' + asset);
+      const bytes = fs.readFileSync(file);
+      shareCards.push({ path: asset, bytes, sha256: digest(bytes) });
+    }
+  }
   fs.mkdirSync(output, { mode: 0o700 });
   try {
     const publicDirectory = path.join(output, 'public');
     fs.mkdirSync(publicDirectory);
     for (const directory of baseline.directories) fs.mkdirSync(path.join(publicDirectory, directory), { recursive: true });
-    for (const entry of planned) {
+    if (shareCards.length) fs.mkdirSync(path.join(publicDirectory, 'assets/social-share'), { recursive: true });
+    for (const entry of [...planned, ...shareCards]) {
       const target = path.join(publicDirectory, entry.path);
       fs.writeFileSync(target, entry.bytes, { flag: 'wx' });
       if (digest(fs.readFileSync(target)) !== entry.sha256) throw Error('Written file mismatch: ' + entry.path);
@@ -97,9 +112,10 @@ function prepare({ source, output, includeRecipeMealTypes = false }) {
       baseline_archive_sha256: baseline.archive_sha256,
       baseline_manifest_sha256: digest(manifestBytes),
       verified_baseline_files: verified.file_count,
-      candidate_files: planned.length,
+      candidate_files: planned.length + shareCards.length,
       unchanged_files: planned.length - changes.length,
-      added_files: [], removed_files: [], changes,
+      added_files: shareCards.map(entry => ({ path: entry.path, sha256: entry.sha256, bytes: entry.bytes.length })),
+      removed_files: [], changes,
       remaining_release_gates: [
         'Hosted synthetic Office session, response contract and render acceptance',
         ...(includeRecipeMealTypes ? ['Confirmed production recipe constraint and hosted Remedy and Desserts acceptance'] : []),
