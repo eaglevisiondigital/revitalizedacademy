@@ -344,14 +344,20 @@ async function exercisePreview(t, source) {
       win.fetch = async () => { throw Error('Unexpected network request in signed-out test'); };
       win.scrollTo = () => {};
       win.Request = Request;
-      const client = { auth: {
-        getSession: async () => { sessions++; return { data: { session: null }, error: null }; },
-        getUser: async () => ({ data: { user: null }, error: null }),
-        onAuthStateChange: callback => {
-          queueMicrotask(() => callback('INITIAL_SESSION', null));
-          return { data: { subscription: { unsubscribe() {} } } };
+      const client = {
+        from(relation) {
+          assert.equal(relation, 'my_staff_permissions_view');
+          return { select: async () => ({ data: [], error: null }) };
         },
-      } };
+        auth: {
+          getSession: async () => { sessions++; return { data: { session: null }, error: null }; },
+          getUser: async () => ({ data: { user: null }, error: null }),
+          onAuthStateChange: callback => {
+            queueMicrotask(() => callback('INITIAL_SESSION', null));
+            return { data: { subscription: { unsubscribe() {} } } };
+          },
+        },
+      };
       win.supabase = { createClient: (url, key, config) => {
         creates++; assert.equal(url, PREVIEW_SUPABASE_URL); assert.equal(key, publicKey); clientOptions = config; return client;
       } };
