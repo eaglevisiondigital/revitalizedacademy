@@ -102,6 +102,13 @@ async function exercisePreview(t, source) {
       assert.equal(record.source_sha256, digest(fs.readFileSync(path.join(repo, file))));
       assert.equal(Boolean(record.baseline_sha256), Boolean(lockedStaticDir));
     }
+    for (const ext of ['css', 'js']) {
+      const file = 'portal/portal-dashboard-switcher.' + ext;
+      const record = evidence.files.find(row => row.path === 'public/' + file);
+      assert.equal(record.source_kind, lockedStaticDir ? 'repo_addition' : 'repository');
+      assert.equal(record.source_sha256, digest(fs.readFileSync(path.join(repo, file))));
+      assert.ok(html.includes('/' + file));
+    }
     const nda = evidence.files.find(row => row.path === 'public/portal/portal-staff-onboarding.js');
     assert.equal(nda.source_kind, repositoryKind);
     assert.equal(nda.source_sha256, digest(fs.readFileSync(path.join(repo, nda.source_path))));
@@ -127,14 +134,19 @@ async function exercisePreview(t, source) {
     assert.match(read('public/_headers'), /connect-src 'self' https:\/\/ferlxtisjxdvkjkgkqiy\.supabase\.co;/);
     assert.doesNotMatch(read('public/_headers'), /voalfpxiyznnqfcqcymd|gateway|connect-src[^\n;]*\*/);
     assert.match(read('public/_headers'), /X-Robots-Tag: noindex, nofollow, noarchive/);
-    assert.equal(read('public/_redirects'), '/ /portal/ 302\n');
+    assert.equal(read('public/_redirects'), '/ /portal/ 302\n/portal/health-hope-live /portal/health-hope-live.html 200\n');
+    assert.match(read('public/portal/health-hope-live.html'), /id="hhl-dashboard-switcher"/);
+    for (const name of ['portal/health-hope-live.js', 'portal/health-hope-live.css', 'css/health-hope-live.css']) {
+      assert.ok(evidence.files.some(file => file.path === 'public/' + name));
+    }
+    assert.equal(fs.existsSync(path.join(outputDir, 'netlify/functions/health-hope-live.mjs')), false);
     for (const name of ['runtime-config.js', 'portal/portal.js', 'portal/portal-mfa.js', 'portal/affiliate-office/affiliate-api-transport.mjs']) {
       assert.doesNotMatch(read('public/' + name), /voalfpxiyznnqfcqcymd|https:\/\/revitalizedacademy\.com|09WCwErmz_KpKsI7AtlHyg_SQtHWmZd/);
     }
   });
 
   await t.test('built Portal and Office use Advocate for visible and accessible names', async () => {
-    const dom = new JSDOM(html, { url: origin + '/portal/' });
+    const dom = new JSDOM(html, { url: origin + '/portal/', runScripts: 'outside-only' });
     const { document } = dom.window;
     const oldCopy = /\baffiliate\b/i;
     function assertNoOldCopy() {
@@ -147,7 +159,10 @@ async function exercisePreview(t, source) {
       }
     }
     try {
-      assert.equal(document.getElementById('advocate-office-header').textContent, 'Advocate Office');
+      dom.window.eval(read('public/portal/portal-dashboard-switcher.js'));
+      const switcher = document.querySelector('[data-dashboard-switcher]');
+      dom.window.RVA_DASHBOARD_SWITCHER.mount(switcher, { current: 'account', account: true, advocate: true });
+      assert.equal(switcher.querySelector('[data-dashboard="advocate"]').textContent.trim(), 'Advocate Office');
       assertNoOldCopy();
       const importBuilt = file => import(pathToFileURL(path.join(outputDir, 'public/portal/affiliate-office', file)));
       const { createOffice } = await importBuilt('app.mjs');
@@ -194,6 +209,7 @@ async function exercisePreview(t, source) {
       const win = dom.window;
       let clientOptions, creates = 0, sessions = 0;
       win.fetch = async () => { throw Error('Unexpected network request in signed-out test'); };
+      win.scrollTo = () => {};
       win.Request = Request;
       const client = { auth: {
         getSession: async () => { sessions++; return { data: { session: null }, error: null }; },

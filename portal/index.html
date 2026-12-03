@@ -52,6 +52,7 @@
 <link rel="stylesheet" href="portal-client-lifecycle.css?v=101">
 <link rel="stylesheet" href="portal-payment-requests.css?v=102">
   <link rel="stylesheet" href="/css/vitality-roadmap-workspace.css?v=100">
+  <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
 </head>
 <body>
   <main id="shared-portal-page" class="portal-page">
@@ -146,17 +147,18 @@
     </section>
 
     <section id="portal-view" class="portal-view hidden">
-      <header class="portal-header">
+      <header class="portal-header staff-dashboard-header">
         <a class="portal-logo" href="../">
-          <img src="../assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
+          <picture>
+            <source media="(max-width: 500px)" srcset="../assets/images/revitalized-icon-approved.png">
+            <img src="../assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
+          </picture>
         </a>
         <div class="portal-header-actions">
           <span id="staff-name" class="staff-name"></span>
           <span id="staff-role" class="role-chip"></span>
-          <button id="account-button" class="header-link" type="button">Account</button>
-          <a class='header-link' href='/portal/health-hope-live'>Health &amp; Hope Live</a>
-          <a id="advocate-office-header" class="header-link hidden" href="/portal/?workspace=affiliate">Advocate Office</a>
-          <button id="logout-button" class="header-link" type="button">Sign Out</button>
+          <div id="staff-dashboard-switcher" data-dashboard-switcher></div>
+          <button id="logout-button" class="dashboard-sign-out" type="button">Sign Out</button>
         </div>
       </header>
 
@@ -2453,6 +2455,8 @@
           <div class="live-pill"><span></span> Live ReVitalized Academy 1.0 Data</div>
         </div>
 
+        <nav id="portal-workspace-entries" class="workspace-entries" aria-label="Workspaces"></nav>
+
         <section aria-labelledby="metrics-title">
           <div class="section-heading">
             <div>
@@ -2986,7 +2990,6 @@
           <p id="portal-status" class="form-status" aria-live="polite"></p>
         </section>
       </div>
-      <footer id="advocate-office-footer" class="hidden" aria-label="Workspaces"><a class="header-link" href="/portal/?workspace=affiliate">Advocate Office</a></footer>
     </section>
   </main>
   <section id="advocate-workspace" class="hidden" aria-label="Advocate Office"></section>
@@ -3034,7 +3037,8 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
   <script defer src="portal-mfa.js?v=d2b9e29ac19ecc82"></script>
-  <script defer src="portal.js?v=advocate-office-20261202"></script>
+  <script defer src="/portal/portal-dashboard-switcher.js"></script>
+  <script defer src="portal.js?v=dashboard-switcher"></script>
   <script defer src="owner-auth-diagnostic.js?v=temporary-owner-check-20261106"></script>
   <script defer src="portal-messaging.js?v=107"></script>
   <script defer src="portal-journey.js?v=118"></script>
@@ -3062,7 +3066,7 @@
   <script defer src="vitality-question-catalog.js?v=100"></script>
   <script defer src="portal-vitality-assessments.js?v=102"></script>
   <script defer src="portal-staff-access.js?v=advocate-onboarding-20261202"></script>
-  <script defer src="portal-permissions.js?v=135"></script>
+  <script defer src="portal-permissions.js?v=dashboard-switcher"></script>
   <script defer src="portal-referrals.js?v=166"></script>
   <script defer src="portal-family-requests.js?v=167"></script>
   <script defer src="portal-team-calendar.js?v=166"></script>
@@ -3074,10 +3078,10 @@
   <script defer src="portal-payment-requests.js?v=102"></script>
   <script defer src="portal-coach-capacity.js?v=140"></script>
   <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202"></script>
-  <script defer src="portal-shell.js?v=162"></script>
+  <script defer src="portal-shell.js?v=dashboard-switcher"></script>
   <script defer src="portal-recipe-builder.js?v=104"></script>
   <script defer src="portal-content-composition.js?v=102"></script>
-  <script defer src="portal-account.js?v=181"></script>
+  <script defer src="portal-account.js?v=dashboard-switcher"></script>
   <script defer src="/js/vitality-roadmap-view.js?v=founder-v2-gated-20261027"></script>
   <script defer src="/js/vitality-roadmap-b4-source-map.js?v=100"></script>
   <script defer src="/js/vitality-roadmap-b4-coverage.js?v=100"></script>

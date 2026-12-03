@@ -15,6 +15,7 @@ const PRODUCTION_URL = 'https://voalfpxiyznnqfcqcymd.supabase.co';
 const PRODUCTION_KEY = 'sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd';
 const PRODUCTION_ORIGINS = ['https://revitalizedacademy.com', 'https://www.revitalizedacademy.com', 'https://revitalizedacademy.netlify.app'];
 const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js';
+const HEALTH_HOPE_PAGE = 'portal/health-hope-live.html';
 const OFFICE_FILES = [
   'model.mjs', 'icons.mjs', 'live-operations.mjs', 'live-office.mjs',
   'pages.mjs', 'office.css', 'app.mjs', 'connected.mjs',
@@ -23,11 +24,12 @@ const OFFICE_FILES = [
 const SCRIPTS = [
   'runtime-config.js', 'js/environment.js', 'portal/portal-mfa.js', 'portal/portal.js',
   'portal/portal-permissions.js', 'portal/portal-staff-access.js', 'portal/portal-staff-onboarding.js', 'portal/portal-account.js',
-  'portal/portal-shell.js',
+  'portal/portal-shell.js', 'portal/portal-dashboard-switcher.js', 'portal/health-hope-live.js',
 ];
 const STYLES = [
   'portal/portal.css', 'portal/portal-staff-access.css', 'portal/portal-agreements.css',
-  'portal/portal-staff-onboarding.css', 'portal/portal-shell.css', 'portal/portal-polish.css',
+  'portal/portal-staff-onboarding.css', 'portal/portal-shell.css', 'portal/portal-polish.css', 'portal/portal-dashboard-switcher.css',
+  'portal/health-hope-live.css', 'css/health-hope-live.css',
 ];
 const IMAGES = [
   'revitalized-logo-dark-approved-v69.png', 'justyn-elle-professional-approved-102.png',
@@ -35,8 +37,10 @@ const IMAGES = [
 ].map(name => 'assets/images/' + name);
 const OVERLAYS = new Set([
   ...OFFICE_FILES, 'portal/index.html', 'portal/portal.js', 'portal/portal-permissions.js',
-  'portal/portal-staff-access.js', 'portal/portal-staff-onboarding.js',
+  'portal/portal-staff-access.js', 'portal/portal-staff-onboarding.js', 'portal/portal-account.js', 'portal/portal-shell.js',
+  HEALTH_HOPE_PAGE, 'portal/health-hope-live.js', 'portal/health-hope-live.css',
 ]);
+const ADDITIONS = new Set(['portal/portal-dashboard-switcher.js', 'portal/portal-dashboard-switcher.css']);
 const ROUTES = [
   '/api/affiliate-office/session', '/api/affiliate-office/contacts',
   '/api/affiliate-office/contacts/:contactId', '/api/affiliate-office/contacts/:contactId/notes',
@@ -157,12 +161,14 @@ function buildPreview(input) {
       changed_from_baseline: prior ? prior.sha256 !== hash(bytes) : null, transformations });
     pending.push([outputPath, bytes]);
   }
-  const selected = ['portal/index.html', ...SCRIPTS, ...STYLES, ...OFFICE_FILES, ...IMAGES];
+  const selected = ['portal/index.html', HEALTH_HOPE_PAGE, ...SCRIPTS, ...STYLES, ...OFFICE_FILES, ...IMAGES];
   const csp = "default-src 'none'; script-src 'self' " + SDK + "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' " + c.previewSupabaseUrl + "; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'";
   for (const name of selected) {
     let bytes;
     let sourceKind = 'repository';
-    if (!c.repositorySource) {
+    if (!c.repositorySource && ADDITIONS.has(name)) {
+      sourceKind = 'repo_addition';
+    } else if (!c.repositorySource) {
       const entry = baseline.get(name);
       if (!entry) fail('Selected source is absent from the locked manifest: ' + name);
       const lockedBytes = fs.readFileSync(path.join(c.lockedStaticDir, name));
@@ -190,7 +196,11 @@ function buildPreview(input) {
         if (rebound !== text) transformations.push('known production URL/public key/origin rebound to exact preview');
         text = rebound;
       }
-      if (name === 'portal/index.html') {
+      if (name === HEALTH_HOPE_PAGE) {
+        text = text.replace(SDK.replace('supabase.min.js', 'supabase.js'), SDK);
+        transformations.push('same pinned Supabase SDK in minified preview form');
+      }
+      if (name === 'portal/index.html' || name === HEALTH_HOPE_PAGE) {
         text = text.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, tag => {
           const src = tag.match(/\bsrc=["']([^"']+)["']/i)?.[1];
           const target = src && new URL(src, c.previewOrigin + '/portal/');
@@ -223,7 +233,7 @@ function buildPreview(input) {
   add('netlify/lib/office-preview-handler.mjs', previewHandler, previewHandlerPath, 'preview_only', previewHandler);
   add('netlify/functions/affiliate-friday-office.mjs', wrapper(c));
   add('public/_headers', '/*\n  Content-Security-Policy: ' + csp + '\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n');
-  add('public/_redirects', '/ /portal/ 302\n');
+  add('public/_redirects', '/ /portal/ 302\n/portal/health-hope-live /portal/health-hope-live.html 200\n');
   add('public/robots.txt', 'User-agent: *\nDisallow: /\n');
   add('netlify.toml', '"$schema" = "https://open-api.netlify.com/netlify.schema.json"\n[build]\n  publish = "public"\n[functions]\n  directory = "netlify/functions"\n  node_bundler = "esbuild"\n');
   const evidence = {
@@ -236,7 +246,7 @@ function buildPreview(input) {
     candidate_function_source: corePath, candidate_function_sha256: hash(core), routes: ROUTES,
     excluded_scripts: excludedScripts, excluded_styles_and_manifest: excludedStyles,
     hosted_acceptance: false,
-    limitations: ['No production release or deployment.', 'No authenticated identity, grant, RPC contract, NDA signing or hosted browser acceptance is established by this build.', 'Referral link issuance is held. Public destinations and password-reset page are not packaged.'],
+    limitations: ['No production release or deployment.', 'No authenticated identity, grant, RPC contract, NDA signing or hosted browser acceptance is established by this build.', 'The Health & Hope Live API, public destinations, and password-reset page are not packaged. Referral link issuance is held.'],
     files,
   };
   // Everything is validated/read before creating this new output tree.

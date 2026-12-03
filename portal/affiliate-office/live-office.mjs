@@ -56,7 +56,7 @@ function dateLabel(raw) {
     : 'No due date';
 }
 
-export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAccessLost, onSignOut, ownerOfficeSetup, personalLinksEnabled = true, fetchImpl }) {
+export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAccessLost, onSignOut, ownerOfficeSetup, dashboardControls, personalLinksEnabled = true, fetchImpl }) {
   const requestVersion = { contacts: 0, tasks: 0, contact: 0 };
   const state = {
     contacts: [], tasks: [], notes: [], contact: null, taskId: null, links: new Map(),
@@ -493,7 +493,8 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
           field('Type your full name', 'signer_name', '', { max: 240, required: true }) +
           '<label class="affiliate-accept wide"><input name="accepted_terms" type="checkbox" required> I have read and agree to this NDA and am signing it electronically.</label>')}
       </section>` : '';
-      host.innerHTML = `<main class="office-main affiliate-live">
+      host.innerHTML = `${dashboardControls ? '<header class="office-topbar office-dashboard-header office-setup-header"><div class="office-heading"><strong>ReVitalized Academy</strong></div><div class="topbar-actions"><button type="button" class="dashboard-sign-out" data-affiliate-action="sign-out">Sign Out</button></div></header>' : ''}
+      <main class="office-main affiliate-live">
         <section class="page-hero" aria-labelledby="page-title"><div class="hero-copy">
           <h1 id="page-title" tabindex="-1">Advocate Office</h1>
           <p>Activate Advocate Office access to manage contacts, tasks, and personal links.</p>
@@ -503,13 +504,15 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
         <div class="panel actions">
           ${ownerOfficeSetup ? action(setupAgreement ? 'Reload agreement' : 'Review Advocate Office NDA', 'review-setup') : ''}
           <a class="button" href="/portal/">Return to staff dashboard</a>
-          ${action('Sign out', 'sign-out')}
+          ${dashboardControls ? '' : action('Sign Out', 'sign-out')}
         </div>
       </main>`;
+      if (dashboardControls) host.querySelector('.dashboard-sign-out').before(dashboardControls);
       return;
     }
     office = createOffice(doc, win, {
       root: host,
+      dashboardControls,
       liveView: () => {
         if (disposed) throw new Error('OFFICE_CLOSED');
         return { profile: { displayName: 'Advocate' } };

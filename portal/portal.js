@@ -26,6 +26,11 @@
   const advocateHost = el("advocate-workspace");
   const advocateEnabled = window.RVA_PUBLIC_CONFIG?.affiliateOfficeEnabled === true;
   const advocateRequested = advocateEnabled && initialQuery.get("workspace") === "affiliate";
+  const switcher = window.RVA_DASHBOARD_SWITCHER;
+  const switcherHost = el("staff-dashboard-switcher");
+  const dashboardChoices = switcherHost && switcher?.mount(switcherHost, {
+    current:"account",entries:el("portal-workspace-entries")
+  });
   const sessionRestoreCard = el("session-restore-card");
   const loginCard = el("login-card");
   const loginForm = el("login-form");
@@ -68,6 +73,7 @@
     staffAccessState="ready";currentStaffAccess=null;
     sessionEpoch++;resolvingUser=null;currentUserId=null;staffDirectory=[];activeContactId=null;
     staffSessionLoadKey=null;staffSessionLoadPromise=null;
+    dashboardChoices?.update({staffRole:null,advocate:false,healthHope:false});
     document.dispatchEvent(new CustomEvent("ra:staff-access-reset"));
     document.dispatchEvent(new CustomEvent("ra:contact-closed"));
   }
@@ -618,6 +624,7 @@
   }
 
   function showPortal(staff) {
+    dashboardChoices?.update({staffRole:staff.role});
     authView.classList.add("hidden");
     portalView.classList.remove("hidden");
     el("staff-name").textContent = staff.display_name || "";
@@ -630,17 +637,37 @@
     const attempt={userId:session.user.id,title:document.title,ready:false,dispose:null,revalidate:null};
     advocateWorkspace=attempt;
     const current=()=>!terminatingSession&&advocateWorkspace===attempt&&sessionEpoch===epoch;
+    const getSession=async()=>{
+      if(!current())return null;
+      const {data,error}=await authClient.auth.getSession();
+      return !error&&current()&&data?.session?.user?.id===attempt.userId?data.session:null;
+    };
+    const controls=document.createElement("div");
+    controls.setAttribute("data-dashboard-switcher","");
+    const choices=switcher?.mount(controls,{current:"advocate"});
+    let choicesGeneration=0;
+    function refreshChoices(){
+      if(!choices||!current())return;
+      const generation=++choicesGeneration;
+      const update=available=>{if(current()&&generation===choicesGeneration)choices.update(available);};
+      update({staffRole:null,healthHope:false});
+      void (async()=>{
+        try{
+          const {data,error}=await authClient.rpc("get_my_staff_access");
+          const staff=Array.isArray(data)?data[0]:data;
+          update({staffRole:!error&&staff?.status==="active"?staff.role:null});
+        }catch{}
+      })();
+      void switcher.checkHealthHope({getSession}).then(healthHope=>update({healthHope}));
+    }
     try{
       const { connectLiveAffiliateOffice } = await import("/portal/affiliate-office/connected.mjs");
       if(!current())return false;
       const connection=connectLiveAffiliateOffice({
         doc:document,win:window,host:advocateHost,onSignOut:signOut,
+        dashboardControls:choices?controls:null,
         personalLinksEnabled:window.RVA_PUBLIC_CONFIG?.affiliateReferralsEnabled!==false,
-        getSession:async()=>{
-          if(!current())return null;
-          const {data,error}=await authClient.auth.getSession();
-          return !error&&current()&&data?.session?.user?.id===attempt.userId?data.session:null;
-        },
+        getSession,
         ownerOfficeSetup:async(action,signature={})=>{
           if(!current())return null;
           const {data:auth,error:sessionError}=await authClient.auth.getSession();
@@ -660,7 +687,10 @@
         }
       });
       attempt.dispose=connection.dispose;
-      attempt.revalidate=connection.revalidate;
+      attempt.revalidate=async()=>{
+        await connection.revalidate();
+        refreshChoices();
+      };
       await connection.ready;
       if(!current()){attempt.dispose();return false;}
       attempt.ready=true;
@@ -670,6 +700,7 @@
       sharedPortalPage?.classList.add("hidden");
       advocateHost.classList.remove("hidden");
       advocateHost.querySelector("#page-title")?.focus();
+      refreshChoices();
       return true;
     }catch{
       if(current())clearAdvocateWorkspace();
@@ -1070,6 +1101,7 @@
     createAuthenticatedTaskGuard,
     staffAccessStatus:()=>staffAccessState,
     staffAgreementRequired:()=>currentStaffAccess?.role==="coach"&&currentStaffAccess.onboarding_status!=="complete",
+    updateDashboardChoices:available=>dashboardChoices?.update(available),
     reauthorizeStaffSession,
     invalidateSession: endStaffDocument,
     openContact,
