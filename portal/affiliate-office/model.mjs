@@ -68,13 +68,13 @@ export function createFixtureModel() {
   const campaigns = [
     {id:'hhl',title:'Health & Hope Live — Event invitation',category:'Events',description:'Invite your network to a welcoming Thursday conversation.',art:'event',kind:'Video',...source},
     {id:'academy',title:'ReVitalized Academy — Explore coaching',category:'Programs',description:'Share the approved introduction to the Academy.',art:'founders',kind:'Graphic',...source},
-    {id:'opportunity',title:'Share the Academy',category:'Offers',description:'Learn about the affiliate opportunity with approved information.',art:'shield',kind:'Email Copy',...source},
+    {id:'opportunity',title:'Share the Academy',category:'Offers',description:'Learn about the Advocate opportunity with approved information.',art:'shield',kind:'Email Copy',...source},
     {id:'foundations',title:'Health coaching foundations',category:'Programs',description:'Explore practical educational resources.',art:'shield',kind:'Caption',...source}
   ];
   const dates=['2026-11-02','2026-11-01','2026-10-30','2026-10-28','2026-10-24','2026-10-20','2026-10-13','2026-10-05'];
   return {schemaVersion:'rva-affiliate-office-fixture-v1',synthetic:true,now,
     identity:{id:own.affiliateId,tenantId:own.tenantId,role:'affiliate',active:true,sessionExpiresAt:'2026-11-03T18:00:00Z'},
-    profile:{displayName:'Sample Affiliate',bio:'Sharing encouragement and practical resources.',notificationPreference:'In-app only',locale:'en-US'},
+    profile:{displayName:'Sample Advocate',bio:'Sharing encouragement and practical resources.',notificationPreference:'In-app only',locale:'en-US'},
     events:[{id:'fixture-thursday',title:'Health & Hope Live',startsAt:'2026-11-05T23:30:00Z',endsAt:'2026-11-06T00:00:00Z',timeZone:'America/New_York',published:true,joiningInfo:'Live joining information is separate from this invitation.'}],
     registrations:dates.map((date,i)=>({id:`RG-${String(i+1).padStart(3,'0')}`,createdAt:`${date}T12:00:00Z`,sessionId:i<4?'fixture-thursday':'fixture-prior-thursday',classification:'Registered Guest',status:i===3?'Cancelled':i>3?'Attended':'Registered',...own})),
     activity:dates.map((date,i)=>({id:`activity-${i}`,createdAt:`${date}T12:00:00Z`,label:i%2?'Invitation link used':'Registered Guest recorded',campaignId:i%2?'academy':'hhl',sessionId:i<4?'fixture-thursday':'fixture-prior-thursday',clicks:(i+1)*3,...own})),

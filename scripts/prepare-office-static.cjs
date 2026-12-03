@@ -6,9 +6,33 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
+const { ADVOCATE_OFFICE_EDITS, applyAdvocateOfficeEdits } = require('./advocate-workspace-label-edits.cjs');
 const root = path.resolve(__dirname, '..');
 const manifestPath = path.join(root, 'config/locked-deploy-6b08f18e7db6bef5873e5d1e.json');
-const OVERLAYS = Object.freeze(['portal/portal-staff-onboarding.js']);
+const OVERLAYS = Object.freeze([
+  'portal/index.html',
+  'portal/portal.js',
+  'portal/portal-staff-onboarding.js',
+  'portal/portal-staff-access.js',
+  'portal/portal-permissions.js',
+  'portal/portal-shell.js',
+  'portal/portal-shell.css',
+  'portal/portal-polish.css',
+  'portal/health-hope-live.html',
+  'portal/health-hope-live.js',
+  'portal/health-hope-live.css',
+  'portal/affiliate-office/app.mjs',
+  'portal/affiliate-office/office.css',
+  'portal/affiliate-office/live-office.mjs',
+  'portal/affiliate-office/pages.mjs',
+  'portal/affiliate-office/model.mjs',
+  'portal/affiliate-office/hhl-adapter.mjs',
+]);
+const PORTAL_ADDITIONS = Object.freeze([
+  'portal/portal-dashboard-switcher.js',
+  'portal/portal-dashboard-switcher.css',
+  'portal/affiliate-office/shell.css',
+]);
 const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const lockedRecipeOptions = '<option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>' +
   '<option value="dinner">Dinner</option><option value="snack">Snack</option><option value="beverage">Beverage</option>' +
@@ -19,7 +43,6 @@ const recipeEdits = new Map([
     '<select id="content-meal-type">' + lockedRecipeOptions + '</select>',
     '<select id="content-meal-type">' + lockedRecipeOptions + additionalRecipeOptions + '</select>',
   ]],
-  ['portal/index.html', ['src="portal-programs.js?v=180"', 'src="portal-programs.js?v=181"']],
 ]);
 
 function applyRecipeEdit(bytes, file, [before, after]) {
@@ -39,7 +62,7 @@ function rejectSymlinks(value) {
   }
 }
 
-function prepare({ source, output, includeRecipeMealTypes = false }) {
+function prepare({ source, output, includeRecipeMealTypes = false, includeReferralShareCards = false, includePortalAdditions = false }) {
   if (!source || !output) throw Error('Explicit source and fresh output directories are required');
   source = path.resolve(source);
   output = path.resolve(output);
@@ -55,30 +78,62 @@ function prepare({ source, output, includeRecipeMealTypes = false }) {
   const baseline = JSON.parse(manifestBytes);
   if (verified.file_count !== baseline.file_count) throw Error('Verified file count mismatch');
   const changes = [];
-  const expectedOverlays = includeRecipeMealTypes ? [...OVERLAYS, ...recipeEdits.keys()] : OVERLAYS;
+  const expectedChanges = new Set(includeRecipeMealTypes ? [...OVERLAYS, ...recipeEdits.keys()] : OVERLAYS);
   const planned = baseline.files.map(entry => {
     const overlay = OVERLAYS.includes(entry.path);
-    const file = path.join(overlay ? root : source, entry.path);
+    // These two Office modules have unrelated behavior changes in the repository.
+    const officeEdit = overlay && ADVOCATE_OFFICE_EDITS.has(entry.path);
+    const useRepoCopy = overlay && !officeEdit;
+    const file = path.join(useRepoCopy ? root : source, entry.path);
     rejectSymlinks(file);
     if (!fs.lstatSync(file).isFile()) throw Error('Nonregular source file: ' + entry.path);
     const original = fs.readFileSync(file);
     const originalSha256 = digest(original);
-    if (!overlay && (originalSha256 !== entry.sha256 || original.length !== entry.bytes)) throw Error('Baseline changed during preparation: ' + entry.path);
+    if (!useRepoCopy && (originalSha256 !== entry.sha256 || original.length !== entry.bytes)) throw Error('Baseline changed during preparation: ' + entry.path);
     const edit = includeRecipeMealTypes && recipeEdits.get(entry.path);
-    const bytes = edit ? applyRecipeEdit(original, entry.path, edit) : original;
-    const sha256 = edit ? digest(bytes) : originalSha256;
+    let bytes = original;
+    if (officeEdit) bytes = applyAdvocateOfficeEdits(original, entry.path);
+    if (edit) bytes = applyRecipeEdit(original, entry.path, edit);
+    const sha256 = bytes === original ? originalSha256 : digest(bytes);
     if (sha256 !== entry.sha256) changes.push({ path: entry.path, before_sha256: entry.sha256, after_sha256: sha256, bytes: bytes.length });
     return { path: entry.path, bytes, sha256 };
   });
-  if (changes.length !== expectedOverlays.length || changes.some(entry => !expectedOverlays.includes(entry.path))) {
+  if (changes.length !== expectedChanges.size || changes.some(entry => !expectedChanges.has(entry.path))) {
     throw Error('Prepared static changes do not match the reviewed overlay paths');
+  }
+  const shareCards = [];
+  if (includeReferralShareCards) {
+    const destinations = Object.keys(require('../config/referral-social-share.json'));
+    const baselinePaths = new Set(baseline.files.map(entry => entry.path));
+    for (const destination of destinations) {
+      const asset = `assets/social-share/${destination}.png`;
+      if (baselinePaths.has(asset)) throw Error('Share card would replace a locked asset: ' + asset);
+      const file = path.join(root, asset);
+      rejectSymlinks(file);
+      if (!fs.lstatSync(file).isFile()) throw Error('Nonregular share card: ' + asset);
+      const bytes = fs.readFileSync(file);
+      shareCards.push({ path: asset, bytes, sha256: digest(bytes) });
+    }
+  }
+  const additions = [];
+  if (includePortalAdditions) {
+    const baselinePaths = new Set(baseline.files.map(entry => entry.path));
+    for (const asset of PORTAL_ADDITIONS) {
+      if (baselinePaths.has(asset)) throw Error('Portal addition would replace a locked asset: ' + asset);
+      const file = path.join(root, asset);
+      rejectSymlinks(file);
+      if (!fs.lstatSync(file).isFile()) throw Error('Nonregular portal addition: ' + asset);
+      const bytes = fs.readFileSync(file);
+      additions.push({ path: asset, bytes, sha256: digest(bytes) });
+    }
   }
   fs.mkdirSync(output, { mode: 0o700 });
   try {
     const publicDirectory = path.join(output, 'public');
     fs.mkdirSync(publicDirectory);
     for (const directory of baseline.directories) fs.mkdirSync(path.join(publicDirectory, directory), { recursive: true });
-    for (const entry of planned) {
+    if (shareCards.length) fs.mkdirSync(path.join(publicDirectory, 'assets/social-share'), { recursive: true });
+    for (const entry of [...planned, ...shareCards, ...additions]) {
       const target = path.join(publicDirectory, entry.path);
       fs.writeFileSync(target, entry.bytes, { flag: 'wx' });
       if (digest(fs.readFileSync(target)) !== entry.sha256) throw Error('Written file mismatch: ' + entry.path);
@@ -92,9 +147,10 @@ function prepare({ source, output, includeRecipeMealTypes = false }) {
       baseline_archive_sha256: baseline.archive_sha256,
       baseline_manifest_sha256: digest(manifestBytes),
       verified_baseline_files: verified.file_count,
-      candidate_files: planned.length,
+      candidate_files: planned.length + shareCards.length + additions.length,
       unchanged_files: planned.length - changes.length,
-      added_files: [], removed_files: [], changes,
+      added_files: [...shareCards, ...additions].map(entry => ({ path: entry.path, sha256: entry.sha256, bytes: entry.bytes.length })),
+      removed_files: [], changes,
       remaining_release_gates: [
         'Hosted synthetic Office session, response contract and render acceptance',
         ...(includeRecipeMealTypes ? ['Confirmed production recipe constraint and hosted Remedy and Desserts acceptance'] : []),

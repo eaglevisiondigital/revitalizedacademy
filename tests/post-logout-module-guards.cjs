@@ -31,12 +31,12 @@ function harness(t,{user='owner-a',staffStatus='active',delayModules=false}={}){
   const dom=new JSDOM(html,{url:'https://revitalizedacademy.com/portal/#dashboard',runScripts:'outside-only',virtualConsole});
   const w=dom.window;
   const calls=new Map(),deferred=[];
+  const pendingModules=new Set(guardedTables);
+  let markModulesReady;
+  const modulesReady=new Promise(resolve=>{markModulesReady=resolve;});
   let activeUser=user;
-  const listeners=new Set();
-  function emit(event,nextUser){
-    activeUser=nextUser;
-    for(const listener of [...listeners])listener(event,session(nextUser));
-  }
+  const authListeners=new Set();
+  const notify=event=>{for(const listener of authListeners)listener(event,session(activeUser));};
   const data={
     staff_directory:[{user_id:user,display_name:'Fixture Owner',role:'owner',contact_scope:'all'}],
     admin_dashboard_metrics:{},admin_followup_queue:[],admin_due_tasks:[],admin_contact_overview:[],
@@ -48,6 +48,7 @@ function harness(t,{user='owner-a',staffStatus='active',delayModules=false}={}){
     const chain={};
     for(const method of ['select','eq','in','order','limit','neq','maybeSingle','single','insert','update','delete','upsert'])chain[method]=()=>chain;
     chain.then=(resolve,reject)=>{
+      if(pendingModules.delete(table)&&!pendingModules.size)markModulesReady();
       if(delayModules&&guardedTables.includes(table)){
         return new Promise(done=>deferred.push(()=>done({data:null,error:new Error('late signed-out response')}))).then(resolve,reject);
       }
@@ -64,31 +65,33 @@ function harness(t,{user='owner-a',staffStatus='active',delayModules=false}={}){
     auth:{
       getSession:async()=>({data:{session:session(activeUser)},error:null}),
       getUser:async()=>({data:{user:session(activeUser)?.user||null},error:null}),
-      onAuthStateChange:callback=>{
-        listeners.add(callback);
-        return {data:{subscription:{unsubscribe(){listeners.delete(callback);}}}};
-      },
+      onAuthStateChange:callback=>{authListeners.add(callback);return {data:{subscription:{unsubscribe(){authListeners.delete(callback);}}}};},
       signInWithPassword:async()=>({data:{session:session(activeUser)},error:null}),
-      signOut:async()=>{emit('SIGNED_OUT',null);return {error:null};},
+      signOut:async()=>{activeUser=null;notify('SIGNED_OUT');return {error:null};},
       stopAutoRefresh(){}
     }
   };
   w.RVA_ENV={supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co',supabaseKey:'public-fixture',staffRedirect:'https://revitalizedacademy.com/portal/'};
   w.supabase={createClient:()=>client};
+  w.fetch=async url=>{
+    assert.equal(url,'/api/health-hope-live/staff');
+    return new Response(null,{status:403});
+  };
+  w.eval(read('portal/portal-dashboard-switcher.js'));
   w.eval(read('portal/portal.js'));
   for(const file of modules)w.eval(read(file));
-  w.setTimeout(()=>emit('INITIAL_SESSION',activeUser),0);
+  w.setTimeout(()=>notify('INITIAL_SESSION'),0);
   t.after(()=>dom.window.close());
   return {
-    w,messages,calls,deferred,
-    emit,
+    w,messages,calls,deferred,modulesReady,
+    emit(event,nextUser){activeUser=nextUser;notify(event);},
     resolveDeferred(){for(const resolve of deferred.splice(0))resolve();}
   };
 }
 
-test('all five modules initialize only inside a valid authenticated staff epoch',async t=>{
+test('all five modules initialize only inside a valid authenticated staff epoch',{timeout:10000},async t=>{
   const h=harness(t);
-  await wait(120);
+  await h.modulesReady;
   for(const table of guardedTables)assert.ok((h.calls.get(table)||0)>0,table+' was not queried');
   assert.deepEqual(h.messages,[]);
 });
@@ -103,9 +106,9 @@ test('signed-out and invalid-session bootstraps leave all five modules inert',as
   }
 });
 
-test('logout cancels stale module responses before errors or detached-DOM repaint',async t=>{
+test('logout cancels stale module responses before errors or detached-DOM repaint',{timeout:10000},async t=>{
   const h=harness(t,{delayModules:true});
-  await wait(60);
+  await h.modulesReady;
   assert.ok(h.deferred.length>=guardedTables.length);
   h.w.document.getElementById('logout-button').click();
   await wait(20);
@@ -116,9 +119,10 @@ test('logout cancels stale module responses before errors or detached-DOM repain
   assert.deepEqual(h.messages,[]);
 });
 
-test('account transition tears down the old module epoch and a fresh account initializes cleanly',async t=>{
+test('account transition tears down the old module epoch and a fresh account initializes cleanly',{timeout:10000},async t=>{
   const oldAccount=harness(t,{delayModules:true});
-  await wait(60);
+  await oldAccount.modulesReady;
+  assert.equal(oldAccount.w.RA_PORTAL.currentUserId(),'owner-a');
   oldAccount.emit('SIGNED_IN','owner-b');
   oldAccount.resolveDeferred();
   await wait(80);
@@ -126,7 +130,7 @@ test('account transition tears down the old module epoch and a fresh account ini
   assert.deepEqual(oldAccount.messages,[]);
 
   const newAccount=harness(t,{user:'owner-b'});
-  await wait(120);
+  await newAccount.modulesReady;
   assert.equal(newAccount.w.RA_PORTAL.currentUserId(),'owner-b');
   for(const table of guardedTables)assert.ok((newAccount.calls.get(table)||0)>0,table+' did not reinitialize');
   assert.deepEqual(newAccount.messages,[]);
@@ -135,11 +139,11 @@ test('account transition tears down the old module epoch and a fresh account ini
 test('cache versions publish the guarded core and all five repaired modules',()=>{
   const source=read('portal/index.html');
   for(const expected of [
-    /portal\.js\?v=194/,
+    /portal\.js\?v=dashboard-switcher-194["']/,
     /portal-executive\.js\?v=167/,
     /portal-community\.js\?v=167/,
     /portal-refuel\.js\?v=167/,
-    /portal-permissions\.js\?v=135/,
-    /portal-staff-onboarding\.js\?v=146/
+    /portal-permissions\.js\?v=dashboard-switcher-135["']/,
+    /portal-staff-onboarding\.js\?v=advocate-onboarding-20261202-146["']/
   ])assert.match(source,expected);
 });

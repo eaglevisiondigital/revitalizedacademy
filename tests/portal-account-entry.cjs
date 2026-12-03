@@ -10,11 +10,12 @@ test('sidebar shell does not invoke current Account module when portal-account o
   assert.doesNotMatch(shell,/await\s+window\.RA_ACCOUNT\.open\(\)/);
 });
 
-test('current account module owns both header and sidebar Account entry points',()=>{
+test('Account settings stay in the sidebar and the header mounts the dashboard switcher',()=>{
+  const html=read('portal/index.html');
   const account=read('portal/portal-account.js');
-  assert.match(account,/const header=byId\("account-button"\)/);
+  assert.match(html,/<div id="staff-dashboard-switcher" data-dashboard-switcher>/);
+  assert.doesNotMatch(html,/id="account-button"/);
   assert.match(account,/const side=qs\("\.ra-sidebar-footer \.ra-nav-item"\)/);
-  assert.match(account,/header\.onclick=/);
   assert.match(account,/side\.onclick=/);
   assert.match(account,/window\.RA_ACCOUNT=\{open:openAccount,close:closeAccount\}/);
 });

@@ -3,9 +3,9 @@
   "use strict";
 
   const portalView = document.getElementById("portal-view");
-  const header = document.querySelector(".portal-header");
-  const content = document.querySelector(".portal-content");
-  if (!portalView || !header || !content) return;
+  const aside = document.getElementById("staff-office-navigation");
+  const content = portalView?.querySelector(".portal-content");
+  if (!aside || !content) return;
 
   const icon = (name) => {
     const icons = {
@@ -22,7 +22,7 @@
       reports:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
       settings:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 13.5V10.5l2-1-2-3.4-2.2.6-2.6-1.5L13.5 3h-3l-.7 2.2-2.6 1.5L5 6.1 3 9.5l2 1v3l-2 1 2 3.4 2.2-.6 2.6 1.5.7 2.2h3l.7-2.2 2.6-1.5 2.2.6 2-3.4-2-1Z"/></svg>'
     };
-    return icons[name] || icons.dashboard;
+    return (icons[name] || icons.dashboard).replace("<svg ", '<svg class="office-icon" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ');
   };
 
   const nav = [
@@ -39,28 +39,23 @@
     {key:"reports",label:"Reports",subs:[["Executive Pulse",".executive-pulse-panel"]]}
   ];
 
-  const aside = document.createElement("aside");
-  aside.className = "ra-sidebar";
-  aside.setAttribute("aria-label","ReVitalized Academy portal navigation");
-  aside.innerHTML = '<div class="ra-sidebar-brand"><img src="../assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy"></div><div class="ra-sidebar-scroll"><div class="ra-sidebar-label">Operations</div><nav class="ra-sidebar-nav"></nav></div><div class="ra-sidebar-footer"></div>';
-  portalView.prepend(aside);
-
-  const navEl = aside.querySelector(".ra-sidebar-nav");
+  const navEl = aside.querySelector("nav.office-nav");
   nav.forEach((item) => {
     const group = document.createElement("div");
     group.className = "ra-nav-group";
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "ra-nav-item";
+    button.className = "office-nav-item ra-nav-item";
     button.dataset.workspace = item.key;
     button.innerHTML = '<span class="ra-nav-icon">'+icon(item.key)+'</span><span class="ra-nav-text">'+item.label+'</span>'+(item.subs.length?'<span class="ra-nav-caret">›</span>':'');
     group.append(button);
     if (item.subs.length) {
+      button.setAttribute("aria-expanded", "false");
       const sub = document.createElement("div");
       sub.className = "ra-subnav";
       item.subs.forEach(([label,selector])=>{
         const sb=document.createElement("button");
-        sb.type="button"; sb.textContent=label; sb.dataset.workspace=item.key; sb.dataset.target=selector;
+        sb.type="button"; sb.className="office-nav-item"; sb.textContent=label; sb.dataset.workspace=item.key; sb.dataset.target=selector;
         sub.append(sb);
       });
       group.append(sub);
@@ -69,11 +64,11 @@
   });
 
   const contentNavigation=document.createElement("div");
-  contentNavigation.className="ra-nav-group";
-  const libraryHeading=document.createElement("div");libraryHeading.className="ra-sidebar-label";libraryHeading.textContent="Reusable Content";
+  contentNavigation.className="ra-nav-group ra-nav-library";
+  const libraryHeading=document.createElement("div");libraryHeading.className="nav-caption ra-sidebar-label";libraryHeading.textContent="Reusable Content";
   contentNavigation.append(libraryHeading);
   for(const [label,key] of [["Nutrition","nutrition-methodology"],["Foods","foods"],["Recipes","recipes"],["Meal Plans","meal-plans"],["Fitness","fitness-methodology"],["Exercises","exercises"],["Workouts","workouts"],["Fitness Programs","fitness"]]){
-    const shortcut=document.createElement("button");shortcut.type="button";shortcut.className="ra-nav-item";shortcut.dataset.workspace="programs";shortcut.dataset.target="#program-content-panel";shortcut.textContent=label;
+    const shortcut=document.createElement("button");shortcut.type="button";shortcut.className="office-nav-item ra-nav-item";shortcut.dataset.workspace="programs";shortcut.dataset.target="#program-content-panel";shortcut.textContent=label;
     shortcut.addEventListener("click",()=>document.querySelector('[data-program-content="'+key+'"]')?.click());
     contentNavigation.append(shortcut);
   }
@@ -81,22 +76,16 @@
 
   const footer = aside.querySelector(".ra-sidebar-footer");
   const settings = document.createElement("button");
-  settings.className="ra-nav-item"; settings.type="button";
+  settings.className="office-nav-item ra-nav-item"; settings.type="button";
   settings.innerHTML='<span class="ra-nav-icon">'+icon("settings")+'</span><span class="ra-nav-text">Account & Settings</span>';
   settings.addEventListener("click",(event)=>{
-    document.body.classList.remove("ra-mobile-nav-open");
+    setMenu(false);
 
     // portal-account.js owns Account & Settings once its current module is bound.
     // Do not invoke the same async flow a second time from the shell.
     if(window.RA_ACCOUNT?.open)return;
 
     event.preventDefault();
-    const accountButton=document.getElementById("account-button");
-    if(accountButton){
-      accountButton.click();
-      return;
-    }
-
     const modal=document.getElementById("account-modal");
     if(modal){
       modal.classList.remove("hidden");
@@ -105,16 +94,34 @@
   });
   footer.append(settings);
 
-  const headerContext=document.createElement("div");
-  headerContext.className="ra-header-context";
-  headerContext.innerHTML='<div class="ra-header-icon">'+icon("dashboard")+'</div><div><strong id="ra-header-title">Dashboard</strong><span>ReVitalized Academy Operations</span></div>';
-  header.insertBefore(headerContext,header.querySelector(".portal-header-actions"));
-
-  const mobile=document.createElement("button");
-  mobile.type="button"; mobile.className="ra-mobile-menu"; mobile.setAttribute("aria-label","Open navigation");
-  mobile.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
-  header.insertBefore(mobile,header.firstChild);
-  mobile.addEventListener("click",()=>document.body.classList.toggle("ra-mobile-nav-open"));
+  const menuToggle = portalView.querySelector(".menu-toggle");
+  const closeButton = aside.querySelector(".sidebar-close");
+  function setMenu(open, restoreFocus = false) {
+    portalView.classList.toggle("menu-open", open);
+    document.body.classList.toggle("ra-mobile-nav-open", open);
+    menuToggle.setAttribute("aria-expanded", String(open));
+    if (open) closeButton.focus();
+    else if (restoreFocus) menuToggle.focus();
+  }
+  const closeMenu = () => setMenu(false, true);
+  menuToggle.addEventListener("click", () => setMenu(!portalView.classList.contains("menu-open")));
+  closeButton.addEventListener("click", closeMenu);
+  portalView.querySelector(".menu-scrim").addEventListener("click", closeMenu);
+  portalView.addEventListener("keydown", (event) => {
+    if (!portalView.classList.contains("menu-open")) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeMenu();
+    } else if (event.key === "Tab") {
+      if (event.shiftKey && document.activeElement === closeButton) {
+        event.preventDefault();
+        settings.focus();
+      } else if (!event.shiftKey && document.activeElement === settings) {
+        event.preventDefault();
+        closeButton.focus();
+      }
+    }
+  });
 
   const introTitle=content.querySelector(".portal-intro h1");
   const introEyebrow=content.querySelector(".portal-intro .eyebrow");
@@ -204,6 +211,7 @@
       const active=btn.dataset.workspace===key;
       btn.classList.toggle("active",active);
       btn.closest(".ra-nav-group")?.classList.toggle("open",active);
+      if (btn.hasAttribute("aria-expanded")) btn.setAttribute("aria-expanded", String(active));
     });
     document.querySelectorAll(".ra-subnav button").forEach(btn=>{
       btn.classList.toggle("ra-sub-active", Boolean(target) && btn.dataset.workspace===key && btn.dataset.target===target);
@@ -215,7 +223,7 @@
     } else {
       window.scrollTo({top:0,behavior:"smooth"});
     }
-    document.body.classList.remove("ra-mobile-nav-open");
+    setMenu(false, portalView.classList.contains("menu-open"));
     try{history.replaceState(null,"","#"+key);}catch(e){}
     document.dispatchEvent(new CustomEvent("ra:workspace-changed",{detail:{workspace:key,target:target||null}}));
   }
@@ -224,6 +232,12 @@
     const btn=event.target.closest("button[data-workspace]");
     if(!btn)return;
     setWorkspace(btn.dataset.workspace,btn.dataset.target||null);
+  });
+
+  document.getElementById("staff-dashboard-switcher")?.addEventListener("click",event=>{
+    if(!event.target.closest('[data-dashboard="account"]')||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();
+    setWorkspace("dashboard");
   });
 
   portalView.classList.add("ra-shell-ready");

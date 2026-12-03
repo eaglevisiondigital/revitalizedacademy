@@ -48,11 +48,29 @@
   <link rel="stylesheet" href="portal-agreements.css?v=144">
   <link rel="stylesheet" href="portal-coach-capacity.css?v=140">
   <link rel="stylesheet" href="portal-staff-onboarding.css?v=144">
-  <link rel="stylesheet" href="portal-shell.css?v=166">
-  <link rel="stylesheet" href="portal-polish.css?v=171">
+  <link rel="stylesheet" href="portal-shell.css?v=advocate-shell">
+  <link rel="stylesheet" href="portal-polish.css?v=advocate-shell">
 <link rel="stylesheet" href="portal-client-lifecycle.css?v=101">
 <link rel="stylesheet" href="portal-payment-requests.css?v=102">
   <link rel="stylesheet" href="/css/vitality-roadmap-workspace.css?v=100">
+  <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
+  <link rel="stylesheet" href="/portal/affiliate-office/shell.css">
+  <style>
+    #account-mfa [data-mfa="inspect"] {
+      grid-column: 1 / -1;
+      justify-self: start;
+      max-width: 100%;
+      padding-block: 8px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 560px) {
+      #account-modal .account-dialog {
+        max-height: 100%;
+        overflow-y: auto;
+      }
+    }
+  </style>
 </head>
 <body>
   <main id="shared-portal-page" class="portal-page">
@@ -149,8 +167,8 @@
           <h2>We could not match this account to staff access.</h2>
           <p>You are signed in, but this email is not connected to an active ReVitalized staff profile. Reopen the newest staff invitation or ask an owner to verify the invited email.</p>
         </div>
-        <div id="affiliate-unavailable" class="auth-copy hidden">
-          <h2>Affiliate Office access is unavailable.</h2>
+        <div id="advocate-unavailable" class="auth-copy hidden">
+          <h2>Advocate Office access is unavailable.</h2>
           <p>Contact a ReVitalized Academy administrator if you expected access.</p>
           <p><a href="/portal/">Return to Portal</a></p>
         </div>
@@ -163,17 +181,43 @@
       <p class="auth-footer">ReVitalized Academy secure operations portal</p>
     </section>
 
-    <section id="portal-view" class="portal-view hidden">
-      <header class="portal-header">
-        <a class="portal-logo" href="../">
+    <section id="portal-view" class="portal-view office-shell hidden">
+      <button class="menu-scrim" type="button" aria-label="Close navigation" tabindex="-1"></button>
+      <aside class="office-sidebar ra-sidebar" id="staff-office-navigation" aria-label="ReVitalized Academy portal navigation">
+        <button class="sidebar-close" type="button" aria-label="Close navigation">
+          <svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m5 5 14 14M19 5 5 19"/></svg>
+        </button>
+        <div class="office-brand ra-sidebar-brand">
           <img src="../assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
-        </a>
-        <div class="portal-header-actions">
-          <span id="staff-name" class="staff-name"></span>
-          <span id="staff-role" class="role-chip"></span>
-          <button id="account-button" class="header-link" type="button">Account</button>
-          <a class='header-link' href='/portal/health-hope-live'>Health &amp; Hope Live</a>
-          <button id="logout-button" class="header-link" type="button">Sign Out</button>
+        </div>
+        <div class="nav-caption ra-sidebar-label">Operations</div>
+        <nav class="office-nav ra-sidebar-nav" aria-label="Staff workspaces"></nav>
+        <div class="office-nav ra-sidebar-footer"></div>
+      </aside>
+      <header class="office-topbar office-dashboard-header">
+        <div class="office-heading ra-header-context">
+          <a class="mobile-brand" href="../">
+            <picture>
+              <source media="(max-width: 500px)" srcset="../assets/images/revitalized-icon-approved.png">
+              <img src="../assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
+            </picture>
+          </a>
+          <span class="home-square">
+            <svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-7h6v7"/></svg>
+          </span>
+          <div>
+            <strong id="ra-header-title">Dashboard</strong>
+            <small>ReVitalized Academy Operations</small>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span id="staff-name" class="topbar-name"></span>
+          <span id="staff-role" class="role-pill"></span>
+          <div id="staff-dashboard-switcher" data-dashboard-switcher></div>
+          <button id="logout-button" class="dashboard-sign-out" type="button">Sign Out</button>
+          <button class="icon-button menu-toggle ra-mobile-menu" type="button" aria-label="Open navigation" aria-controls="staff-office-navigation" aria-expanded="false">
+            <svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
         </div>
       </header>
 
@@ -2090,9 +2134,9 @@
         <div class="staff-admin-backdrop" data-staff-invite-close></div>
         <section class="staff-admin-dialog" role="dialog" aria-modal="true" aria-labelledby="staff-invite-title">
           <button class="staff-admin-close" type="button" data-staff-invite-close aria-label="Close staff invitation">×</button>
-          <p class="eyebrow">STAFF INVITATION</p>
+          <p id="staff-invite-eyebrow" class="eyebrow">STAFF INVITATION</p>
           <h2 id="staff-invite-title">Add a ReVitalized team member</h2>
-          <p class="staff-admin-intro">This creates a staff account directly. It does not send the person through the lead or sales journey.</p>
+          <p id="staff-invite-intro" class="staff-admin-intro">This creates a staff account directly. It does not send the person through the lead or sales journey.</p>
 
           <form id="staff-invite-form" class="staff-admin-form">
             <div class="staff-admin-grid">
@@ -2136,6 +2180,7 @@
               <button class="primary-button" type="submit">Send Staff Invitation</button>
             </div>
             <p id="staff-invite-status" class="form-status" aria-live="polite"></p>
+            <p id="staff-invite-preview" hidden><a id="staff-invite-preview-link" rel="noreferrer">Open fictional invitation</a></p>
           </form>
         </section>
       </div>
@@ -2547,7 +2592,7 @@
         </section>
       </div>
 
-      <div class="portal-content">
+      <div class="portal-content office-main">
         <div class="portal-intro">
           <div>
             <p class="eyebrow">REVITALIZED ACADEMY PLATFORM • v1.0</p>
@@ -2556,6 +2601,8 @@
           </div>
           <div class="live-pill"><span></span> Live ReVitalized Academy 1.0 Data</div>
         </div>
+
+        <nav id="portal-workspace-entries" class="workspace-entries" aria-label="Workspaces"></nav>
 
         <section aria-labelledby="metrics-title">
           <div class="section-heading">
@@ -2708,7 +2755,10 @@
               <h2 id="staff-access-title">Team Permissions</h2>
               <p class="panel-note">Invite staff directly, assign a role, and control exactly what each person can access.</p>
             </div>
-            <button id="staff-invite-button" class="primary-button compact" type="button">Invite Staff</button>
+            <div class="staff-admin-actions">
+              <button id="staff-advocate-invite-button" class="secondary-button compact" type="button" hidden>Invite Advocate</button>
+              <button id="staff-invite-button" class="primary-button compact" type="button">Invite Staff</button>
+            </div>
           </div>
           <div id="staff-access-summary" class="staff-access-summary"></div>
           <div id="staff-access-list" class="staff-access-list">
@@ -3088,10 +3138,9 @@
           <p id="portal-status" class="form-status" aria-live="polite"></p>
         </section>
       </div>
-      <footer id="affiliate-workspace-link" class="hidden" aria-label="Workspaces"><a class="header-link" href="/portal/?workspace=affiliate">Affiliate Office</a></footer>
     </section>
   </main>
-  <section id="affiliate-workspace" class="hidden" aria-label="Affiliate Office"></section>
+  <section id="advocate-workspace" class="hidden" aria-label="Advocate Office"></section>
 
 
       <div id="program-content-modal" class="program-content-modal hidden" aria-hidden="true">
@@ -3136,7 +3185,8 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
   <script defer src="portal-mfa.js?v=195"></script>
-  <script defer src="portal.js?v=194"></script>
+  <script defer src="/portal/portal-dashboard-switcher.js"></script>
+  <script defer src="portal.js?v=dashboard-switcher-194"></script>
   <script defer src="owner-auth-diagnostic.js?v=temporary-owner-check-20261106"></script>
   <script defer src="portal-messaging.js?v=107"></script>
   <script defer src="portal-journey.js?v=118"></script>
@@ -3164,8 +3214,8 @@
   <script defer src="portal-people-directory.js?v=145"></script>
   <script defer src="vitality-question-catalog.js?v=100"></script>
   <script defer src="portal-vitality-assessments.js?v=102"></script>
-  <script defer src="portal-staff-access.js?v=183"></script>
-  <script defer src="portal-permissions.js?v=135"></script>
+  <script defer src="portal-staff-access.js?v=183-advocate-onboarding-20261202"></script>
+  <script defer src="portal-permissions.js?v=dashboard-switcher-135"></script>
   <script defer src="portal-referrals.js?v=166"></script>
   <script defer src="portal-family-requests.js?v=167"></script>
   <script defer src="portal-team-calendar.js?v=166"></script>
@@ -3176,12 +3226,12 @@
   <script defer src="portal-client-lifecycle.js?v=103"></script>
   <script defer src="portal-payment-requests.js?v=102"></script>
   <script defer src="portal-coach-capacity.js?v=140"></script>
-  <script defer src="portal-staff-onboarding.js?v=146"></script>
-  <script defer src="portal-shell.js?v=162"></script>
+  <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202-146"></script>
+  <script defer src="portal-shell.js?v=advocate-shell"></script>
   <script defer src="portal-recipe-builder.js?v=104"></script>
   <script defer src="portal-recipe-ingestion.js?v=1"></script>
   <script defer src="portal-content-composition.js?v=102"></script>
-  <script defer src="portal-account.js?v=181"></script>
+  <script defer src="portal-account.js?v=dashboard-switcher"></script>
   <script defer src="/js/vitality-roadmap-view.js?v=founder-v2-gated-20261027"></script>
   <script defer src="/js/vitality-roadmap-b4-source-map.js?v=100"></script>
   <script defer src="/js/vitality-roadmap-b4-coverage.js?v=100"></script>
