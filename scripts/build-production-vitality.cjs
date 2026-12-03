@@ -22,7 +22,9 @@ try {
 const temporary = fs.mkdtempSync(path.join(root, '.office-static-build-'));
 try {
   const candidate = path.join(temporary, 'candidate');
-  const receipt = prepare({ source, output: candidate, includeRecipeMealTypes: true });
+  const receipt = prepare({
+    source, output: candidate, includeRecipeMealTypes: true, includeReferralShareCards: true,
+  });
   // Validation finishes before the previously generated output is replaced.
   fs.rmSync(output, { recursive: true, force: true });
   fs.renameSync(path.join(candidate, 'public'), output);
@@ -31,6 +33,7 @@ try {
     files: receipt.candidate_files,
     unchanged_files: receipt.unchanged_files,
     changed_files: receipt.changes.map(entry => entry.path),
+    added_files: receipt.added_files.map(entry => entry.path),
     environment: 'production',
     baseline_deploy_id: receipt.baseline_deploy_id,
     production_ready: false,

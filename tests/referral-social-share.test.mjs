@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+import socialShare from "../netlify/edge-functions/referral-social-share.js";
+import referral from "../netlify/functions/affiliate-friday-referral.mjs";
+import { sha256, touchCookie } from "../netlify/functions/_shared/affiliate-referral-cookie.mjs";
+
+const origin = "https://revitalizedacademy.com";
+const code = "RVA-0123456789";
+const referralPath = `/r/${code}`;
+const crawler = "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)";
+const context = {
+  site: { id: "ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06" },
+  deploy: { context: "production" },
+  params: { code },
+};
+
+function configure(t, overrides = {}) {
+  const previous = globalThis.Netlify;
+  const values = {
+    RVA_AFFILIATE_ORIGIN: origin,
+    RVA_AFFILIATE_REFERRALS_ENABLED: "true",
+    RVA_HHL_SUPABASE_SERVICE_ROLE_KEY: "synthetic-server-key",
+    ...overrides,
+  };
+  globalThis.Netlify = { env: { get: (key) => values[key] } };
+  t.after(() => { globalThis.Netlify = previous; });
+}
+
+function crawlerRequest(path = referralPath, agent = crawler, method = "GET") {
+  return new Request(new URL(path, origin), { method, headers: { "User-Agent": agent } });
+}
+
+test("renders a complete branded card for each referral destination", async (t) => {
+  configure(t);
+  const fetch = t.mock.method(globalThis, "fetch", () => assert.fail("A crawler should never write a touch"));
+  const destinations = [
+    ["website", "", "ReVitalized Academy"],
+    ["website", "to=&", "ReVitalized Academy"],
+    ["website", "to=website&", "ReVitalized Academy"],
+    ["health-hope-live", "to=health-hope-live&", "Health & Hope Live | ReVitalized Academy"],
+    ["vitality-roadmap", "to=vitality-roadmap&", "Free Vitality Roadmap | ReVitalized Academy"],
+  ];
+  for (const [destination, query, title] of destinations) {
+    const response = await socialShare(crawlerRequest(`${referralPath}?${query}fbclid=fixture&utm_source=social`), context);
+    assert.equal(response?.status, 200, destination);
+    assert.equal(response.headers.get("Content-Type"), "text/html; charset=utf-8");
+    assert.equal(response.headers.get("Cache-Control"), "private, no-store");
+    assert.match(response.headers.get("Vary"), /\bUser-Agent\b/i);
+    assert.equal(response.headers.get("Referrer-Policy"), "no-referrer");
+    assert.equal(response.headers.get("Set-Cookie"), null);
+    assert.equal(response.headers.get("Location"), null);
+
+    const { document } = new JSDOM(await response.text()).window;
+    const property = (name) => document.head.querySelector(`meta[property="${name}"]`)?.content;
+    const named = (name) => document.head.querySelector(`meta[name="${name}"]`)?.content;
+    const canonical = new URL(referralPath, origin);
+    if (destination !== "website") canonical.searchParams.set("to", destination);
+    const image = `${origin}/assets/social-share/${destination}.png`;
+
+    assert.equal(property("og:title"), title);
+    assert.ok(property("og:description")?.trim());
+    assert.equal(property("og:type"), "website");
+    assert.equal(property("og:site_name"), "ReVitalized Academy");
+    assert.equal(property("og:url"), canonical.href);
+    assert.equal(document.head.querySelector('link[rel="canonical"]')?.href, canonical.href);
+    assert.equal(document.querySelector("main a")?.href, canonical.href);
+    assert.equal(property("og:image"), image);
+    assert.equal(property("og:image:type"), "image/png");
+    assert.equal(property("og:image:width"), "1200");
+    assert.equal(property("og:image:height"), "630");
+    assert.ok(property("og:image:alt")?.trim());
+    assert.equal(named("twitter:card"), "summary_large_image");
+    assert.equal(named("twitter:title"), title);
+    assert.equal(named("twitter:description"), property("og:description"));
+    assert.equal(named("twitter:image"), image);
+    assert.equal(named("twitter:image:alt"), property("og:image:alt"));
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("matches social crawler user agents on GET and returns headers only on HEAD", async (t) => {
+  configure(t);
+  const fetch = t.mock.method(globalThis, "fetch", () => assert.fail("A crawler should never write a touch"));
+  for (const agent of [crawler, "Facebot", "Twitterbot/1.0", "LinkedInBot", "LinkedInBot/1.0",
+    "Slackbot-LinkExpanding 1.0", "Discordbot/2.0", "TelegramBot (like TwitterBot)",
+    "meta-externalagent/1.1", "meta-externalfetcher/1.1"]) {
+    const get = await socialShare(crawlerRequest(referralPath, agent), context);
+    const head = await socialShare(crawlerRequest(referralPath, agent, "HEAD"), context);
+    assert.equal(get?.status, 200, agent);
+    assert.equal(head?.status, 200, agent);
+    assert.deepEqual([...head.headers], [...get.headers], agent);
+    assert.equal(await head.text(), "", agent);
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("leaves ineligible requests to the existing routing", async (t) => {
+  configure(t);
+  for (const target of ["/", "/r/not-a-code", `${referralPath}/extra`, "/api/affiliate-referral/vitality",
+    `${referralPath}?to=https://example.invalid`, `${referralPath}?to=website&to=vitality-roadmap`,
+    `${referralPath}?next_hash=untrusted`,
+    `https://example.invalid${referralPath}`]) {
+    assert.equal(await socialShare(crawlerRequest(target), context), undefined, target);
+  }
+  assert.equal(await socialShare(crawlerRequest(referralPath, "Mozilla/5.0 NotTwitterbot/1.0"), context), undefined);
+  assert.equal(await socialShare(crawlerRequest(referralPath, crawler, "POST"), context), undefined);
+  assert.equal(await socialShare(crawlerRequest(), { ...context, deploy: { context: "deploy-preview" } }), undefined);
+  assert.equal(await socialShare(crawlerRequest(), { ...context, site: { id: "other-site" } }), undefined);
+});
+
+test("keeps the existing referral origin and enablement gates", async (t) => {
+  configure(t, { RVA_AFFILIATE_ORIGIN: "https://example.invalid" });
+  assert.equal(await socialShare(crawlerRequest(), context), undefined);
+});
+
+test("passes through when advocate referrals are disabled", async (t) => {
+  configure(t, { RVA_AFFILIATE_REFERRALS_ENABLED: "false" });
+  assert.equal(await socialShare(crawlerRequest(), context), undefined);
+});
+
+test("allows browser redirects, touch attribution, and first-touch retention to run as before", async (t) => {
+  configure(t);
+  const expires = "2030-11-20T12:00:00Z";
+  const touches = new Map();
+  const fetch = t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.match(url, /\/rest\/v1\/rpc\/affiliate_referral_touch$/);
+    assert.equal(options.method, "POST");
+    const { p_data: touch } = JSON.parse(options.body);
+    if (touches.has(touch.prior_hash)) return Response.json({ state: "retained" });
+    touches.set(touch.next_hash, touch);
+    return Response.json({ state: "issued", expires_at: expires });
+  });
+  const browser = new Request(`${origin}${referralPath}?to=vitality-roadmap`, {
+    headers: { "User-Agent": "Mozilla/5.0" },
+  });
+  assert.equal(await socialShare(browser, context), undefined);
+  assert.equal(fetch.mock.callCount(), 0);
+  const issued = await referral(browser, context);
+  assert.equal(issued.status, 303);
+  assert.equal(issued.headers.get("Location"), "/consult.html");
+  const cookie = issued.headers.get("Set-Cookie");
+  assert.match(cookie, /; Path=\/; Secure; HttpOnly; SameSite=Lax; Expires=/);
+  const [cookiePair] = cookie.split(";");
+  assert.match(cookiePair, new RegExp(`^${touchCookie}=[a-f0-9]{64}$`));
+  const hash = sha256(cookiePair.slice(touchCookie.length + 1));
+  assert.deepEqual([...touches.values()], [{
+    code, destination_key: "vitality-roadmap", prior_hash: null, next_hash: hash,
+  }]);
+
+  const followUp = new Request(`${origin}${referralPath}?to=health-hope-live`, {
+    headers: { "User-Agent": "Mozilla/5.0", Cookie: cookiePair },
+  });
+  assert.equal(await socialShare(followUp, context), undefined);
+  const retained = await referral(followUp, context);
+  assert.equal(retained.status, 303);
+  assert.equal(retained.headers.get("Location"), "/health-hope-live");
+  assert.equal(retained.headers.get("Set-Cookie"), null);
+  assert.equal(fetch.mock.callCount(), 2);
+  assert.equal(JSON.parse(fetch.mock.calls[1].arguments[1].body).p_data.prior_hash, hash);
+  assert.equal(touches.size, 1);
+});
+
+test("all advertised share images are 1200×630 PNGs", async () => {
+  for (const destination of ["website", "health-hope-live", "vitality-roadmap"]) {
+    const bytes = await readFile(new URL(`../assets/social-share/${destination}.png`, import.meta.url));
+    assert.equal(bytes.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", destination);
+    assert.equal(bytes.toString("ascii", 12, 16), "IHDR", destination);
+    assert.equal(bytes.readUInt32BE(16), 1200, destination);
+    assert.equal(bytes.readUInt32BE(20), 630, destination);
+  }
+});
