@@ -67,6 +67,25 @@ test('a nonverified archive or existing output is rejected without touching exis
   assert.throws(() => buildPreview({ ...options, lockedStaticDir: source, outputDir: path.join(source, 'nested') }), /inside the locked source/);
 });
 
+test('workspace preview uses its sample session and ships no live network bindings', t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-workspace-fixture-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const outputDir = path.join(directory, 'output');
+  const evidence = buildPreview({ ...options, lockedStaticDir: undefined, outputDir, repositorySource: true, workspaceFixture: true });
+  const read = name => fs.readFileSync(path.join(outputDir, 'public', name), 'utf8');
+  for (const page of ['portal/index.html', 'portal/health-hope-live.html']) {
+    const html = read(page);
+    assert.match(html, /<script src="\/workspace-preview-fixture\.js" defer>/);
+    assert.doesNotMatch(html, /cdn\.jsdelivr\.net|supabase\.min\.js/);
+    assert.ok(html.includes("connect-src 'none'"));
+  }
+  assert.match(read('_redirects'), /\/portal\/\?shell-preview=1/);
+  assert.ok(read('_headers').includes("connect-src 'none'"));
+  assert.equal(evidence.fixture_only, true);
+  assert.deepEqual(evidence.routes, []);
+  assert.deepEqual(fs.readdirSync(path.join(outputDir, 'netlify/functions')), []);
+});
+
 async function exercisePreview(t, source) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'office-preview-actual-source-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -96,14 +115,15 @@ async function exercisePreview(t, source) {
     assert.equal(previewHandler.source_sha256, digest(fs.readFileSync(path.join(repo, previewHandler.source_path))));
     for (const file of evidence.files) assert.equal(digest(fs.readFileSync(path.join(outputDir, file.path))), file.output_sha256);
     const repositoryKind = lockedStaticDir ? 'repo_overlay' : 'repository';
-    for (const file of [...OFFICE_FILES, 'portal/index.html', 'portal/portal.js', 'portal/portal-staff-access.js']) {
+    for (const file of [...OFFICE_FILES, 'portal/index.html', 'portal/portal.js', 'portal/portal-staff-access.js',
+      'portal/portal-shell.js', 'portal/portal-shell.css', 'portal/portal-polish.css', 'portal/health-hope-live.html',
+      'portal/health-hope-live.js', 'portal/health-hope-live.css']) {
       const record = evidence.files.find(row => row.path === 'public/' + file);
       assert.equal(record.source_kind, repositoryKind);
       assert.equal(record.source_sha256, digest(fs.readFileSync(path.join(repo, file))));
       assert.equal(Boolean(record.baseline_sha256), Boolean(lockedStaticDir));
     }
-    for (const ext of ['css', 'js']) {
-      const file = 'portal/portal-dashboard-switcher.' + ext;
+    for (const file of ['portal/portal-dashboard-switcher.css', 'portal/portal-dashboard-switcher.js', 'portal/affiliate-office/shell.css']) {
       const record = evidence.files.find(row => row.path === 'public/' + file);
       assert.equal(record.source_kind, lockedStaticDir ? 'repo_addition' : 'repository');
       assert.equal(record.source_sha256, digest(fs.readFileSync(path.join(repo, file))));
@@ -143,6 +163,117 @@ async function exercisePreview(t, source) {
     for (const name of ['runtime-config.js', 'portal/portal.js', 'portal/portal-mfa.js', 'portal/affiliate-office/affiliate-api-transport.mjs']) {
       assert.doesNotMatch(read('public/' + name), /voalfpxiyznnqfcqcymd|https:\/\/revitalizedacademy\.com|09WCwErmz_KpKsI7AtlHyg_SQtHWmZd/);
     }
+  });
+
+  await t.test('the staff portal renders the Advocate shell with every existing menu and account control', () => {
+    const dom = new JSDOM(html, { url: origin + '/portal/', runScripts: 'outside-only' });
+    try {
+      const win = dom.window;
+      const doc = win.document;
+      win.scrollTo = () => {};
+      win.requestAnimationFrame = () => {};
+      win.eval(read('public/portal/portal-shell.js'));
+
+      const shell = doc.querySelector('#portal-view.office-shell');
+      assert.ok(shell);
+      const sidebar = shell.querySelector('aside.office-sidebar');
+      const header = shell.querySelector('header.office-topbar.office-dashboard-header');
+      assert.ok(sidebar);
+      assert.ok(header.querySelector('.office-heading'));
+      for (const id of ['staff-name', 'staff-role', 'staff-dashboard-switcher', 'logout-button']) {
+        assert.ok(header.querySelector('.topbar-actions #' + id), id);
+      }
+      const switcher = header.querySelector('#staff-dashboard-switcher[data-dashboard-switcher]');
+      assert.ok(switcher);
+      assert.ok(shell.querySelector('.office-main #portal-workspace-entries'));
+
+      const nav = sidebar.querySelector('nav.office-nav');
+      const label = button => (button.querySelector('.ra-nav-text') || button).textContent.trim();
+      const main = [...nav.querySelectorAll('button[data-workspace]:not([data-target])')];
+      assert.deepEqual(main.map(button => [button.dataset.workspace, label(button)]), [
+        ['dashboard', 'Dashboard'], ['people', 'People'], ['journey', 'Journey'], ['coaching', 'Coaching'],
+        ['calendar', 'Calendar'], ['messages', 'Messages'], ['programs', 'Programs'], ['community', 'Community'],
+        ['billing', 'Billing & Agreements'], ['team', 'Team'], ['reports', 'Reports'],
+      ]);
+      assert.deepEqual([...nav.querySelectorAll('.ra-subnav button')].map(button => [button.dataset.workspace, label(button), button.dataset.target]), [
+        ['people', 'Directory', '.contacts-panel'], ['people', 'Vitality Assessments', '#vitality-assessments-panel'],
+        ['people', 'Referrals', '#referral-admin-panel'], ['people', 'Family Requests', '#family-requests-panel'],
+        ['journey', 'Pipeline', '.journey-pipeline-panel'], ['coaching', 'Work Desk', '.work-desk-panel'],
+        ['coaching', 'Coach Companion', '.companion-panel'], ['calendar', 'Team Calendar', '#team-calendar-panel'],
+        ['messages', 'Coach Inbox', '.staff-inbox-panel'], ['programs', 'Program Catalog', '#program-catalog-panel'],
+        ['programs', 'Access Rules', '#program-access-panel'], ['programs', 'Content Library', '#program-content-panel'],
+        ['programs', 'ReFuel', '.refuel-admin-panel'], ['community', 'Announcements', '.community-admin-panel'],
+        ['billing', 'Billing', '#billing-operations-panel'], ['billing', 'Agreements', '#agreement-library-panel'],
+        ['team', 'Permissions', '#staff-access-panel'], ['team', 'Workload', '#team-workload-panel'],
+        ['reports', 'Executive Pulse', '.executive-pulse-panel'],
+      ]);
+      assert.deepEqual([...nav.querySelectorAll('[data-target="#program-content-panel"]:not(.ra-subnav button)')].map(label), [
+        'Nutrition', 'Foods', 'Recipes', 'Meal Plans', 'Fitness', 'Exercises', 'Workouts', 'Fitness Programs',
+      ]);
+      assert.deepEqual([...sidebar.querySelectorAll('.nav-caption')].map(heading => heading.textContent.trim()), [
+        'Operations', 'Reusable Content',
+      ]);
+      const account = [...sidebar.querySelectorAll('button')].find(button => label(button) === 'Account & Settings');
+      assert.ok(account);
+      account.click();
+      assert.equal(doc.getElementById('account-modal').getAttribute('aria-hidden'), 'false');
+
+      main.find(button => button.dataset.workspace === 'people').click();
+      assert.equal(win.location.hash, '#people');
+      win.eval(read('public/portal/portal-dashboard-switcher.js'));
+      win.RVA_DASHBOARD_SWITCHER.mount(switcher, { current: 'account', staffRole: 'owner', healthHope: true, advocate: true });
+      assert.deepEqual([...switcher.querySelectorAll('[data-dashboard]')].map(item => item.dataset.dashboard), [
+        'account', 'health-hope-live', 'advocate',
+      ]);
+      switcher.querySelector('[data-dashboard="account"]').click();
+      assert.equal(win.location.hash, '#dashboard');
+    } finally { dom.window.close(); }
+  });
+
+  await t.test('Health & Hope Live places each existing workflow in the Advocate shell', () => {
+    const hhl = read('public/portal/health-hope-live.html');
+    const script = read('public/portal/health-hope-live.js');
+    const dom = new JSDOM(hhl, { url: origin + '/portal/health-hope-live' });
+    try {
+      const doc = dom.window.document;
+      const shell = doc.querySelector('.office-shell');
+      assert.ok(shell);
+      assert.ok(doc.querySelector('link[href^="/portal/affiliate-office/office.css"]'));
+      assert.match(read('public/portal/affiliate-office/office.css'), /@import "\.\/shell\.css"/);
+      const sidebar = shell.querySelector('aside.office-sidebar');
+      const header = shell.querySelector('header.office-topbar.office-dashboard-header');
+      assert.ok(header.querySelector('.office-heading'));
+      assert.ok(header.querySelector('.topbar-actions #hhl-dashboard-switcher[data-dashboard-switcher]'));
+      assert.ok(shell.querySelector('main.office-main#hhl-staff-main'));
+      assert.deepEqual([...sidebar.querySelectorAll('.nav-caption')].map(heading => heading.textContent.trim()), [
+        'Event Operations', 'Participation', 'Attendance & Identity',
+      ]);
+      const destinations = [...sidebar.querySelectorAll('nav.office-nav a[data-hhl-page]')];
+      assert.deepEqual(destinations.map(link => [link.dataset.hhlPage, link.textContent.trim()]), [
+        ['event-operations', 'Event Operations'], ['retention', 'Retention & Provider Cleanup'],
+        ['thursday-drafts', 'Thursday Drafts'], ['scheduling', 'Scheduling'], ['release-controls', 'Release Controls'],
+        ['registered-guests', 'Registered Guests'], ['verified-attendance', 'Verified Attendance'], ['review-queue', 'Review Queue'],
+      ]);
+      for (const link of destinations) {
+        const page = link.dataset.hhlPage;
+        assert.equal(link.hash, '#' + page);
+        assert.ok(shell.querySelector(`main [data-hhl-view~="${page}"]`), page + ' has a view');
+      }
+      for (const id of ['hhl-portal-link', 'hhl-staff-logout', 'hhl-sign-in', 'hhl-staff-workspace', 'hhl-staff-management',
+        'hhl-staff-status', 'hhl-staff-refresh', 'hhl-review-count', 'hhl-acceptance-panel', 'hhl-acceptance-case',
+        'hhl-privacy-refresh', 'hhl-privacy-queue', 'hhl-meeting-setup', 'hhl-weekly-form', 'hhl-session-form',
+        'hhl-settings-form', 'hhl-load-reviews', 'hhl-reviews', 'hhl-staff-sessions', 'hhl-people-search',
+        'hhl-people-query', 'hhl-staff-people', 'hhl-history-panel', 'hhl-staff-history', 'hhl-private-join', 'hhl-history-close']) {
+        assert.equal(doc.querySelectorAll('#' + id).length, 1, id);
+        assert.ok(script.includes("'" + id + "'"), id + ' is referenced by the event client');
+      }
+      for (const action of ['overview', 'history', 'join-info', 'register', 'prepare-weekly', 'session-save', 'settings',
+        'zoom-validate', 'review-list', 'bind-instance', 'identity-resolve', 'attendance-resolve', 'attendance-status',
+        'manual-attendance', 'guest-stage', 'withdraw-consent', 'privacy-overview', 'privacy-provider-manifest',
+        'privacy-provider-attest', 'privacy-open', 'privacy-export', 'privacy-delete']) {
+        assert.ok(script.includes("'" + action + "'"), action + ' remains in the event client');
+      }
+    } finally { dom.window.close(); }
   });
 
   await t.test('built Portal and Office use Advocate for visible and accessible names', async () => {
@@ -213,14 +344,20 @@ async function exercisePreview(t, source) {
       win.fetch = async () => { throw Error('Unexpected network request in signed-out test'); };
       win.scrollTo = () => {};
       win.Request = Request;
-      const client = { auth: {
-        getSession: async () => { sessions++; return { data: { session: null }, error: null }; },
-        getUser: async () => ({ data: { user: null }, error: null }),
-        onAuthStateChange: callback => {
-          queueMicrotask(() => callback('INITIAL_SESSION', null));
-          return { data: { subscription: { unsubscribe() {} } } };
+      const client = {
+        from(relation) {
+          assert.equal(relation, 'my_staff_permissions_view');
+          return { select: async () => ({ data: [], error: null }) };
         },
-      } };
+        auth: {
+          getSession: async () => { sessions++; return { data: { session: null }, error: null }; },
+          getUser: async () => ({ data: { user: null }, error: null }),
+          onAuthStateChange: callback => {
+            queueMicrotask(() => callback('INITIAL_SESSION', null));
+            return { data: { subscription: { unsubscribe() {} } } };
+          },
+        },
+      };
       win.supabase = { createClient: (url, key, config) => {
         creates++; assert.equal(url, PREVIEW_SUPABASE_URL); assert.equal(key, publicKey); clientOptions = config; return client;
       } };

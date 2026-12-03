@@ -531,28 +531,6 @@ body[data-ra-workspace="dashboard"] .ra-quick-action:hover{
   color:#fff!important;
 }
 
-/* Sidebar */
-.ra-nav-item{
-  border-radius:12px!important;
-}
-.ra-nav-item.ra-active{
-  background:rgba(255,255,255,.13)!important;
-  box-shadow:inset 3px 0 0 var(--rv-gold)!important;
-}
-.ra-subnav{
-  gap:4px!important;
-}
-.ra-subnav button{
-  min-height:38px!important;
-  padding:0 12px!important;
-  border-radius:9px!important;
-}
-.ra-subnav button.ra-sub-active{
-  background:rgba(255,255,255,.11)!important;
-  color:#fff!important;
-  box-shadow:inset 2px 0 0 var(--rv-gold)!important;
-}
-
 /* Empty states */
 .empty-state{
   min-height:70px;

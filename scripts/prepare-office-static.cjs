@@ -15,10 +15,14 @@ const OVERLAYS = Object.freeze([
   'portal/portal-staff-onboarding.js',
   'portal/portal-staff-access.js',
   'portal/portal-permissions.js',
+  'portal/portal-shell.js',
+  'portal/portal-shell.css',
+  'portal/portal-polish.css',
   'portal/health-hope-live.html',
   'portal/health-hope-live.js',
   'portal/health-hope-live.css',
   'portal/affiliate-office/app.mjs',
+  'portal/affiliate-office/office.css',
   'portal/affiliate-office/live-office.mjs',
   'portal/affiliate-office/pages.mjs',
   'portal/affiliate-office/model.mjs',
@@ -27,6 +31,7 @@ const OVERLAYS = Object.freeze([
 const PORTAL_ADDITIONS = Object.freeze([
   'portal/portal-dashboard-switcher.js',
   'portal/portal-dashboard-switcher.css',
+  'portal/affiliate-office/shell.css',
 ]);
 const digest = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const lockedRecipeOptions = '<option value="breakfast">Breakfast</option><option value="lunch">Lunch</option>' +

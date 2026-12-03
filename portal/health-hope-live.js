@@ -1,17 +1,109 @@
 (() => {
   'use strict';
   const el = id => document.getElementById(id), workspace = el('hhl-staff-workspace'), management = el('hhl-staff-management'), notice = el('hhl-staff-status');
+  const shell = document.querySelector('.office-shell'), sidebar = el('office-navigation');
+  const menuToggle = shell.querySelector('.menu-toggle'), workspaceTitle = el('hhl-staff-title');
+  const sidebarLinks = [...sidebar.querySelectorAll('[data-hhl-page]')];
+  const pageLinks = [...shell.querySelectorAll('[data-hhl-page]')];
+  const pages = [...workspace.querySelectorAll('[data-hhl-view]')];
+  const manageControls = [...shell.querySelectorAll('[data-hhl-manage]')];
+  const people = el('hhl-staff-people'), peopleEmpty = el('hhl-people-empty');
+  let activePage = 'event-operations';
+  let headerEpoch = -1, headerRequest = 0, signingOut = false;
+  let overviewGeneration=0;
+  let epoch = 0, currentUser = null, contact = null, historyGeneration = 0, busy = false, allowed = false;
+
+  function setMenu(open) {
+    shell.classList.toggle('menu-open', open);
+    menuToggle.setAttribute('aria-expanded', String(open));
+  }
+
+  function setNavigation(visible, canManage = false) {
+    el('hhl-workspace-navigation').hidden = !visible;
+    el('hhl-quick-navigation').hidden = !visible;
+    el('hhl-staff-role').hidden = !visible;
+    for (const control of manageControls) control.hidden = !canManage;
+  }
+
+  function updatePeopleView() {
+    const verified = activePage === 'verified-attendance';
+    people.dataset.verifiedOnly = String(verified);
+    peopleEmpty.hidden = Boolean(people.querySelector(verified ? '[data-hhl-attended="true"]' : '.hhl-staff-card'));
+    peopleEmpty.textContent = verified ? 'No verified attendance for the matching participants.' : 'No matching registered guests.';
+  }
+
+  function showPage(page, {navigate = false, focus = false} = {}) {
+    const availableLink = sidebarLinks.find(link => link.dataset.hhlPage === page && !link.closest('[hidden]'));
+    const selected = availableLink || sidebarLinks[0];
+    if (activePage !== selected.dataset.hhlPage) closeHistory();
+    activePage = selected.dataset.hhlPage;
+    for (const section of pages) section.hidden = !section.dataset.hhlView.split(' ').includes(activePage);
+    for (const link of pageLinks) {
+      if (link.dataset.hhlPage === activePage) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+    workspaceTitle.textContent = selected.textContent.trim();
+    updatePeopleView();
+    if (navigate && window.location.hash !== selected.hash) window.history.pushState(null, '', selected.hash);
+    if (navigate || focus) setMenu(false);
+    if (focus) {
+      workspaceTitle.focus({preventScroll: true});
+      window.scrollTo(0, 0);
+    }
+  }
+
+  function closeMenu() {
+    setMenu(false);
+    menuToggle.focus();
+  }
+
+  menuToggle.addEventListener('click', () => {
+    if (shell.classList.contains('menu-open')) return closeMenu();
+    setMenu(true);
+    sidebar.querySelector('.sidebar-close').focus();
+  });
+  shell.addEventListener('click', event => {
+    if (event.target.closest('[data-hhl-menu-close]')) return closeMenu();
+    const link = event.target.closest('[data-hhl-page], [data-hhl-home], [data-hhl-review-link]');
+    if (!link || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (allowed) showPage(link.hash.slice(1), {navigate: true, focus: true});
+    else if (shell.classList.contains('menu-open')) closeMenu();
+  });
+  shell.addEventListener('keydown', event => {
+    if (!shell.classList.contains('menu-open')) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeMenu();
+    } else if (event.key === 'Tab') {
+      const controls = [...sidebar.querySelectorAll('button, a[href]')].filter(control => !control.closest('[hidden]'));
+      const first = controls[0], last = controls.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  });
+  window.matchMedia?.('(max-width: 900px)').addEventListener?.('change', () => setMenu(false));
+  window.addEventListener('hashchange', () => {
+    if (allowed && window.location.hash !== '#hhl-staff-main') showPage(window.location.hash.slice(1), {focus: true});
+  });
+
   const config = window.RVA_PUBLIC_CONFIG;
   if (!config?.supabaseUrl || !config?.supabaseKey || !window.supabase) {notice.textContent = 'Staff configuration is unavailable. Open the staff portal.'; return;}
   const client = window.supabase.createClient(config.supabaseUrl, config.supabaseKey, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: false}});
   const switcherHost = el('hhl-dashboard-switcher'), portalLink = el('hhl-portal-link'), logout = el('hhl-staff-logout');
   const dashboards = window.RVA_DASHBOARD_SWITCHER;
   const switcher = dashboards?.mount(switcherHost, {current: 'health-hope-live'});
-  let headerEpoch = -1, headerRequest = 0, signingOut = false;
-  let overviewGeneration=0;
-  let epoch = 0, currentUser = null, contact = null, historyGeneration = 0, busy = false, allowed = false;
+
   function clear() {
     epoch++; historyGeneration++;overviewGeneration++; currentUser = null; contact = null; allowed = false; workspace.hidden = true; management.hidden = true;
+    setMenu(false);
+    setNavigation(false);
+    workspaceTitle.textContent = 'Health & Hope Live';
     switcherHost.hidden = true;
     portalLink.hidden = false;
     logout.hidden = true;
@@ -80,7 +172,7 @@
     }
     return result;
   }
-  function node(tag, text) {const element = document.createElement(tag); element.textContent = text; return element;}
+  function node(tag, text) {const element = document.createElement(tag); element.textContent = text; if (tag === 'button') element.className = 'button'; return element;}
   function button(label, action) {const element = node('button', label); element.type = 'button'; element.onclick = async () => {element.disabled = true; const captured = epoch; try {await action();} catch (error) {if (captured === epoch) notice.textContent = error.message;} finally {element.disabled = false;}}; return element;}
   const stageLabel = stage => ({registered_guest:'Registered Guest',engaged_guest:'Engaged Guest',prospective_client:'Prospective Client',client:'Client (existing onboarding)',lead:'Lead (existing relationship)',assessment_lead:'Assessment Lead (existing relationship)',webinar_lead:'Webinar Lead (existing relationship)',applicant:'Applicant (existing relationship)',inactive:'Inactive (existing relationship)'})[stage] || 'Existing CRM relationship';
   function reviewForm(label, action, data, after) {
@@ -128,6 +220,14 @@
       }catch(error){if(captured===epoch)notice.textContent=error.message;}finally{busy=false;save.disabled=false;}
     };return section;
   }
+  function closeHistory() {
+    historyGeneration++;
+    contact = null;
+    el('hhl-history-panel').hidden = true;
+    el('hhl-staff-history').replaceChildren();
+    el('hhl-private-join').replaceChildren();
+    el('hhl-private-join').hidden = true;
+  }
   async function history(person) {
     const captured = epoch, generation = ++historyGeneration; contact = person.contact_id;
     el('hhl-private-join').replaceChildren(); el('hhl-private-join').hidden = true; el('hhl-staff-history').replaceChildren(); el('hhl-history-panel').hidden = false;
@@ -158,6 +258,7 @@
     const captured = epoch, requestGeneration=++overviewGeneration; notice.textContent = 'Loading event history…'; historyGeneration++;contact=null;el('hhl-staff-sessions').replaceChildren();el('hhl-staff-people').replaceChildren();el('hhl-staff-history').replaceChildren();el('hhl-private-join').replaceChildren();el('hhl-private-join').hidden=true;el('hhl-history-panel').hidden=true;
     const data = await api('overview',{query:el('hhl-people-query').value.trim()}); if (captured !== epoch || requestGeneration!==overviewGeneration) return;
     allowed = true; workspace.hidden=false; management.hidden=!data.can_manage; notice.textContent='Event history loaded.'; el('hhl-sign-in').hidden=true;
+    setNavigation(true, data.can_manage);
     showDashboardHeader();
     el('hhl-acceptance-case').replaceChildren();el('hhl-acceptance-panel').hidden=!(data.can_manage&&data.acceptance_case);
     if(data.can_manage&&data.acceptance_case)acceptanceForm(data.acceptance_case,data.sessions);
@@ -193,7 +294,9 @@
       if (data.can_manage) {
         actions.append(button('Edit session', () => {
           const form=el('hhl-session-form');form.reset();for(const key of ['id','revision','regular_date','status','join_mode','zoom_meeting_id','zoom_occurrence_id','public_note'])form.elements[key].value=session[key]??'';
-          form.elements.eastern_start.value=easternInput(session.starts_at);form.elements.eastern_close.value=session.closes_at===session.starts_at?'':easternInput(session.closes_at);form.elements.regular_date.readOnly=true;form.closest('details').open=true;form.scrollIntoView({block:'center'});
+          form.elements.eastern_start.value=easternInput(session.starts_at);form.elements.eastern_close.value=session.closes_at===session.starts_at?'':easternInput(session.closes_at);form.elements.regular_date.readOnly=true;
+          showPage('scheduling', {navigate: true, focus: true});
+          form.elements.eastern_start.focus();
         }));
         if (session.join_mode==='zoom') actions.append(button('Validate Zoom occurrence',async()=>{await api('zoom-validate',{session_id:session.id});await load();}));
       }
@@ -202,6 +305,7 @@
     if(!data.sessions.length)el('hhl-staff-sessions').append(node('p','No event sessions have been configured.'));
     for(const person of data.people){
       const card=node('article','');card.className='hhl-staff-card';card.append(node('h3',person.name),node('p',person.email),node('p','Event classification: Registered Guest'),node('p','CRM relationship: '+(person.active_client?'Active Client (approved onboarding)':stageLabel(person.relationship_stage))),node('p',`${person.registered} sessions registered · ${person.attended} sessions attended`),button('View session history',()=>history(person)));
+      card.dataset.hhlAttended = String(Number(person.attended) > 0);
       if(data.can_manage && person.can_progress && ['registered_guest','engaged_guest'].includes(person.relationship_stage)){
         const next=person.relationship_stage==='registered_guest'?'engaged_guest':'prospective_client';
         card.append(node('p',next==='engaged_guest'?'Record a deliberate staff review of engagement. Attendance alone does not advance the relationship.':'Record an expression of client interest or a deliberate staff qualification decision. Enrollment and access remain separate.'),reviewForm('Mark '+stageLabel(next),'guest-stage',{contact_id:person.contact_id,stage:next,expected_stage:person.relationship_stage},load));
@@ -209,6 +313,8 @@
       if(data.can_manage)card.append(privacyForm(person));
       el('hhl-staff-people').append(card);
     }
+    const route = window.location.hash;
+    showPage(route === '#hhl-staff-main' ? activePage : route.slice(1));
   }
   async function boot() {
     if (signingOut) return;
@@ -255,7 +361,7 @@
   el('hhl-session-form').addEventListener('reset',()=>{el('hhl-session-form').elements.regular_date.readOnly=false;el('hhl-session-form').elements.id.defaultValue='';el('hhl-session-form').elements.revision.defaultValue='';});
   el('hhl-people-search').addEventListener('submit',event=>{event.preventDefault();const captured=epoch;load().catch(error=>{if(captured===epoch)notice.textContent=error.message;});});
   el('hhl-staff-refresh').onclick=()=>{const captured=epoch;load().catch(error=>{if(captured===epoch)notice.textContent=error.message;});};
-  el('hhl-history-close').onclick=()=>{historyGeneration++;contact=null;el('hhl-history-panel').hidden=true;el('hhl-staff-history').replaceChildren();el('hhl-private-join').replaceChildren();el('hhl-private-join').hidden=true;};
+  el('hhl-history-close').onclick=closeHistory;
   el('hhl-privacy-refresh').onclick=async()=>{
     const captured=epoch;el('hhl-privacy-queue').replaceChildren();
     try{const data=await api('privacy-overview');if(captured!==epoch)return;const target=el('hhl-privacy-queue');target.append(node('p','Retention worker: '+(data.retention.enabled?'enabled':'held')+' · Provider policy: '+(data.retention.provider_ready?'verified':'pending')+' · Last heartbeat: '+(data.retention.healthy_at?when(data.retention.healthy_at):'not recorded')));
