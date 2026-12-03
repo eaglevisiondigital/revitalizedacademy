@@ -6,8 +6,6 @@
 .hhl-staff-nav > nav > a:not([hidden]){display:inline-flex!important;align-items:center;gap:8px;min-height:42px;padding:9px 16px;border-radius:7px;font-size:.79rem;white-space:nowrap}
 .hhl-staff-nav > nav > a:hover{background:#edf0e7}
 .hhl-staff-nav > nav > .hhl-public-page-link{border:1px solid #cbd5c7;background:#fffdf8}
-.hhl-staff-nav .dashboard-switcher > nav{display:block}
-.hhl-staff-nav .dashboard-switcher > nav > a{display:block}
 @media(max-width:650px){
   .hhl-header.hhl-staff-nav{width:calc(100% - 24px);padding-block:12px;flex-wrap:nowrap;gap:8px}
   .hhl-staff-nav .hhl-staff-brand img{width:32px;aspect-ratio:888/923}

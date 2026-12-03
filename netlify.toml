@@ -21,6 +21,20 @@
 [context."pull/259/head".functions]
   directory = "office-preview/netlify/functions"
 
+[context."codex/rva-portal-dashboard-switcher"]
+  command = "node scripts/build-netlify-office-preview.cjs"
+  publish = "office-preview/public"
+
+[context."codex/rva-portal-dashboard-switcher".functions]
+  directory = "office-preview/netlify/functions"
+
+[context."pull/261/head"]
+  command = "node scripts/build-netlify-office-preview.cjs"
+  publish = "office-preview/public"
+
+[context."pull/261/head".functions]
+  directory = "office-preview/netlify/functions"
+
 [[headers]]
   for = "/*"
   [headers.values]

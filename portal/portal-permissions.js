@@ -9,7 +9,6 @@
   let permissions={};
   let observing=false;
   let startupTimer=null;
-  const officeFooter=document.getElementById("advocate-office-footer");
   const switcher=window.RVA_DASHBOARD_SWITCHER;
 
   function has(key){
@@ -35,18 +34,12 @@
     ["#client-challenges-section","health.progress.manage"]
   ];
 
-  function setOfficeVisibility(allowed){
-    const visible=allowed&&window.RVA_PUBLIC_CONFIG?.affiliateOfficeEnabled===true;
-    officeFooter?.classList.toggle("hidden",!visible);
-  }
-
   function clearDashboardChoices(){
     portal.updateDashboardChoices?.({advocate:false,healthHope:false});
   }
 
   function applyVisibility(){
     if(!portal.captureStaffSession())return;
-    setOfficeVisibility(has("referrals.manage")&&portal.staffAccessStatus()==="ready"&&!portal.staffAgreementRequired());
     selectorMap.forEach(([selector,key])=>{
       document.querySelectorAll(selector).forEach((node)=>{
         const allowed=has(key);
@@ -125,7 +118,6 @@
   function teardown(){
     tasks.cancel();
     permissions={};
-    setOfficeVisibility(false);
     clearDashboardChoices();
     observer.disconnect();
     observing=false;
@@ -146,10 +138,7 @@
   document.addEventListener("ra:permissions-refresh",loadPermissions);
   document.addEventListener("ra:staff-access-reset",teardown);
   document.addEventListener("ra:staff-access-refreshing",clearDashboardChoices);
-  document.addEventListener("ra:staff-access-unavailable",()=>{
-    setOfficeVisibility(false);
-    clearDashboardChoices();
-  });
+  document.addEventListener("ra:staff-access-unavailable",clearDashboardChoices);
   document.addEventListener("ra:staff-session-ready",initialize);
   document.addEventListener("ra:dashboard-loaded",initialize);
   startupTimer=window.setTimeout(initialize,250);

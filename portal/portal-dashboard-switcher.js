@@ -2,40 +2,52 @@
   "use strict";
 
   const dashboards = [
-    { id: "account", label: "Account", href: "/portal/", grant: "account" },
-    { id: "advocate", label: "Advocate Office", href: "/portal/?workspace=affiliate", grant: "advocate" },
-    { id: "health-hope-live", label: "Health & Hope Live", href: "/portal/health-hope-live", grant: "healthHope" }
+    { id: "account", href: "/portal/", grant: "staffRole" },
+    { id: "health-hope-live", label: "Health & Hope Live", href: "/portal/health-hope-live", grant: "healthHope" },
+    { id: "advocate", label: "Advocate Office", homeLabel: "Advocate", href: "/portal/?workspace=affiliate", grant: "advocate" }
   ];
 
-  function mount(host, { current, ...grants }) {
+  function mount(host, { current, entries, ...grants }) {
     const details = document.createElement("details");
     details.className = "dashboard-switcher";
     const summary = document.createElement("summary");
-    const label = dashboards.find(dashboard => dashboard.id === current).label;
-    summary.textContent = label;
-    summary.setAttribute("aria-label", "Switch dashboard, current dashboard: " + label);
     const nav = document.createElement("nav");
     nav.setAttribute("aria-label", "Dashboards");
     details.append(summary, nav);
     host.append(details);
+    let rendered;
 
     function close() {
       details.open = false;
     }
 
+    function labelFor(dashboard) {
+      return dashboard.label ?? (grants.staffRole === "owner" ? "Owner" : "Staff");
+    }
+
+    function workspaceLink(dashboard, isHome) {
+      const link = document.createElement("a");
+      link.className = "workspace-entry-button";
+      link.href = dashboard.href;
+      link.textContent = (isHome && dashboard.homeLabel) || labelFor(dashboard);
+      link.dataset.dashboard = dashboard.id;
+      if (!isHome && dashboard.id === current) link.setAttribute("aria-current", "page");
+      return link;
+    }
+
     function update(available) {
       Object.assign(grants, available);
-      const visible = dashboards.filter(dashboard => dashboard.id === current || grants[dashboard.grant]);
-      if (visible.map(dashboard => dashboard.id).join() === Array.from(nav.children, link => link.dataset.dashboard).join()) return;
+      const visible = dashboards.filter(dashboard => grants[dashboard.grant] ||
+        (dashboard.id === current && current !== "account"));
+      const signature = visible.map(dashboard => labelFor(dashboard)).join();
+      if (signature === rendered) return;
+      rendered = signature;
+      const label = labelFor(dashboards.find(dashboard => dashboard.id === current));
+      summary.textContent = label;
+      summary.setAttribute("aria-label", "Switch dashboard, current dashboard: " + label);
       const focused = nav.contains(document.activeElement);
-      nav.replaceChildren(...visible.map(dashboard => {
-        const link = document.createElement("a");
-        link.href = dashboard.href;
-        link.textContent = dashboard.label;
-        link.dataset.dashboard = dashboard.id;
-        if (dashboard.id === current) link.setAttribute("aria-current", "page");
-        return link;
-      }));
+      nav.replaceChildren(...visible.map(dashboard => workspaceLink(dashboard, false)));
+      entries?.replaceChildren(...visible.map(dashboard => workspaceLink(dashboard, true)));
       if (focused) summary.focus();
     }
 

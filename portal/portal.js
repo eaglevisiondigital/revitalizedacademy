@@ -28,7 +28,9 @@
   const advocateRequested = advocateEnabled && initialQuery.get("workspace") === "affiliate";
   const switcher = window.RVA_DASHBOARD_SWITCHER;
   const switcherHost = el("staff-dashboard-switcher");
-  const dashboardChoices = switcherHost && switcher?.mount(switcherHost, {current:"account"});
+  const dashboardChoices = switcherHost && switcher?.mount(switcherHost, {
+    current:"account",entries:el("portal-workspace-entries")
+  });
   const sessionRestoreCard = el("session-restore-card");
   const loginCard = el("login-card");
   const loginForm = el("login-form");
@@ -71,6 +73,7 @@
     staffAccessState="ready";currentStaffAccess=null;
     sessionEpoch++;resolvingUser=null;currentUserId=null;staffDirectory=[];activeContactId=null;
     staffSessionLoadKey=null;staffSessionLoadPromise=null;
+    dashboardChoices?.update({staffRole:null,advocate:false,healthHope:false});
     document.dispatchEvent(new CustomEvent("ra:staff-access-reset"));
     document.dispatchEvent(new CustomEvent("ra:contact-closed"));
   }
@@ -621,6 +624,7 @@
   }
 
   function showPortal(staff) {
+    dashboardChoices?.update({staffRole:staff.role});
     authView.classList.add("hidden");
     portalView.classList.remove("hidden");
     el("staff-name").textContent = staff.display_name || "";
@@ -646,12 +650,12 @@
       if(!choices||!current())return;
       const generation=++choicesGeneration;
       const update=available=>{if(current()&&generation===choicesGeneration)choices.update(available);};
-      update({account:false,healthHope:false});
+      update({staffRole:null,healthHope:false});
       void (async()=>{
         try{
           const {data,error}=await authClient.rpc("get_my_staff_access");
           const staff=Array.isArray(data)?data[0]:data;
-          update({account:!error&&staff?.status==="active"});
+          update({staffRole:!error&&staff?.status==="active"?staff.role:null});
         }catch{}
       })();
       void switcher.checkHealthHope({getSession}).then(healthHope=>update({healthHope}));

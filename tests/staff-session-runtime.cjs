@@ -161,13 +161,18 @@ test('duplicate restore events do not issue duplicate staff bootstrap requests',
 });
 
 const paths={account:'/portal/',advocate:'/portal/?workspace=affiliate','health-hope-live':'/portal/health-hope-live'};
-function assertDashboards(h,expected){
+function assertDashboards(h,operationsLabel,expected){
   const switcher=h.w.document.querySelector('#portal-view [data-dashboard-switcher]');
-  assert.equal(switcher.querySelector('summary').textContent.trim(),'Account');
+  assert.equal(switcher.querySelector('summary').textContent.trim(),operationsLabel);
   const entries=[...switcher.querySelectorAll('a[data-dashboard]')].filter(link=>!link.closest('[hidden],.hidden'));
-  assert.deepEqual(entries.map(link=>link.dataset.dashboard).sort(),[...expected].sort());
+  const homeEntries=[...h.w.document.querySelectorAll('#portal-workspace-entries a[data-dashboard]')];
+  assert.deepEqual(entries.map(link=>link.dataset.dashboard),expected);
+  assert.deepEqual(homeEntries.map(link=>link.dataset.dashboard),expected);
   assert.equal(switcher.querySelector('[aria-current="page"]').dataset.dashboard,'account');
-  for(const link of entries)assert.equal(link.getAttribute('href'),paths[link.dataset.dashboard]);
+  for(const link of [...entries,...homeEntries]){
+    assert.equal(link.getAttribute('href'),paths[link.dataset.dashboard]);
+    assert(link.classList.contains('workspace-entry-button'));
+  }
 }
 
 test('staff dashboard options follow the current account grants and route checks',async t=>{
@@ -182,18 +187,18 @@ test('staff dashboard options follow the current account grants and route checks
   const flagOff=harness(t,authHub('flag-off'),{officeEnabled:false,officeAccess:true,staff:coach,permissions:[...grants]});
   const pendingAgreement=harness(t,authHub('pending-coach'),{officeEnabled:true,officeAccess:true,staff:{...coach,onboarding_status:'pending'},permissions:[...grants]});
   await wait();
-  assertDashboards(allowedOwner,['account','advocate','health-hope-live']);
-  assertDashboards(advocate,['account','advocate']);
-  for(const h of [allowedCoach,missingGrant,flagOff,pendingAgreement])assertDashboards(h,['account']);
+  assertDashboards(allowedOwner,'Owner',['account','health-hope-live','advocate']);
+  assertDashboards(advocate,'Staff',['account','advocate']);
+  for(const h of [allowedCoach,missingGrant,flagOff,pendingAgreement])assertDashboards(h,'Staff',['account']);
   grants[0].allowed=false;
   owner.emit('TOKEN_REFRESHED','owner-a','fresh-owner-token');
   await wait();
-  assertDashboards(allowedOwner,['account','health-hope-live']);
+  assertDashboards(allowedOwner,'Owner',['account','health-hope-live']);
 
   ownerOptions.healthHope={};
   owner.emit('TOKEN_REFRESHED','owner-a','next-owner-token');
   await wait();
-  assertDashboards(allowedOwner,['account']);
+  assertDashboards(allowedOwner,'Owner',['account']);
 });
 
 test('token refresh preserves visible workspace while reauthorizing, then fails closed if revoked',async t=>{
@@ -235,6 +240,7 @@ test('logout clears private state across tabs and remains logged out after a new
   assert(!afterRefresh.w.document.getElementById('login-card').classList.contains('hidden'));
   assert(afterRefresh.w.document.getElementById('portal-view').classList.contains('hidden'));
   assert.equal(afterRefresh.w.document.querySelector('[data-dashboard-switcher]').closest('.hidden').id,'portal-view');
+  assert.equal(afterRefresh.w.document.querySelector('#portal-workspace-entries a'),null);
   assert.equal(afterRefresh.w.document.querySelector('#logout-button').closest('.hidden').id,'portal-view');
 });
 

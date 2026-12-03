@@ -12,7 +12,7 @@ const tokenPrefix = 'dashboard-switcher-fixture-';
 const portalPath = '/portal/';
 const officePath = '/portal/?workspace=affiliate';
 const hopePath = '/portal/health-hope-live';
-const dashboards = { account: 'Account', advocate: 'Advocate Office', 'health-hope-live': 'Health & Hope Live' };
+const dashboards = { account: 'Owner', 'health-hope-live': 'Health & Hope Live', advocate: 'Advocate Office' };
 const allDashboards = Object.keys(dashboards);
 const allowedScripts = new Set([
   '/runtime-config.js', '/js/environment.js', '/portal/portal-mfa.js', '/portal/portal.js',
@@ -142,11 +142,17 @@ function headerControls(page) {
   return { header, summary, signOut };
 }
 
-async function checkDashboard(page, current, expected) {
+function buttonPaint(anchor) {
+  const { backgroundImage, borderColor, outlineColor, outlineOffset, outlineStyle, outlineWidth } = getComputedStyle(anchor);
+  return { backgroundImage, borderColor, outlineColor, outlineOffset, outlineStyle, outlineWidth };
+}
+
+async function checkDashboard(page, current, expected, operationsLabel = 'Owner') {
+  const labels = { ...dashboards, account: operationsLabel };
   const { header, summary, signOut } = headerControls(page);
   await summary.waitFor();
   await signOut.waitFor();
-  assert.equal(await summary.innerText(), dashboards[current]);
+  assert.equal(await summary.innerText(), labels[current]);
   assert.equal(await page.locator('#login-card:visible, #hhl-sign-in:visible').count(), 0);
   const links = header.locator('a[data-dashboard]');
   for (const dashboard of expected) {
@@ -155,7 +161,37 @@ async function checkDashboard(page, current, expected) {
   await sessionLayout(page, summary, signOut);
   await summary.click();
   assert.deepEqual(await links.evaluateAll(anchors => anchors.map(anchor => anchor.dataset.dashboard)), expected);
-  assert.equal(await header.locator('a[aria-current="page"]').innerText(), dashboards[current]);
+  assert.deepEqual(await links.allTextContents(), expected.map(dashboard => labels[dashboard]));
+  assert.equal(await header.locator('a[aria-current="page"]').innerText(), labels[current]);
+  if (current === 'account') {
+    const homeLinks = page.locator('#portal-workspace-entries a');
+    assert.deepEqual(await homeLinks.evaluateAll(anchors => anchors.map(anchor => anchor.dataset.dashboard)), expected);
+    assert.deepEqual(await homeLinks.allTextContents(), expected.map(dashboard => dashboard === 'advocate' ? 'Advocate' : labels[dashboard]));
+    const buttonStyles = await page.locator('.dashboard-switcher nav a:visible, #portal-workspace-entries a:visible')
+      .evaluateAll(anchors => anchors.map(anchor => {
+        const styles = getComputedStyle(anchor);
+        return ['height', 'width', 'fontFamily', 'fontSize', 'fontWeight', 'borderRadius', 'color', 'backgroundImage', 'boxShadow']
+          .map(property => styles[property]);
+      }));
+    assert.equal(buttonStyles.length, 2 * expected.length);
+    for (const styles of buttonStyles) assert.deepEqual(styles, buttonStyles[0]);
+    if (page.viewportSize().width === 1440 && expected.includes('health-hope-live')) {
+      const menuOwner = links.first();
+      const homeHealthHope = page.locator('#portal-workspace-entries a[data-dashboard="health-hope-live"]');
+      const resting = await menuOwner.evaluate(buttonPaint);
+      await menuOwner.hover();
+      const hovered = await menuOwner.evaluate(buttonPaint);
+      assert.notEqual(hovered.backgroundImage, resting.backgroundImage);
+      await homeHealthHope.hover();
+      assert.deepEqual(await homeHealthHope.evaluate(buttonPaint), hovered);
+      await page.mouse.move(0, 0);
+      await summary.press('Tab');
+      const focused = await menuOwner.evaluate(buttonPaint);
+      assert.equal(focused.outlineStyle, 'solid');
+      await homeHealthHope.focus();
+      assert.deepEqual(await homeHealthHope.evaluate(buttonPaint), focused);
+    }
+  }
   const popover = await header.locator('.dashboard-switcher nav').boundingBox();
   const width = page.viewportSize().width;
   assert(popover && popover.x >= 0 && popover.x + popover.width <= width + 1,
@@ -191,6 +227,7 @@ async function signOut(page) {
   await headerControls(page).signOut.click();
   await page.locator('#login-card').waitFor();
   assert.equal(await page.locator('.dashboard-switcher:visible').count(), 0);
+  assert.equal(await page.locator('#portal-workspace-entries a:visible').count(), 0);
   assert.equal(await page.evaluate(() => localStorage.getItem('rva-dashboard-switcher-browser-session')), null);
   assert.equal(await page.evaluate(() => localStorage.getItem('rva-dashboard-switcher-signouts')), '1');
   await page.reload();
@@ -228,12 +265,12 @@ async function run() {
       await page.waitForURL(url => url.pathname === portalPath);
       await checkDashboard(page, 'account', allDashboards); checkedStates++;
       assert.equal(await page.locator('body').getAttribute('data-ra-workspace'), 'dashboard');
-      await choose(page, 'health-hope-live');
+      await page.locator('#portal-workspace-entries a[data-dashboard="health-hope-live"]').click();
       await page.waitForURL(origin + hopePath);
       await signOut(page); checkedStates++;
 
       await setSession(page, 'coach');
-      await checkDashboard(page, 'account', ['account']); checkedStates++;
+      await checkDashboard(page, 'account', ['account'], 'Staff'); checkedStates++;
       await signOut(page); checkedStates++;
 
       await setSession(page, 'advocate');

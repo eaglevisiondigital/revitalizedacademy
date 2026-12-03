@@ -58,38 +58,70 @@
   position: absolute;
   z-index: 1;
   inset: calc(100% + 6px) 0 auto auto;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
   width: max-content;
-  min-width: max(100%, 188px);
-  padding: 5px;
+  min-width: 100%;
+  padding: 6px;
   border: 1px solid #d8e4dd;
   border-radius: 12px;
   background: #fff;
   box-shadow: 0 10px 28px rgb(21 71 52 / 15%);
 }
 
-.dashboard-switcher > nav > a {
-  display: block;
-  padding: 10px 12px;
-  border-radius: 7px;
-  color: #154734;
+.workspace-entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-end: 20px;
+}
+
+.workspace-entries:empty,
+body[data-ra-workspace]:not([data-ra-workspace="dashboard"]) .workspace-entries {
+  display: none;
+}
+
+.workspace-entries > a.workspace-entry-button,
+.dashboard-switcher > nav > a.workspace-entry-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: 174px;
+  min-block-size: 44px;
+  padding: 6px 10px;
+  border: 1px solid #154734;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #1f7750, #154734);
+  box-shadow: 0 4px 10px rgb(21 71 52 / 16%);
+  color: #fff;
+  font: 800 14px/1.25 system-ui, sans-serif;
   text-decoration: none;
   white-space: nowrap;
 }
 
-.dashboard-switcher > nav > a:hover,
-.dashboard-switcher > nav > a[aria-current="page"] {
-  background: #edf5ef;
+:is(.workspace-entries, .dashboard-switcher > nav) > a.workspace-entry-button:is(:hover, :focus-visible) {
+  background: linear-gradient(180deg, #196844, #0e3929);
+  border-color: #0e3929;
+}
+
+a.workspace-entry-button:focus-visible {
+  outline: 2px solid #947039;
+  outline-offset: 2px;
 }
 
 .dashboard-switcher > nav > a[aria-current="page"]::after {
   content: "";
-  display: inline-block;
-  width: 9px;
-  height: 5px;
-  margin: 0 2px 3px 10px;
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 8px;
+  width: 10px;
+  height: 6px;
   border: solid currentColor;
   border-width: 0 0 2px 2px;
-  transform: rotate(-45deg);
+  transform: translateY(-65%) rotate(-45deg);
 }
 
 .dashboard-sign-out {
@@ -107,7 +139,7 @@
   opacity: .6;
 }
 
-.dashboard-switcher :focus-visible,
+.dashboard-switcher > summary:focus-visible,
 .dashboard-sign-out:focus-visible {
   outline: 2px solid #947039;
   outline-offset: 2px;

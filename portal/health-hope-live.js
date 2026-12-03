@@ -16,7 +16,7 @@
     portalLink.hidden = false;
     logout.hidden = true;
     switcher?.close();
-    switcher?.update({account: false, advocate: false, healthHope: false});
+    switcher?.update({staffRole: null, advocate: false, healthHope: false});
     for (const id of ['hhl-staff-sessions','hhl-staff-people','hhl-staff-history','hhl-private-join','hhl-reviews','hhl-privacy-queue','hhl-meeting-setup','hhl-acceptance-case']) el(id).replaceChildren();
     el('hhl-acceptance-panel').hidden=true;
     el('hhl-private-join').hidden = true; el('hhl-history-panel').hidden = true;
@@ -31,7 +31,7 @@
       const {data, error} = await client.auth.getSession();
       return !error && current() && data?.session?.user?.id === user ? data.session : null;
     };
-    switcher.update({account: false, advocate: false, healthHope: true});
+    switcher.update({staffRole: null, advocate: false, healthHope: true});
     try {
       const session = await getSession();
       if (!session || !current()) return;
@@ -41,7 +41,7 @@
       if (error || !current()) return;
       const staff = Array.isArray(data) ? data[0] : data;
       const account = staff?.status === 'active';
-      switcher.update({account});
+      switcher.update({staffRole: account ? staff.role : null});
 
       if (config.affiliateOfficeEnabled !== true || (staff && !account) ||
           (staff?.role === 'coach' && staff.onboarding_status !== 'complete')) return;
