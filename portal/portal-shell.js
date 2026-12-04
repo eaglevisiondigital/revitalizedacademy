@@ -16,6 +16,7 @@
       calendar:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg>',
       messages:'<svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 3V5Z"/><path d="M8 9h8M8 13h5"/></svg>',
       programs:'<svg viewBox="0 0 24 24"><path d="M4 5.5A3.5 3.5 0 0 1 7.5 2H20v17H7.5A3.5 3.5 0 0 0 4 22V5.5Z"/><path d="M4 18.5A3.5 3.5 0 0 1 7.5 15H20"/></svg>',
+      "content-library":'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="8" y="4" width="5" height="16" rx="1"/><path d="m14 5 4.8-1.2L23 19l-4.8 1.2L14 5Z"/></svg>',
       community:'<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c.4-4.2 2.4-6.5 5.5-6.5s5.1 2.3 5.5 6.5"/><path d="M14.5 14.5c3.7-.3 6 1.5 6.5 5.5"/></svg>',
       billing:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg>',
       team:'<svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.2 8.2-8 10-4.8-1.8-8-5-8-10V6l8-3Z"/><path d="M9 11h6M12 8v6"/></svg>',
@@ -32,7 +33,8 @@
     {key:"coaching",label:"Coaching",subs:[["Work Desk",".work-desk-panel"],["Coach Companion",".companion-panel"]]},
     {key:"calendar",label:"Calendar",subs:[["Team Calendar","#team-calendar-panel"]]},
     {key:"messages",label:"Messages",subs:[["Coach Inbox",".staff-inbox-panel"]]},
-    {key:"programs",label:"Programs",subs:[["Program Catalog","#program-catalog-panel"],["Access Rules","#program-access-panel"],["Content Library","#program-content-panel"],["ReFuel",".refuel-admin-panel"]]},
+    {key:"programs",label:"Programs",subs:[["Program Catalog","#program-catalog-panel"],["Access Rules","#program-access-panel"],["ReFuel",".refuel-admin-panel"]]},
+    {key:"content-library",label:"Content Library",subs:[]},
     {key:"community",label:"Community",subs:[["Announcements",".community-admin-panel"]]},
     {key:"billing",label:"Billing & Agreements",subs:[["Billing","#billing-operations-panel"],["Agreements","#agreement-library-panel"]]},
     {key:"team",label:"Team",subs:[["Permissions","#staff-access-panel"],["Workload","#team-workload-panel"]]},
@@ -68,7 +70,7 @@
   const libraryHeading=document.createElement("div");libraryHeading.className="nav-caption ra-sidebar-label";libraryHeading.textContent="Reusable Content";
   contentNavigation.append(libraryHeading);
   for(const [label,key] of [["Nutrition","nutrition-methodology"],["Foods","foods"],["Recipes","recipes"],["Meal Plans","meal-plans"],["Fitness","fitness-methodology"],["Exercises","exercises"],["Workouts","workouts"],["Fitness Programs","fitness"]]){
-    const shortcut=document.createElement("button");shortcut.type="button";shortcut.className="office-nav-item ra-nav-item";shortcut.dataset.workspace="programs";shortcut.dataset.target="#program-content-panel";shortcut.textContent=label;
+    const shortcut=document.createElement("button");shortcut.type="button";shortcut.className="office-nav-item ra-nav-item";shortcut.dataset.workspace="content-library";shortcut.dataset.target="#program-content-panel";shortcut.textContent=label;
     shortcut.addEventListener("click",()=>document.querySelector('[data-program-content="'+key+'"]')?.click());
     contentNavigation.append(shortcut);
   }
@@ -134,6 +136,7 @@
     calendar:["SCHEDULE","Calendar","Consultations, coaching sessions, interviews and team availability."],
     messages:["COMMUNICATIONS","Messages","Private member conversations, follow-up and team communication."],
     programs:["PROGRAMS & LEARNING","Programs","ReFuel, learning, challenges and the programs that support the client journey."],
+    "content-library":["REUSABLE CONTENT","Content Library","Manage content for the ReVitalized member and coach experience."],
     community:["COMMUNITY","Community","Announcements, spaces and member engagement across ReVitalized."],
     billing:["FINANCE & AGREEMENTS","Billing & Agreements","Membership billing, payments, agreements and signature workflows."],
     team:["TEAM OPERATIONS","Team","Staff access, permissions, workload, onboarding and coach operations."],
@@ -142,6 +145,7 @@
 
   const dashboardGrid=content.querySelector(".dashboard-grid");
   const metricsSection=content.querySelector('section[aria-labelledby="metrics-title"]');
+  const contentLibraryPanel=document.getElementById("program-content-panel");
   const workspaceMap = {
     dashboard:[metricsSection,dashboardGrid,content.querySelector(".work-desk-panel"),content.querySelector(".journey-pipeline-panel")],
     people:[content.querySelector(".contacts-panel"),document.getElementById("vitality-assessments-panel"),document.getElementById("referral-admin-panel"),document.getElementById("family-requests-panel")],
@@ -149,7 +153,9 @@
     coaching:[content.querySelector(".work-desk-panel"),content.querySelector(".companion-panel")],
     calendar:[document.getElementById("team-calendar-panel")],
     messages:[content.querySelector(".staff-inbox-panel")],
-    programs:[document.getElementById("program-catalog-panel"),document.getElementById("program-access-panel"),document.getElementById("program-content-panel"),content.querySelector(".refuel-admin-panel")],
+    // The original #programs bookmark also served the library.
+    programs:[document.getElementById("program-catalog-panel"),document.getElementById("program-access-panel"),contentLibraryPanel,content.querySelector(".refuel-admin-panel")],
+    "content-library":[contentLibraryPanel],
     community:[content.querySelector(".community-admin-panel")],
     billing:[document.getElementById("billing-operations-panel"),document.getElementById("agreement-library-panel")],
     team:[document.getElementById("staff-access-panel"),document.getElementById("team-workload-panel")],
@@ -195,7 +201,7 @@
   }
 
   function setWorkspace(key,target){
-    if(!workspaceMap[key]) key="dashboard";
+    if(!Object.hasOwn(workspaceMap,key)) key="dashboard";
     document.body.dataset.raWorkspace=key;
     const [eye,title,desc]=headings[key];
     if(introEyebrow) introEyebrow.textContent=eye;
@@ -207,7 +213,7 @@
     (workspaceMap[key]||[]).filter(Boolean).forEach(el=>el.classList.remove("ra-workspace-hidden"));
     if(key==="dashboard") quick.classList.remove("ra-workspace-hidden");
 
-    document.querySelectorAll(".ra-nav-item[data-workspace]").forEach(btn=>{
+    document.querySelectorAll(".ra-nav-item[data-workspace]:not([data-target])").forEach(btn=>{
       const active=btn.dataset.workspace===key;
       btn.classList.toggle("active",active);
       btn.closest(".ra-nav-group")?.classList.toggle("open",active);
@@ -241,8 +247,16 @@
   });
 
   portalView.classList.add("ra-shell-ready");
-  const hash=location.hash.replace("#","");
-  setWorkspace(workspaceMap[hash]?hash:"dashboard");
+  function workspaceFromHash(){
+    const hash=location.hash.slice(1);
+    if(hash==="program-content-panel")return "content-library";
+    return Object.hasOwn(workspaceMap,hash)?hash:null;
+  }
+  window.addEventListener("hashchange",()=>{
+    const workspace=workspaceFromHash();
+    if(workspace)setWorkspace(workspace);
+  });
+  setWorkspace(workspaceFromHash()||"dashboard");
 
   // Keep hidden-by-permission panels hidden without breaking workspace state.
   document.addEventListener("ra:dashboard-loaded",()=>{

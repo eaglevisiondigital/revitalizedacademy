@@ -192,7 +192,8 @@ async function exercisePreview(t, source) {
       const main = [...nav.querySelectorAll('button[data-workspace]:not([data-target])')];
       assert.deepEqual(main.map(button => [button.dataset.workspace, label(button)]), [
         ['dashboard', 'Dashboard'], ['people', 'People'], ['journey', 'Journey'], ['coaching', 'Coaching'],
-        ['calendar', 'Calendar'], ['messages', 'Messages'], ['programs', 'Programs'], ['community', 'Community'],
+        ['calendar', 'Calendar'], ['messages', 'Messages'], ['programs', 'Programs'],
+        ['content-library', 'Content Library'], ['community', 'Community'],
         ['billing', 'Billing & Agreements'], ['team', 'Team'], ['reports', 'Reports'],
       ]);
       assert.deepEqual([...nav.querySelectorAll('.ra-subnav button')].map(button => [button.dataset.workspace, label(button), button.dataset.target]), [
@@ -201,18 +202,39 @@ async function exercisePreview(t, source) {
         ['journey', 'Pipeline', '.journey-pipeline-panel'], ['coaching', 'Work Desk', '.work-desk-panel'],
         ['coaching', 'Coach Companion', '.companion-panel'], ['calendar', 'Team Calendar', '#team-calendar-panel'],
         ['messages', 'Coach Inbox', '.staff-inbox-panel'], ['programs', 'Program Catalog', '#program-catalog-panel'],
-        ['programs', 'Access Rules', '#program-access-panel'], ['programs', 'Content Library', '#program-content-panel'],
+        ['programs', 'Access Rules', '#program-access-panel'],
         ['programs', 'ReFuel', '.refuel-admin-panel'], ['community', 'Announcements', '.community-admin-panel'],
         ['billing', 'Billing', '#billing-operations-panel'], ['billing', 'Agreements', '#agreement-library-panel'],
         ['team', 'Permissions', '#staff-access-panel'], ['team', 'Workload', '#team-workload-panel'],
         ['reports', 'Executive Pulse', '.executive-pulse-panel'],
       ]);
-      assert.deepEqual([...nav.querySelectorAll('[data-target="#program-content-panel"]:not(.ra-subnav button)')].map(label), [
+      assert.deepEqual([...nav.querySelectorAll('[data-workspace="content-library"][data-target="#program-content-panel"]')].map(label), [
         'Nutrition', 'Foods', 'Recipes', 'Meal Plans', 'Fitness', 'Exercises', 'Workouts', 'Fitness Programs',
       ]);
       assert.deepEqual([...sidebar.querySelectorAll('.nav-caption')].map(heading => heading.textContent.trim()), [
         'Operations', 'Reusable Content',
       ]);
+      main.find(button => button.dataset.workspace === 'content-library').click();
+      assert.equal(win.location.hash, '#content-library');
+      assert.deepEqual([...nav.querySelectorAll('.ra-nav-item.active')].map(label), ['Content Library']);
+      const library = doc.getElementById('program-content-panel');
+      assert.equal(library.classList.contains('ra-workspace-hidden'), false);
+      assert.equal(doc.getElementById('program-catalog-panel').classList.contains('ra-workspace-hidden'), true);
+      assert.equal(library.querySelector('[data-program-content].active').textContent, 'Courses');
+      assert.ok(library.querySelector('#companion-manage-knowledge.permission-hidden'));
+      assert.equal(doc.querySelector('.companion-panel #companion-manage-knowledge'), null);
+
+      for (const [hash, expected] of [['#programs', '#programs'], ['#program-content-panel', '#content-library']]) {
+        const bookmarked = new JSDOM(html, { url: origin + '/portal/' + hash, runScripts: 'outside-only' });
+        try {
+          const bookmark = bookmarked.window;
+          bookmark.scrollTo = () => {};
+          bookmark.eval(read('public/portal/portal-shell.js'));
+          assert.equal(bookmark.location.hash, expected);
+          assert.equal(bookmark.document.getElementById('program-content-panel').classList.contains('ra-workspace-hidden'), false);
+        } finally { bookmarked.window.close(); }
+      }
+
       const account = [...sidebar.querySelectorAll('button')].find(button => label(button) === 'Account & Settings');
       assert.ok(account);
       account.click();

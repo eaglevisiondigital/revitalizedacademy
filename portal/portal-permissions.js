@@ -27,6 +27,7 @@
     [".refuel-admin-panel","refuel.manage"],
     ["#referral-admin-panel","referrals.manage"],
     [".companion-panel","companion.manage"],
+    ["#companion-manage-knowledge","companion.manage"],
     [".staff-inbox-panel","messaging.manage"],
     ["#staff-access-panel","staff.view"],
     ["#client-coaching-section","coaching.view"],

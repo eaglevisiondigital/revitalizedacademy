@@ -1,3 +1,7 @@
+## DRAFT CANDIDATE — Staff portal Content Library — 2026-12-03
+
+The staff portal source exposes Content Library at `/portal/#content-library`. The original `/portal/#programs` bookmark still displays the library, and `#program-content-panel` resolves to the new workspace. Manage Knowledge opens the existing Coach Companion knowledge manager from the library under the existing `companion.manage` permission. Hosted preview acceptance is pending.
+
 ## RECONCILED / VALIDATED — Holistic Foundations Pricing v2 technical release — 2026-10-12
 
 The Pricing v2 candidate is reconciled onto exact accepted production source `83ad058c1514846a9978dc0132e7b94b060545a8` (Netlify deploy `6acd526473b23c9fbbbb5c6f`). The accepted session-restoration and post-logout files remain byte-identical. The catalog-driven lifecycle integration preserves the null-safe logout cleanup and advances only the changed lifecycle asset to `portal-client-lifecycle.js?v=103`.
