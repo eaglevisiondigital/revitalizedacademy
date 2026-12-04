@@ -46,6 +46,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run test:office-recovery
+      - run: npm run test:client-migration
       - name: Check public JavaScript syntax
         run: |
           git ls-files -z -- ':(glob)js/**/*.js' ':(glob)member/**/*.js' ':(glob)portal/**/*.js' ':(glob)journey/**/*.js' ':(glob)v/**/*.js' |

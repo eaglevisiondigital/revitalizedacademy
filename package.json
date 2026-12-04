@@ -18,6 +18,7 @@
     "test:fooddata:browser": "node tests/fooddata-browser.cjs",
     "test:repdb": "node scripts/prepare-repdb.cjs && node --test tests/repdb-exercise-library.cjs",
     "test:repdb:browser": "node tests/repdb-exercise-browser.cjs",
+    "test:client-migration": "node --test tests/client-home.cjs tests/course-workspace.cjs tests/course-integration.cjs tests/member-nutrition.cjs tests/client-files.cjs tests/member-document-upload.cjs tests/client-migration-messaging.cjs tests/environment.cjs",
     "test:client-lifecycle": "node --test tests/production-client-lifecycle.cjs",
     "test:client-lifecycle:browser": "node tests/production-client-lifecycle-browser.cjs",
     "test:session": "node --test tests/staff-session-runtime.cjs",
