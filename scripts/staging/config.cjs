@@ -5,6 +5,7 @@ const previewSites = new Map([
 ]);
 const stagingOrigin = 'https://beta.revitalizedacademy.com';
 const habitPreviewBranch = 'codex/rva-habit-tracking-20261202';
+const clientMigrationBranch = 'codex/rva-client-migration-surface-20261204';
 const linkedSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
 const isolatedPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 const portalPreviews = [
@@ -26,6 +27,10 @@ function portalPreview(env) {
  return portalPreviews.find(preview => env.REVIEW_ID === preview.review || hasPreviewRef(env, preview));
 }
 
+function isClientMigrationPreview(env) {
+ return Boolean(env.NETLIFY && [env.HEAD, env.BRANCH].includes(clientMigrationBranch));
+}
+
 function previewOrigin(env) {
  if (!env.NETLIFY || env.CONTEXT !== 'deploy-preview') return null;
  const host = previewSites.get(env.SITE_ID);
@@ -42,9 +47,12 @@ function isolatedPreviewOrigins(env) {
      (env.SITE_ID !== linkedSiteId || env.REVIEW_ID !== preview.review || !hasPreviewRef(env, preview))) {
   throw Error(`The ${preview.name} preview requires its approved Netlify site, branch and pull request`);
  }
+ if (isClientMigrationPreview(env) && env.SITE_ID !== linkedSiteId) {
+  throw Error('Client migration requires its approved Netlify site');
+ }
  const alias = previewOrigin(env);
  if (!alias || !env.DEPLOY_URL || !/^[0-9a-f]{40}$/.test(env.COMMIT_REF || '')) {
-  throw Error('Isolated staff builds require an unpublished Netlify Deploy Preview with a commit and immutable URL');
+  throw Error('Isolated builds require an unpublished Netlify Deploy Preview with a commit and immutable URL');
  }
  const host = previewSites.get(env.SITE_ID);
  const prefix = 'https://';
@@ -57,7 +65,7 @@ function isolatedPreviewOrigins(env) {
 }
 
 function config(env=process.env){
- if (isHabitPreview(env) || portalPreview(env)) {
+ if (isHabitPreview(env) || portalPreview(env) || isClientMigrationPreview(env)) {
   const [appOrigin, immutableOrigin] = isolatedPreviewOrigins(env);
   return resolve({
    environment:'staging',
@@ -77,12 +85,12 @@ function config(env=process.env){
 }
 function deploymentGuard(c,env=process.env){
  if(!env.NETLIFY)return;
- if (isHabitPreview(env) || portalPreview(env)) {
+ if (isHabitPreview(env) || portalPreview(env) || isClientMigrationPreview(env)) {
   const [alias, immutableOrigin] = isolatedPreviewOrigins(env);
   if (c.environment !== 'staging' || c.projectRef !== isolatedPreviewProject ||
       c.appOrigin !== alias || c.paymentMode !== 'synthetic' ||
       c.fallbackOrigins.length !== 1 || c.fallbackOrigins[0] !== immutableOrigin) {
-   throw Error('Staff preview requires the isolated Supabase project and synthetic payments');
+   throw Error('Deploy Preview requires the isolated Supabase project and synthetic payments');
   }
   return;
  }
@@ -99,4 +107,4 @@ function deploymentGuard(c,env=process.env){
  if(env.BRANCH!==(c.environment==='staging'?'codex/staging':'main'))throw Error('Netlify branch does not match environment');
  if(c.environment==='local')throw Error('Local builds cannot deploy to Netlify');
 }
-module.exports={config,deploymentGuard,isHabitPreview,portalPreview};
+module.exports={config,deploymentGuard,isHabitPreview,portalPreview,isClientMigrationPreview};

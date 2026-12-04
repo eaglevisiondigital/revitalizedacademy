@@ -33,6 +33,14 @@
       if((enrollment||invitation)&&!user.email_confirmed_at){panel('auth-panel');status('Verify your email, then reopen the original invitation.');return;}
       if(enrollment){await rpc('claim_onboarding_enrollment',{p_token:enrollment});enrollment=null;}
       if(invitation){await rpc('redeem_secondary_signer_invitation',{p_token:invitation});invitation=null;}
+      if(document.body.hasAttribute('data-client-entry')){
+        const access=await client.rpc('get_my_client_migration_access');
+        if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
+        if(!access.error&&access.data?.contact_id){
+          location.replace('/member/app/');
+          return;
+        }
+      }
       const context=await rpc('my_onboarding_context');if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
       el('enrollments').replaceChildren();el('agreements').replaceChildren();panel('account-panel');
       if(['inactive','suspended'].includes(context.access_state)){el('enrollments').append(node('h2','Your membership is '+context.access_state),node('p','Contact ReVitalized Academy to review your account status.'));status('Account signed in. Member access is '+context.access_state+'.');return;}

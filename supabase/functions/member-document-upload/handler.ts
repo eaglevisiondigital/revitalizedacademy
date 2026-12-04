@@ -1,6 +1,5 @@
 import { allowedOrigins, edgeEnvironment, configurationError } from "../_shared/environment.ts";
 import { callerClient } from "../_shared/authorization.ts";
-import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 
 const MAX_BYTES=25*1024*1024;
@@ -24,7 +23,8 @@ function json(origin:string|null,data:unknown,status=200){
   return new Response(JSON.stringify(data),{status,headers:{...cors(origin),"Content-Type":"application/json","Cache-Control":"no-store"}});
 }
 function safeName(value:string){
-  return value.replace(/[^A-Za-z0-9._-]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"").slice(0,180)||"document";
+  const name = value.replace(/[^A-Za-z0-9._-]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"").slice(0,180);
+  return name && name !== "." && name !== ".." ? name : "document";
 }
 async function signatureMatches(file:File){
   const bytes=new Uint8Array(await file.slice(0,512).arrayBuffer());
@@ -39,7 +39,7 @@ async function signatureMatches(file:File){
   return false;
 }
 
-export async function handleRequest(req:Request){
+export async function handleRequest(req:Request, { clientWorkspace = false } = {}){
   const configError=configurationError();if(configError)return configError;
   const origin=req.headers.get("origin");
   if(req.method==="OPTIONS")return new Response("ok",{headers:cors(origin)});
@@ -59,8 +59,13 @@ export async function handleRequest(req:Request){
   if(userError||!userData.user)return json(origin,{error:"Authentication required"},401);
 
   const caller=callerClient(url,key,bearer);
-  const {data:paid,error:paidError}=await caller.rpc("member_paid_access_allowed");
-  if(paidError||paid!==true)return json(origin,{error:"Full member access is required."},403);
+  if (clientWorkspace) {
+    const { data: eligible, error } = await caller.rpc("client_files_access_allowed");
+    if (error || eligible !== true) return json(origin, { error: "Client file access is required." }, 403);
+  } else {
+    const {data:paid,error:paidError}=await caller.rpc("member_paid_access_allowed");
+    if(paidError||paid!==true)return json(origin,{error:"Full member access is required."},403);
+  }
 
   const user=userData.user;
   const {data:access,error:accessError}=await admin.from("client_access")
@@ -89,11 +94,13 @@ export async function handleRequest(req:Request){
   const filename=safeName(entry.name);
   const path=`${access.contact_id}/${requestId}/${filename}`;
 
-  const {data:existing,error:existingError}=await admin.from("client_documents")
-    .select("id,contact_id,storage_path,status").eq("id",requestId).maybeSingle();
+  const documents = admin.from("client_documents");
+  const { data: existing, error: existingError } = await (clientWorkspace
+    ? documents.select("id,contact_id,storage_path,status,client_workspace")
+    : documents.select("id,contact_id,storage_path,status")).eq("id", requestId).maybeSingle();
   if(existingError)return json(origin,{error:"Unable to verify upload request."},500);
   if(existing){
-    if(existing.contact_id!==access.contact_id)return json(origin,{error:"Upload request ID is already in use."},409);
+    if(existing.contact_id!==access.contact_id || (clientWorkspace && !("client_workspace" in existing && existing.client_workspace===true)))return json(origin,{error:"Upload request ID is already in use."},409);
     const parts=String(existing.storage_path).split("/");
     const objectName=parts.pop()||"";
     const folder=parts.join("/");
@@ -120,7 +127,8 @@ export async function handleRequest(req:Request){
       content_type:entry.type,
       size_bytes:entry.size,
       member_visible:true,
-      status:"active",
+      status:clientWorkspace ? "archived" : "active",
+      ...(clientWorkspace && { client_workspace: true }),
       uploaded_by_user_id:user.id,
       uploaded_by_contact_id:access.contact_id
     });
@@ -128,30 +136,37 @@ export async function handleRequest(req:Request){
     rowCreated=true;
 
     const {error:uploadError}=await admin.storage.from("client-documents").upload(path,entry,{
-      contentType:entry.type,cacheControl:"3600",upsert:false
+      contentType:entry.type,cacheControl:clientWorkspace ? "0" : "3600",upsert:false
     });
     if(uploadError)throw uploadError;
     objectUploaded=true;
 
-    await admin.from("contact_activity").insert({
-      contact_id:access.contact_id,
-      activity_type:"member_document_uploaded",
-      title:"Member document uploaded",
-      actor_user_id:user.id,
-      metadata:{document_id:requestId,category}
-    });
+    if (clientWorkspace) {
+      // Publish the metadata only after the private object is present.
+      const { error } = await admin.from("client_documents").update({ status: "active" }).eq("id", requestId);
+      if (error) throw error;
+    } else {
+      await admin.from("contact_activity").insert({
+        contact_id:access.contact_id,
+        activity_type:"member_document_uploaded",
+        title:"Member document uploaded",
+        actor_user_id:user.id,
+        metadata:{document_id:requestId,category}
+      });
+    }
 
     return json(origin,{ok:true,document_id:requestId},201);
   }catch(error){
-    console.error(error);
+    if (clientWorkspace) console.error("Client file upload failed");
+    else console.error(error);
     if(objectUploaded){
       const {error:removeError}=await admin.storage.from("client-documents").remove([path]);
-      if(removeError)console.error("Document cleanup storage failure",removeError);
+      if(removeError)console.error("Document cleanup storage failure",clientWorkspace ? removeError.name : removeError);
     }
     if(rowCreated){
       const {error:deleteError}=await admin.from("client_documents").delete().eq("id",requestId);
-      if(deleteError)console.error("Document cleanup database failure",deleteError);
+      if(deleteError)console.error("Document cleanup database failure",clientWorkspace ? deleteError.code : deleteError);
     }
-    return json(origin,{error:"Document could not be saved. No partial upload was kept."},500);
+    return json(origin,{error:"Document could not be saved. Try again."},500);
   }
 }

@@ -255,10 +255,35 @@ test('concurrent refunds serialize net reconciliation and leave access suspended
 
 test('member lesson workspace restores saved fields and enforces enrollment and ownership', async () => {
  await active();
+ await q("INSERT INTO public.achievement_catalog(achievement_key,title,description) VALUES('first_course_complete','First completed course','Synthetic course completion fixture') ON CONFLICT DO NOTHING");
  const course = await val("INSERT INTO public.learning_courses(course_key,title,status) VALUES('workspace-test','Synthetic course','published') RETURNING id");
  const module = await val("INSERT INTO public.learning_modules(course_id,module_key,title,module_order) VALUES($1,'workspace-module','Module',1) RETURNING id",[course]);
- const lesson = await val("INSERT INTO public.learning_lessons(module_id,lesson_key,title,lesson_order,status) VALUES($1,'workspace-lesson','Lesson',1,'published') RETURNING id",[module]);
+ const lesson = await val("INSERT INTO public.learning_lessons(module_id,lesson_key,title,lesson_order,status,content_html) VALUES($1,'workspace-lesson','Lesson',1,'published','<p>Fictional course content.</p>') RETURNING id",[module]);
+ const unpublished = await val("INSERT INTO public.learning_lessons(module_id,lesson_key,title,lesson_order,status) VALUES($1,'workspace-unpublished','Unpublished lesson',2,'draft') RETURNING id",[module]);
  const enrollment = await val("INSERT INTO public.client_course_enrollments(contact_id,course_id,membership_id) VALUES($1,$2,$3) RETURNING id",[contact,course,membership]);
+ assert.equal((await act(member,'SELECT * FROM public.get_my_migration_courses()')).rowCount,0);
+ assert.equal((await act(member,'SELECT id FROM public.learning_courses WHERE id=$1',[course])).rowCount,0);
+ assert.equal((await act(owner,'SELECT id FROM public.learning_courses WHERE id=$1',[course])).rowCount,1);
+ await q("INSERT INTO public.contact_tags(contact_id,tag) VALUES($1,'client')",[contact]);
+ assert.equal((await act(member,'SELECT enrollment_id FROM public.get_my_migration_courses()')).rows[0].enrollment_id,enrollment);
+ await q("INSERT INTO public.lesson_progress(enrollment_id,contact_id,lesson_id,status,completion_percent) VALUES($1,$2,$3,'completed',100)",[enrollment,contact,unpublished]);
+ const detail = "SELECT public.get_my_migration_course($1) AS course";
+ const own = (await act(member,detail,[enrollment])).rows[0].course;
+ assert.equal(own.progress_percent,0);
+ assert.deepEqual(own.lessons.map(row=>row.lesson_id),[lesson]);
+ assert.equal(own.lessons[0].content_html,'<p>Fictional course content.</p>');
+ assert.equal((await act(other,detail,[enrollment])).rows[0].course,null);
+ assert.equal((await act(owner,detail,[enrollment])).rows[0].course,null);
+ await assert.rejects(act(null,detail,[enrollment],'anon'),/permission denied/);
+ const progress = "SELECT public.update_my_migration_lesson($1,$2,$3) AS result";
+ await assert.rejects(act(other,progress,[enrollment,lesson,true]),/Lesson is not available/);
+ await assert.rejects(act(member,progress,[enrollment,unpublished,true]),/Lesson is not available/);
+ assert.equal((await act(member,progress,[enrollment,lesson,false])).rows[0].result.lesson_status,'in_progress');
+ assert.deepEqual((await act(member,progress,[enrollment,lesson,true])).rows[0].result,{
+  progress_percent:100,course_status:'completed',lesson_status:'completed'
+ });
+ assert.equal((await act(member,progress,[enrollment,lesson,false])).rows[0].result.lesson_status,'completed');
+
  const ids = [member,enrollment,lesson];
  const table = 'public.member_lesson_workspace';
  const key = '(user_id,enrollment_id,lesson_id)';
@@ -274,6 +299,10 @@ test('member lesson workspace restores saved fields and enforces enrollment and 
  assert.equal((await act(other,read)).rowCount,0);
  await assert.rejects(act(other,`INSERT INTO ${table} (user_id,enrollment_id,lesson_id) VALUES($1,$2,$3)`,[other,enrollment,lesson]),/row-level security/);
  await assert.rejects(act(null,read,[],'anon'),/permission denied/);
+ await q("DELETE FROM public.contact_tags WHERE contact_id=$1 AND tag='client'",[contact]);
+ assert.equal((await act(member,detail,[enrollment])).rows[0].course,null);
+ assert.equal((await act(member,read)).rowCount,0);
+ await q("INSERT INTO public.contact_tags(contact_id,tag) VALUES($1,'client')",[contact]);
  await q("UPDATE public.client_course_enrollments SET status='cancelled' WHERE id=$1",[enrollment]);
  assert.equal((await act(member,read)).rowCount,0);
 });

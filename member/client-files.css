@@ -1,0 +1,60 @@
+.rva-client-files {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.rva-client-files-card {
+  min-width: 0;
+  background: var(--client-card, #fff);
+  border: 1px solid var(--client-line, #e1e9e6);
+  border-radius: 1rem;
+  padding: clamp(1rem, 3vw, 1.65rem);
+}
+
+.rva-client-files-card h2 { margin: 0 0 .45rem; }
+.rva-client-files-card p { margin: 0 0 .75rem; }
+.rva-client-files-card form { display: grid; gap: .85rem; margin-top: 1rem; }
+.rva-client-files-card form label { display: grid; gap: .35rem; font-weight: 650; }
+.rva-client-files-card form label span { display: contents; font-weight: 400; }
+.rva-client-files-card p[role="status"]:empty { display: none; }
+.rva-client-files-card form p { margin: 0; font-size: .875rem; }
+
+.rva-client-files-card :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: .65rem .75rem;
+  background: var(--client-card, #fff);
+  border: 1px solid var(--client-line, #e1e9e6);
+  border-radius: .6rem;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.rva-client-files-card ul { display: grid; list-style: none; padding: 0; margin: 0; }
+.rva-client-files-card li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .75rem;
+  border-top: 1px solid var(--client-line, #e1e9e6);
+  padding: .85rem 0;
+  overflow-wrap: anywhere;
+}
+.rva-client-files-card li strong, .rva-client-files-card li small { display: block; }
+.rva-client-files-card li small { color: var(--client-muted, #526662); }
+.rva-client-files-card li p { margin: .35rem 0 0; white-space: pre-line; }
+.rva-client-files-card .rva-client-files-error, .rva-client-files-card li small.rva-client-files-error { color: #9d2c2c; }
+.rva-client-files-card button { justify-self: start; min-height: 2.75rem; }
+
+@media (max-width: 780px) {
+  .rva-client-files { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 395px) {
+  .rva-client-files-card li { grid-template-columns: minmax(0, 1fr); }
+}

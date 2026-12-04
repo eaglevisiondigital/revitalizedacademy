@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#154734">
+  <title>Client Home | ReVitalized Academy</title>
+  <link rel="icon" href="/assets/images/revitalized-icon-approved.png">
+  <link rel="stylesheet" href="/member/app/client-home.css">
+  <link rel="stylesheet" href="/member/course-workspace.css">
+  <link rel="stylesheet" href="/member/client-nutrition.css">
+  <link rel="stylesheet" href="/member/client-files.css">
+  <link rel="stylesheet" href="/member/client-messaging.css">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/course-workspace.js"></script>
+  <script defer src="/member/client-nutrition.js"></script>
+  <script defer src="/member/client-files.js"></script>
+  <script defer src="/member/client-messaging.js"></script>
+  <script defer src="/member/app/client-home.js"></script>
+</head>
+<body class="rva-client">
+  <div class="rva-client-wait" id="client-wait">
+    <img src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
+    <p id="client-status" role="status">Checking your account access…</p>
+    <a href="/member/">Back to your account</a>
+  </div>
+  <div class="rva-client-layout" id="client-workspace" hidden>
+    <header class="rva-client-header">
+      <a href="#home" class="rva-client-brand" aria-label="ReVitalized Academy client home">
+        <img src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="">
+      </a>
+      <button type="button" id="client-sign-out">Sign Out</button>
+    </header>
+    <nav class="rva-client-nav" aria-label="Client workspace">
+      <a href="#home">Home</a>
+      <a href="#courses">Courses</a>
+      <a href="#nutrition">Nutrition</a>
+      <a href="#files">Files</a>
+      <a href="#messages">Messages</a>
+    </nav>
+    <main class="rva-client-main">
+      <section id="client-home">
+        <header class="rva-client-welcome">
+          <p>Client Home</p>
+          <h1 id="client-greeting" tabindex="-1">Welcome back</h1>
+        </header>
+        <div class="rva-client-tools" aria-label="Your workspace">
+          <a href="#courses"><strong>Courses</strong><span>Continue your learning</span></a>
+          <a href="#nutrition"><strong>Nutrition</strong><span>See your plan and log food</span></a>
+          <a href="#files"><strong>Files</strong><span>Open plans and share documents</span></a>
+          <a href="#messages"><strong>Messages</strong><span>Talk with your care team</span></a>
+        </div>
+        <section class="rva-client-habits" aria-labelledby="client-habits-title">
+          <h2 id="client-habits-title">Today’s Habits</h2>
+          <div id="client-habits"></div>
+        </section>
+      </section>
+      <section id="client-feature" hidden></section>
+    </main>
+  </div>
+</body>
+</html>

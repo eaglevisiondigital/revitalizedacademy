@@ -52,6 +52,14 @@
 [context."refs/pull/276/head".functions]
   directory = "netlify/elle-part-b-preview-functions"
 
+[context."codex/rva-client-migration-surface-20261204"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/client-migration-preview-functions"
+
+[context."codex/rva-client-migration-surface-20261204".functions]
+  directory = "netlify/client-migration-preview-functions"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
