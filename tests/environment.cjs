@@ -128,6 +128,39 @@ test('Content Library builds only for its isolated pull request preview', () => 
   fs.rmSync(dir, {recursive:true, force:true});
  }
 });
+test('Elle Part B packages password recovery for its isolated pull request preview', () => {
+ const alias = 'https://deploy-preview-276--revitalizedacademy.netlify.app';
+ const immutableOrigin = 'https://6b0000000000000000000000--revitalizedacademy.netlify.app';
+ const previewEnv = {
+  NETLIFY: 'true', CONTEXT: 'deploy-preview', REVIEW_ID: '276',
+  SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+  HEAD: 'rva-elle-part-b-preview', DEPLOY_PRIME_URL: alias, DEPLOY_URL: immutableOrigin,
+  COMMIT_REF: 'c'.repeat(40), RVA_R12_PREVIEW_PUBLISHABLE_KEY: 'sb_publishable_fixture',
+ };
+ const preview = config(previewEnv);
+ assert.deepEqual(config({...previewEnv, HEAD: 'pull/276/head'}), preview);
+ assert.deepEqual(config({...previewEnv, HEAD: 'refs/pull/276/head'}), preview);
+ assert.equal(preview.projectRef, 'ferlxtisjxdvkjkgkqiy');
+ assert.equal(preview.paymentMode, 'synthetic');
+ assert.equal(preview.recoveryRedirect, `${alias}/portal/password-reset.html`);
+ assert.deepEqual(preview.allowedOrigins, [alias, immutableOrigin]);
+ for (const patch of [{CONTEXT: 'production'}, {HEAD: 'main'}, {REVIEW_ID: '274'}, {SITE_ID: 'other'}]) {
+  assert.throws(() => config({...previewEnv, ...patch}));
+ }
+ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-elle-part-b-preview-'));
+ try {
+  build(previewEnv, dir);
+  const receipt = JSON.parse(fs.readFileSync(path.join(dir, 'elle-part-b-preview-build.json'), 'utf8'));
+  assert.deepEqual(receipt, {commit: previewEnv.COMMIT_REF, projectRef: preview.projectRef});
+  const resetPage = fs.readFileSync(path.join(dir, 'portal/password-reset.html'), 'utf8');
+  assert.equal(resetPage.match(/src="\/runtime-config\.js"/g)?.length, 1);
+  assert.match(resetPage, /resetPasswordForEmail/);
+  const headers = fs.readFileSync(path.join(dir, '_headers'), 'utf8');
+  assert.match(headers, /connect-src 'self' https:\/\/ferlxtisjxdvkjkgkqiy\.supabase\.co/);
+ } finally {
+  fs.rmSync(dir, {recursive:true, force:true});
+ }
+});
 test('staging database target refuses production, wrong ref, unverified TLS and existing generic hosts',()=>{const c=resolve(input),good={RVA_STAGING_PROJECT_REF:c.projectRef,RVA_STAGING_DATABASE_URL:'postgresql://postgres@db.'+c.projectRef+'.supabase.co/postgres?sslmode=verify-full'};assert(validateTarget(good,c));for(const value of ['postgresql://postgres@db.voalfpxiyznnqfcqcymd.supabase.co/postgres?sslmode=verify-full','postgresql://postgres@localhost/postgres',good.RVA_STAGING_DATABASE_URL.replace('verify-full','require')])assert.throws(()=>validateTarget({...good,RVA_STAGING_DATABASE_URL:value},c));});
 test('runtime rejects staging config on an unapproved hostname and never initializes a client',()=>{const dom=new JSDOM('<body></body>',{url:'https://revitalizedacademy.com',runScripts:'outside-only'});dom.window.RVA_PUBLIC_CONFIG=input;assert.throws(()=>dom.window.eval(fs.readFileSync('js/environment.js','utf8')),/host is not allowed/);assert.equal(dom.window.RVA_ENV,undefined);dom.window.close();});
 test('runtime accepts only the configured staging fallback hostname',()=>{const fallback='https://revitalizedacademy-staging.netlify.app',dom=new JSDOM('<body></body>',{url:fallback,runScripts:'outside-only'});dom.window.RVA_PUBLIC_CONFIG={...input,appOrigin:'https://beta.revitalizedacademy.com',fallbackOrigins:[fallback]};dom.window.eval(fs.readFileSync('js/environment.js','utf8'));assert.equal(dom.window.RVA_ENV.appOrigin,'https://beta.revitalizedacademy.com');assert(dom.window.RVA_ENV.allowedOrigins.includes(fallback));dom.window.close();});

@@ -2,9 +2,11 @@
 (function(root,factory){
   'use strict';
   const commonjs=typeof module==='object'&&module.exports;
-  const environment=root.RVA_ENV;
+  const origin=root.location?.origin;
+  const configuredEnvironment=root.RVA_ENV;
+  const environment=configuredEnvironment?.allowedOrigins?.includes(origin)?configuredEnvironment:null;
   const productionOrigins=['https://revitalizedacademy.com','https://www.revitalizedacademy.com','https://revitalizedacademy.netlify.app'];
-  if(!commonjs&&!environment&&(root.RVA_PUBLIC_CONFIG||!productionOrigins.includes(root.location.origin)))return;
+  if(!commonjs&&!environment&&(configuredEnvironment||root.RVA_PUBLIC_CONFIG||!productionOrigins.includes(origin)))return;
   const projectUrl=environment?environment.supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co';
   const api=factory(root,projectUrl);
   if(commonjs)module.exports=api;
@@ -56,7 +58,9 @@
     if(!auth?.getUser||!auth?.getClaims||!auth?.mfa?.enroll||!guard||!fence||portal.mfaTransportBound!==true)fail('MFA_CLIENT_UNAVAILABLE');
     let task=null,binding=null,started=0,busy=false,phase='idle',known=[],newFactor=null;
     function current(){if(!task||!guard.current(task)||now()-started>10*60*1000)fail('MFA_SESSION_CHANGED');}
-    function clear(){fence.cancel();guard.cancel();task=null;binding=null;known=[];newFactor=null;started=0;phase='idle';onClear();}
+    // Invalidate this controller's permit through its guard. A pending permit
+    // stays fenced until its SDK call settles, even if another view is opened.
+    function clear(){guard.cancel();task=null;binding=null;known=[];newFactor=null;started=0;phase='idle';onClear();}
     function cancel(){clear();}
     async function identity(){
       current();
@@ -76,6 +80,32 @@
     }
     async function run(fn){if(busy)fail('MFA_ACTION_PENDING');busy=true;try{return await fn();}catch(_){clear();throw new Error('MFA_STOP');}finally{busy=false;}}
     function eligible(list,id,status){return list.some(f=>f.id===id&&f.status===status);}
+    function verify(index,code,stepUp=false){return run(async()=>{
+      current();
+      if(!(stepUp?phase==='existing':['new','pending','existing'].includes(phase))||typeof code!=='string'||!/^\d{6}$/.test(code))fail('MFA_CODE_INVALID');
+      const before=await identity(),list=factors(before.user);
+      const verified=known.filter(f=>f.status==='verified');
+      const pending=known.filter(f=>f.status==='unverified');
+      const expectedStatus=phase==='existing'?'verified':'unverified';
+      const id=phase==='new'?newFactor:phase==='pending'?(index===0?pending[0]?.id:null):Number.isSafeInteger(index)?verified[index]?.id:null;
+      if(!id||!eligible(list,id,expectedStatus)||!pendingSafe(before.user,id))fail('MFA_FACTOR_CHANGED');
+      phase='verifying';
+      const allowed=()=>{try{current();return true;}catch(_){return false;}};
+      const challenge=data(await fence.perform('/auth/v1/factors/'+id+'/challenge',before.token,allowed,()=>auth.mfa.challenge({factorId:id})));current();
+      if(!UUID.test(challenge.id))fail('MFA_CHALLENGE_INVALID');
+      // Recheck identity after challenge, before the single verification write.
+      const ready=await identity();
+      if(!eligible(factors(ready.user),id,expectedStatus)||!pendingSafe(ready.user,id))fail('MFA_FACTOR_CHANGED');
+      const result=await fence.perform('/auth/v1/factors/'+id+'/verify',ready.token,allowed,()=>auth.mfa.verify({factorId:id,challengeId:challenge.id,code}));
+      code='';current();
+      if(stepUp&&['mfa_verification_failed','mfa_challenge_expired'].includes(result?.error?.code)){
+        phase='existing';return {verified:false};
+      }
+      data(result);
+      const after=await identity();
+      if(after.claims.aal!=='aal2'||!eligible(factors(after.user),id,'verified'))fail('MFA_VERIFICATION_UNCONFIRMED');
+      clear();phase='verified';return {verified:true,assurance:'aal2'};
+    });}
     return Object.freeze({cancel,
       inspect:()=>run(async()=>{
         clear();task=guard.begin();started=now();current();
@@ -83,7 +113,8 @@
         const verified=known.filter(f=>f.status==='verified');
         const pending=known.filter(f=>f.status==='unverified');
         phase=verified.length?(pendingSafe(user,null)?'existing':'blocked'):pending.length===1&&pendingSafe(user,pending[0].id)?'pending':known.length||!pendingSafe(user,null)?'blocked':'can-enroll';
-        return {phase,verified:verified.map((_,index)=>({index,label:'Authenticator '+(index+1)})),assurance:claims.aal};
+        const requiresStepUp=claims.aal==='aal1'&&(user.factors||[]).some(f=>f.status==='verified');
+        return {phase,verified:verified.map((_,index)=>({index,label:'Authenticator '+(index+1)})),assurance:claims.aal,requiresStepUp};
       }),
       enroll:()=>run(async()=>{
         current();if(phase!=='can-enroll')fail('MFA_ENROLL_DENIED');
@@ -95,25 +126,8 @@
         newFactor=result.id;phase='new';
         return {qr:result.totp.qr_code,secret:result.totp.secret};
       }),
-      verify:(index,code)=>run(async()=>{
-        current();if(!['new','pending','existing'].includes(phase)||typeof code!=='string'||!/^\d{6}$/.test(code))fail('MFA_CODE_INVALID');
-        const before=await identity(),list=factors(before.user);
-        const verified=known.filter(f=>f.status==='verified');
-        const pending=known.filter(f=>f.status==='unverified');
-        const expectedStatus=phase==='existing'?'verified':'unverified';
-        const id=phase==='new'?newFactor:phase==='pending'?(index===0?pending[0]?.id:null):Number.isSafeInteger(index)?verified[index]?.id:null;
-        if(!id||!eligible(list,id,expectedStatus)||!pendingSafe(before.user,id))fail('MFA_FACTOR_CHANGED');
-        phase='verifying';
-        const challenge=data(await fence.perform('/auth/v1/factors/'+id+'/challenge',before.token,()=>{try{current();return true;}catch(_){return false;}},()=>auth.mfa.challenge({factorId:id})));current();
-        if(!UUID.test(challenge.id))fail('MFA_CHALLENGE_INVALID');
-        // Recheck identity after challenge, before the single verification write.
-        const ready=await identity();
-        if(!eligible(factors(ready.user),id,expectedStatus)||!pendingSafe(ready.user,id))fail('MFA_FACTOR_CHANGED');
-        data(await fence.perform('/auth/v1/factors/'+id+'/verify',ready.token,()=>{try{current();return true;}catch(_){return false;}},()=>auth.mfa.verify({factorId:id,challengeId:challenge.id,code})));code='';current();
-        const after=await identity();
-        if(after.claims.aal!=='aal2'||!eligible(factors(after.user),id,'verified'))fail('MFA_VERIFICATION_UNCONFIRMED');
-        clear();phase='verified';return {verified:true,assurance:'aal2'};
-      })
+      verify:(index,code)=>verify(index,code),
+      verifyStepUp:(index,code)=>verify(index,code,true)
     });
   }
   function safeQR(document,value){
