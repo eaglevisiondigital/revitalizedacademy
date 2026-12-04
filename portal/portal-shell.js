@@ -213,7 +213,7 @@
     (workspaceMap[key]||[]).filter(Boolean).forEach(el=>el.classList.remove("ra-workspace-hidden"));
     if(key==="dashboard") quick.classList.remove("ra-workspace-hidden");
 
-    document.querySelectorAll(".ra-nav-item[data-workspace]").forEach(btn=>{
+    document.querySelectorAll(".ra-nav-item[data-workspace]:not([data-target])").forEach(btn=>{
       const active=btn.dataset.workspace===key;
       btn.classList.toggle("active",active);
       btn.closest(".ra-nav-group")?.classList.toggle("open",active);

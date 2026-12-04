@@ -216,6 +216,7 @@ async function exercisePreview(t, source) {
       ]);
       main.find(button => button.dataset.workspace === 'content-library').click();
       assert.equal(win.location.hash, '#content-library');
+      assert.deepEqual([...nav.querySelectorAll('.ra-nav-item.active')].map(label), ['Content Library']);
       const library = doc.getElementById('program-content-panel');
       assert.equal(library.classList.contains('ra-workspace-hidden'), false);
       assert.equal(doc.getElementById('program-catalog-panel').classList.contains('ra-workspace-hidden'), true);
