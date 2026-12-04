@@ -1,6 +1,10 @@
+## Draft candidate — RVA client migration workspace — 2026-12-04
+
+Draft PR #277 includes `main` through `feb6c96`, which merged PR #275. Existing member sign-in routes a claimed, active client with the staff-managed `client` tag to `/member/app/`. Assigned courses and lesson work, nutrition and the assigned meal plan, private file sharing, care-team messages, and daily habit check-in use the same authenticated account. The five forward migrations and the client-file Edge entry were exercised with isolated local services. The pre-merge Netlify Deploy Preview built successfully. Hosted Auth, the seeded walkthrough, and comparison to the original target board remain pending. [Finish record](docs/RVA_CLIENT_MIGRATION_FINISH_2026-12-04.md)
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
-The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
+PR #275 merged into `main` at `feb6c96`. The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
 
 The read-only RPC migration `20261204014249_hhl_staff_registrants.sql` was applied to the isolated Supabase preview branch. The branch has browser fixture coverage. Hosted staff sign-in and advocate-link registration acceptance are pending.
 

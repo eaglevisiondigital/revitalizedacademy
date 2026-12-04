@@ -1,0 +1,124 @@
+.rva-message-panel {
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid var(--client-line, #dce7df);
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.rva-message-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+
+.rva-message-header h2 {
+  margin: 0;
+}
+
+.rva-message-panel button {
+  min-height: 2.75rem;
+  padding: .55rem .9rem;
+  border: 1px solid var(--client-line, #dce7df);
+  border-radius: .55rem;
+  background: #fff;
+  color: var(--client-green, #154734);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.rva-message-panel button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.rva-message-empty,
+.rva-message-list {
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--client-line, #dce7df);
+  border-radius: .75rem;
+  background: #f7faf8;
+}
+
+.rva-message-list {
+  display: grid;
+  gap: .65rem;
+  max-height: min(48vh, 34rem);
+  max-height: min(48dvh, 34rem);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.rva-message {
+  justify-self: start;
+  max-width: min(90%, 36rem);
+  padding: .7rem .9rem;
+  border: 1px solid var(--client-line, #dce7df);
+  border-radius: .65rem;
+  background: #fff;
+}
+
+.rva-message-mine {
+  justify-self: end;
+  background: #eaf4ed;
+}
+
+.rva-message time {
+  display: block;
+  color: #4d6255;
+  font-size: .8125rem;
+}
+
+.rva-message p {
+  margin: .35rem 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.rva-message-form {
+  display: grid;
+  gap: .5rem;
+  margin-top: 1rem;
+}
+
+.rva-message-form label {
+  font-weight: 650;
+}
+
+.rva-message-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .75rem;
+  resize: vertical;
+  border: 1px solid #a5b8aa;
+  border-radius: .55rem;
+  color: inherit;
+  font: inherit;
+}
+
+.rva-message-form button {
+  justify-self: end;
+  background: var(--client-green, #154734);
+  color: #fff;
+}
+
+.rva-message-status {
+  margin: .75rem 0 0;
+}
+
+.rva-message-error {
+  color: #9b2727;
+}
+
+.rva-message-panel [hidden],
+.rva-message-status:empty {
+  display: none;
+}
+
+.rva-message-panel [data-message-older] {
+  margin-bottom: .75rem;
+}

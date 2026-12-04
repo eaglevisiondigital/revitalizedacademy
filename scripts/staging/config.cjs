@@ -10,6 +10,7 @@ const isolatedPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 const portalPreviews = [
  { review: '274', branch: 'codex/rva-content-library-tab-20261202', name: 'content-library' },
  { review: '276', branch: 'rva-elle-part-b-preview', name: 'elle-part-b' },
+ { review: '277', branch: 'codex/rva-client-migration-surface-20261204', name: 'client-migration' },
 ];
 
 function isHabitPreview(env) {
@@ -44,7 +45,7 @@ function isolatedPreviewOrigins(env) {
  }
  const alias = previewOrigin(env);
  if (!alias || !env.DEPLOY_URL || !/^[0-9a-f]{40}$/.test(env.COMMIT_REF || '')) {
-  throw Error('Isolated staff builds require an unpublished Netlify Deploy Preview with a commit and immutable URL');
+  throw Error('Isolated builds require an unpublished Netlify Deploy Preview with a commit and immutable URL');
  }
  const host = previewSites.get(env.SITE_ID);
  const prefix = 'https://';
@@ -82,7 +83,7 @@ function deploymentGuard(c,env=process.env){
   if (c.environment !== 'staging' || c.projectRef !== isolatedPreviewProject ||
       c.appOrigin !== alias || c.paymentMode !== 'synthetic' ||
       c.fallbackOrigins.length !== 1 || c.fallbackOrigins[0] !== immutableOrigin) {
-   throw Error('Staff preview requires the isolated Supabase project and synthetic payments');
+   throw Error('Deploy Preview requires the isolated Supabase project and synthetic payments');
   }
   return;
  }
