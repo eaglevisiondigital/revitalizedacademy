@@ -2,7 +2,7 @@
 
 December 4, 2026
 
-The draft branch starts at `d9bcd419ca8ea489dd320491cd6d5eedc72e91f5`, the main revision after #276. The verified Netlify build is from `35aaf56e620f61da7c25df864917af4c389441aa`, with deploy ID `6b12d03be77202ca1f5232eb`. Netlify reports a ready, unpublished Deploy Preview for #277 with zero Netlify functions. [Draft PR #277](https://github.com/eaglevisiondigital/revitalizedacademy/pull/277) · [Hosted preview entry](https://6b12d03be77202ca1f5232eb--revitalizedacademy.netlify.app/member/)
+The draft branch starts at `d9bcd419ca8ea489dd320491cd6d5eedc72e91f5`, the main revision after #276. The verified Netlify build is from `ff64b35782ab1a4a5099454c2d4c154c18d99e9e`, with deploy ID `6b12d16764ef64bd03bd06b0`. Netlify reports a ready, unpublished Deploy Preview for #277 with zero Netlify functions. [Draft PR #277](https://github.com/eaglevisiondigital/revitalizedacademy/pull/277) · [Hosted preview entry](https://6b12d16764ef64bd03bd06b0--revitalizedacademy.netlify.app/member/)
 
 | Must-have | Finish status | Walkthrough evidence |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ The approved target board `rva-app-target-board-20261127.jpg` was unavailable at
 
 ## Regression verification
 
-On the preview code, GitHub Actions passed the assessment regression and the backend and public regression gate, including frozen Deno checking and tests. The isolated local runs passed 423 PostgreSQL checks, 54 public tests, and 60 migration checks. JavaScript syntax checks passed for 125 files. [Assessment run](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/47355976838) · [Backend and public gate](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/47355977118)
+The local release checks passed 54 public tests and JavaScript syntax checks for 125 files. The final candidate passed all 61 migration checks. GitHub Actions runs the assessment regression and the backend and public gate, including PostgreSQL and frozen Deno checking and tests. [Assessment run](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/47356848865) · [Backend and public gate](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/47356849843)
 
 ## Hosted acceptance
 
