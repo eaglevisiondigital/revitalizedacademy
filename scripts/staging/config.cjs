@@ -5,21 +5,25 @@ const previewSites = new Map([
 ]);
 const stagingOrigin = 'https://beta.revitalizedacademy.com';
 const habitPreviewBranch = 'codex/rva-habit-tracking-20261202';
-const contentLibraryReview = '274';
-const contentLibraryRefs = ['codex/rva-content-library-tab-20261202', 'pull/274/head', 'refs/pull/274/head'];
 const linkedSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
 const isolatedPreviewProject = 'ferlxtisjxdvkjkgkqiy';
+const portalPreviews = [
+ { review: '274', branch: 'codex/rva-content-library-tab-20261202', name: 'content-library' },
+ { review: '276', branch: 'rva-elle-part-b-preview', name: 'elle-part-b' },
+];
 
 function isHabitPreview(env) {
  return Boolean(env.NETLIFY && (env.HEAD || env.BRANCH) === habitPreviewBranch);
 }
 
-function hasContentLibraryRef(env) {
- return [env.HEAD, env.BRANCH].some(ref => contentLibraryRefs.includes(ref));
+function hasPreviewRef(env, {review, branch}) {
+ const refs = [branch, `pull/${review}/head`, `refs/pull/${review}/head`];
+ return [env.HEAD, env.BRANCH].some(ref => refs.includes(ref));
 }
 
-function isContentLibraryPreview(env) {
- return Boolean(env.NETLIFY && (env.REVIEW_ID === contentLibraryReview || hasContentLibraryRef(env)));
+function portalPreview(env) {
+ if (!env.NETLIFY) return undefined;
+ return portalPreviews.find(preview => env.REVIEW_ID === preview.review || hasPreviewRef(env, preview));
 }
 
 function previewOrigin(env) {
@@ -33,9 +37,10 @@ function previewOrigin(env) {
 }
 
 function isolatedPreviewOrigins(env) {
- if (isContentLibraryPreview(env) &&
-     (env.SITE_ID !== linkedSiteId || env.REVIEW_ID !== contentLibraryReview || !hasContentLibraryRef(env))) {
-  throw Error('Content Library requires its approved Netlify site, branch and pull request');
+ const preview = portalPreview(env);
+ if (preview &&
+     (env.SITE_ID !== linkedSiteId || env.REVIEW_ID !== preview.review || !hasPreviewRef(env, preview))) {
+  throw Error(`The ${preview.name} preview requires its approved Netlify site, branch and pull request`);
  }
  const alias = previewOrigin(env);
  if (!alias || !env.DEPLOY_URL || !/^[0-9a-f]{40}$/.test(env.COMMIT_REF || '')) {
@@ -52,7 +57,7 @@ function isolatedPreviewOrigins(env) {
 }
 
 function config(env=process.env){
- if (isHabitPreview(env) || isContentLibraryPreview(env)) {
+ if (isHabitPreview(env) || portalPreview(env)) {
   const [appOrigin, immutableOrigin] = isolatedPreviewOrigins(env);
   return resolve({
    environment:'staging',
@@ -72,7 +77,7 @@ function config(env=process.env){
 }
 function deploymentGuard(c,env=process.env){
  if(!env.NETLIFY)return;
- if (isHabitPreview(env) || isContentLibraryPreview(env)) {
+ if (isHabitPreview(env) || portalPreview(env)) {
   const [alias, immutableOrigin] = isolatedPreviewOrigins(env);
   if (c.environment !== 'staging' || c.projectRef !== isolatedPreviewProject ||
       c.appOrigin !== alias || c.paymentMode !== 'synthetic' ||
@@ -94,4 +99,4 @@ function deploymentGuard(c,env=process.env){
  if(env.BRANCH!==(c.environment==='staging'?'codex/staging':'main'))throw Error('Netlify branch does not match environment');
  if(c.environment==='local')throw Error('Local builds cannot deploy to Netlify');
 }
-module.exports={config,deploymentGuard,isHabitPreview,isContentLibraryPreview};
+module.exports={config,deploymentGuard,isHabitPreview,portalPreview};
