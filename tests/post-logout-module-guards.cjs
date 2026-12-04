@@ -139,7 +139,7 @@ test('account transition tears down the old module epoch and a fresh account ini
 test('cache versions publish the guarded core and all five repaired modules',()=>{
   const source=read('portal/index.html');
   for(const expected of [
-    /portal\.js\?v=dashboard-switcher-194["']/,
+    /portal\.js\?v=hhl-contact-link-195["']/,
     /portal-executive\.js\?v=167/,
     /portal-community\.js\?v=167/,
     /portal-refuel\.js\?v=167/,

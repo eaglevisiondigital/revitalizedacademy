@@ -39,13 +39,15 @@ function harness(t,hub,options={}){
   const errors=[];
   const console=new VirtualConsole();
   console.on('jsdomError',error=>{if(!/navigation/i.test(error.message))errors.push(error.message);});
-  const dom=new JSDOM(html,{url:'https://revitalizedacademy.com/portal/#dashboard',runScripts:'outside-only',virtualConsole:console});
+  const url='https://revitalizedacademy.com/portal/'+(options.search||'')+'#dashboard';
+  const dom=new JSDOM(html,{url,runScripts:'outside-only',virtualConsole:console});
   const w=dom.window;
   let listener=null;
   let getSessionCalls=0;
   let staffAccessCalls=0;
   let clientOptions=null;
   let stopped=false;
+  const contactReads=[];
   const state={user:hub.user,get listener(){return listener;}};
   hub.attach(state);
 
@@ -56,11 +58,16 @@ function harness(t,hub,options={}){
     admin_followup_queue:[],
     admin_due_tasks:[],
     admin_contact_overview:options.contacts||[],
+    contacts:options.contact||null,
     my_staff_permissions_view:options.permissions||[]
   };
   const query=table=>{
     const chain={};
-    for(const name of ['select','eq','order','limit','single','maybeSingle'])chain[name]=()=>chain;
+    for(const name of ['select','order','limit','single','maybeSingle'])chain[name]=()=>chain;
+    chain.eq=(key,value)=>{
+      if(table==='contacts'&&key==='id')contactReads.push(value);
+      return chain;
+    };
     chain.then=(resolve,reject)=>Promise.resolve({data:rows[table]??[],error:null}).then(resolve,reject);
     return chain;
   };
@@ -109,7 +116,7 @@ function harness(t,hub,options={}){
   if(options.autoInitial!==false)w.setTimeout(()=>listener?.('INITIAL_SESSION',makeSession(state.user,hub.token)),0);
   t.after(()=>{hub.detach(state);dom.window.close();});
   return {
-    w,dom,errors,
+    w,dom,errors,contactReads,
     emit:(event,user=state.user,token=hub.token)=>{state.user=user;listener?.(event,makeSession(user,token));},
     getSessionCalls:()=>getSessionCalls,
     staffAccessCalls:()=>staffAccessCalls,
@@ -175,6 +182,44 @@ test('duplicate restore events do not issue duplicate staff bootstrap requests',
   h.emit('SIGNED_IN','owner-a');
   await wait();
   assert.equal(h.staffAccessCalls(),1);
+});
+
+test('contact deep link opens the existing drawer once after staff access is restored',async t=>{
+  const id='11111111-2222-4333-8444-555555555555';
+  const staff={status:'active',display_name:'Synthetic Owner',role:'owner',contact_scope:'all',onboarding_status:'complete'};
+  const contact={id,first_name:'Synthetic',last_name:'Guest',email:'guest@example.invalid',follow_up_status:'needs_follow_up'};
+  const h=harness(t,authHub(),{staff,contact,search:'?contact='+id,initialNull:true,autoInitial:false});
+  const {document}=h.w;
+  await wait();
+  assert.deepEqual(h.contactReads,[]);
+  h.emit('INITIAL_SESSION','owner-a');
+  await wait();
+  assert.deepEqual(h.contactReads,[id]);
+  assert.equal(document.getElementById('contact-drawer').getAttribute('aria-hidden'),'false');
+  assert.equal(document.getElementById('contact-title').textContent,'Synthetic Guest');
+  assert.match(document.getElementById('contact-email-action').href,/^mailto:guest%40example\.invalid/);
+  assert.equal(document.getElementById('contact-followup-status').value,'needs_follow_up');
+  assert.equal(h.w.location.search,'');
+  assert.equal(h.w.location.hash,'#dashboard');
+
+  document.getElementById('contact-close').click();
+  h.emit('TOKEN_REFRESHED','owner-a','refreshed-token');
+  await wait();
+  assert.deepEqual(h.contactReads,[id]);
+  assert.equal(document.getElementById('contact-drawer').getAttribute('aria-hidden'),'true');
+  assert.deepEqual(h.errors,[]);
+});
+
+test('contact deep links respect staff onboarding and exact contact IDs',async t=>{
+  const id='11111111-2222-4333-8444-555555555555';
+  const staff={status:'active',display_name:'Synthetic Coach',role:'coach',contact_scope:'assigned',onboarding_status:'pending'};
+  const pending=harness(t,authHub(),{staff,search:'?contact='+id});
+  const malformed=harness(t,authHub(),{staff:{...staff,onboarding_status:'complete'},search:'?contact='+id+'%0A'});
+  await wait();
+  for(const h of [pending,malformed]){
+    assert.deepEqual(h.contactReads,[]);
+    assert.equal(h.w.document.getElementById('contact-drawer').getAttribute('aria-hidden'),'true');
+  }
 });
 
 const paths={account:'/portal/',advocate:'/portal/?workspace=affiliate','health-hope-live':'/portal/health-hope-live'};

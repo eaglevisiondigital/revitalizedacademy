@@ -88,7 +88,7 @@ async function matrix(type,name){
 }
 
 (async()=>{
-  assert.match(read('portal/index.html'),/portal\.js\?v=dashboard-switcher-194["']/);
+  assert.match(read('portal/index.html'),/portal\.js\?v=hhl-contact-link-195["']/);
   assert.deepEqual(fs.readFileSync(path.join(built,'portal/portal.js')),fs.readFileSync(path.join(root,'portal/portal.js')));
   let total=2;
   const requested=process.env.RVA_BROWSER||'';

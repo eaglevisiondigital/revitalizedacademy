@@ -1,3 +1,9 @@
+## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
+
+The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
+
+The read-only RPC migration `20261204014249_hhl_staff_registrants.sql` was applied to the isolated Supabase preview branch. The branch has browser fixture coverage. Hosted staff sign-in and advocate-link registration acceptance are pending.
+
 ## DRAFT CANDIDATE — Staff portal Content Library — 2026-12-03
 
 The staff portal source exposes Content Library at `/portal/#content-library`. The original `/portal/#programs` bookmark still displays the library, and `#program-content-panel` resolves to the new workspace. Manage Knowledge opens the existing Coach Companion knowledge manager from the library under the existing `companion.manage` permission. Hosted preview acceptance is pending.

@@ -274,6 +274,7 @@ async function exercisePreview(t, source) {
       assert.deepEqual(destinations.map(link => [link.dataset.hhlPage, link.textContent.trim()]), [
         ['event-operations', 'Event Operations'], ['retention', 'Retention & Provider Cleanup'],
         ['thursday-drafts', 'Thursday Drafts'], ['scheduling', 'Scheduling'], ['release-controls', 'Release Controls'],
+        ['master-registrants', 'Master Registrants'], ['next-session-registrants', 'Next Session Registrants'],
         ['registered-guests', 'Registered Guests'], ['verified-attendance', 'Verified Attendance'], ['review-queue', 'Review Queue'],
       ]);
       for (const link of destinations) {
@@ -285,11 +286,13 @@ async function exercisePreview(t, source) {
         'hhl-staff-status', 'hhl-staff-refresh', 'hhl-review-count', 'hhl-acceptance-panel', 'hhl-acceptance-case',
         'hhl-privacy-refresh', 'hhl-privacy-queue', 'hhl-meeting-setup', 'hhl-weekly-form', 'hhl-session-form',
         'hhl-settings-form', 'hhl-load-reviews', 'hhl-reviews', 'hhl-staff-sessions', 'hhl-people-search',
+        'hhl-master-registrants', 'hhl-master-summary', 'hhl-master-more',
+        'hhl-next-registrants', 'hhl-next-summary', 'hhl-next-session-date',
         'hhl-people-query', 'hhl-staff-people', 'hhl-history-panel', 'hhl-staff-history', 'hhl-private-join', 'hhl-history-close']) {
         assert.equal(doc.querySelectorAll('#' + id).length, 1, id);
         assert.ok(script.includes("'" + id + "'"), id + ' is referenced by the event client');
       }
-      for (const action of ['overview', 'history', 'join-info', 'register', 'prepare-weekly', 'session-save', 'settings',
+      for (const action of ['overview', 'registrants', 'history', 'join-info', 'register', 'prepare-weekly', 'session-save', 'settings',
         'zoom-validate', 'review-list', 'bind-instance', 'identity-resolve', 'attendance-resolve', 'attendance-status',
         'manual-attendance', 'guest-stage', 'withdraw-consent', 'privacy-overview', 'privacy-provider-manifest',
         'privacy-provider-attest', 'privacy-open', 'privacy-export', 'privacy-delete']) {
