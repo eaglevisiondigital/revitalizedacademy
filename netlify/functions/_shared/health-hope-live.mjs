@@ -218,6 +218,9 @@ export function createHealthHopeApp(env, {fetcher = fetch, context = {}, now = (
           if (!/^Bearer [A-Za-z0-9_.-]+$/.test(authorization)) throw new EventError('sign_in_required', 401);
           const jwt = authorization.slice(7);
           if (typeof body.action !== 'string' || !body.data || Array.isArray(body.data) || typeof body.data !== 'object') throw new EventError('invalid_request', 400);
+          if (body.action === 'registrants') {
+            return json(await rpc('hhl_staff_registrants', {p_data: body.data}, jwt));
+          }
           if (body.action === 'zoom-validate') {
             if (!enabled(env, 'RVA_HHL_ZOOM_ENABLED')) throw new EventError('zoom_held');
             // Only existing complete Owner/Admin CRM authority may inspect Zoom.

@@ -300,6 +300,19 @@
   display: none;
 }
 
+.hhl-registrant-table .data-table {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.hhl-registrant-table .data-table td:last-child {
+  min-width: 105px;
+}
+
+#hhl-master-more {
+  margin-top: 14px;
+}
+
 #hhl-history-panel {
   margin-top: 18px;
   padding: 14px;

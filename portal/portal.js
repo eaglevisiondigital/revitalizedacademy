@@ -19,6 +19,9 @@
 
   const initialHash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
   const initialQuery = new URLSearchParams(window.location.search);
+  const requestedContact = initialQuery.get("contact");
+  let pendingContactId = requestedContact?.length === 36 && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestedContact)
+    ? requestedContact : null;
   let initialFlowType = initialHash.get("type") || initialQuery.get("type") || "";
   let staffSetupRequested = initialQuery.get("setup") === "staff";
   const initialAuthError = initialHash.get("error_description") || initialQuery.get("error_description") || "";
@@ -833,7 +836,19 @@
     document.dispatchEvent(new CustomEvent("ra:staff-session-ready", {
       detail: { ndaRequired: staff.role === "coach" && staff.onboarding_status === "pending" }
     }));
-    await loadDashboard();
+    if (!pendingContactId || !["complete", "waived"].includes(staff.onboarding_status)) {
+      await loadDashboard();
+      return;
+    }
+
+    const contactId = pendingContactId;
+    pendingContactId = null;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("contact");
+    window.history.replaceState(window.history.state, "", url);
+    const contactOpen = openContact(contactId);
+    el("contact-close").focus();
+    await Promise.all([loadDashboard(), contactOpen]);
   }
 
   function staffSessionKey(session){

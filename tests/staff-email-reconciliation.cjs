@@ -1,5 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
+const {createHash}=require('node:crypto');
 const fs=require('node:fs');
 const path=require('node:path');
 const {JSDOM}=require('jsdom');
@@ -38,7 +39,8 @@ test('staff invitation landing provides a guided password-setup recovery path',(
   assert.match(html,/id="staff-setup-card"/);
   assert.match(html,/Finish setting up your staff account/);
   assert.match(html,/Email My Password Setup Link/);
-  assert.match(html,/portal\.js\?v=[a-f0-9]{16}["']/);
+  const version=createHash('sha256').update(core).digest('hex').slice(0,16);
+  assert.ok(html.includes(`src="portal.js?v=${version}"`));
   assert.match(core,/initialQuery\.get\("setup"\) === "staff"/);
   assert.match(core,/functions\.invoke\("staff-password-reset"/);
   assert.match(core,/if \(isolated\) \{\s+await requestStaffPasswordEmail\(email, loginStatus\);\s+return;/);
@@ -129,9 +131,10 @@ test('isolated preview sign-in does not loop on stale invitation metadata',()=>{
 
 test('setup callback without a browser session shows the guided recovery form and uses the branded reset function',async(t)=>{
   const documentHtml=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
-  const dom=new JSDOM(documentHtml,{runScripts:'outside-only',url:previewEnvironment.staffRedirect+'?setup=staff'});
+  const setupUrl=previewEnvironment.staffRedirect+'?setup=staff&contact=11111111-2222-4333-8444-555555555555';
+  const dom=new JSDOM(documentHtml,{runScripts:'outside-only',url:setupUrl});
   t.after(()=>dom.window.close());
-  const w=dom.window,calls=[];
+  const w=dom.window,calls=[],tables=[];
   const client={
     auth:{
       getSession:async()=>({data:{session:null},error:null}),
@@ -140,7 +143,10 @@ test('setup callback without a browser session shows the guided recovery form an
     },
     functions:{invoke:async(name,options)=>{calls.push({name,options});return{data:{message:'Check your inbox.'},error:null};}},
     rpc:async()=>({data:[]}),
-    from:()=>({select(){return this;},order(){return this;},limit(){return Promise.resolve({data:[]});}})
+    from(table){
+      tables.push(table);
+      return {select(){return this;},order(){return this;},limit(){return Promise.resolve({data:[]});}};
+    }
   };
   w.RVA_ENV=previewEnvironment;
   w.supabase={createClient:()=>client};
@@ -163,6 +169,8 @@ test('setup callback without a browser session shows the guided recovery form an
   assert.equal(calls.length,2);
   assert.equal(calls[1].name,'staff-password-reset');
   assert.equal(calls[1].options.body.email,'coach@example.invalid');
+  assert(!tables.includes('contacts'));
+  assert.equal(w.document.getElementById('contact-drawer').getAttribute('aria-hidden'),'true');
 });
 
 test('the staff email recovery does not create a second invite in the browser',()=>{

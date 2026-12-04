@@ -123,6 +123,20 @@
 [context."pull/268/head".functions]
   directory = "office-preview/netlify/functions"
 
+[context."codex/rva-round-b-hhl-lists-20261203"]
+  command = "node scripts/build-netlify-office-preview.cjs"
+  publish = "office-preview/public"
+
+[context."codex/rva-round-b-hhl-lists-20261203".functions]
+  directory = "office-preview/netlify/functions"
+
+[context."pull/275/head"]
+  command = "node scripts/build-netlify-office-preview.cjs"
+  publish = "office-preview/public"
+
+[context."pull/275/head".functions]
+  directory = "office-preview/netlify/functions"
+
 [[headers]]
   for = "/*"
   [headers.values]
