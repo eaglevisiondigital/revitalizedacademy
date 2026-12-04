@@ -2,7 +2,7 @@
 'use strict';
 
 const path = require('node:path');
-const { buildPreview, PREVIEW_SUPABASE_URL } = require('./build-office-preview.cjs');
+const { buildPreview, PREVIEW_SUPABASE_URL, HHL_STAFF_PREVIEW_ORIGIN } = require('./build-office-preview.cjs');
 
 const previewOrigin = process.env.DEPLOY_PRIME_URL;
 const checkoutRefs = [process.env.HEAD, process.env.BRANCH];
@@ -14,15 +14,19 @@ const isSwitcherPreview = switcherRefs.some(ref => checkoutRefs.includes(ref)) &
 const workspaceRefs = ['codex/rva-advocate-shell-health-hope-20261203', 'pull/268/head'];
 const workspaceFixture = workspaceRefs.some(ref => checkoutRefs.includes(ref)) &&
   previewOrigin === 'https://deploy-preview-268--revitalizedacademy.netlify.app';
+const hhlStaffRefs = ['codex/rva-round-b-hhl-lists-20261203', 'pull/275/head'];
+const hhlStaffPreview = hhlStaffRefs.some(ref => checkoutRefs.includes(ref)) &&
+  previewOrigin === HHL_STAFF_PREVIEW_ORIGIN;
 
-if (process.env.CONTEXT !== 'deploy-preview' || (!isOfficePreview && !isSwitcherPreview && !workspaceFixture)) {
+if (process.env.CONTEXT !== 'deploy-preview' || (!isOfficePreview && !isSwitcherPreview && !workspaceFixture && !hhlStaffPreview)) {
   throw new Error('This build requires an approved ReVitalized Academy Netlify pull request preview');
 }
 
 const evidence = buildPreview({
   repositorySource: true,
-  useBuildBindings: !workspaceFixture,
+  useBuildBindings: !workspaceFixture && !hhlStaffPreview,
   workspaceFixture,
+  hhlStaffPreview,
   outputDir: path.resolve(__dirname, '../office-preview'),
   previewOrigin,
   previewSupabaseUrl: PREVIEW_SUPABASE_URL,

@@ -11,6 +11,7 @@ const { execFileSync } = require('node:child_process');
 const REPO = path.resolve(__dirname, '..');
 const MANIFEST = path.join(REPO, 'config/locked-deploy-6b08f18e7db6bef5873e5d1e.json');
 const PREVIEW_SUPABASE_URL = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
+const HHL_STAFF_PREVIEW_ORIGIN = 'https://deploy-preview-275--revitalizedacademy.netlify.app';
 const PRODUCTION_URL = 'https://voalfpxiyznnqfcqcymd.supabase.co';
 const PRODUCTION_KEY = 'sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd';
 const PRODUCTION_ORIGINS = ['https://revitalizedacademy.com', 'https://www.revitalizedacademy.com', 'https://revitalizedacademy.netlify.app'];
@@ -50,6 +51,8 @@ const ROUTES = [
   '/api/affiliate-office/tasks', '/api/affiliate-office/tasks/:taskId',
   '/api/affiliate-office/referral-profile', '/api/affiliate-office/links',
 ];
+const HHL_STAFF_ROUTE = '/api/health-hope-live/staff';
+const HHL_STAFF_HANDLER = 'hhl-round-b-preview-handler.mjs';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const fail = message => { throw new Error(message); };
 
@@ -66,6 +69,7 @@ function validateConfig(input = {}) {
   const fixture = input.allowFixtureOrigin === true && /^[a-z0-9-]+\.example\.invalid$/.test(origin.hostname);
   const hosted = /^(?:[a-z0-9][a-z0-9-]*--revitalizedacademy|revitalizedacademy-office-preview(?:-[a-z0-9-]+)?)\.netlify\.app$/.test(origin.hostname);
   if (origin.origin !== input.previewOrigin || origin.protocol !== 'https:' || origin.username || origin.password || origin.port || (!fixture && !hosted) || PRODUCTION_ORIGINS.includes(input.previewOrigin)) fail('An explicit isolated RVA preview origin is required');
+  if (input.hhlStaffPreview && (!repositorySource || input.workspaceFixture || origin.origin !== HHL_STAFF_PREVIEW_ORIGIN)) fail('Health & Hope Live staff preview requires repository source and its approved preview origin');
   if (input.previewSupabaseUrl !== PREVIEW_SUPABASE_URL) fail('Only the approved preview Supabase project is allowed');
   const key = input.previewPublicKey;
   if (key === PRODUCTION_KEY) fail('Production public key is forbidden');
@@ -99,7 +103,7 @@ function rebind(text, c) {
 function runtimeConfig(c) {
   const config = {
     environment: 'staging', supabaseUrl: c.previewSupabaseUrl, supabaseKey: c.previewPublicKey,
-    appOrigin: c.previewOrigin, paymentMode: 'synthetic', affiliateOfficeEnabled: true, affiliateReferralsEnabled: false,
+    appOrigin: c.previewOrigin, paymentMode: 'synthetic', affiliateOfficeEnabled: !c.hhlStaffPreview, affiliateReferralsEnabled: false,
   };
   for (const name of ['publicSiteOrigin', 'onboardingOrigin', 'authOrigin', 'recoveryOrigin', 'signupOrigin', 'signerOrigin', 'notificationOrigin']) config[name] = c.previewOrigin;
   // Keep the requested workspace, Auth callback query and hash intact.
@@ -135,6 +139,17 @@ export default createPreviewOffice(bindings, createAffiliateOfficeHandler({
 `;
 }
 
+function hhlStaffWrapper(c) {
+  return `import { createHhlStaffPreview } from '../lib/${HHL_STAFF_HANDLER}';
+export const config = { path: '${HHL_STAFF_ROUTE}' };
+export default createHhlStaffPreview({
+  origin: ${JSON.stringify(c.previewOrigin)},
+  project: ${JSON.stringify(c.previewSupabaseUrl)},
+  publicKey: ${JSON.stringify(c.previewPublicKey)},
+});
+`;
+}
+
 function buildPreview(input) {
   const c = validateConfig(input);
   noSymlinkAncestors(c.outputDir);
@@ -164,7 +179,9 @@ function buildPreview(input) {
       changed_from_baseline: prior ? prior.sha256 !== hash(bytes) : null, transformations });
     pending.push([outputPath, bytes]);
   }
-  const selected = ['portal/index.html', HEALTH_HOPE_PAGE, ...SCRIPTS, ...STYLES, ...OFFICE_FILES, ...IMAGES];
+  const scripts = c.hhlStaffPreview ? [...SCRIPTS, 'portal/portal-messaging.js'] : SCRIPTS;
+  const styles = c.hhlStaffPreview ? [...STYLES, 'portal/portal-messaging.css'] : STYLES;
+  const selected = ['portal/index.html', HEALTH_HOPE_PAGE, ...scripts, ...styles, ...OFFICE_FILES, ...IMAGES];
   const scriptSource = c.workspaceFixture ? "'self'" : "'self' " + SDK;
   const connectSource = c.workspaceFixture ? "'none'" : "'self' " + c.previewSupabaseUrl;
   const csp = `default-src 'none'; script-src ${scriptSource}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src ${connectSource}; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'`;
@@ -210,14 +227,14 @@ function buildPreview(input) {
           const src = tag.match(/\bsrc=["']([^"']+)["']/i)?.[1];
           const target = src && new URL(src, c.previewOrigin + '/portal/');
           if (src === SDK && c.workspaceFixture) return `<script src="/${WORKSPACE_FIXTURE}" defer></script>`;
-          if (src === SDK || target && target.origin === c.previewOrigin && SCRIPTS.includes(target.pathname.slice(1))) return tag;
+          if (src === SDK || target && target.origin === c.previewOrigin && scripts.includes(target.pathname.slice(1))) return tag;
           excludedScripts.push(src || '[inline script]'); return '';
         }).replace(/<link\b[^>]*>/gi, tag => {
           const rel = tag.match(/\brel=["']([^"']+)["']/i)?.[1];
           const href = tag.match(/\bhref=["']([^"']+)["']/i)?.[1];
           const target = href && new URL(href, c.previewOrigin + '/portal/');
           const asset = target?.pathname.slice(1);
-          if (target?.origin === c.previewOrigin && (rel === 'stylesheet' ? STYLES.includes(asset) || asset === OFFICE_STYLE : IMAGES.includes(asset))) return tag;
+          if (target?.origin === c.previewOrigin && (rel === 'stylesheet' ? styles.includes(asset) || asset === OFFICE_STYLE : IMAGES.includes(asset))) return tag;
           excludedStyles.push(href || '[unresolved link]'); return '';
         });
         // Static Netlify headers remain authoritative; this also fences local
@@ -232,12 +249,15 @@ function buildPreview(input) {
     const sourcePath = sourceKind === 'generated' ? null : name;
     add('public/' + name, output, sourcePath, sourceKind, sourcePath && bytes, transformations);
   }
-  const corePath = 'netlify/functions/affiliate-friday-office.mjs';
+  const corePath = c.hhlStaffPreview ? 'scripts/' + HHL_STAFF_HANDLER : 'netlify/functions/affiliate-friday-office.mjs';
   const core = fs.readFileSync(path.join(REPO, corePath));
   if (c.workspaceFixture) {
     const fixturePath = 'scripts/' + WORKSPACE_FIXTURE;
     const fixture = fs.readFileSync(path.join(REPO, fixturePath));
     add('public/' + WORKSPACE_FIXTURE, fixture, fixturePath, 'preview_only', fixture);
+  } else if (c.hhlStaffPreview) {
+    add('netlify/lib/' + HHL_STAFF_HANDLER, core, corePath, 'preview_only', core);
+    add('netlify/functions/hhl-staff-preview.mjs', hhlStaffWrapper(c));
   } else {
     add('netlify/lib/affiliate-office-core.mjs', core, null, 'unchanged_candidate_function', core);
     const previewHandlerPath = 'scripts/office-preview-handler.mjs';
@@ -251,19 +271,21 @@ function buildPreview(input) {
   add('public/robots.txt', 'User-agent: *\nDisallow: /\n');
   add('netlify.toml', '"$schema" = "https://open-api.netlify.com/netlify.schema.json"\n[build]\n  publish = "public"\n[functions]\n  directory = "netlify/functions"\n  node_bundler = "esbuild"\n');
   const evidence = {
-    schema_version: 1, scope: c.workspaceFixture ? 'synthetic workspace review' : 'isolated Office preview only', fixture_only: c.fixtureOnly || c.workspaceFixture === true,
+    schema_version: 1, scope: c.hhlStaffPreview ? 'isolated Health & Hope Live staff preview' : c.workspaceFixture ? 'synthetic workspace review' : 'isolated Office preview only', fixture_only: c.fixtureOnly || c.workspaceFixture === true,
     source: c.repositorySource ? 'repository' : 'verified_locked_static_with_overlays',
     locked_deploy_id: manifest?.deploy_id ?? null, locked_archive_sha256: manifest?.archive_sha256 ?? null,
     locked_manifest_sha256: manifestSha256, source_verification: receipt,
     preview_origin: c.previewOrigin, preview_supabase_url: c.previewSupabaseUrl,
     public_key_sha256: hash(c.previewPublicKey), public_key_validation: 'Public format only; publishable-key project ownership must be verified at source.',
     candidate_function_source: c.workspaceFixture ? null : corePath, candidate_function_sha256: c.workspaceFixture ? null : hash(core),
-    routes: c.workspaceFixture ? [] : ROUTES,
+    routes: c.hhlStaffPreview ? [HHL_STAFF_ROUTE] : c.workspaceFixture ? [] : ROUTES,
     excluded_scripts: excludedScripts, excluded_styles_and_manifest: excludedStyles,
     hosted_acceptance: false,
-    limitations: c.workspaceFixture
-      ? ['Browser-only synthetic session and read-only fixture responses. No credentials, APIs, database, or external service is connected.']
-      : ['No production release or deployment.', 'No authenticated identity, grant, RPC contract, NDA signing or hosted browser acceptance is established by this build.', 'The Health & Hope Live API, public destinations, and password-reset page are not packaged. Referral link issuance is held.'],
+    limitations: c.hhlStaffPreview
+      ? ['Health & Hope Live staff reads use the preview database. Public registration, delivery and the Advocate Office API are outside this build.']
+      : c.workspaceFixture
+        ? ['Browser-only synthetic session and read-only fixture responses. No credentials, APIs, database, or external service is connected.']
+        : ['No production release or deployment.', 'No authenticated identity, grant, RPC contract, NDA signing or hosted browser acceptance is established by this build.', 'The Health & Hope Live API, public destinations, and password-reset page are not packaged. Referral link issuance is held.'],
     files,
   };
   // Everything is validated/read before creating this new output tree.
@@ -280,7 +302,7 @@ function buildPreview(input) {
   return evidence;
 }
 
-module.exports = { buildPreview, validateConfig, PREVIEW_SUPABASE_URL, OFFICE_FILES, ROUTES };
+module.exports = { buildPreview, validateConfig, PREVIEW_SUPABASE_URL, HHL_STAFF_PREVIEW_ORIGIN, OFFICE_FILES, ROUTES };
 if (require.main === module) {
   try {
     const evidence = buildPreview({

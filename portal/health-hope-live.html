@@ -8,10 +8,10 @@
   <script src="/runtime-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js" defer></script>
   <script src="/portal/portal-dashboard-switcher.js" defer></script>
-  <script src="/portal/health-hope-live.js?v=8" defer></script>
+  <script src="/portal/health-hope-live.js?v=9" defer></script>
   <link rel="stylesheet" href="/portal/affiliate-office/office.css">
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
-  <link rel="stylesheet" href="/portal/health-hope-live.css?v=5">
+  <link rel="stylesheet" href="/portal/health-hope-live.css?v=6">
 </head>
 <body class="hhl-staff-page">
   <a class="hhl-skip skip-link" href="#hhl-staff-main">Skip to event workspace</a>
@@ -48,6 +48,8 @@
         </nav>
         <div class="nav-caption" id="hhl-participation-navigation-title">Participation</div>
         <nav class="office-nav" aria-labelledby="hhl-participation-navigation-title">
+          <a href="#master-registrants" data-hhl-page="master-registrants"><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-guests"/></svg><span>Master Registrants</span></a>
+          <a href="#next-session-registrants" data-hhl-page="next-session-registrants"><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-calendar"/></svg><span>Next Session Registrants</span></a>
           <a href="#registered-guests" data-hhl-page="registered-guests"><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-guests"/></svg><span>Registered Guests</span></a>
           <a href="#verified-attendance" data-hhl-page="verified-attendance"><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-check"/></svg><span>Verified Attendance</span></a>
         </nav>
@@ -195,6 +197,28 @@
             <button type="button" class="button" id="hhl-load-reviews">Load review queue</button>
             <div id="hhl-reviews"></div>
           </section>
+        </section>
+
+        <section class="panel" data-hhl-view="master-registrants" aria-label="Master registrant list" hidden>
+          <p id="hhl-master-summary" role="status"></p>
+          <div class="table-wrap hhl-registrant-table" hidden>
+            <table class="data-table" aria-labelledby="hhl-staff-title">
+              <thead><tr><th scope="col">Registrant</th><th scope="col">Health Advocate</th><th scope="col">Sessions registered</th><th scope="col">Actions</th></tr></thead>
+              <tbody id="hhl-master-registrants"></tbody>
+            </table>
+          </div>
+          <button type="button" id="hhl-master-more" class="button" hidden>Load more registrants</button>
+        </section>
+
+        <section class="panel" data-hhl-view="next-session-registrants" aria-label="Next session registrant list" hidden>
+          <h2 id="hhl-next-session-date" hidden></h2>
+          <p id="hhl-next-summary" role="status"></p>
+          <div class="table-wrap hhl-registrant-table" hidden>
+            <table class="data-table" aria-labelledby="hhl-next-session-date">
+              <thead><tr><th scope="col">Registrant</th><th scope="col">Health Advocate</th><th scope="col">Registration</th><th scope="col">Actions</th></tr></thead>
+              <tbody id="hhl-next-registrants"></tbody>
+            </table>
+          </div>
         </section>
 
         <section class="panel hhl-participation-section" data-hhl-view="registered-guests verified-attendance" aria-labelledby="hhl-participation-title" hidden>

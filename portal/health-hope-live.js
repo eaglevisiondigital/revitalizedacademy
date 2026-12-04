@@ -8,9 +8,14 @@
   const pages = [...workspace.querySelectorAll('[data-hhl-view]')];
   const manageControls = [...shell.querySelectorAll('[data-hhl-manage]')];
   const people = el('hhl-staff-people'), peopleEmpty = el('hhl-people-empty');
+  const masterRows = el('hhl-master-registrants'), nextRows = el('hhl-next-registrants');
+  const masterSummary = el('hhl-master-summary'), nextSummary = el('hhl-next-summary');
+  const nextDate = el('hhl-next-session-date'), masterMore = el('hhl-master-more');
+  const shownRegistrants = new Set();
   let activePage = 'event-operations';
   let headerEpoch = -1, headerRequest = 0, signingOut = false;
   let overviewGeneration=0;
+  let registrantGeneration = 0, registrantsLoading = false, registrantsLoaded = false, masterOffset = 0;
   let epoch = 0, currentUser = null, contact = null, historyGeneration = 0, busy = false, allowed = false;
 
   function setMenu(open) {
@@ -44,6 +49,7 @@
     }
     workspaceTitle.textContent = selected.textContent.trim();
     updatePeopleView();
+    if (['master-registrants', 'next-session-registrants'].includes(activePage) && !registrantsLoaded) void loadRegistrants();
     if (navigate && window.location.hash !== selected.hash) window.history.pushState(null, '', selected.hash);
     if (navigate || focus) setMenu(false);
     if (focus) {
@@ -101,6 +107,7 @@
 
   function clear() {
     epoch++; historyGeneration++;overviewGeneration++; currentUser = null; contact = null; allowed = false; workspace.hidden = true; management.hidden = true;
+    resetRegistrants();
     setMenu(false);
     setNavigation(false);
     workspaceTitle.textContent = 'Health & Hope Live';
@@ -173,6 +180,78 @@
     return result;
   }
   function node(tag, text) {const element = document.createElement(tag); element.textContent = text; if (tag === 'button') element.className = 'button'; return element;}
+  function resetRegistrants() {
+    registrantGeneration++;
+    registrantsLoading = registrantsLoaded = false;
+    masterOffset = 0;
+    shownRegistrants.clear();
+    for (const target of [masterRows, nextRows]) {
+      target.replaceChildren();
+      target.closest('.table-wrap').hidden = true;
+    }
+    masterSummary.textContent = nextSummary.textContent = nextDate.textContent = '';
+    masterMore.hidden = nextDate.hidden = true;
+  }
+
+  function registrantRow(person, next = false) {
+    const row = node('tr', '');
+    const identity = node('td', '');
+    identity.append(node('strong', person.name), node('small', person.email));
+    const advocate = person.advocates.map(entry => entry.name).join(', ') || 'No Health Advocate link';
+    const registration = next ? (person.status === 'confirmed' ? 'Confirmed' : 'Pending confirmation') : person.registered;
+    const actions = node('td', '');
+    const link = node('a', person.contact_id ? 'Connect & follow up' : 'Review identity');
+    link.className = 'button';
+    if (person.contact_id) {
+      link.href = '/portal/?contact=' + encodeURIComponent(person.contact_id);
+    } else {
+      link.href = '#review-queue';
+      link.dataset.hhlReviewLink = '';
+    }
+    actions.append(link);
+    row.append(identity, node('td', advocate), node('td', registration), actions);
+    return row;
+  }
+
+  async function loadRegistrants(append = false) {
+    if (!allowed || registrantsLoading) return;
+    const generation = ++registrantGeneration;
+    registrantsLoading = masterMore.disabled = true;
+    if (!append) masterSummary.textContent = nextSummary.textContent = 'Loading registrants…';
+    try {
+      const data = await api('registrants', {offset: append ? masterOffset : 0});
+      if (generation !== registrantGeneration) return;
+      for (const person of data.people) {
+        const key = person.contact_id || person.registration_id;
+        if (shownRegistrants.has(key)) continue;
+        shownRegistrants.add(key);
+        masterRows.append(registrantRow(person));
+      }
+      masterOffset += data.people.length;
+      masterRows.closest('.table-wrap').hidden = !masterRows.children.length;
+      masterMore.hidden = !data.has_more;
+      masterSummary.textContent = data.total
+        ? `Showing ${shownRegistrants.size} of ${data.total} ${data.total === 1 ? 'registrant' : 'registrants'}.`
+        : 'No registered guests are available.';
+      if (!append) {
+        nextDate.hidden = !data.next_session;
+        nextDate.textContent = data.next_session ? when(data.next_session.starts_at) : '';
+        nextRows.replaceChildren(...data.next_people.map(person => registrantRow(person, true)));
+        nextRows.closest('.table-wrap').hidden = !data.next_people.length;
+        nextSummary.textContent = !data.next_session ? 'No upcoming published session is scheduled.'
+          : data.next_total ? `${data.next_total} signed up` : 'No guests have signed up for this session.';
+      }
+      registrantsLoaded = true;
+    } catch {
+      if (generation === registrantGeneration) {
+        masterSummary.textContent = 'The master list could not load. Try refreshing.';
+        if (!append) nextSummary.textContent = 'The next session list could not load. Try refreshing.';
+      }
+    } finally {
+      if (generation === registrantGeneration) registrantsLoading = masterMore.disabled = false;
+    }
+  }
+
   function button(label, action) {const element = node('button', label); element.type = 'button'; element.onclick = async () => {element.disabled = true; const captured = epoch; try {await action();} catch (error) {if (captured === epoch) notice.textContent = error.message;} finally {element.disabled = false;}}; return element;}
   const stageLabel = stage => ({registered_guest:'Registered Guest',engaged_guest:'Engaged Guest',prospective_client:'Prospective Client',client:'Client (existing onboarding)',lead:'Lead (existing relationship)',assessment_lead:'Assessment Lead (existing relationship)',webinar_lead:'Webinar Lead (existing relationship)',applicant:'Applicant (existing relationship)',inactive:'Inactive (existing relationship)'})[stage] || 'Existing CRM relationship';
   function reviewForm(label, action, data, after) {
@@ -256,6 +335,7 @@
   }
   async function load() {
     const captured = epoch, requestGeneration=++overviewGeneration; notice.textContent = 'Loading event history…'; historyGeneration++;contact=null;el('hhl-staff-sessions').replaceChildren();el('hhl-staff-people').replaceChildren();el('hhl-staff-history').replaceChildren();el('hhl-private-join').replaceChildren();el('hhl-private-join').hidden=true;el('hhl-history-panel').hidden=true;
+    resetRegistrants();
     const data = await api('overview',{query:el('hhl-people-query').value.trim()}); if (captured !== epoch || requestGeneration!==overviewGeneration) return;
     allowed = true; workspace.hidden=false; management.hidden=!data.can_manage; notice.textContent='Event history loaded.'; el('hhl-sign-in').hidden=true;
     setNavigation(true, data.can_manage);
@@ -361,6 +441,7 @@
   el('hhl-session-form').addEventListener('reset',()=>{el('hhl-session-form').elements.regular_date.readOnly=false;el('hhl-session-form').elements.id.defaultValue='';el('hhl-session-form').elements.revision.defaultValue='';});
   el('hhl-people-search').addEventListener('submit',event=>{event.preventDefault();const captured=epoch;load().catch(error=>{if(captured===epoch)notice.textContent=error.message;});});
   el('hhl-staff-refresh').onclick=()=>{const captured=epoch;load().catch(error=>{if(captured===epoch)notice.textContent=error.message;});};
+  masterMore.onclick = () => loadRegistrants(true);
   el('hhl-history-close').onclick=closeHistory;
   el('hhl-privacy-refresh').onclick=async()=>{
     const captured=epoch;el('hhl-privacy-queue').replaceChildren();
