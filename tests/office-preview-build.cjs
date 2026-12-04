@@ -8,7 +8,7 @@ const { pathToFileURL } = require('node:url');
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { JSDOM } = require('jsdom');
-const { buildPreview, validateConfig, PREVIEW_SUPABASE_URL, OFFICE_FILES, ROUTES } = require('../scripts/build-office-preview.cjs');
+const { buildPreview, validateConfig, PREVIEW_SUPABASE_URL, HHL_STAFF_PREVIEW_ORIGIN, OFFICE_FILES, ROUTES } = require('../scripts/build-office-preview.cjs');
 
 const repo = path.resolve(__dirname, '..');
 const origin = 'https://office.example.invalid';
@@ -84,6 +84,34 @@ test('workspace preview uses its sample session and ships no live network bindin
   assert.equal(evidence.fixture_only, true);
   assert.deepEqual(evidence.routes, []);
   assert.deepEqual(fs.readdirSync(path.join(outputDir, 'netlify/functions')), []);
+});
+
+test('Round B preview ships only its pinned staff API and existing contact actions', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-hhl-staff-preview-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const outputDir = path.join(directory, 'output');
+  const bindings = {
+    ...options, lockedStaticDir: undefined, outputDir, repositorySource: true,
+    previewOrigin: HHL_STAFF_PREVIEW_ORIGIN, hhlStaffPreview: true,
+  };
+  assert.throws(() => validateConfig({ ...bindings, previewOrigin: origin }), /approved preview origin/);
+  assert.throws(() => validateConfig({ ...bindings, workspaceFixture: true }), /approved preview origin/);
+  assert.throws(() => validateConfig({ ...bindings, repositorySource: false, lockedStaticDir: options.lockedStaticDir }), /repository source/);
+  const evidence = buildPreview(bindings);
+  const read = name => fs.readFileSync(path.join(outputDir, name), 'utf8');
+  assert.equal(evidence.fixture_only, false);
+  assert.deepEqual(evidence.routes, ['/api/health-hope-live/staff']);
+  assert.deepEqual(fs.readdirSync(path.join(outputDir, 'netlify/functions')), ['hhl-staff-preview.mjs']);
+  assert.equal(read('netlify/lib/hhl-round-b-preview-handler.mjs'), fs.readFileSync(path.join(repo, 'scripts/hhl-round-b-preview-handler.mjs'), 'utf8'));
+  const { config, default: handler } = await import(pathToFileURL(path.join(outputDir, 'netlify/functions/hhl-staff-preview.mjs')));
+  assert.deepEqual(config, { path: '/api/health-hope-live/staff' });
+  assert.equal(typeof handler, 'function');
+  assert.match(read('public/portal/index.html'), /portal-messaging\.js/);
+  assert.match(read('public/portal/index.html'), /portal-messaging\.css/);
+  assert.ok(read('public/portal/portal-messaging.js'));
+  assert.ok(read('public/portal/portal-messaging.css'));
+  assert.ok(read('public/_headers').includes("connect-src 'self' " + PREVIEW_SUPABASE_URL));
+  assert.doesNotMatch(read('public/runtime-config.js'), /voalfpxiyznnqfcqcymd|"affiliateOfficeEnabled":true/);
 });
 
 async function exercisePreview(t, source) {
@@ -555,3 +583,45 @@ test('repository Portal, NDA and Office compose into an isolated preview', t => 
 test('verified recovered Portal, NDA and Office compose into an isolated preview', {
   skip: !process.env.RVA_LOCKED_STATIC_DIR && 'Set RVA_LOCKED_STATIC_DIR to the complete verified locked deployment',
 }, t => exercisePreview(t, { lockedStaticDir: process.env.RVA_LOCKED_STATIC_DIR }));
+
+test('Round B preview only forwards staff read commands to the isolated project', async () => {
+  const {createHhlStaffPreview} = await import('../scripts/hhl-round-b-preview-handler.mjs');
+  const origin = 'https://deploy-preview-275--revitalizedacademy.netlify.app';
+  const project = PREVIEW_SUPABASE_URL;
+  const context = {deploy: {context: 'deploy-preview'}, site: {id: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06'}};
+  const bearer = 'Bearer ' + token();
+  const calls = [];
+  let providerReply = () => Response.json({people: []});
+  const run = createHhlStaffPreview({origin, project, publicKey, fetcher: (url, init) => {
+    calls.push({url, input: JSON.parse(init.body), authorization: init.headers.Authorization, key: init.headers.apikey});
+    return providerReply();
+  }});
+  const request = (action, data = {}, authorization = bearer) => new Request(origin + '/api/health-hope-live/staff', {
+    method: 'POST', headers: {Origin: origin, 'Content-Type': 'application/json', Authorization: authorization},
+    body: JSON.stringify({action, data}),
+  });
+
+  assert.throws(() => createHhlStaffPreview({origin, project: 'https://other.example.invalid', publicKey}));
+  assert.equal((await run(request('registrants'), { ...context, deploy: {context: 'production'} })).status, 404);
+  assert.equal((await run(request('registrants', {}, ''), context)).status, 401);
+  assert.equal((await run(request('session-save'), context)).status, 404);
+  assert.deepEqual(calls, []);
+
+  const result = await run(request('registrants', {offset: 100}), context);
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await result.json(), {people: []});
+  assert.deepEqual(calls.shift(), {
+    url: project + '/rest/v1/rpc/hhl_staff_registrants', input: {p_data: {offset: 100}},
+    authorization: bearer, key: publicKey,
+  });
+
+  providerReply = () => Response.json({code: '42501', message: 'private details'}, {status: 400});
+  const denied = await run(request('overview'), context);
+  assert.equal(denied.status, 403);
+  assert.deepEqual(await denied.json(), {error: 'event_access_denied'});
+  assert.deepEqual(calls.shift(), {
+    url: project + '/rest/v1/rpc/hhl_staff_command', input: {p_action: 'overview', p_data: {}},
+    authorization: bearer, key: publicKey,
+  });
+});
