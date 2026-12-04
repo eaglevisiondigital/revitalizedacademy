@@ -3,6 +3,16 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {JSDOM}=require('jsdom');
+const {resolve:resolveEnvironment}=require('../js/environment.js');
+
+const previewOrigin='https://deploy-preview-276--revitalizedacademy.netlify.app';
+const previewEnvironment=resolveEnvironment({
+  environment:'staging',
+  supabaseUrl:'https://abcdefghijklmnopqrst.supabase.co',
+  supabaseKey:'sb_publishable_fixture',
+  appOrigin:previewOrigin,
+  paymentMode:'synthetic'
+});
 
 const root=process.env.RVA_STAFF_ASSET_ROOT||path.resolve(__dirname,'..');
 const html=fs.readFileSync(path.join(root,'portal/index.html'),'utf8');
@@ -28,25 +38,76 @@ test('staff invitation landing provides a guided password-setup recovery path',(
   assert.match(html,/id="staff-setup-card"/);
   assert.match(html,/Finish setting up your staff account/);
   assert.match(html,/Email My Password Setup Link/);
-  assert.match(html,/portal\.js\?v=dashboard-switcher-194["']/);
+  assert.match(html,/portal\.js\?v=[a-f0-9]{16}["']/);
   assert.match(core,/initialQuery\.get\("setup"\) === "staff"/);
   assert.match(core,/functions\.invoke\("staff-password-reset"/);
   assert.match(core,/if \(isolated\) \{\s+await requestStaffPasswordEmail\(email, loginStatus\);\s+return;/);
-  assert.match(core,/auth\.resetPasswordForEmail\(email, \{\s+redirectTo: "https:\/\/revitalizedacademy\.com\/portal\/password-reset\.html"/);
+  assert.match(core,/auth\.resetPasswordForEmail\(email, \{\s*redirectTo: binding\.recoveryRedirect\s*\}/);
   if(staffHandler){
     assert.match(staffHandler,/staffRedirect\+"\?setup=staff"/);
     assert.match(staffHandler,/emailRedirectTo:staffSetupRedirect/);
   }
 });
 
-test('dedicated reset completion closes staff invitation metadata',()=>{
-  assert.match(reset,/name="referrer" content="no-referrer"/);
-  assert.match(reset,/auth\.verifyOtp\(\{token_hash:tokenHash,type:"recovery"\}\)/);
-  assert.match(reset,/history\.replaceState\(\{\},document\.title,location\.pathname\);\s*const \{data,error\}=await client\.auth\.verifyOtp/);
-  assert.match(reset,/staff_invite:false/);
-  assert.match(reset,/staff_invite_completed:true/);
-  assert.match(reset,/complete_my_staff_invitation/);
-  assert.match(reset,/if\(invitationError\|\|completed!==true\)/);
+test('dedicated reset exchanges a scrubbed recovery token in memory and closes the staff invitation',async t=>{
+  for(const completed of [true,false]){
+    const recoveryUrl=previewEnvironment.recoveryRedirect;
+    const dom=new JSDOM(reset,{runScripts:'outside-only',url:recoveryUrl+'?token_hash=fixture-token'});
+    t.after(()=>dom.window.close());
+    const w=dom.window;
+    const doc=w.document;
+    const user={id:'fixture-staff',user_metadata:{staff_invite:true,display_name:'Fixture Staff'}};
+    const session={user};
+    const calls=[];
+    let authOptions;
+    w.RVA_ENV=previewEnvironment;
+    w.supabase={createClient(_url,_key,options){
+      authOptions=options.auth;
+      return {
+        auth:{
+          async verifyOtp(input){
+            calls.push(['verifyOtp',{...input},w.location.href]);
+            return {data:{session},error:null};
+          },
+          getSession:async()=>({data:{session},error:null}),
+          getUser:async()=>({data:{user},error:null}),
+          mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1'},error:null})},
+          async updateUser(input){
+            calls.push(['updateUser',input.password,{...input.data}]);
+            return {data:{user},error:null};
+          },
+          async signOut(input){calls.push(['signOut',input.scope]);}
+        },
+        async rpc(name){
+          calls.push(['rpc',name]);
+          return {data:completed,error:null};
+        }
+      };
+    }};
+
+    assert.equal(doc.querySelector('meta[name="referrer"]').content,'no-referrer');
+    w.eval([...doc.scripts].find(script=>!script.src).textContent);
+    await new Promise(setImmediate);
+    assert.equal(authOptions.persistSession,false);
+    assert.equal(authOptions.autoRefreshToken,false);
+    assert.equal(authOptions.detectSessionInUrl,false);
+    assert.deepEqual(calls,[['verifyOtp',{token_hash:'fixture-token',type:'recovery'},recoveryUrl]]);
+    assert(!doc.getElementById('password-panel').classList.contains('hidden'));
+
+    doc.getElementById('new-password').value='fixture-password';
+    doc.getElementById('confirm-password').value='fixture-password';
+    doc.getElementById('reset-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+    await new Promise(setImmediate);
+    assert.deepEqual(calls.slice(1),[
+      ['updateUser','fixture-password',{staff_invite:false,staff_invite_completed:true,display_name:'Fixture Staff'}],
+      ['rpc','complete_my_staff_invitation'],
+      ['signOut','local']
+    ]);
+    assert(!doc.getElementById('success-panel').classList.contains('hidden'));
+    const status=doc.getElementById('success-status');
+    assert.equal(status.hidden,completed);
+    if(!completed)assert.match(status.textContent,/staff setup could not be finalized/);
+  }
 });
 
 test('staff reset email sends a branded one-time token that the password page exchanges',()=>{
@@ -68,7 +129,7 @@ test('isolated preview sign-in does not loop on stale invitation metadata',()=>{
 
 test('setup callback without a browser session shows the guided recovery form and uses the branded reset function',async(t)=>{
   const documentHtml=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'');
-  const dom=new JSDOM(documentHtml,{runScripts:'outside-only',url:'https://synthetic.invalid/portal/?setup=staff'});
+  const dom=new JSDOM(documentHtml,{runScripts:'outside-only',url:previewEnvironment.staffRedirect+'?setup=staff'});
   t.after(()=>dom.window.close());
   const w=dom.window,calls=[];
   const client={
@@ -81,7 +142,7 @@ test('setup callback without a browser session shows the guided recovery form an
     rpc:async()=>({data:[]}),
     from:()=>({select(){return this;},order(){return this;},limit(){return Promise.resolve({data:[]});}})
   };
-  w.RVA_ENV={supabaseUrl:'https://synthetic.invalid',supabaseKey:'synthetic',staffRedirect:'https://synthetic.invalid/portal/',recoveryRedirect:'https://synthetic.invalid/portal/password-reset.html'};
+  w.RVA_ENV=previewEnvironment;
   w.supabase={createClient:()=>client};
   w.eval(core);
   await new Promise(resolve=>setTimeout(resolve,400));
@@ -94,6 +155,14 @@ test('setup callback without a browser session shows the guided recovery form an
   assert.equal(calls[0].name,'staff-password-reset');
   assert.equal(calls[0].options.body.email,'coach@example.invalid');
   assert.match(w.document.getElementById('staff-setup-status').textContent,/Check your inbox/);
+
+  w.document.getElementById('staff-setup-back').click();
+  w.document.getElementById('login-email').value='coach@example.invalid';
+  w.document.getElementById('forgot-password').click();
+  await new Promise(setImmediate);
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].name,'staff-password-reset');
+  assert.equal(calls[1].options.body.email,'coach@example.invalid');
 });
 
 test('the staff email recovery does not create a second invite in the browser',()=>{

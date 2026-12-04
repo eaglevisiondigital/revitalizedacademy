@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {JSDOM,VirtualConsole}=require('jsdom');
+const {resolve:resolveEnvironment}=require('../js/environment.js');
 
 const root=path.resolve(__dirname,'..');
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
@@ -87,12 +88,13 @@ function harness(t,hub,options={}){
     }
   };
 
-  w.RVA_ENV={
+  w.RVA_ENV=resolveEnvironment({
     environment:'production',
     supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co',
-    supabaseKey:'public-fixture',
-    staffRedirect:'https://revitalizedacademy.com/portal/'
-  };
+    supabaseKey:'sb_publishable_fixture',
+    appOrigin:w.location.origin,
+    paymentMode:'existing'
+  });
   w.supabase={createClient(_url,_key,config){clientOptions=config;return client;}};
   w.fetch=async(url,init)=>{
     assert.equal(new URL(url,w.location.href).pathname,'/api/health-hope-live/staff');

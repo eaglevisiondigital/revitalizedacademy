@@ -1,8 +1,10 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
+const {createHash}=require('node:crypto');
 const fs=require('node:fs');
 const path=require('node:path');
 const {JSDOM,VirtualConsole}=require('jsdom');
+const {resolve:resolveEnvironment}=require('../js/environment.js');
 
 const root=path.resolve(__dirname,'..');
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
@@ -71,7 +73,13 @@ function harness(t,{user='owner-a',staffStatus='active',delayModules=false}={}){
       stopAutoRefresh(){}
     }
   };
-  w.RVA_ENV={supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co',supabaseKey:'public-fixture',staffRedirect:'https://revitalizedacademy.com/portal/'};
+  w.RVA_ENV=resolveEnvironment({
+    environment:'production',
+    supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co',
+    supabaseKey:'sb_publishable_fixture',
+    appOrigin:w.location.origin,
+    paymentMode:'existing'
+  });
   w.supabase={createClient:()=>client};
   w.fetch=async url=>{
     assert.equal(url,'/api/health-hope-live/staff');
@@ -138,8 +146,11 @@ test('account transition tears down the old module epoch and a fresh account ini
 
 test('cache versions publish the guarded core and all five repaired modules',()=>{
   const source=read('portal/index.html');
+  for(const file of ['portal.js','portal-mfa.js','portal-account.js']){
+    const version=createHash('sha256').update(read('portal/'+file)).digest('hex').slice(0,16);
+    assert.ok(source.includes(`src="${file}?v=${version}"`),file+' must load with its current content hash');
+  }
   for(const expected of [
-    /portal\.js\?v=dashboard-switcher-194["']/,
     /portal-executive\.js\?v=167/,
     /portal-community\.js\?v=167/,
     /portal-refuel\.js\?v=167/,
