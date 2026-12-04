@@ -60,6 +60,22 @@
 [context."codex/rva-client-migration-surface-20261204".functions]
   directory = "netlify/client-migration-preview-functions"
 
+[context."pull/277/head"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/client-migration-preview-functions"
+
+[context."pull/277/head".functions]
+  directory = "netlify/client-migration-preview-functions"
+
+[context."refs/pull/277/head"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/client-migration-preview-functions"
+
+[context."refs/pull/277/head".functions]
+  directory = "netlify/client-migration-preview-functions"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"

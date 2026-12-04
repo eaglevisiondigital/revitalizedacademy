@@ -162,14 +162,14 @@ test('Elle Part B packages password recovery for its isolated pull request previ
  }
 });
 test('client migration Deploy Preview publishes a commit receipt and connects only to its isolated backend', () => {
- const alias = 'https://deploy-preview-300--revitalizedacademy.netlify.app';
+ const alias = 'https://deploy-preview-277--revitalizedacademy.netlify.app';
  const immutableOrigin = 'https://6b0000000000000000000001--revitalizedacademy.netlify.app';
  const previewEnv = {
   NETLIFY: 'true',
   CONTEXT: 'deploy-preview',
   SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
   HEAD: 'codex/rva-client-migration-surface-20261204',
-  REVIEW_ID: '300',
+  REVIEW_ID: '277',
   DEPLOY_PRIME_URL: alias,
   DEPLOY_URL: immutableOrigin,
   COMMIT_REF: 'c'.repeat(40),
@@ -181,9 +181,12 @@ test('client migration Deploy Preview publishes a commit receipt and connects on
  assert.equal(preview.projectRef, 'ferlxtisjxdvkjkgkqiy');
  assert.equal(preview.paymentMode, 'synthetic');
  assert.deepEqual(preview.allowedOrigins, [alias, immutableOrigin]);
+ for (const head of ['pull/277/head', 'refs/pull/277/head']) {
+  assert.deepEqual(config({ ...previewEnv, HEAD: head }), preview);
+ }
  for (const patch of [
   { CONTEXT: 'production' }, { CONTEXT: 'branch-deploy' },
-  { SITE_ID: '071b252e-a922-4846-a784-8dca1edad377' }, { REVIEW_ID: '301' },
+  { SITE_ID: '071b252e-a922-4846-a784-8dca1edad377' }, { REVIEW_ID: '278' }, { HEAD: 'main' },
   { DEPLOY_URL: alias }, { COMMIT_REF: '' }, { RVA_R12_PREVIEW_PUBLISHABLE_KEY: '' },
  ]) assert.throws(() => config({ ...previewEnv, ...patch }));
  assert.throws(() => deploymentGuard({ ...preview, projectRef: 'voalfpxiyznnqfcqcymd' }, previewEnv));

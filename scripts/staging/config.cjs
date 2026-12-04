@@ -5,12 +5,12 @@ const previewSites = new Map([
 ]);
 const stagingOrigin = 'https://beta.revitalizedacademy.com';
 const habitPreviewBranch = 'codex/rva-habit-tracking-20261202';
-const clientMigrationBranch = 'codex/rva-client-migration-surface-20261204';
 const linkedSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
 const isolatedPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 const portalPreviews = [
  { review: '274', branch: 'codex/rva-content-library-tab-20261202', name: 'content-library' },
  { review: '276', branch: 'rva-elle-part-b-preview', name: 'elle-part-b' },
+ { review: '277', branch: 'codex/rva-client-migration-surface-20261204', name: 'client-migration' },
 ];
 
 function isHabitPreview(env) {
@@ -25,10 +25,6 @@ function hasPreviewRef(env, {review, branch}) {
 function portalPreview(env) {
  if (!env.NETLIFY) return undefined;
  return portalPreviews.find(preview => env.REVIEW_ID === preview.review || hasPreviewRef(env, preview));
-}
-
-function isClientMigrationPreview(env) {
- return Boolean(env.NETLIFY && [env.HEAD, env.BRANCH].includes(clientMigrationBranch));
 }
 
 function previewOrigin(env) {
@@ -47,9 +43,6 @@ function isolatedPreviewOrigins(env) {
      (env.SITE_ID !== linkedSiteId || env.REVIEW_ID !== preview.review || !hasPreviewRef(env, preview))) {
   throw Error(`The ${preview.name} preview requires its approved Netlify site, branch and pull request`);
  }
- if (isClientMigrationPreview(env) && env.SITE_ID !== linkedSiteId) {
-  throw Error('Client migration requires its approved Netlify site');
- }
  const alias = previewOrigin(env);
  if (!alias || !env.DEPLOY_URL || !/^[0-9a-f]{40}$/.test(env.COMMIT_REF || '')) {
   throw Error('Isolated builds require an unpublished Netlify Deploy Preview with a commit and immutable URL');
@@ -65,7 +58,7 @@ function isolatedPreviewOrigins(env) {
 }
 
 function config(env=process.env){
- if (isHabitPreview(env) || portalPreview(env) || isClientMigrationPreview(env)) {
+ if (isHabitPreview(env) || portalPreview(env)) {
   const [appOrigin, immutableOrigin] = isolatedPreviewOrigins(env);
   return resolve({
    environment:'staging',
@@ -85,7 +78,7 @@ function config(env=process.env){
 }
 function deploymentGuard(c,env=process.env){
  if(!env.NETLIFY)return;
- if (isHabitPreview(env) || portalPreview(env) || isClientMigrationPreview(env)) {
+ if (isHabitPreview(env) || portalPreview(env)) {
   const [alias, immutableOrigin] = isolatedPreviewOrigins(env);
   if (c.environment !== 'staging' || c.projectRef !== isolatedPreviewProject ||
       c.appOrigin !== alias || c.paymentMode !== 'synthetic' ||
@@ -107,4 +100,4 @@ function deploymentGuard(c,env=process.env){
  if(env.BRANCH!==(c.environment==='staging'?'codex/staging':'main'))throw Error('Netlify branch does not match environment');
  if(c.environment==='local')throw Error('Local builds cannot deploy to Netlify');
 }
-module.exports={config,deploymentGuard,isHabitPreview,portalPreview,isClientMigrationPreview};
+module.exports={config,deploymentGuard,isHabitPreview,portalPreview};

@@ -24,6 +24,7 @@
   });
   let account = null;
   let userId = null;
+  let verifyingUserId = null;
   let authorizationRun = 0;
   let pageRun = 0;
   let disposeFeature;
@@ -39,6 +40,7 @@
   function clearWorkspace(message) {
     account = null;
     userId = null;
+    verifyingUserId = null;
     workspace.hidden = true;
     wait.hidden = false;
     el('client-greeting').textContent = 'Welcome back';
@@ -148,6 +150,7 @@
         }
         return;
       }
+      verifyingUserId = currentUser;
       const access = await client.rpc('get_my_client_migration_access');
       if (run !== authorizationRun) return;
       if (access.error) throw access.error;
@@ -194,7 +197,7 @@
       authorizationRun += 1;
       clearWorkspace('Signed out.');
       window.location.replace('/member/');
-    } else if (userId && session?.user?.id && session.user.id !== userId) {
+    } else if (verifyingUserId && session?.user?.id && session.user.id !== verifyingUserId) {
       authorizationRun += 1;
       clearWorkspace('Checking your account access…');
       setTimeout(authorize, 0);
