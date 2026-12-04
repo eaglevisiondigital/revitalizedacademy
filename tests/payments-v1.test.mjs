@@ -1,6 +1,12 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {createHmac} from 'node:crypto';
 import {cents,decimal,equalSplit,validatePlan,verifySignature,nextMonth,transactionMetadata,newToken,tokenHash,PaymentError} from '../netlify/functions/_shared/payment-domain.mjs';
 import {gateway} from '../netlify/functions/_shared/authorize-net.mjs';import {paymentApp} from '../netlify/functions/_shared/payments.mjs';
+import {readFileSync} from 'node:fs';
+import {JSDOM} from 'jsdom';
+import {nmiGateway,validNmiToken} from '../netlify/functions/_shared/nmi.mjs';
+import {nmiWebhook} from '../netlify/functions/_shared/nmi-webhook.mjs';
+import {recordNmiOutcome} from '../netlify/functions/_shared/nmi-outcomes.mjs';
+import {gateway as paymentGateway,gatewayName} from '../netlify/functions/_shared/payment-gateway.mjs';
 const origin='https://beta.revitalizedacademy.com',values={RVA_PAYMENTS_ORIGIN:origin,RVA_PAYMENTS_SUPABASE_URL:'https://bvooallokgfktssadsrv.supabase.co',RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:'local-service-fixture',RVA_PAYMENTS_SUPABASE_ANON_KEY:'local-public-fixture',RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENTS_SANDBOX_RECIPIENTS:'local@example.invalid',RVA_PAYMENTS_ENABLED:'true',RVA_CA_ANET_SANDBOX_API_LOGIN_ID:'local-login-fixture',RVA_CA_ANET_SANDBOX_TRANSACTION_KEY:'local-key-fixture',RVA_CA_ANET_SANDBOX_SIGNATURE_KEY:'ab'.repeat(64)},env={get:k=>values[k]};
 const json=j=>new Response(JSON.stringify(j),{status:200,headers:{'Content-Type':'application/json'}});
 const req=(action,body={},headers={})=>new Request(origin+'/api/payments/'+action,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
@@ -20,6 +26,236 @@ test('environment mismatch prevents any network call or cross-environment servic
 test('sandbox and live credential namespaces and origins cannot be crossed',async()=>{const production={...values,RVA_PAYMENTS_ORIGIN:'https://revitalizedacademy.com',RVA_PAYMENTS_SUPABASE_URL:'https://voalfpxiyznnqfcqcymd.supabase.co'};const app=paymentApp({get:k=>production[k]},{fetcher:async(u,o)=>{const b=JSON.parse(o.body);return json(b.p_action==='configuration'?{enabled:true,canadian_currency_verified:true,provider_mode:'sandbox'}:{});}});assert.equal((await app.handle(new Request('https://revitalizedacademy.com/api/payments/begin',{method:'POST',headers:{Origin:'https://revitalizedacademy.com','Content-Type':'application/json'},body:JSON.stringify({token:newToken(),consent:true})}))).status,503);assert.throws(()=>gateway({get:k=>k==='RVA_PAYMENTS_MODE'?'live':k==='RVA_PAYMENTS_ENABLED'?'true':values[k]}),/provider_not_configured/);});
 test('foreign origin rejected before database/provider request',async()=>{let calls=0;const a=paymentApp(env,{fetcher:async()=>{calls++;throw Error();}});assert.equal((await a.handle(req('summary',{token:newToken()},{Origin:'https://other.invalid'}))).status,403);assert.equal(calls,0);});
 test('staff action requires independently verified identity and uses user JWT for database authorization',async()=>{const calls=[],app=paymentApp(env,{fetcher:async(u,o)=>{calls.push({u,o});if(u.endsWith('/auth/v1/user'))return json({id:'local-user',email:'local@example.invalid',email_confirmed_at:'2026-01-01'});return json([]);}});assert.equal((await app.handle(req('staff-list',{contact_id:'local'}))).status,401);assert.equal((await app.handle(req('staff-list',{contact_id:'local'},{Authorization:'Bearer local-user-jwt'}))).status,200);assert.equal(calls[1].o.headers.Authorization,'Bearer local-user-jwt');});
-test('hosted response is emitted once only after the server has claimed its attempt',async()=>{const actions=[],token=newToken(),ctx={request:{payer_email:'local@example.invalid'},installment:{},attempt:{id:'attempt'}};const app=paymentApp(env,{fetcher:async(u,o)=>{const b=JSON.parse(o.body);actions.push(b.p_action);return json(b.p_action==='configuration'?{enabled:true,canadian_currency_verified:true,provider_mode:'sandbox'}:['poll','begin'].includes(b.p_action)?ctx:{});},providerFactory:()=>({hosted:async()=>({url:'https://test.authorize.net/payment/payment',token:'hosted-fixture'})})});assert.equal((await app.handle(req('begin',{token,consent:true}))).status,200);assert.deepEqual(actions,['configuration','poll','begin','attempt_state']);});
+test('hosted response is emitted once only after the server has claimed its attempt',async()=>{const actions=[],token=newToken(),ctx={request:{payer_email:'local@example.invalid'},installment:{},attempt:{id:'attempt'}};const app=paymentApp(env,{fetcher:async(u,o)=>{const b=JSON.parse(o.body);actions.push(b.p_action);return json(b.p_action==='configuration'?{enabled:true,canadian_currency_verified:true,provider_mode:'sandbox'}:['poll','begin'].includes(b.p_action)?ctx:{});},providerFactory:()=>({hosted:async()=>({url:'https://test.authorize.net/payment/payment',token:'hosted-fixture'})})});assert.equal((await app.handle(req('begin',{token,consent:true}))).status,200);assert.deepEqual(actions,['summary','configuration','poll','begin','attempt_state']);});
 test('uncertain provider response marks durable attempt for review and cannot be represented as paid',async()=>{const actions=[],app=paymentApp(env,{fetcher:async(u,o)=>{const b=JSON.parse(o.body);actions.push(b);return json(b.p_action==='configuration'?{enabled:true,canadian_currency_verified:true,provider_mode:'sandbox'}:b.p_action==='poll'?{request:{payer_email:'local@example.invalid'}}:b.p_action==='begin'?{attempt:{id:'a'}}:{});},providerFactory:()=>({hosted:async()=>{throw new PaymentError('provider_response_uncertain',503);}})});const r=await app.handle(req('begin',{token:newToken(),consent:true}));assert.equal(r.status,503);assert.equal(actions.at(-1).p_data.status,'review');assert(!actions.some(x=>x.p_action==='reconcile'));});
 test('invalid webhook never enters durable inbox and valid webhook ignores claimed paid amount',async()=>{const actions=[],app=paymentApp(env,{fetcher:async(u,o)=>{const b=JSON.parse(o.body);actions.push(b);return json(b.p_action==='configuration'?{enabled:true,canadian_currency_verified:true,provider_mode:'sandbox'}:{});}});const event={notificationId:'local-event-1',eventType:'net.authorize.payment.authcapture.created',payload:{id:'123',amount:99999}},raw=JSON.stringify(event);assert.equal((await app.webhook(req('webhook',event))).status,401);assert.equal(actions.length,0);const signature='sha512='+createHmac('sha512',Buffer.from(values.RVA_CA_ANET_SANDBOX_SIGNATURE_KEY,'hex')).update(raw).digest('hex');assert.equal((await app.webhook(req('webhook',event,{'x-anet-signature':signature}))).status,200);assert.deepEqual(actions.at(-1).p_data,{notification_id:'local-event-1',event_type:event.eventType,entity_id:'123'});});
+
+const nmiEnv = (overrides = {}) => ({get(name) {
+  if (Object.hasOwn(overrides, name)) return overrides[name];
+  if (/^RVA_NMI_SANDBOX_(API_KEY|TOKENIZATION_KEY|CAD_PROCESSOR_ID|USD_PROCESSOR_ID)$/.test(name)) return name;
+  return env.get(name);
+}});
+
+function nmiStub(...replies) {
+  const calls = [];
+  const fetcher = async (url, options) => {
+    calls.push({url, options, form: Object.fromEntries(options.body.entries())});
+    return new Response(new URLSearchParams(replies.shift()));
+  };
+  return {calls, fetcher};
+}
+
+const nmiSale = {reference: 'rva-order-1', amountCents: 8900, currency: 'CAD', paymentToken: 'checkout-fixture-token'};
+const nmiApproval = (type, id, extra = {}) => ({type, transactionid: id, response: '1', response_code: '100', ...extra});
+
+test('gateway switch defaults to NMI and can explicitly select or pin Authorize.Net', () => {
+  assert.equal(gatewayName(nmiEnv()), 'nmi');
+  assert.equal(paymentGateway(nmiEnv()).name, 'nmi');
+  assert.equal(paymentGateway(nmiEnv({RVA_PAYMENT_GATEWAY: 'authorize_net'})).name, 'authorize_net');
+  assert.equal(paymentGateway(nmiEnv(), () => assert.fail('unexpected gateway call'), 'authorize_net').name, 'authorize_net');
+  assert.throws(() => gatewayName(nmiEnv({RVA_PAYMENT_GATEWAY: ''})), /provider_not_configured/);
+});
+
+test('NMI card form exposes only the mode-matched public key and requires the configured currency route', () => {
+  const provider = nmiGateway(nmiEnv(), () => assert.fail('unexpected gateway call'));
+  assert.deepEqual(provider.cardForm('CAD'), {gateway: 'nmi', mode: 'sandbox', tokenizationKey: 'RVA_NMI_SANDBOX_TOKENIZATION_KEY'});
+  assert.throws(() => provider.cardForm('GBP'), /currency_not_supported/);
+  assert.throws(() => nmiGateway(nmiEnv({RVA_PAYMENTS_MODE: 'live'})), /provider_not_configured/);
+  assert.throws(() => nmiGateway(nmiEnv({RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: undefined})).cardForm('CAD'), /provider_not_configured/);
+});
+
+test('NMI sale sends only the token and a currency-specific processor with no conversion', async () => {
+  const stub = nmiStub(nmiApproval('sale', '91500'));
+  const provider = nmiGateway(nmiEnv(), stub.fetcher);
+  const outcome = await provider.sale({...nmiSale, billing: {country: 'CA', state: 'ON', card_number: 'never-forward-this'}});
+  assert.equal(stub.calls[0].url, 'https://sandbox.nmi.com/api/transact.php');
+  assert.equal(stub.calls[0].options.redirect, 'error');
+  assert.deepEqual(stub.calls[0].form, {
+    type: 'sale', security_key: 'RVA_NMI_SANDBOX_API_KEY', payment: 'creditcard', orderid: 'rva-order-1',
+    amount: '89.00', currency: 'CAD', processor_id: 'RVA_NMI_SANDBOX_CAD_PROCESSOR_ID',
+    state: 'ON', country: 'CA', payment_token: 'checkout-fixture-token',
+  });
+  assert.deepEqual(outcome, {status: 'paid', reference: 'rva-order-1', provider_transaction_id: '91500', amount_cents: 8900, currency: 'CAD', provider_mode: 'sandbox'});
+  assert.equal(validNmiToken('1234567890123456'), false);
+  assert.equal(validNmiToken('1234-5678-9012-3456'), false);
+});
+
+test('NMI initial USD charge and monthly renewal use distinct stored-credential flags', async () => {
+  const stub = nmiStub(nmiApproval('sale', '91510', {customer_vault_id: 'vault-1'}), nmiApproval('sale', '91511'));
+  const provider = nmiGateway(nmiEnv(), stub.fetcher);
+  const start = await provider.sale({...nmiSale, currency: 'USD', saveCard: true});
+  assert.equal(start.vault_id, 'vault-1');
+  assert.equal(stub.calls[0].form.customer_vault, 'add_customer');
+  assert.equal(stub.calls[0].form.initiated_by, 'customer');
+  assert.equal(stub.calls[0].form.stored_credential_indicator, 'stored');
+  assert.equal(stub.calls[0].form.billing_method, 'initial_recurring');
+  const renewal = await provider.sale({...nmiSale, reference: 'rva-order-2', paymentToken: undefined, currency: 'USD',
+    vaultId: start.vault_id, initialTransactionId: start.provider_transaction_id});
+  assert.equal(renewal.amount_cents, 8900);
+  const form = stub.calls[1].form;
+  assert.equal(form.amount, '89.00');
+  assert.equal(form.currency, 'USD');
+  assert.equal(form.processor_id, 'RVA_NMI_SANDBOX_USD_PROCESSOR_ID');
+  assert.equal(form.customer_vault_id, 'vault-1');
+  assert.equal(form.initial_transaction_id, '91510');
+  assert.equal(form.initiated_by, 'merchant');
+  assert.equal(form.stored_credential_indicator, 'used');
+  assert.equal(form.billing_method, 'recurring');
+  assert(!('payment_token' in form));
+  await assert.rejects(provider.sale({...nmiSale, vaultId: 'vault-1'}), /invalid_payment_method/);
+  assert.equal(stub.calls.length, 2);
+});
+
+test('NMI refund specifies exact amount while void cancels the linked original operation', async () => {
+  const stub = nmiStub(nmiApproval('refund', '91521', {amount: '-50.00'}), nmiApproval('void', '91522'));
+  const provider = nmiGateway(nmiEnv(), stub.fetcher);
+  const refund = await provider.refund({reference: 'refund-1', transactionId: '91520', amountCents: 5000, currency: 'USD'});
+  const voided = await provider.void({reference: 'void-1', transactionId: '91522', amountCents: 8900, currency: 'CAD'});
+  assert.equal(refund.status, 'refunded');
+  assert.equal(refund.original_transaction_id, '91520');
+  assert.equal(refund.provider_transaction_id, '91521');
+  assert.equal(voided.status, 'voided');
+  assert.equal(voided.original_transaction_id, '91522');
+  assert.equal(voided.provider_transaction_id, '91522');
+  assert.deepEqual(stub.calls[0].form, {type: 'refund', security_key: 'RVA_NMI_SANDBOX_API_KEY', transactionid: '91520', amount: '50.00'});
+  assert.deepEqual(stub.calls[1].form, {type: 'void', security_key: 'RVA_NMI_SANDBOX_API_KEY', transactionid: '91522'});
+});
+
+test('NMI safely distinguishes issuer declines, ambiguous duplicates and misrouted approvals', async () => {
+  const stub = nmiStub(
+    {type: 'sale', transactionid: '0', response: '2', response_code: '261', responsetext: 'private issuer text'},
+    {type: 'sale', transactionid: '91531', response: '3', response_code: '300', responsetext: 'Duplicate transaction detected'},
+    nmiApproval('sale', '91531', {currency: 'USD'}),
+    nmiApproval('sale', '91532', {partial_payment_balance: '12.00'}),
+    nmiApproval('sale', '91533', {orderid: 'another-order'}),
+    {response: '1', response_code: '100', type: 'sale'},
+  );
+  const provider = nmiGateway(nmiEnv(), stub.fetcher);
+  const declined = await provider.sale(nmiSale);
+  assert.equal(declined.status, 'failed');
+  assert.equal(declined.failure_code, 'nmi_261');
+  assert.equal(declined.provider_transaction_id, null);
+  assert(!JSON.stringify(declined).includes('private issuer text'));
+  for (let call = 0; call < 5; call++) await assert.rejects(provider.sale(nmiSale), /provider_response_uncertain/);
+});
+
+test('NMI hosted card fields pass only one token to the application per submit', async () => {
+  const {window} = new JSDOM('<main></main>', {runScripts: 'outside-only'});
+  try {
+    window.eval(readFileSync(new URL('../pay/nmi-card.js', import.meta.url), 'utf8'));
+    let fields, requested = 0, complete;
+    const tokens = [];
+    window.CollectJS = {
+      configure(options) { fields = options; options.fieldsAvailableCallback(); },
+      startPaymentRequest() { requested++; },
+    };
+    const container = window.document.querySelector('main');
+    const mounted = window.RVANmiCard.mount(container, nmiGateway(nmiEnv()).cardForm('CAD'), {
+      onToken(...args) { tokens.push(args); return new Promise(resolve => { complete = resolve; }); },
+    });
+    const script = window.document.querySelector('script');
+    assert.equal(script.src, 'https://secure.nmi.com/token/Collect.js');
+    assert.equal(script.dataset.tokenizationKey, 'RVA_NMI_SANDBOX_TOKENIZATION_KEY');
+    script.dispatchEvent(new window.Event('load'));
+    const cleanup = await mounted;
+    assert.equal(fields.variant, 'inline');
+    assert.equal(Object.keys(fields.fields).length, 3);
+    for (const field of Object.values(fields.fields)) assert(container.querySelector(field.selector));
+    assert.equal(container.querySelectorAll('input').length, 0);
+    const button = container.querySelector('button');
+    button.click();
+    button.click();
+    assert.equal(requested, 1);
+    const callback = fields.callback({token: 'checkout-fixture-token', card: {private: 'never-forward-this'}});
+    await fields.callback({token: 'second-fixture-token'});
+    assert.deepEqual(tokens, [['checkout-fixture-token']]);
+    complete();
+    await callback;
+    cleanup();
+    assert.equal(container.childElementCount, 0);
+  } finally {
+    window.close();
+  }
+});
+
+test('NMI Classic webhook verifies exact raw bytes and submits only normalized transaction metadata', async () => {
+  const key = 'local-webhook-fixture';
+  const nonce = '1234567890';
+  const calls = [];
+  const handler = nmiWebhook({get: name => name === 'RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY' ? key : values[name]}, {
+    fetcher: async (url, options) => {
+      calls.push({url, data: JSON.parse(options.body)});
+      return json({matched: true});
+    },
+  });
+  const event = {
+    event_id: 'event-123', event_type: 'transaction.refund.success',
+    event_body: {
+      transaction_id: '1000000', order_id: 'order-123', currency: 'CAD', transaction_type: 'cc',
+      features: {is_test_mode: true}, action: {amount: '-89.00', action_type: 'refund'},
+      billing_address: {first_name: 'personal fixture'},
+    },
+  };
+  const raw = JSON.stringify(event);
+  const header = body => `t=${nonce},s=${createHmac('sha256', key).update(`${nonce}.${body}`).digest('hex')}`;
+  const submit = (body, signature) => handler(new Request(`${origin}/api/payments/nmi-webhook`, {
+    method: 'POST', body, headers: signature ? {'Webhook-Signature': signature} : {},
+  }));
+  assert.equal((await submit(raw, null)).status, 401);
+  assert.equal((await submit(`${raw}\n`, header(raw))).status, 401);
+  assert.equal((await submit('x'.repeat(32001), null)).status, 413);
+  const live = JSON.stringify({...event, event_body: {...event.event_body, features: {is_test_mode: false}}});
+  assert.equal((await submit(live, header(live))).status, 400);
+  assert.equal(calls.length, 0);
+
+  assert.equal((await submit(raw, header(raw))).status, 200);
+  assert.deepEqual(calls, [{
+    url: `${values.RVA_PAYMENTS_SUPABASE_URL}/rest/v1/rpc/nmi_payment_command`,
+    data: {p_action: 'webhook', p_data: {
+      event_id: 'event-123', operation: 'refund', provider_mode: 'sandbox', provider_transaction_id: '1000000',
+      currency: 'CAD', amount_cents: 8900, status: 'refunded', reference: 'order-123',
+    }},
+  }]);
+  const failure = code => JSON.stringify({
+    ...event, event_type: 'transaction.sale.failure',
+    event_body: {...event.event_body, transaction_id: '0', action: {amount: '89.00', action_type: 'sale', response_code: code}},
+  });
+  for (const [code, status] of [['200', 'failed'], ['420', 'review']]) {
+    const body = failure(code);
+    assert.equal((await submit(body, header(body))).status, 200);
+    assert.equal(calls.at(-1).data.p_data.status, status);
+    assert.equal(calls.at(-1).data.p_data.provider_transaction_id, null);
+  }
+});
+
+test('NMI sale, decline, refund, void and uncertain responses all enter one outcome command', async () => {
+  const attempt = {reference: 'order-test', amount_cents: 8900, currency: 'USD', provider_mode: 'sandbox'};
+  const calls = [];
+  const command = async (action, data) => {
+    calls.push({action, data});
+    return data;
+  };
+  for (const status of ['paid', 'failed', 'refunded', 'voided']) {
+    const result = await recordNmiOutcome(command, attempt, async () => ({
+      ...attempt, status, provider_transaction_id: '123', privateProviderField: 'discard',
+    }));
+    assert.equal(result.status, status);
+    assert.equal(result.privateProviderField, undefined);
+  }
+  await assert.rejects(recordNmiOutcome(command, attempt, async () => { throw new PaymentError('provider_response_uncertain'); }), /provider_response_uncertain/);
+  await assert.rejects(recordNmiOutcome(command, attempt, async () => ({...attempt, amount_cents: 1})), /provider_response_uncertain/);
+  assert.deepEqual(calls.map(call => [call.action, call.data.status]), [
+    ['outcome', 'paid'], ['outcome', 'failed'], ['outcome', 'refunded'], ['outcome', 'voided'], ['outcome', 'review'], ['outcome', 'review'],
+  ]);
+  let writes = 0;
+  let charges = 0;
+  await recordNmiOutcome(async () => {
+    if (++writes === 1) throw new PaymentError('database_unavailable', 503);
+    return {};
+  }, attempt, async () => {
+    charges++;
+    return {...attempt, status: 'paid', provider_transaction_id: '991'};
+  });
+  assert.equal(writes, 2);
+  assert.equal(charges, 1);
+});

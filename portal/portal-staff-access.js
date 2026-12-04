@@ -13,6 +13,7 @@
   let activeStaff=null;
   let myPermissions={};
   let inviteSubmitting=false;
+  let advocateInvite=false;
 
   function setStatus(id,message,type=""){
     const target=el(id);
@@ -30,6 +31,14 @@
     el("staff-invite-modal").classList.add("hidden");
     el("staff-invite-modal").setAttribute("aria-hidden","true");
     setStatus("staff-invite-status","");
+    el("staff-invite-preview")?.setAttribute("hidden","");
+    el("staff-invite-preview-link")?.removeAttribute("href");
+  }
+
+  function canInviteAdvocate(){
+    const role=portal.currentStaffRole?.()||staffRows.find(row=>row.user_id===portal.currentUserId())?.role;
+    return window.RVA_PUBLIC_CONFIG?.affiliateOfficeEnabled===true&&role==="owner"&&
+      Boolean(myPermissions["staff.manage"]&&myPermissions["referrals.manage"]);
   }
 
   function closePermissions(){
@@ -42,7 +51,17 @@
 
   async function invoke(body){
     const {data,error}=await client.functions.invoke("staff-management",{body});
-    if(error)throw new Error(error.message||"Staff management request failed.");
+    if(error){
+      let message=error.message||"Staff management request failed.";
+      try{
+        const response=error.context;
+        if(response&&typeof response.clone==="function"){
+          const payload=await response.clone().json();
+          if(payload?.error)message=payload.error;
+        }
+      }catch(_error){}
+      throw new Error(message);
+    }
     if(!data?.ok)throw new Error(data?.error||"Staff management request failed.");
     return data;
   }
@@ -247,6 +266,8 @@
     }
     panel.classList.remove("hidden");
     el("staff-invite-button").disabled=!myPermissions["staff.manage"];
+    const advocateButton=el("staff-advocate-invite-button");
+    if(advocateButton)advocateButton.hidden=!canInviteAdvocate();
 
     const [staffResult,inviteResult]=await Promise.all([
       client.from("admin_staff_access_directory").select("*").order("display_name"),
@@ -260,15 +281,25 @@
 
     staffRows=staffResult.data||[];
     inviteRows=inviteResult.error?[]:(inviteResult.data||[]);
+    if(advocateButton)advocateButton.hidden=!canInviteAdvocate();
     renderStaff();
     await loadWorkload();
   }
 
-  function openInvite(){
-    if(!myPermissions["staff.manage"])return;
+  function openInvite(advocate=false){
+    if(!myPermissions["staff.manage"]||inviteSubmitting||(advocate&&!canInviteAdvocate()))return;
+    advocateInvite=advocate;
     el("staff-invite-form").reset();
     el("staff-invite-role").value="coach";
     el("staff-invite-contact-scope").value="assigned";
+    el("staff-invite-role").closest("label").classList.toggle("hidden",advocate);
+    el("staff-invite-contact-scope").closest("label").classList.toggle("hidden",advocate);
+    el("staff-invite-eyebrow").textContent=advocate?"ADVOCATE INVITATION":"STAFF INVITATION";
+    el("staff-invite-title").textContent=advocate?"Invite an Advocate":"Add a ReVitalized team member";
+    el("staff-invite-intro").textContent=advocate
+      ?"The invitation creates their login, referral profile and assigned-people staff access. The Advocate signs the required NDA to activate access."
+      :"This creates a staff account directly. It does not send the person through the lead or sales journey.";
+    el("staff-invite-form").querySelector('button[type="submit"]').textContent=advocate?"Send Advocate Invitation":"Send Staff Invitation";
     el("staff-invite-modal").classList.remove("hidden");
     el("staff-invite-modal").setAttribute("aria-hidden","false");
     window.setTimeout(()=>el("staff-invite-name").focus(),30);
@@ -276,7 +307,8 @@
 
   async function inviteStaff(event){
     event.preventDefault();
-    if(inviteSubmitting)return;
+    if(inviteSubmitting||(advocateInvite&&!canInviteAdvocate()))return;
+    const submitLabel=advocateInvite?"Send Advocate Invitation":"Send Staff Invitation";
     inviteSubmitting=true;
     const submitButton=el("staff-invite-form").querySelector('button[type="submit"]');
     if(submitButton){submitButton.disabled=true;submitButton.textContent="Sending Invitation...";}
@@ -289,13 +321,37 @@
     if(!name||!email||!phone){
       setStatus("staff-invite-status","Name, email and phone are required.","error");
       inviteSubmitting=false;
-      if(submitButton){submitButton.disabled=false;submitButton.textContent="Send Staff Invitation";}
+      if(submitButton){submitButton.disabled=false;submitButton.textContent=submitLabel;}
       return;
     }
 
-    setStatus("staff-invite-status","Creating staff account and sending invitation...");
+    setStatus("staff-invite-status",advocateInvite?"Preparing Advocate access...":"Creating staff account and sending invitation...");
 
     try{
+      if(advocateInvite){
+        const task=portal.captureStaffSession();
+        if(!task)return;
+        const {data,error}=await client.functions.invoke("staff-advocate-onboarding",{body:{
+          display_name:name,email,phone,reason
+        }});
+        if(!portal.isStaffSessionCurrent(task)||el("staff-invite-modal").classList.contains("hidden"))return;
+        if(error){
+          const details=await error.context?.json?.().catch(()=>null);
+          throw new Error(details?.error||error.message||"Advocate setup could not be confirmed.");
+        }
+        if(!data?.ok)throw new Error("Advocate setup could not be confirmed.");
+        if(data.preview_invite_url){
+          const link=new URL(data.preview_invite_url);
+          if(link.origin!==window.RVA_PUBLIC_CONFIG?.supabaseUrl||link.pathname!=="/auth/v1/verify")throw new Error("The preview invitation could not be verified.");
+          el("staff-invite-preview-link").href=link.href;
+          el("staff-invite-preview").hidden=false;
+        }
+        setStatus("staff-invite-status",data.already_provisioned
+          ?"Advocate setup is already recorded."
+          :"Advocate setup is ready. Their staff access activates after they sign the NDA.","success");
+        await load();
+        return;
+      }
       const data=await invoke({
         action:"invite",
         display_name:name,
@@ -323,7 +379,7 @@
       setStatus("staff-invite-status",error.message,"error");
     }finally{
       inviteSubmitting=false;
-      if(submitButton){submitButton.disabled=false;submitButton.textContent="Send Staff Invitation";}
+      if(submitButton){submitButton.disabled=false;submitButton.textContent=submitLabel;}
     }
   }
 
@@ -397,6 +453,7 @@
     el("staff-edit-role").value=row.role;
     el("staff-edit-status").value=row.status;
     el("staff-edit-contact-scope").value=row.contact_scope||"assigned";
+    el("staff-edit-email").value=row.email||"";
     el("staff-edit-reason").value="";
     el("staff-permission-list").innerHTML='<div class="empty-state">Loading permissions...</div>';
     el("staff-agreement-file-list").innerHTML='<div class="empty-state">Loading staff agreements...</div>';
@@ -572,16 +629,59 @@
     }
   }
 
-  el("staff-invite-button").addEventListener("click",openInvite);
+  async function reconcilePendingEmail(){
+    if(!activeStaff)return;
+    const email=el("staff-edit-email").value.trim().toLowerCase();
+    const reason=el("staff-edit-reason").value.trim();
+    if(!email||!/^\S+@\S+\.\S+$/.test(email)){
+      setStatus("staff-account-status","Enter a valid staff email address.","error");
+      return;
+    }
+    if(!reason){
+      setStatus("staff-account-status","Enter a reason before changing a staff email.","error");
+      return;
+    }
+    const button=el("staff-reconcile-email");
+    button.disabled=true;
+    setStatus("staff-account-status","Updating the pending staff identity and reissuing secure setup...");
+    try{
+      const data=await invoke({
+        action:"reconcile_pending_email",
+        user_id:activeStaff.user_id,
+        email,
+        reason
+      });
+      activeStaff={...activeStaff,email:data.email};
+      el("staff-permissions-meta").textContent=[
+        data.email||"",
+        title(activeStaff.role),
+        portal.titleCase(activeStaff.status)
+      ].filter(Boolean).join(" · ");
+      setStatus("staff-account-status","Email updated and a fresh secure setup message was sent.","success");
+      await Promise.all([load(),loadMatrix(activeStaff.user_id)]);
+    }catch(error){
+      setStatus("staff-account-status",error.message,"error");
+    }finally{
+      button.disabled=false;
+    }
+  }
+
+  el("staff-invite-button").addEventListener("click",()=>openInvite());
+  el("staff-advocate-invite-button")?.addEventListener("click",()=>openInvite(true));
   el("staff-invite-form").addEventListener("submit",inviteStaff);
   el("staff-save-role").addEventListener("click",saveRole);
   el("staff-save-status").addEventListener("click",saveStatus);
   el("staff-save-contact-scope").addEventListener("click",saveContactScope);
+  el("staff-reconcile-email").addEventListener("click",reconcilePendingEmail);
 
   document.querySelectorAll("[data-staff-invite-close]").forEach((node)=>node.addEventListener("click",closeInvite));
   document.querySelectorAll("[data-staff-permissions-close]").forEach((node)=>node.addEventListener("click",closePermissions));
 
   document.addEventListener("ra:dashboard-loaded",load);
+  document.addEventListener("ra:permissions-loaded",load);
+  document.addEventListener("ra:staff-access-reset",closeInvite);
+  document.addEventListener("ra:staff-access-refreshing",closeInvite);
+  window.addEventListener("pagehide",closeInvite);
   window.setTimeout(load,500);
 
   document.addEventListener("keydown",(event)=>{

@@ -1,11 +1,11 @@
 import { deriveView, sourceAvailable } from './model.mjs';
 export const PAGE_DEFINITIONS=Object.freeze([
-  ['dashboard','Dashboard','Your Affiliate Dashboard','Share health, hope and practical resources. See your own invitation activity.','Welcome back','home'],
+  ['dashboard','Dashboard','Your Advocate Dashboard','Share health, hope and practical resources. See your own invitation activity.','Welcome back','home'],
   ['share-center','Share Center','Share, Invite & Grow Health & Hope Live','Find approved resources and prepare a thoughtful invitation.','Share Center / Health & Hope Live','share'],
   ['referrals','Referrals','Referrals','Track your invitation activity and Registered Guest registrations.','Referrals','users'],
   ['health-hope-live','Health & Hope Live','Health & Hope Live','Share upcoming events and follow your own registration counts.','Health & Hope Live','calendar'],
-  ['campaigns','Campaigns','Campaigns','Browse current approved campaigns and choose resources for your network.','Affiliate Back Office','megaphone'],
-  ['qr-link-tools','QR / Link Tools','QR / Link Tools','Prepare an approved invitation link or QR code.','Affiliate Back Office','link'],
+  ['campaigns','Campaigns','Campaigns','Browse current approved campaigns and choose resources for your network.','Advocate Office','megaphone'],
+  ['qr-link-tools','QR / Link Tools','QR / Link Tools','Prepare an approved invitation link or QR code.','Advocate Office','link'],
   ['payouts-credits','Payouts & Credits','Payouts & Credits','Your future earnings, payout and credit workspace. Financial services remain inactive.','Payouts & Credits','wallet'],
   ['content-library','Content Library','Content Library','Browse current approved graphics, captions and invitation resources.','Content Library','library'],
   ['reports','Reports','Reports & Performance','Understand your own invitation activity, registrations and event results.','Reports','chart'],
@@ -27,7 +27,7 @@ function chart(model) {
 }
 function linkPanel(model,id='link-hhl') {
   const link=model.links.find(item=>item.id===id);
-  return panel('Your unique invitation link',link?`<p class="muted">This fictional invitation preserves your affiliate and session attribution.</p><div class="link-field"><code>${e(link.url)}</code>${button('Copy link','copy-link',link.id,true)}</div><div class="link-tools"><img class="qr-image" src="/qr.svg?url=${encodeURIComponent(link.url)}" alt="QR code for the fictional invitation link" width="88" height="88">${button('View QR code','qr',link.id)}${button('Prepare invitation','prepare-share',link.id)}</div>`:'<p class="empty-state">No current approved invitation is available.</p>');
+  return panel('Your unique invitation link',link?`<p class="muted">This fictional invitation preserves attribution to your Advocate account and session.</p><div class="link-field"><code>${e(link.url)}</code>${button('Copy link','copy-link',link.id,true)}</div><div class="link-tools"><img class="qr-image" src="/qr.svg?url=${encodeURIComponent(link.url)}" alt="QR code for the fictional invitation link" width="88" height="88">${button('View QR code','qr',link.id)}${button('Prepare invitation','prepare-share',link.id)}</div>`:'<p class="empty-state">No current approved invitation is available.</p>');
 }
 function eventPanel(model) {
   const event=model.events.find(row=>row.published);
@@ -54,9 +54,9 @@ function links(model) {
 }
 function profile(model,context) {
   const tab=['all','profile'].includes(context.tab)?'profile':context.tab;
-  const tabs=[['profile','Profile'],['links','Affiliate links'],['payout','Payout settings'],['notifications','Notifications'],['security','Security'],['preferences','Preferences']];
+  const tabs=[['profile','Profile'],['links','Advocate links'],['payout','Payout settings'],['notifications','Notifications'],['security','Security'],['preferences','Preferences']];
   const content=tab==='links'?linkPanel(model,'link-join'):tab==='payout'?panel('Payout settings','<p>Financial account details are not available in this local preview.</p>'):tab==='security'?panel('Security & password','<p>No password, MFA or production session changes can be made from this detached preview.</p>'):tab==='notifications'?panel('Notification preferences','<p>In-app preview only. No messages are sent.</p>'):tab==='preferences'?panel('Account preferences','<p>English (United States) · Accessible responsive layout.</p>'):panel('Personal information',`<form data-profile-form><label class="field">Display name<input name="displayName" maxlength="60" value="${e(model.profile.displayName)}" autocomplete="off" required></label><label class="field">Introduction<textarea name="bio" maxlength="180">${e(model.profile.bio)}</textarea></label><p class="muted">Synthetic profile fields only. Changes are held in this tab and disappear on reload.</p>${button('Save local preview','profile-save','profile',true)}</form>`);
-  return `<div class="tabs">${tabs.map(([id,label])=>`<button class="tab ${tab===id?'active':''}" type="button" data-action="tab" data-tab="${id}" data-value="${id}" aria-pressed="${tab===id}">${label}</button>`).join('')}</div><div class="panel-grid">${panel('Your affiliate profile',`<div class="profile-summary"><span class="profile-initial" aria-hidden="true">S</span><div><h3>${e(model.profile.displayName)}</h3><span class="badge">Affiliate preview</span><p class="muted">Own account · fictional identity</p></div></div>`)}${linkPanel(model,'link-join')}</div>${content}`;
+  return `<div class="tabs">${tabs.map(([id,label])=>`<button class="tab ${tab===id?'active':''}" type="button" data-action="tab" data-tab="${id}" data-value="${id}" aria-pressed="${tab===id}">${label}</button>`).join('')}</div><div class="panel-grid">${panel('Your Advocate profile',`<div class="profile-summary"><span class="profile-initial" aria-hidden="true">S</span><div><h3>${e(model.profile.displayName)}</h3><span class="badge">Advocate preview</span><p class="muted">Own account · fictional identity</p></div></div>`)}${linkPanel(model,'link-join')}</div>${content}`;
 }
 export function renderPage(id,context={}) {
   const definition=PAGE_DEFINITIONS.find(page=>page.id===id);

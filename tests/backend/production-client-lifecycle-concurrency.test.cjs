@@ -1,5 +1,8 @@
 // Eight independent PostgreSQL sessions released by a server advisory barrier.
 const {test}=require('node:test'),assert=require('node:assert/strict'),{randomUUID,createHash}=require('node:crypto'),{Client}=require('pg');
+const { resolve } = require('node:path');
+const baselineMetadata = resolve(process.env.RVA_BACKEND_FIXTURE_ROOT || resolve(__dirname, '../..'),
+  'supabase/baselines/2026-09-26/metadata.json');
 if(!/^rva_gate_\d+_\d+$/.test(process.env.RVA_TEST_DATABASE||'')||process.env.PGHOST!=='127.0.0.1')throw Error('Disposable local database required');
 async function race(db,actor,sql,args,role='authenticated'){
  const gate=33499001,workers=Array.from({length:8},()=>new Client({application_name:'rva_lifecycle_overlap'}));
@@ -12,7 +15,7 @@ async function race(db,actor,sql,args,role='authenticated'){
 }
 test('true overlap: one contact, one enrollment, one immutable signature, one dispatch lease',async()=>{
  const db=new Client();await db.connect();try{
- const meta=require('../../../revitalizedacademy/supabase/baselines/2026-09-26/metadata.json');for(const row of meta.permission_catalog){const keys=Object.keys(row);await db.query('insert into staff_permission_catalog('+keys.join(',')+') values('+keys.map((_,i)=>'$'+(i+1)).join(',')+') on conflict do nothing',Object.values(row));}for(const row of meta.permission_defaults)await db.query('insert into staff_role_permission_defaults(role,permission_key,allowed) values($1,$2,$3) on conflict do nothing',[row.role,row.permission_key,row.allowed]);
+ const meta=require(baselineMetadata);for(const row of meta.permission_catalog){const keys=Object.keys(row);await db.query('insert into staff_permission_catalog('+keys.join(',')+') values('+keys.map((_,i)=>'$'+(i+1)).join(',')+') on conflict do nothing',Object.values(row));}for(const row of meta.permission_defaults)await db.query('insert into staff_role_permission_defaults(role,permission_key,allowed) values($1,$2,$3) on conflict do nothing',[row.role,row.permission_key,row.allowed]);
  const owner=randomUUID();await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[owner,owner+'@example.invalid']);await db.query("insert into staff_access(user_id,role,status,onboarding_status,contact_scope) values($1,'owner','active','complete','all')",[owner]);await db.query("update staff_access set onboarding_status='complete' where user_id=$1",[owner]);
  await db.query("insert into journey_definitions(journey_key,name,audience) values('direct_membership','Local membership','client') on conflict do nothing");await db.query("insert into journey_step_definitions(journey_key,step_key,step_order,name,step_type,required) values('direct_membership','application_capture',1,'Contact','form',true),('direct_membership','payment_agreement',2,'Agreement','form',true) on conflict do nothing");
  const email=randomUUID()+'@example.invalid',request=randomUUID();const creation=await race(db,owner,'select public.create_production_client($1,$2) id',[request,{first_name:'Overlap',last_name:'Fixture',email,phone:'5559997878',country:'CA',referral_source:'Google Search'}]);const contact=creation.results[0].id;assert.ok(creation.results.every(r=>r.id===contact));assert.equal(Number((await db.query('select count(*) n from contacts where email=$1',[email])).rows[0].n),1);

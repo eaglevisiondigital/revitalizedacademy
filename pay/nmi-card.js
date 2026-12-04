@@ -1,0 +1,150 @@
+(() => {
+  'use strict';
+
+  const unavailable = 'Secure card entry is unavailable. Please try again.';
+  const tokenizationFailed = 'Check your card details and try again.';
+  const cardFields = {
+    ccnumber: {title: 'Card number', placeholder: 'Card number'},
+    ccexp: {title: 'Expiration date', placeholder: 'MM / YY'},
+    cvv: {title: 'Security code', placeholder: 'Security code', display: 'required'},
+  };
+  let scriptPromise, scriptKey, closeActive, mountNumber = 0;
+
+  function loadCollect(key) {
+    if (scriptPromise && scriptKey !== key) throw new Error(unavailable);
+    if (scriptPromise) return scriptPromise;
+
+    scriptKey = key;
+    scriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://secure.nmi.com/token/Collect.js';
+      script.dataset.tokenizationKey = key;
+      const timer = setTimeout(fail, 12000);
+      function fail() {
+        clearTimeout(timer);
+        script.remove();
+        reject(new Error(unavailable));
+      }
+      script.addEventListener('error', fail, {once: true});
+      script.addEventListener('load', () => {
+        if (!window.CollectJS?.configure || !window.CollectJS?.startPaymentRequest) return fail();
+        clearTimeout(timer);
+        resolve(window.CollectJS);
+      }, {once: true});
+      document.head.append(script);
+    }).catch(error => {
+      scriptKey = scriptPromise = undefined;
+      throw error;
+    });
+    return scriptPromise;
+  }
+
+  async function mount(container, config, {onToken, onError, buttonLabel = 'Pay securely'}) {
+    if (!container || config?.gateway !== 'nmi' || !['live', 'sandbox'].includes(config.mode) ||
+        typeof config.tokenizationKey !== 'string' || !config.tokenizationKey || typeof onToken !== 'function') {
+      throw new Error(unavailable);
+    }
+
+    closeActive?.();
+    const area = document.createElement('div');
+    area.className = 'nmi-card-entry';
+    const note = document.createElement('p');
+    note.setAttribute('role', 'status');
+    note.textContent = 'Loading secure card fields…';
+    const fields = {};
+    const mountId = ++mountNumber;
+    for (const [name, options] of Object.entries(cardFields)) {
+      const wrapper = document.createElement('div');
+      const caption = document.createElement('span');
+      caption.textContent = options.title;
+      const field = document.createElement('div');
+      field.id = `rva-nmi-${mountId}-${name}`;
+      wrapper.append(caption, field);
+      area.append(wrapper);
+      fields[name] = {...options, selector: '#' + field.id};
+    }
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = buttonLabel;
+    button.disabled = true;
+    area.append(button, note);
+    container.append(area);
+    let phase = 'idle', ready = false, closed = false, setupTimer;
+    function cleanup() {
+      closed = true;
+      clearTimeout(setupTimer);
+      area.remove();
+      if (closeActive === cleanup) closeActive = undefined;
+    }
+    function fail(message) {
+      if (closed) return;
+      phase = 'idle';
+      button.disabled = !ready;
+      note.textContent = message;
+      onError?.(message);
+    }
+    closeActive = cleanup;
+
+    try {
+      const collect = await loadCollect(config.tokenizationKey);
+      if (closed) return cleanup;
+
+      setupTimer = setTimeout(() => fail(unavailable), 12000);
+      collect.configure({
+        variant: 'inline',
+        blockEval: 'true',
+        fields,
+        fieldsAvailableCallback() {
+          if (closed) return;
+          clearTimeout(setupTimer);
+          ready = true;
+          button.disabled = phase !== 'idle';
+          note.textContent = '';
+        },
+        timeoutDuration: 10000,
+        timeoutCallback() {
+          if (phase === 'tokenizing') fail(tokenizationFailed);
+        },
+        async callback(result) {
+          if (closed || phase !== 'tokenizing') return;
+          if (!result?.token || typeof result.token !== 'string') return fail(tokenizationFailed);
+
+          // Only the single-use token crosses the hosted-field boundary.
+          phase = 'submitting';
+          try {
+            note.textContent = 'Processing payment…';
+            await onToken(result.token);
+            if (!closed) note.textContent = '';
+          } catch (error) {
+            if (!closed) fail(error instanceof Error ? error.message : 'Check your payment status before trying again.');
+          } finally {
+            if (!closed) {
+              collect.clearInputs?.();
+              phase = 'idle';
+              button.disabled = false;
+            }
+          }
+        },
+      });
+
+      button.addEventListener('click', () => {
+        if (phase !== 'idle' || closed || !ready) return;
+        phase = 'tokenizing';
+        button.disabled = true;
+        note.textContent = 'Checking card details…';
+        try {
+          collect.startPaymentRequest();
+        } catch {
+          fail(tokenizationFailed);
+        }
+      });
+      return cleanup;
+    } catch {
+      cleanup();
+      throw new Error(unavailable);
+    }
+  }
+
+  window.RVANmiCard = {mount};
+})();

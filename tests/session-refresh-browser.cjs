@@ -88,7 +88,9 @@ async function matrix(type,name){
 }
 
 (async()=>{
-  assert.match(read('portal/index.html'),/portal\.js\?v=193/);let total=1;
+  assert.match(read('portal/index.html'),/portal\.js\?v=dashboard-switcher-194["']/);
+  assert.deepEqual(fs.readFileSync(path.join(built,'portal/portal.js')),fs.readFileSync(path.join(root,'portal/portal.js')));
+  let total=2;
   const requested=process.env.RVA_BROWSER||'';
   for(const [name,type] of [['chromium',playwright.chromium],['webkit',playwright.webkit]].filter(([name])=>!requested||name===requested)){
     total+=await matrix(type,name);console.log(name+' production staff session restore: passed');

@@ -1,10 +1,79 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
 [build]
   command = "node scripts/prepare-repdb.cjs && node scripts/build-production-vitality.cjs"
   publish = "production-dist"
 
+[context."codex/rva-habit-tracking-20261202"]
+  command = "npm run build"
+  publish = "dist"
+
+[context."codex/rva-habit-tracking-20261202".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-habit-tracking-20261202".functions]
+  directory = "netlify/habit-preview-functions"
+
+[context."codex/rva-content-library-tab-20261202"]
+  command = "npm run build"
+  publish = "dist"
+
+[context."codex/rva-content-library-tab-20261202".functions]
+  directory = "netlify/content-library-preview-functions"
+
+[context."pull/274/head"]
+  command = "npm run build"
+  publish = "dist"
+
+[context."pull/274/head".functions]
+  directory = "netlify/content-library-preview-functions"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+[context."codex/rva-advocate-office-20261202"]
+  command = "node scripts/build-netlify-office-preview.cjs"
+  publish = "office-preview/public"
+
+[context."codex/rva-advocate-office-20261202".functions]
+  directory = "office-preview/netlify/functions"
+
+# Checkouts for this GitHub pull request can use its synthetic Git ref.
+[context."pull/259/head"]
+  command = "node scripts/build-netlify-office-preview.cjs"
+  publish = "office-preview/public"
+
+[context."pull/259/head".functions]
+  directory = "office-preview/netlify/functions"
+
+[context."codex/rva-portal-dashboard-switcher"]
+  command = "node scripts/build-netlify-office-preview.cjs"
+  publish = "office-preview/public"
+
+[context."codex/rva-portal-dashboard-switcher".functions]
+  directory = "office-preview/netlify/functions"
+
+[context."pull/261/head"]
+  command = "node scripts/build-netlify-office-preview.cjs"
+  publish = "office-preview/public"
+
+[context."pull/261/head".functions]
+  directory = "office-preview/netlify/functions"
+
+[context."codex/rva-advocate-shell-health-hope-20261203"]
+  command = "node scripts/build-netlify-office-preview.cjs"
+  publish = "office-preview/public"
+
+[context."codex/rva-advocate-shell-health-hope-20261203".functions]
+  directory = "office-preview/netlify/functions"
+
+[context."pull/268/head"]
+  command = "node scripts/build-netlify-office-preview.cjs"
+  publish = "office-preview/public"
+
+[context."pull/268/head".functions]
+  directory = "office-preview/netlify/functions"
 
 [[headers]]
   for = "/*"
@@ -89,3 +158,8 @@
   [headers.values]
     Cache-Control = "no-store"
     Referrer-Policy = "no-referrer"
+
+[[headers]]
+  for = "/runtime-config.js"
+  [headers.values]
+    Cache-Control = "no-store"

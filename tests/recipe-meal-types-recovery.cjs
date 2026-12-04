@@ -7,29 +7,80 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
+const { ADVOCATE_OFFICE_EDITS } = require('../scripts/advocate-workspace-label-edits.cjs');
 
 const deployId = '6b08f18e7db6bef5873e5d1e';
 const index = 'portal/index.html';
 const programs = 'portal/portal-programs.js';
-const onboarding = 'portal/portal-staff-onboarding.js';
+const sharedShell = 'portal/affiliate-office/shell.css';
+const brandGuide = 'brand-guide/index.html';
+const shareCatalog = 'config/referral-social-share.json';
+const shareCards = Object.keys(require('../' + shareCatalog)).map(destination => `assets/social-share/${destination}.png`);
+const officeOverlays = [
+  index,
+  'portal/portal.js',
+  'portal/portal-staff-onboarding.js',
+  'portal/portal-staff-access.js',
+  'portal/portal-permissions.js',
+  'portal/portal-shell.js',
+  'portal/portal-shell.css',
+  'portal/portal-polish.css',
+  'portal/health-hope-live.html',
+  'portal/health-hope-live.js',
+  'portal/health-hope-live.css',
+  'portal/affiliate-office/office.css',
+  'portal/affiliate-office/pages.mjs',
+  'portal/affiliate-office/model.mjs',
+  'portal/affiliate-office/hhl-adapter.mjs',
+];
+const officeModuleEdits = [
+  'portal/affiliate-office/app.mjs',
+  'portal/affiliate-office/live-office.mjs',
+];
+const portalAdditions = [
+  'portal/portal-dashboard-switcher.js',
+  'portal/portal-dashboard-switcher.css',
+  sharedShell,
+];
+const paymentOverlays = ['pay/index.html', 'pay/payment.js', 'pay/payment.css'];
+const paymentAdditions = [
+  'pay/nmi-card.js', 'pay/coaching/index.html', 'pay/coaching/membership.js',
+  'portal/portal-invoices.js', 'portal/portal-coaching-membership.js',
+];
 const labels = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Beverage', 'Other'];
 const options = names => names.map(label => '<option value="' + label.toLowerCase() + '">' + label + '</option>').join('');
 const selector = html => html.match(/<select id="content-meal-type">[\s\S]*?<\/select>/)[0];
 
-function fixture(t) {
+function fixture(t, additionalLockedFiles = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-meal-recovery-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const locked = path.join(root, 'locked');
-  for (const directory of ['config', 'scripts', 'portal', 'locked/portal']) fs.mkdirSync(path.join(root, directory), { recursive: true });
-  for (const script of ['build-production-vitality.cjs', 'prepare-office-static.cjs', 'recover-locked-deploy.py']) {
+  const lockedDirectories = [...new Set([
+    'portal', 'portal/affiliate-office', 'pay', ...Object.keys(additionalLockedFiles).map(path.dirname),
+  ])];
+  for (const directory of ['config', 'scripts', 'portal/affiliate-office', 'pay/coaching', 'brand-guide', ...lockedDirectories.map(dir => 'locked/' + dir)]) {
+    fs.mkdirSync(path.join(root, directory), { recursive: true });
+  }
+  for (const script of ['build-production-vitality.cjs', 'prepare-office-static.cjs', 'advocate-workspace-label-edits.cjs', 'recover-locked-deploy.py']) {
     fs.copyFileSync(path.join(__dirname, '../scripts', script), path.join(root, 'scripts', script));
   }
-  fs.writeFileSync(path.join(root, onboarding), 'reviewed onboarding');
+  fs.mkdirSync(path.join(root, 'assets/social-share'), { recursive: true });
+  for (const file of [
+    ...officeOverlays, ...officeModuleEdits, ...portalAdditions, ...paymentOverlays, ...paymentAdditions,
+    shareCatalog, ...shareCards, brandGuide,
+  ]) {
+    fs.copyFileSync(path.join(__dirname, '..', file), path.join(root, file));
+  }
   const baseline = {
+    ...Object.fromEntries([...officeOverlays, ...paymentOverlays].map(file => [file, '// locked ' + file + '\n'])),
+    ...Object.fromEntries(officeModuleEdits.map(file => [file, [
+      '// Preserve locked Office behavior',
+      ...ADVOCATE_OFFICE_EDITS.get(file).map(([before]) => before),
+    ].join('\n')])),
     [index]: '<script defer src="portal-programs.js?v=180"></script>\n<!-- locked portal markup -->\n',
     [programs]: 'const guard = portal.createAuthenticatedTaskGuard();\nconst form = \'<select id="content-meal-type">' + options(labels) + '</select>\';\n',
-    [onboarding]: 'locked onboarding',
     'index.html': 'unrelated locked static file',
+    ...additionalLockedFiles,
   };
   const files = Object.entries(baseline).map(([pathName, bytes]) => {
     fs.writeFileSync(path.join(locked, pathName), bytes);
@@ -37,21 +88,63 @@ function fixture(t) {
   });
   fs.writeFileSync(path.join(root, 'config', 'locked-deploy-' + deployId + '.json'), JSON.stringify({
     schema_version: 1, deploy_id: deployId, archive_sha256: '0'.repeat(64), archive_bytes: 1,
-    file_count: files.length, directory_count: 1, total_bytes: files.reduce((sum, file) => sum + file.bytes, 0),
-    directories: ['portal'], files,
+    file_count: files.length, directory_count: lockedDirectories.length,
+    total_bytes: files.reduce((sum, file) => sum + file.bytes, 0),
+    directories: lockedDirectories, files,
   }));
   return { root, locked, baseline };
 }
 
-test('the ordinary production build overlays the meal selector without replacing locked Portal files', t => {
+test('the production build stages the exact reviewed overlays and additions', t => {
   const { root, locked, baseline } = fixture(t);
   const receipt = JSON.parse(execFileSync(process.execPath, ['scripts/build-production-vitality.cjs'], {
     cwd: root, env: { ...process.env, CONTEXT: 'production', RVA_LOCKED_STATIC_DIR: locked }, encoding: 'utf8',
   }));
   const built = file => fs.readFileSync(path.join(root, 'production-dist', file), 'utf8');
-  assert.deepEqual(receipt.changed_files.sort(), [index, programs, onboarding].sort());
+  const additions = [...shareCards, ...portalAdditions, ...paymentAdditions, brandGuide];
+  assert.deepEqual(receipt.changed_files.sort(), [...officeOverlays, ...officeModuleEdits, ...paymentOverlays, programs].sort());
+  assert.deepEqual(receipt.added_files, additions);
+  assert.equal(receipt.files, Object.keys(baseline).length + additions.length);
   assert.equal(receipt.production_ready, false);
-  assert.equal(built(index), baseline[index].replace('v=180', 'v=181'));
+  for (const file of [...officeOverlays, ...paymentOverlays, ...additions]) {
+    assert.deepEqual(fs.readFileSync(path.join(root, 'production-dist', file)), fs.readFileSync(path.join(root, file)), file);
+  }
+  const evidence = JSON.parse(fs.readFileSync(path.join(root, 'production-dist-recovery-evidence.json'), 'utf8'));
+  assert.deepEqual(evidence.changes.map(change => change.path).sort(), receipt.changed_files);
+  for (const change of evidence.changes) {
+    const before = fs.readFileSync(path.join(locked, change.path));
+    const after = fs.readFileSync(path.join(root, 'production-dist', change.path));
+    assert.equal(change.before_sha256, createHash('sha256').update(before).digest('hex'), change.path);
+    assert.equal(change.after_sha256, createHash('sha256').update(after).digest('hex'), change.path);
+    assert.equal(change.bytes, after.length, change.path);
+  }
+  assert.deepEqual(evidence.added_files, additions.map(file => {
+    const bytes = fs.readFileSync(path.join(root, 'production-dist', file));
+    return { path: file, sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
+  }));
+  assert.deepEqual(evidence.removed_files, []);
+  const guide = built(brandGuide);
+  assert.match(guide, /<meta\b[^>]*\bname="robots"[^>]*\bcontent="noindex,\s*nofollow"/i);
+  const pdf = guide.match(/href="data:application\/pdf;base64,([A-Za-z0-9+/=]+)"\s+download="RVA-Brand-Guide\.pdf"/);
+  const markdown = guide.match(/href="data:text\/markdown;charset=utf-8;base64,([A-Za-z0-9+/=]+)"\s+download="RVA-Brand-Guide\.md"/);
+  assert.ok(pdf, 'the packaged guide embeds a PDF download');
+  assert.ok(markdown, 'the packaged guide embeds a Markdown download');
+  assert.equal(Buffer.from(pdf[1], 'base64').toString('ascii', 0, 5), '%PDF-');
+  assert.ok(Buffer.from(markdown[1], 'base64').toString('utf8').trim(), 'the embedded Markdown is non-empty');
+  assert.match(built('portal/health-hope-live.html'), /id="hhl-dashboard-switcher" data-dashboard-switcher/);
+  for (const file of officeModuleEdits) {
+    assert.equal(built(file), [
+      '// Preserve locked Office behavior',
+      ...ADVOCATE_OFFICE_EDITS.get(file).map(([, after]) => after),
+    ].join('\n'));
+    assert.equal(fs.readFileSync(path.join(locked, file), 'utf8'), baseline[file]);
+  }
+  assert.match(built('portal/affiliate-office/live-office.mjs'), /root: host,\s+dashboardControls,/);
+  assert.match(built('portal/affiliate-office/app.mjs'), /signOut\.before\(dashboardControls\)/);
+  const html = built(index);
+  assert.match(html, /Advocate Office/);
+  assert.doesNotMatch(html, /Affiliate Office/);
+  assert.match(html, /src="portal-programs\.js\?v=181"/);
   const expected = '<select id="content-meal-type">' + options([...labels, 'Remedy', 'Desserts']) + '</select>';
   assert.equal(built(programs), baseline[programs].replace(selector(baseline[programs]), expected));
   assert.equal(selector(fs.readFileSync(path.join(__dirname, '..', programs), 'utf8')), expected);
@@ -59,13 +152,47 @@ test('the ordinary production build overlays the meal selector without replacing
   assert.equal(fs.readFileSync(path.join(locked, programs), 'utf8'), baseline[programs]);
 });
 
-test('standalone Office recovery still prepares its single reviewed static change', t => {
+test('a release addition cannot replace a locked file', t => {
+  const { root, locked, baseline } = fixture(t, { [brandGuide]: 'locked brand guide' });
+  const { prepare } = require(path.join(root, 'scripts/prepare-office-static.cjs'));
+  const output = path.join(root, 'office-static');
+  assert.throws(() => prepare({ source: locked, output, includeReleaseAdditions: true }), {
+    message: 'Release addition would replace a locked asset: ' + brandGuide,
+  });
+  assert.equal(fs.existsSync(output), false);
+  assert.equal(fs.readFileSync(path.join(locked, brandGuide), 'utf8'), baseline[brandGuide]);
+});
+
+test('standalone Office recovery copies the reviewed Office files and keeps locked recipes', t => {
   const { root, locked, baseline } = fixture(t);
   const output = path.join(root, 'office-static');
   const receipt = JSON.parse(execFileSync(process.execPath, ['scripts/prepare-office-static.cjs', '--source', locked, '--output', output], {
     cwd: root, encoding: 'utf8',
   }));
-  assert.deepEqual(receipt.changes.map(change => change.path), [onboarding]);
-  assert.equal(fs.readFileSync(path.join(output, 'public', index), 'utf8'), baseline[index]);
+  assert.deepEqual(receipt.changes.map(change => change.path).sort(), [...officeOverlays, ...officeModuleEdits].sort());
+  assert.deepEqual(receipt.added_files, []);
+  for (const file of officeOverlays) {
+    assert.deepEqual(fs.readFileSync(path.join(output, 'public', file)), fs.readFileSync(path.join(root, file)), file);
+  }
   assert.equal(fs.readFileSync(path.join(output, 'public', programs), 'utf8'), baseline[programs]);
+});
+
+test('prepare rejects a reviewed shell overlay whose bytes do not change the locked snapshot', t => {
+  const { root, locked } = fixture(t);
+  const shell = 'portal/portal-shell.css';
+  fs.copyFileSync(path.join(locked, shell), path.join(root, shell));
+  const { prepare } = require(path.join(root, 'scripts/prepare-office-static.cjs'));
+  const output = path.join(root, 'office-static');
+  assert.throws(() => prepare({ source: locked, output, includePortalAdditions: true }),
+    /Prepared static changes do not match the reviewed overlay paths/);
+  assert.equal(fs.existsSync(output), false);
+});
+
+test('prepare rejects a new shell asset if its path already exists in the locked snapshot', t => {
+  const { root, locked } = fixture(t, { [sharedShell]: 'existing locked stylesheet' });
+  const { prepare } = require(path.join(root, 'scripts/prepare-office-static.cjs'));
+  const output = path.join(root, 'office-static');
+  assert.throws(() => prepare({ source: locked, output, includePortalAdditions: true }),
+    { message: 'Portal addition would replace a locked asset: ' + sharedShell });
+  assert.equal(fs.existsSync(output), false);
 });

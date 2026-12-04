@@ -1,6 +1,14 @@
 (() => {
-  const ENDPOINT = 'https://voalfpxiyznnqfcqcymd.supabase.co/functions/v1/public-intake';
-  const API_KEY = 'sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd';
+  const environment = window.RVA_ENV;
+  const productionOrigins = [
+    'https://revitalizedacademy.com',
+    'https://www.revitalizedacademy.com',
+    'https://revitalizedacademy.netlify.app'
+  ];
+  if (!environment && (window.RVA_PUBLIC_CONFIG || !productionOrigins.includes(window.location.origin))) return;
+
+  const ENDPOINT = environment ? environment.edgeBaseUrl + '/public-intake' : 'https://voalfpxiyznnqfcqcymd.supabase.co/functions/v1/public-intake';
+  const API_KEY = environment ? environment.supabaseKey : 'sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd';
 
   const updateWebinarCounter = (count) => {
     document.querySelectorAll('[data-webinar-priority-count]').forEach(el => el.textContent = String(count));

@@ -318,15 +318,6 @@
   }
 
   function bind(){
-    const header=byId("account-button");
-    if(header){
-      header.onclick=(event)=>{
-        event.preventDefault();
-        event.stopPropagation();
-        openAccount();
-      };
-    }
-
     const side=qs(".ra-sidebar-footer .ra-nav-item");
     if(side){
       side.onclick=(event)=>{
