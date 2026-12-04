@@ -107,16 +107,4 @@ where client_workspace and member_visible and status = 'active'
 revoke all on public.my_client_files from public, anon, authenticated;
 grant select on public.my_client_files to authenticated;
 
-create function public.client_files_access_allowed()
-returns boolean language sql stable security invoker set search_path = '' as $$
-  select exists (
-    select 1 from public.client_access as access
-    where access.user_id = (select auth.uid())
-      and private.client_migration_access(access.contact_id)
-  );
-$$;
-
-revoke all on function public.client_files_access_allowed() from public, anon;
-grant execute on function public.client_files_access_allowed() to authenticated;
-
 commit;

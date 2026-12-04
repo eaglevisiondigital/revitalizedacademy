@@ -71,7 +71,8 @@ test('private files and objects are visible to the tagged owner and active care 
     await sql(insertDocument, [legacy, owner.contact, legacyPath, false, staff]);
     await sql("insert into storage.objects (id, bucket_id, name) values (gen_random_uuid(), 'client-documents', $1)", [path]);
     assert.deepEqual((await asUser(owner.uid, 'select id from public.my_client_files')).rows, [{ id: file }]);
-    assert.equal((await asUser(owner.uid, 'select public.client_files_access_allowed() as allowed')).rows[0].allowed, true);
+    const scope = "select public.get_my_client_migration_access()->>'contact_id' as contact_id";
+    assert.equal((await asUser(owner.uid, scope)).rows[0].contact_id, owner.contact);
     assert.equal((await asUser(owner.uid, objects, [path])).rowCount, 1);
     assert.equal((await asUser(owner.uid, documents, [legacy])).rowCount, 0);
     assert.equal((await asUser(other.uid, 'select id from public.my_client_files')).rowCount, 0);
@@ -94,7 +95,7 @@ test('private files and objects are visible to the tagged owner and active care 
     assert.equal((await asUser(staff, documents, [file])).rowCount, 0);
     assert.equal((await asUser(staff, objects, [path])).rowCount, 0);
     await sql("delete from public.contact_tags where contact_id = $1 and tag = 'client'", [owner.contact]);
-    assert.equal((await asUser(owner.uid, 'select public.client_files_access_allowed() as allowed')).rows[0].allowed, false);
+    assert.equal((await asUser(owner.uid, scope)).rows[0].contact_id, null);
     assert.equal((await asUser(owner.uid, objects, [path])).rowCount, 0);
   } finally {
     await sql('rollback');

@@ -58,18 +58,23 @@ export async function handleRequest(req:Request, { clientWorkspace = false } = {
   const {data:userData,error:userError}=await admin.auth.getUser(bearer);
   if(userError||!userData.user)return json(origin,{error:"Authentication required"},401);
 
+  const user=userData.user;
   const caller=callerClient(url,key,bearer);
+  const accessQuery = admin.from("client_access")
+    .select("contact_id,membership_id").eq("user_id",user.id).eq("status","active");
   if (clientWorkspace) {
-    const { data: eligible, error } = await caller.rpc("client_files_access_allowed");
-    if (error || eligible !== true) return json(origin, { error: "Client file access is required." }, 403);
+    const { data: scope, error } = await caller.rpc("get_my_client_migration_access");
+    if (error || typeof scope?.contact_id !== "string") {
+      return json(origin, { error: "Client file access is required." }, 403);
+    }
+    // An account reassignment must not redirect this upload to another contact.
+    accessQuery.eq("contact_id", scope.contact_id).eq("needs_onboarding_claim", false);
   } else {
     const {data:paid,error:paidError}=await caller.rpc("member_paid_access_allowed");
     if(paidError||paid!==true)return json(origin,{error:"Full member access is required."},403);
   }
 
-  const user=userData.user;
-  const {data:access,error:accessError}=await admin.from("client_access")
-    .select("contact_id,membership_id").eq("user_id",user.id).eq("status","active").limit(1).maybeSingle();
+  const {data:access,error:accessError}=await accessQuery.limit(1).maybeSingle();
   if(accessError)return json(origin,{error:"Unable to resolve member access."},500);
   if(!access?.contact_id)return json(origin,{error:"Active member access is required."},403);
 
