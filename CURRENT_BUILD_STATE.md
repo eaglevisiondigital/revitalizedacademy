@@ -1,3 +1,9 @@
+## DRAFT CANDIDATE — Member coach messages — 2026-12-05
+
+Signed-in members with active paid access can open Coach Messages from the Enrollment & Signature Center. `/member/messages/` lists their existing conversations with an assigned coach and shows unread counts from the same participant read state used by the messaging model. Members can read and reply, and can use the existing private attachment workflow for coach conversations.
+
+The candidate reuses the existing coaching assignment, conversations, message notifications, and storage. The forward migration `20261205074320_member_coach_messaging_ownership.sql` tightens ownership around the current coaching assignment and preserves the member's conversation history after a coach change. The migration remains unapplied on hosted databases. Local verification uses synthetic members and assignments. Hosted verification remains pending the member-enabled preview.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
