@@ -95,8 +95,8 @@ test('Coach Progress extends the drawer independently of wearable setup', async 
   call.resolve({ data: progress(189), error: null });
   await settle();
   assert.match(f.overview.textContent, /189 lb/);
-  assert.match(f.overview.textContent, /Habit completion/);
-  assert.match(f.overview.textContent, /Nutrition adherence/);
+  assert.match(f.overview.textContent, /1 of 2 check-ins complete/);
+  assert.match(f.overview.textContent, /3 of 4 scheduled meals complete/);
   assert.equal(f.panel.hasAttribute('aria-busy'), false);
   assert.equal(f.metrics.hidden, false);
   assert.equal(f.calls[1].name, configuredMetricsRpc);
