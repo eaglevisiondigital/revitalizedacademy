@@ -56,7 +56,9 @@ tests/rva-community-preview.cjs
 
 ## Hosted walkthrough
 
-Netlify reports the [linked Deploy Preview attempt](https://app.netlify.com/projects/revitalizedacademy/deploys/6b1423c574e47bb56d6ce0c6) for PR #289 at `53a651ef53b42e104830c6fa5f65e8e4cfc9ad9e` as `error`, with build exit code 2 and `published_at: null`. The dedicated staging site deploy list returned older baseline builds. Cloud requests to the dedicated preview alias, the failed attempt’s immutable URL, and the isolated Supabase Auth health endpoint returned `CONNECT 403` and HTTP status `000`. The Supabase connector returned `Project not found` for the designated ref. The [consolidation record](./CL22_COMMUNITY_CONSOLIDATION_2026-12-05.md) also records the missing Community role on the nominated synthetic account and no existing eligible Community clients or groups when it checked.
+Netlify reports the [linked Deploy Preview attempt](https://app.netlify.com/projects/revitalizedacademy/deploys/6b1423c574e47bb56d6ce0c6) for PR #289 at `53a651ef53b42e104830c6fa5f65e8e4cfc9ad9e` as `error`, with build exit code 2 and `published_at: null`. The dedicated staging site deploy list returned older baseline builds. Its [release runbook](../STAGING_RELEASE_RUNBOOK.md) calls for Deploy Previews to be disabled on that site. Cloud requests to the dedicated preview alias, the failed attempt’s immutable URL, and the isolated Supabase Auth health endpoint returned `CONNECT 403` and HTTP status `000`.
+
+A read-only query through the Supabase SQL connector on the exact preview ref returned zero eligible Community clients and zero Community groups. It found one synthetic account with some Community role and no posting-hold trigger. The two historical migration statements matched their checkout bytes, with MD5 `a48302ac06c0ef042a9dfc5d751b11be` for data and `e8e9d02de41ec4cfff2825ff3439a830` for safety. The [consolidation record](./CL22_COMMUNITY_CONSOLIDATION_2026-12-05.md) reports that the nominated account lacked an eligible Community client role.
 
 | Item | Hosted result | Evidence or prerequisite |
 | --- | --- | --- |
