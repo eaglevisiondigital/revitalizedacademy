@@ -88,17 +88,23 @@ test('priority webinar retains fifty-seat copy, free priority form and required 
  assert.equal(f.querySelector('[name="form-name"]').value,f.name);assert.match(d.body.textContent,/Only 50 seats/);assert.match(d.body.textContent,/No payment (?:is required )?today/i);assert.match(d.body.textContent,/does not guarantee a seat/);
 });
 test('held member entry serves production enrollment with the displayed agreement hash', () => {
-  for (const file of ['member/index.html', 'member/onboarding/index.html', 'member/onboarding/onboarding.js']) {
-    assert.equal(read(file), readProduction(file));
-  }
-  const dom = new JSDOM(read('member/index.html'));
-  try {
-    const { document } = dom.window;
-    assert.equal(document.querySelector('h1').textContent, 'Enrollment & Signature Center');
-    assert.equal(document.querySelector('script[src*="member110.js"]'), null);
-    assert.match(read('member/onboarding/onboarding.js'), /p_expected_content_hash:a\.content_hash/);
-  } finally {
-    dom.window.close();
+  assert.equal(read('member/onboarding/onboarding.js'), readProduction('member/onboarding/onboarding.js'));
+  assert.match(read('member/onboarding/onboarding.js'), /p_expected_content_hash:a\.content_hash/);
+  const familyNavigation = '<nav aria-label="Member tools"><a href="/member/family/">Family Hub</a></nav>';
+  for (const file of ['member/index.html', 'member/onboarding/index.html']) {
+    const html = read(file);
+    assert.equal(html.replace(familyNavigation, ''), readProduction(file));
+    const dom = new JSDOM(html);
+    try {
+      const { document } = dom.window;
+      assert.equal(document.querySelector('h1').textContent, 'Enrollment & Signature Center');
+      assert.equal(document.querySelector('script[src*="member110.js"]'), null);
+      const links = document.querySelectorAll('a[href="/member/family/"]');
+      assert.equal(links.length, 1);
+      assert.ok(links[0].closest('#account-panel[hidden]'));
+    } finally {
+      dom.window.close();
+    }
   }
 });
 test('CSV uses atomic export RPC; independent audit-call race is gone',()=>{const s=read('portal/portal-people-directory.js');const block=s.slice(s.indexOf('  async function exportCsv()'),s.indexOf('  function closeImport()'));assert.match(block,/rpc\("export_people"/);assert.doesNotMatch(block,/from\("admin_people_directory"\)|log_people_export/);assert.match(block,/if\(error\).*return;/);});

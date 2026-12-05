@@ -103,3 +103,63 @@ test('Guardian relationship does not broaden the dashboard own-contact contract'
 test('Existing guardian consent remains required for staff access to minor health',async()=>{
  assert.equal(await val("SELECT private.family_scope_visible_to_staff($1,'health_progress',$2)",[minor,owner]),false);
 });
+
+test('Family Hub views expose only the signed-in client’s household and requests', async () => {
+  const otherHousehold = await val('SELECT household_id FROM public.client_access WHERE contact_id=$1', [otherContact]);
+  assert.notEqual(otherHousehold, household);
+  await q("UPDATE public.households SET household_type='family', status='draft' WHERE id=$1", [otherHousehold]);
+  await q(`UPDATE public.household_members
+    SET household_id=$1, relationship_type='husband', sex='male', is_primary=true
+    WHERE contact_id=$2`, [otherHousehold, otherContact]);
+  const { rows: [adult, otherAdult] } = await q(`INSERT INTO public.contacts(first_name,last_name)
+    VALUES('Our','Adult'),('Other','Adult') RETURNING id`);
+  await q(`INSERT INTO public.household_members(household_id,contact_id,relationship_type,sex)
+    VALUES($1,$2,'wife','female'),($3,$4,'wife','female')`, [household, adult.id, otherHousehold, otherAdult.id]);
+  await q("UPDATE public.household_members SET sex='female' WHERE contact_id=$1", [minor]);
+  const otherMinor = await val("INSERT INTO public.contacts(first_name,last_name) VALUES('Other','Child') RETURNING id");
+  const otherMinorMember = await val(`INSERT INTO public.household_members
+    (household_id,contact_id,relationship_type,sex,date_of_birth,guardian_contact_id)
+    VALUES($1,$2,'child','female',current_date-interval '8 years',$3) RETURNING id`, [otherHousehold, otherMinor, otherContact]);
+  await q("UPDATE public.households SET status='active' WHERE id=ANY($1::uuid[])", [[household, otherHousehold]]);
+  const minorMember = await val('SELECT id FROM public.household_members WHERE contact_id=$1', [minor]);
+
+  await q(`INSERT INTO public.membership_entitlements(membership_id,entitlement_key,label,limit_value)
+    SELECT membership_id,'family_profiles','Family profiles',6 FROM public.client_access
+    WHERE contact_id=ANY($1::uuid[])`, [[contact, otherContact]]);
+  await q(`INSERT INTO public.client_goals(contact_id,household_id,title,scope,target_date)
+    VALUES($1,$2,'Our household goal','household',current_date+1),
+          ($3,$4,'Other household goal','household',current_date+2)`, [contact, household, otherContact, otherHousehold]);
+  const updateMember = `SELECT public.request_my_family_change(
+    p_request_type=>'update_member',p_target_household_member_id=>$1,p_first_name=>$2) AS request_id`;
+  const request = await rpc(member, updateMember, [minorMember, 'Our child']);
+  const otherRequest = await rpc(other, updateMember, [otherMinorMember, 'Other child']);
+
+  const members = await act(member, 'SELECT household_id,contact_id FROM public.my_household ORDER BY is_primary DESC');
+  assert.deepEqual(members.rows, [{ household_id: household, contact_id: contact }, { household_id: household, contact_id: minor }]);
+  const otherMembers = await act(other, 'SELECT household_id,contact_id FROM public.my_household ORDER BY is_primary DESC');
+  assert.deepEqual(otherMembers.rows, [
+    { household_id: otherHousehold, contact_id: otherContact },
+    { household_id: otherHousehold, contact_id: otherMinor },
+  ]);
+  assert.equal((await act(member, 'SELECT 1 FROM public.my_household WHERE household_id=$1 OR household_member_id=$2',
+    [otherHousehold, otherMinorMember])).rowCount, 0);
+
+  assert.deepEqual((await act(member, 'SELECT household_id FROM public.my_family_hub_summary')).rows, [{ household_id: household }]);
+  assert.equal((await act(member, 'SELECT 1 FROM public.my_family_hub_summary WHERE household_id=$1', [otherHousehold])).rowCount, 0);
+  const familyGoals = "SELECT household_id,title FROM public.my_goals WHERE scope='household' AND household_id=$1";
+  assert.deepEqual((await act(member, familyGoals, [household])).rows, [{ household_id: household, title: 'Our household goal' }]);
+  assert.equal((await act(member, familyGoals, [otherHousehold])).rowCount, 0);
+  assert.deepEqual((await act(member, 'SELECT household_id,goals_due FROM public.my_family_calendar_summary')).rows,
+    [{ household_id: household, goals_due: 1 }]);
+  assert.equal((await act(member, 'SELECT 1 FROM public.my_family_calendar_summary WHERE household_id=$1', [otherHousehold])).rowCount, 0);
+
+  const otherMembership = await val('SELECT membership_id FROM public.client_access WHERE contact_id=$1', [otherContact]);
+  const entitlements = "SELECT 1 FROM public.my_member_entitlements WHERE entitlement_key='family_profiles'";
+  assert.equal((await act(member, entitlements)).rowCount, 1);
+  assert.equal((await act(member, entitlements + ' AND membership_id=$1', [otherMembership])).rowCount, 0);
+
+  assert.deepEqual((await act(member, 'SELECT request_id FROM public.my_family_requests')).rows, [{ request_id: request }]);
+  assert.deepEqual((await act(other, 'SELECT request_id FROM public.my_family_requests')).rows, [{ request_id: otherRequest }]);
+  assert.equal((await act(member, 'SELECT 1 FROM public.my_family_requests WHERE request_id=$1', [otherRequest])).rowCount, 0);
+  await assert.rejects(act(member, updateMember, [otherMinorMember, 'Unauthorized edit']), /family member is not available/i);
+});
