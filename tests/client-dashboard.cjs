@@ -9,7 +9,7 @@ const script = fs.readFileSync(path.join(__dirname, "../member/client-dashboard.
 function loadDashboard(t, data) {
   const dom = new JSDOM('<section id="client-dashboard"></section>', {
     runScripts: "outside-only",
-    url: "https://example.test/member/client/"
+    url: "https://example.test/member/app/"
   });
   t.after(() => dom.window.close());
   dom.window.eval(script);
@@ -80,10 +80,11 @@ test("the messages entry opens the existing own-conversation previews", (t) => {
   assert.match(messages.textContent, /Coaching chatSee you Friday\./);
 });
 
-test("the dashboard computes completion from real habits when there is no health score", (t) => {
-  const { dashboard } = loadDashboard(t, { ...member, health_score: null });
+test("the dashboard computes completion from real habits and labels a capped streak", (t) => {
+  const { dashboard } = loadDashboard(t, { ...member, health_score: null, streak: 30 });
   assert.equal(dashboard.querySelector(".dashboard-score-title").textContent, "Habits today");
   assert.equal(dashboard.querySelector(".dashboard-score-value").textContent, "50%");
+  assert.match(dashboard.querySelector(".dashboard-streak").textContent, /30\+ days/);
 });
 
 test("empty and missing member data do not invent results or appointments", (t) => {

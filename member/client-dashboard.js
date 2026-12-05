@@ -92,7 +92,8 @@
     if (streak !== null) {
       const streakCard = element("div", "dashboard-shortcut dashboard-streak");
       const label = element("span", "dashboard-shortcut-label", "Habit streak");
-      const days = element("strong", null, numberLabel.format(streak) + (streak === 1 ? " day" : " days"));
+      const duration = streak === 30 ? "30+ days" : numberLabel.format(streak) + (streak === 1 ? " day" : " days");
+      const days = element("strong", null, duration);
       streakCard.append(label, days);
       shortcuts.append(streakCard);
     }
