@@ -1,3 +1,11 @@
+## DRAFT CANDIDATE — Client Nutrition Diary voice logging — 2026-12-05
+
+The candidate restores the staging Nutrition Diary at `/member/nutrition/` for signed-in clients with paid access and the existing Nutrition entitlement. Enrollment & Signature Center keeps its existing entry and sign-in flow. The diary uses the isolated environment's existing nutrition catalog, day and trend reads, and self-scoped write RPC. The route gates access to the diary outside production.
+
+Browser speech recognition is used when on-device recognition and an installed language pack are available. The app matches one spoken name at a time to a unique published food or recipe and uses the manual diary serving convention. Clients can collect multiple entries, edit or remove them, and save them explicitly. Microphone denial, missing speech and unmatched names leave the manual form available. Spoken quantities and conversational meal parsing await an approved parsing contract.
+
+No new migration is required. The existing habit-preview diary RPCs, member sign-in and a microphone-capable browser with an installed language model are prerequisites for hosted validation. Local authorization and synthetic browser checks are separate from that validation.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.

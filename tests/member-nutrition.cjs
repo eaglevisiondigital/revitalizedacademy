@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const root = path.resolve(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'member/index.html'), 'utf8');
+const html = fs.readFileSync(path.join(root, 'member/nutrition/index.html'), 'utf8');
 const source = fs.readFileSync(path.join(root, 'member/member-nutrition.js'), 'utf8');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const tick = async () => { for (let i = 0; i < 5; i++) await new Promise(resolve => setImmediate(resolve)); };
@@ -13,6 +13,7 @@ function fixture(options = {}) {
   const vc = new VirtualConsole(); vc.on('jsdomError', e => errors.push(e.message));
   const dom = new JSDOM(html, { runScripts: 'outside-only', url: 'https://staging.example.invalid/member/', virtualConsole: vc });
   const w = dom.window, d = w.document, el = id => d.getElementById('rm-nutrition-' + id);
+  if (options.speech) w.SpeechRecognition = options.speech;
   const targets = [
     { nutrient_key: 'energy_kcal', name: 'Calories', unit: 'kcal', minimum: 0, target: 2000, maximum: 2500, source: 'program' },
     { nutrient_key: 'protein_g', name: 'Protein', unit: 'g', minimum: 50, target: 100, maximum: null, source: 'coach' },
@@ -39,12 +40,12 @@ function fixture(options = {}) {
   return { dom, w, d, el, calls, writes, errors, event, open, day, sources };
 }
 test('Nutrition module is allowlisted, cache-versioned and uses the shared client', () => {
-  assert(JSON.parse(fs.readFileSync(path.join(root, 'config/public-files.json'))).includes('member/member-nutrition.js'));
-  assert.match(html, /member-nutrition\.js\?v=1/); assert.match(html, /member110\.js\?v=217-course-workspace"/); assert.match(html, /member110\.css\?v=204/);
+  const files = JSON.parse(fs.readFileSync(path.join(root, 'config/public-files.json')));
+  for (const file of ['member/nutrition/index.html', 'member/nutrition/nutrition.js', 'member/nutrition/nutrition.css', 'member/member-nutrition.js']) assert(files.includes(file));
+  assert.match(html, /member-nutrition\.js\?v=2/);
   assert.match(source, /window\.RA_MEMBER_CLIENT/); assert.doesNotMatch(source, /createClient/);
-  const controller = fs.readFileSync(path.join(root, 'member/member110.js'), 'utf8');
-  assert.match(controller, /dispatchEvent\(new CustomEvent\("ra:member-dashboard-loaded",\{detail:\{\s*nutritionEnabled:Boolean\(appAccessResult.data\?\.nutrition_enabled\)/);
-  assert.match(controller, /selectors:\["#rm-nutrition-diary-card"/);
+  assert.match(html, /data-active-screen="meal-plans"/);
+  assert(html.indexOf('/member/nutrition/nutrition.js') < html.indexOf('/member/member-nutrition.js'));
 });
 test('Nutrition waits for authenticated dashboard access and enabled workspace', async () => {
   const f = fixture(); assert.equal(f.calls.length, 0); await f.open(false); assert.equal(f.calls.length, 0); assert(f.el('diary-card').classList.contains('hidden')); f.dom.window.close();
@@ -137,4 +138,206 @@ test('In-flight write disables duplicate submission and date switching', async (
   f.w.RA_MEMBER_CLIENT.rpc = async (name, args) => name === 'log_my_nutrition_item' ? new Promise(resolve => { f.writes.push({ name, args }); finish = resolve; }) : original(name, args);
   f.el('source').value = 'food:food-1'; f.el('log-form').dispatchEvent(new f.w.Event('submit')); f.el('log-form').dispatchEvent(new f.w.Event('submit')); await tick();
   assert.equal(f.writes.length, 1); assert(f.el('prev').disabled); finish({ data: 'created' }); await tick(); assert(!f.el('prev').disabled); f.dom.window.close();
+});
+
+function mockSpeech(availability = 'available') {
+  const sessions = [], checks = [];
+  class Speech {
+    static available(options) { checks.push(options); return Promise.resolve(availability); }
+    constructor() { this.processLocally = false; sessions.push(this); }
+    start() { this.started = true; this.onstart(); }
+    stop() { this.stopped = true; }
+    abort() { this.aborted = true; }
+    say(transcript) { this.onresult({ results: [Object.assign([{ transcript }], { isFinal: true })] }); }
+  }
+  return { Speech, sessions, checks };
+}
+
+async function startVoice(f, speech) {
+  f.el('voice-start').click();
+  await tick();
+  return speech.sessions.at(-1);
+}
+
+test('Voice capture waits for a local language pack and never starts remote recognition', async () => {
+  const speech = mockSpeech('downloadable');
+  const f = fixture({ speech: speech.Speech });
+  await f.open();
+  const recognition = await startVoice(f, speech);
+  assert.equal(speech.checks[0].processLocally, true);
+  assert.equal(recognition.processLocally, true);
+  assert.equal(recognition.started, undefined);
+  assert.match(f.el('voice-status').textContent, /language pack.*log manually/);
+  assert(!f.el('source').disabled);
+  assert.equal(f.writes.length, 0);
+  f.dom.window.close();
+});
+
+test('A browser recognizer without local support leaves manual logging available', async () => {
+  class RemoteOnlySpeech { start() { assert.fail('remote recognition must never start'); } }
+  const f = fixture({ speech: RemoteOnlySpeech });
+  await f.open();
+  f.el('voice-start').click();
+  await tick();
+  assert.match(f.el('voice-status').textContent, /unavailable.*log manually/);
+  assert(!f.el('source').disabled);
+  assert(f.el('voice-review').hidden);
+  f.dom.window.close();
+});
+
+test('Voice drafts use exact catalog matches and share the manual write path after explicit confirmation', async () => {
+  const speech = mockSpeech();
+  const f = fixture({ speech: speech.Speech });
+  await f.open();
+  f.el('slot').value = 'lunch';
+  const first = await startVoice(f, speech);
+  assert.equal(first.processLocally, true);
+  first.say('Brand, PUBLISHED FOOD.');
+  (await startVoice(f, speech)).say('Published recipe');
+  const rows = f.el('voice-entries').children;
+  assert.equal(rows.length, 2);
+  assert.match(rows[0].textContent, /2 cup \(100 g\)/);
+  assert.match(rows[1].textContent, /one recipe serving/);
+  assert.equal(rows[0].querySelector('select').value, 'food:food-1');
+  const quantity = rows[0].querySelector('input');
+  quantity.value = '1.25';
+  quantity.dispatchEvent(new f.w.Event('input'));
+  f.el('voice-review').dispatchEvent(new f.w.Event('submit', { cancelable: true }));
+  assert.equal(f.writes.length, 0);
+
+  f.el('voice-save').click();
+  f.el('voice-save').click();
+  await tick();
+  const expected = (type, id, amount) => ({ name: 'log_my_nutrition_item', args: {
+    p_log_date: today(), p_meal_slot: 'lunch', p_source_type: type, p_source_id: id, p_quantity: amount, p_note: null
+  } });
+  assert.deepEqual(f.writes, [expected('food', 'food-1', 1.25), expected('recipe', 'recipe-1', 1)]);
+  assert.equal(f.calls.filter(c => c.name === 'get_my_nutrition_day').length, 2);
+  assert(f.el('voice-review').hidden);
+  assert.match(f.el('voice-status').textContent, /2 entries saved/);
+  f.dom.window.close();
+});
+
+test('Review lets the client change the catalog item and serving basis or remove it before saving', async () => {
+  const speech = mockSpeech();
+  const f = fixture({ speech: speech.Speech });
+  await f.open();
+  (await startVoice(f, speech)).say('Published food');
+  (await startVoice(f, speech)).say('Published recipe');
+  let rows = f.el('voice-entries').children;
+  rows[1].querySelector('button').click();
+  assert.equal(rows.length, 1);
+  const food = rows[0].querySelector('select');
+  food.value = 'recipe:recipe-1';
+  food.dispatchEvent(new f.w.Event('change'));
+  assert.match(rows[0].textContent, /one recipe serving/);
+  const quantity = rows[0].querySelector('input');
+  quantity.value = '0.001';
+  quantity.dispatchEvent(new f.w.Event('input'));
+  f.el('voice-save').click();
+  assert.match(f.el('voice-status').textContent, /at least 0\.01 servings/);
+  assert.equal(f.writes.length, 0);
+  quantity.value = '2';
+  quantity.dispatchEvent(new f.w.Event('input'));
+  f.el('voice-save').click();
+  await tick();
+  assert.equal(f.writes.length, 1);
+  assert.equal(f.writes[0].args.p_source_id, 'recipe-1');
+  assert.equal(f.writes[0].args.p_quantity, 2);
+  f.dom.window.close();
+});
+
+test('Microphone denial, no speech, and no exact catalog match have distinct manual fallbacks', async () => {
+  const speech = mockSpeech();
+  const f = fixture({ speech: speech.Speech });
+  await f.open();
+  (await startVoice(f, speech)).onerror({ error: 'not-allowed' });
+  assert.match(f.el('voice-status').textContent, /Microphone access.*log manually/);
+  const silent = await startVoice(f, speech);
+  f.el('voice-start').click();
+  assert(silent.stopped);
+  silent.onend();
+  assert.match(f.el('voice-status').textContent, /No speech was recognized.*log manually/);
+  (await startVoice(f, speech)).say('two cups of published food');
+  assert.match(f.el('voice-status').textContent, /No food or recipe matched.*log manually/);
+  assert(f.el('voice-review').hidden);
+  assert(!f.el('source').disabled);
+  assert.equal(f.writes.length, 0);
+  f.dom.window.close();
+});
+
+test('Duplicate normalized catalog names require a manual selection', async () => {
+  const speech = mockSpeech();
+  const f = fixture({ speech: speech.Speech, sources: { foods: [
+    { id: 'food-1', name: 'Yogurt', brand: 'A' }, { id: 'food-2', name: 'yogurt', brand: 'B' }
+  ] } });
+  await f.open();
+  (await startVoice(f, speech)).say('Yogurt');
+  assert.match(f.el('voice-status').textContent, /More than one catalog entry.*manually/);
+  assert(f.el('voice-review').hidden);
+  (await startVoice(f, speech)).say('B Yogurt');
+  assert.equal(f.el('voice-entries').querySelector('select').value, 'food:food-2');
+  assert.equal(f.writes.length, 0);
+  f.dom.window.close();
+});
+
+test('Date changes and access resets clear voice drafts and ignore a late transcript', async () => {
+  const speech = mockSpeech();
+  const f = fixture({ speech: speech.Speech });
+  await f.open();
+  (await startVoice(f, speech)).say('Published food');
+  f.el('next').click();
+  await tick();
+  assert(f.el('voice-review').hidden);
+  const pending = await startVoice(f, speech);
+  f.event('ra:member-access-reset');
+  assert(pending.aborted);
+  pending.say('Published food');
+  assert(f.el('voice-review').hidden);
+  assert.equal(f.el('voice-status').textContent, '');
+  assert.equal(f.writes.length, 0);
+  f.dom.window.close();
+});
+
+test('An ambiguous write failure stops the batch, reloads totals and requires review before retrying', async () => {
+  const speech = mockSpeech();
+  const f = fixture({ speech: speech.Speech });
+  await f.open();
+  for (const name of ['Published food', 'Published recipe', 'Published food']) (await startVoice(f, speech)).say(name);
+  const rpc = f.w.RA_MEMBER_CLIENT.rpc;
+  let attempts = 0;
+  f.w.RA_MEMBER_CLIENT.rpc = async (name, args) => {
+    if (name === 'log_my_nutrition_item' && ++attempts === 2) throw new Error('Network dropped');
+    return rpc(name, args);
+  };
+  f.el('voice-save').click();
+  await tick();
+  assert.equal(attempts, 2);
+  assert.equal(f.writes.length, 1);
+  assert.equal(f.calls.filter(c => c.name === 'get_my_nutrition_day').length, 2);
+  assert.match(f.el('voice-status').textContent, /1 entry saved.*Check the diary/);
+  assert(f.el('voice-review').hidden);
+  f.dom.window.close();
+});
+
+test('Access reset stops pending reviewed entries from being saved under a different session', async () => {
+  const speech = mockSpeech();
+  const f = fixture({ speech: speech.Speech });
+  await f.open();
+  for (const name of ['Published food', 'Published recipe']) (await startVoice(f, speech)).say(name);
+  let complete;
+  const rpc = f.w.RA_MEMBER_CLIENT.rpc;
+  f.w.RA_MEMBER_CLIENT.rpc = (name, args) => {
+    if (name !== 'log_my_nutrition_item') return rpc(name, args);
+    f.writes.push({ name, args });
+    return new Promise(resolve => { complete = resolve; });
+  };
+  f.el('voice-save').click();
+  f.event('ra:member-access-reset');
+  complete({ data: 'saved' });
+  await tick();
+  assert.equal(f.writes.length, 1);
+  assert.equal(f.el('voice-status').textContent, '');
+  assert(f.el('voice-review').hidden);
+  f.dom.window.close();
 });

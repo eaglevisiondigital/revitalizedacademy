@@ -88,6 +88,31 @@ test('nutrition: unrelated member cannot read or delete another diary', async ()
   assert.equal((await act(other, 'SELECT id FROM public.nutrition_diary_items WHERE id=$1', [id])).rowCount, 0);
   await assert.rejects(act(other, "INSERT INTO public.nutrition_diary_items(contact_id,custom_label,created_by) VALUES($1,'forged',$2)", [contact, other]), /row-level security/);
 });
+test('nutrition: food confirmation RPCs reject a different contact and scope entries and totals to the caller', async () => {
+  const otherItem = await log(other, 'food', food, 3);
+
+  await assert.rejects(act(member, `SELECT public.log_my_nutrition_item(
+    p_log_date => $1::date, p_meal_slot => 'lunch', p_source_type => 'food',
+    p_source_id => $2::uuid, p_quantity => 1.5, p_note => null,
+    p_contact_id => $3::uuid)`, [today, food, otherContact]), { code: '42883' });
+  await assert.rejects(act(member, `SELECT public.get_my_nutrition_day(
+    p_log_date => $1::date, p_contact_id => $2::uuid)`, [today, otherContact]), { code: '42883' });
+  await assert.rejects(rpc(member, 'SELECT public.admin_get_client_nutrition_day($1,$2)', [otherContact, today]), /Not authorized/);
+  assert.equal((await act(member, 'SELECT id FROM public.nutrition_diary_items WHERE id=$1', [otherItem])).rowCount, 0);
+  assert.deepEqual((await day()).items, []);
+
+  const ownItem = await log(member, 'food', food, 1.5, today, 'lunch');
+  const ownDay = await day();
+  assert.deepEqual(ownDay.items.map(item => item.id), [ownItem]);
+  assert.equal(ownDay.items[0].quantity, 1.5);
+  assert.equal(ownDay.items[0].serving_quantity, 2);
+  assert.equal(ownDay.items[0].serving_unit, 'cup');
+  assert.equal(ownDay.totals.energy_kcal, 150);
+
+  const otherDay = await day(other);
+  assert.deepEqual(otherDay.items.map(item => item.id), [otherItem]);
+  assert.equal(otherDay.totals.energy_kcal, 300);
+});
 for (const state of ['ready', 'invited', 'onboarding', 'payment_suspended', 'inactive']) test(`nutrition: ${state} lifecycle denied by RPC and table RLS`, async () => {
   const id = await log(); await q('UPDATE public.client_access SET status=$1 WHERE user_id=$2', [state, member]);
   for (const call of [() => day(), () => sources(), () => log(), () => remove(id), () => rpc(member, 'SELECT public.get_my_nutrition_trends(7)')]) await assert.rejects(call(), /Active member access required/);
