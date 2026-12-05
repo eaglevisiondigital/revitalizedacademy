@@ -31,6 +31,7 @@ const sharedPreviewMigrations = new Set([
   '20261128070000_recipe_import_review_queue.sql',
   '20261128070500_recipe_import_source_dedupe.sql',
   '20261202124000_scoped_habit_tracking.sql',
+  '20261205045203_client_dashboard_progress.sql',
 ]);
 
 function migrationNames(directory) {

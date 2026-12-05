@@ -1,3 +1,9 @@
+## DRAFT CANDIDATE — Client dashboard and Progress — 2026-12-04
+
+Eligible signed-in clients open their personal dashboard at `/member/app/` through the existing member sign-in. Home shows the day’s habits and nutrition, the current course, unread conversation previews, and the next coaching session. Progress shows 30 days of recorded weight, daily habit completion, and nutrition adherence. Assigned meal completion and self-reported adherence display separately. The health score appears only when an existing score is available. Otherwise the dashboard shows today’s recorded habit completion.
+
+The staff contact drawer’s existing Health & Progress review opens the same Progress presentation for the chosen client. The read functions in `20261205045203_client_dashboard_progress.sql` reuse the current paid-access, assignment, permission, and row-level security checks. Local fixture verification covers member ownership, coach assignment, access changes, and empty data. Built and unit-tested. Hosted proof is pending the member-enabled preview. The migration remains unapplied to hosted databases.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.

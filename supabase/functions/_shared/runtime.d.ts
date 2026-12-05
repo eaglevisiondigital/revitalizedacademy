@@ -1,9 +1,11 @@
-// Hosted Edge Runtime AI embedding API; local Deno does not provide this runtime global.
-declare namespace Supabase {
-  namespace ai {
-    class Session {
-      constructor(model: "gte-small");
-      run(input: string, options: {mean_pool: boolean; normalize: boolean}): Promise<number[]>;
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+
+// The SDK declares the runtime class with a general inference result.
+// Its normalized, mean-pooled embedding mode returns a numeric vector.
+declare global {
+  namespace Supabase.ai {
+    interface Session {
+      run(input: string, options: { mean_pool: true; normalize: true }): Promise<number[]>;
     }
   }
 }

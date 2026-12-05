@@ -3,6 +3,7 @@
   'use strict';
   const el=id=>document.getElementById(id),node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
   const params=new URLSearchParams(location.hash.slice(1));let enrollment=params.get('enroll'),invitation=params.get('invite');
+  const openedWithInvitation=Boolean(enrollment||invitation);
   if(enrollment||invitation)history.replaceState(null,'',location.pathname);
   if(!window.RVA_ENV){el('status').textContent='Account configuration unavailable. Please contact support.';return;}
   const client=window.supabase.createClient(window.RVA_ENV.supabaseUrl,window.RVA_ENV.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -36,6 +37,14 @@
       const context=await rpc('my_onboarding_context');if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
       el('enrollments').replaceChildren();el('agreements').replaceChildren();panel('account-panel');
       if(['inactive','suspended'].includes(context.access_state)){el('enrollments').append(node('h2','Your membership is '+context.access_state),node('p','Contact ReVitalized Academy to review your account status.'));status('Account signed in. Member access is '+context.access_state+'.');return;}
+      if(context.full_access===true){
+        const home=node('a','Open my dashboard');home.href='/member/app/';el('enrollments').append(home);
+        for(const a of context.agreements||[])el('agreements').append(renderAgreement(a));
+        if(!context.agreements?.length)el('agreements').append(node('p','No agreements are available.'));
+        status('Your member access is active.');
+        if(document.body.hasAttribute('data-member-home-entry')&&!openedWithInvitation)location.replace(home.href);
+        return;
+      }
       if(!context.enrollments?.length&&!context.agreements?.length){el('enrollments').append(node('h2','Open your enrollment invitation'),node('p','Reopen the original private invitation after verifying your email. If you need a new invitation, contact ReVitalized Academy.'));}
       for(const a of context.enrollments||[]){const card=node('article');card.append(node('h2',a.program_name),node('p',new Intl.NumberFormat(undefined,{style:'currency',currency:a.currency}).format(a.amount_cents/100)+(a.billing_choice==='monthly'?' / month':' pay in full')),node('h3','Payment Required'),node('p','Awaiting Payment. Your agreement and account are preserved. Full member access will be available after the secure payment workflow is released and your payment is confirmed.'));el('enrollments').append(card);}
       for(const a of context.agreements||[])el('agreements').append(renderAgreement(a));
