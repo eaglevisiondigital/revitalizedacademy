@@ -467,6 +467,13 @@
   const contentList=document.getElementById("program-content-list");
   const contentTabs=[...document.querySelectorAll("[data-program-content]")];
   const contentNew=document.getElementById("program-content-new");
+  const courseImport=document.getElementById("program-content-course-import");
+  const courseImportToggle=document.getElementById("course-import-toggle");
+  const courseImportForm=document.getElementById("course-import-form");
+  const courseImportFile=document.getElementById("course-import-file");
+  const courseImportStatus=document.getElementById("course-import-status");
+  const courseImportSubmit=courseImportForm?.querySelector('button[type="submit"]');
+  let courseImportGeneration=0;
   const contentModal=document.getElementById("program-content-modal");
   const contentForm=document.getElementById("program-content-form");
   const contentType=document.getElementById("program-content-type");
@@ -637,7 +644,7 @@
     const {error}=await client.from(source.table).update(payload).eq("id",row.id);
     if(epoch!==contentEpoch)return;
     if(error){window.alert(error.message);return;}
-    await loadContent();
+    await Promise.all([loadContent(),key==="courses"?loadProgramAccess():null]);
   }
 
 
@@ -911,6 +918,7 @@
 
   function renderContent(){
     if(!contentList)return;
+    syncCourseImportAccess();
     window.RA_FOOD_DATABASE?.tools(activeContent);
     window.RA_EXERCISE_LIBRARY?.tools(activeContent);
     window.RA_CONTENT_SYNC?.tools();
@@ -1209,7 +1217,56 @@
   function syncContentManagementAccess(){
     const canManage=canManagePrograms();
     if(contentNew)contentNew.classList.toggle("hidden",!canManage);
+    syncCourseImportAccess();
     document.querySelectorAll(".program-content-row-actions").forEach(node=>node.classList.toggle("hidden",!canManage));
+  }
+
+  function syncCourseImportAccess(){
+    if(courseImport)courseImport.hidden=activeContent!=="courses"||!canManagePrograms();
+  }
+
+  function setCourseImportOpen(open){
+    courseImportForm.hidden=!open;
+    courseImportToggle.setAttribute("aria-expanded",String(open));
+  }
+
+  async function importCourseDraft(event){
+    event.preventDefault();
+    if(activeContent!=="courses"||!canManagePrograms()||courseImportSubmit.disabled)return;
+    const file=courseImportFile.files[0];
+    if(!file||file.size>2*1024*1024){
+      portal.showStatus(courseImportStatus,"Choose a course package under 2 MB.","error");
+      return;
+    }
+
+    const generation=courseImportGeneration;
+    courseImportSubmit.disabled=true;
+    portal.showStatus(courseImportStatus,"Importing course draft…");
+    try{
+      const draft=JSON.parse(await file.text());
+      if(generation!==courseImportGeneration||!canManagePrograms())return;
+      const {data,error}=await client.rpc("import_learning_course_draft",{p_draft:draft});
+      if(generation!==courseImportGeneration)return;
+      if(error)throw error;
+      courseImportForm.reset();
+      const count=(value,label)=>`${value} ${label}${value===1?"":"s"}`;
+      const result=data.lessons
+        ? `${data.title} · ${count(data.modules,"module")}, ${count(data.lessons,"lesson")} and ${count(data.resources,"resource")} added as drafts. Open Build Course to publish the lessons.`
+        : `${data.title} already contains the selected modules.`;
+      portal.showStatus(courseImportStatus,result,"success");
+      await loadContent();
+    }catch(error){
+      if(generation!==courseImportGeneration)return;
+      let message="The course draft could not be imported. Try again.";
+      if(error instanceof SyntaxError)message="The selected file must contain valid JSON.";
+      if(error.code==="42501")message="Course authoring permission is required.";
+      if(error.code==="23505")message="A course, module or lesson key or order conflicts with existing content. No changes were saved.";
+      if(error.code==="22023")message=error.message;
+      if(["22P02","22003","23514"].includes(error.code))message="Check the lesson and module orders, duration and content types. No changes were saved.";
+      portal.showStatus(courseImportStatus,message,"error");
+    }finally{
+      if(generation===courseImportGeneration)courseImportSubmit.disabled=false;
+    }
   }
 
   contentTabs.forEach(button=>button.addEventListener("click",()=>{
@@ -1217,6 +1274,8 @@
     renderContent();
   }));
   contentNew?.addEventListener("click",openContentModal);
+  courseImportToggle?.addEventListener("click",()=>setCourseImportOpen(courseImportForm.hidden));
+  courseImportForm?.addEventListener("submit",importCourseDraft);
   contentType?.addEventListener("change",renderDynamicFields);
   contentForm?.addEventListener("submit",createContent);
   document.getElementById("program-content-close")?.addEventListener("click",closeContentModal);
@@ -1225,7 +1284,18 @@
   document.addEventListener("ra:dashboard-loaded",()=>{syncContentManagementAccess();loadContent();});
   document.addEventListener("ra:permissions-loaded",()=>{syncContentManagementAccess();loadContent();});
 
-  document.addEventListener("ra:staff-access-reset",()=>{contentReadEpoch++;nutritionMethodologies=[];fitnessMethodologies=[];nutritionNutrients=[];closeContentModal();contentCache={};contentList?.replaceChildren();contentSummary?.replaceChildren();});
+  document.addEventListener("ra:staff-access-reset",()=>{
+    contentReadEpoch++;nutritionMethodologies=[];fitnessMethodologies=[];nutritionNutrients=[];
+    closeContentModal();contentCache={};contentList?.replaceChildren();contentSummary?.replaceChildren();
+    courseImportGeneration++;
+    if(courseImport){
+      courseImport.hidden=true;
+      setCourseImportOpen(false);
+      courseImportForm.reset();
+      courseImportSubmit.disabled=false;
+      courseImportStatus.textContent="";
+    }
+  });
   window.RA_PROGRAM_CONTENT={reload:loadContent,render:renderContent};
   load();
   loadProgramAccess();

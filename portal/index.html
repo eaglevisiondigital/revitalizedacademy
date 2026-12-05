@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="portal-executive.css?v=156">
   <link rel="stylesheet" href="portal-community.css?v=126">
   <link rel="stylesheet" href="portal-refuel.css?v=127">
-  <link rel="stylesheet" href="portal-programs.css?v=169">
+  <link rel="stylesheet" href="portal-programs.css?v=170">
   <link rel="stylesheet" href="portal-exercise-library.css?v=100">
   <link rel="stylesheet" href="portal-food-database.css?v=100">
   <link rel="stylesheet" href="portal-recipe-ingestion.css?v=1">
@@ -2713,6 +2713,15 @@
             </div>
           </div>
           <div id="program-content-summary" class="program-content-summary"></div>
+          <div id="program-content-course-import" class="course-import" hidden>
+            <button id="course-import-toggle" class="secondary-button compact" type="button" aria-expanded="false" aria-controls="course-import-form">Import Course Draft</button>
+            <form id="course-import-form" hidden>
+              <label for="course-import-file">Course package (JSON)</label>
+              <input id="course-import-file" type="file" accept=".json,application/json" required>
+              <button class="primary-button compact" type="submit">Import Draft</button>
+              <p id="course-import-status" class="form-status" role="status"></p>
+            </form>
+          </div>
           <div class="program-content-tabs" role="tablist" aria-label="Client experience content">
             <button type="button" class="active" data-program-content="courses">Courses</button>
             <button type="button" data-program-content="challenges">Challenges</button>
@@ -3218,7 +3227,7 @@
   <script defer src="portal-community.js?v=167"></script>
   <script defer src="portal-refuel.js?v=167"></script>
   <script defer src="portal-exercise-library.js?v=100"></script>
-  <script defer src="portal-programs.js?v=181"></script>
+  <script defer src="portal-programs.js?v=182"></script>
   <script defer src="portal-food-database.js?v=101"></script>
   <script defer src="portal-content-sync.js?v=100"></script>
   <script defer src="portal-people.js?v=133"></script>
