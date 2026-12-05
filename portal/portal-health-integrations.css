@@ -105,13 +105,11 @@
 }
 
 
-.client-health-review-head{
-  display:flex;align-items:flex-start;justify-content:space-between;gap:16px;
-  margin-top:16px;padding-top:14px;border-top:1px solid #e3ebe6
-}
-.client-health-review-head strong{display:block;color:#244a39;font-size:12px}
-.client-health-review-head span{display:block;margin-top:3px;max-width:720px;color:#77877e;font-size:9px;line-height:1.45}
 .client-health-review-panel{margin-top:12px;padding:14px;border:1px solid #dce7e0;border-radius:14px;background:#f8fbf9}
+#client-health-review-status:empty{display:none}
+#client-health-review-metrics{margin-top:16px;padding:10px 12px;border:1px solid #dce7e0;border-radius:10px;background:#fff}
+#client-health-review-metrics summary{padding-block:7px;color:#244a39;cursor:pointer;font-size:13px;font-weight:700}
+#client-health-review-metrics[open] summary{margin-bottom:9px}
 .client-health-review-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .client-health-review-summary>div{padding:10px 11px;border:1px solid #e0e8e3;border-radius:10px;background:#fff}
 .client-health-review-summary span{display:block;color:#7a8880;font-size:8px;font-weight:850;text-transform:uppercase;letter-spacing:.06em}
@@ -132,11 +130,11 @@
 .client-health-history-row strong{font-size:9px;color:#244b3a}
 .client-health-history-row small{font-size:7.5px;color:#8b9890}
 @media(max-width:760px){
-  .client-health-review-head{display:grid}
   .client-health-review-summary,.client-health-review-list{grid-template-columns:1fr 1fr}
 }
 @media(max-width:520px){
   .client-health-review-summary,.client-health-review-list{grid-template-columns:1fr}
+  .client-health-review-panel{padding:8px}
 }
 
 
