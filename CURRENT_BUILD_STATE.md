@@ -1,3 +1,9 @@
+## DRAFT CANDIDATE — Client food search and barcode logging — 2026-12-05
+
+Round 9 carries forward the client access and nutrition diary contracts from draft #277 so the candidate works from `feb6c96`. The signed-in member entries link to `/member/nutrition/`. The diary searches existing published catalog foods, resolves entered or scanned UPC/EAN codes against recorded catalog barcodes, and supports a manual food name when a match is unavailable. All additions go through the same authenticated diary write and update the same daily summary. New entries preserve the existing serving basis. An unverified food or manual entry carries no nutrient values.
+
+The USDA FoodData Central staff import remains the existing source for imported barcodes. This round adds no dataset or lookup provider. A read-only production inventory found seven catalog records, all inactive under the draft Living Diet methodology. Six contain verified nutrients and one has a barcode. None qualifies for member search under existing publication rules. One Living Diet recipe is marked published and has a linked food, with its parent methodology still in draft. Search and barcode acceptance with actual catalog contents depends on eligible food records. The three candidate migrations were run only in disposable databases during this round. Hosted application and acceptance are pending an authorized member-enabled preview.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.

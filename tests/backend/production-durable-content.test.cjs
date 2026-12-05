@@ -24,9 +24,15 @@ beforeEach(async()=>{
 });afterEach(()=>q('rollback'));
 const insertRecipe=async()=> (await actor(owner,"insert into public.recipes(methodology_id,title,servings) values($1,'Local Recipe',2) returning id",[nutrition])).rows[0].id;
 const insertFood=async(json={energy_kcal:100,protein_g:10})=>(await actor(owner,"insert into public.food_catalog(methodology_id,name,active,nutrition,serving_size,serving_unit,grams_per_serving) values($1,$3,false,$2,1,'cup',50) returning id",[nutrition,json,randomUUID()])).rows[0].id;
-test('101 active nutrient definitions; no client-target/diary schema is promoted',async()=>{
+test('101 active nutrient definitions and the carried-forward diary tables are private',async()=>{
  assert.equal(Number(await val('select count(*) from public.nutrition_nutrient_catalog where active')),101);
- assert.equal(await val("select to_regclass('public.nutrition_diary_items')"),null);assert.equal(await val("select to_regclass('public.client_nutrient_targets')"),null);
+ for(const table of ['nutrition_diary_items','client_nutrient_targets','nutrition_methodology_targets']){
+  const name=`public.${table}`;
+  assert.equal(await val('select relrowsecurity from pg_class where oid=$1::regclass',[name]),true);
+  for(const role of ['anon','authenticated']){
+   assert.equal(await val("select has_table_privilege($1,$2,'SELECT,INSERT,UPDATE,DELETE')",[role,name]),false);
+  }
+ }
 });
 test('Owner/Admin and approved Coach content permission succeeds; inactive override/pending denied',async()=>{
  for(const u of [owner,admin,coach])assert.equal((await actor(u,'select private.can_author_durable_content() allowed')).rows[0].allowed,true);
