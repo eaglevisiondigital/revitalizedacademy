@@ -61,13 +61,16 @@
       direct = messages;
       const peerRoot = section('rva-community-peer-and-household', 'Peers and Family');
       const chatRoot = section('rva-community-chats', 'Group Chats');
-      peer = window.RVACommunityPeer.mount(peerRoot, { supabase, viewerId, safety });
-      chats = messagesModule.mount(chatRoot, { supabase, viewerId, safety, conversationKinds: ['group_chat'], showRecipients: false });
+      peer = window.RVACommunityPeer.mount(peerRoot, { supabase, viewerId, safety, readOnly: true });
+      chats = messagesModule.mount(chatRoot, {
+        supabase, viewerId, safety, readOnly: true, conversationKinds: ['group_chat'], showRecipients: false
+      });
       groups = groupsModule.mount(discussions, {
         supabase,
         viewerId,
         safety,
         messages: messagesModule,
+        readOnly: true,
         showTerms: false,
         showChat: false,
         onOpenChat(conversationId) {
@@ -136,7 +139,9 @@
       setHidden(officeShortcut, !['coach', 'health_advocate'].includes(session.role));
 
       if (workspace === 'messages' && !messages) {
-        messages = messagesModule.mount(root, { supabase, viewerId: session.token.userId, safety, conversationKinds: ['care', 'group_chat'] });
+        messages = messagesModule.mount(root, {
+          supabase, viewerId: session.token.userId, safety, readOnly: true, conversationKinds: ['care', 'group_chat']
+        });
       }
       if (workspace === 'community' && !groups) {
         groups = groupsModule.mount(byId('rva-community-staff-groups'), {
@@ -144,6 +149,7 @@
           viewerId: session.token.userId,
           messages: messagesModule,
           safety,
+          readOnly: true,
           showChat: false,
           canCreateGroups: canModerate,
           onOpenChat(conversationId) {

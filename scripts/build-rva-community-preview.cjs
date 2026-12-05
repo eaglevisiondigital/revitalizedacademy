@@ -2,12 +2,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { resolve } = require('../js/environment.js');
 const production = require('../config/production.json');
-const publicFiles = require('../config/production-public-files.json');
+const publicFiles = require('../config/public-files.json');
 
 const root = path.join(__dirname, '..');
 const previewRef = 'ferlxtisjxdvkjkgkqiy';
 const stagingSite = '071b252e-a922-4846-a784-8dca1edad377';
-const previewBranch = 'codex/rva-community-c6-acceptance';
+const previewBranch = 'codex/rva-cl22-community-consolidation';
 const commonScripts = [
   'js/rva-community-messages.js',
   'js/rva-community-safety.js',
@@ -41,7 +41,7 @@ function previewConfig(env) {
   }
   if (config.supabaseKey === production.supabaseKey) throw new Error('The Community build requires the preview public key');
   if (env.NETLIFY && (env.SITE_ID !== stagingSite || env.CONTEXT !== 'deploy-preview' || env.BRANCH !== previewBranch)) {
-    throw new Error('Community builds on Netlify require the dedicated staging site and C-6 Deploy Preview');
+    throw new Error('Community builds on Netlify require the dedicated staging site and CL-22 Deploy Preview');
   }
   return config;
 }
@@ -63,8 +63,6 @@ function addScripts(html, files) {
 }
 
 function portalHtml(html) {
-  const head = '<head>\n  <script src="/runtime-config.js"></script>\n  <script src="/js/environment.js"></script>';
-  html = replaceOne(html, '<head>', head, 'portal environment');
   html = replaceOne(html, /\s*<link rel="stylesheet" href="portal-member-messaging\.css\?[^\"]+">/, '', 'legacy inbox stylesheet');
   html = replaceOne(html, /\s*<script defer src="portal-member-messaging\.js\?[^\"]+"><\/script>/, '', 'legacy inbox script');
   html = replaceOne(html, /<section class="panel staff-inbox-panel"[\s\S]*?<\/section>/, `<section class="panel staff-inbox-panel" aria-labelledby="staff-inbox-title">
@@ -126,9 +124,10 @@ function memberWorkspace(html) {
 
 function isolateSource(file, source, config) {
   if (file === 'portal/portal.js') {
-    source = replaceOne(source, '  const RA_AUTH_BUILD', `  const preview = window.RVA_ENV;
-  if (preview?.environment !== 'staging' || preview.projectRef !== '${previewRef}' || preview.appOrigin !== location.origin) return;
-  const RA_AUTH_BUILD`, 'staff authentication preview guard');
+    source = replaceOne(source, /  const environment = window\.RVA_ENV;\n[\s\S]*?\n    } : null;/, `  const environment = window.RVA_ENV;
+  const binding = environment?.environment === "staging" && environment.projectRef === "${previewRef}" &&
+    environment.supabaseUrl === "https://${previewRef}.supabase.co" && environment.appOrigin === window.location.origin
+    ? environment : null;`, 'staff authentication preview binding');
   }
   if (file === 'portal/portal-work-desk.js') {
     source = replaceOne(source, '    if (loading) return;\n    loading = true;', '    const session = portal.captureStaffSession();\n    if (loading || !session) return;\n    loading = true;', 'Work Desk session start');
@@ -155,7 +154,7 @@ function build(output, env = process.env) {
     const source = path.join(root, file);
     if (file.includes('..') || path.isAbsolute(file) || !fs.lstatSync(source).isFile()) throw new Error(`Invalid preview source: ${file}`);
     let content = fs.readFileSync(source);
-    if (/\.(html|js|webmanifest)$/.test(file) && file !== 'js/environment.js') {
+    if (/\.(html|m?js|webmanifest)$/.test(file) && file !== 'js/environment.js') {
       content = content.toString();
       if (file.startsWith('portal/') || file.startsWith('v/')) content = isolateSource(file, content, config);
       if (file === 'portal/index.html') content = portalHtml(content);

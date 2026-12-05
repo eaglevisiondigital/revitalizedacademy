@@ -11,6 +11,12 @@ const env = {
   RVA_COMMUNITY_PREVIEW_ORIGIN: 'https://deploy-preview-123--revitalizedacademy-staging.netlify.app',
   RVA_COMMUNITY_PREVIEW_PUBLISHABLE_KEY: 'sb_publishable_preview_test_fixture'
 };
+const netlify = {
+  NETLIFY: 'true',
+  SITE_ID: '071b252e-a922-4846-a784-8dca1edad377',
+  CONTEXT: 'deploy-preview',
+  BRANCH: 'codex/rva-cl22-community-consolidation'
+};
 const config = previewConfig(env);
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-community-preview-test-'));
 const output = path.join(temporary, 'candidate');
@@ -27,6 +33,8 @@ test('build binds the staging candidate to the exact preview project and omits c
   assert.doesNotMatch(fromBuild('portal/portal.js'), /voalfpxiyznnqfcqcymd|https:\/\/revitalizedacademy\.com/);
   assert.doesNotMatch(fromBuild('portal/portal-messaging.js'), /voalfpxiyznnqfcqcymd|https:\/\/revitalizedacademy\.com/);
   assert.doesNotMatch(fromBuild('v/video-message.js'), /voalfpxiyznnqfcqcymd/);
+  assert.ok(fs.existsSync(path.join(output, 'portal/portal-mfa.js')));
+  assert.ok(fs.existsSync(path.join(output, 'portal/portal-dashboard-switcher.js')));
   assert.ok(publicFiles.every(file => !/rva-community-|member\/messages\//.test(file)));
   assert.throws(() => build(output, env), /must not already exist/);
 });
@@ -35,11 +43,14 @@ test('build refuses public production hosts, other sites or branches, and secret
   assert.throws(() => previewConfig({ ...env, RVA_COMMUNITY_PREVIEW_ORIGIN: 'https://revitalizedacademy.com' }));
   assert.throws(() => previewConfig({ ...env, RVA_COMMUNITY_PREVIEW_ORIGIN: 'https://deploy-preview-123--revitalizedacademy.netlify.app' }));
   assert.throws(() => previewConfig({ ...env, RVA_COMMUNITY_PREVIEW_PUBLISHABLE_KEY: 'sb_secret_test_fixture' }));
-  for (const netlify of [
-    { SITE_ID: 'another-site', CONTEXT: 'deploy-preview', BRANCH: 'codex/rva-community-c6-acceptance' },
-    { SITE_ID: '071b252e-a922-4846-a784-8dca1edad377', CONTEXT: 'production', BRANCH: 'codex/rva-community-c6-acceptance' },
-    { SITE_ID: '071b252e-a922-4846-a784-8dca1edad377', CONTEXT: 'deploy-preview', BRANCH: 'codex/staging' }
-  ]) assert.throws(() => previewConfig({ ...env, NETLIFY: 'true', ...netlify }));
+  assert.equal(previewConfig({ ...env, ...netlify }).projectRef, config.projectRef);
+  for (const override of [
+    { SITE_ID: 'another-site' },
+    { CONTEXT: 'production' },
+    { CONTEXT: 'branch-deploy' },
+    { BRANCH: 'codex/staging' },
+    { BRANCH: 'codex/rva-community-c6-acceptance' }
+  ]) assert.throws(() => previewConfig({ ...env, ...netlify, ...override }));
 });
 
 test('one staff inbox replaces the legacy composer while the independent outreach and announcements remain available', () => {
@@ -51,6 +62,8 @@ test('one staff inbox replaces the legacy composer while the independent outreac
   assert.equal(document.querySelector('script[src*="portal-member-messaging.js"]'), null);
   assert.ok(document.querySelector('script[src*="portal-messaging.js"]'));
   assert.ok(document.querySelector('script[src*="portal-community.js"]'));
+  assert.equal(document.querySelectorAll('script[src="/runtime-config.js"]').length, 1);
+  assert.equal(document.querySelectorAll('script[src="/js/environment.js"]').length, 1);
   assert.equal(document.querySelector('#community-admin-title').textContent, 'Announcements');
   assert.ok(document.querySelector('#contact-messages-list'));
   html.window.close();
@@ -112,10 +125,12 @@ test('staff Messages and Community share the authenticated staff session and onl
   const inbox = mounts[0];
   assert.equal(inbox.root.id, 'rva-community-staff-messages');
   assert.equal(inbox.options.viewerId, 'session-account');
+  assert.equal(inbox.options.readOnly, true);
   assert.deepEqual(Array.from(inbox.options.conversationKinds), ['care', 'group_chat']);
   document.querySelector('.ra-nav-item[data-workspace="community"]').click();
   const groups = mounts.find(item => item.name === 'groups');
   assert.equal(groups.options.canCreateGroups, true);
+  assert.equal(groups.options.readOnly, true);
   assert.equal(groups.options.showChat, false);
   assert.ok(mounts.some(item => item.name === 'moderation'));
   groups.options.onOpenChat('group-thread');
@@ -164,6 +179,9 @@ test('client entry points expose the separate Messages and Community panels and 
   const group = mounts.find(item => item.name === 'groups');
   const chat = mounts.find(item => item.name === 'messages');
   assert.equal(peer.options.viewerId, 'member-account');
+  assert.equal(peer.options.readOnly, true);
+  assert.equal(chat.options.readOnly, true);
+  assert.equal(group.options.readOnly, true);
   assert.deepEqual(Array.from(chat.options.conversationKinds), ['group_chat']);
   assert.equal(chat.options.showRecipients, false);
   assert.equal(group.options.showTerms, false);
