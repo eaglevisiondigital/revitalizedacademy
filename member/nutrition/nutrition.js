@@ -15,6 +15,7 @@
   const client = window.supabase.createClient(environment.supabaseUrl, environment.supabaseKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   });
+  const recipeId = new URLSearchParams(location.search).get("recipe");
   let authorizationRun = 0;
   let verifyingUserId;
   let member;
@@ -62,7 +63,7 @@
       clear("");
       const current = { userId, contactId };
       member = current;
-      dispose = window.RVAClientNutrition.mount({ root, client, isCurrent: () => member === current });
+      dispose = window.RVAClientNutrition.mount({ root, client, recipeId, isCurrent: () => member === current });
       status.hidden = true;
       root.hidden = false;
       signOut.hidden = false;

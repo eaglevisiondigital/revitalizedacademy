@@ -1,3 +1,11 @@
+## DRAFT CANDIDATE — RVA client build round 10 recipe detail · 2026-12-05
+
+The member recipe library is available in the candidate at `/member/recipes/`. A recipe link opens the recovered CL-14 detail dialog at `/member/recipes/?recipe=<uuid>`. The list keeps title and tag search, meal-type filtering, refresh, and the diary action for eligible recipes. The detail uses the stored servings, times, ingredients, preparation text, photo, and numeric nutrients. Recipes have no separate description field in the recovered schema.
+
+The draft is based on round 9 (#287) for its CL-7 diary workflow. `20261205100909_client_recipe_library_detail.sql` adds member list and detail reads that require existing paid or tagged migration client access and select only recipes with published status. A draft recipe and an unknown UUID both return SQL NULL. The detail action opens the existing diary with the recipe selected when the CL-7 writer accepts it. The diary still asks the member to confirm the entry. A published recipe under a draft methodology can be read and is ineligible for diary logging under the existing writer contract.
+
+The migration is unapplied to hosted Supabase. Hosted proof needs the separate preview flow. The original approved `rva-app-target-board-20261127.jpg` was unavailable at the documented workspace path. The candidate uses recovered CL-14 markup and styling, the tracked brand guide, and the round 9 member masthead.
+
 ## DRAFT CANDIDATE — Client food search and barcode logging — 2026-12-05
 
 Round 9 carries forward the client access and nutrition diary contracts from draft #277 so the candidate works from `feb6c96`. The signed-in member entries link to `/member/nutrition/`. The diary searches existing published catalog foods, resolves entered or scanned UPC/EAN codes against recorded catalog barcodes, and supports a manual food name when a match is unavailable. All additions go through the same authenticated diary write and update the same daily summary. New entries preserve the existing serving basis. An unverified food or manual entry carries no nutrient values.

@@ -1,0 +1,411 @@
+(() => {
+  "use strict";
+
+  const byId = id => document.getElementById(id);
+  const library = byId("rm-recipes-card");
+  const list = byId("rm-recipes-list");
+  const listStatus = byId("rm-recipes-status");
+  const search = byId("rm-recipes-search");
+  const filter = byId("rm-recipes-filter");
+  const count = byId("rm-recipes-count");
+  const refresh = byId("rm-recipes-refresh");
+  const dialog = byId("rm-recipe-detail-modal");
+  const title = byId("rm-recipe-detail-title");
+  const detailStatus = byId("rm-recipe-detail-status");
+  const detailContent = byId("rm-recipe-detail-content");
+  const closeButton = dialog.querySelector("[data-recipe-detail-close]");
+  const accessStatus = byId("recipes-access-status");
+  const signIn = byId("recipes-sign-in");
+  const signOut = byId("recipes-sign-out");
+  const retryAccess = byId("recipes-access-retry");
+  const env = window.RVA_ENV;
+  if (!env || !window.supabase) {
+    accessStatus.textContent = "Recipes are unavailable. Please try again later.";
+    return;
+  }
+
+  const client = window.supabase.createClient(env.supabaseUrl, env.supabaseKey, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  });
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  const macros = [
+    ["energy_kcal", "Calories", "kcal"],
+    ["protein_g", "Protein", "g"],
+    ["carbohydrate_g", "Carbohydrates", "g"],
+    ["fat_g", "Fat", "g"],
+  ];
+  const format = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 15 });
+  let recipes = [];
+  let member;
+  let verifyingUser;
+  let opener;
+  let accessRun = 0;
+  let listRun = 0;
+  let detailRun = 0;
+
+  function node(tag, content, className) {
+    const element = document.createElement(tag);
+    if (content !== undefined) element.textContent = content;
+    if (className) element.className = className;
+    return element;
+  }
+
+  const text = value => typeof value === "string" ? value.trim() : "";
+  const numeric = value => typeof value === "number" && Number.isFinite(value);
+  const label = key => key.replaceAll("_", " ").replace(/^./, letter => letter.toUpperCase());
+  const recipeId = () => new URLSearchParams(location.search).get("recipe");
+
+  function imageFor(recipe, className) {
+    try {
+      const url = new URL(recipe.image_url);
+      if (url.protocol !== "https:" || url.username || url.password) return null;
+      const image = node("img", undefined, className);
+      image.src = url.href;
+      image.alt = text(recipe.image_alt);
+      image.loading = "lazy";
+      return image;
+    } catch {
+      return null;
+    }
+  }
+
+  function metadata(recipe) {
+    return [
+      ["Servings", recipe.servings, ""],
+      ["Prep", recipe.prep_minutes, " min"],
+      ["Cook", recipe.cook_minutes, " min"],
+    ].filter(([, value]) => numeric(value))
+      .map(([name, value, unit]) => [name, format.format(value) + unit]);
+  }
+
+  function routeFor(id) {
+    const url = new URL(location.href);
+    if (id === null) url.searchParams.delete("recipe");
+    else url.searchParams.set("recipe", id);
+    return url.pathname + url.search + url.hash;
+  }
+
+  function diaryLink(id) {
+    const link = node("a", "Log to diary", "primary");
+    link.href = `/member/nutrition/?recipe=${encodeURIComponent(id)}`;
+    return link;
+  }
+
+  function renderList() {
+    const query = search.value.trim().toLowerCase();
+    const rows = recipes.filter(recipe => {
+      const tags = Array.isArray(recipe.tags) ? recipe.tags : [];
+      return (filter.value === "all" || recipe.meal_type === filter.value) &&
+        [recipe.title, recipe.meal_type, ...tags].join(" ").toLowerCase().includes(query);
+    });
+    count.textContent = `${rows.length} ${rows.length === 1 ? "recipe" : "recipes"}`;
+    list.replaceChildren();
+    if (!rows.length) {
+      list.append(node("p", recipes.length ? "No recipes match those filters." :
+        "No published recipes are available yet.", "rm-recipes-empty"));
+      return;
+    }
+
+    for (const recipe of rows) {
+      const card = node("article", undefined, "rm-recipes-item");
+      const image = imageFor(recipe);
+      if (image) card.append(image);
+      const body = node("div", undefined, "rm-recipes-copy");
+      if (text(recipe.meal_type)) body.append(node("p", label(recipe.meal_type), "rm-recipes-kicker"));
+      body.append(node("h3", recipe.title));
+      const summary = macros.filter(([key]) => numeric(recipe.nutrition?.[key])).map(([key, name, unit]) =>
+        `${format.format(recipe.nutrition[key])} ${unit}${key === "energy_kcal" ? "" : ` ${name.toLowerCase()}`}`);
+      if (summary.length) body.append(node("p", summary.join(" · "), "rm-recipes-nutrition"));
+      const meta = metadata(recipe);
+      if (meta.length) body.append(node("small", meta.map(([name, value]) => `${name} ${value}`).join(" · ")));
+      const firstLine = text(recipe.instructions).split(/\r?\n/, 1)[0];
+      if (firstLine) body.append(node("p", firstLine.slice(0, 180), "rm-recipes-description"));
+
+      const actions = node("div", undefined, "rm-recipes-actions");
+      const link = node("a", "View recipe");
+      link.href = routeFor(recipe.id);
+      link.setAttribute("aria-label", `View recipe: ${recipe.title}`);
+      link.addEventListener("click", event => {
+        if (event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        opener = link;
+        history.pushState({ recipeFromList: true }, "", link.href);
+        void loadDetail();
+      });
+      actions.append(link);
+      if (recipe.can_log) actions.append(diaryLink(recipe.id));
+      body.append(actions);
+      card.append(body);
+      list.append(card);
+    }
+  }
+
+  async function readRecipes() {
+    const { data, error } = await client.rpc("get_my_client_recipes");
+    if (error || (data !== null && !Array.isArray(data))) throw error || new Error("Invalid recipe library");
+    return data;
+  }
+
+  async function loadList() {
+    if (!member) return;
+    const run = ++listRun;
+    refresh.disabled = true;
+    listStatus.textContent = "Loading recipes…";
+    try {
+      const data = await readRecipes();
+      if (run !== listRun) return;
+      if (data === null) {
+        showAccessDenied();
+        return;
+      }
+      recipes = data;
+      renderList();
+      listStatus.textContent = "";
+    } catch {
+      if (run === listRun) listStatus.textContent = "Recipes could not be loaded. Try refreshing the library.";
+    } finally {
+      if (run === listRun) refresh.disabled = false;
+    }
+  }
+
+  function section(heading, content) {
+    const element = node("section", undefined, "rm-recipe-detail-section");
+    element.append(node("h3", heading), content);
+    return element;
+  }
+
+  function definitionList(pairs, className) {
+    const list = node("dl", undefined, className);
+    for (const [name, value] of pairs) {
+      const item = node("div");
+      item.append(node("dt", name), node("dd", value));
+      list.append(item);
+    }
+    return list;
+  }
+
+  function nutritionFor(recipe) {
+    const catalog = new Map((recipe.nutrient_catalog || []).map(row => [row.nutrient_key, row]));
+    const macroMeta = new Map(macros.map(([key, name, unit]) => [key, { name, unit }]));
+    const pairs = Object.entries(recipe.nutrition || {}).filter(([, amount]) => numeric(amount));
+    pairs.sort(([a], [b]) => (catalog.get(a)?.sort_order ?? 1000) - (catalog.get(b)?.sort_order ?? 1000));
+    return pairs.map(([key, amount]) => {
+      const unitSuffix = key.match(/_(kcal|kj|mg|ug|mcg|g|iu|ml)$/i);
+      const info = macroMeta.get(key) || catalog.get(key);
+      const name = info?.name || label(unitSuffix ? key.slice(0, unitSuffix.index) : key);
+      const unit = info?.unit || unitSuffix?.[1] || "";
+      return [name, [format.format(amount), unit === "ug" ? "µg" : unit].filter(Boolean).join(" ")];
+    });
+  }
+
+  function renderDetail(recipe) {
+    title.textContent = recipe.title;
+    if (document.activeElement === closeButton) title.focus();
+    detailStatus.textContent = "";
+    const image = imageFor(recipe, "rm-recipe-detail-image");
+    if (image) detailContent.append(image);
+
+    const meta = metadata(recipe);
+    if (meta.length) detailContent.append(definitionList(meta, "rm-recipe-detail-meta"));
+
+    const grid = node("div", undefined, "rm-recipe-detail-grid");
+    const ingredients = (recipe.recipe_ingredients || []).filter(item => text(item.ingredient));
+    if (ingredients.length) {
+      const list = node("ul");
+      for (const item of ingredients) {
+        const amount = [numeric(item.quantity) ? format.format(item.quantity) : "", text(item.unit)]
+          .filter(Boolean).join(" ");
+        const entry = node("li", [amount, text(item.ingredient)].filter(Boolean).join(" "));
+        if (text(item.note)) entry.append(node("small", item.note));
+        list.append(entry);
+      }
+      grid.append(section("Ingredients", list));
+    }
+
+    const instructions = text(recipe.instructions);
+    if (instructions) {
+      const steps = instructions.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+      const numbering = /^(?:step\s+)?\d+[.)]\s+/i;
+      if (steps.every(step => numbering.test(step))) {
+        const list = node("ol");
+        list.append(...steps.map(step => node("li", step.replace(numbering, ""))));
+        grid.append(section("Preparation", list));
+      } else {
+        grid.append(section("Preparation", node("p", instructions, "rm-recipe-detail-description")));
+      }
+    }
+    if (grid.childElementCount) detailContent.append(grid);
+
+    const nutrition = nutritionFor(recipe);
+    if (nutrition.length) {
+      detailContent.append(section("Nutrition", definitionList(nutrition, "rm-recipe-detail-nutrients")));
+    }
+    if (recipe.can_log) {
+      const actions = node("div", undefined, "rm-recipe-detail-actions");
+      actions.append(diaryLink(recipe.id));
+      detailContent.append(actions);
+    }
+  }
+
+  function resetDialog() {
+    ++detailRun;
+    detailContent.replaceChildren();
+    detailStatus.textContent = "";
+    title.textContent = "Recipe details";
+    if (dialog.open) dialog.close();
+  }
+
+  function closeDetail() {
+    resetDialog();
+    if (history.state?.recipeFromList) history.back();
+    else history.replaceState(null, "", routeFor(null));
+    (opener?.isConnected ? opener : search).focus();
+    opener = undefined;
+  }
+
+  async function loadDetail() {
+    if (!member) return;
+    const id = recipeId();
+    if (id === null) {
+      resetDialog();
+      return;
+    }
+    const run = ++detailRun;
+    title.textContent = "Recipe details";
+    detailContent.replaceChildren();
+    detailStatus.textContent = "Loading recipe…";
+    if (!dialog.open) dialog.showModal();
+    if (!uuid.test(id)) {
+      detailStatus.textContent = "Recipe not found.";
+      return;
+    }
+
+    try {
+      const { data, error } = await client.rpc("get_my_client_recipe", { p_recipe_id: id });
+      if (run !== detailRun) return;
+      if (error) throw error;
+      if (!data) {
+        detailStatus.textContent = "Recipe not found.";
+        return;
+      }
+      renderDetail(data);
+    } catch {
+      if (run === detailRun) detailStatus.textContent = "Recipe details could not be loaded. Try reopening the recipe.";
+    }
+  }
+
+  function clearAccess(message) {
+    member = undefined;
+    ++listRun;
+    resetDialog();
+    recipes = [];
+    search.value = "";
+    filter.value = "all";
+    count.textContent = "";
+    list.replaceChildren();
+    listStatus.textContent = "";
+    library.hidden = true;
+    accessStatus.hidden = false;
+    accessStatus.textContent = message;
+    signIn.hidden = true;
+    signOut.hidden = true;
+    retryAccess.hidden = true;
+  }
+
+  function showAccessDenied() {
+    clearAccess("The recipe library is unavailable for this account.");
+    signOut.hidden = false;
+  }
+
+  async function authorize() {
+    const run = ++accessRun;
+    retryAccess.hidden = true;
+    try {
+      const { data, error } = await client.auth.getUser();
+      if (run !== accessRun) return;
+      const userId = data?.user?.id;
+      if (!userId) {
+        if (error && ![400, 401, 403].includes(error.status) && error.name !== "AuthSessionMissingError") throw error;
+        verifyingUser = undefined;
+        clearAccess("Sign in to open the recipe library.");
+        signIn.hidden = false;
+        return;
+      }
+      if (member && member !== userId) clearAccess("Checking your account access…");
+      verifyingUser = userId;
+      const recipesForMember = await readRecipes();
+      if (run !== accessRun) return;
+      if (recipesForMember === null) {
+        showAccessDenied();
+        return;
+      }
+      if (member === userId) return;
+      member = userId;
+      recipes = recipesForMember;
+      renderList();
+      refresh.disabled = false;
+      accessStatus.hidden = true;
+      signOut.hidden = false;
+      library.hidden = false;
+      void loadDetail();
+    } catch {
+      if (run !== accessRun) return;
+      clearAccess("Your recipe access could not be checked.");
+      retryAccess.hidden = false;
+    }
+  }
+
+  search.addEventListener("input", renderList);
+  filter.addEventListener("change", renderList);
+  refresh.addEventListener("click", loadList);
+  closeButton.addEventListener("click", closeDetail);
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    closeDetail();
+  });
+  dialog.addEventListener("click", event => {
+    if (event.target !== dialog) return;
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+      closeDetail();
+    }
+  });
+  window.addEventListener("popstate", loadDetail);
+  retryAccess.addEventListener("click", authorize);
+  signOut.addEventListener("click", async () => {
+    ++accessRun;
+    verifyingUser = undefined;
+    clearAccess("Signing out…");
+    try {
+      const { error } = await client.auth.signOut({ scope: "local" });
+      if (error) throw error;
+    } catch {
+      clearAccess("Sign-out could not be completed.");
+      signOut.hidden = false;
+    }
+  });
+
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT") {
+      ++accessRun;
+      verifyingUser = undefined;
+      clearAccess("Signed out.");
+      signIn.hidden = false;
+    } else if (session?.user?.id && verifyingUser && session.user.id !== verifyingUser) {
+      ++accessRun;
+      verifyingUser = undefined;
+      clearAccess("Checking your account access…");
+      setTimeout(authorize, 0);
+    }
+  });
+
+  window.addEventListener("pagehide", () => {
+    ++accessRun;
+    clearAccess("Checking your account access…");
+  });
+  window.addEventListener("pageshow", event => { if (event.persisted) void authorize(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void authorize();
+  });
+  void authorize();
+})();

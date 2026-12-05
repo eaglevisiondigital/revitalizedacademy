@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0a3025">
+  <title>Recipes | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/member/member-recipes.css?v=1">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/member-recipes.js?v=1"></script>
+</head>
+<body class="rm-recipes-page">
+  <header class="rm-recipes-masthead">
+    <div class="rm-recipes-shell">
+      <a href="/member/" aria-label="Back to member account">‹ <span>Account</span></a>
+      <h1>Recipes</h1>
+      <button type="button" id="recipes-sign-out" hidden>Sign out</button>
+    </div>
+  </header>
+  <main class="rm-recipes-shell rm-recipes-main">
+    <p id="recipes-access-status" role="status">Checking your account access…</p>
+    <a id="recipes-sign-in" href="/member/" hidden>Go to member sign-in</a>
+    <button type="button" id="recipes-access-retry" hidden>Try again</button>
+
+    <section id="rm-recipes-card" class="rm-recipes-card" aria-labelledby="rm-recipes-title" hidden>
+      <div class="rm-recipes-card-head">
+        <h2 id="rm-recipes-title" tabindex="-1">Recipes for Your ReVitalized Plan</h2>
+        <span id="rm-recipes-count" class="rm-recipes-count"></span>
+      </div>
+      <div class="rm-recipes-toolbar">
+        <input id="rm-recipes-search" type="search" placeholder="Search recipes…" aria-label="Search recipes">
+        <select id="rm-recipes-filter" aria-label="Filter recipes by meal type">
+          <option value="all">All meal types</option>
+          <option value="breakfast">Breakfast</option>
+          <option value="lunch">Lunch</option>
+          <option value="dinner">Dinner</option>
+          <option value="snack">Snacks</option>
+          <option value="beverage">Beverages</option>
+          <option value="remedy">Remedies</option>
+          <option value="desserts">Desserts</option>
+          <option value="other">Other</option>
+        </select>
+        <button id="rm-recipes-refresh" type="button">Refresh</button>
+      </div>
+      <p id="rm-recipes-status" class="rm-recipes-status" role="status"></p>
+      <div id="rm-recipes-list" class="rm-recipes-list"></div>
+    </section>
+
+    <dialog id="rm-recipe-detail-modal" class="rm-recipe-detail-dialog" aria-labelledby="rm-recipe-detail-title">
+      <div class="rm-recipe-detail-head">
+        <h2 id="rm-recipe-detail-title" tabindex="-1">Recipe</h2>
+        <button type="button" class="rm-recipe-detail-close" data-recipe-detail-close aria-label="Close recipe" autofocus>×</button>
+      </div>
+      <p id="rm-recipe-detail-status" class="rm-recipes-status" role="status"></p>
+      <div id="rm-recipe-detail-content" class="rm-recipe-detail-content"></div>
+    </dialog>
+  </main>
+</body>
+</html>

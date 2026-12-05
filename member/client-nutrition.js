@@ -5,7 +5,7 @@
     ["snack", "Snacks"], ["supplement", "Supplements"], ["water", "Water / Hydration"], ["other", "Other"]];
   const mealSlots = new Set(meals.map(([slot]) => slot));
 
-  function mount({ root, client, isCurrent = () => true }) {
+  function mount({ root, client, recipeId, isCurrent = () => true }) {
     root.innerHTML = `
       <section class="rvan-diary" data-nutrition="diary-card" aria-label="Nutrition diary" aria-busy="true">
         <div class="rvan-heading">
@@ -118,6 +118,7 @@
     let disposed = false, ready = false, writing = false, request = 0, findRequest = 0;
     const active = () => !disposed && isCurrent();
     let selectedDate = dateKey(), sources = new Map();
+    let pendingRecipe = recipeId;
     let manual = false, camera;
     el("date").value = selectedDate;
 
@@ -439,6 +440,17 @@
         renderTrends(data.trends, date);
         renderPlan(data.plan);
         ready = true;
+        if (pendingRecipe) {
+          const key = `recipe:${pendingRecipe}`;
+          pendingRecipe = undefined;
+          if (sources.has(key)) {
+            el("source").value = key;
+            sourceHint();
+            el("slot").focus();
+          } else {
+            savedMessage = "This recipe is unavailable for diary logging.";
+          }
+        }
         status(savedMessage);
       } catch {
         if (token !== request || !active()) return;
