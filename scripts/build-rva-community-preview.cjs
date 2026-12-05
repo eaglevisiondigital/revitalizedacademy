@@ -36,7 +36,7 @@ function previewConfig(env) {
     paymentMode: 'synthetic'
   });
   const host = new URL(config.appOrigin).hostname;
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*--revitalizedacademy-staging\.netlify\.app$/.test(host)) {
+  if (!/^(?:deploy-preview-\d+|[0-9a-f]{24})--revitalizedacademy-staging\.netlify\.app$/.test(host)) {
     throw new Error('The Community build requires a draft URL on the separate RVA staging site');
   }
   if (config.supabaseKey === production.supabaseKey) throw new Error('The Community build requires the preview public key');
@@ -148,7 +148,7 @@ function build(output, env = process.env) {
     /^(portal\/|v\/|member\/(?:index\.html|onboarding\/))/.test(file) ||
     ['js/environment.js', 'assets/images/revitalized-icon-approved.png', 'assets/images/revitalized-logo-dark-approved-v69.png'].includes(file)
   ));
-  const files = [...new Set([...selected, ...commonScripts, ...styles, ...memberAssets])];
+  const files = [...new Set([...selected, 'portal/manifest.webmanifest', ...commonScripts, ...styles, ...memberAssets])];
   const outputFiles = new Map();
   for (const file of files) {
     const source = path.join(root, file);

@@ -177,7 +177,7 @@
 
     async function start() {
       const token = portal.captureStaffSession();
-      if (!token || pending?.epoch === token.epoch || session?.token.epoch === token.epoch) return;
+      if (!token || !portal.isStaffSessionCurrent(token) || pending?.epoch === token.epoch || session?.token.epoch === token.epoch) return;
       reset();
       pending = token;
       let staff;
@@ -207,6 +207,9 @@
 
     document.addEventListener('ra:staff-session-ready', start);
     document.addEventListener('ra:staff-access-reset', reset);
+    document.addEventListener('ra:staff-access-refreshing', reset);
+    document.addEventListener('ra:staff-access-unavailable', reset);
+    document.addEventListener('ra:staff-access-refreshed', start);
     document.addEventListener('ra:workspace-changed', renderWorkspace);
     document.addEventListener('ra:permissions-loaded', renderWorkspace);
     document.addEventListener('rva:community-blocks-changed', () => {

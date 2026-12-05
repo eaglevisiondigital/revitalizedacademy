@@ -6,6 +6,7 @@ const { after, test } = require('node:test');
 const { JSDOM } = require('jsdom');
 const { build, previewConfig } = require('../scripts/build-rva-community-preview.cjs');
 const publicFiles = require('../config/production-public-files.json');
+const siteFiles = require('../config/public-files.json');
 
 const env = {
   RVA_COMMUNITY_PREVIEW_ORIGIN: 'https://deploy-preview-123--revitalizedacademy-staging.netlify.app',
@@ -35,7 +36,8 @@ test('build binds the staging candidate to the exact preview project and omits c
   assert.doesNotMatch(fromBuild('v/video-message.js'), /voalfpxiyznnqfcqcymd/);
   assert.ok(fs.existsSync(path.join(output, 'portal/portal-mfa.js')));
   assert.ok(fs.existsSync(path.join(output, 'portal/portal-dashboard-switcher.js')));
-  assert.ok(publicFiles.every(file => !/rva-community-|member\/messages\//.test(file)));
+  assert.ok(fs.existsSync(path.join(output, 'portal/manifest.webmanifest')));
+  assert.ok([...publicFiles, ...siteFiles].every(file => !/rva-community-|member\/messages\//.test(file)));
   assert.throws(() => build(output, env), /must not already exist/);
 });
 
@@ -101,7 +103,7 @@ async function staffWorkspace(t, { role, staffRole = 'support', canModerate = fa
   window.scrollTo = () => {};
   window.HTMLElement.prototype.scrollIntoView = () => {};
   window.RVA_ENV = config;
-  const token = { epoch: 1, userId: 'session-account' };
+  let token = { epoch: 1, userId: 'session-account' };
   const calls = [];
   window.RA_PORTAL = {
     authClient: { async rpc(name) {
@@ -116,7 +118,7 @@ async function staffWorkspace(t, { role, staffRole = 'support', canModerate = fa
   window.eval(fromBuild('portal/portal-shell.js'));
   window.eval(fromBuild('js/rva-community-preview-routes.js'));
   await new Promise(resolve => setImmediate(resolve));
-  return { window, document: window.document, mounts, calls };
+  return { window, document: window.document, mounts, calls, setToken(value) { token = value; } };
 }
 
 test('staff Messages and Community share the authenticated staff session and only authorized staff see moderation', async t => {
@@ -154,6 +156,23 @@ for (const role of ['coach', 'health_advocate']) {
     assert.equal(document.querySelector('#rva-community-staff-moderation').hidden, true);
   });
 }
+
+test('main staff access refresh clears the old inbox and rechecks the authenticated Community role', async t => {
+  const { window, document, mounts, calls, setToken } = await staffWorkspace(t, { role: 'staff' });
+  const inboxRoot = document.querySelector('#rva-community-staff-messages');
+  setToken(null);
+  dispatch(window, 'ra:staff-access-refreshing');
+  assert.equal(mounts[0].destroyed, true);
+  assert.equal(inboxRoot.textContent, '');
+  dispatch(window, 'ra:staff-access-unavailable');
+  assert.equal(calls.length, 2);
+  setToken({ epoch: 2, userId: 'session-account' });
+  dispatch(window, 'ra:staff-access-refreshed');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.filter(name => name === 'community_viewer_role').length, 2);
+  assert.equal(mounts[1].root, inboxRoot);
+  assert.equal(mounts[1].destroyed, false);
+});
 
 test('an ineligible staff session cannot mount the inbox, group spaces or office shortcut', async t => {
   const { document, mounts } = await staffWorkspace(t, { role: 'coach', approved: false });

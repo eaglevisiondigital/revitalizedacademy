@@ -12,7 +12,7 @@ function installFixture(expectedUrl, expectedKey) {
   let user = null;
   let inboxRead = false;
   let listener;
-  const written = [];
+  window.rvaFixtureSendAttempts = 0;
   const result = data => ({data, error: null});
   const session = () => user ? { user, access_token: 'local-browser-session' } : null;
   function query(name) {
@@ -45,11 +45,26 @@ function installFixture(expectedUrl, expectedKey) {
     if (name==='get_my_staff_access') return result(user?.id==='staff' ? [{role:'owner',status:'active',display_name:'Staff Fixture',onboarding_status:'complete'}] : []);
     if (name==='community_viewer_role') return result(user?.id);
     if (name==='community_list_threads') return result([{id:'care',kind:'care',title:'Care conversation',unread_count: inboxRead?0:1},{id:'group',kind:'group_chat',title:'Fixture group chat',unread_count:0}]);
-    if (name==='community_list_messages') return result([{id:'seen',sender_id:user?.id==='staff'?'client':'staff',body:'Private fixture message',created_at:'2026-11-30T10:00:00Z'},...written]);
+    if (name==='community_list_messages') return result([{
+      id: 'seen',
+      sender_id: user?.id === 'staff' ? 'client' : 'staff',
+      body: args.p_conversation_id === 'group' ? 'Private group chat fixture' : 'Private fixture message',
+      created_at: '2026-11-30T10:00:00Z'
+    }]);
     if (name==='community_mark_read') { inboxRead=true; return result(null); }
-    if (name==='community_send') { written.push({id:'written',sender_id:user?.id,body:args.p_body}); return result('written'); }
+    if (name==='community_send') {
+      window.rvaFixtureSendAttempts++;
+      return { data: null, error: { code: '42501', message: 'Community posting is inactive.' } };
+    }
     if (name==='community_get_terms') return result([{version:'1',body:'Fixture conduct terms',accepted:true}]);
     if (name==='community_peer_opt_in') return result(false);
+    if (name==='community_list_groups') return result([
+      { id: 'discussion-membership', conversation_id: 'discussion', title: 'Private fixture discussion', kind: 'discussion', membership_status: 'active' },
+      { id: 'chat-membership', conversation_id: 'group', title: 'Fixture group chat', kind: 'group_chat', membership_status: 'active' }
+    ]);
+    if (name==='community_list_discussion') return result(args.p_parent_id ? [] : [{
+      id: 'fixture-discussion-post', sender_id: 'staff', body: 'Private discussion feed fixture', created_at: '2026-11-30T10:00:00Z'
+    }]);
     return result([]);
   };
   window.supabase = {
@@ -97,9 +112,8 @@ async function run() {
     await page.locator('#login-form button[type=submit]').click();
     await page.locator('#rva-community-staff-messages').getByRole('button', { name: /Care conversation.*1 unread/ }).click();
     await page.getByText('Private fixture message', { exact: true }).waitFor({ state: 'visible' });
-    await page.locator('#rva-community-staff-messages').getByRole('textbox', { name: 'Message', exact: true }).fill('Synthetic staff reply');
-    await page.locator('#rva-community-staff-messages').getByRole('button', { name: 'Send message' }).click();
-    await page.getByText('Synthetic staff reply', { exact: true }).waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#rva-community-staff-messages').getByRole('button', { name: 'Send message' }).count(), 0);
+    assert.equal(await page.evaluate(() => window.rvaFixtureSendAttempts), 0);
     assert.equal(await page.locator('.staff-inbox-panel').count(), 1);
     assert.equal(await page.locator('#staff-message-modal').count(), 0);
     await page.locator('.ra-nav-item[data-workspace=community]').click();
@@ -117,15 +131,24 @@ async function run() {
     await page.getByRole('heading', { name: 'Group Chats' }).waitFor({ state: 'visible' });
     await page.getByRole('button', { name: 'Open my family space' }).waitFor({ state: 'visible' });
     await page.getByRole('link', { name: 'Community', exact: true }).click();
-    await page.locator('#rva-community-member-discussions').getByText('contact@revitalizedacademy.com').waitFor({ state: 'visible' });
+    const community = page.locator('#rva-community-member-discussions');
+    await community.getByText('contact@revitalizedacademy.com').waitFor({ state: 'visible' });
+    await community.getByText('Private discussion feed fixture', { exact: true }).waitFor({ state: 'visible' });
+    assert.equal(await community.getByRole('textbox', { name: 'New discussion post' }).count(), 0);
     assert.equal(await page.locator('#rva-community-member-messages').isHidden(), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    await community.getByRole('button', { name: 'Fixture group chat' }).click();
+    await community.getByRole('button', { name: 'Open chat' }).click();
+    const messages = page.locator('#rva-community-member-messages');
+    await messages.getByText('Private group chat fixture', { exact: true }).waitFor({ state: 'visible' });
+    assert.equal(await messages.getByRole('button', { name: 'Send message' }).count(), 0);
+    assert.equal(await page.evaluate(() => window.rvaFixtureSendAttempts), 0);
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor({ state: 'visible' });
     assert.equal(await page.locator('#rva-community-member-discussions').textContent(), '');
     assert.deepEqual(escaped, []);
     assert.deepEqual(runtimeErrors, []);
-    console.log('Exact-built Chromium with isolated API fixture: staff inbox and moderation, mobile client Messages and Community, and sign-out checks passed.');
+    console.log('Exact-built Chromium fixture passed: staff inbox, announcements and moderation, mobile member feed and group chat, closed posting, and sign-out.');
   } catch (error) {
     if (escaped.length || runtimeErrors.length) console.error({ escaped, runtimeErrors });
     throw error;
