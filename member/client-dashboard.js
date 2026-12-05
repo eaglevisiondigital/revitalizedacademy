@@ -97,16 +97,21 @@
       streakCard.append(label, days);
       shortcuts.append(streakCard);
     }
-    const progress = element("a", "dashboard-shortcut dashboard-progress-link");
-    progress.href = "#progress";
-    progress.append(
-      element("span", "dashboard-shortcut-label", "Your journey"),
-      element("strong", null, "View progress")
-    );
-    const arrow = element("span", "dashboard-shortcut-arrow");
-    arrow.setAttribute("aria-hidden", "true");
-    progress.append(arrow);
-    shortcuts.append(progress);
+    for (const [href, label, text] of [
+      ["#progress", "Your journey", "View progress"],
+      ["#roadmap", "Vitality", "View roadmap"]
+    ]) {
+      const link = element("a", "dashboard-shortcut dashboard-progress-link");
+      link.href = href;
+      const arrow = element("span", "dashboard-shortcut-arrow");
+      arrow.setAttribute("aria-hidden", "true");
+      link.append(
+        element("span", "dashboard-shortcut-label", label),
+        element("strong", null, text),
+        arrow
+      );
+      shortcuts.append(link);
+    }
     summary.append(ring, shortcuts);
     return summary;
   }
