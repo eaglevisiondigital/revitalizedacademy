@@ -96,7 +96,13 @@ function fixture(t, additionalLockedFiles = {}) {
 }
 
 test('the production build stages the exact reviewed overlays and additions', t => {
-  const { root, locked, baseline } = fixture(t);
+  const enrollment = ['member/index.html', 'member/onboarding/index.html', 'member/onboarding/onboarding.js'];
+  const { root, locked, baseline } = fixture(t, Object.fromEntries(enrollment.map(file => [file, `locked ${file}`])));
+  for (const file of [...enrollment, 'member/account/index.html']) {
+    const destination = path.join(root, file);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.copyFileSync(path.join(__dirname, '..', file), destination);
+  }
   const receipt = JSON.parse(execFileSync(process.execPath, ['scripts/build-production-vitality.cjs'], {
     cwd: root, env: { ...process.env, CONTEXT: 'production', RVA_LOCKED_STATIC_DIR: locked }, encoding: 'utf8',
   }));
@@ -149,6 +155,8 @@ test('the production build stages the exact reviewed overlays and additions', t 
   assert.equal(built(programs), baseline[programs].replace(selector(baseline[programs]), expected));
   assert.equal(selector(fs.readFileSync(path.join(__dirname, '..', programs), 'utf8')), expected);
   assert.equal(built('index.html'), baseline['index.html']);
+  for (const file of enrollment) assert.equal(built(file), baseline[file]);
+  assert.equal(fs.existsSync(path.join(root, 'production-dist/member/account/index.html')), false);
   assert.equal(fs.readFileSync(path.join(locked, programs), 'utf8'), baseline[programs]);
 });
 
