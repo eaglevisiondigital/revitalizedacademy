@@ -1,3 +1,11 @@
+## DRAFT CANDIDATE — Client AI Coach — 2026-12-05
+
+The Enrollment & Signature Center links to `/member/ai-coach/`. The chat uses the existing member access and AI Advisor entitlement checks. It displays up to 20 of the signed-in member's own Coach Companion questions associated with their current contact. The chat composer is disabled while answer generation is unavailable. The page shows an unavailable state when the knowledge base has no active, embedded chunks from approved sources.
+
+The existing Coach Companion knowledge manager in Content Library maintains sources, approvals and embeddings. Its `gte-small` model retrieves chunks. The older submission paths can record usage, create human reviews, follow-up tasks and contact activity, and support staff replies or draft approvals. The new chat uses a read-only RPC for knowledge availability and history. Founder authorship verification and answer generation remain unbuilt for this surface. Answers can be enabled only once Justyn and Elle's own material can be verified for exclusive use from the platform knowledge base.
+
+The forward migration remains unapplied on hosted databases. Hosted sign-in and access, history and knowledge readiness still require verification on the member-enabled preview.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.

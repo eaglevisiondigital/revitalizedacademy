@@ -88,18 +88,25 @@ test('priority webinar retains fifty-seat copy, free priority form and required 
  assert.equal(f.querySelector('[name="form-name"]').value,f.name);assert.match(d.body.textContent,/Only 50 seats/);assert.match(d.body.textContent,/No payment (?:is required )?today/i);assert.match(d.body.textContent,/does not guarantee a seat/);
 });
 test('held member entry serves production enrollment with the displayed agreement hash', () => {
-  for (const file of ['member/index.html', 'member/onboarding/index.html', 'member/onboarding/onboarding.js']) {
-    assert.equal(read(file), readProduction(file));
+  const aiCoachLink = '<a href="/member/ai-coach/">AI Coach</a>';
+  for (const file of ['member/index.html', 'member/onboarding/index.html']) {
+    const html = read(file);
+    assert.equal(html.replace(aiCoachLink, ''), readProduction(file));
+    const dom = new JSDOM(html);
+    try {
+      const { document } = dom.window;
+      assert.equal(document.querySelector('h1').textContent, 'Enrollment & Signature Center');
+      assert.equal(document.querySelector('script[src*="member110.js"]'), null);
+      const account = document.querySelector('#account-panel');
+      assert(account.hidden);
+      assert.equal(account.querySelector('a[href="/member/ai-coach/"]').textContent, 'AI Coach');
+    } finally {
+      dom.window.close();
+    }
   }
-  const dom = new JSDOM(read('member/index.html'));
-  try {
-    const { document } = dom.window;
-    assert.equal(document.querySelector('h1').textContent, 'Enrollment & Signature Center');
-    assert.equal(document.querySelector('script[src*="member110.js"]'), null);
-    assert.match(read('member/onboarding/onboarding.js'), /p_expected_content_hash:a\.content_hash/);
-  } finally {
-    dom.window.close();
-  }
+  const onboarding = read('member/onboarding/onboarding.js');
+  assert.equal(onboarding, readProduction('member/onboarding/onboarding.js'));
+  assert.match(onboarding, /p_expected_content_hash:a\.content_hash/);
 });
 test('CSV uses atomic export RPC; independent audit-call race is gone',()=>{const s=read('portal/portal-people-directory.js');const block=s.slice(s.indexOf('  async function exportCsv()'),s.indexOf('  function closeImport()'));assert.match(block,/rpc\("export_people"/);assert.doesNotMatch(block,/from\("admin_people_directory"\)|log_people_export/);assert.match(block,/if\(error\).*return;/);});
 test('CSV quoting neutralizes formula prefixes and preserves ordinary names',()=>{
