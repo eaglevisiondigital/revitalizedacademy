@@ -16,6 +16,7 @@
     client: 'Client'
   };
   const postingErrors = new Set([
+    'Community posting is paused.',
     'Accept the Community terms before posting.',
     'Please revise your message to meet the Community rules.'
   ]);
@@ -41,7 +42,8 @@
 
   function mount(root, options) {
     const {
-      supabase, viewerId, conversationId, conversationKinds = ['care'], showRecipients = true, fixedConversation = false
+      supabase, viewerId, conversationId, conversationKinds = ['care'], showRecipients = true,
+      fixedConversation = false, readOnly = false
     } = options;
     const safety = options.safety || window.RVACommunitySafety;
     const kinds = new Set(conversationKinds);
@@ -105,7 +107,8 @@
     sendForm.append(draftLabel, sendButton, sendStatus);
     historyButton.hidden = true;
     sendForm.hidden = true;
-    thread.append(threadTitle, threadStatus, historyButton, history, sendForm);
+    thread.append(threadTitle, threadStatus, historyButton, history);
+    thread.append(readOnly ? element('p', 'Community posting is paused.') : sendForm);
     workspace.append(menu, thread);
     root.replaceChildren(workspace);
     const visibleThread = () => threads.find(row => row.id === selectedId);

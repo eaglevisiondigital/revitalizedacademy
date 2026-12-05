@@ -7,7 +7,7 @@
     return element;
   }
 
-  function mount(root, { supabase, viewerId, safety }) {
+  function mount(root, { supabase, viewerId, safety, readOnly = false }) {
     const document = root.ownerDocument;
     const controls = node(document, "div");
     controls.className = "rva-community-peer";
@@ -47,7 +47,7 @@
     const threadRoot = node(document, "div");
     root.replaceChildren(controls, threadRoot);
     const threads = window.RVACommunityMessages.mount(threadRoot, {
-      supabase, viewerId, conversationKinds: ["peer", "household"], showRecipients: false, safety
+      supabase, viewerId, conversationKinds: ["peer", "household"], showRecipients: false, safety, readOnly
     });
 
     let enabled = null;

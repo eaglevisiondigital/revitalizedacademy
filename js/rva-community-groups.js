@@ -36,7 +36,8 @@
 
   function mount(root, {
     supabase, viewerId, messages = window.RVACommunityMessages, safety = window.RVACommunitySafety,
-    canCreateGroups = false, showTerms = true, showChat = true, onTermsAccepted, onBlocksChanged, onOpenChat
+    canCreateGroups = false, showTerms = true, showChat = true, readOnly = false,
+    onTermsAccepted, onBlocksChanged, onOpenChat
   }) {
     let destroyed = false;
     let revision = 0;
@@ -295,7 +296,8 @@
       let loaded = false;
       const page = pageDiscussion(group, task, replies, 'Load earlier replies', post.id,
         (reply) => renderMessage(reply, 'div'), null, () => { loaded = true; });
-      thread.append(page.more, replies, compose(group, task, post.id));
+      thread.append(page.more, replies);
+      if (!readOnly) thread.append(compose(group, task, post.id));
       thread.open = openReplies.has(post.id);
       thread.addEventListener('toggle', () => {
         if (thread.open) {
@@ -313,7 +315,7 @@
       const list = element('div', '', 'rva-community-list');
       const page = pageDiscussion(group, task, list, 'Load earlier posts', null,
         (post) => discussionPost(group, task, post), 'There are no discussion posts yet.');
-      target.append(compose(group, task), list, page.more);
+      target.append(readOnly ? element('p', 'Community posting is paused.') : compose(group, task), list, page.more);
       await page.loadPage();
     }
 
@@ -357,7 +359,7 @@
             } };
             activeChat = messages.mount(sharedSpace, {
               supabase, viewerId, conversationKinds: ['group_chat'], conversationId: group.conversation_id,
-              showRecipients: false, safety: chatSafety, fixedConversation: true
+              showRecipients: false, safety: chatSafety, fixedConversation: true, readOnly
             });
           } else if (onOpenChat) {
             const open = button('Open chat');

@@ -79,7 +79,7 @@
       }
       viewerId = id;
       member.hidden = false;
-      messages = window.RVACommunityMessages.mount(careRoot, { supabase, viewerId });
+      messages = window.RVACommunityMessages.mount(careRoot, { supabase, viewerId, readOnly: true });
       if (window.RVACommunitySafety) {
         terms = window.RVACommunitySafety.mountTerms(termsRoot, {
           supabase,

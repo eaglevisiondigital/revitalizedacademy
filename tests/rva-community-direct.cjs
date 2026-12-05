@@ -103,6 +103,17 @@ test('reading marks only through the fetched newest message and renders markup a
   assert.equal(fixture.root.querySelector('.rva-message-body img'), null);
 });
 
+test('a read-only conversation shows authorized history with posting paused', async t => {
+  const fixture = harness(t, name => {
+    if (name === 'community_list_threads') return rpcResponse([thread('a')]);
+    if (name === 'community_list_messages') return rpcResponse([message('m', 'Existing care message')]);
+  }, { readOnly: true });
+  await fixture.controller.openConversation('a');
+  assert.match(fixture.root.textContent, /Existing care message/);
+  assert.match(fixture.root.textContent, /Community posting is paused\./);
+  assert.equal(fixture.root.querySelector('.rva-messages-send'), null);
+});
+
 test('send retries reuse a request UUID, suppress duplicate submission, and display the saved message', async t => {
   let pending;
   let sent;

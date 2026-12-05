@@ -212,6 +212,22 @@ test('discussion feed submits top-level posts and replies in their own scopes', 
   assert.match(writes[0].params.p_request_id, /^[0-9a-f-]{36}$/);
 });
 
+test('read-only discussion keeps history and reporting with both composers paused', async (t) => {
+  const { root, groups, supabase } = fixture(t, {
+    community_get_terms: () => readTerms(),
+    community_list_groups: () => [{ id: 'group-2', conversation_id: 'discussion-1', title: 'Group discussion',
+      kind: 'discussion', membership_status: 'active' }],
+    community_list_discussion: () => [{ id: 'post-1', body: 'An existing post.', sender_id: 'other',
+      sender_name: 'Another member', created_at: '2026-11-30T00:00:00Z' }]
+  });
+  groups.mount(root, { supabase, viewerId: 'viewer', showTerms: false, readOnly: true });
+  await waitFor(() => root.textContent.includes('An existing post.'));
+  assert.match(root.textContent, /Community posting is paused\./);
+  assert.match(root.textContent, /Report post/);
+  assert.equal(getButton(root, 'Publish post'), undefined);
+  assert.equal(getButton(root, 'Post reply'), undefined);
+});
+
 test('moderation filter editor lists, adds and removes phrases with staff RPCs', async (t) => {
   const phrases = new Set(['original phrase']);
   const { window, root, safety, supabase, calls } = fixture(t, {
