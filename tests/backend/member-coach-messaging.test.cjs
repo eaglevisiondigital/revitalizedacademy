@@ -43,8 +43,8 @@ async function createUser() {
   return id;
 }
 
-async function createCoach() {
-  const id = await createUser();
+async function createCoach(userId) {
+  const id = userId || await createUser();
   await query(
     `INSERT INTO public.staff_access(user_id, role, status, onboarding_status, contact_scope)
      VALUES ($1, 'coach', 'active', 'complete', 'assigned')`,
@@ -84,7 +84,7 @@ function inbox(userId) {
   return asUser(
     userId,
     `SELECT conversation_id, unread_count::int, last_read_at
-     FROM public.my_conversations WHERE conversation_type = 'coach_client' AND status = 'active'`
+     FROM public.my_client_coach_conversations WHERE conversation_type = 'coach_client' AND status = 'active'`
   );
 }
 
@@ -158,6 +158,20 @@ test('a member lists and reads only their own coach thread, even when another me
   );
   assert.deepEqual((await inbox(clientA.id)).rows.map(row => row.conversation_id), [clientA.conversation]);
   assert.equal((await thread(clientA.id, clientB.conversation)).rowCount, 0);
+});
+
+test('the client inbox and author contact stay member-scoped for an account that also coaches another member', async () => {
+  await createCoach(clientA.id);
+  await query('UPDATE public.client_memberships SET assigned_coach_id = $2 WHERE id = $1', [clientB.membership, clientA.id]);
+
+  const staffScope = await asUser(clientA.id, "SELECT conversation_id FROM public.my_conversations WHERE conversation_type = 'coach_client'");
+  assert.deepEqual(new Set(staffScope.rows.map(row => row.conversation_id)), new Set([clientA.conversation, clientB.conversation]));
+  assert.deepEqual((await inbox(clientA.id)).rows.map(row => row.conversation_id), [clientA.conversation]);
+
+  await assert.rejects(send(clientA.id, clientB.conversation, clientA.contact, 'Invalid member-side recipient'), { code: '42501' });
+  assert.equal((await send(clientA.id, clientA.conversation, clientA.contact, 'Member-side reply')).rowCount, 1);
+  assert.equal((await send(clientA.id, clientB.conversation, null, 'Staff-side reply')).rowCount, 1);
+  assert.deepEqual((await thread(clientB.id, clientB.conversation)).rows.map(row => row.body), ['Staff-side reply']);
 });
 
 test('member text insert succeeds in their own thread and is denied in another member’s thread', async () => {

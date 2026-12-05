@@ -17,7 +17,8 @@ as $$
     join public.journey_enrollment_activations a on a.id = cm.activation_id
     join public.member_conversation_participants member_participant
       on member_participant.conversation_id = c.id and member_participant.user_id = ca.user_id
-      and member_participant.participant_type = 'member' and member_participant.left_at is null
+      and member_participant.contact_id = ca.contact_id and member_participant.participant_type = 'member'
+      and member_participant.left_at is null
     join public.member_conversation_participants coach_participant
       on coach_participant.conversation_id = c.id and coach_participant.user_id = cm.assigned_coach_id
       and coach_participant.participant_type in ('coach', 'owner', 'admin', 'support') and coach_participant.left_at is null
@@ -29,6 +30,27 @@ as $$
 $$;
 revoke all on function private.member_owns_current_coach_conversation(uuid, uuid)
   from public, anon, authenticated, service_role;
+
+create function private.current_member_owns_coach_conversation(conversation_uuid uuid)
+returns boolean
+language sql stable security definer
+set search_path = pg_catalog
+as $$
+  select private.member_owns_current_coach_conversation(conversation_uuid, (select auth.uid()));
+$$;
+revoke all on function private.current_member_owns_coach_conversation(uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function private.current_member_owns_coach_conversation(uuid) to authenticated;
+
+-- The client inbox excludes staff-side participation for accounts with both roles.
+create view public.my_client_coach_conversations with (security_invoker = true) as
+  select conversation_id, conversation_type, title, status, last_message_at,
+         last_read_at, unread_count, last_message_preview
+  from public.my_conversations
+  where conversation_type = 'coach_client'
+    and private.current_member_owns_coach_conversation(conversation_id);
+revoke all on public.my_client_coach_conversations from public, anon, authenticated, service_role;
+grant select on public.my_client_coach_conversations to authenticated;
 
 create function private.staff_has_coach_conversation_scope(
   conversation_uuid uuid, staff_uuid uuid
@@ -96,9 +118,12 @@ create policy current_coach_message_author on public.member_messages
       select 1 from public.member_conversations c
       where c.id = conversation_id and c.conversation_type = 'coach_client'
     )
-    or sender_contact_id in (
-      select ca.contact_id from public.client_access ca
-      where ca.user_id = (select auth.uid()) and ca.status = 'active' and not ca.needs_onboarding_claim
+    or (
+      private.current_member_owns_coach_conversation(conversation_id)
+      and sender_contact_id in (
+        select ca.contact_id from public.client_access ca
+        where ca.user_id = (select auth.uid()) and ca.status = 'active' and not ca.needs_onboarding_claim
+      )
     )
   );
 

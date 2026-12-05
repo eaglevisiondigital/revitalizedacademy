@@ -47,7 +47,7 @@ function installFixture(window, { userId = 'client-a', paid = true, hasCoach = t
       const self = { user_id: state.userId, contact_id: `contact-${state.userId}`, status: 'active', needs_onboarding_claim: false };
       return success(filters.every(([key, value]) => self[key] === value) ? self : null);
     }
-    if (table === 'my_conversations' && state.failList) return failure('injected list failure');
+    if (table === 'my_client_coach_conversations' && state.failList) return failure('injected list failure');
     if (table === 'member_messages' && operation === 'insert') {
       const row = query.value;
       if (state.messages.some(message => message.id === row.id)) return failure('duplicate request', '23505');
@@ -61,7 +61,7 @@ function installFixture(window, { userId = 'client-a', paid = true, hasCoach = t
     if (table === 'member_messages' && state.failThread) return failure('injected thread failure');
 
     let rows;
-    if (table === 'my_conversations') {
+    if (table === 'my_client_coach_conversations') {
       rows = !state.hasCoach ? [] : state.userId === 'client-a' ? state.conversations : state.otherConversations;
     } else if (table === 'member_messages') {
       rows = state.messages;
@@ -206,14 +206,14 @@ test('members without paid access cannot reach private threads', async t => {
   await until(() => ui.state.requests.some(r => r.name === 'member_paid_access_allowed'), 'the member access check');
   await turn();
   assert.equal(ui.el('workspace').hidden, true);
-  assert.equal(ui.state.requests.some(r => r.table === 'my_conversations'), false);
+  assert.equal(ui.state.requests.some(r => r.table === 'my_client_coach_conversations'), false);
 });
 
 test('only existing active coaching threads appear with their stored unread count', async t => {
   const ui = fixture(t);
   await until(() => listButton(ui), 'a conversation button');
   assert.equal(ui.el('workspace').hidden, false);
-  const query = ui.state.requests.find(r => r.table === 'my_conversations');
+  const query = ui.state.requests.find(r => r.table === 'my_client_coach_conversations');
   assert.deepEqual(query.filters, [['conversation_type', 'coach_client'], ['status', 'active']]);
   assert.equal(ui.el('list').querySelectorAll('button').length, 1);
   assert.match(listButton(ui).textContent, /Coaching with Elle/);
@@ -225,7 +225,7 @@ test('only existing active coaching threads appear with their stored unread coun
 
 test('an unlinked member sees an empty state with no conversation or composer created', async t => {
   const ui = fixture(t, { hasCoach: false });
-  await until(() => ui.state.requests.some(r => r.table === 'my_conversations'), 'the conversation list');
+  await until(() => ui.state.requests.some(r => r.table === 'my_client_coach_conversations'), 'the conversation list');
   await turn();
   assert.match(ui.el('list-status').textContent, /coach|conversation/i);
   assert.equal(listButton(ui), null);

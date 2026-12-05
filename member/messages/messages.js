@@ -134,7 +134,7 @@
 
   async function loadConversations(authorized) {
     const run = ++authorized.listRun;
-    const { data, error } = await client.from('my_conversations')
+    const { data, error } = await client.from('my_client_coach_conversations')
       .select('conversation_id,title,last_message_at,last_message_preview,unread_count')
       .eq('conversation_type', 'coach_client')
       .eq('status', 'active')
