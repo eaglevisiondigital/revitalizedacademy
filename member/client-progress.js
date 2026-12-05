@@ -309,6 +309,13 @@
       if (index === 0) {
         const grid = element(document, 'div', 'rva-progress-grid');
         grid.append(habitCard(document, habits, cardHeadingTag, true), nutritionCard(document, data?.nutrition, cardHeadingTag, true));
+        if (validCount(data?.workout_count)) {
+          const workout = element(document, 'section', 'rva-progress-card');
+          cardHeading(document, workout, cardHeadingTag, 'Workouts');
+          workout.append(element(document, 'p', 'rva-progress-note',
+            `${data.workout_count} completed in the last 30 days`));
+          grid.append(workout);
+        }
         panel.replaceChildren(weightCard(document, weight, cardHeadingTag), grid);
       } else if (index === 1) panel.replaceChildren(habitCard(document, habits, cardHeadingTag, false));
       else panel.replaceChildren(nutritionCard(document, data?.nutrition, cardHeadingTag, false));

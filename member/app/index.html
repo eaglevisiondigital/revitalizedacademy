@@ -7,15 +7,17 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="theme-color" content="#0c3428">
   <title>Member Dashboard | ReVitalized Academy</title>
-  <link rel="stylesheet" href="/member/client-app.css?v=1">
+  <link rel="stylesheet" href="/member/client-app.css?v=2">
   <link rel="stylesheet" href="/member/client-dashboard.css?v=1">
   <link rel="stylesheet" href="/member/client-progress.css?v=1">
+  <link rel="stylesheet" href="/member/client-workouts.css?v=1">
   <script src="/runtime-config.js"></script>
   <script src="/js/environment.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="/member/client-dashboard.js?v=1"></script>
-  <script defer src="/member/client-progress.js?v=1"></script>
-  <script defer src="/member/client-app.js?v=1"></script>
+  <script defer src="/member/client-progress.js?v=2"></script>
+  <script defer src="/member/client-workouts.js?v=1"></script>
+  <script defer src="/member/client-app.js?v=2"></script>
 </head>
 <body>
   <header class="client-app-header">
@@ -40,6 +42,7 @@
       </div>
     </section>
     <section id="client-dashboard" tabindex="-1" hidden></section>
+    <section id="client-workouts" tabindex="-1" hidden></section>
     <section id="client-progress" tabindex="-1" hidden></section>
   </main>
   <nav id="client-nav" class="client-app-nav" aria-label="Member workspace" hidden>
@@ -47,6 +50,10 @@
       <a href="#dashboard" data-client-route="dashboard">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-6h6v6"/></svg>
         <span>Dashboard</span>
+      </a>
+      <a href="#workouts" data-client-route="workouts">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12"/></svg>
+        <span>Workouts</span>
       </a>
       <a href="#progress" data-client-route="progress">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5m0 14h16M8 14l4-4 3 2 5-6m-4 0h4v4"/></svg>
