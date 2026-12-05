@@ -1,3 +1,13 @@
+## DRAFT INVESTIGATION — RVA client build round 4 — 2026-12-05
+
+The three Round 3 defect reports could not be reproduced on the required `main` revision, `feb6c96`. At that revision, `/member/` serves the Enrollment & Signature Center, and the public build has no `/member/app/` entry. The dashboard and Progress route were introduced in draft #279. Draft #281 carries #279 as its prerequisite. Both drafts are open. [Round 1](https://github.com/eaglevisiondigital/revitalizedacademy/pull/279) · [Round 3](https://github.com/eaglevisiondigital/revitalizedacademy/pull/281)
+
+- **Ineligible access.** Local tests of `/member/` and `/member/onboarding/` covered six signed-in access states. Across 12 cases, repeated Auth events left each URL stable and made one onboarding read. Inactive and suspended users saw their status. The separate Round 3 draft also has a restricted-user test and an access-denied path that returns without navigating.
+- **Pre-auth greeting.** Five local checks covered cold sign-out and sign-out after authentication on the member entry points, plus a signed-out visit to `/account.html`. The member entry points showed generic sign-in copy and cleared the prior identity on sign-out. The account page kept its personalized heading hidden. The separate Round 3 draft showed a generic greeting with a missing Auth session and made no member-data request.
+- **Three-day Progress banner.** The historical Progress renderer and its database view provide counts and a last-updated timestamp. The public build excludes that renderer. The Round 3 draft's Progress renderer, test cases, and read model have no three-day banner or member-start field. The expected behavior could not be verified from the available source.
+
+This draft records the investigation. No application or test source changed, and there is no migration for Round 4. Hosted acceptance remains pending a member-enabled preview and reproducible cases.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
