@@ -14,6 +14,12 @@ const env = {
   SITE_ID: '071b252e-a922-4846-a784-8dca1edad377', DEPLOY_PRIME_URL: origin, DEPLOY_URL: deploy,
   COMMIT_REF: head, RVA_R12_PREVIEW_PUBLISHABLE_KEY: 'sb_publishable_synthetic_fixture',
 };
+const acceptancePreview = {
+  ...env,
+  HEAD: 'codex/rva-cl20-scheduling-acceptance-20261205',
+  REVIEW_ID: '290',
+  DEPLOY_PRIME_URL: 'https://deploy-preview-290--revitalizedacademy-staging.netlify.app',
+};
 
 test('scheduling preview artifacts use the isolated project and exact candidate build', t => {
   const output = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-preview-build-'));
@@ -53,4 +59,22 @@ test('scheduling preview leaves the output alone if context, origin or project k
     assert.throws(() => build({...env, ...patch}, output));
   }
   assert.deepEqual(fs.readdirSync(output), []);
+});
+
+test('CL-20 builds only as its dedicated Deploy Preview against the Round 12 project', t => {
+  const output = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-cl20-preview-'));
+  t.after(() => fs.rmSync(output, {recursive: true, force: true}));
+  for (const patch of [
+    {CONTEXT: 'branch-deploy'}, {CONTEXT: 'production'}, {REVIEW_ID: '160'},
+    {HEAD: 'codex/another-workstream'}, {SITE_ID: 'unapproved-site'},
+    {DEPLOY_PRIME_URL: origin}, {DEPLOY_URL: 'https://revitalizedacademy.netlify.app'},
+  ]) {
+    assert.throws(() => build({...acceptancePreview, ...patch}, output));
+  }
+  assert.deepEqual(fs.readdirSync(output), []);
+  assert.equal(build(acceptancePreview, output).projectRef, projectRef);
+  const runtime = fs.readFileSync(path.join(output, 'runtime-config.js'), 'utf8');
+  assert.ok(runtime.includes(acceptancePreview.DEPLOY_PRIME_URL));
+  assert.match(runtime, /"paymentMode":"synthetic"/);
+  assert.doesNotMatch(runtime, /voalfpxiyznnqfcqcymd/);
 });
