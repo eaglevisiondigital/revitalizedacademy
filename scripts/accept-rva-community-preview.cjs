@@ -1,14 +1,15 @@
 // Run from the exact candidate checkout with Node 22+.
-// RVA_COMMUNITY_PREVIEW_ORIGIN is the dedicated staging draft URL.
-// RVA_COMMUNITY_ACCEPTANCE_ACCOUNTS is a JSON file outside this checkout. Each
-// role key below takes its own synthetic {"email":"…","password":"…"}.
-// The fixtures need current role, care, and household assignments. Staff must
-// have owner/admin moderation rights and contact scope for all four clients.
-// This run records synthetic terms, conversations, group content and reports.
+// RVA_COMMUNITY_PREVIEW_ORIGIN is the immutable dedicated staging draft URL.
+// RVA_COMMUNITY_ACCEPTANCE_ACCOUNTS is a JSON file outside this checkout. For
+// the hosted read-only run, provide the seven synthetic role accounts under
+// "accounts" and the UUIDs of existing synthetic content under "fixtures".
+// Assign the approved preview proof account to clientA.
+// The full write scenario is exercised only through the injected local fixture.
 const { createHash, randomUUID } = require('node:crypto');
-const { readFileSync, realpathSync } = require('node:fs');
+const { mkdtempSync, readFileSync, realpathSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
 const path = require('node:path');
-const { previewConfig } = require('./build-rva-community-preview.cjs');
+const { build, previewConfig } = require('./build-rva-community-preview.cjs');
 
 const preview = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
 const checkout = path.join(__dirname, '..');
@@ -18,6 +19,10 @@ const roles = {
 };
 const roleNames = Object.keys(roles);
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const hostedReads = new Set([
+  'community_viewer_role', 'community_list_groups', 'community_list_threads',
+  'community_list_messages', 'community_list_discussion'
+]);
 
 function check(condition, label) {
   if (!condition) throw new Error(label);
@@ -56,7 +61,7 @@ async function request(fetcher, origin, endpoint, init = {}) {
   return fetcher(new URL(endpoint, origin), { ...init, redirect: 'error', signal: AbortSignal.timeout(15000) });
 }
 
-async function verifyDeployment(fetcher, origin) {
+async function verifyDeployment(fetcher, origin, compareArtifact = false) {
   async function asset(file) {
     const response = await request(fetcher, origin, `/${file}`);
     check(response.ok, `Draft asset /${file} returned HTTP ${response.status}`);
@@ -90,10 +95,22 @@ async function verifyDeployment(fetcher, origin) {
     const deployed = await asset(file);
     check(hash(deployed) === hash(readFileSync(path.join(checkout, file))), `Draft /${file} differs from the candidate checkout`);
   }));
+  if (compareArtifact) {
+    const temp = mkdtempSync(path.join(tmpdir(), 'rva-community-acceptance-'));
+    try {
+      const output = path.join(temp, 'candidate');
+      build(output, { RVA_COMMUNITY_PREVIEW_ORIGIN: origin, RVA_COMMUNITY_PREVIEW_PUBLISHABLE_KEY: config.supabaseKey });
+      for (const [index, file] of ['portal/index.html', 'member/index.html', 'member/messages/index.html'].entries()) {
+        check(hash(html[index]) === hash(readFileSync(path.join(output, file))), `Draft /${file} differs from the built candidate`);
+      }
+    } finally {
+      rmSync(temp, { recursive: true, force: true });
+    }
+  }
   return config.supabaseKey;
 }
 
-function previewApi(fetcher, key) {
+function previewApi(fetcher, key, allowedRpcs) {
   async function call(endpoint, { body, token, operation, denied }) {
     const headers = { apikey: key };
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -123,6 +140,7 @@ function previewApi(fetcher, key) {
       name,
       id: data.user.id,
       rpc(operation, body = {}, denied) {
+        check(!allowedRpcs || allowedRpcs.has(operation), `Hosted acceptance cannot invoke ${operation}`);
         return call(`/rest/v1/rpc/${operation}`, { body, token: data.access_token, operation: `${name} ${operation}`, denied });
       },
       readConversationRow(id) {
@@ -174,12 +192,7 @@ async function openGroup(staff, title, kind, invitees) {
   return id;
 }
 
-async function accept({ origin, accounts, fetcher = globalThis.fetch, log = console.log }) {
-  origin = deploymentOrigin(origin);
-  validateAccounts(accounts);
-  const key = await verifyDeployment(fetcher, origin);
-  log('PASS dedicated draft, exact preview project and candidate assets');
-  const api = previewApi(fetcher, key);
+async function signInRoles(api, accounts) {
   const actors = {};
   for (const name of roleNames) {
     const actor = await api.login(name, accounts[name]);
@@ -187,7 +200,53 @@ async function accept({ origin, accounts, fetcher = globalThis.fetch, log = cons
     actors[name] = actor;
   }
   check(new Set(Object.values(actors).map(actor => actor.id)).size === roleNames.length, 'Role-pattern sign-ins returned duplicate identities');
-  log('PASS seven distinct hosted password sign-ins and Community roles');
+  return actors;
+}
+
+async function acceptHosted({ origin, accounts, fixtures, fetcher = globalThis.fetch, log = console.log }) {
+  origin = deploymentOrigin(origin);
+  check(/^[a-f0-9]{24}--revitalizedacademy-staging\.netlify\.app$/.test(new URL(origin).hostname),
+    'Hosted acceptance requires the immutable staging deploy URL');
+  validateAccounts(accounts);
+  const fixtureNames = ['peerThread', 'familyThread', 'groupChat', 'groupMessage', 'discussion', 'discussionPost'];
+  check(fixtureNames.every(name => typeof fixtures?.[name] === 'string' && uuid.test(fixtures[name])),
+    `Provide the UUIDs for the existing synthetic fixtures: ${fixtureNames.join(', ')}`);
+  const key = await verifyDeployment(fetcher, origin, true);
+  log('PASS immutable draft URL, exact preview project and candidate surfaces');
+  const { clientA, clientB, familyA, familyB } = await signInRoles(previewApi(fetcher, key, hostedReads), accounts);
+  log('PASS seven distinct hosted sign-ins and Community roles');
+
+  const groups = await clientA.rpc('community_list_groups');
+  for (const id of [fixtures.groupChat, fixtures.discussion]) {
+    check(groups.some(row => row.conversation_id === id && row.membership_status === 'active'),
+      'The approved preview client did not see a seeded group membership');
+  }
+  check((await read(clientA, fixtures.groupChat)).some(row => row.id === fixtures.groupMessage),
+    'The approved preview client did not see the seeded group chat message');
+  const feed = await clientA.rpc('community_list_discussion', { p_conversation_id: fixtures.discussion });
+  check(feed.some(row => row.id === fixtures.discussionPost), 'The approved preview client did not see the seeded discussion post');
+  log('PASS hosted reads of the seeded group chat and discussion feed');
+
+  for (const actor of [clientA, clientB]) {
+    check(await thread(actor, fixtures.peerThread), `${actor.name} did not see its seeded peer thread`);
+  }
+  await proveDenied(familyA, fixtures.peerThread);
+  for (const actor of [familyA, familyB]) {
+    check(await thread(actor, fixtures.familyThread), `${actor.name} did not see its seeded family thread`);
+  }
+  await proveDenied(clientA, fixtures.familyThread);
+  log('PASS hosted peer non-participant and cross-household denials');
+  log('OWED hosted posting, moderation and blocking walkthrough');
+}
+
+async function accept({ origin, accounts, fetcher, log = console.log }) {
+  check(typeof fetcher === 'function' && fetcher !== globalThis.fetch, 'The full Community scenario requires an injected local fixture transport');
+  origin = deploymentOrigin(origin);
+  validateAccounts(accounts);
+  const key = await verifyDeployment(fetcher, origin);
+  log('PASS dedicated draft, exact preview project and candidate assets');
+  const actors = await signInRoles(previewApi(fetcher, key), accounts);
+  log('PASS seven distinct fixture sign-ins and Community roles');
 
   const all = Object.values(actors);
   const { staff, coach, healthAdvocate, clientA, clientB, familyA, familyB } = actors;
@@ -307,14 +366,13 @@ async function accept({ origin, accounts, fetcher = globalThis.fetch, log = cons
   }
 }
 
-module.exports = { accept };
+module.exports = { accept, acceptHosted };
 
 if (require.main === module) {
   (async () => {
-    const origin = deploymentOrigin(process.env.RVA_COMMUNITY_PREVIEW_ORIGIN);
-    const accounts = loadAccounts(process.env.RVA_COMMUNITY_ACCEPTANCE_ACCOUNTS);
-    await accept({ origin, accounts });
-    console.log('PASS hosted Community scenario script completed on the dedicated preview');
+    const origin = process.env.RVA_COMMUNITY_PREVIEW_ORIGIN;
+    const { accounts, fixtures } = loadAccounts(process.env.RVA_COMMUNITY_ACCEPTANCE_ACCOUNTS);
+    await acceptHosted({ origin, accounts, fixtures });
   })().catch(error => {
     console.error(`Hosted Community acceptance stopped: ${error.message}`);
     process.exitCode = 1;
