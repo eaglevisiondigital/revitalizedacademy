@@ -7,6 +7,8 @@ const { chromium } = require(process.env.RVA_PLAYWRIGHT_PATH || 'playwright');
 const root = path.resolve(process.env.RVA_NUTRITION_DIST || 'dist');
 const appOrigin = process.env.RVA_NUTRITION_ORIGIN || 'http://127.0.0.1:3000';
 const code = '0012345678905';
+const edge = new URL(process.env.RVA_NUTRITION_EDGE || 'http://127.0.0.1:54321');
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQS9EAAAFOAKuxTeReAAAAAElFTkSuQmCC', 'base64');
 const food = {
   id: 'fixture-food', name: 'Fixture apple slices', brand: 'Fixture pantry', nutrition: { energy_kcal: 40 },
   serving_size: 2, serving_unit: 'pieces', grams_per_serving: 100,
@@ -20,7 +22,7 @@ function mockClient({ food, code }) {
   const state = window.fixture = { calls: [], entries: [], tracksStopped: 0, cameraRequests: 0, frameReady: true };
   const account = 'fixture-account';
   const user = () => state.signedOut || accessMode === 'signed-out' ? null : { id: account };
-  const session = () => user() ? { user: user() } : null;
+  const session = () => user() ? { user: user(), access_token: 'synthetic-token' } : null;
   window.supabase = { createClient: () => ({
     auth: {
       getUser: async () => ({ data: { user: user() } }),
@@ -35,9 +37,12 @@ function mockClient({ food, code }) {
       if (name === 'get_my_client_nutrition') return { data: {
         day: {
           date: args.p_log_date, items: state.entries, targets: [],
-          totals: state.entries.length ? { energy_kcal: state.entries.length * 40 } : {},
+          totals: state.entries.reduce((totals, item) => {
+            for (const [key, value] of Object.entries(item.nutrients)) totals[key] = (totals[key] || 0) + value;
+            return totals;
+          }, {}),
         },
-        sources: { foods: [], recipes: [] }, plan: null, trends: [],
+        sources: { foods: [food], recipes: [] }, plan: null, trends: [],
       } };
       if (name === 'lookup_my_nutrition_barcode') return { data: args.p_barcode === code ? food : null };
       if (name === 'search_my_nutrition_foods') return { data: [food] };
@@ -49,9 +54,27 @@ function mockClient({ food, code }) {
         });
         return { data: id };
       }
+      if (name === 'log_my_client_meal_photo') {
+        state.entries.push({ id: args.p_request_id, label: args.p_label, meal_slot: args.p_meal_slot,
+          quantity: 1, serving_quantity: 1, serving_unit: 'meal', nutrients: args.p_estimate, source: 'photo' });
+        return { data: args.p_request_id };
+      }
       throw Error(`Unexpected RPC ${name}`);
     },
   }) };
+
+  window.SpeechRecognition = class {
+    processLocally = false;
+    static async available() { return 'available'; }
+    start() {
+      state.localSpeech = this.processLocally;
+      this.onstart?.();
+      const result = [{ transcript: food.name }];
+      result.isFinal = true;
+      this.onresult?.({ results: [result] });
+    }
+    abort() {}
+  };
 
   window.BarcodeDetector = class {
     static async getSupportedFormats() { return ['ean_13']; }
@@ -80,10 +103,26 @@ function mockClient({ food, code }) {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(mockClient, { food, code });
+    let providerConnected = true;
+    const uploads = [];
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.endsWith('/supabase.min.js')) {
         return route.fulfill({ status: 200, contentType: 'text/javascript', body: '/* synthetic client supplied by fixture */' });
+      }
+      if (url.origin === edge.origin && url.pathname === '/functions/v1/meal-photo-analysis') {
+        const headers = {
+          'Access-Control-Allow-Origin': appOrigin,
+          'Access-Control-Allow-Headers': 'authorization, apikey, content-type',
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        };
+        if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+        uploads.push({ body: route.request().postDataBuffer(), headers: route.request().headers() });
+        return route.fulfill({ headers, status: providerConnected ? 200 : 503, contentType: 'application/json',
+          body: JSON.stringify(providerConnected
+            ? { label: 'Synthetic review bowl', nutrients: { energy_kcal: 460, protein_g: 24, fat_g: 0 } }
+            : { error: 'provider_not_configured' }),
+        });
       }
       if (url.origin !== appOrigin) return route.abort();
       const file = path.join(root, url.pathname.endsWith('/') ? `${url.pathname}index.html` : url.pathname);
@@ -172,6 +211,64 @@ function mockClient({ food, code }) {
       assert.equal(await page.evaluate(() => window.fixture.calls.some(call => call.name === 'get_my_client_nutrition')), false);
       checks += 3;
     }
+
+    await newDiary();
+    await el('voice').click();
+    await page.getByText(/Food selected/).waitFor();
+    assert.equal(await page.evaluate(() => window.fixture.localSpeech), true);
+    assert.equal(await el('source').inputValue(), `food:${food.id}`);
+    assert.equal(await page.evaluate(() => window.fixture.entries.length), 0);
+    await el('log-form').getByRole('button', { name: 'Add to Diary' }).click();
+    await el('summary').getByText('40 kcal', { exact: true }).waitFor();
+    checks += 4;
+
+    const photo = id => page.locator(`[data-photo="${id}"]`);
+    const chooseImage = () => photo('file').setInputFiles({ name: 'synthetic-photo.png', mimeType: 'image/png', buffer: png });
+    for (const width of [320, 390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 920 });
+      await chooseImage();
+      await photo('analyze').click();
+      await photo('review').waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}px photo review overflow`);
+      assert.equal(await photo('label').inputValue(), 'Synthetic review bowl');
+      assert.match(await photo('nutrients').innerText(), /460 kcal/);
+      assert.match(await photo('nutrients').innerText(), /0 g/);
+      assert.equal(await page.evaluate(() => window.fixture.entries.length), 1);
+      await photo('discard').click();
+      assert.equal(await photo('review').isVisible(), false);
+      checks += 6;
+    }
+    await chooseImage();
+    await photo('analyze').click();
+    await photo('review').waitFor();
+    await photo('slot').selectOption('lunch');
+    await photo('label').fill('Confirmed synthetic bowl');
+    await photo('save').click();
+    await el('summary').getByText('500 kcal', { exact: true }).waitFor();
+    assert.match(await el('diary-list').innerText(), /Confirmed synthetic bowl[\s\S]*Meal-photo estimate/);
+    assert.equal(await page.evaluate(() => window.fixture.entries.length), 2);
+    assert.equal(uploads.length, 5);
+    assert.equal(uploads.every(({ body, headers }) => body[0] === 255 && body[1] === 216 &&
+      headers.authorization === 'Bearer synthetic-token' && headers['content-type'] === 'image/jpeg'), true);
+    checks += 5;
+
+    providerConnected = false;
+    await chooseImage();
+    await photo('analyze').click();
+    await photo('review').waitFor();
+    assert.match(await photo('status').innerText(), /accepted.*unavailable/);
+    await photo('label').fill('Named photo without analysis');
+    await photo('save').click();
+    await el('diary-list').getByText('Named photo without analysis').waitFor();
+    assert.equal(await el('summary').getByText('500 kcal', { exact: true }).count(), 1);
+    assert.deepEqual(await page.evaluate(() => window.fixture.entries.at(-1).nutrients), {});
+    await chooseImage();
+    await photo('analyze').click();
+    await photo('review').waitFor();
+    await el('next').click();
+    assert.equal(await photo('review').isVisible(), false);
+    assert.equal(await photo('label').inputValue(), '');
+    checks += 6;
 
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ checks: checks + 1, viewports: [320, 390, 768, 1440], hostedWrites: 0 }));

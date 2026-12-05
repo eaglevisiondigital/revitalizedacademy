@@ -62,7 +62,7 @@
       clear("");
       const current = { userId, contactId };
       member = current;
-      dispose = window.RVAClientNutrition.mount({ root, client, isCurrent: () => member === current });
+      dispose = window.RVAClientNutrition.mount({ root, client, environment, isCurrent: () => member === current });
       status.hidden = true;
       root.hidden = false;
       signOut.hidden = false;
