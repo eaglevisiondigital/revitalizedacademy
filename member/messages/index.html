@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>Messages | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/css/rva-community-messages.css">
+  <link rel="stylesheet" href="/css/rva-community-groups.css">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/js/rva-community-messages.js"></script>
+  <script defer src="/js/rva-community-safety.js"></script>
+  <script defer src="/member/messages/messages.js"></script>
+</head>
+<body class="rva-messages-page">
+  <main>
+    <header>
+      <a href="/member/"><img src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy member space"></a>
+      <button type="button" id="rva-community-sign-out" hidden>Sign out</button>
+    </header>
+    <h1>Messages</h1>
+    <p id="rva-community-account-status" role="status">Checking your session…</p>
+    <section id="rva-community-sign-in" class="rva-messages-sign-in" aria-labelledby="rva-community-sign-in-title" hidden>
+      <h2 id="rva-community-sign-in-title">Sign in</h2>
+      <form>
+        <label>Email address<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+        <button type="submit">Sign in</button>
+      </form>
+      <a href="/member/">Member account and password reset</a>
+    </section>
+    <div id="rva-community-member" hidden>
+      <div id="rva-community-member-terms"></div>
+      <div id="rva-community-member-care"></div>
+      <div id="rva-community-member-extras"></div>
+    </div>
+    <footer><a href="mailto:contact@revitalizedacademy.com">Contact ReVitalized Academy</a><p>Live Longer. Live Better.</p></footer>
+  </main>
+</body>
+</html>
