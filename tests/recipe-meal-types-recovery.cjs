@@ -14,6 +14,7 @@ const index = 'portal/index.html';
 const programs = 'portal/portal-programs.js';
 const sharedShell = 'portal/affiliate-office/shell.css';
 const brandGuide = 'brand-guide/index.html';
+const lockedMemberFiles = ['member/index.html', 'member/onboarding/index.html', 'member/onboarding/onboarding.js'];
 const shareCatalog = 'config/referral-social-share.json';
 const shareCards = Object.keys(require('../' + shareCatalog)).map(destination => `assets/social-share/${destination}.png`);
 const officeOverlays = [
@@ -96,7 +97,8 @@ function fixture(t, additionalLockedFiles = {}) {
 }
 
 test('the production build stages the exact reviewed overlays and additions', t => {
-  const { root, locked, baseline } = fixture(t);
+  const heldMemberAssets = Object.fromEntries(lockedMemberFiles.map(file => [file, `Locked enrollment asset: ${file}`]));
+  const { root, locked, baseline } = fixture(t, heldMemberAssets);
   const receipt = JSON.parse(execFileSync(process.execPath, ['scripts/build-production-vitality.cjs'], {
     cwd: root, env: { ...process.env, CONTEXT: 'production', RVA_LOCKED_STATIC_DIR: locked }, encoding: 'utf8',
   }));
@@ -149,6 +151,7 @@ test('the production build stages the exact reviewed overlays and additions', t 
   assert.equal(built(programs), baseline[programs].replace(selector(baseline[programs]), expected));
   assert.equal(selector(fs.readFileSync(path.join(__dirname, '..', programs), 'utf8')), expected);
   assert.equal(built('index.html'), baseline['index.html']);
+  for (const file of lockedMemberFiles) assert.equal(built(file), heldMemberAssets[file]);
   assert.equal(fs.readFileSync(path.join(locked, programs), 'utf8'), baseline[programs]);
 });
 

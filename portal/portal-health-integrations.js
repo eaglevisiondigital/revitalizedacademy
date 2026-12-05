@@ -7,9 +7,89 @@
 
   let activeContactId=null;
   let metricRows=[];
-  let healthReviewRows=[];
   let metricsOpen=false;
-  let healthReviewOpen=false;
+  let review=null;
+  let permissionsRefreshing=false;
+  let progressAssets;
+  const preloadedProgress=window.RVAClientProgress;
+
+  function installReview(){
+    const template=el("client-health-review-extension");
+    const [section,overview,metrics]=template.content.cloneNode(true).children;
+    const panel=el("client-health-review-panel");
+    const toggle=el("client-health-review-toggle");
+    const heading=toggle.closest(".client-health-review-head");
+    toggle.setAttribute("aria-controls",panel.id);
+    toggle.setAttribute("aria-expanded","false");
+    section.firstElementChild.append(toggle);
+    heading.remove();
+    metrics.firstElementChild.after(el("client-health-review-summary"),el("client-health-review-list"));
+    panel.append(overview,metrics);
+    section.append(panel);
+    el("client-health-integrations-section").before(section);
+  }
+
+  function loadProgressRenderer(){
+    if(preloadedProgress?.render)return Promise.resolve(preloadedProgress);
+    if(!progressAssets){
+      const style=document.createElement("link");
+      style.rel="stylesheet";
+      style.href="/member/client-progress.css?v=1";
+      const script=document.createElement("script");
+      script.src="/member/client-progress.js?v=1";
+      const load=(asset)=>new Promise((resolve,reject)=>{
+        asset.addEventListener("load",resolve,{once:true});
+        asset.addEventListener("error",reject,{once:true});
+        document.head.append(asset);
+      });
+      progressAssets=Promise.all([load(style),load(script)]).then(()=>{
+        if(!window.RVAClientProgress?.render)throw new Error("Progress renderer is unavailable");
+        return window.RVAClientProgress;
+      }).catch((error)=>{
+        progressAssets=null;
+        style.remove();
+        script.remove();
+        throw error;
+      });
+    }
+    return progressAssets;
+  }
+
+  function reviewSession(){
+    const session=portal.captureStaffSession();
+    return activeContactId&&!permissionsRefreshing&&portal.isStaffSessionCurrent(session)&&
+      portal.hasPermission?.("coaching.view")&&portal.hasPermission("health.private.view") ? session : null;
+  }
+
+  function reviewCurrent(context){
+    return context===review&&context.contactId===activeContactId&&
+      portal.isStaffSessionCurrent(context.session)&&Boolean(reviewSession());
+  }
+
+  function closeHealthReview(){
+    review=null;
+    const panel=el("client-health-review-panel");
+    panel.classList.add("hidden");
+    panel.removeAttribute("aria-busy");
+    const toggle=el("client-health-review-toggle");
+    toggle.textContent="Review Progress";
+    toggle.setAttribute("aria-expanded","false");
+    const metrics=el("client-health-review-metrics");
+    metrics.open=false;
+    metrics.hidden=true;
+    el("client-health-review-overview").replaceChildren();
+    el("client-health-review-summary").replaceChildren();
+    el("client-health-review-list").replaceChildren();
+    portal.showStatus(el("client-health-review-metric-status"),"");
+    portal.showStatus(el("client-health-review-status"),"");
+  }
+
+  function updateReviewVisibility(){
+    const allowed=Boolean(reviewSession());
+    if(!allowed)closeHealthReview();
+    el("client-health-review-section").classList.toggle("hidden",!allowed);
+    el("client-health-review-toggle").disabled=!allowed;
+  }
 
   function title(value){
     return String(value||"").replaceAll("_"," ").replace(/\b\w/g,(m)=>m.toUpperCase());
@@ -65,7 +145,7 @@
     return "30-day change "+prefix+String(row.absolute_change)+(row.latest_unit?" "+row.latest_unit:"");
   }
 
-  function renderHealthReview(){
+  function renderHealthReview(healthReviewRows,context){
     const summary=el("client-health-review-summary");
     const list=el("client-health-review-list");
     summary.replaceChildren();
@@ -124,7 +204,7 @@
       trend.type="button";trend.className="secondary-button compact-action";
       trend.textContent="View 30-Day History";
       trend.disabled=Number(row.reading_count||0)<1;
-      trend.addEventListener("click",()=>openHealthTrend(row,trend));
+      trend.addEventListener("click",()=>openHealthTrend(row,trend,history,context));
       actions.append(trend);
 
       const history=document.createElement("div");
@@ -136,28 +216,25 @@
     });
   }
 
-  async function loadHealthReview(){
-    if(!activeContactId)return;
-    portal.showStatus(el("client-health-review-status"),"Loading client Health & Progress...");
-    const {data,error}=await client.rpc("admin_get_client_health_progress_review",{
-      p_contact_id:activeContactId,
-      p_days:30
-    });
-    if(error){
-      healthReviewRows=[];
-      renderHealthReview();
-      portal.showStatus(el("client-health-review-status"),error.message,"error");
-      return;
+  async function loadConfiguredMetrics(context){
+    const status=el("client-health-review-metric-status");
+    portal.showStatus(status,"Loading configured metrics…");
+    try{
+      const {data,error}=await client.rpc("admin_get_client_health_progress_review",{
+        p_contact_id:context.contactId,
+        p_days:30
+      });
+      if(!reviewCurrent(context))return;
+      if(error)throw error;
+      renderHealthReview(data||[],context);
+      portal.showStatus(status,"");
+    }catch{
+      if(reviewCurrent(context))portal.showStatus(status,"Configured metric history could not be loaded.","error");
     }
-    healthReviewRows=data||[];
-    renderHealthReview();
-    portal.showStatus(el("client-health-review-status"),"30-day descriptive review ready.","success");
   }
 
-  async function openHealthTrend(row,button){
-    if(!activeContactId)return;
-    const history=document.querySelector('[data-history-metric="'+row.metric_key+'"]');
-    if(!history)return;
+  async function openHealthTrend(row,button,history,context){
+    if(!reviewCurrent(context))return;
 
     if(!history.classList.contains("hidden")){
       history.classList.add("hidden");
@@ -165,45 +242,89 @@
       return;
     }
 
-    const old=button.textContent;button.disabled=true;button.textContent="Loading...";
-    const {data,error}=await client.rpc("admin_get_client_health_metric_trend",{
-      p_contact_id:activeContactId,
-      p_metric_key:row.metric_key,
-      p_days:30
-    });
-    button.disabled=false;button.textContent=old;
-
-    if(error){
-      portal.showStatus(el("client-health-review-status"),error.message,"error");
-      return;
-    }
-
-    history.replaceChildren();
-    const rows=data||[];
-    if(!rows.length){
-      history.innerHTML='<div class="drawer-empty">No readings in the last 30 days.</div>';
-    }else{
-      rows.forEach((point)=>{
-        const item=document.createElement("div");
-        item.className="client-health-history-row";
-        const when=document.createElement("span");when.textContent=portal.formatDate(point.measured_at,true);
-        const value=document.createElement("strong");
-        value.textContent=point.value_numeric!==null&&point.value_numeric!==undefined
-          ?String(point.value_numeric)+(point.unit?" "+point.unit:"")
-          :(point.value_boolean===true?"Yes":point.value_boolean===false?"No":"—");
-        const source=document.createElement("small");source.textContent=title(point.source||"recorded");
-        item.append(when,value,source);history.append(item);
+    button.disabled=true;
+    button.textContent="Loading…";
+    const status=el("client-health-review-metric-status");
+    portal.showStatus(status,"");
+    try{
+      const {data,error}=await client.rpc("admin_get_client_health_metric_trend",{
+        p_contact_id:context.contactId,
+        p_metric_key:row.metric_key,
+        p_days:30
       });
+      if(!reviewCurrent(context))return;
+      if(error)throw error;
+      history.replaceChildren();
+      const rows=data||[];
+      if(!rows.length){
+        history.innerHTML='<div class="drawer-empty">No readings in the last 30 days.</div>';
+      }else{
+        rows.forEach((point)=>{
+          const item=document.createElement("div");
+          item.className="client-health-history-row";
+          const when=document.createElement("span");when.textContent=portal.formatDate(point.measured_at,true);
+          const value=document.createElement("strong");
+          value.textContent=point.value_numeric!==null&&point.value_numeric!==undefined
+            ?String(point.value_numeric)+(point.unit?" "+point.unit:"")
+            :(point.value_boolean===true?"Yes":point.value_boolean===false?"No":"—");
+          const source=document.createElement("small");source.textContent=title(point.source||"recorded");
+          item.append(when,value,source);history.append(item);
+        });
+      }
+      history.classList.remove("hidden");
+      button.textContent="Hide 30-Day History";
+    }catch{
+      if(!reviewCurrent(context))return;
+      button.textContent="View 30-Day History";
+      portal.showStatus(status,"This metric history could not be loaded.","error");
+    }finally{
+      if(reviewCurrent(context))button.disabled=false;
     }
-    history.classList.remove("hidden");
-    button.textContent="Hide 30-Day History";
   }
 
   async function toggleHealthReview(){
-    healthReviewOpen=!healthReviewOpen;
-    el("client-health-review-panel").classList.toggle("hidden",!healthReviewOpen);
-    el("client-health-review-toggle").textContent=healthReviewOpen?"Hide Progress Review":"Review Progress";
-    if(healthReviewOpen)await loadHealthReview();
+    if(review){closeHealthReview();return;}
+    const session=reviewSession();
+    if(!session){updateReviewVisibility();return;}
+    const context={contactId:activeContactId,session};
+    review=context;
+
+    const panel=el("client-health-review-panel");
+    panel.classList.remove("hidden");
+    panel.setAttribute("aria-busy","true");
+    const toggle=el("client-health-review-toggle");
+    toggle.textContent="Hide Progress Review";
+    toggle.setAttribute("aria-expanded","true");
+    const status=el("client-health-review-status");
+    portal.showStatus(status,"Loading client progress…");
+
+    try{
+      const today=new Date();
+      const date=[today.getFullYear(),String(today.getMonth()+1).padStart(2,"0"),String(today.getDate()).padStart(2,"0")].join("-");
+      const {data,error}=await client.rpc("get_coaching_client_progress",{
+        p_contact_id:context.contactId,
+        p_days:30,
+        p_end_date:date,
+        p_time_zone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"
+      });
+      if(!reviewCurrent(context))return;
+      if(error)throw error;
+      if(!Array.isArray(data?.weight)||!Array.isArray(data?.habits)||!data.nutrition)throw new Error("Incomplete progress response");
+      const renderer=await loadProgressRenderer();
+      if(!reviewCurrent(context))return;
+      renderer.render(el("client-health-review-overview"),data,{headingLevel:4});
+      portal.showStatus(status,"");
+      el("client-health-review-metrics").hidden=false;
+      void loadConfiguredMetrics(context);
+    }catch(error){
+      if(!reviewCurrent(context))return;
+      el("client-health-review-overview").replaceChildren();
+      portal.showStatus(status,error?.code==="42501"
+        ?"You don’t have access to this client’s progress."
+        :"Client progress could not be loaded. Please try again.","error");
+    }finally{
+      if(reviewCurrent(context))panel.removeAttribute("aria-busy");
+    }
   }
 
   function metricGroup(row){
@@ -451,29 +572,44 @@
   document.addEventListener("ra:contact-opened",(event)=>{
     activeContactId=event.detail.contactId;
     metricsOpen=false;
-    healthReviewOpen=false;
     el("client-health-metrics-panel").classList.add("hidden");
-    el("client-health-review-panel").classList.add("hidden");
     el("client-health-metrics-toggle").textContent="Manage Health Metrics";
-    el("client-health-review-toggle").textContent="Review Progress";
+    closeHealthReview();
+    updateReviewVisibility();
     loadSummary(activeContactId);
   });
 
-  document.addEventListener("ra:contact-closed",()=>{
+  function clearReviewContact(){
     activeContactId=null;
+    updateReviewVisibility();
+  }
+
+  document.addEventListener("ra:contact-opening",clearReviewContact);
+  document.addEventListener("ra:staff-access-reset",clearReviewContact);
+  document.addEventListener("ra:contact-closed",()=>{
+    clearReviewContact();
     metricRows=[];
-    healthReviewRows=[];
     metricsOpen=false;
-    healthReviewOpen=false;
     el("client-health-integrations-section").classList.add("hidden");
     el("client-health-metrics-panel").classList.add("hidden");
-    el("client-health-review-panel").classList.add("hidden");
     el("client-health-metrics-list").replaceChildren();
-    el("client-health-review-list").replaceChildren();
     setMetricStatus("");
-    portal.showStatus(el("client-health-review-status"),"");
   });
 
+  function suspendReview(){
+    permissionsRefreshing=true;
+    updateReviewVisibility();
+  }
+
+  document.addEventListener("ra:staff-access-refreshing",suspendReview);
+  document.addEventListener("ra:staff-access-unavailable",suspendReview);
+  document.addEventListener("ra:permissions-refresh",suspendReview);
+  document.addEventListener("ra:permissions-loaded",()=>{
+    permissionsRefreshing=false;
+    updateReviewVisibility();
+  });
+
+  installReview();
   el("client-health-metrics-toggle").addEventListener("click",toggleMetrics);
   el("client-health-review-toggle").addEventListener("click",toggleHealthReview);
 })();

@@ -1,3 +1,15 @@
+## DRAFT CANDIDATE — Client Vitality Roadmap — 2026-12-05
+
+Eligible members can open Vitality Roadmap from the Round 1 dashboard or its workspace navigation at `/member/app/#roadmap`. The read-only view shows the latest available Vitality assessment status and completion, the client-facing message on the most recent approved report marked sent, and assessment-linked journeys with their recorded client-facing steps. Each section has an empty state for missing records.
+
+The Roadmap read uses the Round 1 active member contact check and selects only the current member’s records. The existing data provides assessment and journey progress. Personalized Roadmap plans, phases, scoring, released founder snapshots, and PDF access through the member dashboard are still pending. The Roadmap SQL migration remains unapplied to hosted databases. Hosted proof is pending the member-enabled preview.
+
+## DRAFT CANDIDATE — Client dashboard and Progress — 2026-12-04
+
+Eligible signed-in clients open their personal dashboard at `/member/app/` through the existing member sign-in. Home shows the day’s habits and nutrition, the current course, unread conversation previews, and the next coaching session. Progress shows 30 days of recorded weight, daily habit completion, and nutrition adherence. Assigned meal completion and self-reported adherence display separately. The health score appears only when an existing score is available. Otherwise the dashboard shows today’s recorded habit completion.
+
+The staff contact drawer’s existing Health & Progress review opens the same Progress presentation for the chosen client. The read functions in `20261205045203_client_dashboard_progress.sql` reuse the current paid-access, assignment, permission, and row-level security checks. Local fixture verification covers member ownership, coach assignment, access changes, and empty data. Built and unit-tested. Hosted proof is pending the member-enabled preview. The migration remains unapplied to hosted databases.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.

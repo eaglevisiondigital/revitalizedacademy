@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="portal-learning.css?v=119">
   <link rel="stylesheet" href="portal-member-messaging.css?v=121">
   <link rel="stylesheet" href="portal-companion.css?v=122">
-  <link rel="stylesheet" href="portal-health-integrations.css?v=126">
+  <link rel="stylesheet" href="portal-health-integrations.css?v=127">
   <link rel="stylesheet" href="portal-challenges.css?v=124">
   <link rel="stylesheet" href="portal-executive.css?v=156">
   <link rel="stylesheet" href="portal-community.css?v=126">
@@ -530,6 +530,22 @@
               <p id="client-message-status" class="form-status" aria-live="polite"></p>
             </section>
 
+
+            <template id="client-health-review-extension">
+              <section id="client-health-review-section" class="contact-section client-health-integrations-section hidden" aria-labelledby="client-health-review-heading">
+                <div class="contact-section-heading">
+                  <div>
+                    <h3 id="client-health-review-heading">Client Health &amp; Progress</h3>
+                    <p>Review recorded weight, habit completion and nutrition adherence.</p>
+                  </div>
+                </div>
+              </section>
+              <div id="client-health-review-overview"></div>
+              <details id="client-health-review-metrics" hidden>
+                <summary>Configured metric history</summary>
+                <p id="client-health-review-metric-status" class="form-status" role="status"></p>
+              </details>
+            </template>
 
             <section id="client-health-integrations-section" class="contact-section client-health-integrations-section hidden">
               <div class="contact-section-heading">
@@ -3196,7 +3212,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
   <script defer src="portal-mfa.js?v=987d6e564e607ed3"></script>
   <script defer src="/portal/portal-dashboard-switcher.js"></script>
-  <script defer src="portal.js?v=6955ec1c94b21adb"></script>
+  <script defer src="portal.js?v=b2a0ccd43ae21839"></script>
   <script defer src="owner-auth-diagnostic.js?v=temporary-owner-check-20261106"></script>
   <script defer src="portal-messaging.js?v=107"></script>
   <script defer src="portal-journey.js?v=118"></script>
@@ -3211,7 +3227,7 @@
   <script defer src="portal-learning.js?v=119"></script>
   <script defer src="portal-member-messaging.js?v=167"></script>
   <script defer src="portal-companion.js?v=124"></script>
-  <script defer src="portal-health-integrations.js?v=123"></script>
+  <script defer src="portal-health-integrations.js?v=124"></script>
   <script defer src="portal-challenges.js?v=124"></script>
   <script defer src="portal-executive.js?v=167"></script>
   <script defer src="portal-community.js?v=167"></script>

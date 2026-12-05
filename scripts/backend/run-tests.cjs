@@ -16,6 +16,7 @@ const platformFiles = [
 ];
 const lifecycleMigration = '20261007224150_production_client_lifecycle_v1.sql';
 const syncTest = 'content-sync.test.cjs';
+const roadmapTest = 'client-vitality-roadmap.test.cjs';
 const previewTests = new Set([
   'authorization.test.cjs',
   'beta-core.test.cjs',
@@ -31,6 +32,8 @@ const sharedPreviewMigrations = new Set([
   '20261128070000_recipe_import_review_queue.sql',
   '20261128070500_recipe_import_source_dedupe.sql',
   '20261202124000_scoped_habit_tracking.sql',
+  '20261205045203_client_dashboard_progress.sql',
+  '20261205062315_client_vitality_roadmap.sql',
 ]);
 
 function migrationNames(directory) {
@@ -110,6 +113,11 @@ async function main() {
       const name = `rva_gate_${process.pid}_${sequence++}`;
       const template = previewTests.has(file) ? previewTemplate : productionTemplate;
       runTest(file, await createDatabase(name, template));
+      if (file === roadmapTest) {
+        console.log('Checking the same Roadmap ownership contract on habit-preview.');
+        const previewName = `rva_gate_${process.pid}_${sequence++}`;
+        runTest(file, await createDatabase(previewName, previewTemplate));
+      }
     }
 
     const productionDb = `rva_sync_production_${process.pid}`;

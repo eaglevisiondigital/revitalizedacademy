@@ -438,6 +438,7 @@
     if (!contactId) return;
     const epoch=sessionEpoch;
     activeContactId = contactId;
+    document.dispatchEvent(new CustomEvent("ra:contact-opening"));
     contactDrawer.classList.remove("hidden");
     contactDrawer.setAttribute("aria-hidden", "false");
     contactContent.classList.add("hidden");
