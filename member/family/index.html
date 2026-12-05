@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>Family Hub | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/member/family/family.css">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/family/family.js"></script>
+</head>
+<body>
+  <div class="family-shell">
+    <header class="family-header">
+      <div class="family-masthead">
+        <a class="family-back" href="/member/" aria-label="Back to member area">‹</a>
+        <h1>Family Hub</h1>
+        <button id="family-sign-out" class="family-sign-out" type="button" hidden>Sign out</button>
+      </div>
+      <div class="family-tabs" role="tablist" aria-label="Family Hub" hidden>
+        <button id="family-tab-overview" type="button" role="tab" aria-selected="true" aria-controls="family-overview">Our Family</button>
+        <button id="family-tab-kids" type="button" role="tab" aria-selected="false" aria-controls="family-kids" tabindex="-1">Kids</button>
+        <button id="family-tab-calendar" type="button" role="tab" aria-selected="false" aria-controls="family-calendar" tabindex="-1" hidden>Calendar</button>
+      </div>
+    </header>
+
+    <main class="family-main">
+      <p id="family-status" class="family-status" role="status" aria-live="polite">Loading Family Hub…</p>
+      <a id="family-sign-in" class="family-button" href="/member/" hidden>Go to member sign-in</a>
+      <button id="family-retry" class="family-button" type="button" hidden>Try again</button>
+
+      <section id="family-overview" class="family-panel" role="tabpanel" aria-labelledby="family-tab-overview" tabindex="0" hidden>
+        <section class="family-card" aria-labelledby="family-name">
+          <div class="family-summary">
+            <h2 id="family-name">Your household</h2>
+            <p id="family-type" class="family-detail"></p>
+          </div>
+          <ul id="family-members" class="family-members" aria-label="Household profiles"></ul>
+          <p id="family-members-empty" class="family-empty" hidden>No household profiles are available yet.</p>
+          <div class="family-card-actions">
+            <button id="family-add" class="family-button" type="button" hidden>Request to add a member</button>
+          </div>
+        </section>
+
+        <section class="family-card" aria-labelledby="family-goals-title">
+          <h2 id="family-goals-title">Family goals</h2>
+          <ul id="family-goals" class="family-list"></ul>
+          <p id="family-goals-status" class="family-empty"></p>
+        </section>
+
+        <section class="family-card" aria-labelledby="family-requests-title">
+          <h2 id="family-requests-title">Profile requests</h2>
+          <p class="family-detail">ReVitalized Academy reviews requests before changing household profiles.</p>
+          <ul id="family-requests" class="family-list"></ul>
+          <p id="family-requests-status" class="family-empty"></p>
+        </section>
+      </section>
+
+      <section id="family-kids" class="family-panel" role="tabpanel" aria-labelledby="family-tab-kids" tabindex="0" hidden>
+        <section class="family-card" aria-labelledby="family-kids-title">
+          <h2 id="family-kids-title">Kids</h2>
+          <ul id="family-kid-members" class="family-members" aria-label="Child profiles"></ul>
+          <p id="family-kids-empty" class="family-empty" hidden>No child profiles are available.</p>
+        </section>
+      </section>
+
+      <section id="family-calendar" class="family-panel" role="tabpanel" aria-labelledby="family-tab-calendar" tabindex="0" hidden>
+        <section class="family-card" aria-labelledby="family-calendar-title">
+          <h2 id="family-calendar-title">Shared schedule</h2>
+          <p class="family-detail">Next 14 days</p>
+          <ul id="family-schedule" class="family-list"></ul>
+          <p id="family-schedule-status" class="family-empty"></p>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="family-dialog" class="family-dialog" aria-labelledby="family-dialog-title">
+    <form id="family-form" autocomplete="off">
+      <div class="family-dialog-heading">
+        <h2 id="family-dialog-title">Request a profile change</h2>
+        <button id="family-dialog-close" class="family-text-button" type="button">Close</button>
+      </div>
+      <p id="family-dialog-detail" class="family-detail"></p>
+      <div id="family-fields" class="family-fields">
+        <label>First name<input name="firstName" maxlength="120" required></label>
+        <label>Last name<input name="lastName" maxlength="120"></label>
+        <label>Relationship<select name="relationship" required>
+          <option value="">Select</option>
+          <option value="husband">Husband</option>
+          <option value="wife">Wife</option>
+          <option value="child">Child</option>
+          <option value="dependent">Dependent</option>
+        </select></label>
+        <label>Sex<select name="sex" required>
+          <option value="">Select</option>
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+        </select></label>
+        <label>Date of birth<input name="birthDate" type="date"></label>
+        <label>Email<input name="email" type="email" maxlength="254"></label>
+      </div>
+      <label>Notes <span class="family-detail">(optional)</span><textarea name="notes" maxlength="1000" rows="3"></textarea></label>
+      <p id="family-form-status" class="family-status" role="status" aria-live="polite"></p>
+      <div class="family-dialog-actions">
+        <button id="family-remove" class="family-text-button" type="button" hidden>Request removal</button>
+        <button id="family-submit" class="family-button" type="submit">Submit request</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

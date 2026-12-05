@@ -1,3 +1,9 @@
+## DRAFT CANDIDATE — Client Family Hub — 2026-12-05
+
+Eligible signed-in clients can open `/member/family/` from either Enrollment & Signature Center entry. It uses the existing paid access check, `family_profiles` entitlement and caller-scoped household, profile, goal and request views. The Kids tab displays profiles recorded with the child relationship. The shared schedule uses the existing default-off `feature_member_family_vnext` flag and household-scoped 14-day summary.
+
+Clients can submit add, change and removal requests for staff review through `request_my_family_change`. Household records are changed through the existing staff process. The UI uses the approved Family Hub board's layout and displays stored profile and goal data. No database migration is required. Hosted sign-in, membership access and request acceptance remain pending a member-enabled preview.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.

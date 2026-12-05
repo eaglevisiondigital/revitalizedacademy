@@ -125,6 +125,24 @@ test('exact approved six program defaults are inherited without granting paid ac
  assert.deepEqual((await q("select entitlement_key from membership_entitlements where membership_id=$1 and status='active' order by entitlement_key",[id])).rows.map(r=>r.entitlement_key),keys);
  assert.equal(await value('select private.full_member_access()'),false);
 });
+test('production payment hold keeps Family Hub reads and changes unavailable to an authenticated client', async () => {
+  await saveEnrollment();
+  const email = await value('SELECT email FROM public.contacts WHERE id=$1', [contact]);
+  const client = await user(null, email);
+  await q('UPDATE public.client_access SET user_id=$2,needs_onboarding_claim=false WHERE contact_id=$1', [contact, client]);
+  await q(`INSERT INTO public.membership_entitlements(membership_id,entitlement_key,label,limit_value)
+    SELECT membership_id,'family_profiles','Family profiles',6 FROM public.client_access WHERE contact_id=$1`, [contact]);
+  await q(`INSERT INTO public.family_change_requests(user_id,contact_id,household_id,membership_id,request_type)
+    SELECT user_id,contact_id,household_id,membership_id,'add_member' FROM public.client_access WHERE contact_id=$1`, [contact]);
+  await q(`INSERT INTO public.client_goals(contact_id,household_id,title,scope,target_date)
+    SELECT contact_id,household_id,'Local family goal','household',current_date+1 FROM public.client_access WHERE contact_id=$1`, [contact]);
+
+  assert.deepEqual((await actor(client, 'SELECT public.member_paid_access_allowed() AS allowed')).rows, [{ allowed: false }]);
+  for (const view of ['my_household', 'my_family_hub_summary', 'my_family_requests', 'my_family_calendar_summary', 'my_goals', 'my_member_entitlements']) {
+    assert.equal((await actor(client, `SELECT 1 FROM public.${view}`)).rowCount, 0, view);
+  }
+  await assert.rejects(actor(client, "SELECT public.request_my_family_change('add_member')"), /Active member access is required/);
+});
 test('plan options resolve three catalog plans for Canada and keep annual ineligible before six months',async()=>{
  const result=(await actor(owner,'select public.production_client_plan_options($1) p',[contact])).rows[0].p;assert.equal(result.market_code,'CA');assert.equal(result.plans.length,3);assert.deepEqual(result.plans.map(p=>[p.plan_code,p.amount_cents,p.currency,p.merchant_route]),[
   ['holistic_foundations_monthly_flex',10000,'CAD','CA_AUTHORIZE_NET'],['holistic_foundations_3_month',8900,'CAD','CA_AUTHORIZE_NET'],['holistic_foundations_annual_established',94800,'CAD','CA_AUTHORIZE_NET']]);assert.equal(result.plans[2].eligibility.eligible,false);assert.equal(result.plans[2].eligibility.required_months,6);
