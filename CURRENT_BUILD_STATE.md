@@ -1,3 +1,7 @@
+## DRAFT CANDIDATE — CL-22 Community and S-13 safety — 2026-12-05
+
+The consolidated preview branch carries care messaging, peer and family spaces, private group discussion feeds and chat, and staff moderation. The existing staff portal supplies the Announcements and contact outreach paths. The candidate Messages and Community routes suppress posting controls, and a locally verified preview-only migration closes new content writes even with S-13 installed. The migration is pending application to the dedicated preview database. Hosted proof is owed because the nominated synthetic account lacks an eligible Community client role. Netlify production remains locked. [Finish record](docs/engineering/CL22_COMMUNITY_CONSOLIDATION_2026-12-05.md).
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
