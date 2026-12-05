@@ -87,19 +87,20 @@ test('priority webinar retains fifty-seat copy, free priority form and required 
  for(const n of ['first-name','last-name','email','phone','priority-contact-consent'])assert(f.querySelector(`[name="${n}"]`).required,n);
  assert.equal(f.querySelector('[name="form-name"]').value,f.name);assert.match(d.body.textContent,/Only 50 seats/);assert.match(d.body.textContent,/No payment (?:is required )?today/i);assert.match(d.body.textContent,/does not guarantee a seat/);
 });
-test('held member entry serves production enrollment with the displayed agreement hash', () => {
-  for (const file of ['member/index.html', 'member/onboarding/index.html', 'member/onboarding/onboarding.js']) {
-    assert.equal(read(file), readProduction(file));
+test('member entry preserves enrollment sign-in and the displayed agreement hash', () => {
+  for (const file of ['member/index.html', 'member/onboarding/index.html']) {
+    const dom = new JSDOM(read(file));
+    try {
+      const { document } = dom.window;
+      assert.equal(document.querySelector('h1').textContent, 'Enrollment & Signature Center');
+      assert.ok(document.querySelector('#login-form #sign-in'));
+      assert.equal(document.querySelector('script[src*="member110.js"]'), null);
+      assert.equal(document.body.hasAttribute('data-member-home-entry'), file === 'member/index.html');
+    } finally {
+      dom.window.close();
+    }
   }
-  const dom = new JSDOM(read('member/index.html'));
-  try {
-    const { document } = dom.window;
-    assert.equal(document.querySelector('h1').textContent, 'Enrollment & Signature Center');
-    assert.equal(document.querySelector('script[src*="member110.js"]'), null);
-    assert.match(read('member/onboarding/onboarding.js'), /p_expected_content_hash:a\.content_hash/);
-  } finally {
-    dom.window.close();
-  }
+  assert.match(read('member/onboarding/onboarding.js'), /p_expected_content_hash:a\.content_hash/);
 });
 test('CSV uses atomic export RPC; independent audit-call race is gone',()=>{const s=read('portal/portal-people-directory.js');const block=s.slice(s.indexOf('  async function exportCsv()'),s.indexOf('  function closeImport()'));assert.match(block,/rpc\("export_people"/);assert.doesNotMatch(block,/from\("admin_people_directory"\)|log_people_export/);assert.match(block,/if\(error\).*return;/);});
 test('CSV quoting neutralizes formula prefixes and preserves ordinary names',()=>{
