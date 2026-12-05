@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#0c3428">
+  <title>Nutrition Diary | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/member/nutrition/nutrition.css?v=1">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/nutrition/nutrition.js?v=1"></script>
+  <script defer src="/member/member-nutrition.js?v=2"></script>
+</head>
+<body>
+  <header class="rm218-masthead">
+    <div class="rm218-masthead-inner">
+      <a class="rm218-back" href="/member/" aria-label="Back to member area">‹</a>
+      <h1>Nutrition Diary</h1>
+      <button id="nutrition-sign-out" class="rm112-secondary" type="button" hidden>Sign out</button>
+    </div>
+  </header>
+  <main id="rm-member-content" class="rm218-page" data-active-screen="meal-plans">
+    <section id="nutrition-access" class="rm112-card rm218-access" aria-label="Nutrition access">
+      <p id="nutrition-access-status" role="status">Checking nutrition access…</p>
+      <a id="nutrition-sign-in" href="/member/" class="rm112-secondary" target="_blank" rel="noopener" hidden>Open member sign-in</a>
+      <button id="nutrition-access-retry" class="rm112-secondary" type="button" hidden>Try again</button>
+    </section>
+      <section id="rm-nutrition-diary-card" class="rm112-card rm218-nutrition-diary hidden">
+        <div class="rm112-card-head rm218-nutrition-head">
+          <div>
+            <h2>Daily Nutrition &amp; Targets</h2>
+          </div>
+          <div class="rm218-date-nav">
+            <button id="rm-nutrition-prev" type="button" aria-label="Previous day">‹</button>
+            <input id="rm-nutrition-date" type="date" aria-label="Diary date">
+            <button id="rm-nutrition-next" type="button" aria-label="Next day">›</button>
+            <button id="rm-nutrition-today" type="button">Today</button>
+          </div>
+        </div>
+
+        <div id="rm-nutrition-summary" class="rm218-summary-grid"></div>
+
+        <div class="rm218-diary-layout">
+          <section class="rm218-panel">
+            <h3 class="rm218-panel-head">Add Food or Recipe</h3>
+            <label class="rm218-meal-slot"><span>Meal</span>
+              <select id="rm-nutrition-slot" form="rm-nutrition-log-form">
+                <option value="breakfast">Breakfast</option>
+                <option value="lunch">Lunch</option>
+                <option value="dinner">Dinner</option>
+                <option value="snack">Snacks</option>
+                <option value="supplement">Supplements</option>
+                <option value="water">Water / Hydration</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+            <section class="rm218-voice" aria-label="Voice logging">
+              <button id="rm-nutrition-voice-start" class="rm112-secondary" type="button" disabled>Log by voice</button>
+              <p id="rm-nutrition-voice-status" class="rm112-status" role="status"></p>
+              <form id="rm-nutrition-voice-review" aria-labelledby="rm-nutrition-voice-heading" hidden>
+                <h4 id="rm-nutrition-voice-heading">Review voice entries</h4>
+                <div id="rm-nutrition-voice-entries"></div>
+                <button id="rm-nutrition-voice-save" class="rm218-primary" type="button" disabled>Save reviewed entries</button>
+              </form>
+            </section>
+            <form id="rm-nutrition-log-form" class="rm218-log-form">
+              <label><span>Food or Recipe</span><select id="rm-nutrition-source"></select></label>
+              <label><span>Servings</span><input id="rm-nutrition-quantity" type="number" min="0.01" step="any" value="1"></label>
+              <label class="wide"><span>Note</span><input id="rm-nutrition-note" type="text" maxlength="240" placeholder="Optional"></label>
+              <p id="rm-nutrition-source-state" class="rm218-source-state wide" aria-live="polite"></p>
+              <button class="rm218-primary" type="submit" disabled>Add to Diary</button>
+            </form>
+          </section>
+          <section class="rm218-panel">
+            <h3 class="rm218-panel-head">Food Diary</h3>
+            <div id="rm-nutrition-diary-list" class="rm218-diary-list"></div>
+          </section>
+        </div>
+
+        <section class="rm218-panel rm218-targets-panel">
+          <div class="rm218-panel-head">
+            <div>
+              <strong>Daily Nutrient Targets</strong>
+              <span>Program and coach targets compared with your logged intake.</span>
+            </div>
+          </div>
+          <div id="rm-nutrition-targets" class="rm218-target-list"></div>
+        </section>
+
+        <section class="rm218-panel rm218-targets-panel">
+          <div class="rm218-panel-head"><div><strong>Last 7 Days</strong><span>Actual logged intake through today. Days without entries remain unlogged.</span></div></div>
+          <div id="rm-nutrition-trends" class="rm218-trends"></div>
+        </section>
+        <details class="rm218-panel rm218-targets-panel">
+          <summary>Full Daily Nutrient Profile</summary>
+          <div id="rm-nutrition-full-profile" class="rm218-target-list"></div>
+        </details>
+        <button id="rm-nutrition-retry" class="rm112-secondary rm218-retry" type="button" hidden>Retry Nutrition</button>
+        <p id="rm-nutrition-diary-status" class="rm112-status" role="status"></p>
+      </section>
+
+  </main>
+</body>
+</html>
