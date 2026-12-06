@@ -1,4 +1,4 @@
-import {gateway, gatewayName} from './payment-gateway.mjs';
+import {enrollmentGateway, gateway, gatewayName, requireEnrollmentNmi} from './payment-gateway.mjs';
 import {validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
 import {handleInvoiceAction} from './payment-invoices.mjs';
@@ -39,15 +39,19 @@ export function paymentApp(env,{fetcher=fetch,providerFactory=authorizeProvider,
   if(action==='complete'&&!validNmiToken(body.payment_token))throw new PaymentError('invalid_payment_method');
   const checkoutInput={...input,provider_mode:mode,consent_version:'payments-v1'};
   const context=await nmiCheckout('context',checkoutInput);
+  if(context.product==='program_plan'){
+   if(context.plan!=='one_time')throw new PaymentError('payments_unavailable',503);
+   requireEnrollmentNmi(env,context.currency);
+  }
   sandboxRecipient(context.payer_email);
   const provider=nmiProviderFactory(env,fetcher);
   const form=provider.cardForm(context.currency);
   if(action==='begin')return form;
 
-  const {attempt,description,payer_email}=await nmiCheckout('claim',checkoutInput);
+  const {attempt,description,payer_email,country,region}=await nmiCheckout('claim',checkoutInput);
   const outcome=await recordNmiOutcome(nmiCommand,attempt,()=>provider.sale({
    reference:attempt.reference,amountCents:attempt.amount_cents,currency:attempt.currency,
-   paymentToken:body.payment_token,description,email:payer_email,
+   paymentToken:body.payment_token,description,email:payer_email,billing:{country,state:region},
   }));
   return {...await command('summary',input),payment_outcome:outcome.status};
  }
@@ -111,7 +115,17 @@ export function paymentApp(env,{fetcher=fetch,providerFactory=authorizeProvider,
     if(action==='staff-list')return response(await rpc('staff_list_payment_requests',{p_contact:body.contact_id},identity.jwt));
     if(action==='staff-create'){
      const spec=validatePlan({...body,route:body.merchant_route,mode:body.plan});
-     const token=newToken();await rpc('staff_create_payment_request',{p_contact:body.contact_id,p_data:{...spec,plan:spec.mode},p_token_hash:hash(token),p_nonce:body.nonce},identity.jwt);
+     const token=newToken();
+     const args={p_contact:body.contact_id,p_data:{...spec,plan:spec.mode},p_token_hash:hash(token),p_nonce:body.nonce};
+     if(spec.product==='program_plan'&&enrollmentGateway(env)==='nmi'){
+      if(spec.mode!=='one_time')throw new PaymentError('payments_unavailable',503);
+      const provider_mode=requireEnrollmentNmi(env,spec.currency);
+      await rpc('staff_create_enrollment_payment_request',{
+       ...args,p_data:{...args.p_data,actor_id:identity.actor_id,gateway:'nmi',provider_mode},
+      });
+     }else{
+      await rpc('staff_create_payment_request',args,identity.jwt);
+     }
      return response({url:origin+'/pay/'+token});
     }
     if(action==='complete')return response(await handleNmiCheckout(action,input,body));

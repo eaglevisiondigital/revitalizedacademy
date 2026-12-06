@@ -1,4 +1,4 @@
-/* Production pre-payment lifecycle. Catalog values are server authoritative. */
+/* Client enrollment lifecycle. Catalog and readiness values are server authoritative. */
 (() => {
   'use strict';
   const portal=window.RA_PORTAL;if(!portal)return;
@@ -43,22 +43,39 @@
       override.hidden=!!eligibility.eligible;
     }
     if(plan.checkout_state==='configuration_pending')box.append(node('p','Payment configuration pending for this market. Enrollment intent may be saved; checkout is unavailable.'));
-    else box.append(node('p','Agreement publication and payment processing are held. Saving does not issue an agreement, charge a card, or grant access.'));
+    else if(state?.agreement_publication_status==='held')box.append(node('p','Agreement publication is held. You can save the enrollment intent.'));
+    else box.append(node('p','Save the enrollment, then prepare the required agreement.'));
   }
   function renderOptions(){
     const select=el('lifecycle-plan'),current=state?.plan_code||select.value;select.replaceChildren(new Option('Choose an approved plan',''));
     for(const plan of options?.plans||[]){const option=new Option(planText(plan),plan.plan_code);if(plan.plan_code==='holistic_foundations_annual_established'&&!plan.eligibility?.eligible)option.disabled=true;select.add(option);}
     if([...select.options].some(o=>o.value===current&&!o.disabled))select.value=current;renderPlanDetail();
   }
+  function canRequestEnrollmentPayment(){
+    return Boolean(state?.activation_id) && state.agreement_mapping_ready===true && ['signed','waived'].includes(state.agreement_status) &&
+      state.payment_satisfied!==true && !['inactive','suspended'].includes(state.member_access);
+  }
+  function nextStep(){
+    if(!state.enrollment_created)return 'Choose an approved Holistic Foundations plan.';
+    if(state.agreement_publication_status==='held')return 'Agreement issuance is unavailable while the legal release gate is held.';
+    if(!state.agreement_mapping_ready)return 'An approved plan-specific agreement mapping is required.';
+    if(state.ready_for_access===true)return state.member_access==='active'?'Enrollment is complete and member access is active.':'Enrollment requirements are complete.';
+    if(state.agreement_status==='not_sent' || !state.agreement_status)return 'Prepare and send the approved agreement.';
+    if(canRequestEnrollmentPayment())return 'Create a private payment link for this enrollment.';
+    if(state.payment_satisfied===true)return 'The payment requirement is satisfied. Review the required agreements.';
+    return 'Review the agreement and payment statuses.';
+  }
   function render(){
     if(!state||!contact)return;
     el('client-lifecycle-section').hidden=false;
     const agreementState=state.agreement_publication_status==='held'?'Publication held — legal review pending':state.agreement_status||'Not prepared';
     let billing='Not selected';if(state.amount_cents!=null)billing=money(state.amount_cents,state.currency)+(state.billing_cadence==='annual'?'/year · one payment':state.commitment_months===3?'/month · 3-month minimum':'/month · flexible');
-    const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:state.program_name||'Not selected',Plan:state.plan_code||'Not selected',Market:state.market_code?`${state.market_code} / ${state.currency}`:'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:'Payment processing held',Membership:state.membership_status||'Not prepared',Access:'Paid member access held'};
+    const payment=state.payment_satisfied===true?(state.payment_status==='waived'?'Waived':'Confirmed'):state.enrollment_created?'Awaiting payment':'Not prepared';
+    const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:state.program_name||'Not selected',Plan:state.plan_code||'Not selected',Market:state.market_code?`${state.market_code} / ${state.currency}`:'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:payment,Membership:state.membership_status||'Not prepared',Access:state.member_access||'Not prepared'};
     const list=el('lifecycle-state');list.replaceChildren();for(const [key,value]of Object.entries(values)){const d=node('div');d.append(node('dt',key),node('dd',value));list.append(d);}
-    status('lifecycle-next',!state.enrollment_created?'Next: choose an approved Holistic Foundations plan.':state.agreement_publication_status==='held'?'Agreement issuance, payment and paid access remain unavailable while the legal release gate is held.':!state.agreement_mapping_ready?'Next: an approved plan-specific agreement mapping is required.':'Review the approved agreement workflow.');
+    status('lifecycle-next',nextStep());
     el('lifecycle-prepare-agreement').disabled=!state.enrollment_created||!state.agreement_mapping_ready;
+    el('lifecycle-request-payment').disabled=!canRequestEnrollmentPayment();
     renderOptions();
   }
   async function load(){
@@ -74,7 +91,7 @@
   el('lifecycle-referral').addEventListener('change',conditional);
   el('lifecycle-create-form').addEventListener('submit',async event=>{
     event.preventDefault();if(!allowed('crm.manage')||!event.target.reportValidity())return;
-    const payload={first_name:el('lifecycle-first-name').value.trim(),last_name:el('lifecycle-last-name').value.trim(),email:el('lifecycle-email').value.trim().toLowerCase(),phone:el('lifecycle-phone').value.trim(),country:el('lifecycle-country').value,source:'manual_staff_entry',referral_source:el('lifecycle-referral').value,sales_rep_name:el('lifecycle-referral').value==='Sales Rep'?el('lifecycle-sales-rep').value.trim():null,referral_source_other:el('lifecycle-referral').value==='Other'?el('lifecycle-other-source').value.trim():null};
+    const payload={first_name:el('lifecycle-first-name').value.trim(),last_name:el('lifecycle-last-name').value.trim(),email:el('lifecycle-email').value.trim().toLowerCase(),phone:el('lifecycle-phone').value.trim(),country:el('lifecycle-country').value,state:el('lifecycle-state-province').value.trim()||null,source:'manual_staff_entry',referral_source:el('lifecycle-referral').value,sales_rep_name:el('lifecycle-referral').value==='Sales Rep'?el('lifecycle-sales-rep').value.trim():null,referral_source_other:el('lifecycle-referral').value==='Other'?el('lifecycle-other-source').value.trim():null};
     const fingerprint=JSON.stringify(payload);if(fingerprint!==creationPayload){creationRequest=crypto.randomUUID();creationPayload=fingerprint;}
     const run=epoch,user=portal.currentUserId(),button=el('lifecycle-create-save');button.disabled=true;status('lifecycle-create-status','Saving client…');
     try{const id=await rpc('create_production_client',{p_request_id:creationRequest,p_payload:payload});if(run!==epoch||user!==portal.currentUserId())return;close();await portal.openContact(id);await portal.loadDashboard();}catch(error){if(run===epoch&&user===portal.currentUserId())status('lifecycle-create-status',error.message);}finally{button.disabled=false;}
@@ -90,9 +107,15 @@
     event.preventDefault();if(!contact||!allowed('finance.manage')||!event.target.reportValidity())return;
     const plan=selectedPlan();if(!plan||plan.eligibility?.eligible===false){status('lifecycle-status','Choose an eligible approved plan.');return;}
     const run=epoch,id=contact.id,user=portal.currentUserId(),button=el('lifecycle-save-enrollment');button.disabled=true;
-    try{const data=await rpc('save_production_client_plan_intent',{p_contact_id:id,p_plan_code:plan.plan_code});if(!valid(run,id,user))return;state=data;render();el('lifecycle-enrollment-form').hidden=true;status('lifecycle-status','Plan intent saved from the server catalog. No agreement was issued, no payment was charged and no paid access was granted.');document.dispatchEvent(new CustomEvent('ra:lifecycle-enrollment-saved',{detail:{contactId:id}}));}catch(error){if(valid(run,id,user))status('lifecycle-status',error.message);}finally{button.disabled=false;}
+    try{const data=await rpc('save_production_client_plan_intent',{p_contact_id:id,p_plan_code:plan.plan_code});if(!valid(run,id,user))return;state=data;render();el('lifecycle-enrollment-form').hidden=true;status('lifecycle-status','Enrollment plan saved.');document.dispatchEvent(new CustomEvent('ra:lifecycle-enrollment-saved',{detail:{contactId:id}}));}catch(error){if(valid(run,id,user))status('lifecycle-status',error.message);}finally{button.disabled=false;}
   });
   el('lifecycle-prepare-agreement').addEventListener('click',()=>{if(state?.agreement_mapping_ready)el('client-agreement-assign').click();});
+  el('lifecycle-request-payment').addEventListener('click',()=>{
+    if(!contact||!allowed('finance.manage')||!canRequestEnrollmentPayment())return;
+    document.dispatchEvent(new CustomEvent('ra:lifecycle-payment-requested',{
+      detail:{contactId:contact.id,activationId:state.activation_id}
+    }));
+  });
   document.addEventListener('ra:contact-opened',event=>{reset();contact=event.detail.contact;load();});
   document.addEventListener('ra:contact-closed',reset);document.addEventListener('ra:staff-access-reset',reset);
   document.addEventListener('ra:lifecycle-agreement-updated',()=>{if(contact)load();});

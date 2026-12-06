@@ -247,3 +247,131 @@ test('abandoned NMI claims move to review without retry and can later reconcile'
   assert.equal(await val('select status from private.nmi_payment_ledger where attempt_id=$1', [sale.id]), 'failed');
   assert.equal((await service('summary', {token_hash: request.hash})).status, 'failed');
 });
+
+test('enrollment requires an exact verified first payment and a real signature from the claimed account', async () => {
+  const annualPlan = 'holistic_foundations_annual_established';
+  const amount = 94800;
+  const payerEmail = await val('select email from public.contacts where id=$1', [contact]);
+
+  // Local, rolled-back configuration for a published synthetic contract and sandbox price.
+  await q('alter table public.payment_records enable trigger a_production_payment_record_hold');
+  await q("update public.contacts set state='ON' where id=$1", [contact]);
+  await q("update public.app_runtime_config set config_value='{\"status\":\"released\"}' where config_key='production_client_agreement_publication'");
+  await q("update public.program_plan_prices set checkout_state='sandbox_ready' where plan_code=$1 and market_code='CA'", [annualPlan]);
+  const content = 'Local enrollment test for {{client_name}}';
+  const template = await val(`
+    insert into public.agreement_templates(
+      agreement_key,name,version,content_text,content_hash,status,audience,document_type,merge_schema
+    ) values ($1,'Test contract','test',$2,$3,'published','client','client_contract','{"required":["client_name"],"optional":[]}')
+    returning id
+  `, [randomUUID(), content, createHash('sha256').update(content).digest('hex')]);
+  await q(`
+    insert into public.program_agreement_requirements(
+      program_code,agreement_template_id,required,active,billing_choice,currency,plan_code
+    ) values ('holistic-foundations',$1,true,true,'one_time','CAD',$2)
+  `, [template, annualPlan]);
+  await actor(owner, 'select public.set_program_plan_eligibility_override($1,$2,true,$3,null)',
+    [contact, annualPlan, 'Documented local annual eligibility']);
+  const enrollment = (await actor(owner, 'select public.save_production_client_plan_intent($1,$2) result',
+    [contact, annualPlan])).rows[0].result;
+  assert.equal(enrollment.payment_satisfied, false);
+  assert.equal(await val(`
+    select count(*)::int from public.contact_journeys j
+    join public.journey_enrollment_activations a on a.journey_id=j.id where a.id=$1 and j.contact_id=$2
+  `, [enrollment.activation_id, contact]), 1);
+
+  const agreement = (await actor(owner, 'select public.prepare_client_contract($1,$2,$3,true) result',
+    [contact, template, {client_name: 'Local Client'}])).rows[0].result;
+  const invitation = await val('select body from public.notification_delivery_jobs where client_agreement_id=$1', [agreement]);
+  const token = invitation.match(/#enroll=([a-f0-9]{64})/)[1];
+  const payer = randomUUID();
+  await q('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())', [payer, payerEmail]);
+  await actor(payer, 'select public.claim_onboarding_enrollment($1)', [token]);
+
+  async function readiness() {
+    return (await actor(payer, `
+      select activation_id,payment_status,agreement_status,enrollment_requirements_complete
+      from public.my_enrollment_readiness
+    `)).rows[0];
+  }
+
+  assert.equal((await readiness()).enrollment_requirements_complete, false);
+  assert.equal((await actor(member, 'select * from public.my_enrollment_readiness')).rows.length, 0);
+  const signedHash = await val('select rendered_content_hash from public.client_agreements where id=$1', [agreement]);
+  const paymentStepStatus = () => val(`
+    select s.status from public.contact_journey_steps s
+    join public.journey_enrollment_activations a on a.journey_step_id=s.id where a.id=$1
+  `, [enrollment.activation_id]);
+  assert.notEqual(await paymentStepStatus(), 'completed');
+
+  const data = programSpec(annualPlan, amount, 'one_time', {
+    actor_id: owner, gateway: 'nmi', provider_mode: 'sandbox', activation_id: enrollment.activation_id,
+    schedule: [{amount_cents: amount, due_at: (await val('select now()')).toISOString()}],
+  });
+  const createLink = (input, role = 'service_role', tokenHash = digest()) =>
+    actor(role === 'authenticated' ? owner : null,
+      'select public.staff_create_enrollment_payment_request($1,$2,$3,$4) id',
+      [contact, input, tokenHash, randomUUID()], role);
+
+  await assert.rejects(createLink(data, 'authenticated'), /permission denied/);
+  await assert.rejects(createLink({...data, currency: 'USD'}), /country_route_unavailable/);
+  await assert.rejects(createLink({...data, actor_id: member}), /Not authorized/);
+  await assert.rejects(createLink({...data, activation_id: randomUUID()}), /plan_not_available/);
+  const tokenHash = digest();
+  const request = (await createLink(data, 'service_role', tokenHash)).rows[0].id;
+  await assert.rejects(createLink(data), /enrollment_payment_request_exists/);
+  assert.equal(await val('select activation_id from private.payment_requests where id=$1', [request]), enrollment.activation_id);
+  const checkout = await nmiCheckout('claim', {token_hash: tokenHash, provider_mode: 'sandbox', consent_version: 'payments-v1'});
+  await assert.rejects(nmiLedgerCommand('outcome', nmiOutcome(checkout.attempt, 'paid', '10001', {amount_cents: 1})), /transaction_mismatch/);
+  await assert.rejects(nmiLedgerCommand('outcome', nmiOutcome(checkout.attempt, 'paid', '10001', {provider_mode: 'live'})), /transaction_mismatch/);
+  assert.equal((await readiness()).enrollment_requirements_complete, false);
+
+  const webhook = nmiOutcome(checkout.attempt, 'paid', '10001', {operation: 'sale', event_id: randomUUID()});
+  assert.deepEqual(await nmiLedgerCommand('webhook', webhook), {matched: true});
+  assert.deepEqual(await nmiLedgerCommand('webhook', webhook), {matched: true});
+  assert.equal((await readiness()).payment_status, 'paid');
+  assert.equal((await readiness()).enrollment_requirements_complete, false);
+  assert.notEqual(await paymentStepStatus(), 'completed');
+  await actor(payer, "select public.sign_my_client_agreement($1,'Local Client','typed',null,$2)", [agreement, signedHash]);
+  assert.deepEqual(await readiness(), {
+    activation_id: enrollment.activation_id,
+    payment_status: 'paid',
+    agreement_status: 'signed',
+    enrollment_requirements_complete: true,
+  });
+  assert.equal((await actor(payer, 'select public.member_paid_access_allowed() result')).rows[0].result, true);
+  assert.equal(await paymentStepStatus(), 'completed');
+  const onboarding = (await actor(payer, 'select public.my_onboarding_context() result')).rows[0].result;
+  assert.equal(onboarding.enrollments[0].net_paid_cents, amount);
+
+  const reversal = await nmiLedgerCommand('reversal_claim', {
+    actor_id: owner, attempt_id: checkout.attempt.id, purpose: 'refund', provider_mode: 'sandbox',
+  });
+  await nmiLedgerCommand('outcome', nmiOutcome(reversal, 'refunded', '10002'));
+  assert.deepEqual(await nmiLedgerCommand('webhook', {...webhook, event_id: randomUUID()}), {matched: true});
+  assert.equal((await readiness()).payment_status, 'refunded');
+  assert.equal((await readiness()).enrollment_requirements_complete, false);
+  assert.equal((await actor(payer, 'select public.member_paid_access_allowed() result')).rows[0].result, false);
+  assert.equal(await val('select status from public.client_access where contact_id=$1', [contact]), 'payment_suspended');
+});
+
+test('legacy program payment reconciliation updates the exact enrollment without opening an unsigned gate', async () => {
+  const enrollment = (await activateProgramPlan()).rows[0].save_production_client_plan_intent;
+  const paymentFor = (activationId) => create(owner, contact, {...programSpec(), activation_id: activationId});
+  await assert.rejects(paymentFor(randomUUID()), /plan_not_available/);
+  const request = await paymentFor(enrollment.activation_id);
+  assert.equal(await val('select activation_id from private.payment_requests where id=$1', [request.id]), enrollment.activation_id);
+  const checkout = await begin(request);
+  await q('alter table public.payment_records enable trigger a_production_payment_record_hold');
+  await q("select set_config('request.jwt.claim.role','service_role',true)");
+
+  await service('reconcile', transaction(checkout));
+  const activation = () => q(`
+    select payment_status,private.enrollment_gates_complete(a) as ready
+    from public.journey_enrollment_activations a where id=$1
+  `, [enrollment.activation_id]).then(({rows}) => rows[0]);
+  assert.deepEqual(await activation(), {payment_status: 'paid', ready: false});
+
+  await service('reconcile', transaction(checkout, {status: 'refunded'}));
+  assert.deepEqual(await activation(), {payment_status: 'refunded', ready: false});
+});

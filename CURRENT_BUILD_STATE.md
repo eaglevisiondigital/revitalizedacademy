@@ -1,3 +1,11 @@
+## DRAFT CANDIDATE — Enrollment payment gate — 2026-12-05
+
+The enrollment gate reads verified net payment for the first obligation tied to the exact activation, contact, plan, currency and payment mode. Agreement completion remains an independent requirement. Payment and reversal outcomes refresh access, and a claimed unpaid member can see their incomplete readiness. Staff can issue a private payment link for the signed enrollment from the contact drawer.
+
+The NMI enrollment route requires an explicit gateway flag, mode-specific credentials and processor configuration. Canadian live enrollment requires processor `8520429`. This candidate supports one-time NMI enrollment payments. The $89 monthly plan requires a recurring NMI lifecycle before that route can be enabled. Prices and agreement publication settings are unchanged by the migration.
+
+Hosted preview `ferlxtisjxdvkjkgkqiy` received the reviewed Billing, Messaging and AI Coach migrations and the two NMI schema prerequisites for Billing. The hosted journeys still require a released preview agreement and exact-plan mapping, an isolated sandbox configuration, and access to the applicable preview. Local PostgreSQL and browser fixture tests cover the candidate and do not certify hosted payment processing.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
