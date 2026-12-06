@@ -5,10 +5,12 @@ const previewSites = new Map([
 ]);
 const stagingOrigin = 'https://beta.revitalizedacademy.com';
 const schedulingPreviewRef = 'ferlxtisjxdvkjkgkqiy';
+const schedulingAcceptanceBranch = 'codex/rva-cl20-scheduling-acceptance-20261205';
 
 function isSchedulingPreview(env) {
  const schedulingBranch = /^codex\/rva-r12-[1-6]$/;
- return Boolean(env.NETLIFY && [env.HEAD, env.BRANCH].some(branch => schedulingBranch.test(branch || '')));
+ return Boolean(env.NETLIFY && [env.HEAD, env.BRANCH].some(branch =>
+  schedulingBranch.test(branch || '') || branch === schedulingAcceptanceBranch));
 }
 
 function previewOrigin(env) {
@@ -67,4 +69,4 @@ function deploymentGuard(c,env=process.env){
  if(env.BRANCH!==(c.environment==='staging'?'codex/staging':'main'))throw Error('Netlify branch does not match environment');
  if(c.environment==='local')throw Error('Local builds cannot deploy to Netlify');
 }
-module.exports={config,deploymentGuard};
+module.exports={config,deploymentGuard,schedulingAcceptanceBranch};

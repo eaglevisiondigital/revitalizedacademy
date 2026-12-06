@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { config, deploymentGuard } = require('./staging/config.cjs');
+const { config, deploymentGuard, schedulingAcceptanceBranch } = require('./staging/config.cjs');
 
 const root = path.resolve(__dirname, '..');
 const projectRef = 'ferlxtisjxdvkjkgkqiy';
@@ -16,9 +16,12 @@ const landingAssets = [
 
 function build(env = process.env, output = path.join(root, 'preview-dist')) {
   const head = env.HEAD || env.BRANCH;
-  if (!env.NETLIFY || env.CONTEXT !== 'deploy-preview' || env.REVIEW_ID !== '160' || head !== 'codex/rva-r12-6' ||
+  const round12Preview = head === 'codex/rva-r12-6' && env.REVIEW_ID === '160';
+  const acceptancePreview = head === schedulingAcceptanceBranch && env.REVIEW_ID !== '160' &&
+    /^[1-9]\d*$/.test(env.REVIEW_ID || '');
+  if (!env.NETLIFY || env.CONTEXT !== 'deploy-preview' || (!round12Preview && !acceptancePreview) ||
       !env.DEPLOY_URL || !/^[a-f0-9]{40}$/.test(env.COMMIT_REF || '')) {
-    throw Error('Scheduling previews require the approved PR #160 Deploy Preview context and immutable URL');
+    throw Error('Scheduling previews require the approved Round 12 or CL-20 Deploy Preview context and immutable URL');
   }
   const runtime = config(env);
   deploymentGuard(runtime, env);

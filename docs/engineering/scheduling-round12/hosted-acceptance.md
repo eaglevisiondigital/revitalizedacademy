@@ -38,7 +38,7 @@ Evidence PRE-01 · Record project, candidate, preview origin and the validated s
 
 ### NET-01 · Check the deployed runtime binding
 
-The preflight requests `PREVIEW_ORIGIN/runtime-config.js` without redirects, credentials, or execution of the response. Require HTTP 200 plus staging environment, exact `PROJECT_REF`, synthetic payments and authorization for `PREVIEW_ORIGIN`. A mismatch ends the run before authentication or project access.
+The preflight first requests `PREVIEW_ORIGIN/scheduling-build.json` and requires HTTP 200 and an exact match for `CANDIDATE_SHA` and `PROJECT_REF`. It then requests `PREVIEW_ORIGIN/runtime-config.js` without redirects, credentials, or execution of the response. Require HTTP 200 plus staging environment, exact `PROJECT_REF`, synthetic payments and authorization for `PREVIEW_ORIGIN`. A mismatch ends the run before authentication or project access.
 
 Evidence NET-01 · Record HTTP and binding outcome, or the transport failure. Do not store the response body.
 

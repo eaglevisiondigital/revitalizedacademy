@@ -71,15 +71,21 @@ function run(args, {request = get, write = console.log} = {}) {
   write(`PRE-01 PASS plan=${plan.length} steps project=${previewProject} origin=${origin} candidate=${head}`);
   write(plan.map(({id, title}) => `${id} ${title}`).join('\n'));
   if (mode === '--dry-run') {
-    write('NET-01 BOUNDARY first outbound request is GET /runtime-config.js from the exact preview origin; no request or sign-in made');
+    write('NET-01 BOUNDARY first outbound request is GET /scheduling-build.json from the exact preview origin; no request or sign-in made');
     return;
   }
   let stage = 'NET-01';
   try {
+    const marker = request(origin + '/scheduling-build.json');
+    if (marker.status !== 200) throw new Error('preview build marker returned HTTP ' + marker.status);
+    const build = JSON.parse(marker.body);
+    if (build?.head !== head || build?.projectRef !== previewProject) {
+      throw new Error('preview build marker does not match the requested candidate SHA and isolated project');
+    }
     const runtime = request(origin + '/runtime-config.js');
     if (runtime.status !== 200) throw new Error('preview runtime returned HTTP ' + runtime.status);
     verifyRuntime(runtime.body, origin);
-    write('NET-01 PASS HTTP 200; staging, exact preview project, declared origin and synthetic payments verified');
+    write('NET-01 PASS HTTP 200; candidate SHA, staging, exact preview project, declared origin and synthetic payments verified');
     stage = 'NET-02';
     const auth = request(supabaseOrigin + '/auth/v1/health');
     if (auth.status !== 200 && auth.status !== 401) {
@@ -87,7 +93,7 @@ function run(args, {request = get, write = console.log} = {}) {
     }
     write(`NET-02 PASS Supabase Auth host responded HTTP ${auth.status}; continue with PRE-02 before sign-in`);
   } catch (error) {
-    if (error instanceof SyntaxError) throw new Error(stage + ' BLOCKED invalid preview configuration JSON');
+    if (error instanceof SyntaxError) throw new Error(stage + ' BLOCKED invalid preview JSON');
     throw new Error(stage + ' BLOCKED ' + error.message);
   }
 }

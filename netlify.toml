@@ -12,7 +12,7 @@
   directory = "netlify/preview-functions"
 
 [context.branch-deploy]
-  ignore = "test \"$BRANCH\" = 'codex/rva-r12-6' || test \"$BRANCH\" = 'codex/rva-sn-4'"
+  ignore = "test \"$BRANCH\" = 'codex/rva-r12-6' || test \"$BRANCH\" = 'codex/rva-sn-4' || test \"$BRANCH\" = 'codex/rva-cl20-scheduling-acceptance-20261205'"
 
 [functions]
   directory = "netlify/functions"
