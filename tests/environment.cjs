@@ -214,3 +214,38 @@ test('first-step bridge uses staging endpoint and cannot cancel independent Netl
 test('invalid legal bytes fail before a database connection',()=>{const d=fs.mkdtempSync(path.join(os.tmpdir(),'rva-legal-'));try{fs.writeFileSync(path.join(d,'templates.json'),JSON.stringify(require('../config/legal-manifest.json').map(r=>({...r,content_text:'changed'}))));assert.throws(()=>legalInputs(d),/content hash mismatch/);}finally{fs.rmSync(d,{recursive:true,force:true});}});
 
 test('unknown config fields cannot enter the public resolved object',()=>{const c=resolve({...input,SUPABASE_SERVICE_ROLE_KEY:'secret',providerToken:'secret'});assert.equal(c.SUPABASE_SERVICE_ROLE_KEY,undefined);assert.equal(c.providerToken,undefined);});
+
+test('CL-12 builds only on the exact isolated Deploy Preview and publishes the Nutrition assets', () => {
+ const alias = 'https://deploy-preview-291--revitalizedacademy.netlify.app';
+ const immutable = 'https://6b0000000000000000000000--revitalizedacademy.netlify.app';
+ const env = {
+  NETLIFY: 'true', CONTEXT: 'deploy-preview', REVIEW_ID: '291',
+  SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+  HEAD: 'codex/rva-client-meal-photo-20261205', DEPLOY_PRIME_URL: alias, DEPLOY_URL: immutable,
+  COMMIT_REF: 'd'.repeat(40), RVA_R12_PREVIEW_PUBLISHABLE_KEY: 'sb_publishable_fixture',
+ };
+ const preview = config(env);
+ assert.deepEqual(preview.allowedOrigins, [alias, immutable]);
+ assert.equal(preview.projectRef, 'ferlxtisjxdvkjkgkqiy');
+ assert.equal(preview.paymentMode, 'synthetic');
+ for (const HEAD of ['pull/291/head', 'refs/pull/291/head']) assert.deepEqual(config({...env, HEAD}), preview);
+ for (const patch of [{CONTEXT:'production'}, {CONTEXT:'branch-deploy'}, {HEAD:'main'}, {REVIEW_ID:'287'},
+  {SITE_ID:'071b252e-a922-4846-a784-8dca1edad377'}, {DEPLOY_PRIME_URL:'https://revitalizedacademy.com'},
+  {DEPLOY_URL:alias}, {COMMIT_REF:''}, {RVA_R12_PREVIEW_PUBLISHABLE_KEY:'sb_secret_never_public'}]) {
+  assert.throws(() => config({...env, ...patch}));
+ }
+ assert.throws(() => deploymentGuard({...preview, projectRef:'voalfpxiyznnqfcqcymd'}, env));
+ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-meal-photo-preview-'));
+ try {
+  build(env, dir);
+  const receipt = JSON.parse(fs.readFileSync(path.join(dir, 'meal-photo-preview-build.json'), 'utf8'));
+  assert.deepEqual(receipt, {commit:env.COMMIT_REF, projectRef:preview.projectRef});
+  const html = fs.readFileSync(path.join(dir, 'member/nutrition/index.html'), 'utf8');
+  assert.match(html, /\/member\/client-meal-photo\.js/);
+  assert.match(fs.readFileSync(path.join(dir, '_headers'), 'utf8'), /X-Robots-Tag: noindex/);
+  for (const file of ['member/client-meal-photo.js', 'member/client-nutrition.js', 'member/client-nutrition-voice.js']) {
+   assert.ok(fs.existsSync(path.join(dir, file)), file);
+  }
+  assert.equal(fs.existsSync(path.join(dir, 'supabase/functions/meal-photo-analysis/index.ts')), false);
+ } finally { fs.rmSync(dir, {recursive:true, force:true}); }
+});

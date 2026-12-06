@@ -172,7 +172,6 @@
 .rvan-results:not(:empty) { margin-top: 0.5rem; }
 .rvan-results button { display: grid; gap: 0.15rem; text-align: start; }
 .rvan-add > .rvan-source-state:not(:empty) { margin-block: 0.55rem; }
-.rvan-add > .rvan-manual { margin-block: 0.65rem; }
 .rvan-manual[aria-pressed="true"] { border-color: var(--rvan-emerald); background: #e7eee9; }
 .rvan-scanner { display: grid; gap: 0.5rem; margin-top: 0.6rem; }
 .rvan-scanner video { width: 100%; max-height: 14rem; border-radius: 0.5rem; background: #0a3025; }
@@ -276,3 +275,22 @@
 @media (max-width: 640px) {
   .rvan-diary-layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+.rvan-entry-methods { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block: 0.65rem; }
+.rvan-meal-photo { border-top: 1px solid var(--rvan-line); margin-top: 0.9rem; padding-top: 0.75rem; min-width: 0; }
+.rvan-photo-upload, .rvan-photo-review {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.55rem;
+}
+.rvan-photo-upload label, .rvan-photo-review label { display: grid; gap: 0.25rem; min-width: 0; }
+.rvan-photo-upload input { width: 100%; }
+.rvan-photo-estimate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+.rvan-photo-estimate dd { margin: 0; font-weight: 600; }
+.rvan-photo-estimate:empty { display: none; }

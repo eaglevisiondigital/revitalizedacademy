@@ -463,3 +463,6 @@ verify_jwt = false
 
 [functions.video-message-view]
 verify_jwt = false
+
+[functions.meal-photo-analysis]
+verify_jwt = false # The handler authorizes the caller through the existing client access RPC.

@@ -5,7 +5,7 @@
     ["snack", "Snacks"], ["supplement", "Supplements"], ["water", "Water / Hydration"], ["other", "Other"]];
   const mealSlots = new Set(meals.map(([slot]) => slot));
 
-  function mount({ root, client, isCurrent = () => true }) {
+  function mount({ root, client, environment, isCurrent = () => true }) {
     root.innerHTML = `
       <section class="rvan-diary" data-nutrition="diary-card" aria-label="Nutrition diary" aria-busy="true">
         <div class="rvan-heading">
@@ -51,7 +51,11 @@
               <button type="button" data-nutrition="scan-cancel">Close camera</button>
             </div>
             <p class="rvan-source-state" data-nutrition="find-status" role="status"></p>
-            <button type="button" class="rvan-manual" data-nutrition="manual" aria-pressed="false">Enter food manually</button>
+            <div class="rvan-entry-methods">
+              <button type="button" data-nutrition="voice">Log by voice</button>
+              <button type="button" class="rvan-manual" data-nutrition="manual" aria-pressed="false">Enter food manually</button>
+            </div>
+            <p data-nutrition="voice-status" class="rvan-source-state" role="status"></p>
             <form class="rvan-log-form" data-nutrition="log-form">
               <label class="rvan-wide" data-nutrition="source-label">Food or Recipe
                 <select data-nutrition="source" required></select>
@@ -71,6 +75,7 @@
               </label>
               <button type="submit" disabled>Add to Diary</button>
             </form>
+            <section class="rvan-meal-photo" data-nutrition="photo" aria-label="Meal-photo logging"></section>
           </section>
         </div>
 
@@ -120,6 +125,21 @@
     let selectedDate = dateKey(), sources = new Map();
     let manual = false, camera;
     el("date").value = selectedDate;
+    const canUse = () => active() && ready && !writing;
+    const voice = window.RVAClientNutritionVoice?.mount({
+      button: el("voice"), status: el("voice-status"), canUse, sources: () => sources,
+      onMatch(key) {
+        setManual(false);
+        el("source").value = key;
+        sourceHint();
+        el("quantity").focus();
+      },
+    });
+    const photo = window.RVAClientMealPhoto?.mount({ root: el("photo"), client, environment, meals, canUse,
+      onSave(params) {
+        void mutate("log_my_client_meal_photo", { ...params, p_log_date: selectedDate }, "Meal added to your diary.");
+      },
+    });
 
     function status(message = "", error = false) {
       el("diary-status").textContent = message;
@@ -135,12 +155,16 @@
         ? !el("manual-label").value.trim() : !sources.has(el("source").value));
       ["prev", "next", "today", "date"].forEach((id) => { el(id).disabled = writing || !active(); });
       el("diary-list").querySelectorAll("button").forEach((n) => { n.disabled = writing || !ready; });
+      voice?.lock();
+      photo?.lock();
     }
     function clear() {
       ready = false;
       findRequest++;
       stopCamera();
       sources = new Map();
+      voice?.clear();
+      photo?.clear();
       ["summary", "diary-list", "targets", "trends", "full-profile", "source", "plan", "results"].forEach((id) => el(id).replaceChildren());
       ["search", "barcode", "manual-label"].forEach((id) => { el(id).value = ""; });
       setManual(false);
@@ -187,8 +211,10 @@
         for (const item of matching) {
           const row = node("article", undefined, "rvan-diary-item"), description = node("div");
           description.append(node("strong", item.label || "Nutrition item"));
-          description.append(node("span", `${format(item.quantity)} × ${format(item.serving_quantity)} ${item.serving_unit || "serving"}`));
           const known = core.filter(([key]) => number(item.nutrients?.[key]) !== null);
+          const basis = item.source === "photo" ? (known.length ? "Meal-photo estimate" : "Logged from a meal photo")
+            : `${format(item.quantity)} × ${format(item.serving_quantity)} ${item.serving_unit || "serving"}`;
+          description.append(node("span", basis));
           description.append(node("small", known.length ? known.map(([key, name, unit]) => `${name}: ${format(item.nutrients[key])} ${unit}`).join(" · ") : "Nutrient values unavailable."));
           if (item.note) description.append(node("small", item.note));
           row.append(description);
@@ -460,6 +486,8 @@
       writing = true;
       findRequest++;
       stopCamera();
+      voice?.clear();
+      photo?.clear();
       lockControls();
       status("Saving diary…");
       try {
@@ -556,6 +584,8 @@
       if (disposed) return;
       disposed = true;
       stopCamera();
+      voice?.clear();
+      photo?.clear();
       panel.remove();
     };
   }

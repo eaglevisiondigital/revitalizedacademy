@@ -335,3 +335,39 @@ test('unverified and manually entered foods have no invented nutrient values', a
     await query('ROLLBACK');
   }
 });
+
+test('confirmed meal photo estimates are private, bounded, retry-safe and included in the same diary', async () => {
+  await query('BEGIN');
+  try {
+    const member = await createClient('meal-photo', null);
+    const other = await createClient('meal-photo-other', null);
+    const date = await scalar('SELECT current_date::text');
+    const id = randomUUID();
+    const entry = (client, label, estimate, requestId = id) => act(client.id,
+      "SELECT public.log_my_client_meal_photo($1, $2, 'lunch', $3, $4)", [requestId, date, label, estimate]);
+    const estimate = { energy_kcal: 413.129, protein_g: 21, fat_g: 0 };
+    assert.equal(await entry(member, 'Synthetic lunch', estimate), id);
+    assert.equal(await entry(member, 'Synthetic lunch', estimate), id);
+    await assert.rejects(entry(member, 'Changed label', estimate), { code: '22023' });
+    await assert.rejects(entry(other, 'Synthetic lunch', estimate), { code: '22023' });
+    await assert.rejects(entry(member, 'Invalid estimate', { water_g: 100 }, randomUUID()), { code: '22023' });
+    await assert.rejects(entry(member, 'Invalid estimate', { energy_kcal: '413.13' }, randomUUID()), { code: '22023' });
+    await assert.rejects(entry(member, 'Invalid estimate', { fat_g: -1 }, randomUUID()), { code: '22023' });
+    await assert.rejects(act(null, "SELECT public.log_my_client_meal_photo($1, $2, 'lunch', 'Unauthorized', '{}')",
+      [randomUUID(), date], 'anon'), { code: '42501' });
+    const noEstimateId = randomUUID();
+    assert.equal(await entry(member, 'Named photo without estimate', {}, noEstimateId), noEstimateId);
+    const day = (await getDiary(member, date)).day;
+    assert.equal(day.items.length, 2);
+    assert.deepEqual(day.totals, { energy_kcal: 413.13, protein_g: 21, fat_g: 0 });
+    assert.deepEqual(day.items.find(item => item.id === noEstimateId).nutrients, {});
+    assert.equal(day.items.find(item => item.id === id).source, 'photo');
+    assert.equal(day.items.find(item => item.id === id).can_remove, true);
+    assert.deepEqual((await getDiary(other, date)).day.items, []);
+    assert.equal(await act(other.id, 'SELECT public.delete_my_client_nutrition_item($1)', [id]), false);
+    assert.equal(await act(member.id, 'SELECT public.delete_my_client_nutrition_item($1)', [id]), true);
+    assert.deepEqual((await getDiary(member, date)).day.totals, {});
+  } finally {
+    await query('ROLLBACK');
+  }
+});
