@@ -42,6 +42,14 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
   ['complete',{token:paymentLinkToken,payment_token:'hosted-token-fixture',consent:true}],
  ]);checks++;
  assert.equal(await page.locator('#payment-card-entry').isHidden(),true);checks++;
+ assert.equal(await page.locator('#payment-enrollment-return').isHidden(),true);checks++;
+ await page.evaluate(summary=>{
+  window.fetch=async()=>({ok:true,json:async()=>({...summary,product:'program_plan',status:'paid'})});
+ },summary);
+ await page.locator('#payment-refresh').click();
+ const enrollmentReturn=page.getByRole('link',{name:'Return to Enrollment'});
+ await enrollmentReturn.waitFor();
+ assert.equal(await enrollmentReturn.getAttribute('href'),'/member/onboarding/');checks++;
  await page.setContent(read('portal/index.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link[^>]*>/gi,''));for(const f of ['portal.css','portal-polish.css','portal-shell.css','portal-programs.css','portal-payment-requests.css'])await page.addStyleTag({content:read('portal/'+f)});
  await page.evaluate(()=>{document.getElementById('auth-view').classList.add('hidden');document.getElementById('portal-view').classList.remove('hidden');document.querySelectorAll('.portal-tab').forEach(e=>e.classList.add('hidden'));const panel=document.getElementById('program-access-panel');for(let p=panel;p;p=p.parentElement)p.classList.remove('hidden');document.getElementById('program-access-list').innerHTML='<article class="program-access-card"><div class="program-access-card-head"><div><strong>Holistic Foundations</strong><span>Program Access</span></div><div class="program-access-count">26 Benefits Included</div></div><div class="program-access-sections"><div class="program-access-block"><h3>Included Benefits</h3><div class="program-access-chip-list"><span class="program-access-chip">Wellness Guidance</span><span class="program-access-chip">Fitness Programs</span></div></div><div class="program-access-block"><div class="program-access-course-row"><div class="program-access-course-copy"><strong>Holistic Foundations Course</strong></div><button>Add Course</button></div></div></div><div class="program-access-actions"><button>Manage Benefits</button><button>Manage Course Access</button></div></article>';
   window.RA_PORTAL={authClient:{auth:{getSession:async()=>({data:{session:{access_token:'local-fixture'}}}),onAuthStateChange:()=>{}},rpc:async(name)=>({data:name==='production_client_enrollment_state'?{plan_code:'holistic_foundations_3_month',market_code:'CA',currency:'CAD',merchant_route:'CA_AUTHORIZE_NET',amount_cents:8900,billing_cadence:'monthly'}:null,error:null})},hasPermission:()=>true};window.fixtureWrites=[];window.fetch=async(url,opts)=>{window.fixtureWrites.push({url,body:JSON.parse(opts.body)});return{ok:true,json:async()=>[]}};

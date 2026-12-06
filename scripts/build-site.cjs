@@ -1,14 +1,23 @@
 const fs=require('node:fs'),path=require('node:path');
 const {config,deploymentGuard,isHabitPreview,portalPreview}=require('./staging/config.cjs');
 const root=path.resolve(__dirname,'..');
+const enrollmentCheckoutFiles=new Set([
+ 'pay/index.html',
+ 'pay/nmi-card.js',
+ 'pay/payment.css',
+ 'pay/payment.js',
+]);
 function build(env=process.env,output=path.join(root,'dist')){
  const c=config(env);deploymentGuard(c,env);
- const files=require('../config/public-files.json');
+ const preview=portalPreview(env);
+ const enrollmentPayments=preview?.name==='enrollment-payments';
+ const files=[...require('../config/public-files.json'),...(enrollmentPayments?enrollmentCheckoutFiles:[])];
  // Resolve and validate before touching the output; never publish the repository root.
  if(path.resolve(output)===root)throw Error('Cannot publish repository root');
  fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(output,{recursive:true});
  for(const file of files){
-  if(file.includes('..')||file.startsWith('/')||!/^((assets|css|data|js|member|portal|journey|v)\/.*\.(html|css|js|mjs|json|png|jpg|jpeg|webp|svg|ico|woff2?|mp4)|[^/]+\.(html|ico|png|webmanifest|txt|xml)|_redirects|_headers)$/.test(file))throw Error('Unsafe public manifest path: '+file);
+  const approvedPath=/^((assets|css|data|js|member|portal|journey|v)\/.*\.(html|css|js|mjs|json|png|jpg|jpeg|webp|svg|ico|woff2?|mp4)|[^/]+\.(html|ico|png|webmanifest|txt|xml)|_redirects|_headers)$/.test(file);
+  if(file.includes('..')||file.startsWith('/')||!(approvedPath||enrollmentPayments&&enrollmentCheckoutFiles.has(file)))throw Error('Unsafe public manifest path: '+file);
   const source=path.join(root,file);if(fs.lstatSync(source).isSymbolicLink())throw Error('Public symlinks are forbidden');
   const target=path.join(output,file);fs.mkdirSync(path.dirname(target),{recursive:true});
   if(file.endsWith('.html')){
@@ -20,9 +29,9 @@ function build(env=process.env,output=path.join(root,'dist')){
   }else fs.copyFileSync(source,target);
  }
  fs.writeFileSync(path.join(output,'runtime-config.js'),'window.RVA_PUBLIC_CONFIG = '+JSON.stringify(c)+';\n');
- const preview=portalPreview(env);
  if(isHabitPreview(env)||preview){
-  const policy = `connect-src 'self' ${c.supabaseUrl} wss://${c.projectRef}.supabase.co; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'`;
+  const checkoutSource = enrollmentPayments ? ' https://secure.nmi.com' : '';
+  const policy = `connect-src 'self' ${c.supabaseUrl} wss://${c.projectRef}.supabase.co${checkoutSource}; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'`;
   fs.writeFileSync(path.join(output,'_headers'), `/*\n  Content-Security-Policy: ${policy}\n  X-Robots-Tag: noindex, nofollow, noarchive\n`);
   const receipt=(preview?.name ?? 'habit')+'-preview-build.json';
   fs.writeFileSync(path.join(output,receipt),JSON.stringify({commit:env.COMMIT_REF,projectRef:c.projectRef})+'\n');

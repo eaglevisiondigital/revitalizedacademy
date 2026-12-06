@@ -29,6 +29,7 @@
   const outstanding=r.schedule.find(i=>!['paid','settled','refunded','voided'].includes(i.status));
   $('payment-begin').hidden=complete||r.plan==='monthly'&&['active','subscription_processing','attention'].includes(r.recurring_state)||outstanding&&!['pending','failed','past_due'].includes(outstanding.status);$('payment-consent').hidden=$('payment-begin').hidden;
   $('payment-update-card').hidden=r.plan==='one_time';
+  $('payment-enrollment-return').hidden=r.product!=='program_plan'||!['paid','settled'].includes(r.status);
   if(r.provider_mode==='sandbox')$('payment-description').textContent='Sandbox — '+r.description;
   status(['paid','settled'].includes(r.status)?'Payment received. Thank you.':r.status==='review'?'Your payment requires review. Please contact ReVitalized Academy before paying again.':'Payment status: '+r.status.replaceAll('_',' ')+'.');
   if(r.payment_outcome==='failed')status('Your card was declined. You can use another card.');

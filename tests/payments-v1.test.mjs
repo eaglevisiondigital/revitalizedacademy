@@ -6,7 +6,8 @@ import {JSDOM} from 'jsdom';
 import {nmiGateway,validNmiToken} from '../netlify/functions/_shared/nmi.mjs';
 import {nmiWebhook} from '../netlify/functions/_shared/nmi-webhook.mjs';
 import {recordNmiOutcome} from '../netlify/functions/_shared/nmi-outcomes.mjs';
-import {gateway as paymentGateway,gatewayName} from '../netlify/functions/_shared/payment-gateway.mjs';
+import {gateway as paymentGateway,gatewayName,requireEnrollmentNmi} from '../netlify/functions/_shared/payment-gateway.mjs';
+import {paymentEnvironment,paymentMode} from '../netlify/functions/_shared/payment-rpc.mjs';
 const origin='https://beta.revitalizedacademy.com',values={RVA_PAYMENTS_ORIGIN:origin,RVA_PAYMENTS_SUPABASE_URL:'https://bvooallokgfktssadsrv.supabase.co',RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:'local-service-fixture',RVA_PAYMENTS_SUPABASE_ANON_KEY:'local-public-fixture',RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENTS_SANDBOX_RECIPIENTS:'local@example.invalid',RVA_PAYMENTS_ENABLED:'true',RVA_CA_ANET_SANDBOX_API_LOGIN_ID:'local-login-fixture',RVA_CA_ANET_SANDBOX_TRANSACTION_KEY:'local-key-fixture',RVA_CA_ANET_SANDBOX_SIGNATURE_KEY:'ab'.repeat(64)},env={get:k=>values[k]};
 const json=j=>new Response(JSON.stringify(j),{status:200,headers:{'Content-Type':'application/json'}});
 const req=(action,body={},headers={})=>new Request(origin+'/api/payments/'+action,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
@@ -54,6 +55,122 @@ test('gateway switch defaults to NMI and can explicitly select or pin Authorize.
   assert.equal(paymentGateway(nmiEnv({RVA_PAYMENT_GATEWAY: 'authorize_net'})).name, 'authorize_net');
   assert.equal(paymentGateway(nmiEnv(), () => assert.fail('unexpected gateway call'), 'authorize_net').name, 'authorize_net');
   assert.throws(() => gatewayName(nmiEnv({RVA_PAYMENT_GATEWAY: ''})), /provider_not_configured/);
+});
+
+test('isolated payment preview requires an exact deploy origin and the preview database in sandbox mode', () => {
+  const alias = 'https://deploy-preview-321--revitalizedacademy.netlify.app';
+  const immutable = 'https://0123456789abcdef01234567--revitalizedacademy.netlify.app';
+  const preview = {
+    ...values, CONTEXT: 'deploy-preview', SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+    DEPLOY_PRIME_URL: alias, DEPLOY_URL: immutable,
+    RVA_PAYMENTS_ORIGIN: alias, RVA_PAYMENTS_PREVIEW_ORIGIN: alias,
+    RVA_PAYMENTS_SUPABASE_URL: 'https://ferlxtisjxdvkjkgkqiy.supabase.co',
+  };
+  const withOverrides = extra => ({get: key => ({...preview, ...extra})[key]});
+  assert.equal(paymentEnvironment(withOverrides()).origin, alias);
+  assert.equal(paymentMode(withOverrides()), 'sandbox');
+  assert.equal(paymentEnvironment(withOverrides({
+    RVA_PAYMENTS_ORIGIN: immutable, RVA_PAYMENTS_PREVIEW_ORIGIN: immutable,
+  })).origin, immutable);
+  assert.throws(() => paymentMode(withOverrides({RVA_PAYMENTS_MODE: 'live'})), /payments_unavailable/);
+  assert.throws(() => paymentEnvironment(withOverrides({
+    RVA_PAYMENTS_SUPABASE_URL: values.RVA_PAYMENTS_SUPABASE_URL,
+  })), /environment_mismatch/);
+  for (const extra of [
+    {SITE_ID: 'other-site'}, {CONTEXT: undefined}, {CONTEXT: 'branch-deploy'},
+    {RVA_PAYMENTS_PREVIEW_ORIGIN: immutable}, {DEPLOY_PRIME_URL: 'https://wrong-site.invalid'},
+    {RVA_PAYMENTS_ORIGIN: 'https://revitalizedacademy.com', RVA_PAYMENTS_PREVIEW_ORIGIN: 'https://revitalizedacademy.com'},
+  ]) assert.throws(() => paymentEnvironment(withOverrides(extra)), /environment_not_configured/);
+});
+
+test('enrollment configuration requires all three same-mode keys and the designated live CAD processor', () => {
+  const production = {
+    RVA_PAYMENTS_ORIGIN: 'https://revitalizedacademy.com', RVA_PAYMENTS_MODE: 'live',
+    RVA_PAYMENTS_SUPABASE_URL: 'https://voalfpxiyznnqfcqcymd.supabase.co',
+    RVA_NMI_LIVE_API_KEY: 'test-live-api', RVA_NMI_LIVE_TOKENIZATION_KEY: 'test-live-public',
+    RVA_NMI_LIVE_WEBHOOK_SIGNING_KEY: 'test-live-webhook', RVA_NMI_LIVE_CAD_PROCESSOR_ID: '8520429',
+  };
+  assert.equal(requireEnrollmentNmi(nmiEnv(production), 'CAD'), 'live');
+  assert.throws(() => requireEnrollmentNmi(nmiEnv(production), 'USD'), /provider_not_configured/);
+  for (const name of ['API_KEY', 'TOKENIZATION_KEY', 'WEBHOOK_SIGNING_KEY', 'CAD_PROCESSOR_ID']) {
+    assert.throws(() => requireEnrollmentNmi(nmiEnv({...production, [`RVA_NMI_LIVE_${name}`]: ''}), 'CAD'), /provider_not_configured/);
+  }
+  assert.throws(() => requireEnrollmentNmi(nmiEnv({...production, RVA_NMI_LIVE_CAD_PROCESSOR_ID: '1111'}), 'CAD'), /provider_not_configured/);
+});
+
+test('enrollment link creation uses an explicit NMI flag and verified staff identity', async () => {
+  const auth = {Authorization: 'Bearer local-staff-jwt'};
+  const body = {
+    product: 'program_plan', plan: 'one_time', plan_code: 'holistic_foundations_annual_established',
+    contact_id: 'local-contact', activation_id: 'local-activation', actor_id: 'ignore-client-actor',
+    country: 'CA', currency: 'CAD', merchant_route: 'CA_AUTHORIZE_NET', total_cents: 94800,
+    schedule: [{amount_cents: 94800, due_at: new Date().toISOString()}],
+  };
+  const nmi = {
+    RVA_PAYMENT_GATEWAY: 'nmi', RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: '44444',
+    RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'test-sandbox-webhook',
+  };
+  const writes = [];
+  const app = config => paymentApp(nmiEnv(config), {fetcher: async (url, options) => {
+    if (url.endsWith('/auth/v1/user')) return json({id: 'verified-user', email_confirmed_at: '2026-12-01'});
+    writes.push({url, data: JSON.parse(options.body), authorization: options.headers.Authorization});
+    return json('local-request');
+  }});
+
+  assert.equal((await app({...nmi, RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: ''}).handle(req('staff-create', body, auth))).status, 503);
+  assert.equal((await app(nmi).handle(req('staff-create', {...body, plan: 'monthly'}, auth))).status, 503);
+  assert.equal(writes.length, 0);
+
+  assert.equal((await app(nmi).handle(req('staff-create', body, auth))).status, 200);
+  assert.match(writes[0].url, /\/staff_create_enrollment_payment_request$/);
+  assert.equal(writes[0].authorization, 'Bearer local-service-fixture');
+  const {actor_id, activation_id, gateway, provider_mode} = writes[0].data.p_data;
+  assert.deepEqual({actor_id, activation_id, gateway, provider_mode}, {
+    actor_id: 'verified-user', activation_id: 'local-activation', gateway: 'nmi', provider_mode: 'sandbox',
+  });
+
+  assert.equal((await app({}).handle(req('staff-create', body, auth))).status, 200);
+  assert.match(writes[1].url, /\/staff_create_payment_request$/);
+  assert.equal(writes[1].authorization, 'Bearer local-staff-jwt');
+});
+
+test('NMI enrollment checkout submits the claimed obligation and records its approved outcome', async () => {
+  const context = {
+    product: 'program_plan', plan: 'one_time', currency: 'CAD', country: 'CA', region: 'ON',
+    payer_email: 'local@example.invalid', description: 'Holistic Foundations Annual',
+  };
+  const attempt = {reference: 'enrollment-order-1', currency: 'CAD', amount_cents: 94800, provider_mode: 'sandbox'};
+  const calls = [];
+  const app = paymentApp(nmiEnv({
+    RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: '44444', RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'test-webhook',
+  }), {fetcher: async (url, options) => {
+    if (url === 'https://sandbox.nmi.com/api/transact.php') {
+      calls.push(Object.fromEntries(options.body));
+      return new Response(new URLSearchParams(nmiApproval('sale', '1234', {orderid: attempt.reference, amount: '948.00'})));
+    }
+    const command = JSON.parse(options.body);
+    calls.push(command);
+    if (command.p_action === 'context') return json(context);
+    if (command.p_action === 'claim') return json({...context, attempt});
+    if (command.p_action === 'outcome') return json({status: 'succeeded'});
+    return json({product: 'program_plan', merchant_route: 'CA_NMI', paid_cents: attempt.amount_cents});
+  }});
+  const token = newToken();
+  const start = await app.handle(req('begin', {token, consent: true}));
+  assert.equal((await start.json()).gateway, 'nmi');
+  assert.deepEqual(calls.map(call => call.p_action), ['summary', 'context']);
+  calls.length = 0;
+  const paid = await app.handle(req('complete', {
+    token, consent: true, payment_token: 'collect-fixture-token', amount_cents: 1, currency: 'USD',
+  }));
+  assert.equal(paid.status, 200);
+  assert.equal((await paid.json()).payment_outcome, 'succeeded');
+  assert.deepEqual(calls.map(call => call.p_action ?? call.type), ['context', 'claim', 'sale', 'outcome', 'summary']);
+  assert.equal(calls[2].processor_id, '44444');
+  assert.equal(calls[2].amount, '948.00');
+  assert.equal(calls[2].currency, 'CAD');
+  assert.equal(calls[2].state, 'ON');
+  assert.equal(calls[3].p_data.provider_transaction_id, '1234');
 });
 
 test('NMI card form exposes only the mode-matched public key and requires the configured currency route', () => {
