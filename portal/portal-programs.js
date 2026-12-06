@@ -467,12 +467,24 @@
   const contentList=document.getElementById("program-content-list");
   const contentTabs=[...document.querySelectorAll("[data-program-content]")];
   const contentNew=document.getElementById("program-content-new");
-  const courseImport=document.getElementById("program-content-course-import");
-  const courseImportToggle=document.getElementById("course-import-toggle");
-  const courseImportForm=document.getElementById("course-import-form");
-  const courseImportFile=document.getElementById("course-import-file");
-  const courseImportStatus=document.getElementById("course-import-status");
-  const courseImportSubmit=courseImportForm?.querySelector('button[type="submit"]');
+  const courseImport=document.createElement("div");
+  courseImport.id="program-content-course-import";
+  courseImport.className="course-import";
+  courseImport.hidden=true;
+  courseImport.innerHTML=`
+    <button id="course-import-toggle" class="secondary-button compact" type="button" aria-expanded="false" aria-controls="course-import-form">Import Course Draft</button>
+    <form id="course-import-form" hidden>
+      <label for="course-import-file">Course package (JSON)</label>
+      <input id="course-import-file" type="file" accept=".json,application/json" required>
+      <button class="primary-button compact" type="submit">Import Draft</button>
+      <p id="course-import-status" class="form-status" role="status"></p>
+    </form>`;
+  contentSummary?.after(courseImport);
+  const courseImportToggle=courseImport.querySelector("#course-import-toggle");
+  const courseImportForm=courseImport.querySelector("#course-import-form");
+  const courseImportFile=courseImport.querySelector("#course-import-file");
+  const courseImportStatus=courseImport.querySelector("#course-import-status");
+  const courseImportSubmit=courseImportForm.querySelector('button[type="submit"]');
   let courseImportGeneration=0;
   const contentModal=document.getElementById("program-content-modal");
   const contentForm=document.getElementById("program-content-form");
@@ -1222,7 +1234,7 @@
   }
 
   function syncCourseImportAccess(){
-    if(courseImport)courseImport.hidden=activeContent!=="courses"||!canManagePrograms();
+    courseImport.hidden=activeContent!=="courses"||!canManagePrograms();
   }
 
   function setCourseImportOpen(open){
@@ -1274,8 +1286,8 @@
     renderContent();
   }));
   contentNew?.addEventListener("click",openContentModal);
-  courseImportToggle?.addEventListener("click",()=>setCourseImportOpen(courseImportForm.hidden));
-  courseImportForm?.addEventListener("submit",importCourseDraft);
+  courseImportToggle.addEventListener("click",()=>setCourseImportOpen(courseImportForm.hidden));
+  courseImportForm.addEventListener("submit",importCourseDraft);
   contentType?.addEventListener("change",renderDynamicFields);
   contentForm?.addEventListener("submit",createContent);
   document.getElementById("program-content-close")?.addEventListener("click",closeContentModal);
@@ -1288,13 +1300,11 @@
     contentReadEpoch++;nutritionMethodologies=[];fitnessMethodologies=[];nutritionNutrients=[];
     closeContentModal();contentCache={};contentList?.replaceChildren();contentSummary?.replaceChildren();
     courseImportGeneration++;
-    if(courseImport){
-      courseImport.hidden=true;
-      setCourseImportOpen(false);
-      courseImportForm.reset();
-      courseImportSubmit.disabled=false;
-      courseImportStatus.textContent="";
-    }
+    courseImport.hidden=true;
+    setCourseImportOpen(false);
+    courseImportForm.reset();
+    courseImportSubmit.disabled=false;
+    courseImportStatus.textContent="";
   });
   window.RA_PROGRAM_CONTENT={reload:loadContent,render:renderContent};
   load();
