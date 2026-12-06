@@ -90,7 +90,8 @@ before(async () => {
   );
   await db.query("INSERT INTO public.scheduling_advocates(user_id,display_name) VALUES ($1,'Fixture Advocate A'),($2,'Fixture Advocate B')",
     [advocateA, advocateB]);
-  weeklyDay = await scalar(db, "SELECT date_trunc('week',now() + interval '8 days')::date::text");
+  // Keep the preceding Monday in the future so the effective-date check can see request slots.
+  weeklyDay = await scalar(db, "SELECT date_trunc('week',now() + interval '15 days')::date::text");
   for (const row of (await db.query(
     "SELECT purpose_key,id FROM public.scheduling_purposes WHERE purpose_key = ANY($1)",
     [seededPurposes]
@@ -135,7 +136,9 @@ test("slot generation applies each host time zone, both buffers, overrides, exce
   assert.equal(+new Date(justyn.at(-1).starts_at), +await whenLocal(0, "12:15"));
   assert.equal(elle.length, 1);
   assert.equal(+new Date(elle[0].starts_at), +await whenLocal(0, "09:15", london));
-  assert.equal((await slots(purposeIds.three_way_call, -7, founderA)).length, 0);
+  const beforeEffectiveDate = await slots(purposeIds.three_way_call, -7, founderA);
+  assert(beforeEffectiveDate.length > 0);
+  assert(beforeEffectiveDate.every((slot) => slot.booking_mode === "request"));
 
   const change = {
     host_user_id: founderA,
