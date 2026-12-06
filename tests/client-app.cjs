@@ -57,6 +57,7 @@ function member(t, options = {}) {
     target.append(messages);
   } };
   w.RVAClientProgress = { render(target, data) { target.textContent = `Progress for ${data.name}`; } };
+  w.eval(read('member/client-workouts.js'));
   w.eval(read('member/client-app.js'));
   return {
     get, calls, w,
@@ -184,4 +185,59 @@ test('signed-in Enrollment Center links to the dashboard only for full access', 
   await wait();
   assert.equal(active.querySelector('a[href="/member/app/"]').textContent, 'Open my dashboard');
   assert.equal(pending.querySelector('a[href="/member/app/"]'), null);
+});
+
+
+test('Workouts opens its guarded route, saves completion, and clears when the session ends', async t => {
+  let saved = false;
+  const app = member(t, {
+    hash: '#workouts',
+    rpc(name, args) {
+      if (name === 'member_paid_access_allowed') return { data: true };
+      if (name === 'get_my_client_workouts') return { data: {
+        available: true, today: '2026-12-05', week_start: '2026-11-30', week_end: '2026-12-06',
+        plans: [{ id: 'plan-1', title: 'Strength program', weeks: 2 }],
+        workouts: [{ id: 'assignment-1', title: 'Strength training', plan_id: 'plan-1',
+          scheduled_date: '2026-12-05', status: 'assigned', duration_minutes: 20, category: 'full_body' }]
+      } };
+      assert.deepEqual(Object.entries(args), [['p_assignment_id', 'assignment-1']]);
+      if (name === 'get_my_client_workout_detail') return { data: { exercises: [
+        { name: 'Fixture curl', sets: 3, reps: '8', video_url: 'https://youtu.be/abcdefghijk' },
+        { name: 'Fixture stretch', video_url: 'https://unrelated.example/abcdefghijk' }
+      ] } };
+      if (name === 'complete_my_client_workout') {
+        saved = true;
+        return { data: true };
+      }
+      throw Error('Unexpected fixture RPC');
+    }
+  });
+  await wait();
+  const workouts = app.get('client-workouts');
+  assert.equal(workouts.hidden, false);
+  assert.equal(app.get('client-nav').querySelector('[aria-current]').hash, '#workouts');
+  assert.match(workouts.textContent, /Strength program/);
+  assert.match(workouts.textContent, /0 of 1 completed/);
+  const programs = workouts.querySelector('[role="tab"]');
+  programs.dispatchEvent(new app.w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  assert.equal(workouts.querySelector('[aria-selected=true]').textContent, 'Workouts');
+  workouts.querySelector('[data-workout-id]').click();
+  await wait();
+  assert.match(workouts.textContent, /Fixture curl/);
+  assert.equal(workouts.querySelector('iframe').src, 'https://www.youtube-nocookie.com/embed/abcdefghijk');
+  assert.equal(workouts.querySelectorAll('.client-workouts-exercises button').length, 1);
+
+  workouts.querySelector('.client-workouts-complete').click();
+  await wait();
+  assert.equal(saved, true);
+  assert.match(workouts.querySelector('[role="status"]').textContent, /saved to Progress/);
+  programs.click();
+  assert.match(workouts.textContent, /1 of 1 completed/);
+  workouts.querySelector('[aria-label="Open workout calendar"]').click();
+  assert.equal(workouts.querySelector('[aria-selected=true]').textContent, 'My Plan');
+  assert.match(workouts.textContent, /Strength training/);
+  assert.match(workouts.textContent, /Completed/);
+  app.auth('SIGNED_OUT', null);
+  assert.equal(workouts.textContent, '');
+  assert.equal(workouts.hidden, true);
 });

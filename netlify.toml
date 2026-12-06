@@ -52,6 +52,30 @@
 [context."refs/pull/276/head".functions]
   directory = "netlify/elle-part-b-preview-functions"
 
+[context."codex/rva-cl26-workouts-20261205"]
+  command = "node scripts/build-client-workouts-preview.cjs"
+  publish = "dist"
+  edge_functions = "netlify/client-workouts-preview-functions"
+
+[context."codex/rva-cl26-workouts-20261205".functions]
+  directory = "netlify/client-workouts-preview-functions"
+
+[context."pull/292/head"]
+  command = "node scripts/build-client-workouts-preview.cjs"
+  publish = "dist"
+  edge_functions = "netlify/client-workouts-preview-functions"
+
+[context."pull/292/head".functions]
+  directory = "netlify/client-workouts-preview-functions"
+
+[context."refs/pull/292/head"]
+  command = "node scripts/build-client-workouts-preview.cjs"
+  publish = "dist"
+  edge_functions = "netlify/client-workouts-preview-functions"
+
+[context."refs/pull/292/head".functions]
+  directory = "netlify/client-workouts-preview-functions"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"

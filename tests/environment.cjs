@@ -214,3 +214,36 @@ test('first-step bridge uses staging endpoint and cannot cancel independent Netl
 test('invalid legal bytes fail before a database connection',()=>{const d=fs.mkdtempSync(path.join(os.tmpdir(),'rva-legal-'));try{fs.writeFileSync(path.join(d,'templates.json'),JSON.stringify(require('../config/legal-manifest.json').map(r=>({...r,content_text:'changed'}))));assert.throws(()=>legalInputs(d),/content hash mismatch/);}finally{fs.rmSync(d,{recursive:true,force:true});}});
 
 test('unknown config fields cannot enter the public resolved object',()=>{const c=resolve({...input,SUPABASE_SERVICE_ROLE_KEY:'secret',providerToken:'secret'});assert.equal(c.SUPABASE_SERVICE_ROLE_KEY,undefined);assert.equal(c.providerToken,undefined);});
+
+test('CL-26 preview requires its exact checked-out SHA and the isolated member project', () => {
+ const {buildWorkoutsPreview}=require('../scripts/build-client-workouts-preview.cjs');
+ const branch = 'codex/rva-cl26-workouts-20261205';
+ const alias = 'https://deploy-preview-292--revitalizedacademy.netlify.app';
+ const immutable = 'https://6b0000000000000000000000--revitalizedacademy.netlify.app';
+ const projectRef = 'ferlxtisjxdvkjkgkqiy';
+ const commit = execFileSync('git', ['rev-parse', 'HEAD'], {encoding:'utf8'}).trim();
+ const preview = {
+  NETLIFY:'true', CONTEXT:'deploy-preview', REVIEW_ID:'292', SITE_ID:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+  HEAD:branch, DEPLOY_PRIME_URL:alias, DEPLOY_URL:immutable, COMMIT_REF:commit,
+  RVA_R12_PREVIEW_PUBLISHABLE_KEY:'sb_publishable_workouts_fixture', RVA_ENVIRONMENT:'production'
+ };
+ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-cl26-preview-'));
+ try {
+  for (const patch of [
+   {CONTEXT:'production'}, {CONTEXT:'branch-deploy'}, {HEAD:'main'}, {REVIEW_ID:'291'},
+   {SITE_ID:'invalid-site'}, {DEPLOY_PRIME_URL:'https://revitalizedacademy.com'}, {DEPLOY_URL:alias},
+   {COMMIT_REF:'0'.repeat(40)}, {RVA_R12_PREVIEW_PUBLISHABLE_KEY:''}
+  ]) {
+   assert.throws(() => buildWorkoutsPreview({...preview,...patch},dir));
+   assert.deepEqual(fs.readdirSync(dir), []);
+  }
+  assert.equal(buildWorkoutsPreview({...preview, HEAD:'refs/pull/292/head'},dir).environment, 'staging');
+  assert.deepEqual(config(preview).allowedOrigins, [alias,immutable]);
+  assert.equal(config(preview).paymentMode, 'synthetic');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir,'client-workouts-preview-build.json'),'utf8')), {commit,projectRef});
+  assert.match(fs.readFileSync(path.join(dir,'_headers'),'utf8'), /X-Robots-Tag: noindex/);
+  assert.match(fs.readFileSync(path.join(dir,'member/app/index.html'),'utf8'), /client-workouts\.js/);
+ } finally {
+  fs.rmSync(dir,{recursive:true,force:true});
+ }
+});

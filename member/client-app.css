@@ -89,7 +89,7 @@ button { font: inherit; }
   background: #fffcf6;
   border-top: 1px solid #dedfd3;
 }
-.client-app-nav-inner { max-width: 34rem; margin: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding-inline: 12px; }
+.client-app-nav-inner { max-width: 34rem; margin: auto; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; padding-inline: 12px; }
 .client-app-nav a {
   display: flex;
   min-height: 52px;

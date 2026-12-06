@@ -10,6 +10,7 @@ const isolatedPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 const portalPreviews = [
  { review: '274', branch: 'codex/rva-content-library-tab-20261202', name: 'content-library' },
  { review: '276', branch: 'rva-elle-part-b-preview', name: 'elle-part-b' },
+ { review: '292', branch: 'codex/rva-cl26-workouts-20261205', name: 'client-workouts' },
 ];
 
 function isHabitPreview(env) {
