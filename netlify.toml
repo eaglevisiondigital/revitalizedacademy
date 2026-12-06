@@ -52,6 +52,31 @@
 [context."refs/pull/276/head".functions]
   directory = "netlify/elle-part-b-preview-functions"
 
+# CL-12 uses Supabase Edge Functions. The Netlify preview ships only static assets.
+[context."codex/rva-client-meal-photo-20261205"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/meal-photo-preview-functions"
+
+[context."codex/rva-client-meal-photo-20261205".functions]
+  directory = "netlify/meal-photo-preview-functions"
+
+[context."pull/291/head"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/meal-photo-preview-functions"
+
+[context."pull/291/head".functions]
+  directory = "netlify/meal-photo-preview-functions"
+
+[context."refs/pull/291/head"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/meal-photo-preview-functions"
+
+[context."refs/pull/291/head".functions]
+  directory = "netlify/meal-photo-preview-functions"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
