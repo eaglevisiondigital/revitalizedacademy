@@ -288,6 +288,12 @@ The following sections record the isolated preview branch as it stood before thi
 
 # ReVitalized Academy — current build state
 
+## Staff Invoicing — H4 preview
+
+The synthetic Staff Invoicing workbench supports the Holistic Foundations staff create, invoice queue, manual payment and receipt flow. It applies the existing US USD 89.00 and eligible Canada CAD 89.00 preview pricing, generates numbered invoice and receipt PDFs, and reconciles by status, market, currency, and merchant tag. Each browser tab has a fresh PostgreSQL fixture with fictional contacts and staff roles. The delivery adapter captures attachments in memory.
+
+The named clone of the protected SQL functions and synthetic delivery worker is confined to the preview bundle and disposable test database. Host/provider credential mapping, the live authenticated Finance portal and live processing remain release dependencies. See [Foundation payments preview](previews/foundation-payments/README.md).
+
 ## Member course workspace — migration branch
 
 The authenticated Courses screen opens each enrolled lesson in the member portal. The player keeps the video in view while lesson text, resources, written questions and personal notes scroll in their own pane. The course title and completion percentage stay visible above the player and teaching pane. Published lessons provide interactive prompts in the Lesson Q&A section through `learning_lessons.metadata.questions` as objects with a stable string `id` and a `prompt`.
