@@ -161,15 +161,18 @@ test('Elle Part B packages password recovery for its isolated pull request previ
   fs.rmSync(dir, {recursive:true, force:true});
  }
 });
-test('client migration Deploy Preview publishes a commit receipt and connects only to its isolated backend', () => {
- const alias = 'https://deploy-preview-277--revitalizedacademy.netlify.app';
+for (const [name, review, branch] of [
+ ['client-migration', '277', 'codex/rva-client-migration-surface-20261204'],
+ ['cl-27-course-content', '294', 'codex/cl-27-program-content-load-20261205'],
+]) test(`${name} Deploy Preview publishes a commit receipt and connects only to its isolated backend`, () => {
+ const alias = `https://deploy-preview-${review}--revitalizedacademy.netlify.app`;
  const immutableOrigin = 'https://6b0000000000000000000001--revitalizedacademy.netlify.app';
  const previewEnv = {
   NETLIFY: 'true',
   CONTEXT: 'deploy-preview',
   SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
-  HEAD: 'codex/rva-client-migration-surface-20261204',
-  REVIEW_ID: '277',
+  HEAD: branch,
+  REVIEW_ID: review,
   DEPLOY_PRIME_URL: alias,
   DEPLOY_URL: immutableOrigin,
   COMMIT_REF: 'c'.repeat(40),
@@ -181,7 +184,7 @@ test('client migration Deploy Preview publishes a commit receipt and connects on
  assert.equal(preview.projectRef, 'ferlxtisjxdvkjkgkqiy');
  assert.equal(preview.paymentMode, 'synthetic');
  assert.deepEqual(preview.allowedOrigins, [alias, immutableOrigin]);
- for (const head of ['pull/277/head', 'refs/pull/277/head']) {
+ for (const head of [`pull/${review}/head`, `refs/pull/${review}/head`]) {
   assert.deepEqual(config({ ...previewEnv, HEAD: head }), preview);
  }
  for (const patch of [
@@ -190,10 +193,10 @@ test('client migration Deploy Preview publishes a commit receipt and connects on
   { DEPLOY_URL: alias }, { COMMIT_REF: '' }, { RVA_R12_PREVIEW_PUBLISHABLE_KEY: '' },
  ]) assert.throws(() => config({ ...previewEnv, ...patch }));
  assert.throws(() => deploymentGuard({ ...preview, projectRef: 'voalfpxiyznnqfcqcymd' }, previewEnv));
- const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-client-migration-preview-'));
+ const dir = fs.mkdtempSync(path.join(os.tmpdir(), `${name}-preview-`));
  try {
   build(previewEnv, dir);
-  const receipt = JSON.parse(fs.readFileSync(path.join(dir, 'client-migration-preview-build.json'), 'utf8'));
+  const receipt = JSON.parse(fs.readFileSync(path.join(dir, `${name}-preview-build.json`), 'utf8'));
   assert.deepEqual(receipt, { commit: previewEnv.COMMIT_REF, projectRef: preview.projectRef });
   const headers = fs.readFileSync(path.join(dir, '_headers'), 'utf8');
   assert.match(headers, /connect-src 'self' https:\/\/ferlxtisjxdvkjkgkqiy\.supabase\.co/);

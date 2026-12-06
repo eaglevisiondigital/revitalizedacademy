@@ -36,6 +36,10 @@
 .program-content-tabs button{min-height:36px;padding:0 12px;border:1px solid #d6e1da;border-radius:999px;background:#f7f9f8;color:#617269;font-size:9.5px;font-weight:900}
 .program-content-tabs button:hover{background:#eef5f0;color:#154734}
 .program-content-tabs button.active{background:#154734;border-color:#154734;color:#fff}
+.course-import{margin:12px 0;border:1px solid #d6e1da;border-radius:12px;background:#f7f9f8;padding:12px;color:#154734}
+.course-import form:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.course-import input{max-width:100%}
+.course-import .form-status{flex-basis:100%;margin:0}
 .program-content-list{display:grid;gap:8px}
 .program-content-row{display:grid;grid-template-columns:minmax(200px,1.5fr) 120px 120px minmax(160px,.8fr);gap:12px;align-items:center;min-height:58px;padding:11px 12px;border:1px solid #e2e9e5;border-radius:11px;background:#fbfcfb}
 .program-content-copy strong{display:block;color:#30463a;font-size:11.5px}
