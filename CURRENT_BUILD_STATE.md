@@ -10,6 +10,8 @@ The #295 Deploy Preview includes Billing and Notifications from #280, Coach Mess
 
 The #295 payment and NMI webhook Functions require the exact unpublished review host, isolated Supabase project and a Functions-scoped preview origin allowlist, enable flag and sandbox NMI gateway binding. The preview wrapper preserves exact recipient restrictions and disables the USD processor. Hosted provider verification is tracked with the payment proof.
 
+The CAD sandbox enrollment keeps $89 monthly as the default and offers an initial $267 payment from the same checkout. The prepaid choice uses an exact three-month first obligation and resumes $89 automatic charges three calendar months after the successful payment. The verified first-payment ledger and the existing signed-agreement gate still control access. The forward preview migration requires hosted verification.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.

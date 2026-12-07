@@ -438,6 +438,8 @@ test('NMI $89 CAD consent creates one anchored subscription and continues beyond
   const fixture = await recurringEnrollmentFixture();
   await assert.rejects(nmiCheckout('claim', {...fixture.checkoutInput, recurring_consent: false}), /consent_required/);
   const first = (await nmiCheckout('claim', fixture.checkoutInput)).attempt;
+  assert.equal(first.amount_cents, 8900);
+  assert.equal((await fixture.summary()).enrollment_payment_option, 'monthly');
   await assert.rejects(nmiCheckout('claim', fixture.checkoutInput), /payment_processing/);
   const sale = nmiOutcome(first, 'paid', '20001');
   const event = {...sale, operation: 'sale', event_id: randomUUID()};
@@ -478,9 +480,123 @@ test('NMI $89 CAD consent creates one anchored subscription and continues beyond
   assert.equal(await val('select count(*)::int from private.coaching_memberships where contact_id=$1', [contact]), 0);
 });
 
+test('CAD prepayment charges $267 once and does not draw from the vault until the fourth month', async () => {
+  const fixture = await recurringEnrollmentFixture();
+  const prepaid = {...fixture.checkoutInput, enrollment_payment_option: 'prepaid'};
+
+  const before = await fixture.summary();
+  assert.deepEqual(before.enrollment_payment_options, {
+    monthly: {initial_amount_cents: 8900, prepaid_months: 1},
+    prepaid: {initial_amount_cents: 26700, prepaid_months: 3},
+  });
+  assert.equal(before.enrollment_payment_option, 'monthly');
+  assert.equal(before.enrollment_payment_option_locked, false);
+  const quote = await nmiCheckout('context', prepaid);
+  assert.equal(quote.amount_cents, 26700);
+  assert.equal(quote.enrollment_payment_option, 'prepaid');
+  assert.equal((await fixture.summary()).schedule[0].amount_cents, 8900);
+  assert.equal((await nmiCheckout('context', fixture.checkoutInput)).amount_cents, 8900);
+  await assert.rejects(nmiCheckout('claim', {...prepaid, recurring_consent: false}), /consent_required/);
+  await assert.rejects(nmiCheckout('claim', {...prepaid, enrollment_payment_option: '26700'}), /option_unavailable/);
+
+  const claim = await nmiCheckout('claim', prepaid);
+  assert.equal(claim.attempt.amount_cents, 26700);
+  assert.equal(claim.attempt.currency, 'CAD');
+  assert.equal(claim.enrollment_payment_option, 'prepaid');
+  await assert.rejects(nmiCheckout('claim', prepaid), /payment_processing/);
+  assert.equal((await fixture.summary()).enrollment_payment_option_locked, true);
+  await assert.rejects(nmiLedgerCommand('outcome', nmiOutcome(claim.attempt, 'paid', '20201', {
+    amount_cents: 8900, vault_id: 'test-prepaid-vault',
+  })), /transaction_mismatch/);
+  assert.equal(await val('select amount_cents from public.journey_enrollment_activations where id=$1',
+    [fixture.enrollment.activation_id]), 8900);
+
+  const paid = nmiOutcome(claim.attempt, 'paid', '20201', {vault_id: 'test-prepaid-vault'});
+  await nmiLedgerCommand('outcome', paid);
+  await nmiLedgerCommand('outcome', paid);
+  assert.deepEqual((await fixture.summary()).schedule.map(item => item.amount_cents), [26700, 8900]);
+  assert.equal(await val(`
+    select r.next_subscription_due_at=b.billing_anchor_at+interval '3 months'
+    from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
+    where r.id=$1
+  `, [fixture.requestId]), true);
+  assert.equal(await fixture.claimDue(), null);
+  assert.equal((await actor(fixture.payer, 'select public.member_paid_access_allowed() result')).rows[0].result, true);
+  const onboarding = (await actor(fixture.payer, 'select public.my_onboarding_context() result')).rows[0].result;
+  assert.equal(onboarding.enrollments[0].net_paid_cents, 26700);
+  assert.equal('vault_id' in (await fixture.summary()), false);
+
+  await fixture.makeDue();
+  const monthFour = await fixture.claimDue();
+  assert.equal(monthFour.attempt.amount_cents, 8900);
+  assert.equal(monthFour.vault_id, 'test-prepaid-vault');
+  assert.equal(monthFour.initial_transaction_id, '20201');
+  assert.equal(await fixture.claimDue(), null);
+  await nmiLedgerCommand('outcome', nmiOutcome(monthFour.attempt, 'failed', null, {failure_code: 'nmi_200'}));
+
+  const retryQuote = await nmiCheckout('context', {...prepaid, actor_id: fixture.payer});
+  assert.equal(retryQuote.amount_cents, 8900);
+  assert.equal('enrollment_payment_option' in retryQuote, false);
+  const retry = await nmiCheckout('claim', {...prepaid, actor_id: fixture.payer});
+  assert.equal(retry.attempt.amount_cents, 8900);
+  assert.equal('enrollment_payment_option' in retry, false);
+  await nmiLedgerCommand('outcome', nmiOutcome(retry.attempt, 'paid', '20202', {vault_id: 'test-prepaid-renewal-vault'}));
+  assert.equal(await val(`
+    select r.next_subscription_due_at=b.billing_anchor_at+interval '4 months'
+    from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
+    where r.id=$1
+  `, [fixture.requestId]), true);
+
+  const reversal = await nmiLedgerCommand('reversal_claim', {
+    actor_id: owner, attempt_id: claim.attempt.id, purpose: 'refund', provider_mode: 'sandbox',
+  });
+  await nmiLedgerCommand('outcome', nmiOutcome(reversal, 'refunded', '20203'));
+  assert.equal((await actor(fixture.payer, 'select public.member_paid_access_allowed() result')).rows[0].result, false);
+  assert.equal(await fixture.claimDue(), null);
+});
+
+test('a declined CAD prepayment retains the first amount for an authenticated retry', async () => {
+  const fixture = await recurringEnrollmentFixture();
+  const prepaid = {...fixture.checkoutInput, enrollment_payment_option: 'prepaid'};
+  const first = (await nmiCheckout('claim', prepaid)).attempt;
+  await nmiLedgerCommand('outcome', nmiOutcome(first, 'failed', null, {failure_code: 'nmi_200'}));
+  await assert.rejects(nmiCheckout('claim', prepaid), /verified_sign_in_required/);
+  const verified = {...fixture.checkoutInput, actor_id: fixture.payer};
+  await assert.rejects(nmiCheckout('context', {...verified, enrollment_payment_option: 'monthly'}), /option_locked/);
+  const quote = await nmiCheckout('context', verified);
+  assert.equal(quote.enrollment_payment_option, 'prepaid');
+  assert.equal(quote.amount_cents, 26700);
+  assert.equal((await nmiCheckout('claim', verified)).attempt.amount_cents, 26700);
+});
+
+test('a ledger-verified partial prepaid refund cannot satisfy the monthly enrollment amount', async () => {
+  const fixture = await recurringEnrollmentFixture();
+  const first = (await nmiCheckout('claim', {...fixture.checkoutInput, enrollment_payment_option: 'prepaid'})).attempt;
+  await nmiLedgerCommand('outcome', nmiOutcome(first, 'paid', '20211', {vault_id: 'test-partial-refund-vault'}));
+
+  // Simulate a reconciled provider adjustment below the full-refund staff command.
+  const partial = (await q(`
+    insert into private.nmi_payment_attempts(contact_id,payment_request_id,installment_id,purpose,
+      provider_mode,currency,amount_cents,original_attempt_id)
+    values($1,$2,$3,'refund','sandbox','CAD',17800,$4)
+    returning *
+  `, [first.contact_id, first.payment_request_id, first.installment_id, first.id])).rows[0];
+  await nmiLedgerCommand('outcome', nmiOutcome(partial, 'refunded', '20212'));
+
+  const onboarding = (await actor(fixture.payer, 'select public.my_onboarding_context() result')).rows[0].result;
+  assert.equal(onboarding.enrollments[0].net_paid_cents, 8900);
+  assert.equal(onboarding.enrollments[0].payment_satisfied, false);
+  assert.equal((await actor(fixture.payer, 'select public.member_paid_access_allowed() result')).rows[0].result, false);
+  assert.equal(await fixture.claimDue(), null);
+});
+
 test('NMI USD renewal declines recover with a verified new card, unknowns stop retries, and payer cancellation remains closed', async () => {
   const fixture = await recurringEnrollmentFixture('US');
+  assert.equal('enrollment_payment_options' in (await fixture.summary()), false);
+  await assert.rejects(nmiCheckout('claim', {...fixture.checkoutInput, enrollment_payment_option: 'prepaid'}),
+    /option_unavailable/);
   const first = (await nmiCheckout('claim', fixture.checkoutInput)).attempt;
+  assert.equal(first.amount_cents, 8900);
   assert.equal(first.currency, 'USD');
   await nmiLedgerCommand('outcome', nmiOutcome(first, 'paid', '20101', {vault_id: 'test-vault-us'}));
 
