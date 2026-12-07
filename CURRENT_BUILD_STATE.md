@@ -8,6 +8,8 @@ Hosted preview `ferlxtisjxdvkjkgkqiy` received the reviewed Billing, Messaging a
 
 The #295 Deploy Preview includes Billing and Notifications from #280, Coach Messages from #283, and read-only AI Coach from #284. Both enrollment entry pages link claimed accounts to Billing and Notifications, while the existing full-access gate controls the Coach Messages and AI Coach links. The three routes and links are scoped to the #295 preview build. The installed preview RPCs remain the authoritative access checks. Hosted acceptance for these routes remains pending.
 
+The #295 payment and NMI webhook Functions require the exact unpublished review host, isolated Supabase project and a Functions-scoped preview origin allowlist, enable flag and sandbox NMI gateway binding. The preview wrapper preserves exact recipient restrictions and disables the USD processor. Hosted provider verification is tracked with the payment proof.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
