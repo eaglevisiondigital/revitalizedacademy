@@ -10,16 +10,15 @@ const ALLOWED_MIME=new Set([
   "application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 ]);
 
-function cors(origin:string|null){
-  const safe=origin&&allowedOrigins.has(origin)?origin:edgeEnvironment().appOrigin;
+function cors(origin:string){
   return {
-    "Access-Control-Allow-Origin":safe,
+    "Access-Control-Allow-Origin":origin,
     "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods":"POST, OPTIONS",
     "Vary":"Origin"
   };
 }
-function json(origin:string|null,data:unknown,status=200){
+function json(origin:string,data:unknown,status=200){
   return new Response(JSON.stringify(data),{status,headers:{...cors(origin),"Content-Type":"application/json","Cache-Control":"no-store"}});
 }
 function safeName(value:string){
@@ -39,12 +38,23 @@ async function signatureMatches(file:File){
   return false;
 }
 
-export async function handleRequest(req:Request, { clientWorkspace = false } = {}){
+type UploadOptions = {
+  clientWorkspace?: boolean;
+  stagingOrigin?: { supabaseUrl: string; origin: string };
+};
+
+export async function handleRequest(req:Request, { clientWorkspace = false, stagingOrigin }: UploadOptions = {}){
   const configError=configurationError();if(configError)return configError;
-  const origin=req.headers.get("origin");
+  const environment = edgeEnvironment();
+  const requestOrigin = req.headers.get("origin");
+  const isStagingWorkspaceOrigin = clientWorkspace && stagingOrigin && environment.environment === "staging" &&
+    environment.supabaseUrl === stagingOrigin.supabaseUrl && requestOrigin === stagingOrigin.origin;
+  const origin = requestOrigin && (isStagingWorkspaceOrigin || allowedOrigins.has(requestOrigin))
+    ? requestOrigin
+    : environment.appOrigin;
   if(req.method==="OPTIONS")return new Response("ok",{headers:cors(origin)});
   if(req.method!=="POST")return json(origin,{error:"Method not allowed"},405);
-  if(origin&&!allowedOrigins.has(origin))return json(origin,{error:"Origin not allowed"},403);
+  if(requestOrigin && requestOrigin !== origin)return json(origin,{error:"Origin not allowed"},403);
 
   const url=Deno.env.get("SUPABASE_URL");
   const keys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}");

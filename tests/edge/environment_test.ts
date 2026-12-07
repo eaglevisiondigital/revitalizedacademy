@@ -1,5 +1,6 @@
 import {edgeEnvironment,assertSyntheticRecipient,assertNotification} from '../../supabase/functions/_shared/environment.ts';
 import {createHandler} from '../../supabase/functions/member-account/handler.ts';
+import {handleRequest as uploadDocument} from '../../supabase/functions/member-document-upload/handler.ts';
 const vars:Record<string,string>={RVA_ENVIRONMENT:'staging',SUPABASE_URL:'https://abcdefghijklmnopqrst.supabase.co',RVA_APP_ORIGIN:'https://beta.revitalizedacademy.com',RVA_FALLBACK_ORIGINS:'https://revitalizedacademy-staging.netlify.app',RVA_PAYMENT_MODE:'synthetic',RVA_SYNTHETIC_EMAIL_ALLOWLIST:'synthetic@example.invalid'};
 function assert(ok:unknown){if(!ok)throw Error('Assertion failed');}
 function rejects(fn:()=>unknown){let threw=false;try{fn();}catch{threw=true;}assert(threw);}
@@ -16,3 +17,30 @@ Deno.test('Edge rejects wrong configuration before any Supabase request',async()
 });
 Deno.test('staging delivery rejects real recipients, foreign callback origins and SMS',()=>{const saved=Deno.env.get;Deno.env.get=k=>vars[k];try{assertSyntheticRecipient('synthetic@example.invalid');rejects(()=>assertSyntheticRecipient('client@example.com'));assertNotification({recipient:'synthetic@example.invalid',body:vars.RVA_APP_ORIGIN+'/member/onboarding/#invite=synthetic',channel:'email'});rejects(()=>assertNotification({recipient:'synthetic@example.invalid',body:'https://revitalizedacademy.com/member/',channel:'email'}));rejects(()=>assertNotification({recipient:'synthetic@example.invalid',channel:'sms'}));}finally{Deno.env.get=saved;}});
 Deno.test('production origin mapping stays explicit',()=>{const c=edgeEnvironment(k=>({...vars,RVA_ENVIRONMENT:'production',SUPABASE_URL:'https://voalfpxiyznnqfcqcymd.supabase.co',RVA_APP_ORIGIN:'https://revitalizedacademy.com'}[k]));assert(c.allowedOrigins.includes('https://www.revitalizedacademy.com'));});
+
+Deno.test('client workspace upload admits its configured exact origin only on its staging project', async () => {
+  const saved = Deno.env.get;
+  const workspaceOrigin = 'https://deploy-preview-277--revitalizedacademy.netlify.app';
+  const options = { clientWorkspace: true, stagingOrigin: { supabaseUrl: vars.SUPABASE_URL, origin: workspaceOrigin } };
+  const request = (origin: string, method = 'OPTIONS') => new Request('https://edge.invalid', { method, headers: { origin } });
+  Deno.env.get = (key) => ({ ...vars, SUPABASE_SERVICE_ROLE_KEY: 'unused-in-this-test' } as Record<string, string>)[key];
+
+  try {
+    const preflight = await uploadDocument(request(workspaceOrigin), options);
+    assert(preflight.status === 200 && preflight.headers.get('access-control-allow-origin') === workspaceOrigin);
+    const post = await uploadDocument(request(workspaceOrigin, 'POST'), options);
+    assert(post.status === 401 && post.headers.get('access-control-allow-origin') === workspaceOrigin);
+    const previous = await uploadDocument(request(vars.RVA_APP_ORIGIN), options);
+    assert(previous.headers.get('access-control-allow-origin') === vars.RVA_APP_ORIGIN);
+    assert((await uploadDocument(request(workspaceOrigin, 'POST'))).status === 403);
+    assert((await uploadDocument(request('https://other.netlify.app', 'POST'), options)).status === 403);
+
+    const otherProject = { ...options, stagingOrigin: { ...options.stagingOrigin, supabaseUrl: 'https://zyxwvutsrqponmlkjihg.supabase.co' } };
+    assert((await uploadDocument(request(workspaceOrigin, 'POST'), otherProject)).status === 403);
+
+    Deno.env.get = (key) => ({ ...vars, RVA_ENVIRONMENT: 'production', SUPABASE_URL: 'https://voalfpxiyznnqfcqcymd.supabase.co', RVA_APP_ORIGIN: 'https://revitalizedacademy.com' })[key];
+    assert((await uploadDocument(request(workspaceOrigin, 'POST'), options)).status === 403);
+  } finally {
+    Deno.env.get = saved;
+  }
+});
