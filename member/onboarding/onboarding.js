@@ -27,7 +27,7 @@
     const card=node('article');
     card.append(node('h2',enrollment.program_name));
     if(enrollment.amount_cents!=null && /^[A-Z]{3}$/.test(enrollment.currency||'')){
-      const price=new Intl.NumberFormat(undefined,{style:'currency',currency:enrollment.currency}).format(enrollment.amount_cents/100);
+      const price=new Intl.NumberFormat(undefined,{style:'currency',currency:enrollment.currency,currencyDisplay:'code'}).format(enrollment.amount_cents/100);
       card.append(node('p',price+(enrollment.billing_choice==='monthly'?' / month':' pay in full')));
     }
     if(enrollment.requirements_complete===true && enrollment.payment_satisfied===true){
@@ -43,6 +43,7 @@
     }else{
       card.append(node('h3','Payment Required'),
         node('p','Awaiting Payment. Use the private payment link from ReVitalized Academy, then refresh your status here.'));
+      if(enrollment.billing_choice==='monthly')card.append(node('p','Your checkout link shows the first payment and monthly billing terms.'));
     }
     return card;
   }

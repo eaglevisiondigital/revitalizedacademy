@@ -6,6 +6,7 @@ import {JSDOM} from 'jsdom';
 import {nmiGateway,validNmiToken} from '../netlify/functions/_shared/nmi.mjs';
 import {nmiWebhook} from '../netlify/functions/_shared/nmi-webhook.mjs';
 import {recordNmiOutcome} from '../netlify/functions/_shared/nmi-outcomes.mjs';
+import {runNmiEnrollmentRenewal} from '../netlify/functions/_shared/nmi-enrollment-renewals.mjs';
 import {gateway as paymentGateway,gatewayName,requireEnrollmentNmi} from '../netlify/functions/_shared/payment-gateway.mjs';
 import {paymentEnvironment,paymentMode} from '../netlify/functions/_shared/payment-rpc.mjs';
 const origin='https://beta.revitalizedacademy.com',values={RVA_PAYMENTS_ORIGIN:origin,RVA_PAYMENTS_SUPABASE_URL:'https://bvooallokgfktssadsrv.supabase.co',RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:'local-service-fixture',RVA_PAYMENTS_SUPABASE_ANON_KEY:'local-public-fixture',RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENTS_SANDBOX_RECIPIENTS:'local@example.invalid',RVA_PAYMENTS_ENABLED:'true',RVA_CA_ANET_SANDBOX_API_LOGIN_ID:'local-login-fixture',RVA_CA_ANET_SANDBOX_TRANSACTION_KEY:'local-key-fixture',RVA_CA_ANET_SANDBOX_SIGNATURE_KEY:'ab'.repeat(64)},env={get:k=>values[k]};
@@ -118,7 +119,6 @@ test('enrollment link creation uses an explicit NMI flag and verified staff iden
   }});
 
   assert.equal((await app({...nmi, RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: ''}).handle(req('staff-create', body, auth))).status, 503);
-  assert.equal((await app(nmi).handle(req('staff-create', {...body, plan: 'monthly'}, auth))).status, 503);
   assert.equal(writes.length, 0);
 
   assert.equal((await app(nmi).handle(req('staff-create', body, auth))).status, 200);
@@ -132,6 +132,15 @@ test('enrollment link creation uses an explicit NMI flag and verified staff iden
   assert.equal((await app({}).handle(req('staff-create', body, auth))).status, 200);
   assert.match(writes[1].url, /\/staff_create_payment_request$/);
   assert.equal(writes[1].authorization, 'Bearer local-staff-jwt');
+
+  const monthly = {
+    ...body, plan: 'monthly', plan_code: 'holistic_foundations_3_month', total_cents: 8900,
+    schedule: [{amount_cents: 8900, due_at: new Date().toISOString()}],
+  };
+  assert.equal((await app(nmi).handle(req('staff-create', monthly, auth))).status, 200);
+  assert.match(writes[2].url, /\/staff_create_enrollment_payment_request$/);
+  assert.equal(writes[2].data.p_data.plan, 'monthly');
+  assert.equal(writes[2].data.p_data.total_cents, 8900);
 });
 
 test('NMI enrollment checkout submits the claimed obligation and records its approved outcome', async () => {
@@ -171,6 +180,131 @@ test('NMI enrollment checkout submits the claimed obligation and records its app
   assert.equal(calls[2].currency, 'CAD');
   assert.equal(calls[2].state, 'ON');
   assert.equal(calls[3].p_data.provider_transaction_id, '1234');
+});
+
+const recurringConfiguration = {
+  RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'sandbox-cad', RVA_NMI_SANDBOX_USD_PROCESSOR_ID: 'sandbox-usd',
+  RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'test-webhook',
+};
+
+test('monthly enrollment requires explicit recurring consent and submits an initial $89 vault sale in each market', async () => {
+  for (const [currency, country, region] of [['CAD', 'CA', 'ON'], ['USD', 'US', null]]) {
+    const calls = [];
+    const context = {product: 'program_plan', plan: 'monthly', currency, country, region, payer_email: 'local@example.invalid'};
+    const attempt = {reference: 'recurring-order', currency, amount_cents: 8900, provider_mode: 'sandbox'};
+    const app = paymentApp(nmiEnv(recurringConfiguration), {fetcher: async (url, options) => {
+      if (url === 'https://sandbox.nmi.com/api/transact.php') {
+        calls.push(Object.fromEntries(options.body));
+        return new Response(new URLSearchParams(nmiApproval('sale', '1234', {customer_vault_id: 'vault-1'})));
+      }
+      const command = JSON.parse(options.body);
+      calls.push(command);
+      if (command.p_action === 'context') return json(context);
+      if (command.p_action === 'claim') return json({...context, attempt});
+      if (command.p_action === 'outcome') return json({status: 'succeeded'});
+      return json({merchant_route: country + '_NMI', recurring_state: 'active'});
+    }});
+
+    const token = newToken();
+    const checkout = {token, consent: true, payment_token: 'collect-fixture-token'};
+    const missingConsent = await app.handle(req('complete', checkout));
+    assert.equal(missingConsent.status, 400);
+    assert.deepEqual(await missingConsent.json(), {error: 'consent_required'});
+    assert.deepEqual(calls.map(call => call.p_action), ['context']);
+    calls.length = 0;
+    const approved = await app.handle(req('complete', {...checkout, recurring_consent: true}));
+    assert.equal(approved.status, 200);
+    assert.deepEqual(calls.map(call => call.p_action ?? call.type), ['context', 'claim', 'sale', 'outcome', 'summary']);
+    assert.equal(calls[1].p_data.recurring_consent, true);
+    assert.equal(calls[1].p_data.consent_version, 'payments-v1');
+    assert.equal(calls[2].billing_method, 'initial_recurring');
+    assert.equal(calls[2].customer_vault, 'add_customer');
+    assert.equal(calls[2].initiated_by, 'customer');
+    assert.equal(calls[2].amount, '89.00');
+    assert.equal(calls[2].currency, currency);
+    assert.equal(calls[2].processor_id, recurringConfiguration[`RVA_NMI_SANDBOX_${currency}_PROCESSOR_ID`]);
+    assert.equal(calls[3].p_data.vault_id, 'vault-1');
+    assert.equal(calls[3].p_data.provider_transaction_id, '1234');
+    assert.equal((await approved.json()).recurring_state, 'active');
+  }
+});
+
+test('enrollment cancellation requires verified member identity even while payment processing is disabled', async () => {
+  const calls = [];
+  const app = paymentApp(nmiEnv({RVA_PAYMENTS_ENABLED: 'false'}), {fetcher: async (url, options) => {
+    if (url.endsWith('/auth/v1/user')) return json({id: 'verified-member', email_confirmed_at: '2026-12-01'});
+    calls.push({url, data: JSON.parse(options.body)});
+    return json({recurring_state: 'cancelled', in_flight: false});
+  }});
+  const token = newToken();
+  assert.equal((await app.handle(req('cancel-recurring', {token}))).status, 401);
+  assert.equal(calls.length, 0);
+  const cancelled = await app.handle(req('cancel-recurring', {token, actor_id: 'untrusted'}, {Authorization: 'Bearer local-member-jwt'}));
+  assert.equal(cancelled.status, 200);
+  assert.deepEqual(await cancelled.json(), {recurring_state: 'cancelled', in_flight: false});
+  assert.match(calls[0].url, /\/nmi_enrollment_recurring_command$/);
+  assert.deepEqual(calls[0].data, {
+    p_action: 'cancel', p_data: {token_hash: tokenHash(token), actor_id: 'verified-member', provider_mode: 'sandbox'},
+  });
+});
+
+test('enrollment renewal uses the claimed vault and persists ambiguity without sending another sale', async () => {
+  for (const uncertain of [false, true]) {
+    const attempts = [];
+    const outcome = [];
+    const attempt = {reference: 'renewal-order', currency: 'USD', amount_cents: 8900, provider_mode: 'sandbox'};
+    let claimed = false;
+    const fetcher = async (url, options) => {
+      if (url === 'https://sandbox.nmi.com/api/transact.php') {
+        attempts.push(Object.fromEntries(options.body));
+        if (uncertain) throw new Error('connection dropped');
+        return new Response(new URLSearchParams(nmiApproval('sale', '1235')));
+      }
+      const {p_action, p_data} = JSON.parse(options.body);
+      if (p_action === 'review_stale') return json({reviewed: 0});
+      if (p_action === 'due_claim') {
+        assert.deepEqual(p_data, {provider_mode: 'sandbox', currencies: ['CAD', 'USD'], sandbox_recipients: ['local@example.invalid']});
+        if (claimed) return json(null);
+        claimed = true;
+        return json({attempt, payer_email: 'local@example.invalid', country: 'US', vault_id: 'vault-1', initial_transaction_id: '1234'});
+      }
+      assert.equal(p_action, 'outcome');
+      outcome.push(p_data);
+      return json({status: uncertain ? 'review' : 'succeeded'});
+    };
+    const env = nmiEnv({...recurringConfiguration, RVA_PAYMENT_GATEWAY: 'authorize_net'});
+    const concurrent = await Promise.allSettled([
+      runNmiEnrollmentRenewal(env, fetcher), runNmiEnrollmentRenewal(env, fetcher),
+    ]);
+    assert.equal(concurrent.filter(result => result.status === 'rejected').length, uncertain ? 1 : 0);
+    assert.equal(attempts.length, 1);
+    assert.equal(attempts[0].amount, '89.00');
+    assert.equal(attempts[0].currency, 'USD');
+    assert.equal(attempts[0].processor_id, 'sandbox-usd');
+    assert.equal(attempts[0].customer_vault_id, 'vault-1');
+    assert.equal(attempts[0].initial_transaction_id, '1234');
+    assert.equal(attempts[0].initiated_by, 'merchant');
+    assert.equal(attempts[0].billing_method, 'recurring');
+    assert.equal(attempts[0].payment_token, undefined);
+    assert.equal(outcome.length, 1);
+    assert.equal(outcome[0].status, uncertain ? 'review' : 'paid');
+    assert.deepEqual(await runNmiEnrollmentRenewal(env, fetcher), {processed: 0});
+    assert.equal(attempts.length, 1);
+  }
+});
+
+test('enrollment worker runs on a schedule and claims nothing with unsafe sandbox configuration', async () => {
+  const {config} = await import('../netlify/functions/nmi-enrollment-payment-worker.mts');
+  assert.equal(config.schedule, '* * * * *');
+  const unexpectedCall = () => assert.fail('unconfigured worker attempted network access');
+  for (const overrides of [
+    {RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: undefined},
+    {RVA_PAYMENTS_SANDBOX_RECIPIENTS: 'local@example.invalid, *@example.invalid'},
+  ]) {
+    assert.deepEqual(await runNmiEnrollmentRenewal(
+      nmiEnv({...recurringConfiguration, ...overrides}), unexpectedCall,
+    ), {processed: 0});
+  }
 });
 
 test('NMI card form exposes only the mode-matched public key and requires the configured currency route', () => {

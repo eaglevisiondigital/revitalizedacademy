@@ -11,10 +11,12 @@ const isNmiRoute=route=>route==='CA_NMI'||route==='US_NMI';
 
 export function paymentApp(env,{fetcher=fetch,providerFactory=authorizeProvider,nmiProviderFactory=nmiProvider,clientIp}={}){
  const {origin,url}=paymentEnvironment(env);
+ const environmentMode=origin==='https://revitalizedacademy.com'?'live':'sandbox';
  const rpc=paymentRpc(env,fetcher);
  const command=(action,data={})=>rpc('payment_service_command',{p_action:action,p_data:data});
  const nmiCommand=(action,data)=>rpc('nmi_payment_command',{p_action:action,p_data:data});
  const nmiCheckout=(action,data)=>rpc('nmi_checkout_command',{p_action:action,p_data:data});
+ const nmiEnrollment=(action,data)=>rpc('nmi_enrollment_recurring_command',{p_action:action,p_data:data});
  const invoiceCommand=(action,data)=>rpc('payment_invoice_command',{p_action:action,p_data:data});
  const sandboxRecipient=email=>checkSandboxRecipient(env,email);
  async function actor(req,required=false){
@@ -37,11 +39,12 @@ export function paymentApp(env,{fetcher=fetch,providerFactory=authorizeProvider,
   const mode=paymentMode(env);
   if(body.consent!==true)throw new PaymentError('consent_required');
   if(action==='complete'&&!validNmiToken(body.payment_token))throw new PaymentError('invalid_payment_method');
-  const checkoutInput={...input,provider_mode:mode,consent_version:'payments-v1'};
+  const checkoutInput={...input,provider_mode:mode,consent_version:'payments-v1',recurring_consent:body.recurring_consent===true};
   const context=await nmiCheckout('context',checkoutInput);
+  const recurring=context.product==='program_plan'&&context.plan==='monthly';
   if(context.product==='program_plan'){
-   if(context.plan!=='one_time')throw new PaymentError('payments_unavailable',503);
    requireEnrollmentNmi(env,context.currency);
+   if(recurring&&!checkoutInput.recurring_consent)throw new PaymentError('consent_required');
   }
   sandboxRecipient(context.payer_email);
   const provider=nmiProviderFactory(env,fetcher);
@@ -51,7 +54,7 @@ export function paymentApp(env,{fetcher=fetch,providerFactory=authorizeProvider,
   const {attempt,description,payer_email,country,region}=await nmiCheckout('claim',checkoutInput);
   const outcome=await recordNmiOutcome(nmiCommand,attempt,()=>provider.sale({
    reference:attempt.reference,amountCents:attempt.amount_cents,currency:attempt.currency,
-   paymentToken:body.payment_token,description,email:payer_email,billing:{country,state:region},
+   paymentToken:body.payment_token,description,email:payer_email,billing:{country,state:region},saveCard:recurring,
   }));
   return {...await command('summary',input),payment_outcome:outcome.status};
  }
@@ -103,9 +106,13 @@ export function paymentApp(env,{fetcher=fetch,providerFactory=authorizeProvider,
     const raw=await req.text();if(raw.length>16000)throw new PaymentError('request_too_large',413);
     let body;try{body=JSON.parse(raw);}catch{throw new PaymentError('invalid_request');}
     if(!body||typeof body!=='object'||Array.isArray(body))throw new PaymentError('invalid_request');
-    const action=new URL(req.url).pathname.split('/').at(-1),identity=await actor(req,action.startsWith('staff-'));
+    const action=new URL(req.url).pathname.split('/').at(-1);
+    const identity=await actor(req,action.startsWith('staff-')||action==='cancel-recurring');
     const input={token_hash:body.token?tokenHash(body.token):null,...identity};delete input.jwt;
     if(action==='summary')return response(await command('summary',input));
+    if(action==='cancel-recurring')return response(await nmiEnrollment('cancel',{
+     ...input,activation_id:body.activation_id,provider_mode:environmentMode,
+    }));
     if(action.startsWith('staff-invoice-')){
      const selected=gatewayName(env);
      return response(await handleInvoiceAction(action,body,{env,fetcher,origin,identity,invoiceCommand,sandboxRecipient,
@@ -118,7 +125,6 @@ export function paymentApp(env,{fetcher=fetch,providerFactory=authorizeProvider,
      const token=newToken();
      const args={p_contact:body.contact_id,p_data:{...spec,plan:spec.mode},p_token_hash:hash(token),p_nonce:body.nonce};
      if(spec.product==='program_plan'&&enrollmentGateway(env)==='nmi'){
-      if(spec.mode!=='one_time')throw new PaymentError('payments_unavailable',503);
       const provider_mode=requireEnrollmentNmi(env,spec.currency);
       await rpc('staff_create_enrollment_payment_request',{
        ...args,p_data:{...args.p_data,actor_id:identity.actor_id,gateway:'nmi',provider_mode},

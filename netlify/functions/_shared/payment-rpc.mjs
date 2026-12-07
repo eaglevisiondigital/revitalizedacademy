@@ -13,6 +13,7 @@ const safeErrors = new Set([
   'link_unavailable', 'country_route_unavailable', 'plan_not_available', 'webinar_unconfigured',
   'webinar_unavailable', 'webinar_full', 'payment_processing', 'nothing_due', 'consent_required',
   'verified_sign_in_required', 'payments_unavailable', 'unbalanced_plan', 'existing_request_requires_recovery',
+  'subscription_managed',
   'invoice_not_available', 'invoice_delivery_in_progress', 'invoice_delivery_review', 'invoice_ledger_unmatched',
   'invoice_reconcile_required', 'invoice_market_unavailable', 'invoice_not_sent', 'reversal_not_available',
   'coaching_market_unavailable', 'coaching_quebec_unavailable', 'coaching_province_required',
@@ -51,10 +52,15 @@ export function paymentMode(env) {
 
 export function sandboxRecipient(env, email) {
   if (env.get('RVA_PAYMENTS_MODE') !== 'sandbox') return;
-  const recipients = (env.get('RVA_PAYMENTS_SANDBOX_RECIPIENTS') || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
-  if (recipients.some(value => value.includes('*')) || !recipients.includes(String(email).toLowerCase())) {
+  if (!sandboxRecipients(env).includes(String(email).toLowerCase())) {
     throw new PaymentError('sandbox_recipient_not_allowed', 403);
   }
+}
+
+export function sandboxRecipients(env) {
+  const recipients = (env.get('RVA_PAYMENTS_SANDBOX_RECIPIENTS') || '').split(',')
+    .map(value => value.trim().toLowerCase()).filter(Boolean);
+  return recipients.some(value => value.includes('*')) ? [] : recipients;
 }
 
 export function paymentRpc(env, fetcher = fetch) {
