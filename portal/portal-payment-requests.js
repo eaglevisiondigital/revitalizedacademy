@@ -6,6 +6,8 @@
   provider_not_configured:'Payment processing is unavailable for this plan and market.',
   enrollment_region_unavailable:'Canadian checkout requires an eligible province or territory on the contact record. Checkout is unavailable in Quebec.',
   enrollment_payment_request_exists:'A payment request already exists for this enrollment. Use the original link or review the request with Finance.',
+  item_not_available:'The item price or availability changed. Select the item again.',
+  item_market_unavailable:'This item is unavailable in the contact’s payment market.',
  };
  async function api(action,data){const session=(await portal.authClient.auth.getSession()).data.session;if(!session)throw Error('Sign in again to continue.');const res=await fetch('/api/payments/'+action,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(data),cache:'no-store'});const j=await res.json();if(!res.ok)throw Error(requestErrors[j.error]||'Payment request unavailable. Check contact scope, catalog configuration and the balanced schedule.');return j;}
  async function enrollment(contactId){const r=await portal.authClient.rpc('production_client_enrollment_state',{p_contact_id:contactId});if(r.error)throw r.error;return r.data;}
@@ -15,7 +17,13 @@
  const paymentDialog=dialog,form=paymentDialog.querySelector('form'),fields=form.elements;
  const info=form.querySelector('[data-status]'),gate=form.querySelector('[data-gate]'),schedule=form.querySelector('[data-schedule]');
  const submit=form.querySelector('[type=submit]'),productSelect=fields.product;
- let current=null,productRun=0,submitting=false;
+ let current=null,productRun=0,submitting=false,items=[];
+ const itemLabel=document.createElement('label'),itemSelect=document.createElement('select');
+ itemSelect.name='catalog_item';
+ itemLabel.append('Item',itemSelect);
+ itemLabel.hidden=true;
+ fields.description.closest('label').before(itemLabel);
+ if(window.RVA_ENV?.commerceCatalogEnabled===true)productSelect.add(new Option('Catalog item','catalog_item'));
  function closeDialog(){
   paymentDialog.remove();
   if(dialog===paymentDialog)dialog=null;
@@ -24,22 +32,40 @@
  function rows(){const count=fields.plan.value==='installments'?Number(fields.count.value):1,total=cents(fields.total.value||'0'),base=Math.floor(total/count);schedule.replaceChildren();for(let n=0;n<count;n++){const row=document.createElement('div');row.className='payment-request-row';const date=new Date();date.setMonth(date.getMonth()+n);date.setMinutes(date.getMinutes()-date.getTimezoneOffset());row.innerHTML='<label>Amount<input data-amount type="number" step="0.01" min="0.01" required></label><label>Due date<input data-date type="datetime-local" required></label>';row.querySelector('[data-amount]').value=((base+(n<total%count?1:0))/100).toFixed(2);row.querySelector('[data-date]').value=date.toISOString().slice(0,16);schedule.append(row);}}
  async function product(){
   const p=productSelect.value,run=++productRun;
+  const isItem=p==='catalog_item';
   current=null;
   gate.textContent='';
   info.textContent='';
   submit.disabled=true;
+  itemLabel.hidden=!isItem;
   if(p==='program_plan'){
    const selected=await enrollment(id);
    if(dialog!==paymentDialog||run!==productRun)return;
    if(!selected?.plan_code)throw Error('Save an approved enrollment plan first.');
    if(expectedActivationId&&expectedActivationId!==selected.activation_id)throw Error('The enrollment changed. Refresh its status before creating a link.');
    current=selected;
-   fields.description.value=current.plan_code;
+   fields.description.value=current.plan_title||current.plan_code;
    fields.market.value=current.market_code;
    fields.currency.value=current.currency;
    fields.total.value=(current.amount_cents/100).toFixed(2);
    fields.plan.value=current.billing_cadence==='monthly'?'monthly':'one_time';
-   gate.textContent='Price, currency, route, commitment and eligibility will be re-resolved by the server. Agreement and payment gates still apply.';
+   gate.textContent='The link uses the client’s saved enrollment terms. Agreement and payment gates still apply.';
+  }else if(isItem){
+   const result=await portal.authClient.rpc('selfserve_catalog');
+   if(dialog!==paymentDialog||run!==productRun)return;
+   if(result.error)throw Error('Could not load active items.');
+   items=result.data?.items||[];
+   const selected=itemSelect.value;
+   itemSelect.replaceChildren(...items.map(item=>new Option(`${item.title} · ${money(item.amount_cents,item.currency)}`,item.id)));
+   if(items.some(item=>item.id===selected))itemSelect.value=selected;
+   current=items.find(item=>item.id===itemSelect.value);
+   if(!current)throw Error('No catalog items are active.');
+   fields.description.value=current.title;
+   fields.market.value=current.currency==='USD'?'US':'CA';
+   fields.currency.value=current.currency;
+   fields.total.value=(current.amount_cents/100).toFixed(2);
+   fields.plan.value='one_time';
+   gate.textContent=current.description;
   }else{
    fields.description.value=p==='webinar'?'ReVitalized Roadmap to a Healthy You — October 17, 2026':'';
    fields.market.value='CA';
@@ -47,7 +73,7 @@
    fields.total.value=p==='webinar'?'50.00':'';
    fields.plan.value='one_time';
   }
-  const fixed=p==='program_plan'||p==='webinar';
+  const fixed=p==='program_plan'||p==='webinar'||isItem;
   const monthly=p==='program_plan'&&fields.plan.value==='monthly';
   form.querySelector('[data-amount-label]').textContent=monthly?'Monthly payment':'Amount';
   if(monthly)gate.append(' The payment link shows the initial charge and asks the client to authorize monthly billing.');
@@ -61,6 +87,7 @@
   return work.catch(error=>{if(dialog===paymentDialog&&run===productRun)info.textContent=error.message;});
  };
  productSelect.addEventListener('change',loadProduct);
+ itemSelect.addEventListener('change',loadProduct);
  for(const name of ['plan','count','total'])fields[name].addEventListener('change',rows);
  form.querySelector('[data-close]').addEventListener('click',closeDialog);
  paymentDialog.addEventListener('cancel',closeDialog);
@@ -75,8 +102,8 @@
    const productCode=productSelect.value,program=productCode==='program_plan'?current:null;
    const data={
     contact_id:id,nonce,product:productCode,activation_id:program?.activation_id,
-    plan_code:program?.plan_code??null,description:fields.description.value,
-    country:fields.market.value,currency:fields.currency.value,merchant_route:program?.merchant_route??'CA_AUTHORIZE_NET',
+    plan_code:program?.plan_code??null,item_id:productCode==='catalog_item'?current?.id:undefined,description:fields.description.value,
+    country:fields.market.value,currency:fields.currency.value,merchant_route:program?.merchant_route??fields.market.value+'_AUTHORIZE_NET',
     plan:fields.plan.value,total_cents:cents(fields.total.value),
     expires_at:fields.expires.value?new Date(fields.expires.value).toISOString():null,
     internal_reference:fields.internal_reference.value,

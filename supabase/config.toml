@@ -449,6 +449,9 @@ verify_jwt = false
 [functions.public-intake]
 verify_jwt = false
 
+[functions.catalog-enrollment-intake]
+verify_jwt = false
+
 [functions.staff-agreement-sign]
 verify_jwt = false
 

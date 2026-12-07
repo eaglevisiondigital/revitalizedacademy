@@ -22,17 +22,18 @@ export function equalSplit(total,count) {
   const base=Math.floor(total/count); return Array.from({length:count},(_,i)=>base+(i<total%count?1:0));
 }
 export function validatePlan(spec,now=new Date()) {
-  if (!['webinar','program_plan','coaching','custom'].includes(spec.product)) throw new PaymentError('invalid_product');
+  if (!['webinar','program_plan','catalog_item','coaching','custom'].includes(spec.product)) throw new PaymentError('invalid_product');
   const approvedRoute=(spec.country==='CA'&&spec.currency==='CAD'&&spec.route==='CA_AUTHORIZE_NET')||
     (spec.country==='US'&&spec.currency==='USD'&&spec.route==='US_AUTHORIZE_NET')||
     (spec.country==='GB'&&spec.currency==='GBP'&&spec.route==='GB_PAYMENT_PROVIDER_PENDING');
   if (!approvedRoute) throw new PaymentError('country_route_unavailable');
-  if(spec.product==='program_plan'&&!/^holistic_foundations_(monthly_flex|3_month|annual_established)$/.test(spec.plan_code||''))throw new PaymentError('invalid_plan');
+  if(spec.product==='program_plan'&&!/^[a-z0-9_]{1,100}$/.test(spec.plan_code||''))throw new PaymentError('invalid_plan');
+  if(spec.product==='catalog_item'&&!isUuid(spec.item_id))throw new PaymentError('item_not_available');
   const preset={webinar:5000}[spec.product];
   const total=preset??spec.total_cents;
   if(!Number.isInteger(total)||total<=0||total>2000000000)throw new PaymentError('invalid_amount');
   const mode=spec.mode;
-  if(spec.product==='webinar'&&mode!=='one_time')throw new PaymentError('invalid_plan');
+  if(['webinar','catalog_item'].includes(spec.product)&&mode!=='one_time')throw new PaymentError('invalid_plan');
   if(!['one_time','monthly','installments'].includes(mode)||mode==='monthly'&&spec.product!=='program_plan')throw new PaymentError('invalid_plan');
   const items=spec.schedule;
   if(!Array.isArray(items)||(mode==='installments'?![2,3,4].includes(items.length):items.length!==1))throw new PaymentError('invalid_schedule');
@@ -46,6 +47,7 @@ export function validatePlan(spec,now=new Date()) {
   if(spec.expires_at&&(Date.parse(spec.expires_at)<=now.getTime()||!Number.isFinite(Date.parse(spec.expires_at))))throw new PaymentError('invalid_expiration');
   return {...spec,total_cents:total,mode};
 }
+export const isUuid = value => typeof value==='string'&&/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(value);
 export function verifySignature(raw,signature,key) {
   if(!/^[0-9a-f]{128}$/i.test(key||'')||!/^sha512=[0-9a-f]{128}$/i.test(signature||''))return false;
   const actual=Buffer.from(signature.slice(7),'hex');

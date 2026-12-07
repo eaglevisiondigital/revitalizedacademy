@@ -165,3 +165,38 @@ test('item create, edit and deactivate publish validated terms and reject stale 
     code: '22023'
   });
 });
+
+test('managed enrollment intake saves the validated plan and currency for scoped staff confirmation', async () => {
+  const owner = await user('owner');
+  const member = await user();
+  const offer = await actor(owner, savePlan, planInput);
+  await query("INSERT INTO public.journey_definitions(journey_key,name,audience) VALUES('direct_membership','Local membership','client') ON CONFLICT DO NOTHING");
+  await query("INSERT INTO public.journey_step_definitions(journey_key,step_key,step_order,name,step_type,required) VALUES('direct_membership','application_capture',1,'Contact','form',true),('direct_membership','payment_agreement',2,'Agreement','form',true) ON CONFLICT DO NOTHING");
+  await query("INSERT INTO public.staff_permission_catalog(permission_key,label,category) VALUES('finance.manage','Finance','Finance'),('crm.view','People','People') ON CONFLICT DO NOTHING");
+  await query("INSERT INTO public.staff_role_permission_defaults(role,permission_key,allowed) VALUES('owner','finance.manage',true),('owner','crm.view',true) ON CONFLICT DO NOTHING");
+  const payload = {
+    email: `${randomUUID()}@example.invalid`, first_name: 'Preview', last_name: 'Applicant',
+    contact_consent: true,
+    answers: {program_interest: 'Browser-supplied title', selected_plan_code: offer.plan_code, selected_plan_currency: 'USD'}
+  };
+  const intake = 'SELECT public.start_catalog_enrollment($1) result';
+  await assert.rejects(actor(null, intake, [payload], 'anon'), {code: '42501'});
+  await assert.rejects(actor(member, intake, [payload]), {code: '42501'});
+  await assert.rejects(actor(null, intake, [{...payload, contact_consent: false}], 'service_role'), /invalid_enrollment_intent/);
+  await assert.rejects(actor(null, intake, [{...payload, answers: {...payload.answers, selected_plan_currency: 'CAD'}}], 'service_role'), /catalog_plan_unavailable/);
+  for (const attempt of [1, 2]) await actor(null, intake, [payload], 'service_role');
+
+  const contact = await value('SELECT id result FROM public.contacts WHERE email=$1', [payload.email]);
+  const preference = 'SELECT public.production_client_catalog_preference($1) result';
+  assert.deepEqual(await actor(owner, preference, [contact]), {
+    selected_plan_code: offer.plan_code, selected_plan_currency: 'USD'
+  });
+  await assert.rejects(actor(member, preference, [contact]), {code: '42501'});
+  assert.equal(await value(`SELECT answer.answer result FROM public.workflow_answers answer
+    JOIN public.workflow_records workflow ON workflow.id=answer.workflow_id
+    WHERE workflow.contact_id=$1 AND answer.question_key='program_interest'`, [contact]), offer.title);
+  assert.equal(await value("SELECT count(*)::int result FROM public.journey_events WHERE contact_id=$1 AND event_type='enrollment_started'", [contact]), 1);
+  assert.equal(await value('SELECT count(*)::int result FROM public.journey_enrollment_activations WHERE contact_id=$1', [contact]), 0);
+  await actor(owner, savePlan, [offer.id, ...planInput.slice(1, 7), false, offer.revision]);
+  await assert.rejects(actor(null, intake, [payload], 'service_role'), /catalog_plan_unavailable/);
+});

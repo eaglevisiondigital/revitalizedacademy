@@ -10,6 +10,33 @@
   const ENDPOINT = environment ? environment.edgeBaseUrl + '/public-intake' : 'https://voalfpxiyznnqfcqcymd.supabase.co/functions/v1/public-intake';
   const API_KEY = environment ? environment.supabaseKey : 'sb_publishable_09WCwErmz_KpKsI7AtlHyg_SQtHWmZd';
 
+  function enrollmentPayload(form, program) {
+    const fields = new FormData(form);
+    const names = String(fields.get('full_name') || '').trim().split(/\s+/);
+    return {
+      type: 'enrollment_start',
+      source: 'website_enrollment',
+      first_name: names.shift() || '',
+      last_name: names.join(' '),
+      email: fields.get('email'),
+      phone: fields.get('phone'),
+      website: fields.get('bot-field') || '',
+      answers: {
+        enrollment_for: fields.get('enrollment_for'),
+        completed_by_name: fields.get('completed_by_name'),
+        age: fields.get('age'),
+        sex: fields.get('sex'),
+        referral_source: fields.get('referral_source'),
+        biggest_goals: fields.get('biggest_goals'),
+        program_interest: program?.value || '',
+        start_timeline: fields.get('start_timeline')
+      }
+    };
+  }
+
+  const chosenProgram = form => form.querySelector('input[name="program_interest"]:checked:not(:disabled)');
+  const catalogProgram = program => environment?.commerceCatalogEnabled === true && Boolean(program?.dataset.currency);
+
   const updateWebinarCounter = (count) => {
     document.querySelectorAll('[data-webinar-priority-count]').forEach(el => el.textContent = String(count));
     document.querySelectorAll('[data-webinar-counter-copy]').forEach(el => {
@@ -95,29 +122,8 @@
     }
 
     if (form.id === 'enrollment-step-one') {
-      const fd = new FormData(form);
-      const fullName = String(fd.get('full_name') || '').trim();
-      const parts = fullName.split(/\s+/);
-      const checkedProgram = form.querySelector('input[name="program_interest"]:checked');
-      send({
-        type: 'enrollment_start',
-        source: 'website_enrollment',
-        first_name: parts.shift() || '',
-        last_name: parts.join(' '),
-        email: fd.get('email'),
-        phone: fd.get('phone'),
-        website: fd.get('bot-field') || '',
-        answers: {
-          enrollment_for: fd.get('enrollment_for'),
-          completed_by_name: fd.get('completed_by_name'),
-          age: fd.get('age'),
-          sex: fd.get('sex'),
-          referral_source: fd.get('referral_source'),
-          biggest_goals: fd.get('biggest_goals'),
-          program_interest: checkedProgram ? checkedProgram.value : '',
-          start_timeline: fd.get('start_timeline')
-        }
-      });
+      const program = chosenProgram(form);
+      if (!catalogProgram(program)) send(enrollmentPayload(form, program));
       return;
     }
 
@@ -137,6 +143,54 @@
       });
     }
   }, true);
+
+  let savingCatalogEnrollment = false;
+  document.addEventListener('submit', async event => {
+    const form = event.target;
+    if (event.defaultPrevented || form?.id !== 'enrollment-step-one') return;
+    const program = chosenProgram(form);
+    if (!catalogProgram(program)) return;
+    event.preventDefault();
+    if (savingCatalogEnrollment) return;
+    savingCatalogEnrollment = true;
+
+    const status = document.getElementById('form-status');
+    const submit = document.getElementById('enrollment-submit');
+    const payload = enrollmentPayload(form, program);
+    payload.contact_consent = form.elements.namedItem('application_contact_consent').checked;
+    payload.answers.selected_plan_code = program.dataset.plan;
+    payload.answers.selected_plan_currency = program.dataset.currency;
+    try {
+      if (window.location.origin !== environment.appOrigin) {
+        const canonical = new URL('/enroll.html', environment.appOrigin);
+        canonical.search = new URLSearchParams({plan: program.dataset.plan, currency: program.dataset.currency});
+        status.replaceChildren('Continue on the Deploy Preview to submit this enrollment. ');
+        const link = document.createElement('a');
+        link.href = canonical.href;
+        link.textContent = 'Open enrollment';
+        status.append(link);
+        return;
+      }
+      const result = await fetch(environment.edgeBaseUrl + '/catalog-enrollment-intake', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', apikey: API_KEY},
+        body: JSON.stringify(payload)
+      });
+      if (!result.ok) {
+        status.textContent = result.status === 409
+          ? 'This plan changed. Refresh the page and choose an available plan.'
+          : 'Your enrollment could not be saved. Try again.';
+        return;
+      }
+      window.location.assign(form.action);
+    } catch (_) {
+      status.textContent = 'Your enrollment could not be saved. Try again.';
+    } finally {
+      savingCatalogEnrollment = false;
+      submit.disabled = false;
+      submit.textContent = 'Save Step 1 & Continue';
+    }
+  });
 
   // Journey Engine bridge for the protected Vitality Assessment.
   // This observes progress/completion only. It does not read or transmit health answers.

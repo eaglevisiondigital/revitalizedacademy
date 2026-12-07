@@ -5,7 +5,7 @@
   const client=portal.authClient,el=id=>document.getElementById(id);
   const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
   const allowed=key=>['owner','admin'].includes(portal.currentStaffRole?.())&&portal.hasPermission?.(key)===true;
-  let epoch=0,contact=null,state=null,options=null,creationRequest=null,creationPayload=null;
+  let epoch=0,contact=null,state=null,options=null,requestedPlan=null,creationRequest=null,creationPayload=null;
   const status=(id,message)=>{const target=el(id);if(target)target.textContent=message||'';};
   async function rpc(name,args){const r=await client.rpc(name,args);if(r.error)throw r.error;return r.data;}
   function close(){
@@ -17,7 +17,7 @@
     creationRequest=null;creationPayload=null;status('lifecycle-create-status','');
   }
   function reset(){
-    close();contact=null;state=null;options=null;
+    close();contact=null;state=null;options=null;requestedPlan=null;
     const section=el('client-lifecycle-section'),summary=el('lifecycle-state'),form=el('lifecycle-enrollment-form'),plan=el('lifecycle-plan');
     if(section)section.hidden=true;
     if(summary)summary.replaceChildren();
@@ -27,10 +27,12 @@
   function valid(run,id,user){return run===epoch&&contact?.id===id&&portal.currentUserId()===user&&allowed('finance.manage');}
   const money=(amount,currency)=>new Intl.NumberFormat(undefined,{style:'currency',currency}).format(Number(amount)/100);
   function planText(plan){
-    const price=money(plan.amount_cents,plan.currency)+(plan.billing_cadence==='monthly'?'/month':'/year');
-    if(plan.plan_code==='holistic_foundations_monthly_flex')return `${price} · flexible monthly`;
-    if(plan.plan_code==='holistic_foundations_3_month')return `${price} · 3-month minimum (${money(plan.minimum_contract_amount_cents,plan.currency)} minimum)`;
-    return `${price} · one annual payment · 12-month coverage`;
+    const price=money(plan.amount_cents,plan.currency);
+    const term=plan.minimum_commitment_months;
+    const billing=plan.billing_cadence==='monthly'?
+      `${price}/month · ${term}-month minimum`:
+      `${price} one time · ${plan.coverage_months||term}-month term`;
+    return `${plan.display_name} · ${billing}`;
   }
   function selectedPlan(){return options?.plans?.find(plan=>plan.plan_code===el('lifecycle-plan').value)||null;}
   function renderPlanDetail(){
@@ -47,9 +49,16 @@
     else box.append(node('p','Save the enrollment, then prepare the required agreement.'));
   }
   function renderOptions(){
-    const select=el('lifecycle-plan'),current=state?.plan_code||select.value;select.replaceChildren(new Option('Choose an approved plan',''));
-    for(const plan of options?.plans||[]){const option=new Option(planText(plan),plan.plan_code);if(plan.plan_code==='holistic_foundations_annual_established'&&!plan.eligibility?.eligible)option.disabled=true;select.add(option);}
+    const select=el('lifecycle-plan');
+    const requested=options?.plans?.find(plan=>plan.plan_code===requestedPlan?.selected_plan_code&&
+      plan.currency===requestedPlan?.selected_plan_currency&&plan.eligibility?.eligible!==false);
+    const current=state?.plan_code||select.value||requested?.plan_code;
+    select.replaceChildren(new Option('Choose an approved plan',''));
+    for(const plan of options?.plans||[]){const option=new Option(planText(plan),plan.plan_code);if(plan.eligibility?.eligible===false)option.disabled=true;select.add(option);}
     if([...select.options].some(o=>o.value===current&&!o.disabled))select.value=current;renderPlanDetail();
+    if(!state?.enrollment_created&&requestedPlan?.selected_plan_code&&!requested&&!select.value){
+      el('lifecycle-plan-detail').append(node('p','The requested plan has changed or is unavailable in this market. Confirm a current choice with the applicant.'));
+    }
   }
   function canRequestEnrollmentPayment(){
     return Boolean(state?.activation_id) && state.agreement_mapping_ready===true && ['signed','waived'].includes(state.agreement_status) &&
@@ -69,9 +78,15 @@
     if(!state||!contact)return;
     el('client-lifecycle-section').hidden=false;
     const agreementState=state.agreement_publication_status==='held'?'Publication held — legal review pending':state.agreement_status||'Not prepared';
-    let billing='Not selected';if(state.amount_cents!=null)billing=money(state.amount_cents,state.currency)+(state.billing_cadence==='annual'?'/year · one payment':state.commitment_months===3?'/month · 3-month minimum':'/month · flexible');
+    let billing='Not selected';
+    if(state.amount_cents!=null){
+      const price=money(state.amount_cents,state.currency),months=state.commitment_months;
+      billing=state.billing_choice==='one_time'||state.billing_cadence==='annual'?
+        `${price} one time · ${state.coverage_months||months}-month term`:
+        `${price}/month · ${months}-month minimum`;
+    }
     const payment=state.payment_satisfied===true?(state.payment_status==='waived'?'Waived':'Confirmed'):state.enrollment_created?'Awaiting payment':'Not prepared';
-    const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:state.program_name||'Not selected',Plan:state.plan_code||'Not selected',Market:state.market_code?`${state.market_code} / ${state.currency}`:'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:payment,Membership:state.membership_status||'Not prepared',Access:state.member_access||'Not prepared'};
+    const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:state.program_name||'Not selected',Plan:state.plan_title||state.plan_code||'Not selected',Market:state.market_code?`${state.market_code} / ${state.currency}`:'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:payment,Membership:state.membership_status||'Not prepared',Access:state.member_access||'Not prepared'};
     const list=el('lifecycle-state');list.replaceChildren();for(const [key,value]of Object.entries(values)){const d=node('div');d.append(node('dt',key),node('dd',value));list.append(d);}
     status('lifecycle-next',nextStep());
     el('lifecycle-prepare-agreement').disabled=!state.enrollment_created||!state.agreement_mapping_ready;
@@ -80,7 +95,16 @@
   }
   async function load(){
     const run=++epoch,id=contact?.id,user=portal.currentUserId();if(!id||!allowed('finance.manage')){reset();return;}
-    try{const [enrollment,plans]=await Promise.all([rpc('production_client_enrollment_state',{p_contact_id:id}),rpc('production_client_plan_options',{p_contact_id:id})]);if(!valid(run,id,user))return;state=enrollment;options=plans;render();}
+    try{
+      const args={p_contact_id:id};
+      const preference=window.RVA_ENV?.commerceCatalogEnabled===true
+        ? rpc('production_client_catalog_preference',args).catch(()=>null) : null;
+      const [enrollment,plans,request]=await Promise.all([
+        rpc('production_client_enrollment_state',args),rpc('production_client_plan_options',args),preference
+      ]);
+      if(!valid(run,id,user))return;
+      state=enrollment;options=plans;requestedPlan=request;render();
+    }
     catch(error){if(valid(run,id,user)){el('client-lifecycle-section').hidden=false;status('lifecycle-status',error.message);}}
   }
   el('people-add-client').addEventListener('click',()=>{if(!allowed('crm.manage'))return;close();el('lifecycle-create-modal').hidden=false;el('lifecycle-first-name').focus();});
@@ -119,6 +143,7 @@
   document.addEventListener('ra:contact-opened',event=>{reset();contact=event.detail.contact;load();});
   document.addEventListener('ra:contact-closed',reset);document.addEventListener('ra:staff-access-reset',reset);
   document.addEventListener('ra:lifecycle-agreement-updated',()=>{if(contact)load();});
+  document.addEventListener('ra:commerce-catalog-saved',event=>{if(contact&&event.detail?.kind==='plan')load();});
   document.addEventListener('ra:permissions-loaded',()=>{el('people-add-client').hidden=!allowed('crm.manage');if(contact)load();});
   client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(portal.currentUserId()&&session?.user?.id!==portal.currentUserId()))reset();});
 })();

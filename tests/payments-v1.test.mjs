@@ -229,6 +229,71 @@ test('monthly enrollment requires explicit recurring consent and submits an init
   }
 });
 
+test('CAD enrollment charges the database-quoted payment option and vaults for later monthly billing', async () => {
+  for (const [requested, expected, cents] of [[undefined, 'monthly', 8900], ['prepaid', 'prepaid', 26700]]) {
+    const calls = [];
+    const context = {
+      product: 'program_plan', plan: 'monthly', currency: 'CAD', country: 'CA', region: 'ON',
+      payer_email: 'local@example.invalid', enrollment_payment_option: expected, amount_cents: cents,
+    };
+    const app = paymentApp(nmiEnv(recurringConfiguration), {fetcher: async (url, options) => {
+      if (url === 'https://sandbox.nmi.com/api/transact.php') {
+        calls.push(Object.fromEntries(options.body));
+        return new Response(new URLSearchParams(nmiApproval('sale', '1234', {customer_vault_id: 'vault-1'})));
+      }
+      const command = JSON.parse(options.body);
+      calls.push(command);
+      if (command.p_action === 'context') return json(context);
+      if (command.p_action === 'claim') return json({...context, attempt: {
+        reference: 'cad-enrollment-option-fixture', currency: 'CAD', amount_cents: cents, provider_mode: 'sandbox',
+      }});
+      if (command.p_action === 'outcome') return json({status: 'succeeded'});
+      return json({merchant_route: 'CA_NMI'});
+    }});
+    const checkout = {token: newToken(), consent: true, recurring_consent: true, enrollment_payment_option: requested};
+    const form = await app.handle(req('begin', checkout));
+    assert.equal(form.status, 200);
+    const quote = await form.json();
+    assert.equal(quote.enrollment_payment_option, expected);
+    assert.equal(quote.initial_amount_cents, cents);
+    assert(!calls.some(call => call.type === 'sale'));
+
+    calls.length = 0;
+    const paid = await app.handle(req('complete', {...checkout, amount_cents: 1, payment_token: 'collect-fixture-token'}));
+    assert.equal(paid.status, 200);
+    assert.deepEqual(calls.map(call => call.p_action ?? call.type), ['context', 'claim', 'sale', 'outcome', 'summary']);
+    assert.equal(calls[1].p_data.enrollment_payment_option, requested);
+    assert.equal(calls[2].amount, decimal(cents));
+    assert.equal(calls[2].customer_vault, 'add_customer');
+    assert.equal(calls[2].billing_method, 'initial_recurring');
+    assert.equal(calls[2].currency, 'CAD');
+    assert.equal(calls[3].p_data.vault_id, 'vault-1');
+  }
+});
+
+test('checkout refuses unsupported payment options and amount mismatches before a provider sale', async () => {
+  const checkout = {token: newToken(), consent: true, recurring_consent: true, payment_token: 'collect-fixture-token'};
+  for (const fixture of [
+    {paymentOption: '267', contextOption: 'prepaid', currency: 'CAD', amount: 26700, status: 400, actions: []},
+    {paymentOption: 'prepaid', contextOption: 'monthly', currency: 'CAD', amount: 8900, status: 409, actions: ['context']},
+    {paymentOption: 'prepaid', contextOption: 'prepaid', currency: 'USD', amount: 26700, status: 409, actions: ['context']},
+    {paymentOption: 'prepaid', contextOption: 'prepaid', currency: 'CAD', amount: 8900, status: 409, actions: ['context', 'claim']},
+  ]) {
+    const actions = [];
+    const context = {product: 'program_plan', plan: 'monthly', currency: fixture.currency, payer_email: 'local@example.invalid',
+      enrollment_payment_option: fixture.contextOption, amount_cents: 26700};
+    const app = paymentApp(nmiEnv(recurringConfiguration), {fetcher: async (url, options) => {
+      assert(!url.startsWith('https://sandbox.nmi.com/'), 'unapproved charge must never reach NMI');
+      const {p_action: action} = JSON.parse(options.body);
+      actions.push(action);
+      return json(action === 'context' ? context : {attempt: {currency: 'CAD', amount_cents: fixture.amount}});
+    }});
+    const response = await app.handle(req('complete', {...checkout, enrollment_payment_option: fixture.paymentOption}));
+    assert.equal(response.status, fixture.status);
+    assert.deepEqual(actions, fixture.actions);
+  }
+});
+
 test('enrollment cancellation requires verified member identity even while payment processing is disabled', async () => {
   const calls = [];
   const app = paymentApp(nmiEnv({RVA_PAYMENTS_ENABLED: 'false'}), {fetcher: async (url, options) => {
@@ -509,4 +574,31 @@ test('NMI sale, decline, refund, void and uncertain responses all enter one outc
   });
   assert.equal(writes, 2);
   assert.equal(charges, 1);
+});
+
+test('item checkout starts with verified identity and the database price without calling a provider', async () => {
+  const itemId = '10000000-0000-4000-8000-000000000001';
+  const nonce = '10000000-0000-4000-8000-000000000002';
+  const user = '10000000-0000-4000-8000-000000000003';
+  const calls = [];
+  const app = paymentApp(nmiEnv({RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY:'local-webhook-fixture'}), {
+    fetcher: async (url, options) => {
+      if(url.endsWith('/auth/v1/user'))return json({id:user,email:'local@example.invalid',email_confirmed_at:'2026-12-07'});
+      const data = JSON.parse(options.body);
+      calls.push({url, authorization:options.headers.Authorization, data});
+      if(url.endsWith('/selfserve_catalog'))return json({items:[{id:itemId,amount_cents:1234,currency:'CAD'}]});
+      assert.match(url, /\/start_catalog_item_checkout$/);
+      return json('request-id');
+    },
+    nmiProviderFactory: () => assert.fail('Purchase start must not send a payment to NMI'),
+  });
+  const body = {item_id:itemId,nonce,amount_cents:1,currency:'USD',actor_id:'forged'};
+  assert.equal((await app.handle(req('item-start', body))).status,401);
+  const result = await app.handle(req('item-start', body, {Authorization:'Bearer local-buyer-jwt'}));
+  assert.equal(result.status,200);
+  assert.match((await result.json()).url, /\/pay\/[A-Za-z0-9_-]{43}$/);
+  assert.equal(calls[0].authorization,'Bearer local-buyer-jwt');
+  const {p_token_hash, ...spec} = calls[1].data;
+  assert.match(p_token_hash, /^[a-f\d]{64}$/);
+  assert.deepEqual(spec,{p_item_id:itemId,p_nonce:nonce,p_actor:user,p_provider_mode:'sandbox',p_currency:'CAD',p_amount_cents:1234});
 });

@@ -69,8 +69,10 @@ test('founder and staff admin forms create, edit and deactivate catalog plans an
     app.by('title').value = ` ${title} `;
     app.by('description').value = 'Synthetic catalog description';
     app.by('price').value = '42.35';
+    assert.equal(app.window.document.getElementById(app.by('currency').getAttribute('aria-labelledby')).textContent, 'Currency');
     app.by('currency').value = 'USD';
     if (kind === 'plan') {
+      assert.equal(app.window.document.getElementById(app.by('billing').getAttribute('aria-labelledby')).textContent, 'Billing type');
       app.by('billing').value = 'prepaid';
       app.by('term').value = '4';
     }

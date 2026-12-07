@@ -2,7 +2,7 @@
 
 Deploy Preview #299 adds **Plans & Items** at `/portal/#plans-items`. Active Owner and Admin accounts can create, edit and deactivate offers. The enrollment picker, public programs and items pages, and item checkout read the isolated Supabase catalog. The initial offers are Holistic Foundations at $89 monthly for a three-month minimum and $267 prepaid for three months, each in CAD and USD.
 
-Forward migrations `20261207223846_selfserve_catalog.sql` and `20261207230315_selfserve_catalog_checkout.sql` retain enrolled plan revisions and checkout request terms. Plan edits publish a new revision for new enrollments. Item edits affect new checkout requests. The preview configuration retains the agreement publication gate and requires separate sandbox bindings to execute payments. Hosted acceptance is tracked in PR #299.
+The isolated Supabase preview has the catalog and checkout migrations at hosted ledger versions `20261207230303` and `20261207230522`. Plan edits publish a new revision for new enrollments. Item edits affect new checkout requests. Existing enrollments and requests retain their saved terms. The preview configuration retains the agreement publication gate and requires separate sandbox bindings to execute payments. Hosted acceptance is tracked in PR #299.
 
 ## DRAFT CANDIDATE — Enrollment payment gate — 2026-12-05
 

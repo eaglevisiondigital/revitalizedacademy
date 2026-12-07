@@ -125,9 +125,17 @@ test('exact approved six program defaults are inherited without granting paid ac
  assert.deepEqual((await q("select entitlement_key from membership_entitlements where membership_id=$1 and status='active' order by entitlement_key",[id])).rows.map(r=>r.entitlement_key),keys);
  assert.equal(await value('select private.full_member_access()'),false);
 });
-test('plan options resolve three catalog plans for Canada and keep annual ineligible before six months',async()=>{
- const result=(await actor(owner,'select public.production_client_plan_options($1) p',[contact])).rows[0].p;assert.equal(result.market_code,'CA');assert.equal(result.plans.length,3);assert.deepEqual(result.plans.map(p=>[p.plan_code,p.amount_cents,p.currency,p.merchant_route]),[
-  ['holistic_foundations_monthly_flex',10000,'CAD','CA_AUTHORIZE_NET'],['holistic_foundations_3_month',8900,'CAD','CA_AUTHORIZE_NET'],['holistic_foundations_annual_established',94800,'CAD','CA_AUTHORIZE_NET']]);assert.equal(result.plans[2].eligibility.eligible,false);assert.equal(result.plans[2].eligibility.required_months,6);
+test('plan options include the prepaid offer in Canada and keep annual ineligible before six months',async()=>{
+ const result=(await actor(owner,'select public.production_client_plan_options($1) p',[contact])).rows[0].p;
+ assert.equal(result.market_code,'CA');
+ assert.deepEqual(Object.fromEntries(result.plans.map(p=>[p.plan_code,p.amount_cents])),{
+   holistic_foundations_monthly_flex:10000,holistic_foundations_3_month:8900,
+   holistic_foundations_3_month_prepaid:26700,holistic_foundations_annual_established:94800,
+ });
+ assert.ok(result.plans.every(p=>p.currency==='CAD'&&p.merchant_route==='CA_AUTHORIZE_NET'));
+ const annual=result.plans.find(p=>p.plan_code==='holistic_foundations_annual_established');
+ assert.equal(annual.eligibility.eligible,false);
+ assert.equal(annual.eligibility.required_months,6);
 });
 test('annual override is Owner/Admin-only, reasoned, audited and never enables payment or agreements',async()=>{
  await assert.rejects(actor(coach,'select public.set_program_plan_eligibility_override($1,$2,true,$3,null)',[contact,'holistic_foundations_annual_established','Qualified exception evidence']),/Authorized/);

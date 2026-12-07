@@ -95,3 +95,67 @@ test('enrollment preserves consultation choices when the preview catalog is unav
   assert.equal(document.querySelector('#commerce-enrollment-plans input'), null);
   assert.equal(document.querySelector('[data-plan="not-sure"]').disabled, false);
 });
+
+test('managed enrollment submits structured plan intent to isolated intake and keeps the form on a stale offer', async t => {
+  const window = page(t, 'enroll.html', `?plan=${plan.plan_code}&currency=CAD`);
+  window.RVA_ENV.appOrigin = window.location.origin;
+  window.RVA_ENV.edgeBaseUrl = 'https://preview-db.example/functions/v1';
+  await load(window, [plan], []);
+  const document = window.document;
+  const requests = [];
+  window.fetch = async (url, options) => {
+    requests.push({url, method: options.method, body: JSON.parse(options.body)});
+    return {ok: false, status: 409};
+  };
+  window.eval(fs.readFileSync('js/revitalized-data.js', 'utf8'));
+  const form = document.querySelector('#enrollment-step-one');
+  form.elements.namedItem('email').value = 'applicant@example.invalid';
+  form.elements.namedItem('application_contact_consent').checked = true;
+  const event = new window.SubmitEvent('submit', { bubbles: true, cancelable: true });
+  form.dispatchEvent(event);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(event.defaultPrevented, true);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, 'https://preview-db.example/functions/v1/catalog-enrollment-intake');
+  assert.equal(requests[0].method, 'POST');
+  assert.equal(requests[0].body.contact_consent, true);
+  assert.equal(requests[0].body.answers.program_interest, plan.title);
+  assert.equal(requests[0].body.answers.selected_plan_code, plan.plan_code);
+  assert.equal(requests[0].body.answers.selected_plan_currency, 'CAD');
+  assert.match(document.getElementById('form-status').textContent, /This plan changed/);
+  assert.equal(document.getElementById('enrollment-submit').disabled, false);
+});
+
+test('staff enrollment selects the exact current request and prompts staff if the requested revision is gone', async t => {
+  const window = page(t, 'portal/index.html');
+  const document = window.document;
+  const options = {
+    plans: [{...plan, display_name: plan.title, billing_cadence: 'monthly', minimum_commitment_months: 3}]
+  };
+  window.RA_PORTAL = {
+    currentStaffRole: () => 'owner', currentUserId: () => 'owner-a', hasPermission: () => true,
+    authClient: {
+      auth: {onAuthStateChange() {}},
+      async rpc(name) {
+        const results = {
+          production_client_enrollment_state: {enrollment_created: false},
+          production_client_plan_options: options,
+          production_client_catalog_preference: {selected_plan_code: plan.plan_code, selected_plan_currency: 'CAD'}
+        };
+        assert.ok(Object.hasOwn(results, name));
+        return {data: results[name]};
+      }
+    }
+  };
+  window.eval(fs.readFileSync('portal/portal-client-lifecycle.js', 'utf8'));
+  const open = () => document.dispatchEvent(new window.CustomEvent('ra:contact-opened', {detail: {contact: {id: 'contact-a'}}}));
+  open();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(document.getElementById('lifecycle-plan').value, plan.plan_code);
+
+  options.plans = [{...options.plans[0], plan_code: 'revised_plan_a'}];
+  open();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(document.getElementById('lifecycle-plan').value, '');
+  assert.match(document.getElementById('lifecycle-plan-detail').textContent, /requested plan has changed/);
+});
