@@ -10,6 +10,11 @@ The staff workspace adds Master Registrants and Next Session Registrants. The li
 
 The read-only RPC migration `20261204014249_hhl_staff_registrants.sql` was applied to the isolated Supabase preview branch. The branch has browser fixture coverage. Hosted staff sign-in and advocate-link registration acceptance are pending.
 
+## DRAFT CANDIDATE — Client Workouts (CL-26) — 2026-12-05
+
+The member workspace adds Workouts with program cards, a weekly goal calculated from scheduled sessions, quick filters, a workout calendar, and exercise details. Published YouTube demonstrations stay visible while instructions scroll. Recording a completion updates the assigned workout and records it in Progress through the existing completion trigger. The current client and fitness/tracking entitlements scope the new reads and write. The forward migration `20261205214044_client_workouts.sql` follows the Dashboard and Progress foundation. Optional Joints used / strengthened metadata is stored on the workout template beside Muscle groups. The existing Content Library editor, coach workout list, client assigned workout cards and details show the authored values. Migration `20261207163657_workout_template_joint_groups.sql` adds the field and forwards it to the client workspace. Hosted proof is pending the isolated Deploy Preview.
+
+
 ## DRAFT CANDIDATE — Staff portal Content Library — 2026-12-03
 
 The staff portal source exposes Content Library at `/portal/#content-library`. The original `/portal/#programs` bookmark still displays the library, and `#program-content-panel` resolves to the new workspace. Manage Knowledge opens the existing Coach Companion knowledge manager from the library under the existing `companion.manage` permission. Hosted preview acceptance is pending.

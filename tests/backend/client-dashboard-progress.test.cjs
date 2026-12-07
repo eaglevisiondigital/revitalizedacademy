@@ -18,15 +18,22 @@ const value = async (sql, args) => Object.values((await q(sql, args)).rows[0])[0
 let owner, coach, member, other, held, contact, otherContact, minor, day, previous, recent, course, thread;
 let scheduledStart;
 
-async function asUser(user, sql, args = []) {
+async function asUser(user, sql, args = [], retainChanges = false) {
   const role = user ? 'authenticated' : 'anon';
   await q('SAVEPOINT surface_actor');
+  let succeeded = false;
   try {
     await q('SET LOCAL ROLE ' + role);
     await q("SELECT set_config('request.jwt.claim.sub',$1,true), set_config('request.jwt.claim.role',$2,true)", [user || '', role]);
-    return await value(sql, args);
+    const result = await value(sql, args);
+    succeeded = true;
+    return result;
   } finally {
-    await q('ROLLBACK TO SAVEPOINT surface_actor');
+    if (!retainChanges || !succeeded) await q('ROLLBACK TO SAVEPOINT surface_actor');
+    else {
+      await q('RESET ROLE');
+      await q("SELECT set_config('request.jwt.claim.sub','',true), set_config('request.jwt.claim.role','',true)");
+    }
     await q('RELEASE SAVEPOINT surface_actor');
   }
 }
@@ -276,4 +283,82 @@ test('progress rejects an oversized range and an unbounded date', async () => {
   await assert.rejects(progress(member, 91), { code: '22023' });
   await assert.rejects(progress(member, 7, 'infinity'), { code: '22023' });
   await assert.rejects(asUser(member, 'SELECT public.get_my_client_progress(7,$1,$2)', [day, 'Synthetic/Unknown']), { code: '22023' });
+});
+
+
+test('Workouts exposes the current client plan and writes completion and progress once', async () => {
+  await q(`INSERT INTO public.progress_metric_catalog(metric_key,label,category)
+    VALUES('workouts','Workouts','fitness') ON CONFLICT DO NOTHING`);
+  await q(`INSERT INTO public.membership_entitlements(membership_id,entitlement_key,label)
+    SELECT membership_id,'fitness_plans','Workouts' FROM public.client_access WHERE contact_id IN ($1,$2)
+    ON CONFLICT DO NOTHING`, [contact, otherContact]);
+
+  const method = await value(`INSERT INTO public.fitness_methodologies(methodology_key,name,status)
+    VALUES('workouts-fixture','Synthetic fitness','published') RETURNING id`);
+  const program = await value(`INSERT INTO public.fitness_programs(methodology_id,title,status,weeks)
+    VALUES($1,'Own strength plan','published',2) RETURNING id`, [method]);
+  const template = await value(`INSERT INTO public.workout_templates(methodology_id,title,status,duration_minutes)
+    VALUES($1,'Assigned strength session','published',20) RETURNING id`, [method]);
+  const exercise = await value(`INSERT INTO public.exercise_catalog(methodology_id,name,category,status,video_url)
+    VALUES($1,'Synthetic curl','strength','published','https://youtu.be/abcdefghijk') RETURNING id`, [method]);
+  await q('INSERT INTO public.workout_template_exercises(workout_id,exercise_id,sets,reps) VALUES($1,$2,3,$3)', [template, exercise, '8']);
+  const ownPlan = await value(`INSERT INTO public.client_fitness_plans(contact_id,program_id,assigned_by,title)
+    VALUES($1,$2,$3,'Own strength plan') RETURNING id`, [contact, program, owner]);
+  const otherPlan = await value(`INSERT INTO public.client_fitness_plans(contact_id,program_id,assigned_by,title)
+    VALUES($1,$2,$3,'Other client plan') RETURNING id`, [otherContact, program, owner]);
+  const assignment = await value(`INSERT INTO public.client_workout_assignments(fitness_plan_id,contact_id,workout_id,scheduled_date)
+    VALUES($1,$2,$3,current_date) RETURNING id`, [ownPlan, contact, template]);
+  const otherAssignment = await value(`INSERT INTO public.client_workout_assignments(fitness_plan_id,contact_id,workout_id,scheduled_date)
+    VALUES($1,$2,$3,current_date) RETURNING id`, [otherPlan, otherContact, template]);
+
+  const snapshot = async actor => asUser(actor, 'SELECT public.get_my_client_workouts()');
+  const detail = (actor, id) => asUser(actor, 'SELECT public.get_my_client_workout_detail($1)', [id]);
+  const complete = (actor, id) => asUser(actor, 'SELECT public.complete_my_client_workout($1)', [id], true);
+  const totals = actor => asUser(actor, 'SELECT public.get_my_client_workout_progress()');
+
+  assert.deepEqual((await snapshot(member)).workouts[0].joints_used, []);
+  await q(`INSERT INTO public.staff_permission_overrides(user_id,permission_key,allowed,updated_by)
+    VALUES($1,'learning.manage',true,$2)
+    ON CONFLICT(user_id,permission_key) DO UPDATE SET allowed=excluded.allowed`, [coach, owner]);
+  const update = `UPDATE public.workout_templates
+    SET muscle_groups=$2::jsonb, joints_used=$3::jsonb WHERE id=$1 RETURNING joints_used`;
+  assert.deepEqual(await asUser(coach, update, [template, '["biceps"]', '["elbows","shoulders"]'], true),
+    ['elbows', 'shoulders']);
+  assert.deepEqual(await asUser(coach, 'SELECT joints_used FROM public.workout_templates WHERE id=$1', [template]),
+    ['elbows', 'shoulders']);
+  assert.equal(await asUser(member, `WITH attempted AS (
+    UPDATE public.workout_templates SET joints_used='[]'::jsonb WHERE id=$1 RETURNING id
+  ) SELECT count(*)::int FROM attempted`, [template], true), 0);
+
+  const active = await snapshot(member);
+  assert.deepEqual(active.workouts[0].muscle_groups, ['biceps']);
+  assert.deepEqual(active.workouts[0].joints_used, ['elbows', 'shoulders']);
+  assert.equal(active.available, true);
+  assert.deepEqual(active.plans.map(row => row.id), [ownPlan]);
+  assert.deepEqual(active.workouts.map(row => [row.id, row.status]), [[assignment, 'assigned']]);
+  assert.ok(active.week_start <= day && active.week_end >= day);
+  assert.deepEqual((await detail(member, assignment)).exercises.map(row => [row.name, row.sets, row.reps]),
+    [['Synthetic curl', 3, '8']]);
+  assert.equal(await detail(member, otherAssignment), null);
+  assert.equal(await detail(other, assignment), null);
+  assert.equal((await snapshot(other)).workouts[0].id, otherAssignment);
+  await assert.rejects(snapshot(null), denied);
+  await assert.rejects(complete(held, assignment), denied);
+  await assert.rejects(complete(other, assignment), denied);
+  assert.equal(await totals(member), 0);
+
+  assert.equal(await complete(member, assignment), true);
+  assert.equal(await complete(member, assignment), true);
+  assert.equal((await snapshot(member)).workouts[0].status, 'completed');
+  assert.equal(await totals(member), 1);
+  assert.equal(await totals(other), 0);
+  assert.equal(await value('SELECT count(*)::int FROM public.workout_completions WHERE assignment_id=$1', [assignment]), 1);
+  assert.equal(await value(`SELECT count(*)::int FROM public.progress_entries WHERE contact_id=$1
+    AND metric_key='workouts' AND metadata->>'assignment_id'=$2`, [contact, assignment]), 1);
+  await q("UPDATE public.client_fitness_plans SET status='paused' WHERE id=$1", [ownPlan]);
+  assert.equal((await snapshot(member)).workouts.length, 0);
+  await assert.rejects(complete(member, assignment), denied);
+  await q("UPDATE public.membership_entitlements SET status='inactive' WHERE entitlement_key='fitness_plans'");
+  assert.equal((await snapshot(member)).available, false);
+  assert.equal(await totals(member), null);
 });

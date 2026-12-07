@@ -4,6 +4,7 @@
   const byId = id => document.getElementById(id);
   const dashboard = byId('client-dashboard');
   const progress = byId('client-progress');
+  const workouts = byId('client-workouts');
   const nav = byId('client-nav');
   const account = byId('client-account-actions');
   const state = byId('client-state');
@@ -35,7 +36,8 @@
     revision++;
     dashboard.replaceChildren();
     progress.replaceChildren();
-    dashboard.hidden = progress.hidden = nav.hidden = account.hidden = true;
+    workouts.replaceChildren();
+    dashboard.hidden = progress.hidden = workouts.hidden = nav.hidden = account.hidden = true;
   }
 
   if (!window.RVA_ENV || !window.supabase) {
@@ -59,21 +61,36 @@
 
   function route() {
     const hash = window.location.hash;
+    if (hash === '#workouts') return 'workouts';
     if (hash === '#progress') return 'progress';
     if (hash === '#messages') return 'messages';
     return 'dashboard';
   }
 
   function openView(active, data, focus) {
-    const isProgress = active === 'progress';
-    const target = isProgress ? progress : dashboard;
-    if (isProgress) window.RVAClientProgress.render(target, data, { headingLevel: 1 });
-    else window.RVAClientDashboard.render(target, data);
+    const target = { progress, workouts }[active] || dashboard;
+    if (active === 'progress') {
+      window.RVAClientProgress.render(target, data, { headingLevel: 1 });
+    } else if (active === 'workouts') {
+      const run = revision;
+      const assignmentRead = (name, id) => {
+        if (run !== revision) throw new Error('Member view changed');
+        return read(name, { p_assignment_id: id });
+      };
+      window.RVAClientWorkouts.render(target, data, {
+        detail: id => assignmentRead('get_my_client_workout_detail', id),
+        async complete(id) {
+          if (await assignmentRead('complete_my_client_workout', id) !== true) {
+            throw new Error('Workout completion unavailable');
+          }
+        }
+      });
+    } else window.RVAClientDashboard.render(target, data);
     for (const link of nav.querySelectorAll('[data-client-route]')) {
       if (link.dataset.clientRoute === active) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    document.title = `${isProgress ? 'Progress' : 'Member Dashboard'} | ReVitalized Academy`;
+    document.title = `${{ progress: 'Progress', workouts: 'Workouts' }[active] || 'Member Dashboard'} | ReVitalized Academy`;
     target.hidden = nav.hidden = account.hidden = false;
     state.hidden = true;
 
@@ -87,6 +104,19 @@
       target.focus({ preventScroll: true });
       target.scrollIntoView?.({ block: 'start' });
     }
+  }
+
+  async function readView(active, today) {
+    if (active === 'workouts') return read('get_my_client_workouts', { p_date: today });
+    if (active !== 'progress') return read('get_my_client_dashboard', { p_date: today });
+
+    const dates = { p_end_date: today, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
+    const [snapshot, workoutCount] = await Promise.all([
+      read('get_my_client_progress', { p_days: 30, ...dates }),
+      read('get_my_client_workout_progress', dates).catch(() => undefined)
+    ]);
+    if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return snapshot;
+    return { ...snapshot, workout_count: workoutCount };
   }
 
   async function load(focus = false) {
@@ -115,11 +145,7 @@
         return;
       }
       const today = localDate();
-      const snapshot = active === 'progress'
-        ? await read('get_my_client_progress', {
-          p_days: 30, p_end_date: today, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-        })
-        : await read('get_my_client_dashboard', { p_date: today });
+      const snapshot = await readView(active, today);
       if (run !== revision) return;
       if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) throw new Error('Member snapshot unavailable');
       openView(active, snapshot, focus);
