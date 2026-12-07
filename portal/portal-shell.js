@@ -30,7 +30,7 @@
     {key:"dashboard",label:"Dashboard",subs:[]},
     {key:"people",label:"People",subs:[["Directory",".contacts-panel"],["Vitality Assessments","#vitality-assessments-panel"],["Referrals","#referral-admin-panel"],["Family Requests","#family-requests-panel"]]},
     {key:"journey",label:"Journey",subs:[["Pipeline",".journey-pipeline-panel"]]},
-    {key:"coaching",label:"Coaching",subs:[["Work Desk",".work-desk-panel"],["Coach Companion",".companion-panel"]]},
+    {key:"coaching",label:"Coaching",subs:[["My Clients","#my-clients-panel"],["Work Desk",".work-desk-panel"],["Coach Companion",".companion-panel"]]},
     {key:"calendar",label:"Calendar",subs:[["Team Calendar","#team-calendar-panel"]]},
     {key:"messages",label:"Messages",subs:[["Coach Inbox",".staff-inbox-panel"]]},
     {key:"programs",label:"Programs",subs:[["Program Catalog","#program-catalog-panel"],["Access Rules","#program-access-panel"],["ReFuel",".refuel-admin-panel"]]},
@@ -58,6 +58,7 @@
       item.subs.forEach(([label,selector])=>{
         const sb=document.createElement("button");
         sb.type="button"; sb.className="office-nav-item"; sb.textContent=label; sb.dataset.workspace=item.key; sb.dataset.target=selector;
+        if(selector==="#my-clients-panel")sb.classList.add("hidden");
         sub.append(sb);
       });
       group.append(sub);
@@ -146,11 +147,18 @@
   const dashboardGrid=content.querySelector(".dashboard-grid");
   const metricsSection=content.querySelector('section[aria-labelledby="metrics-title"]');
   const contentLibraryPanel=document.getElementById("program-content-panel");
+  const workDeskPanel=content.querySelector(".work-desk-panel");
+  const myClientsPanel=document.createElement("section");
+  myClientsPanel.id="my-clients-panel";
+  myClientsPanel.className="panel hidden";
+  myClientsPanel.setAttribute("aria-labelledby","my-clients-title");
+  myClientsPanel.innerHTML='<div class="panel-heading"><h2 id="my-clients-title">My Clients</h2><button id="my-clients-refresh" type="button" class="secondary-button compact-action">Refresh</button></div><p id="my-clients-status" class="form-status" role="status"></p><ul id="my-clients-list" class="coaching-list"></ul><button id="my-clients-more" type="button" class="secondary-button compact-action" hidden>Load more clients</button>';
+  if(workDeskPanel)workDeskPanel.before(myClientsPanel);
   const workspaceMap = {
-    dashboard:[metricsSection,dashboardGrid,content.querySelector(".work-desk-panel"),content.querySelector(".journey-pipeline-panel")],
+    dashboard:[metricsSection,dashboardGrid,workDeskPanel,content.querySelector(".journey-pipeline-panel")],
     people:[content.querySelector(".contacts-panel"),document.getElementById("vitality-assessments-panel"),document.getElementById("referral-admin-panel"),document.getElementById("family-requests-panel")],
     journey:[content.querySelector(".journey-pipeline-panel")],
-    coaching:[content.querySelector(".work-desk-panel"),content.querySelector(".companion-panel")],
+    coaching:[myClientsPanel,workDeskPanel,content.querySelector(".companion-panel")],
     calendar:[document.getElementById("team-calendar-panel")],
     messages:[content.querySelector(".staff-inbox-panel")],
     // The original #programs bookmark also served the library.
@@ -230,7 +238,7 @@
       window.scrollTo({top:0,behavior:"smooth"});
     }
     setMenu(false, portalView.classList.contains("menu-open"));
-    try{history.replaceState(null,"","#"+key);}catch(e){}
+    try{history.replaceState(null,"",target==="#my-clients-panel"?"#my-clients":"#"+key);}catch(e){}
     document.dispatchEvent(new CustomEvent("ra:workspace-changed",{detail:{workspace:key,target:target||null}}));
   }
 
@@ -249,14 +257,16 @@
   portalView.classList.add("ra-shell-ready");
   function workspaceFromHash(){
     const hash=location.hash.slice(1);
+    if(hash==="my-clients")return "coaching";
     if(hash==="program-content-panel")return "content-library";
     return Object.hasOwn(workspaceMap,hash)?hash:null;
   }
+  function hashTarget(){return location.hash==="#my-clients"?"#my-clients-panel":null;}
   window.addEventListener("hashchange",()=>{
     const workspace=workspaceFromHash();
-    if(workspace)setWorkspace(workspace);
+    if(workspace)setWorkspace(workspace,hashTarget());
   });
-  setWorkspace(workspaceFromHash()||"dashboard");
+  setWorkspace(workspaceFromHash()||"dashboard",hashTarget());
 
   // Keep hidden-by-permission panels hidden without breaking workspace state.
   document.addEventListener("ra:dashboard-loaded",()=>{

@@ -91,7 +91,7 @@ async function office(request, context, { supabaseUrl, supabaseKey }, expectedSu
     }
   } else {
     for (const [key, value] of url.searchParams) {
-      if (["cursor", "limit", "contact_id"].includes(key)) {
+      if (["cursor", "limit", "contact_id", "before_at", "before_id"].includes(key)) {
         input[key] = key === "limit" && /^[1-9][0-9]{0,2}$/.test(value) ? Number(value) : value;
       }
     }
@@ -132,14 +132,21 @@ async function office(request, context, { supabaseUrl, supabaseKey }, expectedSu
       request_id: id,
       data,
     });
-    const response = await upstream("/rest/v1/rpc/affiliate_friday_operation", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        p_action: action,
-        p_input: input,
-        p_idempotency_key: isWrite ? request.headers.get("Idempotency-Key") : null,
-      }),
+    const assignmentRead = action === "contacts.list" || action === "contacts.read";
+    const assignmentNotes = action === "notes.list";
+    let rpc = "affiliate_friday_operation";
+    let args = { p_action: action, p_input: input,
+      p_idempotency_key: isWrite ? request.headers.get("Idempotency-Key") : null };
+    if (assignmentRead) {
+      rpc = "my_contact_assignments";
+      args = { p_role: "advocate", p_contact_id: contactId ?? null,
+        p_before_at: input.before_at ?? null, p_before_id: input.before_id ?? null };
+    } else if (assignmentNotes) {
+      rpc = "my_contact_assignment_notes";
+      args = { p_contact_id: contactId, p_cursor: input.cursor ?? null, p_limit: input.limit ?? 30 };
+    }
+    const response = await upstream("/rest/v1/rpc/" + rpc, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args),
     });
     const body = await response.json();
     if (response.ok) {
@@ -158,6 +165,9 @@ async function office(request, context, { supabaseUrl, supabaseKey }, expectedSu
     if (action === "session" && response.status === 403 && body?.code === "42501" &&
         await hasOwnerSetupAccess(upstream)) {
       return envelope({ access: "setup_required" });
+    }
+    if ((action === "contacts.read" || assignmentNotes) && body?.code === "42501") {
+      return json({ error: "affiliate_record_not_found" }, 404);
     }
     if (body && Object.hasOwn(errors, body.code)) {
       const [status, error] = errors[body.code];

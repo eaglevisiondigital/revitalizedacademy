@@ -17,7 +17,7 @@ const id = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 const object = value => value && typeof value === 'object' && !Array.isArray(value);
 const projections = {
   contact: ['id', 'first_name', 'last_name', 'email', 'phone', 'lifecycle_stage',
-    'follow_up_status', 'next_follow_up_at', 'created_at', 'updated_at', 'source_surface'],
+    'follow_up_status', 'next_follow_up_at', 'created_at', 'updated_at', 'first_source', 'last_source', 'source_surface'],
   note: ['id', 'contact_id', 'body', 'created_at'],
   task: ['id', 'contact_id', 'title', 'due_at', 'priority', 'status', 'created_at', 'completed_at']
 };
@@ -26,8 +26,8 @@ function reject(code = 'invalid_response') {
   throw Object.assign(new Error(code), { code });
 }
 
-function project(value, type, expectedId) {
-  if (!object(value) || !id.test(value.id || '') || (expectedId && value.id !== expectedId)) reject();
+function project(value, type) {
+  if (!object(value) || !id.test(value.id || '')) reject();
   const row = {};
   for (const name of projections[type]) {
     const field = value[name];
@@ -36,6 +36,27 @@ function project(value, type, expectedId) {
     row[name] = field ?? null;
   }
   return row;
+}
+
+function assignment(value) {
+  if (value === null) return null;
+  if (!object(value) || !id.test(value.assignee_id || '') ||
+      typeof value.display_name !== 'string' || value.display_name.length > 4000) reject();
+  return { display_name: value.display_name };
+}
+
+function assignedContact(value) {
+  const row = project(value, 'contact');
+  if (typeof value.legacy_access !== 'boolean') reject();
+  return { ...row, advocate: assignment(value.advocate), coach: assignment(value.coach), legacy_access: value.legacy_access };
+}
+
+function assignedContactsPage(value) {
+  if (!object(value) || !Array.isArray(value.items) || value.items.length > 50) reject();
+  const cursor = value.next;
+  if (cursor !== null && (!object(cursor) || typeof cursor.before_at !== 'string' ||
+      !Number.isFinite(Date.parse(cursor.before_at)) || !id.test(cursor.before_id || ''))) reject();
+  return { items: value.items.map(row => assignedContact(row)), next: cursor };
 }
 
 function page(value, type, contactId) {
@@ -128,9 +149,17 @@ export function createLiveAffiliateOperations({ getSession, fetchImpl, onAccessL
 
   return Object.freeze({
     verifyAccess,
-    listContacts: async cursor => page(await api.listContacts({ cursor }), 'contact'),
-    readContact: async contactId => project(await api.readContact(contactId), 'contact', contactId),
-    listNotes: async (contactId, cursor) => page(await api.listNotes(contactId, { cursor }), 'note', contactId),
+    listContacts: async cursor => assignedContactsPage(await api.listContacts(cursor)),
+    async readContact(contactId) {
+      const { items } = assignedContactsPage(await api.readContact(contactId));
+      if (items.length !== 1 || items[0].id !== contactId) reject();
+      return items[0];
+    },
+    async listNotes(contactId, cursor) {
+      const value = await api.listNotes(contactId, { cursor });
+      if (!object(value)) reject();
+      return page({ items: value.items, next_cursor: value.next }, 'note', contactId);
+    },
     listTasks: async cursor => page(await api.listTasks({ cursor }), 'task'),
     createContact: fields => write('create-contact', fields, api.createContact),
     updateContact: (contactId, fields) => write('contact-' + contactId, fields,

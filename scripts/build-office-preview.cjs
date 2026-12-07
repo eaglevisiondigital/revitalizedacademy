@@ -35,6 +35,10 @@ const STYLES = [
   'portal/portal-staff-onboarding.css', 'portal/portal-shell.css', 'portal/portal-polish.css', 'portal/portal-dashboard-switcher.css',
   'portal/health-hope-live.css', 'css/health-hope-live.css', SHARED_SHELL_CSS,
 ];
+const CONTACT_ASSIGNMENT_SCRIPTS = ['portal/portal-people.js', 'portal/portal-people-directory.js', 'portal/portal-coaching.js'];
+const CONTACT_ASSIGNMENT_STYLES = ['portal/portal-people.css', 'portal/portal-coaching.css'];
+const CONTACT_ASSIGNMENT_ALIAS = /^rva-contact-assignment(?:-[a-z0-9]+)*--revitalizedacademy\.netlify\.app$/;
+const CONTACT_ASSIGNMENT_EXCLUDED_REFS = new Set(['voalfpxiyznnqfcqcymd', 'ferlxtisjxdvkjkgkqiy', 'bvooallokgfktssadsrv']);
 const IMAGES = [
   'revitalized-logo-dark-approved-v69.png', 'justyn-elle-professional-approved-102.png',
   'revitalized-shield-approved-v69.png', 'revitalized-icon-approved.png',
@@ -58,6 +62,7 @@ const fail = message => { throw new Error(message); };
 
 function validateConfig(input = {}) {
   const repositorySource = input.repositorySource === true;
+  const contactAssignments = input.contactAssignments === true;
   if (repositorySource && input.lockedStaticDir !== undefined) fail('Choose one preview source');
   const fields = ['outputDir', 'previewOrigin', 'previewSupabaseUrl', 'previewPublicKey'];
   if (!repositorySource) fields.push('lockedStaticDir');
@@ -70,7 +75,21 @@ function validateConfig(input = {}) {
   const hosted = /^(?:[a-z0-9][a-z0-9-]*--revitalizedacademy|revitalizedacademy-office-preview(?:-[a-z0-9-]+)?)\.netlify\.app$/.test(origin.hostname);
   if (origin.origin !== input.previewOrigin || origin.protocol !== 'https:' || origin.username || origin.password || origin.port || (!fixture && !hosted) || PRODUCTION_ORIGINS.includes(input.previewOrigin)) fail('An explicit isolated RVA preview origin is required');
   if (input.hhlStaffPreview && (!repositorySource || input.workspaceFixture || origin.origin !== HHL_STAFF_PREVIEW_ORIGIN)) fail('Health & Hope Live staff preview requires repository source and its approved preview origin');
-  if (input.previewSupabaseUrl !== PREVIEW_SUPABASE_URL) fail('Only the approved preview Supabase project is allowed');
+  let projectRef = new URL(PREVIEW_SUPABASE_URL).hostname.split('.')[0];
+  if (contactAssignments) {
+    const pullRequest = input.previewPullRequestNumber;
+    const pullRequestHost = Number.isSafeInteger(pullRequest) && pullRequest > 277 &&
+      origin.hostname === `deploy-preview-${pullRequest}--revitalizedacademy.netlify.app`;
+    if (!repositorySource || input.workspaceFixture || input.hhlStaffPreview || fixture ||
+        (!CONTACT_ASSIGNMENT_ALIAS.test(origin.hostname) && !pullRequestHost)) {
+      fail('Contact assignments require repository source and a dedicated Netlify preview origin');
+    }
+    const project = /^https:\/\/([a-z]{20})\.supabase\.co$/.exec(input.previewSupabaseUrl);
+    if (!project || CONTACT_ASSIGNMENT_EXCLUDED_REFS.has(project[1])) fail('Contact assignments require a dedicated Supabase preview project');
+    projectRef = project[1];
+  } else if (input.previewSupabaseUrl !== PREVIEW_SUPABASE_URL) {
+    fail('Only the approved preview Supabase project is allowed');
+  }
   const key = input.previewPublicKey;
   if (key === PRODUCTION_KEY) fail('Production public key is forbidden');
   if (!/^sb_publishable_[A-Za-z0-9_-]{16,160}$/.test(key)) {
@@ -79,9 +98,9 @@ function validateConfig(input = {}) {
       if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(key)) throw Error();
       claims = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString('utf8'));
     } catch { fail('Only a public publishable key or preview-project anon key is allowed'); }
-    if (claims.role !== 'anon' || claims.ref !== 'ferlxtisjxdvkjkgkqiy') fail('Only a preview-project anon key is allowed');
+    if (claims.role !== 'anon' || claims.ref !== projectRef) fail('Only a preview-project anon key is allowed');
   }
-  return { ...input, repositorySource, fixtureOnly: fixture,
+  return { ...input, repositorySource, contactAssignments, fixtureOnly: fixture,
     lockedStaticDir: repositorySource ? null : path.resolve(input.lockedStaticDir), outputDir: path.resolve(input.outputDir) };
 }
 
@@ -179,8 +198,16 @@ function buildPreview(input) {
       changed_from_baseline: prior ? prior.sha256 !== hash(bytes) : null, transformations });
     pending.push([outputPath, bytes]);
   }
-  const scripts = c.hhlStaffPreview ? [...SCRIPTS, 'portal/portal-messaging.js'] : SCRIPTS;
-  const styles = c.hhlStaffPreview ? [...STYLES, 'portal/portal-messaging.css'] : STYLES;
+  const scripts = [...SCRIPTS];
+  const styles = [...STYLES];
+  if (c.hhlStaffPreview) {
+    scripts.push('portal/portal-messaging.js');
+    styles.push('portal/portal-messaging.css');
+  }
+  if (c.contactAssignments) {
+    scripts.push(...CONTACT_ASSIGNMENT_SCRIPTS);
+    styles.push(...CONTACT_ASSIGNMENT_STYLES);
+  }
   const selected = ['portal/index.html', HEALTH_HOPE_PAGE, ...scripts, ...styles, ...OFFICE_FILES, ...IMAGES];
   const scriptSource = c.workspaceFixture ? "'self'" : "'self' " + SDK;
   const connectSource = c.workspaceFixture ? "'none'" : "'self' " + c.previewSupabaseUrl;
@@ -270,9 +297,12 @@ function buildPreview(input) {
   add('public/_redirects', `/ ${entry} 302\n/portal/health-hope-live /portal/health-hope-live.html 200\n`);
   add('public/robots.txt', 'User-agent: *\nDisallow: /\n');
   add('netlify.toml', '"$schema" = "https://open-api.netlify.com/netlify.schema.json"\n[build]\n  publish = "public"\n[functions]\n  directory = "netlify/functions"\n  node_bundler = "esbuild"\n');
+  const scope = c.contactAssignments ? 'isolated contact assignment preview' : c.hhlStaffPreview
+    ? 'isolated Health & Hope Live staff preview' : c.workspaceFixture ? 'synthetic workspace review' : 'isolated Office preview only';
   const evidence = {
-    schema_version: 1, scope: c.hhlStaffPreview ? 'isolated Health & Hope Live staff preview' : c.workspaceFixture ? 'synthetic workspace review' : 'isolated Office preview only', fixture_only: c.fixtureOnly || c.workspaceFixture === true,
+    schema_version: 1, scope, fixture_only: c.fixtureOnly || c.workspaceFixture === true,
     source: c.repositorySource ? 'repository' : 'verified_locked_static_with_overlays',
+    ...(c.sourceCommit ? { source_commit: c.sourceCommit } : {}),
     locked_deploy_id: manifest?.deploy_id ?? null, locked_archive_sha256: manifest?.archive_sha256 ?? null,
     locked_manifest_sha256: manifestSha256, source_verification: receipt,
     preview_origin: c.previewOrigin, preview_supabase_url: c.previewSupabaseUrl,
