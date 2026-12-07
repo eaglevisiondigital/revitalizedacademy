@@ -19,6 +19,7 @@ const safeErrors = new Set([
   'coaching_market_unavailable', 'coaching_quebec_unavailable', 'coaching_province_required',
   'coaching_province_mismatch', 'coaching_email_required', 'coaching_membership_exists',
   'enrollment_region_unavailable', 'enrollment_payment_request_exists',
+  'enrollment_payment_option_unavailable', 'enrollment_payment_option_locked',
 ]);
 
 export function paymentEnvironment(env) {
