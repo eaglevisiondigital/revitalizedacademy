@@ -4,6 +4,16 @@
   command = "node scripts/prepare-repdb.cjs && node scripts/build-production-vitality.cjs"
   publish = "production-dist"
 
+# Deploy Previews use the public allowlist and isolated runtime configuration.
+# The client wave publishes static assets without production functions or workers.
+[context.deploy-preview]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/client-wave-preview-functions/edge"
+
+[context.deploy-preview.functions]
+  directory = "netlify/client-wave-preview-functions"
+
 [context."codex/rva-habit-tracking-20261202"]
   command = "npm run build"
   publish = "dist"
