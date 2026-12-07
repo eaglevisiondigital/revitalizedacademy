@@ -159,6 +159,9 @@
 .client-workouts-card-status { color: var(--workout-green); font-size: .76rem; font-weight: 720; }
 .client-workouts-meta { color: var(--workout-muted); font-size: .84rem; }
 .client-workouts-meta:empty { display: none; }
+.client-workouts-focus { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.client-workouts-focus:empty { display: none; }
+.client-workouts-detail-body .client-workouts-focus { margin-top: 8px; }
 .client-workouts-thumbnail, .client-workouts-tile > span {
   display: grid;
   place-items: center;

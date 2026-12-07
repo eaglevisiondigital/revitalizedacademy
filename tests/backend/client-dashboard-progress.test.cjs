@@ -316,7 +316,23 @@ test('Workouts exposes the current client plan and writes completion and progres
   const complete = (actor, id) => asUser(actor, 'SELECT public.complete_my_client_workout($1)', [id], true);
   const totals = actor => asUser(actor, 'SELECT public.get_my_client_workout_progress()');
 
+  assert.deepEqual((await snapshot(member)).workouts[0].joints_used, []);
+  await q(`INSERT INTO public.staff_permission_overrides(user_id,permission_key,allowed,updated_by)
+    VALUES($1,'learning.manage',true,$2)
+    ON CONFLICT(user_id,permission_key) DO UPDATE SET allowed=excluded.allowed`, [coach, owner]);
+  const update = `UPDATE public.workout_templates
+    SET muscle_groups=$2::jsonb, joints_used=$3::jsonb WHERE id=$1 RETURNING joints_used`;
+  assert.deepEqual(await asUser(coach, update, [template, '["biceps"]', '["elbows","shoulders"]'], true),
+    ['elbows', 'shoulders']);
+  assert.deepEqual(await asUser(coach, 'SELECT joints_used FROM public.workout_templates WHERE id=$1', [template]),
+    ['elbows', 'shoulders']);
+  assert.equal(await asUser(member, `WITH attempted AS (
+    UPDATE public.workout_templates SET joints_used='[]'::jsonb WHERE id=$1 RETURNING id
+  ) SELECT count(*)::int FROM attempted`, [template], true), 0);
+
   const active = await snapshot(member);
+  assert.deepEqual(active.workouts[0].muscle_groups, ['biceps']);
+  assert.deepEqual(active.workouts[0].joints_used, ['elbows', 'shoulders']);
   assert.equal(active.available, true);
   assert.deepEqual(active.plans.map(row => row.id), [ownPlan]);
   assert.deepEqual(active.workouts.map(row => [row.id, row.status]), [[assignment, 'assigned']]);

@@ -67,6 +67,22 @@
       return value.replace(/[-_]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
     }
 
+    function workoutFocus(workout) {
+      const focus = node('span', 'client-workouts-focus');
+      for (const [label, values] of [
+        ['Muscle groups', workout.muscle_groups],
+        ['Joints used / strengthened', workout.joints_used]
+      ]) {
+        if (!Array.isArray(values)) continue;
+        const names = values.map(readable).filter(Boolean).join(', ');
+        if (!names) continue;
+        const item = node('span', 'client-workouts-meta');
+        item.append(node('strong', '', label), document.createTextNode(' · ' + names));
+        focus.append(item);
+      }
+      return focus;
+    }
+
     function assignedStatus(workout) {
       return outcomes.get(workout.id) || workout.status;
     }
@@ -96,7 +112,7 @@
     function card(data, subtitle, detail, callback, fallback = 'workout') {
       const row = button('', 'client-workouts-card', callback);
       const copy = node('span', 'client-workouts-card-copy');
-      copy.append(node('strong', '', data.title), metadata(subtitle));
+      copy.append(node('strong', '', data.title), metadata(subtitle), workoutFocus(data));
       if (detail) copy.append(node('span', 'client-workouts-card-status', detail));
       row.append(thumbnail(data, fallback), copy, icon('arrow'));
       return row;
@@ -338,7 +354,7 @@
         if (response.description) body.append(node('p', 'client-workouts-description', response.description));
         if (response.plan_note) body.append(node('p', 'client-workouts-description', response.plan_note));
         body.append(metadata([workout.duration_minutes && `${workout.duration_minutes} min`, readable(response.environment),
-          readable(workout.difficulty), dateFormat.format(new Date(workout.scheduled_date))]));
+          readable(workout.difficulty), dateFormat.format(new Date(workout.scheduled_date))]), workoutFocus(workout));
         layout.append(body);
         detail.append(layout);
         renderExercises(response, body);

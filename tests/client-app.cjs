@@ -198,7 +198,9 @@ test('Workouts opens its guarded route, saves completion, and clears when the se
         available: true, today: '2026-12-05', week_start: '2026-11-30', week_end: '2026-12-06',
         plans: [{ id: 'plan-1', title: 'Strength program', weeks: 2 }],
         workouts: [{ id: 'assignment-1', title: 'Strength training', plan_id: 'plan-1',
-          scheduled_date: '2026-12-05', status: 'assigned', duration_minutes: 20, category: 'full_body' }]
+          scheduled_date: '2026-12-05', status: 'assigned', duration_minutes: 20, category: 'full_body',
+          muscle_groups: ['quadriceps', 'glutes'], joints_used: ['hips', 'knees'] },
+        { id: 'legacy-1', title: 'Older workout', plan_id: 'plan-1', scheduled_date: '2026-12-20', status: 'assigned' }]
       } };
       assert.deepEqual(Object.entries(args), [['p_assignment_id', 'assignment-1']]);
       if (name === 'get_my_client_workout_detail') return { data: { exercises: [
@@ -221,9 +223,14 @@ test('Workouts opens its guarded route, saves completion, and clears when the se
   const programs = workouts.querySelector('[role="tab"]');
   programs.dispatchEvent(new app.w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   assert.equal(workouts.querySelector('[aria-selected=true]').textContent, 'Workouts');
-  workouts.querySelector('[data-workout-id]').click();
+  const focusLabels = ['Muscle groups · Quadriceps, Glutes', 'Joints used / strengthened · Hips, Knees'];
+  const focusIn = node => [...node.querySelectorAll('.client-workouts-focus > span')].map(label => label.textContent);
+  assert.deepEqual(focusIn(workouts.querySelector('[data-workout-id="assignment-1"]')), focusLabels);
+  assert.deepEqual(focusIn(workouts.querySelector('[data-workout-id="legacy-1"]')), []);
+  workouts.querySelector('[data-workout-id="assignment-1"]').click();
   await wait();
   assert.match(workouts.textContent, /Fixture curl/);
+  assert.deepEqual(focusIn(workouts.querySelector('.client-workouts-detail-body')), focusLabels);
   assert.equal(workouts.querySelector('iframe').src, 'https://www.youtube-nocookie.com/embed/abcdefghijk');
   assert.equal(workouts.querySelectorAll('.client-workouts-exercises button').length, 1);
 
@@ -236,6 +243,7 @@ test('Workouts opens its guarded route, saves completion, and clears when the se
   workouts.querySelector('[aria-label="Open workout calendar"]').click();
   assert.equal(workouts.querySelector('[aria-selected=true]').textContent, 'My Plan');
   assert.match(workouts.textContent, /Strength training/);
+  assert.deepEqual(focusIn(workouts.querySelector('[data-workout-id="assignment-1"]')), focusLabels);
   assert.match(workouts.textContent, /Completed/);
   app.auth('SIGNED_OUT', null);
   assert.equal(workouts.textContent, '');
