@@ -6,13 +6,14 @@ const enroll = fs.readFileSync('enroll.html', 'utf8');
 const thankYou = fs.readFileSync('enrollment-thank-you.html', 'utf8');
 const css = fs.readFileSync('css/enrollment82.css', 'utf8');
 const js = fs.readFileSync('js/enrollment82.js', 'utf8');
+const programPicker = fs.readFileSync('js/enrollment88-family.js', 'utf8');
 
 const approvedPrograms = [
   {
     code: 'holistic-foundations',
     label: 'Holistic Foundations',
     value: 'Holistic Foundations',
-    terms: ['$25', '$89/month', '6-month minimum']
+    terms: ['$89 per month', '$267 three-month minimum']
   },
   {
     code: 'vitality-accelerator',
@@ -42,7 +43,10 @@ for (const { code, label, terms } of approvedPrograms) {
   }
 }
 
-assert(enroll.includes('$25/week or $89/month · 6-month minimum'), 'Enrollment Foundations billing summary missing');
+const foundationsSummary = '$89/month · $267 three-month minimum';
+assert(enroll.includes(foundationsSummary), 'Enrollment Foundations billing summary missing');
+assert(programPicker.includes(foundationsSummary), 'Program picker Foundations billing summary missing');
+assert(plans.includes('$89/month · $267 minimum'), 'Program comparison Foundations billing summary missing');
 assert(enroll.includes('$2,000 · 40-day private + group'), 'Enrollment Accelerator billing summary missing');
 assert(!plans.includes('Vitality Accelerator Cohort'), 'Retired cohort appears on the public programs page');
 ['$7,500', '$30,000', '$1,250', '$2,500', '$3,750', '$10,000', '$20,000'].forEach((amount) => {
