@@ -13,7 +13,7 @@ const approvedPrograms = [
     code: 'holistic-foundations',
     label: 'Holistic Foundations',
     value: 'Holistic Foundations',
-    terms: ['$89 per month', '$267 three-month minimum']
+    terms: ['Price and term depend on the plan you choose.']
   },
   {
     code: 'vitality-accelerator',
@@ -43,10 +43,12 @@ for (const { code, label, terms } of approvedPrograms) {
   }
 }
 
-const foundationsSummary = '$89/month · $267 three-month minimum';
-assert(enroll.includes(foundationsSummary), 'Enrollment Foundations billing summary missing');
-assert(programPicker.includes(foundationsSummary), 'Program picker Foundations billing summary missing');
-assert(plans.includes('$89/month · $267 minimum'), 'Program comparison Foundations billing summary missing');
+assert(enroll.includes('id="commerce-enrollment-plans"'), 'Enrollment membership catalog missing');
+assert(programPicker.includes('RVA_COMMERCE_CATALOG'), 'Program comparison does not use the membership catalog');
+assert(plans.includes('id="commerce-membership-plans"'), 'Public membership catalog missing');
+for (const source of [enroll, programPicker, plans]) {
+  assert(!/\$89\b|\$267\b/.test(source), 'Membership pricing must come from the database');
+}
 assert(enroll.includes('$2,000 · 40-day private + group'), 'Enrollment Accelerator billing summary missing');
 assert(!plans.includes('Vitality Accelerator Cohort'), 'Retired cohort appears on the public programs page');
 ['$7,500', '$30,000', '$1,250', '$2,500', '$3,750', '$10,000', '$20,000'].forEach((amount) => {
