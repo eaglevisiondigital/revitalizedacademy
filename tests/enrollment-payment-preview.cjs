@@ -3,6 +3,7 @@ const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
 const {test}=require('node:test');
+const {JSDOM}=require('jsdom');
 const {build}=require('../scripts/build-site.cjs');
 const {config,deploymentGuard}=require('../scripts/staging/config.cjs');
 const scope=require('../config/enrollment-payment-preview.json');
@@ -20,7 +21,13 @@ const buildEnv={
  RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:serviceKey,
 };
 
-test('enrollment preview packages checkout and the isolated public binding', () => {
+const memberRoutes={
+ 'member/account/index.html': ['/member/account/account.css','/member/account/account.js','/member/billing.js','/member/billing.css','/member/member-notifications.css','/member/member-notifications.js'],
+ 'member/messages/index.html': ['/member/messages/messages.js','/member/messages/messages.css'],
+ 'member/ai-coach/index.html': ['/member/ai-coach/ai-coach.js','/member/ai-coach/ai-coach.css'],
+};
+
+test('enrollment preview packages checkout, member routes and the isolated public binding', () => {
  const parent=fs.mkdtempSync(path.join(os.tmpdir(),'enrollment-payment-preview-'));
  const dist=path.join(parent,'dist');
  try{
@@ -34,12 +41,85 @@ test('enrollment preview packages checkout and the isolated public binding', () 
   assert.equal(runtime.includes(serviceKey),false);
   assert.match(fs.readFileSync(path.join(dist,'_headers'),'utf8'),/connect-src[^;]+https:\/\/secure\.nmi\.com/);
   assert.deepEqual(fs.readdirSync(path.join(dist,'pay')).sort(),['index.html','nmi-card.js','payment.css','payment.js']);
+  for(const [route,assets] of Object.entries(memberRoutes)){
+   const html=fs.readFileSync(path.join(dist,route),'utf8');
+   assert.ok(html.includes('src="/runtime-config.js"'));
+   for(const asset of assets){
+    assert.ok(html.includes(asset), asset);
+    assert.ok(fs.existsSync(path.join(dist,asset)), asset);
+   }
+  }
   for(const privatePath of ['supabase','netlify','config/enrollment-payment-preview.json']){
    assert.equal(fs.existsSync(path.join(dist,privatePath)),false);
   }
   const receipt=JSON.parse(fs.readFileSync(path.join(dist,'enrollment-payments-preview-build.json'),'utf8'));
   assert.deepEqual(receipt,{commit:buildEnv.COMMIT_REF,projectRef:scope.projectRef});
  }finally{fs.rmSync(parent,{recursive:true,force:true});}
+});
+
+test('both enrollment preview entry pages gate the new links and clear them on sign-out', async t => {
+ const parent=fs.mkdtempSync(path.join(os.tmpdir(),'enrollment-payment-navigation-'));
+ t.after(() => fs.rmSync(parent,{recursive:true,force:true}));
+ const dist=path.join(parent,'dist');
+ build(buildEnv,dist);
+ const navigation=fs.readFileSync(path.join(dist,'member/onboarding/onboarding.js'),'utf8');
+ for(const entry of ['member/index.html','member/onboarding/index.html']){
+  await t.test(entry, async t => {
+   const html=fs.readFileSync(path.join(dist,entry),'utf8');
+   const {window}=new JSDOM(html,{url:alias+'/'+entry.replace(/index\.html$/,''),runScripts:'outside-only'});
+   t.after(() => window.close());
+   const get=id=>window.document.getElementById(id);
+   const account=get('member-account-links');
+   const paid=get('member-paid-links');
+   assert.ok(account.closest('#account-panel'));
+   assert.ok(paid.closest('#account-panel'));
+   assert.ok(html.includes('/member/onboarding/onboarding.js?v=103'));
+   assert.deepEqual([...account.querySelectorAll('a')].map(link=>link.getAttribute('href')), ['/member/account/#billing','/member/account/#notifications']);
+   assert.deepEqual([...paid.querySelectorAll('a')].map(link=>link.getAttribute('href')), ['/member/messages/','/member/ai-coach/']);
+   let accessState='signer_only';
+   let fullAccess=false;
+   let authChanged;
+   window.RVA_ENV={appOrigin:alias};
+   window.supabase={createClient:()=>({
+    auth:{
+     getUser:async()=>({data:{user:{id:'client-a'}}}),
+     onAuthStateChange(fn){authChanged=fn;},
+    },
+    rpc:async()=>({data:{access_state:accessState,full_access:fullAccess,enrollments:[],agreements:[]}}),
+   })};
+   const flush=()=>new Promise(resolve=>setImmediate(resolve));
+   window.eval(navigation);
+   await flush();
+   assert.deepEqual([account.hidden,paid.hidden],[true,true]);
+   accessState='payment_suspended';
+   get('refresh').click();
+   await flush();
+   assert.deepEqual([account.hidden,paid.hidden],[false,true]);
+   accessState='active';
+   fullAccess=true;
+   get('refresh').click();
+   await flush();
+   assert.deepEqual([account.hidden,paid.hidden],[false,false]);
+   authChanged('SIGNED_OUT',null);
+   assert.deepEqual([account.hidden,paid.hidden],[true,true]);
+  });
+ }
+});
+
+test('a standard staging build excludes the preview member routes and navigation', t => {
+ const parent=fs.mkdtempSync(path.join(os.tmpdir(),'ordinary-staging-site-'));
+ t.after(() => fs.rmSync(parent,{recursive:true,force:true}));
+ const dist=path.join(parent,'dist');
+ build({
+  RVA_ENVIRONMENT:'staging', RVA_SUPABASE_URL:projectUrl,
+  RVA_SUPABASE_PUBLISHABLE_KEY:buildEnv.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
+  RVA_APP_ORIGIN:'https://staging.example.invalid', RVA_PAYMENT_MODE:'synthetic',
+ },dist);
+ for(const route of Object.keys(memberRoutes))assert.equal(fs.existsSync(path.join(dist,route)),false);
+ for(const entry of ['member/index.html','member/onboarding/index.html']){
+  const html=fs.readFileSync(path.join(dist,entry),'utf8');
+  assert.doesNotMatch(html,/member-(?:account|paid)-links/);
+ }
 });
 
 test('enrollment preview validates review refs, rejects production context and binds a public key only', () => {

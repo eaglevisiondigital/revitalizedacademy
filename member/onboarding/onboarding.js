@@ -7,9 +7,17 @@
   if(!window.RVA_ENV){el('status').textContent='Account configuration unavailable. Please contact support.';return;}
   const client=window.supabase.createClient(window.RVA_ENV.supabaseUrl,window.RVA_ENV.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   let epoch=0,identity=null,busy=false,loadRun=0;
+  const accountLinks = el('member-account-links');
+  const paidLinks = el('member-paid-links');
+  const linkedStates = new Set(['ready', 'invited', 'onboarding', 'active', 'payment_suspended']);
+  function showMemberLinks(context) {
+    const linked = linkedStates.has(context?.access_state);
+    if (accountLinks) accountLinks.hidden = !linked;
+    if (paidLinks) paidLinks.hidden = !linked || context.full_access !== true;
+  }
   function status(text,error=false){el('status').textContent=text;el('status').className=error?'error':'';}
   function panel(id){for(const key of ['auth-panel','signup-confirmation','recovery-panel','recovery-confirmation','account-panel'])el(key).hidden=key!==id;}
-  function clearPrivate(){epoch++;loadRun++;el('agreements').replaceChildren();el('enrollments').replaceChildren();el('account-email').textContent='';el('password').value='';panel('auth-panel');}
+  function clearPrivate(){epoch++;loadRun++;showMemberLinks();el('agreements').replaceChildren();el('enrollments').replaceChildren();el('account-email').textContent='';el('password').value='';panel('auth-panel');}
   async function rpc(name,args){const r=await client.rpc(name,args);if(r.error)throw r.error;return r.data;}
   async function action(button,work){if(busy)return;const run=epoch;busy=true;button.disabled=true;try{await work();}catch(error){if(run===epoch)status(error.message||'Unable to complete this action.',true);}finally{button.disabled=false;busy=false;}}
   function renderAgreement(a){
@@ -58,7 +66,7 @@
       if(enrollment){await rpc('claim_onboarding_enrollment',{p_token:enrollment});enrollment=null;}
       if(invitation){await rpc('redeem_secondary_signer_invitation',{p_token:invitation});invitation=null;}
       const context=await rpc('my_onboarding_context');if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
-      el('enrollments').replaceChildren();el('agreements').replaceChildren();panel('account-panel');
+      el('enrollments').replaceChildren();el('agreements').replaceChildren();showMemberLinks(context);panel('account-panel');
       if(['inactive','suspended'].includes(context.access_state)){el('enrollments').append(node('h2','Your membership is '+context.access_state),node('p','Contact ReVitalized Academy to review your account status.'));status('Account signed in. Member access is '+context.access_state+'.');return;}
       if(!context.enrollments?.length&&!context.agreements?.length){el('enrollments').append(node('h2','Open your enrollment invitation'),node('p','Reopen the original private invitation after verifying your email. If you need a new invitation, contact ReVitalized Academy.'));}
       for(const enrollment of context.enrollments||[])el('enrollments').append(renderEnrollment(enrollment,context.full_access));

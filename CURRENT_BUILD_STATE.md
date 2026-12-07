@@ -6,6 +6,8 @@ The NMI enrollment route requires an explicit gateway flag, mode-specific creden
 
 Hosted preview `ferlxtisjxdvkjkgkqiy` received the reviewed Billing, Messaging and AI Coach migrations and the two NMI schema prerequisites for Billing. The hosted journeys still require a released preview agreement and exact-plan mapping, an isolated sandbox configuration, and access to the applicable preview. Local PostgreSQL and browser fixture tests cover the candidate and do not certify hosted payment processing.
 
+The #295 Deploy Preview includes Billing and Notifications from #280, Coach Messages from #283, and read-only AI Coach from #284. Both enrollment entry pages link claimed accounts to Billing and Notifications, while the existing full-access gate controls the Coach Messages and AI Coach links. The three routes and links are scoped to the #295 preview build. The installed preview RPCs remain the authoritative access checks. Hosted acceptance for these routes remains pending.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
