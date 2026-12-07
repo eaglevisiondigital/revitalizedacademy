@@ -1,5 +1,6 @@
 const {resolve}=require('../../js/environment.js');
 const enrollmentPaymentPreview = require('../../config/enrollment-payment-preview.json');
+const commerceCatalogPreview = require('../../config/commerce-catalog-preview.json');
 const previewSites = new Map([
  ['071b252e-a922-4846-a784-8dca1edad377', 'revitalizedacademy-staging.netlify.app'],
  ['ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', 'revitalizedacademy.netlify.app'],
@@ -12,6 +13,7 @@ const portalPreviews = [
  { review: '274', branch: 'codex/rva-content-library-tab-20261202', name: 'content-library' },
  { review: '276', branch: 'rva-elle-part-b-preview', name: 'elle-part-b' },
  enrollmentPaymentPreview,
+ commerceCatalogPreview,
 ];
 
 function isHabitPreview(env) {
@@ -68,6 +70,7 @@ function config(env=process.env){
    supabaseKey:env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
    appOrigin,
    paymentMode:'synthetic',
+   ...(isolatedPreview === commerceCatalogPreview ? {commerceCatalogEnabled:true} : {}),
    fallbackOrigins:[immutableOrigin],
   });
  }
@@ -85,6 +88,7 @@ function deploymentGuard(c,env=process.env){
   const [alias, immutableOrigin] = isolatedPreviewOrigins(env);
   if (c.environment !== 'staging' || c.projectRef !== (isolatedPreview?.projectRef ?? isolatedPreviewProject) ||
       c.appOrigin !== alias || c.paymentMode !== 'synthetic' ||
+      (c.commerceCatalogEnabled === true) !== (isolatedPreview === commerceCatalogPreview) ||
       c.fallbackOrigins.length !== 1 || c.fallbackOrigins[0] !== immutableOrigin) {
    throw Error('Staff preview requires the isolated Supabase project and synthetic payments');
   }

@@ -21,6 +21,11 @@ const enrollmentPreviewFiles=new Set([
  'member/ai-coach/ai-coach.js',
 ]);
 const enrollmentEntryFiles = new Set(['member/index.html', 'member/onboarding/index.html']);
+const commerceCatalogFiles = ['portal/portal-commerce-catalog.css', 'portal/portal-commerce-catalog.js'];
+const commerceCatalogMarkup = [
+ ['<!-- preview-commerce-catalog-styles -->', '<link rel="stylesheet" href="/portal/portal-commerce-catalog.css?v=1">'],
+ ['<!-- preview-commerce-catalog-script -->', '<script defer src="/portal/portal-commerce-catalog.js?v=1"></script>'],
+];
 const enrollmentMemberNavigation = [
  '<nav id="member-account-links" class="actions" aria-label="Member account" hidden>',
  '<a href="/member/account/#billing">Billing</a>',
@@ -34,8 +39,9 @@ const enrollmentMemberNavigation = [
 function build(env=process.env,output=path.join(root,'dist')){
  const c=config(env);deploymentGuard(c,env);
  const preview=portalPreview(env);
- const enrollmentPayments=preview?.name==='enrollment-payments';
- const files=[...require('../config/public-files.json'),...(enrollmentPayments?enrollmentPreviewFiles:[])];
+ const enrollmentPayments=['enrollment-payments', 'commerce-catalog'].includes(preview?.name);
+ const files=[...require('../config/public-files.json'),...(enrollmentPayments?enrollmentPreviewFiles:[]),
+  ...(c.commerceCatalogEnabled ? commerceCatalogFiles : [])];
  // Resolve and validate before touching the output; never publish the repository root.
  if(path.resolve(output)===root)throw Error('Cannot publish repository root');
  fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(output,{recursive:true});
@@ -49,6 +55,12 @@ function build(env=process.env,output=path.join(root,'dist')){
    let text=fs.readFileSync(source,'utf8')
     .replace(environmentScripts, '')
     .replace(/<head([^>]*)>/i,'<head$1>\n<script src="/runtime-config.js"></script>\n<script src="/js/environment.js"></script>\n');
+   if(c.commerceCatalogEnabled && file === 'portal/index.html'){
+    for (const [marker, markup] of commerceCatalogMarkup) {
+     if (text.split(marker).length !== 2) throw Error('Expected one Commerce Catalog marker in '+file);
+     text=text.replace(marker,markup);
+    }
+   }
    if(enrollmentPayments && enrollmentEntryFiles.has(file)){
     const marker = '<div id="enrollments">';
     if(text.split(marker).length !== 2)throw Error('Expected one enrollment navigation marker in '+file);

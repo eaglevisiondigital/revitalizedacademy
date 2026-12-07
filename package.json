@@ -2,7 +2,7 @@
   "name": "revitalized-academy-verification",
   "private": true,
   "scripts": {
-    "test": "node --test tests/vitality-resume.cjs tests/assessment-person.cjs tests/enrollment-payment-preview.cjs tests/member-account.cjs tests/member-billing.cjs tests/member-notifications.cjs tests/client-coach-messaging.cjs tests/client-ai-coach.cjs",
+    "test": "node --test tests/vitality-resume.cjs tests/assessment-person.cjs tests/enrollment-payment-preview.cjs tests/commerce-catalog-preview.cjs tests/commerce-catalog-admin.cjs tests/selfserve-catalog-public.cjs tests/member-account.cjs tests/member-billing.cjs tests/member-notifications.cjs tests/client-coach-messaging.cjs tests/client-ai-coach.cjs",
     "check:edge": "deno check --config supabase/functions/deno.json supabase/functions/vitality-resume/index.ts",
     "test:edge": "deno test --config supabase/functions/deno.json tests/edge/vitality_resume_test.ts",
     "build:production-vitality": "node scripts/build-production-vitality.cjs",

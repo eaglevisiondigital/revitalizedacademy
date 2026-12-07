@@ -49,6 +49,7 @@
   <link rel="stylesheet" href="portal-coach-capacity.css?v=140">
   <link rel="stylesheet" href="portal-staff-onboarding.css?v=144">
   <link rel="stylesheet" href="portal-shell.css?v=advocate-shell">
+  <!-- preview-commerce-catalog-styles -->
   <link rel="stylesheet" href="portal-polish.css?v=advocate-shell">
 <link rel="stylesheet" href="portal-client-lifecycle.css?v=101">
 <link rel="stylesheet" href="portal-payment-requests.css?v=102">
@@ -2670,6 +2671,56 @@
           </div>
         </section>
 
+        <section id="commerce-catalog-panel" class="panel permission-hidden" aria-label="Manage plans and items" hidden>
+          <p id="commerce-catalog-status" class="form-status" role="status" aria-live="polite"></p>
+          <button id="commerce-catalog-retry" class="secondary-button compact" type="button" hidden>Reload catalog</button>
+
+          <form id="commerce-catalog-editor" class="portal-form commerce-catalog-editor" aria-labelledby="commerce-catalog-editor-title" hidden>
+            <h2 id="commerce-catalog-editor-title"></h2>
+            <fieldset id="commerce-catalog-fields">
+              <label class="commerce-catalog-full" for="commerce-catalog-title"><span>Title</span>
+                <input id="commerce-catalog-title" name="title" maxlength="160" required>
+              </label>
+              <label class="commerce-catalog-full" for="commerce-catalog-description"><span>Description</span>
+                <textarea id="commerce-catalog-description" name="description" rows="3" maxlength="2000" required></textarea>
+              </label>
+              <label for="commerce-catalog-price"><span>Price</span>
+                <input id="commerce-catalog-price" name="price" inputmode="decimal" maxlength="9" required>
+              </label>
+              <label for="commerce-catalog-currency"><span>Currency</span>
+                <select id="commerce-catalog-currency" name="currency"><option value="CAD">CAD</option><option value="USD">USD</option></select>
+              </label>
+              <label for="commerce-catalog-billing" data-commerce-plan-field><span>Billing type</span>
+                <select id="commerce-catalog-billing" name="billing_type"><option value="monthly">Monthly recurring</option><option value="prepaid">One-time prepaid term</option></select>
+              </label>
+              <label for="commerce-catalog-term" data-commerce-plan-field><span>Minimum term (months)</span>
+                <input id="commerce-catalog-term" name="minimum_term_months" type="number" min="1" max="120" step="1">
+              </label>
+              <div class="commerce-catalog-full commerce-catalog-actions">
+                <button id="commerce-catalog-save" class="primary-button compact" type="submit">Save</button>
+                <button id="commerce-catalog-cancel" class="secondary-button compact" type="button">Cancel</button>
+              </div>
+            </fieldset>
+          </form>
+
+          <div class="commerce-catalog-groups">
+            <section aria-labelledby="commerce-catalog-plans-title">
+              <div class="panel-heading">
+                <h2 id="commerce-catalog-plans-title">Membership plans</h2>
+                <button class="primary-button compact" type="button" data-commerce-create="plan" disabled>New plan</button>
+              </div>
+              <ul id="commerce-catalog-plans" class="commerce-catalog-list"></ul>
+            </section>
+            <section aria-labelledby="commerce-catalog-items-title">
+              <div class="panel-heading">
+                <h2 id="commerce-catalog-items-title">Purchasable items</h2>
+                <button class="primary-button compact" type="button" data-commerce-create="item" disabled>New item</button>
+              </div>
+              <ul id="commerce-catalog-items" class="commerce-catalog-list"></ul>
+            </section>
+          </div>
+        </section>
+
         <section id="program-catalog-panel" class="panel program-catalog-panel" aria-labelledby="program-catalog-title">
           <div class="panel-heading program-catalog-heading">
             <div>
@@ -3232,14 +3283,15 @@
   <script defer src="portal-documents.js?v=136"></script>
   <script defer src="portal-billing.js?v=137"></script>
   <script defer src="portal-client-billing.js?v=138"></script>
-  <script defer src="portal-agreements.js?v=147"></script>
-  <script defer src="portal-client-lifecycle.js?v=104"></script>
+  <script defer src="portal-agreements.js?v=148"></script>
+  <script defer src="portal-client-lifecycle.js?v=105"></script>
   <script defer src="portal-coaching-membership.js?v=101"></script>
-  <script defer src="portal-payment-requests.js?v=104"></script>
+  <script defer src="portal-payment-requests.js?v=105"></script>
   <script defer src="portal-invoices.js"></script>
   <script defer src="portal-coach-capacity.js?v=140"></script>
   <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202-146"></script>
-  <script defer src="portal-shell.js?v=content-library"></script>
+  <script defer src="portal-shell.js?v=plans-items-1"></script>
+  <!-- preview-commerce-catalog-script -->
   <script defer src="portal-recipe-builder.js?v=104"></script>
   <script defer src="portal-recipe-ingestion.js?v=1"></script>
   <script defer src="portal-content-composition.js?v=102"></script>

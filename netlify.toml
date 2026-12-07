@@ -76,6 +76,30 @@
 [context."refs/pull/295/head".functions]
   directory = "netlify/enrollment-payment-preview-functions"
 
+[context."codex/rva-selfserve-plans-items-20261207"]
+  command = "node scripts/build-enrollment-payment-preview.cjs"
+  publish = "dist"
+  edge_functions = "netlify/enrollment-payment-preview-functions/edge"
+
+[context."codex/rva-selfserve-plans-items-20261207".functions]
+  directory = "netlify/commerce-catalog-preview-functions"
+
+[context."pull/299/head"]
+  command = "node scripts/build-enrollment-payment-preview.cjs"
+  publish = "dist"
+  edge_functions = "netlify/enrollment-payment-preview-functions/edge"
+
+[context."pull/299/head".functions]
+  directory = "netlify/commerce-catalog-preview-functions"
+
+[context."refs/pull/299/head"]
+  command = "node scripts/build-enrollment-payment-preview.cjs"
+  publish = "dist"
+  edge_functions = "netlify/enrollment-payment-preview-functions/edge"
+
+[context."refs/pull/299/head".functions]
+  directory = "netlify/commerce-catalog-preview-functions"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
