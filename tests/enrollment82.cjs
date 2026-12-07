@@ -43,10 +43,10 @@ for (const { code, label, terms } of approvedPrograms) {
   }
 }
 
-const foundationsSummary = '$89/month · $267 three-month minimum';
+const foundationsSummary = '$89/month by default. Or pay $267 at signup for the first three months, then $89/month. Both options have a $267 three-month minimum.';
 assert(enroll.includes(foundationsSummary), 'Enrollment Foundations billing summary missing');
 assert(programPicker.includes(foundationsSummary), 'Program picker Foundations billing summary missing');
-assert(plans.includes('$89/month · $267 minimum'), 'Program comparison Foundations billing summary missing');
+assert(plans.includes('$89/month (default) or $267 for the first three months, then $89/month'), 'Program comparison Foundations billing summary missing');
 assert(enroll.includes('$2,000 · 40-day private + group'), 'Enrollment Accelerator billing summary missing');
 assert(!plans.includes('Vitality Accelerator Cohort'), 'Retired cohort appears on the public programs page');
 ['$7,500', '$30,000', '$1,250', '$2,500', '$3,750', '$10,000', '$20,000'].forEach((amount) => {
