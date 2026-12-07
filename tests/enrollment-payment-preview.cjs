@@ -83,7 +83,7 @@ test('payment Functions use the exact unpublished preview and sandbox only', asy
  assert.throws(()=>previewEnvironment(new Request(alias),{...context,deploy:{...context.deploy,published:true}},localEnv(runtime)));
  const payments=await import('../netlify/enrollment-payment-preview-functions/payments.mts');
  const webhook=await import('../netlify/enrollment-payment-preview-functions/nmi-payment-webhook.mts');
- assert.deepEqual(payments.config.path.map(route=>route.split('/').at(-1)),['summary','staff-list','staff-create','begin','complete','refresh']);
+ assert.deepEqual(payments.config.path.map(route=>route.split('/').at(-1)),['summary','staff-list','staff-create','begin','complete','refresh','cancel-recurring']);
  assert.equal(webhook.config.path,'/api/payments/nmi-webhook');
  const saved=globalThis.Netlify;
  globalThis.Netlify={env:localEnv({...runtime,RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY:'local-signing-fixture'})};

@@ -375,3 +375,142 @@ test('legacy program payment reconciliation updates the exact enrollment without
   await service('reconcile', transaction(checkout, {status: 'refunded'}));
   assert.deepEqual(await activation(), {payment_status: 'refunded', ready: false});
 });
+
+async function recurringEnrollmentFixture(country = 'CA') {
+  const currency = country === 'CA' ? 'CAD' : 'USD';
+  const planCode = 'holistic_foundations_3_month';
+  const tokenHash = digest();
+  const payerEmail = await val('select email from public.contacts where id=$1', [contact]);
+  await q("update public.contacts set country=$1,state=$2 where id=$3", [country, country === 'CA' ? 'ON' : 'NY', contact]);
+  await q("update public.app_runtime_config set config_value='{\"status\":\"released\"}' where config_key='production_client_agreement_publication'");
+  await q("update public.program_plan_prices set checkout_state='sandbox_ready' where plan_code=$1 and currency=$2", [planCode, currency]);
+  const content = 'Local recurring enrollment for {{client_name}}';
+  const template = await val(`
+    insert into public.agreement_templates(
+      agreement_key,name,version,content_text,content_hash,status,audience,document_type,merge_schema
+    ) values($1,'Test agreement','test',$2,$3,'published','client','client_contract','{"required":["client_name"],"optional":[]}')
+    returning id
+  `, [randomUUID(), content, createHash('sha256').update(content).digest('hex')]);
+  await q(`
+    insert into public.program_agreement_requirements(
+      program_code,agreement_template_id,required,active,billing_choice,currency,plan_code
+    ) values('holistic-foundations',$1,true,true,'monthly',$2,$3)
+  `, [template, currency, planCode]);
+
+  const enrollment = (await actor(owner, 'select public.save_production_client_plan_intent($1,$2) result',
+    [contact, planCode])).rows[0].result;
+  const agreement = (await actor(owner, 'select public.prepare_client_contract($1,$2,$3,true) result',
+    [contact, template, {client_name: 'Local Client'}])).rows[0].result;
+  const invitation = await val('select body from public.notification_delivery_jobs where client_agreement_id=$1', [agreement]);
+  const payer = randomUUID();
+  await q('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())', [payer, payerEmail]);
+  await actor(payer, 'select public.claim_onboarding_enrollment($1)', [invitation.match(/#enroll=([a-f0-9]{64})/)[1]]);
+  const signedHash = await val('select rendered_content_hash from public.client_agreements where id=$1', [agreement]);
+  await actor(payer, "select public.sign_my_client_agreement($1,'Local Client','typed',null,$2)", [agreement, signedHash]);
+
+  const schedule = [{amount_cents: 8900, due_at: (await val('select now()')).toISOString()}];
+  const data = programSpec(planCode, 8900, 'monthly', {
+    actor_id: owner, gateway: 'nmi', provider_mode: 'sandbox', activation_id: enrollment.activation_id, currency, schedule,
+  });
+  const requestId = (await actor(null, 'select public.staff_create_enrollment_payment_request($1,$2,$3,$4) result',
+    [contact, data, tokenHash, randomUUID()], 'service_role')).rows[0].result;
+
+  const checkoutInput = {token_hash: tokenHash, provider_mode: 'sandbox', consent_version: 'payments-v1', recurring_consent: true};
+  const recurringCommand = (action, extra) => actor(null,
+    'select public.nmi_enrollment_recurring_command($1,$2) result', [action, {provider_mode: 'sandbox', ...extra}], 'service_role')
+    .then(({rows}) => rows[0].result);
+  const claimDue = (extra = {}) => recurringCommand('due_claim', {currencies: [currency], sandbox_recipients: [payerEmail], ...extra});
+  const makeDue = async () => {
+    await q(`
+      with changed as (
+        update private.payment_installments
+        set due_at=now()-interval '1 second'
+        where request_id=$1 and status='pending' and number>1 returning due_at
+      )
+      update private.payment_requests set next_subscription_due_at=(select due_at from changed) where id=$1
+    `, [requestId]);
+  };
+  const summary = () => service('summary', {token_hash: tokenHash});
+  return {payer, enrollment, requestId, checkoutInput, recurringCommand, claimDue, makeDue, summary};
+}
+
+test('NMI $89 CAD consent creates one anchored subscription and continues beyond three unchanged installments', async () => {
+  const fixture = await recurringEnrollmentFixture();
+  await assert.rejects(nmiCheckout('claim', {...fixture.checkoutInput, recurring_consent: false}), /consent_required/);
+  const first = (await nmiCheckout('claim', fixture.checkoutInput)).attempt;
+  await assert.rejects(nmiCheckout('claim', fixture.checkoutInput), /payment_processing/);
+  const sale = nmiOutcome(first, 'paid', '20001');
+  const event = {...sale, operation: 'sale', event_id: randomUUID()};
+  await nmiLedgerCommand('webhook', event);
+  assert.equal((await fixture.summary()).recurring_state, 'attention');
+  assert.equal(await fixture.claimDue(), null);
+  await nmiLedgerCommand('outcome', {...sale, vault_id: 'test-vault-ca'});
+  await nmiLedgerCommand('outcome', {...sale, vault_id: 'test-vault-ca'});
+  assert.equal((await fixture.summary()).recurring_state, 'active');
+  assert.equal(await val(`
+    select r.next_subscription_due_at=b.billing_anchor_at+interval '1 month'
+    from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
+    where r.id=$1
+  `, [fixture.requestId]), true);
+
+  assert.equal(await fixture.claimDue(), null);
+  for (const transaction of ['20002', '20003', '20004']) {
+    await fixture.makeDue();
+    assert.equal(await fixture.claimDue({currencies: ['USD']}), null);
+    assert.equal(await fixture.claimDue({sandbox_recipients: []}), null);
+    const claim = await fixture.claimDue();
+    assert.equal(claim.vault_id, 'test-vault-ca');
+    assert.equal(claim.initial_transaction_id, '20001');
+    assert.equal(claim.attempt.amount_cents, 8900);
+    assert.equal(claim.attempt.currency, 'CAD');
+    assert.equal(await fixture.claimDue(), null);
+    await nmiLedgerCommand('outcome', nmiOutcome(claim.attempt, 'paid', transaction));
+  }
+  const summary = await fixture.summary();
+  assert.equal(summary.minimum_commitment_months, 3);
+  assert.equal(summary.minimum_contract_amount_cents, 26700);
+  assert.equal(summary.post_commitment_behavior, 'continues_month_to_month');
+  assert.equal(summary.monthly_amount_cents, 8900);
+  assert.equal(summary.recurring_state, 'active');
+  assert.equal('vault_id' in summary, false);
+  assert.equal(await val('select count(*)::int from private.nmi_payment_ledger where payment_request_id=$1 and signed_amount_cents=8900',
+    [fixture.requestId]), 4);
+  assert.equal(await val('select count(*)::int from private.coaching_memberships where contact_id=$1', [contact]), 0);
+});
+
+test('NMI USD renewal declines recover with a verified new card, unknowns stop retries, and payer cancellation remains closed', async () => {
+  const fixture = await recurringEnrollmentFixture('US');
+  const first = (await nmiCheckout('claim', fixture.checkoutInput)).attempt;
+  assert.equal(first.currency, 'USD');
+  await nmiLedgerCommand('outcome', nmiOutcome(first, 'paid', '20101', {vault_id: 'test-vault-us'}));
+
+  await fixture.makeDue();
+  const decline = await fixture.claimDue();
+  await nmiLedgerCommand('outcome', nmiOutcome(decline.attempt, 'failed', null, {failure_code: 'nmi_200'}));
+  assert.equal((await fixture.summary()).recurring_state, 'payment_method_required');
+  assert.equal(await fixture.claimDue(), null);
+  await assert.rejects(nmiCheckout('claim', fixture.checkoutInput), /verified_sign_in_required/);
+  const retry = (await nmiCheckout('claim', {...fixture.checkoutInput, actor_id: fixture.payer})).attempt;
+  await nmiLedgerCommand('outcome', nmiOutcome(retry, 'paid', '20102', {vault_id: 'test-vault-replaced'}));
+
+  await fixture.makeDue();
+  const uncertain = await fixture.claimDue();
+  assert.equal(uncertain.attempt.amount_cents, 8900);
+  assert.equal(uncertain.attempt.currency, 'USD');
+  assert.equal(uncertain.vault_id, 'test-vault-replaced');
+  assert.equal(uncertain.initial_transaction_id, '20102');
+  await q("update private.nmi_payment_attempts set created_at=now()-interval '3 minutes' where id=$1", [uncertain.attempt.id]);
+  assert.deepEqual(await nmiLedgerCommand('review_stale', {provider_mode: 'sandbox'}), {reviewed: 1});
+  assert.equal((await fixture.summary()).recurring_state, 'attention');
+  assert.equal(await fixture.claimDue(), null);
+
+  const cancellation = {activation_id: fixture.enrollment.activation_id, actor_id: fixture.payer};
+  await assert.rejects(fixture.recurringCommand('cancel', {...cancellation, actor_id: member}), /link_unavailable/);
+  assert.deepEqual(await fixture.recurringCommand('cancel', cancellation), {recurring_state: 'cancelled', in_flight: true});
+  await nmiLedgerCommand('outcome', nmiOutcome(uncertain.attempt, 'paid', '20103'));
+  assert.deepEqual(await fixture.recurringCommand('cancel', cancellation), {recurring_state: 'cancelled', in_flight: false});
+  assert.equal(await fixture.claimDue(), null);
+  assert.equal((await fixture.summary()).minimum_contract_amount_cents, 26700);
+  assert.equal(await val('select count(*)::int from private.nmi_payment_ledger where payment_request_id=$1 and signed_amount_cents=8900',
+    [fixture.requestId]), 3);
+});

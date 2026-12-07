@@ -50,6 +50,105 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
  const enrollmentReturn=page.getByRole('link',{name:'Return to Enrollment'});
  await enrollmentReturn.waitFor();
  assert.equal(await enrollmentReturn.getAttribute('href'),'/member/onboarding/');checks++;
+
+ for(const currency of ['CAD','USD']){
+  const token=(currency==='CAD'?'c':'u').repeat(43);
+  await page.goto('https://fixture.invalid/pay/'+token);
+  await page.addStyleTag({content:read('pay/payment.css')});
+  await page.evaluate(({currency,summary})=>{
+   const first={number:1,amount_cents:8900,due_at:'2026-01-01T00:00:00Z',status:'pending'};
+   const second={...first,number:2,due_at:'2026-02-01T00:00:00Z'};
+   window.paymentSummary={...summary,product:'program_plan',plan:'monthly',contract_total_cents:null,
+    currency,merchant_route:currency==='CAD'?'CA_NMI':'US_NMI',paid_cents:0,
+    minimum_commitment_months:3,minimum_contract_amount_cents:26700,monthly_amount_cents:8900,
+    post_commitment_behavior:'continues_month_to_month',scheduled_cents:8900,schedule:[first],next_due_at:first.due_at,
+    description:'Holistic Foundations 3-Month Commitment',checkout_disclosure:null,terms_url:null};
+   window.RVA_PUBLIC_CONFIG={supabaseUrl:'https://example.invalid',supabaseKey:'local'};
+   window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{access_token:'verified-synthetic-member'}}})}})};
+   window.paymentCalls=[];
+   window.fetch=async(url,options)=>{
+    const action=url.split('/').at(-1);
+    window.paymentCalls.push([action,JSON.parse(options.body),options.headers.Authorization]);
+    if(action==='begin')return {ok:true,json:async()=>({gateway:'nmi',mode:'sandbox',tokenizationKey:'browser-fixture'})};
+    if(action==='complete'){
+     window.paymentSummary={...window.paymentSummary,recurring_state:'active',paid_cents:8900,
+      next_due_at:second.due_at,schedule:[{...first,status:'paid'},second]};
+    }
+    if(action==='cancel-recurring'){
+     window.paymentSummary={...window.paymentSummary,recurring_state:'cancelled',next_due_at:null,scheduled_cents:0,schedule:[{...first,status:'paid'}]};
+     return {ok:true,json:async()=>({recurring_state:'cancelled',in_flight:currency==='CAD'})};
+    }
+    return {ok:true,json:async()=>window.paymentSummary};
+   };
+   window.RVANmiCard={mount:async(area,configuration,options)=>{
+    if(configuration.gateway!=='nmi')throw Error('Wrong secure card widget');
+    const button=document.createElement('button');
+    button.textContent=options.buttonLabel;
+    button.onclick=()=>options.onToken('hosted-monthly-token');
+    window.sendDelayedCardToken=()=>options.onToken('stale-token');
+    area.append(button);
+    return ()=>button.remove();
+   }};
+   window.confirm=message=>{window.confirmMessage=message;return true;};
+  },{currency,summary});
+  await page.addScriptTag({content:read('pay/payment.js')});
+  await page.waitForFunction(()=>!document.getElementById('payment-details').hidden);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));checks++;
+  assert.match(await page.locator('#payment-totals').textContent(),new RegExp('\\$89\\.00 '+currency));checks++;
+  assert.match(await page.locator('#payment-enrollment-terms').textContent(),new RegExp('3 monthly payments totaling \\$267\\.00 '+currency));checks++;
+  assert.match(await page.locator('#payment-enrollment-terms').textContent(),/continues monthly without a new minimum commitment/);checks++;
+  assert.equal(await page.getByRole('link',{name:/signed agreement for cancellation/}).getAttribute('href'),'/member/onboarding/');checks++;
+  assert.match(await page.locator('#payment-recurring-consent').textContent(),new RegExp('store my payment method.*\\$89\\.00 '+currency+' each month'));checks++;
+  assert.equal(await page.locator('#payment-update-card').isHidden(),true);checks++;
+  await page.evaluate(()=>{
+   window.immediateSummary=window.paymentSummary;
+   window.paymentSummary={...window.paymentSummary,schedule:[{...window.paymentSummary.schedule[0],due_at:'2099-01-01T00:00:00Z'}]};
+  });
+  await page.locator('#payment-refresh').click();
+  await page.locator('#payment-begin').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#payment-recurring-consent').isHidden(),true);checks++;
+  await page.evaluate(()=>{window.paymentSummary=window.immediateSummary;window.paymentCalls=[];});
+  await page.locator('#payment-refresh').click();
+  await page.locator('#payment-begin').waitFor();
+
+  await page.locator('#consent').check();
+  await page.locator('#payment-begin').click();
+  assert.match(await page.locator('#payment-status').textContent(),/Authorize secure card storage and monthly payments/);checks++;
+  assert.equal(await page.evaluate(()=>window.paymentCalls.length),1);checks++;
+  await page.locator('#recurring-consent').check();
+  await page.locator('#payment-begin').click();
+  await page.getByRole('button',{name:'Pay now',exact:true}).waitFor();
+  await page.locator('#recurring-consent').uncheck();
+  await page.locator('#recurring-consent').check();
+  await page.evaluate(()=>window.sendDelayedCardToken());
+  assert.equal(await page.evaluate(()=>window.paymentCalls.filter(c=>c[0]==='complete').length),0);checks++;
+
+  await page.locator('#payment-begin').click();
+  await page.getByRole('button',{name:'Pay now',exact:true}).click();
+  await page.waitForFunction(()=>document.getElementById('payment-status').textContent.includes('first payment was received'));
+  await page.getByRole('link',{name:'Return to Enrollment'}).waitFor();
+  assert.equal(await page.locator('#payment-recurring-consent').isHidden(),true);checks++;
+  assert.deepEqual(await page.evaluate(()=>window.paymentCalls.filter(c=>c[0]==='complete')),[
+   ['complete',{token,payment_token:'hosted-monthly-token',consent:true,recurring_consent:true},'Bearer verified-synthetic-member'],
+  ]);checks++;
+  assert.deepEqual(await page.evaluate(()=>window.paymentCalls.find(c=>c[0]==='begin')[1]),{token,consent:true,recurring_consent:true});checks++;
+
+  await page.evaluate(()=>{window.paymentSummary={...window.paymentSummary,recurring_state:'payment_method_required',
+   schedule:window.paymentSummary.schedule.map(installment=>installment.number===2?{...installment,status:'failed'}:installment)};});
+  await page.locator('#payment-refresh').click();
+  await page.locator('#payment-begin').waitFor();
+  assert.match(await page.locator('#payment-recurring').textContent(),/Use another card for the amount due/);checks++;
+  assert.equal(await page.locator('#recurring-consent').isChecked(),false);checks++;
+  await page.getByRole('button',{name:'Stop Automatic Payments'}).click();
+  await page.waitForFunction(()=>document.getElementById('payment-status').textContent.startsWith('Automatic payments stopped.'));
+  assert.match(await page.locator('#payment-status').textContent(),currency==='CAD'?/processing can still complete/:/agreement still applies/);checks++;
+  assert.match(await page.evaluate(()=>window.confirmMessage),/signed agreement still applies/);checks++;
+  assert.deepEqual(await page.evaluate(()=>window.paymentCalls.find(c=>c[0]==='cancel-recurring')),[
+   'cancel-recurring',{token},'Bearer verified-synthetic-member',
+  ]);checks++;
+  assert.equal(await page.getByRole('button',{name:'Stop Automatic Payments'}).isHidden(),true);checks++;
+ }
+
  await page.setContent(read('portal/index.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link[^>]*>/gi,''));for(const f of ['portal.css','portal-polish.css','portal-shell.css','portal-programs.css','portal-payment-requests.css'])await page.addStyleTag({content:read('portal/'+f)});
  await page.evaluate(()=>{document.getElementById('auth-view').classList.add('hidden');document.getElementById('portal-view').classList.remove('hidden');document.querySelectorAll('.portal-tab').forEach(e=>e.classList.add('hidden'));const panel=document.getElementById('program-access-panel');for(let p=panel;p;p=p.parentElement)p.classList.remove('hidden');document.getElementById('program-access-list').innerHTML='<article class="program-access-card"><div class="program-access-card-head"><div><strong>Holistic Foundations</strong><span>Program Access</span></div><div class="program-access-count">26 Benefits Included</div></div><div class="program-access-sections"><div class="program-access-block"><h3>Included Benefits</h3><div class="program-access-chip-list"><span class="program-access-chip">Wellness Guidance</span><span class="program-access-chip">Fitness Programs</span></div></div><div class="program-access-block"><div class="program-access-course-row"><div class="program-access-course-copy"><strong>Holistic Foundations Course</strong></div><button>Add Course</button></div></div></div><div class="program-access-actions"><button>Manage Benefits</button><button>Manage Course Access</button></div></article>';
   window.RA_PORTAL={authClient:{auth:{getSession:async()=>({data:{session:{access_token:'local-fixture'}}}),onAuthStateChange:()=>{}},rpc:async(name)=>({data:name==='production_client_enrollment_state'?{plan_code:'holistic_foundations_3_month',market_code:'CA',currency:'CAD',merchant_route:'CA_AUTHORIZE_NET',amount_cents:8900,billing_cadence:'monthly'}:null,error:null})},hasPermission:()=>true};window.fixtureWrites=[];window.fetch=async(url,opts)=>{window.fixtureWrites.push({url,body:JSON.parse(opts.body)});return{ok:true,json:async()=>[]}};

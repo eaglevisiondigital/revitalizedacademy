@@ -17,4 +17,5 @@ export const config = {path: [
   '/api/payments/begin',
   '/api/payments/complete',
   '/api/payments/refresh',
+  '/api/payments/cancel-recurring',
 ]};
