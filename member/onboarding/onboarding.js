@@ -7,9 +7,17 @@
   if(!window.RVA_ENV){el('status').textContent='Account configuration unavailable. Please contact support.';return;}
   const client=window.supabase.createClient(window.RVA_ENV.supabaseUrl,window.RVA_ENV.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   let epoch=0,identity=null,busy=false,loadRun=0;
+  const accountLinks = el('member-account-links');
+  const paidLinks = el('member-paid-links');
+  const linkedStates = new Set(['ready', 'invited', 'onboarding', 'active', 'payment_suspended']);
+  function showMemberLinks(context) {
+    const linked = linkedStates.has(context?.access_state);
+    if (accountLinks) accountLinks.hidden = !linked;
+    if (paidLinks) paidLinks.hidden = !linked || context.full_access !== true;
+  }
   function status(text,error=false){el('status').textContent=text;el('status').className=error?'error':'';}
   function panel(id){for(const key of ['auth-panel','signup-confirmation','recovery-panel','recovery-confirmation','account-panel'])el(key).hidden=key!==id;}
-  function clearPrivate(){epoch++;loadRun++;el('agreements').replaceChildren();el('enrollments').replaceChildren();el('account-email').textContent='';el('password').value='';panel('auth-panel');}
+  function clearPrivate(){epoch++;loadRun++;showMemberLinks();el('agreements').replaceChildren();el('enrollments').replaceChildren();el('account-email').textContent='';el('password').value='';panel('auth-panel');}
   async function rpc(name,args){const r=await client.rpc(name,args);if(r.error)throw r.error;return r.data;}
   async function action(button,work){if(busy)return;const run=epoch;busy=true;button.disabled=true;try{await work();}catch(error){if(run===epoch)status(error.message||'Unable to complete this action.',true);}finally{button.disabled=false;busy=false;}}
   function renderAgreement(a){
@@ -19,11 +27,35 @@
       const form=node('form'),label=node('label','Your full legal name'),name=node('input');name.required=true;name.minLength=2;name.maxLength=240;name.autocomplete='name';label.append(name);
       const acceptance=node('label'),check=node('input');check.type='checkbox';check.required=true;acceptance.className='acceptance';acceptance.append(check,document.createTextNode('I am an adult, have reviewed this agreement, accept its terms, and am signing for myself.'));
       const submit=node('button','Sign Agreement');submit.type='submit';form.append(label,acceptance,submit);
-      form.addEventListener('submit',event=>{event.preventDefault();if(!form.reportValidity())return;const run=epoch,user=identity;action(submit,async()=>{await rpc('sign_client_agreement_atomic',{p_client_agreement_id:a.client_agreement_id,p_signatures:[{signer_role:a.signer_role,signer_name:name.value.trim()}],p_expected_content_hash:a.content_hash,p_user_agent:navigator.userAgent});if(run!==epoch||identity!==user)return;status('Your signature was recorded. Payment Required / Awaiting Payment.');await load();});});card.append(form);
+      form.addEventListener('submit',event=>{event.preventDefault();if(!form.reportValidity())return;const run=epoch,user=identity;action(submit,async()=>{await rpc('sign_client_agreement_atomic',{p_client_agreement_id:a.client_agreement_id,p_signatures:[{signer_role:a.signer_role,signer_name:name.value.trim()}],p_expected_content_hash:a.content_hash,p_user_agent:navigator.userAgent});if(run!==epoch||identity!==user)return;await load('Your signature was recorded.');});});card.append(form);
     }
     return card;
   }
-  async function load(){
+  function renderEnrollment(enrollment, fullAccess){
+    const card=node('article');
+    card.append(node('h2',enrollment.program_name));
+    if(enrollment.amount_cents!=null && /^[A-Z]{3}$/.test(enrollment.currency||'')){
+      const price=new Intl.NumberFormat(undefined,{style:'currency',currency:enrollment.currency,currencyDisplay:'code'}).format(enrollment.amount_cents/100);
+      card.append(node('p',price+(enrollment.billing_choice==='monthly'?' / month':' pay in full')));
+    }
+    if(enrollment.requirements_complete===true && enrollment.payment_satisfied===true){
+      card.append(node('h3','Enrollment Complete'));
+      if(fullAccess===true){
+        const dashboard=node('a','Open Member Dashboard');
+        dashboard.href='/member/';
+        card.append(dashboard);
+      }
+    }else if(enrollment.payment_satisfied===true){
+      card.append(node('h3',enrollment.payment_status==='waived'?'Payment Requirement Satisfied':'Payment Confirmed'),
+        node('p','Review the agreement status below to complete enrollment.'));
+    }else{
+      card.append(node('h3','Payment Required'),
+        node('p','Awaiting Payment. Use the private payment link from ReVitalized Academy, then refresh your status here.'));
+      if(enrollment.billing_choice==='monthly')card.append(node('p','Your checkout link shows the first payment and monthly billing terms.'));
+    }
+    return card;
+  }
+  async function load(message='Account status loaded.'){
     const serial=++loadRun,run=epoch;
     const {data,error}=await client.auth.getUser();if(serial!==loadRun||run!==epoch)return;
     if(error||!data.user){identity=null;clearPrivate();status('Sign in or create your own account to continue.');return;}
@@ -34,13 +66,13 @@
       if(enrollment){await rpc('claim_onboarding_enrollment',{p_token:enrollment});enrollment=null;}
       if(invitation){await rpc('redeem_secondary_signer_invitation',{p_token:invitation});invitation=null;}
       const context=await rpc('my_onboarding_context');if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
-      el('enrollments').replaceChildren();el('agreements').replaceChildren();panel('account-panel');
+      el('enrollments').replaceChildren();el('agreements').replaceChildren();showMemberLinks(context);panel('account-panel');
       if(['inactive','suspended'].includes(context.access_state)){el('enrollments').append(node('h2','Your membership is '+context.access_state),node('p','Contact ReVitalized Academy to review your account status.'));status('Account signed in. Member access is '+context.access_state+'.');return;}
       if(!context.enrollments?.length&&!context.agreements?.length){el('enrollments').append(node('h2','Open your enrollment invitation'),node('p','Reopen the original private invitation after verifying your email. If you need a new invitation, contact ReVitalized Academy.'));}
-      for(const a of context.enrollments||[]){const card=node('article');card.append(node('h2',a.program_name),node('p',new Intl.NumberFormat(undefined,{style:'currency',currency:a.currency}).format(a.amount_cents/100)+(a.billing_choice==='monthly'?' / month':' pay in full')),node('h3','Payment Required'),node('p','Awaiting Payment. Your agreement and account are preserved. Full member access will be available after the secure payment workflow is released and your payment is confirmed.'));el('enrollments').append(card);}
+      for(const enrollment of context.enrollments||[])el('enrollments').append(renderEnrollment(enrollment,context.full_access));
       for(const a of context.agreements||[])el('agreements').append(renderAgreement(a));
       if(!context.agreements?.length)el('agreements').append(node('p','No issued agreements are available. Reopen your original invitation or contact ReVitalized Academy.'));
-      status('Account status loaded. Full paid member access remains held pending payment.');
+      status(message);
     }catch(error){if(currentEpoch!==epoch||serial!==loadRun)return;clearPrivate();status(error.message||'Unable to load your enrollment. Reopen the original invitation.',true);}
   }
   el('login-form').addEventListener('submit',event=>{event.preventDefault();if(!event.target.reportValidity())return;action(el('sign-in'),async()=>{status('Signing in…');const r=await client.auth.signInWithPassword({email:el('email').value.trim().toLowerCase(),password:el('password').value});if(r.error)throw r.error;await load();});});

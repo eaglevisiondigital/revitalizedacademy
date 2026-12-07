@@ -69,8 +69,14 @@
       }else{
         portal.showStatus(el("client-agreement-assign-status"),"Pay-in-full enrollment saved. Use approved pay-in-full agreement terms; do not enter the total as a monthly fee.");
       }
-      el("contract-term-duration").value=intent.plan_code==="holistic_foundations_annual_established"?"12-month paid term":intent.plan_code==="holistic_foundations_3_month"?"3-month minimum; month-to-month afterward":"Flexible monthly; no multi-month minimum";
-      el("contract-appendix-a").value="Program: "+intent.program_name+"\nPlan: "+intent.plan_code+"\nBilling cadence: "+intent.billing_cadence+"\nSelected amount: "+currencyText(moneyInput(intent.amount_cents,intent.currency),intent.currency);
+      const monthly=intent.billing_choice==="monthly";
+      const months=monthly?intent.commitment_months:intent.coverage_months||intent.commitment_months;
+      if(months>0){
+        const duration=monthly?`${months}-month minimum`:`${months}-month paid term`;
+        const continuation=monthly&&intent.post_commitment_behavior==="continues_month_to_month"?"; month-to-month afterward":"";
+        el("contract-term-duration").value=duration+continuation;
+      }
+      el("contract-appendix-a").value="Program: "+intent.program_name+"\nPlan: "+(intent.plan_title||intent.plan_code)+"\nBilling: "+(monthly?"Monthly recurring":"One-time prepaid")+"\nSelected amount: "+currencyText(moneyInput(intent.amount_cents,intent.currency),intent.currency);
     }
   }
 

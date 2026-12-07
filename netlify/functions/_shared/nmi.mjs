@@ -10,6 +10,7 @@ const approvedStatuses = {sale: 'paid', refund: 'refunded', void: 'voided'};
 const uncertainCodes = new Set(['400', '420', '421', '430']);
 export const nmiRequiresReview = (code, text) => uncertainCodes.has(code) || /\bduplicate\b/i.test(text ?? '');
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value) && value !== '0';
+const validVaultId = value => validId(value) && value.length <= 64;
 const validTransactionId = value => typeof value === 'string' && /^\d{1,40}$/.test(value) && /[1-9]/.test(value);
 export const validNmiToken = value => typeof value === 'string' &&
   /^[A-Za-z0-9_.~+/=:-]{8,512}$/.test(value) && !/^\d+$/.test(value) && !/^(?:\d-?){13,19}$/.test(value);
@@ -88,7 +89,7 @@ export function nmiGateway(env, fetcher = fetch) {
       currency,
       provider_mode: mode,
       ...(!successful && {failure_code: `nmi_${code}`}),
-      ...(successful && input.saveCard && validId(vaultId) && {vault_id: vaultId}),
+      ...(successful && input.saveCard && validVaultId(vaultId) && {vault_id: vaultId}),
       ...(transactionId && {original_transaction_id: transactionId}),
     };
   }
@@ -125,7 +126,7 @@ export function nmiGateway(env, fetcher = fetch) {
         if (typeof billing?.[name] === 'string') fields[name] = billing[name].slice(0, 160);
       }
       if (vaultId !== undefined && vaultId !== null) {
-        if (paymentToken || saveCard || !validId(vaultId) || !validTransactionId(initialTransactionId)) {
+        if (paymentToken || saveCard || !validVaultId(vaultId) || !validTransactionId(initialTransactionId)) {
           throw new PaymentError('invalid_payment_method');
         }
         Object.assign(fields, {

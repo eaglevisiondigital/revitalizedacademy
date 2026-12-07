@@ -34,9 +34,13 @@ const PORTAL_ADDITIONS = Object.freeze([
   'portal/affiliate-office/shell.css',
 ]);
 const PAYMENT_OVERLAYS = Object.freeze([
+  'member/onboarding/index.html',
+  'member/onboarding/onboarding.js',
   'pay/index.html',
   'pay/payment.js',
   'pay/payment.css',
+  'portal/portal-client-lifecycle.js',
+  'portal/portal-payment-requests.js',
 ]);
 const PAYMENT_ADDITIONS = Object.freeze([
   'pay/nmi-card.js',

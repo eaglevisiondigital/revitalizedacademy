@@ -1,0 +1,37 @@
+[data-commerce-preview][hidden], [data-commerce-legacy][hidden] { display: none; }
+.commerce-section { margin-block: 22px 34px; }
+.commerce-section h3 { margin-block: 0 12px; }
+.commerce-offer-grid, .commerce-enrollment-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 14px;
+}
+.commerce-enrollment-grid { margin-block-end: 14px; }
+.commerce-status { margin-block: 0 10px; }
+.commerce-status:empty { display: none; }
+.commerce-enrollment-grid:empty { display: none; }
+.commerce-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+.commerce-offer h3, .commerce-offer p { margin: 0; }
+.commerce-offer .ra85-btn { margin-block-start: auto; }
+.commerce-offer-price { font-weight: 750; }
+.commerce-description { white-space: pre-line; overflow-wrap: anywhere; }
+body.ra-journey[data-enrollment-build="88"] .commerce-enrollment-grid .commerce-plan-choice {
+  grid-column: auto;
+}
+body.ra-journey[data-enrollment-build="88"] .commerce-enrollment-grid .commerce-plan-choice span {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.commerce-enrollment-grid .commerce-plan-choice small { margin: 0; }
+.commerce-description + .commerce-offer-price { padding-block-end: 8px; }

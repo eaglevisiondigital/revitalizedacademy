@@ -247,3 +247,462 @@ test('abandoned NMI claims move to review without retry and can later reconcile'
   assert.equal(await val('select status from private.nmi_payment_ledger where attempt_id=$1', [sale.id]), 'failed');
   assert.equal((await service('summary', {token_hash: request.hash})).status, 'failed');
 });
+
+test('enrollment requires an exact verified first payment and a real signature from the claimed account', async () => {
+  const annualPlan = 'holistic_foundations_annual_established';
+  const amount = 94800;
+  const payerEmail = await val('select email from public.contacts where id=$1', [contact]);
+
+  // Local, rolled-back configuration for a published synthetic contract and sandbox price.
+  await q('alter table public.payment_records enable trigger a_production_payment_record_hold');
+  await q("update public.contacts set state='ON' where id=$1", [contact]);
+  await q("update public.app_runtime_config set config_value='{\"status\":\"released\"}' where config_key='production_client_agreement_publication'");
+  await q("update public.program_plan_prices set checkout_state='sandbox_ready' where plan_code=$1 and market_code='CA'", [annualPlan]);
+  const content = 'Local enrollment test for {{client_name}}';
+  const template = await val(`
+    insert into public.agreement_templates(
+      agreement_key,name,version,content_text,content_hash,status,audience,document_type,merge_schema
+    ) values ($1,'Test contract','test',$2,$3,'published','client','client_contract','{"required":["client_name"],"optional":[]}')
+    returning id
+  `, [randomUUID(), content, createHash('sha256').update(content).digest('hex')]);
+  await q(`
+    insert into public.program_agreement_requirements(
+      program_code,agreement_template_id,required,active,billing_choice,currency,plan_code
+    ) values ('holistic-foundations',$1,true,true,'one_time','CAD',$2)
+  `, [template, annualPlan]);
+  await actor(owner, 'select public.set_program_plan_eligibility_override($1,$2,true,$3,null)',
+    [contact, annualPlan, 'Documented local annual eligibility']);
+  const enrollment = (await actor(owner, 'select public.save_production_client_plan_intent($1,$2) result',
+    [contact, annualPlan])).rows[0].result;
+  assert.equal(enrollment.payment_satisfied, false);
+  assert.equal(await val(`
+    select count(*)::int from public.contact_journeys j
+    join public.journey_enrollment_activations a on a.journey_id=j.id where a.id=$1 and j.contact_id=$2
+  `, [enrollment.activation_id, contact]), 1);
+
+  const agreement = (await actor(owner, 'select public.prepare_client_contract($1,$2,$3,true) result',
+    [contact, template, {client_name: 'Local Client'}])).rows[0].result;
+  const invitation = await val('select body from public.notification_delivery_jobs where client_agreement_id=$1', [agreement]);
+  const token = invitation.match(/#enroll=([a-f0-9]{64})/)[1];
+  const payer = randomUUID();
+  await q('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())', [payer, payerEmail]);
+  await actor(payer, 'select public.claim_onboarding_enrollment($1)', [token]);
+
+  async function readiness() {
+    return (await actor(payer, `
+      select activation_id,payment_status,agreement_status,enrollment_requirements_complete
+      from public.my_enrollment_readiness
+    `)).rows[0];
+  }
+
+  assert.equal((await readiness()).enrollment_requirements_complete, false);
+  assert.equal((await actor(member, 'select * from public.my_enrollment_readiness')).rows.length, 0);
+  const signedHash = await val('select rendered_content_hash from public.client_agreements where id=$1', [agreement]);
+  const paymentStepStatus = () => val(`
+    select s.status from public.contact_journey_steps s
+    join public.journey_enrollment_activations a on a.journey_step_id=s.id where a.id=$1
+  `, [enrollment.activation_id]);
+  assert.notEqual(await paymentStepStatus(), 'completed');
+
+  const data = programSpec(annualPlan, amount, 'one_time', {
+    actor_id: owner, gateway: 'nmi', provider_mode: 'sandbox', activation_id: enrollment.activation_id,
+    schedule: [{amount_cents: amount, due_at: (await val('select now()')).toISOString()}],
+  });
+  const createLink = (input, role = 'service_role', tokenHash = digest()) =>
+    actor(role === 'authenticated' ? owner : null,
+      'select public.staff_create_enrollment_payment_request($1,$2,$3,$4) id',
+      [contact, input, tokenHash, randomUUID()], role);
+
+  await assert.rejects(createLink(data, 'authenticated'), /permission denied/);
+  await assert.rejects(createLink({...data, currency: 'USD'}), /country_route_unavailable/);
+  await assert.rejects(createLink({...data, actor_id: member}), /Not authorized/);
+  await assert.rejects(createLink({...data, activation_id: randomUUID()}), /plan_not_available/);
+  const tokenHash = digest();
+  const request = (await createLink(data, 'service_role', tokenHash)).rows[0].id;
+  await assert.rejects(createLink(data), /enrollment_payment_request_exists/);
+  assert.equal(await val('select activation_id from private.payment_requests where id=$1', [request]), enrollment.activation_id);
+  const checkout = await nmiCheckout('claim', {token_hash: tokenHash, provider_mode: 'sandbox', consent_version: 'payments-v1'});
+  await assert.rejects(nmiLedgerCommand('outcome', nmiOutcome(checkout.attempt, 'paid', '10001', {amount_cents: 1})), /transaction_mismatch/);
+  await assert.rejects(nmiLedgerCommand('outcome', nmiOutcome(checkout.attempt, 'paid', '10001', {provider_mode: 'live'})), /transaction_mismatch/);
+  assert.equal((await readiness()).enrollment_requirements_complete, false);
+
+  const webhook = nmiOutcome(checkout.attempt, 'paid', '10001', {operation: 'sale', event_id: randomUUID()});
+  assert.deepEqual(await nmiLedgerCommand('webhook', webhook), {matched: true});
+  assert.deepEqual(await nmiLedgerCommand('webhook', webhook), {matched: true});
+  assert.equal((await readiness()).payment_status, 'paid');
+  assert.equal((await readiness()).enrollment_requirements_complete, false);
+  assert.notEqual(await paymentStepStatus(), 'completed');
+  await actor(payer, "select public.sign_my_client_agreement($1,'Local Client','typed',null,$2)", [agreement, signedHash]);
+  assert.deepEqual(await readiness(), {
+    activation_id: enrollment.activation_id,
+    payment_status: 'paid',
+    agreement_status: 'signed',
+    enrollment_requirements_complete: true,
+  });
+  assert.equal((await actor(payer, 'select public.member_paid_access_allowed() result')).rows[0].result, true);
+  assert.equal(await paymentStepStatus(), 'completed');
+  const onboarding = (await actor(payer, 'select public.my_onboarding_context() result')).rows[0].result;
+  assert.equal(onboarding.enrollments[0].net_paid_cents, amount);
+
+  const reversal = await nmiLedgerCommand('reversal_claim', {
+    actor_id: owner, attempt_id: checkout.attempt.id, purpose: 'refund', provider_mode: 'sandbox',
+  });
+  await nmiLedgerCommand('outcome', nmiOutcome(reversal, 'refunded', '10002'));
+  assert.deepEqual(await nmiLedgerCommand('webhook', {...webhook, event_id: randomUUID()}), {matched: true});
+  assert.equal((await readiness()).payment_status, 'refunded');
+  assert.equal((await readiness()).enrollment_requirements_complete, false);
+  assert.equal((await actor(payer, 'select public.member_paid_access_allowed() result')).rows[0].result, false);
+  assert.equal(await val('select status from public.client_access where contact_id=$1', [contact]), 'payment_suspended');
+});
+
+test('legacy program payment reconciliation updates the exact enrollment without opening an unsigned gate', async () => {
+  const enrollment = (await activateProgramPlan()).rows[0].save_production_client_plan_intent;
+  const paymentFor = (activationId) => create(owner, contact, {...programSpec(), activation_id: activationId});
+  await assert.rejects(paymentFor(randomUUID()), /plan_not_available/);
+  const request = await paymentFor(enrollment.activation_id);
+  assert.equal(await val('select activation_id from private.payment_requests where id=$1', [request.id]), enrollment.activation_id);
+  const checkout = await begin(request);
+  await q('alter table public.payment_records enable trigger a_production_payment_record_hold');
+  await q("select set_config('request.jwt.claim.role','service_role',true)");
+
+  await service('reconcile', transaction(checkout));
+  const activation = () => q(`
+    select payment_status,private.enrollment_gates_complete(a) as ready
+    from public.journey_enrollment_activations a where id=$1
+  `, [enrollment.activation_id]).then(({rows}) => rows[0]);
+  assert.deepEqual(await activation(), {payment_status: 'paid', ready: false});
+
+  await service('reconcile', transaction(checkout, {status: 'refunded'}));
+  assert.deepEqual(await activation(), {payment_status: 'refunded', ready: false});
+});
+
+async function recurringEnrollmentFixture(country = 'CA', planCode = 'holistic_foundations_3_month', amount = 8900) {
+  const currency = country === 'CA' ? 'CAD' : 'USD';
+  const tokenHash = digest();
+  const payerEmail = await val('select email from public.contacts where id=$1', [contact]);
+  await q("update public.contacts set country=$1,state=$2 where id=$3", [country, country === 'CA' ? 'ON' : 'NY', contact]);
+  await q("update public.app_runtime_config set config_value='{\"status\":\"released\"}' where config_key='production_client_agreement_publication'");
+  await q("update public.program_plan_prices set checkout_state='sandbox_ready' where plan_code=$1 and currency=$2", [planCode, currency]);
+  const content = 'Local recurring enrollment for {{client_name}}';
+  const template = await val(`
+    insert into public.agreement_templates(
+      agreement_key,name,version,content_text,content_hash,status,audience,document_type,merge_schema
+    ) values($1,'Test agreement','test',$2,$3,'published','client','client_contract','{"required":["client_name"],"optional":[]}')
+    returning id
+  `, [randomUUID(), content, createHash('sha256').update(content).digest('hex')]);
+  await q(`
+    insert into public.program_agreement_requirements(
+      program_code,agreement_template_id,required,active,billing_choice,currency,plan_code
+    ) values('holistic-foundations',$1,true,true,'monthly',$2,$3)
+  `, [template, currency, planCode]);
+
+  const enrollment = (await actor(owner, 'select public.save_production_client_plan_intent($1,$2) result',
+    [contact, planCode])).rows[0].result;
+  const agreement = (await actor(owner, 'select public.prepare_client_contract($1,$2,$3,true) result',
+    [contact, template, {client_name: 'Local Client'}])).rows[0].result;
+  const invitation = await val('select body from public.notification_delivery_jobs where client_agreement_id=$1', [agreement]);
+  const payer = randomUUID();
+  await q('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())', [payer, payerEmail]);
+  await actor(payer, 'select public.claim_onboarding_enrollment($1)', [invitation.match(/#enroll=([a-f0-9]{64})/)[1]]);
+  const signedHash = await val('select rendered_content_hash from public.client_agreements where id=$1', [agreement]);
+  await actor(payer, "select public.sign_my_client_agreement($1,'Local Client','typed',null,$2)", [agreement, signedHash]);
+
+  const schedule = [{amount_cents: amount, due_at: (await val('select now()')).toISOString()}];
+  const data = programSpec(planCode, amount, 'monthly', {
+    actor_id: owner, gateway: 'nmi', provider_mode: 'sandbox', activation_id: enrollment.activation_id, currency, schedule,
+  });
+  const requestId = (await actor(null, 'select public.staff_create_enrollment_payment_request($1,$2,$3,$4) result',
+    [contact, data, tokenHash, randomUUID()], 'service_role')).rows[0].result;
+
+  const checkoutInput = {token_hash: tokenHash, provider_mode: 'sandbox', consent_version: 'payments-v1', recurring_consent: true};
+  const recurringCommand = (action, extra) => actor(null,
+    'select public.nmi_enrollment_recurring_command($1,$2) result', [action, {provider_mode: 'sandbox', ...extra}], 'service_role')
+    .then(({rows}) => rows[0].result);
+  const claimDue = (extra = {}) => recurringCommand('due_claim', {currencies: [currency], sandbox_recipients: [payerEmail], ...extra});
+  const makeDue = async () => {
+    await q(`
+      with changed as (
+        update private.payment_installments
+        set due_at=now()-interval '1 second'
+        where request_id=$1 and status='pending' and number>1 returning due_at
+      )
+      update private.payment_requests set next_subscription_due_at=(select due_at from changed) where id=$1
+    `, [requestId]);
+  };
+  const summary = () => service('summary', {token_hash: tokenHash});
+  return {payer, enrollment, requestId, checkoutInput, recurringCommand, claimDue, makeDue, summary};
+}
+
+test('NMI $89 CAD consent creates one anchored subscription and continues beyond three unchanged installments', async () => {
+  const fixture = await recurringEnrollmentFixture();
+  await assert.rejects(nmiCheckout('claim', {...fixture.checkoutInput, recurring_consent: false}), /consent_required/);
+  const first = (await nmiCheckout('claim', fixture.checkoutInput)).attempt;
+  assert.equal(first.amount_cents, 8900);
+  assert.equal((await fixture.summary()).enrollment_payment_option, 'monthly');
+  await assert.rejects(nmiCheckout('claim', fixture.checkoutInput), /payment_processing/);
+  const sale = nmiOutcome(first, 'paid', '20001');
+  const event = {...sale, operation: 'sale', event_id: randomUUID()};
+  await nmiLedgerCommand('webhook', event);
+  assert.equal((await fixture.summary()).recurring_state, 'attention');
+  assert.equal(await fixture.claimDue(), null);
+  await nmiLedgerCommand('outcome', {...sale, vault_id: 'test-vault-ca'});
+  await nmiLedgerCommand('outcome', {...sale, vault_id: 'test-vault-ca'});
+  assert.equal((await fixture.summary()).recurring_state, 'active');
+  assert.equal(await val(`
+    select r.next_subscription_due_at=b.billing_anchor_at+interval '1 month'
+    from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
+    where r.id=$1
+  `, [fixture.requestId]), true);
+
+  assert.equal(await fixture.claimDue(), null);
+  for (const transaction of ['20002', '20003', '20004']) {
+    await fixture.makeDue();
+    assert.equal(await fixture.claimDue({currencies: ['USD']}), null);
+    assert.equal(await fixture.claimDue({sandbox_recipients: []}), null);
+    const claim = await fixture.claimDue();
+    assert.equal(claim.vault_id, 'test-vault-ca');
+    assert.equal(claim.initial_transaction_id, '20001');
+    assert.equal(claim.attempt.amount_cents, 8900);
+    assert.equal(claim.attempt.currency, 'CAD');
+    assert.equal(await fixture.claimDue(), null);
+    await nmiLedgerCommand('outcome', nmiOutcome(claim.attempt, 'paid', transaction));
+  }
+  const summary = await fixture.summary();
+  assert.equal(summary.minimum_commitment_months, 3);
+  assert.equal(summary.minimum_contract_amount_cents, 26700);
+  assert.equal(summary.post_commitment_behavior, 'continues_month_to_month');
+  assert.equal(summary.monthly_amount_cents, 8900);
+  assert.equal(summary.recurring_state, 'active');
+  assert.equal('vault_id' in summary, false);
+  assert.equal(await val('select count(*)::int from private.nmi_payment_ledger where payment_request_id=$1 and signed_amount_cents=8900',
+    [fixture.requestId]), 4);
+  assert.equal(await val('select count(*)::int from private.coaching_memberships where contact_id=$1', [contact]), 0);
+});
+
+test('CAD prepayment charges $267 once and does not draw from the vault until the fourth month', async () => {
+  const fixture = await recurringEnrollmentFixture();
+  const prepaid = {...fixture.checkoutInput, enrollment_payment_option: 'prepaid'};
+
+  const before = await fixture.summary();
+  assert.deepEqual(before.enrollment_payment_options, {
+    monthly: {initial_amount_cents: 8900, prepaid_months: 1},
+    prepaid: {initial_amount_cents: 26700, prepaid_months: 3},
+  });
+  assert.equal(before.enrollment_payment_option, 'monthly');
+  assert.equal(before.enrollment_payment_option_locked, false);
+  const quote = await nmiCheckout('context', prepaid);
+  assert.equal(quote.amount_cents, 26700);
+  assert.equal(quote.enrollment_payment_option, 'prepaid');
+  assert.equal((await fixture.summary()).schedule[0].amount_cents, 8900);
+  assert.equal((await nmiCheckout('context', fixture.checkoutInput)).amount_cents, 8900);
+  await assert.rejects(nmiCheckout('claim', {...prepaid, recurring_consent: false}), /consent_required/);
+  await assert.rejects(nmiCheckout('claim', {...prepaid, enrollment_payment_option: '26700'}), /option_unavailable/);
+
+  const claim = await nmiCheckout('claim', prepaid);
+  assert.equal(claim.attempt.amount_cents, 26700);
+  assert.equal(claim.attempt.currency, 'CAD');
+  assert.equal(claim.enrollment_payment_option, 'prepaid');
+  await assert.rejects(nmiCheckout('claim', prepaid), /payment_processing/);
+  assert.equal((await fixture.summary()).enrollment_payment_option_locked, true);
+  await assert.rejects(nmiLedgerCommand('outcome', nmiOutcome(claim.attempt, 'paid', '20201', {
+    amount_cents: 8900, vault_id: 'test-prepaid-vault',
+  })), /transaction_mismatch/);
+  assert.equal(await val('select amount_cents from public.journey_enrollment_activations where id=$1',
+    [fixture.enrollment.activation_id]), 8900);
+
+  const paid = nmiOutcome(claim.attempt, 'paid', '20201', {vault_id: 'test-prepaid-vault'});
+  await nmiLedgerCommand('outcome', paid);
+  await nmiLedgerCommand('outcome', paid);
+  assert.deepEqual((await fixture.summary()).schedule.map(item => item.amount_cents), [26700, 8900]);
+  assert.equal(await val(`
+    select r.next_subscription_due_at=b.billing_anchor_at+interval '3 months'
+    from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
+    where r.id=$1
+  `, [fixture.requestId]), true);
+  assert.equal(await fixture.claimDue(), null);
+  assert.equal((await actor(fixture.payer, 'select public.member_paid_access_allowed() result')).rows[0].result, true);
+  const onboarding = (await actor(fixture.payer, 'select public.my_onboarding_context() result')).rows[0].result;
+  assert.equal(onboarding.enrollments[0].net_paid_cents, 26700);
+  assert.equal('vault_id' in (await fixture.summary()), false);
+
+  await fixture.makeDue();
+  const monthFour = await fixture.claimDue();
+  assert.equal(monthFour.attempt.amount_cents, 8900);
+  assert.equal(monthFour.vault_id, 'test-prepaid-vault');
+  assert.equal(monthFour.initial_transaction_id, '20201');
+  assert.equal(await fixture.claimDue(), null);
+  await nmiLedgerCommand('outcome', nmiOutcome(monthFour.attempt, 'failed', null, {failure_code: 'nmi_200'}));
+
+  const retryQuote = await nmiCheckout('context', {...prepaid, actor_id: fixture.payer});
+  assert.equal(retryQuote.amount_cents, 8900);
+  assert.equal('enrollment_payment_option' in retryQuote, false);
+  const retry = await nmiCheckout('claim', {...prepaid, actor_id: fixture.payer});
+  assert.equal(retry.attempt.amount_cents, 8900);
+  assert.equal('enrollment_payment_option' in retry, false);
+  await nmiLedgerCommand('outcome', nmiOutcome(retry.attempt, 'paid', '20202', {vault_id: 'test-prepaid-renewal-vault'}));
+  assert.equal(await val(`
+    select r.next_subscription_due_at=b.billing_anchor_at+interval '4 months'
+    from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
+    where r.id=$1
+  `, [fixture.requestId]), true);
+
+  const reversal = await nmiLedgerCommand('reversal_claim', {
+    actor_id: owner, attempt_id: claim.attempt.id, purpose: 'refund', provider_mode: 'sandbox',
+  });
+  await nmiLedgerCommand('outcome', nmiOutcome(reversal, 'refunded', '20203'));
+  assert.equal((await actor(fixture.payer, 'select public.member_paid_access_allowed() result')).rows[0].result, false);
+  assert.equal(await fixture.claimDue(), null);
+});
+
+test('a declined CAD prepayment retains the first amount for an authenticated retry', async () => {
+  const fixture = await recurringEnrollmentFixture();
+  const prepaid = {...fixture.checkoutInput, enrollment_payment_option: 'prepaid'};
+  const first = (await nmiCheckout('claim', prepaid)).attempt;
+  await nmiLedgerCommand('outcome', nmiOutcome(first, 'failed', null, {failure_code: 'nmi_200'}));
+  await assert.rejects(nmiCheckout('claim', prepaid), /verified_sign_in_required/);
+  const verified = {...fixture.checkoutInput, actor_id: fixture.payer};
+  await assert.rejects(nmiCheckout('context', {...verified, enrollment_payment_option: 'monthly'}), /option_locked/);
+  const quote = await nmiCheckout('context', verified);
+  assert.equal(quote.enrollment_payment_option, 'prepaid');
+  assert.equal(quote.amount_cents, 26700);
+  assert.equal((await nmiCheckout('claim', verified)).attempt.amount_cents, 26700);
+});
+
+test('a ledger-verified partial prepaid refund cannot satisfy the monthly enrollment amount', async () => {
+  const fixture = await recurringEnrollmentFixture();
+  const first = (await nmiCheckout('claim', {...fixture.checkoutInput, enrollment_payment_option: 'prepaid'})).attempt;
+  await nmiLedgerCommand('outcome', nmiOutcome(first, 'paid', '20211', {vault_id: 'test-partial-refund-vault'}));
+
+  // Simulate a reconciled provider adjustment below the full-refund staff command.
+  const partial = (await q(`
+    insert into private.nmi_payment_attempts(contact_id,payment_request_id,installment_id,purpose,
+      provider_mode,currency,amount_cents,original_attempt_id)
+    values($1,$2,$3,'refund','sandbox','CAD',17800,$4)
+    returning *
+  `, [first.contact_id, first.payment_request_id, first.installment_id, first.id])).rows[0];
+  await nmiLedgerCommand('outcome', nmiOutcome(partial, 'refunded', '20212'));
+
+  const onboarding = (await actor(fixture.payer, 'select public.my_onboarding_context() result')).rows[0].result;
+  assert.equal(onboarding.enrollments[0].net_paid_cents, 8900);
+  assert.equal(onboarding.enrollments[0].payment_satisfied, false);
+  assert.equal((await actor(fixture.payer, 'select public.member_paid_access_allowed() result')).rows[0].result, false);
+  assert.equal(await fixture.claimDue(), null);
+});
+
+test('NMI USD renewal declines recover with a verified new card, unknowns stop retries, and payer cancellation remains closed', async () => {
+  const fixture = await recurringEnrollmentFixture('US');
+  assert.equal('enrollment_payment_options' in (await fixture.summary()), false);
+  await assert.rejects(nmiCheckout('claim', {...fixture.checkoutInput, enrollment_payment_option: 'prepaid'}),
+    /option_unavailable/);
+  const first = (await nmiCheckout('claim', fixture.checkoutInput)).attempt;
+  assert.equal(first.amount_cents, 8900);
+  assert.equal(first.currency, 'USD');
+  await nmiLedgerCommand('outcome', nmiOutcome(first, 'paid', '20101', {vault_id: 'test-vault-us'}));
+
+  await fixture.makeDue();
+  const decline = await fixture.claimDue();
+  await nmiLedgerCommand('outcome', nmiOutcome(decline.attempt, 'failed', null, {failure_code: 'nmi_200'}));
+  assert.equal((await fixture.summary()).recurring_state, 'payment_method_required');
+  assert.equal(await fixture.claimDue(), null);
+  await assert.rejects(nmiCheckout('claim', fixture.checkoutInput), /verified_sign_in_required/);
+  const retry = (await nmiCheckout('claim', {...fixture.checkoutInput, actor_id: fixture.payer})).attempt;
+  await nmiLedgerCommand('outcome', nmiOutcome(retry, 'paid', '20102', {vault_id: 'test-vault-replaced'}));
+
+  await fixture.makeDue();
+  const uncertain = await fixture.claimDue();
+  assert.equal(uncertain.attempt.amount_cents, 8900);
+  assert.equal(uncertain.attempt.currency, 'USD');
+  assert.equal(uncertain.vault_id, 'test-vault-replaced');
+  assert.equal(uncertain.initial_transaction_id, '20102');
+  await q("update private.nmi_payment_attempts set created_at=now()-interval '3 minutes' where id=$1", [uncertain.attempt.id]);
+  assert.deepEqual(await nmiLedgerCommand('review_stale', {provider_mode: 'sandbox'}), {reviewed: 1});
+  assert.equal((await fixture.summary()).recurring_state, 'attention');
+  assert.equal(await fixture.claimDue(), null);
+
+  const cancellation = {activation_id: fixture.enrollment.activation_id, actor_id: fixture.payer};
+  await assert.rejects(fixture.recurringCommand('cancel', {...cancellation, actor_id: member}), /link_unavailable/);
+  assert.deepEqual(await fixture.recurringCommand('cancel', cancellation), {recurring_state: 'cancelled', in_flight: true});
+  await nmiLedgerCommand('outcome', nmiOutcome(uncertain.attempt, 'paid', '20103'));
+  assert.deepEqual(await fixture.recurringCommand('cancel', cancellation), {recurring_state: 'cancelled', in_flight: false});
+  assert.equal(await fixture.claimDue(), null);
+  assert.equal((await fixture.summary()).minimum_contract_amount_cents, 26700);
+  assert.equal(await val('select count(*)::int from private.nmi_payment_ledger where payment_request_id=$1 and signed_amount_cents=8900',
+    [fixture.requestId]), 3);
+});
+
+async function saveCatalogPlan(offer = null, amount = 12345, active = true) {
+  const result = await actor(owner, `
+    select public.save_selfserve_catalog_plan($1,'Local catalog plan','Local preview terms',$2,'CAD','monthly',5,$3,$4) offer
+  `, [offer?.id ?? null, amount, active, offer?.revision ?? null]);
+  return result.rows[0].offer;
+}
+
+test('managed plan revisions change new enrollment and checkout without repricing existing terms', async () => {
+  const initial = await saveCatalogPlan();
+  await activateProgramPlan(initial.plan_code);
+  const updated = await saveCatalogPlan(initial, 14750);
+  await q("update public.program_plan_prices set checkout_state='live_ready' where plan_code=$1", [updated.plan_code]);
+  const newEnrollment = (await actor(owner, 'select public.save_production_client_plan_intent($1,$2) state',
+    [other, updated.plan_code])).rows[0].state;
+  assert.equal(newEnrollment.amount_cents, 14750);
+  assert.equal(newEnrollment.commitment_months, 5);
+  const priorEnrollment = (await actor(owner, 'select public.production_client_enrollment_state($1) state', [contact])).rows[0].state;
+  assert.equal(priorEnrollment.amount_cents, 12345);
+  assert.equal(priorEnrollment.minimum_contract_amount_cents, 61725);
+  await saveCatalogPlan(updated, 14750, false);
+  await assert.rejects(create(owner, contact, programSpec(initial.plan_code, 14750)), /unbalanced_plan/);
+  const oldPayment = await create(owner, contact, programSpec(initial.plan_code, 12345));
+  const newPayment = await create(owner, other, programSpec(updated.plan_code, 14750));
+  const oldQuote = await service('summary', {token_hash: oldPayment.hash});
+  const newQuote = await service('summary', {token_hash: newPayment.hash});
+  assert.equal(oldQuote.monthly_amount_cents, 12345);
+  assert.equal(newQuote.monthly_amount_cents, 14750);
+  assert.equal(newQuote.minimum_contract_amount_cents, 73750);
+  await assert.rejects(actor(owner, 'select public.save_production_client_plan_intent($1,$2)',
+    [contact, updated.plan_code]), /Active Holistic Foundations plan required|No approved market price/);
+});
+
+test('item checkout snapshots the active price and details and rejects stale or deactivated offers', async () => {
+  const saveItem = async (id, cents, active, revision, description) => (await actor(owner,
+    "select public.save_selfserve_catalog_item($1,'Local fixture item',$2,$3,'CAD',$4,$5) item",
+    [id, description, cents, active, revision])).rows[0].item;
+  const startItem = (item, cents, role = 'service_role') => {
+    const hash = digest();
+    return actor(role === 'authenticated' ? member : null,
+      "select public.start_catalog_item_checkout($1,$2,$3,$4,'sandbox','CAD',$5)",
+      [item.id, randomUUID(), hash, member, cents], role).then(() => hash);
+  };
+  const initial = await saveItem(null, 2999, true, null, 'Original item description');
+  await assert.rejects(startItem(initial, 2999), /verified_sign_in_required/);
+  const email = await val('select email from public.contacts where id=$1', [other]);
+  await q('update auth.users set email=$2,email_confirmed_at=now() where id=$1', [member, email]);
+  await assert.rejects(startItem(initial, 2999, 'authenticated'), /permission denied/);
+  const oldPayment = await startItem(initial, 2999);
+  const updated = await saveItem(initial.id, 3999, true, initial.revision, 'Updated item description');
+  await assert.rejects(startItem(updated, 2999), /item_not_available/);
+  const newPayment = await startItem(updated, 3999);
+  const oldQuote = await service('summary', {token_hash: oldPayment});
+  const newQuote = await service('summary', {token_hash: newPayment});
+  assert.equal(oldQuote.contract_total_cents, 2999);
+  assert.equal(oldQuote.item_description, 'Original item description');
+  assert.equal(newQuote.contract_total_cents, 3999);
+  assert.equal(newQuote.item_description, 'Updated item description');
+  await saveItem(updated.id, 3999, false, updated.revision, updated.description);
+  await assert.rejects(startItem(updated, 3999), /item_not_available/);
+  const claimed = await nmiCheckout('claim', {token_hash: oldPayment, provider_mode: 'sandbox', consent_version: 'payments-v1'});
+  assert.equal(claimed.attempt.amount_cents, 2999);
+  assert.equal(claimed.product, 'catalog_item');
+});
+
+test('NMI claims custom monthly plans from the agreement and activation snapshot', async () => {
+  const offer = await saveCatalogPlan();
+  const fixture = await recurringEnrollmentFixture('CA', offer.plan_code, offer.amount_cents);
+  const quote = await service('summary', {token_hash: fixture.checkoutInput.token_hash});
+  assert.equal(quote.description, 'Local catalog plan');
+  assert.equal(quote.monthly_amount_cents, 12345);
+  assert.equal(quote.minimum_commitment_months, 5);
+  assert.equal(quote.minimum_contract_amount_cents, 61725);
+  const claim = await nmiCheckout('claim', fixture.checkoutInput);
+  assert.equal(claim.attempt.amount_cents, 12345);
+  assert.equal(claim.attempt.currency, 'CAD');
+});

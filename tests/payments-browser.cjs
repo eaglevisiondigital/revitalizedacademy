@@ -42,13 +42,174 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
   ['complete',{token:paymentLinkToken,payment_token:'hosted-token-fixture',consent:true}],
  ]);checks++;
  assert.equal(await page.locator('#payment-card-entry').isHidden(),true);checks++;
+ assert.equal(await page.locator('#payment-enrollment-return').isHidden(),true);checks++;
+ await page.evaluate(summary=>{
+  window.fetch=async()=>({ok:true,json:async()=>({...summary,product:'program_plan',status:'paid'})});
+ },summary);
+ await page.locator('#payment-refresh').click();
+ const enrollmentReturn=page.getByRole('link',{name:'Return to Enrollment'});
+ await enrollmentReturn.waitFor();
+ assert.equal(await enrollmentReturn.getAttribute('href'),'/member/onboarding/');checks++;
+
+ for(const {currency,option,tokenCharacter} of [
+  {currency:'CAD',option:'monthly',tokenCharacter:'c'},
+  {currency:'CAD',option:'prepaid',tokenCharacter:'p'},
+  {currency:'USD',tokenCharacter:'u'},
+ ]){
+  const token=tokenCharacter.repeat(43);
+  const initialAmount=option==='prepaid'?26700:8900;
+  await page.goto('https://fixture.invalid/pay/'+token);
+  await page.addStyleTag({content:read('pay/payment.css')});
+  await page.evaluate(({currency,option,initialAmount,summary})=>{
+   const first={number:1,amount_cents:8900,due_at:'2026-01-01T00:00:00Z',status:'pending'};
+   const second={...first,number:2,due_at:option==='prepaid'?'2026-04-01T00:00:00Z':'2026-02-01T00:00:00Z'};
+   window.paymentSummary={...summary,product:'program_plan',plan:'monthly',contract_total_cents:null,
+    currency,merchant_route:currency==='CAD'?'CA_NMI':'US_NMI',paid_cents:0,
+    minimum_commitment_months:3,minimum_contract_amount_cents:26700,monthly_amount_cents:8900,
+    post_commitment_behavior:'continues_month_to_month',scheduled_cents:8900,schedule:[first],next_due_at:first.due_at,
+    description:'Holistic Foundations 3-Month Commitment',checkout_disclosure:null,terms_url:null};
+   if(option)Object.assign(window.paymentSummary,{
+    enrollment_payment_option:'monthly',enrollment_payment_option_locked:false,
+    enrollment_payment_options:{monthly:{initial_amount_cents:8900,prepaid_months:1},prepaid:{initial_amount_cents:26700,prepaid_months:3}},
+   });
+   window.RVA_PUBLIC_CONFIG={supabaseUrl:'https://example.invalid',supabaseKey:'local'};
+   window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{access_token:'verified-synthetic-member'}}})}})};
+   window.paymentCalls=[];
+   window.fetch=async(url,options)=>{
+    const action=url.split('/').at(-1);
+    const body=JSON.parse(options.body);
+    window.paymentCalls.push([action,body,options.headers.Authorization]);
+    if(action==='begin')return {ok:true,json:async()=>({gateway:'nmi',mode:'sandbox',tokenizationKey:'browser-fixture',
+     ...(body.enrollment_payment_option?{enrollment_payment_option:option,initial_amount_cents:window.badQuote?1:initialAmount}:{})})};
+    if(action==='complete'){
+     window.paymentSummary={...window.paymentSummary,recurring_state:'active',paid_cents:initialAmount,
+      next_due_at:second.due_at,schedule:[{...first,amount_cents:initialAmount,status:'paid'},second],
+      ...(option?{enrollment_payment_option:option,enrollment_payment_option_locked:true}:{})};
+    }
+    if(action==='cancel-recurring'){
+     window.paymentSummary={...window.paymentSummary,recurring_state:'cancelled',next_due_at:null,scheduled_cents:0,schedule:[{...first,status:'paid'}]};
+     return {ok:true,json:async()=>({recurring_state:'cancelled',in_flight:currency==='CAD'})};
+    }
+    return {ok:true,json:async()=>window.paymentSummary};
+   };
+   window.RVANmiCard={mount:async(area,configuration,options)=>{
+    if(configuration.gateway!=='nmi')throw Error('Wrong secure card widget');
+    const button=document.createElement('button');
+    button.textContent=options.buttonLabel;
+    button.onclick=()=>options.onToken('hosted-monthly-token');
+    window.sendDelayedCardToken=()=>options.onToken('stale-token');
+    area.append(button);
+    return ()=>button.remove();
+   }};
+   window.confirm=message=>{window.confirmMessage=message;return true;};
+  },{currency,option,initialAmount,summary});
+  await page.addScriptTag({content:read('pay/payment.js')});
+  await page.waitForFunction(()=>!document.getElementById('payment-details').hidden);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));checks++;
+  assert.match(await page.locator('#payment-totals').textContent(),new RegExp('\\$89\\.00 '+currency));checks++;
+  assert.match(await page.locator('#payment-enrollment-terms').textContent(),new RegExp('3 monthly payments totaling \\$267\\.00 '+currency));checks++;
+  assert.match(await page.locator('#payment-enrollment-terms').textContent(),/continues monthly without a new minimum commitment/);checks++;
+  assert.equal(await page.getByRole('link',{name:/signed agreement for cancellation/}).getAttribute('href'),'/member/onboarding/');checks++;
+  assert.match(await page.locator('#payment-recurring-consent').textContent(),new RegExp('store my payment method.*\\$89\\.00 '+currency+' each month'));checks++;
+  assert.equal(await page.locator('#payment-update-card').isHidden(),true);checks++;
+  const enrollmentOptions=page.getByRole('group',{name:'Choose how to pay'});
+  if(option){
+   await enrollmentOptions.waitFor();
+   assert.equal(await enrollmentOptions.getByRole('radio',{name:/default/}).isChecked(),true);checks++;
+  }else{assert.equal(await enrollmentOptions.isHidden(),true);checks++;}
+  await page.evaluate(()=>{
+   window.immediateSummary=window.paymentSummary;
+   window.paymentSummary={...window.paymentSummary,schedule:[{...window.paymentSummary.schedule[0],due_at:'2099-01-01T00:00:00Z'}]};
+  });
+  await page.locator('#payment-refresh').click();
+  await page.locator('#payment-begin').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#payment-recurring-consent').isHidden(),true);checks++;
+  await page.evaluate(()=>{window.paymentSummary=window.immediateSummary;window.paymentCalls=[];});
+  await page.locator('#payment-refresh').click();
+  await page.locator('#payment-begin').waitFor();
+  if(option==='prepaid'){
+   await page.locator('#consent').check();
+   await page.locator('#recurring-consent').check();
+   await enrollmentOptions.getByRole('radio',{name:/first 3 months/}).check();
+   assert.equal(await page.locator('#consent').isChecked(),false);checks++;
+   assert.equal(await page.locator('#recurring-consent').isChecked(),false);checks++;
+   assert.match(await page.locator('#payment-consent-text').textContent(),/now of \$267\.00 CAD/);checks++;
+   assert.match(await page.locator('#payment-schedule').textContent(),/\$267\.00 CAD/);checks++;
+   assert.match(await page.locator('#payment-enrollment-terms').textContent(),/covers the first 3 months/);checks++;
+   assert.match(await page.locator('#payment-recurring-consent').textContent(),/\$89\.00 CAD each month after the first 3 months/);checks++;
+  }
+
+  await page.locator('#consent').check();
+  await page.locator('#payment-begin').click();
+  assert.match(await page.locator('#payment-status').textContent(),/Authorize secure card storage and monthly payments/);checks++;
+  assert.equal(await page.evaluate(()=>window.paymentCalls.length),1);checks++;
+  await page.locator('#recurring-consent').check();
+  if(option==='prepaid'){
+   await page.evaluate(()=>{window.badQuote=true;});
+   await page.locator('#payment-begin').click();
+   await page.waitForFunction(()=>document.getElementById('payment-status').textContent.includes('review the current payment terms'));
+   assert.equal(await page.locator('#payment-card-entry').isHidden(),true);checks++;
+   await page.evaluate(()=>{window.badQuote=false;});
+  }
+  await page.locator('#payment-begin').click();
+  await page.getByRole('button',{name:'Pay now',exact:true}).waitFor();
+  await page.locator('#recurring-consent').uncheck();
+  await page.locator('#recurring-consent').check();
+  await page.evaluate(()=>window.sendDelayedCardToken());
+  assert.equal(await page.evaluate(()=>window.paymentCalls.filter(c=>c[0]==='complete').length),0);checks++;
+
+  if(option==='prepaid'){
+   await page.evaluate(()=>{window.paymentSummary={...window.paymentSummary,enrollment_payment_option:'prepaid',enrollment_payment_option_locked:true,
+    scheduled_cents:26700,schedule:[{...window.paymentSummary.schedule[0],amount_cents:26700,status:'failed'}]};});
+   await page.locator('#payment-refresh').click();
+   assert.equal(await enrollmentOptions.isHidden(),true);checks++;
+   assert.match(await page.locator('#payment-consent-text').textContent(),/now of \$267\.00 CAD/);checks++;
+   await page.locator('#consent').check();
+   await page.locator('#recurring-consent').check();
+  }
+  await page.locator('#payment-begin').click();
+  await page.getByRole('button',{name:'Pay now',exact:true}).click();
+  await page.waitForFunction(()=>document.getElementById('payment-status').textContent.includes('first payment was received'));
+  await page.getByRole('link',{name:'Return to Enrollment'}).waitFor();
+  assert.equal(await page.locator('#payment-recurring-consent').isHidden(),true);checks++;
+  assert.equal(await enrollmentOptions.isHidden(),true);checks++;
+  const consent={consent:true,recurring_consent:true,...(option?{enrollment_payment_option:option}:{})};
+  assert.deepEqual(await page.evaluate(()=>window.paymentCalls.filter(c=>c[0]==='complete')),[
+   ['complete',{token,payment_token:'hosted-monthly-token',...consent},'Bearer verified-synthetic-member'],
+  ]);checks++;
+  assert.deepEqual(await page.evaluate(()=>window.paymentCalls.find(c=>c[0]==='begin')[1]),{token,...consent});checks++;
+
+  await page.evaluate(()=>{window.paymentSummary={...window.paymentSummary,recurring_state:'payment_method_required',
+   schedule:window.paymentSummary.schedule.map(installment=>installment.number===2?{...installment,status:'failed'}:installment)};});
+  await page.locator('#payment-refresh').click();
+  await page.locator('#payment-begin').waitFor();
+  assert.match(await page.locator('#payment-recurring').textContent(),/Use another card for the amount due/);checks++;
+  assert.equal(await page.locator('#recurring-consent').isChecked(),false);checks++;
+  if(option==='prepaid'){
+   assert.match(await page.locator('#payment-consent-text').textContent(),/now of \$89\.00 CAD/);checks++;
+   await page.locator('#consent').check();
+   await page.locator('#recurring-consent').check();
+   await page.locator('#payment-begin').click();
+   await page.getByRole('button',{name:'Pay now',exact:true}).waitFor();
+   assert.deepEqual(await page.evaluate(()=>window.paymentCalls.at(-1)[1]),{token,consent:true,recurring_consent:true});checks++;
+  }
+  await page.getByRole('button',{name:'Stop Automatic Payments'}).click();
+  await page.waitForFunction(()=>document.getElementById('payment-status').textContent.startsWith('Automatic payments stopped.'));
+  assert.match(await page.locator('#payment-status').textContent(),currency==='CAD'?/processing can still complete/:/agreement still applies/);checks++;
+  assert.match(await page.evaluate(()=>window.confirmMessage),/signed agreement still applies/);checks++;
+  assert.deepEqual(await page.evaluate(()=>window.paymentCalls.find(c=>c[0]==='cancel-recurring')),[
+   'cancel-recurring',{token},'Bearer verified-synthetic-member',
+  ]);checks++;
+  assert.equal(await page.getByRole('button',{name:'Stop Automatic Payments'}).isHidden(),true);checks++;
+ }
+
  await page.setContent(read('portal/index.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link[^>]*>/gi,''));for(const f of ['portal.css','portal-polish.css','portal-shell.css','portal-programs.css','portal-payment-requests.css'])await page.addStyleTag({content:read('portal/'+f)});
  await page.evaluate(()=>{document.getElementById('auth-view').classList.add('hidden');document.getElementById('portal-view').classList.remove('hidden');document.querySelectorAll('.portal-tab').forEach(e=>e.classList.add('hidden'));const panel=document.getElementById('program-access-panel');for(let p=panel;p;p=p.parentElement)p.classList.remove('hidden');document.getElementById('program-access-list').innerHTML='<article class="program-access-card"><div class="program-access-card-head"><div><strong>Holistic Foundations</strong><span>Program Access</span></div><div class="program-access-count">26 Benefits Included</div></div><div class="program-access-sections"><div class="program-access-block"><h3>Included Benefits</h3><div class="program-access-chip-list"><span class="program-access-chip">Wellness Guidance</span><span class="program-access-chip">Fitness Programs</span></div></div><div class="program-access-block"><div class="program-access-course-row"><div class="program-access-course-copy"><strong>Holistic Foundations Course</strong></div><button>Add Course</button></div></div></div><div class="program-access-actions"><button>Manage Benefits</button><button>Manage Course Access</button></div></article>';
   window.RA_PORTAL={authClient:{auth:{getSession:async()=>({data:{session:{access_token:'local-fixture'}}}),onAuthStateChange:()=>{}},rpc:async(name)=>({data:name==='production_client_enrollment_state'?{plan_code:'holistic_foundations_3_month',market_code:'CA',currency:'CAD',merchant_route:'CA_AUTHORIZE_NET',amount_cents:8900,billing_cadence:'monthly'}:null,error:null})},hasPermission:()=>true};window.fixtureWrites=[];window.fetch=async(url,opts)=>{window.fixtureWrites.push({url,body:JSON.parse(opts.body)});return{ok:true,json:async()=>[]}};
  });await page.addScriptTag({content:read('portal/portal-payment-requests.js')});
  for(const size of [{width:1440,height:1000},{width:768,height:1024},{width:390,height:844}]){
   await page.setViewportSize(size);const measurement=await page.evaluate(()=>{const c=document.querySelector('.program-access-card');return {card:c.scrollWidth,client:c.clientWidth,page:document.documentElement.scrollWidth,viewport:innerWidth,offenders:Array.from(document.querySelectorAll('.program-access-panel *')).filter(e=>e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>c.getBoundingClientRect().right-10).map(e=>({class:e.className,width:e.getBoundingClientRect().width,right:e.getBoundingClientRect().right,scroll:e.scrollWidth,client:e.clientWidth,whiteSpace:getComputedStyle(e).whiteSpace})).slice(0,30)}});assert(measurement.card<=measurement.client+1&&measurement.page<=measurement.viewport+1,JSON.stringify(measurement));checks++;
-  await page.evaluate(()=>document.dispatchEvent(new CustomEvent('ra:contact-opened',{detail:{contact:{id:'local-client',sales_rep_name:'Approved Rep',referral_source:'Friend / Family',first_source:'Beta Campaign'},contactId:'local-client'}})));await page.waitForFunction(()=>!document.getElementById('payment-requests-section').classList.contains('hidden'));await page.evaluate(()=>{document.getElementById('contact-content').classList.remove('hidden');document.getElementById('contact-drawer').classList.remove('hidden');document.getElementById('contact-drawer').setAttribute('aria-hidden','false');});await page.locator('#payment-request-create').click();await page.locator('dialog.payment-request-dialog').waitFor();assert.deepEqual(await page.locator('select[name=product] option').evaluateAll(options=>options.map(o=>o.value)),['webinar','program_plan','coaching','custom']);checks++;await page.locator('select[name=product]').selectOption('program_plan');await page.waitForFunction(()=>document.querySelector('input[name=total]').value==='89.00');assert.equal(await page.locator('input[name=description]').inputValue(),'holistic_foundations_3_month');assert.equal(await page.locator('input[name=market]').inputValue(),'CA');assert.equal(await page.locator('input[name=currency]').inputValue(),'CAD');assert.match(await page.locator('[data-gate]').textContent(),/re-resolved by the server/);checks++;assert.equal(await page.locator('input[name=referral_source],input[name=campaign_source],input[name=sales_rep]').count(),0);checks++;await page.locator('select[name=product]').selectOption('coaching');await page.locator('input[name=total]').fill('4000');await page.locator('select[name=plan]').selectOption('installments');await page.locator('select[name=count]').selectOption('4');assert.equal(await page.locator('[data-amount]').count(),4);checks++;
+  await page.evaluate(()=>document.dispatchEvent(new CustomEvent('ra:contact-opened',{detail:{contact:{id:'local-client',sales_rep_name:'Approved Rep',referral_source:'Friend / Family',first_source:'Beta Campaign'},contactId:'local-client'}})));await page.waitForFunction(()=>!document.getElementById('payment-requests-section').classList.contains('hidden'));await page.evaluate(()=>{document.getElementById('contact-content').classList.remove('hidden');document.getElementById('contact-drawer').classList.remove('hidden');document.getElementById('contact-drawer').setAttribute('aria-hidden','false');});await page.locator('#payment-request-create').click();await page.locator('dialog.payment-request-dialog').waitFor();assert.deepEqual(await page.locator('select[name=product] option').evaluateAll(options=>options.map(o=>o.value)),['webinar','program_plan','coaching','custom']);checks++;await page.locator('select[name=product]').selectOption('program_plan');await page.waitForFunction(()=>document.querySelector('input[name=total]').value==='89.00');assert.equal(await page.locator('input[name=description]').inputValue(),'holistic_foundations_3_month');assert.equal(await page.locator('input[name=market]').inputValue(),'CA');assert.equal(await page.locator('input[name=currency]').inputValue(),'CAD');assert.match(await page.locator('[data-gate]').textContent(),/uses the client’s saved enrollment terms/);checks++;assert.equal(await page.locator('input[name=referral_source],input[name=campaign_source],input[name=sales_rep]').count(),0);checks++;await page.locator('select[name=product]').selectOption('coaching');await page.locator('input[name=total]').fill('4000');await page.locator('select[name=plan]').selectOption('installments');await page.locator('select[name=count]').selectOption('4');assert.equal(await page.locator('[data-amount]').count(),4);checks++;
   assert(await page.evaluate(()=>{const d=document.querySelector('dialog');return d.scrollWidth<=d.clientWidth+1&&d.getBoundingClientRect().right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth+1}));checks++;
   await page.evaluate(()=>{document.dispatchEvent(new CustomEvent('ra:staff-access-reset'));document.getElementById('contact-drawer').classList.add('hidden');});assert.equal(await page.locator('dialog').count(),0);checks++;
  }

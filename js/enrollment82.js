@@ -88,7 +88,9 @@
     wrapper.addEventListener('change', () => validateField(wrapper));
   });
 
-  form.querySelectorAll('[name="program_interest"]').forEach((input) => input.addEventListener('change', validatePrograms));
+  programFieldset.addEventListener('change', (event) => {
+    if (event.target.name === 'program_interest') validatePrograms();
+  });
 
   form.addEventListener('submit', (event) => {
     let firstInvalid = null;

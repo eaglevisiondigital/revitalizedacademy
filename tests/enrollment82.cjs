@@ -6,13 +6,14 @@ const enroll = fs.readFileSync('enroll.html', 'utf8');
 const thankYou = fs.readFileSync('enrollment-thank-you.html', 'utf8');
 const css = fs.readFileSync('css/enrollment82.css', 'utf8');
 const js = fs.readFileSync('js/enrollment82.js', 'utf8');
+const programPicker = fs.readFileSync('js/enrollment88-family.js', 'utf8');
 
 const approvedPrograms = [
   {
     code: 'holistic-foundations',
     label: 'Holistic Foundations',
     value: 'Holistic Foundations',
-    terms: ['$25', '$89/month', '6-month minimum']
+    terms: ['Price and term depend on the plan you choose.']
   },
   {
     code: 'vitality-accelerator',
@@ -42,7 +43,12 @@ for (const { code, label, terms } of approvedPrograms) {
   }
 }
 
-assert(enroll.includes('$25/week or $89/month · 6-month minimum'), 'Enrollment Foundations billing summary missing');
+assert(enroll.includes('id="commerce-enrollment-plans"'), 'Enrollment membership catalog missing');
+assert(programPicker.includes('RVA_COMMERCE_CATALOG'), 'Program comparison does not use the membership catalog');
+assert(plans.includes('id="commerce-membership-plans"'), 'Public membership catalog missing');
+for (const source of [enroll, programPicker, plans]) {
+  assert(!/\$89\b|\$267\b/.test(source), 'Membership pricing must come from the database');
+}
 assert(enroll.includes('$2,000 · 40-day private + group'), 'Enrollment Accelerator billing summary missing');
 assert(!plans.includes('Vitality Accelerator Cohort'), 'Retired cohort appears on the public programs page');
 ['$7,500', '$30,000', '$1,250', '$2,500', '$3,750', '$10,000', '$20,000'].forEach((amount) => {
