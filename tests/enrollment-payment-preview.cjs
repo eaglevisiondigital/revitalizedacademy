@@ -58,10 +58,14 @@ test('enrollment preview validates review refs, rejects production context and b
 
 test('payment Functions use the exact unpublished preview and sandbox only', async () => {
  const {previewEnvironment}=await import('../netlify/enrollment-payment-preview-functions/_shared/environment.mts');
- const {paymentEnvironment,paymentMode}=await import('../netlify/functions/_shared/payment-rpc.mjs');
+ const {paymentEnvironment,paymentMode,sandboxRecipients}=await import('../netlify/functions/_shared/payment-rpc.mjs');
  const runtime={
-  RVA_PAYMENTS_PREVIEW_ORIGIN:alias,RVA_PAYMENTS_SUPABASE_URL:projectUrl,
+  RVA_PAYMENTS_PREVIEW_ORIGINS:`https://deploy-preview-277--${scope.host}, ${alias}`,
+  RVA_PAYMENTS_SUPABASE_URL:projectUrl,RVA_PAYMENTS_ORIGIN:'https://revitalizedacademy.com',
   RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENTS_ENABLED:'true',RVA_PAYMENT_GATEWAY:'nmi',
+  RVA_PAYMENTS_SANDBOX_RECIPIENTS:'previous@example.invalid',
+  RVA_PAYMENTS_PROOF_RECIPIENTS:'enrollment-proof@example.invalid',
+  RVA_NMI_SANDBOX_USD_PROCESSOR_ID:'fixture-must-not-be-used',
  };
  const context={site:{id:scope.siteId},deploy:{context:'deploy-preview',id:deployId,published:false}};
  const localEnv=values=>({get:name=>values[name]});
@@ -69,12 +73,14 @@ test('payment Functions use the exact unpublished preview and sandbox only', asy
   const env=previewEnvironment(new Request(origin),context,localEnv(runtime));
   assert.deepEqual(paymentEnvironment(env),{origin,url:projectUrl});
   assert.equal(paymentMode(env),'sandbox');
+  assert.deepEqual(sandboxRecipients(env),['previous@example.invalid','enrollment-proof@example.invalid']);
+  assert.equal(env.get('RVA_NMI_SANDBOX_USD_PROCESSOR_ID'),'');
  }
- for(const origin of ['https://revitalizedacademy.com','https://deploy-preview-1--'+scope.host]){
+ for(const origin of ['https://revitalizedacademy.com','https://deploy-preview-277--'+scope.host]){
   assert.throws(()=>previewEnvironment(new Request(origin),context,localEnv(runtime)));
  }
  for(const mismatch of [
-  {RVA_PAYMENTS_PREVIEW_ORIGIN:immutable}, {RVA_PAYMENTS_SUPABASE_URL:'https://voalfpxiyznnqfcqcymd.supabase.co'},
+  {RVA_PAYMENTS_PREVIEW_ORIGINS:immutable}, {RVA_PAYMENTS_SUPABASE_URL:'https://voalfpxiyznnqfcqcymd.supabase.co'},
   {RVA_PAYMENTS_MODE:'live'}, {RVA_PAYMENTS_ENABLED:'false'}, {RVA_PAYMENT_GATEWAY:'authorize_net'},
  ]){
   assert.throws(()=>previewEnvironment(new Request(alias),context,localEnv({...runtime,...mismatch})));

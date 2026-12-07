@@ -6,6 +6,8 @@ The NMI enrollment route requires an explicit gateway flag, mode-specific creden
 
 Hosted preview `ferlxtisjxdvkjkgkqiy` received the reviewed Billing, Messaging and AI Coach migrations and the two NMI schema prerequisites for Billing. The hosted journeys still require a released preview agreement and exact-plan mapping, an isolated sandbox configuration, and access to the applicable preview. Local PostgreSQL and browser fixture tests cover the candidate and do not certify hosted payment processing.
 
+The #295 payment and NMI webhook Functions require the exact unpublished review host, isolated Supabase project and a Functions-scoped preview origin allowlist, enable flag and sandbox NMI gateway binding. The preview wrapper preserves exact recipient restrictions and disables the USD processor. Hosted provider verification is tracked with the payment proof.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
