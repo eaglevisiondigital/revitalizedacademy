@@ -27,12 +27,15 @@
   let verifyingUserId = null;
   let authorizationRun = 0;
   let pageRun = 0;
+  let habitRun = 0;
+  let habitsDay;
   let disposeFeature;
 
   function clearFeature() {
     pageRun += 1;
     disposeFeature?.();
     disposeFeature = undefined;
+    habitsDay = undefined;
     feature.replaceChildren();
     habits.replaceChildren();
   }
@@ -54,13 +57,28 @@
       .map(value => String(value).padStart(2, '0')).join('-');
   }
 
+  async function readHabits(day) {
+    const { data, error } = await client.rpc('get_my_client_migration_habits', { p_date: day });
+    if (error) throw error;
+    if (!Array.isArray(data)) throw new Error('Habit check-ins unavailable');
+    return data;
+  }
+
+  function showCheckIn(button, habit, checkedIn) {
+    button.disabled = checkedIn;
+    button.textContent = checkedIn ? 'Checked in' : 'Check in';
+    button.setAttribute('aria-label', button.textContent + ' for ' + habit.title);
+  }
+
   async function renderHabits(isCurrent, day) {
+    const run = ++habitRun;
+    const current = () => isCurrent() && run === habitRun;
+    habitsDay = day;
     habits.textContent = 'Loading habits…';
     try {
-      const { data, error } = await client.rpc('get_my_client_migration_habits', { p_date: day });
-      if (!isCurrent()) return;
-      if (error) throw error;
-      if (!data?.length) {
+      const data = await readHabits(day);
+      if (!current()) return;
+      if (!data.length) {
         habits.textContent = 'No daily habits are assigned today.';
         return;
       }
@@ -80,23 +98,31 @@
         }
         const button = document.createElement('button');
         button.type = 'button';
-        button.disabled = habit.value != null;
-        button.textContent = button.disabled ? 'Checked in' : 'Check in';
-        button.setAttribute('aria-label', button.textContent + ' for ' + habit.title);
+        showCheckIn(button, habit, habit.value != null);
         button.addEventListener('click', async () => {
-          if (!isCurrent()) return;
+          if (!current() || button.disabled) return;
+          const today = localDate();
+          if (today !== day) {
+            await renderHabits(isCurrent, today);
+            return;
+          }
           button.disabled = true;
           feedback.textContent = 'Saving check-in…';
           try {
             const result = await client.rpc('check_in_my_client_migration_habit', {
               p_habit_id: habit.id, p_date: day,
             });
+            if (!current()) return;
             if (result.error) throw result.error;
-            if (isCurrent()) await renderHabits(isCurrent, day);
+            const stored = (await readHabits(day)).find(row => row.id === habit.id);
+            if (!current()) return;
+            if (stored?.value == null) throw new Error('Missing habit check-in');
+            showCheckIn(button, habit, true);
+            feedback.textContent = habit.title + ' check-in saved.';
           } catch {
-            if (!isCurrent()) return;
-            button.disabled = false;
-            feedback.textContent = 'Check-in could not be saved. Please try again.';
+            if (!current()) return;
+            showCheckIn(button, habit, false);
+            feedback.textContent = 'The check-in could not be confirmed. Please try again.';
           }
         });
         row.append(label, button);
@@ -104,7 +130,15 @@
       }
       habits.replaceChildren(list, feedback);
     } catch {
-      if (isCurrent()) habits.textContent = 'Habits could not be loaded. Open Home again to retry.';
+      if (!current()) return;
+      const message = document.createElement('p');
+      message.setAttribute('role', 'status');
+      message.textContent = 'Habits could not be loaded.';
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = 'Retry habits';
+      retry.addEventListener('click', () => renderHabits(isCurrent, localDate()));
+      habits.replaceChildren(message, retry);
     }
   }
 
@@ -165,7 +199,7 @@
       el('client-greeting').textContent = account.first_name ? 'Welcome back, ' + account.first_name : 'Welcome back';
       wait.hidden = true;
       workspace.hidden = false;
-      if (needsRender) navigate();
+      if (needsRender || (habitsDay && habitsDay !== localDate())) navigate();
     } catch {
       if (run === authorizationRun) clearWorkspace('Client access could not be checked. Reload the page to try again.');
     }
