@@ -1,3 +1,11 @@
+## DRAFT CANDIDATE — Member billing and notifications — 2026-12-04
+
+The enrollment center links signed-in, linked clients to Billing and Notifications at `/member/account/` in the local member build. Billing shows the current plan, the approved $89 USD and $89 CAD monthly rates with Québec excluded, the saved payment method state, and dated payment history. Online payments and card updates are reported as unavailable in the view while Canadian gateway setup is pending.
+
+The inbox uses the existing recipient-scoped notifications and preferences. Members can filter for unread items, mark one or all as read, and see the unread total. The account navigation displays that count after the inbox loads. The notification module exposes the count query for future dashboard use.
+
+The read-only member billing migration `20261205053402_member_billing_view.sql` is unapplied on hosted environments. Hosted proof is pending the member-enabled preview.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
