@@ -22,7 +22,7 @@ function setup(t, { authorized = true, rpc } = {}) {
     },
     async rpc(name, arguments_) {
       calls.push({ name, arguments_ });
-      return rpc ? rpc() : { data: { title: 'Written course', modules: 1, lessons: 2, resources: 3 } };
+      return rpc ? rpc() : { data: { title: 'Written course', access_tag: 'course:written-course', modules: 1, lessons: 2, resources: 3 } };
     },
   };
   window.RA_PORTAL = {
@@ -58,6 +58,7 @@ test('the Courses import submits one parsed file and shows the draft receipt', a
   assert.equal(calls[0].name, 'import_learning_course_draft');
   assert.deepEqual(JSON.parse(JSON.stringify(calls[0].arguments_)), { p_draft: draft });
   assert.match(status.textContent, /Written course · 1 module[s]?, 2 lessons and 3 resources added as drafts/);
+  assert.match(status.textContent, /Account tag: course:written-course\./);
   document.querySelector('[data-program-content="recipes"]').click();
   assert.equal(panel.hidden, true);
 });

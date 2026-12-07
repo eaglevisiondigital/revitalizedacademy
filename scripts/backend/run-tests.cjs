@@ -33,6 +33,8 @@ const sharedPreviewMigrations = new Set([
   '20261202124000_scoped_habit_tracking.sql',
   '20261204143329_client_migration_access.sql',
   '20261204143332_client_migration_courses.sql',
+  '20261205213956_learning_course_draft_import.sql',
+  '20261207165501_standalone_course_tags.sql',
 ]);
 
 function migrationNames(directory) {

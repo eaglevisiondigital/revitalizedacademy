@@ -1,6 +1,6 @@
-## DRAFT CANDIDATE — CL-27 course content import — 2026-12-05
+## DRAFT CANDIDATE — CL-27 standalone course content — 2026-12-07
 
-Staff with course authoring permission can import a JSON package in Content Library → Courses. The new transactional import creates draft content for the existing publication, program assignment and member course flows. The private Holistic Clarity Welcome package was prepared from the checksum-verified original PDF. Hosted acceptance is pending. [Workflow and source receipt](docs/CL_27_COURSE_CONTENT_IMPORT.md).
+Staff with course authoring permission can import one standalone course package in Content Library → Courses. Both import and New Course generate a course-specific access tag. Staff use People tags to grant access, and the member course player checks the current tag. Program Access remains available for existing courses. The private Holistic Clarity Welcome package was prepared from the checksum-verified original PDF. Hosted acceptance is pending. [Workflow and source receipt](docs/CL_27_COURSE_CONTENT_IMPORT.md).
 
 ## Draft candidate — RVA client migration workspace — 2026-12-04
 

@@ -264,7 +264,7 @@ test('member lesson workspace restores saved fields and enforces enrollment and 
  assert.equal((await act(member,'SELECT * FROM public.get_my_migration_courses()')).rowCount,0);
  assert.equal((await act(member,'SELECT id FROM public.learning_courses WHERE id=$1',[course])).rowCount,0);
  assert.equal((await act(owner,'SELECT id FROM public.learning_courses WHERE id=$1',[course])).rowCount,1);
- await q("INSERT INTO public.contact_tags(contact_id,tag) VALUES($1,'client')",[contact]);
+ await q("INSERT INTO public.contact_tags(contact_id,tag) VALUES($1,'client'),($1,'course:workspace-test')",[contact]);
  assert.equal((await act(member,'SELECT enrollment_id FROM public.get_my_migration_courses()')).rows[0].enrollment_id,enrollment);
  await q("INSERT INTO public.lesson_progress(enrollment_id,contact_id,lesson_id,status,completion_percent) VALUES($1,$2,$3,'completed',100)",[enrollment,contact,unpublished]);
  const detail = "SELECT public.get_my_migration_course($1) AS course";

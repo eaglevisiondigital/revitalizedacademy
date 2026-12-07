@@ -1,7 +1,6 @@
 BEGIN;
 
--- Import uses the staff caller's RLS and leaves publication and program access
--- in the existing Content Library workflows.
+-- Import uses the staff caller's RLS and leaves publication in Content Library.
 CREATE FUNCTION public.import_learning_course_draft(p_draft jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -56,7 +55,7 @@ BEGIN
     FROM public.learning_courses c
     WHERE c.course_key = p_draft->>'course_key'
     FOR UPDATE;
-  IF course.title <> btrim(course_title) OR course.status = 'archived' THEN
+  IF course.title <> btrim(course_title) OR course.status = 'archived' OR course.access_tag IS NULL THEN
     RAISE EXCEPTION 'The course key is already in use.' USING ERRCODE = '23505';
   END IF;
 
@@ -147,7 +146,7 @@ BEGIN
   END LOOP;
 
   RETURN jsonb_build_object(
-    'course_id', course.id, 'title', course.title, 'modules', module_count,
+    'course_id', course.id, 'title', course.title, 'access_tag', course.access_tag, 'modules', module_count,
     'lessons', lesson_count, 'resources', resource_count
   );
 END;
