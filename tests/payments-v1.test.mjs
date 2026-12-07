@@ -259,3 +259,41 @@ test('NMI sale, decline, refund, void and uncertain responses all enter one outc
   assert.equal(writes, 2);
   assert.equal(charges, 1);
 });
+
+test('client migration preview mounts the payment and NMI webhook handlers for sandbox CAD only', async () => {
+  const payments = await import('../netlify/client-migration-preview-functions/payments.mts');
+  const webhook = await import('../netlify/client-migration-preview-functions/nmi-payment-webhook.mts');
+  const {previewEnvironment} = await import('../netlify/client-migration-preview-functions/_shared/environment.mts');
+  const previewOrigin = 'https://deploy-preview-277--revitalizedacademy.netlify.app';
+  const projectUrl = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
+  const deploy = {context: 'deploy-preview', id: 'a'.repeat(24), published: false};
+  const context = {site: {id: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06'}, deploy};
+  const runtime = {
+    RVA_PAYMENTS_PREVIEW_ORIGINS: [previewOrigin, 'https://deploy-preview-295--revitalizedacademy.netlify.app'].join(','),
+    RVA_PAYMENTS_MODE: 'sandbox',
+    RVA_PAYMENTS_ENABLED: 'true',
+    RVA_PAYMENT_GATEWAY: 'nmi',
+    RVA_PAYMENTS_SUPABASE_URL: projectUrl,
+    RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'local-preview-webhook-signing-key',
+    RVA_NMI_SANDBOX_USD_PROCESSOR_ID: 'not-allowed-on-this-preview',
+  };
+  const runtimeEnv = {get: name => runtime[name]};
+  const original = globalThis.Netlify;
+  globalThis.Netlify = {env: runtimeEnv};
+  try {
+    assert.equal(previewEnvironment(new Request(previewOrigin), context, runtimeEnv)
+      .get('RVA_NMI_SANDBOX_USD_PROCESSOR_ID'), '');
+    assert.throws(() => previewEnvironment(new Request(previewOrigin),
+      {...context, deploy: {...deploy, published: true}}, runtimeEnv));
+    assert.throws(() => previewEnvironment(new Request('https://deploy-preview-295--revitalizedacademy.netlify.app'),
+      context, runtimeEnv));
+    const paymentRequest = new Request(previewOrigin + payments.config.path[0], {
+      method: 'POST', headers: {Origin: previewOrigin}, body: 'malformed',
+    });
+    assert.equal((await payments.default(paymentRequest, context)).status, 400);
+    const webhookRequest = new Request(previewOrigin + webhook.config.path, {method: 'POST', body: '{}'});
+    assert.equal((await webhook.default(webhookRequest, context)).status, 401);
+  } finally {
+    globalThis.Netlify = original;
+  }
+});
