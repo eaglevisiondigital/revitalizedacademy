@@ -1,167 +1,196 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { test } = require('node:test');
-const { fixture, tick } = require('./helpers/member-health-fixture.cjs');
+const { JSDOM } = require('jsdom');
 const workspace = fs.readFileSync('member/course-workspace.js', 'utf8');
+const tick = () => new Promise(resolve => setImmediate(resolve));
 
-for (const width of [390, 1440]) {
-  test('authenticated course opens, saves and reopens at ' + width + 'px', async t => {
-    const course = { course_id: 'course-a', title: 'Fictional Course', status: 'active', progress_percent: 37 };
-    const lesson = {
-      course_id: 'course-a', module_id: 'module-a', enrollment_id: 'enrollment-a', lesson_id: 'lesson-a',
-      module_title: 'Module', lesson_title: 'Fictional Lesson', media_url: 'https://youtu.be/G2g3MhR7z2w'
-    };
-    let progress = 'not_started';
-    let saved = null;
-    let events, currentTime;
-    let failSave = true;
-    let waitForSave;
-    const overrides = {
-      my_app_bootstrap_v2: { data: { access: { courses_enabled: true } } },
-      my_courses: { data: [course] },
-      my_course_lessons: () => ({ data: [{ ...lesson, progress_status: progress }] }),
-      learning_lessons: {
-        data: { content_html: '<p>Lesson introduction</p><script>window.injected = true</script>',
-          metadata: { questions: [{ id: 'reflection', prompt: 'What will you practice?' }] } }
-      },
-      learning_lesson_resources: { data: [{ title: 'Worksheet', resource_url: 'https://example.test/worksheet' }] },
-      member_lesson_workspace: ({ filters, user }) => {
-        assert.deepEqual(filters, [['user_id', user], ['enrollment_id', 'enrollment-a'], ['lesson_id', 'lesson-a']]);
-        return { data: saved };
+test('course restores written lessons, work and video state, then saves completion', async () => {
+  const course = { course_id: 'course-a', enrollment_id: 'enrollment-a', title: 'Fictional Course',
+    status: 'active', progress_percent: 37 };
+  const lesson = {
+    module_id: 'module-a', lesson_id: 'lesson-a', module_title: 'Module', lesson_title: 'Fictional Lesson',
+    media_url: 'https://youtu.be/G2g3MhR7z2w', progress_status: 'not_started',
+    content_html: '<p>Lesson <strong>introduction</strong></p><script>window.injected = true</script>' +
+      '<a href="javascript:alert(1)" onclick="alert(1)">unsafe link</a>',
+    questions: [{ id: 'reflection', prompt: 'What will you practice?' }],
+    resources: [{ title: 'Worksheet', url: 'https://example.test/worksheet' }]
+  };
+  let saved = null;
+  let events;
+  let currentTime;
+  let failSave = true;
+  let waitForSave;
+  const root = () => new JSDOM('<div id="courses"></div>', {
+    runScripts: 'outside-only', url: 'https://fixture.invalid/member/'
+  });
+
+  function start() {
+    const dom = root();
+    const w = dom.window;
+    const d = w.document;
+    w.YT = {
+      PlayerState: { PLAYING: 1, PAUSED: 2, ENDED: 0 },
+      Player: class {
+        constructor(frame, options) { events = options.events; }
+        getCurrentTime() { return currentTime; }
+        destroy() {}
       }
     };
-    function start() {
-      const f = fixture({ core: true, overrides });
-      Object.defineProperty(f.w, 'innerWidth', { value: width });
-      f.w.YT = {
-        PlayerState: { PLAYING: 1, PAUSED: 2, ENDED: 0 },
-        Player: class {
-          constructor(frame, options) { events = options.events; }
-          getCurrentTime() { return currentTime; }
-          destroy() {}
+    w.eval(workspace);
+    const client = {
+      async rpc(name, args) {
+        if (name === 'get_my_migration_courses') return { data: [{ ...course }] };
+        assert.equal(args.p_enrollment_id, 'enrollment-a');
+        if (name === 'get_my_migration_course') return { data: { ...course, lessons: [{ ...lesson }] } };
+        assert.equal(name, 'update_my_migration_lesson');
+        assert.equal(args.p_lesson_id, 'lesson-a');
+        lesson.progress_status = args.p_complete ? 'completed' : 'in_progress';
+        course.last_lesson_id = lesson.lesson_id;
+        if (args.p_complete) {
+          course.progress_percent = 100;
+          course.status = 'completed';
         }
-      };
-      f.w.eval(workspace);
-      const from = f.client.from.bind(f.client);
-      f.client.from = name => {
-        const query = from(name);
-        query.upsert = async (row, options) => {
-          assert.equal(row.lesson_id, 'lesson-a');
-          assert.equal(row.enrollment_id, 'enrollment-a');
-          if (name === 'lesson_progress') {
-            assert.equal(row.contact_id, 'contact-a');
-            if (row.status === 'completed') {
-              assert.equal(row.completion_percent, 100);
-              course.progress_percent = 100;
-            } else {
-              assert.equal(options.ignoreDuplicates, true);
-            }
-            progress = row.status;
-          } else {
-            assert.equal(name, 'member_lesson_workspace');
-            assert.equal(row.user_id, 'member-a');
+        return { data: {
+          progress_percent: course.progress_percent, course_status: course.status, lesson_status: lesson.progress_status
+        } };
+      },
+      from(name) {
+        assert.equal(name, 'member_lesson_workspace');
+        const filters = [];
+        return {
+          select() { return this; },
+          eq(...args) { filters.push(args); return this; },
+          async maybeSingle() {
+            assert.deepEqual(filters, [['user_id', 'member-a'], ['enrollment_id', 'enrollment-a'], ['lesson_id', 'lesson-a']]);
+            return { data: saved };
+          },
+          async upsert(row, options) {
+            assert.deepEqual({ user_id: row.user_id, enrollment_id: row.enrollment_id, lesson_id: row.lesson_id },
+              { user_id: 'member-a', enrollment_id: 'enrollment-a', lesson_id: 'lesson-a' });
+            assert.equal(options.defaultToNull, false);
             if (failSave && Object.hasOwn(row, 'notes')) return { error: { message: 'Synthetic write failure' } };
             if (waitForSave && Object.hasOwn(row, 'notes')) await waitForSave;
             saved = { ...saved, ...JSON.parse(JSON.stringify(row)) };
+            return { error: null };
           }
-          return { error: null };
         };
-        return query;
-      };
-      return f;
-    }
+      }
+    };
+    const dispose = w.RvaClientCourses.mount({
+      root: d.getElementById('courses'), client, isCurrent: () => true, userId: 'member-a'
+    });
+    return { d, w, dispose, close: () => { dispose(); w.close(); } };
+  }
 
-    async function openLesson(f, expectedAction) {
-      for (let i = 0; i < 8 && !f.d.querySelector('#rm-courses button'); i++) await tick();
-      f.d.querySelector('.rm210-sidebar-nav [data-member-screen="courses"]').click();
-      f.d.querySelector('#rm-courses button').click();
-      await tick();
-      const action = [...f.d.querySelectorAll('#rm-course-lessons button')].find(button => button.textContent === expectedAction);
-      assert.ok(action, expectedAction);
-      action.click();
-      await tick();
-      const player = f.el('rm-course-player');
-      assert.equal(player.hidden, false);
-      assert.equal(f.el('rm-course-overview').hidden, true);
-      assert.equal(f.el('rm-course-title').textContent, 'Fictional Course');
-      assert.equal(f.el('rm-course-title').closest('[hidden]'), null);
-      assert.equal(f.el('rm-course-progress').closest('[hidden]'), null);
-      assert.equal(f.el('rm-course-progress').getAttribute('aria-valuenow'), '37');
-      assert.equal(f.el('rm-course-progress').querySelector('i').style.width, '37%');
-      assert.equal(f.el('rm-course-progress-label').textContent, '37% complete');
-      assert.equal(player.querySelector('fieldset legend').textContent, 'Lesson Q&A');
-      assert.match(player.querySelector('fieldset label').textContent, /What will you practice/);
-      const iframe = player.querySelector('iframe');
-      assert.match(iframe.src, /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
-      return iframe;
-    }
+  function action(f, label) {
+    const selected = [...f.d.querySelectorAll('button')].find(el => el.textContent === label);
+    assert.ok(selected, label);
+    return selected;
+  }
 
-    const f = start();
-    try {
-      await openLesson(f, 'Open Lesson');
-      assert.equal(progress, 'in_progress');
-      assert.match(f.el('rm-course-player').textContent, /Lesson introduction/);
-      assert.doesNotMatch(f.el('rm-course-player').textContent, /window.injected/);
-      currentTime = 42.7;
-      events.onStateChange({ data: 1 });
-      events.onStateChange({ data: 2 });
-      await tick();
-      assert.equal(saved.playback_seconds, 42);
+  async function openLesson(f, courseAction, lessonAction) {
+    await tick();
+    action(f, courseAction).click();
+    await tick();
+    action(f, lessonAction).click();
+    await tick();
+    const player = f.d.querySelector('.rva-course-player');
+    assert.equal(player.hidden, false);
+    assert.equal(f.d.querySelector('.rva-course-overview').hidden, true);
+    assert.equal(f.d.querySelector('.rva-course-header h2').textContent, 'Fictional Course');
+    assert.equal(f.d.querySelector('.rva-course-header progress').value, 37);
+    assert.match(f.d.querySelector('.rva-course-header').textContent, /37% complete/);
+    assert.equal(player.querySelector('fieldset legend').textContent, 'Lesson Q&A');
+    assert.match(player.querySelector('fieldset label').textContent, /What will you practice/);
+    assert.equal(player.querySelector('.rva-course-written strong').textContent, 'introduction');
+    assert.doesNotMatch(player.textContent, /window.injected/);
+    assert.equal(player.querySelector('.rva-course-written a'), null);
+    assert.equal(player.querySelector('a').href, 'https://example.test/worksheet');
+    const iframe = player.querySelector('iframe');
+    assert.match(iframe.src, /^https:\/\/www\.youtube-nocookie\.com\/embed\//);
+    return iframe;
+  }
 
-      const [answer, notes] = f.d.querySelectorAll('#rm-course-player textarea');
-      answer.value = 'Practice a check-in.';
-      notes.value = 'Schedule ten minutes.';
-      const save = f.d.querySelector('#rm-course-player form button');
-      save.click();
-      await tick();
-      assert.match(f.el('rm-course-player').textContent, /could not be saved/);
-      assert.equal(saved.notes, undefined);
-      failSave = false;
-      save.click();
-      await tick();
-      assert.match(f.el('rm-course-player').textContent, /Lesson work saved/);
-      currentTime = 47.2;
-      events.onStateChange({ data: 1 });
-      f.el('rm-course-back').click();
-      await tick();
-      assert.equal(f.el('rm-course-player').querySelector('iframe'), null);
-      assert.equal(saved.playback_seconds, 47);
+  const f = start();
+  try {
+    await openLesson(f, 'Continue course', 'Open lesson');
+    assert.equal(lesson.progress_status, 'in_progress');
+    currentTime = 42.7;
+    events.onStateChange({ data: 1 });
+    events.onStateChange({ data: 2 });
+    await tick();
+    assert.equal(saved.playback_seconds, 42);
 
-      await openLesson(f, 'Resume Lesson');
-      f.d.querySelector('#rm-course-player form textarea').value = 'Updated reflection.';
-      let finishSave;
-      waitForSave = new Promise(resolve => { finishSave = resolve; });
-      f.d.querySelector('#rm-course-player form button').click();
-      f.el('rm-course-back').click();
-      [...f.d.querySelectorAll('#rm-course-lessons button')]
-        .find(button => button.textContent === 'Resume Lesson').click();
-      await tick();
-      const loading = f.el('rm-course-player').textContent;
-      finishSave();
-      await tick();
-      assert.equal(loading, 'Loading lesson…');
-      assert.equal(f.d.querySelector('#rm-course-player form textarea').value, 'Updated reflection.');
-    } finally {
-      f.close();
-    }
+    const [answer, notes] = f.d.querySelectorAll('.rva-course-player textarea');
+    answer.value = 'Practice a check-in.';
+    notes.value = 'Schedule ten minutes.';
+    const save = action(f, 'Save lesson work');
+    save.click();
+    await tick();
+    assert.match(f.d.querySelector('.rva-course-player').textContent, /could not be saved/);
+    assert.equal(saved.notes, undefined);
+    failSave = false;
+    save.click();
+    await tick();
+    assert.match(f.d.querySelector('.rva-course-player').textContent, /Lesson work saved/);
+    currentTime = 47.2;
+    events.onStateChange({ data: 1 });
+    action(f, 'Close course').click();
+    await tick();
+    assert.equal(f.d.querySelector('.rva-course-player iframe'), null);
+    assert.equal(saved.playback_seconds, 47);
 
-    const reopened = start();
-    try {
-      const iframe = await openLesson(reopened, 'Resume Lesson');
-      const [answer, notes] = reopened.d.querySelectorAll('#rm-course-player textarea');
-      assert.equal(new URL(iframe.src).searchParams.get('start'), '47');
-      assert.equal(answer.value, 'Updated reflection.');
-      assert.equal(notes.value, 'Schedule ten minutes.');
-      t.diagnostic('Course title, 37% progress bar and label, and Q&A remain visible in lesson view. Fresh member document restores the answer, personal notes, and video position (47s).');
-      [...reopened.el('rm-course-player').querySelectorAll('button')]
-        .find(button => button.textContent === 'Mark complete').click();
-      await tick();
-      assert.equal(progress, 'completed');
-      assert.equal(reopened.el('rm-course-progress').getAttribute('aria-valuenow'), '100');
-      assert.equal(reopened.el('rm-course-progress-label').textContent, '100% complete');
-      t.diagnostic('Mark complete refreshes the course progress to 100%.');
-    } finally {
-      reopened.close();
-    }
+    await openLesson(f, 'Continue course', 'Resume lesson');
+    f.d.querySelector('.rva-course-player textarea').value = 'Updated reflection.';
+    let finishSave;
+    waitForSave = new Promise(resolve => { finishSave = resolve; });
+    action(f, 'Save lesson work').click();
+    action(f, 'All lessons').click();
+    action(f, 'Resume lesson').click();
+    await tick();
+    const loading = f.d.querySelector('.rva-course-player').textContent;
+    finishSave();
+    await tick();
+    assert.equal(loading, 'Loading lesson…');
+    assert.equal(f.d.querySelector('.rva-course-player textarea').value, 'Updated reflection.');
+  } finally {
+    f.close();
+  }
+
+  const reopened = start();
+  try {
+    const iframe = await openLesson(reopened, 'Continue course', 'Resume lesson');
+    const [answer, notes] = reopened.d.querySelectorAll('.rva-course-player textarea');
+    assert.equal(new URL(iframe.src).searchParams.get('start'), '47');
+    assert.equal(answer.value, 'Updated reflection.');
+    assert.equal(notes.value, 'Schedule ten minutes.');
+
+    action(reopened, 'Mark complete').click();
+    await tick();
+    assert.equal(lesson.progress_status, 'completed');
+    assert.equal(reopened.d.querySelector('.rva-course-header progress').value, 100);
+    assert.match(reopened.d.querySelector('.rva-course-header').textContent, /100% complete/);
+    action(reopened, 'Close course').click();
+    assert.ok(action(reopened, 'Review course'));
+  } finally {
+    reopened.close();
+  }
+});
+
+test('a retired member surface drops a pending course response', async () => {
+  const dom = new JSDOM('<div id="courses"></div>', { runScripts: 'outside-only' });
+  const { window: w } = dom;
+  const container = w.document.getElementById('courses');
+  w.eval(workspace);
+  let send;
+  const response = new Promise(resolve => { send = resolve; });
+  const dispose = w.RvaClientCourses.mount({
+    root: container, client: { rpc: () => response }, isCurrent: () => true
   });
-}
+  dispose();
+  send({ data: [{ enrollment_id: 'example', title: 'Private course' }] });
+  await tick();
+  assert.equal(container.textContent, '');
+  w.close();
+});

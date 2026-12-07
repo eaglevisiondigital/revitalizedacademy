@@ -1,0 +1,136 @@
+{
+  "environment": "local isolated: GoTrue, PostgREST, PostgreSQL, Storage, Deno",
+  "origin": "http://127.0.0.1:3000",
+  "signIn": "Signed in at /member/ through genuine GoTrue and automatically landed at /member/app/.",
+  "habits": "Assigned daily habit check-in persisted through the shared client gate.",
+  "courses": {
+    "writtenLessonOpened": true,
+    "privateNoteSaved": true,
+    "completionPersisted": true,
+    "geometry": [
+      {
+        "viewport": {
+          "width": 1440,
+          "height": 920
+        },
+        "placement": "left",
+        "mediaUnchangedOnContentScroll": true
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "placement": "top",
+        "mediaUnchangedOnContentScroll": true
+      }
+    ],
+    "videoDelivery": "Geometry only. Third-party media requests are blocked by the local acceptance route policy."
+  },
+  "nutrition": {
+    "loggedServings": 2,
+    "dataPersisted": true,
+    "isolatedDiaryAndPlan": true
+  },
+  "files": {
+    "uploaded": true,
+    "persistedAndSigned": true,
+    "otherClientDenied": true,
+    "assignedCoachAllowed": true,
+    "otherCoachDenied": true
+  },
+  "messaging": {
+    "sentAndRendered": true,
+    "assignedCoachInboxReceived": true,
+    "unrelatedClientAndCoachDenied": true
+  },
+  "tagIsolation": "An untagged account stayed in enrollment and was denied the direct client-home route.",
+  "http": [
+    {
+      "request": "POST /auth/v1/token",
+      "status": 200
+    },
+    {
+      "request": "GET /auth/v1/user",
+      "status": 200
+    },
+    {
+      "request": "POST /rest/v1/rpc/get_my_client_migration_access",
+      "status": 200
+    },
+    {
+      "request": "GET /auth/v1/user",
+      "status": 200
+    },
+    {
+      "request": "POST /rest/v1/rpc/get_my_client_migration_access",
+      "status": 200
+    },
+    {
+      "request": "POST /rest/v1/rpc/get_my_client_migration_habits",
+      "status": 200
+    },
+    {
+      "request": "POST /rest/v1/rpc/get_my_migration_courses",
+      "status": 200
+    },
+    {
+      "request": "POST /rest/v1/rpc/get_my_migration_course",
+      "status": 200
+    },
+    {
+      "request": "GET /rest/v1/member_lesson_workspace",
+      "status": 200
+    },
+    {
+      "request": "POST /rest/v1/member_lesson_workspace",
+      "status": 200
+    },
+    {
+      "request": "GET /rest/v1/member_lesson_workspace",
+      "status": 200
+    },
+    {
+      "request": "POST /rest/v1/rpc/get_my_client_nutrition",
+      "status": 200
+    },
+    {
+      "request": "POST /rest/v1/rpc/log_my_client_nutrition_item",
+      "status": 200
+    },
+    {
+      "request": "POST /rest/v1/rpc/get_my_client_nutrition",
+      "status": 200
+    },
+    {
+      "request": "GET /rest/v1/my_client_files",
+      "status": 200
+    },
+    {
+      "request": "POST /functions/v1/client-file-upload",
+      "status": 201
+    },
+    {
+      "request": "GET /rest/v1/my_client_files",
+      "status": 200
+    },
+    {
+      "request": "GET /storage/v1/object/client-documents/[synthetic document]",
+      "status": 200
+    },
+    {
+      "request": "POST /rest/v1/rpc/get_my_client_migration_messages",
+      "status": 200
+    },
+    {
+      "request": "POST /rest/v1/rpc/send_my_client_migration_message",
+      "status": 200
+    },
+    {
+      "request": "POST /rest/v1/rpc/get_my_client_migration_messages",
+      "status": 200
+    }
+  ],
+  "candidate": "ff64b35782ab1a4a5099454c2d4c154c18d99e9e",
+  "base": "d9bcd419ca8ea489dd320491cd6d5eedc72e91f5"
+}

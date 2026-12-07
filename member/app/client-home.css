@@ -1,0 +1,120 @@
+.rva-client {
+  --client-green: #154734;
+  --client-cream: #fcf5ee;
+  --client-gold: #b18845;
+  --client-line: #e5daca;
+  --client-ink: #182920;
+  margin: 0;
+  min-height: 100vh;
+  color: var(--client-ink);
+  background: var(--client-cream);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.rva-client *, .rva-client *::before, .rva-client *::after { box-sizing: border-box; }
+.rva-client [hidden] { display: none !important; }
+.rva-client a { color: var(--client-green); }
+.rva-client :focus-visible { outline: 3px solid #825f26; outline-offset: 3px; }
+
+.rva-client-wait {
+  width: min(34rem, calc(100% - 2rem));
+  margin: clamp(2rem, 10vh, 7rem) auto;
+  padding: clamp(1.4rem, 4vw, 2.4rem);
+  background: white;
+  border: 1px solid var(--client-line);
+  border-radius: 1rem;
+}
+
+.rva-client-wait img, .rva-client-brand img { width: 10.5rem; max-width: 100%; display: block; }
+.rva-client-layout { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr); }
+.rva-client-header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .8rem clamp(1rem, 3vw, 2.5rem);
+  background: white;
+  border-bottom: 1px solid var(--client-line);
+}
+
+.rva-client-header button, .rva-client-habits button {
+  border: 1px solid var(--client-green);
+  background: white;
+  color: var(--client-green);
+  border-radius: .55rem;
+  padding: .55rem .85rem;
+  min-height: 44px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.rva-client-nav {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  padding: 1.6rem 1rem;
+  background: white;
+  border-right: 1px solid var(--client-line);
+  min-height: calc(100vh - 4.5rem);
+}
+
+.rva-client-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: .55rem;
+  padding: .5rem .8rem;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.rva-client-nav a:hover, .rva-client-nav a[aria-current] { color: var(--client-green); background: #eaf1ea; }
+.rva-client-main { width: min(100%, 88rem); min-width: 0; padding: clamp(1rem, 3vw, 2.75rem); }
+.rva-client-welcome {
+  padding: clamp(1.4rem, 4vw, 3.4rem);
+  background: var(--client-green);
+  color: white;
+  border-bottom: 4px solid var(--client-gold);
+  border-radius: .9rem;
+}
+
+.rva-client-welcome p { margin: 0 0 .45rem; color: #f1d6ad; font-weight: 650; }
+.rva-client-welcome h1 { margin: 0; color: white; font: 500 clamp(2.25rem, 6vw, 4rem)/1.1 Georgia, serif; overflow-wrap: anywhere; }
+.rva-client-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; margin-block: 1rem; }
+.rva-client-tools a, .rva-client-habits {
+  display: block;
+  background: white;
+  border: 1px solid var(--client-line);
+  padding: 1rem;
+  border-radius: .85rem;
+}
+
+.rva-client-tools a { min-height: 5.5rem; text-decoration: none; }
+.rva-client-tools a:hover strong { text-decoration: underline; }
+.rva-client-tools strong, .rva-client-tools span { display: block; }
+.rva-client-tools span { font-size: .9rem; color: #405148; }
+.rva-client-habits h2 { margin: 0 0 .6rem; color: var(--client-green); font: 500 1.65rem Georgia, serif; }
+.rva-client-habits p { margin: .35rem 0; }
+.rva-client-habits ul { margin: 0; padding: 0; list-style: none; }
+.rva-client-habits li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem 0; }
+.rva-client-habits li + li { border-top: 1px solid var(--client-line); }
+.rva-client-habits li small { display: block; }
+
+@media (max-width: 920px) {
+  .rva-client-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 680px) {
+  .rva-client-layout { display: block; }
+  .rva-client-nav {
+    flex-direction: row;
+    min-height: auto;
+    padding: .3rem .7rem;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--client-line);
+  }
+  .rva-client-nav a { padding-inline: .56rem; font-size: .9rem; }
+}

@@ -5,6 +5,10 @@ const projectByOrigin = new Map([
   ['https://beta.revitalizedacademy.com', 'bvooallokgfktssadsrv'],
   ['https://revitalizedacademy-staging.netlify.app', 'bvooallokgfktssadsrv'],
 ]);
+const previewSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
+const previewProject = 'ferlxtisjxdvkjkgkqiy';
+const previewAlias = /^https:\/\/deploy-preview-[1-9][0-9]*--revitalizedacademy\.netlify\.app$/;
+const immutablePreview = /^https:\/\/[0-9a-f]{24}--revitalizedacademy\.netlify\.app$/;
 const safeErrors = new Set([
   'link_unavailable', 'country_route_unavailable', 'plan_not_available', 'webinar_unconfigured',
   'webinar_unavailable', 'webinar_full', 'payment_processing', 'nothing_due', 'consent_required',
@@ -18,8 +22,20 @@ const safeErrors = new Set([
 export function paymentEnvironment(env) {
   const origin = env.get('RVA_PAYMENTS_ORIGIN');
   const url = env.get('RVA_PAYMENTS_SUPABASE_URL');
-  if (!projectByOrigin.has(origin)) throw new PaymentError('environment_not_configured', 503);
-  if (url !== `https://${projectByOrigin.get(origin)}.supabase.co`) throw new PaymentError('environment_mismatch', 503);
+  const context = env.get('CONTEXT');
+  let project = projectByOrigin.get(origin);
+  if (context === 'deploy-preview') {
+    const alias = env.get('DEPLOY_PRIME_URL');
+    const immutable = env.get('DEPLOY_URL');
+    const approved = origin === env.get('RVA_PAYMENTS_PREVIEW_ORIGIN') &&
+      env.get('SITE_ID') === previewSiteId && previewAlias.test(alias) &&
+      (origin === alias || (origin === immutable && immutablePreview.test(immutable)));
+    project = approved ? previewProject : undefined;
+  } else if (context === 'branch-deploy') {
+    project = undefined;
+  }
+  if (!project) throw new PaymentError('environment_not_configured', 503);
+  if (url !== `https://${project}.supabase.co`) throw new PaymentError('environment_mismatch', 503);
   return {origin, url};
 }
 

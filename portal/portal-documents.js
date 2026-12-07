@@ -145,6 +145,12 @@
 
     const category=el("client-document-category").value;
     if(!canManageCategory(category)){setStatus("client-document-form-status","You do not have permission to upload this document category.","error");return;}
+    const clientWorkspace=el("client-document-workspace")?.checked===true;
+    const memberVisible=el("client-document-visible").checked;
+    if(clientWorkspace&&!memberVisible){
+      setStatus("client-document-form-status","Enable member visibility to share a file with the client.","error");
+      return;
+    }
 
     const id=crypto.randomUUID();
     const path=activeContact.id+"/"+id+"/"+safeFilename(file.name);
@@ -160,7 +166,8 @@
       original_filename:file.name,
       content_type:file.type||null,
       size_bytes:file.size,
-      member_visible:el("client-document-visible").checked,
+      member_visible:memberVisible,
+      ...(clientWorkspace&&{client_workspace:true}),
       uploaded_by_user_id:portal.currentUserId()
     });
     if(rowError){setStatus("client-document-form-status",rowError.message,"error");return;}
@@ -171,7 +178,9 @@
       setStatus("client-document-form-status",uploadError.message,"error");return;
     }
 
-    await portal.logActivity(activeContact.id,"document_uploaded","Client document uploaded",el("client-document-title").value.trim(),{document_id:id,category});
+    if(!clientWorkspace){
+      await portal.logActivity(activeContact.id,"document_uploaded","Client document uploaded",el("client-document-title").value.trim(),{document_id:id,category});
+    }
     setStatus("client-document-form-status","Document uploaded securely.","success");
     await load(activeContact.id);
     window.setTimeout(closeModal,500);
