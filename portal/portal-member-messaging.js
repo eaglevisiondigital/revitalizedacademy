@@ -6,12 +6,21 @@
 
   const client=portal.authClient;
   const el=(id)=>document.getElementById(id);
+  const compose=el("staff-message-form");
+  const bodyInput=el("staff-message-body");
+  const fileInput=el("staff-message-file");
+  const submit=compose.querySelector('[type="submit"]');
 
   let inboxMode="mine";
   let inboxRows=[];
-  let activeConversationId=null;
+  let inboxRequest=0;
+  let activeConversation=null;
   let activeContact=null;
   let contactConversation=null;
+
+  function canShowThread(selection,session){
+    return activeConversation===selection&&portal.isStaffSessionCurrent(session);
+  }
 
   function title(value){return portal.titleCase(value||"");}
 
@@ -19,7 +28,7 @@
     return String(name||"attachment").replace(/[^A-Za-z0-9._-]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"")||"attachment";
   }
 
-  async function uploadAttachment(conversationId,messageId,file){
+  async function uploadAttachment(conversationId,messageId,file,session){
     if(!file)return null;
     if(file.size>10485760)throw new Error("Attachment must be 10 MB or smaller.");
     const path=conversationId+"/"+messageId+"/"+safeFilename(file.name);
@@ -29,6 +38,7 @@
       cacheControl:"3600"
     });
     if(uploadError)throw uploadError;
+    if(!portal.isStaffSessionCurrent(session))return null;
     const {data,error}=await client.from("member_message_attachments").insert({
       message_id:messageId,
       storage_path:path,
@@ -54,12 +64,22 @@
   function personName(row){
     return [row.first_name,row.last_name].filter(Boolean).join(" ").trim()||row.email||"Member";
   }
+  function disableComposer(disabled){
+    bodyInput.disabled=fileInput.disabled=submit.disabled=disabled;
+  }
+  function clearComposer(){
+    compose.reset();
+    disableComposer(false);
+    setStatus("staff-message-status","");
+  }
   function closeModal(){
-    activeConversationId=null;
+    activeConversation=null;
     el("staff-message-modal").classList.add("hidden");
     el("staff-message-modal").setAttribute("aria-hidden","true");
-    el("staff-message-body").value="";
-    setStatus("staff-message-status","");
+    el("staff-message-title").textContent="";
+    el("staff-message-meta").textContent="";
+    el("staff-message-thread").replaceChildren();
+    clearComposer();
   }
 
   function filteredInbox(){
@@ -146,27 +166,39 @@
   }
 
   async function loadInbox(){
+    const session=portal.captureStaffSession();
+    if(!portal.isStaffSessionCurrent(session))return;
+    const request=++inboxRequest;
     const {data,error}=await client
       .from("admin_staff_inbox")
       .select("*")
       .order("last_message_at",{ascending:false,nullsFirst:false});
+    if(request!==inboxRequest||!portal.isStaffSessionCurrent(session))return;
     if(error){
-      el("staff-inbox-list").innerHTML='<div class="empty-state">Coach Inbox could not be loaded. '+error.message+'</div>';
+      const state=document.createElement("div");
+      state.className="empty-state";
+      state.textContent="Coach Inbox could not be loaded. "+error.message;
+      el("staff-inbox-list").replaceChildren(state);
       return;
     }
     inboxRows=data||[];
     renderInbox();
   }
 
-  async function markRead(conversationId){
+  async function markRead(conversationId,session){
     await client.from("member_conversation_participants")
       .update({last_read_at:new Date().toISOString()})
       .eq("conversation_id",conversationId)
-      .eq("user_id",portal.currentUserId());
+      .eq("user_id",session.userId);
   }
 
-  async function openConversation(row){
-    activeConversationId=row.conversation_id;
+  function openConversation(row){
+    const session=portal.captureStaffSession();
+    if(!portal.isStaffSessionCurrent(session))return;
+    const selection={row,sending:false,readable:false};
+    activeConversation=selection;
+    clearComposer();
+    disableComposer(true);
     el("staff-message-title").textContent=row.title||"ReVitalized Conversation";
     el("staff-message-meta").textContent=[
       personName(row),
@@ -176,25 +208,33 @@
     el("staff-message-thread").innerHTML='<div class="empty-state">Loading messages...</div>';
     el("staff-message-modal").classList.remove("hidden");
     el("staff-message-modal").setAttribute("aria-hidden","false");
+    return loadThread(selection,session);
+  }
 
+  async function loadThread(selection,session){
+    const {row}=selection;
     const {data,error}=await client.from("member_messages")
       .select("id,sender_user_id,body,message_type,created_at")
       .eq("conversation_id",row.conversation_id)
       .is("deleted_at",null)
       .order("created_at");
+    if(!canShowThread(selection,session))return;
 
     if(error){
       el("staff-message-thread").innerHTML='<div class="empty-state">Messages could not be loaded.</div>';
+      selection.readable=false;
+      disableComposer(true);
       return;
     }
 
     const thread=el("staff-message-thread");
-    thread.replaceChildren();
+    const transcript=document.createDocumentFragment();
 
     const ids=(data||[]).map((m)=>m.id);
     const attachmentMap=new Map();
     if(ids.length){
       const {data:attachments}=await client.from("member_message_attachments").select("*").in("message_id",ids);
+      if(!canShowThread(selection,session))return;
       for(const attachment of attachments||[]){
         if(!attachmentMap.has(attachment.message_id))attachmentMap.set(attachment.message_id,[]);
         attachmentMap.get(attachment.message_id).push(attachment);
@@ -203,7 +243,7 @@
 
     for(const message of (data||[])){
       const bubble=document.createElement("div");
-      bubble.className="staff-message-bubble"+(message.sender_user_id===portal.currentUserId()?" mine":"");
+      bubble.className="staff-message-bubble"+(message.sender_user_id===session.userId?" mine":"");
       const p=document.createElement("p"); p.textContent=message.body;
       const time=document.createElement("small"); time.textContent=portal.formatDate(message.created_at,true);
       bubble.append(p,time);
@@ -214,6 +254,7 @@
         files.className="staff-message-files";
         for(const attachment of attachments){
           const href=await signedAttachmentUrl(attachment.storage_path);
+          if(!canShowThread(selection,session))return;
           if(!href)continue;
           const link=document.createElement("a");
           link.className="staff-message-file";
@@ -226,21 +267,29 @@
         bubble.append(files);
       }
 
-      thread.append(bubble);
+      transcript.append(bubble);
     }
+    thread.replaceChildren(transcript);
+    selection.readable=true;
+    disableComposer(selection.sending);
     thread.scrollTop=thread.scrollHeight;
 
-    await markRead(row.conversation_id);
+    await markRead(row.conversation_id,session);
+    if(!canShowThread(selection,session))return;
     await loadInbox();
-    if(activeContact?.id===row.contact_id)await loadContactConversation(activeContact.id);
+    if(canShowThread(selection,session)&&activeContact?.id===row.contact_id)await loadContactConversation(activeContact.id);
   }
 
   async function loadContactConversation(contactId){
+    const session=portal.captureStaffSession();
+    if(!portal.isStaffSessionCurrent(session)||activeContact?.id!==contactId)return;
+    const contact=activeContact;
     const {data,error}=await client.from("admin_contact_conversations")
       .select("*")
       .eq("contact_id",contactId)
       .eq("conversation_type","coach_client")
       .maybeSingle();
+    if(!portal.isStaffSessionCurrent(session)||activeContact!==contact)return;
 
     if(error){
       setStatus("client-message-status",error.message,"error");
@@ -277,49 +326,52 @@
 
   async function sendMessage(event){
     event.preventDefault();
-    if(!activeConversationId)return;
-    const body=el("staff-message-body").value.trim();
+    const selection=activeConversation;
+    const session=portal.captureStaffSession();
+    if(!selection?.readable||selection.sending||!canShowThread(selection,session))return;
+    const body=bodyInput.value.trim();
     if(!body)return;
+    const file=fileInput.files?.[0]||null;
+    const conversationId=selection.row.conversation_id;
 
+    selection.sending=true;
+    disableComposer(true);
     setStatus("staff-message-status","Sending...");
-    const {data:message,error}=await client.from("member_messages").insert({
-      conversation_id:activeConversationId,
-      sender_user_id:portal.currentUserId(),
-      sender_contact_id:null,
-      body,
-      message_type:"text"
-    }).select("id").single();
+    try{
+      const {data:message,error}=await client.from("member_messages").insert({
+        conversation_id:conversationId,
+        sender_user_id:session.userId,
+        sender_contact_id:null,
+        body,
+        message_type:"text"
+      }).select("id").single();
 
-    if(error){
-      setStatus("staff-message-status",error.message,"error");
-      return;
-    }
-
-    const file=el("staff-message-file").files?.[0]||null;
-    if(file){
-      try{
-        setStatus("staff-message-status","Uploading attachment...");
-        await uploadAttachment(activeConversationId,message.id,file);
-      }catch(uploadError){
-        setStatus("staff-message-status","Message sent, but attachment failed: "+uploadError.message,"error");
+      if(!portal.isStaffSessionCurrent(session))return;
+      if(error){
+        if(canShowThread(selection,session))setStatus("staff-message-status",error.message,"error");
         return;
       }
+
+      if(file){
+        try{
+          if(canShowThread(selection,session))setStatus("staff-message-status","Uploading attachment...");
+          await uploadAttachment(conversationId,message.id,file,session);
+        }catch(uploadError){
+          if(canShowThread(selection,session)){
+            setStatus("staff-message-status","Message sent, but attachment failed: "+uploadError.message,"error");
+          }
+          return;
+        }
+      }
+
+      if(!canShowThread(selection,session))return;
+      compose.reset();
+      setStatus("staff-message-status","Sent.","success");
+      await loadThread(selection,session);
+    }finally{
+      selection.sending=false;
+      if(activeConversation===selection)disableComposer(!selection.readable);
     }
-
-    el("staff-message-body").value="";
-    el("staff-message-file").value="";
-    setStatus("staff-message-status","Sent.","success");
-
-    const row=inboxRows.find((r)=>r.conversation_id===activeConversationId)||{
-      conversation_id:activeConversationId,
-      title:el("staff-message-title").textContent,
-      first_name:activeContact?.first_name||"",
-      last_name:activeContact?.last_name||"",
-      email:activeContact?.email||"",
-      conversation_type:"coach_client"
-    };
-
-    await openConversation(row);
   }
 
   el("inbox-tab-mine").addEventListener("click",()=>{
@@ -336,7 +388,7 @@
     renderInbox();
   });
 
-  el("staff-message-form").addEventListener("submit",sendMessage);
+  compose.addEventListener("submit",sendMessage);
   document.querySelectorAll("[data-staff-message-close]").forEach((node)=>node.addEventListener("click",closeModal));
 
   el("client-open-conversation").addEventListener("click",()=>{
@@ -352,6 +404,8 @@
 
   document.addEventListener("ra:contact-opened",async(event)=>{
     activeContact=event.detail.contact;
+    contactConversation=null;
+    el("client-messaging-section").classList.add("hidden");
     if(!inboxRows.length)await loadInbox();
     await loadContactConversation(event.detail.contactId);
   });
@@ -364,7 +418,28 @@
   });
 
   document.addEventListener("ra:dashboard-loaded",loadInbox);
-  window.setTimeout(()=>loadInbox(),700);
+  document.addEventListener("ra:staff-access-refreshed",()=>{
+    const session=portal.captureStaffSession();
+    if(!portal.isStaffSessionCurrent(session))return;
+    if(activeConversation)loadThread(activeConversation,session);
+    else loadInbox();
+  });
+  document.addEventListener("ra:staff-access-reset",()=>{
+    inboxMode="mine";
+    inboxRequest++;
+    inboxRows=[];
+    el("inbox-tab-mine").classList.add("active");
+    el("inbox-tab-team").classList.remove("active");
+    el("staff-inbox-summary").replaceChildren();
+    el("staff-inbox-list").replaceChildren();
+    activeContact=null;
+    contactConversation=null;
+    el("client-messaging-section").classList.add("hidden");
+    el("client-message-preview").replaceChildren();
+    el("client-message-chip").textContent="0 Unread";
+    setStatus("client-message-status","");
+    closeModal();
+  });
 
   document.addEventListener("keydown",(event)=>{
     if(event.key==="Escape"&&!el("staff-message-modal").classList.contains("hidden"))closeModal();
