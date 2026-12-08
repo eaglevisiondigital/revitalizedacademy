@@ -18,66 +18,100 @@
 .member-account [hidden] { display: none !important; }
 .member-account button, .member-account input { font: inherit; }
 .member-account :focus-visible { outline: 3px solid #bf9351; outline-offset: 3px; }
-.account-wrap { width: min(100% - 2rem, 820px); margin-inline: auto; }
+.account-wrap { width: min(100% - 1.5rem, 760px); margin-inline: auto; }
 
 .account-masthead {
   background: var(--account-forest);
   color: var(--account-ivory);
-  padding: .8rem 0 1rem;
+  padding-top: env(safe-area-inset-top);
   border-bottom: 1px solid #264a3b;
 }
 
 .account-topbar {
   display: grid;
-  grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
+  grid-template-columns: minmax(4rem, 1fr) auto minmax(4rem, 1fr);
   align-items: center;
-  gap: .5rem;
+  gap: .25rem;
+  min-height: 3.375rem;
 }
 
-.account-topbar img { width: clamp(100px, 24vw, 160px); height: auto; grid-column: 2; }
 .account-back, .account-topbar button {
   display: inline-flex;
   align-items: center;
-  gap: .3rem;
-  min-height: 44px;
-  width: fit-content;
+  justify-content: center;
+  min-height: 2.75rem;
   color: inherit;
-  font-size: .875rem;
+  font-size: .75rem;
   font-weight: 650;
 }
-.account-back { text-decoration: none; }
+.account-back { width: 2.75rem; text-decoration: none; }
 .account-back:hover, .account-topbar button:hover { text-decoration: underline; }
-.account-back span { font-size: 1.55rem; line-height: 1; }
 .account-topbar button { grid-column: 3; justify-self: end; padding: 0; border: 0; background: none; cursor: pointer; }
-.account-masthead h1 { margin: .7rem 0 1rem; font-size: clamp(1.55rem, 5vw, 2.25rem); line-height: 1.15; }
+.account-topbar h1 { grid-column: 2; margin: 0; text-align: center; font-size: 1rem; line-height: 1.2; }
+.account-back svg, .account-navigation svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
 .account-navigation {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: .3rem;
-  padding: .25rem;
-  border: 1px solid #376052;
-  border-radius: 100px;
-  background: #0e352b;
+  position: fixed;
+  z-index: 5;
+  inset: auto 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--account-line);
+  background: var(--account-ivory);
+  color: var(--account-green);
 }
-.account-navigation a {
+.account-nav-links {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.account-nav-links > a, .account-more > summary {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: .35rem;
-  padding: .5rem .45rem;
-  min-height: 44px;
-  border-radius: 100px;
-  color: var(--account-ivory);
+  gap: .16rem;
+  min-height: 3.25rem;
+  border-radius: .5rem;
+  color: inherit;
   font-weight: 650;
-  font-size: .9rem;
+  font-size: .6875rem;
+  line-height: 1;
   text-decoration: none;
 }
-.account-navigation a:hover { background: #1b5040; }
-.account-navigation a[aria-current] { background: var(--account-ivory); color: var(--account-forest); }
+.account-more { position: relative; }
+.account-more > summary { background: #e8efe5; cursor: pointer; }
+.account-more > summary::-webkit-details-marker { display: none; }
+.account-more-links {
+  position: absolute;
+  inset: auto 0 calc(100% + .4rem) auto;
+  min-width: 12rem;
+  overflow: hidden;
+  border: 1px solid var(--account-line);
+  border-radius: .7rem;
+  background: var(--account-ivory);
+  box-shadow: 0 .4rem 1rem #062b231a;
+}
+.account-more-links a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  padding: .4rem .75rem;
+  color: inherit;
+  font-size: .875rem;
+  text-decoration: none;
+}
+.account-navigation a:hover, .account-more-links a[aria-current] { background: #e8efe5; }
 .account-unread { padding: 0 .4rem; border-radius: 99px; background: #236347; color: white; font-size: .75rem; }
-.account-content { padding: 1rem 0 3rem; }
+.account-content { padding: .65rem 0 calc(4rem + env(safe-area-inset-bottom)); }
 
 .account-gate {
   display: grid;

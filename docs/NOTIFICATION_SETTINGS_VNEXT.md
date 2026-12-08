@@ -21,6 +21,10 @@ It now calls:
 
 This keeps preference validation in the existing authenticated database API, including validation of IANA time-zone names.
 
+The member account inbox uses the same RPC and reads the saved row from `my_notification_preferences` before showing a success message. The existing paid-access policies govern these preferences. An eligible member without a saved row starts with the established defaults.
+
+The member account filters All, Unread, and Mentions independently of the total unread count. The Mentions tab selects recipient-owned notifications with `notification_type = 'mention'`, including read mentions and excluding dismissed rows.
+
 ## Push
 
 Push preference fields exist in the newer backend view, but the current update RPC does not yet accept push fields and hosted push delivery has not been proven.

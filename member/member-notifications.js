@@ -2,7 +2,13 @@
   "use strict";
 
   const pageSize = 20;
-  const notificationFields = "id,title,body,status,created_at";
+  const mentionType = "mention";
+  const notificationFields = "id,notification_type,title,body,status,created_at";
+  const emptyMessages = {
+    all: "You have no notifications yet.",
+    unread: "You have no unread notifications.",
+    mentions: "You have no mentions yet."
+  };
   const preferenceFields = [
     ["in_app_messages", "In-app messages", true],
     ["email_messages", "Email messages", false],
@@ -15,6 +21,16 @@
     ["sms_billing_alerts", "SMS billing alerts", false],
     ["quiet_hours_enabled", "Quiet hours", false]
   ];
+  const preferenceColumns = [...preferenceFields.map(([key]) => key), "quiet_hours_start", "quiet_hours_end", "time_zone"].join(",");
+  const relativeTime = new Intl.RelativeTimeFormat(undefined, { style: "short" });
+
+  function notificationTime(date) {
+    const minutes = Math.floor((Date.now() - date.getTime()) / 60_000);
+    if (minutes < 0 || minutes >= 1_440) return date.toLocaleDateString([], { month: "short", day: "numeric" });
+    if (minutes === 0) return "Just now";
+    if (minutes < 60) return relativeTime.format(-minutes, "minute");
+    return relativeTime.format(-Math.floor(minutes / 60), "hour");
+  }
 
   function ownNotifications(client, userId, fields, options) {
     if (!userId) throw new Error("A signed-in member is required.");
@@ -35,7 +51,10 @@
         <div class="rva-notification-filters" role="group" aria-label="Filter notifications">
           <button type="button" data-notice-filter="all" aria-pressed="true">All</button>
           <button type="button" data-notice-filter="unread" aria-pressed="false">Unread</button>
+          <button type="button" data-notice-filter="mentions" aria-pressed="false">Mentions</button>
         </div>
+      </div>
+      <div class="rva-notification-controls">
         <span data-notice-count aria-live="polite"></span>
         <button type="button" class="rva-notification-mark-all" disabled>Mark all as read</button>
       </div>
@@ -102,7 +121,7 @@
     let preferencesLoaded = false;
     let preferencesBusy = false;
     let page = 0;
-    let unreadOnly = false;
+    let activeFilter = "all";
     let unreadCount = null;
     let visibleRows = 0;
 
@@ -131,6 +150,15 @@
         const icon = create("span");
         icon.className = "rva-notification-icon";
         icon.setAttribute("aria-hidden", "true");
+        if (row.notification_type === mentionType) {
+          icon.dataset.kind = "mention";
+          icon.textContent = "@";
+        } else if (row.notification_type === "new_message") {
+          icon.dataset.kind = "message";
+        } else if (row.notification_type?.startsWith("billing_")) {
+          icon.dataset.kind = "billing";
+          icon.textContent = "$";
+        }
         const copy = create("div");
         copy.className = "rva-notification-copy";
         const title = create("h3");
@@ -141,18 +169,20 @@
           body.textContent = row.body;
           copy.append(body);
         }
+        const actions = create("div");
+        actions.className = "rva-notification-actions";
+        const state = create("span");
+        state.className = "rva-notification-state";
+        state.textContent = isUnread ? "Unread" : "Read";
+        actions.append(state);
         const date = new Date(row.created_at);
         if (row.created_at && !Number.isNaN(date.getTime())) {
           const time = create("time");
           time.dateTime = row.created_at;
-          time.textContent = date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-          copy.append(time);
+          time.title = date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+          time.textContent = notificationTime(date);
+          actions.append(time);
         }
-        const actions = create("div");
-        actions.className = "rva-notification-actions";
-        const state = create("span");
-        state.textContent = isUnread ? "Unread" : "Read";
-        actions.append(state);
         if (isUnread) {
           const read = create("button");
           read.type = "button";
@@ -174,9 +204,11 @@
       try {
         const start = page * pageSize;
         const notifications = ownNotifications(client, userId, notificationFields);
-        const filtered = unreadOnly ? notifications.eq("status", "unread") : notifications.neq("status", "dismissed");
+        if (activeFilter === "unread") notifications.eq("status", "unread");
+        else notifications.neq("status", "dismissed");
+        if (activeFilter === "mentions") notifications.eq("notification_type", mentionType);
         const [results, count] = await Promise.all([
-          filtered.order("created_at", { ascending: false }).order("id", { ascending: false }).range(start, start + pageSize),
+          notifications.order("created_at", { ascending: false }).order("id", { ascending: false }).range(start, start + pageSize),
           getUnreadCount(client, userId)
         ]);
         if (current !== request) return;
@@ -194,8 +226,7 @@
         next.dataset.hasNext = rows.length > pageSize ? "true" : "";
         pages.hidden = page === 0 && !next.dataset.hasNext;
         render(rows.slice(0, pageSize));
-        const emptyMessage = unreadOnly ? "You have no unread notifications." : "You have no notifications yet.";
-        updateNoticeStatus(rows.length ? successMessage : emptyMessage);
+        updateNoticeStatus(rows.length ? successMessage : emptyMessages[activeFilter]);
       } catch {
         if (current !== request) return;
         unreadCount = null;
@@ -221,7 +252,7 @@
         if (current !== request) return;
         if (result.error || (id && result.data !== true)) throw new Error("Update unavailable");
         if (!id) page = 0;
-        else if (unreadOnly && visibleRows === 1) page = Math.max(0, page - 1);
+        else if (activeFilter === "unread" && visibleRows === 1) page = Math.max(0, page - 1);
         await refresh(id ? "Notification marked as read." : "All notifications marked as read.");
       } catch {
         if (current !== request) return;
@@ -236,15 +267,26 @@
       quietHours.querySelectorAll("input").forEach((input) => { input.required = enabled; });
     }
 
+    function fillPreferences(data) {
+      for (const [key, , fallback] of preferenceFields) form.elements[key].checked = data?.[key] ?? fallback;
+      form.elements.quiet_hours_start.value = data?.quiet_hours_start || "";
+      form.elements.quiet_hours_end.value = data?.quiet_hours_end || "";
+      form.elements.time_zone.value = data?.time_zone || Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      updateQuietHours();
+    }
+
+    function readPreferences() {
+      return client.from("my_notification_preferences").select(preferenceColumns).maybeSingle();
+    }
+
     async function loadPreferences() {
       if (!active || preferencesLoaded || preferencesBusy) return;
       const current = ++preferenceRequest;
       preferencesBusy = true;
       retryPreferences.hidden = true;
       preferenceStatus.textContent = "Loading preferences…";
-      const fields = [...preferenceFields.map(([key]) => key), "quiet_hours_start", "quiet_hours_end", "time_zone"];
       try {
-        const { data, error } = await client.from("my_notification_preferences").select(fields.join(",")).maybeSingle();
+        const { data, error } = await readPreferences();
         if (current !== preferenceRequest) return;
         if (error) throw error;
         if (!data) {
@@ -257,11 +299,7 @@
             return;
           }
         }
-        for (const [key, , fallback] of preferenceFields) form.elements[key].checked = data?.[key] ?? fallback;
-        form.elements.quiet_hours_start.value = data?.quiet_hours_start || "";
-        form.elements.quiet_hours_end.value = data?.quiet_hours_end || "";
-        form.elements.time_zone.value = data?.time_zone || Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-        updateQuietHours();
+        fillPreferences(data);
         form.hidden = false;
         preferencesLoaded = true;
         preferenceStatus.textContent = "";
@@ -277,7 +315,7 @@
     form.elements.quiet_hours_enabled.addEventListener("change", updateQuietHours);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (!active || preferencesBusy || !form.reportValidity()) return;
+      if (!active || form.hidden || preferencesBusy || !form.reportValidity()) return;
       const current = ++preferenceRequest;
       const values = Object.fromEntries(preferenceFields.map(([key]) => [key, form.elements[key].checked]));
       if (values.quiet_hours_enabled) {
@@ -288,14 +326,22 @@
       preferencesBusy = true;
       savePreferences.disabled = true;
       preferenceStatus.textContent = "Saving preferences…";
+      let submitted = false;
       try {
         const { error } = await client.rpc("update_my_notification_preferences", { p_preferences: values });
         if (current !== preferenceRequest) return;
         if (error) throw error;
+        submitted = true;
+        const saved = await readPreferences();
+        if (current !== preferenceRequest) return;
+        if (saved.error || !saved.data) throw new Error("Saved preferences are unavailable");
+        fillPreferences(saved.data);
         preferenceStatus.textContent = "Notification preferences saved.";
       } catch {
         if (current !== preferenceRequest) return;
-        preferenceStatus.textContent = "Preferences could not be saved. Check your settings and try again.";
+        preferenceStatus.textContent = submitted
+          ? "Preferences could not be verified. Reload to check your settings."
+          : "Preferences could not be saved. Check your settings and try again.";
       } finally {
         if (current === preferenceRequest) {
           preferencesBusy = false;
@@ -307,7 +353,7 @@
     for (const button of filters) {
       button.addEventListener("click", () => {
         if (!active) return;
-        unreadOnly = button.dataset.noticeFilter === "unread";
+        activeFilter = button.dataset.noticeFilter;
         filters.forEach((filter) => filter.setAttribute("aria-pressed", String(filter === button)));
         page = 0;
         refresh();
@@ -332,7 +378,7 @@
         preferencesLoaded = false;
         preferencesBusy = false;
         page = 0;
-        unreadOnly = false;
+        activeFilter = "all";
         unreadCount = null;
         countText.textContent = "";
         updateNoticeStatus("");

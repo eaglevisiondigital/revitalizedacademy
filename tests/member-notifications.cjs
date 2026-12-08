@@ -8,23 +8,24 @@ const source = fs.readFileSync(path.join(__dirname, '../member/member-notificati
 const activeUser = 'current-client';
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-function notice(id, status, day, user = activeUser) {
+function notice(id, status, day, user = activeUser, type = 'new_message') {
   return { id, title: `Notice ${id}`, body: '<b>Message text</b>', status, user_id: user,
-    created_at: new Date(Date.UTC(2026, 11, day)).toISOString() };
+    notification_type: type, created_at: new Date(Date.UTC(2026, 11, day)).toISOString() };
 }
 
-function fixture(rows, { preferences = {}, paidAccess = false, readHold, countFails = false } = {}) {
+function fixture(rows, { preferences = {}, paidAccess = false, readHold, countFails = false, persist = true } = {}) {
   const dom = new JSDOM('<main></main>', { runScripts: 'outside-only' });
   const { window } = dom;
   const root = window.document.querySelector('main');
   const calls = [];
   const counts = [];
+  let storedPreferences = preferences;
   const client = {
     from(name) {
       return {
         select(fields, options) {
           if (name === 'my_notification_preferences') {
-            return { maybeSingle: async () => ({ data: preferences }) };
+            return { maybeSingle: async () => ({ data: storedPreferences }) };
           }
           assert.equal(name, 'member_notifications');
           const filters = [];
@@ -63,7 +64,8 @@ function fixture(rows, { preferences = {}, paidAccess = false, readHold, countFa
       }
       if (name === 'member_paid_access_allowed') return { data: paidAccess };
       assert.equal(name, 'update_my_notification_preferences');
-      return { data: args.p_preferences };
+      if (persist) storedPreferences = { ...storedPreferences, ...args.p_preferences };
+      return { data: storedPreferences };
     }
   };
   window.eval(source);
@@ -122,8 +124,34 @@ test('individual and bulk read update the unread count and preserve read history
   assert.equal(calls.length, callsBeforeClear);
 });
 
-test('preferences populate and save through the existing authenticated RPC', async () => {
-  const { window, inbox, calls, root } = fixture([], { preferences: { email_messages: true } });
+test('Mentions shows own unread and read mentions without leaking dismissed or other member rows', async () => {
+  const rows = Array.from({ length: 21 }, (_, index) => notice(index, 'unread', index + 5));
+  rows.push(
+    notice('old-read-mention', 'read', 1, activeUser, 'mention'),
+    notice('new-unread-mention', 'unread', 2, activeUser, 'mention'),
+    notice('dismissed-mention', 'dismissed', 3, activeUser, 'mention'),
+    notice('other-mention', 'unread', 4, 'other-client', 'mention')
+  );
+  const { inbox, calls, counts, root } = fixture(rows);
+  await inbox.load();
+  assert.equal(root.querySelector('[data-notice-next]').disabled, false);
+  const mentions = root.querySelector('[data-notice-filter="mentions"]');
+  mentions.click();
+  await settle();
+  assert.equal(mentions.getAttribute('aria-pressed'), 'true');
+  assert.deepEqual([...root.querySelectorAll('li h3')].map(row => row.textContent), ['Notice new-unread-mention', 'Notice old-read-mention']);
+  assert.equal(root.querySelector('[data-notice-next]').disabled, true);
+  assert.equal(counts.at(-1), 22);
+  assert.ok(calls.some(call => call.filters?.some(([key, value, eq]) => key === 'notification_type' && value === 'mention' && eq)));
+  root.querySelector('[aria-label="Mark Notice new-unread-mention as read"]').click();
+  await settle();
+  assert.equal(root.querySelectorAll('li').length, 2);
+  assert.equal(root.querySelectorAll('li.is-unread').length, 0);
+  assert.equal(counts.at(-1), 21);
+});
+
+test('eligible member preferences save through the authenticated RPC and reload from their stored row', async () => {
+  const { window, inbox, calls, root } = fixture([], { preferences: null, paidAccess: true });
   await inbox.load();
   const details = root.querySelector('details');
   details.open = true;
@@ -131,8 +159,9 @@ test('preferences populate and save through the existing authenticated RPC', asy
   await settle();
   const form = details.querySelector('form');
   assert.equal(form.hidden, false);
-  assert.equal(form.elements.email_messages.checked, true);
+  assert.equal(form.elements.email_messages.checked, false);
   assert.equal(form.elements.push_messages, undefined);
+  form.elements.email_messages.click();
   form.elements.quiet_hours_enabled.click();
   form.elements.quiet_hours_start.value = '22:00';
   form.elements.quiet_hours_end.value = '07:00';
@@ -145,6 +174,29 @@ test('preferences populate and save through the existing authenticated RPC', asy
   assert.equal(save.args.p_preferences.email_messages, true);
   assert.doesNotMatch(JSON.stringify(save.args), /user_id|push_/);
   assert.match(details.textContent, /Notification preferences saved/);
+  inbox.clear();
+  await inbox.load();
+  details.open = true;
+  details.dispatchEvent(new window.Event('toggle'));
+  await settle();
+  assert.equal(form.elements.email_messages.checked, true);
+  assert.equal(form.elements.quiet_hours_enabled.checked, true);
+  assert.equal(form.elements.quiet_hours_start.value, '22:00');
+  assert.equal(form.elements.quiet_hours_end.value, '07:00');
+  assert.equal(form.elements.time_zone.value, 'America/Chicago');
+});
+
+test('preferences never claim success without a readable saved row', async () => {
+  const { window, inbox, root } = fixture([], { preferences: null, paidAccess: true, persist: false });
+  await inbox.load();
+  const details = root.querySelector('details');
+  details.open = true;
+  details.dispatchEvent(new window.Event('toggle'));
+  await settle();
+  details.querySelector('form').dispatchEvent(new window.Event('submit'));
+  await settle();
+  assert.match(details.textContent, /Preferences could not be verified/);
+  assert.doesNotMatch(details.textContent, /Notification preferences saved/);
 });
 
 test('restricted preferences and failed counts remain distinct from available settings and an empty inbox', async () => {

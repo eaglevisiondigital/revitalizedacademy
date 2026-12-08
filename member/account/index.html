@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="theme-color" content="#062b23">
@@ -19,17 +19,12 @@
 </head>
 <body class="member-account">
   <header class="account-masthead">
-    <div class="account-wrap">
-      <div class="account-topbar">
-        <a href="/member/" class="account-back" aria-label="Back to enrollment and agreements"><span aria-hidden="true">‹</span> Enrollment</a>
-        <img src="/assets/images/revitalized-logo-light-approved.png" alt="ReVitalized Academy" width="160">
-        <button id="account-sign-out" type="button" hidden>Sign out</button>
-      </div>
+    <div class="account-wrap account-topbar">
+      <a href="/member/app/" class="account-back" aria-label="Back to member home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+      </a>
       <h1 id="account-heading">Member Account</h1>
-      <nav id="account-navigation" class="account-navigation" aria-label="Member account" hidden>
-        <a href="#billing" data-view="billing">Billing</a>
-        <a href="#notifications" data-view="notifications">Notifications <span id="account-unread" class="account-unread" hidden></span></a>
-      </nav>
+      <button id="account-sign-out" type="button" hidden>Sign out</button>
     </div>
   </header>
   <main class="account-wrap account-content">
@@ -41,5 +36,36 @@
     <div id="member-billing" hidden></div>
     <div id="member-notifications" hidden></div>
   </main>
+  <nav id="account-navigation" class="account-navigation" aria-label="Member navigation" hidden>
+    <div class="account-wrap account-nav-links">
+      <a href="/member/app/#home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 9v11h5v-6h4v6h5V9"/></svg>
+        Home
+      </a>
+      <a href="/member/app/#messages">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10.5a7 7 0 0 1-7 7H6l-3 3V10.5a7 7 0 0 1 7-7h3a7 7 0 0 1 7 7Z"/><path d="M8 10.5h7m-7 3h4"/></svg>
+        Coaching
+      </a>
+      <a href="/member/app/#courses">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v13m0-13c-3-3-6-3-9-2v13c3-1 6-1 9 2 3-3 6-3 9-2V5c-3-1-6-1-9 2Z"/></svg>
+        Learn
+      </a>
+      <a href="/member/app/#nutrition">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M20 3c-3 0-5 3.5-5 6v3h5m0-9v18"/></svg>
+        Nutrition
+      </a>
+      <details class="account-more">
+        <summary>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+          More
+        </summary>
+        <div class="account-more-links">
+          <a href="#notifications" data-view="notifications">Notifications <span id="account-unread" class="account-unread" hidden></span></a>
+          <a href="#billing" data-view="billing">Billing</a>
+          <a href="/member/">Enrollment</a>
+        </div>
+      </details>
+    </div>
+  </nav>
 </body>
 </html>

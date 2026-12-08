@@ -9,11 +9,7 @@
 .rva-notification-inbox [hidden] { display: none; }
 
 .rva-notification-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .5rem 1rem;
-  padding: .75rem 1rem;
+  padding: .2rem .5rem;
   color: #fcfaf4;
   background: var(--account-forest, #062b23);
 }
@@ -41,11 +37,24 @@
   outline-offset: 2px;
 }
 
-.rva-notification-filters { display: flex; gap: .35rem; }
-.rva-notification-filters button { border-color: transparent; }
+.rva-notification-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; }
+.rva-notification-filters button { border-color: transparent; padding: .25rem; font-size: .8125rem; }
 .rva-notification-filters [aria-pressed="true"] { background: #165f42; }
-.rva-notification-toolbar [data-notice-count] { font-size: .875rem; }
-.rva-notification-inbox .rva-notification-mark-all { margin-left: auto; border-color: #a9b9ac; }
+.rva-notification-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+  padding: 0 .75rem 0 1rem;
+  border-bottom: 1px solid var(--account-line, #e5e2d8);
+  color: var(--account-muted, #53635a);
+  font-size: .75rem;
+}
+.rva-notification-inbox .rva-notification-mark-all, .rva-notification-actions button {
+  border: 0;
+  color: var(--account-green, #154734);
+  font-size: .75rem;
+}
 
 .rva-notification-status {
   margin: 0;
@@ -56,7 +65,7 @@
 
 .rva-notification-status:empty { padding: 0; }
 .rva-notification-status.is-error { color: #8c3026; }
-.rva-notification-content { padding: 0 1rem; }
+.rva-notification-content { padding: 0 .85rem; }
 
 .rva-notification-list {
   display: grid;
@@ -67,10 +76,11 @@
 
 .rva-notification-row {
   display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
-  align-items: start;
-  gap: .75rem;
-  padding: 1rem 0;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .6rem;
+  min-height: 3.6rem;
+  padding: .3rem 0;
 }
 
 .rva-notification-row + .rva-notification-row { border-top: 1px solid var(--account-line, #e5e2d8); }
@@ -79,14 +89,14 @@
   display: grid;
   place-items: center;
   position: relative;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: 50%;
   background: #ebece5;
   color: var(--account-green, #154734);
 }
 
-.rva-notification-icon::before {
+.rva-notification-icon:not([data-kind])::before {
   content: "";
   width: .64rem;
   height: .72rem;
@@ -95,7 +105,7 @@
   border-radius: 55% 55% 26% 26%;
 }
 
-.rva-notification-icon::after {
+.rva-notification-icon:not([data-kind])::after {
   content: "";
   position: absolute;
   top: 67%;
@@ -105,32 +115,55 @@
   background: currentColor;
 }
 
-.rva-notification-row.is-unread .rva-notification-icon { background: #dcebe0; }
+.rva-notification-row.is-unread .rva-notification-icon:not([data-kind]) { background: #dcebe0; }
+.rva-notification-icon[data-kind="mention"], .rva-notification-icon[data-kind="billing"] { font-size: .95rem; font-weight: 700; }
+.rva-notification-icon[data-kind="mention"] { background: #dfe8ef; color: #274a60; }
+.rva-notification-icon[data-kind="billing"] { background: #f3e7d0; color: #765316; }
+.rva-notification-icon[data-kind="message"] { background: #e1ebdc; }
+.rva-notification-icon[data-kind="message"]::before {
+  content: "";
+  width: .85rem;
+  height: .68rem;
+  border: 1.5px solid currentColor;
+  border-radius: .2rem;
+}
+.rva-notification-icon[data-kind="message"]::after {
+  content: "";
+  position: absolute;
+  bottom: .56rem;
+  left: .64rem;
+  width: .24rem;
+  height: .24rem;
+  background: inherit;
+  border: solid currentColor;
+  border-width: 0 0 1.5px 1.5px;
+  transform: rotate(-35deg);
+}
 .rva-notification-copy { overflow-wrap: anywhere; }
 
 .rva-notification-copy h3 {
-  margin: .05rem 0 .25rem;
-  font: inherit;
+  margin: 0 0 .15rem;
+  font-size: .875rem;
+  line-height: 1.25;
   font-weight: 650;
 }
 
-.rva-notification-copy p { margin: 0 0 .3rem; font-size: .9375rem; }
-.rva-notification-copy time { font-size: .8125rem; color: var(--account-muted, #53635a); }
+.rva-notification-copy p { margin: 0; font-size: .75rem; line-height: 1.35; color: var(--account-muted, #53635a); }
+.rva-notification-row.is-unread h3::after { content: ""; display: inline-block; margin-left: .35rem; width: .35rem; height: .35rem; border-radius: 50%; background: #287850; vertical-align: .12rem; }
 
 .rva-notification-actions {
   display: flex;
   flex-direction: column;
-  align-items: end;
-  gap: .35rem;
-  font-size: .8125rem;
+  align-items: flex-end;
+  font-size: .6875rem;
   color: var(--account-muted, #53635a);
 }
 
-.rva-notification-row.is-unread .rva-notification-actions { color: var(--account-green, #154734); }
-.rva-notification-row.is-unread .rva-notification-actions span { font-weight: 650; }
+.rva-notification-actions button { padding: 0 .15rem 0 .4rem; min-width: 2.75rem; }
+.rva-notification-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .rva-notification-pages { display: flex; gap: .5rem; padding-bottom: .75rem; }
 .rva-notification-settings { border-top: 1px solid var(--account-line, #e5e2d8); }
-.rva-notification-settings summary { padding: .95rem 0; cursor: pointer; font-weight: 650; }
+.rva-notification-settings summary { min-height: 2.75rem; padding: .7rem 0; cursor: pointer; font-size: .875rem; font-weight: 650; }
 .rva-notification-settings .rva-notification-status { padding: .25rem 0 .75rem; }
 .rva-notification-settings [data-preference-retry] { margin-bottom: 1rem; }
 .rva-notification-settings form { display: grid; justify-items: start; gap: .75rem; padding: 0 0 1rem; }
@@ -155,11 +188,4 @@
 .rva-notification-settings button[type="submit"] {
   background: var(--account-green, #154734);
   color: #fff;
-}
-
-@media (max-width: 28rem) {
-  .rva-notification-toolbar { gap: .4rem .5rem; }
-  .rva-notification-inbox .rva-notification-mark-all { margin-left: 0; }
-  .rva-notification-row { grid-template-columns: 2.25rem minmax(0, 1fr); }
-  .rva-notification-actions { grid-column: 2; flex-flow: row wrap; align-items: center; gap: .6rem; }
 }

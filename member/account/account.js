@@ -9,6 +9,7 @@
   const signOut = byId('account-sign-out');
   const retry = byId('account-retry');
   const navigation = byId('account-navigation');
+  const moreMenu = navigation.querySelector('details');
   const heading = byId('account-heading');
   const unread = byId('account-unread');
   const billingRoot = byId('member-billing');
@@ -59,6 +60,7 @@
     billingRoot.hidden = true;
     notificationsRoot.hidden = true;
     navigation.hidden = true;
+    moreMenu.open = false;
     signOut.hidden = true;
     heading.textContent = 'Member Account';
     document.title = 'Member Account | ReVitalized Academy';
@@ -151,6 +153,9 @@
     }
   });
   window.addEventListener('hashchange', showView);
+  moreMenu.addEventListener('click', event => {
+    if (event.target.closest('a')) moreMenu.open = false;
+  });
   retry.addEventListener('click', () => checkAccess(expectedUserId));
   signOut.addEventListener('click', async () => {
     signingOut = true;
