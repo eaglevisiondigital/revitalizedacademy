@@ -5,6 +5,7 @@
 
   const client=portal.authClient;
   const el=(id)=>document.getElementById(id);
+  const backofficeEnabled=window.RVA_ENV?.backofficeEnrollmentEnabled===true;
 
   let templates=[];
   let programRequirements=[];
@@ -15,6 +16,8 @@
   let modalEpoch=0;
   let prefillEpoch=0;
   let assignmentBusy=false;
+  let preparedAgreement=null;
+  const sendingAgreements=new Set();
   const current=(epoch,contactId,user)=>epoch===agreementEpoch&&contactId===activeContact?.id&&user===portal.currentUserId();
 
   function moneyInput(cents,currency){
@@ -120,12 +123,20 @@
 
   function closeClientModal(){
     modalEpoch++;prefillEpoch++;
+    if(backofficeEnabled)lockAgreementForm(null);
     el("client-agreement-assign-form").reset();
     el("client-contract-fields").classList.add("hidden");
     subscriptionsCurrencyCache="USD";
     el("client-agreement-assign-modal").classList.add("hidden");
     el("client-agreement-assign-modal").setAttribute("aria-hidden","true");
     portal.showStatus(el("client-agreement-assign-status"),"");
+  }
+
+  function lockAgreementForm(agreementId){
+    preparedAgreement=agreementId;
+    const form=el("client-agreement-assign-form");
+    form.querySelectorAll("input,select,textarea").forEach(field=>{field.disabled=Boolean(agreementId);});
+    form.querySelector('[type="submit"]').textContent=agreementId?"Retry Email":"Assign Agreement";
   }
 
   function renderLibrary(){
@@ -409,17 +420,39 @@
     const template=templates.find(t=>t.id===templateId);
     assignmentBusy=true;
     const submit=el("client-agreement-assign-form").querySelector('[type="submit"]');if(submit)submit.disabled=true;
+    const isCurrent=()=>current(run,id,user)&&modal===modalEpoch;
     try{
-      portal.showStatus(el("client-agreement-assign-status"),"Preparing agreement...");
-      const args={p_contact_id:id,p_agreement_template_id:templateId,p_send:sendNow};
-      if(template?.document_type==="client_contract")args.p_merge_values=contractMergeValues();
-      const result=await client.rpc(template?.document_type==="client_contract"?"prepare_client_contract":"issue_client_agreement",args);
-      if(!current(run,id,user)||modal!==modalEpoch)return;
-      if(result.error)throw result.error;
-      if(sendNow&&result.data){
-        const delivery=await client.functions.invoke("client-lifecycle-delivery",{body:{client_agreement_id:result.data}});
-        if(!current(run,id,user)||modal!==modalEpoch)return;
-        if(delivery.error||!delivery.data?.ok)throw Error("Agreement prepared; email delivery failed. Review delivery status before retrying.");
+      portal.showStatus(el("client-agreement-assign-status"),preparedAgreement?"Sending agreement email...":"Preparing agreement...");
+      let agreementId=preparedAgreement;
+      let delivery;
+      if(backofficeEnabled&&sendNow&&!agreementId){
+        const existing=clientAgreements.find(row=>row.contact_id===id&&row.agreement_template_id===templateId&&["sent","viewed"].includes(row.status));
+        if(existing){
+          const previous=await deliverAgreement(existing.id,user,isCurrent);
+          if(!isCurrent())return;
+          if(!previous.data?.previously_accepted){agreementId=existing.id;delivery=previous;}
+        }
+      }
+      if(!agreementId){
+        const args={p_contact_id:id,p_agreement_template_id:templateId,p_send:sendNow};
+        if(template?.document_type==="client_contract")args.p_merge_values=contractMergeValues();
+        const result=await client.rpc(template?.document_type==="client_contract"?"prepare_client_contract":"issue_client_agreement",args);
+        if(!isCurrent())return;
+        if(result.error)throw result.error;
+        agreementId=result.data;
+      }
+      if(sendNow&&agreementId){
+        if(backofficeEnabled)lockAgreementForm(agreementId);
+        delivery??=await deliverAgreement(agreementId,user,isCurrent);
+        if(!isCurrent())return;
+        if(delivery.error||!delivery.data?.ok){
+          if(backofficeEnabled){
+            document.dispatchEvent(new CustomEvent("ra:lifecycle-agreement-updated"));
+            await loadClientAgreements(id);
+            if(!isCurrent())return;
+          }
+          throw Error(delivery.message||"Agreement prepared; email delivery failed. Review delivery status before retrying.");
+        }
       }
       document.dispatchEvent(new CustomEvent("ra:lifecycle-agreement-updated"));
       portal.showStatus(el("client-agreement-assign-status"),"Agreement prepared. Email status is shown in Program & Next Steps.","success");
@@ -429,30 +462,64 @@
     finally{assignmentBusy=false;if(submit)submit.disabled=false;}
   }
 
+  async function deliverAgreement(agreementId,user,stillCurrent){
+    const body={client_agreement_id:agreementId};
+    if(!backofficeEnabled){
+      return client.functions.invoke("client-lifecycle-delivery",{body});
+    }
+
+    const failure=message=>({error:true,message});
+    try{
+      const {data:{session}}=await client.auth.getSession();
+      if(!stillCurrent()||session?.user?.id!==user||!session?.access_token){
+        return failure("Agreement prepared. Sign in again to send its email.");
+      }
+      const response=await fetch("/api/backoffice/agreements/deliver",{
+        method:"POST",cache:"no-store",redirect:"error",
+        headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},
+        body:JSON.stringify(body),
+      });
+      const data=await response.json();
+      if(response.ok&&data?.ok&&data.provider_accepted)return {data};
+      if(data?.error==="sandbox_recipient_not_allowed")return failure("Agreement prepared. Email is available only to approved test recipients.");
+      if(data?.error==="agreement_email_unavailable")return failure("Agreement prepared. The preview mail service is unavailable.");
+      if(["agreement_delivery_pending","agreement_delivery_in_progress"].includes(data?.error)){
+        return failure("Agreement email delivery is pending confirmation. Retry its delivery in a minute.");
+      }
+      if(data?.error==="agreement_delivery_record_unavailable")return failure("The mail provider accepted the agreement email. Delivery status is pending confirmation.");
+    }catch{
+      return failure("Agreement prepared. Email delivery could not be confirmed.");
+    }
+    return failure("Agreement prepared. Review its email status before retrying.");
+  }
+
   async function sendAgreement(row){
     if(!activeContact||row.contact_id&&row.contact_id!==activeContact.id)return;
     const run=agreementEpoch,id=activeContact.id,user=portal.currentUserId();
-    const template=templates.find(t=>t.id===row.agreement_template_id);
-    const result=template?.document_type==="client_contract"
-      ?await client.rpc("prepare_client_contract",{
-          p_contact_id:id,
-          p_agreement_template_id:row.agreement_template_id,
-          p_merge_values:row.merge_values||{},
-          p_send:true
-        })
-      :await client.rpc("issue_client_agreement",{
-          p_contact_id:id,
-          p_agreement_template_id:row.agreement_template_id,
-          p_send:true
-        });
-    if(!current(run,id,user))return;
-    const {error}=result;
-    if(error){window.alert(error.message);return;}
-    const delivery=await client.functions.invoke("client-lifecycle-delivery",{body:{client_agreement_id:result.data}});
-    if(!current(run,id,user))return;
-    if(delivery.error||!delivery.data?.ok){window.alert("Agreement queued; delivery was not accepted. Review the enrollment email status.");}
-    document.dispatchEvent(new CustomEvent("ra:lifecycle-agreement-updated"));
-    await loadClientAgreements(id);
+    const isCurrent=()=>current(run,id,user);
+    if(backofficeEnabled){
+      if(sendingAgreements.has(row.id))return;
+      sendingAgreements.add(row.id);
+    }
+    try{
+      let delivery=backofficeEnabled&&row.status!=="not_sent"?await deliverAgreement(row.id,user,isCurrent):null;
+      if(!isCurrent())return;
+      if(!delivery||delivery.data?.previously_accepted){
+        const template=templates.find(t=>t.id===row.agreement_template_id);
+        const args={p_contact_id:id,p_agreement_template_id:row.agreement_template_id,p_send:true};
+        if(template?.document_type==="client_contract")args.p_merge_values=row.merge_values||{};
+        const result=await client.rpc(template?.document_type==="client_contract"?"prepare_client_contract":"issue_client_agreement",args);
+        if(!isCurrent())return;
+        if(result.error){window.alert(result.error.message);return;}
+        delivery=await deliverAgreement(result.data,user,isCurrent);
+      }
+      if(!isCurrent())return;
+      if(delivery.error||!delivery.data?.ok){window.alert(delivery.message||"Agreement queued; delivery was not accepted. Review the enrollment email status.");}
+      document.dispatchEvent(new CustomEvent("ra:lifecycle-agreement-updated"));
+      await loadClientAgreements(id);
+    }finally{
+      sendingAgreements.delete(row.id);
+    }
   }
 
   async function waiveAgreement(row){

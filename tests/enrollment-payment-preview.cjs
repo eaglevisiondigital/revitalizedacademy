@@ -183,6 +183,29 @@ test('payment Functions use the exact unpublished preview and sandbox only', asy
  }finally{globalThis.Netlify=saved;}
 });
 
+test('back-office mail and invoice routes share only the unpublished PR 301 sandbox recipient binding', async () => {
+ const {backofficePreviewEnvironment}=await import('../netlify/backoffice-enrollment-preview-functions/_shared/environment.mts');
+ const {sandboxRecipients}=await import('../netlify/functions/_shared/payment-rpc.mjs');
+ const payments=await import('../netlify/backoffice-enrollment-preview-functions/payments.mts');
+ const agreements=await import('../netlify/backoffice-enrollment-preview-functions/client-lifecycle-delivery.mts');
+ const context={site:{id:backofficeScope.siteId},deploy:{context:'deploy-preview',id:deployId,published:false}};
+ const values={
+  RVA_PAYMENTS_PREVIEW_ORIGINS:backofficeAlias,RVA_PAYMENTS_SUPABASE_URL:projectUrl,
+  RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENTS_ENABLED:'true',RVA_PAYMENT_GATEWAY:'nmi',
+  RVA_PAYMENTS_SANDBOX_RECIPIENTS:'existing@example.invalid',RVA_BACKOFFICE_TEST_RECIPIENTS:'backoffice@example.invalid',
+ };
+ const runtime={get:name=>values[name]};
+ for(const origin of [backofficeAlias,immutable]){
+  const env=backofficePreviewEnvironment(new Request(origin),context,runtime);
+  assert.equal(env.get('RVA_BACKOFFICE_ENROLLMENT'),'true');
+  assert.deepEqual(sandboxRecipients(env),['existing@example.invalid','backoffice@example.invalid']);
+ }
+ assert.throws(()=>backofficePreviewEnvironment(new Request(alias),context,runtime));
+ assert.throws(()=>backofficePreviewEnvironment(new Request(backofficeAlias),{...context,deploy:{...context.deploy,published:true}},runtime));
+ assert.ok(payments.config.path.includes('/api/payments/staff-invoice-send'));
+ assert.equal(agreements.config.path,'/api/backoffice/agreements/deliver');
+});
+
 test('Enrollment preview sends the CAD enrollment sale to NMI in merchant test mode and records a sandbox outcome', async t => {
  const {default:payments}=await import('../netlify/enrollment-payment-preview-functions/payments.mts');
  const {newToken}=await import('../netlify/functions/_shared/payment-domain.mjs');

@@ -1,12 +1,11 @@
 import {paymentApp} from '../functions/_shared/payments.mjs';
 import {nmiGateway} from '../functions/_shared/nmi.mjs';
-import scope from '../../config/backoffice-enrollment-preview.json' with {type: 'json'};
-import {previewPaymentEnvironment, type NetlifyPreviewContext} from '../lib/preview-payment-environment.mts';
+import type {NetlifyPreviewContext} from '../lib/preview-payment-environment.mts';
+import {backofficePreviewEnvironment} from './_shared/environment.mts';
 
 export default async function(request: Request, context: NetlifyPreviewContext) {
   try {
-    const runtime = previewPaymentEnvironment(scope, request, context, Netlify.env);
-    const env = {get: (name: string) => name === 'RVA_BACKOFFICE_ENROLLMENT' ? 'true' : runtime.get(name)};
+    const env = backofficePreviewEnvironment(request, context, Netlify.env);
     return await paymentApp(env, {
       clientIp: context.ip,
       nmiProviderFactory: (bindings, fetcher) => nmiGateway(bindings, fetcher, {merchantTest: true}),
@@ -29,4 +28,5 @@ export const config = {path: [
   '/api/payments/enrollment-deliveries',
   '/api/payments/staff-invoice-create',
   '/api/payments/staff-invoice-list',
+  '/api/payments/staff-invoice-send',
 ]};

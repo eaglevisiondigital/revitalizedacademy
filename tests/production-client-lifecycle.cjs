@@ -148,6 +148,62 @@ test('preview enrollment actions use saved terms and remain scoped to the staff 
   invoice.click();
   assert.equal(writes.length, 2);
 });
+test('preview invoice card gates send on the agreement and shows dispatch and payment read-backs', async t => {
+  const dom = new JSDOM(read('portal/index.html'), {url:'https://preview.example/portal/', runScripts:'outside-only'});
+  t.after(() => dom.window.close());
+  const {window} = dom;
+  const {document} = window;
+  const sentAt = '2026-12-08T04:00:00.000Z';
+  const invoice = {
+    id:'invoice-a', activation_id:'enrollment-a', description:'Holistic Foundations enrollment',
+    currency:'CAD', total_cents:8900, provider_mode:'sandbox', status:'draft', agreement_ready:false,
+  };
+  let role = 'owner';
+  window.RVA_ENV = {backofficeEnrollmentEnabled:true};
+  window.RA_PORTAL = {
+    currentStaffRole:() => role, hasPermission:() => true,
+    authClient:{auth:{getSession:async () => ({data:{session:{access_token:'staff-fixture'}}})}},
+  };
+  const sends = [];
+  window.fetch = async (url, options) => {
+    if (url === '/api/payments/staff-invoice-list') return {ok:true, json:async () => [invoice]};
+    assert.equal(url, '/api/payments/staff-invoice-send');
+    assert.equal(options.headers.Authorization, 'Bearer staff-fixture');
+    sends.push(JSON.parse(options.body));
+    Object.assign(invoice, {status:'sent', mail_message_id:'resend-fixture', sent_at:sentAt});
+    return {ok:true, json:async () => invoice};
+  };
+  window.eval(read('portal/portal-invoices.js'));
+  const open = () => document.dispatchEvent(new window.CustomEvent('ra:contact-opened', {detail:{contact:{id:'contact-a'}}}));
+  const card = document.getElementById('invoices-list');
+  open();
+  await tick();
+  assert.equal(card.querySelector('button').disabled, true);
+  card.querySelector('button').click();
+  assert.deepEqual(sends, []);
+
+  invoice.agreement_ready = true;
+  role = 'coach';
+  open();
+  await tick();
+  assert.equal(card.querySelector('button'), null);
+  role = 'admin';
+  document.dispatchEvent(new window.CustomEvent('ra:lifecycle-agreement-updated'));
+  await tick();
+  assert.equal(card.querySelector('button').disabled, false);
+  card.querySelector('button').click();
+  await tick();
+  assert.deepEqual(sends, [{invoice_id:'invoice-a'}]);
+  assert.match(card.textContent, /Sent · Awaiting payment/);
+  assert.ok(card.textContent.includes('Resend message ID resend-fixture · ' + sentAt));
+  assert.equal(card.querySelector('button'), null);
+
+  Object.assign(invoice, {status:'paid', transaction_id:'123456789'});
+  document.getElementById('invoice-refresh').click();
+  await tick();
+  assert.match(card.textContent, /Paid/);
+  assert.match(card.textContent, /NMI test transaction ID 123456789/);
+});
 test('staff enrollment payment opens the exact signed activation in secure link creation', async () => {
  const dom=new JSDOM(read('portal/index.html'),{url:'https://revitalizedacademy.com/portal/',runScripts:'outside-only'});
  const w=dom.window,document=w.document,writes=[];
@@ -230,9 +286,19 @@ test('legacy dispatcher excludes private lifecycle jobs; legacy account/sign han
 });
 async function staffAgreement(options={}){
  const dom=new JSDOM(read('portal/index.html'),{url:'https://revitalizedacademy.com/portal/',runScripts:'outside-only'}),w=dom.window;let actor='owner';const calls=[],pending=[];
- const tables={agreement_templates:[{id:'mapped-contract',name:'Approved fixture contract',audience:'client',document_type:'client_contract',status:'published',version:'fixture'}],program_agreement_requirements:[{program_code:'holistic-foundations',agreement_template_id:'mapped-contract',plan_code:options.mappingPlan||'holistic_foundations_3_month',billing_choice:options.mappingPlan==='holistic_foundations_annual_established'?'one_time':'monthly',currency:'CAD',active:true,required:true}],program_catalog:[{program_code:'holistic-foundations',name:'Holistic Foundations'}],admin_client_agreements:[]};
+ const tables={agreement_templates:[{id:'mapped-contract',name:'Approved fixture contract',audience:'client',document_type:'client_contract',status:'published',version:'fixture'}],program_agreement_requirements:[{program_code:'holistic-foundations',agreement_template_id:'mapped-contract',plan_code:options.mappingPlan||'holistic_foundations_3_month',billing_choice:options.mappingPlan==='holistic_foundations_annual_established'?'one_time':'monthly',currency:'CAD',active:true,required:true}],program_catalog:[{program_code:'holistic-foundations',name:'Holistic Foundations'}],admin_client_agreements:options.agreements||[]};
  const defaultState={enrollment_created:true,program_code:'holistic-foundations',program_name:'Holistic Foundations',plan_code:'holistic_foundations_3_month',currency:'CAD',amount_cents:8900,billing_choice:'monthly',billing_cadence:'monthly',commitment_months:3,minimum_contract_amount_cents:26700,agreement_publication_status:'released'};
  const db={from:table=>{const query={};for(const name of ['select','eq','order','limit'])query[name]=()=>query;query.then=(resolve,reject)=>Promise.resolve({data:tables[table]||[],error:null}).then(resolve,reject);return query;},rpc:async(name,args)=>{calls.push([name,args]);if(name==='production_client_enrollment_state'){if(pending.length)return await pending.shift();return {data:{...defaultState,...options.state},error:null};}return {data:'agreement-a',error:null};},functions:{invoke:async(name,args)=>{calls.push([name,args]);return {data:{ok:true},error:null};}}};
+ if(options.preview){
+  w.RVA_ENV={backofficeEnrollmentEnabled:true};
+  db.auth={getSession:async()=>({data:{session:{access_token:'staff-fixture',user:{id:actor}}}})};
+  w.fetch=async(url,request)=>{
+   calls.push([url,request]);
+   const data=options.previewResponses?.shift()||{ok:true,provider_accepted:true};
+   return {ok:data.ok===true,json:async()=>data};
+  };
+  w.alert=message=>calls.push(['alert',message]);
+ }
  w.RA_PORTAL={authClient:db,currentUserId:()=>actor,hasPermission:()=>true,currentStaffRole:()=> 'owner',personName:c=>c.name||'Local Client',staffDirectory:()=>[],showStatus:(n,s)=>{n.textContent=s;},titleCase:s=>s,formatDate:()=>'',loadDashboard:async()=>{}};
  w.eval(read('portal/portal-agreements.js'));w.document.dispatchEvent(new w.CustomEvent('ra:permissions-loaded'));await tick();
  const open=id=>w.document.dispatchEvent(new w.CustomEvent('ra:contact-opened',{detail:{contactId:id,contact:{id,name:'Client '+id}}}));
@@ -240,6 +306,59 @@ async function staffAgreement(options={}){
 }
 test('current agreement module selects only mapped contracts, captures enrollment and dispatches one exact agreement',async()=>{
  const f=await staffAgreement();try{f.open('a');await tick();f.w.document.getElementById('client-agreement-assign').click();await tick();const select=f.w.document.getElementById('client-agreement-template-select');assert.equal(select.options.length,2);select.value='mapped-contract';select.dispatchEvent(new f.w.Event('change'));await tick();assert.equal(f.w.document.getElementById('contract-client-name').value,'Client a');assert.equal(f.w.document.getElementById('contract-monthly-fee').value,'89.00');assert.match(f.w.document.getElementById('contract-appendix-a').value,/Holistic Foundations/);assert.equal(f.w.document.getElementById('contract-program-name').value,'Holistic Foundations');const form=f.w.document.getElementById('client-agreement-assign-form');form.dispatchEvent(new f.w.Event('submit',{cancelable:true}));form.dispatchEvent(new f.w.Event('submit',{cancelable:true}));await tick();assert.equal(f.calls.filter(c=>c[0]==='prepare_client_contract').length,1);assert.equal(f.calls.find(c=>c[0]==='prepare_client_contract')[1].p_contact_id,'a');assert.equal(f.calls.find(c=>c[0]==='client-lifecycle-delivery')[1].body.client_agreement_id,'agreement-a');}finally{f.close();}
+});
+test('the backoffice preview sends the prepared agreement through the preview route',async()=>{
+ const f=await staffAgreement({preview:true,previewResponses:[{error:'agreement_delivery_pending'}]});
+ try{
+  f.open('a');
+  await tick();
+  f.w.document.getElementById('client-agreement-assign').click();
+  await tick();
+  const select=f.w.document.getElementById('client-agreement-template-select');
+  select.value='mapped-contract';
+  select.dispatchEvent(new f.w.Event('change'));
+  await tick();
+  const form=f.w.document.getElementById('client-agreement-assign-form');
+  form.dispatchEvent(new f.w.Event('submit',{cancelable:true}));
+  await tick();
+  assert.match(f.w.document.getElementById('client-agreement-assign-status').textContent,/pending confirmation/);
+  assert.equal(select.disabled,true);
+  assert.equal(form.querySelector('[type="submit"]').textContent,'Retry Email');
+  form.dispatchEvent(new f.w.Event('submit',{cancelable:true}));
+  await tick();
+  assert.equal(f.calls.some(([name])=>name==='client-lifecycle-delivery'),false);
+  assert.equal(f.calls.filter(([name])=>name==='prepare_client_contract').length,1);
+  const writes=f.calls.filter(([name])=>name==='/api/backoffice/agreements/deliver');
+  assert.equal(writes.length,2);
+  const [,request]=writes[0];
+  assert.equal(request.method,'POST');
+  assert.equal(request.headers.Authorization,'Bearer staff-fixture');
+  assert.deepEqual(JSON.parse(request.body),{client_agreement_id:'agreement-a'});
+  assert.equal(writes[1][1].body,request.body);
+  assert.match(f.w.document.getElementById('client-agreement-assign-status').textContent,/Agreement prepared/);
+ }finally{f.close();}
+});
+test('preview Resend retries an in-progress agreement and reissues only after a confirmed previous dispatch',async()=>{
+ const agreement={id:'agreement-a',contact_id:'a',agreement_template_id:'mapped-contract',status:'sent'};
+ const f=await staffAgreement({preview:true,agreements:[agreement],previewResponses:[
+  {error:'agreement_delivery_in_progress'},{ok:true,provider_accepted:true,previously_accepted:true},
+ ]});
+ try{
+  f.open('a');
+  await tick();
+  const resend=()=>f.w.document.querySelector('#client-agreements-list button').click();
+  resend();
+  await tick();
+  assert.equal(f.calls.filter(([name])=>name==='prepare_client_contract').length,0);
+  assert.match(f.calls.find(([name])=>name==='alert')[1],/pending confirmation/);
+  resend();
+  await tick();
+  const actions=f.calls.filter(([name])=>['prepare_client_contract','/api/backoffice/agreements/deliver'].includes(name));
+  assert.deepEqual(actions.map(([name])=>name),[
+   '/api/backoffice/agreements/deliver','/api/backoffice/agreements/deliver',
+   'prepare_client_contract','/api/backoffice/agreements/deliver',
+  ]);
+ }finally{f.close();}
 });
 test('delayed staff agreement prefill cannot reinsert private values after account reset',async()=>{
  const f=await staffAgreement();try{f.open('a');await tick();f.w.document.getElementById('client-agreement-assign').click();await tick();let resolve;f.pending.push(new Promise(r=>resolve=r));const select=f.w.document.getElementById('client-agreement-template-select');select.value='mapped-contract';select.dispatchEvent(new f.w.Event('change'));await tick();f.setActor('next-owner');resolve({data:{enrollment_created:true,program_name:'SECRET-A',amount_cents:123456,currency:'USD',billing_choice:'monthly'}});await tick();assert.ok(!f.w.document.getElementById('contract-appendix-a').value.includes('SECRET-A'));assert.equal(f.w.document.getElementById('client-agreement-assign-modal').classList.contains('hidden'),true);}finally{f.close();}

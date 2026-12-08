@@ -1,6 +1,7 @@
 import {createHmac, randomUUID} from 'node:crypto';
 import {PaymentError, isUuid, tokenHash} from './payment-domain.mjs';
 import {enrollmentGateway, requireEnrollmentNmi} from './payment-gateway.mjs';
+import {invoiceLinkToken} from './payment-invoices.mjs';
 import {paymentMode, sandboxRecipient} from './payment-rpc.mjs';
 
 export async function enrollmentDelivery(action, body, {env, origin, identity, rpc}) {
@@ -19,8 +20,8 @@ export async function enrollmentDelivery(action, body, {env, origin, identity, r
     const deliveries = await rpc('member_enrollment_payment_deliveries', {
       p_actor: identity.actor_id, p_origin: preview,
     });
-    return deliveries.map(({activation_id, nonce, token_hash}) => {
-      const token = linkToken(activation_id, nonce);
+    return deliveries.map(({activation_id, invoice_id, nonce, token_hash}) => {
+      const token = invoice_id ? invoiceLinkToken(signingKey, preview, invoice_id) : linkToken(activation_id, nonce);
       return tokenHash(token) === token_hash ? {activation_id, url: `${origin}/pay/${token}`} : null;
     }).filter(Boolean);
   }

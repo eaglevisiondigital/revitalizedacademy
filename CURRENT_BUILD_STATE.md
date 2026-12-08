@@ -4,6 +4,10 @@ Draft PR #301 extends the catalog preview. An active Owner or Admin with finance
 
 The dedicated Netlify preview uses the isolated `ferlxtisjxdvkjkgkqiy` project and the NMI merchant test adapter. The hosted preview ledger records invoice `20261208021656` and delivery `20261208021702`. Preview-only migration `20261208022412` restored the profile's tag read grant behind the existing contact-scope policies after the hosted drawer returned HTTP 403. Hosted synthetic acceptance is tracked in the draft pull request.
 
+The fix adds preview-only agreement and invoice email delivery through Resend. The Functions-scoped Deploy Previews bindings are `RVA_BACKOFFICE_RESEND_API_KEY`, `RVA_BACKOFFICE_EMAIL_FROM`, and `RVA_BACKOFFICE_TEST_RECIPIENTS`. The invoice and agreement receipt SQL lives in `supabase/environment-migrations/backoffice-preview`. The isolated hosted ledger records the two changes as `20261208041124` and `20261208041341`. Agreement emails keep their claim link on the preview. Invoice Send requires a signed enrollment and opens checkout after Resend accepts the invoice email. The invoice list reads the first verified NMI test transaction, payment satisfaction and access status from the enrollment ledger.
+
+The hosted acceptance sequence uses a fresh synthetic contact with a supported Canadian province. Send the agreement and confirm receipt, sign in the client account, then create and send the linked invoice directly from the profile. Use the checkout link in the received invoice, pay with an NMI test card, and read back that invoice and enrollment. Keep the draft and HOLD 1 pending witnessed inbox delivery, paid transaction, and active access on the same fresh records.
+
 ## PREVIEW CANDIDATE — Self-serve plans and items — 2026-12-07
 
 Deploy Preview #299 adds **Plans & Items** at `/portal/#plans-items`. Active Owner and Admin accounts can create, edit and deactivate offers. The enrollment picker, public programs and items pages, and item checkout read the isolated Supabase catalog. The initial offers are Holistic Foundations at $89 monthly for a three-month minimum and $267 prepaid for three months, each in CAD and USD.

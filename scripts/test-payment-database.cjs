@@ -15,6 +15,10 @@ const connection = {
 const database = `rva_gate_${process.pid}_${Date.now()}`;
 const fixtureFiles = ['tests/backend/platform.sql', 'supabase/baselines/2026-09-26/schema.sql'];
 const migrationsDir = path.join(root, 'supabase/migrations');
+const previewMigrations = [
+  '20261208040509_backoffice_preview_payable_enrollment_invoices.sql',
+  '20261208040920_backoffice_preview_agreement_delivery_status.sql',
+];
 const defaultTests = [
   'tests/backend/payments-v1.test.cjs',
   'tests/backend/coaching-membership.test.cjs',
@@ -56,6 +60,9 @@ async function restore(db, admin, [platform, baseline], migrations) {
     } catch (error) {
       throw new Error(`${name}: ${error.message}`, { cause: error });
     }
+  }
+  for (const migration of previewMigrations) {
+    await db.query(readFileSync(path.join(root, 'supabase/environment-migrations/backoffice-preview', migration), 'utf8'));
   }
 }
 

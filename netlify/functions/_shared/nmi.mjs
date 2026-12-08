@@ -4,6 +4,7 @@ const endpoints = {
   sandbox: 'https://sandbox.nmi.com/api/transact.php',
   live: 'https://secure.nmi.com/api/transact.php',
 };
+const merchantTestProcessor = 'elavonemv';
 const billingFields = ['first_name', 'last_name', 'address1', 'address2', 'city', 'state', 'zip', 'country'];
 const approvedStatuses = {sale: 'paid', refund: 'refunded', void: 'voided'};
 // A duplicate or communication error can indicate that the processor already acted.
@@ -38,7 +39,9 @@ export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
   function processorId(currency) {
     if (!['USD', 'CAD'].includes(currency)) throw new PaymentError('currency_not_supported');
     const processor = env.get(prefix + currency + '_PROCESSOR_ID');
-    if (!processor) throw new PaymentError('provider_not_configured', 503);
+    if (!processor || (merchantTest && (currency !== 'CAD' || processor !== merchantTestProcessor))) {
+      throw new PaymentError('provider_not_configured', 503);
+    }
     return processor;
   }
 
@@ -47,7 +50,7 @@ export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
     if (!validId(reference)) throw new PaymentError('invalid_reference');
     if (!['USD', 'CAD'].includes(currency)) throw new PaymentError('currency_not_supported');
     if (cents(decimal(amountCents)) !== amountCents) throw new PaymentError('invalid_amount');
-    if (merchantTest && (operation !== 'sale' || currency !== 'CAD' || fields.processor_id !== 'elavonemv')) {
+    if (merchantTest && (operation !== 'sale' || currency !== 'CAD' || fields.processor_id !== merchantTestProcessor)) {
       throw new PaymentError('provider_not_configured', 503);
     }
 

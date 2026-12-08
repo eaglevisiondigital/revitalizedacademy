@@ -10,6 +10,10 @@ const root = path.resolve(__dirname, '../..');
 const fixtureRoot = path.resolve(process.env.RVA_BACKEND_FIXTURE_ROOT || root);
 const migrationsDirectory = 'supabase/migrations';
 const previewDirectory = 'supabase/environment-migrations/habit-preview';
+const backofficeMigrations = [
+  '20261208040509_backoffice_preview_payable_enrollment_invoices.sql',
+  '20261208040920_backoffice_preview_agreement_delivery_status.sql',
+].map(migration => path.join(root, 'supabase/environment-migrations/backoffice-preview', migration));
 const platformFiles = [
   path.join(fixtureRoot, 'tests/backend/platform.sql'),
   path.join(fixtureRoot, 'supabase/baselines/2026-09-26/schema.sql'),
@@ -37,9 +41,9 @@ function migrationNames(directory) {
   return readdirSync(path.join(root, directory)).filter(file => file.endsWith('.sql')).sort();
 }
 
-function restore(files, env) {
+function applyMigrations(files, env) {
   const args = ['-X', '-v', 'ON_ERROR_STOP=1'];
-  for (const file of [...platformFiles, ...files]) {
+  for (const file of files) {
     if (path.basename(file) === lifecycleMigration) {
       // The recovered schema has no program data. Later migrations expect this catalog row.
       args.push('-c', `
@@ -53,6 +57,10 @@ function restore(files, env) {
   const result = spawnSync('psql', args, { cwd: root, env, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(result.stderr || result.stdout || 'PostgreSQL restore failed');
+}
+
+function restore(files, env) {
+  applyMigrations([...platformFiles, ...files], env);
 }
 
 function runTest(file, env) {
@@ -109,7 +117,9 @@ async function main() {
       // Some tests commit across sessions, so each file starts from the same fixture.
       const name = `rva_gate_${process.pid}_${sequence++}`;
       const template = previewTests.has(file) ? previewTemplate : productionTemplate;
-      runTest(file, await createDatabase(name, template));
+      const testEnv = await createDatabase(name, template);
+      if (file === 'payments-v1.test.cjs') applyMigrations(backofficeMigrations, testEnv);
+      runTest(file, testEnv);
     }
 
     const productionDb = `rva_sync_production_${process.pid}`;

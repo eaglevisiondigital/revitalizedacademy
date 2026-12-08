@@ -159,7 +159,7 @@ test('invoice creation is scoped, binds currency to the contact, and replays the
   assert.equal(Number(await val('select count(*) from private.payment_requests where contact_id in ($1,$2)', [contact, other])), 0);
 });
 
-test('enrollment invoices use frozen terms, deduplicate, and cannot become custom payments', async () => {
+test('enrollment invoices use frozen terms, deduplicate, and cannot be sent while unsigned', async () => {
   await activateProgramPlan();
   const {rows: [{state}]} = await actor(owner, 'select public.production_client_enrollment_state($1) state', [contact]);
   const input = {contact_id: contact, activation_id: state.activation_id, nonce: randomUUID(), provider_mode: 'sandbox'};
@@ -176,17 +176,24 @@ test('enrollment invoices use frozen terms, deduplicate, and cannot become custo
   assert.equal(draft.total_cents, state.amount_cents);
   assert.equal(draft.plan_price_id, state.plan_price_id);
   assert.equal(draft.activation_id, state.activation_id);
+  assert.equal(draft.agreement_ready, false);
   assert.deepEqual(await createDraft({nonce: randomUUID()}), draft);
   assert.deepEqual(await invoice('list', {contact_id: contact}), [draft]);
 
   await assert.rejects(actor(owner, 'select public.save_production_client_plan_intent($1,$2)',
     [contact, 'holistic_foundations_3_month_prepaid']), /Invoiced enrollment terms are locked/);
   await assert.rejects(invoice('delivery_context', {invoice_id: draft.id}), /invoice_not_available/);
+  await assert.rejects(invoice('delivery_context', {invoice_id: draft.id,
+    preview_origin: 'https://deploy-preview-301--revitalizedacademy.netlify.app'}), /enrollment_agreement_required/);
   assert.equal(Number(await val('select count(*) from private.payment_requests where contact_id=$1', [contact])), 0);
 });
 
 test('invoice delivery has one claim, retries with the same link, and records sent only after completion', async () => {
   const {id} = await invoiceDraft();
+  const previewInput = {invoice_id: id, preview_origin: 'https://deploy-preview-301--revitalizedacademy.netlify.app'};
+  for (const action of ['delivery_context', 'claim_send', 'sent', 'release_send']) {
+    await assert.rejects(invoice(action, previewInput), {code: '42501'});
+  }
   await assert.rejects(invoice('reconcile', {invoice_id: id}), /invoice_not_sent/);
   const token_hash = digest();
   const job = await claimInvoiceSend(id, {token_hash});
@@ -800,4 +807,116 @@ test('preview staff delivery presents the assigned CAD 267 prepaid plan as one p
   assert.equal(quote.coverage_months, 3);
   await assert.rejects(nmiCheckout('context', {...checkout, actor_id: member}), /link_unavailable/);
   assert.equal((await nmiCheckout('context', checkout)).amount_cents, 26700);
+});
+
+test('preview agreement receipt checks the staff actor and returns only delivery metadata', async () => {
+  const {enrollment} = await recurringEnrollmentFixture(undefined, undefined, undefined, false);
+  const agreementId = await val('select id from public.client_agreements where activation_id=$1', [enrollment.activation_id]);
+  const status = (staff, role = 'service_role') => actor(null, 'select public.backoffice_agreement_delivery_status($1,$2) result',
+    [staff, agreementId], role).then(({rows}) => rows[0].result);
+
+  const queued = await status(owner);
+  assert.deepEqual(queued, {id: queued.id, status: 'queued', provider_message_id: null, sent_at: null});
+  await assert.rejects(status(owner, 'authenticated'), /permission denied/);
+  await assert.rejects(status(coach), {code: '42501'});
+  await q("update public.staff_access set contact_scope='assigned' where user_id=$1", [admin]);
+  await assert.rejects(status(admin), {code: '42501'});
+
+  const claimed = (await actor(null, 'select public.claim_production_agreement_delivery($1,$2) result',
+    [owner, agreementId], 'service_role')).rows[0].result;
+  assert.equal(claimed.id, queued.id);
+  assert.equal((await status(owner)).status, 'processing');
+  const messageId = randomUUID();
+  await actor(null, 'select public.finish_production_agreement_delivery($1,$2,$3)', [owner, claimed.id, messageId], 'service_role');
+  const sent = await status(owner);
+  assert.deepEqual(sent, {id: claimed.id, status: 'sent', provider_message_id: messageId, sent_at: sent.sent_at});
+  assert(Number.isFinite(Date.parse(sent.sent_at)));
+  await q("update private.payment_configuration set provider_mode='live'");
+  await assert.rejects(status(owner), /payments_unavailable/);
+});
+
+test('signed enrollment invoice opens for its payer only after email dispatch and reads back the NMI payment', async () => {
+  const {payer, payerEmail, enrollment} = await recurringEnrollmentFixture(undefined, undefined, undefined, false);
+  const preview = 'https://deploy-preview-301--revitalizedacademy.netlify.app';
+  const draft = await invoice('create_enrollment_draft', {
+    contact_id: contact, activation_id: enrollment.activation_id, provider_mode: 'sandbox', nonce: randomUUID(),
+  });
+  const input = {invoice_id: draft.id, preview_origin: preview};
+  const tokenHash = digest();
+  const claimInput = {...input, provider_mode: 'sandbox', gateway: 'nmi', payer_email: payerEmail, token_hash: tokenHash};
+  const checkout = {token_hash: tokenHash, actor_id: payer, actor_email: payerEmail, preview_origin: preview,
+    provider_mode: 'sandbox', consent_version: 'payments-v1', recurring_consent: true};
+  const listInvoice = async () => (await invoice('list', {contact_id: contact}))[0];
+  const deliveries = (person) => actor(null, 'select public.member_enrollment_payment_deliveries($1,$2) result',
+    [person, preview], 'service_role').then(({rows}) => rows[0].result);
+
+  assert.equal(draft.agreement_ready, true);
+  assert.equal(draft.payment_satisfied, false);
+  assert.equal(draft.access_open, false);
+  await assert.rejects(invoice('delivery_context', input, coach), {code: '42501'});
+  await assert.rejects(invoice('delivery_context', {...input, preview_origin: 'https://revitalizedacademy.com'}), {code: '42501'});
+  await assert.rejects(invoice('claim_send', {...claimInput, provider_mode: 'live'}), /invoice_not_available/);
+  const context = await invoice('delivery_context', input);
+  assert.deepEqual(context, {payer_email: payerEmail, currency: 'CAD', gateway: 'nmi'});
+
+  const claim = await invoice('claim_send', claimInput);
+  const sending = await listInvoice();
+  assert.equal(sending.status, 'sending');
+  assert.equal(sending.mail_message_id, null);
+  await assert.rejects(service('summary', checkout), /link_unavailable/);
+  await assert.rejects(nmiCheckout('claim', checkout), /link_unavailable/);
+  assert.deepEqual(await deliveries(payer), []);
+  await assert.rejects(invoice('claim_send', claimInput, admin), /invoice_delivery_in_progress/);
+  await assert.rejects(invoice('sent', {...input, claim_id: claim.claim_id}), /invoice_email_unavailable/);
+  await invoice('release_send', {...input, claim_id: claim.claim_id});
+
+  const retry = await invoice('claim_send', claimInput, admin);
+  assert.notEqual(retry.claim_id, claim.claim_id);
+  assert.equal((await listInvoice()).payment_request_id, sending.payment_request_id);
+  const receipt = {...input, claim_id: retry.claim_id, mail_provider: 'resend', mail_message_id: randomUUID()};
+  await assert.rejects(invoice('sent', {...receipt, claim_id: claim.claim_id}), /invoice_delivery_in_progress/);
+  const sent = await invoice('sent', receipt, admin);
+  assert.equal(sent.status, 'sent');
+  assert.equal(sent.mail_provider, 'resend');
+  assert.equal(sent.mail_message_id, receipt.mail_message_id);
+  assert(Number.isFinite(Date.parse(sent.sent_at)));
+  assert.deepEqual(await invoice('sent', receipt, admin), sent);
+  assert.deepEqual(await invoice('delivery_context', input), {invoice: sent});
+  assert.equal(await val('select count(*)::int from private.payment_requests where activation_id=$1',
+    [enrollment.activation_id]), 1);
+
+  assert.deepEqual(await deliveries(member), []);
+  assert.equal((await deliveries(payer))[0].invoice_id, draft.id);
+  await assert.rejects(service('summary', {...checkout, actor_id: member}), /link_unavailable/);
+  await assert.rejects(service('summary', {...checkout, preview_origin: null}), /link_unavailable/);
+  const quote = await service('summary', checkout);
+  assert.equal(quote.monthly_amount_cents, draft.total_cents);
+  assert.equal(quote.enrollment_payment_options, undefined);
+  await assert.rejects(nmiCheckout('claim', {...checkout, enrollment_payment_option: 'prepaid'}),
+    /enrollment_payment_option_unavailable/);
+  assert.equal(await val('select count(*)::int from private.nmi_payment_attempts where payment_request_id=$1',
+    [sent.payment_request_id]), 0);
+
+  const {attempt} = await nmiCheckout('claim', checkout);
+  assert.equal(attempt.amount_cents, draft.total_cents);
+  const sale = nmiOutcome(attempt, 'paid', '20235', {vault_id: 'invoice-test-vault'});
+  await nmiLedgerCommand('outcome', sale);
+  const paid = await listInvoice();
+  assert.equal(paid.status, 'paid');
+  assert.equal(paid.transaction_id, sale.provider_transaction_id);
+  assert.equal(paid.attempt_id, attempt.id);
+  assert.equal(paid.payment_satisfied, true);
+  assert.equal(paid.access_open, true);
+  assert.equal((await actor(payer, 'select public.member_paid_access_allowed() result')).rows[0].result, true);
+  assert.deepEqual(await deliveries(payer), []);
+
+  const reversal = await nmiLedgerCommand('reversal_claim', {
+    actor_id: owner, attempt_id: attempt.id, purpose: 'refund', provider_mode: 'sandbox',
+  });
+  await nmiLedgerCommand('outcome', nmiOutcome(reversal, 'refunded', '20236'));
+  const refunded = await listInvoice();
+  assert.equal(refunded.status, 'refunded');
+  assert.equal(refunded.transaction_id, null);
+  assert.equal(refunded.payment_satisfied, false);
+  assert.equal(refunded.access_open, false);
 });
