@@ -6,7 +6,7 @@ The NMI enrollment route requires an explicit gateway flag, mode-specific creden
 
 Hosted preview `ferlxtisjxdvkjkgkqiy` received the reviewed Billing, Messaging and AI Coach migrations and the two NMI schema prerequisites for Billing. The hosted journeys still require a released preview agreement and exact-plan mapping, an isolated sandbox configuration, and access to the applicable preview. Local PostgreSQL and browser fixture tests cover the candidate and do not certify hosted payment processing.
 
-The #295 payment and NMI webhook Functions require the exact unpublished review host, isolated Supabase project and a Functions-scoped preview origin allowlist, enable flag and sandbox NMI gateway binding. The preview wrapper preserves exact recipient restrictions and disables the USD processor. Hosted provider verification is tracked with the payment proof.
+The #295 payment and NMI webhook Functions require the exact unpublished review host, isolated Supabase project and Functions-scoped preview bindings. CAD sales on this preview use the NMI merchant endpoint with `test_mode=enabled` and processor alias `elavonemv`. The preview keeps its sandbox ledger, exact recipient restrictions and signed test-mode webhook checks. Hosted provider verification is tracked with the payment proof.
 
 The CAD sandbox enrollment keeps $89 monthly as the default and offers an initial $267 payment from the same checkout. The prepaid choice uses an exact three-month first obligation and resumes $89 automatic charges three calendar months after the successful payment. The verified first-payment ledger and the existing signed-agreement gate still control access. The forward preview migration requires hosted verification.
 

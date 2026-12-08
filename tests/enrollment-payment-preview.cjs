@@ -99,3 +99,86 @@ test('payment Functions use the exact unpublished preview and sandbox only', asy
   assert.equal((await payments.default(new Request(alias+payments.config.path[0]),context)).status,403);
  }finally{globalThis.Netlify=saved;}
 });
+
+test('PR 295 sends the CAD enrollment sale to NMI in merchant test mode and records a sandbox outcome', async t => {
+ const {default:payments}=await import('../netlify/enrollment-payment-preview-functions/payments.mts');
+ const {newToken}=await import('../netlify/functions/_shared/payment-domain.mjs');
+ const payerEmail='enrollment-proof@example.invalid';
+ const runtime={
+  RVA_PAYMENTS_PREVIEW_ORIGINS:alias,RVA_PAYMENTS_SUPABASE_URL:projectUrl,
+  RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:serviceKey,RVA_PAYMENTS_ENABLED:'true',
+  RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENT_GATEWAY:'nmi',RVA_PAYMENTS_PROOF_RECIPIENTS:payerEmail,
+  RVA_NMI_SANDBOX_API_KEY:'local-sandbox-api-fixture',RVA_NMI_SANDBOX_TOKENIZATION_KEY:'local-tokenization-fixture',
+  RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY:'local-signing-fixture',RVA_NMI_SANDBOX_CAD_PROCESSOR_ID:'elavonemv',
+ };
+ const context={site:{id:scope.siteId},deploy:{context:'deploy-preview',id:deployId,published:false}};
+ const quote={
+  product:'program_plan',plan:'monthly',currency:'CAD',country:'CA',region:'ON',payer_email:payerEmail,
+  enrollment_payment_option:'monthly',amount_cents:8900,
+ };
+ const attempt={reference:'preview-order',currency:'CAD',amount_cents:8900,provider_mode:'sandbox'};
+ const gatewayUrl='https://secure.nmi.com/api/transact.php';
+ const transactionId='91505';
+ const transactions=[];
+ const queries=[];
+ const outcomes=[];
+ const logs=[];
+ t.mock.method(console,'info',(event,record)=>logs.push([event,JSON.parse(record)]));
+ t.mock.method(globalThis,'fetch',async (url,init)=>{
+  if(url===gatewayUrl){
+   transactions.push({url,method:init.method,fields:Object.fromEntries(init.body)});
+   return new Response(new URLSearchParams({
+    response:'1',response_code:'100',responsetext:'APPROVED',type:'sale',transactionid:transactionId,customer_vault_id:'local-vault',
+   }));
+  }
+  if(url==='https://secure.nmi.com/api/query.php'){
+   queries.push({method:init.method,fields:Object.fromEntries(init.body)});
+   return new Response(`<nm_response><transaction><transaction_id>${transactionId}</transaction_id>`+
+    '<order_id>preview-order</order_id><processor_id>elavonemv</processor_id><currency>CAD</currency></transaction></nm_response>');
+  }
+  assert.ok(url.startsWith(projectUrl+'/rest/v1/rpc/'),url);
+  const {p_action:action,p_data:data}=JSON.parse(init.body);
+  if(action==='context')return Response.json(quote);
+  if(action==='claim')return Response.json({...quote,attempt});
+  if(action==='outcome'){
+   outcomes.push(data);
+   return Response.json({status:'succeeded'});
+  }
+  assert.equal(action,'summary');
+  return Response.json({merchant_route:'CA_NMI',recurring_state:'active'});
+ });
+ const saved=globalThis.Netlify;
+ globalThis.Netlify={env:{get:name=>runtime[name]}};
+ t.after(()=>{globalThis.Netlify=saved;});
+ const checkout={token:newToken(),consent:true,recurring_consent:true,enrollment_payment_option:'monthly'};
+ const request=(action,body=checkout)=>new Request(alias+'/api/payments/'+action,{
+  method:'POST',headers:{Origin:alias,'Content-Type':'application/json'},body:JSON.stringify(body),
+ });
+ const begin=await payments(request('begin'),context);
+ assert.equal(begin.status,200);
+ assert.deepEqual(await begin.json(),{
+  gateway:'nmi',mode:'sandbox',tokenizationKey:'local-tokenization-fixture',
+  enrollment_payment_option:'monthly',initial_amount_cents:8900,
+ });
+ assert.equal(transactions.length,0);
+
+ const completed=await payments(request('complete',{...checkout,payment_token:'local-collect-fixture'}),context);
+ assert.equal(completed.status,200);
+ assert.equal((await completed.json()).payment_outcome,'succeeded');
+ assert.deepEqual(transactions,[{url:gatewayUrl,method:'POST',fields:{
+  type:'sale',security_key:'local-sandbox-api-fixture',test_mode:'enabled',payment:'creditcard',
+  orderid:'preview-order',amount:'89.00',currency:'CAD',processor_id:'elavonemv',
+  email:payerEmail,state:'ON',country:'CA',payment_token:'local-collect-fixture',customer_vault:'add_customer',
+  initiated_by:'customer',stored_credential_indicator:'stored',billing_method:'initial_recurring',
+ }}]);
+ assert.deepEqual(outcomes,[{
+  ...attempt,status:'paid',provider_transaction_id:transactionId,vault_id:'local-vault',failure_code:null,
+ }]);
+ assert.deepEqual(queries,[{method:'POST',fields:{security_key:'local-sandbox-api-fixture',transaction_id:transactionId}}]);
+ assert.deepEqual(logs,[
+  ['NMI merchant test sale',{orderId:'preview-order',transactionId,httpStatus:200,responseCode:'100',responseText:'APPROVED',
+   processorId:'elavonemv',currency:'CAD',testMode:'enabled'}],
+  ['NMI merchant test query',{transactionId,orderId:'preview-order',httpStatus:200,confirmed:true,processorId:'elavonemv',
+   currency:'CAD',queryError:null}],
+ ]);
+});

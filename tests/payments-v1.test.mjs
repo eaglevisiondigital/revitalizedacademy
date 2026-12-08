@@ -396,6 +396,31 @@ test('NMI sale sends only the token and a currency-specific processor with no co
   assert.equal(validNmiToken('1234-5678-9012-3456'), false);
 });
 
+test('NMI merchant test transport rejects live payment mode before contacting the provider', async () => {
+  const live = nmiEnv({
+    RVA_PAYMENTS_MODE: 'live', RVA_NMI_LIVE_API_KEY: 'local-live-api-fixture',
+    RVA_NMI_LIVE_CAD_PROCESSOR_ID: '8520429',
+  });
+  const stub = nmiStub(nmiApproval('sale', '91501'));
+  assert.throws(() => nmiGateway(live, stub.fetcher, {merchantTest: true}), PaymentError);
+  assert.equal(stub.calls.length, 0);
+
+  const outcome = await nmiGateway(live, stub.fetcher).sale(nmiSale);
+  assert.equal(stub.calls[0].url, 'https://secure.nmi.com/api/transact.php');
+  assert.equal(stub.calls[0].form.test_mode, undefined);
+  assert.equal(outcome.provider_mode, 'live');
+});
+
+test('NMI merchant test transport refuses other processors and currencies before contacting the provider', async () => {
+  const stub = nmiStub();
+  const wrongProcessor = nmiGateway(nmiEnv(), stub.fetcher, {merchantTest: true});
+  const merchantTest = nmiGateway(nmiEnv({RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'elavonemv'}), stub.fetcher, {merchantTest: true});
+  await assert.rejects(wrongProcessor.sale(nmiSale), /provider_not_configured/);
+  await assert.rejects(merchantTest.sale({...nmiSale, currency: 'USD'}), /provider_not_configured/);
+  await assert.rejects(merchantTest.refund({...nmiSale, transactionId: '91599'}), /provider_not_configured/);
+  assert.equal(stub.calls.length, 0);
+});
+
 test('NMI initial USD charge and monthly renewal use distinct stored-credential flags', async () => {
   const stub = nmiStub(nmiApproval('sale', '91510', {customer_vault_id: 'vault-1'}), nmiApproval('sale', '91511'));
   const provider = nmiGateway(nmiEnv(), stub.fetcher);
