@@ -2,11 +2,11 @@
   --dashboard-forest: #0b3829;
   --dashboard-green: #226046;
   --dashboard-muted: #506258;
-  --dashboard-card: #fffdf8;
-  --dashboard-line: #dfe5db;
+  --dashboard-card: #fbf8ef;
+  --dashboard-line: #dedfd2;
   --dashboard-pale: #ebf2e9;
   --dashboard-gold: #9f631d;
-  --dashboard-radius: 1rem;
+  --dashboard-radius: 0.75rem;
   color: var(--dashboard-forest);
 }
 
@@ -14,15 +14,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  margin-block: 0.2rem 1.2rem;
+  gap: 0.75rem;
+  margin-block: 0.125rem 0.85rem;
 }
 
 .dashboard-greeting h1 {
   max-inline-size: 24ch;
   margin: 0;
   color: var(--dashboard-forest);
-  font-size: clamp(1.65rem, 4vw, 2.55rem);
+  font-size: clamp(1.35rem, 4vw, 2.25rem);
   line-height: 1.12;
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
@@ -30,7 +30,7 @@
 
 .dashboard-greeting time {
   display: block;
-  margin-block-end: 0.35rem;
+  margin-block-end: 0.25rem;
   color: var(--dashboard-muted);
   font-size: 0.8125rem;
   font-weight: 600;
@@ -38,7 +38,7 @@
 
 .dashboard-avatar {
   display: grid;
-  flex: 0 0 clamp(2.65rem, 10vw, 3.65rem);
+  flex: 0 0 clamp(2.35rem, 10vw, 3.15rem);
   aspect-ratio: 1;
   place-items: center;
   border: 2px solid #fff;
@@ -54,7 +54,7 @@
 .dashboard-main,
 .dashboard-secondary {
   display: grid;
-  gap: 0.9rem;
+  gap: 0.65rem;
   min-inline-size: 0;
   align-content: start;
 }
@@ -62,7 +62,7 @@
 .dashboard-overview {
   display: grid;
   grid-template-columns: minmax(0, 1.56fr) minmax(0, 1fr);
-  gap: 0.65rem;
+  gap: 0.5rem;
   min-inline-size: 0;
 }
 
@@ -80,7 +80,7 @@
   display: grid;
   align-content: center;
   justify-items: center;
-  padding: 0.8rem 0.45rem 0.3rem;
+  padding: 0.65rem 0.45rem 0.25rem;
   text-align: center;
 }
 
@@ -95,7 +95,7 @@
 .dashboard-score-ring {
   position: relative;
   display: grid;
-  inline-size: min(100%, 8.4rem);
+  inline-size: min(100%, 7.45rem);
   aspect-ratio: 1;
   place-content: center;
   margin-block-start: 0.22rem;
@@ -134,7 +134,7 @@
 
 .dashboard-shortcuts {
   display: grid;
-  gap: 0.65rem;
+  gap: 0.5rem;
 }
 
 .dashboard-shortcut {
@@ -142,8 +142,8 @@
   align-content: center;
   justify-items: start;
   gap: 0.25rem;
-  min-block-size: 3.5rem;
-  padding: 0.65rem 0.68rem;
+  min-block-size: 3rem;
+  padding: 0.55rem 0.65rem;
   overflow-wrap: anywhere;
 }
 
@@ -194,7 +194,7 @@
 }
 
 .dashboard-panel {
-  padding: 0.82rem 0.85rem;
+  padding: 0.65rem 0.75rem;
   scroll-margin-block-start: 5rem;
 }
 
@@ -228,7 +228,7 @@
 .dashboard-list {
   display: grid;
   gap: 0;
-  margin: 0.55rem 0 0;
+  margin: 0.4rem 0 0;
   padding: 0;
   list-style: none;
 }
@@ -236,9 +236,9 @@
 .dashboard-list-row {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  min-block-size: 2.45rem;
-  padding-block: 0.4rem;
+  gap: 0.55rem;
+  min-block-size: 2.2rem;
+  padding-block: 0.28rem;
   border-block-end: 1px solid var(--dashboard-line);
 }
 
