@@ -15,14 +15,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-block: 0.125rem 0.85rem;
+  margin-block: 0.12rem 0.65rem;
 }
 
 .dashboard-greeting h1 {
-  max-inline-size: 24ch;
+  max-inline-size: 18ch;
   margin: 0;
   color: var(--dashboard-forest);
-  font-size: clamp(1.35rem, 4vw, 2.25rem);
+  font-size: clamp(1.22rem, 4vw, 2rem);
   line-height: 1.12;
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
@@ -30,7 +30,7 @@
 
 .dashboard-greeting time {
   display: block;
-  margin-block-end: 0.25rem;
+  margin-block-start: 0.28rem;
   color: var(--dashboard-muted);
   font-size: 0.8125rem;
   font-weight: 600;
@@ -50,6 +50,13 @@
   box-shadow: 0 0 0 1px #cddacb;
 }
 
+.dashboard-avatar-approved {
+  background-image: url('/assets/images/app-screen-dashboard.png');
+  background-repeat: no-repeat;
+  background-size: 680.85% auto;
+  background-position: 85.35% 23.48%;
+}
+
 .dashboard-columns,
 .dashboard-main,
 .dashboard-secondary {
@@ -61,13 +68,13 @@
 
 .dashboard-overview {
   display: grid;
-  grid-template-columns: minmax(0, 1.56fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
   gap: 0.5rem;
   min-inline-size: 0;
 }
 
 .dashboard-score,
-.dashboard-shortcut,
+.dashboard-stat,
 .dashboard-panel {
   min-inline-size: 0;
   border: 1px solid var(--dashboard-line);
@@ -85,7 +92,7 @@
 }
 
 .dashboard-score-title,
-.dashboard-shortcut-label {
+.dashboard-stat-label {
   margin: 0;
   font-size: 0.8125rem;
   font-weight: 650;
@@ -132,65 +139,57 @@
   font-weight: 600;
 }
 
-.dashboard-shortcuts {
+.dashboard-stats {
   display: grid;
-  gap: 0.5rem;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 0.34rem;
 }
 
-.dashboard-shortcut {
+.dashboard-stat {
   display: grid;
   align-content: center;
-  justify-items: start;
-  gap: 0.25rem;
-  min-block-size: 3rem;
-  padding: 0.55rem 0.65rem;
+  justify-items: center;
+  gap: 0.21rem;
+  padding: 0.36rem 0.4rem;
+  text-align: center;
   overflow-wrap: anywhere;
 }
 
-.dashboard-shortcut strong {
-  font-size: clamp(0.9rem, 2.5vw, 1.1rem);
-  line-height: 1.2;
+.dashboard-streak strong {
+  font-size: clamp(1.2rem, 5vw, 2rem);
+  line-height: 1;
 }
 
-.dashboard-streak .dashboard-shortcut-label {
+.dashboard-stat-unit {
+  color: var(--dashboard-muted);
+  font-size: 0.7rem;
+  line-height: 1.1;
+}
+
+.dashboard-level-value {
+  font-size: clamp(0.85rem, 3.5vw, 1.15rem);
+  line-height: 1.1;
+}
+
+.dashboard-level-gold .dashboard-level-value {
   color: var(--dashboard-gold);
 }
 
-.dashboard-progress-link {
-  grid-template-columns: minmax(0, 1fr) auto;
-  color: #fffdf8;
-  background: var(--dashboard-forest);
-  border-color: var(--dashboard-forest);
+.dashboard-journey .dashboard-progress-link {
+  padding: 0.2rem 0;
+  background: transparent;
   text-decoration: none;
 }
 
 .dashboard-progress-link:hover {
-  background: #164c38;
+  text-decoration: underline;
 }
 
-.dashboard-progress-link .dashboard-shortcut-label {
-  grid-column: 1 / -1;
-  color: #e3efe4;
-}
-
-.dashboard-shortcut-arrow {
-  position: relative;
-  align-self: center;
-  inline-size: 0.6rem;
-  block-size: 0.6rem;
-  border-block-start: 1.5px solid currentColor;
-  border-inline-end: 1.5px solid currentColor;
-}
-
-.dashboard-shortcut-arrow::after {
-  position: absolute;
-  inset: 0 0 auto auto;
-  inline-size: 1.5px;
-  block-size: 0.68rem;
-  background: currentColor;
-  transform: rotate(45deg);
-  transform-origin: top center;
-  content: "";
+.dashboard-journey.dashboard-panel {
+  padding: 0.6rem 0.12rem 0.3rem;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
 }
 
 .dashboard-panel {
@@ -245,6 +244,15 @@
 .dashboard-list-row:last-child {
   padding-block-end: 0.1rem;
   border-block-end: none;
+}
+
+.dashboard-journey .dashboard-list-row {
+  min-block-size: 1.95rem;
+  padding-block: 0.19rem;
+}
+
+.dashboard-journey .dashboard-check {
+  border-radius: 50%;
 }
 
 .dashboard-check {
@@ -518,7 +526,7 @@
     min-block-size: 11.3rem;
   }
 
-  .dashboard-shortcut {
+  .dashboard-stat {
     padding-inline: 1rem;
   }
 }

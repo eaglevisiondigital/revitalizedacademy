@@ -9,7 +9,7 @@
   const signOut = byId('account-sign-out');
   const retry = byId('account-retry');
   const navigation = byId('account-navigation');
-  const moreMenu = navigation.querySelector('details');
+  const search = byId('account-search');
   const heading = byId('account-heading');
   const unread = byId('account-unread');
   const billingRoot = byId('member-billing');
@@ -60,7 +60,7 @@
     billingRoot.hidden = true;
     notificationsRoot.hidden = true;
     navigation.hidden = true;
-    moreMenu.open = false;
+    if (search) search.hidden = true;
     signOut.hidden = true;
     heading.textContent = 'Member Account';
     document.title = 'Member Account | ReVitalized Academy';
@@ -73,11 +73,9 @@
     const view = views[name];
     heading.textContent = view.label;
     document.title = `${view.label} | ReVitalized Academy`;
+    if (search) search.hidden = name !== 'notifications';
+    signOut.hidden = name === 'notifications';
     for (const [key, { root }] of Object.entries(views)) root.hidden = name !== key;
-    for (const link of navigation.querySelectorAll('[data-view]')) {
-      if (link.dataset.view === name) link.setAttribute('aria-current', 'page');
-      else link.removeAttribute('aria-current');
-    }
     if (!loaded.has(name)) {
       loaded.add(name);
       const run = epoch;
@@ -153,9 +151,6 @@
     }
   });
   window.addEventListener('hashchange', showView);
-  moreMenu.addEventListener('click', event => {
-    if (event.target.closest('a')) moreMenu.open = false;
-  });
   retry.addEventListener('click', () => checkAccess(expectedUserId));
   signOut.addEventListener('click', async () => {
     signingOut = true;

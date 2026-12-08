@@ -121,7 +121,7 @@
     target.replaceChildren(...members.map(member => {
       const item = node('li', 'family-person');
       const initials = [member.first_name, member.last_name].map(value => Array.from((value || '').trim())[0]).join('');
-      const avatar = node('span', 'family-avatar', initials.toLocaleUpperCase() || '•');
+      const avatar = window.RVAClientShell?.portrait(member.portrait_url) || node('span', 'family-avatar', initials.toLocaleUpperCase() || '•');
       avatar.setAttribute('aria-hidden', 'true');
       const name = memberName(member) || 'Household member';
       item.append(avatar, node('strong', 'family-person-name', name), node('span', 'family-person-role', label(member.relationship_type)));

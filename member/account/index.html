@@ -7,6 +7,7 @@
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="theme-color" content="#062b23">
   <title>Member Account | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/member/app/client-home.css">
   <link rel="stylesheet" href="/member/account/account.css">
   <link rel="stylesheet" href="/member/billing.css">
   <link rel="stylesheet" href="/member/member-notifications.css">
@@ -15,15 +16,20 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="/member/billing.js"></script>
   <script defer src="/member/member-notifications.js"></script>
+  <script defer src="/member/app/client-shell.js"></script>
   <script defer src="/member/account/account.js"></script>
 </head>
-<body class="member-account">
+<body class="rva-client member-account">
   <header class="account-masthead">
     <div class="account-wrap account-topbar">
       <a href="/member/app/" class="account-back" aria-label="Back to member home">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
       </a>
       <h1 id="account-heading">Member Account</h1>
+      <a class="account-search" id="account-search" href="/member/app/#more?search" aria-label="Search member sections" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+        <span id="account-unread" class="account-unread" hidden></span>
+      </a>
       <button id="account-sign-out" type="button" hidden>Sign out</button>
     </div>
   </header>
@@ -36,36 +42,6 @@
     <div id="member-billing" hidden></div>
     <div id="member-notifications" hidden></div>
   </main>
-  <nav id="account-navigation" class="account-navigation" aria-label="Member navigation" hidden>
-    <div class="account-wrap account-nav-links">
-      <a href="/member/app/#home">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 9v11h5v-6h4v6h5V9"/></svg>
-        Home
-      </a>
-      <a href="/member/app/#messages">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10.5a7 7 0 0 1-7 7H6l-3 3V10.5a7 7 0 0 1 7-7h3a7 7 0 0 1 7 7Z"/><path d="M8 10.5h7m-7 3h4"/></svg>
-        Coaching
-      </a>
-      <a href="/member/app/#courses">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v13m0-13c-3-3-6-3-9-2v13c3-1 6-1 9 2 3-3 6-3 9-2V5c-3-1-6-1-9 2Z"/></svg>
-        Learn
-      </a>
-      <a href="/member/app/#nutrition">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M20 3c-3 0-5 3.5-5 6v3h5m0-9v18"/></svg>
-        Nutrition
-      </a>
-      <details class="account-more">
-        <summary>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
-          More
-        </summary>
-        <div class="account-more-links">
-          <a href="#notifications" data-view="notifications">Notifications <span id="account-unread" class="account-unread" hidden></span></a>
-          <a href="#billing" data-view="billing">Billing</a>
-          <a href="/member/">Enrollment</a>
-        </div>
-      </details>
-    </div>
-  </nav>
+  <nav id="account-navigation" class="rva-client-nav" data-client-dock data-current="account" aria-label="Member navigation" hidden></nav>
 </body>
 </html>

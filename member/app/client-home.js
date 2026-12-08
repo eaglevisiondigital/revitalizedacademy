@@ -11,9 +11,11 @@
   const fallback = el('client-home-fallback');
   const habits = el('client-habits');
   const pageTitle = el('client-page-title');
+  const shell = window.RVAClientShell;
   const pageNames = {
     courses: 'Courses', nutrition: 'Meal Plans', 'nutrition-summary': 'Nutrition Summary',
-    files: 'Files', messages: 'Messages', progress: 'Progress', roadmap: 'Vitality Roadmap',
+    files: 'Files', messages: 'Coaching', progress: 'Progress', roadmap: 'Vitality Roadmap',
+    community: 'Community', shop: 'ReFuel Store', more: 'More', appointments: 'Coaching',
   };
   const modules = {
     courses: window.RvaClientCourses,
@@ -23,6 +25,10 @@
     messages: window.RvaClientMessaging,
     progress: window.RVAClientProgress,
     roadmap: window.RVAClientRoadmap,
+    community: window.RVAClientCommunity,
+    appointments: window.RVAClientScheduling,
+    shop: { mount: shell?.mountShop },
+    more: { mount: shell?.mountMore },
   };
 
   if (!window.RVA_ENV || !window.supabase) {
@@ -43,7 +49,7 @@
 
   function clearFeature() {
     pageRun += 1;
-    disposeFeature?.();
+    if (typeof disposeFeature === 'function') disposeFeature();
     disposeFeature = undefined;
     habitsDay = undefined;
     feature.replaceChildren();
@@ -171,6 +177,10 @@
         const snapshot = await readDashboard(day);
         if (!isCurrent()) return;
         window.RVAClientDashboard.render(dashboard, snapshot, {
+          appearance: {
+            level: account.dashboard_level,
+            boardPortrait: window.RVA_ENV.environment === 'staging' && account.dashboard_portrait === 'approved-board',
+          },
           isCurrent,
           async checkIn(habit, key) {
             if (!isCurrent()) return;
@@ -207,12 +217,18 @@
     clearFeature();
     const url = new URL(window.location.href);
     const route = /^\/member\/app\/nutrition-summary\/?$/.test(url.pathname)
-      ? 'nutrition-summary' : url.hash.slice(1);
+      ? 'nutrition-summary' : url.hash.slice(1).split('?')[0];
     const current = modules[route]?.mount ? route : 'home';
-    for (const link of workspace.querySelectorAll('.rva-client-nav a')) {
-      const section = current === 'nutrition-summary' ? 'nutrition' : current;
-      if (link.hash === '#' + section) link.setAttribute('aria-current', 'page');
-      else link.removeAttribute('aria-current');
+    const nav = workspace.querySelector('[data-client-dock]');
+    if (nav) shell?.setCurrent(nav, current);
+    const header = el('client-header');
+    const action = el('client-action');
+    if (header && action) {
+      const isHome = current === 'home';
+      header.dataset.view = current;
+      action.href = isHome ? '/member/account/#notifications' : '/member/app/#more?search';
+      action.setAttribute('aria-label', isHome ? 'Notifications' : 'Search member sections');
+      for (const icon of action.children) icon.toggleAttribute('hidden', icon.dataset.action !== (isHome ? 'notifications' : 'search'));
     }
     const run = pageRun;
     const isCurrent = () => Boolean(account) && run === pageRun;
@@ -232,6 +248,8 @@
       disposeFeature = modules[current].mount({
         root: feature, client, userId, contactId: account.contact_id, isCurrent,
         initialDate: url.searchParams.get('date'), usesPageHeader: Boolean(el('client-page-title')),
+        initialRecipe: new URLSearchParams(url.hash.split('?')[1]).get('recipe'),
+        search: url.hash.endsWith('?search'),
       });
     } catch {
       feature.textContent = 'This section could not be opened. Choose it again to retry.';

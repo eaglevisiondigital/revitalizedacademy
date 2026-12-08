@@ -240,7 +240,7 @@ test('the guarded dashboard retries a check-in with the same key and reads it on
     button.click();
     await flush();
     assert.equal(button.textContent, 'Done');
-    assert.equal(panel.querySelector('.dashboard-badge').textContent, '1 of 1 complete');
+    assert.equal(panel.querySelector('.dashboard-badge').textContent, '100% Complete');
     const writes = requests.filter(({ name }) => name === 'sync_my_habit_checkin');
     assert.ok(writes[0].args.p_idempotency_key.length >= 8);
     assert.equal(writes[1].args.p_idempotency_key, writes[0].args.p_idempotency_key);
@@ -255,7 +255,7 @@ test('the guarded dashboard retries a check-in with the same key and reads it on
     const panel = reloaded.window.document.getElementById('client-dashboard-habits');
     assert.equal(panel.querySelector('button'), null);
     assert.equal(panel.querySelector('.dashboard-list-status').textContent, 'Done');
-    assert.equal(panel.querySelector('.dashboard-badge').textContent, '1 of 1 complete');
+    assert.equal(panel.querySelector('.dashboard-badge').textContent, '100% Complete');
     assert.deepEqual(reloaded.requests.map(({ name }) => name), ['get_my_client_migration_access', 'get_my_client_dashboard']);
   } finally {
     reloaded.dom.window.close();

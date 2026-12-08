@@ -155,6 +155,8 @@
           icon.textContent = "@";
         } else if (row.notification_type === "new_message") {
           icon.dataset.kind = "message";
+          const portrait = window.RVAClientShell?.portrait(row.sender_portrait_url);
+          if (portrait) icon.append(portrait);
         } else if (row.notification_type?.startsWith("billing_")) {
           icon.dataset.kind = "billing";
           icon.textContent = "$";

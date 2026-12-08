@@ -389,6 +389,13 @@
       const control = button(label, () => selectCourse(course, control));
       control.setAttribute("aria-label", label + ": " + course.title);
       control.dataset.enrollmentId = course.enrollment_id;
+      const shell = root.RVAClientShell;
+      if (!featured && shell) {
+        const actionText = make("span", label, "rva-client-visually-hidden");
+        control.replaceChildren(actionText, shell.icon("chevron"));
+        control.classList.add("rva-course-chevron-control");
+        entry.append(shell.portrait(course.cover_image_url));
+      }
       entry.append(body, control);
       return entry;
     }

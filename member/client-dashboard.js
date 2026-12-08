@@ -46,29 +46,30 @@
     return section;
   }
 
-  function greeting(data) {
+  function greeting(data, appearance) {
     const firstName = typeof data.first_name === "string" ? data.first_name.trim() : "";
     const header = element("header", "dashboard-greeting");
     const copy = element("div", "dashboard-greeting-copy");
     const date = displayDate(data.date, dateLabel);
     const hour = new Date().getHours();
     const partOfDay = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
-    if (date) copy.append(date);
     const title = element("h1", null, firstName ? "Good " + partOfDay + ", " + firstName + "!" : "Welcome back!");
     title.id = "client-dashboard-title";
     title.tabIndex = -1;
     copy.append(title);
+    if (date) copy.append(date);
     header.append(copy);
 
-    if (firstName) {
-      const avatar = element("span", "dashboard-avatar", Array.from(firstName)[0].toLocaleUpperCase());
-      avatar.setAttribute("aria-hidden", "true");
-      header.append(avatar);
-    }
+    const boardPortrait = appearance.boardPortrait === true;
+    const initial = Array.from(firstName)[0]?.toLocaleUpperCase();
+    const avatar = element("span", "dashboard-avatar", boardPortrait ? "" : initial);
+    avatar.classList.toggle("dashboard-avatar-approved", boardPortrait);
+    avatar.setAttribute("aria-hidden", "true");
+    header.append(avatar);
     return header;
   }
 
-  function overview(data, habitPercent) {
+  function overview(data, habitPercent, appearance) {
     const summary = element("div", "dashboard-overview");
     const ring = element("section", "dashboard-score");
     const healthScore = percentage(data.health_score);
@@ -88,27 +89,21 @@
     graphic.append(value, element("span", "dashboard-score-caption", caption));
     ring.append(heading, graphic);
 
-    const shortcuts = element("div", "dashboard-shortcuts");
+    const stats = element("div", "dashboard-stats");
     const streak = number(data.streak);
-    if (streak !== null) {
-      const streakCard = element("div", "dashboard-shortcut dashboard-streak");
-      const label = element("span", "dashboard-shortcut-label", "Habit streak");
-      const duration = streak === 30 ? "30+ days" : numberLabel.format(streak) + (streak === 1 ? " day" : " days");
-      const days = element("strong", null, duration);
-      streakCard.append(label, days);
-      shortcuts.append(streakCard);
-    }
-    const progress = element("a", "dashboard-shortcut dashboard-progress-link");
-    progress.href = "#progress";
-    progress.append(
-      element("span", "dashboard-shortcut-label", "Your journey"),
-      element("strong", null, "View progress")
+    const streakCard = element("div", "dashboard-stat dashboard-streak");
+    streakCard.append(
+      element("span", "dashboard-stat-label", "Streak"),
+      element("strong", null, streak === 30 ? "30+" : streak === null ? "—" : numberLabel.format(streak))
     );
-    const arrow = element("span", "dashboard-shortcut-arrow");
-    arrow.setAttribute("aria-hidden", "true");
-    progress.append(arrow);
-    shortcuts.append(progress);
-    summary.append(ring, shortcuts);
+    if (streak !== null) streakCard.append(element("small", "dashboard-stat-unit", streak === 1 ? " day" : " days"));
+    const level = typeof appearance.level === "string" ? appearance.level.trim() : "";
+    const levelCard = element("div", "dashboard-stat dashboard-level");
+    levelCard.classList.toggle("dashboard-level-gold", level.toLowerCase() === "gold");
+    levelCard.append(element("span", "dashboard-stat-label", "Level"),
+      element("strong", "dashboard-level-value", level || "Unassigned"));
+    stats.append(streakCard, levelCard);
+    summary.append(ring, stats);
     return summary;
   }
 
@@ -122,6 +117,10 @@
 
   function habitSnapshot(habits, { checkIn, isCurrent, onComplete }) {
     const section = panel("client-dashboard-habits", "Today’s Journey");
+    section.classList.add("dashboard-journey");
+    const status = element("a", "dashboard-badge dashboard-progress-link", "View progress");
+    status.href = "#progress";
+    section.querySelector("h2").append(status);
     if (habits === null) {
       section.append(element("p", "dashboard-empty", "Today’s habits are unavailable."));
       return section;
@@ -130,9 +129,12 @@
       section.append(element("p", "dashboard-empty", "No habits are due today."));
       return section;
     }
-    const completion = () => habits.filter((habit) => habit.completed).length + " of " + habits.length + " complete";
-    const status = element("span", "dashboard-badge", completion());
-    section.querySelector("h2").append(status);
+    function updateCompletion() {
+      const count = habits.filter((habit) => habit.completed).length;
+      status.textContent = Math.round(count * 100 / habits.length) + "% Complete";
+      status.setAttribute("aria-label", "View progress. " + count + " of " + habits.length + " habits complete.");
+    }
+    updateCompletion();
     const list = element("ul", "dashboard-list");
     const feedback = element("p", "dashboard-habit-feedback");
     feedback.setAttribute("role", "status");
@@ -170,7 +172,7 @@
             state.textContent = "✓";
             button.textContent = "Done";
             button.setAttribute("aria-label", "Checked in for " + name);
-            status.textContent = completion();
+            updateCompletion();
             feedback.textContent = name + " check-in saved.";
             onComplete(snapshot);
           } catch {
@@ -307,7 +309,7 @@
     return details;
   }
 
-  function render(target, data, { checkIn, isCurrent = () => true } = {}) {
+  function render(target, data, { checkIn, isCurrent = () => true, appearance = {} } = {}) {
     const habits = Array.isArray(data.habits) ? data.habits.map((habit) => ({ ...habit })) : null;
     const habitPercent = () => habits?.length
       ? Math.round(habits.filter((habit) => habit.completed).length * 100 / habits.length)
@@ -316,14 +318,14 @@
     target.setAttribute("aria-labelledby", "client-dashboard-title");
 
     const primary = element("div", "dashboard-main");
-    let currentOverview = overview(data, habitPercent());
+    let currentOverview = overview(data, habitPercent(), appearance);
     let streak = number(data.streak);
     primary.append(currentOverview, habitSnapshot(habits, {
       checkIn,
       isCurrent,
       onComplete(snapshot) {
         streak = Math.max(streak ?? 0, number(snapshot.streak) ?? 0);
-        const updatedOverview = overview({ ...data, streak }, habitPercent());
+        const updatedOverview = overview({ ...data, streak }, habitPercent(), appearance);
         currentOverview.replaceWith(updatedOverview);
         currentOverview = updatedOverview;
       },
@@ -337,7 +339,7 @@
     );
     const columns = element("div", "dashboard-columns");
     columns.append(primary, secondary);
-    target.replaceChildren(greeting(data), columns);
+    target.replaceChildren(greeting(data, appearance), columns);
   }
 
   window.RVAClientDashboard = { render };

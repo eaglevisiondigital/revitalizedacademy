@@ -5,6 +5,19 @@
   background: #fff;
 }
 
+.rva-message-panel .rva-client-pills :is(a, span) {
+  flex: 1;
+  padding: .4rem;
+  color: var(--client-cream);
+  border-radius: 2rem;
+  text-align: center;
+  font-size: .84rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.rva-message-panel .rva-client-pills [aria-current] { background: var(--client-cream); color: var(--client-green); }
+.rva-message .rva-client-portrait { float: left; margin-right: .55rem; }
+
 .rva-message-header {
   display: flex;
   flex-wrap: wrap;

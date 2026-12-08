@@ -4,6 +4,13 @@
   const meals = [["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"],
     ["snack", "Snacks"], ["supplement", "Supplements"], ["water", "Water / Hydration"], ["other", "Other"]];
   const mealSlots = new Set(meals.map(([slot]) => slot));
+  const boardMealPhotos = new Map([
+    ["protein smoothie", "protein-smoothie"],
+    ["grilled chicken bowl", "grilled-chicken-bowl"],
+    ["salmon with veggies", "salmon-with-veggies"],
+    ["greek yogurt & berries", "greek-yogurt-and-berries"],
+    ["greek yogurt and berries", "greek-yogurt-and-berries"],
+  ]);
   const core = [
     ["energy_kcal", "Calories / Energy", "kcal"], ["protein_g", "Protein", "g"],
     ["carbohydrate_g", "Carbohydrates", "g"], ["fat_g", "Fat", "g"],
@@ -31,13 +38,36 @@
   const empty = (text) => node("div", text, "rvan-empty");
   const dayLabel = (date) => midday(date).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
+  function planPhoto(recipe, title) {
+    if (recipe?.image_url) {
+      try {
+        const url = new URL(recipe.image_url, document.baseURI);
+        const sameOriginHttp = url.protocol === "http:" && url.origin === window.location.origin;
+        if (!url.username && !url.password && (url.protocol === "https:" || sameOriginHttp)) {
+          const image = node("img", undefined, "rvan-plan-photo");
+          image.alt = recipe.image_alt || "";
+          image.src = url.href;
+          image.loading = "lazy";
+          return image;
+        }
+      } catch { /* Unusable recipe image. */ }
+    }
+
+    const boardPhoto = boardMealPhotos.get(title.trim().toLowerCase());
+    if (!boardPhoto) return null;
+    const photo = node("span", undefined, "rvan-plan-photo rvan-board-meal-photo");
+    photo.dataset.boardPhoto = boardPhoto;
+    photo.setAttribute("aria-hidden", "true");
+    return photo;
+  }
+
   function renderPlan(container, plan) {
     container.replaceChildren();
     if (!plan) {
       container.append(empty("Your care team has not assigned a meal plan."));
       return;
     }
-    container.append(node("h4", plan.title || "Meal plan"));
+    if (plan.title) container.append(node("h4", plan.title, "rvan-plan-title"));
     if (plan.notes) container.append(node("p", plan.notes, "rvan-plan-note"));
     const items = Array.isArray(plan.items) ? plan.items : [];
     if (!items.length) {
@@ -48,25 +78,16 @@
     for (const meal of items) {
       const item = node("li"), description = node("div"), recipe = meal.recipe;
       const label = meals.find(([slot]) => slot === meal.meal_slot)?.[1];
-      if (label) description.append(node("span", label));
-      description.append(node("strong", meal.title || meal.custom_title || recipe?.title || "Planned meal"));
+      const title = meal.title || meal.custom_title || recipe?.title || "Planned meal";
+      if (label) description.append(node("span", label, "rvan-plan-slot"));
+      description.append(node("strong", title, "rvan-plan-meal"));
       if (number(recipe?.nutrition?.energy_kcal) !== null) {
         description.append(node("small", `${format(recipe.nutrition.energy_kcal)} kcal`));
       }
       if (meal.notes) description.append(node("p", meal.notes, "rvan-plan-note"));
       item.append(description);
-      if (recipe?.image_url) {
-        try {
-          const url = new URL(recipe.image_url, document.baseURI);
-          if (url.protocol === "https:" || (url.protocol === "http:" && url.origin === window.location.origin)) {
-            const image = node("img");
-            image.alt = recipe.image_alt || "";
-            image.src = url.href;
-            image.loading = "lazy";
-            item.append(image);
-          }
-        } catch { /* A missing or invalid image does not affect the meal. */ }
-      }
+      const photo = planPhoto(recipe, title);
+      if (photo) item.append(photo);
       list.append(item);
     }
     container.append(list);
@@ -128,7 +149,7 @@
     return () => { disposed = true; panel.remove(); };
   }
 
-  function mount({ root, client, initialDate, usesPageHeader, isCurrent = () => true }) {
+  function mount({ root, client, initialDate, initialRecipe, usesPageHeader, isCurrent = () => true }) {
     root.innerHTML = `
       <section class="rvan-diary" data-nutrition="diary-card" aria-label="Nutrition diary" aria-busy="true">
         <section class="rvan-panel rvan-assigned-plan" aria-label="Meal Plans">
@@ -202,7 +223,7 @@
 
     let disposed = false, ready = false, writing = false, request = 0;
     const active = () => !disposed && isCurrent();
-    let selectedDate = selectedDay(initialDate), sources = new Map();
+    let selectedDate = selectedDay(initialDate), sources = new Map(), pendingRecipe = initialRecipe;
     el("date").value = selectedDate;
 
     function status(message = "", error = false) {
@@ -247,8 +268,7 @@
         const t = catalog.get(key), value = number(totals[key]);
         const card = node("div", undefined, "rvan-summary-card");
         card.append(node("span", label), node("strong", value === null ? "Not logged" : `${format(value)} ${t?.unit || unit}`));
-        card.append(node("small", t && targetDetail(t) ? targetDetail(t) : "No target configured"));
-        progress(card, value, t?.target);
+        if (t) progress(card, value, t.target);
         return card;
       }));
       const groups = meals.flatMap(([slot, label]) => {
@@ -311,6 +331,11 @@
         }
         el("source").append(group);
       }
+      if (pendingRecipe && sources.has(`recipe:${pendingRecipe}`)) {
+        el("source").value = `recipe:${pendingRecipe}`;
+        el("source").scrollIntoView?.({ block: 'center' });
+      }
+      pendingRecipe = null;
       sourceHint();
     }
     function sourceHint() {

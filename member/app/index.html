@@ -16,6 +16,9 @@
   <link rel="stylesheet" href="/member/client-nutrition.css">
   <link rel="stylesheet" href="/member/client-files.css">
   <link rel="stylesheet" href="/member/client-messaging.css">
+  <link rel="stylesheet" href="/member/client-scheduling.css">
+  <link rel="stylesheet" href="/css/rva-community-groups.css">
+  <link rel="stylesheet" href="/css/rva-community-messages.css">
   <script src="/runtime-config.js"></script>
   <script src="/js/environment.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
@@ -23,9 +26,15 @@
   <script defer src="/member/client-nutrition.js"></script>
   <script defer src="/member/client-files.js"></script>
   <script defer src="/member/client-messaging.js"></script>
+  <script defer src="/member/client-scheduling.js"></script>
   <script defer src="/member/client-dashboard.js"></script>
   <script defer src="/member/client-progress.js"></script>
   <script defer src="/member/client-roadmap.js"></script>
+  <script defer src="/js/rva-community-safety.js"></script>
+  <script defer src="/js/rva-community-messages.js"></script>
+  <script defer src="/js/rva-community-groups.js"></script>
+  <script defer src="/member/client-community.js"></script>
+  <script defer src="/member/app/client-shell.js"></script>
   <script defer src="/member/app/client-home.js"></script>
 </head>
 <body class="rva-client">
@@ -35,15 +44,19 @@
     <a href="/member/">Back to your account</a>
   </div>
   <div class="rva-client-layout" id="client-workspace" hidden>
-    <header class="rva-client-header">
+    <header class="rva-client-header" data-view="home" id="client-header">
       <a href="/member/app/#home" class="rva-client-back" id="client-back" aria-label="Back to Home" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
       </a>
       <a href="/member/app/#home" class="rva-client-brand" id="client-brand" aria-label="ReVitalized Academy client home">
-        <img src="/assets/images/revitalized-logo-light-approved.png" alt="">
+        <img src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="">
       </a>
       <h1 id="client-page-title" hidden></h1>
-      <button type="button" id="client-sign-out">Sign Out</button>
+      <a class="rva-client-action" id="client-action" href="/member/account/#notifications" aria-label="Notifications">
+        <svg data-action="notifications" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9A5 5 0 0 0 7 9v5zm5 3h4"/></svg>
+        <svg data-action="search" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+      </a>
+      <button type="button" id="client-sign-out" hidden>Sign Out</button>
     </header>
     <main class="rva-client-main">
       <section id="client-home">
@@ -60,26 +73,7 @@
       </section>
       <section id="client-feature" hidden></section>
     </main>
-    <nav class="rva-client-nav" aria-label="Client workspace">
-      <a href="/member/app/#home">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>Home
-      </a>
-      <a href="/member/app/#courses">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14"/></svg>Courses
-      </a>
-      <a href="/member/app/#nutrition">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6a3 3 0 0 0 6 0V4M7 4v17M19 4c-3 2-4 6-4 9h4m0-9v17"/></svg>Nutrition
-      </a>
-      <a href="/member/app/#files">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg>Files
-      </a>
-      <a href="/member/app/#messages">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12h-8l-5 4v-4H4zM8 9h8m-8 4h5"/></svg>Messages
-      </a>
-      <a href="/member/account/">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>More
-      </a>
-    </nav>
+    <nav class="rva-client-nav" data-client-dock aria-label="Member navigation"></nav>
   </div>
 </body>
 </html>

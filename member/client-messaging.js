@@ -16,6 +16,8 @@
     time.textContent = messageDate.format(new Date(message.created_at));
     const body = document.createElement('p');
     body.textContent = message.body;
+    const portrait = window.RVAClientShell?.portrait(message.sender_portrait_url);
+    if (portrait) row.append(portrait);
     row.append(label, time, body);
     return row;
   }
@@ -23,6 +25,9 @@
   function mount({ root, client, isCurrent }) {
     root.innerHTML = `
       <section class="rva-message-panel" aria-labelledby="rva-care-team-title">
+        <div class="rva-client-pills" aria-label="Coaching sections">
+          <span aria-current="page">My Coach</span><a href="/member/app/#appointments">Appointments</a>
+        </div>
         <header class="rva-message-header">
           <h2 id="rva-care-team-title">Your care team</h2>
           <button type="button" data-message-refresh>Refresh messages</button>

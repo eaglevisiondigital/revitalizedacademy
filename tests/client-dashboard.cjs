@@ -6,7 +6,7 @@ const { JSDOM } = require("jsdom");
 
 const script = fs.readFileSync(path.join(__dirname, "../member/client-dashboard.js"), "utf8");
 
-function loadDashboard(t, data) {
+function loadDashboard(t, data, options) {
   const dom = new JSDOM('<section id="client-dashboard"></section>', {
     runScripts: "outside-only",
     url: "https://example.test/member/app/"
@@ -14,7 +14,7 @@ function loadDashboard(t, data) {
   t.after(() => dom.window.close());
   dom.window.eval(script);
   const dashboard = dom.window.document.getElementById("client-dashboard");
-  const render = (nextData) => dom.window.RVAClientDashboard.render(dashboard, nextData);
+  const render = (nextData) => dom.window.RVAClientDashboard.render(dashboard, nextData, options);
   render(data);
   return { dashboard, render };
 }
@@ -54,7 +54,8 @@ test("the dashboard presents current habits, nutrition, course, coaching and pro
   assert.equal(dashboard.querySelector(".dashboard-progress-link").hash, "#progress");
 
   const habits = dashboard.querySelector("#client-dashboard-habits");
-  assert.match(habits.querySelector(".dashboard-badge").textContent, /1 of 2 complete/);
+  assert.equal(habits.querySelector(".dashboard-badge").textContent, "50% Complete");
+  assert.match(habits.querySelector(".dashboard-badge").getAttribute("aria-label"), /1 of 2 habits complete/);
   assert.deepEqual([...habits.querySelectorAll(".dashboard-list-status")].map((item) => item.textContent), ["Done", "Due"]);
   assert.match(habits.querySelectorAll("li")[1].textContent, /Take a walk0 \/ 1 walk/);
 
@@ -85,6 +86,16 @@ test("the dashboard computes completion from real habits and labels a capped str
   assert.equal(dashboard.querySelector(".dashboard-score-title").textContent, "Habits today");
   assert.equal(dashboard.querySelector(".dashboard-score-value").textContent, "50%");
   assert.match(dashboard.querySelector(".dashboard-streak").textContent, /30\+ days/);
+});
+
+test("the level and approved portrait depend on the guarded appearance data", (t) => {
+  const assigned = loadDashboard(t, member, { appearance: { level: "Gold", boardPortrait: true } }).dashboard;
+  assert.equal(assigned.querySelector(".dashboard-level-value").textContent, "Gold");
+  assert.ok(assigned.querySelector(".dashboard-avatar-approved"));
+  const unassigned = loadDashboard(t, { ...member, health_score: 100 }).dashboard;
+  assert.equal(unassigned.querySelector(".dashboard-level-value").textContent, "Unassigned");
+  assert.equal(unassigned.querySelector(".dashboard-avatar").textContent, "I");
+  assert.equal(unassigned.querySelector(".dashboard-avatar-approved"), null);
 });
 
 test("empty and missing member data do not invent results or appointments", (t) => {
