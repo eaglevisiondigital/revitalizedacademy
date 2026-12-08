@@ -4,10 +4,152 @@
   const meals = [["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"],
     ["snack", "Snacks"], ["supplement", "Supplements"], ["water", "Water / Hydration"], ["other", "Other"]];
   const mealSlots = new Set(meals.map(([slot]) => slot));
+  const core = [
+    ["energy_kcal", "Calories / Energy", "kcal"], ["protein_g", "Protein", "g"],
+    ["carbohydrate_g", "Carbohydrates", "g"], ["fat_g", "Fat", "g"],
+    ["fiber_g", "Fiber", "g"], ["water_g", "Water", "g"]
+  ];
+  const number = (value) => typeof value === "number" && Number.isFinite(value) ? value : null;
+  const format = (value) => number(value) === null ? "Not logged" : value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const dateKey = (date = new Date()) => {
+    const year = String(date.getFullYear()).padStart(4, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
+  const midday = (date) => new Date(`${date}T12:00:00`);
+  const validDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && dateKey(midday(value)) === value;
+  const selectedDay = (value) => validDate(value) ? value : dateKey();
+  const summaryPath = "/member/app/nutrition-summary/";
+  const planPath = (date) => `/member/app/?date=${date}#nutrition`;
+  const node = (tag, text, className) => {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  };
+  const empty = (text) => node("div", text, "rvan-empty");
+  const dayLabel = (date) => midday(date).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
-  function mount({ root, client, isCurrent = () => true }) {
+  function renderPlan(container, plan) {
+    container.replaceChildren();
+    if (!plan) {
+      container.append(empty("Your care team has not assigned a meal plan."));
+      return;
+    }
+    container.append(node("h4", plan.title || "Meal plan"));
+    if (plan.notes) container.append(node("p", plan.notes, "rvan-plan-note"));
+    const items = Array.isArray(plan.items) ? plan.items : [];
+    if (!items.length) {
+      container.append(empty("There are no meals scheduled for this day."));
+      return;
+    }
+    const list = node("ul", undefined, "rvan-plan-list");
+    for (const meal of items) {
+      const item = node("li"), description = node("div"), recipe = meal.recipe;
+      const label = meals.find(([slot]) => slot === meal.meal_slot)?.[1];
+      if (label) description.append(node("span", label));
+      description.append(node("strong", meal.title || meal.custom_title || recipe?.title || "Planned meal"));
+      if (number(recipe?.nutrition?.energy_kcal) !== null) {
+        description.append(node("small", `${format(recipe.nutrition.energy_kcal)} kcal`));
+      }
+      if (meal.notes) description.append(node("p", meal.notes, "rvan-plan-note"));
+      item.append(description);
+      if (recipe?.image_url) {
+        try {
+          const url = new URL(recipe.image_url, document.baseURI);
+          if (url.protocol === "https:" || (url.protocol === "http:" && url.origin === window.location.origin)) {
+            const image = node("img");
+            image.alt = recipe.image_alt || "";
+            image.src = url.href;
+            image.loading = "lazy";
+            item.append(image);
+          }
+        } catch { /* A missing or invalid image does not affect the meal. */ }
+      }
+      list.append(item);
+    }
+    container.append(list);
+  }
+
+  function mountSummary({ root, client, contactId, initialDate, isCurrent = () => true }) {
+    const date = selectedDay(initialDate);
+    const panel = node("section", undefined, "rvan-diary rvan-summary-page");
+    const back = node("a", "Back to Meal Plans", "rvan-back");
+    back.href = planPath(date);
+    const heading = node("h1", "Nutrition Summary");
+    const time = node("time", dayLabel(date));
+    time.dateTime = date;
+    const status = node("p", "Loading meal plan…", "rvan-status-line");
+    status.setAttribute("role", "status");
+    const totals = node("div", undefined, "rvan-summary");
+    const planPanel = node("section", undefined, "rvan-panel");
+    planPanel.hidden = true;
+    panel.setAttribute("aria-busy", "true");
+    panel.append(back, heading, time, status, totals, planPanel);
+    root.replaceChildren(panel);
+    let disposed = false;
+    const active = () => !disposed && isCurrent();
+
+    (async () => {
+      try {
+        if (!contactId) throw new Error("Client access required");
+        const { data: plan, error } = await client.from("client_meal_plans")
+          .select(`title,notes,items:client_meal_plan_items(meal_slot,custom_title,notes,
+            recipe:recipes(title,nutrition,image_url,image_alt,methodology:nutrition_methodologies!inner(status)))`)
+          .eq("contact_id", contactId)
+          .eq("status", "active")
+          .eq("items.contact_id", contactId)
+          .eq("items.scheduled_date", date)
+          .eq("items.recipe.status", "published")
+          .eq("items.recipe.methodology.status", "published")
+          .order("starts_on", { ascending: false })
+          .order("created_at", { ascending: false })
+          .order("id")
+          .order("sort_order", { referencedTable: "items" })
+          .order("id", { referencedTable: "items" })
+          .limit(1)
+          .maybeSingle();
+        if (!active()) return;
+        if (error) throw error;
+        const items = plan?.items ?? [];
+        if (items.length) {
+          status.textContent = "Planned nutrition · one serving per recipe";
+          for (const [key, label, unit] of core) {
+            const values = items.map(item => number(item.recipe?.nutrition?.[key])).filter(value => value !== null);
+            const total = values.reduce((sum, value) => sum + value, 0);
+            const card = node("article", undefined, "rvan-summary-card");
+            card.append(node("span", label), node("strong", values.length ? `${format(total)} ${unit}` : "Unavailable"));
+            if (values.length < items.length) card.append(node("small", `${values.length} of ${items.length} planned meals have values`));
+            totals.append(card);
+          }
+        } else status.hidden = true;
+        renderPlan(planPanel, plan);
+        planPanel.hidden = false;
+      } catch {
+        if (!active()) return;
+        status.textContent = "Nutrition summary could not be loaded. Reload the page to try again.";
+        status.classList.add("rvan-error");
+      } finally {
+        if (active()) panel.setAttribute("aria-busy", "false");
+      }
+    })();
+    return () => { disposed = true; panel.remove(); };
+  }
+
+  function mount({ root, client, initialDate, isCurrent = () => true }) {
     root.innerHTML = `
       <section class="rvan-diary" data-nutrition="diary-card" aria-label="Nutrition diary" aria-busy="true">
+        <section class="rvan-panel rvan-assigned-plan" aria-labelledby="rvan-plan-heading">
+          <h2 id="rvan-plan-heading">Meal Plans</h2>
+          <div class="rvan-week-tabs" aria-label="Meal plan week">
+            <button type="button" data-nutrition="this-week" aria-pressed="true">This Week</button>
+            <button type="button" data-nutrition="next-week" aria-pressed="false">Next Week</button>
+          </div>
+          <div class="rvan-week-days" aria-label="Meal plan days" data-nutrition="week-days"></div>
+          <div data-nutrition="plan"></div>
+          <a class="rvan-summary-cta" data-nutrition="summary-link" hidden>View Nutrition Summary</a>
+        </section>
         <div class="rvan-heading">
           <h2>Daily Nutrition</h2>
           <div class="rvan-date-nav">
@@ -52,10 +194,6 @@
         </div>
 
         <section class="rvan-panel">
-          <h3>Assigned Meal Plan</h3>
-          <div data-nutrition="plan"></div>
-        </section>
-        <section class="rvan-panel">
           <h3>Daily Nutrient Targets</h3>
           <div class="rvan-target-list" data-nutrition="targets"></div>
         </section>
@@ -71,30 +209,9 @@
     const panel = root.firstElementChild;
     const el = (name) => panel.querySelector(`[data-nutrition="${name}"]`);
 
-    const core = [
-      ["energy_kcal", "Calories / Energy", "kcal"], ["protein_g", "Protein", "g"],
-      ["carbohydrate_g", "Carbohydrates", "g"], ["fat_g", "Fat", "g"],
-      ["fiber_g", "Fiber", "g"], ["water_g", "Water", "g"]
-    ];
-    const number = (v) => typeof v === "number" && Number.isFinite(v) ? v : null;
-    const format = (v) => number(v) === null ? "Not logged" : v.toLocaleString(undefined, { maximumFractionDigits: 2 });
-    const dateKey = (d = new Date()) => {
-      const year = String(d.getFullYear()).padStart(4, "0");
-      const month = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${year}-${month}-${day}`;
-    };
-    const validDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && dateKey(new Date(`${v}T12:00:00`)) === v;
-    const node = (tag, text, className) => {
-      const n = document.createElement(tag);
-      if (text !== undefined) n.textContent = text;
-      if (className) n.className = className;
-      return n;
-    };
-    const empty = (text) => node("div", text, "rvan-empty");
     let disposed = false, ready = false, writing = false, request = 0;
     const active = () => !disposed && isCurrent();
-    let selectedDate = dateKey(), sources = new Map();
+    let selectedDate = selectedDay(initialDate), sources = new Map();
     el("date").value = selectedDate;
 
     function status(message = "", error = false) {
@@ -103,7 +220,8 @@
     }
     function lockControls() {
       el("log-form").querySelectorAll("input,select,button").forEach((n) => { n.disabled = !active() || !ready || writing || sources.size === 0; });
-      ["prev", "next", "today", "date"].forEach((id) => { el(id).disabled = writing || !active(); });
+      ["prev", "next", "today", "date", "this-week", "next-week"].forEach((id) => { el(id).disabled = writing || !active(); });
+      el("week-days").querySelectorAll("button").forEach((n) => { n.disabled = writing || !active(); });
       el("diary-list").querySelectorAll("button").forEach((n) => { n.disabled = writing || !ready; });
     }
     function clear() {
@@ -112,6 +230,7 @@
       ["summary", "diary-list", "targets", "trends", "full-profile", "source", "plan"].forEach((id) => el(id).replaceChildren());
       el("source-state").textContent = "";
       el("retry").hidden = true;
+      el("summary-link").hidden = true;
       lockControls();
     }
     function targetDetail(t) {
@@ -225,29 +344,34 @@
       }
       el("trends").replaceChildren(...cards);
     }
-    function renderPlan(plan) {
-      const target = el("plan");
-      if (!plan) {
-        target.replaceChildren(empty("Your care team has not assigned a meal plan."));
-        return;
-      }
-      target.append(node("h4", plan.title || "Meal plan"));
-      if (plan.notes) target.append(node("p", plan.notes, "rvan-plan-note"));
-      const items = Array.isArray(plan.items) ? plan.items : [];
-      if (!items.length) {
-        target.append(empty("There are no meals scheduled for this day."));
-        return;
-      }
-      const list = node("ul", undefined, "rvan-plan-list");
-      for (const meal of items) {
-        const item = node("li");
-        const label = meals.find(([slot]) => slot === meal.meal_slot)?.[1];
-        if (label) item.append(node("span", label));
-        item.append(node("strong", meal.title || "Planned meal"));
-        if (meal.notes) item.append(node("p", meal.notes, "rvan-plan-note"));
-        list.append(item);
-      }
-      target.append(list);
+    function weekStart(date) {
+      const start = midday(date);
+      start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+      return start;
+    }
+    function relativeWeek(offset) {
+      const start = weekStart(dateKey());
+      start.setDate(start.getDate() + offset * 7);
+      return dateKey(start);
+    }
+    function renderWeek() {
+      const start = weekStart(selectedDate), first = dateKey(start);
+      const dayStrip = el("week-days"), restoreFocus = dayStrip.contains(document.activeElement);
+      el("this-week").setAttribute("aria-pressed", String(first === relativeWeek(0)));
+      el("next-week").setAttribute("aria-pressed", String(first === relativeWeek(1)));
+      const days = Array.from({ length: 7 }, (_, index) => {
+        const day = new Date(start);
+        day.setDate(start.getDate() + index);
+        const key = dateKey(day), button = node("button");
+        button.type = "button";
+        button.dataset.date = key;
+        button.setAttribute("aria-label", dayLabel(key));
+        button.setAttribute("aria-pressed", String(key === selectedDate));
+        button.append(node("span", day.toLocaleDateString(undefined, { weekday: "short" })), node("strong", String(day.getDate())));
+        return button;
+      });
+      dayStrip.replaceChildren(...days);
+      if (restoreFocus) days.find(button => button.dataset.date === selectedDate)?.focus();
     }
 
     async function rpc(name, params) {
@@ -259,6 +383,7 @@
       if (!active()) return;
       const token = ++request, date = selectedDate;
       clear();
+      renderWeek();
       status("Loading nutrition diary…");
       panel.setAttribute("aria-busy", "true");
       try {
@@ -272,7 +397,9 @@
         renderDay(data.day);
         renderSources(data.sources);
         renderTrends(data.trends, date);
-        renderPlan(data.plan);
+        renderPlan(el("plan"), data.plan);
+        el("summary-link").href = `${summaryPath}?date=${date}`;
+        el("summary-link").hidden = !data.plan;
         ready = true;
         status(savedMessage);
       } catch {
@@ -328,6 +455,12 @@
     el("next").addEventListener("click", () => shift(1));
     el("today").addEventListener("click", () => navigate(dateKey()));
     el("date").addEventListener("change", () => navigate(el("date").value));
+    el("this-week").addEventListener("click", () => navigate(dateKey()));
+    el("next-week").addEventListener("click", () => navigate(relativeWeek(1)));
+    el("week-days").addEventListener("click", event => {
+      const button = event.target.closest("button[data-date]");
+      if (button) navigate(button.dataset.date);
+    });
     el("source").addEventListener("change", sourceHint);
     el("retry").addEventListener("click", () => void refresh());
     el("log-form").addEventListener("submit", (event) => {
@@ -347,5 +480,5 @@
     };
   }
 
-  window.RVAClientNutrition = { mount };
+  window.RVAClientNutrition = { mount, mountSummary };
 })();

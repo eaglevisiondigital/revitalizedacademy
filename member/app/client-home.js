@@ -13,6 +13,7 @@
   const modules = {
     courses: window.RvaClientCourses,
     nutrition: window.RVAClientNutrition,
+    'nutrition-summary': { mount: window.RVAClientNutrition?.mountSummary },
     files: window.RvaClientFiles,
     messages: window.RvaClientMessaging,
   };
@@ -113,10 +114,13 @@
   function navigate(focus = false) {
     if (!account) return;
     clearFeature();
-    const route = window.location.hash.slice(1);
+    const url = new URL(window.location.href);
+    const route = /^\/member\/app\/nutrition-summary\/?$/.test(url.pathname)
+      ? 'nutrition-summary' : url.hash.slice(1);
     const current = Object.hasOwn(modules, route) ? route : 'home';
     for (const link of workspace.querySelectorAll('.rva-client-nav a')) {
-      if (link.hash === '#' + current) link.setAttribute('aria-current', 'page');
+      const section = current === 'nutrition-summary' ? 'nutrition' : current;
+      if (link.hash === '#' + section) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
     const run = pageRun;
@@ -135,7 +139,10 @@
     feature.tabIndex = -1;
     if (focus) feature.focus();
     try {
-      disposeFeature = modules[current].mount({ root: feature, client, userId, isCurrent });
+      disposeFeature = modules[current].mount({
+        root: feature, client, userId, isCurrent, contactId: account.contact_id,
+        initialDate: url.searchParams.get('date'),
+      });
     } catch {
       feature.textContent = 'This section could not be opened. Choose it again to retry.';
     }

@@ -187,3 +187,62 @@ test('client nutrition fails closed and explains an empty catalog', async t => {
   assert.match(el('plan').textContent, /has not assigned a meal plan/);
   assert(el('log-form').querySelector('button').disabled);
 });
+
+test('meal plan CTA preserves the selected day on the separate summary route', async t => {
+  const { mount, el, change } = fixture(t);
+  mount();
+  await tick();
+  el('date').value = '2026-12-08';
+  change(el('date'));
+  await tick();
+  assert.equal(el('summary-link').hidden, false);
+  assert.equal(el('summary-link').getAttribute('href'), '/member/app/nutrition-summary/?date=2026-12-08');
+  assert.equal(el('week-days').querySelectorAll('button').length, 7);
+  assert.equal(el('week-days').querySelector('[aria-pressed="true"]').dataset.date, '2026-12-08');
+});
+
+test('separate summary reads own plan again and recalculates known values for the selected day', async t => {
+  const dom = new JSDOM('<main></main>', {
+    runScripts: 'outside-only', url: 'https://staging.example.invalid/member/app/nutrition-summary/?date=2026-12-08',
+  });
+  t.after(() => dom.window.close());
+  dom.window.eval(source);
+  const root = dom.window.document.querySelector('main');
+  const filters = [];
+  const recipes = [
+    { title: 'Planned breakfast', nutrition: { energy_kcal: 180.2, fat_g: 0 } },
+    { title: 'Planned lunch', nutrition: { energy_kcal: 240.5 } },
+  ];
+  const query = {
+    select() { return this; },
+    eq(...parts) { filters.push(parts); return this; },
+    order() { return this; },
+    limit() { return this; },
+    async maybeSingle() {
+      return { data: { title: 'Own plan', items: [
+        { meal_slot: 'breakfast', recipe: recipes[0] },
+        { meal_slot: 'lunch', recipe: recipes[1] },
+      ] } };
+    },
+  };
+  const client = { from(table) { assert.equal(table, 'client_meal_plans'); return query; } };
+  const open = () => dom.window.RVAClientNutrition.mountSummary({ root, client, contactId: 'own-contact', initialDate: '2026-12-08' });
+  const close = open();
+  await tick();
+  assert.equal(root.querySelector('h1').textContent, 'Nutrition Summary');
+  assert.equal(root.querySelector('time').dateTime, '2026-12-08');
+  assert.equal(root.querySelector('a').getAttribute('href'), '/member/app/?date=2026-12-08#nutrition');
+  assert.match(root.textContent, /420\.7 kcal/);
+  assert.match(root.textContent, /Fat0 g1 of 2 planned meals have values/);
+  assert.deepEqual(filters, [
+    ['contact_id', 'own-contact'], ['status', 'active'], ['items.contact_id', 'own-contact'],
+    ['items.scheduled_date', '2026-12-08'], ['items.recipe.status', 'published'],
+    ['items.recipe.methodology.status', 'published'],
+  ]);
+  close();
+  recipes[1].nutrition.energy_kcal = 300.1;
+  open();
+  await tick();
+  assert.match(root.textContent, /480\.3 kcal/);
+  assert.doesNotMatch(root.textContent, /420\.7 kcal/);
+});

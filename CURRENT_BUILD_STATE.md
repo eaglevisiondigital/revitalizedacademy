@@ -1,3 +1,7 @@
+## Draft candidate — CL-8 Nutrition Summary — 2026-12-08
+
+Meal Plans opens a standalone signed-in summary at `/member/app/nutrition-summary/?date=YYYY-MM-DD`. The selected date passes through the summary and return links. The summary reads the member's assigned meals using the existing row permissions and totals known nutrition values from published recipes at one serving per planned recipe. Missing values stay unavailable and partial totals show how many meals contribute. The preview build includes the route. Hosted client acceptance with a fresh plan remains pending.
+
 ## Draft candidate — RVA client migration workspace — 2026-12-04
 
 Draft PR #277 includes `main` through `feb6c96`, which merged PR #275. Existing member sign-in routes a claimed, active client with the staff-managed `client` tag to `/member/app/`. Assigned courses and lesson work, nutrition and the assigned meal plan, private file sharing, care-team messages, and daily habit check-in use the same authenticated account. The five forward migrations and the client-file Edge entry were exercised with isolated local services. The pre-merge Netlify Deploy Preview built successfully. Hosted Auth, the seeded walkthrough, and comparison to the original target board remain pending. [Finish record](docs/RVA_CLIENT_MIGRATION_FINISH_2026-12-04.md)

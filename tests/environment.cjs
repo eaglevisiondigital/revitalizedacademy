@@ -195,6 +195,9 @@ test('client migration Deploy Preview publishes a commit receipt and connects on
   build(previewEnv, dir);
   const receipt = JSON.parse(fs.readFileSync(path.join(dir, 'client-migration-preview-build.json'), 'utf8'));
   assert.deepEqual(receipt, { commit: previewEnv.COMMIT_REF, projectRef: preview.projectRef });
+  const summary = fs.readFileSync(path.join(dir, 'member/app/nutrition-summary/index.html'), 'utf8');
+  assert.match(summary, /<title>Nutrition Summary \| ReVitalized Academy<\/title>/);
+  assert.match(summary, /href="\/member\/app\/#nutrition"/);
   const headers = fs.readFileSync(path.join(dir, '_headers'), 'utf8');
   assert.match(headers, /connect-src 'self' https:\/\/ferlxtisjxdvkjkgkqiy\.supabase\.co/);
   assert.doesNotMatch(headers, /voalfpxiyznnqfcqcymd/);

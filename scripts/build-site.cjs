@@ -19,6 +19,11 @@ function build(env=process.env,output=path.join(root,'dist')){
    fs.writeFileSync(target,text);
   }else fs.copyFileSync(source,target);
  }
+ const summaryPath = path.join(output, 'member/app/nutrition-summary/index.html');
+ fs.mkdirSync(path.dirname(summaryPath), { recursive: true });
+ const memberPage = fs.readFileSync(path.join(output, 'member/app/index.html'), 'utf8');
+ fs.writeFileSync(summaryPath, memberPage.replace(/href="#/g, 'href="/member/app/#')
+  .replace('Client Home | ReVitalized Academy', 'Nutrition Summary | ReVitalized Academy'));
  fs.writeFileSync(path.join(output,'runtime-config.js'),'window.RVA_PUBLIC_CONFIG = '+JSON.stringify(c)+';\n');
  const preview=portalPreview(env);
  if(isHabitPreview(env)||preview){
@@ -26,9 +31,9 @@ function build(env=process.env,output=path.join(root,'dist')){
   fs.writeFileSync(path.join(output,'_headers'), `/*\n  Content-Security-Policy: ${policy}\n  X-Robots-Tag: noindex, nofollow, noarchive\n`);
   const receipt=(preview?.name ?? 'habit')+'-preview-build.json';
   fs.writeFileSync(path.join(output,receipt),JSON.stringify({commit:env.COMMIT_REF,projectRef:c.projectRef})+'\n');
-  return {files:files.length+3,environment:c.environment};
+  return {files:files.length+4,environment:c.environment};
  }
- return {files:files.length+1,environment:c.environment};
+ return {files:files.length+2,environment:c.environment};
 }
 module.exports={build};
 if(require.main===module)console.log(build());

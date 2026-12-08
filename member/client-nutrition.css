@@ -1,7 +1,7 @@
 .rvan-diary {
-  --rvan-emerald: #154734;
-  --rvan-cream: #fcf5ee;
-  --rvan-line: #dedfd5;
+  --rvan-emerald: #124737;
+  --rvan-cream: #faf7ef;
+  --rvan-line: #e6e0d4;
   --rvan-muted: #50655b;
   display: grid;
   gap: 1rem;
@@ -201,23 +201,94 @@
 }
 
 .rvan-plan-list {
-  display: grid;
-  gap: 0.55rem;
   padding: 0;
-  margin: 0.65rem 0 0;
+  margin: 0.45rem 0 0;
   list-style: none;
 }
 
 .rvan-plan-list li {
-  display: grid;
-  gap: 0.3rem;
-  border-left: 2px solid #b18845;
-  background: var(--rvan-cream);
-  border-radius: 0.3rem;
-  padding: 0.65rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--rvan-line);
+  padding: 0.55rem 0;
 }
 
-.rvan-plan-list li span { color: var(--rvan-muted); font-size: 0.875rem; }
+.rvan-plan-list li:last-child { border-bottom: 0; }
+.rvan-plan-list li span, .rvan-plan-list li small { display: block; color: var(--rvan-muted); font-size: 0.8rem; }
+.rvan-plan-list li strong { font-size: 0.95rem; }
+.rvan-plan-list img { flex: 0 0 3.25rem; width: 3.25rem; height: 3.25rem; border-radius: 0.45rem; object-fit: cover; }
+
+.rvan-assigned-plan, .rvan-summary-page .rvan-panel, .rvan-summary-page .rvan-summary-card {
+  background: var(--rvan-cream);
+  border-radius: 0.75rem;
+  padding: 0.8rem;
+}
+
+.rvan-week-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin: 0.6rem 0 0.45rem;
+  padding: 0.2rem;
+  border-radius: 99rem;
+  background: #10382d;
+}
+
+.rvan-week-tabs button {
+  border: 0;
+  border-radius: 99rem;
+  background: transparent;
+  color: #fffdf6;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.rvan-week-tabs button[aria-pressed="true"] { background: var(--rvan-cream); color: #10382d; }
+
+.rvan-week-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.12rem;
+  padding-bottom: 0.45rem;
+  margin-bottom: 0.65rem;
+  border-bottom: 1px solid var(--rvan-line);
+}
+
+.rvan-week-days button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  border: 0;
+  padding: 0.18rem 0;
+  background: transparent;
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+
+.rvan-week-days button strong { font-size: 0.88rem; }
+.rvan-week-days button[aria-pressed="true"] { background: var(--rvan-emerald); color: #fffdf6; }
+.rva-client .rvan-summary-cta {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  margin-top: 0.5rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.5rem;
+  background: var(--rvan-emerald);
+  color: #fffdf6;
+  text-decoration: none;
+  font-weight: 650;
+}
+
+.rvan-summary-page { gap: 0.55rem; }
+.rvan-summary-page h1 { margin: 0; color: var(--rvan-emerald); font-size: clamp(1.35rem, 4vw, 1.85rem); }
+.rvan-summary-page time { color: var(--rvan-muted); font-size: 0.9rem; }
+.rvan-summary-page .rvan-summary { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.4rem; }
+.rvan-summary-page .rvan-summary-card > strong { font: 650 1.2rem/1.15 system-ui, sans-serif; }
+.rvan-summary-page .rvan-back { justify-self: start; display: grid; align-items: center; min-height: 44px; font-weight: 650; }
 
 @media (max-width: 640px) {
   .rvan-diary-layout { grid-template-columns: minmax(0, 1fr); }
