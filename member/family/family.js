@@ -9,6 +9,8 @@
   const tabs = document.querySelector('.family-tabs');
   const tabButtons = [...tabs.querySelectorAll('[role="tab"]')];
   const calendarTab = el('family-tab-calendar');
+  const navigation = el('family-nav');
+  const familyHealth = el('family-health');
   const dialog = el('family-dialog');
   const form = el('family-form');
   const formStatus = el('family-form-status');
@@ -99,6 +101,8 @@
     for (const id of listIds) el(id).replaceChildren();
     el('family-name').textContent = 'Your household';
     el('family-type').textContent = '';
+    familyHealth.hidden = true;
+    navigation.hidden = true;
     signIn.hidden = true;
     signOut.hidden = true;
     retry.hidden = true;
@@ -172,6 +176,19 @@
     const rows = data || [];
     el('family-goals-status').textContent = error ? 'Family goals could not be loaded.' : rows.length ? '' : 'No shared family goals yet.';
     el('family-goals').replaceChildren(...rows.map(goal => listItem(goal.title, label(goal.status), goal.status === 'completed' ? '✓' : '•')));
+  }
+
+  async function readFamilyHealth(run, id) {
+    const { data, error } = await readOptional(client.from('my_family_wellness_summary')
+      .select('household_average_score').eq('household_id', id).eq('score_type', 'revitalized_health_score'));
+    if (run !== generation || error || !data?.length) return;
+    const score = Number(data[0].household_average_score);
+    if (data[0].household_average_score == null || !Number.isFinite(score) || score < 0 || score > 100) return;
+    const value = el('family-health-score');
+    value.textContent = String(score);
+    value.style.setProperty('--family-score', `${score}%`);
+    el('family-health-coverage').textContent = `${data.length} available ${data.length === 1 ? 'score' : 'scores'}`;
+    familyHealth.hidden = false;
   }
 
   function dayKey(day) {
@@ -254,11 +271,15 @@
       renderRequests(requests);
       calendarTab.hidden = !householdId || runtime.data?.config?.feature_member_family_vnext !== true;
       tabs.hidden = false;
+      navigation.hidden = false;
       status.textContent = '';
       selectTab(tabButtons[0]);
 
       el('family-goals-status').textContent = householdId ? 'Loading family goals…' : 'No shared family goals yet.';
-      if (householdId) readGoals(run, householdId);
+      if (householdId) {
+        readGoals(run, householdId);
+        readFamilyHealth(run, householdId);
+      }
     } catch {
       if (run !== generation) return;
       status.textContent = 'Family Hub could not be loaded. Please try again.';

@@ -150,7 +150,7 @@ h1, h2, h3 {
   display: grid;
   gap: 12px;
   min-width: 0;
-  padding: 12px clamp(10px, 3vw, 24px) max(24px, env(safe-area-inset-bottom));
+  padding: 10px clamp(10px, 3vw, 24px) calc(70px + env(safe-area-inset-bottom));
 }
 
 .family-main > .family-button {
@@ -168,7 +168,7 @@ h1, h2, h3 {
 }
 
 .family-card, .family-dialog {
-  padding: clamp(14px, 4vw, 24px);
+  padding: clamp(12px, 3vw, 20px);
   border: 1px solid var(--family-line);
   border-radius: 15px;
   background: var(--family-paper);
@@ -187,7 +187,29 @@ h1, h2, h3 {
 }
 
 .family-summary h2 {
-  font-size: clamp(1.25rem, 4vw, 1.75rem);
+  font-size: clamp(1.125rem, 4vw, 1.5rem);
+}
+
+.family-health {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  margin-top: 10px;
+  color: var(--family-forest);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.family-health-score {
+  display: grid;
+  width: 72px;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--family-paper) 61%, transparent 63%),
+    conic-gradient(var(--family-leaf) var(--family-score), #dbe7dc 0);
+  font-size: 1.45rem;
+  line-height: 1;
 }
 
 .family-detail, .family-empty, .family-person-role, .family-list-detail {
@@ -218,7 +240,7 @@ h1, h2, h3 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px 8px;
-  margin-top: 18px;
+  margin-top: 12px;
 }
 
 .family-person {
@@ -273,7 +295,48 @@ h1, h2, h3 {
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 9px 0;
+  padding: 7px 0;
+}
+
+.family-nav {
+  position: fixed;
+  z-index: 1;
+  bottom: 0;
+  left: 50%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: min(100%, 760px);
+  padding: 4px 10px max(4px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--family-line);
+  background: var(--family-paper);
+  transform: translateX(-50%);
+}
+
+.family-nav a {
+  display: grid;
+  min-height: 44px;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  border-radius: 8px;
+  color: var(--family-muted);
+  font-size: 0.75rem;
+  text-decoration: none;
+}
+
+.family-nav a[aria-current="page"] {
+  color: var(--family-green);
+  font-weight: 700;
+}
+
+.family-nav svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
 }
 
 .family-list-item + .family-list-item {
