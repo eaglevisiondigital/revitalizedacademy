@@ -1,0 +1,238 @@
+.rva-client-courses [hidden] {
+  display: none;
+}
+
+.rva-course-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+}
+
+.rva-course-card,
+.rva-course-module {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: #fffdf9;
+  border: 1px solid #e1d7c6;
+  border-radius: 1rem;
+  padding: 1rem;
+}
+
+.rva-course-card > h2,
+.rva-course-module > h3 {
+  margin: 0 0 .75rem;
+}
+
+.rva-client-courses button {
+  min-height: 2.75rem;
+  padding: .5rem 1rem;
+  color: #fcf5ee;
+  background: #154734;
+  border: 1px solid #154734;
+  border-radius: .5rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rva-client-courses button:disabled {
+  cursor: default;
+  opacity: .7;
+}
+
+.rva-client-courses :focus-visible {
+  outline: 2px solid #87611f;
+  outline-offset: 2px;
+}
+
+.rva-course-dialog {
+  inset: 0;
+  width: min(70rem, calc(100vw - 2rem));
+  height: min(56rem, calc(100dvh - 2rem));
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  padding: 1rem;
+  color: #154734;
+  background: #fcf5ee;
+  border: 1px solid #c9b591;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+.rva-course-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+
+.rva-course-dialog:not([open]) {
+  display: none;
+}
+
+.rva-course-dialog::backdrop {
+  background: rgb(13 39 28 / 70%);
+}
+
+.rva-course-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .35rem .75rem;
+}
+
+.rva-course-header h2 {
+  margin: 0;
+  font-size: clamp(1.125rem, 3vw, 1.8rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.rva-course-header p {
+  grid-column: 1 / -1;
+  margin: 0;
+  max-height: 3.1em;
+  overflow: auto;
+}
+
+.rva-course-header progress {
+  width: 100%;
+  accent-color: #154734;
+}
+
+.rva-course-header span {
+  font-size: .875rem;
+}
+
+.rva-course-dialog > button {
+  align-self: flex-start;
+}
+
+.rva-course-content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.rva-course-overview,
+.rva-course-player {
+  height: 100%;
+  min-height: 0;
+}
+
+.rva-course-overview {
+  box-sizing: border-box;
+  padding: .25rem;
+  overflow: auto;
+}
+
+.rva-course-module + .rva-course-module {
+  margin-top: 1rem;
+}
+
+.rva-course-lesson-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-block: .5rem;
+  border-top: 1px solid #e1d7c6;
+}
+
+.rva-course-lesson-row button {
+  flex-shrink: 0;
+}
+
+.rva-course-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  gap: .75rem;
+}
+
+.rva-course-workspace.rva-course-without-video {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0;
+}
+
+.rva-course-media {
+  align-self: start;
+}
+
+.rva-course-media p {
+  margin: .25rem 0;
+}
+
+.rva-course-media iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  max-height: 48dvh;
+  background: #123329;
+  border-radius: .5rem;
+}
+
+.rva-course-teaching {
+  min-width: 0;
+  padding: .75rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  background: #fffdf9;
+  border-radius: .5rem;
+}
+
+.rva-course-teaching > h3 {
+  margin-block-start: 0;
+}
+
+.rva-course-plain-text {
+  white-space: pre-wrap;
+}
+
+.rva-course-teaching label,
+.rva-course-teaching > a {
+  display: block;
+  margin: 1rem 0;
+}
+
+.rva-course-teaching fieldset {
+  min-width: 0;
+  margin: 1rem 0;
+  border: 1px solid #e1d7c6;
+}
+
+.rva-course-teaching textarea {
+  display: block;
+  width: 100%;
+  min-height: 6rem;
+  box-sizing: border-box;
+  padding: .5rem;
+  margin-top: .25rem;
+  color: #154734;
+  background: #fff;
+  border: 1px solid #809386;
+  border-radius: .25rem;
+  font: inherit;
+}
+
+@media (max-width: 700px) {
+  .rva-course-dialog {
+    width: calc(100vw - 1rem);
+    height: calc(100dvh - 1rem);
+    padding: .65rem;
+  }
+
+  .rva-course-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: .5rem;
+  }
+
+  .rva-course-media iframe {
+    max-height: 32dvh;
+  }
+}

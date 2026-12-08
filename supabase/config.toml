@@ -419,6 +419,9 @@ enabled = true
 [functions.agreement-sign]
 verify_jwt = false
 
+[functions.client-file-upload]
+verify_jwt = false
+
 [functions.coach-companion-knowledge]
 verify_jwt = false
 
@@ -463,3 +466,6 @@ verify_jwt = false
 
 [functions.video-message-view]
 verify_jwt = false
+
+[functions.meal-photo-analysis]
+verify_jwt = false # The handler authorizes the caller through the existing client access RPC.

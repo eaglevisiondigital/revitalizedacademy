@@ -161,6 +161,47 @@ test('Elle Part B packages password recovery for its isolated pull request previ
   fs.rmSync(dir, {recursive:true, force:true});
  }
 });
+test('client migration Deploy Preview publishes a commit receipt and connects only to its isolated backend', () => {
+ const alias = 'https://deploy-preview-277--revitalizedacademy.netlify.app';
+ const immutableOrigin = 'https://6b0000000000000000000001--revitalizedacademy.netlify.app';
+ const previewEnv = {
+  NETLIFY: 'true',
+  CONTEXT: 'deploy-preview',
+  SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+  HEAD: 'codex/rva-client-migration-surface-20261204',
+  REVIEW_ID: '277',
+  DEPLOY_PRIME_URL: alias,
+  DEPLOY_URL: immutableOrigin,
+  COMMIT_REF: 'c'.repeat(40),
+  RVA_R12_PREVIEW_PUBLISHABLE_KEY: 'sb_publishable_fixture',
+  RVA_ENVIRONMENT: 'production',
+ };
+ const preview = config(previewEnv);
+ assert.equal(preview.environment, 'staging');
+ assert.equal(preview.projectRef, 'ferlxtisjxdvkjkgkqiy');
+ assert.equal(preview.paymentMode, 'synthetic');
+ assert.deepEqual(preview.allowedOrigins, [alias, immutableOrigin]);
+ for (const head of ['pull/277/head', 'refs/pull/277/head']) {
+  assert.deepEqual(config({ ...previewEnv, HEAD: head }), preview);
+ }
+ for (const patch of [
+  { CONTEXT: 'production' }, { CONTEXT: 'branch-deploy' },
+  { SITE_ID: '071b252e-a922-4846-a784-8dca1edad377' }, { REVIEW_ID: '278' }, { HEAD: 'main' },
+  { DEPLOY_URL: alias }, { COMMIT_REF: '' }, { RVA_R12_PREVIEW_PUBLISHABLE_KEY: '' },
+ ]) assert.throws(() => config({ ...previewEnv, ...patch }));
+ assert.throws(() => deploymentGuard({ ...preview, projectRef: 'voalfpxiyznnqfcqcymd' }, previewEnv));
+ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-client-migration-preview-'));
+ try {
+  build(previewEnv, dir);
+  const receipt = JSON.parse(fs.readFileSync(path.join(dir, 'client-migration-preview-build.json'), 'utf8'));
+  assert.deepEqual(receipt, { commit: previewEnv.COMMIT_REF, projectRef: preview.projectRef });
+  const headers = fs.readFileSync(path.join(dir, '_headers'), 'utf8');
+  assert.match(headers, /connect-src 'self' https:\/\/ferlxtisjxdvkjkgkqiy\.supabase\.co/);
+  assert.doesNotMatch(headers, /voalfpxiyznnqfcqcymd/);
+ } finally {
+  fs.rmSync(dir, { recursive: true, force: true });
+ }
+});
 test('staging database target refuses production, wrong ref, unverified TLS and existing generic hosts',()=>{const c=resolve(input),good={RVA_STAGING_PROJECT_REF:c.projectRef,RVA_STAGING_DATABASE_URL:'postgresql://postgres@db.'+c.projectRef+'.supabase.co/postgres?sslmode=verify-full'};assert(validateTarget(good,c));for(const value of ['postgresql://postgres@db.voalfpxiyznnqfcqcymd.supabase.co/postgres?sslmode=verify-full','postgresql://postgres@localhost/postgres',good.RVA_STAGING_DATABASE_URL.replace('verify-full','require')])assert.throws(()=>validateTarget({...good,RVA_STAGING_DATABASE_URL:value},c));});
 test('runtime rejects staging config on an unapproved hostname and never initializes a client',()=>{const dom=new JSDOM('<body></body>',{url:'https://revitalizedacademy.com',runScripts:'outside-only'});dom.window.RVA_PUBLIC_CONFIG=input;assert.throws(()=>dom.window.eval(fs.readFileSync('js/environment.js','utf8')),/host is not allowed/);assert.equal(dom.window.RVA_ENV,undefined);dom.window.close();});
 test('runtime accepts only the configured staging fallback hostname',()=>{const fallback='https://revitalizedacademy-staging.netlify.app',dom=new JSDOM('<body></body>',{url:fallback,runScripts:'outside-only'});dom.window.RVA_PUBLIC_CONFIG={...input,appOrigin:'https://beta.revitalizedacademy.com',fallbackOrigins:[fallback]};dom.window.eval(fs.readFileSync('js/environment.js','utf8'));assert.equal(dom.window.RVA_ENV.appOrigin,'https://beta.revitalizedacademy.com');assert(dom.window.RVA_ENV.allowedOrigins.includes(fallback));dom.window.close();});
@@ -214,3 +255,38 @@ test('first-step bridge uses staging endpoint and cannot cancel independent Netl
 test('invalid legal bytes fail before a database connection',()=>{const d=fs.mkdtempSync(path.join(os.tmpdir(),'rva-legal-'));try{fs.writeFileSync(path.join(d,'templates.json'),JSON.stringify(require('../config/legal-manifest.json').map(r=>({...r,content_text:'changed'}))));assert.throws(()=>legalInputs(d),/content hash mismatch/);}finally{fs.rmSync(d,{recursive:true,force:true});}});
 
 test('unknown config fields cannot enter the public resolved object',()=>{const c=resolve({...input,SUPABASE_SERVICE_ROLE_KEY:'secret',providerToken:'secret'});assert.equal(c.SUPABASE_SERVICE_ROLE_KEY,undefined);assert.equal(c.providerToken,undefined);});
+
+test('CL-12 builds only on the exact isolated Deploy Preview and publishes the Nutrition assets', () => {
+ const alias = 'https://deploy-preview-291--revitalizedacademy.netlify.app';
+ const immutable = 'https://6b0000000000000000000000--revitalizedacademy.netlify.app';
+ const env = {
+  NETLIFY: 'true', CONTEXT: 'deploy-preview', REVIEW_ID: '291',
+  SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+  HEAD: 'codex/rva-client-meal-photo-20261205', DEPLOY_PRIME_URL: alias, DEPLOY_URL: immutable,
+  COMMIT_REF: 'd'.repeat(40), RVA_R12_PREVIEW_PUBLISHABLE_KEY: 'sb_publishable_fixture',
+ };
+ const preview = config(env);
+ assert.deepEqual(preview.allowedOrigins, [alias, immutable]);
+ assert.equal(preview.projectRef, 'ferlxtisjxdvkjkgkqiy');
+ assert.equal(preview.paymentMode, 'synthetic');
+ for (const HEAD of ['pull/291/head', 'refs/pull/291/head']) assert.deepEqual(config({...env, HEAD}), preview);
+ for (const patch of [{CONTEXT:'production'}, {CONTEXT:'branch-deploy'}, {HEAD:'main'}, {REVIEW_ID:'287'},
+  {SITE_ID:'071b252e-a922-4846-a784-8dca1edad377'}, {DEPLOY_PRIME_URL:'https://revitalizedacademy.com'},
+  {DEPLOY_URL:alias}, {COMMIT_REF:''}, {RVA_R12_PREVIEW_PUBLISHABLE_KEY:'sb_secret_never_public'}]) {
+  assert.throws(() => config({...env, ...patch}));
+ }
+ assert.throws(() => deploymentGuard({...preview, projectRef:'voalfpxiyznnqfcqcymd'}, env));
+ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-meal-photo-preview-'));
+ try {
+  build(env, dir);
+  const receipt = JSON.parse(fs.readFileSync(path.join(dir, 'meal-photo-preview-build.json'), 'utf8'));
+  assert.deepEqual(receipt, {commit:env.COMMIT_REF, projectRef:preview.projectRef});
+  const html = fs.readFileSync(path.join(dir, 'member/nutrition/index.html'), 'utf8');
+  assert.match(html, /\/member\/client-meal-photo\.js/);
+  assert.match(fs.readFileSync(path.join(dir, '_headers'), 'utf8'), /X-Robots-Tag: noindex/);
+  for (const file of ['member/client-meal-photo.js', 'member/client-nutrition.js', 'member/client-nutrition-voice.js']) {
+   assert.ok(fs.existsSync(path.join(dir, file)), file);
+  }
+  assert.equal(fs.existsSync(path.join(dir, 'supabase/functions/meal-photo-analysis/index.ts')), false);
+ } finally { fs.rmSync(dir, {recursive:true, force:true}); }
+});

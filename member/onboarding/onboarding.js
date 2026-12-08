@@ -3,7 +3,8 @@
   'use strict';
   const el=id=>document.getElementById(id),node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
   const params=new URLSearchParams(location.hash.slice(1));let enrollment=params.get('enroll'),invitation=params.get('invite');
-  if(enrollment||invitation)history.replaceState(null,'',location.pathname);
+  const invitationEntry=Boolean(enrollment||invitation);
+  if(invitationEntry)history.replaceState(null,'',location.pathname);
   if(!window.RVA_ENV){el('status').textContent='Account configuration unavailable. Please contact support.';return;}
   const client=window.supabase.createClient(window.RVA_ENV.supabaseUrl,window.RVA_ENV.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   let epoch=0,identity=null,busy=false,loadRun=0;
@@ -57,6 +58,14 @@
       if((enrollment||invitation)&&!user.email_confirmed_at){panel('auth-panel');status('Verify your email, then reopen the original invitation.');return;}
       if(enrollment){await rpc('claim_onboarding_enrollment',{p_token:enrollment});enrollment=null;}
       if(invitation){await rpc('redeem_secondary_signer_invitation',{p_token:invitation});invitation=null;}
+      if(!invitationEntry&&document.body.hasAttribute('data-client-entry')){
+        const access=await client.rpc('get_my_client_migration_access');
+        if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
+        if(!access.error&&access.data?.contact_id){
+          location.replace('/member/app/');
+          return;
+        }
+      }
       const context=await rpc('my_onboarding_context');if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
       el('enrollments').replaceChildren();el('agreements').replaceChildren();panel('account-panel');
       if(['inactive','suspended'].includes(context.access_state)){el('enrollments').append(node('h2','Your membership is '+context.access_state),node('p','Contact ReVitalized Academy to review your account status.'));status('Account signed in. Member access is '+context.access_state+'.');return;}

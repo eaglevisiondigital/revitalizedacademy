@@ -18,6 +18,13 @@ test('member document upload enforces category size type and signatures',()=>{
   for(const mime of ['application/pdf','image/jpeg','image/png','image/webp','text/plain'])assert(handler.includes(mime),mime);
 });
 
+test('client workspace upload resolves access only for the contact returned by its authorization gate', () => {
+  assert.match(handler, /const accessQuery = admin\.from\("client_access"\)\s*\.select\("contact_id,membership_id"\)\.eq\("user_id",user\.id\)\.eq\("status","active"\)/);
+  assert.match(handler, /caller\.rpc\("get_my_client_migration_access"\)/);
+  assert.match(handler, /accessQuery\.eq\("contact_id", scope\.contact_id\)\.eq\("needs_onboarding_claim", false\)/);
+  assert.match(handler, /await accessQuery\.limit\(1\)\.maybeSingle\(\)/);
+});
+
 test('member document upload is idempotent and compensates partial failure',()=>{
   assert.match(handler,/requestId/);
   assert.match(handler,/id:requestId/);

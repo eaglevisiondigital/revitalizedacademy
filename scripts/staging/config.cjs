@@ -12,6 +12,9 @@ const portalPreviews = [
  { review: '274', branch: 'codex/rva-content-library-tab-20261202', name: 'content-library' },
  { review: '276', branch: 'rva-elle-part-b-preview', name: 'elle-part-b' },
  enrollmentPaymentPreview,
+ { review: '277', branch: 'codex/rva-client-migration-surface-20261204', name: 'client-migration' },
+ { review: '291', branch: 'codex/rva-client-meal-photo-20261205', name: 'meal-photo' },
+ { review: '302', branch: 'codex/rva-client-meal-workouts', name: 'client-meal-workouts' },
 ];
 
 function isHabitPreview(env) {
