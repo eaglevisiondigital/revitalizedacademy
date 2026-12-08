@@ -2,20 +2,20 @@
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
   align-items: start;
-  gap: 1rem;
+  gap: .65rem;
 }
 
 .rva-client-files-card {
   min-width: 0;
-  background: var(--client-card, #fff);
-  border: 1px solid var(--client-line, #e1e9e6);
-  border-radius: 1rem;
-  padding: clamp(1rem, 3vw, 1.65rem);
+  background: #fbf8ef;
+  border: 1px solid #dedfd2;
+  border-radius: .75rem;
+  padding: clamp(.75rem, 2.4vw, 1.25rem);
 }
 
-.rva-client-files-card h2 { margin: 0 0 .45rem; }
-.rva-client-files-card p { margin: 0 0 .75rem; }
-.rva-client-files-card form { display: grid; gap: .85rem; margin-top: 1rem; }
+.rva-client-files-card h2 { margin: 0 0 .25rem; font-size: 1.125rem; }
+.rva-client-files-card p { margin: 0 0 .5rem; }
+.rva-client-files-card form { display: grid; gap: .55rem; margin-top: .65rem; }
 .rva-client-files-card form label { display: grid; gap: .35rem; font-weight: 650; }
 .rva-client-files-card form label span { display: contents; font-weight: 400; }
 .rva-client-files-card p[role="status"]:empty { display: none; }
@@ -26,8 +26,8 @@
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
-  padding: .65rem .75rem;
-  background: var(--client-card, #fff);
+  padding: .5rem .65rem;
+  background: #fffdf7;
   border: 1px solid var(--client-line, #e1e9e6);
   border-radius: .6rem;
   color: inherit;
@@ -40,21 +40,36 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: .75rem;
+  gap: .5rem;
   border-top: 1px solid var(--client-line, #e1e9e6);
-  padding: .85rem 0;
+  padding: .4rem 0;
   overflow-wrap: anywhere;
 }
 .rva-client-files-card li strong, .rva-client-files-card li small { display: block; }
 .rva-client-files-card li small { color: var(--client-muted, #526662); }
 .rva-client-files-card li p { margin: .35rem 0 0; white-space: pre-line; }
 .rva-client-files-card .rva-client-files-error, .rva-client-files-card li small.rva-client-files-error { color: #9d2c2c; }
-.rva-client-files-card button { justify-self: start; min-height: 2.75rem; }
+.rva-client-files-card button {
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: .35rem .6rem;
+  border: 1px solid #cbdad0;
+  border-radius: .5rem;
+  background: #f4f6ed;
+  color: #164733;
+  font-family: inherit;
+  font-size: .875rem;
+  font-weight: 650;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.rva-client-files-card button[type="submit"] { background: #176249; border-color: #176249; color: #fff; }
+.rva-client-files-card button:disabled { opacity: .65; cursor: wait; }
 
 @media (max-width: 780px) {
   .rva-client-files { grid-template-columns: minmax(0, 1fr); }
 }
 
-@media (max-width: 395px) {
+@media (max-width: 310px) {
   .rva-client-files-card li { grid-template-columns: minmax(0, 1fr); }
 }
