@@ -380,5 +380,12 @@
   "assets/images/social-proof/IMG_6999.svg",
   "assets/images/social-proof/IMG_7002.svg",
   "assets/images/social-proof/IMG_7003.svg",
-  "assets/images/vitality-roadmap-results-sample-v2.svg"
+  "assets/images/vitality-roadmap-results-sample-v2.svg",
+  "member/account/index.html",
+  "member/account/account.css",
+  "member/account/account.js",
+  "member/billing.css",
+  "member/billing.js",
+  "member/member-notifications.css",
+  "member/member-notifications.js"
 ]
