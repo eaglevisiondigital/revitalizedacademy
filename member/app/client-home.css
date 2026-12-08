@@ -83,7 +83,8 @@
   z-index: 5;
   inset: auto 0 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   padding: .15rem max(.25rem, calc((100% - 38rem) / 2)) calc(.15rem + env(safe-area-inset-bottom));
   background: var(--client-cream);
   border-top: 1px solid var(--client-line);
