@@ -111,8 +111,9 @@ function memberWorkspace(html) {
   html = replaceOne(html, readyScript, `${integration.join('\n  ')}\n  ${readyScript}`, 'client session bridge order');
   html = replaceOne(html, '<h1>Messages</h1>', '<h1>Messages and Community</h1>', 'client workspace title');
   html = replaceOne(html, '<div id="rva-community-member-care"></div>\n      <div id="rva-community-member-extras"></div>', `<nav class="rva-community-member-nav" aria-label="Client workspace">
-        <a id="rva-community-messages-link" href="#messages">Messages</a>
-        <a id="rva-community-discussions-link" href="#community">Community</a>
+        <a href="/member/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>Account</a>
+        <a id="rva-community-messages-link" href="#messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12h-8l-5 4v-4H4zM8 9h8m-8 4h5"/></svg>Messages</a>
+        <a id="rva-community-discussions-link" href="#community"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 21v-4a6 6 0 0 1 12 0v4M16 4a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 5v2"/></svg>Community</a>
       </nav>
       <section id="rva-community-member-messages" aria-label="Messages">
         <div id="rva-community-member-care"></div>

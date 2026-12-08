@@ -15,6 +15,7 @@
     const messagesPanel = byId('rva-community-member-messages');
     const messagesLink = byId('rva-community-messages-link');
     const discussionsLink = byId('rva-community-discussions-link');
+    const title = document.querySelector('.rva-messages-page main > header h1');
     let peer;
     let groups;
     let chats;
@@ -22,6 +23,7 @@
 
     function navigate() {
       const inCommunity = location.hash === '#community';
+      if (title) title.textContent = inCommunity ? 'Community' : 'Messages';
       discussions.hidden = !inCommunity;
       messagesPanel.hidden = inCommunity;
       (inCommunity ? discussionsLink : messagesLink).setAttribute('aria-current', 'page');

@@ -1013,3 +1013,7 @@ Both:
 The member Goal and Habit forms now retain request UUIDs through failed retries, generate a new UUID when the payload changes, disable submit while active, and clear retry state on success/modal close.
 
 The original legacy goal/habit RPCs remain present for compatibility.
+## CL-22 Community staging candidate — 2026-12-08
+
+The Community candidate uses a compact evergreen member masthead, ivory cards, and bottom navigation for Account, Messages and Community. The separate staging build keeps the shared preview posting hold in the UI and database. The isolated preview database now enforces that hold on message inserts. The Community challenge workflow and a disposable hosted posting and moderation fixture remain open.
+

@@ -1,8 +1,86 @@
 #rva-community-member-extras { display: grid; gap: 1.5rem; margin-block-start: 1.5rem; }
 #rva-community-member-extras > section { min-inline-size: 0; }
 #rva-community-member-extras > section > h2 { margin-block: 0 0.75rem; }
-.rva-community-member-nav { display: flex; gap: 1.25rem; margin-block: 1.25rem; }
-.rva-community-member-nav a[aria-current] { font-weight: 700; }
+.rva-messages-page { color: #16261f; background: #f1eee5; }
+.rva-messages-page main {
+  max-width: 54rem;
+  padding: 0 .75rem calc(4rem + env(safe-area-inset-bottom));
+}
+.rva-messages-page main > header {
+  display: grid;
+  grid-template-columns: minmax(4.25rem, 1fr) auto minmax(4.25rem, 1fr);
+  align-items: center;
+  min-height: calc(3.15rem + env(safe-area-inset-top));
+  gap: .35rem;
+  margin-inline: -.75rem;
+  padding: env(safe-area-inset-top) .75rem 0;
+  color: #faf7ee;
+  background: #082b22;
+  box-shadow: 0 0 0 100vmax #082b22;
+  clip-path: inset(0 -100vmax);
+}
+.rva-messages-page main > header h1 { margin: 0; font-size: 1.02rem; line-height: 1.2; text-align: center; }
+.rva-messages-page .rva-community-back {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  width: 44px;
+  margin-inline-start: -.45rem;
+  color: inherit;
+}
+.rva-messages-page main > header button {
+  justify-self: end;
+  min-height: 44px;
+  padding: .2rem 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font-size: .76rem;
+  font-weight: 650;
+}
+.rva-community-member-nav {
+  position: fixed;
+  z-index: 5;
+  inset: auto 0 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: .15rem max(.25rem, calc((100% - 38rem) / 2)) calc(.15rem + env(safe-area-inset-bottom));
+  border-top: 1px solid #e6e0d2;
+  background: #faf7ee;
+}
+.rva-community-member-nav a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .1rem;
+  min-height: 44px;
+  border-radius: .45rem;
+  color: #425149;
+  font-size: .68rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.rva-community-member-nav a:hover, .rva-community-member-nav a[aria-current] { color: #155c3c; background: #eaf1ea; }
+.rva-community-member-nav svg, .rva-community-back svg {
+  width: 1.24rem;
+  height: 1.24rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rva-messages-page :is(.rva-community-group-list, .rva-messages-menu, .rva-messages-thread, .rva-messages-sign-in, .rva-message) {
+  padding: .55rem .75rem;
+  border-color: #e6e0d2;
+  border-radius: .65rem;
+  background: #faf7ee;
+}
+.rva-messages-page :is(.rva-community-layout, .rva-messages, .rva-community-list, .rva-messages-list) { gap: .55rem; }
+.rva-messages-page main > footer { margin-top: .9rem; font-size: .82rem; }
+.rva-messages-page main > footer p { margin: .2rem 0; }
 #rva-community-office-shortcut { margin-block-start: 0.65rem; }
 #rva-community-staff-spaces[hidden], #rva-community-staff-moderation[hidden],
 [data-rva-open-messages][hidden], #rva-community-contact-shortcut[hidden],
