@@ -12,6 +12,7 @@
   <script src="/js/environment.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="/member/member-recipes.js?v=1"></script>
+  <link rel="stylesheet" href="/member/compact-member-routes.css">
 </head>
 <body class="rm-recipes-page">
   <header class="rm-recipes-masthead">
@@ -59,5 +60,10 @@
       <div id="rm-recipe-detail-content" class="rm-recipe-detail-content"></div>
     </dialog>
   </main>
+  <nav class="rva-route-nav" aria-label="Member navigation">
+    <a href="/member/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Account</a>
+    <a href="/member/nutrition/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M19 3a6 6 0 0 0-4 6v4h4m0-10v18"/></svg>Diary</a>
+    <a href="/member/recipes/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13a3 3 0 0 1 3 3v13H6a2 2 0 0 1-2-2zM4 16h16M8 8h8m-8 4h5"/></svg>Recipes</a>
+  </nav>
 </body>
 </html>
