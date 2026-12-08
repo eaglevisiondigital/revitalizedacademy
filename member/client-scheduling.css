@@ -1,0 +1,49 @@
+.rva-appointments {
+  color: var(--client-ink);
+  background: var(--client-cream);
+  border: 1px solid var(--client-line);
+  border-radius: .7rem;
+  padding: .75rem;
+}
+.rva-appointments h2 { font-size: 1rem; margin: .5rem 0; }
+.rva-appointments nav { display: flex; gap: .75rem; border-bottom: 1px solid var(--client-line); }
+.rva-appointments nav > * { padding: .4rem .25rem; }
+.rva-appointments nav [aria-current] { border-bottom: 2px solid var(--client-green); }
+.rva-appointments ul { list-style: none; margin: 0 0 .75rem; padding: 0; }
+.rva-appointments li {
+  display: grid;
+  gap: .3rem;
+  border-bottom: 1px solid var(--client-line);
+  padding: .55rem 0;
+}
+.rva-appointments li > span { font-size: .89rem; overflow-wrap: anywhere; }
+.rva-appointment-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+.rva-appointments button, .rva-appointments .rva-appointment-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--client-green);
+  border: 1px solid var(--client-green);
+  border-radius: .45rem;
+  padding: .4rem .65rem;
+  color: white;
+  min-height: 44px;
+  font: inherit;
+  font-size: .86rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.rva-appointments button:disabled { opacity: .65; cursor: default; }
+.rva-appointments form { border-top: 1px solid var(--client-line); margin-top: .7rem; }
+.rva-appointments label { display: grid; gap: .2rem; margin: .45rem 0; }
+.rva-appointments select, .rva-appointments input, .rva-appointments textarea {
+  width: 100%;
+  border-radius: .35rem;
+  border: 1px solid var(--client-line);
+  background: white;
+  color: inherit;
+  min-height: 44px;
+  padding: .45rem;
+  font: inherit;
+}
+.rva-appointments [role=status]:empty { display: none; }
