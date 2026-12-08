@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="theme-color" content="#00221b">
   <title>AI Coach | ReVitalized Academy</title>
-  <link rel="stylesheet" href="/member/ai-coach/ai-coach.css?v=1">
+  <link rel="stylesheet" href="/member/ai-coach/ai-coach.css?v=2">
   <script src="/runtime-config.js"></script>
   <script src="/js/environment.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
@@ -17,11 +17,12 @@
   <div class="ai-coach-shell">
     <header class="ai-coach-header">
       <div class="ai-coach-toolbar">
-        <a class="ai-coach-back" href="/member/" aria-label="Back to Member Access">&#8592;</a>
-        <img class="ai-coach-brand" src="/assets/images/revitalized-icon-approved.png" alt="ReVitalized Academy" width="32" height="36">
+        <a class="ai-coach-back" href="/member/" aria-label="Back to Member Access">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+        </a>
+        <h1>AI Coach</h1>
         <button id="ai-coach-sign-out" class="ai-coach-sign-out" type="button" hidden>Sign Out</button>
       </div>
-      <h1>AI Coach</h1>
     </header>
     <main>
       <section id="ai-coach-gate" class="ai-coach-bubble" aria-label="Member access status">
@@ -49,8 +50,12 @@
       <noscript><p class="ai-coach-bubble">Enable JavaScript to open AI Coach.</p></noscript>
     </main>
     <nav class="ai-coach-nav" aria-label="Member navigation">
-      <a href="/member/">Member Access</a>
-      <a href="/member/ai-coach/" aria-current="page">AI Coach</a>
+      <a href="/member/">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>Member Access
+      </a>
+      <a href="/member/ai-coach/" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12h-8l-5 4v-4H4zM8 9h8m-8 4h5"/></svg>AI Coach
+      </a>
     </nav>
   </div>
 </body>

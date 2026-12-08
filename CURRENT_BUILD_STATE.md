@@ -1017,3 +1017,6 @@ Both:
 The member Goal and Habit forms now retain request UUIDs through failed retries, generate a new UUID when the payload changes, disable submit while active, and clear retry state on success/modal close.
 
 The original legacy goal/habit RPCs remain present for compatibility.
+## CL-29 AI Coach preview shell — 2026-12-08
+
+The eligible-member AI Coach preview uses a compact evergreen masthead, a dark conversation surface, ivory status and composer panels, and an icon dock for its currently hosted routes. The chat composer remains disabled while approved knowledge-backed answer generation is unavailable.
