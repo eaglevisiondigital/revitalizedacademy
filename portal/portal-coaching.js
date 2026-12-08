@@ -25,6 +25,141 @@
   let coachingLoad = 0;
   let habitCheckinLoad = 0;
   let permissionsRefreshing = false;
+  const myClientsTasks = portal.createAuthenticatedTaskGuard?.();
+  const myClientDetails = portal.createAuthenticatedTaskGuard?.();
+  let myClientsCursor = null;
+  const myClientsRows = new Map();
+
+  function clearMyClients() {
+    myClientsTasks?.cancel();
+    myClientDetails?.cancel();
+    myClientsCursor = null;
+    myClientsRows.clear();
+    el("my-clients-panel")?.classList.add("hidden");
+    el("my-clients-list")?.replaceChildren();
+    if (el("my-clients-more")) el("my-clients-more").hidden = true;
+    document.querySelector('[data-target="#my-clients-panel"]')?.classList.add("hidden");
+  }
+
+  function renderMyClients() {
+    const list = el("my-clients-list");
+    list.replaceChildren(...Array.from(myClientsRows.values(), row => {
+      const item = document.createElement("li");
+      item.className = "coaching-item";
+      const name = document.createElement("strong");
+      name.textContent = portal.personName(row);
+      const roles = document.createElement("p");
+      roles.textContent = "Health Advocate: " + (row.advocate?.display_name || "Unassigned") +
+        " · Coach: " + (row.coach?.display_name || "Unassigned");
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "secondary-button compact-action";
+      open.textContent = "Open contact";
+      open.setAttribute("aria-expanded", "false");
+      const detail = document.createElement("div");
+      detail.id = "my-client-details-" + row.id;
+      detail.hidden = true;
+      open.setAttribute("aria-controls", detail.id);
+      open.addEventListener("click", () => openAssignedClient(row.id, open, detail));
+      item.append(name, roles, open, detail);
+      return item;
+    }));
+    el("my-clients-more").hidden = !myClientsCursor;
+    setStatus("my-clients-status", myClientsRows.size ? "" : "No clients are assigned to you.");
+  }
+
+  async function openAssignedClient(contactId, button, detail) {
+    if (!detail.hidden) {
+      myClientDetails?.cancel();
+      detail.replaceChildren();
+      detail.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      button.textContent = "Open contact";
+      return;
+    }
+    const task = myClientDetails?.begin();
+    if (!task) return;
+    button.disabled = true;
+    try {
+      const { data, error } = await client.rpc("my_contact_assignments", {
+        p_role: "coach", p_contact_id: contactId
+      });
+      if (!myClientDetails.current(task) || !detail.isConnected) return;
+      if (error?.code === "42501") {
+        myClientsRows.delete(contactId);
+        renderMyClients();
+        setStatus("my-clients-status", "This contact is no longer assigned to you.");
+        return;
+      }
+      const row = data?.items?.[0];
+      if (error || row?.id !== contactId) throw error || new Error("Invalid client record");
+      const fields = document.createElement("dl");
+      const record = [
+        ["Email", row.email], ["Phone", row.phone],
+        ["Lifecycle", row.lifecycle_stage && title(row.lifecycle_stage)],
+        ["Follow-up stage", row.follow_up_status && title(row.follow_up_status)],
+        ["Next follow-up", row.next_follow_up_at && portal.formatDate(row.next_follow_up_at, true)]
+      ];
+      for (const [label, value] of record) {
+        const term = document.createElement("dt");
+        term.textContent = label;
+        const description = document.createElement("dd");
+        description.textContent = value || "Not recorded";
+        fields.append(term, description);
+      }
+      detail.replaceChildren(fields);
+      detail.hidden = false;
+      button.setAttribute("aria-expanded", "true");
+      button.textContent = "Close contact";
+    } catch {
+      if (myClientDetails.current(task)) setStatus("my-clients-status", "The contact record could not be loaded.", "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function loadMyClients(cursor = null) {
+    const section = el("my-clients-panel");
+    if (!section || document.body.dataset.raWorkspace !== "coaching" ||
+        !portal.hasPermission?.("coaching.view")) return;
+    const task = myClientsTasks?.begin();
+    if (!task) return;
+    try {
+      const { data, error } = await client.rpc("my_contact_assignments", {
+        p_role: "coach",
+        ...(cursor ? { p_before_at: cursor.before_at, p_before_id: cursor.before_id } : {})
+      });
+      if (!myClientsTasks.current(task) || document.body.dataset.raWorkspace !== "coaching") return;
+      if (error?.code === "42501") { clearMyClients(); return; }
+      if (error || !Array.isArray(data?.items)) throw error || new Error("Invalid client list");
+      if (!cursor) myClientsRows.clear();
+      for (const row of data.items) myClientsRows.set(row.id, row);
+      myClientsCursor = data.next;
+      section.classList.remove("hidden");
+      document.querySelector('[data-target="#my-clients-panel"]')?.classList.remove("hidden");
+      renderMyClients();
+    } catch {
+      if (!myClientsTasks.current(task)) return;
+      myClientsRows.clear();
+      myClientsCursor = null;
+      renderMyClients();
+      section.classList.remove("hidden");
+      setStatus("my-clients-status", "My Clients could not be loaded. Refresh to try again.", "error");
+    }
+  }
+
+  document.addEventListener("ra:workspace-changed", event => {
+    if (event.detail.workspace === "coaching") void loadMyClients();
+    else clearMyClients();
+  });
+  document.addEventListener("ra:permissions-loaded", () => void loadMyClients());
+  for (const event of ["ra:staff-access-reset", "ra:staff-access-refreshing", "ra:permissions-refresh"]) {
+    document.addEventListener(event, clearMyClients);
+  }
+  document.addEventListener("click", event => {
+    if (event.target.id === "my-clients-refresh") void loadMyClients();
+    if (event.target.id === "my-clients-more" && myClientsCursor) void loadMyClients(myClientsCursor);
+  });
 
   function setStatus(id, message, type = "") {
     const target = el(id);

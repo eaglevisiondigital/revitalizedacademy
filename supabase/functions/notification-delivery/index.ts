@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import { assignmentPreviewOrigin, deliverContactAssignment } from "./contact-assignment.ts";
 
 const allowedOrigins=new Set([
   "https://revitalizedacademy.com",
@@ -8,8 +9,11 @@ const allowedOrigins=new Set([
   "http://localhost:5173"
 ]);
 
+function previewOrigin(){
+  return assignmentPreviewOrigin(Deno.env.get("RVA_CONTACT_ASSIGNMENT_PREVIEW_ORIGIN"),Deno.env.get("SUPABASE_URL"));
+}
 function cors(origin:string|null){
-  const safe=origin&&allowedOrigins.has(origin)?origin:"https://revitalizedacademy.com";
+  const safe=origin&&(allowedOrigins.has(origin)||origin===previewOrigin())?origin:"https://revitalizedacademy.com";
   return {
     "Access-Control-Allow-Origin":safe,
     "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type",
@@ -24,7 +28,7 @@ function json(origin:string|null,data:unknown,status=200){
   });
 }
 
-async function sendResend(job:any){
+async function sendResend(job:any,signal?:AbortSignal){
   const apiKey=Deno.env.get("RESEND_API_KEY");
   const from=Deno.env.get("REVITALIZED_EMAIL_FROM")||"ReVitalized Academy <noreply@auth.revitalizedacademy.com>";
   if(!apiKey)return {ok:false,blocked:true,reason:"resend_not_configured"};
@@ -32,6 +36,7 @@ async function sendResend(job:any){
 
   const response=await fetch("https://api.resend.com/emails",{
     method:"POST",
+    signal,
     headers:{
       "Authorization":"Bearer "+apiKey,
       "Content-Type":"application/json",
@@ -86,7 +91,8 @@ Deno.serve(async(req:Request)=>{
   const origin=req.headers.get("origin");
   if(req.method==="OPTIONS")return new Response("ok",{headers:cors(origin)});
   if(req.method!=="POST")return json(origin,{error:"Method not allowed"},405);
-  if(origin&&!allowedOrigins.has(origin))return json(origin,{error:"Origin not allowed"},403);
+  const preview=previewOrigin();
+  if(origin&&!allowedOrigins.has(origin)&&origin!==preview)return json(origin,{error:"Origin not allowed"},403);
 
   const supabaseUrl=Deno.env.get("SUPABASE_URL");
   const secretKeys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")||"{}");
@@ -97,15 +103,37 @@ Deno.serve(async(req:Request)=>{
   const bearer=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");
   const {data:userData,error:userError}=await admin.auth.getUser(bearer);
   if(userError||!userData.user)return json(origin,{error:"Staff authentication required"},401);
-
-  const {data:staff,error:staffError}=await admin.from("staff_access")
-    .select("role,display_name,status,onboarding_status").eq("user_id",userData.user.id).maybeSingle();
-  if(staffError||!staff||staff.status!=="active"||staff.onboarding_status!=="complete")return json(origin,{error:"Staff access required"},403);
-  if(!["owner","admin"].includes(staff.role))return json(origin,{error:"Owner/Admin access required."},403);
+  const userId=userData.user.id;
 
   try{
     const body=await req.json();
-    const action=String(body.action||"");
+    const action=String(body?.action||"");
+
+    if(action==="process_contact_assignment"){
+      const result=await deliverContactAssignment(body.assignment_id,{
+        preview:new URL(supabaseUrl).hostname!=="voalfpxiyznnqfcqcymd.supabase.co",
+        async claim(assignmentId){
+          const {data,error}=await admin.rpc("claim_contact_assignment_notice",{
+            p_actor:userId,p_assignment_id:assignmentId
+          });
+          if(error)throw new Error("Assignment notice could not be claimed.");
+          return data;
+        },
+        send:job=>sendResend(job,AbortSignal.timeout(10000)),
+        async finish(update){
+          const {data,error}=await admin.rpc("finish_contact_assignment_notice",update);
+          if(error)throw new Error("Assignment notice status could not be saved.");
+          return data;
+        }
+      });
+      return json(origin,result.body,result.status);
+    }
+
+    if(preview)return json(origin,{error:"Invalid delivery action."},400);
+    const {data:staff,error:staffError}=await admin.from("staff_access")
+      .select("role,display_name,status,onboarding_status").eq("user_id",userId).maybeSingle();
+    if(staffError||!staff||staff.status!=="active"||staff.onboarding_status!=="complete")return json(origin,{error:"Staff access required"},403);
+    if(!["owner","admin"].includes(staff.role))return json(origin,{error:"Owner/Admin access required."},403);
 
     if(action==="provider_status"){
       return json(origin,{
@@ -131,6 +159,7 @@ Deno.serve(async(req:Request)=>{
     const {data:jobs,error:jobsError}=await admin.from("notification_delivery_jobs")
       .select("*")
       .eq("status","queued")
+      .is("contact_assignment_id",null)
       .is("client_agreement_id",null)
       .is("signer_invitation_id",null)
       .lte("scheduled_for",new Date().toISOString())
