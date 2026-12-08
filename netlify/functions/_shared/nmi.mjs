@@ -24,11 +24,13 @@ function matchingAmount(raw, amountCents, operation) {
   }
 }
 
-export function nmiGateway(env, fetcher = fetch) {
+export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
   const mode = env.get('RVA_PAYMENTS_MODE');
-  if (!Object.hasOwn(endpoints, mode) || env.get('RVA_PAYMENTS_ENABLED') !== 'true') {
+  if (!Object.hasOwn(endpoints, mode) || env.get('RVA_PAYMENTS_ENABLED') !== 'true' ||
+      (merchantTest && mode !== 'sandbox')) {
     throw new PaymentError('payments_unavailable', 503);
   }
+  const endpoint = merchantTest ? endpoints.live : endpoints[mode];
   const prefix = `RVA_NMI_${mode.toUpperCase()}_`;
   const securityKey = env.get(prefix + 'API_KEY');
   if (!securityKey) throw new PaymentError('provider_not_configured', 503);
@@ -45,13 +47,18 @@ export function nmiGateway(env, fetcher = fetch) {
     if (!validId(reference)) throw new PaymentError('invalid_reference');
     if (!['USD', 'CAD'].includes(currency)) throw new PaymentError('currency_not_supported');
     if (cents(decimal(amountCents)) !== amountCents) throw new PaymentError('invalid_amount');
+    if (merchantTest && (operation !== 'sale' || currency !== 'CAD' || fields.processor_id !== 'elavonemv')) {
+      throw new PaymentError('provider_not_configured', 503);
+    }
 
     let reply;
     try {
-      const result = await fetcher(endpoints[mode], {
+      const body = new URLSearchParams({type: operation, security_key: securityKey, ...fields});
+      if (merchantTest) body.set('test_mode', 'enabled');
+      const result = await fetcher(endpoint, {
         method: 'POST',
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: new URLSearchParams({type: operation, security_key: securityKey, ...fields}),
+        body,
         redirect: 'error',
         signal: AbortSignal.timeout(8000),
       });
