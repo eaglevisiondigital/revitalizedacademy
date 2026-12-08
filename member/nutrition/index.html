@@ -13,6 +13,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="/member/client-nutrition.js?v=2"></script>
   <script defer src="/member/nutrition/nutrition.js?v=1"></script>
+  <link rel="stylesheet" href="/member/compact-member-routes.css">
 </head>
 <body class="rvan-page">
   <header class="rvan-masthead">
@@ -28,5 +29,9 @@
     <button type="button" id="nutrition-access-retry" hidden>Try again</button>
     <div id="nutrition-feature" hidden></div>
   </main>
+  <nav class="rva-route-nav" aria-label="Member navigation">
+    <a href="/member/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Account</a>
+    <a href="/member/nutrition/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M19 3a6 6 0 0 0-4 6v4h4m0-10v18"/></svg>Diary</a>
+  </nav>
 </body>
 </html>
