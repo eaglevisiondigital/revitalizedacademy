@@ -7,6 +7,8 @@
   const list = document.getElementById('invoices-list');
   const status = document.getElementById('invoices-status');
   const create = document.getElementById('invoice-create');
+  const backofficePreview = window.RVA_ENV?.backofficeEnrollmentEnabled === true;
+  if (backofficePreview) create.hidden = true;
   const labels = {
     draft: 'Draft', sending: 'Delivery pending', sent: 'Sent · Awaiting payment',
     payment_received: 'Payment received', payment_failed: 'Payment failed',
@@ -14,6 +16,9 @@
     refunded: 'Refunded', voided: 'Voided',
   };
   const errors = {
+    enrollment_agreement_required: 'The client must sign the required agreement before the invoice can be sent.',
+    enrollment_payment_request_exists: 'This enrollment already has a payment request.',
+    invoice_not_available: 'This invoice is unavailable. Refresh the profile and check the enrollment status.',
     invoice_market_unavailable: 'This invoice requires a supported contact country and payment gateway.',
     invoice_delivery_in_progress: 'Invoice delivery is in progress. Refresh in a moment.',
     invoice_delivery_review: 'Invoice delivery requires review before another send.',
@@ -41,7 +46,7 @@
       body: JSON.stringify(body),
       cache: 'no-store',
     });
-    const data = await result.json();
+    const data = await result.json().catch(() => ({}));
     if (!result.ok) throw Error(errors[data.error] || 'The invoice action is unavailable.');
     return data;
   }
@@ -97,6 +102,35 @@
     const summary = document.createElement('p');
     summary.textContent = money(invoice.total_cents, invoice.currency) + ' · ' + labels[invoice.status];
     card.append(title, summary);
+    if (invoice.activation_id) {
+      const reference = document.createElement('p');
+      reference.textContent = 'Invoice ID ' + invoice.id;
+      card.append(reference);
+      if (invoice.mail_message_id && invoice.sent_at) {
+        const delivery = document.createElement('p');
+        delivery.textContent = 'Resend message ID ' + invoice.mail_message_id + ' · ' + invoice.sent_at;
+        card.append(delivery);
+      }
+      if (invoice.transaction_id) {
+        const payment = document.createElement('p');
+        payment.textContent = 'NMI test transaction ID ' + invoice.transaction_id;
+        card.append(payment);
+      }
+      if (backofficePreview && manage() && ['owner', 'admin'].includes(portal.currentStaffRole?.()) && !invoice.sent_at) {
+        const actions = document.createElement('div');
+        actions.className = 'payment-request-actions';
+        const send = actionButton('Send invoice', 'staff-invoice-send', {invoice_id: invoice.id}, 'Invoice email sent.');
+        send.disabled = invoice.agreement_ready !== true;
+        actions.append(send);
+        if (send.disabled) {
+          const instruction = document.createElement('p');
+          instruction.textContent = 'The client must sign the required agreement before the invoice can be sent.';
+          actions.append(instruction);
+        }
+        card.append(actions);
+      }
+      return card;
+    }
     if (invoice.sent_at) {
       const ledger = document.createElement('p');
       ledger.textContent = 'Ledger balance ' + money(invoice.ledger_paid_cents, invoice.currency);
@@ -111,7 +145,7 @@
       }[invoice.reversal_status];
       card.append(reversal);
     }
-    if (!manage()) return card;
+    if (backofficePreview || !manage()) return card;
 
     const actions = document.createElement('div');
     actions.className = 'payment-request-actions';
@@ -158,7 +192,7 @@
   }
 
   function open() {
-    if (!contact || !manage() || dialog) return;
+    if (backofficePreview || !contact || !manage() || dialog) return;
     const id = contact.id;
     const nonce = crypto.randomUUID();
     dialog = document.createElement('dialog');
@@ -214,6 +248,12 @@
     if (contact) load();
   });
   document.addEventListener('ra:permissions-loaded', () => { if (contact) load(); });
+  document.addEventListener('ra:lifecycle-invoice-created', event => {
+    if (contact && contact.id === event.detail?.contactId) load('Enrollment invoice draft created.');
+  });
+  document.addEventListener('ra:lifecycle-agreement-updated', () => {
+    if (backofficePreview && contact) load();
+  });
   for (const event of ['ra:contact-closed', 'ra:staff-access-reset', 'ra:identity-reset', 'ra:permissions-reset']) {
     document.addEventListener(event, reset);
   }

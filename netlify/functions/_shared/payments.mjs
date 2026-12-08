@@ -2,8 +2,9 @@ import {enrollmentGateway, gateway, gatewayName, requireEnrollmentNmi} from './p
 import {validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
 import {handleInvoiceAction} from './payment-invoices.mjs';
+import {enrollmentDelivery} from './payment-enrollment-delivery.mjs';
 import {paymentEnvironment,paymentMode,paymentRpc,sandboxRecipient as checkSandboxRecipient} from './payment-rpc.mjs';
-import {PaymentError,hash,newToken,tokenHash,validatePlan,verifySignature,transactionMetadata,nextMonth} from './payment-domain.mjs';
+import {PaymentError,hash,isUuid,newToken,tokenHash,validatePlan,verifySignature,transactionMetadata,nextMonth} from './payment-domain.mjs';
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'}});
 const authorizeProvider=(env,fetcher)=>gateway(env,fetcher,'authorize_net');
 const nmiProvider=(env,fetcher)=>gateway(env,fetcher,'nmi');
@@ -45,7 +46,7 @@ export function paymentApp(env,{fetcher=fetch,providerFactory=authorizeProvider,
   if(paymentOption!==undefined)checkoutInput.enrollment_payment_option=paymentOption;
   const context=await nmiCheckout('context',checkoutInput);
   const recurring=context.product==='program_plan'&&context.plan==='monthly';
-  if(context.product==='program_plan'){
+  if(context.product==='program_plan'||context.product==='catalog_item'){
    requireEnrollmentNmi(env,context.currency);
    if(recurring&&!checkoutInput.recurring_consent)throw new PaymentError('consent_required');
   }
@@ -121,8 +122,11 @@ export function paymentApp(env,{fetcher=fetch,providerFactory=authorizeProvider,
     if(!body||typeof body!=='object'||Array.isArray(body))throw new PaymentError('invalid_request');
     const action=new URL(req.url).pathname.split('/').at(-1);
     if(body.enrollment_payment_option!==undefined&&!['begin','complete'].includes(action))throw new PaymentError('invalid_request');
-    const identity=await actor(req,action.startsWith('staff-')||action==='cancel-recurring');
+    const deliveryAction = action === 'staff-enrollment-send' || action === 'enrollment-deliveries';
+    const identity=await actor(req,action.startsWith('staff-')||action==='cancel-recurring'||action==='item-start'||deliveryAction);
     const input={token_hash:body.token?tokenHash(body.token):null,...identity};delete input.jwt;
+    if(env.get('CONTEXT')==='deploy-preview')input.preview_origin=env.get('DEPLOY_PRIME_URL');
+    if(deliveryAction) return response(await enrollmentDelivery(action,body,{env,origin,identity,rpc}));
     if(action==='summary')return response(await command('summary',input));
     if(action==='cancel-recurring')return response(await nmiEnrollment('cancel',{
      ...input,activation_id:body.activation_id,provider_mode:environmentMode,
@@ -130,15 +134,31 @@ export function paymentApp(env,{fetcher=fetch,providerFactory=authorizeProvider,
     if(action.startsWith('staff-invoice-')){
      const selected=gatewayName(env);
      return response(await handleInvoiceAction(action,body,{env,fetcher,origin,identity,invoiceCommand,sandboxRecipient,
-      configured:(provider=selected)=>configured(provider),gatewayName:selected}));
+      configured:(provider=selected)=>configured(provider),gatewayName:selected,nmiProviderFactory}));
     }
     if(action==='staff-nmi-reverse')return response(await reverseNmi(body,identity));
     if(action==='staff-list')return response(await rpc('staff_list_payment_requests',{p_contact:body.contact_id},identity.jwt));
+    if(action==='item-start'){
+     if(environmentMode!=='sandbox')throw new PaymentError('payments_unavailable',503);
+     if(!isUuid(body.item_id)||!isUuid(body.nonce))throw new PaymentError('invalid_request');
+     const mode=paymentMode(env),token=newToken();
+     sandboxRecipient(identity.actor_email);
+     const {items}=await rpc('selfserve_catalog',{},identity.jwt);
+     const item=items.find(candidate=>candidate.id===body.item_id.toLowerCase());
+     if(!item)throw new PaymentError('item_not_available',404);
+     requireEnrollmentNmi(env,item.currency);
+     await rpc('start_catalog_item_checkout',{
+      p_item_id:item.id,p_nonce:body.nonce,p_token_hash:hash(token),p_actor:identity.actor_id,
+      p_provider_mode:mode,p_currency:item.currency,p_amount_cents:item.amount_cents,
+     });
+     return response({url:origin+'/pay/'+token});
+    }
     if(action==='staff-create'){
      const spec=validatePlan({...body,route:body.merchant_route,mode:body.plan});
+     if(spec.product==='catalog_item'&&environmentMode!=='sandbox')throw new PaymentError('payments_unavailable',503);
      const token=newToken();
      const args={p_contact:body.contact_id,p_data:{...spec,plan:spec.mode},p_token_hash:hash(token),p_nonce:body.nonce};
-     if(spec.product==='program_plan'&&enrollmentGateway(env)==='nmi'){
+     if(spec.product==='catalog_item'||(spec.product==='program_plan'&&enrollmentGateway(env)==='nmi')){
       const provider_mode=requireEnrollmentNmi(env,spec.currency);
       await rpc('staff_create_enrollment_payment_request',{
        ...args,p_data:{...args.p_data,actor_id:identity.actor_id,gateway:'nmi',provider_mode},

@@ -6,6 +6,8 @@
   const aside = document.getElementById("staff-office-navigation");
   const content = portalView?.querySelector(".portal-content");
   if (!aside || !content) return;
+  const commerceCatalogPanel = window.RVA_PUBLIC_CONFIG?.commerceCatalogEnabled === true
+    ? document.getElementById("commerce-catalog-panel") : null;
 
   const icon = (name) => {
     const icons = {
@@ -17,6 +19,7 @@
       messages:'<svg viewBox="0 0 24 24"><path d="M4 5h16v12H8l-4 3V5Z"/><path d="M8 9h8M8 13h5"/></svg>',
       programs:'<svg viewBox="0 0 24 24"><path d="M4 5.5A3.5 3.5 0 0 1 7.5 2H20v17H7.5A3.5 3.5 0 0 0 4 22V5.5Z"/><path d="M4 18.5A3.5 3.5 0 0 1 7.5 15H20"/></svg>',
       "content-library":'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="8" y="4" width="5" height="16" rx="1"/><path d="m14 5 4.8-1.2L23 19l-4.8 1.2L14 5Z"/></svg>',
+      "plans-items":'<svg viewBox="0 0 24 24"><path d="M4 4h8.5L21 12.5 12.5 21 4 12.5V4Z"/><circle cx="8.5" cy="8.5" r="1"/></svg>',
       community:'<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c.4-4.2 2.4-6.5 5.5-6.5s5.1 2.3 5.5 6.5"/><path d="M14.5 14.5c3.7-.3 6 1.5 6.5 5.5"/></svg>',
       billing:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg>',
       team:'<svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.2 8.2-8 10-4.8-1.8-8-5-8-10V6l8-3Z"/><path d="M9 11h6M12 8v6"/></svg>',
@@ -34,6 +37,7 @@
     {key:"calendar",label:"Calendar",subs:[["Team Calendar","#team-calendar-panel"]]},
     {key:"messages",label:"Messages",subs:[["Coach Inbox",".staff-inbox-panel"]]},
     {key:"programs",label:"Programs",subs:[["Program Catalog","#program-catalog-panel"],["Access Rules","#program-access-panel"],["ReFuel",".refuel-admin-panel"]]},
+    ...(commerceCatalogPanel ? [{key:"plans-items",label:"Plans & Items",subs:[]}] : []),
     {key:"content-library",label:"Content Library",subs:[]},
     {key:"community",label:"Community",subs:[["Announcements",".community-admin-panel"]]},
     {key:"billing",label:"Billing & Agreements",subs:[["Billing","#billing-operations-panel"],["Agreements","#agreement-library-panel"]]},
@@ -45,6 +49,7 @@
   nav.forEach((item) => {
     const group = document.createElement("div");
     group.className = "ra-nav-group";
+    if (item.key === "plans-items") group.classList.add("permission-hidden");
     const button = document.createElement("button");
     button.type = "button";
     button.className = "office-nav-item ra-nav-item";
@@ -136,6 +141,7 @@
     calendar:["SCHEDULE","Calendar","Consultations, coaching sessions, interviews and team availability."],
     messages:["COMMUNICATIONS","Messages","Private member conversations, follow-up and team communication."],
     programs:["PROGRAMS & LEARNING","Programs","ReFuel, learning, challenges and the programs that support the client journey."],
+    "plans-items":["CATALOG","Plans & Items","Manage the options available for new enrollments and purchases."],
     "content-library":["REUSABLE CONTENT","Content Library","Manage content for the ReVitalized member and coach experience."],
     community:["COMMUNITY","Community","Announcements, spaces and member engagement across ReVitalized."],
     billing:["FINANCE & AGREEMENTS","Billing & Agreements","Membership billing, payments, agreements and signature workflows."],
@@ -155,6 +161,7 @@
     messages:[content.querySelector(".staff-inbox-panel")],
     // The original #programs bookmark also served the library.
     programs:[document.getElementById("program-catalog-panel"),document.getElementById("program-access-panel"),contentLibraryPanel,content.querySelector(".refuel-admin-panel")],
+    ...(commerceCatalogPanel ? {"plans-items":[commerceCatalogPanel]} : {}),
     "content-library":[contentLibraryPanel],
     community:[content.querySelector(".community-admin-panel")],
     billing:[document.getElementById("billing-operations-panel"),document.getElementById("agreement-library-panel")],

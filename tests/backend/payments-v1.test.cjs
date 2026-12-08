@@ -159,8 +159,41 @@ test('invoice creation is scoped, binds currency to the contact, and replays the
   assert.equal(Number(await val('select count(*) from private.payment_requests where contact_id in ($1,$2)', [contact, other])), 0);
 });
 
+test('enrollment invoices use frozen terms, deduplicate, and cannot be sent while unsigned', async () => {
+  await activateProgramPlan();
+  const {rows: [{state}]} = await actor(owner, 'select public.production_client_enrollment_state($1) state', [contact]);
+  const input = {contact_id: contact, activation_id: state.activation_id, nonce: randomUUID(), provider_mode: 'sandbox'};
+  const createDraft = (overrides = {}, staff = owner) => invoice('create_enrollment_draft', {...input, ...overrides}, staff);
+
+  await assert.rejects(createDraft({}, coach), /Owner\/Admin finance permission/);
+  await assert.rejects(createDraft({}, member), /Owner\/Admin finance permission/);
+  await assert.rejects(createDraft({contact_id: other}), /invoice_not_available/);
+  await assert.rejects(createDraft({provider_mode: 'live'}), /invoice_not_available/);
+  const draft = await createDraft({total_cents: 1, currency: 'USD'}, admin);
+  assert.equal(draft.status, 'draft');
+  assert.equal(draft.provider_mode, 'sandbox');
+  assert.equal(draft.currency, state.currency);
+  assert.equal(draft.total_cents, state.amount_cents);
+  assert.equal(draft.plan_price_id, state.plan_price_id);
+  assert.equal(draft.activation_id, state.activation_id);
+  assert.equal(draft.agreement_ready, false);
+  assert.deepEqual(await createDraft({nonce: randomUUID()}), draft);
+  assert.deepEqual(await invoice('list', {contact_id: contact}), [draft]);
+
+  await assert.rejects(actor(owner, 'select public.save_production_client_plan_intent($1,$2)',
+    [contact, 'holistic_foundations_3_month_prepaid']), /Invoiced enrollment terms are locked/);
+  await assert.rejects(invoice('delivery_context', {invoice_id: draft.id}), /invoice_not_available/);
+  await assert.rejects(invoice('delivery_context', {invoice_id: draft.id,
+    preview_origin: 'https://deploy-preview-301--revitalizedacademy.netlify.app'}), /enrollment_agreement_required/);
+  assert.equal(Number(await val('select count(*) from private.payment_requests where contact_id=$1', [contact])), 0);
+});
+
 test('invoice delivery has one claim, retries with the same link, and records sent only after completion', async () => {
   const {id} = await invoiceDraft();
+  const previewInput = {invoice_id: id, preview_origin: 'https://deploy-preview-301--revitalizedacademy.netlify.app'};
+  for (const action of ['delivery_context', 'claim_send', 'sent', 'release_send']) {
+    await assert.rejects(invoice(action, previewInput), {code: '42501'});
+  }
   await assert.rejects(invoice('reconcile', {invoice_id: id}), /invoice_not_sent/);
   const token_hash = digest();
   const job = await claimInvoiceSend(id, {token_hash});
@@ -376,9 +409,10 @@ test('legacy program payment reconciliation updates the exact enrollment without
   assert.deepEqual(await activation(), {payment_status: 'refunded', ready: false});
 });
 
-async function recurringEnrollmentFixture(country = 'CA') {
+async function recurringEnrollmentFixture(country = 'CA', planCode = 'holistic_foundations_3_month', amount = 8900, createRequest = true) {
   const currency = country === 'CA' ? 'CAD' : 'USD';
-  const planCode = 'holistic_foundations_3_month';
+  const cadence = await val('select billing_cadence from public.program_product_plans where plan_code=$1', [planCode]);
+  const billing = cadence === 'monthly' ? 'monthly' : 'one_time';
   const tokenHash = digest();
   const payerEmail = await val('select email from public.contacts where id=$1', [contact]);
   await q("update public.contacts set country=$1,state=$2 where id=$3", [country, country === 'CA' ? 'ON' : 'NY', contact]);
@@ -394,8 +428,8 @@ async function recurringEnrollmentFixture(country = 'CA') {
   await q(`
     insert into public.program_agreement_requirements(
       program_code,agreement_template_id,required,active,billing_choice,currency,plan_code
-    ) values('holistic-foundations',$1,true,true,'monthly',$2,$3)
-  `, [template, currency, planCode]);
+    ) values('holistic-foundations',$1,true,true,$4,$2,$3)
+  `, [template, currency, planCode, billing]);
 
   const enrollment = (await actor(owner, 'select public.save_production_client_plan_intent($1,$2) result',
     [contact, planCode])).rows[0].result;
@@ -407,9 +441,10 @@ async function recurringEnrollmentFixture(country = 'CA') {
   await actor(payer, 'select public.claim_onboarding_enrollment($1)', [invitation.match(/#enroll=([a-f0-9]{64})/)[1]]);
   const signedHash = await val('select rendered_content_hash from public.client_agreements where id=$1', [agreement]);
   await actor(payer, "select public.sign_my_client_agreement($1,'Local Client','typed',null,$2)", [agreement, signedHash]);
+  if (!createRequest) return {payer, payerEmail, enrollment};
 
-  const schedule = [{amount_cents: 8900, due_at: (await val('select now()')).toISOString()}];
-  const data = programSpec(planCode, 8900, 'monthly', {
+  const schedule = [{amount_cents: amount, due_at: (await val('select now()')).toISOString()}];
+  const data = programSpec(planCode, amount, billing, {
     actor_id: owner, gateway: 'nmi', provider_mode: 'sandbox', activation_id: enrollment.activation_id, currency, schedule,
   });
   const requestId = (await actor(null, 'select public.staff_create_enrollment_payment_request($1,$2,$3,$4) result',
@@ -629,4 +664,290 @@ test('NMI USD renewal declines recover with a verified new card, unknowns stop r
   assert.equal((await fixture.summary()).minimum_contract_amount_cents, 26700);
   assert.equal(await val('select count(*)::int from private.nmi_payment_ledger where payment_request_id=$1 and signed_amount_cents=8900',
     [fixture.requestId]), 3);
+});
+
+async function saveCatalogPlan(offer = null, amount = 12345, active = true) {
+  const result = await actor(owner, `
+    select public.save_selfserve_catalog_plan($1,'Local catalog plan','Local preview terms',$2,'CAD','monthly',5,$3,$4) offer
+  `, [offer?.id ?? null, amount, active, offer?.revision ?? null]);
+  return result.rows[0].offer;
+}
+
+test('managed plan revisions change new enrollment and checkout without repricing existing terms', async () => {
+  const initial = await saveCatalogPlan();
+  await activateProgramPlan(initial.plan_code);
+  const updated = await saveCatalogPlan(initial, 14750);
+  await q("update public.program_plan_prices set checkout_state='live_ready' where plan_code=$1", [updated.plan_code]);
+  const newEnrollment = (await actor(owner, 'select public.save_production_client_plan_intent($1,$2) state',
+    [other, updated.plan_code])).rows[0].state;
+  assert.equal(newEnrollment.amount_cents, 14750);
+  assert.equal(newEnrollment.commitment_months, 5);
+  const priorEnrollment = (await actor(owner, 'select public.production_client_enrollment_state($1) state', [contact])).rows[0].state;
+  assert.equal(priorEnrollment.amount_cents, 12345);
+  assert.equal(priorEnrollment.minimum_contract_amount_cents, 61725);
+  await saveCatalogPlan(updated, 14750, false);
+  await assert.rejects(create(owner, contact, programSpec(initial.plan_code, 14750)), /unbalanced_plan/);
+  const oldPayment = await create(owner, contact, programSpec(initial.plan_code, 12345));
+  const newPayment = await create(owner, other, programSpec(updated.plan_code, 14750));
+  const oldQuote = await service('summary', {token_hash: oldPayment.hash});
+  const newQuote = await service('summary', {token_hash: newPayment.hash});
+  assert.equal(oldQuote.monthly_amount_cents, 12345);
+  assert.equal(newQuote.monthly_amount_cents, 14750);
+  assert.equal(newQuote.minimum_contract_amount_cents, 73750);
+  await assert.rejects(actor(owner, 'select public.save_production_client_plan_intent($1,$2)',
+    [contact, updated.plan_code]), /Active Holistic Foundations plan required|No approved market price/);
+});
+
+test('item checkout snapshots the active price and details and rejects stale or deactivated offers', async () => {
+  const saveItem = async (id, cents, active, revision, description) => (await actor(owner,
+    "select public.save_selfserve_catalog_item($1,'Local fixture item',$2,$3,'CAD',$4,$5) item",
+    [id, description, cents, active, revision])).rows[0].item;
+  const startItem = (item, cents, role = 'service_role') => {
+    const hash = digest();
+    return actor(role === 'authenticated' ? member : null,
+      "select public.start_catalog_item_checkout($1,$2,$3,$4,'sandbox','CAD',$5)",
+      [item.id, randomUUID(), hash, member, cents], role).then(() => hash);
+  };
+  const initial = await saveItem(null, 2999, true, null, 'Original item description');
+  await assert.rejects(startItem(initial, 2999), /verified_sign_in_required/);
+  const email = await val('select email from public.contacts where id=$1', [other]);
+  await q('update auth.users set email=$2,email_confirmed_at=now() where id=$1', [member, email]);
+  await assert.rejects(startItem(initial, 2999, 'authenticated'), /permission denied/);
+  const oldPayment = await startItem(initial, 2999);
+  const updated = await saveItem(initial.id, 3999, true, initial.revision, 'Updated item description');
+  await assert.rejects(startItem(updated, 2999), /item_not_available/);
+  const newPayment = await startItem(updated, 3999);
+  const oldQuote = await service('summary', {token_hash: oldPayment});
+  const newQuote = await service('summary', {token_hash: newPayment});
+  assert.equal(oldQuote.contract_total_cents, 2999);
+  assert.equal(oldQuote.item_description, 'Original item description');
+  assert.equal(newQuote.contract_total_cents, 3999);
+  assert.equal(newQuote.item_description, 'Updated item description');
+  await saveItem(updated.id, 3999, false, updated.revision, updated.description);
+  await assert.rejects(startItem(updated, 3999), /item_not_available/);
+  const claimed = await nmiCheckout('claim', {token_hash: oldPayment, provider_mode: 'sandbox', consent_version: 'payments-v1'});
+  assert.equal(claimed.attempt.amount_cents, 2999);
+  assert.equal(claimed.product, 'catalog_item');
+});
+
+test('NMI claims custom monthly plans from the agreement and activation snapshot', async () => {
+  const offer = await saveCatalogPlan();
+  const fixture = await recurringEnrollmentFixture('CA', offer.plan_code, offer.amount_cents);
+  const quote = await service('summary', {token_hash: fixture.checkoutInput.token_hash});
+  assert.equal(quote.description, 'Local catalog plan');
+  assert.equal(quote.monthly_amount_cents, 12345);
+  assert.equal(quote.minimum_commitment_months, 5);
+  assert.equal(quote.minimum_contract_amount_cents, 61725);
+  const claim = await nmiCheckout('claim', fixture.checkoutInput);
+  assert.equal(claim.attempt.amount_cents, 12345);
+  assert.equal(claim.attempt.currency, 'CAD');
+});
+
+test('preview staff delivery is private, idempotent, expiring, and locked to the assigned plan', async () => {
+  const {payer, payerEmail, enrollment} = await recurringEnrollmentFixture(undefined, undefined, undefined, false);
+  const preview = 'https://deploy-preview-301--revitalizedacademy.netlify.app';
+  const token = digest();
+  const serviceCall = (sql, args, role = 'service_role') => actor(null, sql, args, role).then(({rows}) => rows[0].result);
+  const send = (staff, hash, {contactId = contact, origin = preview, recipient = payerEmail, role} = {}) => serviceCall(
+    'select public.staff_send_enrollment_payment_delivery($1,$2,$3,$4,$5,$6,$7) result',
+    [contactId, enrollment.activation_id, staff, origin, recipient, randomUUID(), hash], role,
+  );
+  const deliveries = (person, origin = preview) => serviceCall('select public.member_enrollment_payment_deliveries($1,$2) result', [person, origin]);
+
+  for (const staff of [coach, member, inactive, pending]) {
+    await assert.rejects(send(staff, token), {code: '42501'});
+  }
+  await assert.rejects(send(owner, token, {role: 'authenticated'}), {code: '42501'});
+  await assert.rejects(send(owner, token, {contactId: other}), /enrollment_delivery_not_available/);
+  await assert.rejects(send(owner, token, {origin: 'https://revitalizedacademy.com'}), /payments_unavailable/);
+  await assert.rejects(send(owner, token, {recipient: 'changed@example.invalid'}), /enrollment_recipient_unavailable/);
+  await q("update public.app_runtime_config set config_value='{\"status\":\"held\"}' where config_key='production_client_agreement_publication'");
+  await assert.rejects(send(owner, token), /enrollment_agreement_required/);
+  await q("update public.app_runtime_config set config_value='{\"status\":\"released\"}' where config_key='production_client_agreement_publication'");
+
+  assert.deepEqual(await send(owner, token), {status: 'sent'});
+  assert.deepEqual(await send(admin, digest()), {status: 'sent'});
+  assert.deepEqual(await deliveries(member), []);
+  assert.deepEqual(await deliveries(payer, 'https://deploy-preview-302--revitalizedacademy.netlify.app'), []);
+  assert.equal((await deliveries(payer)).length, 1);
+  assert.equal((await deliveries(payer))[0].token_hash, token);
+  assert.equal(await val('select count(*)::int from private.enrollment_payment_deliveries'), 1);
+  await assert.rejects(service('summary', {token_hash: token}), /link_unavailable/);
+  await assert.rejects(service('summary', {token_hash: token, preview_origin: preview, actor_id: member}), /link_unavailable/);
+  const checkout = {token_hash: token, actor_id: payer, actor_email: payerEmail, preview_origin: preview,
+    provider_mode: 'sandbox', consent_version: 'payments-v1', recurring_consent: true};
+  const quote = await service('summary', checkout);
+  assert.equal(quote.monthly_amount_cents, 8900);
+  assert.equal(quote.enrollment_payment_options, undefined);
+  await assert.rejects(nmiCheckout('context', {...checkout, enrollment_payment_option: 'prepaid'}), /enrollment_payment_option_unavailable/);
+  assert.equal((await nmiCheckout('context', checkout)).amount_cents, 8900);
+
+  await q("update private.payment_requests set expires_at=now()-interval '1 second' where token_hash=$1", [token]);
+  assert.deepEqual(await deliveries(payer), []);
+  const replacement = digest();
+  assert.deepEqual(await send(owner, replacement), {status: 'sent'});
+  assert.equal((await deliveries(payer))[0].token_hash, replacement);
+  await assert.rejects(service('summary', checkout), /link_unavailable/);
+  assert.equal((await nmiCheckout('claim', {...checkout, token_hash: replacement})).attempt.amount_cents, 8900);
+  await q("update private.payment_requests set expires_at=now()-interval '1 second' where token_hash=$1", [replacement]);
+  await assert.rejects(send(owner, digest()), /enrollment_payment_request_exists/);
+});
+
+test('preview staff delivery presents the assigned CAD 267 prepaid plan as one payment', async () => {
+  const {payer, payerEmail, enrollment} = await recurringEnrollmentFixture('CA', 'holistic_foundations_3_month_prepaid', 26700, false);
+  const preview = 'https://deploy-preview-301--revitalizedacademy.netlify.app';
+  const token = digest();
+  await actor(null, 'select public.staff_send_enrollment_payment_delivery($1,$2,$3,$4,$5,$6,$7)',
+    [contact, enrollment.activation_id, admin, preview, payerEmail, randomUUID(), token], 'service_role');
+  const checkout = {token_hash: token, actor_id: payer, actor_email: payerEmail, preview_origin: preview,
+    provider_mode: 'sandbox', consent_version: 'payments-v1'};
+  const quote = await service('summary', checkout);
+  assert.equal(quote.plan, 'one_time');
+  assert.equal(quote.contract_total_cents, 26700);
+  assert.equal(quote.coverage_months, 3);
+  await assert.rejects(nmiCheckout('context', {...checkout, actor_id: member}), /link_unavailable/);
+  assert.equal((await nmiCheckout('context', checkout)).amount_cents, 26700);
+});
+
+test('preview agreement receipt checks the staff actor and returns only delivery metadata', async () => {
+  const {enrollment} = await recurringEnrollmentFixture(undefined, undefined, undefined, false);
+  const agreementId = await val('select id from public.client_agreements where activation_id=$1', [enrollment.activation_id]);
+  const status = (staff, role = 'service_role') => actor(null, 'select public.backoffice_agreement_delivery_status($1,$2) result',
+    [staff, agreementId], role).then(({rows}) => rows[0].result);
+
+  const queued = await status(owner);
+  assert.deepEqual(queued, {id: queued.id, status: 'queued', provider_message_id: null, sent_at: null});
+  await assert.rejects(status(owner, 'authenticated'), /permission denied/);
+  await assert.rejects(status(coach), {code: '42501'});
+  await q("update public.staff_access set contact_scope='assigned' where user_id=$1", [admin]);
+  await assert.rejects(status(admin), {code: '42501'});
+
+  const claimed = (await actor(null, 'select public.claim_production_agreement_delivery($1,$2) result',
+    [owner, agreementId], 'service_role')).rows[0].result;
+  assert.equal(claimed.id, queued.id);
+  assert.equal((await status(owner)).status, 'processing');
+  const messageId = randomUUID();
+  await actor(null, 'select public.finish_production_agreement_delivery($1,$2,$3)', [owner, claimed.id, messageId], 'service_role');
+  const sent = await status(owner);
+  assert.deepEqual(sent, {id: claimed.id, status: 'sent', provider_message_id: messageId, sent_at: sent.sent_at});
+  assert(Number.isFinite(Date.parse(sent.sent_at)));
+  await q("update private.payment_configuration set provider_mode='live'");
+  await assert.rejects(status(owner), /payments_unavailable/);
+});
+
+test('preview staff recovery requires verified active Owner/Admin Auth email and is rate limited', async () => {
+  const recovery = (email, role = 'service_role') => actor(null, 'select public.backoffice_staff_recovery_eligible($1) id',
+    [email], role).then(({rows}) => rows[0].id);
+  const emailFor = id => val('select email from auth.users where id=$1', [id]);
+  const ownerEmail = await emailFor(owner);
+  const adminEmail = await emailFor(admin);
+  await q('update auth.users set email_confirmed_at=now() where id=any($1)', [[owner, coach, member]]);
+
+  for (const role of ['anon', 'authenticated']) await assert.rejects(recovery(ownerEmail, role), /permission denied/);
+  assert.equal(await recovery(' ' + ownerEmail.toUpperCase() + ' '), owner);
+  assert.equal(await recovery(ownerEmail), null);
+  assert.equal(await recovery(adminEmail), null);
+  assert.equal(await recovery(await emailFor(coach)), null);
+  assert.equal(await recovery(await emailFor(member)), null);
+  assert.equal(await recovery('%@example.invalid'), null);
+  assert.equal(await recovery('*@example.invalid'), null);
+
+  await q('update auth.users set email_confirmed_at=now(),banned_until=now()+interval \'1 day\' where id=$1', [admin]);
+  await q('update auth.users set deleted_at=now() where id=$1', [owner]);
+  await q("update private.production_member_recovery_limits set last_requested=now()-interval '2 minutes'");
+  assert.equal(await recovery(adminEmail), null);
+  assert.equal(await recovery(ownerEmail), null);
+
+  await q('update auth.users set banned_until=null where id=$1', [admin]);
+  await q("update private.production_member_recovery_limits set last_requested=now()-interval '2 minutes'");
+  await q("update private.payment_configuration set provider_mode='live'");
+  assert.equal(await recovery(adminEmail), null);
+  await q("update private.payment_configuration set provider_mode='sandbox'");
+  assert.equal(await recovery(adminEmail), admin);
+});
+
+test('signed enrollment invoice opens for its payer only after email dispatch and reads back the NMI payment', async () => {
+  const {payer, payerEmail, enrollment} = await recurringEnrollmentFixture(undefined, undefined, undefined, false);
+  const preview = 'https://deploy-preview-301--revitalizedacademy.netlify.app';
+  const draft = await invoice('create_enrollment_draft', {
+    contact_id: contact, activation_id: enrollment.activation_id, provider_mode: 'sandbox', nonce: randomUUID(),
+  });
+  const input = {invoice_id: draft.id, preview_origin: preview};
+  const tokenHash = digest();
+  const claimInput = {...input, provider_mode: 'sandbox', gateway: 'nmi', payer_email: payerEmail, token_hash: tokenHash};
+  const checkout = {token_hash: tokenHash, actor_id: payer, actor_email: payerEmail, preview_origin: preview,
+    provider_mode: 'sandbox', consent_version: 'payments-v1', recurring_consent: true};
+  const listInvoice = async () => (await invoice('list', {contact_id: contact}))[0];
+  const deliveries = (person) => actor(null, 'select public.member_enrollment_payment_deliveries($1,$2) result',
+    [person, preview], 'service_role').then(({rows}) => rows[0].result);
+
+  assert.equal(draft.agreement_ready, true);
+  assert.equal(draft.payment_satisfied, false);
+  assert.equal(draft.access_open, false);
+  await assert.rejects(invoice('delivery_context', input, coach), {code: '42501'});
+  await assert.rejects(invoice('delivery_context', {...input, preview_origin: 'https://revitalizedacademy.com'}), {code: '42501'});
+  await assert.rejects(invoice('claim_send', {...claimInput, provider_mode: 'live'}), /invoice_not_available/);
+  const context = await invoice('delivery_context', input);
+  assert.deepEqual(context, {payer_email: payerEmail, currency: 'CAD', gateway: 'nmi'});
+
+  const claim = await invoice('claim_send', claimInput);
+  const sending = await listInvoice();
+  assert.equal(sending.status, 'sending');
+  assert.equal(sending.mail_message_id, null);
+  await assert.rejects(service('summary', checkout), /link_unavailable/);
+  await assert.rejects(nmiCheckout('claim', checkout), /link_unavailable/);
+  assert.deepEqual(await deliveries(payer), []);
+  await assert.rejects(invoice('claim_send', claimInput, admin), /invoice_delivery_in_progress/);
+  await assert.rejects(invoice('sent', {...input, claim_id: claim.claim_id}), /invoice_email_unavailable/);
+  await invoice('release_send', {...input, claim_id: claim.claim_id});
+
+  const retry = await invoice('claim_send', claimInput, admin);
+  assert.notEqual(retry.claim_id, claim.claim_id);
+  assert.equal((await listInvoice()).payment_request_id, sending.payment_request_id);
+  const receipt = {...input, claim_id: retry.claim_id, mail_provider: 'resend', mail_message_id: randomUUID()};
+  await assert.rejects(invoice('sent', {...receipt, claim_id: claim.claim_id}), /invoice_delivery_in_progress/);
+  const sent = await invoice('sent', receipt, admin);
+  assert.equal(sent.status, 'sent');
+  assert.equal(sent.mail_provider, 'resend');
+  assert.equal(sent.mail_message_id, receipt.mail_message_id);
+  assert(Number.isFinite(Date.parse(sent.sent_at)));
+  assert.deepEqual(await invoice('sent', receipt, admin), sent);
+  assert.deepEqual(await invoice('delivery_context', input), {invoice: sent});
+  assert.equal(await val('select count(*)::int from private.payment_requests where activation_id=$1',
+    [enrollment.activation_id]), 1);
+
+  assert.deepEqual(await deliveries(member), []);
+  assert.equal((await deliveries(payer))[0].invoice_id, draft.id);
+  await assert.rejects(service('summary', {...checkout, actor_id: member}), /link_unavailable/);
+  await assert.rejects(service('summary', {...checkout, preview_origin: null}), /link_unavailable/);
+  const quote = await service('summary', checkout);
+  assert.equal(quote.monthly_amount_cents, draft.total_cents);
+  assert.equal(quote.enrollment_payment_options, undefined);
+  await assert.rejects(nmiCheckout('claim', {...checkout, enrollment_payment_option: 'prepaid'}),
+    /enrollment_payment_option_unavailable/);
+  assert.equal(await val('select count(*)::int from private.nmi_payment_attempts where payment_request_id=$1',
+    [sent.payment_request_id]), 0);
+
+  const {attempt} = await nmiCheckout('claim', checkout);
+  assert.equal(attempt.amount_cents, draft.total_cents);
+  const sale = nmiOutcome(attempt, 'paid', '20235', {vault_id: 'invoice-test-vault'});
+  await nmiLedgerCommand('outcome', sale);
+  const paid = await listInvoice();
+  assert.equal(paid.status, 'paid');
+  assert.equal(paid.transaction_id, sale.provider_transaction_id);
+  assert.equal(paid.attempt_id, attempt.id);
+  assert.equal(paid.payment_satisfied, true);
+  assert.equal(paid.access_open, true);
+  assert.equal((await actor(payer, 'select public.member_paid_access_allowed() result')).rows[0].result, true);
+  assert.deepEqual(await deliveries(payer), []);
+
+  const reversal = await nmiLedgerCommand('reversal_claim', {
+    actor_id: owner, attempt_id: attempt.id, purpose: 'refund', provider_mode: 'sandbox',
+  });
+  await nmiLedgerCommand('outcome', nmiOutcome(reversal, 'refunded', '20236'));
+  const refunded = await listInvoice();
+  assert.equal(refunded.status, 'refunded');
+  assert.equal(refunded.transaction_id, null);
+  assert.equal(refunded.payment_satisfied, false);
+  assert.equal(refunded.access_open, false);
 });

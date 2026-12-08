@@ -1,3 +1,21 @@
+## PREVIEW CANDIDATE — Back-office enrollment — 2026-12-07
+
+Draft PR #301 extends the catalog preview. An active Owner or Admin with finance permission can open a contact in `/portal/`, choose a market-priced plan, and save the enrollment. Send delivers the saved plan to the verified client's `/member/onboarding/` account after the required agreement is complete. The client opens the private test checkout from that account. Create enrollment invoice writes a draft with the saved amount, currency and plan revision. The invoice list reads back its reference and status. Issued payment requests and enrollment invoices lock the saved terms.
+
+The dedicated Netlify preview uses the isolated `ferlxtisjxdvkjkgkqiy` project and the NMI merchant test adapter. The hosted preview ledger records invoice `20261208021656` and delivery `20261208021702`. Preview-only migration `20261208022412` restored the profile's tag read grant behind the existing contact-scope policies after the hosted drawer returned HTTP 403. Hosted synthetic acceptance is tracked in the draft pull request.
+
+The fix adds preview-only agreement and invoice email delivery through Resend. The Functions-scoped Deploy Previews bindings are `RVA_BACKOFFICE_RESEND_API_KEY`, `RVA_BACKOFFICE_EMAIL_FROM`, and `RVA_BACKOFFICE_TEST_RECIPIENTS`. The invoice and agreement receipt SQL lives in `supabase/environment-migrations/backoffice-preview`. The isolated hosted ledger records the two changes as `20261208041124` and `20261208041341`. Agreement emails keep their claim link on the preview. Invoice Send requires a signed enrollment and opens checkout after Resend accepts the invoice email. The invoice list reads the first verified NMI test transaction, payment satisfaction and access status from the enrollment ledger.
+
+The hosted acceptance sequence uses a fresh synthetic contact with a supported Canadian province. Send the agreement and confirm receipt, sign in the client account, then create and send the linked invoice directly from the profile. Use the checkout link in the received invoice, pay with an NMI test card, and read back that invoice and enrollment. Keep the draft and HOLD 1 pending witnessed inbox delivery, paid transaction, and active access on the same fresh records.
+
+The PR #301 staff password recovery request uses the preview's same-origin Netlify function and its existing Resend sender. The separate Functions-scoped `RVA_BACKOFFICE_STAFF_RECOVERY_RECIPIENTS` binding restricts recovery to approved staff email addresses. The isolated database requires a verified, active Owner or Admin account and applies the durable recovery rate limit. The recovery migration is recorded on the isolated preview as `20261208083635`. The one-time link opens the preview password page and follows its existing MFA checks.
+
+## PREVIEW CANDIDATE — Self-serve plans and items — 2026-12-07
+
+Deploy Preview #299 adds **Plans & Items** at `/portal/#plans-items`. Active Owner and Admin accounts can create, edit and deactivate offers. The enrollment picker, public programs and items pages, and item checkout read the isolated Supabase catalog. The initial offers are Holistic Foundations at $89 monthly for a three-month minimum and $267 prepaid for three months, each in CAD and USD.
+
+The isolated Supabase preview has the catalog and checkout migrations at hosted ledger versions `20261207230303` and `20261207230522`. Plan edits publish a new revision for new enrollments. Item edits affect new checkout requests. Existing enrollments and requests retain their saved terms. The preview configuration retains the agreement publication gate and requires separate sandbox bindings to execute payments. Hosted acceptance is tracked in PR #299.
+
 ## DRAFT CANDIDATE — Enrollment payment gate — 2026-12-05
 
 The enrollment gate reads verified net payment for the first obligation tied to the exact activation, contact, plan, currency and payment mode. Agreement completion remains an independent requirement. Payment and reversal outcomes refresh access, and a claimed unpaid member can see their incomplete readiness. Staff can issue a private payment link for the signed enrollment from the contact drawer.

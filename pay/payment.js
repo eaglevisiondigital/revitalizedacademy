@@ -1,6 +1,7 @@
 (()=>{'use strict';
  const $=id=>document.getElementById(id),path=location.pathname.split('/').filter(Boolean),token=path[1],webinar=token==='webinar';
  const client=window.supabase?.createClient(window.RVA_PUBLIC_CONFIG.supabaseUrl,window.RVA_PUBLIC_CONFIG.supabaseKey);
+ const itemId=!token&&window.RVA_PUBLIC_CONFIG?.commerceCatalogEnabled===true ? new URLSearchParams(location.search).get('item') : null;
  const money=(n,currency)=>'$'+(Number(n)/100).toFixed(2)+' '+currency;
  const nmiRequest=r=>['CA_NMI','US_NMI'].includes(r?.merchant_route);
  const monthlyEnrollment=r=>r?.product==='program_plan'&&r.plan==='monthly'&&nmiRequest(r);
@@ -10,6 +11,9 @@
  const prepaidOption=$('payment-option-prepaid');
  const signIn='Sign in to your verified member account and return to this payment link.';
  const messages={link_unavailable:'This payment link is unavailable. Contact ReVitalized Academy for help.',payments_unavailable:'Checkout is not available yet. Please contact ReVitalized Academy.',country_route_unavailable:'Checkout is unavailable for this payment market and currency.',payment_processing:'Your payment is being checked. Please do not pay again. Use Check Payment Status or contact support.',existing_request_requires_recovery:'Please use your existing payment link or contact ReVitalized Academy for help.',sign_in_required:signIn,verified_sign_in_required:signIn,consent_required:'Review and authorize the payment terms to continue.',enrollment_payment_option_unavailable:'Use Check Payment Status to review the current payment terms or contact support.',nothing_due:'There is no payment due on this link.',webinar_full:'This webinar is full.',webinar_unconfigured:'Webinar checkout is not available yet.'};
+ messages.enrollment_payment_option_locked=messages.enrollment_payment_option_unavailable;
+ messages.item_not_available='This item changed or is no longer available. Refresh to see the current offer.';
+ messages.item_market_unavailable='This item is unavailable in your account’s payment market.';
  const recurringStates={
   not_started:'Automatic payments begin after the first payment.',
   subscription_processing:'Automatic payments are being set up.',
@@ -25,13 +29,31 @@
   const res=await fetch('/api/payments/'+action,{method:'POST',headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session.access_token}:{})},body:JSON.stringify({token:!webinar?token:undefined,...data}),cache:'no-store'});
   const j=await res.json();if(!res.ok)throw Error(messages[j.error]||'We could not complete this step. Please contact ReVitalized Academy before retrying a payment.');return j;
  }
+ async function showCatalogItem(){
+  if(!client)throw Error(messages.payments_unavailable);
+  const [{data,error},{data:{session}}]=await Promise.all([client.rpc('selfserve_catalog'),client.auth.getSession()]);
+  if(error)throw Error(messages.payments_unavailable);
+  const item=data?.items?.find(entry=>entry.id===itemId.toLowerCase());
+  if(!item)throw Error(messages.item_not_available);
+  $('catalog-item-title').textContent=item.title;
+  $('catalog-item-description').textContent=item.description;
+  $('catalog-item-price').textContent=money(item.amount_cents,item.currency);
+  $('catalog-item-entry').hidden=false;
+  showBuyerControls(session);
+ }
+ function showBuyerControls(session){
+  $('catalog-item-sign-in').hidden=Boolean(session);
+  $('catalog-item-buy').hidden=!session;
+  status(session?'Review your item before continuing.':'Sign in to buy this item.');
+ }
  function enrollmentOptions(request){
   if(!monthlyEnrollment(request)||request.currency!=='CAD'||request.merchant_route!=='CA_NMI')return;
   const options=request.enrollment_payment_options;
   if(options?.monthly&&options.prepaid&&options.monthly.initial_amount_cents===request.monthly_amount_cents&&
      options.prepaid.initial_amount_cents===request.minimum_contract_amount_cents&&
-     options.monthly.prepaid_months===1&&options.prepaid.prepaid_months===3&&
-     request.minimum_commitment_months===3&&request.minimum_contract_amount_cents===3*request.monthly_amount_cents)return options;
+     options.monthly.prepaid_months===1&&Number.isInteger(options.prepaid.prepaid_months)&&
+     options.prepaid.prepaid_months>1&&options.prepaid.prepaid_months===request.minimum_commitment_months&&
+     request.minimum_contract_amount_cents===request.minimum_commitment_months*request.monthly_amount_cents)return options;
  }
  function renderEnrollmentTerms(r,enabled,due,prepaid){
   const terms=$('payment-enrollment-terms'),price=n=>money(n,r.currency);
@@ -40,7 +62,13 @@
   $('payment-consent-text').textContent=enabled?
     'I authorize the payment due now of '+price(due?.amount_cents??r.monthly_amount_cents)+'.':
     'I authorize the displayed payment and, where applicable, the recurring or installment schedule using my securely stored payment method.';
-  if(!enabled)return;
+  if(!enabled){
+   if(r.product==='program_plan'&&r.plan==='one_time'&&r.coverage_months>0){
+    terms.hidden=false;
+    terms.textContent=`One prepaid term of ${r.coverage_months} ${r.coverage_months===1?'month':'months'}.`;
+   }
+   return;
+  }
   const months=r.minimum_commitment_months,total=r.minimum_contract_amount_cents;
   if(months>1&&total>0){
    terms.append(prepaid?
@@ -69,6 +97,8 @@
   $('consent').checked=false;
   $('recurring-consent').checked=false;
   $('payment-details').hidden=false;$('payment-description').textContent=r.description;$('payment-date').textContent=r.event_date_label||'';$('payment-name').textContent=r.payer_name;
+  $('payment-item-description').textContent=r.item_description||'';
+  $('payment-item-description').hidden=!r.item_description;
   const price=n=>money(n,r.currency);
   const paid=Number(r.paid_cents),remaining=r.contract_total_cents===null?null:Math.max(0,r.contract_total_cents-paid);
   const first=r.schedule.find(i=>i.number===1);
@@ -79,13 +109,14 @@
   const scheduledCents=Number(r.scheduled_cents)+(canChoose?previewAmount-first.amount_cents:0);
   const due=schedule.find(i=>paymentDue(i)&&new Date(i.due_at)<=new Date());
   checkoutOption=due?.number===1?selectedOption:undefined;
-  const values=[['Payment Plan',prepaid?'First three months prepaid, then monthly':r.plan==='monthly'?'Monthly recurring':r.plan==='installments'?r.schedule.length+' installments':'One payment'],
+  const prepaidMonths=options?.prepaid.prepaid_months===3?'three':options?.prepaid.prepaid_months;
+  const values=[['Payment Plan',prepaid?`First ${prepaidMonths} months prepaid, then monthly`:r.plan==='monthly'?'Monthly recurring':r.plan==='installments'?r.schedule.length+' installments':'One payment'],
    [r.plan==='monthly'?'Monthly Payment':'Total Investment',price(r.monthly_amount_cents??r.contract_total_cents)],['Paid',price(paid)],['Scheduled',price(scheduledCents)],['Due Now',price(due?.amount_cents||0)],
    ['Remaining Balance',remaining===null?'Recurring monthly schedule':price(remaining)],['Next Payment',r.next_due_at?new Date(r.next_due_at).toLocaleDateString():'None scheduled']];
   $('payment-totals').replaceChildren();for(const[k,v]of values){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;$('payment-totals').append(dt,dd);}
   $('payment-schedule').replaceChildren();for(const i of schedule){const li=document.createElement('li');li.textContent=price(i.amount_cents)+' — '+new Date(i.due_at).toLocaleDateString()+' — '+i.status.replaceAll('_',' ');$('payment-schedule').append(li);}
   $('payment-recurring').textContent=enrollmentMonthly?
-    (prepaid&&r.recurring_state==='not_started'?'Automatic monthly payments begin after the first three months.':
+    (prepaid&&r.recurring_state==='not_started'?`Automatic monthly payments begin after the first ${prepaidMonths} months.`:
       recurringStates[r.recurring_state]||'Check your payment status for monthly billing details.'):
     r.plan==='monthly'?'Recurring monthly billing: '+price(r.monthly_amount_cents)+'. Status: '+r.recurring_state+'.':'';
   renderEnrollmentTerms(r,enrollmentMonthly,due,prepaid);
@@ -103,7 +134,7 @@
    monthlyOption.checked=!prepaid;
    prepaidOption.checked=prepaid;
    $('payment-option-monthly-text').textContent=price(options.monthly.initial_amount_cents)+' per month (default)';
-   $('payment-option-prepaid-text').textContent=price(options.prepaid.initial_amount_cents)+' at signup for the first three months, then '+price(r.monthly_amount_cents)+' per month';
+   $('payment-option-prepaid-text').textContent=price(options.prepaid.initial_amount_cents)+` at signup for the first ${prepaidMonths} months, then `+price(r.monthly_amount_cents)+' per month';
   }
   $('payment-update-card').hidden=r.plan==='one_time'||nmiRequest(r);
   $('payment-cancel-recurring').hidden=!enrollmentMonthly||!['active','subscription_processing','attention','payment_method_required'].includes(r.recurring_state);
@@ -190,6 +221,22 @@
   status('Review and authorize the payment terms to open secure card entry.');
  }
  $('webinar-form').addEventListener('submit',e=>{e.preventDefault();run(async()=>{const data=Object.fromEntries(new FormData(e.target));data.nonce=crypto.randomUUID();const result=await api('webinar-start',data);location.assign(result.url);});});
+ $('catalog-item-sign-in').addEventListener('submit',event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  run(async()=>{
+   const {data,error}=await client.auth.signInWithPassword({email:form.elements.email.value.trim(),password:form.elements.password.value});
+   form.elements.password.value='';
+   if(error||!data.session)throw Error('Sign-in failed. Check your email and password.');
+   showBuyerControls(data.session);
+  });
+ });
+ $('catalog-item-buy').addEventListener('click',()=>run(async()=>{
+  const result=await api('item-start',{item_id:itemId,nonce:crypto.randomUUID()});
+  const destination=new URL(result.url,location.origin);
+  if(destination.origin!==location.origin||!/^\/pay\/[A-Za-z0-9_-]{43}$/.test(destination.pathname))throw Error(messages.link_unavailable);
+  location.assign(destination.href);
+ }));
  $('payment-begin').addEventListener('click',()=>run(beginPayment));
  $('payment-refresh').addEventListener('click',()=>run(async()=>render(await api('refresh'),selectedOption)));
  $('payment-update-card').addEventListener('click',()=>run(async()=>providerPost(await api('update-card'))));
@@ -205,5 +252,8 @@
    run(stopAutomaticPayments);
   }
  });
- if(webinar){$('webinar-entry').hidden=false;status('Canadian checkout — $50 CAD.');}else if(/^[A-Za-z0-9_-]{43}$/.test(token||''))run(async()=>render(await api(location.search?'refresh':'summary')));else status(messages.link_unavailable);
+ if(webinar){$('webinar-entry').hidden=false;status('Canadian checkout — $50 CAD.');}
+ else if(/^[A-Za-z0-9_-]{43}$/.test(token||''))run(async()=>render(await api(location.search?'refresh':'summary')));
+ else if(/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(itemId||''))run(showCatalogItem);
+ else status(messages.link_unavailable);
 })();

@@ -97,7 +97,7 @@
 
   form.addEventListener('submit', (event) => {
     if (event.defaultPrevented) return;
-    const selectedPlan = form.querySelector('[name="program_interest"]:checked');
+    const selectedPlan = form.querySelector('[name="program_interest"]:checked:not(:disabled)');
     const context = {
       version: 'enrollment-step1-v2',
       enrollment_session_id: value('enrollment_session_id'),
@@ -111,6 +111,7 @@
       referral_source: value('referral_source'),
       program_interest: selectedPlan ? selectedPlan.value : '',
       selected_plan_code: selectedPlan ? (selectedPlan.dataset.plan || '') : '',
+      selected_plan_currency: selectedPlan ? (selectedPlan.dataset.currency || '') : '',
       start_timeline: value('start_timeline'),
       captured_at: new Date().toISOString()
     };
@@ -170,13 +171,22 @@
   ];
 
   const esc = (value) => String(value).replace(/[&<>\"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
-  const card = (plan) => `<article class="ra93-program-card${plan.premium ? ' ra93-premium' : ''}" data-ra93-plan="${esc(plan.code)}"><span class="ra93-program-label">${esc(plan.label)}</span><h3>${esc(plan.name)}</h3><p class="ra93-program-price">${esc(plan.price)}</p><p class="ra93-program-best"><strong>Best for:</strong> ${esc(plan.best)}</p><ul class="ra93-program-list">${plan.bullets.map(item => `<li>${esc(item)}</li>`).join('')}</ul><div class="ra93-program-actions"><button class="ra93-program-select" type="button" data-ra93-select="${esc(plan.code)}">Choose ${esc(plan.name)}</button></div></article>`;
+  const card = (plan) => `<article class="ra93-program-card${plan.premium ? ' ra93-premium' : ''}" data-ra93-plan="${esc(plan.code)}"><span class="ra93-program-label">${esc(plan.label)}</span><h3>${esc(plan.name)}</h3><p class="ra93-program-price">${esc(plan.price)}</p><p class="ra93-program-best commerce-description">${plan.currency ? '' : '<strong>Best for:</strong> '}${esc(plan.best)}</p>${plan.bullets.length ? `<ul class="ra93-program-list">${plan.bullets.map(item => `<li>${esc(item)}</li>`).join('')}</ul>` : ''}<div class="ra93-program-actions"><button class="ra93-program-select" type="button" data-ra93-select="${esc(plan.code)}" data-ra93-currency="${esc(plan.currency || '')}">Choose ${esc(plan.name)}</button></div></article>`;
+  const catalog = window.RVA_COMMERCE_CATALOG;
+  const programCards = catalog ? plans.slice(1) : plans;
 
   const modal = document.createElement('div');
   modal.className = 'ra93-program-modal';
   modal.setAttribute('aria-hidden', 'true');
-  modal.innerHTML = `<section class="ra93-program-dialog" role="dialog" aria-modal="true" aria-labelledby="ra93-program-title"><header class="ra93-program-head"><div><span class="ra93-program-kicker">Compare your starting options</span><h2 id="ra93-program-title">Choose the support that fits you best.</h2><p>Review the main differences without leaving your enrollment. You can select a program here, or close this window and keep deciding in the form.</p></div><button class="ra93-program-close" type="button" aria-label="Close program comparison">×</button></header><div class="ra93-program-scroll"><div class="ra93-program-grid">${plans.map(card).join('')}</div><div class="ra93-undecided"><div><strong>Still not sure?</strong><span>You do not have to decide today. Choose “I’m not sure yet” and the ReVitalized team can help you determine the best fit.</span></div><button type="button" data-ra93-select="not-sure">Choose “I’m not sure yet”</button></div></div></section>`;
+  modal.innerHTML = `<section class="ra93-program-dialog" role="dialog" aria-modal="true" aria-labelledby="ra93-program-title"><header class="ra93-program-head"><div><span class="ra93-program-kicker">Compare your starting options</span><h2 id="ra93-program-title">Choose the support that fits you best.</h2><p>Review the main differences without leaving your enrollment. You can select a program here, or close this window and keep deciding in the form.</p></div><button class="ra93-program-close" type="button" aria-label="Close program comparison">×</button></header><div class="ra93-program-scroll"><div class="ra93-program-grid">${programCards.map(card).join('')}</div><div class="ra93-undecided"><div><strong>Still not sure?</strong><span>You do not have to decide today. Choose “I’m not sure yet” and the ReVitalized team can help you determine the best fit.</span></div><button type="button" data-ra93-select="not-sure">Choose “I’m not sure yet”</button></div></div></section>`;
   document.body.appendChild(modal);
+  catalog?.load.then(({ plans: activePlans }) => {
+    const cards = activePlans.map(plan => card({
+      code: plan.plan_code, currency: plan.currency, name: plan.title, price: catalog.terms(plan),
+      label: 'Membership plan', best: plan.description, bullets: []
+    }));
+    modal.querySelector('.ra93-program-grid').insertAdjacentHTML('afterbegin', cards.join(''));
+  });
 
   trigger.classList.add('ra93-compare-trigger');
   trigger.removeAttribute('target');
@@ -225,7 +235,8 @@
     const select = event.target.closest('[data-ra93-select]');
     if (!select) return;
     const code = select.dataset.ra93Select;
-    const radio = form.querySelector(`[name="program_interest"][data-plan="${CSS.escape(code)}"]`);
+    const radio = [...form.querySelectorAll('[name="program_interest"]')].find(input =>
+      input.dataset.plan === code && (input.dataset.currency || '') === (select.dataset.ra93Currency || ''));
     if (radio) {
       radio.checked = true;
       radio.dispatchEvent(new Event('change', { bubbles: true }));

@@ -12,6 +12,7 @@
 .nmi-card-entry iframe { display: block; width: 100%; max-width: 100%; border: 0; }
 .nmi-card-entry [role='status']:empty { display: none; }
 #payment-recurring-consent{padding:14px;border:1px solid #dce5df;border-radius:8px}
+.payment-item-description{overflow-wrap:anywhere;white-space:pre-wrap}
 
 #payment-enrollment-options { margin: 18px 0; padding: 0 14px; border: 1px solid #dce5df; border-radius: 8px; }
 #payment-enrollment-options legend { padding: 0 6px; font-weight: 700; }

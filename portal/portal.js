@@ -1076,19 +1076,34 @@
 
   async function requestStaffPasswordEmail(email,statusTarget){
     showStatus(statusTarget, "Sending a secure password setup email...");
-    const { data, error } = await authClient.functions.invoke("staff-password-reset", {
-      body:{email}
-    });
-    if (error) {
+    try {
+      let data;
+      if (binding.backofficeEnrollmentEnabled === true) {
+        const response = await fetch("/api/backoffice/staff-password-reset", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+          cache: "no-store",
+          credentials: "omit",
+          redirect: "error"
+        });
+        if (!response.ok) throw new Error("Staff recovery is unavailable");
+        data = await response.json();
+      } else {
+        const result = await authClient.functions.invoke("staff-password-reset", { body: { email } });
+        if (result.error) throw result.error;
+        data = result.data;
+      }
+      showStatus(
+        statusTarget,
+        data?.message || "If that email belongs to a staff account, a secure password setup email will be sent.",
+        "success"
+      );
+      return true;
+    } catch {
       showStatus(statusTarget, "We could not send the password setup email right now. Please try again.", "error");
       return false;
     }
-    showStatus(
-      statusTarget,
-      data?.message || "If that email belongs to a staff account, a secure password setup email will be sent.",
-      "success"
-    );
-    return true;
   }
 
   el("forgot-password").addEventListener("click", async (event) => {

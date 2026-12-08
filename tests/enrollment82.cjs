@@ -13,7 +13,7 @@ const approvedPrograms = [
     code: 'holistic-foundations',
     label: 'Holistic Foundations',
     value: 'Holistic Foundations',
-    terms: ['$89 per month', '$267 three-month minimum']
+    terms: ['$89 per month', '$267 three-month minimum', 'Price and term depend on the plan you choose.']
   },
   {
     code: 'vitality-accelerator',
@@ -43,10 +43,14 @@ for (const { code, label, terms } of approvedPrograms) {
   }
 }
 
+assert(enroll.includes('id="commerce-enrollment-plans"'), 'Enrollment membership catalog missing');
+assert(programPicker.includes('RVA_COMMERCE_CATALOG'), 'Program comparison does not use the membership catalog');
+assert(plans.includes('id="commerce-membership-plans"'), 'Public membership catalog missing');
 const foundationsSummary = '$89/month by default. Or pay $267 at signup for the first three months, then $89/month. Both options have a $267 three-month minimum.';
+assert(/<label[^>]*data-commerce-legacy>[^\n]*data-plan="holistic-foundations"/.test(enroll), 'Catalog must replace the legacy enrollment choice');
 assert(enroll.includes(foundationsSummary), 'Enrollment Foundations billing summary missing');
 assert(programPicker.includes(foundationsSummary), 'Program picker Foundations billing summary missing');
-assert(plans.includes('$89/month (default) or $267 for the first three months, then $89/month'), 'Program comparison Foundations billing summary missing');
+assert(plans.includes('<b data-commerce-legacy>$89/month (default) or $267 for the first three months, then $89/month</b>'), 'Fixed comparison terms must appear only in the legacy pricing view');
 assert(enroll.includes('$2,000 · 40-day private + group'), 'Enrollment Accelerator billing summary missing');
 assert(!plans.includes('Vitality Accelerator Cohort'), 'Retired cohort appears on the public programs page');
 ['$7,500', '$30,000', '$1,250', '$2,500', '$3,750', '$10,000', '$20,000'].forEach((amount) => {

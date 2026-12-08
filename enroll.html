@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="css/enrollment83-premium.css?v=83">
   <link rel="stylesheet" href="css/enrollment84-premium.css?v=84">
   <link rel="stylesheet" href="css/enrollment88-refinement.css?v=88">
+  <link rel="stylesheet" href="css/commerce-catalog.css?v=1">
 </head>
 <body class="ra-journey" data-enrollment-build="89">
   <a class="ra-skip" href="#enrollment-step-one">Skip to application</a>
@@ -65,6 +66,7 @@
         <input type="hidden" name="first_name" id="first-name-hidden" value="">
         <input type="hidden" name="last_name" id="last-name-hidden" value="">
         <input type="hidden" name="selected_plan_code" id="selected-plan-code" value="">
+        <input type="hidden" name="selected_plan_currency" id="selected-plan-currency" value="">
         <input type="hidden" name="client_started_at" id="client-started-at" value="">
         <input type="hidden" name="client_submitted_at" id="client-submitted-at" value="">
         <input type="hidden" name="contact_consent_at" id="contact-consent-at" value="">
@@ -168,12 +170,16 @@
                 <span class="ra-program-picker-note">No final commitment yet</span>
                 <p>Choose the program that interests you most today. This simply helps the ReVitalized team understand your preferred starting point; you can still change direction after talking with a coach.</p>
               </div>
+              <div data-commerce-preview hidden>
+                <p class="commerce-status" role="status">Loading membership plans…</p>
+                <div id="commerce-enrollment-plans" class="commerce-enrollment-grid" aria-label="Membership plans" aria-busy="true"></div>
+              </div>
               <div class="ra-program-choices">
-                <label class="ra-program-choice"><input type="radio" name="program_interest" value="Holistic Foundations" data-plan="holistic-foundations" required><span><strong>Holistic Foundations</strong><small>$89/month by default. Or pay $267 at signup for the first three months, then $89/month. Both options have a $267 three-month minimum.</small></span></label>
+                <label class="ra-program-choice" data-commerce-legacy><input type="radio" name="program_interest" value="Holistic Foundations" data-plan="holistic-foundations"><span><strong>Holistic Foundations</strong><small>$89/month by default. Or pay $267 at signup for the first three months, then $89/month. Both options have a $267 three-month minimum.</small></span></label>
                 <label class="ra-program-choice"><input type="radio" name="program_interest" value="Vitality Accelerator" data-plan="vitality-accelerator"><span><strong>Vitality Accelerator</strong><small>$2,000 · 40-day private + group</small></span></label>
                 <label class="ra-program-choice"><input type="radio" name="program_interest" value="Total Wellness Intensive — 6 Month" data-plan="total-wellness-6"><span><strong>6-Month Intensive</strong><small>Investment discussed with coach</small></span></label>
                 <label class="ra-program-choice"><input type="radio" name="program_interest" value="Total Wellness Intensive — 12 Month" data-plan="total-wellness-12"><span><strong>12-Month Intensive</strong><small>Investment discussed with coach</small></span></label>
-                <label class="ra-program-choice"><input type="radio" name="program_interest" value="I'm not sure yet" data-plan="not-sure"><span><strong>I’m not sure yet</strong><small>Help me choose the right program</small></span></label>
+                <label class="ra-program-choice"><input type="radio" name="program_interest" value="I'm not sure yet" data-plan="not-sure" required><span><strong>I’m not sure yet</strong><small>Help me choose the right program</small></span></label>
               </div>
               <div class="ra-program-help"><span>Not sure? Choose the final option and the team can guide you.</span><a href="plans.html" target="_blank" rel="noopener">Compare programs and everything included →</a></div>
               <span class="ra-field-error" data-program-error>Please choose a program or select “I’m not sure yet.”</span>
@@ -241,8 +247,10 @@
       <div class="ra-footer-disclaimer">ReVitalized Academy provides educational and coaching services. Content is not intended to diagnose, treat, cure or prevent disease and is not a substitute for professional medical advice. Results vary.</div>
     </div>
   </footer>
-  <script src="js/enrollment82.js?v=82" defer></script>
-  <script src="js/enrollment83-bridge.js?v=83" defer></script>
-  <script src="js/enrollment88-family.js?v=90" defer></script>
-  <script src="js/revitalized-data.js?v=20260923" defer></script>\n</body>
+  <script src="js/enrollment82.js?v=83" defer></script>
+  <script src="js/enrollment83-bridge.js?v=84" defer></script>
+  <script src="js/commerce-catalog.js?v=1" defer></script>
+  <script src="js/enrollment88-family.js?v=91" defer></script>
+  <script src="js/revitalized-data.js?v=20261207-catalog" defer></script>
+</body>
 </html>

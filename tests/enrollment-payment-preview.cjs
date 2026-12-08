@@ -3,9 +3,11 @@ const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
 const {test}=require('node:test');
+const {JSDOM}=require('jsdom');
 const {build}=require('../scripts/build-site.cjs');
 const {config,deploymentGuard}=require('../scripts/staging/config.cjs');
 const scope=require('../config/enrollment-payment-preview.json');
+const backofficeScope=require('../config/backoffice-enrollment-preview.json');
 
 const deployId='a'.repeat(24);
 const alias=`https://deploy-preview-${scope.review}--${scope.host}`;
@@ -18,6 +20,14 @@ const buildEnv={
  DEPLOY_PRIME_URL:alias, DEPLOY_URL:immutable,
  RVA_R12_PREVIEW_PUBLISHABLE_KEY:'sb_publishable_local_fixture',
  RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:serviceKey,
+};
+
+const backofficeAlias=`https://deploy-preview-${backofficeScope.review}--${backofficeScope.host}`;
+const backofficeBuildEnv={...buildEnv,REVIEW_ID:backofficeScope.review,HEAD:backofficeScope.branch,DEPLOY_PRIME_URL:backofficeAlias};
+const memberRoutes={
+ 'member/account/index.html': ['/member/account/account.css','/member/account/account.js','/member/billing.js','/member/billing.css','/member/member-notifications.css','/member/member-notifications.js'],
+ 'member/messages/index.html': ['/member/messages/messages.js','/member/messages/messages.css'],
+ 'member/ai-coach/index.html': ['/member/ai-coach/ai-coach.js','/member/ai-coach/ai-coach.css'],
 };
 
 test('enrollment preview packages checkout and the isolated public binding', () => {
@@ -34,12 +44,85 @@ test('enrollment preview packages checkout and the isolated public binding', () 
   assert.equal(runtime.includes(serviceKey),false);
   assert.match(fs.readFileSync(path.join(dist,'_headers'),'utf8'),/connect-src[^;]+https:\/\/secure\.nmi\.com/);
   assert.deepEqual(fs.readdirSync(path.join(dist,'pay')).sort(),['index.html','nmi-card.js','payment.css','payment.js']);
-  for(const privatePath of ['supabase','netlify','config/enrollment-payment-preview.json']){
+  for(const privatePath of ['supabase','netlify','config/enrollment-payment-preview.json',...Object.keys(memberRoutes)]){
    assert.equal(fs.existsSync(path.join(dist,privatePath)),false);
   }
   const receipt=JSON.parse(fs.readFileSync(path.join(dist,'enrollment-payments-preview-build.json'),'utf8'));
   assert.deepEqual(receipt,{commit:buildEnv.COMMIT_REF,projectRef:scope.projectRef});
  }finally{fs.rmSync(parent,{recursive:true,force:true});}
+});
+
+test('both enrollment preview entry pages gate the new links and clear them on sign-out', async t => {
+ const parent=fs.mkdtempSync(path.join(os.tmpdir(),'enrollment-payment-navigation-'));
+ t.after(() => fs.rmSync(parent,{recursive:true,force:true}));
+ const dist=path.join(parent,'dist');
+ build(backofficeBuildEnv,dist);
+ for(const [route,assets] of Object.entries(memberRoutes)){
+  const html=fs.readFileSync(path.join(dist,route),'utf8');
+  assert.ok(html.includes('src="/runtime-config.js"'));
+  for(const asset of assets){
+   assert.ok(html.includes(asset),asset);
+   assert.ok(fs.existsSync(path.join(dist,asset)),asset);
+  }
+ }
+ const navigation=fs.readFileSync(path.join(dist,'member/onboarding/onboarding.js'),'utf8');
+ for(const entry of ['member/index.html','member/onboarding/index.html']){
+  await t.test(entry, async t => {
+   const html=fs.readFileSync(path.join(dist,entry),'utf8');
+   const {window}=new JSDOM(html,{url:backofficeAlias+'/'+entry.replace(/index\.html$/,''),runScripts:'outside-only'});
+   t.after(() => window.close());
+   const get=id=>window.document.getElementById(id);
+   const account=get('member-account-links');
+   const paid=get('member-paid-links');
+   assert.ok(account.closest('#account-panel'));
+   assert.ok(paid.closest('#account-panel'));
+   assert.ok(html.includes('/member/onboarding/onboarding.js?v=104'));
+   assert.deepEqual([...account.querySelectorAll('a')].map(link=>link.getAttribute('href')), ['/member/account/#billing','/member/account/#notifications']);
+   assert.deepEqual([...paid.querySelectorAll('a')].map(link=>link.getAttribute('href')), ['/member/messages/','/member/ai-coach/']);
+   let accessState='signer_only';
+   let fullAccess=false;
+   let authChanged;
+   window.RVA_ENV={appOrigin:backofficeAlias};
+   window.supabase={createClient:()=>({
+    auth:{
+     getUser:async()=>({data:{user:{id:'client-a'}}}),
+     onAuthStateChange(fn){authChanged=fn;},
+    },
+    rpc:async()=>({data:{access_state:accessState,full_access:fullAccess,enrollments:[],agreements:[]}}),
+   })};
+   const flush=()=>new Promise(resolve=>setImmediate(resolve));
+   window.eval(navigation);
+   await flush();
+   assert.deepEqual([account.hidden,paid.hidden],[true,true]);
+   accessState='payment_suspended';
+   get('refresh').click();
+   await flush();
+   assert.deepEqual([account.hidden,paid.hidden],[false,true]);
+   accessState='active';
+   fullAccess=true;
+   get('refresh').click();
+   await flush();
+   assert.deepEqual([account.hidden,paid.hidden],[false,false]);
+   authChanged('SIGNED_OUT',null);
+   assert.deepEqual([account.hidden,paid.hidden],[true,true]);
+  });
+ }
+});
+
+test('a standard staging build excludes the preview member routes and navigation', t => {
+ const parent=fs.mkdtempSync(path.join(os.tmpdir(),'ordinary-staging-site-'));
+ t.after(() => fs.rmSync(parent,{recursive:true,force:true}));
+ const dist=path.join(parent,'dist');
+ build({
+  RVA_ENVIRONMENT:'staging', RVA_SUPABASE_URL:projectUrl,
+  RVA_SUPABASE_PUBLISHABLE_KEY:buildEnv.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
+  RVA_APP_ORIGIN:'https://staging.example.invalid', RVA_PAYMENT_MODE:'synthetic',
+ },dist);
+ for(const route of Object.keys(memberRoutes))assert.equal(fs.existsSync(path.join(dist,route)),false);
+ for(const entry of ['member/index.html','member/onboarding/index.html']){
+  const html=fs.readFileSync(path.join(dist,entry),'utf8');
+  assert.doesNotMatch(html,/member-(?:account|paid)-links/);
+ }
 });
 
 test('enrollment preview validates review refs, rejects production context and binds a public key only', () => {
@@ -98,6 +181,29 @@ test('payment Functions use the exact unpublished preview and sandbox only', asy
   assert.equal(unauthenticatedWebhook.status,401);
   assert.equal((await payments.default(new Request(alias+payments.config.path[0]),context)).status,403);
  }finally{globalThis.Netlify=saved;}
+});
+
+test('back-office mail and invoice routes share only the unpublished PR 301 sandbox recipient binding', async () => {
+ const {backofficePreviewEnvironment}=await import('../netlify/backoffice-enrollment-preview-functions/_shared/environment.mts');
+ const {sandboxRecipients}=await import('../netlify/functions/_shared/payment-rpc.mjs');
+ const payments=await import('../netlify/backoffice-enrollment-preview-functions/payments.mts');
+ const agreements=await import('../netlify/backoffice-enrollment-preview-functions/client-lifecycle-delivery.mts');
+ const context={site:{id:backofficeScope.siteId},deploy:{context:'deploy-preview',id:deployId,published:false}};
+ const values={
+  RVA_PAYMENTS_PREVIEW_ORIGINS:backofficeAlias,RVA_PAYMENTS_SUPABASE_URL:projectUrl,
+  RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENTS_ENABLED:'true',RVA_PAYMENT_GATEWAY:'nmi',
+  RVA_PAYMENTS_SANDBOX_RECIPIENTS:'existing@example.invalid',RVA_BACKOFFICE_TEST_RECIPIENTS:'backoffice@example.invalid',
+ };
+ const runtime={get:name=>values[name]};
+ for(const origin of [backofficeAlias,immutable]){
+  const env=backofficePreviewEnvironment(new Request(origin),context,runtime);
+  assert.equal(env.get('RVA_BACKOFFICE_ENROLLMENT'),'true');
+  assert.deepEqual(sandboxRecipients(env),['existing@example.invalid','backoffice@example.invalid']);
+ }
+ assert.throws(()=>backofficePreviewEnvironment(new Request(alias),context,runtime));
+ assert.throws(()=>backofficePreviewEnvironment(new Request(backofficeAlias),{...context,deploy:{...context.deploy,published:true}},runtime));
+ assert.ok(payments.config.path.includes('/api/payments/staff-invoice-send'));
+ assert.equal(agreements.config.path,'/api/backoffice/agreements/deliver');
 });
 
 test('Enrollment preview sends the CAD enrollment sale to NMI in merchant test mode and records a sandbox outcome', async t => {

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>Coach Messages | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/member/messages/messages.css?v=1">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/messages/messages.js?v=1"></script>
+</head>
+<body>
+  <header class="messages-header">
+    <div class="messages-header-inner">
+      <div class="messages-header-row">
+        <img class="messages-brand" src="/assets/images/revitalized-logo-light-approved.png" alt="ReVitalized Academy">
+        <nav aria-label="Member account">
+          <a href="/member/">Member Access</a>
+          <button id="messages-sign-out" type="button" hidden>Sign Out</button>
+        </nav>
+      </div>
+      <h1>Coach Messages</h1>
+    </div>
+  </header>
+  <main class="messages-main">
+    <section id="messages-gate" class="messages-card" aria-label="Member access status">
+      <p id="messages-gate-status" role="status">Checking your member access…</p>
+      <div class="messages-gate-actions">
+        <a id="messages-sign-in" class="messages-button" href="/member/" hidden>Go to Member Access</a>
+        <button id="messages-retry" class="messages-button" type="button" hidden>Try Again</button>
+      </div>
+    </section>
+    <div id="messages-workspace" hidden>
+      <section class="messages-card messages-inbox" aria-labelledby="messages-inbox-title">
+        <div class="messages-card-header">
+          <h2 id="messages-inbox-title">Conversations</h2>
+          <span id="messages-count" class="message-unread" aria-live="polite"></span>
+        </div>
+        <p id="messages-list-status" class="messages-state" role="status"></p>
+        <ul id="messages-list" class="messages-list" aria-label="Coach conversations"></ul>
+      </section>
+      <section id="messages-thread" class="messages-card messages-thread" aria-labelledby="messages-thread-title" hidden>
+        <div class="messages-card-header messages-thread-header">
+          <button id="messages-close" class="messages-back" type="button">All Conversations</button>
+          <h2 id="messages-thread-title" tabindex="-1"></h2>
+        </div>
+        <p id="messages-thread-status" class="messages-state" role="status"></p>
+        <div id="messages-transcript" class="messages-transcript" role="log" aria-label="Messages" tabindex="0"></div>
+        <form id="messages-form" class="messages-form" hidden>
+          <label for="messages-body">Message</label>
+          <textarea id="messages-body" rows="3" maxlength="8000" placeholder="Write a message…" required></textarea>
+          <div class="messages-compose-actions">
+            <label class="messages-file" for="messages-file">
+              Attachment <span>(optional, up to 10 MB)</span>
+              <input id="messages-file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav">
+            </label>
+            <button id="messages-send" class="messages-button" type="submit">Send Message</button>
+          </div>
+          <p id="messages-send-status" role="status"></p>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

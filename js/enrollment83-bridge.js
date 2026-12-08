@@ -43,13 +43,14 @@
   };
 
   const syncPlan = () => {
-    const selected = form.querySelector('[name="program_interest"]:checked');
+    const selected = form.querySelector('[name="program_interest"]:checked:not(:disabled)');
     setValue('selected-plan-code', selected?.dataset.plan || '');
+    setValue('selected-plan-currency', selected?.dataset.currency || '');
   };
 
   fullName?.addEventListener('input', syncName);
-  form.querySelectorAll('[name="program_interest"]').forEach((radio) => {
-    radio.addEventListener('change', syncPlan);
+  form.addEventListener('change', (event) => {
+    if (event.target.name === 'program_interest') syncPlan();
   });
 
   syncName();
