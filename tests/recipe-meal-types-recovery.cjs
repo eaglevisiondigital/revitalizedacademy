@@ -65,7 +65,7 @@ function fixture(t, additionalLockedFiles = {}) {
   const locked = path.join(root, 'locked');
   const lockedDirectories = [...new Set([
     'member', 'member/onboarding', 'portal', 'portal/affiliate-office', 'pay',
-    ...Object.keys(additionalLockedFiles).map(path.dirname),
+    ...Object.keys(additionalLockedFiles).map(path.dirname).filter(dir => dir !== '.'),
   ])];
   for (const directory of ['config', 'scripts', 'member/onboarding', 'portal/affiliate-office', 'pay/coaching', 'brand-guide', ...lockedDirectories.map(dir => 'locked/' + dir)]) {
     fs.mkdirSync(path.join(root, directory), { recursive: true });
@@ -104,31 +104,32 @@ function fixture(t, additionalLockedFiles = {}) {
   return { root, locked, baseline };
 }
 
-test('the production build stages the exact reviewed overlays and additions', t => {
+test('the Office release stages the exact reviewed overlays and additions', t => {
   const { root, locked, baseline } = fixture(t);
-  const receipt = JSON.parse(execFileSync(process.execPath, ['scripts/build-production-vitality.cjs'], {
-    cwd: root, env: { ...process.env, CONTEXT: 'production', RVA_LOCKED_STATIC_DIR: locked }, encoding: 'utf8',
-  }));
-  const built = file => fs.readFileSync(path.join(root, 'production-dist', file), 'utf8');
+  const { prepare } = require(path.join(root, 'scripts/prepare-office-static.cjs'));
+  const output = path.join(root, 'office-release');
+  const evidence = prepare({
+    source: locked, output, includeRecipeMealTypes: true, includeReferralShareCards: true,
+    includePortalAdditions: true, includeReleaseAdditions: true,
+  });
+  const built = file => fs.readFileSync(path.join(output, 'public', file), 'utf8');
   const additions = [...shareCards, ...portalAdditions, ...paymentAdditions, brandGuide];
-  assert.deepEqual(receipt.changed_files.sort(), [...officeOverlays, ...officeModuleEdits, ...paymentOverlays, programs].sort());
-  assert.deepEqual(receipt.added_files, additions);
-  assert.equal(receipt.files, Object.keys(baseline).length + additions.length);
-  assert.equal(receipt.production_ready, false);
+  assert.deepEqual(evidence.changes.map(change => change.path).sort(), [...officeOverlays, ...officeModuleEdits, ...paymentOverlays, programs].sort());
+  assert.deepEqual(evidence.added_files.map(file => file.path), additions);
+  assert.equal(evidence.candidate_files, Object.keys(baseline).length + additions.length);
+  assert.equal(evidence.production_ready, false);
   for (const file of [...officeOverlays, ...paymentOverlays, ...additions]) {
-    assert.deepEqual(fs.readFileSync(path.join(root, 'production-dist', file)), fs.readFileSync(path.join(root, file)), file);
+    assert.deepEqual(fs.readFileSync(path.join(output, 'public', file)), fs.readFileSync(path.join(root, file)), file);
   }
-  const evidence = JSON.parse(fs.readFileSync(path.join(root, 'production-dist-recovery-evidence.json'), 'utf8'));
-  assert.deepEqual(evidence.changes.map(change => change.path).sort(), receipt.changed_files);
   for (const change of evidence.changes) {
     const before = fs.readFileSync(path.join(locked, change.path));
-    const after = fs.readFileSync(path.join(root, 'production-dist', change.path));
+    const after = fs.readFileSync(path.join(output, 'public', change.path));
     assert.equal(change.before_sha256, createHash('sha256').update(before).digest('hex'), change.path);
     assert.equal(change.after_sha256, createHash('sha256').update(after).digest('hex'), change.path);
     assert.equal(change.bytes, after.length, change.path);
   }
   assert.deepEqual(evidence.added_files, additions.map(file => {
-    const bytes = fs.readFileSync(path.join(root, 'production-dist', file));
+    const bytes = fs.readFileSync(path.join(output, 'public', file));
     return { path: file, sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
   }));
   assert.deepEqual(evidence.removed_files, []);
@@ -204,4 +205,39 @@ test('prepare rejects a new shell asset if its path already exists in the locked
   assert.throws(() => prepare({ source: locked, output, includePortalAdditions: true }),
     { message: 'Portal addition would replace a locked asset: ' + sharedShell });
   assert.equal(fs.existsSync(output), false);
+});
+
+test('production applies enrollment changes while retaining locked portal asset versions', t => {
+  const releaseId = '6b12a2469d7be62c85611dff';
+  const extraOverlays = ['enroll.html', 'js/enrollment88-family.js', 'plans.html', 'member/index.html'];
+  const versions = [
+    '<script src="portal-mfa.js?v=locked-mfa"></script>',
+    '<script src="portal.js?v=locked-portal"></script>',
+    '<script src="portal-account.js?v=locked-account"></script>',
+  ];
+  const { root, locked, baseline } = fixture(t, {
+    ...Object.fromEntries(extraOverlays.map(file => [file, 'locked ' + file])),
+    [index]: versions.join('\n'),
+  });
+  for (const file of extraOverlays) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.copyFileSync(path.join(__dirname, '..', file), path.join(root, file));
+  }
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'config', 'locked-deploy-' + deployId + '.json')));
+  manifest.deploy_id = releaseId;
+  fs.writeFileSync(path.join(root, 'config', 'locked-deploy-' + releaseId + '.json'), JSON.stringify(manifest));
+  const receipt = JSON.parse(execFileSync(process.execPath, ['scripts/build-production-vitality.cjs'], {
+    cwd: root, env: { ...process.env, CONTEXT: 'production', RVA_LOCKED_STATIC_DIR: locked }, encoding: 'utf8',
+  }));
+  const built = file => fs.readFileSync(path.join(root, 'production-dist', file), 'utf8');
+  assert.equal(receipt.baseline_deploy_id, releaseId);
+  assert.deepEqual(receipt.changed_files.sort(), [index, ...extraOverlays, ...paymentOverlays].sort());
+  assert.deepEqual(receipt.added_files, []);
+  assert.equal(built(programs), baseline[programs]);
+  assert.equal(built('index.html'), baseline['index.html']);
+  const portal = built(index);
+  for (const reference of versions) {
+    assert.ok(portal.includes(reference.match(/src="[^"]+"/)[0]));
+  }
+  assert.match(portal, /id="lifecycle-request-payment"/);
 });

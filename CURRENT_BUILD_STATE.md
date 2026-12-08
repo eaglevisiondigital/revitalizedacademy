@@ -1,3 +1,9 @@
+## VERIFIED STATIC CANDIDATE — Enrollment payments republish — 2026-12-08
+
+The production snapshot builder is pinned to Netlify deploy `6b12a2469d7be62c85611dff`. All 496 static files matched the Netlify file manifest by size and SHA-1. The public baseline returned identical bytes for 468 files, documented Netlify HTML processing for 26 files, and the expected redirects for the two webinar entry files. The recovery manifest pins a locally assembled archive and SHA-256 for each static file.
+
+The builder stages the 12 enrollment-payment asset changes while preserving the other 484 files. The portal shell keeps the locked account, MFA, and main bundle references. The Netlify config carries forward the production webinar redirects and Health & Hope Live cache rule. This record covers static verification. Production publishing and migration have separate acceptance checks.
+
 ## DRAFT CANDIDATE — Enrollment payment gate — 2026-12-05
 
 The enrollment gate reads verified net payment for the first obligation tied to the exact activation, contact, plan, currency and payment mode. Agreement completion remains an independent requirement. Payment and reversal outcomes refresh access, and a claimed unpaid member can see their incomplete readiness. Staff can issue a private payment link for the signed enrollment from the contact drawer.
