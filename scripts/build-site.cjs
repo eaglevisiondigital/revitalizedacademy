@@ -39,7 +39,7 @@ const enrollmentMemberNavigation = [
 function build(env=process.env,output=path.join(root,'dist')){
  const c=config(env);deploymentGuard(c,env);
  const preview=portalPreview(env);
- const enrollmentPayments=['enrollment-payments', 'commerce-catalog'].includes(preview?.name);
+ const enrollmentPayments=['enrollment-payments', 'commerce-catalog', 'backoffice-enrollment'].includes(preview?.name);
  const files=[...require('../config/public-files.json'),...(enrollmentPayments?enrollmentPreviewFiles:[]),
   ...(c.commerceCatalogEnabled ? commerceCatalogFiles : [])];
  // Resolve and validate before touching the output; never publish the repository root.
@@ -65,7 +65,8 @@ function build(env=process.env,output=path.join(root,'dist')){
     const marker = '<div id="enrollments">';
     if(text.split(marker).length !== 2)throw Error('Expected one enrollment navigation marker in '+file);
     text = text.replace(marker, enrollmentMemberNavigation+'\n'+marker);
-    text = text.replace(/\/member\/onboarding\/onboarding\.js\?v=\d+/, '/member/onboarding/onboarding.js?v=103');
+    const onboardingVersion = c.backofficeEnrollmentEnabled ? 104 : 103;
+    text = text.replace(/\/member\/onboarding\/onboarding\.js\?v=\d+/, `/member/onboarding/onboarding.js?v=${onboardingVersion}`);
    }
    fs.writeFileSync(target,text);
   }else fs.copyFileSync(source,target);

@@ -44,6 +44,7 @@
       }
     } else if (c.projectRef !== productionRef || !productionOrigins.includes(c.appOrigin) || c.paymentMode !== 'existing') throw Error('Production configuration does not match the known mapping');
     if (c.environment === 'staging' && input.commerceCatalogEnabled === true) c.commerceCatalogEnabled = true;
+    if (c.environment === 'staging' && input.backofficeEnrollmentEnabled === true) c.backofficeEnrollmentEnabled = true;
     c.fallbackOrigins = Object.freeze([...fallbackOrigins]);
     c.allowedOrigins = Object.freeze(c.environment === 'production' ? [...productionOrigins] : [...new Set([c.appOrigin, ...fallbackOrigins])]);
     return Object.freeze(c);

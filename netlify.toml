@@ -100,6 +100,30 @@
 [context."refs/pull/299/head".functions]
   directory = "netlify/commerce-catalog-preview-functions"
 
+[context."codex/rva-backoffice-enrollment-20261207"]
+  command = "node scripts/build-enrollment-payment-preview.cjs"
+  publish = "dist"
+  edge_functions = "netlify/enrollment-payment-preview-functions/edge"
+
+[context."codex/rva-backoffice-enrollment-20261207".functions]
+  directory = "netlify/backoffice-enrollment-preview-functions"
+
+[context."pull/301/head"]
+  command = "node scripts/build-enrollment-payment-preview.cjs"
+  publish = "dist"
+  edge_functions = "netlify/enrollment-payment-preview-functions/edge"
+
+[context."pull/301/head".functions]
+  directory = "netlify/backoffice-enrollment-preview-functions"
+
+[context."refs/pull/301/head"]
+  command = "node scripts/build-enrollment-payment-preview.cjs"
+  publish = "dist"
+  edge_functions = "netlify/enrollment-payment-preview-functions/edge"
+
+[context."refs/pull/301/head".functions]
+  directory = "netlify/backoffice-enrollment-preview-functions"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
