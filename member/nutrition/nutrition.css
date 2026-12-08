@@ -51,6 +51,7 @@ a.rm112-secondary{display:inline-flex;align-items:center;text-decoration:none}
 .rm218-meal-group{display:grid;gap:7px}
 .rm218-meal-group h3{margin:0;color:#6a7a71;font-size:8.5px;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
 .rm218-diary-item{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 9px;border:1px solid #e2ddd1;border-radius:8px;background:#f6f3ea}
+.rm218-diary-item>div{flex:1 1 auto}
 .rm218-diary-item strong{display:block;color:#30463a;font-size:10.5px}
 .rm218-diary-item span,.rm218-diary-item small{display:block;margin-top:2px;color:#526359;font-size:8.4px}
 .rm218-diary-item button{min-height:30px;padding:0 8px;border:1px solid #decfbd;border-radius:8px;background:#fff;color:#895c2e;font-size:8px;font-weight:850}
@@ -80,7 +81,7 @@ a.rm112-secondary{display:inline-flex;align-items:center;text-decoration:none}
 .rm218-diary-item span,.rm218-diary-item small,.rm218-target-row span,
 .rm218-target-row b,.rm218-target-row small,.rm218-empty{font-size:12px;line-height:1.45}
 .rm218-diary-item strong,.rm218-target-row strong{font-size:13px;line-height:1.4}
-.rm218-diary-item button{font-size:12px;min-height:36px}
+.rm218-diary-item button{flex:0 0 auto;white-space:nowrap;font-size:12px;min-height:36px}
 @media(max-width:1120px){.rm218-summary-grid{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:850px){.rm218-diary-layout{grid-template-columns:1fr}.rm218-summary-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){
