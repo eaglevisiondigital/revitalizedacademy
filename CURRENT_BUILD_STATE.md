@@ -1,8 +1,12 @@
-## VERIFIED STATIC CANDIDATE — Enrollment payments republish — 2026-12-08
+## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 
-The production snapshot builder is pinned to Netlify deploy `6b12a2469d7be62c85611dff`. All 496 static files matched the Netlify file manifest by size and SHA-1. The public baseline returned identical bytes for 468 files, documented Netlify HTML processing for 26 files, and the expected redirects for the two webinar entry files. The recovery manifest pins a locally assembled archive and SHA-256 for each static file.
+Netlify production is locked to deploy `6b180bd861ef6ec2d72a6fcb`. The builder pins the previous live deploy, `6b12a2469d7be62c85611dff`. All 496 static files matched the Netlify manifest by size and SHA-1. The public baseline returned identical bytes for 468 files, documented Netlify HTML processing for 26 files, and the expected redirects for the two webinar entry files. The repository manifest records SHA-256 for each static file and for the assembled archive.
 
-The builder stages the 12 enrollment-payment asset changes while preserving the other 484 files. The portal shell keeps the locked account, MFA, and main bundle references. The Netlify config carries forward the production webinar redirects and Health & Hope Live cache rule. This record covers static verification. Production publishing and migration have separate acceptance checks.
+The production build applies 12 enrollment-payment asset changes and preserves the other 484 files. The portal shell retains the locked account, MFA, and main bundle references. Netlify deployed 19 serverless functions, one referral edge function, six redirects, and 13 header rules. The 32 public and signed-out back-office route checks passed after publication.
+
+Production Supabase records `20261208135642_production_cad_initial_enrollment_prepayment`. Read-back confirmed the validated CAD NMI constraint and default of one month. Read-only probes on the production catalog and eligibility function verified CAD $89 at signup and monthly thereafter, or CAD $267 at signup with three months of coverage and CAD $89 monthly thereafter. Checkout provider calls were excluded from the checks.
+
+Production has no `RVA_PAYMENTS_ENABLED` binding, and its database payment switch is disabled. The production Netlify context also lacks an explicit NMI enrollment gateway and a populated live payment mode. Checkout APIs fail closed. No merchant setting, provider transaction, or refund was changed.
 
 ## DRAFT CANDIDATE — Enrollment payment gate — 2026-12-05
 
