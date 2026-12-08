@@ -18,6 +18,7 @@ const migrationsDir = path.join(root, 'supabase/migrations');
 const previewMigrations = [
   '20261208040509_backoffice_preview_payable_enrollment_invoices.sql',
   '20261208040920_backoffice_preview_agreement_delivery_status.sql',
+  '20261208083230_backoffice_preview_staff_password_recovery.sql',
 ];
 const defaultTests = [
   'tests/backend/payments-v1.test.cjs',
@@ -47,8 +48,11 @@ async function restore(db, admin, [platform, baseline], migrations) {
   try { await db.query(platform); }
   finally { await admin.query('select pg_advisory_unlock(12030817)'); }
   await db.query(baseline);
-  // The later lifecycle migration reads this managed Auth column.
-  await db.query('alter table auth.users add column if not exists email_confirmed_at timestamptz');
+  // The pinned Auth fixture predates these managed columns.
+  await db.query(`alter table auth.users
+    add column if not exists email_confirmed_at timestamptz,
+    add column if not exists banned_until timestamptz,
+    add column if not exists deleted_at timestamptz`);
   for (const name of migrations) {
     try {
       // This is a historical business seed excluded from the schema-only snapshot.

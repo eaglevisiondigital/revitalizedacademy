@@ -835,6 +835,37 @@ test('preview agreement receipt checks the staff actor and returns only delivery
   await assert.rejects(status(owner), /payments_unavailable/);
 });
 
+test('preview staff recovery requires verified active Owner/Admin Auth email and is rate limited', async () => {
+  const recovery = (email, role = 'service_role') => actor(null, 'select public.backoffice_staff_recovery_eligible($1) id',
+    [email], role).then(({rows}) => rows[0].id);
+  const emailFor = id => val('select email from auth.users where id=$1', [id]);
+  const ownerEmail = await emailFor(owner);
+  const adminEmail = await emailFor(admin);
+  await q('update auth.users set email_confirmed_at=now() where id=any($1)', [[owner, coach, member]]);
+
+  for (const role of ['anon', 'authenticated']) await assert.rejects(recovery(ownerEmail, role), /permission denied/);
+  assert.equal(await recovery(' ' + ownerEmail.toUpperCase() + ' '), owner);
+  assert.equal(await recovery(ownerEmail), null);
+  assert.equal(await recovery(adminEmail), null);
+  assert.equal(await recovery(await emailFor(coach)), null);
+  assert.equal(await recovery(await emailFor(member)), null);
+  assert.equal(await recovery('%@example.invalid'), null);
+  assert.equal(await recovery('*@example.invalid'), null);
+
+  await q('update auth.users set email_confirmed_at=now(),banned_until=now()+interval \'1 day\' where id=$1', [admin]);
+  await q('update auth.users set deleted_at=now() where id=$1', [owner]);
+  await q("update private.production_member_recovery_limits set last_requested=now()-interval '2 minutes'");
+  assert.equal(await recovery(adminEmail), null);
+  assert.equal(await recovery(ownerEmail), null);
+
+  await q('update auth.users set banned_until=null where id=$1', [admin]);
+  await q("update private.production_member_recovery_limits set last_requested=now()-interval '2 minutes'");
+  await q("update private.payment_configuration set provider_mode='live'");
+  assert.equal(await recovery(adminEmail), null);
+  await q("update private.payment_configuration set provider_mode='sandbox'");
+  assert.equal(await recovery(adminEmail), admin);
+});
+
 test('signed enrollment invoice opens for its payer only after email dispatch and reads back the NMI payment', async () => {
   const {payer, payerEmail, enrollment} = await recurringEnrollmentFixture(undefined, undefined, undefined, false);
   const preview = 'https://deploy-preview-301--revitalizedacademy.netlify.app';

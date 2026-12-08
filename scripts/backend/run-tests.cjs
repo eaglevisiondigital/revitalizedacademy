@@ -10,9 +10,11 @@ const root = path.resolve(__dirname, '../..');
 const fixtureRoot = path.resolve(process.env.RVA_BACKEND_FIXTURE_ROOT || root);
 const migrationsDirectory = 'supabase/migrations';
 const previewDirectory = 'supabase/environment-migrations/habit-preview';
+const staffRecoveryMigration = '20261208083230_backoffice_preview_staff_password_recovery.sql';
 const backofficeMigrations = [
   '20261208040509_backoffice_preview_payable_enrollment_invoices.sql',
   '20261208040920_backoffice_preview_agreement_delivery_status.sql',
+  staffRecoveryMigration,
 ].map(migration => path.join(root, 'supabase/environment-migrations/backoffice-preview', migration));
 const platformFiles = [
   path.join(fixtureRoot, 'tests/backend/platform.sql'),
@@ -51,6 +53,12 @@ function applyMigrations(files, env) {
         values ('holistic-foundations', 'Holistic Foundations', 'membership', 6)
         on conflict do nothing
       `);
+    }
+    if (path.basename(file) === staffRecoveryMigration) {
+      // The pinned Auth fixture predates these managed columns.
+      args.push('-c', `alter table auth.users
+        add column if not exists banned_until timestamptz,
+        add column if not exists deleted_at timestamptz`);
     }
     args.push('-f', file);
   }

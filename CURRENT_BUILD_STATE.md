@@ -8,6 +8,8 @@ The fix adds preview-only agreement and invoice email delivery through Resend. T
 
 The hosted acceptance sequence uses a fresh synthetic contact with a supported Canadian province. Send the agreement and confirm receipt, sign in the client account, then create and send the linked invoice directly from the profile. Use the checkout link in the received invoice, pay with an NMI test card, and read back that invoice and enrollment. Keep the draft and HOLD 1 pending witnessed inbox delivery, paid transaction, and active access on the same fresh records.
 
+The PR #301 staff password recovery request uses the preview's same-origin Netlify function and its existing Resend sender. The separate Functions-scoped `RVA_BACKOFFICE_STAFF_RECOVERY_RECIPIENTS` binding restricts recovery to approved staff email addresses. The isolated database requires a verified, active Owner or Admin account and applies the durable recovery rate limit. The recovery migration is recorded on the isolated preview as `20261208083635`. The one-time link opens the preview password page and follows its existing MFA checks.
+
 ## PREVIEW CANDIDATE — Self-serve plans and items — 2026-12-07
 
 Deploy Preview #299 adds **Plans & Items** at `/portal/#plans-items`. Active Owner and Admin accounts can create, edit and deactivate offers. The enrollment picker, public programs and items pages, and item checkout read the isolated Supabase catalog. The initial offers are Holistic Foundations at $89 monthly for a three-month minimum and $267 prepaid for three months, each in CAD and USD.
