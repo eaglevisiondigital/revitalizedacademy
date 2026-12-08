@@ -42,7 +42,15 @@ const portalAdditions = [
   'portal/portal-dashboard-switcher.css',
   sharedShell,
 ];
-const paymentOverlays = ['pay/index.html', 'pay/payment.js', 'pay/payment.css'];
+const paymentOverlays = [
+  'member/onboarding/index.html',
+  'member/onboarding/onboarding.js',
+  'pay/index.html',
+  'pay/payment.js',
+  'pay/payment.css',
+  'portal/portal-client-lifecycle.js',
+  'portal/portal-payment-requests.js',
+];
 const paymentAdditions = [
   'pay/nmi-card.js', 'pay/coaching/index.html', 'pay/coaching/membership.js',
   'portal/portal-invoices.js', 'portal/portal-coaching-membership.js',
@@ -56,9 +64,10 @@ function fixture(t, additionalLockedFiles = {}) {
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const locked = path.join(root, 'locked');
   const lockedDirectories = [...new Set([
-    'portal', 'portal/affiliate-office', 'pay', ...Object.keys(additionalLockedFiles).map(path.dirname),
+    'member', 'member/onboarding', 'portal', 'portal/affiliate-office', 'pay',
+    ...Object.keys(additionalLockedFiles).map(path.dirname),
   ])];
-  for (const directory of ['config', 'scripts', 'portal/affiliate-office', 'pay/coaching', 'brand-guide', ...lockedDirectories.map(dir => 'locked/' + dir)]) {
+  for (const directory of ['config', 'scripts', 'member/onboarding', 'portal/affiliate-office', 'pay/coaching', 'brand-guide', ...lockedDirectories.map(dir => 'locked/' + dir)]) {
     fs.mkdirSync(path.join(root, directory), { recursive: true });
   }
   for (const script of ['build-production-vitality.cjs', 'prepare-office-static.cjs', 'advocate-workspace-label-edits.cjs', 'recover-locked-deploy.py']) {

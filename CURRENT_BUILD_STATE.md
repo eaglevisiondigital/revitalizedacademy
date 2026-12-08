@@ -1,3 +1,17 @@
+## DRAFT CANDIDATE — Enrollment payment gate — 2026-12-05
+
+The enrollment gate reads verified net payment for the first obligation tied to the exact activation, contact, plan, currency and payment mode. Agreement completion remains an independent requirement. Payment and reversal outcomes refresh access, and a claimed unpaid member can see their incomplete readiness. Staff can issue a private payment link for the signed enrollment from the contact drawer.
+
+The NMI enrollment route requires an explicit gateway flag, mode-specific credentials and processor configuration. Canadian live enrollment requires processor `8520429`. The $89 CAD and USD three-month plan now requires separate recurring consent, uses NMI Customer Vault for card storage, and creates one application-managed monthly schedule after a verified first charge. Due charges use the original transaction and vault reference. Ambiguous outcomes stop automatic retry, and verified payers can stop future autopay without changing the signed agreement. The migration preserves catalog pricing and agreement release settings.
+
+Hosted preview `ferlxtisjxdvkjkgkqiy` received the reviewed Billing, Messaging and AI Coach migrations and the two NMI schema prerequisites for Billing. The hosted journeys still require a released preview agreement and exact-plan mapping, an isolated sandbox configuration, and access to the applicable preview. Local PostgreSQL and browser fixture tests cover the candidate and do not certify hosted payment processing.
+
+The #295 Deploy Preview includes Billing and Notifications from #280, Coach Messages from #283, and read-only AI Coach from #284. Both enrollment entry pages link claimed accounts to Billing and Notifications, while the existing full-access gate controls the Coach Messages and AI Coach links. The three routes and links are scoped to the #295 preview build. The installed preview RPCs remain the authoritative access checks. Hosted acceptance for these routes remains pending.
+
+The #295 payment and NMI webhook Functions require the exact unpublished review host, isolated Supabase project and Functions-scoped preview bindings. CAD sales on this preview use the NMI merchant endpoint with `test_mode=enabled` and processor alias `elavonemv`. The preview keeps its sandbox ledger, exact recipient restrictions and signed test-mode webhook checks. Hosted provider verification is tracked with the payment proof.
+
+The CAD sandbox enrollment keeps $89 monthly as the default and offers an initial $267 payment from the same checkout. The prepaid choice uses an exact three-month first obligation and resumes $89 automatic charges three calendar months after the successful payment. The verified first-payment ledger and the existing signed-agreement gate still control access. The forward preview migration requires hosted verification.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
