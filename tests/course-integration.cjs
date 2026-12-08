@@ -194,3 +194,39 @@ test('a retired member surface drops a pending course response', async () => {
   assert.equal(container.textContent, '');
   w.close();
 });
+
+test('Library and My Courses switch between eligible courses and study activity', async () => {
+  const dom = new JSDOM('<div id="courses"></div>', { runScripts: 'outside-only' });
+  const { window: w } = dom;
+  const container = w.document.getElementById('courses');
+  w.eval(workspace);
+  const client = {
+    async rpc(name) {
+      assert.equal(name, 'get_my_migration_courses');
+      return { data: [
+        { title: 'New assignment', enrollment_id: 'new', status: 'active', progress_percent: 0 },
+        { title: 'Started assignment', enrollment_id: 'started', status: 'active', last_lesson_id: 'lesson-a', progress_percent: 0 },
+        { title: 'Finished assignment', enrollment_id: 'finished', status: 'completed', progress_percent: 100 },
+      ] };
+    },
+  };
+  const dispose = w.RvaClientCourses.mount({ root: container, client, isCurrent: () => true });
+  try {
+    await tick();
+    const [library, mine] = container.querySelectorAll('.rva-course-switcher button');
+    const list = container.querySelector('.rva-course-list');
+    assert.equal(library.getAttribute('aria-pressed'), 'true');
+    assert.match(list.textContent, /New assignment/);
+    mine.click();
+    assert.equal(mine.getAttribute('aria-pressed'), 'true');
+    assert.equal(library.getAttribute('aria-pressed'), 'false');
+    assert.match(list.textContent, /Continue LearningStarted assignment/);
+    assert.match(list.textContent, /CompletedFinished assignment/);
+    assert.doesNotMatch(list.textContent, /New assignment/);
+    library.click();
+    assert.match(list.textContent, /New assignment/);
+  } finally {
+    dispose();
+    w.close();
+  }
+});

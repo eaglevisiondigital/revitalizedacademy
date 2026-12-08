@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#154734">
@@ -30,30 +30,20 @@
   </div>
   <div class="rva-client-layout" id="client-workspace" hidden>
     <header class="rva-client-header">
-      <a href="#home" class="rva-client-brand" aria-label="ReVitalized Academy client home">
-        <img src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="">
+      <a href="/member/app/#home" class="rva-client-back" id="client-back" aria-label="Back to Home" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
       </a>
+      <a href="/member/app/#home" class="rva-client-brand" id="client-brand" aria-label="ReVitalized Academy client home">
+        <img src="/assets/images/revitalized-logo-light-approved.png" alt="">
+      </a>
+      <h1 id="client-page-title" hidden></h1>
       <button type="button" id="client-sign-out">Sign Out</button>
     </header>
-    <nav class="rva-client-nav" aria-label="Client workspace">
-      <a href="#home">Home</a>
-      <a href="#courses">Courses</a>
-      <a href="#nutrition">Nutrition</a>
-      <a href="#files">Files</a>
-      <a href="#messages">Messages</a>
-    </nav>
     <main class="rva-client-main">
       <section id="client-home">
         <header class="rva-client-welcome">
-          <p>Client Home</p>
           <h1 id="client-greeting" tabindex="-1">Welcome back</h1>
         </header>
-        <div class="rva-client-tools" aria-label="Your workspace">
-          <a href="#courses"><strong>Courses</strong><span>Continue your learning</span></a>
-          <a href="#nutrition"><strong>Nutrition</strong><span>See your plan and log food</span></a>
-          <a href="#files"><strong>Files</strong><span>Open plans and share documents</span></a>
-          <a href="#messages"><strong>Messages</strong><span>Talk with your care team</span></a>
-        </div>
         <section class="rva-client-habits" aria-labelledby="client-habits-title">
           <h2 id="client-habits-title">Today’s Habits</h2>
           <div id="client-habits"></div>
@@ -61,6 +51,23 @@
       </section>
       <section id="client-feature" hidden></section>
     </main>
+    <nav class="rva-client-nav" aria-label="Client workspace">
+      <a href="/member/app/#home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>Home
+      </a>
+      <a href="/member/app/#courses">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14"/></svg>Courses
+      </a>
+      <a href="/member/app/#nutrition">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6a3 3 0 0 0 6 0V4M7 4v17M19 4c-3 2-4 6-4 9h4m0-9v17"/></svg>Nutrition
+      </a>
+      <a href="/member/app/#files">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"/></svg>Files
+      </a>
+      <a href="/member/app/#messages">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12h-8l-5 4v-4H4zM8 9h8m-8 4h5"/></svg>Messages
+      </a>
+    </nav>
   </div>
 </body>
 </html>

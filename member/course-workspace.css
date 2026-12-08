@@ -4,11 +4,22 @@
 
 .rva-course-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-  gap: 1rem;
+  gap: .55rem;
 }
 
-.rva-course-card,
+.rva-course-list > [role="status"],
+.rva-course-card {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  background: var(--client-cream, #faf7ee);
+  border: 1px solid var(--client-line, #e6e0d2);
+  border-radius: .65rem;
+  padding: .45rem .7rem;
+}
+
+.rva-course-list > [role="status"] { padding: .8rem; }
+
 .rva-course-module {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -18,7 +29,6 @@
   padding: 1rem;
 }
 
-.rva-course-card > h2,
 .rva-course-module > h3 {
   margin: 0 0 .75rem;
 }
@@ -34,6 +44,90 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+.rva-course-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .35rem;
+  margin: -.75rem -.75rem .55rem;
+  padding: .15rem .75rem .5rem;
+  background: var(--client-evergreen, #082b22);
+}
+
+.rva-course-switcher button {
+  padding: .2rem .65rem;
+  min-height: 2.75rem;
+  font-size: .85rem;
+  background: #123c30;
+  color: #fffdf5;
+  border: 1px solid transparent;
+  border-radius: 2rem;
+}
+
+.rva-course-switcher button[aria-pressed="true"] {
+  color: #152a22;
+  background: #faf7ee;
+}
+
+.rva-course-featured {
+  display: grid;
+  justify-items: start;
+  gap: .55rem;
+  padding: clamp(.75rem, 3vw, 1.15rem);
+  color: #fffdf5;
+  background-color: #142e35;
+  background-image: linear-gradient(90deg, #112a30 7%, #112a30ee 36%, #112a3040 72%, transparent),
+    url('/assets/images/justyn-elle-approved-only.png'), linear-gradient(120deg, #193640, #465c54);
+  background-position: center, right -.4rem bottom -1.4rem, center;
+  background-repeat: no-repeat;
+  background-size: cover, auto max(110%, 13rem), cover;
+  min-height: 12.4rem;
+  border-radius: .65rem;
+}
+
+.rva-course-featured .rva-course-entry-copy { width: min(62%, 25rem); }
+.rva-course-featured h3,
+.rva-course-row h3 { margin: 0; line-height: 1.16; overflow-wrap: anywhere; }
+.rva-course-featured h3 { font-size: clamp(1.25rem, 5vw, 2rem); }
+.rva-course-featured p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: .35rem 0;
+  font-size: .85rem;
+}
+
+.rva-course-featured button { align-self: end; background: #155c3c; border-color: #155c3c; font-size: .85rem; }
+.rva-course-list-progress {
+  display: block;
+  width: 100%;
+  height: .36rem;
+  margin-top: .2rem;
+  accent-color: #3a8c58;
+}
+.rva-course-progress-copy { font-size: .73rem; }
+
+.rva-course-card-header, .rva-course-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .45rem;
+}
+.rva-course-card-header h2 { margin: 0; font-size: .94rem; }
+.rva-course-card-header button, .rva-course-row button {
+  flex-shrink: 0;
+  padding: .25rem .4rem;
+  border-color: transparent;
+  color: #155c3c;
+  background: transparent;
+  font-size: .75rem;
+}
+.rva-course-card-header button:hover, .rva-course-row button:hover { text-decoration: underline; }
+.rva-course-row { min-height: 3.2rem; border-top: 1px solid var(--client-line, #e6e0d2); }
+.rva-course-card-header + .rva-course-row { border-top: 0; }
+.rva-course-row .rva-course-entry-copy { width: min(100%, 27rem); min-width: 0; padding: .35rem 0; }
+.rva-course-row h3 { font-size: .88rem; }
 
 .rva-client-courses button:disabled {
   cursor: default;

@@ -270,6 +270,12 @@
       return control;
     };
     const region = make("div", null, "rva-client-courses");
+    const switcher = make("div", null, "rva-course-switcher");
+    switcher.setAttribute("role", "group");
+    switcher.setAttribute("aria-label", "Course view");
+    const library = button("Library", () => showView("library"));
+    const myCourses = button("My Courses", () => showView("mine"));
+    switcher.append(library, myCourses);
     const listing = make("div", null, "rva-course-list");
     const dialog = make("dialog", null, "rva-course-dialog");
     dialog.setAttribute("aria-labelledby", "rva-client-course-title");
@@ -290,7 +296,7 @@
     header.append(heading, closed, description, progress, progressLabel);
     content.append(overview, player);
     dialog.append(header, back, content);
-    region.append(listing, dialog);
+    region.append(switcher, listing, dialog);
     container.replaceChildren(region);
     dialog.addEventListener("cancel", event => {
       event.preventDefault();
@@ -300,6 +306,8 @@
     let disposed = false;
     let request = 0;
     let courses = [];
+    let listingReady = false;
+    let view = "library";
     let openCourse;
     let courseButton;
     let lessonId;
@@ -338,20 +346,94 @@
       openCourse = null;
       if (dialog.close) dialog.close();
       else dialog.removeAttribute("open");
-      const selected = courses.find(item => item.enrollment_id === courseButton?.dataset.enrollmentId);
-      if (selected && courseButton) labelCourseButton(selected, courseButton);
-      courseButton?.focus();
+      const enrollmentId = courseButton?.dataset.enrollmentId;
+      renderListing();
+      const selected = [...listing.querySelectorAll("button[data-enrollment-id]")]
+        .find(control => control.dataset.enrollmentId === enrollmentId);
+      (selected || (view === "library" ? library : myCourses)).focus();
+      courseButton = null;
     }
 
     function courseAction(course) {
       if (course.status === "completed") return "Review course";
-      return course.last_lesson_id || course.progress_percent > 0 ? "Continue course" : "Start course";
+      return hasStudyActivity(course) ? "Continue course" : "Start course";
     }
 
-    function labelCourseButton(course, control) {
+    function hasStudyActivity(course) {
+      return Boolean(course.last_lesson_id) || course.progress_percent > 0 || course.status === "completed";
+    }
+
+    function showView(value) {
+      view = value;
+      library.setAttribute("aria-pressed", String(view === "library"));
+      myCourses.setAttribute("aria-pressed", String(view === "mine"));
+      if (listingReady) renderListing();
+    }
+
+    function courseEntry(course, featured = false) {
+      const entry = make("article", null, featured ? "rva-course-featured" : "rva-course-row");
+      const body = make("div", null, "rva-course-entry-copy");
+      body.append(make("h3", course.title));
+      if (featured && course.description) body.append(make("p", course.description));
+      const percent = course.progress_percent || 0;
+      if (featured || hasStudyActivity(course)) {
+        const meter = make("progress", null, "rva-course-list-progress");
+        meter.max = 100;
+        meter.value = percent;
+        meter.setAttribute("aria-label", course.title + " progress");
+        body.append(make("span", percent + "% complete", "rva-course-progress-copy"), meter);
+      } else if (course.estimated_minutes > 0) {
+        body.append(make("span", course.estimated_minutes + " min", "rva-course-progress-copy"));
+      }
       const label = courseAction(course);
-      control.textContent = label;
+      const control = button(label, () => selectCourse(course, control));
       control.setAttribute("aria-label", label + ": " + course.title);
+      control.dataset.enrollmentId = course.enrollment_id;
+      entry.append(body, control);
+      return entry;
+    }
+
+    function appendCourseRows(title, rows, showAll = false) {
+      if (!rows.length) return;
+      const group = make("section", null, "rva-course-card");
+      const titleRow = make("header", null, "rva-course-card-header");
+      titleRow.append(make("h2", title));
+      if (showAll) {
+        const all = button("See All", () => {
+          showView("mine");
+          myCourses.focus();
+        });
+        all.setAttribute("aria-label", "See all my courses");
+        titleRow.append(all);
+      }
+      group.append(titleRow);
+      for (const course of rows) group.append(courseEntry(course));
+      listing.append(group);
+    }
+
+    function renderListing() {
+      if (!listingReady) return;
+      listing.replaceChildren();
+      const started = courses.filter(hasStudyActivity);
+      const inProgress = started.filter(course => course.status !== "completed");
+      if (view === "mine") {
+        if (!started.length) {
+          status(listing, "Courses you start will appear here.");
+          return;
+        }
+        appendCourseRows("Continue Learning", inProgress);
+        appendCourseRows("Completed", started.filter(course => course.status === "completed"));
+        return;
+      }
+      if (!courses.length) {
+        status(listing, "No courses are available for your account.");
+        return;
+      }
+      const featured = inProgress[0] || courses[0];
+      listing.append(courseEntry(featured, true));
+      const continuing = inProgress.filter(course => course !== featured).slice(0, 3);
+      appendCourseRows("Continue Learning", continuing, true);
+      appendCourseRows("Available Courses", courses.filter(course => course !== featured && !continuing.includes(course)));
     }
 
     function showOverview() {
@@ -405,6 +487,7 @@
         const detail = await result(client.rpc("get_my_migration_course", { p_enrollment_id: course.enrollment_id }));
         if (!current(version)) return;
         if (!detail) {
+          courses = courses.filter(item => item.enrollment_id !== course.enrollment_id);
           status(overview, "This course is no longer available.");
           return;
         }
@@ -498,25 +581,14 @@
 
     async function load() {
       const version = ++request;
+      listingReady = false;
       status(listing, "Loading courses…");
       try {
-        courses = await result(client.rpc("get_my_migration_courses")) || [];
+        const data = await result(client.rpc("get_my_migration_courses"));
         if (!current(version)) return;
-        if (!courses.length) {
-          status(listing, "Your assigned courses will appear here.");
-          return;
-        }
-        listing.replaceChildren();
-        for (const course of courses) {
-          const card = make("article", null, "rva-course-card");
-          card.append(make("h2", course.title));
-          if (course.description) card.append(make("p", course.description));
-          const control = button(null, () => selectCourse(course, control));
-          labelCourseButton(course, control);
-          control.dataset.enrollmentId = course.enrollment_id;
-          card.append(control);
-          listing.append(card);
-        }
+        courses = data || [];
+        listingReady = true;
+        renderListing();
       } catch {
         if (current(version)) {
           status(listing, "Courses could not be loaded.");
@@ -525,6 +597,7 @@
       }
     }
 
+    showView(view);
     void load();
     return () => {
       disposed = true;

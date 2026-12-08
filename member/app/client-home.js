@@ -8,6 +8,8 @@
   const feature = el('client-feature');
   const home = el('client-home');
   const habits = el('client-habits');
+  const pageTitle = el('client-page-title');
+  const pageNames = { courses: 'Courses', nutrition: 'Nutrition', files: 'Files', messages: 'Messages' };
   const modules = {
     courses: window.RvaClientCourses,
     nutrition: window.RVAClientNutrition,
@@ -119,6 +121,10 @@
     }
     const run = pageRun;
     const isCurrent = () => Boolean(account) && run === pageRun;
+    pageTitle.textContent = pageNames[current] || '';
+    pageTitle.hidden = current === 'home';
+    el('client-brand').hidden = current !== 'home';
+    el('client-back').hidden = current === 'home';
     home.hidden = current !== 'home';
     feature.hidden = current === 'home';
     if (current === 'home') {

@@ -6,6 +6,8 @@ The December 7 Client File Space upload fix scopes the #277 origin to `client-fi
 
 The #277 Deploy Preview registers isolated payment summary, card preparation, refresh and NMI webhook Functions. The runtime requires the exact unpublished review host, the isolated Supabase project and explicit sandbox NMI bindings. The enrollment sale remains on the #295 checkout. Hosted payment verification is tracked with the payment proof.
 
+The December 8 CL-4 candidate adds the Library and My Courses switch to the member workspace. Library lists eligible courses from the existing member RPC. My Courses groups started and completed work, including courses whose first lesson is in progress at zero percent. The member workspace has a compact evergreen header, ivory cards, and bottom navigation. The hosted tag check requires the standalone tag backend from #294 and two fresh eligible synthetic accounts, with the course tag applied to one account.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 PR #275 merged into `main` at `feb6c96`. The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
