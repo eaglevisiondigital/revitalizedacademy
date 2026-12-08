@@ -72,29 +72,14 @@
     container.append(list);
   }
 
-  async function readScopedPlan(client, contactId, date) {
-    if (!contactId) throw new Error("Client access required");
-    const { data, error } = await client.from("client_meal_plans")
-      .select(`title,notes,items:client_meal_plan_items(meal_slot,custom_title,notes,
-        recipe:recipes(title,nutrition,image_url,image_alt,methodology:nutrition_methodologies!inner(status)))`)
-      .eq("contact_id", contactId)
-      .eq("status", "active")
-      .eq("items.contact_id", contactId)
-      .eq("items.scheduled_date", date)
-      .eq("items.recipe.status", "published")
-      .eq("items.recipe.methodology.status", "published")
-      .order("starts_on", { ascending: false })
-      .order("created_at", { ascending: false })
-      .order("id")
-      .order("sort_order", { referencedTable: "items" })
-      .order("id", { referencedTable: "items" })
-      .limit(1)
-      .maybeSingle();
+  async function fetchNutrition(client, date) {
+    const { data, error } = await client.rpc("get_my_client_nutrition", { p_log_date: date });
     if (error) throw error;
+    if (data?.day?.date !== date || !Object.hasOwn(data, "plan")) throw new Error("Incomplete nutrition response");
     return data;
   }
 
-  function mountSummary({ root, client, contactId, initialDate, usesPageHeader, isCurrent = () => true }) {
+  function mountSummary({ root, client, initialDate, usesPageHeader, isCurrent = () => true }) {
     const date = selectedDay(initialDate);
     const panel = node("section", undefined, "rvan-diary rvan-summary-page");
     const back = node("a", "Back to Meal Plans", "rvan-back");
@@ -116,7 +101,7 @@
 
     (async () => {
       try {
-        const plan = await readScopedPlan(client, contactId, date);
+        const { plan } = await fetchNutrition(client, date);
         if (!active()) return;
         const items = plan?.items ?? [];
         if (items.length) {
@@ -143,7 +128,7 @@
     return () => { disposed = true; panel.remove(); };
   }
 
-  function mount({ root, client, contactId, initialDate, usesPageHeader, isCurrent = () => true }) {
+  function mount({ root, client, initialDate, usesPageHeader, isCurrent = () => true }) {
     root.innerHTML = `
       <section class="rvan-diary" data-nutrition="diary-card" aria-label="Nutrition diary" aria-busy="true">
         <section class="rvan-panel rvan-assigned-plan" aria-label="Meal Plans">
@@ -393,10 +378,9 @@
       status("Loading nutrition diary…");
       panel.setAttribute("aria-busy", "true");
       try {
-        const planRead = contactId ? readScopedPlan(client, contactId, date).catch(() => null) : null;
-        const data = await rpc("get_my_client_nutrition", { p_log_date: date });
+        const data = await fetchNutrition(client, date);
         if (token !== request || !active()) return;
-        if (data?.day?.date !== date || !Array.isArray(data.day.items) ||
+        if (!Array.isArray(data.day.items) ||
             !Array.isArray(data.day.targets) || !Array.isArray(data.sources?.foods) ||
             !Array.isArray(data.sources.recipes) || !Array.isArray(data.trends)) {
           throw new Error("Incomplete diary response");
@@ -405,9 +389,6 @@
         renderSources(data.sources);
         renderTrends(data.trends, date);
         renderPlan(el("plan"), data.plan);
-        planRead?.then(plan => {
-          if (plan && token === request && active()) renderPlan(el("plan"), plan);
-        });
         el("summary-link").href = `${summaryPath}?date=${date}`;
         el("summary-link").hidden = !data.plan;
         ready = true;

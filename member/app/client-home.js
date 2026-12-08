@@ -140,7 +140,7 @@
     if (focus) feature.focus();
     try {
       disposeFeature = modules[current].mount({
-        root: feature, client, userId, isCurrent, contactId: account.contact_id,
+        root: feature, client, userId, isCurrent,
         initialDate: url.searchParams.get('date'), usesPageHeader: Boolean(el('client-page-title')),
       });
     } catch {

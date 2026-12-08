@@ -4,7 +4,7 @@ The isolated member workspace includes the course switch, date-specific Nutritio
 
 ## Draft candidate — CL-8 Nutrition Summary — 2026-12-08
 
-Meal Plans opens a standalone signed-in summary at `/member/app/nutrition-summary/?date=YYYY-MM-DD`. The selected date passes through the summary and return links. The summary reads the member's assigned meals using the existing row permissions and totals known nutrition values from published recipes at one serving per planned recipe. Missing values stay unavailable and partial totals show how many meals contribute. The preview build includes the route. Hosted client acceptance with a fresh plan remains pending.
+Meal Plans opens a standalone signed-in summary at `/member/app/nutrition-summary/?date=YYYY-MM-DD`. The selected date passes through the summary and return links. The existing client nutrition API now includes a bounded recipe projection for the member’s own assigned meals without changing eligibility. The summary totals known nutrition values from published recipes at one serving per planned recipe. Missing values stay unavailable and partial totals show how many meals contribute. The preview build includes the route. Hosted client acceptance with a fresh plan remains pending.
 
 ## Draft candidate — RVA client migration workspace — 2026-12-04
 

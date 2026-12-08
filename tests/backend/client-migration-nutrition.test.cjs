@@ -104,6 +104,9 @@ test('tagged clients write a private diary that their scoped care team reviews w
       INSERT INTO public.client_meal_plan_items (meal_plan_id, contact_id, scheduled_date, meal_slot, custom_title)
       VALUES ($1, $2, $3, 'dinner', 'Another client’s meal')`, [plan, other.contact, date]);
     await query(`
+      INSERT INTO public.client_meal_plan_items (meal_plan_id, contact_id, scheduled_date, meal_slot, recipe_id)
+      VALUES ($1, $2, $3::date + 1, 'breakfast', $4)`, [plan, member.contact, date, draft]);
+    await query(`
       INSERT INTO public.nutrition_methodology_targets (methodology_id, nutrient_id, target_value)
       SELECT $1, id, 70 FROM public.nutrition_nutrient_catalog WHERE nutrient_key = 'protein_g'`, [method]);
 
@@ -113,8 +116,12 @@ test('tagged clients write a private diary that their scoped care team reviews w
     assert.deepEqual(initial.sources.recipes.map(row => row.id), [recipe]);
     assert.deepEqual(initial.plan, {
       title: 'Own plan', notes: 'Member instructions',
-      items: [{ title: 'Synthetic recipe', meal_slot: 'breakfast', notes: null }],
+      items: [{ title: 'Synthetic recipe', meal_slot: 'breakfast', notes: null,
+        recipe: { image_url: null, image_alt: null, nutrition: { energy_kcal: 80, protein_g: 4 } } }],
     });
+    const nextDate = await scalar('SELECT (current_date + 1)::text');
+    assert.deepEqual((await getDiary(member, nextDate)).plan.items,
+      [{ title: null, meal_slot: 'breakfast', notes: null, recipe: null }]);
     assert.equal(initial.day.targets.find(target => target.nutrient_key === 'protein_g').target, 70);
     assert.equal((await getDiary(other, date)).plan, null);
 
