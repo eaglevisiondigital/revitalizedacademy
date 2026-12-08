@@ -4,7 +4,7 @@
 :root {
   color-scheme: light;
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background: #f6f4ed;
+  background: #f4f1e8;
   color: #143326;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -16,21 +16,21 @@ button { font: inherit; }
 :focus-visible { outline: 3px solid #a5742a; outline-offset: 3px; }
 
 .client-app-header {
-  background: #fffcf6;
-  border-bottom: 1px solid #dedfd3;
-  padding: env(safe-area-inset-top) max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left));
+  background: #062d23;
+  border-bottom: 1px solid #174638;
+  padding: env(safe-area-inset-top) max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
 }
 .client-app-header-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 66px;
-  max-width: 69rem;
+  min-height: 52px;
+  max-width: 65rem;
   margin: auto;
   gap: 12px;
 }
 .client-app-brand { display: inline-flex; align-items: center; flex-shrink: 0; }
-.client-app-brand img { width: clamp(112px, 38vw, 150px); height: auto; display: block; }
+.client-app-brand img { width: clamp(104px, 34vw, 122px); height: auto; display: block; }
 .client-account-actions { display: flex; align-items: center; gap: clamp(8px, 2vw, 20px); }
 .client-account-actions a, .client-account-actions button {
   min-height: 44px;
@@ -39,8 +39,8 @@ button { font: inherit; }
   border: 0;
   padding: 0 2px;
   background: transparent;
-  color: #194b35;
-  font-size: .84rem;
+  color: #fbf7ed;
+  font-size: .78rem;
   font-weight: 650;
   white-space: nowrap;
 }
@@ -49,10 +49,10 @@ button { font: inherit; }
 .client-account-actions :is(a, button):hover { text-decoration: underline; }
 
 .client-app-main {
-  width: min(100% - 32px, 65rem);
-  min-height: calc(100vh - 142px);
+  width: min(100% - 24px, 65rem);
+  min-height: calc(100vh - 120px);
   margin-inline: auto;
-  padding-block: clamp(18px, 3vw, 34px) 104px;
+  padding-block: clamp(12px, 3vw, 26px) calc(76px + env(safe-area-inset-bottom));
 }
 .client-app-main > section { scroll-margin-top: 16px; }
 .client-app-state {
@@ -85,28 +85,27 @@ button { font: inherit; }
   position: fixed;
   z-index: 5;
   inset: auto 0 0;
-  padding: 4px env(safe-area-inset-right) calc(5px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
-  background: #fffcf6;
-  border-top: 1px solid #dedfd3;
+  padding: 3px env(safe-area-inset-right) calc(4px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+  background: #fcf9f0;
+  border-top: 1px solid #d9dbd1;
 }
-.client-app-nav-inner { max-width: 34rem; margin: auto; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; padding-inline: 12px; }
+.client-app-nav-inner { max-width: 32rem; margin: auto; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; padding-inline: 12px; }
 .client-app-nav a {
   display: flex;
-  min-height: 52px;
+  min-height: 46px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  border-radius: 10px;
+  border-radius: 8px;
   color: #526558;
-  font-size: .74rem;
+  font-size: .7rem;
   font-weight: 650;
   text-decoration: none;
 }
-.client-app-nav svg { width: 20px; height: 20px; }
-.client-app-nav a:is(:hover, [aria-current]) { color: #10462f; background: #e5eddf; }
+.client-app-nav svg { width: 18px; height: 18px; }
+.client-app-nav a:is(:hover, [aria-current]) { color: #0a5035; background: #e9eee3; }
 
 @media (min-width: 700px) {
   .client-app-nav a { flex-direction: row; gap: 8px; font-size: .86rem; }
-  .client-app-main { min-height: calc(100vh - 140px); }
 }
