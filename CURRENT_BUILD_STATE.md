@@ -8,7 +8,24 @@ The convergence build adds one shared member dock, the Dashboard portrait and st
 
 Netlify draft `6b187b1136f63c76f5b3c3d7` passed the hosted shell review. The board portrait and Gold level appeared for the designated synthetic member. Four board meal photos decoded and painted. The recipe dialog cleared the dock and preserved keyboard focus and deep links. The Community Challenge was visible to its assigned member and absent for the other member. Draft `6b188d007acb1fb43599cea2` at source `a80d8a0` passed the hosted Dashboard and Courses dock check. Final draft `6b188d8f720667e2ec95e156` at source `8bb1dfd` adds the dated Meal Plans return to the header of Nutrition Summary. The served HTML and script matched the built assets. Files and Billing retain the prior visual matches. The other items still differ from the approved board.
 
-Scheduling migrations one and two are recorded in the isolated ledger as `20261208215532` and `20261208215537`. The managed confirmation expired for migration three, `20261130202000_d10_booking_policy.sql`. The remaining seven reviewed migrations, member self-service migration and hosted booking suite are pending. The guarded #277 Appointments route loads but its member RPC is absent. The candidate is isolated from production.
+### CL-20 isolated scheduling follow-up
+
+All nine migrations reviewed in the [CL-20 acceptance draft](https://github.com/eaglevisiondigital/revitalizedacademy/pull/293) and the member self-service migration are installed on `ferlxtisjxdvkjkgkqiy`. The retry confirmation for D10 booking policy succeeded. The exact hosted member candidate is [#277 deploy `6b188d8f720667e2ec95e156`](https://app.netlify.com/projects/revitalizedacademy/deploys/6b188d8f720667e2ec95e156). Its scheduling asset matched the reviewed source. The #293 alias was reachable but returned Netlify 404. The managed confirmation for the older #160 fallback hostname did not complete.
+
+| Migration | Isolated ledger version | Result |
+| --- | --- | --- |
+| `round12_scheduling_rules` | `20261208215532` | Previously applied, verified |
+| `round12_calendar_and_project_tasks` | `20261208215537` | Previously applied, verified |
+| `d10_booking_policy` | `20261208232300` | Applied, verified |
+| `d10_team_scheduling_hosts` | `20261208232549` | Applied, verified |
+| `d10_advocate_team_hosts` | `20261208232555` | Applied, verified |
+| `d10_request_outcome_links` | `20261208232559` | Applied, verified |
+| `d10a_booking_request_timeout` | `20261208232603` | Applied, verified |
+| `scheduling_window_booking_controls` | `20261208232641` | Applied, verified |
+| `scheduling_meet_and_greet_default` | `20261208232647` | Applied, verified |
+| `client_scheduling_self_service` | `20261208232749` | Applied, verified |
+
+Fresh hosted Chromium acceptance opened Coaching → Appointments on #277 in a synthetic member session. Book saved and survived reload. Join Call opened the configured synthetic destination in a new tab and returned HTTP 200. Reschedule persisted the replacement after reload, and an invalid reschedule preserved the original booking. Cancel survived reload and both slots were available again. A separate eligible member could neither see nor change the booking and could not double book its occupied slot. The isolated database confirmed both bookings ended cancelled with zero held reservations. The browser observed zero payment gateway requests, and production stayed on `6b1876ad8a862d43dfb28db3`.
 
 ## Client 31 isolated acceptance candidate — 2026-12-08
 
