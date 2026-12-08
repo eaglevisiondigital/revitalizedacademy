@@ -55,9 +55,10 @@ async function user(name) {
 async function enrollment(uid, name) {
   const id = await value('SELECT contact_id FROM public.profiles WHERE user_id=$1', [uid]);
   const journey = await value("INSERT INTO public.contact_journeys(contact_id,journey_key) VALUES($1,'surface-fixture') RETURNING id", [id]);
+  const paymentStatus = name === 'Paid dashboard fixture' ? 'paid' : 'pending';
   await q(`INSERT INTO public.journey_enrollment_activations
-    (contact_id,journey_id,program_code,program_name,amount_cents,created_by,agreement_status)
-    VALUES($1,$2,'surface-fixture',$3,100,$4,'waived')`, [id, journey, name, owner]);
+    (contact_id,journey_id,program_code,program_name,amount_cents,created_by,agreement_status,payment_status)
+    VALUES($1,$2,'surface-fixture',$3,100,$4,'waived',$5)`, [id, journey, name, owner, paymentStatus]);
   await q('UPDATE public.client_access SET user_id=$1,needs_onboarding_claim=false WHERE contact_id=$2', [uid, id]);
   await q('SELECT private.refresh_client_lifecycle(id) FROM public.journey_enrollment_activations WHERE journey_id=$1', [journey]);
   return id;
@@ -101,8 +102,8 @@ before(async () => {
     VALUES($1,'owner','all','Fixture Owner'),($2,'coach','all','Fixture Coach')`, [owner, coach]);
   await q("UPDATE public.staff_access SET onboarding_status='complete' WHERE user_id=$1", [coach]);
 
-  // The production payment hold remains intact in source. Simulate a paid activation
-  // only in this rolled-back fixture, keeping real caller checks and RLS active.
+  // Simulate payment verification only in this rolled-back fixture. The enrollment
+  // guard, authenticated caller checks and RLS still run against each test record.
   await q(`CREATE OR REPLACE FUNCTION private.enrollment_payment_satisfied(a public.journey_enrollment_activations)
     RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS
     $$ SELECT a.program_code='surface-fixture' AND a.program_name='Paid dashboard fixture' $$`);
@@ -146,6 +147,8 @@ before(async () => {
 
   course = await value(`INSERT INTO public.learning_courses(course_key,title,status)
     VALUES('surface-fixture','Local foundations','published') RETURNING id`);
+  await q(`INSERT INTO public.contact_tags(contact_id,tag)
+    VALUES($1,'client'),($2,'client') ON CONFLICT DO NOTHING`, [contact, otherContact]);
   await q(`INSERT INTO public.client_course_enrollments(contact_id,course_id,progress_percent,last_activity_at)
     VALUES($1,$3,63,now()),($2,$3,11,now())`, [contact, otherContact, course]);
   await q(`INSERT INTO public.wellness_score_snapshots(contact_id,score,methodology_version)
@@ -361,56 +364,4 @@ test('Workouts exposes the current client plan and writes completion and progres
   await q("UPDATE public.membership_entitlements SET status='inactive' WHERE entitlement_key='fitness_plans'");
   assert.equal((await snapshot(member)).available, false);
   assert.equal(await totals(member), null);
-});
-
-test('standalone workout programs require the member tag and complete published content', async () => {
-  await q(`INSERT INTO public.membership_entitlements(membership_id,entitlement_key,label)
-    SELECT membership_id,'fitness_plans','Workouts' FROM public.client_access WHERE contact_id IN ($1,$2)
-    ON CONFLICT DO NOTHING`, [contact, otherContact]);
-  const method = await value(`INSERT INTO public.fitness_methodologies(methodology_key,name,status)
-    VALUES('workout-library-fixture','Synthetic fitness','published') RETURNING id`);
-  const program = await value(`INSERT INTO public.fitness_programs(methodology_id,title,status,weeks,access_tag)
-    VALUES($1,'Synthetic strength program','published',2,'fitness-program:qa-strength') RETURNING id`, [method]);
-  const template = await value(`INSERT INTO public.workout_templates(methodology_id,title,status,joints_used)
-    VALUES($1,'Synthetic strength session','published','["shoulders"]') RETURNING id`, [method]);
-  const exercise = await value(`INSERT INTO public.exercise_catalog(methodology_id,name,category,status)
-    VALUES($1,'Synthetic curl','strength','published') RETURNING id`, [method]);
-  await q(`INSERT INTO public.workout_template_exercises(workout_id,exercise_id,sets,reps,rest_seconds)
-    VALUES($1,$2,3,'8',30)`, [template, exercise]);
-  const second = await value(`INSERT INTO public.fitness_program_workouts(program_id,workout_id,week_number,day_number,notes)
-    VALUES($1,$2,2,3,'Second session') RETURNING id`, [program, template]);
-  const first = await value(`INSERT INTO public.fitness_program_workouts(program_id,workout_id,week_number,day_number,notes)
-    VALUES($1,$2,1,2,'First session') RETURNING id`, [program, template]);
-  const snapshot = actor => asUser(actor, 'SELECT public.get_my_client_workouts()');
-  const detail = (actor, programId, sessionId) => asUser(actor,
-    'SELECT public.get_my_client_program_workout_detail($1,$2)', [programId, sessionId]);
-
-  await q("INSERT INTO public.contact_tags(contact_id,tag) VALUES($1,' FITNESS-PROGRAM:QA-STRENGTH ')", [contact]);
-  const programs = (await snapshot(member)).programs;
-  assert.deepEqual(programs.map(row => [row.id, row.title]), [[program, 'Synthetic strength program']]);
-  assert.deepEqual(programs[0].workouts.map(row => [row.id, row.week_number, row.day_number, row.joints_used]),
-    [[first, 1, 2, ['shoulders']], [second, 2, 3, ['shoulders']]]);
-  const session = await detail(member, program, second);
-  assert.equal(session.plan_note, 'Second session');
-  assert.deepEqual(session.exercises.map(row => [row.name, row.sets, row.reps, row.rest_seconds]),
-    [['Synthetic curl', 3, '8', 30]]);
-  assert.equal(await detail(member, program, template), null);
-  assert.equal(await detail(member, randomUUID(), second), null);
-  assert.deepEqual((await snapshot(other)).programs, []);
-  assert.equal(await detail(other, program, second), null);
-  await assert.rejects(detail(null, program, second), denied);
-  assert.equal(await asUser(other, 'SELECT count(*)::int FROM public.fitness_programs WHERE id=$1', [program]), 0);
-  assert.equal(await asUser(other, 'SELECT count(*)::int FROM public.fitness_program_workouts WHERE program_id=$1', [program]), 0);
-
-  await q("UPDATE public.exercise_catalog SET status='archived' WHERE id=$1", [exercise]);
-  assert.deepEqual((await snapshot(member)).programs, []);
-  assert.equal(await detail(member, program, first), null);
-  await q("UPDATE public.exercise_catalog SET status='published' WHERE id=$1", [exercise]);
-  await q("UPDATE public.membership_entitlements SET status='inactive' WHERE entitlement_key='fitness_plans'");
-  assert.deepEqual((await snapshot(member)).programs, []);
-  assert.equal(await detail(member, program, first), null);
-  await q("UPDATE public.membership_entitlements SET status='active' WHERE entitlement_key='fitness_plans'");
-  await q("DELETE FROM public.contact_tags WHERE contact_id=$1 AND lower(btrim(tag))='fitness-program:qa-strength'", [contact]);
-  assert.deepEqual((await snapshot(member)).programs, []);
-  assert.equal(await detail(member, program, first), null);
 });

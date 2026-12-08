@@ -1,3 +1,15 @@
+## RVA client finish candidate — 2026-12-08
+
+[Draft PR #302](https://github.com/eaglevisiondigital/revitalizedacademy/pull/302) combines CL-12 and CL-26 on the signed-in client workspace. [The unpublished Netlify preview](https://deploy-preview-302--revitalizedacademy.netlify.app/member/) uses isolated Supabase project `ferlxtisjxdvkjkgkqiy` and synthetic payment mode.
+
+CL-12 accepts a meal photo from the camera or device, optional description, restaurant preparation and cooking oil details. It sends the image and context to the authenticated analysis function. The client reviews estimated nutrients and saves them through the idempotent nutrition diary writer. Preview migrations `20261208201821` and `20261208201826` installed the catalog and photo diary RPCs. The deployed analysis function's preflight passed for the preview origin. A direct authenticated diagnostic returned `503 provider_not_configured`. Analysis requires the preview function enable flag, provider key and vision model.
+
+CL-26 opens from the member workspace. For You, Library and Completed use the original Workouts board composition and show the assigned workouts available to the member. Exercise details show Joints used / strengthened beside Muscle groups. Completion uses the existing member workout and Progress records. Preview migrations `20261208201630` and `20261208201638` installed the workout RPCs and joint metadata. Local Chromium and PostgreSQL tests exercised the display, completion and retry paths. The signed-in hosted walkthrough is pending preview hostname access.
+
+The preview fixture used an admin-confirmed synthetic identity, an agreement waiver and a sandbox ledger entry to reach the existing access gate. The fixture has a fresh workout assignment. The browser uses normal member sign-in.
+
+CL-27 content loading is on hold. The rundown confirms Beginner, Intermediate, Advanced and Big Ten. [Justyn’s original Big Ten source](https://app.basecamp.com/6255808/buckets/48467554/documents/10454252905) gives an ordered exercise list, demonstrations and performance benchmarks, and refers to Superset for the actual workouts. The original program schedules and per-session prescriptions are still needed.
+
 ## Draft candidate — RVA client migration workspace — 2026-12-04
 
 Draft PR #277 includes `main` through `feb6c96`, which merged PR #275. Existing member sign-in routes a claimed, active client with the staff-managed `client` tag to `/member/app/`. Assigned courses and lesson work, nutrition and the assigned meal plan, private file sharing, care-team messages, and daily habit check-in use the same authenticated account. The five forward migrations and the client-file Edge entry were exercised with isolated local services. The pre-merge Netlify Deploy Preview built successfully. Hosted Auth, the seeded walkthrough, and comparison to the original target board remain pending. [Finish record](docs/RVA_CLIENT_MIGRATION_FINISH_2026-12-04.md)

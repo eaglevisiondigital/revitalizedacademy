@@ -56,8 +56,14 @@ function mockClient({ food, code }) {
         return { data: id };
       }
       if (name === 'log_my_client_meal_photo') {
-        state.entries.push({ id: args.p_request_id, label: args.p_label, meal_slot: args.p_meal_slot,
-          quantity: 1, serving_quantity: 1, serving_unit: 'meal', nutrients: args.p_estimate, source: 'photo' });
+        if (!state.entries.some(entry => entry.id === args.p_request_id)) {
+          state.entries.push({ id: args.p_request_id, label: args.p_label, meal_slot: args.p_meal_slot,
+            quantity: 1, serving_quantity: 1, serving_unit: 'meal', nutrients: args.p_estimate, source: 'photo' });
+        }
+        if (state.losePhotoWriteResponse) {
+          state.losePhotoWriteResponse = false;
+          return { error: { message: 'Socket closed after write' } };
+        }
         return { data: args.p_request_id };
       }
       throw Error(`Unexpected RPC ${name}`);
@@ -263,8 +269,18 @@ function mockClient({ food, code }) {
     await photo('review').waitFor();
     await photo('slot').selectOption('lunch');
     await photo('label').fill('Confirmed synthetic bowl');
+    await page.evaluate(() => { window.fixture.losePhotoWriteResponse = true; });
     await photo('save').click();
+    await el('retry').waitFor();
+    assert.equal(await photo('label').inputValue(), 'Confirmed synthetic bowl');
+    assert.equal(await photo('save').isDisabled(), true);
+    await el('retry').click();
     await el('summary').getByText('500 kcal', { exact: true }).waitFor();
+    await photo('save').click();
+    await el('diary-status').getByText('Meal added to your diary.', { exact: true }).waitFor();
+    const photoWrites = await page.evaluate(() => window.fixture.calls.filter(call => call.name === 'log_my_client_meal_photo'));
+    assert.equal(photoWrites.length, 2);
+    assert.equal(photoWrites[0].args.p_request_id, photoWrites[1].args.p_request_id);
     assert.equal(await el('diary-title').evaluate(element => document.activeElement === element), true);
     assert.match(await el('diary-list').innerText(), /Confirmed synthetic bowl[\s\S]*Meal-photo estimate/);
     assert.equal(await page.evaluate(() => window.fixture.entries.length), 2);
@@ -276,7 +292,7 @@ function mockClient({ food, code }) {
       { description: '1 tasse de riz, légumes et poulet', preparation: 'restaurant', cookingOil: 'Olive oil' },
       { description: '1 tasse de riz, légumes et poulet', preparation: 'restaurant', cookingOil: 'Avocado oil' },
     ]);
-    checks += 10;
+    checks += 14;
 
     providerConnected = false;
     await chooseImage();

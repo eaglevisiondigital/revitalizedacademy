@@ -123,7 +123,7 @@
     let disposed = false, ready = false, writing = false, request = 0, findRequest = 0;
     const active = () => !disposed && isCurrent();
     let selectedDate = dateKey(), sources = new Map();
-    let manual = false, camera;
+    let manual = false, camera, retryDraft;
     el("date").value = selectedDate;
     const canUse = () => active() && ready && !writing;
     const voice = window.RVAClientNutritionVoice?.mount({
@@ -165,7 +165,7 @@
       stopCamera();
       sources = new Map();
       voice?.clear();
-      photo?.clear();
+      if (!retryDraft?.photo) photo?.clear();
       ["summary", "diary-list", "targets", "trends", "full-profile", "source", "plan", "results"].forEach((id) => el(id).replaceChildren());
       ["search", "barcode", "manual-label"].forEach((id) => { el(id).value = ""; });
       setManual(false);
@@ -463,8 +463,19 @@
         }
         renderDay(data.day);
         renderSources(data.sources);
+        if (retryDraft?.food) {
+          const { source, manualLabel } = retryDraft.food;
+          if (manualLabel !== undefined) {
+            setManual(true);
+            el("manual-label").value = manualLabel;
+          } else if (sources.has(source)) {
+            el("source").value = source;
+          }
+          sourceHint();
+        }
         renderTrends(data.trends, date);
         renderPlan(data.plan);
+        retryDraft = undefined;
         ready = true;
         status(savedMessage);
       } catch {
@@ -484,25 +495,31 @@
 
     async function mutate(name, params, savedMessage) {
       if (!active() || !ready || writing) return;
+      const isPhoto = name === "log_my_client_meal_photo";
+      const food = name === "log_my_client_nutrition_item" ? {
+        source: el("source").value,
+        manualLabel: manual ? el("manual-label").value : undefined,
+      } : undefined;
       writing = true;
       findRequest++;
       stopCamera();
       voice?.clear();
-      photo?.clear();
+      if (!isPhoto) photo?.clear();
       lockControls();
       status("Saving diary…");
       try {
         const result = await rpc(name, params);
         if (!active()) return;
         if (result === false || result == null) throw new Error("Write not confirmed");
-        if (name === "log_my_client_nutrition_item") {
+        if (food) {
           el("note").value = "";
           el("quantity").value = "1";
         }
         await refresh(savedMessage);
-        if (name === "log_my_client_meal_photo" && ready && active()) el("diary-title").focus();
+        if (isPhoto && ready && active()) el("diary-title").focus();
       } catch {
         if (!active()) return;
+        retryDraft = { photo: isPhoto, food };
         clear();
         status("The change could not be confirmed. Refresh the diary before trying again.", true);
         el("retry").hidden = false;
@@ -516,6 +533,7 @@
     function removeItem(id) { return mutate("delete_my_client_nutrition_item", { p_item_id: id }, "Entry removed."); }
     function navigate(date) {
       if (!active() || writing || !validDate(date)) { el("date").value = selectedDate; return; }
+      retryDraft = undefined;
       selectedDate = date; el("date").value = date; void refresh();
     }
     function shift(days) {
