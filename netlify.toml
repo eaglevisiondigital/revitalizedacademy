@@ -260,3 +260,7 @@
   to = "/health-hope-live.html"
   status = 200
   force = false
+
+[[edge_functions]]
+  function = "referral-social-share"
+  path = "/r/:code"
