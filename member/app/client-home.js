@@ -141,7 +141,7 @@
     try {
       disposeFeature = modules[current].mount({
         root: feature, client, userId, isCurrent, contactId: account.contact_id,
-        initialDate: url.searchParams.get('date'),
+        initialDate: url.searchParams.get('date'), usesPageHeader: Boolean(el('client-page-title')),
       });
     } catch {
       feature.textContent = 'This section could not be opened. Choose it again to retry.';

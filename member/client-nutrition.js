@@ -72,12 +72,33 @@
     container.append(list);
   }
 
-  function mountSummary({ root, client, contactId, initialDate, isCurrent = () => true }) {
+  async function readScopedPlan(client, contactId, date) {
+    if (!contactId) throw new Error("Client access required");
+    const { data, error } = await client.from("client_meal_plans")
+      .select(`title,notes,items:client_meal_plan_items(meal_slot,custom_title,notes,
+        recipe:recipes(title,nutrition,image_url,image_alt,methodology:nutrition_methodologies!inner(status)))`)
+      .eq("contact_id", contactId)
+      .eq("status", "active")
+      .eq("items.contact_id", contactId)
+      .eq("items.scheduled_date", date)
+      .eq("items.recipe.status", "published")
+      .eq("items.recipe.methodology.status", "published")
+      .order("starts_on", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id")
+      .order("sort_order", { referencedTable: "items" })
+      .order("id", { referencedTable: "items" })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+
+  function mountSummary({ root, client, contactId, initialDate, usesPageHeader, isCurrent = () => true }) {
     const date = selectedDay(initialDate);
     const panel = node("section", undefined, "rvan-diary rvan-summary-page");
     const back = node("a", "Back to Meal Plans", "rvan-back");
     back.href = planPath(date);
-    const heading = node("h1", "Nutrition Summary");
     const time = node("time", dayLabel(date));
     time.dateTime = date;
     const status = node("p", "Loading meal plan…", "rvan-status-line");
@@ -86,32 +107,17 @@
     const planPanel = node("section", undefined, "rvan-panel");
     planPanel.hidden = true;
     panel.setAttribute("aria-busy", "true");
-    panel.append(back, heading, time, status, totals, planPanel);
+    panel.setAttribute("aria-label", "Nutrition Summary");
+    if (!usesPageHeader) panel.append(node("h1", "Nutrition Summary"));
+    panel.append(back, time, status, totals, planPanel);
     root.replaceChildren(panel);
     let disposed = false;
     const active = () => !disposed && isCurrent();
 
     (async () => {
       try {
-        if (!contactId) throw new Error("Client access required");
-        const { data: plan, error } = await client.from("client_meal_plans")
-          .select(`title,notes,items:client_meal_plan_items(meal_slot,custom_title,notes,
-            recipe:recipes(title,nutrition,image_url,image_alt,methodology:nutrition_methodologies!inner(status)))`)
-          .eq("contact_id", contactId)
-          .eq("status", "active")
-          .eq("items.contact_id", contactId)
-          .eq("items.scheduled_date", date)
-          .eq("items.recipe.status", "published")
-          .eq("items.recipe.methodology.status", "published")
-          .order("starts_on", { ascending: false })
-          .order("created_at", { ascending: false })
-          .order("id")
-          .order("sort_order", { referencedTable: "items" })
-          .order("id", { referencedTable: "items" })
-          .limit(1)
-          .maybeSingle();
+        const plan = await readScopedPlan(client, contactId, date);
         if (!active()) return;
-        if (error) throw error;
         const items = plan?.items ?? [];
         if (items.length) {
           status.textContent = "Planned nutrition · one serving per recipe";
@@ -137,11 +143,11 @@
     return () => { disposed = true; panel.remove(); };
   }
 
-  function mount({ root, client, initialDate, isCurrent = () => true }) {
+  function mount({ root, client, contactId, initialDate, usesPageHeader, isCurrent = () => true }) {
     root.innerHTML = `
       <section class="rvan-diary" data-nutrition="diary-card" aria-label="Nutrition diary" aria-busy="true">
-        <section class="rvan-panel rvan-assigned-plan" aria-labelledby="rvan-plan-heading">
-          <h2 id="rvan-plan-heading">Meal Plans</h2>
+        <section class="rvan-panel rvan-assigned-plan" aria-label="Meal Plans">
+          ${usesPageHeader ? "" : "<h2>Meal Plans</h2>"}
           <div class="rvan-week-tabs" aria-label="Meal plan week">
             <button type="button" data-nutrition="this-week" aria-pressed="true">This Week</button>
             <button type="button" data-nutrition="next-week" aria-pressed="false">Next Week</button>
@@ -387,6 +393,7 @@
       status("Loading nutrition diary…");
       panel.setAttribute("aria-busy", "true");
       try {
+        const planRead = contactId ? readScopedPlan(client, contactId, date).catch(() => null) : null;
         const data = await rpc("get_my_client_nutrition", { p_log_date: date });
         if (token !== request || !active()) return;
         if (data?.day?.date !== date || !Array.isArray(data.day.items) ||
@@ -398,6 +405,9 @@
         renderSources(data.sources);
         renderTrends(data.trends, date);
         renderPlan(el("plan"), data.plan);
+        planRead?.then(plan => {
+          if (plan && token === request && active()) renderPlan(el("plan"), plan);
+        });
         el("summary-link").href = `${summaryPath}?date=${date}`;
         el("summary-link").hidden = !data.plan;
         ready = true;
