@@ -21,7 +21,11 @@
   const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
   const requestLabels = { add_member: 'Add member', update_member: 'Change profile', remove_member: 'Remove member' };
   const summaryCategories = {
-    coaching_sessions: 'coaching', workouts: 'workouts', meals: 'meals', goals_due: 'goals due', challenges_ending: 'challenges ending'
+    coaching_sessions: ['coaching session', 'coaching sessions'],
+    workouts: ['workout', 'workouts'],
+    meals: ['meal', 'meals'],
+    goals_due: ['goal due', 'goals due'],
+    challenges_ending: ['challenge ending', 'challenges ending']
   };
   const requestMessages = new Set([
     'Active member access is required', 'Family Hub is not included with this membership',
@@ -212,7 +216,7 @@
     message.textContent = error ? 'The shared schedule could not be loaded.' : rows.length ? '' : 'Nothing is scheduled for the next 14 days.';
     el('family-schedule').replaceChildren(...rows.map(day => {
       const detail = Object.entries(summaryCategories).filter(([key]) => day[key] > 0)
-        .map(([key, name]) => `${day[key]} ${name}`).join(' · ');
+        .map(([key, [singular, plural]]) => `${day[key]} ${day[key] === 1 ? singular : plural}`).join(' · ');
       return listItem(dateFormat.format(new Date(`${day.item_date}T12:00:00`)), detail);
     }));
   }
