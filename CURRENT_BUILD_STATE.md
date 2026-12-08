@@ -1,6 +1,6 @@
 ## Client 31 isolated acceptance candidate — 2026-12-08
 
-The isolated member workspace includes the course switch, date-specific Nutrition Summary, Billing and Notifications. Billing reads recorded terms and shows invoices and payment history. Notifications includes Mentions and reads stored preferences back after save. Hosted proof uses fresh synthetic records.
+The isolated member workspace includes the course switch, date-specific Nutrition Summary, Billing and Notifications. Billing reads recorded terms and shows invoices and payment history. Notifications includes Mentions and reads stored preferences back after save. The hosted #277 draft is Netlify deploy `6b186ee694245b72c80ccaf7` at source `b7d7618`, using isolated Supabase `ferlxtisjxdvkjkgkqiy` and synthetic payments. Fresh hosted walkthroughs verified each of the four fixes. The preview ledger records billing at `20261208204935`, course tags at `20261208205021`, and the assigned-recipe summary at `20261208205550`.
 
 ## Draft candidate — CL-8 Nutrition Summary — 2026-12-08
 
