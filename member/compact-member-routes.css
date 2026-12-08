@@ -58,3 +58,21 @@
     object-fit: cover;
   }
 }
+.rm-recipe-detail-grid ul {
+  list-style: none;
+  padding-inline-start: 0;
+}
+.rm-recipe-detail-grid ul label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.15rem 0.5rem;
+  min-height: 2.4rem;
+  border-bottom: 1px solid #dce6df;
+}
+.rm-recipe-detail-grid ul input {
+  accent-color: #165940;
+}
+.rm-recipe-detail-grid ul label small {
+  grid-column: 2;
+}

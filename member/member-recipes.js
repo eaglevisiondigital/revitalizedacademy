@@ -76,7 +76,7 @@
       ["Cook", recipe.cook_minutes, " min"],
     ].filter(([, value]) => numeric(value))
       .map(([name, value, unit]) => [name, format.format(value) + unit])
-      .concat((recipe.tags || []).flatMap(tag => {
+      .concat((Array.isArray(recipe.tags) ? recipe.tags : []).flatMap(tag => {
         const difficulty = /^difficulty:(easy|intermediate|advanced)$/i.exec(text(tag));
         return difficulty ? [["Difficulty", label(difficulty[1].toLowerCase())]] : [];
       }).slice(0, 1));
@@ -219,8 +219,13 @@
       for (const item of ingredients) {
         const amount = [numeric(item.quantity) ? format.format(item.quantity) : "", text(item.unit)]
           .filter(Boolean).join(" ");
-        const entry = node("li", [amount, text(item.ingredient)].filter(Boolean).join(" "));
-        if (text(item.note)) entry.append(node("small", item.note));
+        const entry = node("li");
+        const check = node("input");
+        check.type = "checkbox";
+        const line = node("label");
+        line.append(check, node("span", [amount, text(item.ingredient)].filter(Boolean).join(" ")));
+        if (text(item.note)) line.append(node("small", item.note));
+        entry.append(line);
         list.append(entry);
       }
       grid.append(section("Ingredients", list));
