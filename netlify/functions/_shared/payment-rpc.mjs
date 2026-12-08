@@ -21,6 +21,7 @@ const safeErrors = new Set([
   'enrollment_region_unavailable', 'enrollment_payment_request_exists',
   'item_not_available', 'item_market_unavailable',
   'enrollment_payment_option_unavailable', 'enrollment_payment_option_locked',
+  'enrollment_delivery_not_available', 'enrollment_agreement_required', 'enrollment_recipient_unavailable',
 ]);
 
 export function paymentEnvironment(env) {

@@ -159,6 +159,32 @@ test('invoice creation is scoped, binds currency to the contact, and replays the
   assert.equal(Number(await val('select count(*) from private.payment_requests where contact_id in ($1,$2)', [contact, other])), 0);
 });
 
+test('enrollment invoices use frozen terms, deduplicate, and cannot become custom payments', async () => {
+  await activateProgramPlan();
+  const {rows: [{state}]} = await actor(owner, 'select public.production_client_enrollment_state($1) state', [contact]);
+  const input = {contact_id: contact, activation_id: state.activation_id, nonce: randomUUID(), provider_mode: 'sandbox'};
+  const createDraft = (overrides = {}, staff = owner) => invoice('create_enrollment_draft', {...input, ...overrides}, staff);
+
+  await assert.rejects(createDraft({}, coach), /Owner\/Admin finance permission/);
+  await assert.rejects(createDraft({}, member), /Owner\/Admin finance permission/);
+  await assert.rejects(createDraft({contact_id: other}), /invoice_not_available/);
+  await assert.rejects(createDraft({provider_mode: 'live'}), /invoice_not_available/);
+  const draft = await createDraft({total_cents: 1, currency: 'USD'}, admin);
+  assert.equal(draft.status, 'draft');
+  assert.equal(draft.provider_mode, 'sandbox');
+  assert.equal(draft.currency, state.currency);
+  assert.equal(draft.total_cents, state.amount_cents);
+  assert.equal(draft.plan_price_id, state.plan_price_id);
+  assert.equal(draft.activation_id, state.activation_id);
+  assert.deepEqual(await createDraft({nonce: randomUUID()}), draft);
+  assert.deepEqual(await invoice('list', {contact_id: contact}), [draft]);
+
+  await assert.rejects(actor(owner, 'select public.save_production_client_plan_intent($1,$2)',
+    [contact, 'holistic_foundations_3_month_prepaid']), /Invoiced enrollment terms are locked/);
+  await assert.rejects(invoice('delivery_context', {invoice_id: draft.id}), /invoice_not_available/);
+  assert.equal(Number(await val('select count(*) from private.payment_requests where contact_id=$1', [contact])), 0);
+});
+
 test('invoice delivery has one claim, retries with the same link, and records sent only after completion', async () => {
   const {id} = await invoiceDraft();
   await assert.rejects(invoice('reconcile', {invoice_id: id}), /invoice_not_sent/);
@@ -376,8 +402,10 @@ test('legacy program payment reconciliation updates the exact enrollment without
   assert.deepEqual(await activation(), {payment_status: 'refunded', ready: false});
 });
 
-async function recurringEnrollmentFixture(country = 'CA', planCode = 'holistic_foundations_3_month', amount = 8900) {
+async function recurringEnrollmentFixture(country = 'CA', planCode = 'holistic_foundations_3_month', amount = 8900, createRequest = true) {
   const currency = country === 'CA' ? 'CAD' : 'USD';
+  const cadence = await val('select billing_cadence from public.program_product_plans where plan_code=$1', [planCode]);
+  const billing = cadence === 'monthly' ? 'monthly' : 'one_time';
   const tokenHash = digest();
   const payerEmail = await val('select email from public.contacts where id=$1', [contact]);
   await q("update public.contacts set country=$1,state=$2 where id=$3", [country, country === 'CA' ? 'ON' : 'NY', contact]);
@@ -393,8 +421,8 @@ async function recurringEnrollmentFixture(country = 'CA', planCode = 'holistic_f
   await q(`
     insert into public.program_agreement_requirements(
       program_code,agreement_template_id,required,active,billing_choice,currency,plan_code
-    ) values('holistic-foundations',$1,true,true,'monthly',$2,$3)
-  `, [template, currency, planCode]);
+    ) values('holistic-foundations',$1,true,true,$4,$2,$3)
+  `, [template, currency, planCode, billing]);
 
   const enrollment = (await actor(owner, 'select public.save_production_client_plan_intent($1,$2) result',
     [contact, planCode])).rows[0].result;
@@ -406,9 +434,10 @@ async function recurringEnrollmentFixture(country = 'CA', planCode = 'holistic_f
   await actor(payer, 'select public.claim_onboarding_enrollment($1)', [invitation.match(/#enroll=([a-f0-9]{64})/)[1]]);
   const signedHash = await val('select rendered_content_hash from public.client_agreements where id=$1', [agreement]);
   await actor(payer, "select public.sign_my_client_agreement($1,'Local Client','typed',null,$2)", [agreement, signedHash]);
+  if (!createRequest) return {payer, payerEmail, enrollment};
 
   const schedule = [{amount_cents: amount, due_at: (await val('select now()')).toISOString()}];
-  const data = programSpec(planCode, amount, 'monthly', {
+  const data = programSpec(planCode, amount, billing, {
     actor_id: owner, gateway: 'nmi', provider_mode: 'sandbox', activation_id: enrollment.activation_id, currency, schedule,
   });
   const requestId = (await actor(null, 'select public.staff_create_enrollment_payment_request($1,$2,$3,$4) result',
@@ -705,4 +734,70 @@ test('NMI claims custom monthly plans from the agreement and activation snapshot
   const claim = await nmiCheckout('claim', fixture.checkoutInput);
   assert.equal(claim.attempt.amount_cents, 12345);
   assert.equal(claim.attempt.currency, 'CAD');
+});
+
+test('preview staff delivery is private, idempotent, expiring, and locked to the assigned plan', async () => {
+  const {payer, payerEmail, enrollment} = await recurringEnrollmentFixture(undefined, undefined, undefined, false);
+  const preview = 'https://deploy-preview-301--revitalizedacademy.netlify.app';
+  const token = digest();
+  const serviceCall = (sql, args, role = 'service_role') => actor(null, sql, args, role).then(({rows}) => rows[0].result);
+  const send = (staff, hash, {contactId = contact, origin = preview, recipient = payerEmail, role} = {}) => serviceCall(
+    'select public.staff_send_enrollment_payment_delivery($1,$2,$3,$4,$5,$6,$7) result',
+    [contactId, enrollment.activation_id, staff, origin, recipient, randomUUID(), hash], role,
+  );
+  const deliveries = (person, origin = preview) => serviceCall('select public.member_enrollment_payment_deliveries($1,$2) result', [person, origin]);
+
+  for (const staff of [coach, member, inactive, pending]) {
+    await assert.rejects(send(staff, token), {code: '42501'});
+  }
+  await assert.rejects(send(owner, token, {role: 'authenticated'}), {code: '42501'});
+  await assert.rejects(send(owner, token, {contactId: other}), /enrollment_delivery_not_available/);
+  await assert.rejects(send(owner, token, {origin: 'https://revitalizedacademy.com'}), /payments_unavailable/);
+  await assert.rejects(send(owner, token, {recipient: 'changed@example.invalid'}), /enrollment_recipient_unavailable/);
+  await q("update public.app_runtime_config set config_value='{\"status\":\"held\"}' where config_key='production_client_agreement_publication'");
+  await assert.rejects(send(owner, token), /enrollment_agreement_required/);
+  await q("update public.app_runtime_config set config_value='{\"status\":\"released\"}' where config_key='production_client_agreement_publication'");
+
+  assert.deepEqual(await send(owner, token), {status: 'sent'});
+  assert.deepEqual(await send(admin, digest()), {status: 'sent'});
+  assert.deepEqual(await deliveries(member), []);
+  assert.deepEqual(await deliveries(payer, 'https://deploy-preview-302--revitalizedacademy.netlify.app'), []);
+  assert.equal((await deliveries(payer)).length, 1);
+  assert.equal((await deliveries(payer))[0].token_hash, token);
+  assert.equal(await val('select count(*)::int from private.enrollment_payment_deliveries'), 1);
+  await assert.rejects(service('summary', {token_hash: token}), /link_unavailable/);
+  await assert.rejects(service('summary', {token_hash: token, preview_origin: preview, actor_id: member}), /link_unavailable/);
+  const checkout = {token_hash: token, actor_id: payer, actor_email: payerEmail, preview_origin: preview,
+    provider_mode: 'sandbox', consent_version: 'payments-v1', recurring_consent: true};
+  const quote = await service('summary', checkout);
+  assert.equal(quote.monthly_amount_cents, 8900);
+  assert.equal(quote.enrollment_payment_options, undefined);
+  await assert.rejects(nmiCheckout('context', {...checkout, enrollment_payment_option: 'prepaid'}), /enrollment_payment_option_unavailable/);
+  assert.equal((await nmiCheckout('context', checkout)).amount_cents, 8900);
+
+  await q("update private.payment_requests set expires_at=now()-interval '1 second' where token_hash=$1", [token]);
+  assert.deepEqual(await deliveries(payer), []);
+  const replacement = digest();
+  assert.deepEqual(await send(owner, replacement), {status: 'sent'});
+  assert.equal((await deliveries(payer))[0].token_hash, replacement);
+  await assert.rejects(service('summary', checkout), /link_unavailable/);
+  assert.equal((await nmiCheckout('claim', {...checkout, token_hash: replacement})).attempt.amount_cents, 8900);
+  await q("update private.payment_requests set expires_at=now()-interval '1 second' where token_hash=$1", [replacement]);
+  await assert.rejects(send(owner, digest()), /enrollment_payment_request_exists/);
+});
+
+test('preview staff delivery presents the assigned CAD 267 prepaid plan as one payment', async () => {
+  const {payer, payerEmail, enrollment} = await recurringEnrollmentFixture('CA', 'holistic_foundations_3_month_prepaid', 26700, false);
+  const preview = 'https://deploy-preview-301--revitalizedacademy.netlify.app';
+  const token = digest();
+  await actor(null, 'select public.staff_send_enrollment_payment_delivery($1,$2,$3,$4,$5,$6,$7)',
+    [contact, enrollment.activation_id, admin, preview, payerEmail, randomUUID(), token], 'service_role');
+  const checkout = {token_hash: token, actor_id: payer, actor_email: payerEmail, preview_origin: preview,
+    provider_mode: 'sandbox', consent_version: 'payments-v1'};
+  const quote = await service('summary', checkout);
+  assert.equal(quote.plan, 'one_time');
+  assert.equal(quote.contract_total_cents, 26700);
+  assert.equal(quote.coverage_months, 3);
+  await assert.rejects(nmiCheckout('context', {...checkout, actor_id: member}), /link_unavailable/);
+  assert.equal((await nmiCheckout('context', checkout)).amount_cents, 26700);
 });

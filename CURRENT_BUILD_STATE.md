@@ -1,3 +1,9 @@
+## PREVIEW CANDIDATE — Back-office enrollment — 2026-12-07
+
+Draft PR #301 extends the catalog preview. An active Owner or Admin with finance permission can open a contact in `/portal/`, choose a market-priced plan, and save the enrollment. Send delivers the saved plan to the verified client's `/member/onboarding/` account after the required agreement is complete. The client opens the private test checkout from that account. Create enrollment invoice writes a draft with the saved amount, currency and plan revision. The invoice list reads back its reference and status. Issued payment requests and enrollment invoices lock the saved terms.
+
+The dedicated Netlify preview uses the isolated `ferlxtisjxdvkjkgkqiy` project and the NMI merchant test adapter. The two back-office migrations add the delivery and invoice contracts. Hosted synthetic acceptance is tracked in the draft pull request.
+
 ## PREVIEW CANDIDATE — Self-serve plans and items — 2026-12-07
 
 Deploy Preview #299 adds **Plans & Items** at `/portal/#plans-items`. Active Owner and Admin accounts can create, edit and deactivate offers. The enrollment picker, public programs and items pages, and item checkout read the isolated Supabase catalog. The initial offers are Holistic Foundations at $89 monthly for a three-month minimum and $267 prepaid for three months, each in CAD and USD.

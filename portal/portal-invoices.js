@@ -7,6 +7,8 @@
   const list = document.getElementById('invoices-list');
   const status = document.getElementById('invoices-status');
   const create = document.getElementById('invoice-create');
+  const backofficePreview = window.RVA_ENV?.backofficeEnrollmentEnabled === true;
+  if (backofficePreview) create.hidden = true;
   const labels = {
     draft: 'Draft', sending: 'Delivery pending', sent: 'Sent · Awaiting payment',
     payment_received: 'Payment received', payment_failed: 'Payment failed',
@@ -97,6 +99,12 @@
     const summary = document.createElement('p');
     summary.textContent = money(invoice.total_cents, invoice.currency) + ' · ' + labels[invoice.status];
     card.append(title, summary);
+    if (invoice.activation_id) {
+      const reference = document.createElement('p');
+      reference.textContent = 'Invoice ID ' + invoice.id;
+      card.append(reference);
+      return card;
+    }
     if (invoice.sent_at) {
       const ledger = document.createElement('p');
       ledger.textContent = 'Ledger balance ' + money(invoice.ledger_paid_cents, invoice.currency);
@@ -111,7 +119,7 @@
       }[invoice.reversal_status];
       card.append(reversal);
     }
-    if (!manage()) return card;
+    if (backofficePreview || !manage()) return card;
 
     const actions = document.createElement('div');
     actions.className = 'payment-request-actions';
@@ -158,7 +166,7 @@
   }
 
   function open() {
-    if (!contact || !manage() || dialog) return;
+    if (backofficePreview || !contact || !manage() || dialog) return;
     const id = contact.id;
     const nonce = crypto.randomUUID();
     dialog = document.createElement('dialog');
@@ -214,6 +222,9 @@
     if (contact) load();
   });
   document.addEventListener('ra:permissions-loaded', () => { if (contact) load(); });
+  document.addEventListener('ra:lifecycle-invoice-created', event => {
+    if (contact && contact.id === event.detail?.contactId) load('Enrollment invoice draft created.');
+  });
   for (const event of ['ra:contact-closed', 'ra:staff-access-reset', 'ra:identity-reset', 'ra:permissions-reset']) {
     document.addEventListener(event, reset);
   }

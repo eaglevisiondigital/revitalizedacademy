@@ -99,6 +99,42 @@ test('enrollment configuration requires all three same-mode keys and the designa
   assert.throws(() => requireEnrollmentNmi(nmiEnv({...production, RVA_NMI_LIVE_CAD_PROCESSOR_ID: '1111'}), 'CAD'), /provider_not_configured/);
 });
 
+test('enrollment invoice draft is preview-only and forwards only server-owned identifiers', async () => {
+  const preview = 'https://deploy-preview-301--revitalizedacademy.netlify.app';
+  const previewBindings = {
+    ...values, CONTEXT: 'deploy-preview', SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', DEPLOY_PRIME_URL: preview,
+    RVA_PAYMENTS_ORIGIN: preview, RVA_PAYMENTS_PREVIEW_ORIGIN: preview,
+    RVA_PAYMENTS_SUPABASE_URL: 'https://ferlxtisjxdvkjkgkqiy.supabase.co',
+    RVA_BACKOFFICE_ENROLLMENT: 'true',
+  };
+  const body = {
+    contact_id: '07c0cc47-1d39-4dbc-8b4b-65067154a0b0', activation_id: '0709ebcb-5d1b-476b-8679-571c152725f8',
+    nonce: '2ca72eb7-943b-4684-86de-e1c40c339500',
+  };
+  const calls = [];
+  const fetcher = async (url, options) => {
+    if (url.endsWith('/auth/v1/user')) return json({id: 'verified-owner', email_confirmed_at: '2026-01-01'});
+    assert.match(url, /\/rest\/v1\/rpc\/payment_invoice_command$/);
+    calls.push(JSON.parse(options.body));
+    return json({id: 'draft-id', total_cents: 26700, status: 'draft'});
+  };
+  const app = paymentApp({get: name => previewBindings[name]}, {fetcher});
+  const post = payload => new Request(preview + '/api/payments/staff-invoice-create', {
+    method: 'POST', headers: {Origin: preview, Authorization: 'Bearer staff-fixture'}, body: JSON.stringify(payload),
+  });
+  assert.equal((await app.handle(post({...body, total_cents: 1}))).status, 400);
+  assert.equal((await app.handle(post({contact_id: body.contact_id, nonce: body.nonce, description: 'Manual', total_cents: 1}))).status, 403);
+  const staging = paymentApp(env, {fetcher});
+  assert.equal((await staging.handle(req('staff-invoice-create', body, {Authorization: 'Bearer staff-fixture'}))).status, 403);
+  assert.equal(calls.length, 0);
+
+  const response = await app.handle(post(body));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).total_cents, 26700);
+  assert.deepEqual(calls, [{p_action: 'create_enrollment_draft',
+    p_data: {...body, actor_id: 'verified-owner', provider_mode: 'sandbox'}}]);
+});
+
 test('enrollment link creation uses an explicit NMI flag and verified staff identity', async () => {
   const auth = {Authorization: 'Bearer local-staff-jwt'};
   const body = {
@@ -601,4 +637,70 @@ test('item checkout starts with verified identity and the database price without
   const {p_token_hash, ...spec} = calls[1].data;
   assert.match(p_token_hash, /^[a-f\d]{64}$/);
   assert.deepEqual(spec,{p_item_id:itemId,p_nonce:nonce,p_actor:user,p_provider_mode:'sandbox',p_currency:'CAD',p_amount_cents:1234});
+});
+
+test('staff enrollment send checks the preview recipient and reconstructs the verified member link without a gateway call', async () => {
+  const alias = 'https://deploy-preview-321--revitalizedacademy.netlify.app';
+  const immutable = 'https://0123456789abcdef01234567--revitalizedacademy.netlify.app';
+  const staff = '10000000-0000-4000-8000-000000000011';
+  const member = '10000000-0000-4000-8000-000000000012';
+  const contact = '10000000-0000-4000-8000-000000000013';
+  const activation = '10000000-0000-4000-8000-000000000014';
+  const recipient = 'local@example.invalid';
+  const api = (preview, action, data, jwt) => new Request(`${preview}/api/payments/${action}`, {
+    method: 'POST', headers: {Origin: preview, ...(jwt && {Authorization: `Bearer ${jwt}`})}, body: JSON.stringify(data),
+  });
+  const calls = [];
+  let sent, contactEmail = 'not-allowed@example.invalid';
+  function app(preview, flag = 'true') {
+    return paymentApp(nmiEnv({
+      CONTEXT: 'deploy-preview', SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+      DEPLOY_PRIME_URL: alias, DEPLOY_URL: immutable,
+      RVA_PAYMENTS_ORIGIN: preview, RVA_PAYMENTS_PREVIEW_ORIGIN: preview,
+      RVA_PAYMENTS_SUPABASE_URL: 'https://ferlxtisjxdvkjkgkqiy.supabase.co', RVA_PAYMENT_GATEWAY: 'nmi',
+      RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'fixture-key', RVA_BACKOFFICE_ENROLLMENT: flag,
+    }), {
+      fetcher: async (url, options) => {
+        assert.equal(new URL(url).hostname, 'ferlxtisjxdvkjkgkqiy.supabase.co');
+        if (url.endsWith('/auth/v1/user')) {
+          return json({id: options.headers.Authorization === 'Bearer staff' ? staff : member,
+            email: recipient, email_confirmed_at: '2026-12-07'});
+        }
+        const operation = url.split('/').at(-1);
+        const payload = JSON.parse(options.body);
+        calls.push(operation);
+        if (operation === 'staff_enrollment_delivery_context') {
+          assert.deepEqual(payload, {p_contact: contact, p_activation: activation, p_actor: staff});
+          return json({currency: 'CAD', recipient: contactEmail});
+        }
+        if (operation === 'staff_send_enrollment_payment_delivery') {
+          sent = payload;
+          return json({status: 'sent'});
+        }
+        assert.equal(operation, 'member_enrollment_payment_deliveries');
+        assert.deepEqual(payload, {p_actor: member, p_origin: alias});
+        return json([{activation_id: activation, nonce: sent.p_nonce, token_hash: sent.p_token_hash}]);
+      },
+      nmiProviderFactory: () => assert.fail('Enrollment delivery must not initiate payment'),
+    });
+  }
+  const data = {contact_id: contact, activation_id: activation, actor_id: 'caller-controlled', total_cents: 1};
+  assert.equal((await app(alias).handle(api(alias, 'staff-enrollment-send', data))).status, 401);
+  assert.equal((await app(alias, 'false').handle(api(alias, 'staff-enrollment-send', data, 'staff'))).status, 503);
+  assert.equal((await app(alias).handle(api(alias, 'staff-enrollment-send', data, 'staff'))).status, 403);
+  assert.deepEqual(calls, ['staff_enrollment_delivery_context']);
+
+  contactEmail = recipient;
+  const result = await app(alias).handle(api(alias, 'staff-enrollment-send', data, 'staff'));
+  assert.deepEqual(await result.json(), {status: 'sent'});
+  const {p_token_hash, p_nonce, ...details} = sent;
+  assert.match(p_token_hash, /^[a-f0-9]{64}$/);
+  assert.deepEqual(details, {p_contact: contact, p_activation: activation, p_actor: staff, p_origin: alias, p_recipient: recipient});
+  const response = await app(immutable).handle(api(immutable, 'enrollment-deliveries', {}, 'member'));
+  const [delivery] = await response.json();
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(Object.keys(delivery), ['activation_id', 'url']);
+  assert.equal(delivery.activation_id, activation);
+  assert.equal(new URL(delivery.url).origin, immutable);
+  assert.equal(tokenHash(new URL(delivery.url).pathname.split('/').at(-1)), p_token_hash);
 });

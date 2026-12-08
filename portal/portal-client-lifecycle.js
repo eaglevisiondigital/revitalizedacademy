@@ -5,7 +5,10 @@
   const client=portal.authClient,el=id=>document.getElementById(id);
   const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
   const allowed=key=>['owner','admin'].includes(portal.currentStaffRole?.())&&portal.hasPermission?.(key)===true;
+  const backofficeEnabled = window.RVA_ENV?.backofficeEnrollmentEnabled === true;
   let epoch=0,contact=null,state=null,options=null,requestedPlan=null,creationRequest=null,creationPayload=null;
+  let enrollmentOutcome = null;
+  let invoiceNonce = null;
   const status=(id,message)=>{const target=el(id);if(target)target.textContent=message||'';};
   async function rpc(name,args){const r=await client.rpc(name,args);if(r.error)throw r.error;return r.data;}
   function close(){
@@ -18,6 +21,10 @@
   }
   function reset(){
     close();contact=null;state=null;options=null;requestedPlan=null;
+    enrollmentOutcome = null;
+    invoiceNonce = null;
+    renderEnrollmentOutcomes();
+    showOutcomeStatus('');
     const section=el('client-lifecycle-section'),summary=el('lifecycle-state'),form=el('lifecycle-enrollment-form'),plan=el('lifecycle-plan');
     if(section)section.hidden=true;
     if(summary)summary.replaceChildren();
@@ -64,6 +71,93 @@
     return Boolean(state?.activation_id) && state.agreement_mapping_ready===true && ['signed','waived'].includes(state.agreement_status) &&
       state.payment_satisfied!==true && !['inactive','suspended'].includes(state.member_access);
   }
+  function canCreateEnrollmentInvoice() {
+    return Boolean(state?.activation_id && state.amount_cents > 0) && state.payment_satisfied !== true &&
+      !['active', 'inactive', 'suspended', 'payment_suspended'].includes(state.member_access);
+  }
+  function renderEnrollmentOutcomes() {
+    if (!backofficeEnabled) return;
+    const visible = Boolean(contact && allowed('finance.manage') && state?.enrollment_created);
+    for (const [id, available] of [
+      ['lifecycle-send-enrollment', canRequestEnrollmentPayment()],
+      ['lifecycle-create-invoice', canCreateEnrollmentInvoice()],
+    ]) {
+      const button = el(id);
+      if (!button) continue;
+      button.hidden = !visible;
+      button.disabled = !visible || !available || Boolean(enrollmentOutcome);
+    }
+  }
+  function showOutcomeStatus(message) {
+    const target = el('lifecycle-outcome-status');
+    if (!target) return;
+    target.textContent = message;
+    target.hidden = !message;
+  }
+  async function completeEnrollmentOutcome(kind) {
+    const send = kind === 'send';
+    if (!backofficeEnabled || !contact || !allowed('finance.manage') || enrollmentOutcome ||
+        (send ? !canRequestEnrollmentPayment() : !canCreateEnrollmentInvoice())) return;
+
+    const contactId = contact.id;
+    const activationId = state.activation_id;
+    const userId = portal.currentUserId();
+    const operation = {};
+    enrollmentOutcome = operation;
+    const current = () => enrollmentOutcome === operation && contact?.id === contactId &&
+      state?.activation_id === activationId && portal.currentUserId() === userId && allowed('finance.manage');
+    renderEnrollmentOutcomes();
+    showOutcomeStatus(send ? 'Sending enrollment…' : 'Creating enrollment invoice…');
+
+    try {
+      const {data: {session}} = await client.auth.getSession();
+      if (!current()) return;
+      if (!session?.access_token || session.user?.id !== userId) throw Error('Sign in again to continue.');
+
+      const body = {contact_id: contactId, activation_id: activationId};
+      if (!send) {
+        if (invoiceNonce?.activationId !== activationId) invoiceNonce = {activationId, value: crypto.randomUUID()};
+        body.nonce = invoiceNonce.value;
+      }
+      const response = await fetch(send ? '/api/payments/staff-enrollment-send' : '/api/payments/staff-invoice-create', {
+        method: 'POST', cache: 'no-store', redirect: 'error',
+        headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token},
+        body: JSON.stringify(body),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!current()) return;
+      if (!response.ok) {
+        const messages = {
+          enrollment_agreement_required: 'The required agreement must be complete before sending the enrollment.',
+          enrollment_delivery_not_available: 'Enrollment delivery is unavailable for the saved plan.',
+          enrollment_recipient_unavailable: 'The contact profile needs a valid email address.',
+          invoice_market_unavailable: 'This invoice requires a supported country and currency.',
+          payments_unavailable: 'Enrollment payment actions are unavailable in this preview.',
+          plan_not_available: 'The saved enrollment is unavailable for this action. Refresh the profile and check its status.',
+          sandbox_recipient_not_allowed: 'This contact is outside the sandbox recipient list.',
+          sign_in_required: 'Sign in again to continue.',
+        };
+        throw Error(messages[result.error] || (send ? 'Enrollment could not be sent.' : 'Enrollment invoice could not be created.'));
+      }
+      if (send) {
+        if (result.status !== 'sent') throw Error('Enrollment delivery could not be confirmed.');
+        showOutcomeStatus('Enrollment sent to the client’s Enrollment & Signature Center.');
+      } else {
+        if (!result.id || !Number.isSafeInteger(result.total_cents) || !result.currency || !result.status) {
+          throw Error('Enrollment invoice creation could not be confirmed. Refresh invoices to check.');
+        }
+        showOutcomeStatus(`Invoice ${result.id} · ${money(result.total_cents, result.currency)} ${result.currency} · ${result.status}`);
+        document.dispatchEvent(new CustomEvent('ra:lifecycle-invoice-created', {detail: {contactId}}));
+      }
+    } catch (error) {
+      if (current()) showOutcomeStatus(error.message || 'The enrollment action is unavailable.');
+    } finally {
+      if (enrollmentOutcome === operation) {
+        enrollmentOutcome = null;
+        renderEnrollmentOutcomes();
+      }
+    }
+  }
   function nextStep(){
     if(!state.enrollment_created)return 'Choose an approved Holistic Foundations plan.';
     if(state.agreement_publication_status==='held')return 'Agreement issuance is unavailable while the legal release gate is held.';
@@ -91,6 +185,7 @@
     status('lifecycle-next',nextStep());
     el('lifecycle-prepare-agreement').disabled=!state.enrollment_created||!state.agreement_mapping_ready;
     el('lifecycle-request-payment').disabled=!canRequestEnrollmentPayment();
+    renderEnrollmentOutcomes();
     renderOptions();
   }
   async function load(){
@@ -128,7 +223,7 @@
     try{await rpc('set_program_plan_eligibility_override',{p_contact_id:contact.id,p_plan_code:'holistic_foundations_annual_established',p_enabled:true,p_reason:reason,p_expires_at:null});status('lifecycle-status','Annual eligibility override recorded in the audit trail.');await load();}catch(error){status('lifecycle-status',error.message);}finally{button.disabled=false;}
   });
   el('lifecycle-enrollment-form').addEventListener('submit',async event=>{
-    event.preventDefault();if(!contact||!allowed('finance.manage')||!event.target.reportValidity())return;
+    event.preventDefault();if(!contact||enrollmentOutcome||!allowed('finance.manage')||!event.target.reportValidity())return;
     const plan=selectedPlan();if(!plan||plan.eligibility?.eligible===false){status('lifecycle-status','Choose an eligible approved plan.');return;}
     const run=epoch,id=contact.id,user=portal.currentUserId(),button=el('lifecycle-save-enrollment');button.disabled=true;
     try{const data=await rpc('save_production_client_plan_intent',{p_contact_id:id,p_plan_code:plan.plan_code});if(!valid(run,id,user))return;state=data;render();el('lifecycle-enrollment-form').hidden=true;status('lifecycle-status','Enrollment plan saved.');document.dispatchEvent(new CustomEvent('ra:lifecycle-enrollment-saved',{detail:{contactId:id}}));}catch(error){if(valid(run,id,user))status('lifecycle-status',error.message);}finally{button.disabled=false;}
@@ -140,8 +235,12 @@
       detail:{contactId:contact.id,activationId:state.activation_id}
     }));
   });
+  el('lifecycle-send-enrollment')?.addEventListener('click', () => completeEnrollmentOutcome('send'));
+  el('lifecycle-create-invoice')?.addEventListener('click', () => completeEnrollmentOutcome('invoice'));
   document.addEventListener('ra:contact-opened',event=>{reset();contact=event.detail.contact;load();});
-  document.addEventListener('ra:contact-closed',reset);document.addEventListener('ra:staff-access-reset',reset);
+  for (const event of ['ra:contact-closed', 'ra:staff-access-reset', 'ra:identity-reset', 'ra:permissions-reset']) {
+    document.addEventListener(event, reset);
+  }
   document.addEventListener('ra:lifecycle-agreement-updated',()=>{if(contact)load();});
   document.addEventListener('ra:commerce-catalog-saved',event=>{if(contact&&event.detail?.kind==='plan')load();});
   document.addEventListener('ra:permissions-loaded',()=>{el('people-add-client').hidden=!allowed('crm.manage');if(contact)load();});

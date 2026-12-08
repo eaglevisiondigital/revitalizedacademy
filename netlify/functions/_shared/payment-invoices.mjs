@@ -1,6 +1,7 @@
 import {createHmac} from 'node:crypto';
 import {decimal, PaymentError, tokenHash} from './payment-domain.mjs';
 import {gateway} from './payment-gateway.mjs';
+import {paymentMode} from './payment-rpc.mjs';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function uuid(value) {
@@ -14,6 +15,20 @@ export async function handleInvoiceAction(action, body, {
   const actor = {actor_id: identity.actor_id};
   if (action === 'staff-invoice-list') return invoiceCommand('list', {...actor, contact_id: uuid(body.contact_id)});
   if (action === 'staff-invoice-create') {
+    const backofficePreview = env.get('RVA_BACKOFFICE_ENROLLMENT') === 'true';
+    if (body.activation_id !== undefined) {
+      if (!backofficePreview || env.get('CONTEXT') !== 'deploy-preview' || paymentMode(env) !== 'sandbox') {
+        throw new PaymentError('invoice_not_available', 403);
+      }
+      if (Object.keys(body).some(key => !['contact_id', 'activation_id', 'nonce'].includes(key))) {
+        throw new PaymentError('invalid_invoice');
+      }
+      return invoiceCommand('create_enrollment_draft', {
+        ...actor, provider_mode: 'sandbox', contact_id: uuid(body.contact_id),
+        activation_id: uuid(body.activation_id), nonce: uuid(body.nonce),
+      });
+    }
+    if (backofficePreview) throw new PaymentError('invoice_not_available', 403);
     const {description, total_cents} = body;
     if (typeof description !== 'string' || !description.trim() || description.length > 500 ||
         !Number.isInteger(total_cents) || total_cents < 1 || total_cents > 2_000_000_000) {

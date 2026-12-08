@@ -3,8 +3,9 @@ const root=path.resolve(__dirname,'..'),read=file=>fs.readFileSync(path.join(roo
 async function member(options={}){
  const dom=new JSDOM(read('member/onboarding/index.html'),{url:'https://revitalizedacademy.com/member/onboarding/'+(options.hash||''),runScripts:'outside-only'}),w=dom.window;
  let user=options.user||null,callback;const calls=[];const contexts={a:{email:'a@example.invalid',enrollments:[{program_name:'Private A Program',amount_cents:8900,currency:'CAD',billing_choice:'monthly'}],agreements:[{client_agreement_id:'agreement-a',name:'Private A Agreement',template_version:'approved',content_text:'Private A terms',content_hash:'immutable-hash',status:'sent',accepted_signatures:0,required_client_signatures:1,signer_role:'primary_client',already_signed:false}]},b:{email:'b@example.invalid',enrollments:[],agreements:[]}};
- w.RVA_ENV={appOrigin:'https://revitalizedacademy.com',supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co',supabaseKey:'public-fixture'};
- w.supabase={createClient:()=>({auth:{getUser:async()=>({data:{user}}),onAuthStateChange:fn=>{callback=fn;},signInWithPassword:async args=>{calls.push(['signIn',args.email]);user={id:'a',email:args.email,email_confirmed_at:'now'};return {data:{user},error:null};},signUp:async args=>{calls.push(['signup',args.email,args.options.emailRedirectTo]);return {data:{session:null},error:null};},signOut:async()=>{user=null;callback('SIGNED_OUT',null);return {error:null};}},rpc:async(name,args)=>{calls.push([name,args]);if(name==='my_onboarding_context'){if(options.context) return {data:await options.context(user),error:null};return {data:contexts[user.id],error:null};}return {data:true,error:null};},functions:{invoke:async(name,args)=>{calls.push([name,args]);return {data:{ok:true},error:null};}}})};
+ w.RVA_ENV={appOrigin:'https://revitalizedacademy.com',supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co',supabaseKey:'public-fixture',backofficeEnrollmentEnabled:options.backofficeEnrollmentEnabled};
+ w.fetch=options.fetch;
+ w.supabase={createClient:()=>({auth:{getUser:async()=>({data:{user}}),getSession:async()=>({data:{session:{user,access_token:'client-fixture'}}}),onAuthStateChange:fn=>{callback=fn;},signInWithPassword:async args=>{calls.push(['signIn',args.email]);user={id:'a',email:args.email,email_confirmed_at:'now'};return {data:{user},error:null};},signUp:async args=>{calls.push(['signup',args.email,args.options.emailRedirectTo]);return {data:{session:null},error:null};},signOut:async()=>{user=null;callback('SIGNED_OUT',null);return {error:null};}},rpc:async(name,args)=>{calls.push([name,args]);if(name==='my_onboarding_context'){if(options.context) return {data:await options.context(user),error:null};return {data:contexts[user.id],error:null};}return {data:true,error:null};},functions:{invoke:async(name,args)=>{calls.push([name,args]);return {data:{ok:true},error:null};}}})};
  w.eval(read('member/onboarding/onboarding.js'));await tick();return {dom,w,calls,setUser(next){user=next;callback('SIGNED_IN',{user});},close:()=>dom.window.close()};
 }
 test('new-account action displays dedicated confirmation, clears password, preserves production-only redirect',async()=>{const f=await member();try{f.w.document.getElementById('email').value='New@Example.invalid';f.w.document.getElementById('password').value='local-passphrase';f.w.document.getElementById('create-account').click();await tick();assert.equal(f.w.document.getElementById('signup-confirmation').hidden,false);assert.equal(f.w.document.getElementById('auth-panel').hidden,true);assert.equal(f.w.document.getElementById('password').value,'');assert.deepEqual(f.calls.find(c=>c[0]==='signup'),['signup','new@example.invalid','https://revitalizedacademy.com/member/onboarding/']);}finally{f.close();}});
@@ -40,9 +41,113 @@ test('member refresh renders enrollment and dashboard access from the server gat
  }finally{f.close();}
 });
 test('normal logout immediately removes all private DOM and passwords',async()=>{const f=await member({user:{id:'a',email:'a@example.invalid',email_confirmed_at:'now'}});try{f.w.document.getElementById('sign-out').click();assert.equal(f.w.document.getElementById('agreements').textContent,'');assert.equal(f.w.document.getElementById('enrollments').textContent,'');await tick();assert.equal(f.w.document.getElementById('auth-panel').hidden,false);}finally{f.close();}});
+test('preview onboarding displays the authenticated checkout link only on its matching pending enrollment', async t => {
+  const ownUrl = 'https://revitalizedacademy.com/pay/' + 'a'.repeat(43);
+  const user = {id:'a', email:'a@example.invalid', email_confirmed_at:'now'};
+  const records = [
+    {activation_id:'pending', program_name:'Pending Enrollment', payment_satisfied:false},
+    {activation_id:'paid', program_name:'Paid Enrollment', payment_satisfied:true},
+    {activation_id:'untrusted', program_name:'Another Enrollment', payment_satisfied:false},
+  ];
+  const requests = [];
+  const fixture = await member({
+    user, backofficeEnrollmentEnabled:true,
+    context:async () => ({enrollments:records, agreements:[]}),
+    fetch:async (url, options) => {
+      requests.push([url, options.method, options.headers.Authorization, options.body]);
+      return {ok:true, json:async () => [
+        {activation_id:'pending', url:ownUrl},
+        {activation_id:'paid', url:ownUrl},
+        {activation_id:'untrusted', url:'https://untrusted.example/pay/' + 'b'.repeat(43)},
+        {activation_id:'other-account', url:ownUrl},
+      ]};
+    },
+  });
+  t.after(fixture.close);
+  const {document} = fixture.w;
+  assert.deepEqual(requests, [['/api/payments/enrollment-deliveries', 'POST', 'Bearer client-fixture', '{}']]);
+  const links = [...document.querySelectorAll('#enrollments a')];
+  assert.equal(links.length, 1);
+  assert.equal(links[0].textContent, 'Continue to payment');
+  assert.equal(links[0].href, ownUrl);
+  assert.match(links[0].closest('article').textContent, /Pending Enrollment/);
+  document.getElementById('sign-out').click();
+  assert.equal(document.querySelector('#enrollments a'), null);
+});
 test('delayed prior-account context cannot populate the next account',async()=>{let resolve;const f=await member({user:{id:'a',email:'a@example.invalid',email_confirmed_at:'now'},context:user=>user.id==='a'?new Promise(r=>{resolve=r;}):Promise.resolve({enrollments:[],agreements:[]})});try{f.setUser({id:'b',email:'b@example.invalid',email_confirmed_at:'now'});await tick();resolve({enrollments:[{program_name:'SECRET-A',currency:'USD',amount_cents:1}],agreements:[]});await tick();assert.ok(!f.w.document.body.textContent.includes('SECRET-A'));assert.equal(f.w.document.getElementById('account-email').textContent,'b@example.invalid');}finally{f.close();}});
 test('unverified/wrong-account invitation cannot bypass claim; raw credential stripped from address',async()=>{const f=await member({hash:'#enroll='+ 'a'.repeat(64),user:{id:'a',email:'a@example.invalid',email_confirmed_at:null}});try{assert.equal(f.w.location.hash,'');assert.equal(f.calls.some(c=>c[0]==='claim_onboarding_enrollment'),false);assert.match(f.w.document.getElementById('status').textContent,/Verify your email/);}finally{f.close();}});
 test('built allowlist and cache version include the lifecycle repair without server/private source',()=>{const files=require('../config/production-public-files.json');for(const file of ['portal/portal-client-lifecycle.js','portal/portal-client-lifecycle.css','member/onboarding/index.html','member/onboarding/onboarding.js','member/onboarding/onboarding.css','member/password-reset.html'])assert.ok(files.includes(file));assert.match(read('portal/index.html'),/portal-client-lifecycle\.js\?v=105/);assert.ok(!files.some(f=>f.startsWith('supabase/')||f.startsWith('netlify/private-')));});
+test('preview enrollment actions use saved terms and remain scoped to the staff profile', async t => {
+  const dom = new JSDOM(read('portal/index.html'), {
+    url:'https://preview.example/portal/', runScripts:'outside-only'
+  });
+  t.after(() => dom.window.close());
+  const {window} = dom;
+  const {document} = window;
+  const user = {id:'owner'};
+  const activation = {
+    activation_id:'enrollment-a', enrollment_created:true, amount_cents:8900, currency:'CAD',
+    agreement_mapping_ready:true, agreement_status:'sent', member_access:'onboarding',
+  };
+  let role = 'owner';
+  window.RVA_ENV = {backofficeEnrollmentEnabled:true};
+  window.RA_PORTAL = {
+    currentUserId:() => user.id, currentStaffRole:() => role, hasPermission:() => true,
+    authClient:{
+      auth:{getSession:async () => ({data:{session:{user, access_token:'staff-fixture'}}}), onAuthStateChange() {}},
+      rpc:async name => ({data:name === 'production_client_plan_options' ? {plans:[]} : activation}),
+    },
+  };
+  const writes = [];
+  window.fetch = async (url, options) => {
+    writes.push({url, authorization:options.headers.Authorization, body:JSON.parse(options.body)});
+    return {ok:true, json:async () => url.endsWith('staff-enrollment-send')
+      ? {status:'sent'} : {id:'invoice-a', total_cents:8900, currency:'CAD', status:'draft'}};
+  };
+  const updates = [];
+  document.addEventListener('ra:lifecycle-invoice-created', event => updates.push(event.detail.contactId));
+  const open = () => document.dispatchEvent(new window.CustomEvent('ra:contact-opened', {detail:{contact:{id:'contact-a'}}}));
+  window.eval(read('portal/portal-client-lifecycle.js'));
+  open();
+  await tick();
+
+  const send = document.getElementById('lifecycle-send-enrollment');
+  const invoice = document.getElementById('lifecycle-create-invoice');
+  const outcome = document.getElementById('lifecycle-outcome-status');
+  assert.equal(send.hidden, false);
+  assert.equal(send.disabled, true);
+  assert.equal(invoice.disabled, false);
+  invoice.click();
+  await tick();
+  assert.match(outcome.textContent, /invoice-a .*89\.00 CAD · draft/);
+  assert.deepEqual(updates, ['contact-a']);
+  assert.equal(writes[0].url, '/api/payments/staff-invoice-create');
+  assert.equal(writes[0].authorization, 'Bearer staff-fixture');
+  assert.deepEqual(writes[0].body, {contact_id:'contact-a', activation_id:'enrollment-a', nonce:writes[0].body.nonce});
+  assert.match(writes[0].body.nonce, /^[\da-f-]{36}$/);
+
+  activation.agreement_status = 'signed';
+  document.dispatchEvent(new window.CustomEvent('ra:lifecycle-agreement-updated'));
+  await tick();
+  assert.equal(send.disabled, false);
+  send.click();
+  await tick();
+  assert.deepEqual(writes[1], {
+    url:'/api/payments/staff-enrollment-send', authorization:'Bearer staff-fixture',
+    body:{contact_id:'contact-a', activation_id:'enrollment-a'}
+  });
+  assert.match(outcome.textContent, /Enrollment sent/);
+
+  role = 'coach';
+  open();
+  await tick();
+  assert.equal(send.hidden, true);
+  assert.equal(invoice.hidden, true);
+  assert.equal(outcome.hidden, true);
+  send.click();
+  invoice.click();
+  assert.equal(writes.length, 2);
+});
 test('staff enrollment payment opens the exact signed activation in secure link creation', async () => {
  const dom=new JSDOM(read('portal/index.html'),{url:'https://revitalizedacademy.com/portal/',runScripts:'outside-only'});
  const w=dom.window,document=w.document,writes=[];

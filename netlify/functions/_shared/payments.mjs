@@ -2,6 +2,7 @@ import {enrollmentGateway, gateway, gatewayName, requireEnrollmentNmi} from './p
 import {validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
 import {handleInvoiceAction} from './payment-invoices.mjs';
+import {enrollmentDelivery} from './payment-enrollment-delivery.mjs';
 import {paymentEnvironment,paymentMode,paymentRpc,sandboxRecipient as checkSandboxRecipient} from './payment-rpc.mjs';
 import {PaymentError,hash,isUuid,newToken,tokenHash,validatePlan,verifySignature,transactionMetadata,nextMonth} from './payment-domain.mjs';
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'}});
@@ -121,8 +122,11 @@ export function paymentApp(env,{fetcher=fetch,providerFactory=authorizeProvider,
     if(!body||typeof body!=='object'||Array.isArray(body))throw new PaymentError('invalid_request');
     const action=new URL(req.url).pathname.split('/').at(-1);
     if(body.enrollment_payment_option!==undefined&&!['begin','complete'].includes(action))throw new PaymentError('invalid_request');
-    const identity=await actor(req,action.startsWith('staff-')||action==='cancel-recurring'||action==='item-start');
+    const deliveryAction = action === 'staff-enrollment-send' || action === 'enrollment-deliveries';
+    const identity=await actor(req,action.startsWith('staff-')||action==='cancel-recurring'||action==='item-start'||deliveryAction);
     const input={token_hash:body.token?tokenHash(body.token):null,...identity};delete input.jwt;
+    if(env.get('CONTEXT')==='deploy-preview')input.preview_origin=env.get('DEPLOY_PRIME_URL');
+    if(deliveryAction) return response(await enrollmentDelivery(action,body,{env,origin,identity,rpc}));
     if(action==='summary')return response(await command('summary',input));
     if(action==='cancel-recurring')return response(await nmiEnrollment('cancel',{
      ...input,activation_id:body.activation_id,provider_mode:environmentMode,
