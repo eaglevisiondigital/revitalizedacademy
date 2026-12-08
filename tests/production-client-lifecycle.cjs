@@ -9,11 +9,97 @@ async function member(options={}){
 }
 test('new-account action displays dedicated confirmation, clears password, preserves production-only redirect',async()=>{const f=await member();try{f.w.document.getElementById('email').value='New@Example.invalid';f.w.document.getElementById('password').value='local-passphrase';f.w.document.getElementById('create-account').click();await tick();assert.equal(f.w.document.getElementById('signup-confirmation').hidden,false);assert.equal(f.w.document.getElementById('auth-panel').hidden,true);assert.equal(f.w.document.getElementById('password').value,'');assert.deepEqual(f.calls.find(c=>c[0]==='signup'),['signup','new@example.invalid','https://revitalizedacademy.com/member/onboarding/']);}finally{f.close();}});
 test('reset request displays acknowledgement panel; client cannot enumerate accounts',async()=>{const f=await member();try{f.w.document.getElementById('open-recovery').click();f.w.document.getElementById('recovery-email').value='a@example.invalid';f.w.document.getElementById('recovery-form').dispatchEvent(new f.w.Event('submit',{cancelable:true}));await tick();assert.equal(f.w.document.getElementById('recovery-confirmation').hidden,false);assert.equal(f.w.document.getElementById('recovery-panel').hidden,true);assert.match(f.w.document.getElementById('recovery-confirmation').textContent,/If that email/);}finally{f.close();}});
-test('authenticated account renders secure agreement, signs only current hash/actor, preserves payment hold',async()=>{const f=await member({user:{id:'a',email:'a@example.invalid',email_confirmed_at:'now'}});try{assert.match(f.w.document.getElementById('enrollments').textContent,/Payment Required/);assert.match(f.w.document.getElementById('enrollments').textContent,/Awaiting Payment/);assert.equal(f.w.document.querySelector('a[href*="payment"]'),null);const form=f.w.document.querySelector('#agreements form');form.querySelector('input[type=text],input:not([type])').value='Local Adult';form.querySelector('[type=checkbox]').checked=true;form.dispatchEvent(new f.w.Event('submit',{cancelable:true}));await tick();const sign=f.calls.find(c=>c[0]==='sign_client_agreement_atomic');assert.equal(sign[1].p_expected_content_hash,'immutable-hash');assert.equal(sign[1].p_signatures.length,1);assert.equal(sign[1].p_signatures[0].signer_role,'primary_client');assert.equal(f.calls.some(c=>/payment|activate/.test(c[0])),false);}finally{f.close();}});
+test('authenticated account signs only the current agreement hash and still requires payment',async()=>{const f=await member({user:{id:'a',email:'a@example.invalid',email_confirmed_at:'now'}});try{assert.match(f.w.document.getElementById('enrollments').textContent,/Payment Required/);assert.match(f.w.document.getElementById('enrollments').textContent,/Awaiting Payment/);assert.equal(f.w.document.querySelector('a[href*="payment"]'),null);const form=f.w.document.querySelector('#agreements form');form.querySelector('input[type=text],input:not([type])').value='Local Adult';form.querySelector('[type=checkbox]').checked=true;form.dispatchEvent(new f.w.Event('submit',{cancelable:true}));await tick();const sign=f.calls.find(c=>c[0]==='sign_client_agreement_atomic');assert.equal(sign[1].p_expected_content_hash,'immutable-hash');assert.equal(sign[1].p_signatures.length,1);assert.equal(sign[1].p_signatures[0].signer_role,'primary_client');assert.equal(f.calls.some(c=>/payment|activate/.test(c[0])),false);}finally{f.close();}});
+test('member refresh renders enrollment and dashboard access from the server gates', async () => {
+ const enrollment={program_name:'Holistic Foundations',amount_cents:8900,currency:'CAD',billing_choice:'monthly',
+  payment_status:'paid',payment_satisfied:false,requirements_complete:false};
+ const context={enrollments:[enrollment],agreements:[],full_access:false};
+ const f=await member({user:{id:'a',email:'a@example.invalid',email_confirmed_at:'now'},context:async()=>context});
+ try{
+  const document=f.w.document,enrollments=document.getElementById('enrollments');
+  const refresh=async()=>{document.getElementById('refresh').click();await tick();};
+  assert.match(enrollments.textContent,/Awaiting Payment/);
+  assert.equal(enrollments.querySelector('a'),null);
+  enrollment.payment_satisfied=true;
+  await refresh();
+  assert.match(enrollments.textContent,/Payment Confirmed/);
+  assert.equal(enrollments.querySelector('a'),null);
+  enrollment.requirements_complete=true;
+  await refresh();
+  assert.match(enrollments.textContent,/Enrollment Complete/);
+  assert.equal(enrollments.querySelector('a'),null);
+  context.full_access=true;
+  await refresh();
+  assert.equal(enrollments.querySelector('a').getAttribute('href'),'/member/');
+  enrollment.payment_satisfied=false;
+  enrollment.requirements_complete=false;
+  context.full_access=false;
+  await refresh();
+  assert.match(enrollments.textContent,/Awaiting Payment/);
+  assert.equal(enrollments.querySelector('a'),null);
+ }finally{f.close();}
+});
 test('normal logout immediately removes all private DOM and passwords',async()=>{const f=await member({user:{id:'a',email:'a@example.invalid',email_confirmed_at:'now'}});try{f.w.document.getElementById('sign-out').click();assert.equal(f.w.document.getElementById('agreements').textContent,'');assert.equal(f.w.document.getElementById('enrollments').textContent,'');await tick();assert.equal(f.w.document.getElementById('auth-panel').hidden,false);}finally{f.close();}});
 test('delayed prior-account context cannot populate the next account',async()=>{let resolve;const f=await member({user:{id:'a',email:'a@example.invalid',email_confirmed_at:'now'},context:user=>user.id==='a'?new Promise(r=>{resolve=r;}):Promise.resolve({enrollments:[],agreements:[]})});try{f.setUser({id:'b',email:'b@example.invalid',email_confirmed_at:'now'});await tick();resolve({enrollments:[{program_name:'SECRET-A',currency:'USD',amount_cents:1}],agreements:[]});await tick();assert.ok(!f.w.document.body.textContent.includes('SECRET-A'));assert.equal(f.w.document.getElementById('account-email').textContent,'b@example.invalid');}finally{f.close();}});
 test('unverified/wrong-account invitation cannot bypass claim; raw credential stripped from address',async()=>{const f=await member({hash:'#enroll='+ 'a'.repeat(64),user:{id:'a',email:'a@example.invalid',email_confirmed_at:null}});try{assert.equal(f.w.location.hash,'');assert.equal(f.calls.some(c=>c[0]==='claim_onboarding_enrollment'),false);assert.match(f.w.document.getElementById('status').textContent,/Verify your email/);}finally{f.close();}});
-test('built allowlist and cache version include the lifecycle repair without server/private source',()=>{const files=require('../config/production-public-files.json');for(const file of ['portal/portal-client-lifecycle.js','portal/portal-client-lifecycle.css','member/onboarding/index.html','member/onboarding/onboarding.js','member/onboarding/onboarding.css','member/password-reset.html'])assert.ok(files.includes(file));assert.match(read('portal/index.html'),/portal-client-lifecycle\.js\?v=103/);assert.ok(!files.some(f=>f.startsWith('supabase/')||f.startsWith('netlify/private-')));});
+test('built allowlist and cache version include the lifecycle repair without server/private source',()=>{const files=require('../config/production-public-files.json');for(const file of ['portal/portal-client-lifecycle.js','portal/portal-client-lifecycle.css','member/onboarding/index.html','member/onboarding/onboarding.js','member/onboarding/onboarding.css','member/password-reset.html'])assert.ok(files.includes(file));assert.match(read('portal/index.html'),/portal-client-lifecycle\.js\?v=104/);assert.ok(!files.some(f=>f.startsWith('supabase/')||f.startsWith('netlify/private-')));});
+test('staff enrollment payment opens the exact signed activation in secure link creation', async () => {
+ const dom=new JSDOM(read('portal/index.html'),{url:'https://revitalizedacademy.com/portal/',runScripts:'outside-only'});
+ const w=dom.window,document=w.document,writes=[];
+ const activation={activation_id:'enrollment-a',plan_code:'holistic_foundations_3_month',enrollment_created:true,
+  agreement_publication_status:'released',agreement_mapping_ready:true,agreement_status:'sent',
+  payment_satisfied:false,member_access:'onboarding',market_code:'CA',currency:'CAD',
+  merchant_route:'CA_AUTHORIZE_NET',billing_cadence:'monthly',amount_cents:8900};
+ let nextRead;
+ const db={
+  auth:{getSession:async()=>({data:{session:{access_token:'local-fixture'}}}),onAuthStateChange:()=>{}},
+  rpc:async name=>{
+   if(name==='production_client_plan_options')return {data:{plans:[]},error:null};
+   const data=nextRead||activation;
+   nextRead=null;
+   return {data,error:null};
+  },
+ };
+ w.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
+ w.RA_PORTAL={authClient:db,currentUserId:()=> 'owner-a',currentStaffRole:()=> 'owner',hasPermission:()=>true};
+ w.fetch=async(url,options)=>{
+  if(url.endsWith('staff-create'))writes.push(JSON.parse(options.body));
+  return {ok:true,json:async()=> url.endsWith('staff-create')?{url:'/pay/'+'x'.repeat(43)}:[]};
+ };
+ try{
+  w.eval(read('portal/portal-client-lifecycle.js'));
+  w.eval(read('portal/portal-payment-requests.js'));
+  document.dispatchEvent(new w.CustomEvent('ra:contact-opened',{detail:{contact:{id:'contact-a'}}}));
+  await tick();
+  const button=document.getElementById('lifecycle-request-payment');
+  assert.equal(button.disabled,true);
+  activation.agreement_status='signed';
+  document.dispatchEvent(new w.CustomEvent('ra:lifecycle-agreement-updated'));
+  await tick();
+  assert.equal(button.disabled,false);
+  nextRead={...activation,activation_id:'enrollment-b'};
+  button.click();
+  await tick();
+  let dialog=document.querySelector('dialog.payment-request-dialog');
+  assert.equal(dialog.querySelector('[type=submit]').disabled,true);
+  assert.match(dialog.querySelector('[data-status]').textContent,/enrollment changed/);
+  dialog.querySelector('[data-close]').click();
+  assert.equal(writes.length,0);
+
+  button.click();
+  await tick();
+  dialog=document.querySelector('dialog.payment-request-dialog');
+  assert.equal(dialog.querySelector('[name=product]').value,'program_plan');
+  assert.equal(dialog.querySelector('[name=product]').disabled,true);
+  dialog.querySelector('form').dispatchEvent(new w.Event('submit',{cancelable:true}));
+  await tick();
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].contact_id,'contact-a');
+  assert.equal(writes[0].activation_id,'enrollment-a');
+  assert.equal(writes[0].total_cents,8900);
+  assert.match(dialog.querySelector('a').getAttribute('href'),/^\/pay\//);
+ }finally{dom.window.close();}
+});
 test('lifecycle auth cleanup tolerates the private portal shell already being removed',()=>{
  const dom=new JSDOM(read('portal/index.html'),{url:'https://revitalizedacademy.com/portal/',runScripts:'outside-only'}),w=dom.window;let callback;
  const db={rpc:async()=>({data:null,error:null}),auth:{onAuthStateChange:fn=>{callback=fn;}}};
