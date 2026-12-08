@@ -1,5 +1,7 @@
 (()=>{'use strict';const portal=window.RA_PORTAL;if(!portal)return;
  const section=document.getElementById('payment-requests-section'),list=document.getElementById('payment-requests-list'),status=document.getElementById('payment-requests-status'),button=document.getElementById('payment-request-create');
+ const catalogEnabled=window.RVA_ENV?.commerceCatalogEnabled===true;
+ const useSavedTerms=catalogEnabled||window.RVA_ENV?.backofficeEnrollmentEnabled===true;
  let contact=null,generation=0,dialog=null;const money=(n,c='CAD')=>new Intl.NumberFormat(undefined,{style:'currency',currency:c}).format(Number(n)/100);
  const requestErrors={
   payments_unavailable:'Payment processing is unavailable for this plan and market.',
@@ -23,7 +25,7 @@
  itemLabel.append('Item',itemSelect);
  itemLabel.hidden=true;
  fields.description.closest('label').before(itemLabel);
- if(window.RVA_ENV?.commerceCatalogEnabled===true)productSelect.add(new Option('Catalog item','catalog_item'));
+ if(catalogEnabled)productSelect.add(new Option('Catalog item','catalog_item'));
  function closeDialog(){
   paymentDialog.remove();
   if(dialog===paymentDialog)dialog=null;
@@ -44,12 +46,14 @@
    if(!selected?.plan_code)throw Error('Save an approved enrollment plan first.');
    if(expectedActivationId&&expectedActivationId!==selected.activation_id)throw Error('The enrollment changed. Refresh its status before creating a link.');
    current=selected;
-   fields.description.value=current.plan_title||current.plan_code;
+   fields.description.value=useSavedTerms&&current.plan_title||current.plan_code;
    fields.market.value=current.market_code;
    fields.currency.value=current.currency;
    fields.total.value=(current.amount_cents/100).toFixed(2);
    fields.plan.value=current.billing_cadence==='monthly'?'monthly':'one_time';
-   gate.textContent='The link uses the client’s saved enrollment terms. Agreement and payment gates still apply.';
+   gate.textContent=useSavedTerms
+    ? 'The link uses the client’s saved enrollment terms. Agreement and payment gates still apply.'
+    : 'Price, currency, route, commitment and eligibility will be re-resolved by the server. Agreement and payment gates still apply.';
   }else if(isItem){
    const result=await portal.authClient.rpc('selfserve_catalog');
    if(dialog!==paymentDialog||run!==productRun)return;
@@ -100,10 +104,11 @@
   info.textContent='Creating secure link…';
   try{
    const productCode=productSelect.value,program=productCode==='program_plan'?current:null;
+   const item=productCode==='catalog_item'?current:null;
    const data={
     contact_id:id,nonce,product:productCode,activation_id:program?.activation_id,
-    plan_code:program?.plan_code??null,item_id:productCode==='catalog_item'?current?.id:undefined,description:fields.description.value,
-    country:fields.market.value,currency:fields.currency.value,merchant_route:program?.merchant_route??fields.market.value+'_AUTHORIZE_NET',
+    plan_code:program?.plan_code??null,item_id:item?.id,description:fields.description.value,
+    country:fields.market.value,currency:fields.currency.value,merchant_route:program?.merchant_route??(item&&fields.market.value==='US'?'US_AUTHORIZE_NET':'CA_AUTHORIZE_NET'),
     plan:fields.plan.value,total_cents:cents(fields.total.value),
     expires_at:fields.expires.value?new Date(fields.expires.value).toISOString():null,
     internal_reference:fields.internal_reference.value,

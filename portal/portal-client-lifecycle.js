@@ -6,6 +6,8 @@
   const node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
   const allowed=key=>['owner','admin'].includes(portal.currentStaffRole?.())&&portal.hasPermission?.(key)===true;
   const backofficeEnabled = window.RVA_ENV?.backofficeEnrollmentEnabled === true;
+  const catalogEnabled = window.RVA_ENV?.commerceCatalogEnabled === true;
+  const useSavedTerms = backofficeEnabled || catalogEnabled;
   let epoch=0,contact=null,state=null,options=null,requestedPlan=null,creationRequest=null,creationPayload=null;
   let enrollmentOutcome = null;
   let invoiceNonce = null;
@@ -35,6 +37,11 @@
   const money=(amount,currency)=>new Intl.NumberFormat(undefined,{style:'currency',currency}).format(Number(amount)/100);
   function planText(plan){
     const price=money(plan.amount_cents,plan.currency);
+    if(!useSavedTerms){
+      if(plan.plan_code==='holistic_foundations_monthly_flex')return `${price}/month · flexible monthly`;
+      if(plan.plan_code==='holistic_foundations_3_month')return `${price}/month · 3-month minimum (${money(plan.minimum_contract_amount_cents,plan.currency)} minimum)`;
+      return `${price}/year · one annual payment · 12-month coverage`;
+    }
     const term=plan.minimum_commitment_months;
     const billing=plan.billing_cadence==='monthly'?
       `${price}/month · ${term}-month minimum`:
@@ -55,13 +62,15 @@
     else if(state?.agreement_publication_status==='held')box.append(node('p','Agreement publication is held. You can save the enrollment intent.'));
     else box.append(node('p','Save the enrollment, then prepare the required agreement.'));
   }
+  const planIneligible=plan=>plan.eligibility?.eligible===false||
+    (plan.plan_code==='holistic_foundations_annual_established'&&!plan.eligibility?.eligible);
   function renderOptions(){
     const select=el('lifecycle-plan');
     const requested=options?.plans?.find(plan=>plan.plan_code===requestedPlan?.selected_plan_code&&
-      plan.currency===requestedPlan?.selected_plan_currency&&plan.eligibility?.eligible!==false);
+      plan.currency===requestedPlan?.selected_plan_currency&&!planIneligible(plan));
     const current=state?.plan_code||select.value||requested?.plan_code;
     select.replaceChildren(new Option('Choose an approved plan',''));
-    for(const plan of options?.plans||[]){const option=new Option(planText(plan),plan.plan_code);if(plan.eligibility?.eligible===false)option.disabled=true;select.add(option);}
+    for(const plan of options?.plans||[]){const option=new Option(planText(plan),plan.plan_code);option.disabled=planIneligible(plan);select.add(option);}
     if([...select.options].some(o=>o.value===current&&!o.disabled))select.value=current;renderPlanDetail();
     if(!state?.enrollment_created&&requestedPlan?.selected_plan_code&&!requested&&!select.value){
       el('lifecycle-plan-detail').append(node('p','The requested plan has changed or is unavailable in this market. Confirm a current choice with the applicant.'));
@@ -175,9 +184,13 @@
     let billing='Not selected';
     if(state.amount_cents!=null){
       const price=money(state.amount_cents,state.currency),months=state.commitment_months;
-      billing=state.billing_choice==='one_time'||state.billing_cadence==='annual'?
-        `${price} one time · ${state.coverage_months||months}-month term`:
-        `${price}/month · ${months}-month minimum`;
+      if(useSavedTerms){
+        billing=state.billing_choice==='one_time'||state.billing_cadence==='annual'?
+          `${price} one time · ${state.coverage_months||months}-month term`:
+          `${price}/month · ${months}-month minimum`;
+      }else{
+        billing=price+(state.billing_cadence==='annual'?'/year · one payment':months===3?'/month · 3-month minimum':'/month · flexible');
+      }
     }
     const payment=state.payment_satisfied===true?(state.payment_status==='waived'?'Waived':'Confirmed'):state.enrollment_created?'Awaiting payment':'Not prepared';
     const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:state.program_name||'Not selected',Plan:state.plan_title||state.plan_code||'Not selected',Market:state.market_code?`${state.market_code} / ${state.currency}`:'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:payment,Membership:state.membership_status||'Not prepared',Access:state.member_access||'Not prepared'};
@@ -192,7 +205,7 @@
     const run=++epoch,id=contact?.id,user=portal.currentUserId();if(!id||!allowed('finance.manage')){reset();return;}
     try{
       const args={p_contact_id:id};
-      const preference=window.RVA_ENV?.commerceCatalogEnabled===true
+      const preference=catalogEnabled
         ? rpc('production_client_catalog_preference',args).catch(()=>null) : null;
       const [enrollment,plans,request]=await Promise.all([
         rpc('production_client_enrollment_state',args),rpc('production_client_plan_options',args),preference
@@ -224,7 +237,7 @@
   });
   el('lifecycle-enrollment-form').addEventListener('submit',async event=>{
     event.preventDefault();if(!contact||enrollmentOutcome||!allowed('finance.manage')||!event.target.reportValidity())return;
-    const plan=selectedPlan();if(!plan||plan.eligibility?.eligible===false){status('lifecycle-status','Choose an eligible approved plan.');return;}
+    const plan=selectedPlan();if(!plan||planIneligible(plan)){status('lifecycle-status','Choose an eligible approved plan.');return;}
     const run=epoch,id=contact.id,user=portal.currentUserId(),button=el('lifecycle-save-enrollment');button.disabled=true;
     try{const data=await rpc('save_production_client_plan_intent',{p_contact_id:id,p_plan_code:plan.plan_code});if(!valid(run,id,user))return;state=data;render();el('lifecycle-enrollment-form').hidden=true;status('lifecycle-status','Enrollment plan saved.');document.dispatchEvent(new CustomEvent('ra:lifecycle-enrollment-saved',{detail:{contactId:id}}));}catch(error){if(valid(run,id,user))status('lifecycle-status',error.message);}finally{button.disabled=false;}
   });

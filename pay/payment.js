@@ -109,13 +109,14 @@
   const scheduledCents=Number(r.scheduled_cents)+(canChoose?previewAmount-first.amount_cents:0);
   const due=schedule.find(i=>paymentDue(i)&&new Date(i.due_at)<=new Date());
   checkoutOption=due?.number===1?selectedOption:undefined;
-  const values=[['Payment Plan',prepaid?`First ${options.prepaid.prepaid_months} months prepaid, then monthly`:r.plan==='monthly'?'Monthly recurring':r.plan==='installments'?r.schedule.length+' installments':'One payment'],
+  const prepaidMonths=options?.prepaid.prepaid_months===3?'three':options?.prepaid.prepaid_months;
+  const values=[['Payment Plan',prepaid?`First ${prepaidMonths} months prepaid, then monthly`:r.plan==='monthly'?'Monthly recurring':r.plan==='installments'?r.schedule.length+' installments':'One payment'],
    [r.plan==='monthly'?'Monthly Payment':'Total Investment',price(r.monthly_amount_cents??r.contract_total_cents)],['Paid',price(paid)],['Scheduled',price(scheduledCents)],['Due Now',price(due?.amount_cents||0)],
    ['Remaining Balance',remaining===null?'Recurring monthly schedule':price(remaining)],['Next Payment',r.next_due_at?new Date(r.next_due_at).toLocaleDateString():'None scheduled']];
   $('payment-totals').replaceChildren();for(const[k,v]of values){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;$('payment-totals').append(dt,dd);}
   $('payment-schedule').replaceChildren();for(const i of schedule){const li=document.createElement('li');li.textContent=price(i.amount_cents)+' — '+new Date(i.due_at).toLocaleDateString()+' — '+i.status.replaceAll('_',' ');$('payment-schedule').append(li);}
   $('payment-recurring').textContent=enrollmentMonthly?
-    (prepaid&&r.recurring_state==='not_started'?`Automatic monthly payments begin after the first ${options.prepaid.prepaid_months} months.`:
+    (prepaid&&r.recurring_state==='not_started'?`Automatic monthly payments begin after the first ${prepaidMonths} months.`:
       recurringStates[r.recurring_state]||'Check your payment status for monthly billing details.'):
     r.plan==='monthly'?'Recurring monthly billing: '+price(r.monthly_amount_cents)+'. Status: '+r.recurring_state+'.':'';
   renderEnrollmentTerms(r,enrollmentMonthly,due,prepaid);
@@ -133,7 +134,7 @@
    monthlyOption.checked=!prepaid;
    prepaidOption.checked=prepaid;
    $('payment-option-monthly-text').textContent=price(options.monthly.initial_amount_cents)+' per month (default)';
-   $('payment-option-prepaid-text').textContent=price(options.prepaid.initial_amount_cents)+` at signup for the first ${options.prepaid.prepaid_months} months, then `+price(r.monthly_amount_cents)+' per month';
+   $('payment-option-prepaid-text').textContent=price(options.prepaid.initial_amount_cents)+` at signup for the first ${prepaidMonths} months, then `+price(r.monthly_amount_cents)+' per month';
   }
   $('payment-update-card').hidden=r.plan==='one_time'||nmiRequest(r);
   $('payment-cancel-recurring').hidden=!enrollmentMonthly||!['active','subscription_processing','attention','payment_method_required'].includes(r.recurring_state);
