@@ -52,215 +52,27 @@
 [context."refs/pull/276/head".functions]
   directory = "netlify/elle-part-b-preview-functions"
 
-[context."codex/rva-payments-only-20261207"]
-  command = "node scripts/build-enrollment-payment-preview.cjs"
+
+[context."codex/rva-client-migration-surface-20261204"]
+  command = "npm run build"
   publish = "dist"
-  edge_functions = "netlify/enrollment-payment-preview-functions/edge"
+  edge_functions = "netlify/client-migration-preview-functions/edge"
 
-[context."codex/rva-payments-only-20261207".functions]
-  directory = "netlify/enrollment-payment-preview-functions"
+[context."codex/rva-client-migration-surface-20261204".functions]
+  directory = "netlify/client-migration-preview-functions"
 
-[context."pull/300/head"]
-  command = "node scripts/build-enrollment-payment-preview.cjs"
+[context."pull/277/head"]
+  command = "npm run build"
   publish = "dist"
-  edge_functions = "netlify/enrollment-payment-preview-functions/edge"
+  edge_functions = "netlify/client-migration-preview-functions/edge"
 
-[context."pull/300/head".functions]
-  directory = "netlify/enrollment-payment-preview-functions"
+[context."pull/277/head".functions]
+  directory = "netlify/client-migration-preview-functions"
 
-[context."refs/pull/300/head"]
-  command = "node scripts/build-enrollment-payment-preview.cjs"
+[context."refs/pull/277/head"]
+  command = "npm run build"
   publish = "dist"
-  edge_functions = "netlify/enrollment-payment-preview-functions/edge"
+  edge_functions = "netlify/client-migration-preview-functions/edge"
 
-[context."refs/pull/300/head".functions]
-  directory = "netlify/enrollment-payment-preview-functions"
-
-[functions]
-  directory = "netlify/functions"
-  node_bundler = "esbuild"
-
-[context."codex/rva-advocate-office-20261202"]
-  command = "node scripts/build-netlify-office-preview.cjs"
-  publish = "office-preview/public"
-
-[context."codex/rva-advocate-office-20261202".functions]
-  directory = "office-preview/netlify/functions"
-
-# Checkouts for this GitHub pull request can use its synthetic Git ref.
-[context."pull/259/head"]
-  command = "node scripts/build-netlify-office-preview.cjs"
-  publish = "office-preview/public"
-
-[context."pull/259/head".functions]
-  directory = "office-preview/netlify/functions"
-
-[context."codex/rva-portal-dashboard-switcher"]
-  command = "node scripts/build-netlify-office-preview.cjs"
-  publish = "office-preview/public"
-
-[context."codex/rva-portal-dashboard-switcher".functions]
-  directory = "office-preview/netlify/functions"
-
-[context."pull/261/head"]
-  command = "node scripts/build-netlify-office-preview.cjs"
-  publish = "office-preview/public"
-
-[context."pull/261/head".functions]
-  directory = "office-preview/netlify/functions"
-
-[context."codex/rva-advocate-shell-health-hope-20261203"]
-  command = "node scripts/build-netlify-office-preview.cjs"
-  publish = "office-preview/public"
-
-[context."codex/rva-advocate-shell-health-hope-20261203".functions]
-  directory = "office-preview/netlify/functions"
-
-[context."pull/268/head"]
-  command = "node scripts/build-netlify-office-preview.cjs"
-  publish = "office-preview/public"
-
-[context."pull/268/head".functions]
-  directory = "office-preview/netlify/functions"
-
-[context."codex/rva-round-b-hhl-lists-20261203"]
-  command = "node scripts/build-netlify-office-preview.cjs"
-  publish = "office-preview/public"
-
-[context."codex/rva-round-b-hhl-lists-20261203".functions]
-  directory = "office-preview/netlify/functions"
-
-[context."pull/275/head"]
-  command = "node scripts/build-netlify-office-preview.cjs"
-  publish = "office-preview/public"
-
-[context."pull/275/head".functions]
-  directory = "office-preview/netlify/functions"
-
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Frame-Options = "SAMEORIGIN"
-    X-Content-Type-Options = "nosniff"
-    Referrer-Policy = "strict-origin-when-cross-origin"
-
-[[headers]]
-  for = "/consult*"
-  [headers.values]
-    Cache-Control = "no-store"
-
-
-[[headers]]
-  for = "/portal/*"
-  [headers.values]
-    Cache-Control = "no-store, no-cache, must-revalidate, max-age=0"
-    Pragma = "no-cache"
-
-[[headers]]
-  for = "/v/*"
-  [headers.values]
-    Cache-Control = "no-store"
-    Referrer-Policy = "no-referrer"
-    X-Robots-Tag = "noindex, nofollow, noarchive"
-
-
-[[headers]]
-  for = "/js/revitalized-data.js"
-  [headers.values]
-    Cache-Control = "no-store"
-
-
-[[headers]]
-  for = "/vitality-next.html"
-  [headers.values]
-    Cache-Control = "no-store"
-    X-Robots-Tag = "noindex, nofollow, noarchive"
-
-
-[[headers]]
-  for = "/journey/*"
-  [headers.values]
-    Cache-Control = "no-store"
-    Referrer-Policy = "no-referrer"
-    X-Robots-Tag = "noindex, nofollow, noarchive"
-
-
-[[headers]]
-  for = "/health-profile.html"
-  [headers.values]
-    Cache-Control = "no-store"
-    Referrer-Policy = "no-referrer"
-    X-Robots-Tag = "noindex, nofollow, noarchive"
-
-
-[[headers]]
-  for = "/member/*"
-  [headers.values]
-    Cache-Control = "no-store"
-    Referrer-Policy = "no-referrer"
-    X-Robots-Tag = "noindex, nofollow, noarchive"
-
-[functions."exercise-library"]
-  included_files = ["netlify/private-repdb/exercises.json", "netlify/private-repdb/LICENSE-DATA.md"]
-
-[[redirects]]
-  from = "/pay/*"
-  to = "/pay/index.html"
-  status = 200
-
-[[headers]]
-  for = "/pay/*"
-  [headers.values]
-    Cache-Control = "no-store"
-    Referrer-Policy = "no-referrer"
-    X-Robots-Tag = "noindex, nofollow, noarchive"
-
-[[headers]]
-  for = "/api/payments/*"
-  [headers.values]
-    Cache-Control = "no-store"
-    Referrer-Policy = "no-referrer"
-
-[[headers]]
-  for = "/runtime-config.js"
-  [headers.values]
-    Cache-Control = "no-store"
-
-[[headers]]
-  for = "/health-hope-live*"
-  [headers.values]
-    Cache-Control = "no-cache, max-age=0, must-revalidate"
-
-[[redirects]]
-  from = "/webinar.html"
-  to = "/health-hope-live"
-  status = 301
-  force = true
-
-[[redirects]]
-  from = "/webinar"
-  to = "/health-hope-live"
-  status = 301
-  force = true
-
-[[redirects]]
-  from = "/webinar-priority.html"
-  to = "/health-hope-live"
-  status = 301
-  force = true
-
-[[redirects]]
-  from = "/webinar-priority"
-  to = "/health-hope-live"
-  status = 301
-  force = true
-
-[[redirects]]
-  from = "/health-hope-live"
-  to = "/health-hope-live.html"
-  status = 200
-  force = false
-
-[[edge_functions]]
-  function = "referral-social-share"
-  path = "/r/:code"
+[context."refs/pull/277/head".functions]
+  directory = "netlify/client-migration-preview-functions"

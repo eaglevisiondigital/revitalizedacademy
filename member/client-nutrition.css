@@ -1,0 +1,224 @@
+.rvan-diary {
+  --rvan-emerald: #154734;
+  --rvan-cream: #fcf5ee;
+  --rvan-line: #dedfd5;
+  --rvan-muted: #50655b;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  color: #182920;
+}
+
+.rvan-diary button,
+.rvan-diary input,
+.rvan-diary select {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--rvan-line);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  background: white;
+  color: var(--rvan-emerald);
+}
+
+.rvan-diary button { cursor: pointer; }
+.rvan-diary button:disabled { cursor: default; opacity: 0.55; }
+.rvan-diary [hidden] { display: none; }
+
+.rvan-diary h2,
+.rvan-diary h3,
+.rvan-diary h4,
+.rvan-diary p {
+  margin: 0;
+}
+
+.rvan-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.rvan-heading h2 {
+  color: var(--rvan-emerald);
+  font: 400 clamp(1.65rem, 3vw, 2.45rem)/1.1 Georgia, "Times New Roman", serif;
+}
+
+.rvan-date-nav,
+.rvan-status-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.rvan-status-line { color: var(--rvan-muted); }
+.rvan-status-line:has(p:empty) { display: none; }
+.rvan-error { color: #8c3127; }
+
+.rvan-summary,
+.rvan-diary-layout,
+.rvan-trends {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.rvan-summary { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
+.rvan-diary-layout { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
+.rvan-trends { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
+
+.rvan-summary-card,
+.rvan-panel {
+  border: 1px solid var(--rvan-line);
+  border-radius: 0.9rem;
+  background: white;
+  padding: clamp(0.85rem, 2.25vw, 1.35rem);
+  overflow-wrap: anywhere;
+}
+
+.rvan-summary-card { background: #f7faf7; }
+.rvan-summary-card > *,
+.rvan-diary-item strong,
+.rvan-diary-item small {
+  display: block;
+}
+
+.rvan-summary-card > span {
+  color: var(--rvan-muted);
+  font-size: 0.875rem;
+}
+
+.rvan-summary-card > strong {
+  margin: 0.2rem 0;
+  color: var(--rvan-emerald);
+  font: 400 1.45rem/1.15 Georgia, "Times New Roman", serif;
+}
+
+.rvan-diary small,
+.rvan-source-state { color: var(--rvan-muted); }
+.rvan-source-state:empty { display: none; }
+
+.rvan-panel > h3,
+.rvan-panel > summary {
+  margin-bottom: 0.75rem;
+  color: var(--rvan-emerald);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.rvan-panel > summary { cursor: pointer; }
+.rvan-panel:not([open]) > summary { margin-bottom: 0; }
+
+.rvan-log-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.rvan-log-form label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--rvan-emerald);
+  font-weight: 600;
+}
+
+.rvan-wide { grid-column: 1 / -1; }
+.rvan-log-form input,
+.rvan-log-form select { width: 100%; }
+.rvan-log-form select { text-overflow: ellipsis; }
+
+.rvan-log-form button {
+  grid-column: 1 / -1;
+  justify-self: start;
+  border-color: var(--rvan-emerald);
+  background: var(--rvan-emerald);
+  color: white;
+  font-weight: 700;
+}
+
+.rvan-diary-list,
+.rvan-meal-group,
+.rvan-target-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.rvan-diary-list { gap: 1rem; }
+.rvan-meal-group h4 { font-size: 0.95rem; }
+
+.rvan-empty,
+.rvan-trend-day {
+  border: 1px solid var(--rvan-line);
+  border-radius: 0.5rem;
+  padding: 0.65rem;
+  color: var(--rvan-muted);
+}
+
+.rvan-empty { border-style: dashed; }
+.rvan-trend-day { display: grid; align-content: start; gap: 0.25rem; font-size: 0.875rem; }
+.rvan-trend-day strong { color: var(--rvan-emerald); }
+
+.rvan-target-bar {
+  height: 0.35rem;
+  margin-top: 0.45rem;
+  border-radius: 1rem;
+  background: #e7eee9;
+  overflow: hidden;
+}
+
+.rvan-target-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #b18845;
+}
+
+.rvan-diary-item,
+.rvan-target-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.65rem;
+  border: 1px solid #e4ebe7;
+  border-radius: 0.5rem;
+  background: #f7faf7;
+}
+
+.rvan-diary-item span,
+.rvan-target-row span {
+  display: block;
+  color: var(--rvan-muted);
+  font-size: 0.875rem;
+}
+
+.rvan-plan-note {
+  white-space: pre-wrap;
+  color: var(--rvan-muted);
+}
+
+.rvan-plan-list {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0;
+  margin: 0.65rem 0 0;
+  list-style: none;
+}
+
+.rvan-plan-list li {
+  display: grid;
+  gap: 0.3rem;
+  border-left: 2px solid #b18845;
+  background: var(--rvan-cream);
+  border-radius: 0.3rem;
+  padding: 0.65rem;
+}
+
+.rvan-plan-list li span { color: var(--rvan-muted); font-size: 0.875rem; }
+
+@media (max-width: 640px) {
+  .rvan-diary-layout { grid-template-columns: minmax(0, 1fr); }
+}
