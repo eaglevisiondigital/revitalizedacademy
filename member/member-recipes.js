@@ -75,7 +75,11 @@
       ["Prep", recipe.prep_minutes, " min"],
       ["Cook", recipe.cook_minutes, " min"],
     ].filter(([, value]) => numeric(value))
-      .map(([name, value, unit]) => [name, format.format(value) + unit]);
+      .map(([name, value, unit]) => [name, format.format(value) + unit])
+      .concat((recipe.tags || []).flatMap(tag => {
+        const difficulty = /^difficulty:(easy|intermediate|advanced)$/i.exec(text(tag));
+        return difficulty ? [["Difficulty", label(difficulty[1].toLowerCase())]] : [];
+      }).slice(0, 1));
   }
 
   function routeFor(id) {
