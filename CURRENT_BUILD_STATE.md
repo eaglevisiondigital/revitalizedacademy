@@ -1,3 +1,7 @@
+## Client 31 recipe preview acceptance — 2026-12-08
+
+Isolated #288 draft `6b186f4633252f6adf5542d8` served candidate `2de4ba9` with synthetic payments. A fresh member verified search, meal-type filters, both recipe entry paths, photo, preparation, difficulty, and ingredient checks. The preview applied the existing recipe RPC migration at `20261208205251`. The QA recipe photo is an isolated fixture.
+
 ## DRAFT CANDIDATE — RVA client build round 10 recipe detail · 2026-12-05
 
 The member recipe library is available in the candidate at `/member/recipes/`. A recipe link opens the recovered CL-14 detail dialog at `/member/recipes/?recipe=<uuid>`. The list keeps title and tag search, meal-type filtering, refresh, and the diary action for eligible recipes. The detail uses the stored servings, times, ingredients, preparation text, photo, and numeric nutrients. Recipes have no separate description field in the recovered schema.
