@@ -1015,3 +1015,6 @@ Both:
 The member Goal and Habit forms now retain request UUIDs through failed retries, generate a new UUID when the payload changes, disable submit while active, and clear retry state on success/modal close.
 
 The original legacy goal/habit RPCs remain present for compatibility.
+## CL-17 Coaching Messages preview shell — 2026-12-08
+
+The member Messages preview uses a compact evergreen masthead, ivory conversation rows, and an icon dock for Member Access and Messages. Conversation access, sending, and the existing Coach Inbox integration continue through the established member and staff endpoints.

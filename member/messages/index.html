@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <title>Coach Messages | ReVitalized Academy</title>
-  <link rel="stylesheet" href="/member/messages/messages.css?v=1">
+  <link rel="stylesheet" href="/member/messages/messages.css?v=2">
   <script src="/runtime-config.js"></script>
   <script src="/js/environment.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
@@ -15,14 +15,11 @@
 <body>
   <header class="messages-header">
     <div class="messages-header-inner">
-      <div class="messages-header-row">
-        <img class="messages-brand" src="/assets/images/revitalized-logo-light-approved.png" alt="ReVitalized Academy">
-        <nav aria-label="Member account">
-          <a href="/member/">Member Access</a>
-          <button id="messages-sign-out" type="button" hidden>Sign Out</button>
-        </nav>
-      </div>
+      <a href="/member/" class="messages-account-back" aria-label="Back to Member Access">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+      </a>
       <h1>Coach Messages</h1>
+      <button id="messages-sign-out" type="button" hidden>Sign Out</button>
     </div>
   </header>
   <main class="messages-main">
@@ -64,5 +61,13 @@
       </section>
     </div>
   </main>
+  <nav class="messages-dock" aria-label="Member navigation">
+    <a href="/member/">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>Member Access
+    </a>
+    <a href="/member/messages/" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12h-8l-5 4v-4H4zM8 9h8m-8 4h5"/></svg>Messages
+    </a>
+  </nav>
 </body>
 </html>
