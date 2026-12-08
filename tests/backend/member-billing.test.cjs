@@ -107,9 +107,9 @@ test('Billing history is newest first with actual currencies, safe status detail
     { occurred_at: '2026-11-20T10:00:00+00:00', amount_cents: 8900, currency: 'CAD', status: 'Failed' },
     { occurred_at: '2026-11-01T10:00:00+00:00', amount_cents: 2300, currency: 'USD', status: 'Recorded' },
   ]);
-  assert.deepEqual(Object.keys(result).sort(), ['payment_method_present', 'payments', 'plan']);
+  assert.deepEqual(Object.keys(result).sort(), ['invoices', 'payment_method_present', 'payments', 'plan']);
   assert.equal(JSON.stringify(result).includes('vault-private-fixture'), false);
-  assert.deepEqual(await billing(second), { plan: null, payment_method_present: false, payments: [] });
+  assert.deepEqual(await billing(second), { plan: null, payment_method_present: false, invoices: [], payments: [] });
 });
 
 test('Billing history retains legacy own events and keeps one row for a matching provider operation', async () => {
@@ -139,9 +139,33 @@ test('Only an assigned approved monthly price is labeled as the current price an
   assert.equal((await billing(first)).plan.price_currency, 'CAD');
   await query("update public.contacts set state='Québec' where id=$1", [first.contact]);
   assert.equal((await billing(first)).plan.price_currency, null);
+  assert.equal((await billing(first)).plan.amount_cents, null);
   await query("update public.contacts set state='Ontario' where id=$1", [first.contact]);
   await query("update public.client_memberships set billing_choice='one_time', amount_cents=96000 where id=$1", [membership]);
-  assert.deepEqual((await billing(first)).plan, { name: 'Holistic Foundations', price_currency: null });
+  assert.deepEqual((await billing(first)).plan, {
+    name: 'Holistic Foundations', price_currency: null, amount_cents: 96000, currency: 'CAD',
+    billing_interval: 'one_time', interval_count: 1, subscription_status: null,
+  });
+});
+
+test('Billing uses the recorded membership terms and lists only invoices linked to its exact contact and subscription', async () => {
+  const legacyPlan = await value(`insert into public.billing_plans
+    (plan_key,program_code,name,billing_interval,amount_cents,currency)
+    values('test-legacy-plan','holistic-foundations','Legacy checkout plan','monthly',1299,'USD') returning id`);
+  const subscription = await value(`insert into public.membership_subscriptions
+    (membership_id,contact_id,billing_plan_id,status) values($1,$2,$3,'active') returning id`, [membership, first.contact, legacyPlan]);
+  await query(`insert into public.billing_invoices
+    (membership_id,subscription_id,contact_id,invoice_number,amount_due_cents,currency,metadata)
+    values($1,$2,$3,'RVA-QA-FRESH',8900,'USD','{"private":"test fixture"}'),
+    ($1,$2,$4,'RVA-QA-MISMATCHED',8900,'USD','{}')`, [membership, subscription, first.contact, second.contact]);
+
+  const result = await billing(first);
+  assert.equal(result.plan.name, 'Holistic Foundations');
+  assert.equal(result.plan.amount_cents, 8900);
+  assert.equal(result.plan.subscription_status, 'active');
+  assert.deepEqual(result.invoices.map(invoice => [invoice.invoice_number, invoice.amount_due_cents]), [['RVA-QA-FRESH', 8900]]);
+  assert.equal(JSON.stringify(result.invoices).includes('test fixture'), false);
+  assert.deepEqual((await billing(second)).invoices, []);
 });
 
 test('Unclaimed, inactive, admin-suspended, unlinked and anonymous users have no billing access', async () => {

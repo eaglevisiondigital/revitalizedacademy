@@ -1,6 +1,6 @@
 #member-billing {
   display: grid;
-  gap: 12px;
+  gap: 8px;
 }
 
 #member-billing[hidden] {
@@ -12,11 +12,11 @@
   border: 1px solid var(--account-line);
   border-radius: var(--account-radius);
   background: var(--account-ivory);
-  padding: 16px 18px;
+  padding: 12px 14px;
 }
 
 .member-billing-card h2 {
-  margin: 0 0 10px;
+  margin: 0 0 6px;
   color: var(--account-forest);
   font-size: 1rem;
 }
@@ -36,7 +36,7 @@
 }
 
 .member-billing-card .member-billing-plan-price {
-  margin: 0 0 8px;
+  margin: 2px 0 4px;
   color: var(--account-green);
   font-weight: 700;
 }
@@ -47,30 +47,52 @@
   list-style: none;
 }
 
-.member-billing-payment {
+.member-billing-payment,
+.member-billing-invoice {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 2px 12px;
   align-items: baseline;
-  padding: 10px 0;
-  font-size: .9rem;
+  padding: 7px 0;
+  font-size: .85rem;
 }
 
-.member-billing-payment + .member-billing-payment {
+.member-billing-history li + li {
   border-top: 1px solid var(--account-line);
 }
 
-.member-billing-payment strong {
+.member-billing-history strong {
   color: var(--account-ink);
+  overflow-wrap: anywhere;
 }
 
-.member-billing-payment time,
-.member-billing-payment span {
+.member-billing-history time,
+.member-billing-history span {
   color: var(--account-muted);
 }
 
 .member-billing-payment span {
   grid-column: 1 / -1;
+}
+
+.member-billing-subscription {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e4eee6;
+  color: var(--account-green);
+  font-size: .75rem;
+  font-weight: 650;
+}
+
+.member-billing-invoice-link {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  color: var(--account-green);
+  font-weight: 650;
 }
 
 .member-billing-status {

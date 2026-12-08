@@ -5,7 +5,7 @@ const { test } = require('node:test');
 const { JSDOM } = require('jsdom');
 
 const source = readFileSync(resolve(__dirname, '../member/billing.js'), 'utf8');
-const empty = { plan: null, payment_method_present: false, payments: [] };
+const empty = { plan: null, payment_method_present: false, invoices: [], payments: [] };
 
 function mount(t, rpc) {
   const dom = new JSDOM('<main id="member-billing"></main>', { runScripts: 'outside-only' });
@@ -15,10 +15,14 @@ function mount(t, rpc) {
   return { container, billing: dom.window.RvaMemberBilling.mount(container, { rpc }) };
 }
 
-test('Billing shows the assigned monthly rate, recorded payment currencies and plain gateway availability', async t => {
+test('Billing shows the assigned subscription, invoice and recorded payment currencies', async t => {
   const data = {
-    plan: { name: 'Monthly Coaching Membership', price_currency: 'CAD' },
+    plan: { name: 'Monthly Coaching Membership', amount_cents: 8900, currency: 'CAD', billing_interval: 'monthly', interval_count: 1, subscription_status: 'active' },
     payment_method_present: true,
+    invoices: [{
+      invoice_number: 'RVA-QA-121', status: 'paid', currency: 'CAD', amount_due_cents: 0, amount_paid_cents: 8900,
+      paid_at: '2026-12-04T12:00:00Z', hosted_invoice_url: 'https://example.invalid/qa-invoice',
+    }],
     payments: [
       { occurred_at: '2026-12-04T12:00:00Z', amount_cents: 8900, currency: 'CAD', status: 'Paid' },
       { occurred_at: '2026-11-04T12:00:00Z', amount_cents: 2300, currency: 'USD', status: 'Recorded' },
@@ -31,13 +35,13 @@ test('Billing shows the assigned monthly rate, recorded payment currencies and p
   await billing.load();
 
   assert.match(container.textContent, /Monthly Coaching Membership/);
-  assert.equal(container.querySelector('.member-billing-plan-price').textContent, '$89 CAD per month');
-  assert.match(container.textContent, /\$89 USD.*\$89 CAD.*no currency conversion/);
-  assert.match(container.textContent, /unavailable in Québec/);
+  assert.match(container.querySelector('.member-billing-plan-price').textContent, /CAD\s+89\.00 per month/);
+  assert.equal(container.querySelector('.member-billing-subscription').textContent, 'Active');
   assert.match(container.textContent, /Payment method saved/);
-  assert.match(container.textContent, /Online payments and card updates are not yet available here/);
-  assert.match(container.textContent, /Canadian payment gateway is still being set up/);
-  assert.equal(container.querySelector('button, a, input'), null);
+  const invoice = container.querySelector('.member-billing-invoice');
+  assert.match(invoice.textContent, /Invoice RVA-QA-121CAD\s+89\.00.*Paid/);
+  assert.equal(invoice.querySelector('a').href, 'https://example.invalid/qa-invoice');
+  assert.equal(container.querySelector('button, input'), null);
   const payments = [...container.querySelectorAll('.member-billing-payment')];
   assert.deepEqual(payments.map(row => row.querySelector('time').dateTime), data.payments.map(row => row.occurred_at));
   assert.match(payments[0].textContent, /CAD\s+89\.00Paid/);
@@ -50,11 +54,24 @@ test('Billing distinguishes empty records from an account without billing access
   await billing.load();
   assert.match(container.textContent, /No current plan on file/);
   assert.match(container.textContent, /No payment method on file/);
+  assert.match(container.textContent, /No invoices have been recorded/);
   assert.match(container.textContent, /No payments have been recorded/);
 
   data = null;
   await billing.load();
   assert.equal(container.textContent, 'Billing details are unavailable for this account.');
+});
+
+test('Billing displays recorded one-time terms and leaves unsafe invoice links inactive', async t => {
+  const data = {
+    ...empty,
+    plan: { name: 'Pay in Full', amount_cents: 96000, currency: 'CAD', billing_interval: 'one_time' },
+    invoices: [{ invoice_number: 'RVA-QA-122', status: 'open', currency: 'CAD', amount_due_cents: 96000, hosted_invoice_url: 'javascript:void(0)' }],
+  };
+  const { container, billing } = mount(t, async () => ({ data }));
+  await billing.load();
+  assert.match(container.querySelector('.member-billing-plan-price').textContent, /^CAD\s+960\.00$/);
+  assert.equal(container.querySelector('.member-billing-invoice a'), null);
 });
 
 test('Billing preserves the date and status when a legacy event has no recorded amount or currency', async t => {

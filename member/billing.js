@@ -1,7 +1,6 @@
 (() => {
   'use strict';
 
-  const prices = { USD: '$89 USD', CAD: '$89 CAD' };
   const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
   function node(tag, text, className) {
@@ -21,31 +20,84 @@
     const section = card('Current plan');
     const name = node('p', plan?.name || 'No current plan on file', 'member-billing-plan');
     section.append(name);
-    if (Object.hasOwn(prices, plan?.price_currency)) {
-      section.append(node('p', `${prices[plan.price_currency]} per month`, 'member-billing-plan-price'));
-    } else if (plan) {
-      section.append(node('p', 'Your plan price is unavailable here.'));
+    if (plan) {
+      const amount = money(plan.amount_cents, plan.currency);
+      const unit = { weekly: 'week', monthly: 'month' }[plan.billing_interval];
+      const count = plan.interval_count;
+      const timing = unit ? (count > 1 ? ` every ${count} ${unit}s` : ` per ${unit}`) : '';
+      const price = amount === 'Amount unavailable' ? 'Your plan price is unavailable here.' : amount + timing;
+      section.append(node('p', price, 'member-billing-plan-price'));
+      if (plan.subscription_status) {
+        section.append(node('span', title(plan.subscription_status), 'member-billing-subscription'));
+      }
     }
-    section.append(
-      node('p', `Monthly membership rates are ${prices.USD} in the U.S. and ${prices.CAD} in Canada, with no currency conversion.`),
-      node('p', 'This membership is unavailable in Québec.')
-    );
     return section;
   }
 
   function paymentMethodCard(present) {
     const section = card('Payment method on file');
     section.append(node('p', present ? 'Payment method saved' : 'No payment method on file', 'member-billing-method'));
-    section.append(
-      node('p', 'Online payments and card updates are not yet available here.'),
-      node('p', 'The Canadian payment gateway is still being set up.')
-    );
+    section.append(node('p', 'Contact ReVitalized Academy to update your payment method.'));
     return section;
   }
 
   function money(cents, currency) {
     if (!Number.isInteger(cents) || !/^[A-Z]{3}$/.test(currency || '')) return 'Amount unavailable';
     return new Intl.NumberFormat(undefined, { style: 'currency', currency, currencyDisplay: 'code' }).format(cents / 100);
+  }
+
+  function title(value) {
+    const text = String(value).replace(/_/g, ' ');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  }
+
+  function time(value) {
+    const date = new Date(value);
+    if (!value || Number.isNaN(date.getTime())) return node('span', 'Date unavailable');
+    const element = node('time', dateFormat.format(date));
+    element.dateTime = value;
+    return element;
+  }
+
+  function invoiceLink(value) {
+    if (!value) return null;
+    try {
+      const url = new URL(value);
+      if (url.protocol !== 'https:' || url.username || url.password) return null;
+      const link = node('a', 'View invoice', 'member-billing-invoice-link');
+      link.href = url.href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      return link;
+    } catch {
+      return null;
+    }
+  }
+
+  function invoicesCard(invoices) {
+    const section = card('Invoices');
+    if (invoices.length === 0) {
+      section.append(node('p', 'No invoices have been recorded.'));
+      return section;
+    }
+
+    const list = node('ul', '', 'member-billing-history');
+    for (const invoice of invoices) {
+      const row = node('li', '', 'member-billing-invoice');
+      const name = invoice.invoice_number ? `Invoice ${invoice.invoice_number}` : 'Membership invoice';
+      const amount = invoice.status === 'paid' ? invoice.amount_paid_cents : invoice.amount_due_cents;
+      row.append(
+        node('strong', name),
+        node('strong', money(amount, invoice.currency)),
+        time(invoice.paid_at || invoice.due_at || invoice.created_at),
+        node('span', title(invoice.status))
+      );
+      const link = invoiceLink(invoice.hosted_invoice_url);
+      if (link) row.append(link);
+      list.append(row);
+    }
+    section.append(list);
+    return section;
   }
 
   function historyCard(payments) {
@@ -58,9 +110,7 @@
     const list = node('ul', '', 'member-billing-history');
     for (const payment of payments) {
       const row = node('li', '', 'member-billing-payment');
-      const date = node('time', dateFormat.format(new Date(payment.occurred_at)));
-      date.dateTime = payment.occurred_at;
-      row.append(date, node('strong', money(payment.amount_cents, payment.currency)), node('span', payment.status));
+      row.append(time(payment.occurred_at), node('strong', money(payment.amount_cents, payment.currency)), node('span', payment.status));
       list.append(row);
     }
     section.append(list);
@@ -92,7 +142,12 @@
           showStatus('Billing details are unavailable for this account.');
           return;
         }
-        container.replaceChildren(planCard(data.plan), paymentMethodCard(data.payment_method_present), historyCard(data.payments));
+        container.replaceChildren(
+          planCard(data.plan),
+          paymentMethodCard(data.payment_method_present),
+          invoicesCard(data.invoices || []),
+          historyCard(data.payments)
+        );
       } catch {
         if (request !== generation) return;
         showStatus('Billing could not be loaded.');
