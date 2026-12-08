@@ -235,7 +235,11 @@
     pageTitle.textContent = pageNames[current] || '';
     pageTitle.hidden = current === 'home';
     el('client-brand').hidden = current !== 'home';
-    el('client-back').hidden = current === 'home';
+    const back = el('client-back');
+    back.hidden = current === 'home';
+    if (current === 'nutrition-summary' && /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('date') || '')) {
+      back.href = `/member/app/?date=${url.searchParams.get('date')}#nutrition`;
+    }
     home.hidden = current !== 'home';
     feature.hidden = current === 'home';
     if (current === 'home') {

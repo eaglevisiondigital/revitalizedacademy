@@ -23,6 +23,7 @@ function build(env=process.env,output=path.join(root,'dist')){
  fs.mkdirSync(path.dirname(summaryPath), { recursive: true });
  const memberPage = fs.readFileSync(path.join(output, 'member/app/index.html'), 'utf8');
  fs.writeFileSync(summaryPath, memberPage.replace(/href="#/g, 'href="/member/app/#')
+  .replace('href="/member/app/#home" class="rva-client-back" id="client-back" aria-label="Back to Home"', 'href="/member/app/#nutrition" class="rva-client-back" id="client-back" aria-label="Back to Meal Plans"')
   .replace('Client Home | ReVitalized Academy', 'Nutrition Summary | ReVitalized Academy'));
  fs.writeFileSync(path.join(output,'runtime-config.js'),'window.RVA_PUBLIC_CONFIG = '+JSON.stringify(c)+';\n');
  const preview=portalPreview(env);
