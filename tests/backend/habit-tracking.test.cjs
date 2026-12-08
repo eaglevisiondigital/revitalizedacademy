@@ -145,3 +145,24 @@ test('ending the active coaching assignment removes access even when the CRM con
   await assert.rejects(read(coach, contact), /permission|authoriz|scope|denied/i);
   await assert.rejects(assign(coach, contact), /permission|row.level|scope|denied/i);
 });
+
+test('client Home check-in persists once and the client and assigned coach read back the same value', async () => {
+  await query("INSERT INTO public.contact_tags (contact_id, tag) VALUES ($1, 'client'), ($2, 'client')", [contact, otherContact]);
+  const habitId = await assign(coach, contact);
+  const snapshot = async actor => (await asUser(actor,
+    'SELECT id, title, value::int FROM public.get_my_client_migration_habits($1)', [day])).rows;
+  const checkInToday = actor => asUser(actor, 'SELECT public.check_in_my_client_migration_habit($1,$2)', [habitId, day]);
+
+  assert.deepEqual(await snapshot(member), [{ id: habitId, title: 'Walk after lunch', value: null }]);
+  assert.deepEqual(await snapshot(otherMember), []);
+  await checkInToday(otherMember);
+  assert.equal(await scalar('SELECT count(*)::int FROM public.habit_checkins WHERE habit_id=$1', [habitId]), 0);
+
+  await checkInToday(member);
+  await checkInToday(member);
+  assert.deepEqual(await snapshot(member), [{ id: habitId, title: 'Walk after lunch', value: 2 }]);
+  assert.deepEqual((await read(coach, contact)).rows.map(row => row.record),
+    [{ habit_id: habitId, checkin_date: day, value: 2 }]);
+  assert.equal(await scalar('SELECT count(*)::int FROM public.habit_checkins WHERE habit_id=$1', [habitId]), 1);
+  assert.deepEqual(await snapshot(otherMember), []);
+});

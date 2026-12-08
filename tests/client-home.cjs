@@ -7,7 +7,7 @@ const html = readFileSync('member/app/index.html', 'utf8');
 const script = readFileSync('member/app/client-home.js', 'utf8');
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function fixture(access, hash = '') {
+function fixture(access, hash = '', habitRpc, dashboard = false) {
   const dom = new JSDOM(html, {
     runScripts: 'outside-only',
     url: 'https://preview.example.invalid/member/app/' + hash,
@@ -27,6 +27,7 @@ function fixture(access, hash = '') {
       rpc: async (name, args) => {
         requests.push({ name, args });
         if (name === 'get_my_client_migration_access') return access(member);
+        if (habitRpc) return habitRpc(name, args);
         if (name === 'get_my_client_migration_habits') return { data: [] };
         throw Error('Unexpected RPC ' + name);
       },
@@ -40,6 +41,7 @@ function fixture(access, hash = '') {
       return () => { mount.disposed = true; };
     },
   };
+  if (dashboard) window.eval(readFileSync('member/client-dashboard.js', 'utf8'));
   window.eval(script);
   return {
     dom, window, changes, requests,
@@ -89,5 +91,173 @@ test('a session switch clears the previous client while its replacement is reaut
     assert.equal(changes[0].disposed, true);
   } finally {
     dom.window.close();
+  }
+});
+
+
+const clientAccess = () => ({ data: { contact_id: 'contact-a' } });
+const firstHabit = { id: 'walk', title: 'Walk after lunch', target_per_period: 15, unit: 'minutes', value: null };
+const secondHabit = { id: 'read', title: 'Read for ten minutes', target_per_period: 10, unit: 'minutes', value: null };
+const getHabits = 'get_my_client_migration_habits';
+const checkIn = 'check_in_my_client_migration_habit';
+const checkInButtons = window => [...window.document.querySelectorAll('#client-habits button')];
+const feedback = window => window.document.querySelector('#client-habits [role="status"]').textContent;
+
+test('overlapping readbacks leave both persisted habits checked in', async () => {
+  const readbacks = [];
+  let initial = true;
+  const { dom, window, requests } = fixture(clientAccess, '#home', name => {
+    if (name === checkIn) return { data: null };
+    assert.equal(name, getHabits);
+    if (initial) {
+      initial = false;
+      return { data: [firstHabit, secondHabit] };
+    }
+    return new Promise(resolve => readbacks.push(resolve));
+  });
+  try {
+    await flush();
+    for (const button of checkInButtons(window)) button.click();
+    await flush();
+    assert.deepEqual(requests.filter(request => request.name === checkIn)
+      .map(request => request.args.p_habit_id), ['walk', 'read']);
+    assert.equal(readbacks.length, 2);
+    readbacks[1]({ data: [{ ...firstHabit, value: 15 }, { ...secondHabit, value: 10 }] });
+    await flush();
+    readbacks[0]({ data: [{ ...firstHabit, value: 15 }, secondHabit] });
+    await flush();
+    assert.deepEqual(checkInButtons(window).map(button => [button.textContent, button.disabled]),
+      [['Checked in', true], ['Checked in', true]]);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('a save is confirmed against the same date and can be retried after a no-op', async () => {
+  let writes = 0;
+  const { dom, window, requests } = fixture(clientAccess, '#home', name => {
+    if (name === checkIn) {
+      writes++;
+      return { data: null };
+    }
+    assert.equal(name, getHabits);
+    return { data: [{ ...firstHabit, value: writes > 1 ? 15 : null }] };
+  });
+  try {
+    await flush();
+    checkInButtons(window)[0].click();
+    await flush();
+    assert.match(feedback(window), /could not be confirmed/i);
+    assert.equal(checkInButtons(window)[0].disabled, false);
+    checkInButtons(window)[0].click();
+    await flush();
+    assert.equal(checkInButtons(window)[0].textContent, 'Checked in');
+    assert.equal(feedback(window), 'Walk after lunch check-in saved.');
+    const dates = requests.filter(request => [getHabits, checkIn].includes(request.name))
+      .map(request => request.args.p_date);
+    assert.equal(new Set(dates).size, 1);
+    assert.match(dates[0], /^\d{4}-\d{2}-\d{2}$/);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('the Home retry reloads habits even when the Home hash has not changed', async () => {
+  let reads = 0;
+  const { dom, window } = fixture(clientAccess, '#home', name => {
+    assert.equal(name, getHabits);
+    return ++reads === 1 ? { error: Error('network') } : { data: [firstHabit] };
+  });
+  try {
+    await flush();
+    assert.equal(checkInButtons(window)[0].textContent, 'Retry habits');
+    checkInButtons(window)[0].click();
+    await flush();
+    assert.equal(reads, 2);
+    assert.equal(window.location.hash, '#home');
+    assert.equal(checkInButtons(window)[0].textContent, 'Check in');
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('an open Home reloads a new local day before sending a check-in', async () => {
+  let today = 5;
+  const { dom, window, requests } = fixture(clientAccess, '#home', name => {
+    assert.equal(name, getHabits);
+    return { data: [firstHabit] };
+  });
+  const RealDate = window.Date;
+  window.Date = class extends RealDate {
+    constructor(...args) {
+      if (args.length) super(...args);
+      else super(2026, 11, today, 12);
+    }
+  };
+  try {
+    await flush();
+    today = 6;
+    checkInButtons(window)[0].click();
+    await flush();
+    assert.deepEqual(requests.filter(request => request.name !== 'get_my_client_migration_access')
+      .map(request => [request.name, request.args.p_date]), [[getHabits, '2026-12-05'], [getHabits, '2026-12-06']]);
+    assert.equal(checkInButtons(window)[0].disabled, false);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('the guarded dashboard retries a check-in with the same key and reads it on reload', async () => {
+  const habitId = '58d466b9-f1b2-4743-8424-47913c1d1656';
+  let checkedIn = false;
+  let attempts = 0;
+  const dashboardRpc = (name, args) => {
+    if (name === 'get_my_client_dashboard') {
+      return { data: { first_name: 'Synthetic', date: args.p_date, habits: [{
+        id: habitId, name: 'Walk after lunch', target: 15, unit: 'minutes',
+        completed: checkedIn, value: checkedIn ? 15 : 0,
+      }] } };
+    }
+    assert.equal(name, 'sync_my_habit_checkin');
+    assert.equal(args.p_habit_id, habitId);
+    assert.equal(args.p_value, 15);
+    checkedIn = ++attempts === 2;
+    return { data: { status: 'ok', record_id: 'checkin-fixture' } };
+  };
+  const first = fixture(clientAccess, '#dashboard', dashboardRpc, true);
+  try {
+    await flush();
+    const { window, requests } = first;
+    const panel = window.document.getElementById('client-dashboard-habits');
+    const button = panel.querySelector('button');
+    assert.equal(button.textContent, 'Check in');
+    button.click();
+    button.click();
+    await flush();
+    assert.equal(attempts, 1);
+    assert.equal(button.disabled, false);
+    assert.match(panel.querySelector('[role=status]').textContent, /could not be confirmed/);
+    button.click();
+    await flush();
+    assert.equal(button.textContent, 'Done');
+    assert.equal(panel.querySelector('.dashboard-badge').textContent, '1 of 1 complete');
+    const writes = requests.filter(({ name }) => name === 'sync_my_habit_checkin');
+    assert.ok(writes[0].args.p_idempotency_key.length >= 8);
+    assert.equal(writes[1].args.p_idempotency_key, writes[0].args.p_idempotency_key);
+    const dates = requests.slice(1).map(({ args }) => args.p_date || args.p_checkin_date);
+    assert.equal(new Set(dates).size, 1);
+  } finally {
+    first.dom.window.close();
+  }
+  const reloaded = fixture(clientAccess, '#home', dashboardRpc, true);
+  try {
+    await flush();
+    const panel = reloaded.window.document.getElementById('client-dashboard-habits');
+    assert.equal(panel.querySelector('button'), null);
+    assert.equal(panel.querySelector('.dashboard-list-status').textContent, 'Done');
+    assert.equal(panel.querySelector('.dashboard-badge').textContent, '1 of 1 complete');
+    assert.deepEqual(reloaded.requests.map(({ name }) => name), ['get_my_client_migration_access', 'get_my_client_dashboard']);
+  } finally {
+    reloaded.dom.window.close();
   }
 });

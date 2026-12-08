@@ -9,6 +9,9 @@
   <title>Client Home | ReVitalized Academy</title>
   <link rel="icon" href="/assets/images/revitalized-icon-approved.png">
   <link rel="stylesheet" href="/member/app/client-home.css">
+  <link rel="stylesheet" href="/member/client-dashboard.css">
+  <link rel="stylesheet" href="/member/client-progress.css">
+  <link rel="stylesheet" href="/member/client-roadmap.css">
   <link rel="stylesheet" href="/member/course-workspace.css">
   <link rel="stylesheet" href="/member/client-nutrition.css">
   <link rel="stylesheet" href="/member/client-files.css">
@@ -20,6 +23,9 @@
   <script defer src="/member/client-nutrition.js"></script>
   <script defer src="/member/client-files.js"></script>
   <script defer src="/member/client-messaging.js"></script>
+  <script defer src="/member/client-dashboard.js"></script>
+  <script defer src="/member/client-progress.js"></script>
+  <script defer src="/member/client-roadmap.js"></script>
   <script defer src="/member/app/client-home.js"></script>
 </head>
 <body class="rva-client">
@@ -41,13 +47,16 @@
     </header>
     <main class="rva-client-main">
       <section id="client-home">
-        <header class="rva-client-welcome">
-          <h1 id="client-greeting" tabindex="-1">Welcome back</h1>
-        </header>
-        <section class="rva-client-habits" aria-labelledby="client-habits-title">
-          <h2 id="client-habits-title">Today’s Habits</h2>
-          <div id="client-habits"></div>
-        </section>
+        <div id="client-dashboard" hidden></div>
+        <div id="client-home-fallback">
+          <header class="rva-client-welcome">
+            <h1 id="client-greeting" tabindex="-1">Welcome back</h1>
+          </header>
+          <section class="rva-client-habits" aria-labelledby="client-habits-title">
+            <h2 id="client-habits-title">Today’s Habits</h2>
+            <div id="client-habits"></div>
+          </section>
+        </div>
       </section>
       <section id="client-feature" hidden></section>
     </main>
