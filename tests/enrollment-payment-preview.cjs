@@ -100,7 +100,7 @@ test('payment Functions use the exact unpublished preview and sandbox only', asy
  }finally{globalThis.Netlify=saved;}
 });
 
-test('PR 295 sends the CAD enrollment sale to NMI in merchant test mode and records a sandbox outcome', async t => {
+test('Enrollment preview sends the CAD enrollment sale to NMI in merchant test mode and records a sandbox outcome', async t => {
  const {default:payments}=await import('../netlify/enrollment-payment-preview-functions/payments.mts');
  const {newToken}=await import('../netlify/functions/_shared/payment-domain.mjs');
  const payerEmail='enrollment-proof@example.invalid';
