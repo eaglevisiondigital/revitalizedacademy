@@ -11,6 +11,7 @@ const portalPreviews = [
  { review: '274', branch: 'codex/rva-content-library-tab-20261202', name: 'content-library' },
  { review: '276', branch: 'rva-elle-part-b-preview', name: 'elle-part-b' },
  { review: '277', branch: 'codex/rva-client-migration-surface-20261204', name: 'client-migration' },
+ { review: '294', branch: 'codex/cl-27-program-content-load-20261205', name: 'cl-27-course-content' },
 ];
 
 function isHabitPreview(env) {

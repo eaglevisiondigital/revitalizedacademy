@@ -441,7 +441,7 @@
     const [programs,entitlements,courses,access,resources,resourceAccess,challenges,challengeAccess]=await Promise.all([
       client.from("program_catalog").select("program_code,name,program_type,active,metadata").order("name"),
       client.from("program_entitlement_templates").select("id,program_code,entitlement_key,label,limit_value,reset_cadence,active,metadata").order("label"),
-      client.from("learning_courses").select("id,title,version,status").order("title"),
+      client.from("learning_courses").select("id,title,version,status,access_tag").order("title"),
       client.from("program_course_access").select("id,program_code,course_id,access_level,active"),
       client.from("resource_library").select("id,title,resource_type,category,status").order("title"),
       client.from("program_resource_access").select("id,program_code,resource_id,active"),
@@ -454,7 +454,7 @@
     }
     programRows=programs.data||[];
     entitlementRows=entitlements.data||[];
-    courseRows=courses.data||[];
+    courseRows=(courses.data||[]).filter(course=>!course.access_tag);
     courseAccessRows=access.data||[];
     resourceRows=resources.data||[];
     resourceAccessRows=resourceAccess.data||[];
@@ -467,6 +467,25 @@
   const contentList=document.getElementById("program-content-list");
   const contentTabs=[...document.querySelectorAll("[data-program-content]")];
   const contentNew=document.getElementById("program-content-new");
+  const courseImport=document.createElement("div");
+  courseImport.id="program-content-course-import";
+  courseImport.className="course-import";
+  courseImport.hidden=true;
+  courseImport.innerHTML=`
+    <button id="course-import-toggle" class="secondary-button compact" type="button" aria-expanded="false" aria-controls="course-import-form">Import Course Draft</button>
+    <form id="course-import-form" hidden>
+      <label for="course-import-file">Course package (JSON)</label>
+      <input id="course-import-file" type="file" accept=".json,application/json" required>
+      <button class="primary-button compact" type="submit">Import Draft</button>
+      <p id="course-import-status" class="form-status" role="status"></p>
+    </form>`;
+  contentSummary?.after(courseImport);
+  const courseImportToggle=courseImport.querySelector("#course-import-toggle");
+  const courseImportForm=courseImport.querySelector("#course-import-form");
+  const courseImportFile=courseImport.querySelector("#course-import-file");
+  const courseImportStatus=courseImport.querySelector("#course-import-status");
+  const courseImportSubmit=courseImportForm.querySelector('button[type="submit"]');
+  let courseImportGeneration=0;
   const contentModal=document.getElementById("program-content-modal");
   const contentForm=document.getElementById("program-content-form");
   const contentType=document.getElementById("program-content-type");
@@ -477,7 +496,7 @@
   const contentSources={
     "nutrition-methodology":{table:"nutrition_methodologies",label:"Nutrition Methodology",select:"id,name,version,status,philosophy",order:"name",nameField:"name",descriptionField:false},
     "fitness-methodology":{table:"fitness_methodologies",label:"Fitness Methodology",select:"id,name,version,status,philosophy",order:"name",nameField:"name",descriptionField:false},
-    courses:{table:"learning_courses",label:"Courses",select:"id,title,description,status,estimated_minutes,version",order:"title"},
+    courses:{table:"learning_courses",label:"Courses",select:"id,title,description,status,estimated_minutes,version,access_tag",order:"title"},
     challenges:{table:"wellness_challenges",label:"Challenges",select:"id,title,description,status,scope,starts_on,ends_on",order:"title"},
     "meal-plans":{table:"meal_plan_templates",label:"Meal Plans",select:"id,title,description,status,days_count",order:"title"},
     recipes:{table:"recipes",label:"Recipes",select:"id,methodology_id,title,status,meal_type,servings,prep_minutes,cook_minutes,image_url,image_alt,nutrition,nutrition_calculated_at,nutrition_calculation_meta",order:"title",descriptionField:false},
@@ -497,7 +516,7 @@
   const slugify=(value)=>String(value||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,100);
 
   const contentDetail=(key,row)=>{
-    if(key==="courses")return [row.version?"Version "+row.version:null,row.estimated_minutes?row.estimated_minutes+" min":null].filter(Boolean).join(" · ")||"Course Content";
+    if(key==="courses")return [row.version?"Version "+row.version:null,row.estimated_minutes?row.estimated_minutes+" min":null,row.access_tag?"Account tag "+row.access_tag:null].filter(Boolean).join(" · ")||"Course Content";
     if(key==="challenges")return [row.scope?portal.titleCase(row.scope):null,row.starts_on&&row.ends_on?row.starts_on+" to "+row.ends_on:null].filter(Boolean).join(" · ")||"Wellness Challenge";
     if(key==="meal-plans")return row.days_count?row.days_count+" day plan":"Meal Plan Template";
     if(key==="recipes")return [row.meal_type?portal.titleCase(row.meal_type):null,row.nutrition?.protein_g!==undefined?row.nutrition.protein_g+"g protein":null,row.prep_minutes?row.prep_minutes+" min prep":null,row.cook_minutes?row.cook_minutes+" min cook":null].filter(Boolean).join(" · ")||"Recipe";
@@ -637,7 +656,7 @@
     const {error}=await client.from(source.table).update(payload).eq("id",row.id);
     if(epoch!==contentEpoch)return;
     if(error){window.alert(error.message);return;}
-    await loadContent();
+    await Promise.all([loadContent(),key==="courses"?loadProgramAccess():null]);
   }
 
 
@@ -911,6 +930,7 @@
 
   function renderContent(){
     if(!contentList)return;
+    syncCourseImportAccess();
     window.RA_FOOD_DATABASE?.tools(activeContent);
     window.RA_EXERCISE_LIBRARY?.tools(activeContent);
     window.RA_CONTENT_SYNC?.tools();
@@ -1209,7 +1229,56 @@
   function syncContentManagementAccess(){
     const canManage=canManagePrograms();
     if(contentNew)contentNew.classList.toggle("hidden",!canManage);
+    syncCourseImportAccess();
     document.querySelectorAll(".program-content-row-actions").forEach(node=>node.classList.toggle("hidden",!canManage));
+  }
+
+  function syncCourseImportAccess(){
+    courseImport.hidden=activeContent!=="courses"||!canManagePrograms();
+  }
+
+  function setCourseImportOpen(open){
+    courseImportForm.hidden=!open;
+    courseImportToggle.setAttribute("aria-expanded",String(open));
+  }
+
+  async function importCourseDraft(event){
+    event.preventDefault();
+    if(activeContent!=="courses"||!canManagePrograms()||courseImportSubmit.disabled)return;
+    const file=courseImportFile.files[0];
+    if(!file||file.size>2*1024*1024){
+      portal.showStatus(courseImportStatus,"Choose a course package under 2 MB.","error");
+      return;
+    }
+
+    const generation=courseImportGeneration;
+    courseImportSubmit.disabled=true;
+    portal.showStatus(courseImportStatus,"Importing course draft…");
+    try{
+      const draft=JSON.parse(await file.text());
+      if(generation!==courseImportGeneration||!canManagePrograms())return;
+      const {data,error}=await client.rpc("import_learning_course_draft",{p_draft:draft});
+      if(generation!==courseImportGeneration)return;
+      if(error)throw error;
+      courseImportForm.reset();
+      const count=(value,label)=>`${value} ${label}${value===1?"":"s"}`;
+      const result=data.lessons
+        ? `${data.title} · ${count(data.modules,"module")}, ${count(data.lessons,"lesson")} and ${count(data.resources,"resource")} added as drafts. Open Build Course to publish the lessons.`
+        : `${data.title} already contains the selected modules.`;
+      portal.showStatus(courseImportStatus,`${result} Account tag: ${data.access_tag}.`,"success");
+      await loadContent();
+    }catch(error){
+      if(generation!==courseImportGeneration)return;
+      let message="The course draft could not be imported. Try again.";
+      if(error instanceof SyntaxError)message="The selected file must contain valid JSON.";
+      if(error.code==="42501")message="Course authoring permission is required.";
+      if(error.code==="23505")message="A course, module or lesson key or order conflicts with existing content. No changes were saved.";
+      if(error.code==="22023")message=error.message;
+      if(["22P02","22003","23514"].includes(error.code))message="Check the lesson and module orders, duration and content types. No changes were saved.";
+      portal.showStatus(courseImportStatus,message,"error");
+    }finally{
+      if(generation===courseImportGeneration)courseImportSubmit.disabled=false;
+    }
   }
 
   contentTabs.forEach(button=>button.addEventListener("click",()=>{
@@ -1217,6 +1286,8 @@
     renderContent();
   }));
   contentNew?.addEventListener("click",openContentModal);
+  courseImportToggle.addEventListener("click",()=>setCourseImportOpen(courseImportForm.hidden));
+  courseImportForm.addEventListener("submit",importCourseDraft);
   contentType?.addEventListener("change",renderDynamicFields);
   contentForm?.addEventListener("submit",createContent);
   document.getElementById("program-content-close")?.addEventListener("click",closeContentModal);
@@ -1225,7 +1296,16 @@
   document.addEventListener("ra:dashboard-loaded",()=>{syncContentManagementAccess();loadContent();});
   document.addEventListener("ra:permissions-loaded",()=>{syncContentManagementAccess();loadContent();});
 
-  document.addEventListener("ra:staff-access-reset",()=>{contentReadEpoch++;nutritionMethodologies=[];fitnessMethodologies=[];nutritionNutrients=[];closeContentModal();contentCache={};contentList?.replaceChildren();contentSummary?.replaceChildren();});
+  document.addEventListener("ra:staff-access-reset",()=>{
+    contentReadEpoch++;nutritionMethodologies=[];fitnessMethodologies=[];nutritionNutrients=[];
+    closeContentModal();contentCache={};contentList?.replaceChildren();contentSummary?.replaceChildren();
+    courseImportGeneration++;
+    courseImport.hidden=true;
+    setCourseImportOpen(false);
+    courseImportForm.reset();
+    courseImportSubmit.disabled=false;
+    courseImportStatus.textContent="";
+  });
   window.RA_PROGRAM_CONTENT={reload:loadContent,render:renderContent};
   load();
   loadProgramAccess();

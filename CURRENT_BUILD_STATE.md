@@ -1,3 +1,7 @@
+## DRAFT CANDIDATE — CL-27 standalone course content — 2026-12-07
+
+Staff with course authoring permission can import one standalone course package in Content Library → Courses. Both import and New Course generate a course-specific access tag. Staff use People tags to grant access, and the member course player checks the current tag. Program Access remains available for existing courses. The private Holistic Clarity Welcome package was prepared from the checksum-verified original PDF. Hosted acceptance is pending. [Workflow and source receipt](docs/CL_27_COURSE_CONTENT_IMPORT.md).
+
 ## Draft candidate — RVA client migration workspace — 2026-12-04
 
 Draft PR #277 includes `main` through `feb6c96`, which merged PR #275. Existing member sign-in routes a claimed, active client with the staff-managed `client` tag to `/member/app/`. Assigned courses and lesson work, nutrition and the assigned meal plan, private file sharing, care-team messages, and daily habit check-in use the same authenticated account. The five forward migrations and the client-file Edge entry were exercised with isolated local services. The pre-merge Netlify Deploy Preview built successfully. Hosted Auth, the seeded walkthrough, and comparison to the original target board remain pending. [Finish record](docs/RVA_CLIENT_MIGRATION_FINISH_2026-12-04.md)
