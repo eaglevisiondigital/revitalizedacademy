@@ -5,6 +5,7 @@
   const access = byId('nutrition-access');
   const status = byId('nutrition-access-status');
   const diary = byId('rm-nutrition-diary-card');
+  const navigation = byId('nutrition-navigation');
   const signIn = byId('nutrition-sign-in');
   const signOut = byId('nutrition-sign-out');
   const retry = byId('nutrition-access-retry');
@@ -34,6 +35,7 @@
     generation++;
     currentUser = null;
     signOut.hidden = true;
+    navigation.hidden = true;
     diary.classList.add('hidden');
     window.RA_MEMBER_NUTRITION_ENABLED = false;
     document.dispatchEvent(new CustomEvent('ra:member-access-reset'));
@@ -77,6 +79,7 @@
       }
 
       access.hidden = true;
+      navigation.hidden = false;
       window.RA_MEMBER_NUTRITION_ENABLED = true;
       document.dispatchEvent(new CustomEvent('ra:member-dashboard-loaded', { detail: { nutritionEnabled: true } }));
     } catch {

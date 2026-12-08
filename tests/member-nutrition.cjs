@@ -42,7 +42,7 @@ function fixture(options = {}) {
 test('Nutrition module is allowlisted, cache-versioned and uses the shared client', () => {
   const files = JSON.parse(fs.readFileSync(path.join(root, 'config/public-files.json')));
   for (const file of ['member/nutrition/index.html', 'member/nutrition/nutrition.js', 'member/nutrition/nutrition.css', 'member/member-nutrition.js']) assert(files.includes(file));
-  assert.match(html, /member-nutrition\.js\?v=2/);
+  assert.match(html, /member-nutrition\.js\?v=3/);
   assert.match(source, /window\.RA_MEMBER_CLIENT/); assert.doesNotMatch(source, /createClient/);
   assert.match(html, /data-active-screen="meal-plans"/);
   assert(html.indexOf('/member/nutrition/nutrition.js') < html.indexOf('/member/member-nutrition.js'));

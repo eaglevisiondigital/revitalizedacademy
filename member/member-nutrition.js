@@ -110,7 +110,8 @@
         remove.type = "button";
         remove.setAttribute("aria-label", `Remove ${item.label || "nutrition item"}`);
         remove.addEventListener("click", () => removeItem(item.id));
-        row.append(description, remove);
+        row.append(description);
+        if (item.can_remove !== false) row.append(remove);
         group.append(row);
       }
       return group;
@@ -352,6 +353,12 @@
     const permission = "Microphone access is blocked or unavailable. You can log manually below.";
 
     try {
+      const permissionState = await navigator.permissions?.query({ name: "microphone" }).catch(() => null);
+      if (capture !== current) return;
+      if (permissionState?.state === "denied") {
+        finish(permission);
+        return;
+      }
       const transcriber = createOnDeviceNutritionTranscriber();
       const availability = transcriber && await transcriber.available();
       if (capture !== current) return;

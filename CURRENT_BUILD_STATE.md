@@ -4,7 +4,7 @@ The candidate restores the staging Nutrition Diary at `/member/nutrition/` for s
 
 Browser speech recognition is used when on-device recognition and an installed language pack are available. The app matches one spoken name at a time to a unique published food or recipe and uses the manual diary serving convention. Clients can collect multiple entries, edit or remove them, and save them explicitly. Microphone denial, missing speech and unmatched names leave the manual form available. Spoken quantities and conversational meal parsing await an approved parsing contract.
 
-No new migration is required. The existing habit-preview diary RPCs, member sign-in and a microphone-capable browser with an installed language model are prerequisites for hosted validation. Local authorization and synthetic browser checks are separate from that validation.
+The Client 31 Supabase preview lacked the habit-preview diary endpoints. Its preview-only forward migration `20261208205708_client31_preview_native_nutrition_diary.sql` adds those self-scoped reads and writes behind the existing paid and Nutrition entitlement gates. A browser with an installed English (United States) language model is required to verify speech recognition. The diary uses the compact evergreen and ivory member layout with section shortcuts in its bottom navigation.
 
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
