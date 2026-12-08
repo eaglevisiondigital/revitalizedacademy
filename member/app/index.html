@@ -11,13 +11,17 @@
   <link rel="stylesheet" href="/member/app/client-home.css">
   <link rel="stylesheet" href="/member/course-workspace.css">
   <link rel="stylesheet" href="/member/client-nutrition.css">
+  <link rel="stylesheet" href="/member/client-workouts.css">
   <link rel="stylesheet" href="/member/client-files.css">
   <link rel="stylesheet" href="/member/client-messaging.css">
   <script src="/runtime-config.js"></script>
   <script src="/js/environment.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="/member/course-workspace.js"></script>
+  <script defer src="/member/client-meal-photo.js"></script>
+  <script defer src="/member/client-nutrition-voice.js"></script>
   <script defer src="/member/client-nutrition.js"></script>
+  <script defer src="/member/client-workouts.js"></script>
   <script defer src="/member/client-files.js"></script>
   <script defer src="/member/client-messaging.js"></script>
   <script defer src="/member/app/client-home.js"></script>
@@ -36,11 +40,12 @@
       <button type="button" id="client-sign-out">Sign Out</button>
     </header>
     <nav class="rva-client-nav" aria-label="Client workspace">
-      <a href="#home">Home</a>
-      <a href="#courses">Courses</a>
-      <a href="#nutrition">Nutrition</a>
-      <a href="#files">Files</a>
-      <a href="#messages">Messages</a>
+      <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v11H3zm6 11v-7h6v7"/></svg>Home</a>
+      <a href="#courses"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v15M3 4h4a5 5 0 0 1 5 2 5 5 0 0 1 5-2h4v15h-4a6 6 0 0 0-5 2 6 6 0 0 0-5-2H3z"/></svg>Courses</a>
+      <a href="#nutrition"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M18 21V3c-3 2-4 5-4 10h4"/></svg>Nutrition</a>
+      <a href="#workouts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12"/></svg>Workouts</a>
+      <a href="#files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v12H3z"/></svg>Files</a>
+      <a href="#messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H9l-5 4zM8 9h8m-8 4h6"/></svg>Messages</a>
     </nav>
     <main class="rva-client-main">
       <section id="client-home">
@@ -51,6 +56,7 @@
         <div class="rva-client-tools" aria-label="Your workspace">
           <a href="#courses"><strong>Courses</strong><span>Continue your learning</span></a>
           <a href="#nutrition"><strong>Nutrition</strong><span>See your plan and log food</span></a>
+          <a href="#workouts"><strong>Workouts</strong><span>Open workouts and track completions</span></a>
           <a href="#files"><strong>Files</strong><span>Open plans and share documents</span></a>
           <a href="#messages"><strong>Messages</strong><span>Talk with your care team</span></a>
         </div>

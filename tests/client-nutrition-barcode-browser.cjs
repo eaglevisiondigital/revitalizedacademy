@@ -34,6 +34,7 @@ function mockClient({ food, code }) {
       state.calls.push({ name, args });
       if (name === 'my_onboarding_context') return { data: { enrollments: [], agreements: [] } };
       if (name === 'get_my_client_migration_access') return { data: accessMode === 'denied' ? null : { contact_id: 'fixture-contact' } };
+      if (name === 'get_my_client_migration_habits') return { data: [] };
       if (name === 'get_my_client_nutrition') return { data: {
         day: {
           date: args.p_log_date, items: state.entries, targets: [],
@@ -113,7 +114,7 @@ function mockClient({ food, code }) {
       if (url.origin === edge.origin && url.pathname === '/functions/v1/meal-photo-analysis') {
         const headers = {
           'Access-Control-Allow-Origin': appOrigin,
-          'Access-Control-Allow-Headers': 'authorization, apikey, content-type',
+          'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-rva-meal-context',
           'Access-Control-Allow-Methods': 'POST, OPTIONS',
         };
         if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
@@ -136,14 +137,12 @@ function mockClient({ food, code }) {
       await page.goto(`${appOrigin}/member/nutrition/`);
       await el('search').waitFor();
     };
-    for (const accountPath of ['/member/', '/member/onboarding/']) {
-      await page.goto(`${appOrigin}${accountPath}`);
-      const link = page.getByRole('link', { name: 'Nutrition diary' });
-      await link.click();
-      await el('search').waitFor();
-      assert.equal(new URL(page.url()).pathname, '/member/nutrition/');
-      checks += 2;
-    }
+    await page.goto(`${appOrigin}/member/app/`);
+    await page.getByRole('navigation', { name: 'Client workspace' }).getByRole('link', { name: 'Nutrition' }).click();
+    await el('search').waitFor();
+    assert.equal(new URL(page.url()).hash, '#nutrition');
+    assert.equal(await page.getByRole('button', { name: 'Take photo' }).isVisible(), true);
+    checks += 2;
     await newDiary();
     assert.equal(await page.evaluate(() => window.fixture.cameraRequests), 0);
     checks++;
@@ -212,7 +211,7 @@ function mockClient({ food, code }) {
       checks += 3;
     }
 
-    await newDiary();
+    await page.goto(`${appOrigin}/member/app/#nutrition`);
     await el('voice').click();
     await page.getByText(/Food selected/).waitFor();
     assert.equal(await page.evaluate(() => window.fixture.localSpeech), true);
@@ -223,10 +222,21 @@ function mockClient({ food, code }) {
     checks += 4;
 
     const photo = id => page.locator(`[data-photo="${id}"]`);
-    const chooseImage = () => photo('file').setInputFiles({ name: 'synthetic-photo.png', mimeType: 'image/png', buffer: png });
+    const chooseImage = async (button = 'choose') => {
+      const pendingChooser = page.waitForEvent('filechooser');
+      await photo(button).click();
+      const chooser = await pendingChooser;
+      await chooser.setFiles({ name: 'synthetic-photo.png', mimeType: 'image/png', buffer: png });
+    };
+    assert.equal(await photo('camera').getAttribute('capture'), 'environment');
+    assert.equal(await photo('context').isVisible(), false);
+    checks += 2;
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 920 });
-      await chooseImage();
+      await chooseImage(width === 390 ? 'take' : 'choose');
+      await page.waitForFunction(() => document.querySelector('[data-photo="image"]').naturalWidth > 0);
+      assert.equal(await photo('context').isVisible(), true);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}px meal details overflow`);
       await photo('analyze').click();
       await photo('review').waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}px photo review overflow`);
@@ -236,21 +246,37 @@ function mockClient({ food, code }) {
       assert.equal(await page.evaluate(() => window.fixture.entries.length), 1);
       await photo('discard').click();
       assert.equal(await photo('review').isVisible(), false);
-      checks += 6;
+      assert.equal(await photo('preview').isVisible(), false);
+      checks += 9;
     }
     await chooseImage();
+    await photo('description').fill('1 tasse de riz, légumes et poulet');
+    await photo('preparation').selectOption('restaurant');
+    await photo('cooking-oil').fill('Olive oil');
+    await photo('analyze').click();
+    await photo('review').waitFor();
+    await photo('edit').click();
+    assert.equal(await photo('description').inputValue(), '1 tasse de riz, légumes et poulet');
+    assert.equal(await photo('preparation').inputValue(), 'restaurant');
+    await photo('cooking-oil').fill('Avocado oil');
     await photo('analyze').click();
     await photo('review').waitFor();
     await photo('slot').selectOption('lunch');
     await photo('label').fill('Confirmed synthetic bowl');
     await photo('save').click();
     await el('summary').getByText('500 kcal', { exact: true }).waitFor();
+    assert.equal(await el('diary-title').evaluate(element => document.activeElement === element), true);
     assert.match(await el('diary-list').innerText(), /Confirmed synthetic bowl[\s\S]*Meal-photo estimate/);
     assert.equal(await page.evaluate(() => window.fixture.entries.length), 2);
-    assert.equal(uploads.length, 5);
+    assert.equal(uploads.length, 6);
     assert.equal(uploads.every(({ body, headers }) => body[0] === 255 && body[1] === 216 &&
       headers.authorization === 'Bearer synthetic-token' && headers['content-type'] === 'image/jpeg'), true);
-    checks += 5;
+    assert.equal(uploads.slice(0, 4).some(({ headers }) => 'x-rva-meal-context' in headers), false);
+    assert.deepEqual(uploads.slice(4).map(({ headers }) => JSON.parse(decodeURIComponent(headers['x-rva-meal-context']))), [
+      { description: '1 tasse de riz, légumes et poulet', preparation: 'restaurant', cookingOil: 'Olive oil' },
+      { description: '1 tasse de riz, légumes et poulet', preparation: 'restaurant', cookingOil: 'Avocado oil' },
+    ]);
+    checks += 10;
 
     providerConnected = false;
     await chooseImage();

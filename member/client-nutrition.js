@@ -25,8 +25,9 @@
         <div class="rvan-summary" data-nutrition="summary"></div>
 
         <div class="rvan-diary-layout">
-          <section class="rvan-panel">
-            <h3>Food Diary</h3>
+          <section class="rvan-panel rvan-meal-photo" data-nutrition="photo" aria-label="Meal-photo logging" hidden></section>
+          <section class="rvan-panel rvan-diary-day">
+            <h3 data-nutrition="diary-title" tabindex="-1">Food Diary</h3>
             <div class="rvan-diary-list" data-nutrition="diary-list"></div>
           </section>
 
@@ -75,7 +76,6 @@
               </label>
               <button type="submit" disabled>Add to Diary</button>
             </form>
-            <section class="rvan-meal-photo" data-nutrition="photo" aria-label="Meal-photo logging"></section>
           </section>
         </div>
 
@@ -140,6 +140,7 @@
         void mutate("log_my_client_meal_photo", { ...params, p_log_date: selectedDate }, "Meal added to your diary.");
       },
     });
+    el("photo").hidden = !photo;
 
     function status(message = "", error = false) {
       el("diary-status").textContent = message;
@@ -499,6 +500,7 @@
           el("quantity").value = "1";
         }
         await refresh(savedMessage);
+        if (name === "log_my_client_meal_photo" && ready && active()) el("diary-title").focus();
       } catch {
         if (!active()) return;
         clear();

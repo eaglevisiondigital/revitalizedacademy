@@ -100,6 +100,30 @@
 [context."refs/pull/277/head".functions]
   directory = "netlify/client-migration-preview-functions"
 
+[context."codex/rva-client-meal-workouts"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/client-migration-preview-functions/edge"
+
+[context."codex/rva-client-meal-workouts".functions]
+  directory = "netlify/client-migration-preview-functions/edge"
+
+[context."pull/302/head"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/client-migration-preview-functions/edge"
+
+[context."pull/302/head".functions]
+  directory = "netlify/client-migration-preview-functions/edge"
+
+[context."refs/pull/302/head"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/client-migration-preview-functions/edge"
+
+[context."refs/pull/302/head".functions]
+  directory = "netlify/client-migration-preview-functions/edge"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"

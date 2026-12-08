@@ -11,6 +11,7 @@
   const modules = {
     courses: window.RvaClientCourses,
     nutrition: window.RVAClientNutrition,
+    workouts: window.RVAClientWorkouts,
     files: window.RvaClientFiles,
     messages: window.RvaClientMessaging,
   };
@@ -113,6 +114,7 @@
     clearFeature();
     const route = window.location.hash.slice(1);
     const current = Object.hasOwn(modules, route) ? route : 'home';
+    workspace.dataset.route = current;
     for (const link of workspace.querySelectorAll('.rva-client-nav a')) {
       if (link.hash === '#' + current) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
@@ -129,7 +131,9 @@
     feature.tabIndex = -1;
     if (focus) feature.focus();
     try {
-      disposeFeature = modules[current].mount({ root: feature, client, userId, isCurrent });
+      disposeFeature = modules[current].mount({
+        root: feature, client, environment: window.RVA_ENV, userId, isCurrent,
+      });
     } catch {
       feature.textContent = 'This section could not be opened. Choose it again to retry.';
     }

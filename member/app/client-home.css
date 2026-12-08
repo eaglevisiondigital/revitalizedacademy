@@ -71,6 +71,16 @@
 }
 
 .rva-client-nav a:hover, .rva-client-nav a[aria-current] { color: var(--client-green); background: #eaf1ea; }
+.rva-client-nav svg {
+  display: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .rva-client-main { width: min(100%, 88rem); min-width: 0; padding: clamp(1rem, 3vw, 2.75rem); }
 .rva-client-welcome {
   padding: clamp(1.4rem, 4vw, 3.4rem);
@@ -117,4 +127,31 @@
     border-bottom: 1px solid var(--client-line);
   }
   .rva-client-nav a { padding-inline: .56rem; font-size: .9rem; }
+  .rva-client-layout:is([data-route="nutrition"], [data-route="workouts"]) .rva-client-nav {
+    position: fixed;
+    z-index: 10;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: .125rem;
+    padding: .3rem .25rem max(.3rem, env(safe-area-inset-bottom));
+    overflow: visible;
+    background: #fffdf8;
+    border: 0;
+    border-top: 1px solid #e4dfd5;
+  }
+  .rva-client-layout:is([data-route="nutrition"], [data-route="workouts"]) .rva-client-nav a {
+    flex-direction: column;
+    justify-content: center;
+    gap: .15rem;
+    padding: .2rem 0;
+    font-size: clamp(.61rem, 2.5vw, .76rem);
+    border-radius: .4rem;
+  }
+  .rva-client-layout:is([data-route="nutrition"], [data-route="workouts"]) .rva-client-nav svg {
+    display: block;
+  }
+  .rva-client-layout:is([data-route="nutrition"], [data-route="workouts"]) .rva-client-main {
+    padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
+  }
 }
