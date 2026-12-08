@@ -5,7 +5,7 @@
     ["snack", "Snacks"], ["supplement", "Supplements"], ["water", "Water / Hydration"], ["other", "Other"]];
   const mealSlots = new Set(meals.map(([slot]) => slot));
 
-  function mount({ root, client, isCurrent = () => true }) {
+  function mount({ root, client, environment, isCurrent = () => true }) {
     root.innerHTML = `
       <section class="rvan-diary" data-nutrition="diary-card" aria-label="Nutrition diary" aria-busy="true">
         <div class="rvan-heading">
@@ -32,9 +32,36 @@
 
           <section class="rvan-panel rvan-add">
             <h3>Add Food or Recipe</h3>
+            <form class="rvan-find-form" data-nutrition="search-form" role="search" aria-label="Food database">
+              <label>Search foods
+                <input type="search" data-nutrition="search" placeholder="Food name or brand" maxlength="100" required>
+              </label>
+              <button type="submit">Search</button>
+            </form>
+            <div class="rvan-results" data-nutrition="results"></div>
+            <form class="rvan-find-form" data-nutrition="barcode-form">
+              <label>Barcode
+                <input type="text" data-nutrition="barcode" inputmode="numeric" autocomplete="off" maxlength="32" placeholder="UPC or EAN" required>
+              </label>
+              <button type="submit">Find barcode</button>
+              <button type="button" data-nutrition="scan" aria-expanded="false" aria-controls="rvan-scanner">Scan barcode</button>
+            </form>
+            <div class="rvan-scanner" id="rvan-scanner" data-nutrition="scanner" hidden>
+              <video data-nutrition="video" aria-label="Barcode camera preview" muted playsinline></video>
+              <button type="button" data-nutrition="scan-cancel">Close camera</button>
+            </div>
+            <p class="rvan-source-state" data-nutrition="find-status" role="status"></p>
+            <div class="rvan-entry-methods">
+              <button type="button" data-nutrition="voice">Log by voice</button>
+              <button type="button" class="rvan-manual" data-nutrition="manual" aria-pressed="false">Enter food manually</button>
+            </div>
+            <p data-nutrition="voice-status" class="rvan-source-state" role="status"></p>
             <form class="rvan-log-form" data-nutrition="log-form">
-              <label class="rvan-wide">Food or Recipe
+              <label class="rvan-wide" data-nutrition="source-label">Food or Recipe
                 <select data-nutrition="source" required></select>
+              </label>
+              <label class="rvan-wide" data-nutrition="manual-field" hidden>Food name
+                <input type="text" data-nutrition="manual-label" maxlength="120">
               </label>
               <p class="rvan-source-state rvan-wide" id="rvan-serving-basis" data-nutrition="source-state" aria-live="polite"></p>
               <label>Meal
@@ -48,6 +75,7 @@
               </label>
               <button type="submit" disabled>Add to Diary</button>
             </form>
+            <section class="rvan-meal-photo" data-nutrition="photo" aria-label="Meal-photo logging"></section>
           </section>
         </div>
 
@@ -92,25 +120,56 @@
       return n;
     };
     const empty = (text) => node("div", text, "rvan-empty");
-    let disposed = false, ready = false, writing = false, request = 0;
+    let disposed = false, ready = false, writing = false, request = 0, findRequest = 0;
     const active = () => !disposed && isCurrent();
     let selectedDate = dateKey(), sources = new Map();
+    let manual = false, camera;
     el("date").value = selectedDate;
+    const canUse = () => active() && ready && !writing;
+    const voice = window.RVAClientNutritionVoice?.mount({
+      button: el("voice"), status: el("voice-status"), canUse, sources: () => sources,
+      onMatch(key) {
+        setManual(false);
+        el("source").value = key;
+        sourceHint();
+        el("quantity").focus();
+      },
+    });
+    const photo = window.RVAClientMealPhoto?.mount({ root: el("photo"), client, environment, meals, canUse,
+      onSave(params) {
+        void mutate("log_my_client_meal_photo", { ...params, p_log_date: selectedDate }, "Meal added to your diary.");
+      },
+    });
 
     function status(message = "", error = false) {
       el("diary-status").textContent = message;
       el("diary-status").classList.toggle("rvan-error", error);
     }
     function lockControls() {
-      el("log-form").querySelectorAll("input,select,button").forEach((n) => { n.disabled = !active() || !ready || writing || sources.size === 0; });
+      const disabled = !active() || !ready || writing;
+      panel.querySelectorAll(".rvan-add input,.rvan-add select,.rvan-add button").forEach((n) => { n.disabled = disabled; });
+      el("source").disabled = disabled || manual || !sources.size;
+      el("manual-label").disabled = disabled || !manual;
+      el("scan").disabled = disabled || Boolean(camera);
+      el("log-form").querySelector("button").disabled = disabled || (manual
+        ? !el("manual-label").value.trim() : !sources.has(el("source").value));
       ["prev", "next", "today", "date"].forEach((id) => { el(id).disabled = writing || !active(); });
       el("diary-list").querySelectorAll("button").forEach((n) => { n.disabled = writing || !ready; });
+      voice?.lock();
+      photo?.lock();
     }
     function clear() {
       ready = false;
+      findRequest++;
+      stopCamera();
       sources = new Map();
-      ["summary", "diary-list", "targets", "trends", "full-profile", "source", "plan"].forEach((id) => el(id).replaceChildren());
+      voice?.clear();
+      photo?.clear();
+      ["summary", "diary-list", "targets", "trends", "full-profile", "source", "plan", "results"].forEach((id) => el(id).replaceChildren());
+      ["search", "barcode", "manual-label"].forEach((id) => { el(id).value = ""; });
+      setManual(false);
       el("source-state").textContent = "";
+      el("find-status").textContent = "";
       el("retry").hidden = true;
       lockControls();
     }
@@ -152,8 +211,10 @@
         for (const item of matching) {
           const row = node("article", undefined, "rvan-diary-item"), description = node("div");
           description.append(node("strong", item.label || "Nutrition item"));
-          description.append(node("span", `${format(item.quantity)} × ${format(item.serving_quantity)} ${item.serving_unit || "serving"}`));
           const known = core.filter(([key]) => number(item.nutrients?.[key]) !== null);
+          const basis = item.source === "photo" ? (known.length ? "Meal-photo estimate" : "Logged from a meal photo")
+            : `${format(item.quantity)} × ${format(item.serving_quantity)} ${item.serving_unit || "serving"}`;
+          description.append(node("span", basis));
           description.append(node("small", known.length ? known.map(([key, name, unit]) => `${name}: ${format(item.nutrients[key])} ${unit}`).join(" · ") : "Nutrient values unavailable."));
           if (item.note) description.append(node("small", item.note));
           row.append(description);
@@ -196,7 +257,7 @@
         for (const row of rows) {
           const key = `${type}:${row.id}`;
           sources.set(key, { type, id: row.id, row });
-          const option = node("option", `${row.brand ? `${row.brand} · ` : ""}${row.name || row.title}`);
+          const option = node("option", displayName(row));
           option.value = key; group.append(option);
         }
         el("source").append(group);
@@ -205,11 +266,141 @@
     }
     function sourceHint() {
       const source = sources.get(el("source").value);
-      el("source-state").textContent = !sources.size
-        ? "No published foods or recipes are available yet. Your team will add approved options here."
-        : !source ? ""
-          : source.type === "recipe" ? "Quantity 1 = one recipe serving."
-            : `Quantity 1 = ${format(number(source.row.serving_size) ?? 1)} ${source.row.serving_unit || "serving"}${number(source.row.grams_per_serving) !== null ? ` (${format(source.row.grams_per_serving)} g)` : ""}.`;
+      el("source-label").hidden = manual || !sources.size;
+      let hint = "";
+      if (manual) hint = "Enter the number of servings. Nutrient values are unavailable for manual entries.";
+      else if (!sources.size) hint = "No published foods or recipes are listed. You can still search or enter food manually.";
+      else if (source?.type === "recipe") hint = "Quantity 1 = one recipe serving.";
+      else if (source) hint = foodBasis(source.row);
+      el("source-state").textContent = hint;
+      lockControls();
+    }
+    function displayName(row) {
+      return `${row.brand ? `${row.brand} · ` : ""}${row.name || row.title}`;
+    }
+    function foodBasis(row) {
+      const weight = number(row.grams_per_serving);
+      const size = number(row.serving_size) ?? 1;
+      const unit = row.serving_unit || "serving";
+      const grams = weight !== null && (unit !== "g" || size !== weight) ? ` (${format(weight)} g)` : "";
+      const missing = row.nutrition_available === true || Object.values(row.nutrition || {}).some(value => number(value) !== null)
+        ? "" : " Nutrient values unavailable.";
+      return `Quantity 1 = ${format(size)} ${unit}${grams}.${missing}`;
+    }
+    function setManual(value) {
+      manual = value;
+      el("manual").setAttribute("aria-pressed", String(value));
+      el("source").required = !value;
+      el("manual-field").hidden = !value;
+      el("manual-label").required = value;
+      el("source").value = "";
+      sourceHint();
+    }
+    function selectFood(row) {
+      setManual(false);
+      const key = `food:${row.id}`;
+      if (!sources.has(key)) {
+        const option = node("option", displayName(row));
+        option.value = key;
+        el("source").append(option);
+      }
+      sources.set(key, { type: "food", id: row.id, row });
+      el("source").value = key;
+      sourceHint();
+    }
+    function showResults(rows) {
+      el("results").replaceChildren(...rows.map(row => {
+        const button = node("button");
+        button.type = "button";
+        button.append(node("strong", displayName(row)), node("small", foodBasis(row)));
+        button.addEventListener("click", () => {
+          selectFood(row);
+          el("find-status").textContent = `${displayName(row)} selected.`;
+          el("quantity").focus();
+        });
+        return button;
+      }));
+    }
+    function startLookup(message) {
+      stopCamera();
+      setManual(false);
+      el("results").replaceChildren();
+      el("find-status").textContent = message;
+      return ++findRequest;
+    }
+    const currentLookup = token => token === findRequest && active() && ready && !writing;
+    const usableFood = row => typeof row?.id === "string" && typeof row.name === "string";
+    async function searchFoods(query) {
+      if (!active() || !ready || writing) return;
+      const token = startLookup("Searching foods…");
+      try {
+        const rows = await rpc("search_my_nutrition_foods", { p_query: query });
+        if (!currentLookup(token)) return;
+        if (!Array.isArray(rows) || !rows.every(usableFood)) throw new Error("Incomplete food search");
+        showResults(rows);
+        el("find-status").textContent = rows.length ? `${rows.length} ${rows.length === 1 ? "food found" : "foods found"}. Choose a result.`
+          : "No foods match. Try another search, check the barcode, or enter the food manually.";
+      } catch {
+        if (currentLookup(token)) el("find-status").textContent = "Food search is unavailable. Try again or enter the food manually.";
+      }
+    }
+    async function findBarcode(value) {
+      if (!active() || !ready || writing) return;
+      const code = value.trim().replace(/[\s-]/g, "");
+      const token = startLookup("Checking barcode…");
+      if (!/^(?:\d{8}|\d{12,14})$/.test(code)) {
+        el("find-status").textContent = "Barcode not recognized. Enter all the digits, search by name, or enter the food manually.";
+        return;
+      }
+      try {
+        const row = await rpc("lookup_my_nutrition_barcode", { p_barcode: code });
+        if (!currentLookup(token)) return;
+        if (row === null) {
+          el("find-status").textContent = "No matching food for this barcode. Search by name or enter the food manually.";
+          return;
+        }
+        if (!usableFood(row)) throw new Error("Incomplete barcode result");
+        selectFood(row);
+        el("find-status").textContent = `${displayName(row)} selected.`;
+        el("quantity").focus();
+      } catch (error) {
+        if (currentLookup(token)) el("find-status").textContent = error?.code === "22023"
+          ? "Barcode not recognized. Check the digits, search by name, or enter the food manually."
+          : "Barcode lookup is unavailable. Search by name or enter the food manually.";
+      }
+    }
+    function stopCamera() {
+      camera?.abort();
+      camera = undefined;
+      el("scanner").hidden = true;
+      el("scan").setAttribute("aria-expanded", "false");
+      lockControls();
+    }
+    async function scan() {
+      if (!active() || !ready || writing || camera) return;
+      const token = startLookup("Point the camera at the barcode.");
+      const controller = new AbortController();
+      camera = controller;
+      el("scanner").hidden = false;
+      el("scan").setAttribute("aria-expanded", "true");
+      lockControls();
+      el("scan-cancel").focus();
+      try {
+        const { scanBarcode } = await import("./member-barcode-scanner.js?v=1");
+        if (!currentLookup(token) || controller.signal.aborted) return;
+        const code = await scanBarcode(el("video"), { signal: controller.signal });
+        if (!currentLookup(token) || controller.signal.aborted) return;
+        el("barcode").value = code;
+        void findBarcode(code);
+      } catch (error) {
+        if (currentLookup(token) && !controller.signal.aborted) {
+          el("find-status").textContent = error?.name === "AbortError" ? "Camera closed. Enter the barcode or search by name."
+            : `${error?.name === "TypeError" ? "Camera scanning is unavailable. Enter the barcode instead." : error.message} You can also search by name or enter the food manually.`;
+          el("barcode").focus();
+        }
+      } finally {
+        if (camera === controller) stopCamera();
+      }
     }
     function renderTrends(rows, endDate) {
       const keys = [core[0], core[1], core[4], core[5]];
@@ -293,6 +484,10 @@
     async function mutate(name, params, savedMessage) {
       if (!active() || !ready || writing) return;
       writing = true;
+      findRequest++;
+      stopCamera();
+      voice?.clear();
+      photo?.clear();
       lockControls();
       status("Saving diary…");
       try {
@@ -328,21 +523,69 @@
     el("next").addEventListener("click", () => shift(1));
     el("today").addEventListener("click", () => navigate(dateKey()));
     el("date").addEventListener("change", () => navigate(el("date").value));
-    el("source").addEventListener("change", sourceHint);
+    el("source").addEventListener("change", () => {
+      findRequest++;
+      stopCamera();
+      el("find-status").textContent = "";
+      sourceHint();
+    });
+    el("search-form").addEventListener("submit", event => {
+      event.preventDefault();
+      const query = el("search").value.trim();
+      if (query) void searchFoods(query);
+    });
+    el("barcode-form").addEventListener("submit", event => {
+      event.preventDefault();
+      void findBarcode(el("barcode").value);
+    });
+    for (const field of ["search", "barcode"]) {
+      el(field).addEventListener("input", () => {
+        findRequest++;
+        stopCamera();
+        el("results").replaceChildren();
+        el("find-status").textContent = "";
+      });
+    }
+    el("scan").addEventListener("click", () => void scan());
+    el("scan-cancel").addEventListener("click", () => {
+      findRequest++;
+      stopCamera();
+      el("find-status").textContent = "Camera closed. Enter the barcode or search by name.";
+      el("scan").focus();
+    });
+    el("manual").addEventListener("click", () => {
+      findRequest++;
+      stopCamera();
+      setManual(!manual);
+      el("results").replaceChildren();
+      el("find-status").textContent = "";
+      if (manual) el("manual-label").focus();
+    });
+    el("manual-label").addEventListener("input", lockControls);
     el("retry").addEventListener("click", () => void refresh());
     el("log-form").addEventListener("submit", (event) => {
       event.preventDefault();
       if (!active() || !ready || writing) return;
       const source = sources.get(el("source").value), quantity = Number(el("quantity").value);
-      if (!source || !Number.isFinite(quantity) || quantity <= 0) { status("Choose a food or recipe and enter a quantity greater than zero.", true); return; }
-      void mutate("log_my_client_nutrition_item", { p_log_date: selectedDate, p_meal_slot: el("slot").value,
-        p_source_type: source.type, p_source_id: source.id, p_quantity: quantity, p_note: el("note").value.trim() || null }, "Entry added to your diary.");
+      const label = el("manual-label").value.trim();
+      if ((manual ? !label : !source) || !Number.isFinite(quantity) || quantity <= 0) {
+        status("Choose or name a food and enter a quantity greater than zero.", true);
+        return;
+      }
+      const params = { p_log_date: selectedDate, p_meal_slot: el("slot").value,
+        p_source_type: manual ? "manual" : source.type, p_source_id: manual ? null : source.id,
+        p_quantity: quantity, p_note: el("note").value.trim() || null };
+      if (manual) params.p_custom_label = label;
+      void mutate("log_my_client_nutrition_item", params, "Entry added to your diary.");
     });
 
     void refresh();
     return () => {
       if (disposed) return;
       disposed = true;
+      stopCamera();
+      voice?.clear();
+      photo?.clear();
       panel.remove();
     };
   }
