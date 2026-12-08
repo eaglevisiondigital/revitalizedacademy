@@ -1,3 +1,7 @@
+## Client 31 isolated acceptance candidate — 2026-12-08
+
+The isolated member workspace includes the course switch, date-specific Nutrition Summary, Billing and Notifications. Billing reads recorded terms and shows invoices and payment history. Notifications includes Mentions and reads stored preferences back after save. Hosted proof uses fresh synthetic records.
+
 ## Draft candidate — CL-8 Nutrition Summary — 2026-12-08
 
 Meal Plans opens a standalone signed-in summary at `/member/app/nutrition-summary/?date=YYYY-MM-DD`. The selected date passes through the summary and return links. The summary reads the member's assigned meals using the existing row permissions and totals known nutrition values from published recipes at one serving per planned recipe. Missing values stay unavailable and partial totals show how many meals contribute. The preview build includes the route. Hosted client acceptance with a fresh plan remains pending.

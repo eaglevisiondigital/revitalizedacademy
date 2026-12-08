@@ -9,7 +9,7 @@
   const home = el('client-home');
   const habits = el('client-habits');
   const pageTitle = el('client-page-title');
-  const pageNames = { courses: 'Courses', nutrition: 'Nutrition', files: 'Files', messages: 'Messages' };
+  const pageNames = { courses: 'Courses', nutrition: 'Meal Plans', 'nutrition-summary': 'Nutrition Summary', files: 'Files', messages: 'Messages' };
   const modules = {
     courses: window.RvaClientCourses,
     nutrition: window.RVAClientNutrition,
