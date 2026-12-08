@@ -2,7 +2,7 @@
 
 Draft PR #301 extends the catalog preview. An active Owner or Admin with finance permission can open a contact in `/portal/`, choose a market-priced plan, and save the enrollment. Send delivers the saved plan to the verified client's `/member/onboarding/` account after the required agreement is complete. The client opens the private test checkout from that account. Create enrollment invoice writes a draft with the saved amount, currency and plan revision. The invoice list reads back its reference and status. Issued payment requests and enrollment invoices lock the saved terms.
 
-The dedicated Netlify preview uses the isolated `ferlxtisjxdvkjkgkqiy` project and the NMI merchant test adapter. The two back-office migrations add the delivery and invoice contracts. Hosted synthetic acceptance is tracked in the draft pull request.
+The dedicated Netlify preview uses the isolated `ferlxtisjxdvkjkgkqiy` project and the NMI merchant test adapter. The hosted preview ledger records invoice `20261208021656` and delivery `20261208021702`. Preview-only migration `20261208022412` restored the profile's tag read grant behind the existing contact-scope policies after the hosted drawer returned HTTP 403. Hosted synthetic acceptance is tracked in the draft pull request.
 
 ## PREVIEW CANDIDATE — Self-serve plans and items — 2026-12-07
 
