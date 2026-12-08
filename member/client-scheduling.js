@@ -8,11 +8,6 @@
       .map(value => String(value).padStart(2, '0')).join('-');
   }
 
-  function option(value, label) {
-    const result = new Option(label, value);
-    return result;
-  }
-
   function control(label, action) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -142,9 +137,12 @@
     async function showSlots() {
       const version = ++slotVersion;
       slots = [];
-      slotSelect.replaceChildren(option('', 'Loading times…'));
+      slotSelect.replaceChildren(new Option('Loading times…', ''));
       confirm.disabled = true;
-      if (!date.value || !date.validity.valid || !hostSelect.value) return;
+      if (!date.value || !date.validity.valid || !hostSelect.value) {
+        slotSelect.replaceChildren(new Option('Choose a date and coach', ''));
+        return;
+      }
       const first = new Date(`${date.value}T00:00:00`);
       const last = new Date(first);
       last.setDate(last.getDate() + 7);
@@ -159,12 +157,12 @@
           slot.booking_mode !== 'request'
           && Date.parse(slot.starts_at) !== Date.parse(replacing.starts_at)
         ));
-        slotSelect.replaceChildren(option('', slots.length ? 'Choose a time' : 'No times this week'),
-          ...slots.map(slot => option(slot.starts_at, dateTime.format(new Date(slot.starts_at))
-            + (slot.booking_mode === 'request' ? ' · Request' : ''))));
+        slotSelect.replaceChildren(new Option(slots.length ? 'Choose a time' : 'No times this week', ''),
+          ...slots.map(slot => new Option(dateTime.format(new Date(slot.starts_at))
+            + (slot.booking_mode === 'request' ? ' · Request' : ''), slot.starts_at)));
       } catch {
         if (!isCurrent() || version !== slotVersion) return;
-        slotSelect.replaceChildren(option('', 'Times unavailable'));
+        slotSelect.replaceChildren(new Option('Times unavailable', ''));
         feedback.textContent = 'Times could not be loaded. Choose another date to retry.';
       }
     }
@@ -172,7 +170,7 @@
     function showPurpose() {
       const purpose = purposes.find(row => row.id === purposeSelect.value);
       const hosts = (purpose?.hosts || []).filter(host => !replacing || host.user_id === replacing.host_id);
-      hostSelect.replaceChildren(...hosts.map(host => option(host.user_id, host.display_name)));
+      hostSelect.replaceChildren(...hosts.map(host => new Option(host.display_name, host.user_id)));
       questions.replaceChildren();
       if (!replacing) {
         for (const question of purpose?.preparation_questions || []) {
@@ -197,7 +195,7 @@
       if (!choices.length) return;
       form.hidden = false;
       element('booking-title').textContent = appointment ? 'Reschedule appointment' : 'Book an appointment';
-      purposeSelect.replaceChildren(...choices.map(purpose => option(purpose.id, purpose.title)));
+      purposeSelect.replaceChildren(...choices.map(purpose => new Option(purpose.title, purpose.id)));
       purposeSelect.disabled = hostSelect.disabled = !!appointment;
       date.min = date.value = localDay();
       confirm.textContent = appointment ? 'Confirm new time' : 'Confirm booking';
@@ -219,7 +217,7 @@
         await load(startsAt ? 'Appointment rescheduled.' : 'Appointment cancelled.');
       } catch {
         if (isCurrent()) feedback.textContent = startsAt
-          ? 'The new time is unavailable. Your existing appointment is still booked.'
+          ? 'Rescheduling could not be confirmed. Reload to check your appointments.'
           : 'Cancellation could not be confirmed. Reload and try again.';
         if (isCurrent()) retry.hidden = false;
       } finally {

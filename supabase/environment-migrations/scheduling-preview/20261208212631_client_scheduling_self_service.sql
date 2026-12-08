@@ -10,10 +10,12 @@ declare
   member_email text;
   member_name text;
 begin
-  if actor is null or not private.full_member_access() then
+  if actor is null or private.full_member_access() is not true then
     raise exception 'MEMBER_SCHEDULING_REQUIRED' using errcode = '42501';
   end if;
-  if not exists (
+  perform pg_advisory_xact_lock_shared(127941,hashtext(p_purpose_id::text));
+  perform pg_advisory_xact_lock(127942,hashtext(p_host_user_id::text));
+  if p_host_user_id is null or not exists (
     select 1 from public.scheduling_purposes p
     cross join lateral private.scheduling_hosts_for(p,p_host_user_id) h
     where p.id = p_purpose_id and p.active and 'client' = any(p.bookable_by)
@@ -42,16 +44,16 @@ returns jsonb language plpgsql stable security definer set search_path = '' as $
 declare
   actor uuid := private.scheduling_actor();
 begin
-  if actor is null or not private.full_member_access() then
+  if actor is null or private.full_member_access() is not true then
     raise exception 'MEMBER_SCHEDULING_REQUIRED' using errcode = '42501';
   end if;
   return jsonb_build_object(
     'purposes',(
-      select coalesce(jsonb_agg(purpose.value || jsonb_build_object('hosts',hosts.value)), '[]'::jsonb)
+      select coalesce(jsonb_agg(purpose.value || jsonb_build_object('hosts',hosts.value) order by p.title,p.id), '[]'::jsonb)
       from jsonb_array_elements(private.scheduling_list_purposes()) purpose(value)
       join public.scheduling_purposes p on p.id = (purpose.value->>'id')::uuid
       cross join lateral (
-        select coalesce(jsonb_agg(host.value),'[]'::jsonb) value
+        select coalesce(jsonb_agg(host.value order by host.value->>'display_name'),'[]'::jsonb) value
         from jsonb_array_elements(purpose.value->'hosts') host(value)
         where host.value->>'host_type' = 'coach'
       ) hosts
@@ -89,7 +91,7 @@ declare
   booking public.scheduling_bookings;
   replacement jsonb;
 begin
-  if actor is null or not private.full_member_access() then
+  if actor is null or private.full_member_access() is not true then
     raise exception 'MEMBER_SCHEDULING_REQUIRED' using errcode = '42501';
   end if;
   select b.* into booking from public.scheduling_bookings b
