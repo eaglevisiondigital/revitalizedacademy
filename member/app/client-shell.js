@@ -6,6 +6,7 @@
   const icons = {
     home: 'm3 10 9-7 9 7v10H3zM9 20v-7h6v7',
     coaching: 'M12 4a4 4 0 0 0-4 4v2m8-2a4 4 0 0 0-4-4m4 4v2M8 13a4 4 0 0 0 8 0v-3H8zm-4 8v-1a5 5 0 0 1 4-5m12 6v-1a5 5 0 0 0-4-5',
+    learn: 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14',
     community: 'M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm6-5a3 3 0 0 1 0 5M3 20h12v-2.5a6 6 0 0 0-12 0zm14 0h4v-2.5a5.5 5.5 0 0 0-4-5.3',
     shop: 'M4 8h16l-1 13H5zm4 0V6a4 4 0 1 1 8 0v2',
     more: 'M5 5h1m5 0h1m5 0h1M5 11h1m5 0h1m5 0h1M5 17h1m5 0h1m5 0h1',
@@ -17,7 +18,7 @@
     ['community', 'Community', '#community'], ['shop', 'Shop', '#shop'], ['more', 'More', '#more'],
   ];
   const more = [
-    ['Courses', `${shell}#courses`], ['Meal Plans', `${shell}#nutrition`], ['Recipes', '/member/recipes/'],
+    ['Coaching', `${shell}#messages`], ['Courses', `${shell}#courses`], ['Meal Plans', `${shell}#nutrition`], ['Recipes', '/member/recipes/'],
     ['Progress', `${shell}#progress`], ['Files', `${shell}#files`], ['Vitality Roadmap', `${shell}#roadmap`],
     ['Appointments', `${shell}#appointments`], ['Family Hub', '/member/family/'],
     ['Notifications', '/member/account/#notifications'], ['Billing', '/member/account/#billing'], ['Enrollment', '/member/'],
@@ -55,10 +56,17 @@
   }
 
   function setCurrent(nav, route) {
+    const learn = route === 'courses';
+    const coaching = nav.querySelector('[data-coaching-slot]');
+    if (coaching) {
+      coaching.dataset.destination = learn ? 'learn' : 'coaching';
+      coaching.href = shell + (learn ? '#courses' : '#messages');
+      coaching.replaceChildren(icon(learn ? 'learn' : 'coaching'), document.createTextNode(learn ? 'Learn' : 'Coaching'));
+    }
     const current = { messages: 'coaching', appointments: 'coaching' }[route] || route;
     const key = destinations.some(([destination]) => destination === current) ? current : 'more';
     for (const link of nav.querySelectorAll('[data-destination]')) {
-      if (link.dataset.destination === key) link.setAttribute('aria-current', 'page');
+      if (link.dataset.destination === (learn ? 'learn' : key)) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
   }
@@ -68,6 +76,7 @@
       const link = document.createElement('a');
       link.href = shell + path;
       link.dataset.destination = key;
+      if (key === 'coaching') link.dataset.coachingSlot = '';
       link.append(icon(key), document.createTextNode(label));
       nav.append(link);
     }
