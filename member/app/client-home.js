@@ -226,8 +226,13 @@
     if (header && action) {
       const isHome = current === 'home';
       header.dataset.view = current;
-      action.href = isHome ? '/member/account/#notifications' : '/member/app/#more?search';
-      action.setAttribute('aria-label', isHome ? 'Notifications' : 'Search member sections');
+      if (current === 'courses') {
+        action.href = '/member/app/#courses?search';
+        action.setAttribute('aria-label', 'Search class recordings');
+      } else {
+        action.href = isHome ? '/member/account/#notifications' : '/member/app/#more?search';
+        action.setAttribute('aria-label', isHome ? 'Notifications' : 'Search member sections');
+      }
       for (const icon of action.children) icon.toggleAttribute('hidden', icon.dataset.action !== (isHome ? 'notifications' : 'search'));
     }
     const run = pageRun;

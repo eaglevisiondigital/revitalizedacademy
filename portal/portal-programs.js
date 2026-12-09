@@ -726,6 +726,155 @@
     courseBuilderLessons=lessonResult.data||[];
   }
 
+  function recordingTime(value){
+    const match=value.match(/^(?:(\d{1,3}):)?(\d{1,2}):([0-5]\d)(?:\.(\d{3}))?$/);
+    if(!match||Number(match[2])>=60)return null;
+    const milliseconds=((Number(match[1]||0)*60+Number(match[2]))*60+Number(match[3]))*1000+Number(match[4]||0);
+    return milliseconds<=604800000?milliseconds:null;
+  }
+
+  function readRecordingCaptions(source){
+    const lines=source.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").split(/\n[ \t]*\n/);
+    if(!/^WEBVTT(?:[ \t].*)?(?:\n|$)/.test(lines.shift()||""))throw new Error("Choose a WebVTT (.vtt) file.");
+    const captions=[];
+    const entities={"&amp;":"&","&lt;":"<","&gt;":">","&nbsp;":"\u00a0","&lrm;":"\u200e","&rlm;":"\u200f"};
+    for(const block of lines){
+      const cue=block.trim().split("\n");
+      if(!cue[0]||/^(NOTE|STYLE|REGION)(?:\s|$)/.test(cue[0]))continue;
+      if(!cue[0].includes("-->"))cue.shift();
+      const match=(cue.shift()||"").match(/^(\S+)\s+-->\s+(\S+)(?:\s.*)?$/);
+      const start=match?recordingTime(match[1]):null;
+      const end=match?recordingTime(match[2]):null;
+      const body=cue.join("\n").replace(/<v ([^>]+)>/gi,"$1: ")
+        .replace(/<[^>]+>/g,"").replace(/&(amp|lt|gt|nbsp|lrm|rlm);/g,entity=>entities[entity]).trim();
+      if(start===null||end===null||end<=start||!body||body.length>4000)throw new Error("Check the timestamps and text in caption "+(captions.length+1)+".");
+      captions.push({start_ms:start,end_ms:end,body});
+    }
+    if(!captions.length||captions.length>10000)throw new Error("The file must contain 1 to 10,000 captions.");
+    return captions;
+  }
+
+  function recordingTimelineEditor(lesson){
+    const make=(tag,text)=>{const node=document.createElement(tag);if(text)node.textContent=text;return node;};
+    const details=make("details");
+    details.className="course-recording-editor";
+    details.append(make("summary","Recording timeline"));
+    const status=make("p");
+    status.setAttribute("role","status");
+    const captionStatus=make("p");
+    const annotations=make("ul");
+    const importForm=make("form");
+    const importLabel=make("label","WebVTT transcript");
+    const file=make("input");
+    file.type="file";
+    file.accept=".vtt,text/vtt";
+    file.required=true;
+    importLabel.append(file);
+    const upload=make("button","Import or replace transcript");
+    upload.disabled=true;
+    importForm.append(importLabel,upload);
+
+    const noteForm=make("form");
+    const category=make("select");
+    for(const [value,title] of [["coach_note","Coach note"],["coach_highlight","Coach highlight"]]){
+      const option=make("option",title);option.value=value;category.append(option);
+    }
+    const categoryLabel=make("label","Type");categoryLabel.append(category);
+    const timestamp=make("input");
+    timestamp.type="text";
+    timestamp.placeholder="MM:SS";
+    timestamp.required=true;
+    timestamp.maxLength=14;
+    const timeLabel=make("label","Start time (MM:SS or HH:MM:SS)");timeLabel.append(timestamp);
+    const body=make("textarea");
+    body.required=true;
+    body.maxLength=4000;
+    const noteLabel=make("label","Annotation");noteLabel.append(body);
+    const add=make("button","Add annotation");
+    add.disabled=true;
+    noteForm.append(categoryLabel,timeLabel,noteLabel,add);
+
+    let busy=false;
+    let captionCount=0;
+    async function rpc(name,parameters={}){
+      if(!canManagePrograms()||!details.isConnected)throw new Error("Recording is no longer editable.");
+      const response=await client.rpc(name,{p_lesson_id:lesson.id,...parameters});
+      if(response.error)throw response.error;
+      return response.data;
+    }
+    async function refresh(){
+      const data=await rpc("get_class_recording_authoring");
+      captionCount=data.transcript_count;
+      captionStatus.textContent=captionCount?captionCount+" imported captions":"No transcript has been imported.";
+      annotations.replaceChildren();
+      for(const cue of data.annotations){
+        const row=make("li");
+        const seconds=Math.floor(cue.start_ms/1000);
+        const time=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+        const remove=make("button","Remove");
+        remove.type="button";
+        remove.setAttribute("aria-label","Remove annotation at "+time);
+        remove.addEventListener("click",()=>change(remove,async()=>{
+          await rpc("remove_class_recording_note",{p_cue_id:cue.id});
+          return "Annotation removed.";
+        }));
+        row.append(make("p",(cue.category==="coach_highlight"?"Coach highlight":"Coach note")+" · "+time+" · "+cue.body),remove);
+        annotations.append(row);
+      }
+      upload.disabled=false;
+      add.disabled=false;
+    }
+    async function change(control,action){
+      if(busy)return;
+      busy=true;
+      control.disabled=true;
+      status.textContent="Saving…";
+      try{
+        const message=await action();
+        status.textContent=message;
+        await refresh().catch(()=>{status.textContent=message+" Close and reopen the timeline to refresh.";});
+      }catch(error){
+        status.textContent=error instanceof Error?error.message:"Recording timeline could not be saved. Try again.";
+      }finally{
+        busy=false;
+        control.disabled=false;
+      }
+    }
+
+    details.addEventListener("toggle",()=>{
+      if(!details.open||busy)return;
+      status.textContent="Loading recording timeline…";
+      refresh().then(()=>{status.textContent="";}).catch(()=>{status.textContent="Recording timeline could not be loaded.";});
+    });
+    importForm.addEventListener("submit",event=>{
+      event.preventDefault();
+      if(captionCount&&!window.confirm("Replace all "+captionCount+" transcript captions for this recording?"))return;
+      void change(upload,async()=>{
+        const selected=file.files[0];
+        if(!selected||selected.size>3000000)throw new Error("Choose a WebVTT file under 3 MB.");
+        const captions=readRecordingCaptions(await selected.text());
+        const count=await rpc("replace_class_recording_transcript",{p_cues:captions});
+        importForm.reset();
+        return count+" captions imported.";
+      });
+    });
+    noteForm.addEventListener("submit",event=>{
+      event.preventDefault();
+      const ms=recordingTime(timestamp.value.trim());
+      if(ms===null||!body.value.trim()){
+        status.textContent="Enter a valid start time and annotation.";
+        return;
+      }
+      void change(add,async()=>{
+        await rpc("add_class_recording_note",{p_category:category.value,p_start_ms:ms,p_body:body.value.trim()});
+        noteForm.reset();
+        return "Annotation saved.";
+      });
+    });
+    details.append(status,captionStatus,importForm,annotations,noteForm);
+    return details;
+  }
+
   function renderCourseBuilder(){
     ensureCourseBuilder();
     const list=courseBuilderModal.querySelector("#course-builder-list");
@@ -795,6 +944,7 @@
           lessonActions.append(stateBtn);
           row.append(lessonCopy,status,lessonActions);
           lessonList.append(row);
+          if(lesson.media_url)lessonList.append(recordingTimelineEditor(lesson));
         });
       }
 

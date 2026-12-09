@@ -122,7 +122,7 @@ test('course restores written lessons, work and video state, then saves completi
     await tick();
     assert.equal(saved.playback_seconds, 42);
 
-    const [answer, notes] = f.d.querySelectorAll('.rva-course-player textarea');
+    const [answer, notes] = f.d.querySelectorAll('.rva-course-lesson-work textarea');
     answer.value = 'Practice a check-in.';
     notes.value = 'Schedule ten minutes.';
     const save = action(f, 'Save lesson work');
@@ -142,7 +142,7 @@ test('course restores written lessons, work and video state, then saves completi
     assert.equal(saved.playback_seconds, 47);
 
     await openLesson(f, 'Continue course', 'Resume lesson');
-    f.d.querySelector('.rva-course-player textarea').value = 'Updated reflection.';
+    f.d.querySelector('.rva-course-lesson-work textarea').value = 'Updated reflection.';
     let finishSave;
     waitForSave = new Promise(resolve => { finishSave = resolve; });
     action(f, 'Save lesson work').click();
@@ -153,7 +153,7 @@ test('course restores written lessons, work and video state, then saves completi
     finishSave();
     await tick();
     assert.equal(loading, 'Loading lesson…');
-    assert.equal(f.d.querySelector('.rva-course-player textarea').value, 'Updated reflection.');
+    assert.equal(f.d.querySelector('.rva-course-lesson-work textarea').value, 'Updated reflection.');
   } finally {
     f.close();
   }
@@ -161,7 +161,7 @@ test('course restores written lessons, work and video state, then saves completi
   const reopened = start();
   try {
     const iframe = await openLesson(reopened, 'Continue course', 'Resume lesson');
-    const [answer, notes] = reopened.d.querySelectorAll('.rva-course-player textarea');
+    const [answer, notes] = reopened.d.querySelectorAll('.rva-course-lesson-work textarea');
     assert.equal(new URL(iframe.src).searchParams.get('start'), '47');
     assert.equal(answer.value, 'Updated reflection.');
     assert.equal(notes.value, 'Schedule ten minutes.');
