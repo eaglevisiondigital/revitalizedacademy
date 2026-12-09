@@ -46,6 +46,10 @@
     return portal.staffDirectory().find((row) => row.user_id === userId)?.display_name || "Assigned coach";
   }
 
+  function canAssignPrimaryCoach() {
+    return portal.hasPermission("crm.manage") && portal.hasPermission("coaching.manage");
+  }
+
   function toDatetimeLocal(value) {
     if (!value) return "";
     const date = new Date(value);
@@ -642,6 +646,8 @@
 
     el("coaching-habit-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
     populateCoachSelect(el("coaching-primary-coach"), membership.assigned_coach_id || "");
+    el("coaching-primary-coach").disabled = !canAssignPrimaryCoach();
+    el("coaching-save-coach").disabled = !canAssignPrimaryCoach();
     populateCoachSelect(el("coaching-session-coach"), membership.assigned_coach_id || portal.currentUserId() || "");
     renderGoals();
     renderHabits();
@@ -661,27 +667,20 @@
   }
 
   async function saveCoach() {
-    if (!membership) return;
+    if (!membership || permissionsRefreshing || !canAssignPrimaryCoach()) return;
     const coachId = el("coaching-primary-coach").value || null;
     setStatus("coaching-coach-status", "Saving coach...");
 
-    const { error } = await client
-      .from("client_memberships")
-      .update({ assigned_coach_id: coachId, updated_at: new Date().toISOString() })
-      .eq("id", membership.id);
+    const { error } = await client.rpc("staff_set_primary_coach", {
+      p_membership_id: membership.id,
+      p_coach_user_id: coachId,
+      p_expected_coach_user_id: membership.assigned_coach_id || null,
+    });
 
     if (error) {
       setStatus("coaching-coach-status", error.message, "error");
       return;
     }
-
-    await portal.logActivity(
-      contact.id,
-      "primary_coach_assigned",
-      "Primary coach updated",
-      coachId ? staffName(coachId) : "Unassigned",
-      { membership_id: membership.id, coach_user_id: coachId }
-    );
 
     setStatus("coaching-coach-status", "Primary coach saved.", "success");
     await refreshAll();
