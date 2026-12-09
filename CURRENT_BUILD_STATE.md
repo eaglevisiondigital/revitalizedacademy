@@ -20,6 +20,16 @@ The payment-preview and NMI webhook Functions require the exact unpublished revi
 
 The CAD sandbox enrollment keeps $89 monthly as the default and offers an initial $267 payment from the same checkout. The prepaid choice uses an exact three-month first obligation and resumes $89 automatic charges three calendar months after the successful payment. The verified first-payment ledger and the existing signed-agreement gate still control access. The forward preview migration requires hosted verification.
 
+## DRAFT CANDIDATE — Member coach messages — 2026-12-05
+
+Signed-in members with active paid access can open Coach Messages from the Enrollment & Signature Center. `/member/messages/` lists their existing conversations with an assigned coach and shows unread counts from the same participant read state used by the messaging model. The member view uses the account's member participation when it also has a staff role. Members can read and reply, and can use the existing private attachment workflow for coach conversations.
+
+The candidate reuses the existing coaching assignment, conversations, message notifications, and storage. The forward migration `20261205074320_member_coach_messaging_ownership.sql` tightens ownership around the current coaching assignment and preserves the member's conversation history after a coach change. The migration is available on the isolated preview database as `20261206012621 member_coach_messaging_ownership`. Local verification uses synthetic members and assignments. Hosted verification is tracked independently from the production release.
+
+The December 9 hosted function check passed on the compact #283 preview deploy `6b1870d76891d9c89543981f`. A signed-in synthetic paid member opened Coach Messages through Member Access and sent a check-in. The assigned coach read the saved message and replied through the authenticated app endpoint. The member reloaded, saw an unread reply, opened it, and cleared the unread count. The preview ledger contained one message per participant and zero external delivery or push jobs for the check. The compact deploy has no Git commit binding. [Preview deploy](https://app.netlify.com/projects/revitalizedacademy/deploys/6b1870d76891d9c89543981f)
+
+The signed-in visual comparison did not pass. The hosted page uses a dark title bar and two-tab dock, with a generic conversation title, pale labeled bubbles, a separate file chooser, and a text send button. The approved mockup uses a centered logo with notification and profile affordances, a coach portrait and availability/action row, a date separator, avatar chat bubbles with solid green outgoing messages, circular attach and send controls, and five dock destinations. [Approved Messages mockup](https://drive.google.com/file/d/1SidNy3yAgF89G49HpjOt6D1ptWHArlGV/view)
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.

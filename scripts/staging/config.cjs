@@ -12,6 +12,11 @@ const portalPreviews = [
  { review: '274', branch: 'codex/rva-content-library-tab-20261202', name: 'content-library' },
  { review: '276', branch: 'rva-elle-part-b-preview', name: 'elle-part-b' },
  enrollmentPaymentPreview,
+ { review: '279', branch: 'codex/rva-client-dashboard-progress-20261204', name: 'client-dashboard-progress' },
+ { review: '280', branch: 'codex/rva-client-billing-notifications-20261204', name: 'client-billing-notifications' },
+ { review: '281', branch: 'codex/rva-client-roadmap-20261205', name: 'client-roadmap' },
+ { review: '283', branch: 'codex/rva-client-messaging-20261205', name: 'client-messaging' },
+ { review: '284', branch: 'codex/rva-client-ai-coach-chat-20261205', name: 'client-ai-coach-chat' },
 ];
 
 function isHabitPreview(env) {
