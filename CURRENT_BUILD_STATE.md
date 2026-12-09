@@ -1,3 +1,9 @@
+## Client 31 shell convergence retest — 2026-12-08
+
+The next isolated shell candidate groups Dashboard streak and level in the right-hand card, strengthens the portrait and Journey treatment, and retains the existing account and habit data. Courses uses compact thumbnails, chevrons, and progress meters. The dock preserves Learn on Courses and Coaching on the other member screens. Meal Plans retains seven selectable days, the approved photo fallbacks, and the selected-date Summary link. The diary uses compact mobile tiles and the recipe library adds search focus from the header. Recipe details leave the separate dock accessible and retain deep links and keyboard dismissal.
+
+The staging artifact is based on the previous #277 draft. The focused member and dashboard tests passed 75 cases. The recipe browser run passed 52 checks across 320, 390, 768, and 1440 pixels and verified the dialog does not overlap the dock. The browser regression run used loopback fixtures and did not write to hosted data.
+
 ## Client 31 convergence on isolated staging — 2026-12-08
 
 The convergence branch extends the accepted #277 workspace. Draft `6b1877723c5e21ac36da8958` passed fresh hosted Dashboard check-in and reload, the issued Vitality Roadmap score, chart and recommendations, and the Progress trend, Metrics and private Photos. The Progress owner saw a signed photo, and a separate eligible member saw an empty gallery. The Roadmap verification used a synthetic snapshot seeded as already approved and issued. The canonical founder publication still requires `private.roadmap_b4_client_delivery_authority(uuid,uuid,uuid)`. Isolated migration receipts are `20261208212455` for habit IDs, `20261208213240` for scoped habit sync receipts, and `20261208213244` for the issued Roadmap snapshot.

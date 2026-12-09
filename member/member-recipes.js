@@ -7,6 +7,7 @@
   const list = byId("rm-recipes-list");
   const listStatus = byId("rm-recipes-status");
   const search = byId("rm-recipes-search");
+  const searchAction = byId("recipes-search-action");
   const filter = byId("rm-recipes-filter");
   const filters = [...filter.querySelectorAll("button[data-meal-type]")];
   const refresh = byId("rm-recipes-refresh");
@@ -279,6 +280,7 @@
     shade.hidden = true;
     library.inert = false;
     header.inert = false;
+    signOut.inert = false;
   }
 
   function closeDetail() {
@@ -308,6 +310,7 @@
       shade.hidden = false;
       library.inert = true;
       header.inert = true;
+      signOut.inert = true;
       closeButton.focus();
     }
     if (!uuid.test(id)) {
@@ -340,6 +343,7 @@
     list.replaceChildren();
     listStatus.textContent = "";
     library.hidden = true;
+    searchAction.hidden = true;
     accessStatus.hidden = false;
     accessStatus.textContent = message;
     signIn.hidden = true;
@@ -382,6 +386,7 @@
       accessStatus.hidden = true;
       signOut.hidden = false;
       library.hidden = false;
+      searchAction.hidden = false;
       void loadDetail();
     } catch {
       if (run !== accessRun) return;
@@ -390,6 +395,7 @@
     }
   }
 
+  searchAction.addEventListener("click", () => search.focus());
   search.addEventListener("input", renderList);
   filter.addEventListener("click", event => {
     const pill = event.target.closest("button[data-meal-type]");

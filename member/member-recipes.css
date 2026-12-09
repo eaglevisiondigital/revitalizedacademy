@@ -10,11 +10,16 @@
 
 .rm-recipes-page:has(.rm-recipe-detail-dialog[open]) { overflow: hidden; }
 .rm-recipes-main { padding-top: .5rem; }
+.rm-recipes-page .rva-client-action { min-width: 44px; }
 
 .rm-recipes-toolbar {
   display: grid;
-  gap: .25rem;
+  gap: .32rem;
   margin-bottom: .55rem;
+  padding: .48rem .48rem .2rem;
+  border: 1px solid var(--rm-line);
+  border-radius: .72rem;
+  background: var(--rm-cream);
 }
 
 .rm-recipes-searchbox { position: relative; }
@@ -48,7 +53,7 @@
   padding-inline-start: 2.03rem;
   border: 1px solid var(--rm-line);
   border-radius: .6rem;
-  background: var(--rm-cream);
+  background: #f2eee4;
   color: var(--rm-ink);
   font: inherit;
   font-size: .88rem;
@@ -66,10 +71,10 @@
 .rm-recipes-filters button {
   flex: none;
   min-height: 38px;
-  padding: .3rem .7rem;
+  padding: .28rem .7rem;
   border: 0;
   border-radius: 2rem;
-  background: var(--rm-cream);
+  background: #f2eee4;
   color: var(--rm-forest);
   font: 650 .78rem/1.05 system-ui, sans-serif;
   cursor: pointer;
@@ -98,7 +103,7 @@
 .rm-recipes-item > img {
   display: block;
   width: 100%;
-  aspect-ratio: 1.3;
+  aspect-ratio: 1.42;
   object-fit: cover;
   background: #e5e9df;
 }
@@ -131,6 +136,7 @@
 .rm-recipes-summary { margin: .32rem 0 0; color: var(--rm-muted); font-size: .77rem; }
 .rm-recipes-log { position: relative; z-index: 1; display: inline-block; margin-top: .32rem; font-size: .77rem; }
 .rm-recipes-refresh,
+.rm-recipes-sign-out,
 #recipes-access-retry {
   min-height: 44px;
   padding: .35rem .65rem;
@@ -143,6 +149,7 @@
   cursor: pointer;
 }
 .rm-recipes-refresh { margin-top: .6rem; }
+.rm-recipes-sign-out { margin-top: .45rem; }
 .rm-recipes-refresh:disabled { cursor: default; opacity: .6; }
 .rm-recipes-empty {
   grid-column: 1 / -1;
@@ -166,9 +173,10 @@
 .rm-recipe-detail-dialog {
   position: fixed;
   z-index: 10;
-  inset: max(.5rem, env(safe-area-inset-top)) 0 calc(var(--rm-dock) + .5rem);
+  --rm-dialog-gutter: .5rem;
+  inset: max(var(--rm-dialog-gutter), env(safe-area-inset-top)) 0 calc(var(--rm-dock) + var(--rm-dialog-gutter));
   width: min(47rem, calc(100% - 1rem));
-  max-height: calc(100dvh - max(.5rem, env(safe-area-inset-top)) - var(--rm-dock) - .5rem);
+  max-height: calc(100dvh - max(var(--rm-dialog-gutter), env(safe-area-inset-top)) - var(--rm-dock) - var(--rm-dialog-gutter));
   margin: auto;
   overflow: auto;
   overscroll-behavior: contain;

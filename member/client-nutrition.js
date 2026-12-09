@@ -38,6 +38,15 @@
   const empty = (text) => node("div", text, "rvan-empty");
   const dayLabel = (date) => midday(date).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
+  function boardMealPhoto(title) {
+    const boardPhoto = boardMealPhotos.get(title.trim().toLowerCase());
+    if (!boardPhoto) return null;
+    const photo = node("span", undefined, "rvan-plan-photo rvan-board-meal-photo");
+    photo.dataset.boardPhoto = boardPhoto;
+    photo.setAttribute("aria-hidden", "true");
+    return photo;
+  }
+
   function planPhoto(recipe, title) {
     if (recipe?.image_url) {
       try {
@@ -48,17 +57,17 @@
           image.alt = recipe.image_alt || "";
           image.src = url.href;
           image.loading = "lazy";
+          image.addEventListener("error", () => {
+            const fallback = boardMealPhoto(title);
+            if (fallback) image.replaceWith(fallback);
+            else image.remove();
+          }, { once: true });
           return image;
         }
       } catch { /* Unusable recipe image. */ }
     }
 
-    const boardPhoto = boardMealPhotos.get(title.trim().toLowerCase());
-    if (!boardPhoto) return null;
-    const photo = node("span", undefined, "rvan-plan-photo rvan-board-meal-photo");
-    photo.dataset.boardPhoto = boardPhoto;
-    photo.setAttribute("aria-hidden", "true");
-    return photo;
+    return boardMealPhoto(title);
   }
 
   function renderPlan(container, plan) {

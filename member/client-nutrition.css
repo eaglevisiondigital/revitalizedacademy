@@ -43,7 +43,7 @@
 
 .rvan-heading h2 {
   color: var(--rvan-emerald);
-  font-size: clamp(1.2rem, 2.5vw, 1.5rem);
+  font-size: clamp(1.05rem, 2.5vw, 1.35rem);
   font-weight: 720;
   line-height: 1.2;
 }
@@ -80,7 +80,7 @@
   overflow-wrap: anywhere;
 }
 
-.rvan-summary-card { background: var(--rvan-cream); padding: 0.5rem 0.6rem; }
+.rvan-summary-card { background: var(--rvan-cream); padding: 0.42rem 0.48rem; }
 .rvan-summary-card > *,
 .rvan-diary-item strong,
 .rvan-diary-item small {
@@ -91,6 +91,7 @@
   color: var(--rvan-muted);
   font-size: 0.76rem;
   font-weight: 620;
+  line-height: 1.2;
 }
 
 .rvan-summary-card > strong {
@@ -152,8 +153,8 @@
   gap: 0.5rem;
 }
 
-.rvan-diary-list { gap: 1rem; }
-.rvan-meal-group h4 { font-size: 0.95rem; }
+.rvan-diary-list { gap: 0.65rem; }
+.rvan-meal-group h4 { font-size: 0.9rem; }
 
 .rvan-empty,
 .rvan-trend-day {
@@ -233,7 +234,7 @@
   flex: 0 0 3.5rem;
   width: 3.5rem;
   height: 3.5rem;
-  border-radius: 0.45rem;
+  border-radius: 50%;
   object-fit: cover;
 }
 
@@ -260,16 +261,16 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.25rem;
-  margin: 0 0 0.45rem;
-  padding: 0.2rem;
-  border-radius: 99rem;
-  background: #10382d;
+  margin: -0.75rem -0.75rem 0.4rem;
+  padding: 0.2rem 0.65rem 0.5rem;
+  border-radius: 0.7rem 0.7rem 0 0;
+  background: #082b22;
 }
 
 .rvan-week-tabs button {
   border: 0;
   border-radius: 99rem;
-  background: transparent;
+  background: #123c30;
   color: #fffdf6;
   padding: 0.2rem 0.5rem;
   font-size: 0.84rem;
@@ -282,8 +283,8 @@
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0.12rem;
-  padding-bottom: 0.45rem;
-  margin-bottom: 0.65rem;
+  padding-bottom: 0.37rem;
+  margin-bottom: 0.48rem;
   border-bottom: 1px solid var(--rvan-line);
 }
 
@@ -322,4 +323,8 @@
 
 @media (max-width: 640px) {
   .rvan-diary-layout { grid-template-columns: minmax(0, 1fr); }
+  .rvan-diary .rvan-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.38rem; }
+  .rvan-diary .rvan-summary-card > strong { font-size: 0.94rem; }
+  .rvan-heading, .rvan-date-nav { gap: 0.3rem; }
+  .rvan-date-nav button, .rvan-date-nav input { padding-inline: 0.48rem; }
 }

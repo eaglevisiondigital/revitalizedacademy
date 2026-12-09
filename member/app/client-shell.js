@@ -41,7 +41,8 @@
     portrait.setAttribute('aria-hidden', 'true');
     let source;
     try { if (url) source = new URL(url, location.origin); } catch {}
-    if (!source || (source.protocol !== 'https:' && source.origin !== location.origin)) {
+    if (!source || source.username || source.password ||
+        (source.protocol !== 'https:' && source.origin !== location.origin)) {
       portrait.append(icon('person'));
       return portrait;
     }
@@ -58,15 +59,17 @@
   function setCurrent(nav, route) {
     const learn = route === 'courses';
     const coaching = nav.querySelector('[data-coaching-slot]');
-    if (coaching) {
-      coaching.dataset.destination = learn ? 'learn' : 'coaching';
+    const secondDestination = learn ? 'learn' : 'coaching';
+    if (coaching && coaching.dataset.destination !== secondDestination) {
+      coaching.dataset.destination = secondDestination;
       coaching.href = shell + (learn ? '#courses' : '#messages');
-      coaching.replaceChildren(icon(learn ? 'learn' : 'coaching'), document.createTextNode(learn ? 'Learn' : 'Coaching'));
+      coaching.replaceChildren(icon(secondDestination), document.createTextNode(learn ? 'Learn' : 'Coaching'));
     }
-    const current = { messages: 'coaching', appointments: 'coaching' }[route] || route;
-    const key = destinations.some(([destination]) => destination === current) ? current : 'more';
-    for (const link of nav.querySelectorAll('[data-destination]')) {
-      if (link.dataset.destination === (learn ? 'learn' : key)) link.setAttribute('aria-current', 'page');
+    const current = { messages: 'coaching', appointments: 'coaching', courses: 'learn' }[route] || route;
+    const links = [...nav.querySelectorAll('[data-destination]')];
+    const key = links.some(link => link.dataset.destination === current) ? current : 'more';
+    for (const link of links) {
+      if (link.dataset.destination === key) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
   }

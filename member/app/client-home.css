@@ -108,6 +108,8 @@
   align-items: center;
   justify-content: center;
   gap: .1rem;
+  justify-self: center;
+  width: min(100%, 5rem);
   min-height: 44px;
   color: #425149;
   border-radius: .45rem;
@@ -126,7 +128,9 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.rva-client-nav a:hover, .rva-client-nav a[aria-current] { color: var(--client-green); background: #eaf1ea; }
+.rva-client-nav a:hover { background: #eaf1ea; }
+.rva-client-nav a[aria-current] { color: var(--client-green); font-weight: 750; }
+.rva-client-nav a[aria-current] svg { stroke-width: 2.15; }
 .rva-client-nav:empty { display: none; }
 .rva-client-main {
   width: min(100%, 54rem);

@@ -21,7 +21,9 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
     </a>
     <h1 id="rm-recipes-title">Recipes</h1>
-    <button type="button" id="recipes-sign-out" hidden>Sign out</button>
+    <button type="button" id="recipes-search-action" class="rva-client-action" aria-label="Focus recipe search" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+    </button>
   </header>
   <main class="rva-client-main rm-recipes-main">
     <p id="recipes-access-status" role="status">Checking your account access…</p>
@@ -49,6 +51,7 @@
       <div id="rm-recipes-list" class="rm-recipes-list"></div>
       <button id="rm-recipes-refresh" class="rm-recipes-refresh" type="button">Refresh recipes</button>
     </section>
+    <button type="button" id="recipes-sign-out" class="rm-recipes-sign-out" hidden>Sign out</button>
 
     <div id="rm-recipe-detail-shade" class="rm-recipe-detail-shade" aria-hidden="true" hidden></div>
     <dialog id="rm-recipe-detail-modal" class="rm-recipe-detail-dialog" aria-labelledby="rm-recipe-detail-title">

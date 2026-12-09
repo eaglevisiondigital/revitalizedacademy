@@ -72,20 +72,22 @@
 .rva-course-featured {
   display: grid;
   justify-items: start;
-  gap: .55rem;
+  grid-template-rows: 1fr auto;
+  align-items: end;
+  gap: .42rem;
   padding: clamp(.75rem, 3vw, 1.15rem);
   color: #fffdf5;
   background-color: #142e35;
   background-image: linear-gradient(90deg, #112a30 7%, #112a30ee 36%, #112a3040 72%, transparent),
     url('/assets/images/justyn-elle-approved-only.png'), linear-gradient(120deg, #193640, #465c54);
-  background-position: center, right -.4rem bottom -1.4rem, center;
+  background-position: center, right bottom -1.4rem, center;
   background-repeat: no-repeat;
-  background-size: cover, auto max(110%, 13rem), cover;
-  min-height: 12.4rem;
+  background-size: cover, auto max(112%, 13rem), cover;
+  min-height: clamp(12.4rem, 34vw, 17rem);
   border-radius: .65rem;
 }
 
-.rva-course-featured .rva-course-entry-copy { width: min(62%, 25rem); }
+.rva-course-featured .rva-course-entry-copy { width: min(65%, 25rem); }
 .rva-course-featured h3,
 .rva-course-row h3 { margin: 0; line-height: 1.16; overflow-wrap: anywhere; }
 .rva-course-featured h3 { font-size: clamp(1.25rem, 5vw, 2rem); }
@@ -102,11 +104,11 @@
 .rva-course-list-progress {
   display: block;
   width: 100%;
-  height: .36rem;
+  height: .29rem;
   margin-top: .2rem;
   accent-color: #3a8c58;
 }
-.rva-course-progress-copy { font-size: .73rem; }
+.rva-course-progress-copy { display: block; margin-top: .13rem; font-size: .73rem; }
 
 .rva-course-card-header, .rva-course-row {
   display: flex;
@@ -129,6 +131,7 @@
 .rva-course-row .rva-course-entry-copy { width: min(100%, 27rem); min-width: 0; padding: .35rem 0; }
 .rva-course-row h3 { font-size: .88rem; }
 .rva-course-row .rva-course-entry-copy { flex: 1; }
+.rva-course-row .rva-client-portrait { width: 2.65rem; border-radius: .46rem; }
 .rva-course-row .rva-course-chevron-control { display: grid; place-items: center; min-width: 2.75rem; }
 
 .rva-client-courses button:disabled {
