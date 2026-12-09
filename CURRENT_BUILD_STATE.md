@@ -1,8 +1,36 @@
+## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
+
+Netlify production is locked to deploy `6b180bd861ef6ec2d72a6fcb`. The builder pins the previous live deploy, `6b12a2469d7be62c85611dff`. All 496 static files matched the Netlify manifest by size and SHA-1. The public baseline returned identical bytes for 468 files, documented Netlify HTML processing for 26 files, and the expected redirects for the two webinar entry files. The repository manifest records SHA-256 for each static file and for the assembled archive.
+
+The production build applies 12 enrollment-payment asset changes and preserves the other 484 files. The portal shell retains the locked account, MFA, and main bundle references. Netlify deployed 19 serverless functions, one referral edge function, six redirects, and 13 header rules. The 32 public and signed-out back-office route checks passed after publication.
+
+Production Supabase records `20261208135642_production_cad_initial_enrollment_prepayment`. Read-back confirmed the validated CAD NMI constraint and default of one month. Read-only probes on the production catalog and eligibility function verified CAD $89 at signup and monthly thereafter, or CAD $267 at signup with three months of coverage and CAD $89 monthly thereafter. Checkout provider calls were excluded from the checks.
+
+Production has no `RVA_PAYMENTS_ENABLED` binding, and its database payment switch is disabled. The production Netlify context also lacks an explicit NMI enrollment gateway and a populated live payment mode. Checkout APIs fail closed. No merchant setting, provider transaction, or refund was changed.
+
+## DRAFT CANDIDATE — Enrollment payment gate — 2026-12-05
+
+The enrollment gate reads verified net payment for the first obligation tied to the exact activation, contact, plan, currency and payment mode. Agreement completion remains an independent requirement. Payment and reversal outcomes refresh access, and a claimed unpaid member can see their incomplete readiness. Staff can issue a private payment link for the signed enrollment from the contact drawer.
+
+The NMI enrollment route requires an explicit gateway flag, mode-specific credentials and processor configuration. Canadian live enrollment requires processor `8520429`. The $89 CAD and USD three-month plan now requires separate recurring consent, uses NMI Customer Vault for card storage, and creates one application-managed monthly schedule after a verified first charge. Due charges use the original transaction and vault reference. Ambiguous outcomes stop automatic retry, and verified payers can stop future autopay without changing the signed agreement. The migration preserves catalog pricing and agreement release settings.
+
+Hosted payment verification uses isolated Supabase project `ferlxtisjxdvkjkgkqiy` and an exact-plan agreement mapping. Local PostgreSQL and browser fixtures cover the enrollment and payment contracts. A fresh hosted proof is required for the payments-only review.
+
+The payment-preview and NMI webhook Functions require the exact unpublished review host, isolated Supabase project and Functions-scoped preview bindings. CAD sales on this preview use the NMI merchant endpoint with `test_mode=enabled` and processor alias `elavonemv`. The preview keeps its sandbox ledger, exact recipient restrictions and signed test-mode webhook checks. Hosted provider verification is tracked with the payment proof.
+
+The CAD sandbox enrollment keeps $89 monthly as the default and offers an initial $267 payment from the same checkout. The prepaid choice uses an exact three-month first obligation and resumes $89 automatic charges three calendar months after the successful payment. The verified first-payment ledger and the existing signed-agreement gate still control access. The forward preview migration requires hosted verification.
+
 ## DRAFT CANDIDATE — Client food search and barcode logging — 2026-12-05
 
 Round 9 carries forward the client access and nutrition diary contracts from draft #277 so the candidate works from `feb6c96`. The signed-in member entries link to `/member/nutrition/`. The diary searches existing published catalog foods, resolves entered or scanned UPC/EAN codes against recorded catalog barcodes, and supports a manual food name when a match is unavailable. All additions go through the same authenticated diary write and update the same daily summary. New entries preserve the existing serving basis. An unverified food or manual entry carries no nutrient values.
 
 The USDA FoodData Central staff import remains the existing source for imported barcodes. This round adds no dataset or lookup provider. A read-only production inventory found seven catalog records, all inactive under the draft Living Diet methodology. Six contain verified nutrients and one has a barcode. None qualifies for member search under existing publication rules. One Living Diet recipe is marked published and has a linked food, with its parent methodology still in draft. Search and barcode acceptance with actual catalog contents depends on eligible food records. The three candidate migrations were run only in disposable databases during this round. Hosted application and acceptance are pending an authorized member-enabled preview.
+
+## PREVIEW CANDIDATE — Client food search and barcode logging — 2026-12-09
+
+The candidate preserves the current main-branch onboarding and payments assets. Its compact Nutrition shell comes from `de11ead`, which is already served at the isolated #287 draft deploy `6b186e741a4d9db101e6be30`. The hosted diary, access controller, scanner, and styles match the reviewed source. The preview runtime uses isolated Supabase `ferlxtisjxdvkjkgkqiy` and synthetic payments. The Netlify deploy reports no Functions, Edge Functions or scheduled invocations.
+
+The preview migration ledger stores exact copies of the three SQL files as `20261204185951`, `20261204190746` and `20261208201821`. The published synthetic Prairie Cut Oats catalog record has a valid GTIN. The approved November 27 board shows Meal Plans and Recipes, with no dedicated diary, food-search or barcode screen. The draft Nutrition route uses a two-item Account and Diary footer. Signed-in proof and visual comparison remain release gates.
 
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 

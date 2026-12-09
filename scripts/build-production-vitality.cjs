@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'production-dist');
 const source = process.env.RVA_LOCKED_STATIC_DIR;
 
-if (!source) throw Error('RVA_LOCKED_STATIC_DIR is required. Recover the locked deploy with npm run recover:locked-static; the historical public-file manifest is not a safe recovery build input.');
+if (!source) throw Error('RVA_LOCKED_STATIC_DIR is required. Recover the pinned deploy with npm run recover:locked-static -- --manifest config/locked-deploy-6b12a2469d7be62c85611dff.json; the historical public-file manifest is not a safe recovery build input.');
 if (process.env.CONTEXT && process.env.CONTEXT !== 'production') throw Error('Production recovery output is not allowed in this deploy context. Use build:office-preview with explicit isolated bindings.');
 const sourcePath = path.resolve(source);
 if (sourcePath === output || sourcePath.startsWith(output + path.sep)) throw Error('The locked input must remain outside the generated production output');
@@ -23,8 +23,7 @@ const temporary = fs.mkdtempSync(path.join(root, '.office-static-build-'));
 try {
   const candidate = path.join(temporary, 'candidate');
   const receipt = prepare({
-    source, output: candidate, includeRecipeMealTypes: true, includeReferralShareCards: true,
-    includePortalAdditions: true, includeReleaseAdditions: true,
+    source, output: candidate, productionPaymentRelease: true,
   });
   // Validation finishes before the previously generated output is replaced.
   fs.rmSync(output, { recursive: true, force: true });

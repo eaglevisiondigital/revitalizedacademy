@@ -1,8 +1,42 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
+const { existsSync, mkdtempSync, readFileSync, rmSync } = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { JSDOM } = require('jsdom');
+
+test('the nutrition preview binds its commit to the isolated project without checkout assets', t => {
+  const { build } = require('../scripts/build-site.cjs');
+  const { config } = require('../scripts/staging/config.cjs');
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'rva-nutrition-preview-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const output = path.join(dir, 'dist');
+  const alias = 'https://deploy-preview-287--revitalizedacademy.netlify.app';
+  const immutable = `https://${'a'.repeat(24)}--revitalizedacademy.netlify.app`;
+  const projectRef = 'ferlxtisjxdvkjkgkqiy';
+  const env = {
+    NETLIFY: 'true', CONTEXT: 'deploy-preview', SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+    REVIEW_ID: '287', HEAD: 'codex/rva-client-build-round-9-food-barcode', COMMIT_REF: 'b'.repeat(40),
+    DEPLOY_PRIME_URL: alias, DEPLOY_URL: immutable, RVA_R12_PREVIEW_PUBLISHABLE_KEY: 'sb_publishable_fixture',
+  };
+  assert.equal(build(env, output).environment, 'staging');
+  assert.deepEqual(config(env).allowedOrigins, [alias, immutable]);
+  assert.equal(config(env).paymentMode, 'synthetic');
+  assert.deepEqual(JSON.parse(readFileSync(path.join(output, 'nutrition-preview-build.json'), 'utf8')),
+    { commit: env.COMMIT_REF, projectRef });
+  assert.match(readFileSync(path.join(output, '_headers'), 'utf8'),
+    /connect-src 'self' https:\/\/ferlxtisjxdvkjkgkqiy\.supabase\.co wss:\/\/ferlxtisjxdvkjkgkqiy\.supabase\.co;/);
+  assert.equal(existsSync(path.join(output, 'member/nutrition/index.html')), true);
+  for (const unsafePath of ['pay/index.html', 'netlify', 'supabase']) {
+    assert.equal(existsSync(path.join(output, unsafePath)), false);
+  }
+  for (const unsafe of [
+    { CONTEXT: 'production' }, { SITE_ID: 'different-site' }, { HEAD: 'main' },
+    { REVIEW_ID: '286' }, { DEPLOY_PRIME_URL: 'https://revitalizedacademy.com' }, { DEPLOY_URL: alias },
+  ]) {
+    assert.throws(() => config({ ...env, ...unsafe }));
+  }
+});
 
 const source = readFileSync(path.join(__dirname, '../member/client-nutrition.js'), 'utf8');
 const flush = () => new Promise(resolve => setImmediate(resolve));
