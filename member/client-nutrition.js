@@ -474,7 +474,9 @@
         target.replaceChildren(empty("Your care team has not assigned a meal plan."));
         return;
       }
-      if (plan.title) target.append(node("h3", plan.title, "rvan-plan-title"));
+      const planTitle = plan.title?.trim();
+      const weekLabel = panel.querySelector('.rvan-week-tabs [aria-pressed="true"]')?.textContent;
+      if (planTitle && planTitle.toLowerCase() !== weekLabel?.toLowerCase()) target.append(node("h3", planTitle, "rvan-plan-title"));
       if (plan.notes) target.append(node("p", plan.notes, "rvan-plan-note"));
       const items = Array.isArray(plan.items) ? plan.items : [];
       if (!items.length) {
@@ -588,7 +590,11 @@
       const day = event.target.closest("button[data-date]");
       if (day) navigate(day.dataset.date);
     });
-    el("summary-link").addEventListener("click", () => el("summary-title").focus());
+    el("summary-link").addEventListener("click", () => {
+      const title = el("summary-title");
+      title.focus({ preventScroll: true });
+      title.scrollIntoView({ block: "start" });
+    });
     el("source").addEventListener("change", () => {
       findRequest++;
       stopCamera();

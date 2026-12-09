@@ -26,7 +26,7 @@ const plannedMeals = [
 
 function mockClient({ food, code, plannedMeals, photoReview }) {
   const accessMode = new URLSearchParams(location.search).get('fixtureAccess');
-  const state = window.fixture = { calls: [], entries: [], tracksStopped: 0, cameraRequests: 0, frameReady: true };
+  const state = window.fixture = { calls: [], entries: [], tracksStopped: 0, cameraRequests: 0, frameReady: true, planTitle: 'This Week' };
   const account = 'fixture-account';
   const user = () => state.signedOut || accessMode === 'signed-out' ? null : { id: account };
   const session = () => user() ? { user: user() } : null;
@@ -46,7 +46,7 @@ function mockClient({ food, code, plannedMeals, photoReview }) {
           date: args.p_log_date, items: state.entries, targets: [],
           totals: state.entries.length ? { energy_kcal: state.entries.length * 40 } : {},
         },
-        sources: { foods: [], recipes: [] }, plan: { items: plannedMeals }, trends: [],
+        sources: { foods: [], recipes: [] }, plan: { title: state.planTitle, items: plannedMeals }, trends: [],
       } };
       if (name === 'lookup_my_nutrition_barcode') return { data: args.p_barcode === code ? food : null };
       if (name === 'search_my_nutrition_foods') return { data: [food] };
@@ -126,7 +126,8 @@ function mockClient({ food, code, plannedMeals, photoReview }) {
       assert.deepEqual((await dock.getByRole('link').allTextContents()).map(text => text.trim()), expectedLabels);
       assert.deepEqual(await dock.getByRole('link').evaluateAll(links => links.map(link => new URL(link.href).hash)),
         ['#home', '#messages', '#community', '#shop', '#more']);
-      checks += 2;
+      assert.equal(await el('plan').getByRole('heading', { name: 'This Week' }).count(), 0);
+      checks += 3;
       for (const width of [320, 390, 768, 1440]) {
         await page.setViewportSize({ width, height: 844 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}px page overflow`);
@@ -137,13 +138,15 @@ function mockClient({ food, code, plannedMeals, photoReview }) {
         if (screenshotDir) await page.screenshot({ path: path.join(screenshotDir, `meal-plans-${width}.png`) });
         checks += 5;
       }
+      await page.evaluate(() => { window.fixture.planTitle = 'Performance Plan'; });
       await el('next-week').click();
       assert.equal(await el('next-week').getAttribute('aria-pressed'), 'true');
       assert.equal(await el('week-days').locator('[aria-pressed="true"]').count(), 1);
+      await el('plan').getByRole('heading', { name: 'Performance Plan' }).waitFor();
       await el('this-week').click();
       await el('summary-link').click();
       assert.equal(await el('summary-title').evaluate(node => node === document.activeElement), true);
-      checks += 3;
+      checks += 4;
 
       await page.getByRole('button', { name: 'Search foods' }).click();
       assert.equal(await el('search').evaluate(node => node === document.activeElement), true);
@@ -162,6 +165,28 @@ function mockClient({ food, code, plannedMeals, photoReview }) {
         await page.setViewportSize({ width: 390, height: 844 });
         await el('search').scrollIntoViewIfNeeded();
         await page.screenshot({ path: path.join(screenshotDir, 'nutrition-diary-390.png') });
+      }
+      checks += 6;
+
+      // Reveal the inert markup with CSS for the visual reference. The camera and detector are not called.
+      assert.equal(await el('scanner').isVisible(), false);
+      await page.addStyleTag({ content: '.rvan-meal-page #rvan-scanner[hidden] { display: grid; }' });
+      const scannerStyle = await el('scanner').evaluate(scanner => ({
+        background: getComputedStyle(scanner).backgroundColor,
+        header: getComputedStyle(document.querySelector('.rvan-masthead')).backgroundColor,
+        action: getComputedStyle(scanner.querySelector('button')).backgroundColor,
+        dock: getComputedStyle(document.querySelector('.rvan-member-dock')).backgroundColor,
+        frame: getComputedStyle(scanner.querySelector('.rvan-camera-frame'), '::after').borderTopStyle,
+        cameraInactive: scanner.querySelector('video').srcObject === null && !scanner.querySelector('video').hasAttribute('src'),
+      }));
+      assert.equal(scannerStyle.background, scannerStyle.header);
+      assert.equal(scannerStyle.action, scannerStyle.dock);
+      assert.equal(scannerStyle.frame, 'solid');
+      assert.equal(scannerStyle.cameraInactive, true);
+      assert.equal(await page.evaluate(() => window.fixture.cameraRequests), 0);
+      if (screenshotDir) {
+        await el('scanner').evaluate(scanner => scanner.scrollIntoView({ block: 'center' }));
+        await el('scanner').screenshot({ path: path.join(screenshotDir, 'scanner-style-reference-390.png') });
       }
       checks += 6;
       assert.deepEqual(errors, []);
