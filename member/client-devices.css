@@ -1,0 +1,61 @@
+.rva-devices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  color: #142922;
+}
+
+.rva-devices-card {
+  min-width: 0;
+  padding: clamp(0.75rem, 3vw, 1.2rem);
+  background: #fbf8ef;
+  border: 1px solid #dce5da;
+  border-radius: 0.75rem;
+  box-shadow: 0 2px 6px #0c29130a;
+}
+
+.rva-devices :is(h2, p, dl) { margin: 0 0 0.65rem; }
+.rva-devices h2 { color: #073b2c; font-size: 1.12rem; }
+.rva-devices p, .rva-devices dd { color: #4b6258; font-size: 0.87rem; }
+.rva-devices a { color: #155938; text-underline-offset: 0.16rem; }
+.rva-devices label { display: grid; gap: 0.3rem; margin: 0.5rem 0; font-size: 0.85rem; font-weight: 650; }
+.rva-devices input {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.4rem;
+  border: 1px solid #aabdac;
+  border-radius: 0.4rem;
+  background: #fffdf7;
+  color: inherit;
+  font: inherit;
+}
+.rva-devices form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0.6rem; }
+.rva-devices form :is(button, [role="status"]) { grid-column: 1 / -1; }
+.rva-devices button {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0.4rem 0.85rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #154734;
+  color: #fffdf7;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rva-devices button:disabled { opacity: 0.65; cursor: default; }
+.rva-devices :focus-visible { outline: 2px solid #947026; outline-offset: 2px; }
+.rva-devices [role="status"] { margin-top: 0.45rem; }
+.rva-devices [role="status"]:empty { display: none; }
+.rva-devices dt { font-weight: 700; }
+.rva-devices dd { margin: 0 0 0.5rem; }
+.rva-devices-history { overflow-x: auto; }
+.rva-devices table { width: 100%; border-collapse: collapse; font-size: 0.79rem; }
+.rva-devices :is(td, th) { padding: 0.42rem 0.3rem; text-align: left; border-bottom: 1px solid #dce5da; }
+.rva-devices td:nth-child(3) { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 680px) {
+  .rva-devices { grid-template-columns: minmax(0, 1fr); }
+}

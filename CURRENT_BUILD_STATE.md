@@ -1,3 +1,11 @@
+## Release 2.0 Wave 2 device readings — 2026-12-09
+
+The staging client workspace exposes Device readings from More. A client can log steps, sleep duration and active minutes or import those daily totals using the provided CSV template. Both actions write to the existing profile progress entries and retain the source. Repeating or correcting a daily reading updates its existing record within that source. Reading history displays earlier device observations from the existing wearable tables when available. Migration `20261209090001_wave2_device_readings.sql` uses the shared scoped client profile access check.
+
+The Apple Health and Android Health Connect backend contracts still require native apps with device permissions for live sync. Samsung Health can supply supported readings to a native Health Connect app. Fitbit, Garmin and Oura account sync require vendor app access and credentials. The preview supports manual entry and prepared CSV transfer for readings from these apps and devices.
+
+The focused DOM tests cover input validation, confirmed CSV import, distinct source labels, connection display and stale responses. Disposable PostgreSQL verifies persistence, retry, source isolation, profile history and denied anonymous or unrelated access. Use `node --test tests/client-devices.cjs` and the `wave2-device-readings.test.cjs` backend test. The new screen uses the existing Progress palette and client workspace shell.
+
 ## Client 31 shell convergence retest — 2026-12-08
 
 The next isolated shell candidate groups Dashboard streak and level in the right-hand card, strengthens the portrait and Journey treatment, and retains the existing account and habit data. Courses uses compact thumbnails, chevrons, and progress meters. The dock preserves Learn on Courses and Coaching on the other member screens. Meal Plans retains seven selectable days, the approved photo fallbacks, and the selected-date Summary link. The diary uses compact mobile tiles and the recipe library adds search focus from the header. Recipe details leave the separate dock accessible and retain deep links and keyboard dismissal.
