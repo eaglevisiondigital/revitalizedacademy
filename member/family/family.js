@@ -123,6 +123,7 @@
       const initials = [member.first_name, member.last_name].map(value => Array.from((value || '').trim())[0]).join('');
       const avatar = window.RVAClientShell?.portrait(member.portrait_url) || node('span', 'family-avatar', initials.toLocaleUpperCase() || '•');
       avatar.setAttribute('aria-hidden', 'true');
+      item.dataset.memberId = member.household_member_id;
       const name = memberName(member) || 'Household member';
       item.append(avatar, node('strong', 'family-person-name', name), node('span', 'family-person-role', label(member.relationship_type)));
       if (canRequest && !member.is_primary && member.relationship_type !== 'self') {
@@ -184,8 +185,17 @@
 
   async function readFamilyHealth(run, id) {
     const { data, error } = await readOptional(client.from('my_family_wellness_summary')
-      .select('household_average_score').eq('household_id', id).eq('score_type', 'revitalized_health_score'));
+      .select('household_member_id,score,household_average_score').eq('household_id', id).eq('score_type', 'revitalized_health_score'));
     if (run !== generation || error || !data?.length) return;
+    const scores = new Map(data.map(row => [row.household_member_id, row.score]));
+    for (const profile of document.querySelectorAll('.family-person[data-member-id]')) {
+      const stored = scores.get(profile.dataset.memberId);
+      const individual = Number(stored);
+      if (stored == null || !Number.isFinite(individual) || individual < 0 || individual > 100) continue;
+      const scoreBadge = node('span', 'family-person-score', String(individual));
+      scoreBadge.setAttribute('aria-label', `Health score ${individual}`);
+      profile.insertBefore(scoreBadge, profile.querySelector('.family-person-role'));
+    }
     const score = Number(data[0].household_average_score);
     if (data[0].household_average_score == null || !Number.isFinite(score) || score < 0 || score > 100) return;
     const value = el('family-health-score');
@@ -254,19 +264,23 @@
         return;
       }
 
-      const [household, profiles, requests, runtime] = await Promise.all([
+      const [household, profiles, requests, runtime, portraits] = await Promise.all([
         client.from('my_family_hub_summary').select('household_id,household_name,household_type').maybeSingle(),
         client.from('my_household').select('household_member_id,first_name,last_name,relationship_type,sex,is_primary,date_of_birth,email')
           .order('is_primary', { ascending: false }).order('first_name'),
         readRequests(),
-        readOptional(client.from('my_app_runtime').select('config').maybeSingle())
+        readOptional(client.from('my_app_runtime').select('config').maybeSingle()),
+        readOptional(client.rpc('get_my_family_portraits'))
       ]);
       if (run !== generation) return;
       if (household.error || profiles.error) throw household.error || profiles.error;
 
       householdId = household.data?.household_id || null;
       canRequest = Boolean(householdId && Number.isInteger(entitlement.data.limit_value));
-      const members = profiles.data || [];
+      const members = (profiles.data || []).map(member => ({
+        ...member,
+        portrait_url: portraits.data?.[member.household_member_id] || member.portrait_url
+      }));
       el('family-name').textContent = household.data?.household_name || 'Your household';
       el('family-type').textContent = [label(household.data?.household_type), `${members.length} ${members.length === 1 ? 'profile' : 'profiles'}`].filter(Boolean).join(' · ');
       add.hidden = !canRequest;

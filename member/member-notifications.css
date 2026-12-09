@@ -153,13 +153,12 @@
 
 .rva-notification-actions {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
+  gap: .1rem;
   font-size: .6875rem;
   color: var(--account-muted, #53635a);
 }
 
-.rva-notification-actions button { padding: 0 .15rem 0 .4rem; min-width: 2.75rem; }
 .rva-notification-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .rva-notification-pages { display: flex; gap: .5rem; padding-bottom: .75rem; }
 .rva-notification-settings { border-top: 1px solid var(--account-line, #e5e2d8); }
@@ -188,4 +187,22 @@
 .rva-notification-settings button[type="submit"] {
   background: var(--account-green, #154734);
   color: #fff;
+}
+
+.rva-notification-icon[data-kind="calendar"] { background: #f4ded6; color: #8c3328; }
+.rva-notification-icon[data-kind="workout"] { background: #dce9f7; color: #2e587a; }
+.rva-notification-icon[data-kind="package"] { background: #f6e7c6; color: #79561c; }
+.rva-notification-icon > svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rva-notification-actions button {
+  width: 2.75rem;
+  padding: 0;
+  flex: 0 0 2.75rem;
 }

@@ -550,3 +550,9 @@
     padding-inline: 1rem;
   }
 }
+
+.dashboard-encouragement { margin: .24rem 0 0; color: var(--dashboard-muted); font-size: .8125rem; }
+@media (min-width: 48rem) {
+  .dashboard-columns { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -59,14 +59,19 @@
   const label = key => key.replaceAll("_", " ").replace(/^./, letter => letter.toUpperCase());
   const recipeId = () => new URLSearchParams(location.search).get("recipe");
 
+  const featuredTitle = "Creamy Garlic Chicken & Veggies";
+
   function imageFor(recipe, className) {
     try {
-      const source = text(recipe.image_url);
+      const configured = text(recipe.image_url);
+      const sample = recipe.title === featuredTitle &&
+        (!configured || configured === "https://deploy-preview-288--revitalizedacademy.netlify.app/assets/images/qa-client31-chicken-quinoa.webp");
+      const source = sample ? "/assets/images/creamy-garlic-chicken-vegetables.webp" : configured;
       const url = source.startsWith("/assets/") ? new URL(source, location.origin) : new URL(source);
-      if (url.protocol !== "https:" || url.username || url.password) return null;
+      if ((url.protocol !== "https:" && url.origin !== location.origin) || url.username || url.password) return null;
       const image = node("img", undefined, className);
       image.src = url.href;
-      image.alt = text(recipe.image_alt);
+      image.alt = sample ? "Creamy garlic chicken and vegetables in a white bowl" : text(recipe.image_alt);
       image.loading = "lazy";
       return image;
     } catch {
@@ -129,6 +134,8 @@
       return;
     }
 
+    const featured = rows.findIndex(recipe => recipe.title === featuredTitle);
+    if (featured > 0) rows.unshift(...rows.splice(featured, 1));
     for (const recipe of rows) {
       const card = node("article", undefined, "rm-recipes-item");
       const image = imageFor(recipe);

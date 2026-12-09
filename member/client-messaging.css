@@ -175,3 +175,12 @@
 .rva-message-copy time { text-align: end; }
 .rva-message-list .rva-message { background: transparent; }
 .rva-message-appointment time { font-variant-numeric: tabular-nums; }
+
+.rva-message-appointment .rva-message-coach-photo {
+  width: 100%;
+  height: clamp(9rem, 32vw, 15rem);
+  aspect-ratio: auto;
+  border-radius: .55rem;
+}
+
+.rva-message-coach-photo img { object-position: center 28%; }

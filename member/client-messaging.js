@@ -10,7 +10,7 @@
     row.className = message.is_mine ? 'rva-message rva-message-mine' : 'rva-message';
 
     const label = document.createElement('strong');
-    label.textContent = message.is_mine ? 'You' : 'Your care team';
+    label.textContent = message.is_mine ? 'You' : message.sender_display_name?.trim() || 'Your care team';
     const time = document.createElement('time');
     time.dateTime = message.created_at;
     time.textContent = messageDate.format(new Date(message.created_at));
@@ -50,9 +50,8 @@
       </section>`;
 
     const appointment = root.querySelector('[data-message-appointment]');
-    window.RVAClientScheduling?.showNext?.({ panel: appointment, client, isCurrent }).catch(() => {
-      // An unavailable appointment preview does not block messaging.
-    });
+    const nextAppointment = window.RVAClientScheduling?.showNext?.({ panel: appointment, client, isCurrent })
+      .catch(() => null);
 
     const refresh = root.querySelector('[data-message-refresh]');
     const older = root.querySelector('[data-message-older]');
@@ -88,6 +87,15 @@
 
         if (!earlier || !data.conversation_available) list.replaceChildren();
         const rows = data.messages || [];
+        void nextAppointment?.then(next => {
+          if (!next || !isCurrent() || appointment.querySelector('.rva-message-coach-photo')) return;
+          const sender = rows.find(message => message.sender_display_name === next.host_name && message.sender_portrait_url);
+          if (!sender) return;
+          const portrait = window.RVAClientShell?.portrait(sender.sender_portrait_url);
+          if (!portrait) return;
+          portrait.classList.add('rva-message-coach-photo');
+          appointment.querySelector('h2').after(portrait);
+        });
         list.prepend(...rows.map(messageRow));
         list.hidden = !list.childElementCount;
         cursor = data.has_older ? rows[0] : null;

@@ -150,16 +150,29 @@
         const icon = create("span");
         icon.className = "rva-notification-icon";
         icon.setAttribute("aria-hidden", "true");
-        if (row.notification_type === mentionType) {
+        const type = row.notification_type || "";
+        const shell = window.RVAClientShell;
+        const portrait = row.sender_portrait_url;
+        if (portrait && shell) {
+          icon.dataset.kind = "message";
+          icon.append(shell.portrait(portrait));
+        } else if (type === mentionType) {
           icon.dataset.kind = "mention";
           icon.textContent = "@";
-        } else if (row.notification_type === "new_message") {
+        } else if (type === "new_message") {
           icon.dataset.kind = "message";
-          const portrait = window.RVAClientShell?.portrait(row.sender_portrait_url);
-          if (portrait) icon.append(portrait);
-        } else if (row.notification_type?.startsWith("billing_")) {
+          if (shell) icon.append(shell.portrait());
+        } else if (type.startsWith("billing_")) {
           icon.dataset.kind = "billing";
           icon.textContent = "$";
+        } else {
+          const kind = /workout|exercise/.test(type) ? "workout"
+            : /order|shipment|delivery/.test(type) ? "package"
+              : /class|session|event|reminder|appointment|booking/.test(type) ? "calendar" : "";
+          if (kind && shell) {
+            icon.dataset.kind = kind;
+            icon.append(shell.icon(kind));
+          }
         }
         const copy = create("div");
         copy.className = "rva-notification-copy";
@@ -188,7 +201,8 @@
         if (isUnread) {
           const read = create("button");
           read.type = "button";
-          read.textContent = "Mark as read";
+          read.textContent = "✓";
+          read.title = "Mark as read";
           read.setAttribute("aria-label", `Mark ${row.title} as read`);
           read.addEventListener("click", () => markRead(row.id));
           actions.append(read);
@@ -220,6 +234,17 @@
         countText.textContent = `${unreadCount} unread`;
         onUnreadCountChange?.(unreadCount);
         const rows = results.data || [];
+        const portraitIds = rows.filter(row => row.notification_type === "new_message").map(row => row.id);
+        if (portraitIds.length && window.RVAClientShell) {
+          const { data: portraits } = await Promise.resolve()
+            .then(() => client.rpc("get_my_notification_portraits", { p_ids: portraitIds }))
+            .catch(() => ({ data: null }));
+          if (current !== request || !active) return;
+          for (const row of rows) {
+            if (portraits?.[row.id]) row.sender_portrait_url = portraits[row.id];
+          }
+        }
+
         if (!rows.length && page > 0) {
           page = 0;
           return refresh(successMessage);

@@ -1,3 +1,11 @@
+## Client 31 app conformance round 3 — 2026-12-09
+
+This staging candidate separates Meal Plans from the nutrition diary and shows five dates per visible strip while retaining all seven days. The Recipes filter bar exposes the four board filters, and the staged featured recipe uses dish-specific art. Dashboard starts with the score and Journey before supplementary cards. The course hero uses the tracked founders cutout over new mountain artwork, and Continue Learning rows again show progress meters.
+
+The isolated portrait migration projects coach names and configured portraits from scoped records. Family Hub reads individual scores from the existing wellness projection. Appointment imagery appears when an available configured sender portrait belongs to the matching host. The notification inbox resolves authorized message portraits and uses compact read controls and event icons. Unconfigured portraits and unavailable member scores retain safe fallbacks. Course artwork for the board’s three sample rows and populated household portraits still require configured source images.
+
+CL-1 was reviewed visually at the production registration URL without submitting the form. Barcode and voice logging remain absent from #277. The release remains held.
+
 ## Client 31 app conformance round 2 — 2026-12-09
 
 This candidate follows the canonical Client 31 app item mapping and extends the prior #277 staging source. The diary now searches the existing scoped food database RPC and passes the selected food into the existing diary write. Request generations discard stale search results. The player retains its desktop left and mobile top video placement while the independently scrolling lesson pane uses the app palette. Courses, nutrition, habits, messaging, dashboard, Roadmap, scheduling, billing, Family Hub and notifications received targeted presentation changes. Client Files retains the prior approved source.

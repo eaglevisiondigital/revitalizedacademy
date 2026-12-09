@@ -364,3 +364,14 @@
 .rvan-food-results button { width: 100%; text-align: start; }
 .rvan-assigned-plan .rvan-plan-list { margin-block: .18rem .35rem; }
 .rvan-assigned-plan .rvan-plan-list li { min-height: 4rem; }
+
+.rvan-diary-content:not([hidden]) { display: grid; gap: .65rem; }
+.rvan-week-days {
+  position: relative;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - .8rem) / 5);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+.rvan-week-days button { scroll-snap-align: start; }

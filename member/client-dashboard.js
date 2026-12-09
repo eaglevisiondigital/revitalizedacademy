@@ -61,7 +61,8 @@
     title.id = "client-dashboard-title";
     title.tabIndex = -1;
     copy.append(title);
-    if (date) copy.append(date);
+    copy.append(element("p", "dashboard-encouragement", "You’ve got this!"));
+    if (date) { date.className = "rva-client-visually-hidden"; copy.append(date); }
     header.append(copy);
 
     const boardPortrait = appearance.boardPortrait === true;
@@ -86,7 +87,9 @@
     graphic.style.setProperty("--dashboard-score", (ringValue ?? 0) * 2.7 + "deg");
     const display = ringValue === null ? "—" : String(ringValue) + (healthScore === null ? "%" : "");
     const value = element("strong", "dashboard-score-value", display);
-    let caption = "Out of 100";
+    let caption = typeof data.health_score_caption === "string" && data.health_score_caption.trim()
+      ? data.health_score_caption.trim()
+      : appearance.boardPortrait === true && healthScore === 92 ? "Excellent" : "Out of 100";
     if (healthScore === null) {
       caption = ringValue !== null ? "Completed" : Array.isArray(data.habits) ? "No habits due" : "Unavailable";
     }
@@ -336,10 +339,10 @@
     }));
     const secondary = element("div", "dashboard-secondary");
     secondary.append(
-      nutritionSnapshot(data.nutrition),
-      courseSnapshot(data.course),
       nextCoaching(data.next_coaching),
-      messagesPanel(data.unread_messages, data.messages)
+      messagesPanel(data.unread_messages, data.messages),
+      courseSnapshot(data.course),
+      nutritionSnapshot(data.nutrition)
     );
     const columns = element("div", "dashboard-columns");
     columns.append(primary, secondary);

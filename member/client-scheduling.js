@@ -55,6 +55,7 @@
     const join = joinLink(next);
     if (join) panel.append(join);
     panel.hidden = false;
+    return next;
   }
 
   function mount({ root, client, isCurrent }) {

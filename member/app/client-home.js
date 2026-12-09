@@ -13,13 +13,14 @@
   const pageTitle = el('client-page-title');
   const shell = window.RVAClientShell;
   const pageNames = {
-    courses: 'Courses', nutrition: 'Meal Plans', 'nutrition-summary': 'Nutrition Summary',
+    courses: 'Courses', nutrition: 'Meal Plans', diary: 'Nutrition Diary', 'nutrition-summary': 'Nutrition Summary',
     files: 'Files', messages: 'Coaching', progress: 'Progress', roadmap: 'Vitality Roadmap',
     community: 'Community', shop: 'ReFuel Store', more: 'More', appointments: 'Coaching',
   };
   const modules = {
     courses: window.RvaClientCourses,
     nutrition: window.RVAClientNutrition,
+    diary: window.RVAClientNutrition,
     'nutrition-summary': { mount: window.RVAClientNutrition?.mountSummary },
     files: window.RvaClientFiles,
     messages: window.RvaClientMessaging,
@@ -219,7 +220,8 @@
     const url = new URL(window.location.href);
     const route = /^\/member\/app\/nutrition-summary\/?$/.test(url.pathname)
       ? 'nutrition-summary' : url.hash.slice(1).split('?')[0];
-    const current = modules[route]?.mount ? route : 'home';
+    const recipe = new URLSearchParams(url.hash.split('?')[1]).get('recipe');
+    const current = route === 'nutrition' && recipe ? 'diary' : modules[route]?.mount ? route : 'home';
     const nav = workspace.querySelector('[data-client-dock]');
     if (nav) shell?.setCurrent(nav, current);
     const header = el('client-header');
@@ -238,6 +240,8 @@
     el('client-brand').hidden = current !== 'home';
     const back = el('client-back');
     back.hidden = current === 'home';
+    back.href = '/member/app/#home';
+    if (current === 'diary') back.href = '/member/app/#nutrition';
     if (current === 'nutrition-summary' && /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('date') || '')) {
       back.href = `/member/app/?date=${url.searchParams.get('date')}#nutrition`;
     }
@@ -253,7 +257,7 @@
       disposeFeature = modules[current].mount({
         root: feature, client, userId, contactId: account.contact_id, isCurrent,
         initialDate: url.searchParams.get('date'), usesPageHeader: Boolean(el('client-page-title')),
-        initialRecipe: new URLSearchParams(url.hash.split('?')[1]).get('recipe'),
+        initialRecipe: recipe, sectionMode: current === 'nutrition' ? 'plan' : current === 'diary' ? 'diary' : undefined,
         search: url.hash.endsWith('?search'),
       });
     } catch {

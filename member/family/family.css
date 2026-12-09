@@ -494,3 +494,7 @@ h1, h2, h3 {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.family-health-score { width: clamp(84px, 25vw, 104px); font-size: 2rem; }
+.family-person-score { color: var(--family-forest); font-weight: 750; font-variant-numeric: tabular-nums; }
+.family-person > .rva-client-portrait { width: clamp(44px, 12vw, 60px); }

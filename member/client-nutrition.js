@@ -124,7 +124,9 @@
     panel.setAttribute("aria-busy", "true");
     panel.setAttribute("aria-label", "Nutrition Summary");
     if (!usesPageHeader) panel.append(node("h1", "Nutrition Summary"));
-    panel.append(back, time, status, totals, planPanel);
+    const diary = node('a', 'Open Nutrition Diary', 'rvan-back');
+    diary.href = `/member/app/?date=${date}#diary`;
+    panel.append(back, time, status, totals, planPanel, diary);
     root.replaceChildren(panel);
     let disposed = false;
     const active = () => !disposed && isCurrent();
@@ -158,10 +160,10 @@
     return () => { disposed = true; panel.remove(); };
   }
 
-  function mount({ root, client, initialDate, initialRecipe, usesPageHeader, isCurrent = () => true }) {
+  function mount({ root, client, initialDate, initialRecipe, usesPageHeader, sectionMode, isCurrent = () => true }) {
     root.innerHTML = `
-      <section class="rvan-diary" data-nutrition="diary-card" aria-label="Nutrition diary" aria-busy="true">
-        <section class="rvan-panel rvan-assigned-plan" aria-label="Meal Plans">
+      <section class="rvan-diary" data-nutrition="diary-card" aria-label="${sectionMode === "plan" ? "Meal Plans" : "Nutrition diary"}" aria-busy="true">
+        <section class="rvan-panel rvan-assigned-plan" aria-label="Meal Plans" ${sectionMode === "diary" ? "hidden" : ""}>
           ${usesPageHeader ? "" : "<h2>Meal Plans</h2>"}
           <div class="rvan-week-tabs" aria-label="Meal plan week">
             <button type="button" data-nutrition="this-week" aria-pressed="true">This Week</button>
@@ -171,6 +173,11 @@
           <div data-nutrition="plan"></div>
           <a class="rvan-summary-cta" data-nutrition="summary-link" hidden>View Nutrition Summary</a>
         </section>
+        <div class="rvan-status-line">
+          <p data-nutrition="diary-status" role="status"></p>
+          <button type="button" data-nutrition="retry" hidden>Refresh diary</button>
+        </div>
+        <div class="rvan-diary-content" ${sectionMode === "plan" ? "hidden" : ""}>
         <div class="rvan-heading">
           <h2>Daily Nutrition</h2>
           <div class="rvan-date-nav">
@@ -181,10 +188,6 @@
           </div>
         </div>
 
-        <div class="rvan-status-line">
-          <p data-nutrition="diary-status" role="status"></p>
-          <button type="button" data-nutrition="retry" hidden>Refresh diary</button>
-        </div>
         <div class="rvan-summary" data-nutrition="summary"></div>
 
         <div class="rvan-diary-layout">
@@ -233,6 +236,7 @@
           <summary>Full Daily Nutrient Profile</summary>
           <div class="rvan-target-list" data-nutrition="full-profile"></div>
         </details>
+        </div>
       </section>`;
     const panel = root.firstElementChild;
     const el = (name) => panel.querySelector(`[data-nutrition="${name}"]`);
@@ -412,7 +416,11 @@
         return button;
       });
       dayStrip.replaceChildren(...days);
-      if (restoreFocus) days.find(button => button.dataset.date === selectedDate)?.focus();
+      const selected = days.find(button => button.dataset.date === selectedDate);
+      if (selected) {
+        dayStrip.scrollLeft = selected.offsetLeft - dayStrip.clientWidth / 2 + selected.clientWidth / 2;
+        if (restoreFocus) selected.focus({ preventScroll: true });
+      }
     }
 
     async function rpc(name, params) {

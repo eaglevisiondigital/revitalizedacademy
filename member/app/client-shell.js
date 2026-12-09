@@ -11,6 +11,9 @@
     shop: 'M4 8h16l-1 13H5zm4 0V6a4 4 0 1 1 8 0v2',
     more: 'M5 5h1m5 0h1m5 0h1M5 11h1m5 0h1m5 0h1M5 17h1m5 0h1m5 0h1',
     chevron: 'm9 6 6 6-6 6',
+    calendar: 'M4 6h16v14H4zm4-3v6m8-6v6M4 11h16',
+    workout: 'M3 8v8m4-10v12m10-12v12m4-10v8M7 12h10',
+    package: 'M4 7l8-4 8 4v10l-8 4-8-4zm0 0 8 4 8-4m-8 4v10',
     person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8v-1a7 7 0 0 1 14 0v1',
   };
   const destinations = [
@@ -18,7 +21,7 @@
     ['community', 'Community', '#community'], ['shop', 'Shop', '#shop'], ['more', 'More', '#more'],
   ];
   const more = [
-    ['Coaching', `${shell}#messages`], ['Courses', `${shell}#courses`], ['Meal Plans', `${shell}#nutrition`], ['Recipes', '/member/recipes/'],
+    ['Coaching', `${shell}#messages`], ['Courses', `${shell}#courses`], ['Meal Plans', `${shell}#nutrition`], ['Recipes', '/member/recipes/'], ['Nutrition Diary', `${shell}#diary`],
     ['Progress', `${shell}#progress`], ['Files', `${shell}#files`], ['Vitality Roadmap', `${shell}#roadmap`],
     ['Appointments', `${shell}#appointments`], ['Family Hub', '/member/family/'],
     ['Notifications', '/member/account/#notifications'], ['Billing', '/member/account/#billing'], ['Enrollment', '/member/'],
