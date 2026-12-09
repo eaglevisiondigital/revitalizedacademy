@@ -31,6 +31,21 @@
 .wellness-list{display:grid;gap:7px}.wellness-item{padding:10px 11px;border:1px solid #e5ebe7;border-radius:10px;background:#fbfcfb}
 .wellness-item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.wellness-item strong{font-size:11px;color:#30463a}.wellness-item span{font-size:9px;color:#7d8a83}.wellness-item small{display:block;margin-top:3px;color:#839087;font-size:9px}
 .wellness-empty{padding:12px;border:1px dashed #d7e1db;border-radius:9px;color:#7b8981;text-align:center;font-size:10px;background:#fbfcfb}
+#wellness-exercise-review h3,#wellness-exercise-review h4{margin:0;color:#30463a}
+#wellness-exercise-review h4{margin-bottom:8px;font-size:13px}
+.wellness-exercise-editor{margin-top:13px;color:#2f4639;font-size:12px}
+.wellness-exercise-editor summary{width:fit-content;cursor:pointer;font-weight:700}
+.wellness-exercise-editor form{margin-top:10px}
+.wellness-exercise-tags{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;border:1px solid #dfe7e2;border-radius:8px;padding:8px 10px 10px;min-width:0}
+.wellness-exercise-tags legend{color:#30463a;font-size:11px;font-weight:700}
+.wellness-exercise-tags label{display:flex;gap:5px;align-items:center}
+.wellness-exercise-tags label>span{font-size:11px;font-weight:500}
+.wellness-exercise-tags input[type=checkbox]{width:auto;height:auto;margin:0;accent-color:#154734;outline:revert}
+.wellness-exercise-reason{display:block;margin:4px 0 0;color:#394f42;font-size:11px;overflow-wrap:anywhere}
+.wellness-exercise-notes{white-space:pre-wrap}
+.wellness-exercise-reasons{margin:4px 0 0;padding-inline-start:18px;color:#394f42;font-size:11px;overflow-wrap:anywhere}
+.wellness-exercise-reasons li+li{margin-top:4px}
+.wellness-exercise-editor button,.wellness-exercise-resolve{justify-self:start;width:fit-content}
 @media(max-width:760px){
   .client-wellness-summary-grid{grid-template-columns:1fr 1fr}.client-wellness-summary-grid>div:nth-child(3n){border-right:1px solid #e3eae6}.client-wellness-summary-grid>div:nth-child(2n){border-right:0}.client-wellness-summary-grid>div:nth-last-child(-n+3){border-bottom:1px solid #e3eae6}.client-wellness-summary-grid>div:nth-last-child(-n+2){border-bottom:0}
   .wellness-modal{padding:8px}.wellness-dialog{padding:24px 14px}.wellness-two-col{grid-template-columns:1fr}.wellness-form-grid{grid-template-columns:1fr}

@@ -31,6 +31,12 @@
   let groceryRows = [];
   let nutritionMethodology = null;
   let fitnessMethodology = null;
+  let exerciseReviewRequest = 0;
+  let exerciseReviewSession = 0;
+  let exerciseMutation = false;
+  let exerciseSaveAttempt = null;
+  const movementTags = ['Squat', 'Hinge', 'Pull', 'Push', 'Lunge', 'Carry', 'Rotation', 'Core', 'Cardio', 'Mobility / Range of Motion', 'Balance / Proprioception', 'Prehab / Corrective', 'Athletic / Power'];
+  const muscleTags = ['Neck', 'Shoulders', 'Chest', 'Upper Back', 'Lats', 'Biceps', 'Triceps', 'Forearms & Grip', 'Abdominals', 'Spinal / Lower Back', 'Glutes', 'Hip Flexors', 'Hip Adductors & Abductors', 'Quadriceps', 'Hamstrings', 'Calves & Lower Leg', 'Feet & Ankles'];
 
   function setStatus(id, message, type = "") {
     const target = el(id);
@@ -46,6 +52,7 @@
   function closeModal() {
     el("wellness-modal").classList.add("hidden");
     el("wellness-modal").setAttribute("aria-hidden", "true");
+    clearExerciseReview();
   }
 
   function todayIso() {
@@ -294,12 +301,191 @@
     setStatus("wellness-fitness-status","");
   }
 
+  function canReviewExercise() {
+    return Boolean(contact && el("wellness-exercise-review") &&
+      ["staging", "local"].includes(window.RVA_ENV?.environment) &&
+      portal.hasPermission?.("health.private.view"));
+  }
+
+  function clearExerciseReview() {
+    exerciseReviewRequest++;
+    exerciseReviewSession++;
+    exerciseSaveAttempt = null;
+    const section = el("wellness-exercise-review");
+    if (!section) return;
+    section.hidden = true;
+    section.removeAttribute("aria-busy");
+    setExerciseMutationPending(false);
+    el("wellness-exercise-editor").open = false;
+    el("wellness-exercise-form").reset();
+    for (const id of ["wellness-exercise-restrictions", "wellness-exercise-candidates", "wellness-exercise-flagged"]) {
+      el(id).replaceChildren();
+    }
+    setStatus("wellness-exercise-status", "");
+  }
+
+  function exerciseTagInputs(id, name, tags) {
+    for (const tag of tags) {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.name = name;
+      input.value = tag;
+      const text = document.createElement("span");
+      text.textContent = tag;
+      label.append(input, text);
+      el(id).append(label);
+    }
+  }
+
+  function exerciseCard(name, description) {
+    const item = document.createElement("div");
+    item.className = "wellness-item";
+    const strong = document.createElement("strong");
+    strong.textContent = name;
+    const text = document.createElement("p");
+    text.className = "wellness-exercise-reason";
+    text.textContent = description;
+    item.append(strong, text);
+    return item;
+  }
+
+  function setExerciseMutationPending(pending) {
+    exerciseMutation = pending;
+    el("wellness-exercise-review").querySelectorAll("button, input, select, textarea")
+      .forEach(node => { node.disabled = pending; });
+  }
+
+  function renderExerciseReview(data) {
+    const restrictions = el("wellness-exercise-restrictions");
+    restrictions.replaceChildren();
+    if (!data.restrictions.length) restrictions.append(empty("No active restrictions recorded."));
+    for (const row of data.restrictions) {
+      const item = exerciseCard(row.label, [title(row.kind), ...row.avoid_movements, ...row.avoid_muscles].join(" · "));
+      if (row.notes) {
+        const notes = document.createElement("p");
+        notes.className = "wellness-exercise-reason wellness-exercise-notes";
+        notes.textContent = row.notes;
+        item.append(notes);
+      }
+      if (canWrite()) {
+        const resolve = document.createElement("button");
+        resolve.type = "button";
+        resolve.className = "secondary-button compact-action wellness-exercise-resolve";
+        resolve.textContent = "Mark Resolved";
+        resolve.setAttribute("aria-label", "Mark " + row.label + " resolved");
+        resolve.disabled = exerciseMutation;
+        resolve.addEventListener("click", () => changeExerciseRestriction("wave2_resolve_exercise_restriction", { p_id: row.id }));
+        item.append(resolve);
+      }
+      restrictions.append(item);
+    }
+
+    const candidates = el("wellness-exercise-candidates");
+    candidates.replaceChildren();
+    if (!data.candidates.length) candidates.append(empty("No matching workouts to consider."));
+    for (const row of data.candidates) {
+      const details = [title(row.difficulty), title(row.environment), row.duration_minutes ? row.duration_minutes + " min" : ""].filter(Boolean);
+      if (data.restrictions.length) details.push("No recorded restriction matches the exercise tags");
+      candidates.append(exerciseCard(row.title, details.join(" · ")));
+    }
+
+    const flagged = el("wellness-exercise-flagged");
+    flagged.replaceChildren();
+    if (!data.review.length) flagged.append(empty("No workouts flagged for review."));
+    for (const row of data.review) {
+      const item = exerciseCard(row.title, row.incomplete ? "Some exercise tags or published exercise details are missing." : "Matches a recorded restriction.");
+      if (row.reasons.length) {
+        const reasons = document.createElement("ul");
+        reasons.className = "wellness-exercise-reasons";
+        for (const { exercise, matched, restriction } of row.reasons) {
+          const reason = document.createElement("li");
+          reason.textContent = `${exercise} uses ${matched}, listed under ${restriction}.`;
+          reasons.append(reason);
+        }
+        item.append(reasons);
+      }
+      flagged.append(item);
+    }
+  }
+
+  async function loadExerciseReview(message = "") {
+    if (!canReviewExercise() || el("wellness-modal").classList.contains("hidden")) return;
+    const request = ++exerciseReviewRequest;
+    const section = el("wellness-exercise-review");
+    const p_program_id = el("wellness-fitness-program").value || null;
+    section.hidden = false;
+    el("wellness-exercise-editor").hidden = !canWrite();
+    section.setAttribute("aria-busy", "true");
+    setStatus("wellness-exercise-status", "Loading workout suggestions…");
+    try {
+      const { data, error } = await client.rpc("wave2_workout_recommendations", { p_contact_id: contact.id, p_program_id });
+      if (request !== exerciseReviewRequest) return;
+      if (error) throw error;
+      renderExerciseReview(data);
+      const scope = p_program_id ? "Selected fitness program" : "Published workout library";
+      const count = `${data.candidates.length} of ${data.candidate_count} suggestions and ${data.review.length} of ${data.review_count} flagged workouts shown.`;
+      setStatus("wellness-exercise-status", [message, scope + ".", count].filter(Boolean).join(" "), message ? "success" : "");
+    } catch {
+      if (request !== exerciseReviewRequest) return;
+      el("wellness-exercise-candidates").replaceChildren();
+      el("wellness-exercise-flagged").replaceChildren();
+      setStatus("wellness-exercise-status", "Workout suggestions could not be loaded. Reopen Wellness to retry.", "error");
+    } finally {
+      if (request === exerciseReviewRequest) section.removeAttribute("aria-busy");
+    }
+  }
+
+  async function changeExerciseRestriction(action, params) {
+    if (!canReviewExercise() || !canWrite() || exerciseMutation) return;
+    const session = exerciseReviewSession;
+    setExerciseMutationPending(true);
+    setStatus("wellness-exercise-status", "Saving restriction…");
+    try {
+      const { error } = await client.rpc(action, { p_contact_id: contact.id, ...params });
+      if (session !== exerciseReviewSession) return;
+      if (error) throw error;
+      const recorded = action === "wave2_record_exercise_restriction";
+      if (recorded) {
+        el("wellness-exercise-form").reset();
+        el("wellness-exercise-editor").open = false;
+        exerciseSaveAttempt = null;
+      }
+      await loadExerciseReview(recorded ? "Restriction saved." : "Restriction resolved.");
+    } catch {
+      if (session === exerciseReviewSession) setStatus("wellness-exercise-status", "The restriction could not be saved. Please retry.", "error");
+    } finally {
+      if (session === exerciseReviewSession) setExerciseMutationPending(false);
+    }
+  }
+
+  function recordExerciseRestriction(event) {
+    event.preventDefault();
+    if (!canReviewExercise() || !canWrite() || exerciseMutation) return;
+    const values = new FormData(event.currentTarget);
+    const params = {
+      p_kind: values.get("kind"),
+      p_label: values.get("label").trim(),
+      p_avoid_movements: values.getAll("movement"),
+      p_avoid_muscles: values.getAll("muscle"),
+      p_notes: values.get("notes").trim()
+    };
+    if (!params.p_label || !(params.p_avoid_movements.length || params.p_avoid_muscles.length)) {
+      setStatus("wellness-exercise-status", "Enter a label and select at least one movement or muscle area.", "error");
+      return;
+    }
+    const signature = JSON.stringify(params);
+    if (exerciseSaveAttempt?.signature !== signature) exerciseSaveAttempt = { signature, id: crypto.randomUUID() };
+    void changeExerciseRestriction("wave2_record_exercise_restriction", { ...params, p_id: exerciseSaveAttempt.id });
+  }
+
   function openModal(){
     if(!membership)return;
     ["wellness-meal-form","wellness-fitness-form"].forEach(id=>el(id)?.querySelectorAll("input,select,textarea,button").forEach(input=>input.disabled=!canWrite()));
     renderModal();
     el("wellness-modal").classList.remove("hidden");
     el("wellness-modal").setAttribute("aria-hidden","false");
+    void loadExerciseReview();
   }
 
   async function refreshAll(){
@@ -402,6 +588,12 @@
   el("wellness-meal-form").addEventListener("submit",assignMealPlan);
   el("wellness-grocery-generate").addEventListener("click",generateGrocery);
   el("wellness-fitness-form").addEventListener("submit",assignFitness);
+  if (el("wellness-exercise-form")) {
+    exerciseTagInputs("wellness-exercise-movements", "movement", movementTags);
+    exerciseTagInputs("wellness-exercise-muscles", "muscle", muscleTags);
+    el("wellness-exercise-form").addEventListener("submit", recordExerciseRestriction);
+    el("wellness-fitness-program").addEventListener("change", () => { void loadExerciseReview(); });
+  }
   document.querySelectorAll("[data-wellness-close]").forEach((node)=>node.addEventListener("click",closeModal));
   document.addEventListener("keydown",(event)=>{
     if(event.key==="Escape"&&!el("wellness-modal").classList.contains("hidden")) closeModal();
