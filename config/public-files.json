@@ -211,6 +211,7 @@
   "member/index.html",
   "member/member-barcode-scanner.js",
   "member/nutrition/index.html",
+  "member/nutrition/meal-plans.css",
   "member/nutrition/nutrition.js",
   "member/password-reset.html",
   "member/onboarding/index.html",

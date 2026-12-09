@@ -4,25 +4,46 @@
   const meals = [["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"],
     ["snack", "Snacks"], ["supplement", "Supplements"], ["water", "Water / Hydration"], ["other", "Other"]];
   const mealSlots = new Set(meals.map(([slot]) => slot));
+  const boardMealPhotos = new Map([
+    ["protein smoothie", "protein-smoothie"],
+    ["grilled chicken bowl", "grilled-chicken-bowl"],
+    ["salmon with veggies", "salmon-with-veggies"],
+    ["greek yogurt & berries", "greek-yogurt-and-berries"],
+    ["greek yogurt and berries", "greek-yogurt-and-berries"],
+  ]);
 
   function mount({ root, client, isCurrent = () => true }) {
     root.innerHTML = `
       <section class="rvan-diary" data-nutrition="diary-card" aria-label="Nutrition diary" aria-busy="true">
-        <div class="rvan-heading">
-          <h2>Daily Nutrition</h2>
-          <div class="rvan-date-nav">
-            <button type="button" data-nutrition="prev" aria-label="Previous day">‹</button>
-            <input type="date" data-nutrition="date" aria-label="Diary date">
-            <button type="button" data-nutrition="next" aria-label="Next day">›</button>
-            <button type="button" data-nutrition="today">Today</button>
+        <section class="rvan-assigned-plan" aria-label="Assigned Meal Plan">
+          <div class="rvan-week-tabs" aria-label="Meal plan week">
+            <button type="button" data-nutrition="this-week" aria-pressed="true">This Week</button>
+            <button type="button" data-nutrition="next-week" aria-pressed="false">Next Week</button>
           </div>
-        </div>
+          <div class="rvan-plan-body">
+            <div class="rvan-week-days" aria-label="Meal plan days" data-nutrition="week-days"></div>
+            <div data-nutrition="plan"></div>
+            <button type="button" class="rvan-summary-cta" data-nutrition="summary-link">View Nutrition Summary</button>
+          </div>
+        </section>
 
         <div class="rvan-status-line">
           <p data-nutrition="diary-status" role="status"></p>
           <button type="button" data-nutrition="retry" hidden>Refresh diary</button>
         </div>
-        <div class="rvan-summary" data-nutrition="summary"></div>
+
+        <section class="rvan-panel rvan-daily-summary" aria-labelledby="rvan-summary-title">
+          <div class="rvan-heading">
+            <h2 id="rvan-summary-title" tabindex="-1" data-nutrition="summary-title">Daily Nutrition</h2>
+            <div class="rvan-date-nav">
+              <button type="button" data-nutrition="prev" aria-label="Previous day">‹</button>
+              <input type="date" data-nutrition="date" aria-label="Diary date">
+              <button type="button" data-nutrition="next" aria-label="Next day">›</button>
+              <button type="button" data-nutrition="today">Today</button>
+            </div>
+          </div>
+          <div class="rvan-summary" data-nutrition="summary"></div>
+        </section>
 
         <div class="rvan-diary-layout">
           <section class="rvan-panel">
@@ -47,7 +68,9 @@
               <button type="button" data-nutrition="scan" aria-expanded="false" aria-controls="rvan-scanner">Scan barcode</button>
             </form>
             <div class="rvan-scanner" id="rvan-scanner" data-nutrition="scanner" hidden>
-              <video data-nutrition="video" aria-label="Barcode camera preview" muted playsinline></video>
+              <div class="rvan-camera-frame">
+                <video data-nutrition="video" aria-label="Barcode camera preview" muted playsinline></video>
+              </div>
               <button type="button" data-nutrition="scan-cancel">Close camera</button>
             </div>
             <p class="rvan-source-state" data-nutrition="find-status" role="status"></p>
@@ -74,10 +97,6 @@
           </section>
         </div>
 
-        <section class="rvan-panel">
-          <h3>Assigned Meal Plan</h3>
-          <div data-nutrition="plan"></div>
-        </section>
         <section class="rvan-panel">
           <h3>Daily Nutrient Targets</h3>
           <div class="rvan-target-list" data-nutrition="targets"></div>
@@ -134,6 +153,9 @@
       el("log-form").querySelector("button").disabled = disabled || (manual
         ? !el("manual-label").value.trim() : !sources.has(el("source").value));
       ["prev", "next", "today", "date"].forEach((id) => { el(id).disabled = writing || !active(); });
+      ["this-week", "next-week"].forEach(id => { el(id).disabled = writing || !active(); });
+      el("week-days").querySelectorAll("button").forEach(button => { button.disabled = writing || !active(); });
+      el("summary-link").disabled = disabled;
       el("diary-list").querySelectorAll("button").forEach((n) => { n.disabled = writing || !ready; });
     }
     function clear() {
@@ -390,13 +412,69 @@
       }
       el("trends").replaceChildren(...cards);
     }
+    function weekStart(date) {
+      const start = new Date(`${date}T12:00:00`);
+      start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+      return start;
+    }
+    function relativeWeek(offset) {
+      const start = weekStart(dateKey());
+      start.setDate(start.getDate() + offset * 7);
+      return dateKey(start);
+    }
+    function renderWeek() {
+      const start = weekStart(selectedDate), first = dateKey(start);
+      const strip = el("week-days"), restoreFocus = strip.contains(document.activeElement);
+      el("this-week").setAttribute("aria-pressed", String(first === relativeWeek(0)));
+      el("next-week").setAttribute("aria-pressed", String(first === relativeWeek(1)));
+      const days = Array.from({ length: 7 }, (_, index) => {
+        const day = new Date(start);
+        day.setDate(start.getDate() + index);
+        const date = dateKey(day), button = node("button");
+        button.type = "button";
+        button.dataset.date = date;
+        button.setAttribute("aria-label", day.toLocaleDateString(undefined, { dateStyle: "full" }));
+        button.setAttribute("aria-pressed", String(date === selectedDate));
+        button.append(node("span", day.toLocaleDateString(undefined, { weekday: "short" })), node("strong", String(day.getDate())));
+        return button;
+      });
+      strip.replaceChildren(...days);
+      const selected = days.find(button => button.dataset.date === selectedDate);
+      strip.scrollLeft = selected.offsetLeft - (strip.clientWidth - selected.clientWidth) / 2;
+      if (restoreFocus) selected.focus({ preventScroll: true });
+    }
+    function boardPhoto(title) {
+      const key = boardMealPhotos.get(title.trim().toLowerCase());
+      if (!key) return null;
+      const photo = node("span", undefined, "rvan-plan-photo rvan-board-meal-photo");
+      photo.dataset.boardPhoto = key;
+      photo.setAttribute("aria-hidden", "true");
+      return photo;
+    }
+    function mealPhoto(recipe, title) {
+      const fallback = boardPhoto(title);
+      if (!recipe?.image_url) return fallback;
+      let source;
+      try { source = new URL(recipe.image_url, document.baseURI); } catch { return fallback; }
+      const localHttp = source.protocol === "http:" && source.origin === location.origin;
+      if (source.username || source.password || (source.protocol !== "https:" && !localHttp)) return fallback;
+      const photo = node("img", undefined, "rvan-plan-photo");
+      photo.src = source.href;
+      photo.alt = typeof recipe.image_alt === "string" ? recipe.image_alt : "";
+      photo.referrerPolicy = "no-referrer";
+      photo.addEventListener("error", () => {
+        if (fallback) photo.replaceWith(fallback);
+        else photo.remove();
+      }, { once: true });
+      return photo;
+    }
     function renderPlan(plan) {
       const target = el("plan");
       if (!plan) {
         target.replaceChildren(empty("Your care team has not assigned a meal plan."));
         return;
       }
-      target.append(node("h4", plan.title || "Meal plan"));
+      if (plan.title) target.append(node("h3", plan.title, "rvan-plan-title"));
       if (plan.notes) target.append(node("p", plan.notes, "rvan-plan-note"));
       const items = Array.isArray(plan.items) ? plan.items : [];
       if (!items.length) {
@@ -405,11 +483,17 @@
       }
       const list = node("ul", undefined, "rvan-plan-list");
       for (const meal of items) {
-        const item = node("li");
+        const item = node("li"), description = node("div");
         const label = meals.find(([slot]) => slot === meal.meal_slot)?.[1];
-        if (label) item.append(node("span", label));
-        item.append(node("strong", meal.title || "Planned meal"));
-        if (meal.notes) item.append(node("p", meal.notes, "rvan-plan-note"));
+        const title = meal.title || meal.recipe?.title || "Planned meal";
+        const energy = number(meal.recipe?.nutrition?.energy_kcal);
+        if (label) description.append(node("span", label, "rvan-plan-slot"));
+        description.append(node("strong", title, "rvan-plan-meal"));
+        if (energy !== null) description.append(node("small", `${format(energy)} kcal`));
+        if (meal.notes) description.append(node("p", meal.notes, "rvan-plan-note"));
+        item.append(description);
+        const photo = mealPhoto(meal.recipe, title);
+        if (photo) item.append(photo);
         list.append(item);
       }
       target.append(list);
@@ -486,7 +570,10 @@
     function removeItem(id) { return mutate("delete_my_client_nutrition_item", { p_item_id: id }, "Entry removed."); }
     function navigate(date) {
       if (!active() || writing || !validDate(date)) { el("date").value = selectedDate; return; }
-      selectedDate = date; el("date").value = date; void refresh();
+      selectedDate = date;
+      el("date").value = date;
+      renderWeek();
+      void refresh();
     }
     function shift(days) {
       const d = new Date(`${selectedDate}T12:00:00`); d.setDate(d.getDate() + days); navigate(dateKey(d));
@@ -495,6 +582,13 @@
     el("next").addEventListener("click", () => shift(1));
     el("today").addEventListener("click", () => navigate(dateKey()));
     el("date").addEventListener("change", () => navigate(el("date").value));
+    el("this-week").addEventListener("click", () => navigate(dateKey()));
+    el("next-week").addEventListener("click", () => navigate(relativeWeek(1)));
+    el("week-days").addEventListener("click", event => {
+      const day = event.target.closest("button[data-date]");
+      if (day) navigate(day.dataset.date);
+    });
+    el("summary-link").addEventListener("click", () => el("summary-title").focus());
     el("source").addEventListener("change", () => {
       findRequest++;
       stopCamera();
@@ -551,6 +645,7 @@
       void mutate("log_my_client_nutrition_item", params, "Entry added to your diary.");
     });
 
+    renderWeek();
     void refresh();
     return () => {
       if (disposed) return;

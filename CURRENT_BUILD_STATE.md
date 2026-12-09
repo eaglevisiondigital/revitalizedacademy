@@ -28,6 +28,8 @@ The USDA FoodData Central staff import remains the existing source for imported 
 
 ## PREVIEW CANDIDATE — Client food search and barcode logging — 2026-12-09
 
+The visual follow-up brings the Meal Plans header, week tabs, weekday strip, photo-led meal rows, Summary action and five-destination member dock into the Nutrition route. The linked diary remains on the same date and retains its existing food search, typed barcode and save behavior. The scanner uses the same evergreen and cream treatment. Layout checks used local fixtures at 320, 390, 768 and 1440 pixels. The new dock uses the existing shared client shell at `/member/app/`, supplied by the pinned board-conformance snapshot for the isolated overlay. No camera or hosted visual score has been repeated for this follow-up.
+
 The candidate preserves the current main-branch onboarding and payments assets. Its compact Nutrition shell comes from `de11ead`, which is already served at the isolated #287 draft deploy `6b186e741a4d9db101e6be30`. The hosted diary, access controller, scanner, and styles match the reviewed source. The preview runtime uses isolated Supabase `ferlxtisjxdvkjkgkqiy` and synthetic payments. The Netlify deploy reports no Functions, Edge Functions or scheduled invocations.
 
 The preview migration ledger stores byte-identical copies of the three SQL files as `20261204185951`, `20261204190746` and `20261208201821`. The existing migration state was sufficient for verification.

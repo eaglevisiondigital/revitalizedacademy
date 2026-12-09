@@ -6,6 +6,8 @@ const { chromium } = require(process.env.RVA_PLAYWRIGHT_PATH || 'playwright');
 
 const root = path.resolve(process.env.RVA_NUTRITION_DIST || 'dist');
 const appOrigin = process.env.RVA_NUTRITION_ORIGIN || 'http://127.0.0.1:3000';
+const screenshotDir = process.env.RVA_NUTRITION_SCREENSHOTS;
+const photoReview = process.argv.includes('--meal-plans-review');
 const code = '0012345678905';
 const food = {
   id: 'fixture-food', name: 'Fixture apple slices', brand: 'Fixture pantry', nutrition: { energy_kcal: 40 },
@@ -15,7 +17,14 @@ const mime = new Map([
   ['.css', 'text/css'], ['.js', 'text/javascript'], ['.html', 'text/html'], ['.png', 'image/png'],
 ]);
 
-function mockClient({ food, code }) {
+const plannedMeals = [
+  { meal_slot: 'breakfast', title: 'Protein Smoothie', recipe: { nutrition: { energy_kcal: 420 } } },
+  { meal_slot: 'lunch', title: 'Grilled Chicken Bowl', recipe: { nutrition: { energy_kcal: 550 } } },
+  { meal_slot: 'dinner', title: 'Salmon with Veggies', recipe: { nutrition: { energy_kcal: 620 } } },
+  { meal_slot: 'snack', title: 'Greek Yogurt & Berries', recipe: { nutrition: { energy_kcal: 220 } } },
+];
+
+function mockClient({ food, code, plannedMeals, photoReview }) {
   const accessMode = new URLSearchParams(location.search).get('fixtureAccess');
   const state = window.fixture = { calls: [], entries: [], tracksStopped: 0, cameraRequests: 0, frameReady: true };
   const account = 'fixture-account';
@@ -37,7 +46,7 @@ function mockClient({ food, code }) {
           date: args.p_log_date, items: state.entries, targets: [],
           totals: state.entries.length ? { energy_kcal: state.entries.length * 40 } : {},
         },
-        sources: { foods: [], recipes: [] }, plan: null, trends: [],
+        sources: { foods: [], recipes: [] }, plan: { items: plannedMeals }, trends: [],
       } };
       if (name === 'lookup_my_nutrition_barcode') return { data: args.p_barcode === code ? food : null };
       if (name === 'search_my_nutrition_foods') return { data: [food] };
@@ -52,6 +61,8 @@ function mockClient({ food, code }) {
       throw Error(`Unexpected RPC ${name}`);
     },
   }) };
+
+  if (photoReview) return;
 
   window.BarcodeDetector = class {
     static async getSupportedFormats() { return ['ean_13']; }
@@ -79,7 +90,7 @@ function mockClient({ food, code }) {
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     page.on('pageerror', error => errors.push(error.message));
-    await page.addInitScript(mockClient, { food, code });
+    await page.addInitScript(mockClient, { food, code, plannedMeals, photoReview });
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.endsWith('/supabase.min.js')) {
@@ -108,6 +119,55 @@ function mockClient({ food, code }) {
     await newDiary();
     assert.equal(await page.evaluate(() => window.fixture.cameraRequests), 0);
     checks++;
+
+    if (photoReview) {
+      const dock = page.getByRole('navigation', { name: 'Member navigation' });
+      const expectedLabels = ['Home', 'Coaching', 'Community', 'Shop', 'More'];
+      assert.deepEqual((await dock.getByRole('link').allTextContents()).map(text => text.trim()), expectedLabels);
+      assert.deepEqual(await dock.getByRole('link').evaluateAll(links => links.map(link => new URL(link.href).hash)),
+        ['#home', '#messages', '#community', '#shop', '#more']);
+      checks += 2;
+      for (const width of [320, 390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}px page overflow`);
+        assert.equal(await el('week-days').getByRole('button').count(), 7);
+        assert.equal(await el('plan').locator('.rvan-board-meal-photo').count(), 4);
+        assert.ok(await el('summary-link').isEnabled());
+        assert.ok(await dock.isVisible());
+        if (screenshotDir) await page.screenshot({ path: path.join(screenshotDir, `meal-plans-${width}.png`) });
+        checks += 5;
+      }
+      await el('next-week').click();
+      assert.equal(await el('next-week').getAttribute('aria-pressed'), 'true');
+      assert.equal(await el('week-days').locator('[aria-pressed="true"]').count(), 1);
+      await el('this-week').click();
+      await el('summary-link').click();
+      assert.equal(await el('summary-title').evaluate(node => node === document.activeElement), true);
+      checks += 3;
+
+      await page.getByRole('button', { name: 'Search foods' }).click();
+      assert.equal(await el('search').evaluate(node => node === document.activeElement), true);
+      await el('search').fill('fixture apple');
+      await el('search-form').getByRole('button', { name: 'Search' }).click();
+      await el('results').getByRole('button', { name: /Fixture apple slices/ }).click();
+      await el('log-form').getByRole('button', { name: 'Add to Diary' }).click();
+      await el('summary').getByText('40 kcal', { exact: true }).waitFor();
+      await el('barcode').fill(code);
+      await el('barcode-form').getByRole('button', { name: 'Find barcode' }).click();
+      await el('log-form').getByRole('button', { name: 'Add to Diary' }).click();
+      await el('summary').getByText('80 kcal', { exact: true }).waitFor();
+      assert.equal(await el('diary-list').getByText(food.name, { exact: true }).count(), 2);
+      assert.equal(await page.evaluate(() => window.fixture.cameraRequests), 0);
+      if (screenshotDir) {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await el('search').scrollIntoViewIfNeeded();
+        await page.screenshot({ path: path.join(screenshotDir, 'nutrition-diary-390.png') });
+      }
+      checks += 6;
+      assert.deepEqual(errors, []);
+      console.log(JSON.stringify({ checks: checks + 1, viewports: [320, 390, 768, 1440], hostedWrites: 0, cameraRequests: 0 }));
+      return;
+    }
 
     await el('scan').click();
     await page.waitForFunction(() => window.fixture.calls.some(call => call.name === 'lookup_my_nutrition_barcode'));

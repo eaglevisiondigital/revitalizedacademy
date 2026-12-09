@@ -6,6 +6,8 @@
   const signIn = document.getElementById("nutrition-sign-in");
   const signOut = document.getElementById("nutrition-sign-out");
   const retry = document.getElementById("nutrition-access-retry");
+  const search = document.getElementById("nutrition-open-search");
+  const dock = document.getElementById("nutrition-dock");
   const environment = window.RVA_ENV;
   if (!environment || !window.supabase || !window.RVAClientNutrition) {
     status.textContent = "Nutrition is unavailable. Please try again later.";
@@ -31,6 +33,8 @@
     signIn.hidden = true;
     signOut.hidden = true;
     retry.hidden = true;
+    search.hidden = true;
+    dock.hidden = true;
   }
 
   async function authorize() {
@@ -66,6 +70,8 @@
       status.hidden = true;
       root.hidden = false;
       signOut.hidden = false;
+      search.hidden = false;
+      dock.hidden = false;
     } catch {
       if (run !== authorizationRun) return;
       clear("Your nutrition access could not be checked.");
@@ -74,6 +80,7 @@
   }
 
   retry.addEventListener("click", authorize);
+  search.addEventListener("click", () => root.querySelector('[data-nutrition="search"]')?.focus());
   signOut.addEventListener("click", async () => {
     authorizationRun++;
     verifyingUserId = undefined;
