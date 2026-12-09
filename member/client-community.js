@@ -68,8 +68,10 @@
 
     function render({ inputs, attendance }) {
       metric('classes', inputs.classes_attended);
-      metric('community', inputs.community_posts == null ? 'Unavailable'
-        : `${inputs.community_posts} posts · ${inputs.community_replies} replies or group messages`);
+      const { community_posts: posts, community_replies: replies } = inputs;
+      const postLabel = posts === 1 ? 'post' : 'posts';
+      const replyLabel = replies === 1 ? 'reply or group message' : 'replies or group messages';
+      metric('community', posts == null ? 'Unavailable' : `${posts} ${postLabel} · ${replies} ${replyLabel}`);
       metric('coach', inputs.coach_reply_minutes == null ? 'No replies recorded'
         : `${inputs.coach_reply_minutes} min across ${inputs.coach_replies} ${inputs.coach_replies === 1 ? 'reply' : 'replies'}`);
       metric('peers', inputs.peer_connections ?? 'Unavailable');
@@ -177,7 +179,7 @@
     }
 
     function select(view) {
-      if (!isCurrent()) return;
+      if (!isCurrent() || (view === 'Engagement' && current === view)) return;
       current = view;
       groups?.destroy();
       groups = undefined;
