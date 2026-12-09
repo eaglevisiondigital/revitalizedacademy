@@ -581,11 +581,11 @@ h1, h2, h3 {
 [data-family-board-preview] #family-goals .family-list-label { font-weight: 600; }
 [data-family-board-preview] #family-goals :is(.family-list-mark, .family-board-goal-check) {
   display: grid;
-  width: 1.1rem;
-  height: 1.1rem;
-  flex: 0 0 1.1rem;
+  width: 1.35rem;
+  height: 1.35rem;
+  flex: 0 0 1.35rem;
   place-items: center;
-  background: center / 1.32rem no-repeat url("/assets/images/board-family-goal-check.png");
+  background: center / 1.58rem no-repeat url("/assets/images/board-family-goal-check.png");
   font-size: 0;
 }
 .family-board-goal-check { margin-inline-start: auto; }
