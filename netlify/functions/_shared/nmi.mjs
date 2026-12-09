@@ -10,6 +10,7 @@ const approvedStatuses = {sale: 'paid', refund: 'refunded', void: 'voided'};
 const uncertainCodes = new Set(['400', '420', '421', '430']);
 export const nmiRequiresReview = (code, text) => uncertainCodes.has(code) || /\bduplicate\b/i.test(text ?? '');
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value) && value !== '0';
+const validVaultId = value => validId(value) && value.length <= 64;
 const validTransactionId = value => typeof value === 'string' && /^\d{1,40}$/.test(value) && /[1-9]/.test(value);
 export const validNmiToken = value => typeof value === 'string' &&
   /^[A-Za-z0-9_.~+/=:-]{8,512}$/.test(value) && !/^\d+$/.test(value) && !/^(?:\d-?){13,19}$/.test(value);
@@ -23,11 +24,13 @@ function matchingAmount(raw, amountCents, operation) {
   }
 }
 
-export function nmiGateway(env, fetcher = fetch) {
+export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
   const mode = env.get('RVA_PAYMENTS_MODE');
-  if (!Object.hasOwn(endpoints, mode) || env.get('RVA_PAYMENTS_ENABLED') !== 'true') {
+  if (!Object.hasOwn(endpoints, mode) || env.get('RVA_PAYMENTS_ENABLED') !== 'true' ||
+      (merchantTest && mode !== 'sandbox')) {
     throw new PaymentError('payments_unavailable', 503);
   }
+  const endpoint = merchantTest ? endpoints.live : endpoints[mode];
   const prefix = `RVA_NMI_${mode.toUpperCase()}_`;
   const securityKey = env.get(prefix + 'API_KEY');
   if (!securityKey) throw new PaymentError('provider_not_configured', 503);
@@ -44,13 +47,18 @@ export function nmiGateway(env, fetcher = fetch) {
     if (!validId(reference)) throw new PaymentError('invalid_reference');
     if (!['USD', 'CAD'].includes(currency)) throw new PaymentError('currency_not_supported');
     if (cents(decimal(amountCents)) !== amountCents) throw new PaymentError('invalid_amount');
+    if (merchantTest && (operation !== 'sale' || currency !== 'CAD' || fields.processor_id !== 'elavonemv')) {
+      throw new PaymentError('provider_not_configured', 503);
+    }
 
     let reply;
     try {
-      const result = await fetcher(endpoints[mode], {
+      const body = new URLSearchParams({type: operation, security_key: securityKey, ...fields});
+      if (merchantTest) body.set('test_mode', 'enabled');
+      const result = await fetcher(endpoint, {
         method: 'POST',
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: new URLSearchParams({type: operation, security_key: securityKey, ...fields}),
+        body,
         redirect: 'error',
         signal: AbortSignal.timeout(8000),
       });
@@ -88,7 +96,7 @@ export function nmiGateway(env, fetcher = fetch) {
       currency,
       provider_mode: mode,
       ...(!successful && {failure_code: `nmi_${code}`}),
-      ...(successful && input.saveCard && validId(vaultId) && {vault_id: vaultId}),
+      ...(successful && input.saveCard && validVaultId(vaultId) && {vault_id: vaultId}),
       ...(transactionId && {original_transaction_id: transactionId}),
     };
   }
@@ -125,7 +133,7 @@ export function nmiGateway(env, fetcher = fetch) {
         if (typeof billing?.[name] === 'string') fields[name] = billing[name].slice(0, 160);
       }
       if (vaultId !== undefined && vaultId !== null) {
-        if (paymentToken || saveCard || !validId(vaultId) || !validTransactionId(initialTransactionId)) {
+        if (paymentToken || saveCard || !validVaultId(vaultId) || !validTransactionId(initialTransactionId)) {
           throw new PaymentError('invalid_payment_method');
         }
         Object.assign(fields, {

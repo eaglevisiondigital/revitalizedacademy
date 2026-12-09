@@ -1,8 +1,34 @@
+## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
+
+Netlify production is locked to deploy `6b180bd861ef6ec2d72a6fcb`. The builder pins the previous live deploy, `6b12a2469d7be62c85611dff`. All 496 static files matched the Netlify manifest by size and SHA-1. The public baseline returned identical bytes for 468 files, documented Netlify HTML processing for 26 files, and the expected redirects for the two webinar entry files. The repository manifest records SHA-256 for each static file and for the assembled archive.
+
+The production build applies 12 enrollment-payment asset changes and preserves the other 484 files. The portal shell retains the locked account, MFA, and main bundle references. Netlify deployed 19 serverless functions, one referral edge function, six redirects, and 13 header rules. The 32 public and signed-out back-office route checks passed after publication.
+
+Production Supabase records `20261208135642_production_cad_initial_enrollment_prepayment`. Read-back confirmed the validated CAD NMI constraint and default of one month. Read-only probes on the production catalog and eligibility function verified CAD $89 at signup and monthly thereafter, or CAD $267 at signup with three months of coverage and CAD $89 monthly thereafter. Checkout provider calls were excluded from the checks.
+
+Production has no `RVA_PAYMENTS_ENABLED` binding, and its database payment switch is disabled. The production Netlify context also lacks an explicit NMI enrollment gateway and a populated live payment mode. Checkout APIs fail closed. No merchant setting, provider transaction, or refund was changed.
+
+## DRAFT CANDIDATE — Enrollment payment gate — 2026-12-05
+
+The enrollment gate reads verified net payment for the first obligation tied to the exact activation, contact, plan, currency and payment mode. Agreement completion remains an independent requirement. Payment and reversal outcomes refresh access, and a claimed unpaid member can see their incomplete readiness. Staff can issue a private payment link for the signed enrollment from the contact drawer.
+
+The NMI enrollment route requires an explicit gateway flag, mode-specific credentials and processor configuration. Canadian live enrollment requires processor `8520429`. The $89 CAD and USD three-month plan now requires separate recurring consent, uses NMI Customer Vault for card storage, and creates one application-managed monthly schedule after a verified first charge. Due charges use the original transaction and vault reference. Ambiguous outcomes stop automatic retry, and verified payers can stop future autopay without changing the signed agreement. The migration preserves catalog pricing and agreement release settings.
+
+Hosted payment verification uses isolated Supabase project `ferlxtisjxdvkjkgkqiy` and an exact-plan agreement mapping. Local PostgreSQL and browser fixtures cover the enrollment and payment contracts. A fresh hosted proof is required for the payments-only review.
+
+The payment-preview and NMI webhook Functions require the exact unpublished review host, isolated Supabase project and Functions-scoped preview bindings. CAD sales on this preview use the NMI merchant endpoint with `test_mode=enabled` and processor alias `elavonemv`. The preview keeps its sandbox ledger, exact recipient restrictions and signed test-mode webhook checks. Hosted provider verification is tracked with the payment proof.
+
+The CAD sandbox enrollment keeps $89 monthly as the default and offers an initial $267 payment from the same checkout. The prepaid choice uses an exact three-month first obligation and resumes $89 automatic charges three calendar months after the successful payment. The verified first-payment ledger and the existing signed-agreement gate still control access. The forward preview migration requires hosted verification.
+
 ## DRAFT CANDIDATE — Member coach messages — 2026-12-05
 
 Signed-in members with active paid access can open Coach Messages from the Enrollment & Signature Center. `/member/messages/` lists their existing conversations with an assigned coach and shows unread counts from the same participant read state used by the messaging model. The member view uses the account's member participation when it also has a staff role. Members can read and reply, and can use the existing private attachment workflow for coach conversations.
 
-The candidate reuses the existing coaching assignment, conversations, message notifications, and storage. The forward migration `20261205074320_member_coach_messaging_ownership.sql` tightens ownership around the current coaching assignment and preserves the member's conversation history after a coach change. The migration remains unapplied on hosted databases. Local verification uses synthetic members and assignments. Hosted verification remains pending the member-enabled preview.
+The candidate reuses the existing coaching assignment, conversations, message notifications, and storage. The forward migration `20261205074320_member_coach_messaging_ownership.sql` tightens ownership around the current coaching assignment and preserves the member's conversation history after a coach change. The migration is available on the isolated preview database as `20261206012621 member_coach_messaging_ownership`. Local verification uses synthetic members and assignments. Hosted verification is tracked independently from the production release.
+
+The December 9 hosted function check passed on the compact #283 preview deploy `6b1870d76891d9c89543981f`. A signed-in synthetic paid member opened Coach Messages through Member Access and sent a check-in. The assigned coach read the saved message and replied through the authenticated app endpoint. The member reloaded, saw an unread reply, opened it, and cleared the unread count. The preview ledger contained one message per participant and zero external delivery or push jobs for the check. The compact deploy has no Git commit binding. [Preview deploy](https://app.netlify.com/projects/revitalizedacademy/deploys/6b1870d76891d9c89543981f)
+
+The signed-in visual comparison did not pass. The hosted page uses a dark title bar and two-tab dock, with a generic conversation title, pale labeled bubbles, a separate file chooser, and a text send button. The approved mockup uses a centered logo with notification and profile affordances, a coach portrait and availability/action row, a date separator, avatar chat bubbles with solid green outgoing messages, circular attach and send controls, and five dock destinations. [Approved Messages mockup](https://drive.google.com/file/d/1SidNy3yAgF89G49HpjOt6D1ptWHArlGV/view)
 
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 

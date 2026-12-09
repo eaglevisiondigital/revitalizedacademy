@@ -8,7 +8,29 @@ const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const { ADVOCATE_OFFICE_EDITS, applyAdvocateOfficeEdits } = require('./advocate-workspace-label-edits.cjs');
 const root = path.resolve(__dirname, '..');
-const manifestPath = path.join(root, 'config/locked-deploy-6b08f18e7db6bef5873e5d1e.json');
+const officeManifest = path.join(root, 'config/locked-deploy-6b08f18e7db6bef5873e5d1e.json');
+const productionManifest = path.join(root, 'config/locked-deploy-6b12a2469d7be62c85611dff.json');
+const ENROLLMENT_RELEASE_OVERLAYS = Object.freeze([
+  'enroll.html', 'js/enrollment88-family.js', 'plans.html', 'member/index.html',
+  'member/onboarding/index.html', 'member/onboarding/onboarding.js',
+  'pay/index.html', 'pay/payment.css', 'pay/payment.js',
+  'portal/index.html', 'portal/portal-client-lifecycle.js', 'portal/portal-payment-requests.js',
+]);
+const lockedPortalAssets = /src="portal(?:-mfa|-account)?\.js\?v=[^"]+"/g;
+
+function preservePortalAssetVersions(overlay, locked) {
+  const original = locked.toString('utf8').match(lockedPortalAssets);
+  const candidate = overlay.toString('utf8');
+  if (original?.length !== 3 || candidate.match(lockedPortalAssets)?.length !== original.length) {
+    throw Error('Expected three locked portal asset references');
+  }
+  const versions = new Map(original.map(reference => [reference.split('?')[0], reference]));
+  return Buffer.from(candidate.replace(lockedPortalAssets, reference => {
+    const existing = versions.get(reference.split('?')[0]);
+    if (!existing) throw Error('Missing locked portal asset reference');
+    return existing;
+  }));
+}
 const OVERLAYS = Object.freeze([
   'portal/index.html',
   'portal/portal.js',
@@ -34,9 +56,13 @@ const PORTAL_ADDITIONS = Object.freeze([
   'portal/affiliate-office/shell.css',
 ]);
 const PAYMENT_OVERLAYS = Object.freeze([
+  'member/onboarding/index.html',
+  'member/onboarding/onboarding.js',
   'pay/index.html',
   'pay/payment.js',
   'pay/payment.css',
+  'portal/portal-client-lifecycle.js',
+  'portal/portal-payment-requests.js',
 ]);
 const PAYMENT_ADDITIONS = Object.freeze([
   'pay/nmi-card.js',
@@ -79,7 +105,7 @@ function rejectSymlinks(value) {
 
 function prepare({
   source, output, includeRecipeMealTypes = false, includeReferralShareCards = false,
-  includePortalAdditions = false, includeReleaseAdditions = false,
+  includePortalAdditions = false, includeReleaseAdditions = false, productionPaymentRelease = false,
 }) {
   if (!source || !output) throw Error('Explicit source and fresh output directories are required');
   source = path.resolve(source);
@@ -88,20 +114,23 @@ function prepare({
   if (fs.existsSync(output)) throw Error('Output already exists; choose a fresh directory');
   if (!fs.statSync(path.dirname(output)).isDirectory()) throw Error('Output parent must exist');
   if (output === source || output.startsWith(source + path.sep)) throw Error('Output must be outside the locked snapshot');
+  const manifestPath = productionPaymentRelease ? productionManifest : officeManifest;
   const verified = JSON.parse(execFileSync('python3', [
-    path.join(__dirname, 'recover-locked-deploy.py'), '--verify-dir', source,
+    path.join(__dirname, 'recover-locked-deploy.py'), '--manifest', manifestPath, '--verify-dir', source,
   ], { encoding: 'utf8' }));
   const manifestBytes = fs.readFileSync(manifestPath);
   if (digest(manifestBytes) !== verified.manifest_sha256) throw Error('Manifest changed during baseline verification');
   const baseline = JSON.parse(manifestBytes);
   if (verified.file_count !== baseline.file_count) throw Error('Verified file count mismatch');
   const changes = [];
-  const overlays = new Set([...OVERLAYS, ...(includePortalAdditions ? PAYMENT_OVERLAYS : [])]);
+  const overlays = new Set(productionPaymentRelease
+    ? ENROLLMENT_RELEASE_OVERLAYS
+    : [...OVERLAYS, ...(includePortalAdditions ? PAYMENT_OVERLAYS : [])]);
   const expectedChanges = new Set([...overlays, ...(includeRecipeMealTypes ? recipeEdits.keys() : [])]);
   const planned = baseline.files.map(entry => {
     const overlay = overlays.has(entry.path);
     // These two Office modules have unrelated behavior changes in the repository.
-    const officeEdit = overlay && ADVOCATE_OFFICE_EDITS.has(entry.path);
+    const officeEdit = !productionPaymentRelease && overlay && ADVOCATE_OFFICE_EDITS.has(entry.path);
     const useRepoCopy = overlay && !officeEdit;
     const file = path.join(useRepoCopy ? root : source, entry.path);
     rejectSymlinks(file);
@@ -112,6 +141,11 @@ function prepare({
     const edit = includeRecipeMealTypes && recipeEdits.get(entry.path);
     let bytes = original;
     if (officeEdit) bytes = applyAdvocateOfficeEdits(original, entry.path);
+    if (productionPaymentRelease && entry.path === 'portal/index.html') {
+      const locked = fs.readFileSync(path.join(source, entry.path));
+      if (digest(locked) !== entry.sha256) throw Error('Baseline changed during portal preparation');
+      bytes = preservePortalAssetVersions(original, locked);
+    }
     if (edit) bytes = applyRecipeEdit(original, entry.path, edit);
     const sha256 = bytes === original ? originalSha256 : digest(bytes);
     if (sha256 !== entry.sha256) changes.push({ path: entry.path, before_sha256: entry.sha256, after_sha256: sha256, bytes: bytes.length });

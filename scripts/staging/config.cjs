@@ -1,4 +1,5 @@
 const {resolve}=require('../../js/environment.js');
+const enrollmentPaymentPreview = require('../../config/enrollment-payment-preview.json');
 const previewSites = new Map([
  ['071b252e-a922-4846-a784-8dca1edad377', 'revitalizedacademy-staging.netlify.app'],
  ['ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', 'revitalizedacademy.netlify.app'],
@@ -10,6 +11,7 @@ const isolatedPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 const portalPreviews = [
  { review: '274', branch: 'codex/rva-content-library-tab-20261202', name: 'content-library' },
  { review: '276', branch: 'rva-elle-part-b-preview', name: 'elle-part-b' },
+ enrollmentPaymentPreview,
  { review: '279', branch: 'codex/rva-client-dashboard-progress-20261204', name: 'client-dashboard-progress' },
  { review: '280', branch: 'codex/rva-client-billing-notifications-20261204', name: 'client-billing-notifications' },
  { review: '281', branch: 'codex/rva-client-roadmap-20261205', name: 'client-roadmap' },
@@ -44,7 +46,7 @@ function previewOrigin(env) {
 function isolatedPreviewOrigins(env) {
  const preview = portalPreview(env);
  if (preview &&
-     (env.SITE_ID !== linkedSiteId || env.REVIEW_ID !== preview.review || !hasPreviewRef(env, preview))) {
+     (env.SITE_ID !== (preview.siteId ?? linkedSiteId) || env.REVIEW_ID !== preview.review || !hasPreviewRef(env, preview))) {
   throw Error(`The ${preview.name} preview requires its approved Netlify site, branch and pull request`);
  }
  const alias = previewOrigin(env);
@@ -62,11 +64,12 @@ function isolatedPreviewOrigins(env) {
 }
 
 function config(env=process.env){
- if (isHabitPreview(env) || portalPreview(env)) {
+ const isolatedPreview=portalPreview(env);
+ if (isHabitPreview(env) || isolatedPreview) {
   const [appOrigin, immutableOrigin] = isolatedPreviewOrigins(env);
   return resolve({
    environment:'staging',
-   supabaseUrl:'https://' + isolatedPreviewProject + '.supabase.co',
+   supabaseUrl:'https://' + (isolatedPreview?.projectRef ?? isolatedPreviewProject) + '.supabase.co',
    supabaseKey:env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
    appOrigin,
    paymentMode:'synthetic',
@@ -82,9 +85,10 @@ function config(env=process.env){
 }
 function deploymentGuard(c,env=process.env){
  if(!env.NETLIFY)return;
- if (isHabitPreview(env) || portalPreview(env)) {
+ const isolatedPreview=portalPreview(env);
+ if (isHabitPreview(env) || isolatedPreview) {
   const [alias, immutableOrigin] = isolatedPreviewOrigins(env);
-  if (c.environment !== 'staging' || c.projectRef !== isolatedPreviewProject ||
+  if (c.environment !== 'staging' || c.projectRef !== (isolatedPreview?.projectRef ?? isolatedPreviewProject) ||
       c.appOrigin !== alias || c.paymentMode !== 'synthetic' ||
       c.fallbackOrigins.length !== 1 || c.fallbackOrigins[0] !== immutableOrigin) {
    throw Error('Staff preview requires the isolated Supabase project and synthetic payments');
