@@ -281,6 +281,9 @@
         ...member,
         portrait_url: portraits.data?.[member.household_member_id] || member.portrait_url
       }));
+      members.sort((left, right) => Number(right.is_primary) - Number(left.is_primary)
+        || Number(['husband', 'wife'].includes(right.relationship_type))
+          - Number(['husband', 'wife'].includes(left.relationship_type)));
       el('family-name').textContent = household.data?.household_name || 'Your household';
       el('family-type').textContent = [label(household.data?.household_type), `${members.length} ${members.length === 1 ? 'profile' : 'profiles'}`].filter(Boolean).join(' · ');
       add.hidden = !canRequest;

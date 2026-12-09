@@ -76,17 +76,28 @@
   padding: clamp(.75rem, 3vw, 1.15rem);
   color: #fffdf5;
   background-color: #142e35;
-  background-image: url('/assets/images/board-course-hero-founders.png'),
-    linear-gradient(90deg, #112a30 5%, #112a30bb 48%, transparent 78%),
+  background-image: linear-gradient(180deg, #142e35 8%, #142e3520 70%, #142e35b3),
     url('/assets/images/board-course-hero-landscape.png');
-  background-position: right center, center, left bottom;
+  background-position: center, left bottom;
   background-repeat: no-repeat;
-  background-size: auto 100%, cover, 75% 55%;
+  background-size: cover, 85% 60%;
   min-height: clamp(14.5rem, 55vw, 19rem);
   border-radius: .65rem;
 }
 
+.rva-course-featured::before {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 45%;
+  border-radius: inherit;
+  background: url('/assets/images/board-course-hero-founders.png') right center / auto 100% no-repeat;
+  mask-image: linear-gradient(90deg, transparent, #000 18%);
+  pointer-events: none;
+  content: "";
+}
+
 .rva-course-featured .rva-course-entry-copy {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: min(67%, 27rem);

@@ -428,6 +428,16 @@
       listing.replaceChildren();
       const started = courses.filter(hasStudyActivity);
       const inProgress = started.filter(course => course.status !== "completed");
+      if (root.RVA_ENV?.environment === "staging") {
+        const boardAssets = ["board-course-nutrition.png", "board-course-hormone.png", "board-course-mindset.png"];
+        const boardRows = boardAssets.map(asset => inProgress.find(course =>
+          thumbnails.get(course.course_id)?.endsWith("/" + asset)));
+        const indices = inProgress.map((course, index) => boardRows.includes(course) ? index : -1)
+          .filter(index => index >= 0);
+        if (indices.length === boardRows.length) {
+          indices.forEach((index, order) => { inProgress[index] = boardRows[order]; });
+        }
+      }
       if (view === "mine") {
         if (!started.length) {
           status(listing, "Courses you start will appear here.");
