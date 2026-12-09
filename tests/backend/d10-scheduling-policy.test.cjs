@@ -81,6 +81,48 @@ async function outcomes(user, id, day) {
   return { calendar: calendar.length, todos: todos.length };
 }
 
+async function activateLocalClient(contact) {
+  const program = 'd10-fixture-' + randomUUID();
+  await query("INSERT INTO public.program_catalog(program_code,name,program_type) VALUES($1,'Synthetic D10 program','membership')", [program]);
+  await query("INSERT INTO public.journey_definitions(journey_key,name,audience) VALUES($1,'Synthetic D10 journey','client')", [program]);
+  const journey = await scalar('INSERT INTO public.contact_journeys(contact_id,journey_key) VALUES($1,$2) RETURNING id',
+    [contact, program]);
+  const verifiedEnrollment = await scalar(
+    "SELECT to_regprocedure('private.enrollment_initial_net_paid(public.journey_enrollment_activations)') IS NOT NULL");
+  const activation = await scalar(`INSERT INTO public.journey_enrollment_activations
+    (contact_id,journey_id,program_code,program_name,payment_status,agreement_status)
+    VALUES ($1,$2,$3,'Synthetic D10 program',$4,'waived') RETURNING id`,
+    [contact, journey, program, verifiedEnrollment ? 'pending' : 'waived']);
+  await query('UPDATE public.client_access SET user_id=$1,needs_onboarding_claim=false WHERE contact_id=$2',
+    [ids.client, contact]);
+  if (verifiedEnrollment) {
+    // Seed the verified payment input inside the rolled-back local fixture. No service or checkout runs.
+    await query(`INSERT INTO public.program_product_plans
+      (plan_code,program_code,display_name,billing_cadence,minimum_commitment_months,post_commitment_behavior)
+      VALUES ($1,$1,'Synthetic D10 plan','monthly',1,'continues_month_to_month')`, [program]);
+    const price = await scalar(`INSERT INTO public.program_plan_prices
+      (plan_code,market_code,country_code,currency,amount_cents,merchant_route,checkout_state)
+      VALUES ($1,'CA','CA','CAD',8900,'CA_AUTHORIZE_NET','held') RETURNING id`, [program]);
+    await query(`UPDATE public.journey_enrollment_activations
+      SET plan_code=$2,plan_price_id=$3,market_code='CA',amount_cents=8900,currency='CAD' WHERE id=$1`,
+    [activation, program, price]);
+    await query("UPDATE private.payment_configuration SET provider_mode='sandbox' WHERE singleton");
+    const request = await scalar(`INSERT INTO private.payment_requests
+      (activation_id,contact_id,token_hash,nonce,product,plan_code,plan_price_id,market_code,description,
+        payer_name,payer_email,country,currency,merchant_route,provider_mode,plan,total_cents)
+      VALUES ($1,$2,repeat('a',64),gen_random_uuid(),'program_plan',$3,$4,'CA','Local D10 test',
+        'Synthetic D10 buyer','d10-fixture@example.invalid','CA','CAD','CA_NMI','sandbox','one_time',8900)
+      RETURNING id`, [activation, contact, program, price]);
+    const installment = await scalar(`INSERT INTO private.payment_installments
+      (request_id,number,amount_cents,due_at) VALUES ($1,1,8900,now()) RETURNING id`, [request]);
+    await query(`INSERT INTO private.nmi_payment_attempts
+      (contact_id,payment_request_id,installment_id,purpose,provider_mode,currency,amount_cents,
+        status,provider_transaction_id,occurred_at)
+      VALUES ($1,$2,$3,'sale','sandbox','CAD',8900,'succeeded','1001',now())`, [contact, request, installment]);
+  }
+  await query('SELECT private.refresh_client_lifecycle($1)', [activation]);
+}
+
 before(async () => {
   await db.connect();
   await query('BEGIN');
@@ -345,18 +387,7 @@ test('D10 grants a client an allowed call after verified membership and a curren
     [purposes.coach_call]);
   await assert.rejects(book(ids.client, ids.coach, 'coach_call', 4, '12:30'), { code: '42501' });
 
-  // Prepare a local membership with synthetic waivers. No external payment or email occurs.
-  const program = 'd10-fixture-' + randomUUID();
-  await query("INSERT INTO public.program_catalog(program_code,name,program_type) VALUES($1,'Synthetic D10 program','membership')", [program]);
-  await query("INSERT INTO public.journey_definitions(journey_key,name,audience) VALUES($1,'Synthetic D10 journey','client')", [program]);
-  const journey = await scalar('INSERT INTO public.contact_journeys(contact_id,journey_key) VALUES($1,$2) RETURNING id',
-    [contact, program]);
-  const activation = await scalar(`INSERT INTO public.journey_enrollment_activations
-    (contact_id,journey_id,program_code,program_name,payment_status,agreement_status)
-    VALUES ($1,$2,$3,'Synthetic D10 program','waived','waived') RETURNING id`, [contact, journey, program]);
-  await query('UPDATE public.client_access SET user_id=$1,needs_onboarding_claim=false WHERE contact_id=$2',
-    [ids.client, contact]);
-  await query('SELECT private.refresh_client_lifecycle($1)', [activation]);
+  await activateLocalClient(contact);
   assert.equal(await rpc(ids.client, 'SELECT public.member_paid_access_allowed()'), true);
   await assert.rejects(book(ids.client, ids.coach, 'coach_call', 4, '12:30'), { code: '42501' });
 
