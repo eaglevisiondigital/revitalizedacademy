@@ -62,15 +62,17 @@ function isolatedPreviewOrigins(env) {
 }
 
 function config(env=process.env){
- if (isHabitPreview(env) || portalPreview(env)) {
-  const [appOrigin, immutableOrigin] = isolatedPreviewOrigins(env);
+ const isolatedPreview = portalPreview(env);
+ if (isHabitPreview(env) || isolatedPreview) {
+  const [alias, immutableOrigin] = isolatedPreviewOrigins(env);
+  const [appOrigin, fallbackOrigin] = isolatedPreview?.name === 'client-help' ? [immutableOrigin, alias] : [alias, immutableOrigin];
   return resolve({
    environment:'staging',
    supabaseUrl:'https://' + isolatedPreviewProject + '.supabase.co',
    supabaseKey:env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
    appOrigin,
    paymentMode:'synthetic',
-   fallbackOrigins:[immutableOrigin],
+   fallbackOrigins:[fallbackOrigin],
   });
  }
  const preview = previewOrigin(env);
@@ -82,11 +84,13 @@ function config(env=process.env){
 }
 function deploymentGuard(c,env=process.env){
  if(!env.NETLIFY)return;
- if (isHabitPreview(env) || portalPreview(env)) {
+ const isolatedPreview = portalPreview(env);
+ if (isHabitPreview(env) || isolatedPreview) {
   const [alias, immutableOrigin] = isolatedPreviewOrigins(env);
+  const [appOrigin, fallbackOrigin] = isolatedPreview?.name === 'client-help' ? [immutableOrigin, alias] : [alias, immutableOrigin];
   if (c.environment !== 'staging' || c.projectRef !== isolatedPreviewProject ||
-      c.appOrigin !== alias || c.paymentMode !== 'synthetic' ||
-      c.fallbackOrigins.length !== 1 || c.fallbackOrigins[0] !== immutableOrigin) {
+      c.appOrigin !== appOrigin || c.paymentMode !== 'synthetic' ||
+      c.fallbackOrigins.length !== 1 || c.fallbackOrigins[0] !== fallbackOrigin) {
    throw Error('Deploy Preview requires the isolated Supabase project and synthetic payments');
   }
   return;

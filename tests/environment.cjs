@@ -219,7 +219,8 @@ test('client Help builds against the isolated project on its exact preview origi
  const preview = config(previewEnv);
  assert.equal(preview.environment, 'staging');
  assert.equal(preview.paymentMode, 'synthetic');
- assert.deepEqual(preview.allowedOrigins, [alias, immutableOrigin]);
+ assert.equal(preview.appOrigin, immutableOrigin);
+ assert.deepEqual(preview.allowedOrigins, [immutableOrigin, alias]);
  for (const patch of [
   { CONTEXT: 'production' }, { CONTEXT: 'branch-deploy' }, { REVIEW_ID: '' },
   { REVIEW_ID: '984' }, { DEPLOY_URL: alias }, { DEPLOY_PRIME_URL: 'https://revitalizedacademy.com' },
