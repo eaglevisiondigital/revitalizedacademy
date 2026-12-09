@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0a3025">
+  <title>Meal Plans | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/member/client-nutrition.css?v=3">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/client-nutrition.js?v=4"></script>
+  <script defer src="/member/nutrition/nutrition.js?v=2"></script>
+  <link rel="stylesheet" href="/member/nutrition/meal-plans.css?v=2">
+</head>
+<body class="rvan-page rvan-meal-page">
+  <header class="rvan-masthead">
+    <div class="rvan-shell">
+      <a href="/member/" aria-label="Back to member account"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></a>
+      <h1>Meal Plans</h1>
+      <button type="button" id="nutrition-open-search" aria-label="Search foods" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg></button>
+    </div>
+  </header>
+  <main class="rvan-shell rvan-main">
+    <p id="nutrition-access-status" role="status">Checking your account access…</p>
+    <a id="nutrition-sign-in" href="/member/" hidden>Go to member sign-in</a>
+    <button type="button" id="nutrition-access-retry" hidden>Try again</button>
+    <div id="nutrition-feature" hidden></div>
+    <button type="button" id="nutrition-sign-out" hidden>Sign out</button>
+  </main>
+  <nav class="rvan-member-dock" id="nutrition-dock" aria-label="Member navigation" hidden>
+    <a href="/member/app/#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>Home</a>
+    <a href="/member/app/#messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a4 4 0 0 0-4 4v2m8-2a4 4 0 0 0-4-4m4 4v2M8 13a4 4 0 0 0 8 0v-3H8zm-4 8v-1a5 5 0 0 1 4-5m12 6v-1a5 5 0 0 0-4-5"/></svg>Coaching</a>
+    <a href="/member/app/#community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm6-5a3 3 0 0 1 0 5M3 20h12v-2.5a6 6 0 0 0-12 0zm14 0h4v-2.5a5.5 5.5 0 0 0-4-5.3"/></svg>Community</a>
+    <a href="/member/app/#shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16l-1 13H5zm4 0V6a4 4 0 1 1 8 0v2"/></svg>Shop</a>
+    <a href="/member/app/#more" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h1m5 0h1m5 0h1M5 11h1m5 0h1m5 0h1M5 17h1m5 0h1m5 0h1"/></svg>More</a>
+  </nav>
+</body>
+</html>

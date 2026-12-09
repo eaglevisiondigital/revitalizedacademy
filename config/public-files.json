@@ -206,7 +206,13 @@
   "member/activate/activate112.css",
   "member/activate/activate112.js",
   "member/activate/index.html",
+  "member/client-nutrition.css",
+  "member/client-nutrition.js",
   "member/index.html",
+  "member/member-barcode-scanner.js",
+  "member/nutrition/index.html",
+  "member/nutrition/meal-plans.css",
+  "member/nutrition/nutrition.js",
   "member/password-reset.html",
   "member/onboarding/index.html",
   "member/onboarding/onboarding.css",
@@ -369,5 +375,6 @@
   "assets/images/social-proof/IMG_6999.svg",
   "assets/images/social-proof/IMG_7002.svg",
   "assets/images/social-proof/IMG_7003.svg",
-  "assets/images/vitality-roadmap-results-sample-v2.svg"
+  "assets/images/vitality-roadmap-results-sample-v2.svg",
+  "member/compact-member-routes.css"
 ]

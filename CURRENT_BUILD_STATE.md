@@ -20,6 +20,28 @@ The payment-preview and NMI webhook Functions require the exact unpublished revi
 
 The CAD sandbox enrollment keeps $89 monthly as the default and offers an initial $267 payment from the same checkout. The prepaid choice uses an exact three-month first obligation and resumes $89 automatic charges three calendar months after the successful payment. The verified first-payment ledger and the existing signed-agreement gate still control access. The forward preview migration requires hosted verification.
 
+## DRAFT CANDIDATE — Client food search and barcode logging — 2026-12-05
+
+Round 9 carries forward the client access and nutrition diary contracts from draft #277 so the candidate works from `feb6c96`. The signed-in member entries link to `/member/nutrition/`. The diary searches existing published catalog foods, resolves entered or scanned UPC/EAN codes against recorded catalog barcodes, and supports a manual food name when a match is unavailable. All additions go through the same authenticated diary write and update the same daily summary. New entries preserve the existing serving basis. An unverified food or manual entry carries no nutrient values.
+
+The USDA FoodData Central staff import remains the existing source for imported barcodes. This round adds no dataset or lookup provider. A read-only production inventory found seven catalog records, all inactive under the draft Living Diet methodology. Six contain verified nutrients and one has a barcode. None qualifies for member search under existing publication rules. One Living Diet recipe is marked published and has a linked food, with its parent methodology still in draft. Search and barcode acceptance with actual catalog contents depends on eligible food records. The three candidate migrations were run only in disposable databases during this round. Hosted application and acceptance are pending an authorized member-enabled preview.
+
+## PREVIEW CANDIDATE — Client food search and barcode logging — 2026-12-09
+
+Round 2 is **VISUAL MATCH / FUNCTION BLOCKED (environment)**. Source `decca92e3ef9c207c69cf24a87ab74e19ace8aa0` is hosted as unpublished draft `6b19876488c4fa8a3ffbf61e`. The signed-in comparison displayed the approved Meal Plans header, week tabs, five visible weekday chips, four reference meal photos and calorie values, full-width Summary button and Home, Coaching, Community, Shop and More dock. The selected week title appeared once. The Summary action scrolled to and focused the selected date's existing diary. The responsive local review passed 45 assertions at 320, 390, 768 and 1440 pixels. [Approved Meal Plans board](https://drive.google.com/file/d/1Wx1CK9KXoId_O-z_ADLoB4Rho-n_iV7m/view?usp=drivesdk)
+
+The signed-in diary uses the board's evergreen and cream surfaces and controls. The scanner design check used CSS to reveal inactive markup locally and verified the same evergreen panel and cream close action with a gold guide. No camera or decoder ran in Round 2. The physical scan check stays blocked by the Wave 1 browser result. Existing typed barcode, search and diary persistence proof is recorded below.
+
+The dock requires the verified shared client app shell at `/member/app/` for all five destinations. The static preview composes namespaced Nutrition assets with exact board-conformance source `773fec562f9da3c85805454493d3a4ef5e0ce5e4`. The isolated overlay pins both sources and includes no Functions, Edge Functions or scheduled invocations. A standalone #287 build requires the shared-shell integration before release. Production remained on `6b1970d8b68f9adee155b2cc`. [Unpublished Nutrition draft](https://app.netlify.com/projects/revitalizedacademy/deploys/6b19876488c4fa8a3ffbf61e)
+
+Wave 1 used the compact Nutrition shell from `de11ead` at isolated #287 draft deploy `6b186e741a4d9db101e6be30`. The hosted diary, access controller, scanner and styles matched the reviewed source. The preview runtime uses isolated Supabase `ferlxtisjxdvkjkgkqiy` and synthetic payments.
+
+The preview migration ledger stores byte-identical copies of the three SQL files as `20261204185951`, `20261204190746` and `20261208201821`. The existing migration state was sufficient for verification.
+
+In the signed-in [Nutrition preview](https://deploy-preview-287--revitalizedacademy.netlify.app/member/nutrition/), the designated test member found Prairie Cut Oats by name and logged breakfast. Entering EAN-8 `96385074` selected the same food and logged lunch. Both entries persisted after reload and appeared as distinct, member-owned rows in the isolated database. The daily total was 324 kcal, 10 g protein, 56 g carbohydrate and 6 g fat. The Scan barcode control opened and reported that camera scanning was unavailable in the test browser. The local browser suite verified the scan workflow with a simulated detector. Physical camera scanning remains unverified.
+
+The Wave 1 visual check found the prior standalone diary layout and its Account and Diary footer diverged from the Meal Plans board. The Round 2 comparison above supersedes that visual result. No production publish, migration replay, invitation, email or charge occurred in either round.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
