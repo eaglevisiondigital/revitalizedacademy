@@ -1,3 +1,11 @@
+## Board conformance draft on isolated staging — 2026-12-08
+
+This candidate extends retest source `a82b99c`. Dashboard uses a two-line greeting, a top-aligned portrait, a shorter Gold section and compact Journey status rows. Courses uses a full-card action with progress anchored below the featured copy. Nutrition tightens the diary and recipe layouts. My Coach shows the next appointment ahead of compact message rows. Client Files source is unchanged.
+
+The sender portrait migration changes only the private implementation behind the existing member messages RPC. It projects a same-origin image path from administrator-managed Auth metadata for each message already visible to the caller. The isolated deployment ledger records this migration as `20261209051128`. A disposable transaction verified the approved path, external URL rejection and anonymous denial. Actual staff portraits require a configured `member_message_portrait` asset for each sender.
+
+Responsive browser fixtures passed dashboard check-in and reload, course navigation and completion, diary logging and date controls, recipe detail and diary handoff, file download, and coaching navigation and messaging. Enrollment and onboarding, course player, standalone food search, standalone habit tracking, and recipe detail have no dedicated JPG panel. The food-search/barcode route is on a separate source branch. No complete visual match is certified.
+
 ## Client 31 shell convergence retest — 2026-12-08
 
 The next isolated shell candidate groups Dashboard streak and level in the right-hand card, strengthens the portrait and Journey treatment, and retains the existing account and habit data. Courses uses compact thumbnails, chevrons, and progress meters. The dock preserves Learn on Courses and Coaching on the other member screens. Meal Plans retains seven selectable days, the approved photo fallbacks, and the selected-date Summary link. The diary uses compact mobile tiles and the recipe library adds search focus from the header. Recipe details leave the separate dock accessible and retain deep links and keyboard dismissal.

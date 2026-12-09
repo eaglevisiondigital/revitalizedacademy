@@ -16,7 +16,7 @@
   display: grid;
   gap: .32rem;
   margin-bottom: .55rem;
-  padding: .48rem .48rem .2rem;
+  padding: .4rem .42rem .16rem;
   border: 1px solid var(--rm-line);
   border-radius: .72rem;
   background: var(--rm-cream);
@@ -61,7 +61,7 @@
 
 .rm-recipes-filters {
   display: flex;
-  gap: .3rem;
+  gap: .24rem;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
   scrollbar-width: thin;
@@ -71,7 +71,7 @@
 .rm-recipes-filters button {
   flex: none;
   min-height: 38px;
-  padding: .28rem .7rem;
+  padding: .24rem .62rem;
   border: 0;
   border-radius: 2rem;
   background: #f2eee4;
@@ -102,7 +102,9 @@
 
 .rm-recipes-item > img {
   display: block;
-  width: 100%;
+  width: calc(100% - .7rem);
+  margin: .35rem .35rem 0;
+  border-radius: .55rem;
   aspect-ratio: 1.42;
   object-fit: cover;
   background: #e5e9df;
@@ -110,7 +112,7 @@
 
 .rm-recipes-copy {
   min-width: 0;
-  padding: .62rem .72rem;
+  padding: .5rem .6rem;
   overflow-wrap: anywhere;
 }
 

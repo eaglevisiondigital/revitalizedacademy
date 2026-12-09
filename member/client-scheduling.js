@@ -25,6 +25,38 @@
     }
   }
 
+  function joinLink(appointment) {
+    const meeting = secureLink(appointment.meeting_url);
+    if (!meeting) return null;
+    const join = document.createElement('a');
+    join.href = meeting;
+    join.target = '_blank';
+    join.rel = 'noopener noreferrer';
+    join.textContent = 'Join Call';
+    return join;
+  }
+
+  async function showNext({ panel, client, isCurrent }) {
+    const { data, error } = await client.rpc('rva_scheduling_member_workspace');
+    if (!isCurrent() || error) return;
+    const next = (data?.appointments || [])
+      .filter(appointment => Number.isFinite(Date.parse(appointment.starts_at)) && Date.parse(appointment.starts_at) > Date.now())
+      .sort((left, right) => Date.parse(left.starts_at) - Date.parse(right.starts_at))[0];
+    if (!next) return;
+    const title = document.createElement('strong');
+    title.textContent = next.title;
+    const detail = document.createElement('time');
+    detail.dateTime = next.starts_at;
+    detail.textContent = dateTime.format(new Date(next.starts_at));
+    const host = document.createElement('p');
+    host.textContent = [next.host_name, next.status === 'requested' ? 'Awaiting confirmation' : next.location]
+      .filter(Boolean).join(' · ');
+    panel.append(title, detail, host);
+    const join = joinLink(next);
+    if (join) panel.append(join);
+    panel.hidden = false;
+  }
+
   function mount({ root, client, isCurrent }) {
     root.innerHTML = `
       <section class="rva-appointments" aria-labelledby="rva-appointment-list-heading">
@@ -113,15 +145,8 @@
         .filter(Boolean).join(' · ');
       const actions = document.createElement('div');
       actions.className = 'rva-appointment-actions';
-      const meeting = secureLink(appointment.meeting_url);
-      if (meeting) {
-        const join = document.createElement('a');
-        join.href = meeting;
-        join.target = '_blank';
-        join.rel = 'noopener noreferrer';
-        join.textContent = 'Join Call';
-        actions.append(join);
-      }
+      const join = joinLink(appointment);
+      if (join) actions.append(join);
       if (appointment.can_manage) {
         const canReschedule = purposes.some(purpose => purpose.id === appointment.purpose_id
           && purpose.hosts.some(host => host.user_id === appointment.host_id));
@@ -271,5 +296,5 @@
     void load();
   }
 
-  window.RVAClientScheduling = { mount };
+  window.RVAClientScheduling = { mount, showNext };
 })();

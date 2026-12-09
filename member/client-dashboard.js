@@ -53,7 +53,11 @@
     const date = displayDate(data.date, dateLabel);
     const hour = new Date().getHours();
     const partOfDay = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
-    const title = element("h1", null, firstName ? "Good " + partOfDay + ", " + firstName + "!" : "Welcome back!");
+    const title = element("h1", null, "Welcome back!");
+    if (firstName) {
+      title.textContent = "Good " + partOfDay + ", ";
+      title.append(element("span", "dashboard-greeting-name", firstName + "!"));
+    }
     title.id = "client-dashboard-title";
     title.tabIndex = -1;
     copy.append(title);
@@ -148,7 +152,7 @@
       description.hidden = !description.textContent;
       copy.append(description);
       if (habit.completed || !habit.id || !target || !checkIn) {
-        item.append(state, copy, element("span", "dashboard-list-status", habit.completed ? "Done" : "Due"));
+        item.append(state, copy, element("span", "dashboard-list-status" + (habit.completed ? " is-complete" : ""), habit.completed ? "Done" : "Due"));
       } else {
         const name = habit.name || "habit";
         const button = element("button", "dashboard-habit-action", "Check in");

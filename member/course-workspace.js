@@ -382,7 +382,9 @@
         meter.max = 100;
         meter.value = percent;
         meter.setAttribute("aria-label", course.title + " progress");
-        body.append(make("span", percent + "% complete", "rva-course-progress-copy"), meter);
+        const progress = make("div", null, "rva-course-entry-progress");
+        progress.append(make("span", percent + "% complete", "rva-course-progress-copy"), meter);
+        body.append(progress);
       } else if (course.estimated_minutes > 0) {
         body.append(make("span", course.estimated_minutes + " min", "rva-course-progress-copy"));
       }
@@ -391,7 +393,9 @@
       control.setAttribute("aria-label", label + ": " + course.title);
       control.dataset.enrollmentId = course.enrollment_id;
       const shell = root.RVAClientShell;
-      if (!featured && shell) {
+      if (featured) {
+        control.classList.add("rva-course-featured-control");
+      } else if (shell) {
         const actionText = make("span", label, "rva-client-visually-hidden");
         control.replaceChildren(actionText, shell.icon("chevron"));
         control.classList.add("rva-course-chevron-control");

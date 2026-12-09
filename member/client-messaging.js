@@ -16,9 +16,12 @@
     time.textContent = messageDate.format(new Date(message.created_at));
     const body = document.createElement('p');
     body.textContent = message.body;
-    const portrait = window.RVAClientShell?.portrait(message.sender_portrait_url);
+    const portrait = !message.is_mine && window.RVAClientShell?.portrait(message.sender_portrait_url);
     if (portrait) row.append(portrait);
-    row.append(label, time, body);
+    const copy = document.createElement('div');
+    copy.className = 'rva-message-copy';
+    copy.append(label, time, body);
+    row.append(copy);
     return row;
   }
 
@@ -28,8 +31,11 @@
         <div class="rva-client-pills" aria-label="Coaching sections">
           <span aria-current="page">My Coach</span><a href="/member/app/#appointments">Appointments</a>
         </div>
+        <section class="rva-message-appointment" data-message-appointment aria-labelledby="rva-message-appointment-title" hidden>
+          <h2 id="rva-message-appointment-title">Next Appointment</h2>
+        </section>
         <header class="rva-message-header">
-          <h2 id="rva-care-team-title">Your care team</h2>
+          <h2 id="rva-care-team-title">Recent Messages</h2>
           <button type="button" data-message-refresh>Refresh messages</button>
         </header>
         <button type="button" data-message-older hidden>Load earlier messages</button>
@@ -42,6 +48,11 @@
         </form>
         <p class="rva-message-status" role="status" aria-live="polite" data-message-status></p>
       </section>`;
+
+    const appointment = root.querySelector('[data-message-appointment]');
+    window.RVAClientScheduling?.showNext({ panel: appointment, client, isCurrent }).catch(() => {
+      // An unavailable appointment preview does not block messaging.
+    });
 
     const refresh = root.querySelector('[data-message-refresh]');
     const older = root.querySelector('[data-message-older]');
