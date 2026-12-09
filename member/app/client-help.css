@@ -1,0 +1,109 @@
+.rva-help {
+  display: grid;
+  gap: .65rem;
+}
+
+.rva-help-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .75rem;
+  padding: .65rem;
+  background: var(--client-cream);
+  border: 1px solid var(--client-line);
+  border-radius: .65rem;
+}
+
+.rva-help-search {
+  display: flex;
+  flex: 1 1 18rem;
+  gap: .4rem;
+  min-width: 0;
+}
+
+.rva-help-search input, .rva-help-search button {
+  min-height: 44px;
+  padding: .45rem .65rem;
+  border: 1px solid var(--client-line);
+  border-radius: .5rem;
+  font: inherit;
+}
+
+.rva-help-search input {
+  flex: 1;
+  min-width: 0;
+  background: #fffdf7;
+  color: var(--client-ink);
+}
+
+.rva-help-search button {
+  border-color: var(--client-green);
+  background: var(--client-green);
+  color: #fff;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.rva-help-search button:hover { background: var(--client-evergreen); }
+
+.rva-help-browse, .rva-help-category {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+  text-underline-offset: .15em;
+}
+
+.rva-help-browse { padding: 0 .25rem; }
+
+.rva-help-content h2 { margin: .2rem 0 .5rem; font-size: 1.15rem; line-height: 1.3; }
+.rva-help-content h3 { margin: .8rem 0 .4rem; font-size: 1rem; }
+.rva-help-content > p { margin: 0; }
+
+.rva-help-list, .rva-help-topics {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rva-help-list, .rva-help-topics li, .rva-help-article {
+  background: var(--client-cream);
+  border: 1px solid var(--client-line);
+  border-radius: .65rem;
+}
+
+.rva-help-topics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .45rem;
+}
+
+.rva-help-list li + li { border-top: 1px solid var(--client-line); }
+
+.rva-help-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55rem;
+  min-height: 44px;
+  padding: .6rem .75rem;
+  border-radius: .55rem;
+  color: var(--client-evergreen);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.rva-help-row:hover, .rva-help-row:focus-visible { background: #eaf1ea; }
+
+.rva-help-article { padding: .45rem clamp(.75rem, 3vw, 1.2rem) 1rem; }
+.rva-help-article h2 { margin: .1rem 0 .55rem; font-size: clamp(1.2rem, 3vw, 1.5rem); }
+.rva-help-category { font-size: .875rem; }
+.rva-help-summary { max-width: 64ch; margin: 0 0 .85rem; }
+.rva-help-steps { max-width: 68ch; margin: 0; padding-inline-start: 1.5rem; }
+.rva-help-steps li { padding-inline-start: .25rem; }
+.rva-help-steps li + li { margin-top: .65rem; }
+.rva-help-steps li::marker { color: var(--client-green); font-weight: 700; }
+
+@media (max-width: 32rem) {
+  .rva-help-topics { grid-template-columns: minmax(0, 1fr); }
+}
