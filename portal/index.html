@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="portal-work-desk.css?v=146">
   <link rel="stylesheet" href="portal-client-foundation.css?v=113">
   <link rel="stylesheet" href="portal-coaching.css?v=115">
-  <link rel="stylesheet" href="portal-wellness.css?v=120">
+  <link rel="stylesheet" href="portal-wellness.css?v=121">
   <link rel="stylesheet" href="portal-overrides.css?v=118">
   <link rel="stylesheet" href="portal-learning.css?v=119">
   <link rel="stylesheet" href="portal-member-messaging.css?v=121">
@@ -1550,6 +1550,38 @@
               <div id="wellness-active-fitness" class="wellness-current"></div>
             </section>
           </div>
+
+          <section id="wellness-exercise-review" class="wellness-block" aria-labelledby="wellness-exercise-heading" hidden>
+            <div class="wellness-block-head">
+              <h3 id="wellness-exercise-heading">Injury-adjusted workouts</h3>
+            </div>
+            <p class="wellness-intro">Workout suggestions use the restrictions you record and the tags on each exercise.</p>
+            <div id="wellness-exercise-restrictions" class="wellness-list"></div>
+            <details id="wellness-exercise-editor" class="wellness-exercise-editor">
+              <summary>Record an injury or imbalance</summary>
+              <form id="wellness-exercise-form" class="wellness-form">
+                <div class="wellness-form-grid">
+                  <label><span>Type</span><select name="kind"><option value="injury">Injury</option><option value="imbalance">Imbalance</option></select></label>
+                  <label><span>Recorded injury or imbalance</span><input name="label" maxlength="160" required></label>
+                </div>
+                <fieldset class="wellness-exercise-tags" id="wellness-exercise-movements"><legend>Movements to avoid</legend></fieldset>
+                <fieldset class="wellness-exercise-tags" id="wellness-exercise-muscles"><legend>Muscle areas to avoid</legend></fieldset>
+                <label><span>Private coach notes (optional)</span><textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+                <button class="primary-button compact-action" type="submit">Save Restriction</button>
+              </form>
+            </details>
+            <p id="wellness-exercise-status" class="form-status" aria-live="polite"></p>
+            <div class="wellness-two-col">
+              <div>
+                <h4>Workouts to consider</h4>
+                <div id="wellness-exercise-candidates" class="wellness-list"></div>
+              </div>
+              <div>
+                <h4>Workouts needing review</h4>
+                <div id="wellness-exercise-flagged" class="wellness-list"></div>
+              </div>
+            </div>
+          </section>
 
           <div class="wellness-two-col">
             <section class="wellness-block">
@@ -3206,7 +3238,7 @@
   <script defer src="portal-work-desk.js?v=161"></script>
   <script defer src="portal-client-foundation.js?v=113"></script>
   <script defer src="portal-coaching.js?v=118"></script>
-  <script defer src="portal-wellness.js?v=119"></script>
+  <script defer src="portal-wellness.js?v=120"></script>
   <script defer src="portal-nutrition-review.js?v=103"></script>
   <script defer src="portal-overrides.js?v=118"></script>
   <script defer src="portal-learning.js?v=119"></script>
