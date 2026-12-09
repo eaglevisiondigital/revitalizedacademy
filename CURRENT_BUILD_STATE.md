@@ -4,6 +4,8 @@ The next isolated shell candidate groups Dashboard streak and level in the right
 
 The staging artifact is based on the previous #277 draft. The focused member and dashboard tests passed 75 cases. The recipe browser run passed 52 checks across 320, 390, 768, and 1440 pixels and verified the dialog does not overlap the dock. The browser regression run used loopback fixtures and did not write to hosted data.
 
+Course row thumbnails use a separate read-only member RPC backed by the same published-course enrollment and tag checks as the listing. Only the course ID and its stored thumbnail URL are returned. Isolated Supabase records the migration as `20261209003350`.
+
 ## Client 31 convergence on isolated staging — 2026-12-08
 
 The convergence branch extends the accepted #277 workspace. Draft `6b1877723c5e21ac36da8958` passed fresh hosted Dashboard check-in and reload, the issued Vitality Roadmap score, chart and recommendations, and the Progress trend, Metrics and private Photos. The Progress owner saw a signed photo, and a separate eligible member saw an empty gallery. The Roadmap verification used a synthetic snapshot seeded as already approved and issued. The canonical founder publication still requires `private.roadmap_b4_client_delivery_authority(uuid,uuid,uuid)`. Isolated migration receipts are `20261208212455` for habit IDs, `20261208213240` for scoped habit sync receipts, and `20261208213244` for the issued Roadmap snapshot.

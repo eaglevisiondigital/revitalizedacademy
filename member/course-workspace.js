@@ -306,6 +306,7 @@
     let disposed = false;
     let request = 0;
     let courses = [];
+    let thumbnails = new Map();
     let listingReady = false;
     let view = "library";
     let openCourse;
@@ -394,7 +395,7 @@
         const actionText = make("span", label, "rva-client-visually-hidden");
         control.replaceChildren(actionText, shell.icon("chevron"));
         control.classList.add("rva-course-chevron-control");
-        entry.append(shell.portrait(course.cover_image_url));
+        entry.append(shell.portrait(thumbnails.get(course.course_id) || course.cover_image_url));
       }
       entry.append(body, control);
       return entry;
@@ -594,6 +595,11 @@
         const data = await result(client.rpc("get_my_migration_courses"));
         if (!current(version)) return;
         courses = data || [];
+        if (root.RVAClientShell && courses.length) {
+          const rows = await result(client.rpc("get_my_migration_course_thumbnails")).catch(() => []);
+          if (!current(version)) return;
+          thumbnails = new Map(Array.isArray(rows) ? rows.map(row => [row.course_id, row.thumbnail_url]) : []);
+        }
         listingReady = true;
         renderListing();
       } catch {
