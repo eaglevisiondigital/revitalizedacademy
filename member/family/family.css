@@ -533,7 +533,7 @@ h1, h2, h3 {
 }
 
 [data-family-board-preview] .family-main { padding: 0; background: #082b22; }
-[data-family-board-preview] #family-overview { gap: 0; align-content: start; min-height: calc(100dvh - 10rem); background: #faf7ee; border-radius: .75rem .75rem 0 0; }
+[data-family-board-preview] #family-overview { gap: 0; align-content: start; min-height: calc(100dvh - 10rem); background: #f4f1ec; border-radius: .75rem .75rem 0 0; }
 [data-family-board-preview] #family-overview > .family-card {
   background: transparent;
   border: 0;
@@ -545,7 +545,7 @@ h1, h2, h3 {
   width: fit-content;
   position: relative;
   margin: 0 auto;
-  padding-bottom: .9rem;
+  padding: .75rem 0 .9rem;
   transform: translateX(-.55rem);
 }
 [data-family-board-preview] .family-health-score {
@@ -559,20 +559,20 @@ h1, h2, h3 {
 [data-family-board-preview] .family-health::after {
   content: "";
   position: absolute;
-  width: 4.85rem;
-  height: 4.85rem;
-  right: -3.65rem;
-  top: 2rem;
-  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M53 9 A42 42 0 0 1 19 87' fill='none' stroke='%23cfdbcf' stroke-width='12' stroke-linecap='round'/%3E%3Cpath d='M68 18 A42 42 0 0 1 19 87' fill='none' stroke='%23235e42' stroke-width='12' stroke-linecap='round'/%3E%3C/svg%3E");
+  width: 4.39rem;
+  height: 6.48rem;
+  left: calc(50% + 2.65rem);
+  top: 1.53rem;
+  background: center / contain no-repeat url("/assets/images/board-family-score-ring.png");
   pointer-events: none;
 }
 [data-family-board-preview] #family-health-coverage { color: #235e42; font-weight: 700; }
 [data-family-board-preview] #family-members { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 [data-family-board-preview] .family-person > .rva-client-portrait { width: clamp(2.8rem, 19vw, 4.7rem); margin-bottom: .35rem; }
 [data-family-board-preview] .family-person-score { margin-top: .25rem; }
-[data-family-board-preview] #family-overview > .family-card:first-child { padding-bottom: 1.55rem; }
+[data-family-board-preview] #family-overview > .family-card:first-child { padding-bottom: 1.7rem; }
 [data-family-board-preview] #family-goals-title { font-size: .95rem; }
-[data-family-board-preview] #family-goals { margin-top: .35rem; }
+[data-family-board-preview] #family-goals { margin-top: .8rem; }
 [data-family-board-preview] #family-goals .family-list-item { padding: .6rem 0; }
 [data-family-board-preview] #family-goals .family-list-label { font-weight: 600; }
 [data-family-board-preview] #family-goals :is(.family-list-mark, .family-board-goal-check) {
@@ -588,3 +588,37 @@ h1, h2, h3 {
   font-weight: 750;
 }
 .family-board-goal-check { margin-inline-start: auto; }
+
+
+[data-family-board-preview] .family-back {
+  font-size: 0;
+  background: center / 1.65rem no-repeat url("/assets/images/board-family-back.png");
+}
+
+[data-family-board-preview] .family-board-search {
+  background: center / 1.98rem no-repeat url("/assets/images/board-family-search.png");
+}
+
+[data-family-board-preview] :is(.family-board-search, #family-nav [data-destination="coaching"], #family-nav [data-destination="shop"]) svg {
+  display: none;
+}
+
+[data-family-board-preview] #family-nav {
+  background: #f4f1ec;
+  min-height: 4.15rem;
+}
+
+[data-family-board-preview] #family-nav :is([data-destination="coaching"], [data-destination="shop"])::before {
+  content: "";
+  width: 1.87rem;
+  height: 2.09rem;
+  background: center / contain no-repeat var(--family-board-dock-icon);
+}
+
+[data-family-board-preview] #family-nav [data-destination="coaching"] {
+  --family-board-dock-icon: url("/assets/images/board-family-coaching.png");
+}
+
+[data-family-board-preview] #family-nav [data-destination="shop"] {
+  --family-board-dock-icon: url("/assets/images/board-family-shop.png");
+}
