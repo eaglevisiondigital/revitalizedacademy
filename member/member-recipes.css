@@ -299,3 +299,8 @@
 @media (max-width: 700px) {
   .rm-recipes-list, .rm-recipe-detail-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+.rm-recipes-filters button { border-radius: .55rem; }
+.rm-recipes-item > img { aspect-ratio: 1.35; }
+.rm-recipe-detail-image { border-radius: .55rem; }

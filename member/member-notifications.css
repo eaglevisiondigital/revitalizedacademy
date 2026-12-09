@@ -78,8 +78,8 @@
   display: grid;
   grid-template-columns: 2rem minmax(0, 1fr) auto;
   align-items: center;
-  gap: .6rem;
-  min-height: 3.6rem;
+  gap: .65rem;
+  min-height: 3.25rem;
   padding: .3rem 0;
 }
 

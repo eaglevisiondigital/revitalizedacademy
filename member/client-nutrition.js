@@ -195,6 +195,13 @@
 
           <section class="rvan-panel rvan-add">
             <h3>Add Food or Recipe</h3>
+            <form class="rvan-food-search" data-nutrition="food-search" role="search" aria-label="Food database">
+              <label for="rvan-food-query">Search food database</label>
+              <input type="search" id="rvan-food-query" data-nutrition="food-query" placeholder="Food name or brand" maxlength="100" required>
+              <button type="submit">Search</button>
+            </form>
+            <p class="rvan-food-status" data-nutrition="food-status" role="status"></p>
+            <ul class="rvan-food-results" data-nutrition="food-results"></ul>
             <form class="rvan-log-form" data-nutrition="log-form">
               <label class="rvan-wide">Food or Recipe
                 <select data-nutrition="source" required></select>
@@ -230,7 +237,7 @@
     const panel = root.firstElementChild;
     const el = (name) => panel.querySelector(`[data-nutrition="${name}"]`);
 
-    let disposed = false, ready = false, writing = false, request = 0;
+    let disposed = false, ready = false, writing = false, request = 0, searchRequest = 0;
     const active = () => !disposed && isCurrent();
     let selectedDate = selectedDay(initialDate), sources = new Map(), pendingRecipe = initialRecipe;
     el("date").value = selectedDate;
@@ -240,6 +247,12 @@
       el("diary-status").classList.toggle("rvan-error", error);
     }
     function lockControls() {
+      el("food-search").querySelectorAll("input,button").forEach(control => {
+        control.disabled = !active() || !ready || writing;
+      });
+      el("food-results").querySelectorAll("button").forEach(control => {
+        control.disabled = !active() || !ready || writing;
+      });
       el("log-form").querySelectorAll("input,select,button").forEach((n) => { n.disabled = !active() || !ready || writing || sources.size === 0; });
       ["prev", "next", "today", "date", "this-week", "next-week"].forEach((id) => { el(id).disabled = writing || !active(); });
       el("week-days").querySelectorAll("button").forEach((n) => { n.disabled = writing || !active(); });
@@ -247,6 +260,9 @@
     }
     function clear() {
       ready = false;
+      searchRequest++;
+      el("food-status").textContent = "";
+      el("food-results").replaceChildren();
       sources = new Map();
       ["summary", "diary-list", "targets", "trends", "full-profile", "source", "plan"].forEach((id) => el(id).replaceChildren());
       el("source-state").textContent = "";
@@ -404,6 +420,53 @@
       if (error) throw error;
       return data;
     }
+    function foodName(row) {
+      return [row.name, row.brand].filter(Boolean).join(" · ");
+    }
+
+    function chooseFood(row) {
+      if (!active() || !ready || writing) return;
+      const key = `food:${row.id}`;
+      if (!sources.has(key)) {
+        const option = node("option", foodName(row));
+        option.value = key;
+        el("source").append(option);
+        sources.set(key, { type: "food", id: row.id, row });
+      }
+      el("source").value = key;
+      sourceHint();
+      el("food-status").textContent = `${foodName(row)} selected.`;
+      lockControls();
+      el("quantity").focus();
+    }
+
+    async function searchFoods(query) {
+      if (!active() || !ready || writing || !query) return;
+      const token = ++searchRequest;
+      const results = el("food-results"), notice = el("food-status");
+      const current = () => active() && ready && !writing && searchRequest === token;
+      results.replaceChildren();
+      notice.textContent = "Searching foods…";
+      try {
+        const rows = await rpc("search_my_nutrition_foods", { p_query: query });
+        if (!current()) return;
+        if (!Array.isArray(rows) || !rows.every(row => typeof row?.id === "string" && typeof row.name === "string")) {
+          throw new Error("Incomplete food search response");
+        }
+        results.replaceChildren(...rows.map(row => {
+          const item = node("li");
+          const button = node("button", foodName(row));
+          button.type = "button";
+          button.addEventListener("click", () => chooseFood(row));
+          item.append(button);
+          return item;
+        }));
+        notice.textContent = rows.length ? "Choose a food to log." : "No foods match that search.";
+      } catch {
+        if (current()) notice.textContent = "Food search is unavailable. Try again.";
+      }
+    }
+
     async function refresh(savedMessage = "") {
       if (!active()) return;
       const token = ++request, date = selectedDate;
@@ -487,6 +550,15 @@
       if (button) navigate(button.dataset.date);
     });
     el("source").addEventListener("change", sourceHint);
+    el("food-query").addEventListener("input", () => {
+      searchRequest++;
+      el("food-status").textContent = "";
+      el("food-results").replaceChildren();
+    });
+    el("food-search").addEventListener("submit", event => {
+      event.preventDefault();
+      void searchFoods(el("food-query").value.trim());
+    });
     el("retry").addEventListener("click", () => void refresh());
     el("log-form").addEventListener("submit", (event) => {
       event.preventDefault();

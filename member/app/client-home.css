@@ -152,7 +152,8 @@
 .rva-client-habits ul { margin: 0; padding: 0; list-style: none; }
 .rva-client-habits li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .15rem 0; font-size: .9rem; }
 .rva-client-habits li + li { border-top: 1px solid var(--client-line); }
-.rva-client-habits li small { display: block; }
+.rva-client-habits li small { display: block; color: #506258; }
+.rva-client-habits li:has(button[data-checked-in="true"]) strong::before { content: "✓ " / ""; color: var(--client-green); }
 
 .rva-client #client-feature:focus { outline: none; }
 .rva-client-portrait {

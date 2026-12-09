@@ -83,6 +83,7 @@
 
   function showCheckIn(button, habit, checkedIn) {
     button.disabled = checkedIn;
+    button.dataset.checkedIn = String(checkedIn);
     button.textContent = checkedIn ? 'Checked in' : 'Check in';
     button.setAttribute('aria-label', button.textContent + ' for ' + habit.title);
   }

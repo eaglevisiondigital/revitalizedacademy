@@ -1,3 +1,9 @@
+## Client 31 app conformance round 2 — 2026-12-09
+
+This candidate follows the canonical Client 31 app item mapping and extends the prior #277 staging source. The diary now searches the existing scoped food database RPC and passes the selected food into the existing diary write. Request generations discard stale search results. The player retains its desktop left and mobile top video placement while the independently scrolling lesson pane uses the app palette. Courses, nutrition, habits, messaging, dashboard, Roadmap, scheduling, billing, Family Hub and notifications received targeted presentation changes. Client Files retains the prior approved source.
+
+The staged web runtime still uses the isolated #277 Supabase project and synthetic payment configuration. Local browser fixtures checked the desktop and mobile player layout, food search and diary handoff, habit reload, scoped files download, and message and appointment controls. The recipe fixture ran 52 assertions at four viewport widths. Health & Hope Live registration is absent from the #277 artifact. Barcode and voice logging were not validated from this artifact. These gaps and the remaining visual deltas hold the app release.
+
 ## Board conformance draft on isolated staging — 2026-12-08
 
 This candidate extends retest source `a82b99c`. Dashboard uses a two-line greeting, a top-aligned portrait, a shorter Gold section and compact Journey status rows. Courses uses a full-card action with progress anchored below the featured copy. Nutrition tightens the diary and recipe layouts. My Coach shows the next appointment ahead of compact message rows. Client Files source is unchanged.

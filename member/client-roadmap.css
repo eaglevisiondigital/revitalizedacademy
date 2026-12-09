@@ -1,10 +1,10 @@
 .rva-client-roadmap {
-  --roadmap-forest: #062d23;
+  --roadmap-forest: var(--client-evergreen, #082b22);
   --roadmap-green: #226046;
   --roadmap-ink: #142922;
   --roadmap-muted: #506258;
-  --roadmap-line: #dce5da;
-  --roadmap-paper: #fbf8ef;
+  --roadmap-line: var(--client-line, #e6e0d2);
+  --roadmap-paper: var(--client-cream, #faf7ee);
   --roadmap-pale: #e7efe3;
   overflow: hidden;
   border: 1px solid var(--roadmap-line);

@@ -170,3 +170,8 @@
 .rva-message-panel [data-message-older] {
   margin-bottom: .75rem;
 }
+
+
+.rva-message-copy time { text-align: end; }
+.rva-message-list .rva-message { background: transparent; }
+.rva-message-appointment time { font-variant-numeric: tabular-nums; }

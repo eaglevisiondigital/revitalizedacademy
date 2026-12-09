@@ -242,3 +242,28 @@ test('separate summary reads own plan again and recalculates known values for th
   assert.match(root.textContent, /480\.3 kcal/);
   assert.doesNotMatch(root.textContent, /420\.7 kcal/);
 });
+
+test('food database search ignores stale results and logs the selected scoped food', async t => {
+  let resolveStale;
+  const { calls, mount, el, submit } = fixture(t, (name, args) => {
+    if (name === 'get_my_client_nutrition') return { data: diary(args.p_log_date) };
+    if (name === 'log_my_client_nutrition_item') return { data: 'created' };
+    if (args.p_query === 'oat') return new Promise(resolve => { resolveStale = resolve; });
+    return { data: [{ id: 'search-only-food', name: 'Banana', serving_size: 1, serving_unit: 'medium' }] };
+  });
+  mount();
+  await tick();
+  el('food-query').value = 'oat';
+  submit(el('food-search'));
+  el('food-query').value = 'banana';
+  submit(el('food-search'));
+  await tick();
+  resolveStale({ data: [{ id: 'stale-food', name: 'Oats' }] });
+  await tick();
+  assert.equal(el('food-results').textContent, 'Banana');
+  el('food-results').querySelector('button').click();
+  assert.equal(el('source').value, 'food:search-only-food');
+  submit(el('log-form'));
+  await tick();
+  assert.equal(calls.find(call => call.name === 'log_my_client_nutrition_item').args.p_source_id, 'search-only-food');
+});

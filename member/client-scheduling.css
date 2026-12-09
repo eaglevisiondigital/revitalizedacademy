@@ -6,8 +6,22 @@
   padding: .75rem;
 }
 .rva-appointments h2 { font-size: 1rem; margin: .5rem 0; }
-.rva-appointments nav { display: flex; gap: .75rem; border-bottom: 1px solid var(--client-line); }
-.rva-appointments nav > * { padding: .4rem .25rem; }
+.rva-appointments nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .4rem;
+  border-bottom: 1px solid var(--client-line);
+}
+
+.rva-appointments nav > * {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: .25rem;
+  text-align: center;
+  font-size: .86rem;
+  font-weight: 650;
+}
 .rva-appointments nav [aria-current] { border-bottom: 2px solid var(--client-green); }
 .rva-appointments ul { list-style: none; margin: 0 0 .75rem; padding: 0; }
 .rva-appointments li {

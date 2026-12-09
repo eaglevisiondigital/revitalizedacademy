@@ -12,7 +12,7 @@
   border: 1px solid var(--account-line);
   border-radius: var(--account-radius);
   background: var(--account-ivory);
-  padding: 12px 14px;
+  padding: .65rem .75rem;
 }
 
 .member-billing-card h2 {
@@ -37,6 +37,7 @@
 
 .member-billing-card .member-billing-plan-price {
   margin: 2px 0 4px;
+  font-variant-numeric: tabular-nums;
   color: var(--account-green);
   font-weight: 700;
 }
