@@ -89,11 +89,12 @@
     const value = element("strong", "dashboard-score-value", display);
     let caption = typeof data.health_score_caption === "string" && data.health_score_caption.trim()
       ? data.health_score_caption.trim()
-      : appearance.boardPortrait === true && healthScore === 92 ? "Excellent" : "Out of 100";
+      : appearance.boardPortrait === true && healthScore === 92 ? "Excellent" : "";
     if (healthScore === null) {
       caption = ringValue !== null ? "Completed" : Array.isArray(data.habits) ? "No habits due" : "Unavailable";
     }
-    graphic.append(value, element("span", "dashboard-score-caption", caption));
+    graphic.append(value);
+    if (caption) graphic.append(element("span", "dashboard-score-caption", caption));
     ring.append(heading, graphic);
 
     const stats = element("div", "dashboard-stats");
@@ -337,15 +338,18 @@
         currentOverview = updatedOverview;
       },
     }));
-    const secondary = element("div", "dashboard-secondary");
-    secondary.append(
-      nextCoaching(data.next_coaching),
-      messagesPanel(data.unread_messages, data.messages),
-      courseSnapshot(data.course),
-      nutritionSnapshot(data.nutrition)
-    );
     const columns = element("div", "dashboard-columns");
-    columns.append(primary, secondary);
+    columns.append(primary);
+    if (appearance.showSecondary !== false) {
+      const secondary = element("div", "dashboard-secondary");
+      secondary.append(
+        nextCoaching(data.next_coaching),
+        messagesPanel(data.unread_messages, data.messages),
+        courseSnapshot(data.course),
+        nutritionSnapshot(data.nutrition)
+      );
+      columns.append(secondary);
+    }
     target.replaceChildren(greeting(data, appearance), columns);
   }
 

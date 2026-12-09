@@ -1,3 +1,9 @@
+## Client 31 app conformance round 4 — 2026-12-09
+
+On the isolated preview, the authorized synthetic coaching fixture represents Justyn Oliver using a crop of the existing approved RVA founders portrait. Its synthetic booking and existing message exercise the appointment card, sender name and message notification portrait without a delivery or reservation in production. The Dashboard shows the board composition before any supplementary workspace feature. It displays an authoritative score label when supplied and uses the approved caption on the designated board fixture.
+
+The original full JPG is visible in the task conversation and is unavailable as a workspace file. Exact course hero, course-row portraits and recipe crops remain pending. The Family Hub board household needs profile-specific artwork and an entitled synthetic household with the matching rows. Health & Hope Live registration is closed for this visual lane. Barcode and voice logging remain staging-absent with device proof open.
+
 ## Client 31 app conformance round 3 — 2026-12-09
 
 This staging candidate separates Meal Plans from the nutrition diary and shows five dates per visible strip while retaining all seven days. The Recipes filter bar exposes the four board filters, and the staged featured recipe uses dish-specific art. Dashboard starts with the score and Journey before supplementary cards. The course hero uses the tracked founders cutout over new mountain artwork, and Continue Learning rows again show progress meters.

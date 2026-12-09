@@ -183,4 +183,4 @@
   border-radius: .55rem;
 }
 
-.rva-message-coach-photo img { object-position: center 28%; }
+.rva-message-coach-photo img { object-fit: contain; object-position: center bottom; }

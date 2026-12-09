@@ -181,6 +181,7 @@
         window.RVAClientDashboard.render(dashboard, snapshot, {
           appearance: {
             level: account.dashboard_level,
+            showSecondary: false,
             boardPortrait: window.RVA_ENV.environment === 'staging' && account.dashboard_portrait === 'approved-board',
           },
           isCurrent,
