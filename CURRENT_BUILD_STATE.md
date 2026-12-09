@@ -1,3 +1,7 @@
+## RELEASE 2.0 PREVIEW CANDIDATE — Detox & Symptoms — 2026-12-09
+
+The member's Progress screen links to a private tracker for bowel movements, urination, inflammation signs, symptoms, hydration and supplements. Entries have structured details, idempotent saves and filterable, paginated history. The migration adds contact-scoped, authenticated RPCs. Existing score and sharing rules continue to apply.
+
 ## Client 31 shell convergence retest — 2026-12-08
 
 The next isolated shell candidate groups Dashboard streak and level in the right-hand card, strengthens the portrait and Journey treatment, and retains the existing account and habit data. Courses uses compact thumbnails, chevrons, and progress meters. The dock preserves Learn on Courses and Coaching on the other member screens. Meal Plans retains seven selectable days, the approved photo fallbacks, and the selected-date Summary link. The diary uses compact mobile tiles and the recipe library adds search focus from the header. Recipe details leave the separate dock accessible and retain deep links and keyboard dismissal.

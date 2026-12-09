@@ -313,7 +313,7 @@
     }
   }
 
-  function render(target, data, { headingLevel = 2, usesPageHeader = false, loadPhotos } = {}) {
+  function render(target, data, { headingLevel = 2, usesPageHeader = false, loadPhotos, showDetox = false } = {}) {
     const document = target.ownerDocument;
     const heading = `h${headingLevel}`;
     const cardHeadingTag = `h${Math.min(6, headingLevel + 1)}`;
@@ -386,7 +386,13 @@
     });
     select(0);
     header.append(tabs);
-    root.append(header, panel);
+    root.append(header);
+    if (showDetox) {
+      const detox = element(document, 'a', 'rva-progress-detox', 'Detox & Symptoms');
+      detox.href = '/member/app/#detox';
+      root.append(detox);
+    }
+    root.append(panel);
     target.replaceChildren(root);
   }
 
@@ -414,7 +420,11 @@
       const metrics = results.some(result => result.status === 'fulfilled')
         ? results.flatMap(result => result.value || []).sort((left, right) => right.timestamp - left.timestamp) : null;
       const data = summary.value?.data;
-      render(root, { ...data, metrics }, { usesPageHeader, loadPhotos: card => showPhotos(card, client, contactId, isCurrent) });
+      render(root, { ...data, metrics }, {
+        usesPageHeader,
+        loadPhotos: card => showPhotos(card, client, contactId, isCurrent),
+        showDetox: Boolean(window.RVAClientDetox),
+      });
     });
   }
 

@@ -213,6 +213,8 @@
   "member/client-community.js",
   "member/client-dashboard.css",
   "member/client-dashboard.js",
+  "member/client-detox.css",
+  "member/client-detox.js",
   "member/client-files.css",
   "member/client-files.js",
   "member/client-messaging.css",
