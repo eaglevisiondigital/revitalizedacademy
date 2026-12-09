@@ -498,3 +498,77 @@ h1, h2, h3 {
 .family-health-score { width: clamp(84px, 25vw, 104px); font-size: 2rem; }
 .family-person-score { color: var(--family-forest); font-weight: 750; font-variant-numeric: tabular-nums; }
 .family-person > .rva-client-portrait { width: clamp(44px, 12vw, 60px); }
+
+.family-board-search {
+  display: grid;
+  min-width: 44px;
+  min-height: 44px;
+  justify-self: end;
+  place-items: center;
+  color: inherit;
+}
+
+[data-family-board-preview] .family-shell {
+  width: min(100%, 29rem);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  margin-block: 0;
+}
+
+[data-family-board-preview] .family-header {
+  border-radius: 0;
+  padding: 0 .6rem .28rem;
+  background: #082b22;
+}
+
+[data-family-board-preview] .family-tabs { margin: 0; }
+[data-family-board-preview] .family-tabs button { min-height: 2.1rem; }
+[data-family-board-preview] .family-masthead h1 { font-size: 1rem; }
+[data-family-board-preview] :is(.family-sign-out, .family-summary, #family-overview .family-person-role,
+  #family-overview .family-text-button, #family-overview .family-card-actions, #family-overview > .family-card:last-child) {
+  display: none;
+}
+
+[data-family-board-preview] .family-main { padding-inline: .55rem; padding-top: 0; }
+[data-family-board-preview] #family-overview { gap: 0; background: #faf7ee; border-radius: .75rem; }
+[data-family-board-preview] #family-overview > .family-card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: .65rem .7rem;
+}
+[data-family-board-preview] #family-overview > .family-card + .family-card { border-top: 1px solid #e6e0d2; }
+[data-family-board-preview] .family-health {
+  width: fit-content;
+  position: relative;
+  margin: 0 auto;
+  padding-bottom: .35rem;
+}
+[data-family-board-preview] .family-health-score {
+  height: 3.35rem;
+  width: auto;
+  aspect-ratio: auto;
+  background: none;
+  font-size: 2.55rem;
+  letter-spacing: -.04em;
+}
+[data-family-board-preview] .family-health::after {
+  content: "";
+  position: absolute;
+  width: 3.55rem;
+  height: 3.55rem;
+  right: -2.4rem;
+  top: 1.25rem;
+  border-radius: 50%;
+  background: conic-gradient(from 12deg, #235e42 0 150deg, transparent 150deg);
+  mask: radial-gradient(transparent 57%, #000 59%);
+  pointer-events: none;
+}
+[data-family-board-preview] #family-health-coverage { color: #235e42; font-weight: 700; }
+[data-family-board-preview] #family-members { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+[data-family-board-preview] .family-person > .rva-client-portrait { width: clamp(2.4rem, 12vw, 3.55rem); }
+[data-family-board-preview] #family-goals-title { font-size: .95rem; }
+[data-family-board-preview] #family-goals { margin-top: .35rem; }
+[data-family-board-preview] #family-goals .family-list-item { padding: .35rem 0; }
+.family-board-goal-check { margin-inline-start: auto; color: #235e42; font-weight: 750; }

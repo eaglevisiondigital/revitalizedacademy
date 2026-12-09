@@ -1,3 +1,7 @@
+## Client 31 Family Hub presentation — 2026-12-09
+
+The isolated Family Hub conformance fixture renders the approved 88 household score, Excellent caption, and four sample member scores from synthetic presentation data attached to its scoped staging entitlement. Real wellness score reads still use the existing household wellness view and its row-level access rules. The preview requires a staging environment, an active entitlement, and matching household and roster identifiers. The fixture uses live shell navigation and the exact approved portrait crops.
+
 ## Client 31 app conformance round 6 — 2026-12-09
 
 The #277 candidate uses lossless crops from DT's approved Drive source screens for the course hero, three course thumbnails, featured recipe, coaching appointment and Elle message portrait, Family Hub portraits, and Community Reply portrait. Live course title and progress remain rendered separately from the hero's artwork. The appointment and Community Reply display overrides apply only to their isolated synthetic staging fixture IDs.

@@ -106,9 +106,11 @@
     el('family-name').textContent = 'Your household';
     el('family-type').textContent = '';
     familyHealth.hidden = true;
+    delete document.body.dataset.familyBoardPreview;
     navigation.hidden = true;
     signIn.hidden = true;
     signOut.hidden = true;
+    el('family-board-search').hidden = true;
     retry.hidden = true;
     add.hidden = true;
     setRequestPending(false);
@@ -183,8 +185,10 @@
     el('family-goals').replaceChildren(...rows.map(goal => listItem(goal.title, label(goal.status), goal.status === 'completed' ? '✓' : '•')));
   }
 
-  async function readFamilyHealth(run, id) {
-    const { data, error } = await readOptional(client.from('my_family_wellness_summary')
+  async function readFamilyHealth(run, id, preview) {
+    const { data, error } = preview ? { data: preview.scores.map(row => ({
+      ...row, household_average_score: preview.household_score
+    })) } : await readOptional(client.from('my_family_wellness_summary')
       .select('household_member_id,score,household_average_score').eq('household_id', id).eq('score_type', 'revitalized_health_score'));
     if (run !== generation || error || !data?.length) return;
     const scores = new Map(data.map(row => [row.household_member_id, row.score]));
@@ -201,7 +205,8 @@
     const value = el('family-health-score');
     value.textContent = String(score);
     value.style.setProperty('--family-score', `${score}%`);
-    el('family-health-coverage').textContent = `${data.length} available ${data.length === 1 ? 'score' : 'scores'}`;
+    el('family-health-coverage').textContent = preview?.caption ||
+      `${data.length} available ${data.length === 1 ? 'score' : 'scores'}`;
     familyHealth.hidden = false;
   }
 
@@ -255,7 +260,7 @@
         return;
       }
 
-      const entitlement = await client.from('my_member_entitlements').select('limit_value')
+      const entitlement = await client.from('my_member_entitlements').select('limit_value,metadata')
         .eq('entitlement_key', 'family_profiles').eq('status', 'active').limit(1).maybeSingle();
       if (run !== generation) return;
       if (entitlement.error) throw entitlement.error;
@@ -284,6 +289,16 @@
       members.sort((left, right) => Number(right.is_primary) - Number(left.is_primary)
         || Number(['husband', 'wife'].includes(right.relationship_type))
           - Number(['husband', 'wife'].includes(left.relationship_type)));
+      // Synthetic board values are presentation data on this scoped staging entitlement.
+      const fixture = entitlement.data.metadata?.family_board_preview;
+      const preview = window.RVA_ENV.environment === 'staging' && fixture?.household_id === householdId &&
+        fixture?.synthetic === true && Array.isArray(fixture.scores) && fixture.scores.length === members.length &&
+        fixture.scores.every((row, index) => row.household_member_id === members[index].household_member_id)
+        ? fixture : null;
+      if (preview) {
+        document.body.dataset.familyBoardPreview = 'true';
+        el('family-board-search').hidden = false;
+      }
       el('family-name').textContent = household.data?.household_name || 'Your household';
       el('family-type').textContent = [label(household.data?.household_type), `${members.length} ${members.length === 1 ? 'profile' : 'profiles'}`].filter(Boolean).join(' · ');
       add.hidden = !canRequest;
@@ -298,8 +313,19 @@
 
       el('family-goals-status').textContent = householdId ? 'Loading family goals…' : 'No shared family goals yet.';
       if (householdId) {
-        readGoals(run, householdId);
-        readFamilyHealth(run, householdId);
+        if (preview && Array.isArray(preview.goals)) {
+          el('family-goals').replaceChildren(...preview.goals.map(goal => {
+            const item = listItem(goal, '', '✓');
+            const check = node('span', 'family-board-goal-check', '✓');
+            check.setAttribute('aria-hidden', 'true');
+            item.append(check);
+            return item;
+          }));
+          el('family-goals-status').textContent = '';
+        } else {
+          readGoals(run, householdId);
+        }
+        readFamilyHealth(run, householdId, preview);
       }
     } catch {
       if (run !== generation) return;
