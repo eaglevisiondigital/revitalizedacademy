@@ -152,7 +152,9 @@
         icon.setAttribute("aria-hidden", "true");
         const type = row.notification_type || "";
         const shell = window.RVAClientShell;
-        const portrait = row.sender_portrait_url;
+        const boardReply = window.RVA_ENV?.environment === 'staging' &&
+          row.id === '27700000-0000-4000-8000-000000000030' && type === mentionType;
+        const portrait = boardReply ? '/assets/images/board-notification-amanda.png' : row.sender_portrait_url;
         if (portrait && shell) {
           icon.dataset.kind = "message";
           icon.append(shell.portrait(portrait));

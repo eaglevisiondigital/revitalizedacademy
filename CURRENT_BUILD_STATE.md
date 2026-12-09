@@ -1,3 +1,9 @@
+## Client 31 app conformance round 6 — 2026-12-09
+
+The #277 candidate uses lossless crops from DT's approved Drive source screens for the course hero, three course thumbnails, featured recipe, coaching appointment and Elle message portrait, Family Hub portraits, and Community Reply portrait. Live course title and progress remain rendered separately from the hero's artwork. The appointment and Community Reply display overrides apply only to their isolated synthetic staging fixture IDs.
+
+The isolated QA fixture uses scoped course tags, a synthetic Elle conversation participant, an entitled synthetic Justyn, Elle, Ava and Luke household, and a fixture Community Reply. The staging fixture was checked in a rollback transaction before being persisted. Barcode and voice logging remain absent from this staging artifact.
+
 ## Client 31 app conformance round 4 — 2026-12-09
 
 On the isolated preview, the authorized synthetic coaching fixture represents Justyn Oliver using a crop of the existing approved RVA founders portrait. Its synthetic booking and existing message exercise the appointment card, sender name and message notification portrait without a delivery or reservation in production. The Dashboard shows the board composition before any supplementary workspace feature. It displays an authoritative score label when supplied and uses the approved caption on the designated board fixture.

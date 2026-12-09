@@ -76,11 +76,12 @@
   padding: clamp(.75rem, 3vw, 1.15rem);
   color: #fffdf5;
   background-color: #142e35;
-  background-image: linear-gradient(90deg, #112a30 7%, #112a30ee 36%, #112a3040 72%, transparent),
-    url('/assets/images/justyn-elle-approved-only.png'), url('/assets/images/course-hero-mountain-dusk.webp');
-  background-position: center, right -.35rem bottom -.55rem, center 62%;
+  background-image: url('/assets/images/board-course-hero-founders.png'),
+    linear-gradient(90deg, #112a30 5%, #112a30bb 48%, transparent 78%),
+    url('/assets/images/board-course-hero-landscape.png');
+  background-position: right center, center, left bottom;
   background-repeat: no-repeat;
-  background-size: cover, auto 105%, cover;
+  background-size: auto 100%, cover, 75% 55%;
   min-height: clamp(14.5rem, 55vw, 19rem);
   border-radius: .65rem;
 }

@@ -90,8 +90,11 @@
         void nextAppointment?.then(next => {
           if (!next || !isCurrent() || appointment.querySelector('.rva-message-coach-photo')) return;
           const sender = rows.find(message => message.sender_display_name === next.host_name && message.sender_portrait_url);
-          if (!sender) return;
-          const portrait = window.RVAClientShell?.portrait(sender.sender_portrait_url);
+          const boardAppointment = window.RVA_ENV?.environment === 'staging' &&
+            next.id === '27700000-0000-4000-8000-000000000017';
+          const image = boardAppointment ? '/assets/images/board-coaching-appointment.png' : sender?.sender_portrait_url;
+          if (!image) return;
+          const portrait = window.RVAClientShell?.portrait(image);
           if (!portrait) return;
           portrait.classList.add('rva-message-coach-photo');
           appointment.querySelector('h2').after(portrait);

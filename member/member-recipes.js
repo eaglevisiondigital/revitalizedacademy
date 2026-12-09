@@ -66,7 +66,7 @@
       const configured = text(recipe.image_url);
       const sample = recipe.title === featuredTitle &&
         (!configured || configured === "https://deploy-preview-288--revitalizedacademy.netlify.app/assets/images/qa-client31-chicken-quinoa.webp");
-      const source = sample ? "/assets/images/creamy-garlic-chicken-vegetables.webp" : configured;
+      const source = sample ? "/assets/images/board-creamy-garlic-chicken.png" : configured;
       const url = source.startsWith("/assets/") ? new URL(source, location.origin) : new URL(source);
       if ((url.protocol !== "https:" && url.origin !== location.origin) || url.username || url.password) return null;
       const image = node("img", undefined, className);
