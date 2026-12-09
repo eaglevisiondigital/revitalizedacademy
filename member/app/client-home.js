@@ -14,7 +14,7 @@
   const shell = window.RVAClientShell;
   const pageNames = {
     courses: 'Courses', nutrition: 'Meal Plans', 'nutrition-summary': 'Nutrition Summary',
-    files: 'Files', messages: 'Coaching', progress: 'Progress', roadmap: 'Vitality Roadmap',
+    files: 'Files', messages: 'Coaching', progress: 'Progress', detox: 'Detox & Symptoms', roadmap: 'Vitality Roadmap',
     community: 'Community', shop: 'ReFuel Store', more: 'More', appointments: 'Coaching',
   };
   const modules = {
@@ -24,6 +24,7 @@
     files: window.RvaClientFiles,
     messages: window.RvaClientMessaging,
     progress: window.RVAClientProgress,
+    detox: window.RVAClientDetox,
     roadmap: window.RVAClientRoadmap,
     community: window.RVAClientCommunity,
     appointments: window.RVAClientScheduling,
