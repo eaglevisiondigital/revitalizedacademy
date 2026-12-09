@@ -111,5 +111,21 @@
     ],
     "status": "not-yet-live",
     "reason": "The client workspace has no Health & Hope Live registration entry. The public registration page is outside this member flow."
+  },
+  {
+    "slug": "shop-the-refuel-store",
+    "category": "nutrition",
+    "title": "Shop for ReFuel and manage orders",
+    "keywords": ["ReFuel", "shop", "orders", "subscriptions", "meal replacement"],
+    "status": "not-yet-live",
+    "reason": "Shop shows a ReFuel product preview marked Coming in 2027. There is no order or subscription flow in this member workspace."
+  },
+  {
+    "slug": "use-the-member-ambassador-center",
+    "category": "account-billing",
+    "title": "Find your member referrals and rewards",
+    "keywords": ["Ambassador Center", "referrals", "referral link", "commissions", "rewards"],
+    "status": "not-yet-live",
+    "reason": "The member workspace has no Ambassador Center destination. The separate Health Advocate Office has its own access and controls."
   }
 ]

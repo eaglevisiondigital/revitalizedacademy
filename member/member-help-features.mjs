@@ -4,25 +4,16 @@ export const featureHelpArticles = [
   {
     slug: 'sign-in-to-your-member-account',
     category: 'getting-started',
-    title: 'Sign in to your member account',
-    keywords: ['log in', 'member login', 'sign in', 'first time', 'enrollment invitation', 'create my account', 'verify email'],
+    title: 'Sign in and complete your enrollment agreement',
+    keywords: ['log in', 'member login', 'sign in', 'first time', 'enrollment invitation', 'create my account', 'verify email', 'signature', 'contract', 'required agreements', 'adult signer'],
     steps: [
       'Open the Enrollment & Signature Center. For first-time setup, use your original enrollment invitation.',
       'Use the email address on your invitation. If you already have an account, enter your password and select Sign In.',
       'If you need an account, enter a password of at least 10 characters and select Create My Account. Confirm your email, then reopen your original enrollment invitation.',
-      'After enrollment, sign in from the Enrollment & Signature Center entry again. Eligible accounts open the member workspace. If you still see the enrollment screen, use Refresh Status to check your enrollment.',
-    ],
-  },
-  {
-    slug: 'review-and-sign-your-agreement',
-    category: 'getting-started',
-    title: 'Review and sign your enrollment agreement',
-    keywords: ['agreement', 'signature', 'contract', 'enroll', 'required agreements', 'adult signer'],
-    steps: [
-      'Open your original enrollment invitation and sign in with the email on the invitation.',
       'In Required Agreements, select Review Full Agreement for the agreement you need to sign.',
       'If your signature is requested, enter your full legal name, confirm that you are signing for yourself, and select Sign Agreement.',
       'Check the agreement card for the recorded signatures and the enrollment card for your next step. Each adult signs in with their own account to sign their own agreement.',
+      'After enrollment, sign in from the Enrollment & Signature Center again. Eligible accounts open the member workspace. If you still see the enrollment screen, use Refresh Status to check your enrollment.',
     ],
   },
   {
@@ -111,13 +102,14 @@ export const featureHelpArticles = [
     category: 'nutrition',
     featureId: 'CL-7',
     title: 'Log a food or recipe in your Food Diary',
-    keywords: ['food diary', 'track meals', 'log food', 'add food', 'servings', 'nutrition log', 'remove diary item', 'search food database', 'find a food by name or brand'],
+    keywords: ['food diary', 'track meals', 'log food', 'add food', 'servings', 'nutrition log', 'remove diary item', 'search food database', 'find a food by name or brand', 'daily nutrient targets', 'macro goals', 'protein target', 'calories logged', 'weekly food history'],
     steps: [
       'Select More, then Nutrition Diary. In Daily Nutrition, choose the Diary date or select Today.',
       'Under Add Food or Recipe, choose an item from Food or Recipe, or enter a food name or brand in Search food database and select Search. Select a food from the results to add it to the form.',
       'Select the Meal, enter the number of Servings, and add a note if you want.',
       'Select Add to Diary and check for the entry under the meal in your Food Diary.',
       'To take out an entry you can remove, choose Remove on that entry.',
+      'Review Daily Nutrient Targets for a comparison with any assigned targets. Seven-Day Diary shows the week ending on the selected date. Open Full Daily Nutrient Profile for that day’s available nutrient totals.',
     ],
   },
   {
@@ -131,17 +123,6 @@ export const featureHelpArticles = [
       'Choose View Nutrition Summary beneath the plan for that day.',
       'Review the planned nutrient totals at one serving per recipe. Values appear when the recipes have nutrient information for that day.',
       'Use the back arrow to return to the same day in Meal Plans.',
-    ],
-  },
-  {
-    slug: 'review-your-nutrition-targets',
-    category: 'nutrition',
-    title: 'Review your daily nutrient targets and diary history',
-    keywords: ['daily nutrient targets', 'macro goals', 'protein target', 'calories logged', 'weekly food history', 'seven day diary'],
-    steps: [
-      'Select More, then Nutrition Diary, and set your Diary date in Daily Nutrition.',
-      'Scroll to Daily Nutrient Targets to compare your logged amounts with targets assigned by your coach or program.',
-      'Scroll to Seven-Day Diary for the week ending on that date. Open Full Daily Nutrient Profile for the available nutrient totals for the selected day.',
     ],
   },
   {
