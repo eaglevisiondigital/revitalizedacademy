@@ -518,25 +518,27 @@ h1, h2, h3 {
 
 [data-family-board-preview] .family-header {
   border-radius: 0;
-  padding: 0 .6rem .28rem;
+  padding: 0 .6rem .74rem;
   background: #082b22;
 }
 
 [data-family-board-preview] .family-tabs { margin: 0; }
-[data-family-board-preview] .family-tabs button { min-height: 2.1rem; }
+[data-family-board-preview] .family-masthead { min-height: 3.55rem; }
+[data-family-board-preview] .family-masthead :is(.family-back, .family-board-search) { color: #faf7ee; }
+[data-family-board-preview] .family-tabs button { min-height: 2.4rem; }
 [data-family-board-preview] .family-masthead h1 { font-size: 1rem; }
 [data-family-board-preview] :is(.family-sign-out, .family-summary, #family-overview .family-person-role,
   #family-overview .family-text-button, #family-overview .family-card-actions, #family-overview > .family-card:last-child) {
   display: none;
 }
 
-[data-family-board-preview] .family-main { padding-inline: .55rem; padding-top: 0; }
-[data-family-board-preview] #family-overview { gap: 0; background: #faf7ee; border-radius: .75rem; }
+[data-family-board-preview] .family-main { padding: 0; }
+[data-family-board-preview] #family-overview { gap: 0; align-content: start; min-height: calc(100dvh - 10rem); background: #faf7ee; border-radius: .75rem .75rem 0 0; }
 [data-family-board-preview] #family-overview > .family-card {
   background: transparent;
   border: 0;
   border-radius: 0;
-  padding: .65rem .7rem;
+  padding: .8rem .85rem;
 }
 [data-family-board-preview] #family-overview > .family-card + .family-card { border-top: 1px solid #e6e0d2; }
 [data-family-board-preview] .family-health {
@@ -546,19 +548,19 @@ h1, h2, h3 {
   padding-bottom: .35rem;
 }
 [data-family-board-preview] .family-health-score {
-  height: 3.35rem;
+  height: 3.85rem;
   width: auto;
   aspect-ratio: auto;
   background: none;
-  font-size: 2.55rem;
+  font-size: 3.4rem;
   letter-spacing: -.04em;
 }
 [data-family-board-preview] .family-health::after {
   content: "";
   position: absolute;
-  width: 3.55rem;
-  height: 3.55rem;
-  right: -2.4rem;
+  width: 4.85rem;
+  height: 4.85rem;
+  right: -3.15rem;
   top: 1.25rem;
   border-radius: 50%;
   background: conic-gradient(from 12deg, #235e42 0 150deg, transparent 150deg);
@@ -567,8 +569,21 @@ h1, h2, h3 {
 }
 [data-family-board-preview] #family-health-coverage { color: #235e42; font-weight: 700; }
 [data-family-board-preview] #family-members { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-[data-family-board-preview] .family-person > .rva-client-portrait { width: clamp(2.4rem, 12vw, 3.55rem); }
+[data-family-board-preview] .family-person > .rva-client-portrait { width: clamp(2.8rem, 18vw, 4.6rem); }
 [data-family-board-preview] #family-goals-title { font-size: .95rem; }
 [data-family-board-preview] #family-goals { margin-top: .35rem; }
-[data-family-board-preview] #family-goals .family-list-item { padding: .35rem 0; }
-.family-board-goal-check { margin-inline-start: auto; color: #235e42; font-weight: 750; }
+[data-family-board-preview] #family-goals .family-list-item { padding: .5rem 0; }
+[data-family-board-preview] #family-goals .family-list-label { font-weight: 600; }
+[data-family-board-preview] #family-goals :is(.family-list-mark, .family-board-goal-check) {
+  display: grid;
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 1.1rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #235e42;
+  color: #faf7ee;
+  font-size: .73rem;
+  font-weight: 750;
+}
+.family-board-goal-check { margin-inline-start: auto; }
