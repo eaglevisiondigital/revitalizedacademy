@@ -11,6 +11,7 @@
 /recovered-production-dist/
 /office-static-candidate/
 /office-preview/
+/netlify/staff-help-preview-functions/_shared/binding.mjs
 /recovery-evidence/
 __pycache__/
 *.pyc

@@ -272,6 +272,8 @@
   "portal/portal-shell.js",
   "portal/portal-staff-access.css",
   "portal/portal-staff-access.js",
+  "portal/portal-staff-help.css",
+  "portal/portal-staff-help.js",
   "portal/portal-staff-onboarding.css",
   "portal/portal-staff-onboarding.js",
   "portal/portal-team-calendar.css",

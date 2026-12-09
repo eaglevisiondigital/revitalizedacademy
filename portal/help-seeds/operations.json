@@ -1,0 +1,72 @@
+[
+  {
+    "slug": "book-a-coaching-session-against-availability",
+    "title": "Book a coaching session against availability",
+    "category": "Scheduling",
+    "steps": [
+      "Open Team → Permissions. Select Capacity on the coach’s row and review Weekly Availability and Time Off / Exceptions. Check the time zone shown with each recurring window.",
+      "Open Calendar → Team Calendar. Choose the date range and filter by Staff to check for existing appointments during the proposed time.",
+      "Open People → Directory and select the client. In Coaching & Progress, choose Schedule Coaching Session. The client needs a linked membership for this workspace to open.",
+      "Choose the coach and enter Start and End for the time you checked. Select a Format and add the meeting or location link and agenda if needed.",
+      "Select Schedule Coaching Session. Return to Team Calendar, select Refresh, and check the saved appointment for scheduling issues such as Double-booked or Outside Recurring Availability."
+    ],
+    "keywords": ["booking", "appointment", "available time", "availability", "calendar", "schedule coaching", "conflicts", "time off"],
+    "availability": "available",
+    "note": "Booking uses manually entered times. The Team Calendar flags conflicts, unavailable blocks, and configured capacity issues after a session is saved."
+  },
+  {
+    "slug": "invite-a-staff-member",
+    "title": "Invite a staff member",
+    "category": "Advocates and Staff",
+    "steps": [
+      "Open Team → Permissions, then select Invite Staff.",
+      "Enter the team member’s Name, Email, and Phone. Choose the Role and add an optional Internal reason / note.",
+      "Select Send Staff Invitation. Check the confirmation. When there is a matching ReVitalized login, the portal reports that it applied staff access to that account.",
+      "Find the person in Team Permissions and select Manage to review their role and People data scope. To change the scope, select the new value, enter the reason, and select Save People Scope."
+    ],
+    "keywords": ["add staff", "new team member", "employee", "coach invite", "administrator", "staff account", "grant access"],
+    "availability": "available",
+    "note": "This requires staff management permission. An Owner account is required to invite another Owner. The invitation applies the role’s default People data scope. Set a different scope using Manage after the account appears."
+  },
+  {
+    "slug": "invite-an-advocate",
+    "title": "Invite an Advocate",
+    "category": "Advocates and Staff",
+    "steps": [
+      "Open Team → Permissions and select Invite Advocate.",
+      "Enter the Advocate’s Name, Email, and Phone, plus an optional Internal reason / note.",
+      "Select Send Advocate Invitation and look for the Advocate setup confirmation.",
+      "Check the person’s row in Team Permissions. The invitation provisions a referral profile and assigned-people staff access. The Advocate signs the required NDA before they can use their staff access."
+    ],
+    "keywords": ["add advocate", "referral partner", "health advocate", "NDA", "onboarding", "invite ambassador", "affiliate office"],
+    "availability": "available",
+    "note": "This flow requires Advocate invitations to be enabled, an active Owner with staff and referral management permissions, and an approved Advocate policy and NDA."
+  },
+  {
+    "slug": "set-staff-or-advocate-permissions",
+    "title": "Set staff or Advocate permissions",
+    "category": "Advocates and Staff",
+    "steps": [
+      "Open Team → Permissions, find the person’s account, and select Manage.",
+      "To change the role or the People data scope, enter the reason in Reason for role/status change. Choose the new Role and select Save Role, or choose People data scope and select Save People Scope.",
+      "In Permissions, find the individual permission and check the displayed Role default. Select Inherited to use that default, Allow to grant the permission, or Deny to block it.",
+      "Wait for Permission saved after each change. Review Audit Trail for the access changes."
+    ],
+    "keywords": ["permissions", "role", "set access", "override", "allow", "deny", "assigned only", "staff permissions", "advocate permissions", "manage people scope"],
+    "availability": "available",
+    "note": "This requires staff management permission. Changes to Owner permissions require an Owner account."
+  },
+  {
+    "slug": "update-your-staff-profile",
+    "title": "Update your staff profile",
+    "category": "Settings",
+    "steps": [
+      "Select Account & Settings in the staff portal navigation.",
+      "In Account settings, update Name, Email, or Phone. Name and Email are required.",
+      "Select Save Profile. If prompted to verify an email change, enter the six-digit code from your authenticator app and select Verify and continue.",
+      "Check the confirmation in Account settings. For an email change, follow the confirmation instructions sent by email. The current sign-in address stays in the form until confirmation completes."
+    ],
+    "keywords": ["account settings", "edit my profile", "profile name", "change email address", "update phone", "sign-in email"],
+    "availability": "available"
+  }
+]

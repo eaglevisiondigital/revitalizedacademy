@@ -11,7 +11,11 @@ function build(env=process.env,output=path.join(root,'dist')){
  const c=config(env);deploymentGuard(c,env);
  const preview=portalPreview(env);
  const enrollmentPayments=preview?.name==='enrollment-payments';
- const files=[...require('../config/public-files.json'),...(enrollmentPayments?enrollmentCheckoutFiles:[])];
+ const staffHelp=preview?.name==='staff-help';
+ const publicFiles=require('../config/public-files.json');
+ const files=staffHelp
+  ? publicFiles.filter(file=>file==='portal/index.html'||(/^(assets|css|data|js|portal)\//.test(file)&&!file.endsWith('.html')))
+  : [...publicFiles,...(enrollmentPayments?enrollmentCheckoutFiles:[])];
  // Resolve and validate before touching the output; never publish the repository root.
  if(path.resolve(output)===root)throw Error('Cannot publish repository root');
  fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(output,{recursive:true});

@@ -28,6 +28,17 @@
 [context."pull/274/head".functions]
   directory = "netlify/content-library-preview-functions"
 
+[context."codex/rva-staff-help-center"]
+  command = "node scripts/build-staff-help-preview.cjs"
+  publish = "dist"
+  edge_functions = "netlify/staff-help-preview-functions/edge"
+
+[context."codex/rva-staff-help-center".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-staff-help-center".functions]
+  directory = "netlify/staff-help-preview-functions"
+
 [context.rva-elle-part-b-preview]
   command = "npm run build"
   publish = "dist"

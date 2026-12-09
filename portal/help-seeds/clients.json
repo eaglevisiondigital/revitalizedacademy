@@ -1,0 +1,101 @@
+[
+  {
+    "slug": "enroll-a-new-client",
+    "title": "Onboard and enroll a new client",
+    "category": "Clients",
+    "availability": "available",
+    "keywords": ["onboarding", "enrollment", "new member", "Holistic Foundations", "program plan", "agreement", "invitation", "member access"],
+    "note": "An Owner or Admin with finance management permission can save the plan. Agreements require a published, approved mapping for the plan. Production payment processing is disabled. Full member access depends on the verified account, required agreement, and payment checks.",
+    "steps": [
+      "Open People, then Directory. Open the client’s contact. If they’re new, use Add Client first.",
+      "In Program & Next Steps, select Start Enrollment / Choose Program. Choose the eligible Holistic Foundations plan, review its terms, then select Save Enrollment.",
+      "Read the next step shown in Program & Next Steps. If agreement publication is held or the plan has no approved agreement mapping, stop at the saved plan.",
+      "If Prepare / Send Agreement is enabled, select it and choose the Published agreement. Complete any required contract details, review the Send to member now checkbox, and select Assign Agreement.",
+      "Review Account and Agreement in Program & Next Steps. If invited, the client signs in with the invited email or creates and verifies their own account, then reopens the original invitation and completes the required signature.",
+      "When the agreement is signed or waived and checkout is enabled, select Create Enrollment Payment Link. Review the approved enrollment plan, select Create Secure Payment Link, and copy the private link displayed for the intended payer.",
+      "Review Payment, Membership, and Access in Program & Next Steps after payment is verified."
+    ]
+  },
+  {
+    "slug": "add-a-client-manually",
+    "title": "Add a client manually",
+    "category": "Clients",
+    "availability": "available",
+    "keywords": ["add client", "create client", "manual entry", "new contact", "client record", "lead", "people directory"],
+    "note": "Add Client requires an Owner or Admin with CRM management permission. Saving prepares the contact record. Enrollment, invitations and billing are separate actions.",
+    "steps": [
+      "Open People, then Directory, and select Add Client.",
+      "Enter the First name, Last name, Email address and Phone. Choose the Country and enter State / Province if applicable.",
+      "Answer How did you hear about ReVitalized Academy? For Sales Rep, enter the Sales Rep Name. For Other, describe the referral source in the field that appears.",
+      "Select Save Client. The portal opens the new contact or the matching existing record. If the email and phone identify different records, review those records before trying again."
+    ]
+  },
+  {
+    "slug": "freeze-or-pause-a-client",
+    "title": "Freeze or pause a client",
+    "category": "Clients",
+    "availability": "unavailable",
+    "keywords": ["freeze membership", "pause membership", "suspend client", "put account on hold", "pause billing", "pause journey", "stop access"],
+    "note": "A client-wide freeze workflow is unavailable. Pause Journey changes the client’s CRM journey status only. The Paused status in Manage Billing updates the internal subscription record only. Neither action changes member sign-in access or pauses charges at the payment provider.",
+    "steps": []
+  },
+  {
+    "slug": "reactivate-a-client",
+    "title": "Reactivate a client",
+    "category": "Clients",
+    "availability": "unavailable",
+    "keywords": ["reactivate membership", "resume client", "reinstate access", "restore membership", "unfreeze", "resume journey", "suspended"],
+    "note": "A manual client-wide reactivation workflow is unavailable. Resume Journey resumes the CRM journey. Payment-related access can recover automatically after verified payment when the required agreements are satisfied. The journey’s manual access status does not restore a suspended member’s account.",
+    "steps": []
+  },
+  {
+    "slug": "delete-or-archive-a-client",
+    "title": "Delete or archive a client",
+    "category": "Clients",
+    "availability": "unavailable",
+    "keywords": ["delete client", "archive client", "deactivate contact", "remove client", "delete person", "client records"],
+    "note": "People Directory has no action to delete or archive a client contact. Delete View removes a saved directory view. Archive in the Document Vault applies to a file.",
+    "steps": []
+  },
+  {
+    "slug": "reset-client-access",
+    "title": "Help a client reset their password",
+    "category": "Clients",
+    "availability": "available",
+    "keywords": ["reset client access", "reset client password", "recovery", "locked out", "forgot password", "member login", "sign in"],
+    "note": "Password recovery is available to eligible members through self-service. The staff contact drawer has no password reset action. Changing a password leaves membership access and its requirements in place.",
+    "steps": [
+      "Direct the client to the Enrollment & Signature Center at /member/. Have them select Forgot Your Password?",
+      "Have the client enter the email address on their member account and select Email My Reset Link.",
+      "The client opens the newest reset email. In Choose a New Password, they enter and confirm a password of at least 10 characters and select Save New Password.",
+      "When they return to Member Access, have them select Sign In with their new password. If a link has expired or has been used, they can request a fresh one from the same screen."
+    ]
+  },
+  {
+    "slug": "send-a-private-message",
+    "title": "Send a private message to a client",
+    "category": "Messaging and Files",
+    "availability": "available",
+    "keywords": ["send message", "direct message", "chat", "reply", "coach inbox", "member conversation", "message attachment"],
+    "note": "This workflow uses an existing private member conversation. The Client Conversation section appears when that contact has a conversation you can access.",
+    "steps": [
+      "Open People, then Directory, and select the client. In Client Conversation, select Open Conversation. You can also open an existing thread from Messages in Coach Inbox.",
+      "Enter your text in the message box. If needed, attach a PDF, supported image or audio file of up to 10 MB under Optional attachment.",
+      "Select Send Message and confirm the message appears in the thread. If the portal reports that only the attachment failed, the text has already been sent."
+    ]
+  },
+  {
+    "slug": "upload-a-client-file",
+    "title": "Upload a client file",
+    "category": "Messaging and Files",
+    "availability": "available",
+    "keywords": ["upload document", "file upload", "document vault", "attach document", "client file", "staff only", "member visible"],
+    "note": "Upload categories depend on your staff permissions. Files can be up to 25 MB.",
+    "steps": [
+      "Open People, then Directory, and select the client. In Secure client files under Document Vault, select Upload Document.",
+      "Enter the Title, choose a Category you can manage, and add a Description if needed.",
+      "Choose the File. Leave Visible to member in their Document Vault checked to share it with the member, or clear it for staff-only visibility.",
+      "Select Upload Securely. Confirm the file appears in Secure client files with the intended visibility."
+    ]
+  }
+]
