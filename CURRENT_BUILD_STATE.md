@@ -1064,3 +1064,11 @@ Both:
 The member Goal and Habit forms now retain request UUIDs through failed retries, generate a new UUID when the payload changes, disable submit while active, and clear retry state on success/modal close.
 
 The original legacy goal/habit RPCs remain present for compatibility.
+
+## Release 2.0 Wave 2 lifestyle engagement candidate — 2026-12-09
+
+Community’s Lifestyle engagement view uses the existing Evergreen and cream design from the [Community blueprint](https://github.com/eaglevisiondigital/revitalized-digital-blueprint/blob/main/assets/images/community.webp). It shows 30 UTC calendar days of self-reported class attendance, own visible Community posts and replies, time from the latest member message to the current assigned coach’s first reply, and reciprocal opt-in peer conversations. The member can log and remove attendance. The attendance history shows the latest 100 records.
+
+Migration `20261209090003_wave2_lifestyle_engagement.sql` requires the Wave 2 contact helper and uses the isolated Community data and visibility functions when installed. It copies the latest same-day aggregates into private evidence linked to new health-score snapshots, the existing input to family aggregation. Numeric Health Score and Family Health Score weighting requires founder-approved methodology. This candidate is for staging acceptance under David’s Release 1.0 gate.
+
+Three focused browser DOM tests and the PostgreSQL suite passed locally. PostgreSQL used the recovered RVA schema, the client lifecycle and messaging migrations, and the Community data migration in a disposable database.
