@@ -1,3 +1,9 @@
+## Release 2.0 Wave 2 — Class recording search — 2026-12-09
+
+The Courses search action opens timestamped search across the member's eligible class recordings. The locked lesson workspace plays HTTPS MP4/WebM recordings and supported YouTube embeds beside a searchable timeline. Selecting a result opens the matching lesson and seeks the player. The timeline contains WebVTT captions, coach notes, coach highlights, and the signed-in member's private timestamped notes. The Content Library course builder imports or replaces a WebVTT transcript and lets staff with learning-management permission add and remove shared annotations. Existing lesson work, progress and enrollment gates remain in place.
+
+Migration `20261209154629_wave2_class_recording_timeline.sql` adds private cue storage and scoped RPCs. Caption files are supplied by the course author. The branch carries the established RVA course design and the Courses mockup's header search. The release remains staged pending David's Release 1.0 gate.
+
 ## Client 31 shell convergence retest — 2026-12-08
 
 The next isolated shell candidate groups Dashboard streak and level in the right-hand card, strengthens the portrait and Journey treatment, and retains the existing account and habit data. Courses uses compact thumbnails, chevrons, and progress meters. The dock preserves Learn on Courses and Coaching on the other member screens. Meal Plans retains seven selectable days, the approved photo fallbacks, and the selected-date Summary link. The diary uses compact mobile tiles and the recipe library adds search focus from the header. Recipe details leave the separate dock accessible and retain deep links and keyboard dismissal.

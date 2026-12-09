@@ -39,6 +39,109 @@
     }
   }
 
+  function nativeRecording(value) {
+    try {
+      const url = new URL(value);
+      if (url.protocol === "https:" && !url.username && !url.password && /\.(?:mp4|webm)$/i.test(url.pathname)) {
+        return url.href;
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
+  const cueLabels = {
+    transcript: "Transcript",
+    coach_note: "Coach note",
+    client_note: "My note",
+    coach_highlight: "Coach highlight"
+  };
+
+  function timeLabel(ms) {
+    const seconds = Math.floor(ms / 1000);
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds / 60) % 60;
+    const remainder = String(seconds % 60).padStart(2, "0");
+    return hours ? hours + ":" + String(minutes).padStart(2, "0") + ":" + remainder : minutes + ":" + remainder;
+  }
+
+  function cueList(document, cues, onSelect, showLesson, onRemove) {
+    const list = element(document, "ul", null, "rva-recording-cues");
+    for (const cue of cues) {
+      const row = element(document, "li");
+      const open = element(document, "button", null, "rva-recording-cue");
+      open.type = "button";
+      const label = [cueLabels[cue.category], showLesson && cue.course_title, showLesson && cue.lesson_title]
+        .filter(Boolean).join(" · ");
+      open.append(
+        element(document, "time", timeLabel(cue.start_ms)),
+        element(document, "span", label, "rva-recording-cue-label"),
+        element(document, "span", cue.body, "rva-recording-cue-body")
+      );
+      open.addEventListener("click", () => onSelect(cue, open));
+      row.append(open);
+      if (onRemove && cue.category === "client_note") {
+        const remove = element(document, "button", "Remove note", "rva-recording-remove");
+        remove.type = "button";
+        remove.setAttribute("aria-label", "Remove my note at " + timeLabel(cue.start_ms));
+        remove.addEventListener("click", () => onRemove(cue, remove));
+        row.append(remove);
+      }
+      list.append(row);
+    }
+    return list;
+  }
+
+  function recordingSearch(document, options) {
+    const section = element(document, "section", null, "rva-recording-search");
+    const form = element(document, "form", null, "rva-recording-search-form");
+    form.setAttribute("role", "search");
+    const label = element(document, "label", options.label);
+    const input = element(document, "input");
+    input.type = "search";
+    input.maxLength = 120;
+    label.append(input);
+    const submit = element(document, "button", "Search");
+    const status = element(document, "p");
+    status.setAttribute("role", "status");
+    const results = element(document, "div");
+    form.append(label, submit);
+    section.append(form, status, results);
+    let sequence = 0;
+
+    async function load() {
+      const version = ++sequence;
+      const query = input.value.trim();
+      results.replaceChildren();
+      status.textContent = query ? "Searching recordings…" : "";
+      if (!query) {
+        options.onClear?.();
+        return;
+      }
+      try {
+        const cues = await options.search(query);
+        if (version !== sequence || !options.current()) return;
+        status.textContent = cues.length ? (cues.length === 60 ? "First 60 matches" :
+          cues.length + (cues.length === 1 ? " match" : " matches")) : "No matches.";
+        results.append(cueList(document, cues, options.select, options.showLesson, options.remove));
+      } catch {
+        if (version === sequence && options.current()) status.textContent = "Search is unavailable. Try again.";
+      }
+    }
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      void load();
+    });
+    input.addEventListener("input", () => {
+      ++sequence;
+      results.replaceChildren();
+      status.textContent = "";
+      options.onClear?.();
+    });
+    return { section, input, refresh: load, querying: () => Boolean(input.value.trim()) };
+  }
+
   const textElements = new Set([
     "p", "div", "span", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li",
     "strong", "em", "b", "i", "blockquote", "br", "hr", "pre", "code",
@@ -97,53 +200,222 @@
     return apiReady;
   }
 
-  function trackPlayback(frame, initialSeconds, save, report) {
-    let player, timer;
-    let disposed = false;
+  function trackPlayback(media, native, initialSeconds, targetMs, save, report) {
+    let player, timer, pendingMs = targetMs;
+    let disposed = false, providerReady = false;
     let played = false;
     let lastQueued = initialSeconds;
+    const position = () => {
+      const seconds = native ? (media.readyState >= 1 ? media.currentTime : undefined) : player?.getCurrentTime?.();
+      return Number.isFinite(seconds) && seconds >= 0 ? Math.round(seconds * 1000) : null;
+    };
 
     async function checkpoint() {
-      if (!played) return;
-      const position = Math.floor(player?.getCurrentTime());
-      if (!Number.isFinite(position) || position < 0 || position === lastQueued) return;
+      if (!played || !save) return;
+      const currentMs = position();
+      if (currentMs === null) return;
+      const seconds = Math.floor(currentMs / 1000);
+      if (seconds === lastQueued) return;
       const previous = lastQueued;
-      lastQueued = position;
+      lastQueued = seconds;
       try {
-        await save(position);
+        await save(seconds);
         if (!disposed) report("");
       } catch {
-        if (lastQueued === position) lastQueued = previous;
+        if (lastQueued === seconds) lastQueued = previous;
         if (!disposed) report("Video position could not be saved.");
       }
     }
 
-    youtubeAPI().then(api => {
+    function started() {
+      played = true;
+      root.clearInterval(timer);
+      timer = root.setInterval(checkpoint, 5000);
+    }
+
+    function stopped() {
+      root.clearInterval(timer);
+      void checkpoint();
+    }
+
+    function seek(ms) {
       if (disposed) return;
-      player = new api.Player(frame, {
-        events: {
-          onStateChange(event) {
-            if (disposed) return;
-            root.clearInterval(timer);
-            if (event.data === api.PlayerState.PLAYING) {
-              played = true;
-              timer = root.setInterval(checkpoint, 5000);
-            } else if (event.data === api.PlayerState.PAUSED || event.data === api.PlayerState.ENDED) {
-              void checkpoint();
+      pendingMs = ms;
+      if (native) {
+        if (media.readyState >= 1) {
+          media.currentTime = Number.isFinite(media.duration) ? Math.min(media.duration, ms / 1000) : ms / 1000;
+          pendingMs = null;
+        }
+      } else if (providerReady && player?.seekTo) {
+        player.seekTo(ms / 1000, true);
+        pendingMs = null;
+      } else if (!player) {
+        // Keep the hit usable even when the YouTube scripting API cannot initialize.
+        const start = Math.floor(ms / 1000);
+        const url = new URL(media.src);
+        url.searchParams.set("start", start);
+        if (media.src !== url.href) media.src = url.href;
+      }
+    }
+
+    const ready = () => { if (pendingMs !== null && pendingMs !== undefined) seek(pendingMs); };
+    if (native) {
+      if (pendingMs == null && initialSeconds > 0) pendingMs = initialSeconds * 1000;
+      media.addEventListener("loadedmetadata", ready);
+      media.addEventListener("play", started);
+      media.addEventListener("pause", stopped);
+      media.addEventListener("ended", stopped);
+      ready();
+    } else {
+      youtubeAPI().then(api => {
+        if (disposed) return;
+        player = new api.Player(media, {
+          events: {
+            onReady(event) {
+              if (disposed) return;
+              player = event.target || player;
+              providerReady = true;
+              ready();
+            },
+            onStateChange(event) {
+              if (disposed) return;
+              if (event.data === api.PlayerState.PLAYING) started();
+              if (event.data === api.PlayerState.PAUSED || event.data === api.PlayerState.ENDED) stopped();
             }
           }
-        }
+        });
+      }).catch(() => {
+        if (!disposed && save) report("Video position tracking is unavailable.");
       });
-    }).catch(() => {
-      if (!disposed) report("Video position tracking is unavailable.");
-    });
+    }
 
-    return (savePosition = false) => {
-      if (savePosition) void checkpoint();
-      disposed = true;
-      root.clearInterval(timer);
-      player?.destroy();
+    return {
+      position,
+      seek,
+      stop(savePosition) {
+        if (savePosition) void checkpoint();
+        disposed = true;
+        root.clearInterval(timer);
+        if (native) {
+          media.removeEventListener("loadedmetadata", ready);
+          media.removeEventListener("play", started);
+          media.removeEventListener("pause", stopped);
+          media.removeEventListener("ended", stopped);
+          media.pause();
+        }
+        player?.destroy?.();
+      }
     };
+  }
+
+  function renderRecordingTimeline(document, playback, actions) {
+    const make = (tag, text, className) => element(document, tag, text, className);
+    const section = make("section", null, "rva-recording-timeline");
+    const status = make("p");
+    status.setAttribute("role", "status");
+    const timeline = make("div");
+    const entries = make("div", null, "rva-recording-entries");
+    const more = make("button", "Load more");
+    more.type = "button";
+    more.hidden = true;
+    let offset = 0;
+    let loadVersion = 0;
+
+    const select = cue => playback.seek(cue.start_ms);
+    const search = recordingSearch(document, {
+      label: "Search this recording",
+      current: actions.current,
+      search: actions.search,
+      select,
+      onClear: () => { timeline.hidden = false; },
+      remove
+    });
+    search.section.querySelector("form").addEventListener("submit", () => { timeline.hidden = search.querying(); });
+
+    async function load(append = false) {
+      const version = ++loadVersion;
+      if (!append) {
+        offset = 0;
+        entries.replaceChildren();
+      }
+      const loadingOffset = offset;
+      more.disabled = true;
+      try {
+        const cues = await actions.load(loadingOffset);
+        if (version !== loadVersion || !actions.current()) return;
+        entries.append(cueList(document, cues, select, false, remove));
+        offset += cues.length;
+        more.hidden = cues.length < 100;
+        status.textContent = offset ? "" : "No timestamps have been added yet.";
+      } catch {
+        if (version !== loadVersion || !actions.current()) return;
+        status.textContent = "The recording timeline could not be loaded.";
+        more.hidden = false;
+        more.textContent = "Try again";
+        return;
+      } finally {
+        if (version === loadVersion) more.disabled = false;
+      }
+      more.textContent = "Load more";
+    }
+
+    async function refresh() {
+      await load();
+      if (search.querying()) await search.refresh();
+    }
+
+    async function remove(cue, control) {
+      control.disabled = true;
+      try {
+        await actions.remove(cue.id);
+        if (!actions.current()) return;
+        await refresh();
+        if (!actions.current()) return;
+        noteStatus.textContent = "Note removed.";
+        note.focus();
+      } catch {
+        if (actions.current()) noteStatus.textContent = "Note could not be removed. Try again.";
+      } finally {
+        control.disabled = false;
+      }
+    }
+
+    const form = make("form", null, "rva-recording-note");
+    const label = make("label", "Private note");
+    const note = make("textarea");
+    note.maxLength = 4000;
+    note.required = true;
+    label.append(note);
+    const save = make("button", "Save note at current time");
+    const noteStatus = make("p");
+    noteStatus.setAttribute("role", "status");
+    form.append(label, save, noteStatus);
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      const ms = playback.position();
+      if (ms === null) {
+        noteStatus.textContent = "Wait for the recording to load, then try again.";
+        return;
+      }
+      if (!note.value.trim()) return;
+      save.disabled = true;
+      try {
+        await actions.add(ms, note.value.trim());
+        if (!actions.current()) return;
+        note.value = "";
+        await refresh();
+        if (actions.current()) noteStatus.textContent = "Note saved at " + timeLabel(ms) + ".";
+      } catch {
+        if (actions.current()) noteStatus.textContent = "Note could not be saved. Try again.";
+      } finally {
+        save.disabled = false;
+      }
+    });
+    more.addEventListener("click", () => void load(true));
+    timeline.append(status, entries, more);
+    section.append(make("h4", "Recording timeline"), search.section, timeline, form);
+    void load();
+    return section;
   }
 
   function render(container, lesson, actions = {}) {
@@ -156,28 +428,38 @@
     const playbackStatus = make("div");
     playbackStatus.setAttribute("role", "status");
     const embed = youtubeEmbed(lesson.media_url);
-    let frame;
+    const native = nativeRecording(lesson.media_url);
+    let player;
     if (embed) {
       const url = new URL(embed);
-      if (lesson.playback_seconds > 0) url.searchParams.set("start", lesson.playback_seconds);
-      if (actions.savePlayback) {
+      const start = actions.targetMs == null ? lesson.playback_seconds : Math.floor(actions.targetMs / 1000);
+      if (start > 0) url.searchParams.set("start", start);
+      if (actions.savePlayback || actions.timeline) {
         url.searchParams.set("enablejsapi", "1");
         url.searchParams.set("origin", root.location.origin);
       }
-      frame = make("iframe");
-      frame.src = url.href;
-      frame.title = lesson.lesson_title || "Lesson video";
-      frame.allow = "encrypted-media; picture-in-picture; fullscreen";
-      frame.allowFullscreen = true;
-      frame.referrerPolicy = "strict-origin-when-cross-origin";
-      media.append(frame, playbackStatus);
+      player = make("iframe");
+      player.src = url.href;
+      player.title = lesson.lesson_title || "Lesson video";
+      player.allow = "encrypted-media; picture-in-picture; fullscreen";
+      player.allowFullscreen = true;
+      player.referrerPolicy = "strict-origin-when-cross-origin";
+      media.append(player, playbackStatus);
+    } else if (native) {
+      player = make("video");
+      player.src = native;
+      player.controls = true;
+      player.preload = "metadata";
+      player.playsInline = true;
+      player.setAttribute("aria-label", lesson.lesson_title || "Lesson video");
+      media.append(player, playbackStatus);
     } else {
       const recording = httpsLink(document, lesson.media_url, "Open recording");
       media.append(make("p", recording ? "Recording available separately" : "Written lesson"));
       if (recording) media.append(recording);
     }
 
-    if (!embed) shell.classList.add("rva-course-without-video");
+    if (!player) shell.classList.add("rva-course-without-video");
     const lessonTitle = make("h3", lesson.lesson_title || "Lesson");
     body.append(lessonTitle);
     body.tabIndex = 0;
@@ -191,7 +473,7 @@
     }
 
     if (actions.saveWork) {
-      const form = make("form");
+      const form = make("form", null, "rva-course-lesson-work");
       function field(parent, prompt, value) {
         const label = make("label", prompt);
         const textarea = make("textarea");
@@ -255,12 +537,14 @@
 
     shell.append(media, body);
     container.replaceChildren(shell);
-    const stop = frame && actions.savePlayback && trackPlayback(frame, lesson.playback_seconds || 0,
-      actions.savePlayback, message => { playbackStatus.textContent = message; });
-    return savePosition => { if (stop) stop(savePosition); };
+    const playback = player && (actions.savePlayback || actions.timeline) &&
+      trackPlayback(player, Boolean(native), lesson.playback_seconds || 0, actions.targetMs,
+        actions.savePlayback, message => { playbackStatus.textContent = message; });
+    if (playback && actions.timeline) lessonTitle.after(renderRecordingTimeline(document, playback, actions.timeline));
+    return savePosition => { if (playback) playback.stop(savePosition); };
   }
 
-  function mount({ root: container, client, isCurrent, userId }) {
+  function mount({ root: container, client, isCurrent, userId, usesPageHeader, search: openSearch }) {
     const document = container.ownerDocument;
     const make = (tag, text, className) => element(document, tag, text, className);
     const button = (label, handler) => {
@@ -351,7 +635,7 @@
       renderListing();
       const selected = [...listing.querySelectorAll("button[data-enrollment-id]")]
         .find(control => control.dataset.enrollmentId === enrollmentId);
-      (selected || (view === "library" ? library : myCourses)).focus();
+      (selected || (courseButton?.isConnected ? courseButton : view === "library" ? library : myCourses)).focus();
       courseButton = null;
     }
 
@@ -475,7 +759,7 @@
       (focusedLesson || overview.querySelector("button"))?.focus();
     }
 
-    async function selectCourse(course, control) {
+    async function selectCourse(course, control, hit) {
       leaveLesson(false);
       const version = request;
       courseButton = control;
@@ -501,11 +785,20 @@
         }
         openCourse = detail;
         showProgress(detail.progress_percent || 0);
+        if (hit) {
+          const lesson = detail.lessons?.find(row => row.lesson_id === hit.lesson_id);
+          if (lesson && (youtubeEmbed(lesson.media_url) || nativeRecording(lesson.media_url))) {
+            await selectLesson(lesson, hit.start_ms);
+          } else {
+            status(overview, "This recording is no longer available.");
+          }
+          return;
+        }
         showOverview();
       } catch {
         if (current(version)) {
           status(overview, "Lessons could not be loaded.");
-          overview.append(button("Try again", () => selectCourse(course, control)));
+          overview.append(button("Try again", () => selectCourse(course, control, hit)));
         }
       }
     }
@@ -531,7 +824,7 @@
       showProgress(course.progress_percent || 0);
     }
 
-    async function selectLesson(lesson) {
+    async function selectLesson(lesson, targetMs) {
       leaveLesson(active());
       const version = request;
       const course = openCourse;
@@ -569,10 +862,21 @@
         return pending;
       }
 
+      const scope = { p_enrollment_id: key.enrollment_id, p_lesson_id: key.lesson_id };
       stopPlayback = render(player, { ...lesson, ...state }, {
+        targetMs,
         stateUnavailable: !stateReady,
         saveWork: stateReady ? (notes, answers) => save({ notes, answers }) : undefined,
         savePlayback: stateReady ? playback_seconds => save({ playback_seconds }) : undefined,
+        timeline: {
+          current: () => current(version),
+          load: offset => result(client.rpc("get_my_class_recording_timeline", { ...scope, p_offset: offset })),
+          search: query => result(client.rpc("search_my_class_recordings", { ...scope, p_query: query })),
+          add: (ms, body) => result(client.rpc("add_class_recording_note", {
+            ...scope, p_category: "client_note", p_start_ms: ms, p_body: body
+          })),
+          remove: cueId => result(client.rpc("remove_class_recording_note", { ...scope, p_cue_id: cueId }))
+        },
         complete: lesson.progress_status !== "completed" ? async () => {
           if (!current(version)) return;
           const updated = await recordProgress(course, lesson, true);
@@ -587,9 +891,23 @@
       player.querySelector(".rva-course-teaching")?.focus();
     }
 
+    const recordings = recordingSearch(document, {
+      label: "Search class recordings",
+      showLesson: true,
+      current: active,
+      search: query => result(client.rpc("search_my_class_recordings", { p_query: query })),
+      select(hit, control) {
+        const course = courses.find(row => row.enrollment_id === hit.enrollment_id);
+        if (course) void selectCourse(course, control, hit);
+      }
+    });
+    recordings.section.hidden = true;
+    listing.before(recordings.section);
+
     async function load() {
       const version = ++request;
       listingReady = false;
+      recordings.section.hidden = true;
       status(listing, "Loading courses…");
       try {
         const data = await result(client.rpc("get_my_migration_courses"));
@@ -601,6 +919,8 @@
           thumbnails = new Map(Array.isArray(rows) ? rows.map(row => [row.course_id, row.thumbnail_url]) : []);
         }
         listingReady = true;
+        recordings.section.hidden = !courses.length || (usesPageHeader && !openSearch);
+        if (openSearch && courses.length) recordings.input.focus();
         renderListing();
       } catch {
         if (current(version)) {
