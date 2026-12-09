@@ -1,5 +1,7 @@
 ## Client 31 convergence on isolated staging — 2026-12-08
 
+**Accepted function verdict: 22 PASS / 0 FAIL / 8 BLOCKED.** CL-20 is accepted on hosted isolated staging. The blocked items are CL-1, CL-5, CL-10, CL-11, CL-12, CL-26, CL-27, and CL-29. Look and feel remains 2 MATCH / 28 MISMATCH. CL-31 is excluded.
+
 The convergence branch extends the accepted #277 workspace. Draft `6b1877723c5e21ac36da8958` passed fresh hosted Dashboard check-in and reload, the issued Vitality Roadmap score, chart and recommendations, and the Progress trend, Metrics and private Photos. The Progress owner saw a signed photo, and a separate eligible member saw an empty gallery. The Roadmap verification used a synthetic snapshot seeded as already approved and issued. The canonical founder publication still requires `private.roadmap_b4_client_delivery_authority(uuid,uuid,uuid)`. Isolated migration receipts are `20261208212455` for habit IDs, `20261208213240` for scoped habit sync receipts, and `20261208213244` for the issued Roadmap snapshot.
 
 The guarded Habit Tracking release source passed a separate fresh check-in and reload on #277. The #285 Family Hub passed authenticated Profile Requests after migration `20261208213329`, including owner reload, unrelated household isolation and anonymous denial. Community posting, reporting and moderation passed on the isolated database in a disposable transaction. The transaction rolled back and the shared posting hold remained enabled.
