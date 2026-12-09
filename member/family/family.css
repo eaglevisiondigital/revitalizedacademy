@@ -622,3 +622,19 @@ h1, h2, h3 {
 [data-family-board-preview] #family-nav [data-destination="shop"] {
   --family-board-dock-icon: url("/assets/images/board-family-shop.png");
 }
+
+[data-family-board-preview] .family-back {
+  background-position: calc(50% - .3rem) center;
+}
+
+[data-family-board-preview] .family-health > :first-child {
+  transform: translateY(-.45rem);
+}
+
+[data-family-board-preview] #family-overview > .family-card:first-child {
+  padding-inline: .8rem;
+}
+
+[data-family-board-preview] #family-goals .family-list-label {
+  font-weight: 500;
+}
