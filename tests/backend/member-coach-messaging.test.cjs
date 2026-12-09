@@ -54,6 +54,39 @@ async function createCoach(userId) {
   return id;
 }
 
+async function completeSyntheticPayment(activation) {
+  const { rows: [payment] } = await query(`
+    INSERT INTO private.payment_requests(
+      activation_id, contact_id, token_hash, nonce, product, plan_code, plan_price_id,
+      market_code, description, payer_name, payer_email, country, currency, merchant_route,
+      provider_mode, plan, total_cents
+    )
+    SELECT a.id, a.contact_id, encode(extensions.gen_random_bytes(32), 'hex'), gen_random_uuid(),
+      'program_plan', a.plan_code, a.plan_price_id, a.market_code, 'Local messaging fixture',
+      'Local Member', c.email, 'CA', a.currency, 'CA_NMI', 'sandbox', 'one_time', a.amount_cents
+    FROM public.journey_enrollment_activations a
+    JOIN public.contacts c ON c.id = a.contact_id
+    WHERE a.id = $1
+    RETURNING id, contact_id, total_cents AS amount_cents, currency
+  `, [activation.id]);
+  const { rows: [installment] } = await query(`
+    INSERT INTO private.payment_installments(request_id, number, amount_cents, due_at)
+    VALUES ($1, 1, $2, now()) RETURNING id
+  `, [payment.id, payment.amount_cents]);
+  const { rows: [attempt] } = await query(`
+    SELECT (private.nmi_claim_attempt($1, $2, $3, null, 'sale', 'sandbox', $4, $5)).reference
+  `, [payment.contact_id, payment.id, installment.id, payment.currency, payment.amount_cents]);
+  const transactionId = BigInt(`0x${randomUUID().replaceAll('-', '')}`).toString();
+  await asRole('service_role', '', "SELECT public.nmi_payment_command('outcome', $1)", [{
+    reference: attempt.reference,
+    status: 'paid',
+    provider_mode: 'sandbox',
+    currency: payment.currency,
+    amount_cents: payment.amount_cents,
+    provider_transaction_id: transactionId,
+  }]);
+}
+
 async function createMember(assignedCoach) {
   const id = await createUser();
   const { rows: [profile] } = await query('SELECT contact_id FROM public.profiles WHERE user_id = $1', [id]);
@@ -63,12 +96,20 @@ async function createMember(assignedCoach) {
     [contact, program, assignedCoach]
   );
   const { rows: [activation] } = await query(
-    `INSERT INTO public.journey_enrollment_activations(contact_id, journey_id, program_code, program_name, amount_cents, created_by)
-     VALUES ($1, $2, $3, 'Local coaching fixture', 100, $4) RETURNING id`,
+    `INSERT INTO public.journey_enrollment_activations(
+       contact_id, journey_id, program_code, program_name, amount_cents, created_by,
+       plan_code, plan_price_id, market_code, currency
+     )
+     SELECT $1, $2, $3, 'Local coaching fixture', price.amount_cents, $4,
+       price.plan_code, price.id, price.market_code, price.currency
+     FROM public.program_plan_prices price
+     WHERE price.plan_code = 'holistic_foundations_annual_established' AND price.market_code = 'CA' AND price.active
+     RETURNING id`,
     [contact, journey.id, program, assignedCoach]
   );
   await query('UPDATE public.client_access SET user_id = $1, needs_onboarding_claim = false WHERE contact_id = $2', [id, contact]);
   await query("UPDATE public.journey_enrollment_activations SET agreement_status = 'waived' WHERE id = $1", [activation.id]);
+  await completeSyntheticPayment(activation);
 
   const { rows: [access] } = await asUser(id, 'SELECT public.member_paid_access_allowed() AS allowed');
   assert.equal(access.allowed, true);
@@ -123,16 +164,7 @@ after(() => db.end());
 
 beforeEach(async () => {
   await query('BEGIN');
-  // Exact main holds production payment eligibility. Allow only this synthetic
-  // program in the rollback-only transaction; keep the actual paid-access and
-  // agreement gates, assignment triggers, policies, and authenticated roles.
-  await query(`
-    CREATE OR REPLACE FUNCTION private.enrollment_payment_satisfied(a public.journey_enrollment_activations)
-    RETURNS boolean
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path = pg_catalog
-    AS $$ SELECT a.program_code = 'local-coach-messaging'; $$
-  `);
+  await query("UPDATE private.payment_configuration SET provider_mode = 'sandbox'");
   await query("INSERT INTO public.program_catalog(program_code, name, program_type) VALUES ($1, 'Local messaging', 'membership')", [program]);
   await query("INSERT INTO public.journey_definitions(journey_key, name, audience) VALUES ($1, 'Local messaging', 'client')", [program]);
 
