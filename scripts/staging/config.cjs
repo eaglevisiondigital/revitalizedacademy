@@ -1,16 +1,51 @@
 const {resolve}=require('../../js/environment.js');
+const enrollmentPaymentPreview = require('../../config/enrollment-payment-preview.json');
 const previewSites = new Map([
  ['071b252e-a922-4846-a784-8dca1edad377', 'revitalizedacademy-staging.netlify.app'],
  ['ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', 'revitalizedacademy.netlify.app'],
 ]);
 const stagingOrigin = 'https://beta.revitalizedacademy.com';
-const schedulingPreviewRef = 'ferlxtisjxdvkjkgkqiy';
+const habitPreviewBranch = 'codex/rva-habit-tracking-20261202';
+const linkedSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
+const isolatedPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 const schedulingAcceptanceBranch = 'codex/rva-cl20-scheduling-acceptance-20261205';
+const schedulingAcceptanceReview = '293';
+const portalPreviews = [
+ { review: '274', branch: 'codex/rva-content-library-tab-20261202', name: 'content-library' },
+ { review: '276', branch: 'rva-elle-part-b-preview', name: 'elle-part-b' },
+ enrollmentPaymentPreview,
+];
 
-function isSchedulingPreview(env) {
- const schedulingBranch = /^codex\/rva-r12-[1-6]$/;
- return Boolean(env.NETLIFY && [env.HEAD, env.BRANCH].some(branch =>
-  schedulingBranch.test(branch || '') || branch === schedulingAcceptanceBranch));
+function isHabitPreview(env) {
+ return Boolean(env.NETLIFY && (env.HEAD || env.BRANCH) === habitPreviewBranch);
+}
+
+function hasPreviewRef(env, {review, branch}) {
+ const refs = [branch, `pull/${review}/head`, `refs/pull/${review}/head`];
+ return [env.HEAD, env.BRANCH].some(ref => refs.includes(ref));
+}
+
+function portalPreview(env) {
+ if (!env.NETLIFY) return undefined;
+ return portalPreviews.find(preview => env.REVIEW_ID === preview.review || hasPreviewRef(env, preview));
+}
+
+function schedulingPreview(env) {
+ if (!env.NETLIFY) return undefined;
+ const acceptance = {review: schedulingAcceptanceReview, branch: schedulingAcceptanceBranch};
+ const round12 = {review: '160', branch: 'codex/rva-r12-6'};
+ if (env.REVIEW_ID === acceptance.review || hasPreviewRef(env, acceptance)) {
+  if (env.SITE_ID !== linkedSiteId || env.REVIEW_ID !== acceptance.review || !hasPreviewRef(env, acceptance)) {
+   throw Error('CL-20 requires its approved Netlify site, branch and pull request');
+  }
+  return acceptance;
+ }
+ if (env.REVIEW_ID === round12.review || hasPreviewRef(env, round12)) {
+  if (env.REVIEW_ID !== round12.review || !hasPreviewRef(env, round12)) {
+   throw Error('Round 12 requires its approved branch and pull request');
+  }
+  return round12;
+ }
 }
 
 function previewOrigin(env) {
@@ -23,23 +58,40 @@ function previewOrigin(env) {
  return origin;
 }
 
-function schedulingDeployOrigins(env) {
- if (!env.DEPLOY_URL) return [];
- const url = new URL(env.DEPLOY_URL);
- const suffix = '--' + previewSites.get(env.SITE_ID);
- const deployId = url.hostname.slice(0, -suffix.length);
- if (url.origin !== env.DEPLOY_URL || url.protocol !== 'https:' || !url.hostname.endsWith(suffix) || !/^[a-f0-9]{24}$/.test(deployId))
-  throw Error('Round 12 immutable preview URL does not match the approved site');
- return [url.origin];
+function isolatedPreviewOrigins(env) {
+ const preview = portalPreview(env);
+ if (preview &&
+     (env.SITE_ID !== (preview.siteId ?? linkedSiteId) || env.REVIEW_ID !== preview.review || !hasPreviewRef(env, preview))) {
+  throw Error(`The ${preview.name} preview requires its approved Netlify site, branch and pull request`);
+ }
+ const alias = previewOrigin(env);
+ if (!alias || !env.DEPLOY_URL || !/^[0-9a-f]{40}$/.test(env.COMMIT_REF || '')) {
+  throw Error('Isolated staff builds require an unpublished Netlify Deploy Preview with a commit and immutable URL');
+ }
+ const host = previewSites.get(env.SITE_ID);
+ const prefix = 'https://';
+ const suffix = '--' + host;
+ const deployId = env.DEPLOY_URL.slice(prefix.length, -suffix.length);
+ if (!/^[0-9a-f]{24}$/.test(deployId) || env.DEPLOY_URL !== prefix + deployId + suffix) {
+  throw Error('Isolated staff Deploy Preview URL does not match the approved site');
+ }
+ return [alias, env.DEPLOY_URL];
 }
 
 function config(env=process.env){
- const preview = previewOrigin(env);
- if (isSchedulingPreview(env)) {
-  if (!preview) throw Error('Round 12 requires an approved Netlify Deploy Preview');
-  return resolve({environment:'staging', supabaseUrl:`https://${schedulingPreviewRef}.supabase.co`,
-   supabaseKey:env.RVA_R12_PREVIEW_PUBLISHABLE_KEY, appOrigin:preview, paymentMode:'synthetic', fallbackOrigins:schedulingDeployOrigins(env)});
+ const isolatedPreview=portalPreview(env);
+ if (isHabitPreview(env) || isolatedPreview || schedulingPreview(env)) {
+  const [appOrigin, immutableOrigin] = isolatedPreviewOrigins(env);
+  return resolve({
+   environment:'staging',
+   supabaseUrl:'https://' + (isolatedPreview?.projectRef ?? isolatedPreviewProject) + '.supabase.co',
+   supabaseKey:env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
+   appOrigin,
+   paymentMode:'synthetic',
+   fallbackOrigins:[immutableOrigin],
+  });
  }
+ const preview = previewOrigin(env);
  if (preview) return resolve({...require('../../config/staging-preview.json'), fallbackOrigins:[preview]});
  const environment=env.RVA_ENVIRONMENT;
  if(environment==='production')return resolve(require('../../config/production.json'));
@@ -48,15 +100,17 @@ function config(env=process.env){
 }
 function deploymentGuard(c,env=process.env){
  if(!env.NETLIFY)return;
- const preview = previewOrigin(env);
- if (isSchedulingPreview(env)) {
-  const [deployOrigin] = preview ? schedulingDeployOrigins(env) : [];
-  if (!preview || c.environment !== 'staging' || c.projectRef !== schedulingPreviewRef ||
-      c.appOrigin !== preview || c.paymentMode !== 'synthetic' || c.fallbackOrigins.length !== Number(Boolean(deployOrigin)) ||
-      c.fallbackOrigins[0] !== deployOrigin)
-   throw Error('Round 12 preview requires the approved scheduling project and synthetic payments');
+ const isolatedPreview=portalPreview(env);
+ if (isHabitPreview(env) || isolatedPreview || schedulingPreview(env)) {
+  const [alias, immutableOrigin] = isolatedPreviewOrigins(env);
+  if (c.environment !== 'staging' || c.projectRef !== (isolatedPreview?.projectRef ?? isolatedPreviewProject) ||
+      c.appOrigin !== alias || c.paymentMode !== 'synthetic' ||
+      c.fallbackOrigins.length !== 1 || c.fallbackOrigins[0] !== immutableOrigin) {
+   throw Error('Staff preview requires the isolated Supabase project and synthetic payments');
+  }
   return;
  }
+ const preview = previewOrigin(env);
  if (preview) {
   if (c.environment !== 'staging' || c.projectRef !== 'bvooallokgfktssadsrv' || c.appOrigin !== stagingOrigin ||
       c.paymentMode !== 'synthetic' || c.fallbackOrigins.length !== 1 || c.fallbackOrigins[0] !== preview)
@@ -69,4 +123,4 @@ function deploymentGuard(c,env=process.env){
  if(env.BRANCH!==(c.environment==='staging'?'codex/staging':'main'))throw Error('Netlify branch does not match environment');
  if(c.environment==='local')throw Error('Local builds cannot deploy to Netlify');
 }
-module.exports={config,deploymentGuard,schedulingAcceptanceBranch};
+module.exports={config,deploymentGuard,isHabitPreview,portalPreview,schedulingPreview};

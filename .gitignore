@@ -15,3 +15,13 @@
 /recovery-evidence/
 __pycache__/
 *.pyc
+
+# Isolated preview build and local environment files.
+node_modules/
+.env
+.env.*
+!.env.example
+.DS_Store
+
+dist/
+.staging-private/

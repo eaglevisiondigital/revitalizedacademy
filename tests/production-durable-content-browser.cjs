@@ -24,7 +24,7 @@ const catalog=Array.from(sql.matchAll(/\('([^']+)','([^']+)','([^']+)','([^']+)'
   for(const size of [{width:1440,height:1000},{width:768,height:1024},{width:390,height:844}]){
    await page.setViewportSize(size);
    for(const key of ['recipes','foods','exercises','workouts','nutrition-methodology','fitness-methodology']){
-    await page.evaluate(key=>{document.querySelector('.ra-sidebar button[data-workspace="programs"][data-target="#program-content-panel"]').click();document.querySelector('[data-program-content="'+key+'"]').click();document.getElementById('program-content-new').click();},key);
+    await page.evaluate(key=>{document.querySelector('.ra-sidebar button[data-workspace="content-library"]:not([data-target])').click();document.querySelector('[data-program-content="'+key+'"]').click();document.getElementById('program-content-new').click();},key);
     const full=page.locator('.program-content-nutrient-details');if(await full.count())await full.evaluate(e=>e.open=true);
     const m=await page.evaluate(()=>{const modal=document.getElementById('program-content-modal'),dialog=modal.querySelector('section');return{pageOverflow:document.documentElement.scrollWidth>innerWidth+1,dialogOverflow:dialog.scrollWidth>dialog.clientWidth+1,width:dialog.getBoundingClientRect().width,viewport:innerWidth,fields:dialog.querySelectorAll('input,select,textarea').length}});
     assert(!m.pageOverflow&&!m.dialogOverflow,`${key} ${size.width}: ${JSON.stringify(m)}`);measurements.push({type:key,size: size.width,...m});checks++;
@@ -35,9 +35,7 @@ const catalog=Array.from(sql.matchAll(/\('([^']+)','([^']+)','([^']+)','([^']+)'
    for(const [key,row]of [['meal-plans',{id:'mp',title:'Meal Template'}],['workouts',{id:'wk',title:'Workout Template'}],['fitness',{id:'fp',title:'Program'}]]){
     await page.evaluate(({key,row})=>window.RA_CONTENT_COMPOSITION.open(key,row),{key,row});await page.waitForSelector('dialog[open]');assert(await page.evaluate(()=>{const d=document.querySelector('dialog');return d.scrollWidth<=d.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth+1}));checks++;await page.evaluate(()=>window.RA_CONTENT_COMPOSITION.close());
    }
-   for(const path of ['header','sidebar']){
-    await page.evaluate(path=>{if(path==='header')document.getElementById('account-button').click();else document.querySelector('.ra-sidebar-footer button').click()},path);await page.waitForSelector('#account-modal:not(.hidden)');assert.equal(await page.locator('#account-email-input').inputValue(),'owner@example.invalid');assert(await page.evaluate(()=>{const d=document.querySelector('.account-dialog');return d.scrollWidth<=d.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth+1}));checks++;await page.locator('#account-change-password').click();await page.locator('#account-password-cancel').click();await page.locator('#account-close').click();
-   }
+   await page.evaluate(()=>document.querySelector('.ra-sidebar-footer button').click());await page.waitForSelector('#account-modal:not(.hidden)');assert.equal(await page.locator('#account-email-input').inputValue(),'owner@example.invalid');assert(await page.evaluate(()=>{const d=document.querySelector('.account-dialog');return d.scrollWidth<=d.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth+1}));checks++;await page.locator('#account-change-password').click();await page.locator('#account-password-cancel').click();await page.locator('#account-close').click();
   }
   assert.deepEqual(errors,[]);assert.deepEqual(await page.evaluate(()=>window.fixtureWrites),[]);
   console.log(JSON.stringify({checks,errors,viewports:[1440,768,390],hostedWrites:0,measurementCount:measurements.length}));

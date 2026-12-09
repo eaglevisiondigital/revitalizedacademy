@@ -405,6 +405,7 @@
   }
 
   async function openKnowledge(){
+    if(portal.hasPermission?.("companion.manage")!==true)return;
     resetKnowledgeForm();
     el("companion-knowledge-modal").classList.remove("hidden");
     el("companion-knowledge-modal").setAttribute("aria-hidden","false");

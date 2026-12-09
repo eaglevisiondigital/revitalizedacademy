@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
+const { runInNewContext } = require('node:vm');
 const { build } = require('../scripts/build-scheduling-preview.cjs');
 
 const head = '0123456789abcdef0123456789abcdef01234567';
@@ -17,8 +18,10 @@ const env = {
 const acceptancePreview = {
   ...env,
   HEAD: 'codex/rva-cl20-scheduling-acceptance-20261205',
-  REVIEW_ID: '290',
-  DEPLOY_PRIME_URL: 'https://deploy-preview-290--revitalizedacademy-staging.netlify.app',
+  REVIEW_ID: '293',
+  SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+  DEPLOY_PRIME_URL: 'https://deploy-preview-293--revitalizedacademy.netlify.app',
+  DEPLOY_URL: 'https://0123456789abcdef01234567--revitalizedacademy.netlify.app',
 };
 
 test('scheduling preview artifacts use the isolated project and exact candidate build', t => {
@@ -42,7 +45,13 @@ test('scheduling preview artifacts use the isolated project and exact candidate 
   assert.match(read('portal/scheduling.html'), /<form id="scheduling-login"/);
   assert.match(read('_headers'), new RegExp(`connect-src 'self' https://${projectRef}\\.supabase\\.co`));
   assert.match(read('_headers'), /worker-src 'none'/);
-  assert.doesNotMatch(read('portal/portal.js'), /voalfpxiyznnqfcqcymd/);
+  const signInHeading = {};
+  runInNewContext(read('portal/portal.js'), {
+    window: { location: { origin }, supabase: { createClient: () => assert.fail('Unbound preview began sign-in') } },
+    document: { querySelector: () => signInHeading },
+  });
+  assert.ok(signInHeading.textContent);
+  assert.doesNotMatch(read('_headers'), /voalfpxiyznnqfcqcymd/);
   for (const name of ['pay', 'netlify', 'supabase', 'config', 'member']) {
     assert.equal(fs.existsSync(path.join(output, name)), false, name);
   }
@@ -73,6 +82,7 @@ test('CL-20 builds only as its dedicated Deploy Preview against the Round 12 pro
   }
   assert.deepEqual(fs.readdirSync(output), []);
   assert.equal(build(acceptancePreview, output).projectRef, projectRef);
+  assert.equal(build({ ...acceptancePreview, HEAD: 'refs/pull/293/head' }, output).projectRef, projectRef);
   const runtime = fs.readFileSync(path.join(output, 'runtime-config.js'), 'utf8');
   assert.ok(runtime.includes(acceptancePreview.DEPLOY_PRIME_URL));
   assert.match(runtime, /"paymentMode":"synthetic"/);

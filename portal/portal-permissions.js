@@ -5,10 +5,14 @@
   if(!portal)return;
   const client=portal.authClient;
   const tasks=portal.createAuthenticatedTaskGuard();
+  const environment=window.RVA_ENV;
+  const isolated=Boolean(environment && environment.environment!=="production");
 
   let permissions={};
+  let loadedPermissions=null;
   let observing=false;
   let startupTimer=null;
+  const switcher=window.RVA_DASHBOARD_SWITCHER;
 
   function has(key){
     return Boolean(permissions[key]);
@@ -23,6 +27,7 @@
     [".refuel-admin-panel","refuel.manage"],
     ["#referral-admin-panel","referrals.manage"],
     [".companion-panel","companion.manage"],
+    ["#companion-manage-knowledge","companion.manage"],
     [".staff-inbox-panel","messaging.manage"],
     ["#staff-access-panel","staff.view"],
     ["#client-coaching-section","coaching.view"],
@@ -32,6 +37,10 @@
     ["#client-health-integrations-section","health.private.view"],
     ["#client-challenges-section","health.progress.manage"]
   ];
+
+  function clearDashboardChoices(){
+    portal.updateDashboardChoices?.({advocate:false,healthHope:false});
+  }
 
   function applyVisibility(){
     if(!portal.captureStaffSession())return;
@@ -69,18 +78,40 @@
   async function loadPermissions(){
     const task=tasks.begin();
     if(!task)return;
-    const {data,error}=await client.from("my_staff_permissions_view").select("*");
+    const getSession=async()=>{
+      if(!tasks.current(task))return null;
+      const {data,error}=await client.auth.getSession();
+      const session=data?.session;
+      return !error&&tasks.current(task)&&session?.user?.id===task.session.userId?session:null;
+    };
+    const update=available=>{if(tasks.current(task))portal.updateDashboardChoices?.(available);};
+    if(switcher)void switcher.checkHealthHope({getSession}).then(healthHope=>update({healthHope}));
+    let result;
+    try{result=await client.from("my_staff_permissions_view").select("*");}
+    catch(error){result={error};}
     if(!tasks.current(task))return;
+    const {data,error}=result;
     if(error){
       console.error("Staff permissions failed",error);
       permissions={};
+      update({advocate:false});
+      if(isolated&&loadedPermissions!==null){portal.invalidateSession?.();return;}
       applyVisibility();
       return;
     }
 
-    permissions=Object.fromEntries((data||[]).map((row)=>[
+    const nextPermissions=Object.fromEntries((data||[]).map((row)=>[
       row.permission_key,Boolean(row.allowed)
     ]));
+
+    const signature=JSON.stringify(Object.entries(nextPermissions).sort());
+    if(isolated&&loadedPermissions!==null&&signature!==loadedPermissions){portal.invalidateSession?.();return;}
+    loadedPermissions=signature;
+    permissions=nextPermissions;
+
+    if(switcher&&has("referrals.manage")&&!portal.staffAgreementRequired()){
+      void switcher.checkAdvocate({getSession}).then(advocate=>update({advocate}));
+    }else update({advocate:false});
 
     applyVisibility();
     document.dispatchEvent(new CustomEvent("ra:permissions-loaded",{
@@ -97,6 +128,8 @@
   function teardown(){
     tasks.cancel();
     permissions={};
+    loadedPermissions=null;
+    clearDashboardChoices();
     observer.disconnect();
     observing=false;
     if(startupTimer!==null)window.clearTimeout(startupTimer);
@@ -115,6 +148,9 @@
   document.addEventListener("ra:contact-opened",applyVisibility);
   document.addEventListener("ra:permissions-refresh",loadPermissions);
   document.addEventListener("ra:staff-access-reset",teardown);
+  document.addEventListener("ra:staff-access-refreshing",clearDashboardChoices);
+  document.addEventListener("ra:staff-access-unavailable",clearDashboardChoices);
+  document.addEventListener("ra:staff-session-ready",initialize);
   document.addEventListener("ra:dashboard-loaded",initialize);
   startupTimer=window.setTimeout(initialize,250);
 })();

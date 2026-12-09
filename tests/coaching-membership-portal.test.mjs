@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import {JSDOM} from 'jsdom';
+
+const origin = 'https://beta.revitalizedacademy.com';
+const privateToken = 'a'.repeat(43);
+const asset = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+
+async function waitFor(assertion) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    try { return assertion(); }
+    catch (error) {
+      if (attempt === 19) throw error;
+      await new Promise(resolve => setImmediate(resolve));
+    }
+  }
+}
+
+test('staff coaching portal surfaces retry and replacement-card states', async t => {
+  const dom = new JSDOM(asset('portal/index.html'), {url: origin + '/portal/', runScripts: 'outside-only'});
+  t.after(() => dom.window.close());
+  const {window} = dom;
+  const section = window.document.getElementById('coaching-membership-section');
+  const requestBodies = [];
+  const memberships = [{
+    id: 'membership-one', status: 'retry_scheduled', currency: 'CAD', amount_cents: 8900,
+    provider_mode: 'sandbox', next_retry_at: '2027-01-03T12:00:00Z', failed_payment_count: 1,
+  }, {
+    id: 'membership-two', status: 'payment_method_required', currency: 'USD', amount_cents: 8900,
+    provider_mode: 'sandbox', failed_payment_count: 2,
+  }];
+  window.RA_PORTAL = {
+    hasPermission: () => true, formatDate: date => date,
+    authClient: {auth: {getSession: async () => ({data: {session: {access_token: 'fixture-staff'}}})}},
+  };
+  window.confirm = () => true;
+  window.fetch = async (path, request) => {
+    const body = JSON.parse(request.body);
+    requestBodies.push(body);
+    assert.equal(request.headers.Authorization, 'Bearer fixture-staff');
+    if (path.endsWith('/staff-list')) return Response.json(memberships);
+    assert.equal(path, '/api/payments/coaching/staff-link');
+    assert.equal(body.membership_id, 'membership-one');
+    return Response.json({url: origin + '/pay/coaching/index.html#' + privateToken});
+  };
+  window.eval(asset('portal/portal-coaching-membership.js'));
+
+  window.document.dispatchEvent(new window.CustomEvent('ra:contact-opened', {detail: {contact: {id: 'contact-one'}}}));
+  await waitFor(() => {
+    assert.match(section.textContent, /Retry scheduled/);
+    assert.match(section.textContent, /Next retry 2027-01-03/);
+    assert.match(section.textContent, /New card required/);
+    assert.match(section.textContent, /2 failed payments/);
+  });
+  const replace = Array.from(section.querySelectorAll('button')).find(
+    button => button.textContent === 'Create replacement link',
+  );
+  replace.click();
+  await waitFor(() => assert.equal(
+    section.querySelector('#coaching-membership-link a')?.hash, '#' + privateToken,
+  ));
+  assert(requestBodies.every(body => body.contact_id === 'contact-one'));
+  window.document.dispatchEvent(new window.Event('ra:permissions-reset'));
+  assert(section.classList.contains('hidden'));
+  assert.equal(section.querySelector('#coaching-membership-link a'), null);
+});
+
+test('payer checkout sends a token, enforces province selection, and supports verified cancellation', async t => {
+  const dom = new JSDOM(asset('pay/coaching/index.html'), {
+    url: origin + '/pay/coaching/index.html#' + privateToken, runScripts: 'outside-only',
+  });
+  t.after(() => dom.window.close());
+  const {window} = dom;
+  const el = id => window.document.getElementById(id);
+  const membership = {
+    status: 'payment_method_required', country: 'CA', region: 'ON',
+    currency: 'CAD', amount_cents: 8900, provider_mode: 'sandbox',
+  };
+  let onToken;
+  const requests = [];
+  window.RVA_PUBLIC_CONFIG = {supabaseUrl: 'https://example.invalid', supabaseKey: 'fixture-anon'};
+  window.supabase = {
+    createClient: () => ({auth: {getSession: async () => ({data: {session: {access_token: 'fixture-payer'}}})}}),
+  };
+  window.RVANmiCard = {
+    async mount(container, config, options) {
+      assert.equal(container.id, 'coaching-card');
+      assert.equal(config.tokenizationKey, 'fixture-public-key');
+      onToken = options.onToken;
+      return () => {};
+    },
+  };
+  window.fetch = async (path, request) => {
+    const action = path.split('/').at(-1);
+    const body = JSON.parse(request.body);
+    assert.equal(body.token, privateToken);
+    requests.push(action);
+    if (action === 'status') return Response.json(membership);
+    if (action === 'checkout') return Response.json({gateway: 'nmi', mode: 'sandbox', tokenizationKey: 'fixture-public-key'});
+    if (action === 'charge') {
+      assert.deepEqual(body, {token: privateToken, country: 'CA', region: 'ON', consent: true, payment_token: 'fixture-token'});
+      return Response.json({...membership, status: 'active', next_charge_at: '2027-02-01T12:00:00Z'});
+    }
+    assert.equal(action, 'cancel');
+    assert.equal(request.headers.Authorization, 'Bearer fixture-payer');
+    return Response.json({...membership, status: 'cancelled'});
+  };
+  window.confirm = () => true;
+  window.eval(asset('pay/coaching/membership.js'));
+  await waitFor(() => assert.match(el('coaching-status').textContent, /did not go through/));
+  const form = el('coaching-card-form');
+  form.elements.region.value = 'QC';
+  form.elements.consent.checked = true;
+  form.dispatchEvent(new window.Event('submit', {cancelable: true}));
+  await waitFor(() => assert.match(el('coaching-status').textContent, /unavailable in Québec/));
+  assert.deepEqual(requests, ['status']);
+
+  form.elements.region.value = 'ON';
+  form.dispatchEvent(new window.Event('submit', {cancelable: true}));
+  await waitFor(() => assert.equal(typeof onToken, 'function'));
+  await onToken('fixture-token');
+  assert.match(el('coaching-status').textContent, /active/);
+  el('coaching-cancel').click();
+  await waitFor(() => assert.match(el('coaching-status').textContent, /cancelled/));
+  assert.deepEqual(requests, ['status', 'checkout', 'charge', 'cancel']);
+});

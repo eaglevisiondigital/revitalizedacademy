@@ -83,6 +83,7 @@ export function createLiveAffiliateOperations({ getSession, fetchImpl, onAccessL
 
   async function verifyAccess() {
     const result = await api.readAccess();
+    if (result?.access === 'setup_required' && Object.keys(result).length === 1 && code === null) return null;
     if (result?.access !== 'limited' || !Array.isArray(result.capabilities) ||
         !capabilities.every(capability => result.capabilities.includes(capability))) {
       api.invalidate('access_denied');

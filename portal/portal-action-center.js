@@ -426,8 +426,8 @@
   function renderOperational() {
     const wrap = el("action-center-operational");
     const financialAuthorized =
-      portal.hasPermission?.("finance.view")
-      ?? ["owner","admin","financial"].includes(portal.currentStaffRole?.() || "");
+      Boolean(portal.hasPermission?.("finance.view")) ||
+      ["owner","admin","financial"].includes(portal.currentStaffRole?.() || "");
     const appointmentPanel = el("action-center-appointment");
     const activationPanel = el("action-center-activation");
     const reportPanel = el("action-center-report");
@@ -612,7 +612,7 @@
       currency: el("activation-currency").value || "USD",
       payment_provider: activation?.payment_provider || (el("activation-payment-url").value.trim() ? "external_link" : null),
       payment_url: el("activation-payment-url").value.trim() || null,
-      payment_status: paymentStatus,
+      payment_status: paymentStatus === "paid" ? (activation?.payment_status === "paid" ? "paid" : "pending") : paymentStatus,
       agreement_status: agreementStatus,
       agreement_url: el("activation-agreement-url").value.trim() || null,
       agreement_signed_at: agreementStatus === "signed" ? (activation?.agreement_signed_at || now) : null,
@@ -639,6 +639,31 @@
     }
 
     activation = result.data;
+
+    if(paymentStatus==="paid"){
+      const paymentResult=await client.rpc("record_enrollment_payment",{
+        p_activation_id:activation.id,
+        p_amount_cents:null,
+        p_payment_method:"other",
+        p_reference_number:null,
+        p_notes:"Recorded from Enrollment Activation by authorized staff."
+      });
+      if(paymentResult.error){
+        setOperationalStatus(
+          "activation-status-message",
+          "Enrollment saved, but payment could not be recorded: "+paymentResult.error.message,
+          "error"
+        );
+        return;
+      }
+      const refreshed=await client.from("journey_enrollment_activations")
+        .select("*").eq("id",activation.id).single();
+      if(refreshed.error){
+        setOperationalStatus("activation-status-message",refreshed.error.message,"error");
+        return;
+      }
+      activation=refreshed.data;
+    }
 
     await portal.logActivity(
       contact.id,
@@ -699,6 +724,42 @@
     });
   }
 
+  function renderNoJourneyActionState(message = "No active journey is assigned to this person yet.") {
+    summary = null;
+    step = null;
+    templates = [];
+    openActions = [];
+    journeyLink = "";
+    appointment = null;
+    activation = null;
+    report = null;
+    programTag = "";
+
+    el("action-center-step-name").textContent = "No active journey assigned";
+    el("action-center-due").value = "";
+    el("action-center-subject").value = "";
+    el("action-center-body").value = "";
+    el("action-center-instructions").value = "";
+    el("action-center-link").value = "";
+    el("action-center-link-box").classList.add("hidden");
+    el("action-center-operational").classList.add("hidden");
+
+    ["action-center-type","action-center-assignee","action-center-template"].forEach((id) => {
+      const select = el(id);
+      select.replaceChildren();
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = id === "action-center-assignee" ? "No assignee available" : "No journey step available";
+      select.append(option);
+      select.disabled = true;
+    });
+
+    el("action-center-assign").disabled = true;
+    el("action-center-do-now").disabled = true;
+    renderOpenActions();
+    setStatus(message);
+  }
+
   async function loadActionData() {
     if (!contact?.id) return false;
 
@@ -708,8 +769,11 @@
       .eq("contact_id", contact.id)
       .maybeSingle();
 
-    if (summaryError || !journeySummary) {
-      setStatus(summaryError?.message || "No active journey for this contact.", "error");
+    if (summaryError || !journeySummary?.journey_id || !journeySummary?.current_step_key) {
+      renderNoJourneyActionState(
+        summaryError?.message ||
+        "No active journey is assigned yet. Assign or start a journey before taking a next-step action."
+      );
       return false;
     }
 
@@ -767,10 +831,14 @@
 
     const loadError = stepResult.error || templateResult.error || actionResult.error || appointmentResult.error || activationResult.error || programTagResult.error || reportResult.error;
     if (loadError || !stepResult.data) {
-      setStatus(loadError?.message || "Current journey step could not be loaded.", "error");
+      renderNoJourneyActionState(loadError?.message || "The current journey step could not be loaded.");
       return false;
     }
 
+    ["action-center-type","action-center-assignee","action-center-template"].forEach((id) => {
+      el(id).disabled = false;
+    });
+    el("action-center-assign").disabled = false;
     step = stepResult.data;
     templates = templateResult.data || [];
     openActions = (actionResult.data || []).filter((action) => action.journey_step_id === step.id);

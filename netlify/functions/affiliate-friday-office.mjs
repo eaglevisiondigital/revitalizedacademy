@@ -1,4 +1,8 @@
+import { randomUUID } from "node:crypto";
+
 const base = "/api/affiliate-office";
+const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+const requestIdPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 const routes = {
   "/session": { GET: "session" },
   "/contacts": { GET: "contacts.list", POST: "contacts.create" },
@@ -40,9 +44,26 @@ function json(body, status = 200, headers = {}) {
   });
 }
 
-export default async function office(request, context) {
+function runtimeBindings() {
+  const env = globalThis.Netlify?.env;
+  if (env?.get("RVA_AFFILIATE_OFFICE_ENABLED") !== "true") return {};
+  return {
+    supabaseUrl: env.get("RVA_AFFILIATE_OFFICE_SUPABASE_URL"),
+    supabaseKey: env.get("RVA_AFFILIATE_OFFICE_SUPABASE_PUBLIC_KEY"),
+  };
+}
+
+export function createAffiliateOfficeHandler(bindings) {
+  return (request, context, expectedSubject) => office(request, context, bindings, expectedSubject);
+}
+
+export default function productionOffice(request, context, expectedSubject) {
+  return office(request, context, runtimeBindings(), expectedSubject);
+}
+
+async function office(request, context, { supabaseUrl, supabaseKey }, expectedSubject) {
   const url = new URL(request.url);
-  const { contactId, taskId } = context.params ?? {};
+  const { contactId, taskId } = context?.params ?? {};
   const path = url.pathname.slice(base.length).replace(/\/$/, "")
     .replace(/^\/contacts\/[^/]+(?=\/|$)/, "/contacts/:contactId")
     .replace(/^\/tasks\/[^/]+$/, "/tasks/:taskId");
@@ -81,30 +102,63 @@ export default async function office(request, context) {
     return json({ error: "invalid_affiliate_input" }, 400);
   }
 
-  const env = globalThis.Netlify?.env;
-  const supabaseUrl = env?.get("RVA_AFFILIATE_OFFICE_SUPABASE_URL");
-  const supabaseKey = env?.get("RVA_AFFILIATE_OFFICE_SUPABASE_PUBLIC_KEY");
-  if (env?.get("RVA_AFFILIATE_OFFICE_ENABLED") !== "true" || !supabaseUrl || !supabaseKey) {
+  if (!supabaseUrl || !supabaseKey) {
     return json({ error: "affiliate_service_unavailable" }, 503);
   }
 
-  // Forward the caller's token. The RPC verifies the live session and checks
-  // the caller's grant and record ownership before every operation.
+  // Bind the transport envelope to the Auth-verified user. The Office RPC
+  // uses the same bearer and independently checks session, grant and scope.
   try {
-    const response = await fetch(new URL("/rest/v1/rpc/affiliate_friday_operation", supabaseUrl), {
+    const upstream = (path, init = {}) => fetch(new URL(path, supabaseUrl), {
+      ...init,
+      headers: { Authorization: authorization, apikey: supabaseKey, ...init.headers },
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+      redirect: "error",
+    });
+    const auth = await upstream("/auth/v1/user");
+    if ([400, 401, 403].includes(auth.status)) return json({ error: "affiliate_access_unavailable" }, 401);
+    if (!auth.ok || auth.redirected) return json({ error: "affiliate_service_unavailable" }, 503);
+    const user = await auth.json();
+    if (typeof user?.id !== "string" || !uuid.test(user.id) || !user.email_confirmed_at ||
+        user.is_anonymous || (expectedSubject && user.id !== expectedSubject)) {
+      return json({ error: "affiliate_access_unavailable" }, 401);
+    }
+    const requestId = typeof context?.requestId === "string" && requestIdPattern.test(context.requestId)
+      ? context.requestId : randomUUID();
+    const envelope = (data, id = requestId) => json({
+      schema_version: 1,
+      subject_user_id: user.id,
+      request_id: id,
+      data,
+    });
+    const response = await upstream("/rest/v1/rpc/affiliate_friday_operation", {
       method: "POST",
-      headers: { Authorization: authorization, apikey: supabaseKey, "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         p_action: action,
         p_input: input,
         p_idempotency_key: isWrite ? request.headers.get("Idempotency-Key") : null,
       }),
-      signal: AbortSignal.timeout(8000),
-      redirect: "error",
     });
     const body = await response.json();
-    if (response.ok) return json(body);
+    if (response.ok) {
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return json({ error: "affiliate_service_unavailable" }, 503);
+      }
+      if (Object.hasOwn(body, "schema_version") || Object.hasOwn(body, "subject_user_id")) {
+        if (body.schema_version !== 1 || body.subject_user_id !== user.id ||
+            typeof body.request_id !== "string" || !requestIdPattern.test(body.request_id) ||
+            !Object.hasOwn(body, "data")) return json({ error: "affiliate_service_unavailable" }, 503);
+        return envelope(body.data, body.request_id);
+      }
+      return envelope(body);
+    }
     if (response.status === 401) return json({ error: "affiliate_access_unavailable" }, 401);
+    if (action === "session" && response.status === 403 && body?.code === "42501" &&
+        await hasOwnerSetupAccess(upstream)) {
+      return envelope({ access: "setup_required" });
+    }
     if (body && Object.hasOwn(errors, body.code)) {
       const [status, error] = errors[body.code];
       return json({ error }, status);
@@ -113,4 +167,17 @@ export default async function office(request, context) {
     return json({ error: "affiliate_service_unavailable" }, 503);
   }
   return json({ error: "affiliate_service_unavailable" }, 503);
+}
+
+async function hasOwnerSetupAccess(upstream) {
+  const staff = await upstream("/rest/v1/rpc/get_my_staff_access");
+  if (!staff.ok) return false;
+  const rows = await staff.json();
+  if (!Array.isArray(rows) || rows.length !== 1 || rows[0].role !== "owner" ||
+      rows[0].status !== "active" || rows[0].onboarding_status !== "complete") return false;
+
+  const permissions = await upstream("/rest/v1/my_staff_permissions_view?select=allowed&permission_key=eq.referrals.manage&limit=2");
+  if (!permissions.ok) return false;
+  const grants = await permissions.json();
+  return Array.isArray(grants) && grants.length === 1 && grants[0].allowed === true;
 }

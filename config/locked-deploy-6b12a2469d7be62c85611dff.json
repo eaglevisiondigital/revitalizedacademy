@@ -1,0 +1,2525 @@
+{
+  "schema_version": 1,
+  "deploy_id": "6b12a2469d7be62c85611dff",
+  "archive_sha256": "3c8eb865206b3e1749866729a0e3276b53f5a78e57a6e9c481ff501ef80b66e1",
+  "archive_bytes": 154946277,
+  "file_count": 496,
+  "directory_count": 32,
+  "total_bytes": 154874393,
+  "directories": [
+    "assets",
+    "assets/data",
+    "assets/fonts",
+    "assets/images",
+    "assets/images/coaching76",
+    "assets/images/coaching99",
+    "assets/images/family-health77",
+    "assets/images/family-health78",
+    "assets/images/family-health79",
+    "assets/images/free-help80",
+    "assets/images/home",
+    "assets/images/home/source",
+    "assets/images/home/web",
+    "assets/images/social-proof",
+    "assets/social-share",
+    "brand-guide",
+    "css",
+    "data",
+    "journey",
+    "js",
+    "member",
+    "member/activate",
+    "member/onboarding",
+    "pay",
+    "pay/coaching",
+    "portal",
+    "portal/affiliate-office",
+    "portal/v3-founder-review",
+    "previews",
+    "site-build",
+    "tests",
+    "v"
+  ],
+  "files": [
+    {
+      "path": "about-our-founders-hero-approved.png",
+      "bytes": 1816875,
+      "sha256": "bfa25f155625577e7fd2d7ac377ce44ab437bfba58e6d2fb17b9f646f43dd1b6"
+    },
+    {
+      "path": "account.html",
+      "bytes": 3338,
+      "sha256": "1039edaf42b02ddd66d5e3b7421f43d1bafb24c59d07740981eb233360b2a33a"
+    },
+    {
+      "path": "admin.html",
+      "bytes": 12189,
+      "sha256": "9dbee9a8c5abd021457e0a8edeca1751db11d191dd38e2d3b20c8908654b27a1"
+    },
+    {
+      "path": "app-screen-dashboard.png",
+      "bytes": 321964,
+      "sha256": "963e4afb5d67a61382c95106bbb8b03fa9be3bdf7e3853ad79cdd683cdc4766f"
+    },
+    {
+      "path": "app-screen-meal-plans.png",
+      "bytes": 305189,
+      "sha256": "ab2dd3301dae924a0c937a101cd7d9c47650699aeae54e207a89f835a03496cc"
+    },
+    {
+      "path": "app-screen-progress.png",
+      "bytes": 228360,
+      "sha256": "8927a1d6a53742c85ebc86edbd0b5ce8874f3b4041a679dec7804a20f10dfaef"
+    },
+    {
+      "path": "app-screen-refuel.png",
+      "bytes": 308842,
+      "sha256": "f06febf8ca242123534e5f5cfa47b0f74136b7954b645efb7c409896949aedb8"
+    },
+    {
+      "path": "approved-founders-only.png",
+      "bytes": 2303598,
+      "sha256": "d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e"
+    },
+    {
+      "path": "approved-hero-justyn-elle.png",
+      "bytes": 2303598,
+      "sha256": "d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e"
+    },
+    {
+      "path": "approved-homepage-mockup.png",
+      "bytes": 2293584,
+      "sha256": "8be4f77893aeed8596a543750aad63039563bfeff46e94fa37302820465ba98c"
+    },
+    {
+      "path": "assets/data/social-proof-mini.json",
+      "bytes": 2107,
+      "sha256": "1ae64e902a387ffa2cb343887573f3091d3cdda4066a72ad7afd3231ad6fd742"
+    },
+    {
+      "path": "assets/data/transformation-stories.json",
+      "bytes": 2652,
+      "sha256": "70b1a54ef660364d80b16aad4e37127a24cdf50cc973c1cabe591b3c73167b88"
+    },
+    {
+      "path": "assets/fonts/dmserifdisplay-regular.ttf",
+      "bytes": 76580,
+      "sha256": "8cc3643535edf039aa5d95440a8542735e9197e4f4b8d9303e980fefbf5ab616"
+    },
+    {
+      "path": "assets/fonts/ofl-dmserifdisplay.txt",
+      "bytes": 4605,
+      "sha256": "a3e5cdd67d4571dd0a24fcc968de0efde7ae97ef752daf0906e4767619dd7231"
+    },
+    {
+      "path": "assets/fonts/ofl-ooohbaby.txt",
+      "bytes": 4397,
+      "sha256": "a768f4c2b04f8e960236f9854c8afeb3626fb34927f25aa66aa7f1cc8cea715e"
+    },
+    {
+      "path": "assets/fonts/ooohbaby-regular.ttf",
+      "bytes": 135104,
+      "sha256": "904d1b79093da1ae4b7436ac2190ddf5048e3cb839b2dc0c0516d0f58a1c25ee"
+    },
+    {
+      "path": "assets/images/about-our-founders-hero-approved-v96.jpg",
+      "bytes": 12690,
+      "sha256": "2e59dd78fe746fa42324d052f456419861fc169e394e13c2f50fe91188929d27"
+    },
+    {
+      "path": "assets/images/about-our-founders-hero-approved.png",
+      "bytes": 1816875,
+      "sha256": "bfa25f155625577e7fd2d7ac377ce44ab437bfba58e6d2fb17b9f646f43dd1b6"
+    },
+    {
+      "path": "assets/images/app-screen-dashboard.png",
+      "bytes": 321964,
+      "sha256": "963e4afb5d67a61382c95106bbb8b03fa9be3bdf7e3853ad79cdd683cdc4766f"
+    },
+    {
+      "path": "assets/images/app-screen-meal-plans.png",
+      "bytes": 305189,
+      "sha256": "ab2dd3301dae924a0c937a101cd7d9c47650699aeae54e207a89f835a03496cc"
+    },
+    {
+      "path": "assets/images/app-screen-progress.png",
+      "bytes": 228360,
+      "sha256": "8927a1d6a53742c85ebc86edbd0b5ce8874f3b4041a679dec7804a20f10dfaef"
+    },
+    {
+      "path": "assets/images/app-screen-refuel.png",
+      "bytes": 308842,
+      "sha256": "f06febf8ca242123534e5f5cfa47b0f74136b7954b645efb7c409896949aedb8"
+    },
+    {
+      "path": "assets/images/approved-hero-justyn-elle.png",
+      "bytes": 2255174,
+      "sha256": "1da278396f98a7ad6c8b30948ddc7a97498411d1aaa36dcd18878afb5f89906c"
+    },
+    {
+      "path": "assets/images/approved-homepage-mockup.png",
+      "bytes": 2293584,
+      "sha256": "8be4f77893aeed8596a543750aad63039563bfeff46e94fa37302820465ba98c"
+    },
+    {
+      "path": "assets/images/athletic-focus-approved.png",
+      "bytes": 700667,
+      "sha256": "5105d12f18bee1f5ab6befa66c67030f9f8b410fe0a41540e9cb674d4e234066"
+    },
+    {
+      "path": "assets/images/coaching76/accountability.png",
+      "bytes": 9141,
+      "sha256": "9c7947fa17d095104f6867ee50eaee56e0bfc2301498f54c4de610fb7af0bdd8"
+    },
+    {
+      "path": "assets/images/coaching76/approved-desktop.png",
+      "bytes": 1655774,
+      "sha256": "aa4716501e9050c978a2cad2c451828c72af4b52f860d0973774fe6dd61fce82"
+    },
+    {
+      "path": "assets/images/coaching76/botanical-edge.png",
+      "bytes": 98299,
+      "sha256": "169c28a12e83b023cfa6719a34c229945411a1ae4abfad6d30959691ee01d555"
+    },
+    {
+      "path": "assets/images/coaching76/clarity-signature.png",
+      "bytes": 32694,
+      "sha256": "4b261eb3020ddf6673f4ded39d66be860e574c2f3ad0dc3f2f1b23dd20e7ed0f"
+    },
+    {
+      "path": "assets/images/coaching76/coaches.png",
+      "bytes": 8959,
+      "sha256": "6b6164c2d5a2b3dc54ca6f14a19d4833337f6fce91c40a7937d9e4bab5bbef15"
+    },
+    {
+      "path": "assets/images/coaching76/compass.png",
+      "bytes": 9096,
+      "sha256": "ea3fc045f10167cad2a79ee321fe9c52abc2c43949ac913021caac3bfb118856"
+    },
+    {
+      "path": "assets/images/coaching76/mountain-detail.png",
+      "bytes": 105551,
+      "sha256": "a5987118f763ad574f5aedf3cd030bb08e204b7ae77c92822dad183d98db727c"
+    },
+    {
+      "path": "assets/images/coaching76/person.png",
+      "bytes": 8441,
+      "sha256": "d9bc0a5b0b71d4309b15208ae4a218108d9346444dbd9675cd060d878f0c0fcc"
+    },
+    {
+      "path": "assets/images/coaching76/progress.png",
+      "bytes": 8199,
+      "sha256": "63812fcf8dd144f7f3315f0b46434a15555b139dcd015b6b86d4c95da5755efc"
+    },
+    {
+      "path": "assets/images/coaching76/star.png",
+      "bytes": 8644,
+      "sha256": "f5e49abdc5926ff7526e09676ed18955c0fad202f1f35a3f198edaa9060ea6a0"
+    },
+    {
+      "path": "assets/images/coaching99/accountability.svg",
+      "bytes": 310,
+      "sha256": "ac0c42cf6a78b25fd8dd9d1d58486900d4c843e452036436b9351f0155fcdbd8"
+    },
+    {
+      "path": "assets/images/coaching99/brand-background.svg",
+      "bytes": 1853,
+      "sha256": "f6da9cc714c53745d6fa51a1bfc7f726e8b371344b1692da33c3064eb2ae6e43"
+    },
+    {
+      "path": "assets/images/coaching99/coaches.svg",
+      "bytes": 365,
+      "sha256": "913491c679ec5d765dabc316082cee3dff71ebdcf7bf237fa1b31b3ee2c07709"
+    },
+    {
+      "path": "assets/images/coaching99/compass.svg",
+      "bytes": 371,
+      "sha256": "14c93398cb2ad777e7f14060fd6b9a3ad784655d8372507ed0003daee8be5f64"
+    },
+    {
+      "path": "assets/images/coaching99/person.svg",
+      "bytes": 321,
+      "sha256": "2b6d66565125691d7b5c35dd1611ca784b744311f41d9a822d525715456d2501"
+    },
+    {
+      "path": "assets/images/coaching99/progress.svg",
+      "bytes": 297,
+      "sha256": "5be8ce6b7f9221aa9d5f7082b413d45023ac3946ed4d8adf4018075a900582a0"
+    },
+    {
+      "path": "assets/images/coaching99/star.svg",
+      "bytes": 316,
+      "sha256": "b11814b65dd3467d0f6bd9394ba9d5088e7f145509f9c05c9dfd53bf8da56133"
+    },
+    {
+      "path": "assets/images/ecosystem-preview-placeholder.png",
+      "bytes": 454168,
+      "sha256": "2953111875525089283fdad723c82a675ac9776e8791502d72aff255020b524a"
+    },
+    {
+      "path": "assets/images/family-health77/approved-desktop.png",
+      "bytes": 1795121,
+      "sha256": "6e1aad6dd8174564cf39378374bb238ace22b576cf1ec93ce1b2a148934364c0"
+    },
+    {
+      "path": "assets/images/family-health77/approved-family-mobile.webp",
+      "bytes": 539354,
+      "sha256": "c8929331c087903001fb143bfdf5927630b5be03a029b8f045566d0feefc77d5"
+    },
+    {
+      "path": "assets/images/family-health77/together-signature.png",
+      "bytes": 64685,
+      "sha256": "daa3b22a7fdc9c3ad8fc0327a07420ba6a8531e78c6f767bcb3fa699df638665"
+    },
+    {
+      "path": "assets/images/family-health78/grandparents.png",
+      "bytes": 16519,
+      "sha256": "b97e73603467074b37cd137283dfa925ca86406c580eb16d7dab690fdfa6a67a"
+    },
+    {
+      "path": "assets/images/family-health78/kids.png",
+      "bytes": 14139,
+      "sha256": "0f5ba29311a7b2d1d976904e8249a98c975f1110e4d11d696fc6e8e24d6c9f08"
+    },
+    {
+      "path": "assets/images/family-health78/parents.png",
+      "bytes": 16320,
+      "sha256": "c40b61a9e0988e763f29d032f9274e20c89d9e5a7ed84d286cb642be9895f81c"
+    },
+    {
+      "path": "assets/images/family-health78/teens.png",
+      "bytes": 16583,
+      "sha256": "a93b1d5d5014748ad1d43dec4a8c2f2692e9538dfd935cc0db444eb384a892bd"
+    },
+    {
+      "path": "assets/images/family-health79/family-walk.webp",
+      "bytes": 17236,
+      "sha256": "7d96f714cac17aad469bd8777cf398dbae08d91308bb03435016c3da0900b204"
+    },
+    {
+      "path": "assets/images/family-photo-clean-v56.jpg",
+      "bytes": 201286,
+      "sha256": "11668eb90869890ee7870f7b031747b0d92ccf4431429f044c3541e935f87d6b"
+    },
+    {
+      "path": "assets/images/founders-hero-approved.png",
+      "bytes": 1469582,
+      "sha256": "6c8a5528794b3250e80e050ae05e78eb5a05801705ae05e5555da57cb46693b9"
+    },
+    {
+      "path": "assets/images/founders-hero-background-build117.webp",
+      "bytes": 15009,
+      "sha256": "7209c796953bc3b48e4d1b3b5b49e151a6363434522d24bc8fdd68f0c3e74b05"
+    },
+    {
+      "path": "assets/images/free-help80/cream-library.webp",
+      "bytes": 41622,
+      "sha256": "9d3274ec6dd9995f47159757360d8b827729a4a4345455fe8de928245316f89b"
+    },
+    {
+      "path": "assets/images/free-help80/emerald-botanical.webp",
+      "bytes": 107812,
+      "sha256": "2da83721c975a43e2aa99133a48b4f57971ff807a89b47e712c2a191448a5586"
+    },
+    {
+      "path": "assets/images/hero54-background.png",
+      "bytes": 2070418,
+      "sha256": "afd200d8767d362d889eb6bd87b71812d7a33d6ab31ec75e2b619e85bc73f476"
+    },
+    {
+      "path": "assets/images/home/hero-approved.png",
+      "bytes": 1496967,
+      "sha256": "1de1daf063ad02a97c99a06aad170f98e67f8ae59bfe4dba9262452b86c42d46"
+    },
+    {
+      "path": "assets/images/home/mobile-hero-photographic-v3.png",
+      "bytes": 1738423,
+      "sha256": "32300c421a071f5fdafb4c2046a9c5cf0d61f39042f71c5230f517d34e7ad0b2"
+    },
+    {
+      "path": "assets/images/home/source/hero-digital-solutions.png",
+      "bytes": 1496967,
+      "sha256": "1de1daf063ad02a97c99a06aad170f98e67f8ae59bfe4dba9262452b86c42d46"
+    },
+    {
+      "path": "assets/images/home/web/hero-digital-solutions.webp",
+      "bytes": 293432,
+      "sha256": "7c1b6c1806398c8a950b8132426e2db59dc6cffde4398c21888895540694253f"
+    },
+    {
+      "path": "assets/images/icon-athletic-approved.png",
+      "bytes": 1410083,
+      "sha256": "922843d17827ddaa0e0612cb00ad5bcb99f05d28fd47346cf3cee9fe5fc66a97"
+    },
+    {
+      "path": "assets/images/icon-energized-approved.png",
+      "bytes": 814285,
+      "sha256": "c1ca76d9d95011bfd033d27367250b74d68bca6efe3328e587ef3648b6d44844"
+    },
+    {
+      "path": "assets/images/icon-organized-approved.png",
+      "bytes": 1709773,
+      "sha256": "4001e11955a69ef21b358e194e1defa5804c58a91bfd6549ce4eb6795e245365"
+    },
+    {
+      "path": "assets/images/icon-refined-approved.png",
+      "bytes": 1610939,
+      "sha256": "ccd5319263467875001b2471719560041e15692e9ee476911cb5c752102fe29c"
+    },
+    {
+      "path": "assets/images/justyn-elle-approved-only.png",
+      "bytes": 2303598,
+      "sha256": "d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e"
+    },
+    {
+      "path": "assets/images/justyn-elle-approved-untouched.png",
+      "bytes": 2303598,
+      "sha256": "d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e"
+    },
+    {
+      "path": "assets/images/justyn-elle-professional-approved-102.png",
+      "bytes": 2194000,
+      "sha256": "83719262d46ad793deccf87964549c4debadd7a51673267b818379098eec8816"
+    },
+    {
+      "path": "assets/images/justyn-elle-source.png",
+      "bytes": 722383,
+      "sha256": "af4a634337702f7df955a54dd52d5c778e7fbfb00c5af0d1f1743b0ac31be3f7"
+    },
+    {
+      "path": "assets/images/longevity-lifestyle-green-webinar.svg",
+      "bytes": 5843,
+      "sha256": "de08449d59ee677a7f6fdb9d47aeeb55dba1670b1f5f9564e63250187f3787cc"
+    },
+    {
+      "path": "assets/images/longevity-matrix-approved-2026.png",
+      "bytes": 741373,
+      "sha256": "6a3a04ad8317c120c0e5e10afa6dfc0432b633f6f8d0de033dd5608ea81a5ee4"
+    },
+    {
+      "path": "assets/images/longevity-matrix-approved-right-transparent.png",
+      "bytes": 824349,
+      "sha256": "385c3d41d1ccd1551f3507a1456fbcae0384882424609faed1bf110a62e2259e"
+    },
+    {
+      "path": "assets/images/longevity-matrix-approved-right.png",
+      "bytes": 710597,
+      "sha256": "12cf42ba73ff2b5c47855238f1b0eaa8a313d1d97816f70ca4eaad486ef73ee6"
+    },
+    {
+      "path": "assets/images/longevity-matrix-approved.png",
+      "bytes": 1308874,
+      "sha256": "39171eec2d641de1b3b42680750649b420dc60341a94152cb2ad50f3a071661b"
+    },
+    {
+      "path": "assets/images/longevity-matrix-brief.jpg",
+      "bytes": 211958,
+      "sha256": "be1dce8c1a4d2a8ddb99e5b6827a57da7f5d187d7764be50f7cc69bba3573756"
+    },
+    {
+      "path": "assets/images/longevity-matrix-full.jpg",
+      "bytes": 320008,
+      "sha256": "b1b82a1987c81a99529af9ee77536e9a4176a8d380279e7be080b7d1b88103fb"
+    },
+    {
+      "path": "assets/images/longevity-matrix-square.png",
+      "bytes": 1252747,
+      "sha256": "2ccda8d67bcda6a775e7e5d94f450ebb4a6daa9617474d7149b49ad41a10761d"
+    },
+    {
+      "path": "assets/images/matrix-athletic-detail.jpg",
+      "bytes": 53568,
+      "sha256": "c873a5416a8e1fc2c9882895ad3e5b927a240227dc1625d60d0d53c054fc9ee6"
+    },
+    {
+      "path": "assets/images/matrix-energized-detail.jpg",
+      "bytes": 71451,
+      "sha256": "8c5706c50fef3a3a825e8647564b30774dd149c0edda497efa5260d201ded189"
+    },
+    {
+      "path": "assets/images/matrix-focus-athletic.png",
+      "bytes": 430452,
+      "sha256": "aa2255624f5e608a0a39d775ed93c2d5d4c7c0c139055f83bac00688b25d68de"
+    },
+    {
+      "path": "assets/images/matrix-focus-energized.png",
+      "bytes": 469536,
+      "sha256": "94abe14e7accbfb548388125e2142ad8bb1c5d6d73684864afaa5ac40610005d"
+    },
+    {
+      "path": "assets/images/matrix-focus-organized.png",
+      "bytes": 410723,
+      "sha256": "b38d9c3c7cc2512448c9efd685d87bcb09310e22088480af1a8c6dd55789e28e"
+    },
+    {
+      "path": "assets/images/matrix-focus-refined.png",
+      "bytes": 464820,
+      "sha256": "147cfa2d948ac6126815cc24bb2d37cd2a6a860ea274e1c91330909c087d82e3"
+    },
+    {
+      "path": "assets/images/matrix-organized-detail.jpg",
+      "bytes": 55627,
+      "sha256": "94731ba02ee9c114cc117e65c5eafcafa1538cd1260c57e58699be18b6ce6564"
+    },
+    {
+      "path": "assets/images/matrix-refined-detail.jpg",
+      "bytes": 73988,
+      "sha256": "17a287c727a33621d9f72a3c2ea97fa546a1549091407c810c46b5e67daaf9f3"
+    },
+    {
+      "path": "assets/images/refuel-coming-2027.png",
+      "bytes": 353299,
+      "sha256": "984e12768f8d28c23ec56f6724a1d4b61d5c692d06673e624afe1fb7781cfb1d"
+    },
+    {
+      "path": "assets/images/refuel-vanilla-pouch.png",
+      "bytes": 1761760,
+      "sha256": "e823f363349552f537750c5dc5fb5f23f8d63663988554c9bd56363489e305e7"
+    },
+    {
+      "path": "assets/images/revitalized-app-ecosystem-four-phone.png",
+      "bytes": 1574539,
+      "sha256": "eff0b848a2c08e4956cb364356b18b69d8ff23c37624dd4c0ec3a0b0660fc8b9"
+    },
+    {
+      "path": "assets/images/revitalized-icon-approved.png",
+      "bytes": 887268,
+      "sha256": "57a74be0b726e22e3798ae58263ca47fe3bdbce55da8f4eb5943d786077a07c3"
+    },
+    {
+      "path": "assets/images/revitalized-logo-dark-approved-v69.png",
+      "bytes": 9625,
+      "sha256": "b00de1a2943bdf26cf70a265f3e2aef5614bdd59698724057f2efecffdcb3ba4"
+    },
+    {
+      "path": "assets/images/revitalized-logo-dark-approved.png",
+      "bytes": 9625,
+      "sha256": "b00de1a2943bdf26cf70a265f3e2aef5614bdd59698724057f2efecffdcb3ba4"
+    },
+    {
+      "path": "assets/images/revitalized-logo-dark.png",
+      "bytes": 9625,
+      "sha256": "b00de1a2943bdf26cf70a265f3e2aef5614bdd59698724057f2efecffdcb3ba4"
+    },
+    {
+      "path": "assets/images/revitalized-logo-light-approved.png",
+      "bytes": 575279,
+      "sha256": "23d5ed12350a7e8f960820a9c454f7a80a3c21d819c6c63eabddd8c49001eb0c"
+    },
+    {
+      "path": "assets/images/revitalized-logo-light.png",
+      "bytes": 575279,
+      "sha256": "23d5ed12350a7e8f960820a9c454f7a80a3c21d819c6c63eabddd8c49001eb0c"
+    },
+    {
+      "path": "assets/images/revitalized-shield-approved-v69.png",
+      "bytes": 241165,
+      "sha256": "b764c6dbed64e86fc1c78a4f8553086bbfde50102392f15e3566184c61193328"
+    },
+    {
+      "path": "assets/images/revitalized-shield.png",
+      "bytes": 160174,
+      "sha256": "4c806b2646028c96ee50916e5fd43cecc76f2c6daeab1f1654e0477ddbd16933"
+    },
+    {
+      "path": "assets/images/social-proof/claudia-emerald-testimonial.svg",
+      "bytes": 2100918,
+      "sha256": "db5719cbe1c0a033b3b23e55a6bb5c0b5b6c9aacb83cabce5346d30fb91ac32f"
+    },
+    {
+      "path": "assets/images/social-proof/img_6979.svg",
+      "bytes": 334125,
+      "sha256": "3eb3bb7f76f9800172093a9d63fb9083b8b2dc34986448652c72cd3d23125224"
+    },
+    {
+      "path": "assets/images/social-proof/img_6980.svg",
+      "bytes": 437769,
+      "sha256": "82651487d85137eb8e7a263b0a4d4e0cf1b01e8ac2b6db902ef60916a2845f14"
+    },
+    {
+      "path": "assets/images/social-proof/img_6981.svg",
+      "bytes": 383669,
+      "sha256": "8849ba53e001a7f6c546248e48ca57a50618f87d71b3f59e1dde6ec5a04a7862"
+    },
+    {
+      "path": "assets/images/social-proof/img_6982.svg",
+      "bytes": 325949,
+      "sha256": "3af1ac847e0ae35d9dfa93feaad7ec01c9ffbef124d743b2217549903130fb85"
+    },
+    {
+      "path": "assets/images/social-proof/img_6983.svg",
+      "bytes": 286093,
+      "sha256": "33c03a2be51dc2364f66e63bf930586b4c562abebc8bcf7c132c5c62d740c5c7"
+    },
+    {
+      "path": "assets/images/social-proof/img_6984.svg",
+      "bytes": 453905,
+      "sha256": "2c0aa8899704ba5387ae87bf896d16b87c2994dba45832be043337d7f0dd35c0"
+    },
+    {
+      "path": "assets/images/social-proof/img_6985.svg",
+      "bytes": 290361,
+      "sha256": "6f9e61a04001da5b414249f4bf99fb55fb7158d1f068223c96fe7740d5a5769c"
+    },
+    {
+      "path": "assets/images/social-proof/img_6987.svg",
+      "bytes": 396357,
+      "sha256": "4715aaf4f337a1ed4cb369481b80814228fc27bd498b9761069fe250dc661f09"
+    },
+    {
+      "path": "assets/images/social-proof/img_6988.svg",
+      "bytes": 305573,
+      "sha256": "f096cfa02092df4e24dbe5dd07334366eefd86e4a2c6efce8c52e37421b023f8"
+    },
+    {
+      "path": "assets/images/social-proof/img_6989.svg",
+      "bytes": 379709,
+      "sha256": "6805e0c2758ee756eb7ce914b1c3a10df269ab35f1646ea481e8769a7569266c"
+    },
+    {
+      "path": "assets/images/social-proof/img_6990.svg",
+      "bytes": 302161,
+      "sha256": "a99949e7e43eab1c89d348778bec3e192a0081eeaf0d12518224f0ae251eb321"
+    },
+    {
+      "path": "assets/images/social-proof/img_6991.svg",
+      "bytes": 375793,
+      "sha256": "d8c154d81a9b6e07f5e70f9fbdae7a6f31b54997c2cdb9a61d4551aab79c5988"
+    },
+    {
+      "path": "assets/images/social-proof/img_6992.svg",
+      "bytes": 400545,
+      "sha256": "285005691615fe4d21f4ac916dbaa920d167b8c12db9285bbeba0a32829cdd5a"
+    },
+    {
+      "path": "assets/images/social-proof/img_6993.svg",
+      "bytes": 305481,
+      "sha256": "e87b5808d1bdfb11eb3c8a3b900b66722e5094a8dcd4f32a561f108c0457338f"
+    },
+    {
+      "path": "assets/images/social-proof/img_6994.svg",
+      "bytes": 326985,
+      "sha256": "79c4d4b176a00f0baf5f332fec8badf4f981906e6c60c2242eb3164b608bfd89"
+    },
+    {
+      "path": "assets/images/social-proof/img_6995.svg",
+      "bytes": 351685,
+      "sha256": "eea75f4ae3b825c869a9eb24a7f7073260c9e4f1fd7ad5b53e68640bb136d8fe"
+    },
+    {
+      "path": "assets/images/social-proof/img_6997.svg",
+      "bytes": 398793,
+      "sha256": "6c259046bb2c638f4f9785ad3b1fc3655ae1fed9db232081135bd8a314c75ebb"
+    },
+    {
+      "path": "assets/images/social-proof/img_6998.svg",
+      "bytes": 332137,
+      "sha256": "7e9d9c5d1551aa75dc7a8e9728f939e047e7ef8125529f5c880eb7306bacfbf8"
+    },
+    {
+      "path": "assets/images/social-proof/img_6999.svg",
+      "bytes": 337149,
+      "sha256": "eebbbbb07868d08c02e49fa0aac3af5da064076e91faca03af8bc455682c596e"
+    },
+    {
+      "path": "assets/images/social-proof/img_7001.svg",
+      "bytes": 378557,
+      "sha256": "3bcca0aeeb7bbe1346b2cd1cca1a387453f7bba2fe79af368a9c09b8c114efe1"
+    },
+    {
+      "path": "assets/images/social-proof/img_7002.svg",
+      "bytes": 267445,
+      "sha256": "1b220a117d03c93ee79c5fff5639b52c8adbd9f57c437739ac18c51d4f7c67c5"
+    },
+    {
+      "path": "assets/images/social-proof/img_7003.svg",
+      "bytes": 300573,
+      "sha256": "ce2ad45cd98b80ec6f3d822ed7ff9614f2ccdfeb8698c2606c842fcde74f344c"
+    },
+    {
+      "path": "assets/images/social-proof/rodney-emerald-testimonial.svg",
+      "bytes": 2411926,
+      "sha256": "8bdc386b75cb70eaf4bbe495f2bc038ead5a45bf583a71bba6eddb08943a21c2"
+    },
+    {
+      "path": "assets/images/story-claudia.jpg",
+      "bytes": 177141,
+      "sha256": "172ec395d9aa4e23468b31e0e4361018b1a8fb894098e2149db4a7c3a4a7ec40"
+    },
+    {
+      "path": "assets/images/story-claudia.webp",
+      "bytes": 79600,
+      "sha256": "a0399104ffab64be2bc52bc2443b3028fc1ce588f95646de2d2f73b43c7b97f9"
+    },
+    {
+      "path": "assets/images/story-julien.jpg",
+      "bytes": 121269,
+      "sha256": "35a0cf8c11c4ff59651bbfa38b56ea0f77e216723284171733c9f097d02889c2"
+    },
+    {
+      "path": "assets/images/story-julien.webp",
+      "bytes": 47876,
+      "sha256": "422ede9e4891db615ac6cb6875fa9e646e15bf00d8e2ec4492ae3b849989531b"
+    },
+    {
+      "path": "assets/images/video-thumb-coaching-approved.png",
+      "bytes": 2071028,
+      "sha256": "4010c29633ab41a9981cfb144975f5f5e16a09f72794c7a30c116ab150fa156a"
+    },
+    {
+      "path": "assets/images/video-thumb-coaching.png",
+      "bytes": 2071028,
+      "sha256": "4010c29633ab41a9981cfb144975f5f5e16a09f72794c7a30c116ab150fa156a"
+    },
+    {
+      "path": "assets/images/video-thumb-longevity-matrix-approved.png",
+      "bytes": 2144474,
+      "sha256": "be42496af53c23b49a40449107df54709c31ec529d2859b7a090414180546587"
+    },
+    {
+      "path": "assets/images/video-thumb-longevity-matrix.png",
+      "bytes": 2144474,
+      "sha256": "be42496af53c23b49a40449107df54709c31ec529d2859b7a090414180546587"
+    },
+    {
+      "path": "assets/images/video-thumb-revitalized-journey-approved.png",
+      "bytes": 2012191,
+      "sha256": "69a54477433baae62a3644450ca2c288767f2b4fe3d08773f85ac474a4eada30"
+    },
+    {
+      "path": "assets/images/video-thumb-revitalized-journey.png",
+      "bytes": 2012191,
+      "sha256": "69a54477433baae62a3644450ca2c288767f2b4fe3d08773f85ac474a4eada30"
+    },
+    {
+      "path": "assets/images/vitality-roadmap-results-sample-v2.svg",
+      "bytes": 315419,
+      "sha256": "323f539bbfd86f9cf5efa9515cdbc2b843dd471ebd47d2c88da045d4c437d394"
+    },
+    {
+      "path": "assets/social-share/health-hope-live.png",
+      "bytes": 1950448,
+      "sha256": "3aa85d3042585f4f29dd536a5a10461b5cd765d5806d36b801f6f2912bd57507"
+    },
+    {
+      "path": "assets/social-share/vitality-roadmap.png",
+      "bytes": 1850859,
+      "sha256": "5230c82fa48dd667bcbc72a3662304ea175f25923b4e96f177a6b2dcc3c908b5"
+    },
+    {
+      "path": "assets/social-share/website.png",
+      "bytes": 1852063,
+      "sha256": "75eb7e23a11c2ab74b79b9581367651766711de98c66edec0924b3a1e93cbce3"
+    },
+    {
+      "path": "athletic-focus-approved.png",
+      "bytes": 700667,
+      "sha256": "5105d12f18bee1f5ab6befa66c67030f9f8b410fe0a41540e9cb674d4e234066"
+    },
+    {
+      "path": "brand-guide/index.html",
+      "bytes": 163351,
+      "sha256": "5a4834b65e139d2400e93a6b625cdcb3415d90517dd88ea33fb60dfcef27ace3"
+    },
+    {
+      "path": "build70-restore-notes.txt",
+      "bytes": 1163,
+      "sha256": "da296169b994f3832b13b922c731bb487400535577d2e8eb38d93e2c7fae64d6"
+    },
+    {
+      "path": "build71-assessment-restore.md",
+      "bytes": 2444,
+      "sha256": "6cb610614fce5d0b4efe2aa4208260f43c9bbbab79f5fac9cfe3d71c1545a1ae"
+    },
+    {
+      "path": "build72-child-assessment.md",
+      "bytes": 3191,
+      "sha256": "026672ea1340d410d6330af564e4047e81f999aa789429f804e28b77edfe3dba"
+    },
+    {
+      "path": "build72-coaching-readme.txt",
+      "bytes": 1064,
+      "sha256": "bae99928403035275b9ef28035bee329e3f9aa4efad11ea73bd1c4c7ddf3666e"
+    },
+    {
+      "path": "build73-coaching-readme.txt",
+      "bytes": 722,
+      "sha256": "c4fe9b85e8d6f6e1d9ddb807900146b31cc5d5b8cd9c75925938b3b58490b49b"
+    },
+    {
+      "path": "build74-assessment-notes.md",
+      "bytes": 3280,
+      "sha256": "55792e55a050ecd30a19d53e3f085bc40175482656ff21dd14d80ac0c427596f"
+    },
+    {
+      "path": "build76-checks.json",
+      "bytes": 7329,
+      "sha256": "970df0549ce5bc0ce36ba47ab48c1a1ada2c7cf83aff73d7187ed80ad661b9e4"
+    },
+    {
+      "path": "build76-readme.txt",
+      "bytes": 3453,
+      "sha256": "458fcd441337726e0587526f3359dde2a81db7f8189ef6dd4ba05049a350b04e"
+    },
+    {
+      "path": "build77-checks.json",
+      "bytes": 18336,
+      "sha256": "9ed262d48b137bb25c39dd657bb9bff05020d77d0a7a791359892c9165fc8335"
+    },
+    {
+      "path": "build77-readme.txt",
+      "bytes": 3721,
+      "sha256": "a73d9e81b437a0b8b97a2aaadf09619b4349d6dac27bfbd617bf1182283aab1f"
+    },
+    {
+      "path": "build78-checks.json",
+      "bytes": 16176,
+      "sha256": "df98066a5aadcf9d4db62cbf42bc04d9dff7e3317c3a489034144b445528f162"
+    },
+    {
+      "path": "build78-readme.txt",
+      "bytes": 3154,
+      "sha256": "91f49ef4fc4632085b1df3fe4c6bb9afb596c35bc926b54d3e551b0a53b1e4a0"
+    },
+    {
+      "path": "build79-checks.json",
+      "bytes": 9354,
+      "sha256": "9fae27327111b00ea4d652e3c1ced3bc76950f2a758499582d476e9a26f36705"
+    },
+    {
+      "path": "build79-readme.txt",
+      "bytes": 3852,
+      "sha256": "232c7ebede313bdf37eb80622dd6265db824b758f45a7d12ac23cf32a555cdff"
+    },
+    {
+      "path": "build80-checks.json",
+      "bytes": 11456,
+      "sha256": "5d681be9126e97fe95966e82e06d642500b81cc62689ce2c4e2099d78dfd0c6c"
+    },
+    {
+      "path": "build80-readme.txt",
+      "bytes": 3795,
+      "sha256": "e434ae201846cdef7e8fc2a10634f9b496cf3149b111dec277dbb211ac236e6e"
+    },
+    {
+      "path": "build81-checks.json",
+      "bytes": 6423,
+      "sha256": "ec607322eb54f4168c52c4019a69242fb9d84013d40cdebfb3ca47e55bbc863e"
+    },
+    {
+      "path": "build81-readme.txt",
+      "bytes": 2633,
+      "sha256": "e9ad0b4f43fd9b2c0c249aad8ab9e5b7706dc7a624a6e2b55d78e16880f6bf0d"
+    },
+    {
+      "path": "build86-programs-polish.txt",
+      "bytes": 735,
+      "sha256": "89a49699ac6be14fb0ae88396f3e4ef7352e62923a8d74088fa340cf80b9e047"
+    },
+    {
+      "path": "build97-portal-layer1.md",
+      "bytes": 1145,
+      "sha256": "52fde38106f5269aa10b225ca272e266148fb494a84d646f7303e093959448de"
+    },
+    {
+      "path": "coaching-path.html",
+      "bytes": 14371,
+      "sha256": "b13b9e7900cc1e872095849b2231c86a42dfe430ee0cbff57e16c2d01744e8ce"
+    },
+    {
+      "path": "consult.html",
+      "bytes": 19377,
+      "sha256": "57feabf8f7bee60ecb121c1c2a7556419a15d0f5e365a28b7b61227fe474f8b0"
+    },
+    {
+      "path": "css/account104.css",
+      "bytes": 3930,
+      "sha256": "b4fdce7531cef8df855e00955edcca046b01b40bd10a62573c797058d319262b"
+    },
+    {
+      "path": "css/admin104.css",
+      "bytes": 17101,
+      "sha256": "7318d8a65e3d554cf24ca86149375551166223b9f28adb75fb0373a6401f9c5c"
+    },
+    {
+      "path": "css/coaching-path94.css",
+      "bytes": 11915,
+      "sha256": "3d1c08ed2a586252c6c9ff10dbbcfff99a4c8728254a9dff7fb08504a4be14d5"
+    },
+    {
+      "path": "css/coaching76-base.css",
+      "bytes": 14173,
+      "sha256": "71b2a51ebdb58e985afd50c1eeabc1b99519ced660ecbe47aa9f5d895b7e6f5c"
+    },
+    {
+      "path": "css/coaching76.css",
+      "bytes": 4818,
+      "sha256": "5a2b71fba02dd6995be1aa9e08fe77c40eccedfe6c22a1cd7a84c366e2d2c020"
+    },
+    {
+      "path": "css/coaching98-photo-layers.css",
+      "bytes": 8162,
+      "sha256": "8e225d4df613d172061cc694ac05dd97b29876a1e8d45c49b7bf11b0b569190f"
+    },
+    {
+      "path": "css/coaching99-brand-layers.css",
+      "bytes": 19953,
+      "sha256": "ebf27d8d8bf1cdaaca4aa4b205cefa411f3f7094d0101efdd602d46b9bfcbb76"
+    },
+    {
+      "path": "css/enrollment-health90.css",
+      "bytes": 12383,
+      "sha256": "545b05a23fb9b20fb76a13e092c59f324c6fcd0f8550e5bbf0bd7a694c6f0a04"
+    },
+    {
+      "path": "css/enrollment82-program-picker.css",
+      "bytes": 6456,
+      "sha256": "dc41681644694b0935c343ab5b8fdaad1eb07a4c81277fa9823f92ca4e9990fd"
+    },
+    {
+      "path": "css/enrollment82.css",
+      "bytes": 22865,
+      "sha256": "54195ff01be7947c46e567e75e0c0743e8ba313d0a9fc7632b3fce7cce027127"
+    },
+    {
+      "path": "css/enrollment83-premium.css",
+      "bytes": 14541,
+      "sha256": "1d1932be3519a1cedf279af6fb0edde466e81c8e436f00c76339212ef2c12a8a"
+    },
+    {
+      "path": "css/enrollment84-premium.css",
+      "bytes": 10841,
+      "sha256": "e2d90b474b698bfc3e0cc34d2f2573fe6a88a392a9435736c860e8bab68c3fff"
+    },
+    {
+      "path": "css/enrollment88-refinement.css",
+      "bytes": 11717,
+      "sha256": "350faa81d516ea3dc039ca621ca1a9b489fd3137ee91ff0f96b78f966d3b6ecb"
+    },
+    {
+      "path": "css/enrollment93-program-modal.css",
+      "bytes": 6524,
+      "sha256": "7de9699c52d869af51f4cbd0e0ac8f3c75d8da6c9ae4048d7ec70f4bb97b4553"
+    },
+    {
+      "path": "css/family-health77.css",
+      "bytes": 8845,
+      "sha256": "ceb1329c40b4ca5ee66f174a7b150e84279105a275f6b1c8ce21fdd4d67fa271"
+    },
+    {
+      "path": "css/family-health78.css",
+      "bytes": 6560,
+      "sha256": "63e6ccdfd600c05cd90ceafb97855a5eaede0ead2165b755694d52c2dffa16d5"
+    },
+    {
+      "path": "css/family-health79.css",
+      "bytes": 12554,
+      "sha256": "e1ec0a31044f457c4997c8a6029a0beb4e947c4b02091b98c57878153b8c432a"
+    },
+    {
+      "path": "css/founders103.css",
+      "bytes": 7172,
+      "sha256": "43efe83bc2fd5b56d9fec4c13798894f435a4b2daca1ff72c040a0aba76b0034"
+    },
+    {
+      "path": "css/founders64.css",
+      "bytes": 6622,
+      "sha256": "70cae8814c4da4d996928771ae1feb77723223be1c3f20fae0aa50f7267da227"
+    },
+    {
+      "path": "css/founders65.css",
+      "bytes": 10608,
+      "sha256": "d988cb449aa20ee120d1cc03c2b19c0232ffbecce80e010e20546c3206c52a2d"
+    },
+    {
+      "path": "css/free-help80.css",
+      "bytes": 34072,
+      "sha256": "37f4ec0526ccaafe3d78a8674ccfbe958d20285a80dceddb66e94e2b3f36c6b1"
+    },
+    {
+      "path": "css/header-glass.css",
+      "bytes": 7460,
+      "sha256": "35742e1040eff705cc0fa7232f325fd9d5e8b759a78df991258e609eb9fc32d5"
+    },
+    {
+      "path": "css/header87-continuity.css",
+      "bytes": 6868,
+      "sha256": "8b315a1cd1a281a74f8b0a9d64114cd4539f686b880fe6eb5037bfadbb134165"
+    },
+    {
+      "path": "css/health-hope-live.css",
+      "bytes": 17796,
+      "sha256": "f92d375ff9e0c0b952975c88477c87f62247b0f981823126d800812e7da42846"
+    },
+    {
+      "path": "css/health-profile91.css",
+      "bytes": 10635,
+      "sha256": "d51cb0e712902d6d96624a42a6e10c0ccb48131ad8f25c7b57a2a7fb326be681"
+    },
+    {
+      "path": "css/health-profile92-polish.css",
+      "bytes": 10079,
+      "sha256": "c1f0dedec5cedc05b0b3381209acfc52ebc1ab075a0917342e48228f7e211bb5"
+    },
+    {
+      "path": "css/health-profile95-nav.css",
+      "bytes": 852,
+      "sha256": "4d0a20796cf5775ccd0603e158f9093be36dd8786b83e2cc46b2e4ddbb13b0ac"
+    },
+    {
+      "path": "css/hero102-portrait.css",
+      "bytes": 3953,
+      "sha256": "871921aedbe48388b25a546b2bc9dcb2ddccdb49375ad4d7a1b5797d4e330d67"
+    },
+    {
+      "path": "css/hero54.css",
+      "bytes": 3207,
+      "sha256": "b7f53f22312b7f0c86dc75d40e12b0466993b507b3e757f45eac02525ba484a8"
+    },
+    {
+      "path": "css/home-programs-banner89.css",
+      "bytes": 2634,
+      "sha256": "9a1d4ae714f4722f27e9a5aec100279dc21d293175910ccbb45d16976bc17356"
+    },
+    {
+      "path": "css/homepage-mobile-hero.css",
+      "bytes": 5018,
+      "sha256": "8188728d20bd4a8e8d2dde85e2dc70dc177618295ef0c200ca9df3d987858c5f"
+    },
+    {
+      "path": "css/plans85-base.css",
+      "bytes": 25038,
+      "sha256": "5de4d59819868e39bd46db525a4af0cab9b9336ebe83b8a28085a3551550c328"
+    },
+    {
+      "path": "css/plans85-loader.css",
+      "bytes": 83,
+      "sha256": "749e30255fa9a83e537c43f430641073c733dbce8a73431dc117bd44548e8ac3"
+    },
+    {
+      "path": "css/plans85-premium.css",
+      "bytes": 128,
+      "sha256": "0c986ace12292a108b3f3219de34fa71a0522c5bef2c5e9f338e19734c0b6df7"
+    },
+    {
+      "path": "css/plans86-readability.css",
+      "bytes": 8041,
+      "sha256": "ba14672b20bfce0ac9fa37553ff5a8622541e18a8931634981d26708d407f45c"
+    },
+    {
+      "path": "css/social-proof-mini.css",
+      "bytes": 4431,
+      "sha256": "10013fdc3a59e01aea3646489c67c023b19b68454ed12c1441cabb3ccb912657"
+    },
+    {
+      "path": "css/story-video95.css",
+      "bytes": 3712,
+      "sha256": "549f6ea806a621f29056be8229fa9386bc6d1f3e5a2bcc140f9fe4e7c541c737"
+    },
+    {
+      "path": "css/styles.css",
+      "bytes": 302817,
+      "sha256": "e5b39dc6ba188ba7161c93502b4932fb0929211a92d3ef3744fdb4ea0ee6c901"
+    },
+    {
+      "path": "css/vitality-next106.css",
+      "bytes": 5067,
+      "sha256": "2152baea1215e2d67c4e0ca9eccf90b2e5fd1dc389aa38c3a397ff08bde16516"
+    },
+    {
+      "path": "css/vitality-report-preview.css",
+      "bytes": 7753,
+      "sha256": "5be6b8be4706a2b137010627373b78090fd1ae8843d9f86f78b038a6e90f927e"
+    },
+    {
+      "path": "css/vitality-roadmap-workspace.css",
+      "bytes": 5082,
+      "sha256": "1e4d959502aeaf16a3d9c8622651e7837585b10dc23c6d897168a41e87060f7a"
+    },
+    {
+      "path": "css/vitality55.css",
+      "bytes": 24920,
+      "sha256": "bef203c612d24af42d952d38846b02e3e3e96dc454cb79b1819e51b1b2c795c9"
+    },
+    {
+      "path": "css/webinar-founders.css",
+      "bytes": 42572,
+      "sha256": "1e720c37701a4eb3a17a21c2712aff89aa6ba45d1116064b94448f145c048438"
+    },
+    {
+      "path": "css/webinar-hero-promo.css",
+      "bytes": 9280,
+      "sha256": "5dccd25e82f5af9cbd9b9a2e9620776799ee861f4dfaab887b741ad7a290f861"
+    },
+    {
+      "path": "css/webinar81.css",
+      "bytes": 21117,
+      "sha256": "a801824fb5a75fb579e477c089f6d2ebf018b88ccd73ea99101b41dfcbe115f3"
+    },
+    {
+      "path": "data/transformation-stories.json",
+      "bytes": 2652,
+      "sha256": "70b1a54ef660364d80b16aad4e37127a24cdf50cc973c1cabe591b3c73167b88"
+    },
+    {
+      "path": "disclaimer.html",
+      "bytes": 4505,
+      "sha256": "c61801cdd8f3507d9f64b22d4ef154efc2a314debf8fcadbb45e628fdde8806d"
+    },
+    {
+      "path": "ecosystem-preview-placeholder.png",
+      "bytes": 454168,
+      "sha256": "2953111875525089283fdad723c82a675ac9776e8791502d72aff255020b524a"
+    },
+    {
+      "path": "enroll.html",
+      "bytes": 18344,
+      "sha256": "763a8ba7b185991844b6fc60497ec2c319a58419b83e740e5a36a5217b1ca916"
+    },
+    {
+      "path": "enrollment-thank-you.html",
+      "bytes": 6398,
+      "sha256": "00ec9eb4a02bc141f52b2ccce8ccda4236692c041e08d32a83a892377470f7a0"
+    },
+    {
+      "path": "families.html",
+      "bytes": 1308641,
+      "sha256": "743c7262a0024b5ded9ef5f1d5d5505e6e78b3ff988e03ee1eff7a184263951e"
+    },
+    {
+      "path": "families_thrive_together_homepage.png",
+      "bytes": 2154574,
+      "sha256": "e335dd8b3e586e4b8a9f071bb142628b8895a45dd90a0748daf844d2670fc41b"
+    },
+    {
+      "path": "family-hero-approved.jpg",
+      "bytes": 179085,
+      "sha256": "8b26a64f78420ca38a100b8d336e1b9b10c4ddbdd55d1559d45beca9e6af6110"
+    },
+    {
+      "path": "family-icon-athletic.png",
+      "bytes": 198704,
+      "sha256": "610bcedc1a141d492e41ffb58d4b5e8118bf1a73d3ed71d421a34b1b0de9e509"
+    },
+    {
+      "path": "family-icon-energized.png",
+      "bytes": 151120,
+      "sha256": "9570a51ebb593ecd7a709206796e7126aa1c0f1cab33937dc2b444ca6dd334db"
+    },
+    {
+      "path": "family-icon-organized.png",
+      "bytes": 286700,
+      "sha256": "29ac900bba4a1a524142ed25d505c4f983327d094c210b2327bdda6e9cb7807e"
+    },
+    {
+      "path": "family-icon-refined.png",
+      "bytes": 331452,
+      "sha256": "934b5f917c462f8a17301ba156afee1c229ebad473c8b138f76a342efb940841"
+    },
+    {
+      "path": "family-photo-approved-v2.jpg",
+      "bytes": 175298,
+      "sha256": "2d60dd868cb4b6a3cecec8216be64db1ec7050a537b6a9e937dd4edf3179cd59"
+    },
+    {
+      "path": "family-photo-clean-v56.jpg",
+      "bytes": 201286,
+      "sha256": "11668eb90869890ee7870f7b031747b0d92ccf4431429f044c3541e935f87d6b"
+    },
+    {
+      "path": "founders-hero-approved.png",
+      "bytes": 2303598,
+      "sha256": "d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e"
+    },
+    {
+      "path": "founders.html",
+      "bytes": 16675,
+      "sha256": "eafa4aa1a5a8a10974f0453a33655f862d58b409cfd2372bbbd7cf4a18e1d19b"
+    },
+    {
+      "path": "free-help.html",
+      "bytes": 29913,
+      "sha256": "71b3c6812badde5bf0da136445f532cdc4b204d8abcbbd7702b85d6e44a49fbe"
+    },
+    {
+      "path": "health-hope-live.html",
+      "bytes": 13431,
+      "sha256": "68fc086b0a5116fc6fce2f8d09938f3e774f703b8b65c7f18e9e2b04be8bb8d3"
+    },
+    {
+      "path": "health-profile.html",
+      "bytes": 7906,
+      "sha256": "6d30a2a1ba7ec9993577bd157cc2caf14d9301b6c21694511b6cd0e62d114c03"
+    },
+    {
+      "path": "hero54-background.png",
+      "bytes": 2070418,
+      "sha256": "afd200d8767d362d889eb6bd87b71812d7a33d6ab31ec75e2b619e85bc73f476"
+    },
+    {
+      "path": "icon-athletic-approved.png",
+      "bytes": 1410083,
+      "sha256": "922843d17827ddaa0e0612cb00ad5bcb99f05d28fd47346cf3cee9fe5fc66a97"
+    },
+    {
+      "path": "icon-energized-approved.png",
+      "bytes": 814285,
+      "sha256": "c1ca76d9d95011bfd033d27367250b74d68bca6efe3328e587ef3648b6d44844"
+    },
+    {
+      "path": "icon-organized-approved.png",
+      "bytes": 1709773,
+      "sha256": "4001e11955a69ef21b358e194e1defa5804c58a91bfd6549ce4eb6795e245365"
+    },
+    {
+      "path": "icon-refined-approved.png",
+      "bytes": 1610939,
+      "sha256": "ccd5319263467875001b2471719560041e15692e9ee476911cb5c752102fe29c"
+    },
+    {
+      "path": "index.html",
+      "bytes": 39347,
+      "sha256": "9c22dcde1c77fbc1aa7bb612a9bbfd27d1b62dea8378d4234a1d7caa25cf45ce"
+    },
+    {
+      "path": "journey/index.html",
+      "bytes": 5256,
+      "sha256": "35ea6487a0e5f690d7c2681b8aa1f685b9b8fffc22c204c46ea280b110738ed5"
+    },
+    {
+      "path": "journey/journey107.css",
+      "bytes": 5590,
+      "sha256": "f922cdaa9be6787fb398aee4320679639e779b0db74d0f3d5bb8153297c5c011"
+    },
+    {
+      "path": "journey/journey107.js",
+      "bytes": 8606,
+      "sha256": "2d65d04cc89e2dec0101d175de68f7c6deedd9bee43fa6c3055d382e6c835783"
+    },
+    {
+      "path": "js/account104.js",
+      "bytes": 3492,
+      "sha256": "07e0df21538527c1dd5029f04da1fd6b7d9ec8312fcb189a27536b788910b713"
+    },
+    {
+      "path": "js/admin104.js",
+      "bytes": 17310,
+      "sha256": "e2417079de931c30bf3c2cc8e414478a9532416ec4126a0bb8a6c6aa2a8cbecd"
+    },
+    {
+      "path": "js/app.js",
+      "bytes": 14159,
+      "sha256": "1c19cab1cae9e68b6f45ce24f4fe2a29bec00155ea72674e36c269eb463a29a4"
+    },
+    {
+      "path": "js/coaching-path94.js",
+      "bytes": 4171,
+      "sha256": "c314bf0d15f8624aee8a0bffea0d0156d5bdc5b50cd3828e57b737641815bd13"
+    },
+    {
+      "path": "js/enrollment-health90-bridge.js",
+      "bytes": 5608,
+      "sha256": "32d2e4c277f5a4cbc3c5e40b19b5c19595b826bf5af660a394758a06cef1d054"
+    },
+    {
+      "path": "js/enrollment82.js",
+      "bytes": 4346,
+      "sha256": "bdac10920d9d8a68d14168d474cf8d207f026bee6bc67ed378e0be45d20ea153"
+    },
+    {
+      "path": "js/enrollment83-bridge.js",
+      "bytes": 2163,
+      "sha256": "ece1e06bc85b097a75dd14f46814095ec41d26f6507234202211f218c5eee0ad"
+    },
+    {
+      "path": "js/enrollment88-family.js",
+      "bytes": 13428,
+      "sha256": "2ab03c0ef8f08ac25ee13279ee5a7ade6c8908d601f9d5fe30083f3368f48c3b"
+    },
+    {
+      "path": "js/environment.js",
+      "bytes": 4484,
+      "sha256": "b87d45e9ae09946e218ac3856aad0d0d0de692e87518e4ed07a5119b1c2d9b25"
+    },
+    {
+      "path": "js/family-health77.js",
+      "bytes": 1395,
+      "sha256": "75f9921d1630bab6552c1a1a5d2aa2a74eb4efa8473d891aefebf20766b72b27"
+    },
+    {
+      "path": "js/family-health79.js",
+      "bytes": 3584,
+      "sha256": "81487b2bde2d5ff193cf110d23fe1180a486f8af5fc87934ac616117620b2782"
+    },
+    {
+      "path": "js/free-help80.js",
+      "bytes": 6773,
+      "sha256": "bf2f2117ef31d94684c951ca1cf7bf742fdfb7ea09f5f78478b1144a08c33d7b"
+    },
+    {
+      "path": "js/health-hope-live.js",
+      "bytes": 9998,
+      "sha256": "f01a0e2c13dd04e5a9cc8cdc137b74a4e2239a6cc6687fa277a41d530bf4061c"
+    },
+    {
+      "path": "js/health-profile107-bridge.js",
+      "bytes": 3645,
+      "sha256": "73dc0b27ee13a847bd08ff69ee63bdc23809aa20003da44a21ddba43d5766610"
+    },
+    {
+      "path": "js/health-profile91-data-1.js",
+      "bytes": 7512,
+      "sha256": "53ebc17348db2fd60bc2a0d1e55fe639cbd43ab8b02ffc02d834479cf7036d82"
+    },
+    {
+      "path": "js/health-profile91-data-2.js",
+      "bytes": 10999,
+      "sha256": "72ceb8ef69ca1b48477f213cd732b64a183c2179d05397aca02ada9969e96b92"
+    },
+    {
+      "path": "js/health-profile91-data-3.js",
+      "bytes": 10213,
+      "sha256": "7a8a0f496c90c2fcc30db80eafb05f8d7004b648d7fd877ea0e31487c06b9cf2"
+    },
+    {
+      "path": "js/health-profile91-data-4.js",
+      "bytes": 10399,
+      "sha256": "6de5b415b57042821f988c7380974f32f4a942458626fe1d5397f7aff8d87dfe"
+    },
+    {
+      "path": "js/health-profile91-engine.js",
+      "bytes": 10699,
+      "sha256": "226225cc0b1170dab3546f4237e6121bedb3e11b49669cf4c5b55e691da3cd5f"
+    },
+    {
+      "path": "js/revitalized-data.js",
+      "bytes": 10503,
+      "sha256": "8a908ae7260d31519c6f32921a5960d4139265da6c8bab00c041f48c6b949f3b"
+    },
+    {
+      "path": "js/social-proof-mini.js",
+      "bytes": 6601,
+      "sha256": "ab2d457bf5e0d475c7093f66778f3d15d0054a193ac7d7af4b8da09c34f69dc0"
+    },
+    {
+      "path": "js/transformation-stories.js",
+      "bytes": 9862,
+      "sha256": "43f7d129b69b02a7d00b92ffd2792cd1a5afbdb16a44552575051f2d6a211c62"
+    },
+    {
+      "path": "js/vitality-child.js",
+      "bytes": 41263,
+      "sha256": "ef6c024bdb5abc96d2d7dd3affc5f2c4326ff8b366c85b0717f751619babaee2"
+    },
+    {
+      "path": "js/vitality-next106.js",
+      "bytes": 1873,
+      "sha256": "92d57f18b9bd3a42a9b5947aad90bf7d1062f04e467f331b369a495e881a4f64"
+    },
+    {
+      "path": "js/vitality-report-preview.js",
+      "bytes": 7539,
+      "sha256": "b7a23457b7320ead885dc5aa4db06c8d01a60cb290b8b95e96cc305b3b60a1fd"
+    },
+    {
+      "path": "js/vitality-resume.js",
+      "bytes": 10216,
+      "sha256": "e86de4a86bdc333aa9ae882a0f708b42e5ed0a14cf5f16cec9577d30306e9831"
+    },
+    {
+      "path": "js/vitality-roadmap-b4-coverage.js",
+      "bytes": 4574,
+      "sha256": "2fe30c8bfc9a39da7e96394ecca897b87e05035c9fea9b0ba3e14ded91864781"
+    },
+    {
+      "path": "js/vitality-roadmap-b4-source-map.js",
+      "bytes": 307698,
+      "sha256": "cbeab7a1c4a9efaa783da1d9f6a2d4ccdc21f3d7fd89d4e4a4f354bf623ff289"
+    },
+    {
+      "path": "js/vitality-roadmap-view.js",
+      "bytes": 8217,
+      "sha256": "d3db20ca5f3fa43468f1a19bc754a3c795e66588c9778868547d8c93d31848bc"
+    },
+    {
+      "path": "js/vitality55.js",
+      "bytes": 61399,
+      "sha256": "f37245fe91407b8e2b02fbbebf91cf4af32f468ef67e321753f8d91ce0c4af59"
+    },
+    {
+      "path": "justyn-elle-approved-only.png",
+      "bytes": 2303598,
+      "sha256": "d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e"
+    },
+    {
+      "path": "justyn-elle-approved-untouched.png",
+      "bytes": 2303598,
+      "sha256": "d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e"
+    },
+    {
+      "path": "justyn-elle-professional-approved-102.png",
+      "bytes": 2194000,
+      "sha256": "83719262d46ad793deccf87964549c4debadd7a51673267b818379098eec8816"
+    },
+    {
+      "path": "justyn-elle-source.png",
+      "bytes": 2303598,
+      "sha256": "d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e"
+    },
+    {
+      "path": "longevity-matrix-approved-2026.png",
+      "bytes": 741373,
+      "sha256": "6a3a04ad8317c120c0e5e10afa6dfc0432b633f6f8d0de033dd5608ea81a5ee4"
+    },
+    {
+      "path": "longevity-matrix-approved-right-transparent.png",
+      "bytes": 824349,
+      "sha256": "385c3d41d1ccd1551f3507a1456fbcae0384882424609faed1bf110a62e2259e"
+    },
+    {
+      "path": "longevity-matrix-approved-right.png",
+      "bytes": 710597,
+      "sha256": "12cf42ba73ff2b5c47855238f1b0eaa8a313d1d97816f70ca4eaad486ef73ee6"
+    },
+    {
+      "path": "longevity-matrix-approved.png",
+      "bytes": 1308874,
+      "sha256": "39171eec2d641de1b3b42680750649b420dc60341a94152cb2ad50f3a071661b"
+    },
+    {
+      "path": "longevity-matrix-brief.jpg",
+      "bytes": 211958,
+      "sha256": "be1dce8c1a4d2a8ddb99e5b6827a57da7f5d187d7764be50f7cc69bba3573756"
+    },
+    {
+      "path": "longevity-matrix-full.jpg",
+      "bytes": 320008,
+      "sha256": "b1b82a1987c81a99529af9ee77536e9a4176a8d380279e7be080b7d1b88103fb"
+    },
+    {
+      "path": "longevity-matrix-square.png",
+      "bytes": 1252747,
+      "sha256": "2ccda8d67bcda6a775e7e5d94f450ebb4a6daa9617474d7149b49ad41a10761d"
+    },
+    {
+      "path": "matrix-athletic-detail.jpg",
+      "bytes": 53568,
+      "sha256": "c873a5416a8e1fc2c9882895ad3e5b927a240227dc1625d60d0d53c054fc9ee6"
+    },
+    {
+      "path": "matrix-energized-detail.jpg",
+      "bytes": 71451,
+      "sha256": "8c5706c50fef3a3a825e8647564b30774dd149c0edda497efa5260d201ded189"
+    },
+    {
+      "path": "matrix-focus-athletic.png",
+      "bytes": 430452,
+      "sha256": "aa2255624f5e608a0a39d775ed93c2d5d4c7c0c139055f83bac00688b25d68de"
+    },
+    {
+      "path": "matrix-focus-energized.png",
+      "bytes": 469536,
+      "sha256": "94abe14e7accbfb548388125e2142ad8bb1c5d6d73684864afaa5ac40610005d"
+    },
+    {
+      "path": "matrix-focus-organized.png",
+      "bytes": 410723,
+      "sha256": "b38d9c3c7cc2512448c9efd685d87bcb09310e22088480af1a8c6dd55789e28e"
+    },
+    {
+      "path": "matrix-focus-refined.png",
+      "bytes": 464820,
+      "sha256": "147cfa2d948ac6126815cc24bb2d37cd2a6a860ea274e1c91330909c087d82e3"
+    },
+    {
+      "path": "matrix-organized-detail.jpg",
+      "bytes": 55627,
+      "sha256": "94731ba02ee9c114cc117e65c5eafcafa1538cd1260c57e58699be18b6ce6564"
+    },
+    {
+      "path": "matrix-refined-detail.jpg",
+      "bytes": 73988,
+      "sha256": "17a287c727a33621d9f72a3c2ea97fa546a1549091407c810c46b5e67daaf9f3"
+    },
+    {
+      "path": "member/activate/activate112.css",
+      "bytes": 3260,
+      "sha256": "0773a583a9be5ecdd0feee53bb87d3805ae86ceb2d11337903c0cb49d3873618"
+    },
+    {
+      "path": "member/activate/activate112.js",
+      "bytes": 404,
+      "sha256": "df9ab6306d05963d317238e944b60a2c927f07da27a224d1ceee068e3aa245dc"
+    },
+    {
+      "path": "member/activate/index.html",
+      "bytes": 3242,
+      "sha256": "4a83114fb2e2f1520a625f8f54016bc71cb3a9d556bdc75ff0916ede00412160"
+    },
+    {
+      "path": "member/index.html",
+      "bytes": 3209,
+      "sha256": "bf672eb1bb5f936a6fc34e7b76517bc3f21efb89dbfb8d96a13347e07dcbf423"
+    },
+    {
+      "path": "member/manifest.webmanifest",
+      "bytes": 366,
+      "sha256": "9e354e96e227b18f06c811e5facb6e3316a2fc81b1226ad8d1785a3ab378fe31"
+    },
+    {
+      "path": "member/member110.css",
+      "bytes": 63480,
+      "sha256": "aef6cd75a1068ab4a381201a46903e3ea9b13f77dd9f90461742300f481774dc"
+    },
+    {
+      "path": "member/member110.js",
+      "bytes": 149601,
+      "sha256": "e0d2c83772234788c59675f72b516cfe30e0d13388c6a5001b338160c950a5bb"
+    },
+    {
+      "path": "member/onboarding/index.html",
+      "bytes": 3209,
+      "sha256": "bf672eb1bb5f936a6fc34e7b76517bc3f21efb89dbfb8d96a13347e07dcbf423"
+    },
+    {
+      "path": "member/onboarding/onboarding.css",
+      "bytes": 1605,
+      "sha256": "b1127c54d2522c1a47262697a4c8b67d2d7bbf5ca95e7e22d989c44ee1a12cbe"
+    },
+    {
+      "path": "member/onboarding/onboarding.js",
+      "bytes": 8666,
+      "sha256": "c04581828dca9eca3f497d1c8168e47c933a0ebd9e91fb4f3597f4edbb13d1c5"
+    },
+    {
+      "path": "member/password-reset.html",
+      "bytes": 6565,
+      "sha256": "12c72012777aafc606bedef928189da53cf8143d9611605c31eeac216f8b4fe1"
+    },
+    {
+      "path": "outreach.html",
+      "bytes": 18075,
+      "sha256": "90496ba859dae76385f73674a7e6ac8fdf07689ca885e972f193b5180a32bebe"
+    },
+    {
+      "path": "pay/coaching/index.html",
+      "bytes": 3032,
+      "sha256": "8816fefffa84aee058968f5ee4b7bf5ba676d800249aabb3398d9e246b7abbd6"
+    },
+    {
+      "path": "pay/coaching/membership.js",
+      "bytes": 6746,
+      "sha256": "6f80f2ac8cb2f9736db0f4bfb3e7400d91b8d7c2fdf8575b066d1806fde67031"
+    },
+    {
+      "path": "pay/index.html",
+      "bytes": 3032,
+      "sha256": "c5e02fb28c8313d70ba2d0bb04da3ede2937491080f77c0fb7d119db4a67b03c"
+    },
+    {
+      "path": "pay/nmi-card.js",
+      "bytes": 5157,
+      "sha256": "f77ba15f6cc096c7820b16e81fc4f6f528465f06358371d7740a516b6aeb5301"
+    },
+    {
+      "path": "pay/payment.css",
+      "bytes": 2193,
+      "sha256": "6e798c051818a2cf9df522fe2ac959e224da324813c6d074b9e0fee92f3cee67"
+    },
+    {
+      "path": "pay/payment.js",
+      "bytes": 7220,
+      "sha256": "c5b9a674b396972a1c1028e18e241dbba4ab314cb192be4a474f99206926dc2a"
+    },
+    {
+      "path": "plans.html",
+      "bytes": 25253,
+      "sha256": "d1c4609757907c96f5f20bf5f8e73066b49c25c27776d4122d6970bade8917c3"
+    },
+    {
+      "path": "portal/affiliate-office/affiliate-api-transport.mjs",
+      "bytes": 8966,
+      "sha256": "634e3a946c14c088feea115facab3e1d6745160c57eb636d030333192b53c1f8"
+    },
+    {
+      "path": "portal/affiliate-office/app.mjs",
+      "bytes": 19667,
+      "sha256": "5da46715ad7daca9a62b4d95079f2600c2a2431859b8bf08df2395a1927cceac"
+    },
+    {
+      "path": "portal/affiliate-office/backend-contracts.mjs",
+      "bytes": 12163,
+      "sha256": "db9fc182dcd62962bce832060fc21d15b931fd8cec29ac876a4bd02e7a0e82d3"
+    },
+    {
+      "path": "portal/affiliate-office/connected.mjs",
+      "bytes": 7846,
+      "sha256": "ece61f17ab43c31466359f246d2a1b2771efd6d727114a29f1eee72cb93962ef"
+    },
+    {
+      "path": "portal/affiliate-office/hhl-adapter.mjs",
+      "bytes": 9211,
+      "sha256": "849ec3423a150d11690be4fdb6168b509f270f24e2f07e8f67e81432aee309bc"
+    },
+    {
+      "path": "portal/affiliate-office/icons.mjs",
+      "bytes": 1961,
+      "sha256": "4df0a5ee2961d28c3a42b37ee28d7e6330c100cc461bf0ff7a4efdba6c4272ea"
+    },
+    {
+      "path": "portal/affiliate-office/live-office.mjs",
+      "bytes": 20313,
+      "sha256": "dfb3fe92434259926db333a889a5919fdd0cf2b5bb3c6745ae8e8c1b1a59d4b2"
+    },
+    {
+      "path": "portal/affiliate-office/live-operations.mjs",
+      "bytes": 6995,
+      "sha256": "3bba2c915f1b4cbc3e3eedcd1deb2af18731d7f1165825aa111eb6490c41bdab"
+    },
+    {
+      "path": "portal/affiliate-office/model.mjs",
+      "bytes": 10288,
+      "sha256": "3c8595302e58fe3d80c3aaa479cfca49681a3987e592432e5a4693fc1d78a525"
+    },
+    {
+      "path": "portal/affiliate-office/office.css",
+      "bytes": 25495,
+      "sha256": "e94b2b17062afe324aa2859df0fe013344988196dcba7e2318b60e3db9c9ef0e"
+    },
+    {
+      "path": "portal/affiliate-office/operations-adapter.mjs",
+      "bytes": 12729,
+      "sha256": "a61fe32bd5800674ff20a2b581e87ea4a5cb12ae0eccd5d8f2fd6aa1cb7763a4"
+    },
+    {
+      "path": "portal/affiliate-office/pages.mjs",
+      "bytes": 16668,
+      "sha256": "dbf10aae48953561208db2131827a8bfb40595cae8fad276755e70285c2044b1"
+    },
+    {
+      "path": "portal/affiliate-office/shell.css",
+      "bytes": 7095,
+      "sha256": "d6a99a0ef7c2861bc81193299225b12d29f45b7bb40cc1f5d37f6aca72389041"
+    },
+    {
+      "path": "portal/health-hope-live.css",
+      "bytes": 6725,
+      "sha256": "6cdca8fb392fb551355254ed72189c42569a5f242e9f8d37cf882b7f2a2aa88e"
+    },
+    {
+      "path": "portal/health-hope-live.html",
+      "bytes": 19170,
+      "sha256": "9c01efb33465c04e55c60f3cfe27d59f798161cdeb586c4f2c6ef544854693d2"
+    },
+    {
+      "path": "portal/health-hope-live.js",
+      "bytes": 38192,
+      "sha256": "4d0f2f550e46a2a32d927cc5fd3ff992a4833d752a79bea204b086ff87eb9c6e"
+    },
+    {
+      "path": "portal/index.html",
+      "bytes": 194631,
+      "sha256": "1e0605118d8ce3be9e990c1f0bb43b62a807b8ee422f28e39cc588544a8f3b78"
+    },
+    {
+      "path": "portal/manifest.webmanifest",
+      "bytes": 380,
+      "sha256": "370140d8c01316866638ef68f21f4024b00c2aef77c854a57468197aa1ddbc33"
+    },
+    {
+      "path": "portal/owner-auth-diagnostic.js",
+      "bytes": 4366,
+      "sha256": "a03d84fa46e5394aa53888e03ef3920e9f203c3e76ca48134c0f815fd65186c2"
+    },
+    {
+      "path": "portal/owner-custody-binding.js",
+      "bytes": 5363,
+      "sha256": "2ecdf22b4ee979db533131ac989a8f17ba900e28caf23c494eb5ee835e292452"
+    },
+    {
+      "path": "portal/owner-custody-run.js",
+      "bytes": 7130,
+      "sha256": "8b7fa0f6a34e67dc9687a6013526167c6f279e810d9c0abd9033e8b921162ce7"
+    },
+    {
+      "path": "portal/password-reset.html",
+      "bytes": 5994,
+      "sha256": "636025926be2ddeeb26577da88320d75bc1626f568ed167129ac73a8e1c6b2b7"
+    },
+    {
+      "path": "portal/portal-account.js",
+      "bytes": 8913,
+      "sha256": "e4eaf37f075fcf45fe416cb3cc7117a00d206f677ecf04043714b89eb0171594"
+    },
+    {
+      "path": "portal/portal-action-center.css",
+      "bytes": 6072,
+      "sha256": "ddd0aa1756c532d067a4fbd1d960fb4527c00747445b7f70ffb99d60953cc7bf"
+    },
+    {
+      "path": "portal/portal-action-center.js",
+      "bytes": 37986,
+      "sha256": "743981b4e6cd88109a012a7073773eed7c3435bc88a101395473c020a31fcebe"
+    },
+    {
+      "path": "portal/portal-agreements.css",
+      "bytes": 3315,
+      "sha256": "0c85e2182a60e63a5cffd3eef3a3b277be45f7b91d4d8495e340e19b722325c0"
+    },
+    {
+      "path": "portal/portal-agreements.js",
+      "bytes": 24019,
+      "sha256": "77adde499919f00629ad688b569b24f1ab3ed19245e42689edcba08fa4497047"
+    },
+    {
+      "path": "portal/portal-billing.css",
+      "bytes": 3179,
+      "sha256": "5f952ecd104917b9499b868b886bfb56cb14da16b4c2884f5a9db2305319cfb4"
+    },
+    {
+      "path": "portal/portal-billing.js",
+      "bytes": 7413,
+      "sha256": "f402a20ef82c1ca893f82cb6dbae30ca60cf904f8458f7d8a3e3907f38eab111"
+    },
+    {
+      "path": "portal/portal-challenges.css",
+      "bytes": 4103,
+      "sha256": "ea091db8d79eaf126e450122be383e0d4cbd4efbca4bb69d9a1d51a84c5cae1d"
+    },
+    {
+      "path": "portal/portal-challenges.js",
+      "bytes": 10942,
+      "sha256": "9b2232a53793085f27be8630c51740686de046f06d53807c15443cc5358f05da"
+    },
+    {
+      "path": "portal/portal-client-billing.js",
+      "bytes": 7237,
+      "sha256": "2a5eedd4ae641790552a5969e38c0391f2d25b83a3243b02b6500b7ffb5a40c9"
+    },
+    {
+      "path": "portal/portal-client-foundation.css",
+      "bytes": 5099,
+      "sha256": "c81f5221365095eaf395dfcf04497aacff3d1350875848a8247a8aa264b864b6"
+    },
+    {
+      "path": "portal/portal-client-foundation.js",
+      "bytes": 15363,
+      "sha256": "04d97b4567ae0c08513f7e0571cec42f4ec39216a3174b24f8ba5067361ac0cd"
+    },
+    {
+      "path": "portal/portal-client-lifecycle.css",
+      "bytes": 1564,
+      "sha256": "13784ba6ba6519268983fef92669a98a0997c503253ec85f6f8cc92bf1a9cf14"
+    },
+    {
+      "path": "portal/portal-client-lifecycle.js",
+      "bytes": 11091,
+      "sha256": "604f6f94a528921b1a3c4485e74bf23d6e7af363da7a679c58cd72f1c3f28a6e"
+    },
+    {
+      "path": "portal/portal-coach-capacity.css",
+      "bytes": 1696,
+      "sha256": "c18df3c3d73efaba6740fb3d1d080b3c77e67ae22d5e3a384f1c90a2fa2b418c"
+    },
+    {
+      "path": "portal/portal-coach-capacity.js",
+      "bytes": 13648,
+      "sha256": "5149342f6cc5b54f60cd8e4f334a7db553379cdb5093901b4a7274658dcaa178"
+    },
+    {
+      "path": "portal/portal-coaching-membership.js",
+      "bytes": 7922,
+      "sha256": "63a627d88e6bc2e4d112d3e8cd63aaf29394191d17750c58d6fc37bc00830f34"
+    },
+    {
+      "path": "portal/portal-coaching.css",
+      "bytes": 5572,
+      "sha256": "77e44d74f9847d417f7a14bfdfecd52efea4813f813dc24e3fc897478b8427b5"
+    },
+    {
+      "path": "portal/portal-coaching.js",
+      "bytes": 32856,
+      "sha256": "166be79c0490b425c02795bfd8755ff2b311031af22f1078c23080a6b907577b"
+    },
+    {
+      "path": "portal/portal-community.css",
+      "bytes": 3343,
+      "sha256": "d9ebae90b94cabcfbe783bace74b113c046594739e22a1d0e00bf08420539a34"
+    },
+    {
+      "path": "portal/portal-community.js",
+      "bytes": 7341,
+      "sha256": "10f0362dc6ffd3ab19c7567b88475b9c7581df95650aa9ebb5663f16f8892f56"
+    },
+    {
+      "path": "portal/portal-companion.css",
+      "bytes": 5772,
+      "sha256": "cda9041c649bd1c51fb0c027fe6b804aa384750e6d9e939aeb230809ba02c9ff"
+    },
+    {
+      "path": "portal/portal-companion.js",
+      "bytes": 16745,
+      "sha256": "31c950f85f533cb7e3a710fa74542c377e7cc2eb6f8612f69598efc59eb4d658"
+    },
+    {
+      "path": "portal/portal-content-composition.js",
+      "bytes": 8013,
+      "sha256": "50fa70cf2eb7b841df1e9b73c4160eee551171e453125036860f1c50a6ea23fc"
+    },
+    {
+      "path": "portal/portal-content-sync.js",
+      "bytes": 6091,
+      "sha256": "dd87460725510780fe91f3c29e2b24b02ae878532be128b73199a12064a74574"
+    },
+    {
+      "path": "portal/portal-dashboard-switcher.css",
+      "bytes": 5115,
+      "sha256": "5a7901209248f2cb1309e5fd37e75010ebf66f0d6991aed71ec60b7aea3fe804"
+    },
+    {
+      "path": "portal/portal-dashboard-switcher.js",
+      "bytes": 4192,
+      "sha256": "e0b991fceecdbac2c710fc9186b7f7bd0bffb18175d847526c02ebab1450e5c6"
+    },
+    {
+      "path": "portal/portal-documents.css",
+      "bytes": 1361,
+      "sha256": "0787e97a6753238035933b5c2a5b545d8783d84cda9347821bf7f9484c483a77"
+    },
+    {
+      "path": "portal/portal-documents.js",
+      "bytes": 7820,
+      "sha256": "10f90ee19ce3882a677e8c0b103c99bf575d7dae55179ad18bf2309cc017f46d"
+    },
+    {
+      "path": "portal/portal-executive.css",
+      "bytes": 3912,
+      "sha256": "f478a47cc7eaae898c913752fd880052ec12e9415d67bd50c9e751f4dc26d7e8"
+    },
+    {
+      "path": "portal/portal-executive.js",
+      "bytes": 5165,
+      "sha256": "d32b57a1813909b4386181470a07cdfedabf0b668f053cecba039d8aa034eb86"
+    },
+    {
+      "path": "portal/portal-exercise-library.css",
+      "bytes": 1562,
+      "sha256": "8707d06435c38ebd061da37a1c7cbcce367f17d9fcc44b82d289e55beb1e99d8"
+    },
+    {
+      "path": "portal/portal-exercise-library.js",
+      "bytes": 10271,
+      "sha256": "1d33279da6fe1739bb6e6d076aa4b589865018111155c91fe78d0ed0e04a26eb"
+    },
+    {
+      "path": "portal/portal-family-requests.css",
+      "bytes": 2856,
+      "sha256": "34a553118c4cd924baced3d917107d26d6a107e7783dda22fa16abd571090891"
+    },
+    {
+      "path": "portal/portal-family-requests.js",
+      "bytes": 6839,
+      "sha256": "4a34af53c74d71278d2b8eb2caf2813dc269ec701dc76055ad6dd1fa4b040f31"
+    },
+    {
+      "path": "portal/portal-food-database.css",
+      "bytes": 1885,
+      "sha256": "a374ec3058dbea7d6ab1ba3a5d64704ac9c7302c793da30e9aab87a88ca6eecd"
+    },
+    {
+      "path": "portal/portal-food-database.js",
+      "bytes": 10651,
+      "sha256": "c4a5e67b4cfab146eccb4ad517f2e6b968197a570b390ffa84674155374fb1a6"
+    },
+    {
+      "path": "portal/portal-health-integrations.css",
+      "bytes": 1170,
+      "sha256": "27ea910dba40b08b2464dbfd4ab2a1585885436293a19c60a1e8ec7b67c9e296"
+    },
+    {
+      "path": "portal/portal-health-integrations.js",
+      "bytes": 1459,
+      "sha256": "7dfe6a50954234e09dc9068a33bd5124270f9a60afb6f08aca42c6f8a38d1b7a"
+    },
+    {
+      "path": "portal/portal-invoices.js",
+      "bytes": 9646,
+      "sha256": "2f8e3f6aeac0ab2071fb11ea6614e1d5a76a3e853d223ed0ced57c0a197ba832"
+    },
+    {
+      "path": "portal/portal-journey.css",
+      "bytes": 8010,
+      "sha256": "be8b3167c2a9d892a1238308a7f5cee5c40663ae7e48d26fa31ae3e0615b87e9"
+    },
+    {
+      "path": "portal/portal-journey.js",
+      "bytes": 12649,
+      "sha256": "ea0e5c7a74292621517a14003567ae691bf7dc3cd4acb9b14483dc9a13cadff6"
+    },
+    {
+      "path": "portal/portal-learning.css",
+      "bytes": 3811,
+      "sha256": "278cd74f618c3da10bb8f09b70bb14a7e85d29b3a5701aa03e997d10f3c762fb"
+    },
+    {
+      "path": "portal/portal-learning.js",
+      "bytes": 11459,
+      "sha256": "4e95ab475f4c05251a4ecbfcb975b41b5d9d01c93338561365df33adfc00ae2d"
+    },
+    {
+      "path": "portal/portal-member-messaging.css",
+      "bytes": 4752,
+      "sha256": "4314731bed815232a589b167fe277a76db0cf4f599049467682302eef4fd0d25"
+    },
+    {
+      "path": "portal/portal-member-messaging.js",
+      "bytes": 14525,
+      "sha256": "c1b9c932450f06528ff24eb54ab18aa83702c67c62a75edc2a84e59777990f41"
+    },
+    {
+      "path": "portal/portal-messaging.css",
+      "bytes": 5515,
+      "sha256": "76ddd4b5bd38e9c31aef4183e18dc4aede6a16e3dcda674f425d51acef462ebf"
+    },
+    {
+      "path": "portal/portal-messaging.js",
+      "bytes": 24270,
+      "sha256": "700b1d90bc9f07afb07c7fe88f2075d492ff621ff21fa00b61807e379daec7b8"
+    },
+    {
+      "path": "portal/portal-mfa.js",
+      "bytes": 16334,
+      "sha256": "d2b9e29ac19ecc82029775e3ef035f5e893aa4d8438d52f05b9814915d081aef"
+    },
+    {
+      "path": "portal/portal-overrides.css",
+      "bytes": 4981,
+      "sha256": "f496bd958fbf2e83aa5098bcfb0df42062888ddbf39f567e2277d1892e69cd1c"
+    },
+    {
+      "path": "portal/portal-overrides.js",
+      "bytes": 23338,
+      "sha256": "9356c3ed9e3ec14b04d7ebe634978ae59ac5a4480b8045f0c42e81d80069b132"
+    },
+    {
+      "path": "portal/portal-payment-requests.css",
+      "bytes": 1254,
+      "sha256": "8bd3df1ea2f26c96073a904cde75c6839532bbdc17f89f29b2037362a95de14c"
+    },
+    {
+      "path": "portal/portal-payment-requests.js",
+      "bytes": 9039,
+      "sha256": "9322f93115e4a433ef5ec000cce86e5f51824938097712b9573747ef099735a8"
+    },
+    {
+      "path": "portal/portal-people-directory.js",
+      "bytes": 31610,
+      "sha256": "69021d81538209a57286af3598fa341a8ea5d600a41bb146476b7fc0e2bcf158"
+    },
+    {
+      "path": "portal/portal-people.css",
+      "bytes": 10263,
+      "sha256": "3ef35257fba72df4db22a74e073580099d8e5653fafbe3398657b1eab7198f55"
+    },
+    {
+      "path": "portal/portal-people.js",
+      "bytes": 8842,
+      "sha256": "dc52e427e6e16bd115e1f14fc6e52f6336295cf205b54f5541d41b201e221030"
+    },
+    {
+      "path": "portal/portal-permissions.js",
+      "bytes": 5618,
+      "sha256": "bf3e1a1eb4b7c5839f80dc9d47eddac917a50012aa4a079ee7e17d1a148448be"
+    },
+    {
+      "path": "portal/portal-pipeline.js",
+      "bytes": 5282,
+      "sha256": "0c9ad7c58dd4f6783a65023776816830d8405b020973711b5a0c3af0c9050247"
+    },
+    {
+      "path": "portal/portal-polish.css",
+      "bytes": 19210,
+      "sha256": "df085d5f9270e31f5fb583fbfc3528613ae82bb67ad85818d188c8b753564845"
+    },
+    {
+      "path": "portal/portal-programs.css",
+      "bytes": 34779,
+      "sha256": "8f922ca59115bbc4b31b078bfb5f42846a4d61ac9168137498e88c2244054e33"
+    },
+    {
+      "path": "portal/portal-programs.js",
+      "bytes": 86095,
+      "sha256": "4d5c1b3f717447f3de89d30c4308364fd797f6dbc68671c0b19281aa363ac80c"
+    },
+    {
+      "path": "portal/portal-recipe-builder.js",
+      "bytes": 19809,
+      "sha256": "04662c483568b01a847b4a126daf11aa2d1938ee607f8bf5eedef9d56f6660db"
+    },
+    {
+      "path": "portal/portal-referrals.css",
+      "bytes": 3266,
+      "sha256": "33f8037968f5352e82d99d64e531d491e11d807b5fa75428bc267f35c4cd7fde"
+    },
+    {
+      "path": "portal/portal-referrals.js",
+      "bytes": 7537,
+      "sha256": "6fd68faa430fa0f0636b00d83e52113039dabe4bc93398c2451be188bb9d86f8"
+    },
+    {
+      "path": "portal/portal-refuel.css",
+      "bytes": 3049,
+      "sha256": "e9be1c79a9a416275410f93e0545fed6adb90247039729f833eb9b303999200c"
+    },
+    {
+      "path": "portal/portal-refuel.js",
+      "bytes": 9218,
+      "sha256": "c41139c792720d8a415837740f59c580c82679aa8e17316aad5583bf70bf54ad"
+    },
+    {
+      "path": "portal/portal-roadmap-calibration-bootstrap.js",
+      "bytes": 1173,
+      "sha256": "fa391b53cd430eb016893c87c34745fcb58b78751cb5d89d9619aa6b6e324743"
+    },
+    {
+      "path": "portal/portal-roadmap-calibration.css",
+      "bytes": 1293,
+      "sha256": "fcb65460cf03ccc3ff3944d56f2e1aa1f6f416c17aedc3aa51040c952fd670b2"
+    },
+    {
+      "path": "portal/portal-roadmap-calibration.js",
+      "bytes": 30226,
+      "sha256": "705de13fb33d7ee7bf0d83d2290b7fab8572e7e9691063ff3c94fcbc29181721"
+    },
+    {
+      "path": "portal/portal-roadmap-founder.js",
+      "bytes": 15837,
+      "sha256": "d2672b7441d207067588e91ee88a9204fc2f886cb82ab40266f646181b27dcb6"
+    },
+    {
+      "path": "portal/portal-roadmap-owner-continuation.js",
+      "bytes": 5847,
+      "sha256": "b8092c1346234aeb2b11568379f1718199f0f3b9c638d5c19de989ca1eea1ffa"
+    },
+    {
+      "path": "portal/portal-roadmap-owner-recovery.js",
+      "bytes": 5235,
+      "sha256": "fb8c2804cc65ab8b101d771a5783f5fb004038feecfaa377842ebd1846abfce6"
+    },
+    {
+      "path": "portal/portal-roadmap-processing-bootstrap.js",
+      "bytes": 7072,
+      "sha256": "cc86c94fc3e6343887137911eb522132c826d872f3ef54509f7edb3eea4c7800"
+    },
+    {
+      "path": "portal/portal-roadmap-processing.css",
+      "bytes": 1197,
+      "sha256": "ee689c0b234f1d0b58707f0cee0b06aecd49d789156640f7f748d9642bdee345"
+    },
+    {
+      "path": "portal/portal-roadmap-processing.js",
+      "bytes": 28053,
+      "sha256": "9119ca86b03a27c792e20f0ae9aa6085aa92059e9bbae48ebc78b5568a180ace"
+    },
+    {
+      "path": "portal/portal-roadmap-saved-review.js",
+      "bytes": 13493,
+      "sha256": "7e2fdfebf5b915654d169d4080c5d3babccee0ff185b698851143cb3c79f50ff"
+    },
+    {
+      "path": "portal/portal-roadmap-scoring-lab-bootstrap.js",
+      "bytes": 1014,
+      "sha256": "e7ed0a1ac6252dec3f64a5333f25cd7d8776591b4d6c445cebbaf218e2c8be16"
+    },
+    {
+      "path": "portal/portal-roadmap-scoring-lab-reference.js",
+      "bytes": 372360,
+      "sha256": "61fbd4bba66d268af876dee55f176099e44291ff25e129c31e448b878e8bb5ce"
+    },
+    {
+      "path": "portal/portal-roadmap-scoring-lab-view.js",
+      "bytes": 20163,
+      "sha256": "8cd8555e428ef423376936c5bb36f17ebc9bc3bbefeaf58eca9c57c7c4f74e7c"
+    },
+    {
+      "path": "portal/portal-roadmap-scoring-lab.css",
+      "bytes": 5399,
+      "sha256": "bc3a2cd5aa3c1aca647141e1f422bdc0196c4773bf8d926a76b9357001694087"
+    },
+    {
+      "path": "portal/portal-roadmap-scoring-lab.js",
+      "bytes": 20983,
+      "sha256": "bd3f886bc5ecc1ebe21f86601a4db972992b7a4e0edf77dae1d47fb03581499e"
+    },
+    {
+      "path": "portal/portal-roadmap-verification.css",
+      "bytes": 5931,
+      "sha256": "1dbef6614938d1c61d79d16f3182635e060fa423393a1541e8ffdbdea3224f89"
+    },
+    {
+      "path": "portal/portal-roadmap-verification.js",
+      "bytes": 25668,
+      "sha256": "fa7eb3f433bba5bfb73f20df435d7fbea936f3f8c3f120839eff387c5197c61d"
+    },
+    {
+      "path": "portal/portal-shell.css",
+      "bytes": 30172,
+      "sha256": "80fd1fab3f9e85271b369bbeeebf70d3c32ca4cc5e4630bded8388ef5773560f"
+    },
+    {
+      "path": "portal/portal-shell.js",
+      "bytes": 16236,
+      "sha256": "23e021b70f9032bbb4c702f4dc98a4d840956ea1627a50b4c0983645e9b201cf"
+    },
+    {
+      "path": "portal/portal-staff-access.css",
+      "bytes": 8710,
+      "sha256": "cd19a4f0f40ecc1ff11ee171afb70f453181be4f0d48c9b420ec680abd1ccfe4"
+    },
+    {
+      "path": "portal/portal-staff-access.js",
+      "bytes": 27295,
+      "sha256": "bfb01c73c551d182fbe0313ef7664e4f65a7eef876bb04e89292db50f19ad6fa"
+    },
+    {
+      "path": "portal/portal-staff-onboarding.css",
+      "bytes": 2586,
+      "sha256": "dff20e4e1da5e09b366205743be617783d7246d22be71555656a7c175c64ddef"
+    },
+    {
+      "path": "portal/portal-staff-onboarding.js",
+      "bytes": 14789,
+      "sha256": "df2c072230c5a9ddc8176d9e6ccecac99a658543f8e5c2ded292eebab15721d7"
+    },
+    {
+      "path": "portal/portal-team-calendar.css",
+      "bytes": 2968,
+      "sha256": "ecc41e7ebdf31fb6f1f718c2301e941880c219a7b44d40ee153fdcd06032cd8a"
+    },
+    {
+      "path": "portal/portal-team-calendar.js",
+      "bytes": 7910,
+      "sha256": "0823785373f6a1fb196522534cddc09408b5552efe659b9e52849f83a426e1f8"
+    },
+    {
+      "path": "portal/portal-vitality-assessments.css",
+      "bytes": 6572,
+      "sha256": "473d64f7ef9bda60b35fc36e629bbee8096bb8759249f96c1a64e53f08f066b7"
+    },
+    {
+      "path": "portal/portal-vitality-assessments.js",
+      "bytes": 16425,
+      "sha256": "54c497b9b149af86955133523cd8efbd31d9b9e27e148f3648bc46e771cf40b4"
+    },
+    {
+      "path": "portal/portal-wellness.css",
+      "bytes": 4651,
+      "sha256": "a4dccb6de7c786032bd56e11e239ad979d16993b459488e86d2ed2b9c1c70cc2"
+    },
+    {
+      "path": "portal/portal-wellness.js",
+      "bytes": 15634,
+      "sha256": "da3d073361414c0c1e694a8ae96a14834ac69d34d2512f5ad03322cfa84bfd37"
+    },
+    {
+      "path": "portal/portal-work-desk.css",
+      "bytes": 4429,
+      "sha256": "3e7f19d53b335d8e63fed969a7c5e1099deaaabf94b2d9f07aebb5847e18d3c2"
+    },
+    {
+      "path": "portal/portal-work-desk.js",
+      "bytes": 10438,
+      "sha256": "4e6ef3cb23d8d5d9b10cf49614a89b458a244180bb272fe401b2dfb2faeb21a7"
+    },
+    {
+      "path": "portal/portal.css",
+      "bytes": 18974,
+      "sha256": "e4db5d0a52fad0a484b0cb44a669d8e2de7305ef49162e0cd42c936bebc29134"
+    },
+    {
+      "path": "portal/portal.js",
+      "bytes": 55649,
+      "sha256": "a93119e85859d4637c03df735e2833b3a43b8ef6749749eb509c374992249a81"
+    },
+    {
+      "path": "portal/v3-founder-review/b4-canonical-edit-contract.js",
+      "bytes": 9580,
+      "sha256": "e4c3bbf6353a24d173608d9986f7f8ccc118d7f86fa5c362c3833c0a7caec885"
+    },
+    {
+      "path": "portal/v3-founder-review/founder.js",
+      "bytes": 143980,
+      "sha256": "34451feb53f93a221fb41a0ec39d7fcdb3f5ce367b00f7f146507da9359fa1d4"
+    },
+    {
+      "path": "portal/v3-founder-review/host.js",
+      "bytes": 1350,
+      "sha256": "24022b6ac12608b949a54cabf35d5cb35177dd38a83e6d43173f46cbfedb5951"
+    },
+    {
+      "path": "portal/v3-founder-review/v3-numeric-review.js",
+      "bytes": 5472,
+      "sha256": "f58fabebf0be72f4767a3a861a90348247095d9e0ab2f55f76edff287a9f2a5d"
+    },
+    {
+      "path": "portal/v3-founder-review/v3-stage2-normal-projection.js",
+      "bytes": 2113,
+      "sha256": "62ae17f4b999c44c2bd94a4ffc6b06607e2d3de7c784b5bd628c80b894771d96"
+    },
+    {
+      "path": "portal/v3-founder-review/v3-stage2-normal-view.js",
+      "bytes": 4637,
+      "sha256": "9d9b2aaf3eaf4f0c24faa6fe4ecb83a387c22ae985d7c16dd71124abab8a8c7f"
+    },
+    {
+      "path": "portal/v3-founder-review/vitality-roadmap-b4-coverage.js",
+      "bytes": 4574,
+      "sha256": "2fe30c8bfc9a39da7e96394ecca897b87e05035c9fea9b0ba3e14ded91864781"
+    },
+    {
+      "path": "portal/v3-founder-review/vitality-roadmap-b4-source-map.js",
+      "bytes": 307698,
+      "sha256": "cbeab7a1c4a9efaa783da1d9f6a2d4ccdc21f3d7fd89d4e4a4f354bf623ff289"
+    },
+    {
+      "path": "portal/v3-founder-review/vitality-roadmap-view.js",
+      "bytes": 8217,
+      "sha256": "d3db20ca5f3fa43468f1a19bc754a3c795e66588c9778868547d8c93d31848bc"
+    },
+    {
+      "path": "portal/v3-founder-review/workspace.css",
+      "bytes": 5082,
+      "sha256": "1e4d959502aeaf16a3d9c8622651e7837585b10dc23c6d897168a41e87060f7a"
+    },
+    {
+      "path": "portal/vitality-question-catalog.js",
+      "bytes": 52737,
+      "sha256": "66daae2e5d086bbaeb7626515baa3723c22198f9ee448b8524d264c8c95965e5"
+    },
+    {
+      "path": "previews/build41-desktop-preview.png",
+      "bytes": 584705,
+      "sha256": "771a977c4539ebc3ff57e3d08d45c1c79ff591a42ba1cd243e0f2ba9763984b3"
+    },
+    {
+      "path": "previews/build41-homepage-flow-preview.png",
+      "bytes": 627098,
+      "sha256": "7915e7469c56e4e6bfa659d3f0fef7f97844e5b15799346305e5a87d36f7e7b1"
+    },
+    {
+      "path": "previews/build41-mobile-preview.png",
+      "bytes": 240653,
+      "sha256": "3d55c947755da55aecc9301b74b3b84e154e280030869f76926c18f46a384b6c"
+    },
+    {
+      "path": "previews/healthy_families_grow_stronger_together.png",
+      "bytes": 2086284,
+      "sha256": "5cfb0d0735e9635258921fa115939681f1360bd6494a9026ac9d93a026625cf5"
+    },
+    {
+      "path": "previews/revitalized_academy_family_wellness_landing_page.png",
+      "bytes": 1920493,
+      "sha256": "a8dfe680873367d89fd562accc9d79491e28c74124a62c68d19a2ff900bc849f"
+    },
+    {
+      "path": "previews/revitalized_academy_transformation_story.png",
+      "bytes": 1819753,
+      "sha256": "7a5d65fca849e88a5097f0868c2fd6955935ce5d411ecb38400507096657410e"
+    },
+    {
+      "path": "privacy.html",
+      "bytes": 9673,
+      "sha256": "9013bdf52c3bcfa78b0a06e4e7bbd696205785399be785bf3cb18591d18cc769"
+    },
+    {
+      "path": "readme-fixes-only.txt",
+      "bytes": 607,
+      "sha256": "db222e2a7cf63e0d6cee7162a8f7891d0e901aabedcd6f5969ed9d9ae2473bbf"
+    },
+    {
+      "path": "readme-homepage-hero-desktop-blend-fix-2026-08-27.md",
+      "bytes": 516,
+      "sha256": "4ceca17e263fd0b02ee0e62ff43a70276f0e923e859d5784b5482d53cdd54a1d"
+    },
+    {
+      "path": "readme-outreach-schedule.txt",
+      "bytes": 1018,
+      "sha256": "a57114ad5d61fef77579096be48c329a6bf93ae9e9b78b0bbf330f6f554cc09c"
+    },
+    {
+      "path": "readme.md",
+      "bytes": 13888,
+      "sha256": "0f76674d45f92b0e4716cdab4874e045911865b9938c5f7ee246ec7a89b76331"
+    },
+    {
+      "path": "readme.txt",
+      "bytes": 887,
+      "sha256": "9b3e08ae5875f64f923be5a5f2adadc8464c57bcdad3bf27045ca40eb2411260"
+    },
+    {
+      "path": "refuel-coming-2027.png",
+      "bytes": 353299,
+      "sha256": "984e12768f8d28c23ec56f6724a1d4b61d5c692d06673e624afe1fb7781cfb1d"
+    },
+    {
+      "path": "refuel-vanilla-pouch.png",
+      "bytes": 1761760,
+      "sha256": "e823f363349552f537750c5dc5fb5f23f8d63663988554c9bd56363489e305e7"
+    },
+    {
+      "path": "revitalized-app-ecosystem-four-phone.png",
+      "bytes": 1574539,
+      "sha256": "eff0b848a2c08e4956cb364356b18b69d8ff23c37624dd4c0ec3a0b0660fc8b9"
+    },
+    {
+      "path": "revitalized-logo-dark-approved-v69.png",
+      "bytes": 9625,
+      "sha256": "b00de1a2943bdf26cf70a265f3e2aef5614bdd59698724057f2efecffdcb3ba4"
+    },
+    {
+      "path": "revitalized-logo-dark-approved.png",
+      "bytes": 9625,
+      "sha256": "b00de1a2943bdf26cf70a265f3e2aef5614bdd59698724057f2efecffdcb3ba4"
+    },
+    {
+      "path": "revitalized-logo-dark.png",
+      "bytes": 9625,
+      "sha256": "b00de1a2943bdf26cf70a265f3e2aef5614bdd59698724057f2efecffdcb3ba4"
+    },
+    {
+      "path": "revitalized-logo-light-approved.png",
+      "bytes": 575279,
+      "sha256": "23d5ed12350a7e8f960820a9c454f7a80a3c21d819c6c63eabddd8c49001eb0c"
+    },
+    {
+      "path": "revitalized-logo-light.png",
+      "bytes": 575279,
+      "sha256": "23d5ed12350a7e8f960820a9c454f7a80a3c21d819c6c63eabddd8c49001eb0c"
+    },
+    {
+      "path": "revitalized-shield-approved-v69.png",
+      "bytes": 241165,
+      "sha256": "b764c6dbed64e86fc1c78a4f8553086bbfde50102392f15e3566184c61193328"
+    },
+    {
+      "path": "revitalized-shield.png",
+      "bytes": 160174,
+      "sha256": "4c806b2646028c96ee50916e5fd43cecc76f2c6daeab1f1654e0477ddbd16933"
+    },
+    {
+      "path": "revitalized-wordmark-dark-approved-v69.png",
+      "bytes": 21211,
+      "sha256": "19758072d1870ab84e7aa41382a1d3a1f58c06e6a0db1f84de1a4673a9250938"
+    },
+    {
+      "path": "revitalized_academy_healthy_you_journey.png",
+      "bytes": 2120599,
+      "sha256": "5ba476e0618b710c6a8b93ea562b47711047ca52d8dbd6f1135c2ee67d16623a"
+    },
+    {
+      "path": "runtime-config.js",
+      "bytes": 1233,
+      "sha256": "88c986099f0614c6c346f28c8554f0bea480724c111cdf3503add348513b98a7"
+    },
+    {
+      "path": "site-build/consult.html",
+      "bytes": 3083,
+      "sha256": "dd4e48baaaeecf37dc909831c2036332cbffd004f59426fcf746bcf6e921b38f"
+    },
+    {
+      "path": "site-build/enroll.html",
+      "bytes": 3473,
+      "sha256": "6e66f3756a735ef40308913c79b1fb614159229fffdd2070c39ba108b36865d3"
+    },
+    {
+      "path": "site-build/families.html",
+      "bytes": 8088,
+      "sha256": "c38602962a881305549b7dd62ec863b5c211dc9c9ae8bce780ee5543a4996762"
+    },
+    {
+      "path": "site-build/founders.html",
+      "bytes": 8414,
+      "sha256": "ace18f623963865b850b8acebe0bde680d0d0abac7eeb330bc4b82f511496931"
+    },
+    {
+      "path": "site-build/free-help.html",
+      "bytes": 11260,
+      "sha256": "b6a48aae5b36bd71faafcacce748be63d0805eb95b3859a7d11e5a1ea32d4274"
+    },
+    {
+      "path": "site-build/index.html",
+      "bytes": 29848,
+      "sha256": "31a8105c4ce6af397bab6531fdb34f6faba937c985ab8c3f0eb2ec5b42c5155f"
+    },
+    {
+      "path": "site-build/readme.md",
+      "bytes": 7467,
+      "sha256": "e1012557d7479869273ea9d91c876724d9a4fbaf7a1f9119f260d8dbf1bd96c2"
+    },
+    {
+      "path": "site-build/stories.html",
+      "bytes": 8603,
+      "sha256": "6ad5fa9dcf15e48edb025f264d3ee93292b58ada5132f3ed05c89c1dafcbec34"
+    },
+    {
+      "path": "stories.html",
+      "bytes": 10105,
+      "sha256": "05300f0e86be9cd36e930313ab8631732b39832cc450053059e340e16c259d83"
+    },
+    {
+      "path": "story-claudia.jpg",
+      "bytes": 177141,
+      "sha256": "172ec395d9aa4e23468b31e0e4361018b1a8fb894098e2149db4a7c3a4a7ec40"
+    },
+    {
+      "path": "story-claudia.webp",
+      "bytes": 79600,
+      "sha256": "a0399104ffab64be2bc52bc2443b3028fc1ce588f95646de2d2f73b43c7b97f9"
+    },
+    {
+      "path": "story-julien.jpg",
+      "bytes": 121269,
+      "sha256": "35a0cf8c11c4ff59651bbfa38b56ea0f77e216723284171733c9f097d02889c2"
+    },
+    {
+      "path": "story-julien.webp",
+      "bytes": 47876,
+      "sha256": "422ede9e4891db615ac6cb6875fa9e646e15bf00d8e2ec4492ae3b849989531b"
+    },
+    {
+      "path": "terms.html",
+      "bytes": 10454,
+      "sha256": "52e3c10c074de0e2e8735399300e62f24cfebd2f1d283461c328bb561f6aac49"
+    },
+    {
+      "path": "tests/assessment-person.cjs",
+      "bytes": 22203,
+      "sha256": "b52f652d12ab56b36519dcc42c457d2f847d428e93e441a70ca28f8ebb1a2021"
+    },
+    {
+      "path": "tests/coaching76-integrity.cjs",
+      "bytes": 5023,
+      "sha256": "30ab2965145c84a6e94cb5528f87d71e22bd0807c8e13c3e899920e4bc54d263"
+    },
+    {
+      "path": "tests/coaching99_visual.py",
+      "bytes": 7925,
+      "sha256": "78c5186c0f88edccd38e94fe32313cc59287730a25b4bcd2edb7c6faec605468"
+    },
+    {
+      "path": "tests/enrollment82.cjs",
+      "bytes": 3828,
+      "sha256": "7c8a02433b7770bc77a6dc7e6e32e9fb3814a386d05d1e8d16ef29779d42649c"
+    },
+    {
+      "path": "tests/family-health77-integrity.cjs",
+      "bytes": 2694,
+      "sha256": "4fe9e2949bb5c8e2f02378f4494fcac3803ae8efb8cf5d9f7269b02f88c1db1d"
+    },
+    {
+      "path": "tests/family-health78-integrity.cjs",
+      "bytes": 3172,
+      "sha256": "5cf36325a399137b74bafbd68735b8a7145a1c141517f25991fb274fa78ab8a1"
+    },
+    {
+      "path": "tests/family-health79-integrity.cjs",
+      "bytes": 4433,
+      "sha256": "aaaffd68c43e3590fe6ba277cd492e953b5c54b7ca598a03cfedc29bc448d4f8"
+    },
+    {
+      "path": "tests/free-help80.cjs",
+      "bytes": 3101,
+      "sha256": "459d22aad7b58df00480354f2e50a45779ef3d1d28d4d83672c18b5b1b73bf24"
+    },
+    {
+      "path": "tests/header101_visual.py",
+      "bytes": 8744,
+      "sha256": "a225e94407eeef78f11164afb9f59322ac5b0b3b400175ed6331f36d5deac878"
+    },
+    {
+      "path": "tests/hero102_apply.py",
+      "bytes": 2246,
+      "sha256": "5572dcbc702538dad500d8b7b1887fa58dde268eb6f4134b49e6be29aa057aad"
+    },
+    {
+      "path": "tests/hero102_visual.py",
+      "bytes": 8905,
+      "sha256": "1ab40e6ae21aa57548ec860b897b75b7d28121ab19a2c2ff910718fffac24bea"
+    },
+    {
+      "path": "tests/webinar81-integrity.cjs",
+      "bytes": 4410,
+      "sha256": "d3bdacd6175a7f1f582836ec869fa740af8ba5be6186ba049bb1b901c628923b"
+    },
+    {
+      "path": "v/index.html",
+      "bytes": 1820,
+      "sha256": "7d3bf9bfd17bb50a9bba14988a9bfb40a15f6095af127e90ef7a5c56b00c7524"
+    },
+    {
+      "path": "v/video-message.css",
+      "bytes": 2268,
+      "sha256": "2b5cf904c2b207501d0a98e111eea3706acbc3111aa0d2c9dd95f666a3b8cf27"
+    },
+    {
+      "path": "v/video-message.js",
+      "bytes": 2005,
+      "sha256": "825f2c16d79ff514bc6a237471bfc2916a888af1d5add2a50c79b073d2ee6aae"
+    },
+    {
+      "path": "video-thumb-coaching-approved.png",
+      "bytes": 2071028,
+      "sha256": "4010c29633ab41a9981cfb144975f5f5e16a09f72794c7a30c116ab150fa156a"
+    },
+    {
+      "path": "video-thumb-coaching.png",
+      "bytes": 2071028,
+      "sha256": "4010c29633ab41a9981cfb144975f5f5e16a09f72794c7a30c116ab150fa156a"
+    },
+    {
+      "path": "video-thumb-longevity-matrix-approved.png",
+      "bytes": 2144474,
+      "sha256": "be42496af53c23b49a40449107df54709c31ec529d2859b7a090414180546587"
+    },
+    {
+      "path": "video-thumb-longevity-matrix.png",
+      "bytes": 2144474,
+      "sha256": "be42496af53c23b49a40449107df54709c31ec529d2859b7a090414180546587"
+    },
+    {
+      "path": "video-thumb-revitalized-journey-approved.png",
+      "bytes": 2012191,
+      "sha256": "69a54477433baae62a3644450ca2c288767f2b4fe3d08773f85ac474a4eada30"
+    },
+    {
+      "path": "video-thumb-revitalized-journey.png",
+      "bytes": 2012191,
+      "sha256": "69a54477433baae62a3644450ca2c288767f2b4fe3d08773f85ac474a4eada30"
+    },
+    {
+      "path": "vitality-next.html",
+      "bytes": 4150,
+      "sha256": "6309d7f0100d9314726549bed62bc833989604369541cfceeb9039ab95b1816e"
+    },
+    {
+      "path": "webinar-priority.html",
+      "bytes": 466,
+      "sha256": "8941174c3c2e593ec9ed521d334324480914be2305431936ecef81a08059cb67"
+    },
+    {
+      "path": "webinar-seat-card-change.patch",
+      "bytes": 314,
+      "sha256": "c64f2723cab7129d4fb162f27c02780cfac5b6e54625d72d074c69ab87a810a7"
+    },
+    {
+      "path": "webinar-seat-card-override.css",
+      "bytes": 153,
+      "sha256": "5674e093c49a6f8dcd8a5a80a34addc7a9fe00b1894ff5b3148e5f2e4dc0ff77"
+    },
+    {
+      "path": "webinar.html",
+      "bytes": 466,
+      "sha256": "8941174c3c2e593ec9ed521d334324480914be2305431936ecef81a08059cb67"
+    }
+  ]
+}
