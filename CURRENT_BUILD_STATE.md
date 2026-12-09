@@ -1,3 +1,9 @@
+## Draft candidate — Client Help Center — 2026-12-09
+
+Signed-in clients open Help Center under More in the Client 31 workspace. The topic index and article view reuse the member header, cream panels, and navigation dock from the approved client board. Members can type a question to see ranked articles and open the top result with Search or Enter. Search runs in the browser and leaves query text out of URL and storage. This library has its own content files and uses the existing client access check.
+
+Feature guides follow this workspace’s controls and describe eligibility where relevant. The device guides cover setup in the relevant companion app and identify data ReVitalized currently reads. The client workspace has no automatic device import or manual numeric vital-reading form. Held article metadata lives in `docs/client-help-drafts.json` outside the public build. The isolated Netlify draft uses the existing synthetic-payment Supabase project. Production release remains held.
+
 ## Client 31 app conformance round 6 — 2026-12-09
 
 The #277 candidate uses lossless crops from DT's approved Drive source screens for the course hero, three course thumbnails, featured recipe, coaching appointment and Elle message portrait, Family Hub portraits, and Community Reply portrait. Live course title and progress remain rendered separately from the hero's artwork. The appointment and Community Reply display overrides apply only to their isolated synthetic staging fixture IDs.

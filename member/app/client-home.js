@@ -15,7 +15,7 @@
   const pageNames = {
     courses: 'Courses', nutrition: 'Meal Plans', diary: 'Nutrition Diary', 'nutrition-summary': 'Nutrition Summary',
     files: 'Files', messages: 'Coaching', progress: 'Progress', roadmap: 'Vitality Roadmap',
-    community: 'Community', shop: 'ReFuel Store', more: 'More', appointments: 'Coaching',
+    community: 'Community', shop: 'ReFuel Store', more: 'More', appointments: 'Coaching', help: 'Help Center',
   };
   const modules = {
     courses: window.RvaClientCourses,
@@ -30,6 +30,7 @@
     appointments: window.RVAClientScheduling,
     shop: { mount: shell?.mountShop },
     more: { mount: shell?.mountMore },
+    help: { mount: openHelp },
   };
 
   if (!window.RVA_ENV || !window.supabase) {
@@ -47,6 +48,16 @@
   let habitRun = 0;
   let habitsDay;
   let disposeFeature;
+
+  async function openHelp(options) {
+    options.root.textContent = 'Loading Help Center…';
+    try {
+      const { mountHelp } = await import('./client-help.mjs');
+      if (options.isCurrent()) mountHelp(options);
+    } catch {
+      if (options.isCurrent()) options.root.textContent = 'Help Center could not load. Reopen it to try again.';
+    }
+  }
 
   function clearFeature() {
     pageRun += 1;
@@ -221,7 +232,8 @@
     const url = new URL(window.location.href);
     const route = /^\/member\/app\/nutrition-summary\/?$/.test(url.pathname)
       ? 'nutrition-summary' : url.hash.slice(1).split('?')[0];
-    const recipe = new URLSearchParams(url.hash.split('?')[1]).get('recipe');
+    const routeParams = new URLSearchParams(url.hash.split('?')[1]);
+    const recipe = routeParams.get('recipe');
     const current = route === 'nutrition' && recipe ? 'diary' : modules[route]?.mount ? route : 'home';
     const nav = workspace.querySelector('[data-client-dock]');
     if (nav) shell?.setCurrent(nav, current);
@@ -230,8 +242,9 @@
     if (header && action) {
       const isHome = current === 'home';
       header.dataset.view = current;
-      action.href = isHome ? '/member/account/#notifications' : '/member/app/#more?search';
-      action.setAttribute('aria-label', isHome ? 'Notifications' : 'Search member sections');
+      const isHelp = current === 'help';
+      action.href = isHome ? '/member/account/#notifications' : isHelp ? '#help?search' : '/member/app/#more?search';
+      action.setAttribute('aria-label', isHome ? 'Notifications' : isHelp ? 'Search help articles' : 'Search member sections');
       for (const icon of action.children) icon.toggleAttribute('hidden', icon.dataset.action !== (isHome ? 'notifications' : 'search'));
     }
     const run = pageRun;
@@ -241,8 +254,9 @@
     el('client-brand').hidden = current !== 'home';
     const back = el('client-back');
     back.hidden = current === 'home';
-    back.href = '/member/app/#home';
+    back.href = current === 'help' ? '#more' : '/member/app/#home';
     if (current === 'diary') back.href = '/member/app/#nutrition';
+    back.setAttribute('aria-label', current === 'help' ? 'Back to More' : current === 'diary' ? 'Back to Meal Plans' : 'Back to Home');
     if (current === 'nutrition-summary' && /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('date') || '')) {
       back.href = `/member/app/?date=${url.searchParams.get('date')}#nutrition`;
     }
@@ -259,6 +273,7 @@
         root: feature, client, userId, contactId: account.contact_id, isCurrent,
         initialDate: url.searchParams.get('date'), usesPageHeader: Boolean(el('client-page-title')),
         initialRecipe: recipe, sectionMode: current === 'nutrition' ? 'plan' : current === 'diary' ? 'diary' : undefined,
+        routeParams, focus,
         search: url.hash.endsWith('?search'),
       });
     } catch {

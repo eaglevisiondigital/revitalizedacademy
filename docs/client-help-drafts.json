@@ -1,0 +1,115 @@
+[
+  {
+    "slug": "log-food-by-voice",
+    "category": "nutrition",
+    "title": "Log food using your voice",
+    "keywords": [
+      "voice logging",
+      "dictate food",
+      "microphone",
+      "speech recognition"
+    ],
+    "status": "not-yet-live",
+    "reason": "The on-device voice logging candidate is separate from the signed-in workspace and has no live client control in this build."
+  },
+  {
+    "slug": "scan-a-food-barcode",
+    "category": "nutrition",
+    "title": "Scan or enter a food barcode",
+    "keywords": [
+      "food database",
+      "barcode",
+      "scan food",
+      "upc",
+      "ean",
+      "catalog search"
+    ],
+    "status": "not-yet-live",
+    "reason": "Nutrition Diary supports searching the food database by name or brand. Camera barcode scanning and manual barcode lookup are unavailable in this client workspace."
+  },
+  {
+    "slug": "log-a-meal-photo",
+    "category": "nutrition",
+    "featureId": "CL-12",
+    "title": "Log a meal from a photo",
+    "keywords": [
+      "food photo",
+      "meal camera",
+      "photo analysis",
+      "take a photo of food"
+    ],
+    "status": "not-yet-live",
+    "reason": "Meal-photo analysis is a separate deploy preview. This workspace has no enabled photo analysis flow."
+  },
+  {
+    "slug": "view-and-complete-your-workouts",
+    "category": "workouts",
+    "featureId": "CL-26",
+    "title": "Open your workout plan and record a workout",
+    "keywords": [
+      "my workouts",
+      "training program",
+      "exercise video",
+      "fitness plan",
+      "mark workout complete"
+    ],
+    "status": "not-yet-live",
+    "reason": "Assigned workout plans, exercise videos, and completion are on a separate preview. Workouts is unavailable in the Help Center’s signed-in workspace."
+  },
+  {
+    "slug": "open-the-full-holistic-clarity-course",
+    "category": "course",
+    "featureId": "CL-27",
+    "title": "Open the full Holistic Clarity curriculum",
+    "keywords": [
+      "holistic clarity",
+      "full curriculum",
+      "mighty networks",
+      "all course lessons"
+    ],
+    "status": "not-yet-live",
+    "reason": "The full approved written curriculum and content placement are incomplete. Members can open eligible published lessons through Courses."
+  },
+  {
+    "slug": "post-in-community",
+    "category": "files-messages",
+    "title": "Post or reply in the community",
+    "keywords": [
+      "community post",
+      "community reply",
+      "post in a group",
+      "group messages",
+      "new community post"
+    ],
+    "status": "not-yet-live",
+    "reason": "The current client Community mount is read-only and member posting is held in the shared preview."
+  },
+  {
+    "slug": "ask-the-ai-coach",
+    "category": "files-messages",
+    "featureId": "CL-29",
+    "title": "Ask a question in AI Coach",
+    "keywords": [
+      "ai coach",
+      "coach companion",
+      "ask revitalized",
+      "chatbot"
+    ],
+    "status": "not-yet-live",
+    "reason": "The separate AI Coach candidate keeps its composer disabled. The current member workspace has no answer-generation flow."
+  },
+  {
+    "slug": "register-for-health-and-hope-live",
+    "category": "getting-started",
+    "featureId": "CL-1",
+    "title": "Register for Health & Hope Live from the member app",
+    "keywords": [
+      "health and hope live",
+      "live class registration",
+      "webinar",
+      "reserve an event seat"
+    ],
+    "status": "not-yet-live",
+    "reason": "The client workspace has no Health & Hope Live registration entry. The public registration page is outside this member flow."
+  }
+]

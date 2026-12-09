@@ -5,6 +5,7 @@ const previewSites = new Map([
 ]);
 const stagingOrigin = 'https://beta.revitalizedacademy.com';
 const habitPreviewBranch = 'codex/rva-habit-tracking-20261202';
+const clientHelpPreviewBranch = 'codex/rva-client-help-center';
 const linkedSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
 const isolatedPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 const portalPreviews = [
@@ -24,6 +25,9 @@ function hasPreviewRef(env, {review, branch}) {
 
 function portalPreview(env) {
  if (!env.NETLIFY) return undefined;
+ if ([env.HEAD, env.BRANCH].includes(clientHelpPreviewBranch)) {
+  return { review: env.REVIEW_ID, branch: clientHelpPreviewBranch, name: 'client-help' };
+ }
  return portalPreviews.find(preview => env.REVIEW_ID === preview.review || hasPreviewRef(env, preview));
 }
 
@@ -52,7 +56,7 @@ function isolatedPreviewOrigins(env) {
  const suffix = '--' + host;
  const deployId = env.DEPLOY_URL.slice(prefix.length, -suffix.length);
  if (!/^[0-9a-f]{24}$/.test(deployId) || env.DEPLOY_URL !== prefix + deployId + suffix) {
-  throw Error('Isolated staff Deploy Preview URL does not match the approved site');
+  throw Error('Isolated Deploy Preview URL does not match the approved site');
  }
  return [alias, env.DEPLOY_URL];
 }

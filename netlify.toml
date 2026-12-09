@@ -76,6 +76,14 @@
 [context."refs/pull/277/head".functions]
   directory = "netlify/client-migration-preview-functions"
 
+[context."codex/rva-client-help-center"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/client-help-preview-functions/edge"
+
+[context."codex/rva-client-help-center".functions]
+  directory = "netlify/client-help-preview-functions"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
