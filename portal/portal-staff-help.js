@@ -402,5 +402,5 @@
     if (articles) render(true);
     else if (retryButton.hidden) void load();
   });
-  if (inHelp() && portal.captureStaffSession()) void load();
+  panel.dataset.staffHelpReady = "true";
 })();

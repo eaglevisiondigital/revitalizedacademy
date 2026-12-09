@@ -6,6 +6,7 @@
   const aside = document.getElementById("staff-office-navigation");
   const content = portalView?.querySelector(".portal-content");
   if (!aside || !content) return;
+  const helpPanel = content.querySelector("#staff-help-panel[data-staff-help-ready]");
 
   const icon = (name) => {
     const icons = {
@@ -40,7 +41,7 @@
     {key:"billing",label:"Billing & Agreements",subs:[["Billing","#billing-operations-panel"],["Agreements","#agreement-library-panel"]]},
     {key:"team",label:"Team",subs:[["Permissions","#staff-access-panel"],["Workload","#team-workload-panel"]]},
     {key:"reports",label:"Reports",subs:[["Executive Pulse",".executive-pulse-panel"]]},
-    {key:"help",label:"Help",subs:[]}
+    ...(helpPanel?[{key:"help",label:"Help",subs:[]}]:[])
   ];
 
   const navEl = aside.querySelector("nav.office-nav");
@@ -163,7 +164,7 @@
     billing:[document.getElementById("billing-operations-panel"),document.getElementById("agreement-library-panel")],
     team:[document.getElementById("staff-access-panel"),document.getElementById("team-workload-panel")],
     reports:[content.querySelector(".executive-pulse-panel")],
-    help:[document.getElementById("staff-help-panel")]
+    ...(helpPanel?{help:[helpPanel]}:{})
   };
 
   const known = new Set();
@@ -254,7 +255,7 @@
   function workspaceFromHash(){
     const hash=location.hash.slice(1);
     if(hash==="program-content-panel")return {workspace:"content-library"};
-    if(/^help\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(hash))return {workspace:"help",hash};
+    if(helpPanel&&/^help\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(hash))return {workspace:"help",hash};
     return Object.hasOwn(workspaceMap,hash)?{workspace:hash}:null;
   }
   function openHashWorkspace(fallback){

@@ -6,12 +6,12 @@ const previewSites = new Map([
 ]);
 const stagingOrigin = 'https://beta.revitalizedacademy.com';
 const habitPreviewBranch = 'codex/rva-habit-tracking-20261202';
-const staffHelpPreviewBranch = 'codex/rva-staff-help-center';
 const linkedSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
 const isolatedPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 const portalPreviews = [
  { review: '274', branch: 'codex/rva-content-library-tab-20261202', name: 'content-library' },
  { review: '276', branch: 'rva-elle-part-b-preview', name: 'elle-part-b' },
+ { review: '303', branch: 'codex/rva-staff-help-center', name: 'staff-help' },
  enrollmentPaymentPreview,
 ];
 
@@ -26,9 +26,6 @@ function hasPreviewRef(env, {review, branch}) {
 
 function portalPreview(env) {
  if (!env.NETLIFY) return undefined;
- if ([env.HEAD, env.BRANCH].includes(staffHelpPreviewBranch)) {
-  return {branch: staffHelpPreviewBranch, review: env.REVIEW_ID, name: 'staff-help'};
- }
  return portalPreviews.find(preview => env.REVIEW_ID === preview.review || hasPreviewRef(env, preview));
 }
 
