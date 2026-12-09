@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#00221b">
+  <title>AI Coach | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/member/ai-coach/ai-coach.css?v=2">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/ai-coach/ai-coach.js?v=2"></script>
+</head>
+<body>
+  <div class="ai-coach-shell">
+    <header class="ai-coach-header">
+      <div class="ai-coach-toolbar">
+        <a class="ai-coach-back" href="/member/app/" aria-label="Back to Member Home">&#8592;</a>
+        <img class="ai-coach-brand" src="/assets/images/revitalized-icon-approved.png" alt="ReVitalized Academy" width="32" height="36">
+        <button id="ai-coach-sign-out" class="ai-coach-sign-out" type="button" hidden>Sign Out</button>
+      </div>
+      <h1>AI Coach</h1>
+    </header>
+    <main>
+      <section id="ai-coach-gate" class="ai-coach-bubble" aria-label="Member access status">
+        <p id="ai-coach-gate-status" role="status">Checking your member access…</p>
+        <div class="ai-coach-gate-actions">
+          <a id="ai-coach-sign-in" href="/member/" hidden>Go to Member Access</a>
+          <button id="ai-coach-retry" type="button" hidden>Try Again</button>
+        </div>
+      </section>
+      <section id="ai-coach-workspace" class="ai-coach-workspace" aria-label="AI Coach chat" hidden>
+        <div class="ai-coach-bubble">
+          <h2>Ask AI Coach</h2>
+          <p>Your questions stay in your history. Any AI draft goes to your coach for review.</p>
+        </div>
+        <details class="ai-coach-settings">
+          <summary>Personal context</summary>
+          <form id="ai-coach-preferences" class="ai-coach-form">
+            <label><input id="ai-coach-personalization" type="checkbox"> Include my roadmap and coaching history</label>
+            <label><input id="ai-coach-scores" type="checkbox"> Include my wellness scores</label>
+            <label><input id="ai-coach-journals" type="checkbox"> Include my private journal entries</label>
+            <button type="submit">Save preferences</button>
+            <p id="ai-coach-preferences-status" role="status"></p>
+          </form>
+        </details>
+        <details class="ai-coach-settings">
+          <summary>Private journal</summary>
+          <form id="ai-coach-journal-form" class="ai-coach-form">
+            <label for="ai-coach-journal">New entry</label>
+            <textarea id="ai-coach-journal" rows="3" maxlength="4000" required></textarea>
+            <button type="submit">Save journal entry</button>
+            <p id="ai-coach-journal-status" role="status"></p>
+          </form>
+          <ol id="ai-coach-journal-history" class="ai-coach-journal-history"></ol>
+        </details>
+        <details class="ai-coach-settings">
+          <summary>Coach changes</summary>
+          <ol id="ai-coach-coach-changes" class="ai-coach-journal-history"></ol>
+        </details>
+        <section id="ai-coach-history-panel" class="ai-coach-history-panel" aria-labelledby="ai-coach-history-title" hidden>
+          <h2 id="ai-coach-history-title">Your questions</h2>
+          <ol id="ai-coach-history" class="ai-coach-history"></ol>
+        </section>
+        <form id="ai-coach-question-form" class="ai-coach-form">
+          <div id="ai-coach-follow-up" class="ai-coach-follow-up" hidden>
+            <span id="ai-coach-follow-up-label"></span>
+            <button id="ai-coach-cancel-follow-up" type="button">Clear follow-up</button>
+          </div>
+          <label for="ai-coach-category">Question category</label>
+          <select id="ai-coach-category" required></select>
+          <div class="ai-coach-composer">
+            <label class="ai-coach-sr-only" for="ai-coach-question">Your question</label>
+            <input id="ai-coach-question" type="text" placeholder="Ask a question…" autocomplete="off" maxlength="8000" required>
+            <button id="ai-coach-send" type="submit" aria-label="Save question">&#8593;</button>
+          </div>
+          <p id="ai-coach-question-status" role="status"></p>
+        </form>
+      </section>
+      <noscript><p class="ai-coach-bubble">Enable JavaScript to open AI Coach.</p></noscript>
+    </main>
+    <nav class="ai-coach-nav" aria-label="Member navigation">
+      <a href="/member/app/">Home</a>
+      <a href="/member/ai-coach/" aria-current="page">AI Coach</a>
+    </nav>
+  </div>
+</body>
+</html>

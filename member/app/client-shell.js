@@ -19,7 +19,7 @@
   ];
   const more = [
     ['Coaching', `${shell}#messages`], ['Courses', `${shell}#courses`], ['Meal Plans', `${shell}#nutrition`], ['Recipes', '/member/recipes/'],
-    ['Progress', `${shell}#progress`], ['Files', `${shell}#files`], ['Vitality Roadmap', `${shell}#roadmap`],
+    ['AI Coach', '/member/ai-coach/'], ['Progress', `${shell}#progress`], ['Files', `${shell}#files`], ['Vitality Roadmap', `${shell}#roadmap`],
     ['Appointments', `${shell}#appointments`], ['Family Hub', '/member/family/'],
     ['Notifications', '/member/account/#notifications'], ['Billing', '/member/account/#billing'], ['Enrollment', '/member/'],
   ];
