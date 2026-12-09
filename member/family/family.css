@@ -526,6 +526,7 @@ h1, h2, h3 {
 [data-family-board-preview] .family-masthead { min-height: 3.55rem; }
 [data-family-board-preview] .family-masthead :is(.family-back, .family-board-search) { color: #faf7ee; }
 [data-family-board-preview] .family-tabs button { min-height: 2.4rem; }
+[data-family-board-preview] #family-tab-overview { flex-grow: 1.055; }
 [data-family-board-preview] .family-masthead h1 { font-size: 1rem; }
 [data-family-board-preview] :is(.family-sign-out, .family-summary, #family-overview .family-person-role,
   #family-overview .family-text-button, #family-overview .family-card-actions, #family-overview > .family-card:last-child) {
@@ -533,7 +534,10 @@ h1, h2, h3 {
 }
 
 [data-family-board-preview] .family-main { padding: 0; background: #082b22; }
-[data-family-board-preview] #family-overview { gap: 0; align-content: start; min-height: calc(100dvh - 10rem); background: #f4f1ec; border-radius: .75rem .75rem 0 0; }
+[data-family-board-preview] #family-overview { gap: 0; align-content: start; min-height: calc(100dvh - 10rem); background:
+    radial-gradient(ellipse at 42% 44%, #f7f4ef 0%, transparent 66%),
+    linear-gradient(#edeae5, #f4f1ed 7%, #f4f1ec 49%, #f1eeea 72%, #f4f1ec);
+  border-radius: .75rem .75rem 0 0; }
 [data-family-board-preview] #family-overview > .family-card {
   background: transparent;
   border: 0;
@@ -581,11 +585,8 @@ h1, h2, h3 {
   height: 1.1rem;
   flex: 0 0 1.1rem;
   place-items: center;
-  border-radius: 50%;
-  background: #235e42;
-  color: #faf7ee;
-  font-size: .73rem;
-  font-weight: 750;
+  background: center / 1.32rem no-repeat url("/assets/images/board-family-goal-check.png");
+  font-size: 0;
 }
 .family-board-goal-check { margin-inline-start: auto; }
 
@@ -599,7 +600,7 @@ h1, h2, h3 {
   background: center / 1.98rem no-repeat url("/assets/images/board-family-search.png");
 }
 
-[data-family-board-preview] :is(.family-board-search, #family-nav [data-destination="coaching"], #family-nav [data-destination="shop"]) svg {
+[data-family-board-preview] :is(.family-board-search, #family-nav [data-destination]) svg {
   display: none;
 }
 
@@ -608,11 +609,23 @@ h1, h2, h3 {
   min-height: 4.15rem;
 }
 
-[data-family-board-preview] #family-nav :is([data-destination="coaching"], [data-destination="shop"])::before {
+[data-family-board-preview] #family-nav [data-destination]::before {
   content: "";
   width: 1.87rem;
   height: 2.09rem;
   background: center / contain no-repeat var(--family-board-dock-icon);
+}
+
+[data-family-board-preview] #family-nav [data-destination="home"] {
+  --family-board-dock-icon: url("/assets/images/board-family-home.png");
+}
+
+[data-family-board-preview] #family-nav [data-destination="community"] {
+  --family-board-dock-icon: url("/assets/images/board-family-community.png");
+}
+
+[data-family-board-preview] #family-nav [data-destination="more"] {
+  --family-board-dock-icon: url("/assets/images/board-family-more.png");
 }
 
 [data-family-board-preview] #family-nav [data-destination="coaching"] {
