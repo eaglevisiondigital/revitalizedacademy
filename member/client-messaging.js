@@ -50,7 +50,7 @@
       </section>`;
 
     const appointment = root.querySelector('[data-message-appointment]');
-    window.RVAClientScheduling?.showNext({ panel: appointment, client, isCurrent }).catch(() => {
+    window.RVAClientScheduling?.showNext?.({ panel: appointment, client, isCurrent }).catch(() => {
       // An unavailable appointment preview does not block messaging.
     });
 
