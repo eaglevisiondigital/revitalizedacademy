@@ -1,3 +1,9 @@
+## WAVE 2 STAGING CANDIDATE — AI Coach context and memory — 2026-12-09
+
+The isolated member AI Coach screen reads issued Roadmap data, current authorized wellness scores, private journal entries, and primary coach assignment history through the existing member access and consent boundaries. Follow-ups link to prior questions and responses. Personal context refreshes when opened, and revocation applies to the next context read. Existing Ask ReVitalized entitlements, approved knowledge retrieval, and human review are preserved.
+
+The staging-only Edge adapter connects a saved question to approved source retrieval and an OpenAI draft for coach review. Live generation awaits the server-only `OPENAI_API_KEY` binding. The test suite uses an injected transport and does not call OpenAI. No production promotion is authorized.
+
 ## Client 31 shell convergence retest — 2026-12-08
 
 The next isolated shell candidate groups Dashboard streak and level in the right-hand card, strengthens the portrait and Journey treatment, and retains the existing account and habit data. Courses uses compact thumbnails, chevrons, and progress meters. The dock preserves Learn on Courses and Coaching on the other member screens. Meal Plans retains seven selectable days, the approved photo fallbacks, and the selected-date Summary link. The diary uses compact mobile tiles and the recipe library adds search focus from the header. Recipe details leave the separate dock accessible and retain deep links and keyboard dismissal.
