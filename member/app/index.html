@@ -35,7 +35,7 @@
   <script defer src="/js/rva-community-groups.js"></script>
   <script defer src="/member/client-community.js"></script>
   <script defer src="/member/app/client-shell.js"></script>
-  <script defer src="/member/app/client-home.js"></script>
+  <script defer src="/member/app/client-home.js?v=assignment-proof-1"></script>
 </head>
 <body class="rva-client">
   <div class="rva-client-wait" id="client-wait">
@@ -65,11 +65,26 @@
           <header class="rva-client-welcome">
             <h1 id="client-greeting" tabindex="-1">Welcome back</h1>
           </header>
-          <section class="rva-client-habits" aria-labelledby="client-habits-title">
-            <h2 id="client-habits-title">Today’s Habits</h2>
-            <div id="client-habits"></div>
-          </section>
+
         </div>
+        <section class="rva-client-habits" aria-labelledby="client-tasks-title">
+          <h2 id="client-tasks-title">Coach assignments</h2>
+          <div id="client-tasks"></div>
+        </section>
+        <section class="rva-client-habits" aria-labelledby="client-habits-title">
+          <h2 id="client-habits-title">Today’s Habits</h2>
+          <div id="client-habits"></div>
+          <details>
+            <summary>Add a personal habit</summary>
+            <form id="client-personal-habit">
+              <label>Habit <input name="title" required maxlength="220"></label>
+              <label>Schedule <select name="frequency"><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>
+              <label>Target <input name="target" type="number" min="0.1" max="100000" step="0.1" value="1" required></label>
+              <button type="submit">Add habit</button>
+              <p role="status"></p>
+            </form>
+          </details>
+        </section>
       </section>
       <section id="client-feature" hidden></section>
     </main>

@@ -10,6 +10,8 @@
   const dashboard = el('client-dashboard');
   const fallback = el('client-home-fallback');
   const habits = el('client-habits');
+  const personalHabit = el('client-personal-habit');
+  const tasks = el('client-tasks');
   const pageTitle = el('client-page-title');
   const shell = window.RVAClientShell;
   const pageNames = {
@@ -55,6 +57,11 @@
     feature.replaceChildren();
     dashboard?.replaceChildren();
     habits.replaceChildren();
+    tasks.replaceChildren();
+    personalHabit.reset();
+    personalHabit.querySelector('button').disabled = false;
+    personalHabit.querySelector('[role=status]').textContent = '';
+    personalHabit.closest('details').open = false;
   }
 
   function clearWorkspace(message) {
@@ -75,7 +82,7 @@
   }
 
   async function readHabits(day) {
-    const { data, error } = await client.rpc('get_my_client_migration_habits', { p_date: day });
+    const { data, error } = await client.rpc('get_my_scheduled_habits', { p_date: day });
     if (error) throw error;
     if (!Array.isArray(data)) throw new Error('Habit check-ins unavailable');
     return data;
@@ -96,7 +103,7 @@
       const data = await readHabits(day);
       if (!current()) return;
       if (!data.length) {
-        habits.textContent = 'No daily habits are assigned today.';
+        habits.textContent = 'No habits are scheduled today.';
         return;
       }
       const list = document.createElement('ul');
@@ -108,6 +115,11 @@
         const title = document.createElement('strong');
         title.textContent = habit.title;
         label.append(title);
+        if (habit.coach_assigned) {
+          const source = document.createElement('small');
+          source.textContent = 'Coach-assigned';
+          label.append(source);
+        }
         if (habit.target_per_period != null) {
           const target = document.createElement('small');
           target.textContent = [habit.target_per_period, habit.unit].filter(Boolean).join(' ');
@@ -168,7 +180,7 @@
 
   async function renderHome(isCurrent, focus) {
     const day = localDate();
-    habitsDay = day;
+    renderHabits(isCurrent, day);
     if (dashboard && fallback && window.RVAClientDashboard) {
       dashboard.hidden = false;
       dashboard.textContent = 'Loading dashboard…';
@@ -196,6 +208,7 @@
             });
             if (!isCurrent()) return;
             if (error || data?.status !== 'ok' || !data.record_id) throw error || new Error('Missing check-in receipt');
+            void renderHabits(isCurrent, day);
             return readDashboard(day);
           },
         });
@@ -208,8 +221,74 @@
         fallback.hidden = false;
       }
     }
-    renderHabits(isCurrent, day);
     if (focus) el('client-greeting').focus();
+  }
+
+  personalHabit.addEventListener('submit', async event => {
+    event.preventDefault();
+    const run = pageRun;
+    const isCurrent = () => Boolean(account) && run === pageRun;
+    const button = personalHabit.querySelector('button');
+    const feedback = personalHabit.querySelector('[role=status]');
+    if (!isCurrent() || button.disabled) return;
+    const input = new FormData(personalHabit);
+    const day = localDate();
+    button.disabled = true;
+    feedback.textContent = 'Adding habit…';
+    try {
+      const { error } = await client.rpc('create_my_personal_habit', {
+        p_title: input.get('title').trim(), p_frequency: input.get('frequency'),
+        p_target: Number(input.get('target')), p_date: day,
+      });
+      if (error) throw error;
+      if (!isCurrent()) return;
+      personalHabit.reset();
+      feedback.textContent = 'Personal habit added.';
+      await renderHabits(isCurrent, day);
+    } catch {
+      if (isCurrent()) feedback.textContent = 'The habit could not be added. Please try again.';
+    } finally {
+      if (isCurrent()) button.disabled = false;
+    }
+  });
+
+  async function renderTasks(isCurrent) {
+    tasks.textContent = 'Loading assignments…';
+    try {
+      const { data, error } = await client.rpc('get_my_client_workspace_tasks');
+      if (!isCurrent()) return;
+      if (error || !Array.isArray(data)) throw error || new Error('Assignments unavailable');
+      if (!data.length) {
+        tasks.textContent = 'No open assignments.';
+        return;
+      }
+      const list = document.createElement('ul');
+      for (const task of data) {
+        const row = document.createElement('li');
+        const details = document.createElement('div');
+        const title = document.createElement('strong');
+        title.textContent = task.title;
+        const state = document.createElement('small');
+        state.textContent = task.status === 'in_progress' ? 'In progress' : 'Assigned';
+        details.append(title, state);
+        if (task.instructions) {
+          const instructions = document.createElement('p');
+          instructions.textContent = task.instructions;
+          details.append(instructions);
+        }
+        if (task.due_at) {
+          const due = document.createElement('time');
+          due.dateTime = task.due_at;
+          due.textContent = 'Due ' + new Date(task.due_at).toLocaleDateString();
+          details.append(due);
+        }
+        row.append(details);
+        list.append(row);
+      }
+      tasks.replaceChildren(list);
+    } catch {
+      if (isCurrent()) tasks.textContent = 'Assignments could not be loaded. Reload to try again.';
+    }
   }
 
   function navigate(focus = false) {
@@ -244,6 +323,7 @@
     feature.hidden = current === 'home';
     if (current === 'home') {
       renderHome(isCurrent, focus);
+      renderTasks(isCurrent);
       return;
     }
     feature.tabIndex = -1;
