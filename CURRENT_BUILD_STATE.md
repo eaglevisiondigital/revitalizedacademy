@@ -2,9 +2,11 @@
 
 CL-20 carries the existing Round 12 Scheduling Setup, booking, request approvals, Team Calendar and My Work candidate. Review #293 has an isolated preview build with synthetic payments. The [hosted runbook](docs/engineering/scheduling-round12/cl20-acceptance.md) specifies the required 24 checks and evidence.
 
-The dedicated scheduling page adds the approved member booking layout and reuses the member appointment APIs. A member's Three-way Call uses their active primary coach as the advocate. Without a primary coach, the selected host chooses an eligible Health Advocate at approval. The 45-minute deadline applies to pending requests. The older member workspace keeps its existing scheduling catalog. Production publication requires all 24 hosted checks.
+The dedicated scheduling page adds the approved member booking layout and reuses the member appointment APIs. A member's Three-way Call uses their active primary coach as the advocate. Without a primary coach, the selected host chooses an eligible Health Advocate at approval. The 45-minute deadline applies to pending requests. The older member workspace keeps its existing scheduling catalog. DT verifies the engineer-side acceptance and controls production publication. The native-device receipt for check 20 is owed with DT and David.
 
 Forward migration `20261210182352_cl20_client_advocate_availability.sql` enables the dedicated scheduling page to show availability for Three-way Calls, Meet and Greets, and Consultations with the member's eligible Health Advocate. The advocate must be an active scheduling host and approve the verified member in their existing booker settings. Their active referral relationship and the purpose's configured host access also apply. The migration follows `20261210023943_cl20_client_three_way_calls.sql` and requires isolated preview application and signed-in verification before release.
+
+The December 10 hosted rerun on `966b8fd` completed 23 of the 24 standing checks. The website notice portion of check 20 passed. The isolated catalog still awaits the two CL-20 forward migrations, the hosted client walkthroughs, and the signed-in D2 inspection. Production remains held.
 
 ## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 
