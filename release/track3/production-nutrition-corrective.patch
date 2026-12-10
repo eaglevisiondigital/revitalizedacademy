@@ -1,0 +1,480 @@
+--- member/nutrition/diary.js
++++ member/nutrition/diary.js
+@@ -61 +61 @@
+-              <button type="button" data-nutrition="scan" aria-expanded="false" aria-controls="rvan-scanner">Scan barcode</button>
++              <button type="button" data-nutrition="scan" hidden aria-expanded="false" aria-controls="rvan-scanner">Scan barcode</button>
+@@ -63,2 +63,3 @@
+-            <div class="rvan-scanner" id="rvan-scanner" data-nutrition="scanner" hidden>
+-              <div class="rvan-camera-frame">
++            <span class="rvan-mode-chip" data-nutrition="barcode-mode">Type the UPC or EAN</span>
++            <div class="rvan-scanner rvan-scanner-idle" id="rvan-scanner" data-nutrition="scanner" aria-hidden="true" inert>
++              <div class="rvan-camera-frame" aria-label="Align a barcode inside the viewfinder">
+@@ -67 +68 @@
+-              <button type="button" data-nutrition="scan-cancel">Close camera</button>
++              <button type="button" data-nutrition="scan-cancel">Cancel scan</button>
+@@ -70,10 +71,3 @@
+-            <div class="rvan-input-options" aria-label="Voice and photo options">
+-              <details>
+-                <summary><span>Voice logging</span><small>Unavailable</small></summary>
+-                <p>Voice recording is unavailable. Use food search or enter the food manually.</p>
+-              </details>
+-              <details>
+-                <summary><span>Meal photo</span><small>Check availability</small></summary>
+-                <p data-nutrition="photo-status" role="status">Check whether the nutrition provider can analyze a photo.</p>
+-                <button type="button" data-nutrition="photo-check">Check photo analysis</button>
+-              </details>
++            <div class="rvan-voice-controls" data-nutrition="voice-controls" hidden>
++              <button type="button" data-nutrition="voice">Log by voice</button>
++              <span class="rvan-mode-chip" data-nutrition="voice-status" role="status" hidden></span>
+@@ -88,0 +83,8 @@
++              <fieldset class="rvan-wide rvan-manual-nutrients" data-nutrition="manual-nutrients" hidden>
++                <legend>Nutrition per serving</legend>
++                <label>Calories (kcal)<input type="number" data-manual-nutrient="energy_kcal" min="0" max="10000" step="any" inputmode="decimal" required></label>
++                <label>Protein (g)<input type="number" data-manual-nutrient="protein_g" min="0" max="1000" step="any" inputmode="decimal" required></label>
++                <label>Carbs (g)<input type="number" data-manual-nutrient="carbohydrate_g" min="0" max="1500" step="any" inputmode="decimal" required></label>
++                <label>Fat (g)<input type="number" data-manual-nutrient="fat_g" min="0" max="1000" step="any" inputmode="decimal" required></label>
++                <label>Fiber (g, optional)<input type="number" data-manual-nutrient="fiber_g" min="0" max="500" step="any" inputmode="decimal"></label>
++              </fieldset>
+@@ -144 +146,4 @@
+-    let manual = false, camera;
++    let manual = false, camera, scanner, detector, recognition, listening = false;
++    let manualRequest;
++    const manualFields = [...el("manual-nutrients").querySelectorAll("input")];
++    const submitButton = el("log-form").querySelector('button[type="submit"]');
+@@ -156,2 +161,4 @@
+-      el("scan").disabled = disabled || Boolean(camera);
+-      el("log-form").querySelector("button").disabled = disabled || (manual
++      el("scan").disabled = disabled || !detector || Boolean(camera);
++      el("voice").disabled = disabled;
++      for (const field of manualFields) field.disabled = disabled || !manual;
++      submitButton.disabled = disabled || !el("log-form").checkValidity() || (manual
+@@ -168,0 +176 @@
++      stopVoice();
+@@ -198 +206 @@
+-        const t = catalog.get(key), value = number(totals[key]);
++        const t = catalog.get(key), value = number(totals[key]) ?? 0;
+@@ -200,2 +208,2 @@
+-        card.append(node("span", label), node("strong", value === null ? "Not logged" : `${format(value)} ${t?.unit || unit}`));
+-        card.append(node("small", t && targetDetail(t) ? targetDetail(t) : "No target configured"));
++        card.append(node("span", label), node("strong", `${format(value)} ${t?.unit || unit}`));
++        if (t && targetDetail(t)) card.append(node("small", targetDetail(t)));
+@@ -218 +226,7 @@
+-          description.append(node("small", known.length ? known.map(([key, name, unit]) => `${name}: ${format(item.nutrients[key])} ${unit}`).join(" · ") : "Nutrient values unavailable."));
++          if (known.length) {
++            const nutrients = node("div", undefined, "rvan-diary-nutrients");
++            for (const [key, name, unit] of known) {
++              nutrients.append(node("span", `${format(item.nutrients[key])} ${unit} ${key === "energy_kcal" ? "" : name}`.trim()));
++            }
++            description.append(nutrients);
++          }
+@@ -232 +246 @@
+-      el("diary-list").replaceChildren(...(groups.length ? groups : [empty("No items logged for this day.")]));
++      el("diary-list").replaceChildren(...(groups.length ? groups : [empty("No food logged")]));
+@@ -236 +250 @@
+-        info.append(node("strong", t.name), node("span", targetDetail(t)), node("span", `${t.source === "coach" ? "Coach override" : t.source === "program" ? "Program default" : "Configured target"}`));
++        info.append(node("strong", t.name), node("span", targetDetail(t)), node("span", `${t.source === "coach" ? "Coach override" : t.source === "program" ? "Assigned program" : t.source === "program_reference" ? "Program reference" : "Configured target"}`));
+@@ -271,4 +285,2 @@
+-      if (manual) hint = "Enter the number of servings. Nutrient values are unavailable for manual entries.";
+-      else if (!sources.size) hint = "No published foods or recipes are listed. You can still search or enter food manually.";
+-      else if (source?.type === "recipe") hint = "Quantity 1 = one recipe serving.";
+-      else if (source) hint = foodBasis(source.row);
++      if (!manual && source?.type === "recipe") hint = "Quantity 1 = one recipe serving.";
++      else if (!manual && source) hint = foodBasis(source.row);
+@@ -286,3 +298 @@
+-      const missing = row.nutrition_available === true || Object.values(row.nutrition || {}).some(value => number(value) !== null)
+-        ? "" : " Nutrient values unavailable.";
+-      return `Quantity 1 = ${format(size)} ${unit}${grams}.${missing}`;
++      return `Serving: ${format(size)} ${unit}${grams}`;
+@@ -290,0 +301 @@
++      if (manual !== value) manualRequest = undefined;
+@@ -291,0 +303,2 @@
++      el("manual-nutrients").hidden = !value;
++      if (!value) for (const field of manualFields) field.value = "";
+@@ -345 +358,3 @@
+-        el("find-status").textContent = `${displayName(row)}. ${providerBasis(row)}. Save as a manual entry to record the name.`;
++        for (const field of manualFields) field.value = number(row.nutrition?.[field.dataset.manualNutrient]) ?? "";
++        manualRequest = undefined;
++        el("find-status").textContent = `${displayName(row)}. ${providerBasis(row)}. Nutrition per serving shown for 100 g.`;
+@@ -426 +441,3 @@
+-      el("scanner").hidden = true;
++      el("scanner").classList.add("rvan-scanner-idle");
++      el("scanner").setAttribute("aria-hidden", "true");
++      el("scanner").inert = true;
+@@ -431,2 +448,2 @@
+-      if (!active() || !ready || writing || camera) return;
+-      const token = startLookup("Point the camera at the barcode.");
++      if (!active() || !ready || writing || camera || !detector) return;
++      const token = startLookup("Opening camera");
+@@ -435,2 +451,0 @@
+-      el("scanner").hidden = false;
+-      el("scan").setAttribute("aria-expanded", "true");
+@@ -438 +452,0 @@
+-      el("scan-cancel").focus();
+@@ -440,3 +454,12 @@
+-        const { scanBarcode } = await import("./member-barcode-scanner.js?v=1");
+-        if (!currentLookup(token) || controller.signal.aborted) return;
+-        const code = await scanBarcode(el("video"), { signal: controller.signal });
++        const code = await scanner.scanBarcode(el("video"), {
++          detector, signal: controller.signal,
++          onReady() {
++            if (!currentLookup(token) || controller.signal.aborted) return;
++            el("scanner").classList.remove("rvan-scanner-idle");
++            el("scanner").removeAttribute("aria-hidden");
++            el("scanner").inert = false;
++            el("scan").setAttribute("aria-expanded", "true");
++            el("find-status").textContent = "";
++            el("scan-cancel").focus();
++          },
++        });
+@@ -448,2 +471,6 @@
+-          el("find-status").textContent = error?.name === "AbortError" ? "Camera closed. Enter the barcode or search by name."
+-            : `${error?.name === "TypeError" ? "Camera scanning is unavailable. Enter the barcode instead." : error.message} You can also search by name or enter the food manually.`;
++          el("find-status").textContent = "";
++          if (error.name !== "AbortError") {
++            detector = null;
++            el("scan").hidden = true;
++            el("barcode-mode").hidden = false;
++          }
+@@ -453 +480,4 @@
+-        if (camera === controller) stopCamera();
++        if (camera === controller) {
++          stopCamera();
++          if (currentLookup(token)) el("find-status").textContent = "";
++        }
+@@ -455,0 +486,62 @@
++    function voiceStatus(message) {
++      const label = el("voice-status");
++      label.hidden = !message;
++      label.textContent = message;
++    }
++    function stopVoice() {
++      if (listening) {
++        listening = false;
++        recognition?.abort();
++      }
++      voiceStatus("");
++      el("voice").textContent = "Log by voice";
++    }
++    async function prepareInputModes() {
++      try {
++        scanner = await import("./member-barcode-scanner.js?v=2");
++        detector = await scanner.detectBarcodeCapability();
++        if (active() && detector) {
++          el("scan").hidden = false;
++          el("barcode-mode").hidden = true;
++          lockControls();
++        }
++      } catch { /* The typed barcode control is already visible. */ }
++    }
++    async function prepareVoice() {
++      const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
++      if (!window.isSecureContext || typeof Speech !== "function") return;
++      try {
++        const capture = new Speech();
++        capture.lang = "en-US";
++        if (typeof Speech.available === "function") {
++          if (!("processLocally" in capture)) return;
++          capture.processLocally = true;
++          if (await Speech.available({ langs: [capture.lang], processLocally: true }) !== "available") return;
++        }
++        if (!active()) return;
++        recognition = capture;
++        capture.onstart = () => { if (listening) voiceStatus("Listening…"); };
++        capture.onend = () => {
++          if (listening) { stopVoice(); voiceStatus("Try again or type a food name"); }
++        };
++        capture.onerror = ({ error }) => {
++          if (!listening) return;
++          stopVoice();
++          if (["not-allowed", "service-not-allowed", "audio-capture", "language-not-supported"].includes(error)) {
++            el("voice-controls").hidden = true;
++            el("search").focus();
++          } else voiceStatus("Try again or type a food name");
++        };
++        capture.onresult = (event) => {
++          if (!listening || !active()) return;
++          const query = event.results[0]?.[0]?.transcript.trim().slice(0, 100);
++          stopVoice();
++          if (query) {
++            el("search").value = query;
++            void searchFoods(query);
++          }
++        };
++        el("voice-controls").hidden = false;
++        lockControls();
++      } catch { /* The food search form remains available. */ }
++    }
+@@ -457 +549 @@
+-      const keys = [core[0], core[1], core[4], core[5]];
++      const keys = core;
+@@ -589,0 +682 @@
++      stopVoice();
+@@ -596 +689 @@
+-        if (name === "log_my_client_nutrition_item") {
++        if (name === "log_my_client_nutrition_item" || name === "log_my_client_manual_nutrition") {
+@@ -603,3 +696,7 @@
+-        clear();
+-        status("The change could not be confirmed. Refresh the diary before trying again.", true);
+-        el("retry").hidden = false;
++        if (name === "log_my_client_manual_nutrition") {
++          status("Save could not be confirmed. Tap Add to Diary to retry.", true);
++        } else {
++          clear();
++          status("Refresh diary to confirm the change", true);
++          el("retry").hidden = false;
++        }
+@@ -660,20 +757,8 @@
+-    el("photo-check").addEventListener("click", async () => {
+-      if (!active() || !ready || writing || el("photo-check").disabled) return;
+-      el("photo-check").disabled = true;
+-      const output = el("photo-status");
+-      try {
+-        const { data, error } = await client.auth.getSession();
+-        if (error || !data?.session?.access_token) throw new Error("Sign-in required");
+-        const result = await fetch("/.netlify/functions/meal-photo-analysis", {
+-          method: "POST", headers: { Authorization: `Bearer ${data.session.access_token}` },
+-        });
+-        const response = await result.json();
+-        if (result.status !== 422 || response.error !== "provider_capability_unsupported") {
+-          throw new Error("Photo availability check failed");
+-        }
+-        if (active()) output.textContent = "USDA FoodData Central cannot identify foods or portions from a photo. Search for each food or enter the meal manually.";
+-      } catch {
+-        if (active()) output.textContent = "Photo availability could not be checked. Search for food or enter the meal manually.";
+-      } finally {
+-        if (active()) el("photo-check").disabled = false;
+-      }
++    el("voice").addEventListener("click", () => {
++      if (!recognition || !active() || !ready || writing) return;
++      if (listening) { stopVoice(); return; }
++      listening = true;
++      el("voice").textContent = "Cancel voice search";
++      voiceStatus("Opening microphone…");
++      try { recognition.start(); }
++      catch { stopVoice(); el("voice-controls").hidden = true; el("search").focus(); }
+@@ -685 +770 @@
+-      el("find-status").textContent = "Camera closed. Enter the barcode or search by name.";
++      el("find-status").textContent = "";
+@@ -696 +781,4 @@
+-    el("manual-label").addEventListener("input", lockControls);
++    el("log-form").addEventListener("input", () => {
++      manualRequest = undefined;
++      lockControls();
++    });
+@@ -710 +798,10 @@
+-      if (manual) params.p_custom_label = label;
++      if (manual) {
++        const nutrients = Object.fromEntries(manualFields.filter(field => field.value !== "")
++          .map(field => [field.dataset.manualNutrient, field.valueAsNumber]));
++        manualRequest ??= crypto.randomUUID();
++        void mutate("log_my_client_manual_nutrition", {
++          p_request_id: manualRequest, p_log_date: selectedDate, p_meal_slot: el("slot").value,
++          p_label: label, p_quantity: quantity, p_nutrients: nutrients, p_note: params.p_note,
++        }, "Entry added to your diary.");
++        return;
++      }
+@@ -714,0 +812,2 @@
++    void prepareInputModes();
++    void prepareVoice();
+@@ -719,0 +819 @@
++      stopVoice();
+@@ -753 +853,3 @@
+-      container.append(empty("Your care team has not assigned a meal plan."));
++      const state = node("div", undefined, "rvan-summary-empty");
++      state.append(node("h3", "No meal plan assigned"), node("p", "Meals will appear here when your care team assigns a plan."));
++      container.append(state);
+@@ -763 +865,10 @@
+-    const list = node("ul", undefined, "rvan-plan-list");
++    const sections = new Map();
++    for (const meal of items) {
++      const slot = mealSlots.has(meal.meal_slot) ? meal.meal_slot : "other";
++      if (sections.has(slot)) continue;
++      const section = node("section", undefined, "rvan-summary-meal");
++      const label = meals.find(([key]) => key === slot)?.[1];
++      const list = node("ul", undefined, "rvan-plan-list");
++      section.append(node("h3", label), list);
++      sections.set(slot, { section, list });
++    }
+@@ -764,0 +876 @@
++      const slot = mealSlots.has(meal.meal_slot) ? meal.meal_slot : "other";
+@@ -766 +877,0 @@
+-      const label = meals.find(([slot]) => slot === meal.meal_slot)?.[1];
+@@ -768 +878,0 @@
+-      if (label) description.append(node("span", label, "rvan-plan-slot"));
+@@ -777 +887 @@
+-      list.append(item);
++      sections.get(slot).list.append(item);
+@@ -779 +889 @@
+-    container.append(list);
++    for (const [slot] of meals) if (sections.has(slot)) container.append(sections.get(slot).section);
+@@ -791,0 +902 @@
++    const dayHeader = node("header", undefined, "rvan-summary-day");
+@@ -793,0 +905 @@
++    dayHeader.append(time);
+@@ -808 +920,4 @@
+-    panel.append(time, status, totals, planPanel, diary);
++    const totalPanel = node("section", undefined, "rvan-panel rvan-summary-totals");
++    totalPanel.hidden = true;
++    totalPanel.append(node("h2", "Daily Nutrition"), totals);
++    panel.append(dayHeader, status, planPanel, totalPanel, diary);
+@@ -815 +930 @@
+-        const { plan } = await fetchNutrition(client, date);
++        const { plan, day } = await fetchNutrition(client, date);
+@@ -817,10 +932,16 @@
+-        const items = plan?.items ?? [];
+-        if (items.length) {
+-          status.textContent = "Planned nutrition · one serving per recipe";
+-          for (const [key, label, unit] of core) {
+-            const values = items.map(item => number(item.recipe?.nutrition?.[key])).filter(value => value !== null);
+-            const total = values.reduce((sum, value) => sum + value, 0);
+-            const card = node("article", undefined, "rvan-summary-card");
+-            card.append(node("span", label), node("strong", values.length ? `${format(total)} ${unit}` : "Unavailable"));
+-            if (values.length < items.length) card.append(node("small", `${values.length} of ${items.length} planned meals have values`));
+-            totals.append(card);
++        const goals = new Map((day.targets || []).map(target => [target.nutrient_key, target]));
++        totals.replaceChildren(...core.map(([key, label, unit]) => {
++          const target = goals.get(key);
++          const logged = number(day.totals?.[key]) ?? 0;
++          const card = node("article", undefined, "rvan-summary-card");
++          card.append(node("span", label), node("strong", `${format(logged)} ${unit}`));
++          const goal = number(target?.target) ?? number(target?.minimum) ?? number(target?.maximum);
++          if (goal !== null) {
++            const qualifier = number(target?.target) !== null ? "Target" : number(target?.minimum) !== null ? "Minimum" : "Maximum";
++            card.append(node("small", `${qualifier}: ${format(goal)} ${unit}`));
++            const fill = node("div", undefined, "rvan-target-bar");
++            fill.setAttribute("aria-hidden", "true");
++            const bar = node("i");
++            bar.style.width = `${goal > 0 ? Math.min(100, logged / goal * 100) : 0}%`;
++            fill.append(bar);
++            card.append(fill);
+@@ -828 +949,4 @@
+-        } else status.hidden = true;
++          return card;
++        }));
++        totalPanel.hidden = false;
++        status.hidden = true;
+--- member/nutrition/diary.css
++++ member/nutrition/diary.css
+@@ -278,0 +279,30 @@
++
++.rvan-diary [hidden] { display: none !important; }
++.rvan-mode-chip, .rvan-source-state:not(:empty) {
++  display: inline-block; margin: .35rem 0; padding: .3rem .65rem; border-radius: .65rem;
++  background: #e7efe8; color: #214b3c; font-size: .875rem;
++}
++.rvan-source-state:empty { display: none; }
++.rvan-voice-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .65rem; }
++.rvan-manual-nutrients {
++  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem;
++  min-width: 0; margin: 0; padding: .75rem; border: 1px solid #dcded2; border-radius: .75rem;
++}
++.rvan-manual-nutrients legend { padding-inline: .35rem; font-weight: 700; }
++.rvan-manual-nutrients input { width: 100%; box-sizing: border-box; }
++.rvan-log-form button[type="submit"] { background: #0c5942; color: #fff; border-color: #0c5942; min-height: 2.75rem; }
++.rvan-log-form button[type="submit"]:not(:disabled):hover { background: #083e30; }
++.rvan-log-form button[type="submit"]:disabled { opacity: 1; background: #e3e8e0; color: #496457; border-color: #e3e8e0; }
++.rvan-scanner-idle { position: fixed; inset: auto auto 0 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
++.rvan-camera-frame { position: relative; overflow: hidden; border-radius: .875rem; background: #092d22; aspect-ratio: 4 / 3; }
++.rvan-scanner .rvan-camera-frame video { display: block; width: 100%; height: 100%; max-height: none; object-fit: cover; }
++.rvan-camera-frame::after { content: ""; position: absolute; inset: 26% 12%; border: 2px solid #fff; border-radius: .65rem; pointer-events: none; box-shadow: 0 0 0 100vmax #07281d66; }
++.rvan-diary-nutrients { display: flex; flex-wrap: wrap; gap: .3rem; margin: .4rem 0; }
++.rvan-diary-nutrients span { padding: .15rem .4rem; background: #edf3ec; border-radius: .4rem; font-size: .8rem; color: #214b3c; }
++.rvan-summary-day { padding: .9rem 0; font-size: 1.25rem; font-weight: 750; }
++.rvan-summary-empty { padding: .7rem .45rem; }
++.rvan-summary-empty h3, .rvan-summary-meal h3, .rvan-summary-totals h2 { margin: 0 0 .45rem; font-size: 1.1rem; }
++.rvan-summary-empty p { margin: 0; color: #41574e; }
++.rvan-summary-meal + .rvan-summary-meal { margin-top: .7rem; padding-top: .7rem; border-top: 1px solid #e2e1d8; }
++.rvan-summary-page .rvan-back { display: grid; place-items: center; min-height: 2.75rem; background: #0c5942; color: #fff; border-radius: .65rem; text-decoration: none; font-weight: 700; }
++.rvan-summary-page .rvan-back:focus-visible, .rvan-log-form button[type="submit"]:focus-visible { outline: 2px solid #136854; outline-offset: 3px; }
+--- member/nutrition/member-barcode-scanner.js
++++ member/nutrition/member-barcode-scanner.js
+@@ -2 +2,15 @@
+-const scanUnavailable = 'Camera scanning is unavailable in this browser. Enter the barcode instead.';
++export async function detectBarcodeCapability(browser = window) {
++  const Detector = browser.BarcodeDetector;
++  if (!browser.isSecureContext || !Detector?.getSupportedFormats ||
++      !browser.navigator.mediaDevices?.getUserMedia) return null;
++  if (browser.document.permissionsPolicy?.allowsFeature("camera") === false) return null;
++  try {
++    const supported = await Detector.getSupportedFormats();
++    const formats = foodBarcodeFormats.filter(format => supported.includes(format));
++    if (!formats.length) return null;
++    const permission = await browser.navigator.permissions?.query({ name: "camera" }).catch(() => null);
++    return permission?.state === "denied" ? null : new Detector({ formats });
++  } catch {
++    return null;
++  }
++}
+@@ -4 +18 @@
+-export function scanBarcode(video, { signal } = {}) {
++export function scanBarcode(video, { detector, signal, onReady } = {}) {
+@@ -7,3 +21 @@
+-  const Detector = browser?.BarcodeDetector;
+-  const camera = browser?.navigator.mediaDevices;
+-  if (!Detector || !camera?.getUserMedia) return Promise.reject(new Error(scanUnavailable));
++  const camera = browser.navigator.mediaDevices;
+@@ -14 +25,0 @@
+-    let scanTimer;
+@@ -25 +35,0 @@
+-      browser.clearTimeout(scanTimer);
+@@ -76,15 +85,0 @@
+-      let detector;
+-      try {
+-        const supported = await Detector.getSupportedFormats();
+-        const formats = foodBarcodeFormats.filter(format => supported.includes(format));
+-        if (!active) return;
+-        if (!formats.length) {
+-          finish(new Error(scanUnavailable));
+-          return;
+-        }
+-        detector = new Detector({ formats });
+-      } catch {
+-        finish(new Error(scanUnavailable));
+-        return;
+-      }
+-
+@@ -103,3 +97,0 @@
+-        scanTimer = browser.setTimeout(() => {
+-          finish(new Error('No barcode was detected. Enter the barcode instead.'));
+-        }, 30000);
+@@ -106,0 +99,2 @@
++        if (!active) return;
++        onReady?.();
+--- member/nutrition/nutrition.js
++++ member/nutrition/nutrition.js
+@@ -40 +40 @@
+-    signOut.hidden = true;
++    if (signOut) signOut.hidden = true;
+@@ -68 +68 @@
+-        signOut.hidden = false;
++        if (signOut) signOut.hidden = false;
+@@ -78 +78 @@
+-      signOut.hidden = false;
++      if (signOut) signOut.hidden = false;
+@@ -90 +90 @@
+-  signOut.addEventListener("click", async () => {
++  signOut?.addEventListener("click", async () => {
+--- member/nutrition/index.html
++++ member/nutrition/index.html
+@@ -10 +10 @@
+-  <link rel="stylesheet" href="/member/nutrition/diary.css?v=3">
++  <link rel="stylesheet" href="/member/nutrition/diary.css?v=4">
+@@ -16,2 +16,2 @@
+-  <script defer src="/member/nutrition/diary.js?v=8"></script>
+-  <script defer src="/member/nutrition/nutrition.js?v=2"></script>
++  <script defer src="/member/nutrition/diary.js?v=9"></script>
++  <script defer src="/member/nutrition/nutrition.js?v=3"></script>
+@@ -19 +18,0 @@
+-  <link rel="stylesheet" href="/member/nutrition/input-options.css">
+--- member/nutrition/summary/index.html
++++ member/nutrition/summary/index.html
+@@ -10 +10 @@
+-  <link rel="stylesheet" href="/member/nutrition/diary.css?v=3">
++  <link rel="stylesheet" href="/member/nutrition/diary.css?v=4">
+@@ -16,2 +16,2 @@
+-  <script defer src="/member/nutrition/diary.js?v=8"></script>
+-  <script defer src="/member/nutrition/nutrition.js?v=2"></script>
++  <script defer src="/member/nutrition/diary.js?v=9"></script>
++  <script defer src="/member/nutrition/nutrition.js?v=3"></script>
+@@ -34 +33,0 @@
+-    <button type="button" id="nutrition-sign-out" hidden>Sign out</button>

@@ -1,3 +1,19 @@
+## Production corrective release — Meal Plans and Nutrition Summary — 2026-12-10
+
+Netlify production deploy `6b1a971b9d909b7280b5ea20` overlays six nutrition assets on deploy `6b1a94fdfef166002c226144`. Existing function digests, routes, effective resources, Edge files, and schedules were checked against the baseline. The corrective source overlay is `release/track3/production-nutrition-corrective.patch`.
+
+Barcode eligibility is evaluated before revealing the scanner action. A supported viewfinder appears after video playback starts and can be canceled. Unsupported contexts use the UPC or EAN field. Voice search is shown for supported browsers and the meal-photo panel is removed. The existing USDA lookup and photo capability endpoints are still deployed. Manual entries store calories, protein, carbohydrates, fat and optional fiber per serving, with the server scaling by servings. Reference values fill missing core targets while coach and assigned-program targets take precedence. Nutrition Summary shows the selected day, grouped plan sections or a designed empty state, daily totals against targets, and button-styled diary navigation.
+
+The isolated database verified manual write, identical retry, nutrient totals and seven-day trends, malformed amount rejection, and denied writes. Production exposed six reference targets and grants the manual RPC only to authenticated callers, with authorization checked in the RPC. A mobile-viewport fixture exercised input modes, manual entry, trends, and summary rendering. Fresh signed-in screenshots, exact board grading, and the real-phone camera check remain pending.
+
+## Draft candidate — Track 3 USDA member lookup — 2026-12-10
+
+Draft PR #312 connects signed-in food search and typed or scanned barcode lookup to the same Netlify Functions client and `USDA_FDC_API_KEY` used by staff FoodData. Results show FoodData Central IDs and measured nutrients per 100 g when available. The local catalog still supports its existing diary writes. A USDA-only result can supply a name for a manual diary entry. Live lookup does not require recipe ingestion.
+
+FoodData Central accepts text and product identifiers. It cannot recognize foods or estimate portions from photos. The member screen explains this limitation and offers the existing manual diary writer. The legacy Edge handler candidate returns a named capability error for signed-in callers using the old endpoint. The browser sends no image.
+
+Production Netlify deploy `6b1a89c34d0db030b9fc4014` ships the lookup and meal-photo capability routes and the scoped live diary overlay in `release/track3/production-diary.patch`. The overlay applies to the published diary SHA-1 `a5d51c917f8374a349e1a7180947da909ec306b3`. The existing hosted summary and member shell were carried over by digest. Supabase production Edge Function `meal-photo-analysis` v1 forwards the bearer to the same Netlify production capability route. Production probes returned 401 without a session and 403 with an invalid session on both Netlify routes. The legacy Edge URL returned 204 for preflight and 403 with an invalid session. Signed-in production acceptance remains pending.
+
 ## DRAFT CANDIDATE — CL-12 client meal-photo logging — 2026-12-05
 
 The client diary on `/member/nutrition/` accepts JPEG, PNG and WebP photos. The browser resizes and re-encodes the photo without embedded metadata, and an authenticated Edge Function analyzes its visible meal. The member reviews the label and estimated amounts and chooses a meal before saving. The diary records a photo entry and totals only the nutrient estimates that were returned. Users can remove their own entries. If the configured preview has no provider, a validated upload shows the unavailable state and the member can confirm a named meal entry without nutrient data. No raw photo is saved to the diary or Storage.

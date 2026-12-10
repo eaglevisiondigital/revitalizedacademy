@@ -1,8 +1,10 @@
 "use strict";
 const {createHash}=require('node:crypto');
 const {id,normalize,searchInput,summarizeSearch}=require('./fooddata.cjs');
+const {createFdcClient}=require('./usda-fdc.cjs');
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function createHandler({env,fetch:request=fetch}){
+ const fdc=createFdcClient({env,request});
  return async function handler(req){
   const deadline=AbortSignal.timeout(45000),timeout=ms=>AbortSignal.any([deadline,AbortSignal.timeout(ms)]);
   const respond=(status,data)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
@@ -23,14 +25,9 @@ function createHandler({env,fetch:request=fetch}){
    const permission=await rpc('authorize');
    const raw=await req.text();if(raw.length>4096)return respond(413,{error:'Request too large'});
    const body=JSON.parse(raw);
-   const key=env('USDA_FDC_API_KEY');
    async function provider(path,body){
-    if(!key||key==='DEMO_KEY')throw Object.assign(Error('Configure the protected USDA_FDC_API_KEY'),{status:503});
     await rpc('budget');
-    const response=await request('https://api.nal.usda.gov/fdc/v1/'+path+'?api_key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:timeout(12000)});
-    // Never echo provider request URLs, errors or secrets to browser/logs.
-    if(!response.ok)throw Object.assign(Error(response.status===429?'Food database provider limit reached':'Food database provider unavailable'),{status:response.status===429?429:502});
-    const raw=await response.text();if(raw.length>5000000)throw Error('Provider response too large');return JSON.parse(raw);
+    return fdc(path,body,timeout(12000));
    }
    if(body.action==='search'){
     const input=searchInput(body),cacheKey='search:'+createHash('sha256').update(JSON.stringify(input)).digest('hex');

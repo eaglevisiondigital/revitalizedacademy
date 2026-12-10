@@ -1,0 +1,110 @@
+--- member/nutrition/diary.js
++++ member/nutrition/diary.js
+@@ -83,2 +83,3 @@
+-                <summary><span>Meal photo</span><small>Unavailable</small></summary>
+-                <p>Meal photo analysis and uploads are unavailable. You can still enter the meal manually.</p>
++                <summary><span>Meal photo</span><small>Check availability</small></summary>
++                <p data-nutrition="photo-status" role="status">Check whether the nutrition provider can analyze a photo.</p>
++                <button type="button" data-nutrition="photo-check">Check photo analysis</button>
+@@ -321,0 +323 @@
++        if (row.fdc_id) button.append(node("small", providerBasis(row)));
+@@ -323,3 +325 @@
+-          selectFood(row);
+-          el("find-status").textContent = `${displayName(row)} selected.`;
+-          el("quantity").focus();
++          chooseLookupResult(row);
+@@ -338,0 +339,38 @@
++    function providerBasis(row) {
++      const calories = number(row.nutrition?.energy_kcal);
++      const protein = number(row.nutrition?.protein_g);
++      const fat = number(row.nutrition?.fat_g);
++      const carbs = number(row.nutrition?.carbohydrate_g);
++      const nutrients = [[calories, "kcal"], [protein, "g protein"], [fat, "g fat"], [carbs, "g carbs"]]
++        .filter(([value]) => value !== null).map(([value, unit]) => `${format(value)} ${unit}`);
++      return `USDA FoodData Central #${row.fdc_id} · ${nutrients.length ? nutrients.join(" · ") + " per 100 g" : "Nutrient values unavailable"}`;
++    }
++    function chooseLookupResult(row) {
++      if (row.fdc_id) {
++        setManual(true);
++        el("manual-label").value = row.name.slice(0, el("manual-label").maxLength);
++        el("find-status").textContent = `${displayName(row)}. ${providerBasis(row)}. Save as a manual entry to record the name.`;
++        lockControls();
++      } else {
++        selectFood(row);
++        el("find-status").textContent = `${displayName(row)} selected.`;
++      }
++      el("quantity").focus();
++    }
++    async function providerLookup(action, query) {
++      const { data, error } = await client.auth.getSession();
++      const token = data?.session?.access_token;
++      if (error || !token) throw new Error("Sign-in required");
++      const response = await fetch("/.netlify/functions/member-food-lookup", {
++        method: "POST",
++        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json",
++ },
++        body: JSON.stringify({ action, query }),
++      });
++      if (!response.ok) throw new Error("USDA FoodData Central unavailable");
++      const { foods } = await response.json();
++      if (!Array.isArray(foods) || !foods.every(row => usableFood(row) && Number.isSafeInteger(row.fdc_id))) {
++        throw new Error("Incomplete USDA FoodData Central results");
++      }
++      return foods;
++    }
+@@ -343 +381,3 @@
+-        const rows = await rpc("search_my_nutrition_foods", { p_query: query });
++        const [provider, catalog] = await Promise.allSettled([
++          providerLookup("search", query), rpc("search_my_nutrition_foods", { p_query: query }),
++        ]);
+@@ -345 +385,3 @@
+-        if (!Array.isArray(rows) || !rows.every(usableFood)) throw new Error("Incomplete food search");
++        const local = Array.isArray(catalog.value) ? catalog.value.filter(usableFood) : [];
++        const rows = [...(provider.value || []), ...local];
++        if (!rows.length && provider.status === "rejected") throw provider.reason;
+@@ -348,0 +391 @@
++        if (provider.status === "rejected") el("find-status").textContent += " USDA FoodData Central is temporarily unavailable.";
+@@ -362 +405,3 @@
+-        const row = await rpc("lookup_my_nutrition_barcode", { p_barcode: code });
++        const [provider, catalog] = await Promise.allSettled([
++          providerLookup("barcode", code), rpc("lookup_my_nutrition_barcode", { p_barcode: code }),
++        ]);
+@@ -364 +409,7 @@
+-        if (row === null) {
++        const remote = provider.value?.[0];
++        const local = usableFood(catalog.value) ? catalog.value : null;
++        const row = local || remote;
++        if (!row && catalog.reason?.code === "22023") throw catalog.reason;
++        if (!row && catalog.status === "rejected") throw catalog.reason;
++        if (!row && provider.status === "rejected") throw provider.reason;
++        if (!row) {
+@@ -369,3 +420,4 @@
+-        selectFood(row);
+-        el("find-status").textContent = `${displayName(row)} selected.`;
+-        el("quantity").focus();
++        if (remote) showResults([remote]);
++        chooseLookupResult(row);
++        if (local && remote) el("find-status").textContent += ` ${providerBasis(remote)}.`;
++        if (provider.status === "rejected") el("find-status").textContent += " USDA FoodData Central is temporarily unavailable.";
+@@ -640,0 +693,21 @@
++    el("photo-check").addEventListener("click", async () => {
++      if (!active() || !ready || writing || el("photo-check").disabled) return;
++      el("photo-check").disabled = true;
++      const output = el("photo-status");
++      try {
++        const { data, error } = await client.auth.getSession();
++        if (error || !data?.session?.access_token) throw new Error("Sign-in required");
++        const result = await fetch("/.netlify/functions/meal-photo-analysis", {
++          method: "POST", headers: { Authorization: `Bearer ${data.session.access_token}` },
++        });
++        const response = await result.json();
++        if (result.status !== 422 || response.error !== "provider_capability_unsupported") {
++          throw new Error("Photo availability check failed");
++        }
++        if (active()) output.textContent = "USDA FoodData Central cannot identify foods or portions from a photo. Search for each food or enter the meal manually.";
++      } catch {
++        if (active()) output.textContent = "Photo availability could not be checked. Search for food or enter the meal manually.";
++      } finally {
++        if (active()) el("photo-check").disabled = false;
++      }
++    });
