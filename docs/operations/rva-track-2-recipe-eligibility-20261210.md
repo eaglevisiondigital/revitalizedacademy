@@ -13,3 +13,7 @@ Member-eligible recipes before and after the update: **0 / 0**. All 116 authorin
 The instructions field held serving notes or reference text without a preparation method on 13 records. Missing text recovery requires the specified KB V4 text export. Photo recovery requires visual verification of the exact recipe image and a stable HTTPS asset URL usable by members. No recipe status, recipe content, nutrition, application code or database schema was changed.
 
 The hosted Recipes route loaded in the browser without a member session. The served client calls the production list and detail functions. Their definitions require both recipe and parent publication, and detail returns the stored photo and ingredient rows. The database had no published recipes at read-back. A signed-in populated render is pending.
+
+## December 10 continuation
+
+Production still shows 116 drafts, zero stored recipe photos, and one archived QA record under published methodologies. Visual inspection of the Main Dishes cookbook recovered six exact finished-dish photos for drafts with staff-side ingredients and methods. Five other recipe pages showed individual ingredients. The six verified images need durable member-readable URLs before those records can be published. The available production database connection cannot upload Storage objects, and the Storage dashboard was unreachable from the Cloud browser. The specified KB V4 text export was still unavailable for recovery of missing ingredients and methods. The continuation made no production writes.
