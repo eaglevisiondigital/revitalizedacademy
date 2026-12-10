@@ -1034,4 +1034,4 @@ The original legacy goal/habit RPCs remain present for compatibility.
 
 ### Workout taxonomy — December 10, 2026
 
-The Track 4 draft adds `Hips` to the Exercise Library picker, filter, and primary muscle selector. The forward migration extends the catalog constraint to accept `Hips` alongside the existing labels. Production program import awaits the authored workout schedules. The production readback showed one draft fitness program with no scheduled workouts and zero client fitness plans or workout assignments.
+The Track 4 draft adds `Hips` to the Exercise Library picker and filter. The forward migration extends the catalog constraint to accept `Hips` alongside the existing labels. Production program import awaits the authored workout schedules. The production draft Functional Foundations and the beta draft 5x15 4 Week Bodyweight Workout both belong to Justyn and have zero scheduled workouts. The separate published 5x15 At Home Bodyweight Workout has five exercise links.
