@@ -10,6 +10,11 @@
 
 .staff-scheduling[hidden] { display: none; }
 
+.office-shell :is(.staff-scheduling, #scheduling-requests-panel),
+.office-shell :is(.staff-scheduling, #scheduling-requests-panel) :is(button, input, select, textarea) {
+  scroll-margin-block-start: 6rem;
+}
+
 .staff-scheduling-header {
   display: flex;
   justify-content: space-between;

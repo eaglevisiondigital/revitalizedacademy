@@ -309,7 +309,7 @@
 
   notice.addEventListener("click", () => {
     if (!advocateWorkspace) document.querySelector('.ra-nav-item[data-workspace="calendar"]')?.click();
-    heading.focus();
+    heading.focus({ preventScroll: true });
     panel.scrollIntoView?.({ block: "start" });
     void refreshRequests(session);
   });
