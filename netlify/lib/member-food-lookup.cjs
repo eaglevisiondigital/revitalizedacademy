@@ -11,7 +11,7 @@ function gtin(code) {
   return sum % 10 === 0 ? padded : null;
 }
 
-function createHandler({ env, project, request = fetch }) {
+function createHandler({ env, project, mealPhoto = false, request = fetch }) {
   const fdc = createFdcClient({ env, request });
   return async (req, context) => {
     const json = (status, data) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -21,10 +21,12 @@ function createHandler({ env, project, request = fetch }) {
 
     let input, barcode;
     try {
-      const raw = await req.text();
+      const raw = mealPhoto ? "{}" : await req.text();
       if (raw.length > 1024) return json(413, { error: "invalid_lookup" });
       const { action, query } = JSON.parse(raw);
-      if (action === "barcode" && typeof query === "string" && (barcode = gtin(query))) {
+      if (mealPhoto) {
+        // The capability endpoint never needs an image body.
+      } else if (action === "barcode" && typeof query === "string" && (barcode = gtin(query))) {
         input = searchInput({ query, mode: "branded" });
       } else if (action === "search" && typeof query === "string") {
         input = searchInput({ query, mode: "all" });
@@ -45,6 +47,11 @@ function createHandler({ env, project, request = fetch }) {
       if (access.status === 401 || access.status === 403) return json(403, { error: "nutrition_access_required" });
       if (!access.ok) return json(503, { error: "member_lookup_unavailable" });
       if (typeof (await access.json())?.contact_id !== "string") return json(403, { error: "nutrition_access_required" });
+
+      if (mealPhoto) {
+        fdc.assertConfigured();
+        return json(422, { error: "provider_capability_unsupported", provider: "USDA FoodData Central" });
+      }
 
       const signal = AbortSignal.timeout(9000);
       const search = await fdc("foods/search", input, signal);

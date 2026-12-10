@@ -4,7 +4,7 @@ Draft PR #312 connects signed-in food search and typed or scanned barcode lookup
 
 FoodData Central accepts text and product identifiers. It cannot recognize foods or estimate portions from photos. The member screen explains this limitation and offers the existing manual diary writer. The legacy Edge handler candidate returns a named capability error for signed-in callers using the old endpoint. The browser sends no image.
 
-Production deploy `6b1a2e24b0beb6bf3b0ec624` served the legacy Meal Plans scripts and returned HTTP 404 for the new member lookup function. Production release and signed-in acceptance are pending.
+Production Netlify deploy `6b1a89c34d0db030b9fc4014` ships the lookup and meal-photo capability routes and the scoped live diary overlay in `release/track3/production-diary.patch`. The overlay applies to the published diary SHA-1 `a5d51c917f8374a349e1a7180947da909ec306b3`. The existing hosted summary and member shell were carried over by digest. Supabase production Edge Function `meal-photo-analysis` v1 forwards the bearer to the same Netlify production capability route. Production probes returned 401 without a session and 403 with an invalid session on both Netlify routes. The legacy Edge URL returned 204 for preflight and 403 with an invalid session. Signed-in production acceptance remains pending.
 
 ## DRAFT CANDIDATE — CL-12 client meal-photo logging — 2026-12-05
 

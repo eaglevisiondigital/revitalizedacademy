@@ -3,11 +3,17 @@ import { mealPhotoHandler } from "./handler.ts";
 
 Deno.serve(async (request) => {
   try {
-    const { supabaseUrl, allowedOrigins } = edgeEnvironment();
+    const { environment, supabaseUrl, allowedOrigins } = edgeEnvironment();
     const anonymousKey = Deno.env.get("SUPABASE_ANON_KEY");
     if (!anonymousKey) throw new Error("Database unavailable");
     return await mealPhotoHandler({
       allowedOrigins,
+      productionCapability: environment === "production"
+        ? bearer => fetch("https://revitalizedacademy.com/.netlify/functions/meal-photo-analysis", {
+          method: "POST", headers: { Authorization: `Bearer ${bearer}` },
+          redirect: "error", signal: AbortSignal.timeout(8000),
+        })
+        : undefined,
       async authorize(bearer) {
         const response = await fetch(`${supabaseUrl}/rest/v1/rpc/get_my_client_migration_access`, {
           method: "POST", body: "{}", signal: AbortSignal.timeout(5000),
