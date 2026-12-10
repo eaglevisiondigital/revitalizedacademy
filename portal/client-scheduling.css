@@ -110,12 +110,21 @@
 .rva-appointments textarea { resize: vertical; }
 .rva-appointments [data-questions]:not(:empty) { display: grid; gap: .55rem; margin-top: .75rem; }
 
-.rva-booking-date-header {
+.rva-booking-date-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: .4rem;
-  margin: .25rem -.18rem;
+  margin-bottom: .2rem;
+}
+
+.rva-booking-date-header {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 100%;
+  gap: .25rem;
   color: var(--appointment-muted);
   font-size: .85rem;
   text-align: center;

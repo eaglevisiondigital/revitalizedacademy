@@ -67,11 +67,13 @@
             </div>
           </section>
           <section class="rva-appointment-card" aria-labelledby="rva-select-date">
-            <h2 id="rva-select-date">Select a Date</h2>
-            <div class="rva-booking-date-header">
-              <button type="button" aria-label="Previous five days" data-prev-days>‹</button>
-              <span data-date-range></span>
-              <button type="button" aria-label="Next five days" data-next-days>›</button>
+            <div class="rva-booking-date-heading">
+              <h2 id="rva-select-date">Select a Date</h2>
+              <div class="rva-booking-date-header">
+                <button type="button" aria-label="Previous five days" data-prev-days>‹</button>
+                <span data-date-range></span>
+                <button type="button" aria-label="Next five days" data-next-days>›</button>
+              </div>
             </div>
             <div class="rva-booking-dates" role="group" aria-label="Appointment date" data-days></div>
             <div class="rva-booking-times">
@@ -152,9 +154,9 @@
         const rows = data.appointments || [];
         const result = JSON.stringify(data);
         if (snapshot !== result) {
-          appointments.replaceChildren(...rows.map(appointmentRow));
+          appointments.replaceChildren(...rows.map(row => appointmentRow(row, true)));
           const requests = rows.filter(row => row.status === 'requested');
-          pendingAppointments.replaceChildren(...requests.map(appointmentRow));
+          pendingAppointments.replaceChildren(...requests.map(row => appointmentRow(row, false)));
           pendingAppointments.hidden = !requests.length;
           part('no-appointments').hidden = Boolean(rows.length);
           bookTab.disabled = !purposes.length;
@@ -175,7 +177,7 @@
       }
     }
 
-    function appointmentRow(appointment) {
+    function appointmentRow(appointment, manage) {
       const row = element('li', '', 'rva-appointment-card rva-booked-appointment');
       const isPending = appointment.status === 'requested';
       const heading = element('div', '', 'rva-booked-appointment-heading');
@@ -202,7 +204,7 @@
         join.rel = 'noopener noreferrer';
         actions.append(join);
       }
-      if (appointment.can_manage) {
+      if (manage && appointment.can_manage) {
         const canReschedule = purposes.some(purpose => purpose.id === appointment.purpose_id
           && purpose.hosts.some(host => host.user_id === appointment.host_id));
         if (canReschedule) {
