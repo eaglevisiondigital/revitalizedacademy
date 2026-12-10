@@ -4,6 +4,8 @@ The staff portal source adds Help at `/portal/#help`. Search ranks titles, keywo
 
 This package uses the isolated Netlify Deploy Preview with preview-specific storage and Supabase Auth. The locked production build remains on its existing release assets. Any future production release requires an approved staff portal overlay and the Help function.
 
+The Help preview root, `/index.html`, and `/login` redirect to `/portal/`. The `/help-center` shortcut opens `/portal/#help`. The preview continues to package only the staff portal HTML and its supporting assets.
+
 ## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 
 Netlify production is locked to deploy `6b180bd861ef6ec2d72a6fcb`. The builder pins the previous live deploy, `6b12a2469d7be62c85611dff`. All 496 static files matched the Netlify manifest by size and SHA-1. The public baseline returned identical bytes for 468 files, documented Netlify HTML processing for 26 files, and the expected redirects for the two webinar entry files. The repository manifest records SHA-256 for each static file and for the assembled archive.

@@ -37,9 +37,17 @@ function build(env=process.env,output=path.join(root,'dist')){
   const checkoutSource = enrollmentPayments ? ' https://secure.nmi.com' : '';
   const policy = `connect-src 'self' ${c.supabaseUrl} wss://${c.projectRef}.supabase.co${checkoutSource}; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'`;
   fs.writeFileSync(path.join(output,'_headers'), `/*\n  Content-Security-Policy: ${policy}\n  X-Robots-Tag: noindex, nofollow, noarchive\n`);
+  if(staffHelp){
+   fs.writeFileSync(path.join(output,'_redirects'), [
+    '/ /portal/ 302',
+    '/index.html /portal/ 302',
+    '/login /portal/ 302',
+    '/help-center /portal/#help 302',
+   ].join('\n')+'\n');
+  }
   const receipt=(preview?.name ?? 'habit')+'-preview-build.json';
   fs.writeFileSync(path.join(output,receipt),JSON.stringify({commit:env.COMMIT_REF,projectRef:c.projectRef})+'\n');
-  return {files:files.length+3,environment:c.environment};
+  return {files:files.length+(staffHelp?4:3),environment:c.environment};
  }
  return {files:files.length+1,environment:c.environment};
 }

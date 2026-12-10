@@ -52,6 +52,12 @@ test('Staff Help preview packages the existing staff portal without client and p
       assert.ok(read(`portal/${file}`).trim());
     }
     assert.match(read('_headers'), /connect-src 'self' https:\/\/ferlxtisjxdvkjkgkqiy\.supabase\.co/);
+    assert.deepEqual(read('_redirects').trimEnd().split('\n'), [
+      '/ /portal/ 302',
+      '/index.html /portal/ 302',
+      '/login /portal/ 302',
+      '/help-center /portal/#help 302',
+    ]);
     assert.doesNotMatch(read('runtime-config.js'), /voalfpxiyznnqfcqcymd|sb_secret_/);
     assert.deepEqual(JSON.parse(read('staff-help-preview-build.json')), {
       commit: env.COMMIT_REF, projectRef: 'ferlxtisjxdvkjkgkqiy',
