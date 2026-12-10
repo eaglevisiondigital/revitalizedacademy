@@ -28,7 +28,7 @@ function fixture(access, hash = '', habitRpc) {
         requests.push({ name, args });
         if (name === 'get_my_client_migration_access') return access(member);
         if (habitRpc) return habitRpc(name, args);
-        if (name === 'get_my_client_migration_habits') return { data: [] };
+        if (name === 'get_my_scheduled_habits') return { data: [] };
         throw Error('Unexpected RPC ' + name);
       },
     }),
@@ -97,7 +97,7 @@ test('a session switch clears the previous client while its replacement is reaut
 const clientAccess = () => ({ data: { contact_id: 'contact-a' } });
 const firstHabit = { id: 'walk', title: 'Walk after lunch', target_per_period: 15, unit: 'minutes', value: null };
 const secondHabit = { id: 'read', title: 'Read for ten minutes', target_per_period: 10, unit: 'minutes', value: null };
-const getHabits = 'get_my_client_migration_habits';
+const getHabits = 'get_my_scheduled_habits';
 const checkIn = 'check_in_my_client_migration_habit';
 const checkInButtons = window => [...window.document.querySelectorAll('#client-habits button')];
 const feedback = window => window.document.querySelector('#client-habits [role="status"]').textContent;
@@ -201,6 +201,39 @@ test('an open Home reloads a new local day before sending a check-in', async () 
     assert.deepEqual(requests.filter(request => request.name !== 'get_my_client_migration_access')
       .map(request => [request.name, request.args.p_date]), [[getHabits, '2026-12-05'], [getHabits, '2026-12-06']]);
     assert.equal(checkInButtons(window)[0].disabled, false);
+  } finally {
+    dom.window.close();
+  }
+});
+
+
+test('coach assignments are labeled alongside a newly added personal habit', async () => {
+  let added = false;
+  const { dom, window, requests } = fixture(clientAccess, '#home', name => {
+    if (name === 'create_my_personal_habit') {
+      added = true;
+      return { data: 'read' };
+    }
+    assert.equal(name, getHabits);
+    const list = [{ ...firstHabit, coach_assigned: true }];
+    if (added) list.push(secondHabit);
+    return { data: list };
+  });
+  try {
+    await flush();
+    const form = window.document.getElementById('client-personal-habit');
+    form.elements.title.value = secondHabit.title;
+    form.elements.frequency.value = 'weekly';
+    form.requestSubmit();
+    await flush();
+    const rows = [...window.document.querySelectorAll('#client-habits li')];
+    assert.equal(rows.length, 2);
+    assert.match(rows[0].textContent, /Coach-assigned/);
+    assert.doesNotMatch(rows[1].textContent, /Coach-assigned/);
+    const { args } = requests.find(({ name }) => name === 'create_my_personal_habit');
+    assert.equal(args.p_title, secondHabit.title);
+    assert.equal(args.p_frequency, 'weekly');
+    assert.equal(args.p_target, 1);
   } finally {
     dom.window.close();
   }

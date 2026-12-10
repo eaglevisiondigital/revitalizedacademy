@@ -1017,3 +1017,7 @@ Both:
 The member Goal and Habit forms now retain request UUIDs through failed retries, generate a new UUID when the payload changes, disable submit while active, and clear retry state on success/modal close.
 
 The original legacy goal/habit RPCs remain present for compatibility.
+
+### Coach habit assignment candidate
+
+The habit proof branch adds a client-scoped reuse picker and start date to Coaching. The client migration workspace displays coach-assigned habits alongside personal habits and reads persisted check-ins. Daily and weekly coach assignments share the same scoped check-in records as personal habits. Weekly habits recur on the weekday of the start date. The new migration and the frontend are pending isolated hosted verification and production release.
