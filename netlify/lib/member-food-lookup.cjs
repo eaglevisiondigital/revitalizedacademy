@@ -13,7 +13,7 @@ function gtin(code) {
 
 function createHandler({ env, project, request = fetch }) {
   const fdc = createFdcClient({ env, request });
-  return async (req) => {
+  return async (req, context) => {
     const json = (status, data) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
     if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
     const bearer = req.headers.get("authorization");
@@ -36,7 +36,7 @@ function createHandler({ env, project, request = fetch }) {
     }
 
     try {
-      const { supabaseUrl, supabaseKey } = project();
+      const { supabaseUrl, supabaseKey } = project(req, context);
       if (!supabaseUrl || !supabaseKey) return json(503, { error: "member_lookup_unavailable" });
       const access = await request(supabaseUrl + "/rest/v1/rpc/get_my_client_migration_access", {
         method: "POST", body: "{}", signal: AbortSignal.timeout(5000),

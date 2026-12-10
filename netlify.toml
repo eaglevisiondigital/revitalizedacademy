@@ -235,3 +235,19 @@
 
 [context."codex/rva-track3-nutrition".functions]
   directory = "netlify/nutrition-preview-functions"
+
+[context."pull/312/head"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/meal-photo-preview-functions"
+
+[context."pull/312/head".functions]
+  directory = "netlify/nutrition-preview-functions"
+
+[context."refs/pull/312/head"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/meal-photo-preview-functions"
+
+[context."refs/pull/312/head".functions]
+  directory = "netlify/nutrition-preview-functions"

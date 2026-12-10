@@ -5,7 +5,7 @@
     ["snack", "Snacks"], ["supplement", "Supplements"], ["water", "Water / Hydration"], ["other", "Other"]];
   const mealSlots = new Set(meals.map(([slot]) => slot));
 
-  function mount({ root, client, isCurrent = () => true }) {
+  function mount({ root, client, environment, isCurrent = () => true }) {
     root.innerHTML = `
       <section class="rvan-diary" data-nutrition="diary-card" aria-label="Nutrition diary" aria-busy="true">
         <div class="rvan-heading">
@@ -136,8 +136,11 @@
       },
     });
     const photo = window.RVAClientMealPhoto?.mount({ root: el("photo"), meals, canUse,
-      onSave(params) {
-        void mutate("log_my_client_meal_photo", { ...params, p_log_date: selectedDate }, "Meal added to your diary.");
+      onSave(label, slot) {
+        void mutate("log_my_client_nutrition_item", {
+          p_log_date: selectedDate, p_meal_slot: slot, p_source_type: "manual",
+          p_source_id: null, p_custom_label: label, p_quantity: 1, p_note: null,
+        }, "Meal added to your diary.");
       },
     });
 
@@ -212,7 +215,7 @@
           const row = node("article", undefined, "rvan-diary-item"), description = node("div");
           description.append(node("strong", item.label || "Nutrition item"));
           const known = core.filter(([key]) => number(item.nutrients?.[key]) !== null);
-          const basis = item.source === "photo" ? (known.length ? "Meal-photo estimate" : "Meal name only")
+          const basis = item.source === "photo" ? (known.length ? "Meal-photo estimate" : "Logged from a meal photo")
             : `${format(item.quantity)} × ${format(item.serving_quantity)} ${item.serving_unit || "serving"}`;
           description.append(node("span", basis));
           description.append(node("small", known.length ? known.map(([key, name, unit]) => `${name}: ${format(item.nutrients[key])} ${unit}`).join(" · ") : "Nutrient values unavailable."));
@@ -356,7 +359,8 @@
       if (error || !token) throw new Error("Sign-in required");
       const response = await fetch("/.netlify/functions/member-food-lookup", {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json",
+          ...(environment?.supabaseKey && { apikey: environment.supabaseKey }) },
         body: JSON.stringify({ action, query }),
       });
       if (!response.ok) throw new Error("USDA FoodData Central unavailable");
@@ -380,6 +384,7 @@
         showResults(rows);
         el("find-status").textContent = rows.length ? `${rows.length} ${rows.length === 1 ? "food found" : "foods found"}. Choose a result.`
           : "No foods match. Try another search, check the barcode, or enter the food manually.";
+        if (provider.status === "rejected") el("find-status").textContent += " USDA FoodData Central is temporarily unavailable.";
       } catch {
         if (currentLookup(token)) el("find-status").textContent = "Food search is unavailable. Try again or enter the food manually.";
       }
@@ -401,6 +406,7 @@
         const local = usableFood(catalog.value) ? catalog.value : null;
         const row = local || remote;
         if (!row && catalog.reason?.code === "22023") throw catalog.reason;
+        if (!row && catalog.status === "rejected") throw catalog.reason;
         if (!row && provider.status === "rejected") throw provider.reason;
         if (!row) {
           el("find-status").textContent = "No matching food for this barcode. Search by name or enter the food manually.";
@@ -410,6 +416,7 @@
         if (remote) showResults([remote]);
         chooseLookupResult(row);
         if (local && remote) el("find-status").textContent += ` ${providerBasis(remote)}.`;
+        if (provider.status === "rejected") el("find-status").textContent += " USDA FoodData Central is temporarily unavailable.";
       } catch (error) {
         if (currentLookup(token)) el("find-status").textContent = error?.code === "22023"
           ? "Barcode not recognized. Check the digits, search by name, or enter the food manually."

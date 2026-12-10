@@ -151,7 +151,7 @@ test('empty catalog search keeps barcode entry and manual food logging available
   await flush();
   f.find('Unlisted meal');
   await flush();
-  assert.match(f.el('find-status').textContent, /no .*?(?:foods|results|matches|found)|no match/i);
+  assert.match(f.el('find-status').textContent, /no foods match|no .*?(?:results|matches|found)|no match/i);
   assert.equal(f.el('barcode').disabled, false);
   assert.equal(f.el('manual').disabled, false);
 

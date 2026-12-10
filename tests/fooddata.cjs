@@ -40,3 +40,45 @@ test('details supports multiple IDs, protected credential gate and denied/non-ad
  assert.equal((await h.handler(new Request('https://example.invalid',{method:'POST',body:'{}'}))).status,401);
 });
 test('no key/server role ships in manifest; source scripts match exact build',()=>{const manifest=require('../config/production-public-files.json');for(const path of ['portal/portal-food-database.js','portal/portal-food-database.css']){assert(manifest.includes(path));assert.equal(fs.readFileSync(path,'utf8'),fs.readFileSync('production-dist/'+path,'utf8'));}for(const path of manifest.filter(f=>/\.(?:js|html)$/.test(f)))assert.doesNotMatch(fs.readFileSync('production-dist/'+path,'utf8'),/USDA_FDC_API_KEY|RVA_FOOD_DATABASE_SUPABASE_SERVICE_ROLE_KEY/);});
+
+test('member lookup shares FoodData Central credentials and requires signed-in nutrition access', async () => {
+  const { createHandler } = require('../netlify/lib/member-food-lookup.cjs');
+  const { foods: fixtures } = require('./fixtures/usda-foods.json');
+  const apple = fixtures.find(food => food.fdcId === 1750340);
+  const product = fixtures.find(food => food.gtinUpc);
+  const providerCalls = [];
+  const handler = createHandler({
+    env: key => key === 'USDA_FDC_API_KEY' ? 'fixture-only' : undefined,
+    project: () => ({ supabaseUrl: 'https://fixture.supabase.co', supabaseKey: 'fixture-anon' }),
+    async request(url, init) {
+      const endpoint = new URL(url);
+      if (endpoint.hostname === 'fixture.supabase.co') {
+        assert.equal(endpoint.pathname, '/rest/v1/rpc/get_my_client_migration_access');
+        return Response.json(init.headers.Authorization === 'Bearer fixture-member' ? { contact_id: 'fixture-contact' } : null);
+      }
+      assert.equal(endpoint.hostname, 'api.nal.usda.gov');
+      assert.equal(endpoint.searchParams.get('api_key'), 'fixture-only');
+      providerCalls.push(endpoint.pathname);
+      const input = JSON.parse(init.body);
+      if (endpoint.pathname.endsWith('/search')) {
+        return Response.json({ foods: input.query === 'apple' ? [apple] : [{ ...product, gtinUpc: '000000000000' }, product] });
+      }
+      return Response.json(fixtures.filter(food => input.fdcIds.includes(food.fdcId)));
+    },
+  });
+  function lookup(action, query, token = 'fixture-member') {
+    return handler(new Request('https://example.test/member-food-lookup', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify({ action, query }),
+    }));
+  }
+  assert.equal((await lookup('search', 'apple', 'unentitled')).status, 403);
+  assert.equal((await lookup('barcode', '867824000000')).status, 400);
+  assert.deepEqual(providerCalls, []);
+  const search = await (await lookup('search', 'apple')).json();
+  assert.equal(search.foods[0].fdc_id, 1750340);
+  assert.equal(search.foods[0].serving_size, 100);
+  assert.equal(typeof search.foods[0].nutrition.energy_kcal, 'number');
+  const barcode = await (await lookup('barcode', product.gtinUpc)).json();
+  assert.deepEqual(barcode.foods.map(food => food.fdc_id), [product.fdcId]);
+  assert.equal(typeof barcode.foods[0].nutrition.energy_kcal, 'number');
+});

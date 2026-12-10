@@ -46,16 +46,14 @@ function mockClient({ food, code }) {
       if (name === 'search_my_nutrition_foods') return { data: [food] };
       if (name === 'log_my_client_nutrition_item') {
         const id = `fixture-entry-${state.entries.length + 1}`;
+        const logged = args.p_source_type === 'manual'
+          ? { name: args.p_custom_label, serving_size: 1, serving_unit: 'serving', nutrition: {} }
+          : food;
         state.entries.push({
-          id, label: food.name, meal_slot: args.p_meal_slot, quantity: args.p_quantity,
-          serving_quantity: food.serving_size, serving_unit: food.serving_unit, nutrients: food.nutrition,
+          id, label: logged.name, meal_slot: args.p_meal_slot, quantity: args.p_quantity,
+          serving_quantity: logged.serving_size, serving_unit: logged.serving_unit, nutrients: logged.nutrition,
         });
         return { data: id };
-      }
-      if (name === 'log_my_client_meal_photo') {
-        state.entries.push({ id: args.p_request_id, label: args.p_label, meal_slot: args.p_meal_slot,
-          quantity: 1, serving_quantity: 1, serving_unit: 'meal', nutrients: args.p_estimate, source: 'photo' });
-        return { data: args.p_request_id };
       }
       throw Error(`Unexpected RPC ${name}`);
     },

@@ -13,23 +13,19 @@
       </form>`;
     const field = name => root.querySelector(`[data-photo="${name}"]`);
     const form = field("review");
-    let requestId;
 
     function lock() {
       for (const control of form.elements) control.disabled = !canUse();
     }
     function clear() {
-      requestId = undefined;
       form.reset();
       lock();
     }
-    form.addEventListener("input", () => { requestId = undefined; });
     form.addEventListener("submit", event => {
       event.preventDefault();
       const label = field("label").value.trim();
       if (!canUse() || !label) return;
-      requestId ??= crypto.randomUUID();
-      onSave({ p_request_id: requestId, p_label: label, p_estimate: {}, p_meal_slot: field("slot").value });
+      onSave(label, field("slot").value);
     });
     lock();
     return { clear, lock };

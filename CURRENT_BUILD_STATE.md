@@ -1,3 +1,11 @@
+## Draft candidate — Track 3 USDA member lookup — 2026-12-10
+
+Draft PR #312 connects signed-in food search and typed or scanned barcode lookup to the same Netlify Functions client and `USDA_FDC_API_KEY` used by staff FoodData. Results show FoodData Central IDs and measured nutrients per 100 g when available. The local catalog still supports its existing diary writes. A USDA-only result can supply a name for a manual diary entry. Live lookup does not require recipe ingestion.
+
+FoodData Central accepts text and product identifiers. It cannot recognize foods or estimate portions from photos. The member screen explains this limitation and offers the existing manual diary writer. The legacy Edge handler candidate returns a named capability error for signed-in callers using the old endpoint. The browser sends no image.
+
+Production deploy `6b1a2e24b0beb6bf3b0ec624` served the legacy Meal Plans scripts and returned HTTP 404 for the new member lookup function. Production release and signed-in acceptance are pending.
+
 ## DRAFT CANDIDATE — CL-12 client meal-photo logging — 2026-12-05
 
 The client diary on `/member/nutrition/` accepts JPEG, PNG and WebP photos. The browser resizes and re-encodes the photo without embedded metadata, and an authenticated Edge Function analyzes its visible meal. The member reviews the label and estimated amounts and chooses a meal before saving. The diary records a photo entry and totals only the nutrient estimates that were returned. Users can remove their own entries. If the configured preview has no provider, a validated upload shows the unavailable state and the member can confirm a named meal entry without nutrient data. No raw photo is saved to the diary or Storage.
