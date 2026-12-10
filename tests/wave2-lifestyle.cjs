@@ -28,6 +28,7 @@ test('member views four inputs, logs a class and removes it through own-account 
   const { dom, root } = mount(async (name, parameters) => {
     calls.push(name);
     if (name === 'get_my_wave2_lifestyle') return { data: { inputs: { ...inputs, classes_attended: attendance.length }, attendance } };
+    if (name === 'get_my_wave2_score_movement') return { data: { status: 'awaiting_assessment', placeholder: true } };
     if (name === 'save_my_wave2_class_attendance') {
       attendance = [{ id: 'class-id', class_name: parameters.p_class_name, attended_on: parameters.p_attended_on }];
       return { data: 'class-id' };
@@ -59,8 +60,83 @@ test('member views four inputs, logs a class and removes it through own-account 
   history.querySelector('button').click();
   await settle();
   assert.match(history.textContent, /No classes/);
-  assert.deepEqual(calls, ['get_my_wave2_lifestyle', 'save_my_wave2_class_attendance',
-    'get_my_wave2_lifestyle', 'remove_my_wave2_class_attendance', 'get_my_wave2_lifestyle']);
+  assert.deepEqual(calls, ['get_my_wave2_lifestyle', 'get_my_wave2_score_movement', 'save_my_wave2_class_attendance',
+    'get_my_wave2_lifestyle', 'get_my_wave2_score_movement', 'remove_my_wave2_class_attendance',
+    'get_my_wave2_lifestyle', 'get_my_wave2_score_movement']);
+  assert.match(root.querySelector('.rva-lifestyle-score').textContent, /once your Vitality Assessment results are released/);
+});
+
+test('shows placeholder points, own baseline, recalibration, and why the score moved', async t => {
+  const data = {
+    status: 'ready', placeholder: true, score: 61.5, previous_score: 60, moved: 1.5,
+    baseline_score: 57.2, baseline_date: '2026-12-01', reassessment_due_on: '2027-02-12',
+    recalibrated: true, configuration_changed: true, adjustment: -.5,
+    factors: [
+      { group: 'behavior', label: 'Daily habits', current: 70, baseline: 50, unit: '%', change_points: 2, status: 'included' },
+      { group: 'outcome', label: '<b>Resting pulse</b>', status: 'disabled' },
+      { group: 'milestone', label: 'Roadmap steps', status: 'missing', change_points: -.5 },
+    ],
+  };
+  const { dom, root } = mount(async name => ({ data: name === 'get_my_wave2_score_movement' ? data : { inputs, attendance: [] } }));
+  t.after(() => dom.window.close());
+  root.querySelector('.rva-lifestyle-open').click();
+  await settle();
+  const card = root.querySelector('.rva-lifestyle-score');
+  assert.equal(card.hidden, false);
+  assert.match(card.textContent, /Placeholder weights.*61\.5.*\+1\.5 pts/);
+  assert.match(card.textContent, /Assessment baseline 57\.2/);
+  assert.equal(card.querySelector('time').dateTime, '2026-12-01');
+  assert.equal(card.querySelectorAll('time')[1].dateTime, '2027-02-12');
+  assert.equal(card.querySelector('summary').textContent, 'Why your score moved');
+  assert.match(card.textContent, /latest Vitality Assessment recalibrated your baseline/);
+  assert.match(card.textContent, /configuration changed/);
+  assert.match(card.textContent, /Behaviors.*Daily habits.*50% at baseline · 70% now.*\+2 pts/s);
+  assert.match(card.textContent, /Outcomes.*<b>Resting pulse<\/b>.*Weight off/s);
+  assert.equal(card.querySelector('b'), null);
+  assert.match(card.textContent, /Milestones.*Roadmap steps.*Needs comparable entries.*-0\.5 pts/s);
+  assert.match(card.textContent, /Assessment recalibration -0\.5 pts/);
+
+  card.querySelector('details').open = true;
+  root.querySelector('[data-lifestyle-refresh]').click();
+  await settle();
+  assert.equal(card.querySelector('details').open, true);
+});
+
+test('a pending score cannot replace fresher results or repaint after navigation', async t => {
+  const pending = [];
+  const { dom, root } = mount(async name => name === 'get_my_wave2_score_movement'
+    ? new Promise(resolve => pending.push(resolve)) : { data: { inputs, attendance: [] } });
+  t.after(() => dom.window.close());
+  root.querySelector('.rva-lifestyle-open').click();
+  await settle();
+  root.querySelector('[data-lifestyle-refresh]').click();
+  await settle();
+  pending[1]({ data: { status: 'ready', score: 63, placeholder: true } });
+  await settle();
+  pending[0]({ data: { status: 'ready', score: 65, placeholder: true } });
+  await settle();
+  const card = root.querySelector('.rva-lifestyle-score');
+  assert.equal(card.querySelector('.rva-lifestyle-score-value strong').textContent, '63');
+
+  root.querySelector('[data-lifestyle-refresh]').click();
+  await settle();
+  root.querySelector('.rva-client-pills button').click();
+  pending[2]({ data: { status: 'ready', score: 70, placeholder: true } });
+  await settle();
+  assert.equal(root.querySelector('.rva-lifestyle-score'), null);
+  assert.equal(card.querySelector('.rva-lifestyle-score-value strong').textContent, '63');
+});
+
+test('score errors keep existing engagement history and actions available', async t => {
+  const { dom, root } = mount(async name => name === 'get_my_wave2_score_movement'
+    ? { error: { message: 'internal detail' } } : { data: { inputs, attendance: [] } });
+  t.after(() => dom.window.close());
+  root.querySelector('.rva-lifestyle-open').click();
+  await settle();
+  assert.match(root.querySelector('.rva-lifestyle-score').textContent, /preview is unavailable/);
+  assert.doesNotMatch(root.textContent, /internal detail/);
+  assert.equal(root.querySelector('[data-lifestyle-status]').textContent, '');
+  assert.equal(root.querySelector('[data-lifestyle-save]').disabled, false);
 });
 
 test('late engagement results cannot repaint Community after navigation', async t => {

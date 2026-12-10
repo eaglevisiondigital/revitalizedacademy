@@ -23,6 +23,100 @@
     return card;
   }
 
+  const scoreNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+  const signedPoints = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, signDisplay: 'exceptZero' });
+  const scoreDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
+  const scoreGroups = [
+    ['behavior', 'Behaviors'], ['outcome', 'Outcomes'], ['milestone', 'Milestones'],
+  ];
+
+  function scoreTime(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return null;
+    const time = element('time', scoreDate.format(date));
+    time.dateTime = value;
+    return time;
+  }
+
+  function scoreFactor(factor) {
+    const row = element('li');
+    const label = element('strong', factor.label);
+    const detail = element('span');
+    const reading = value => `${scoreNumber.format(value)}${factor.unit === '%' ? '%' : factor.unit ? ` ${factor.unit}` : ''}`;
+    if (factor.status === 'disabled') detail.textContent = 'Weight off in this configuration';
+    else if (factor.status !== 'included') detail.textContent = 'Needs comparable entries';
+    else if (Number.isFinite(factor.baseline) && Number.isFinite(factor.current)) {
+      detail.textContent = `${reading(factor.baseline)} at baseline · ${reading(factor.current)} now`;
+    }
+    const description = element('div');
+    description.append(label, detail);
+    const hasPointChange = Number.isFinite(factor.change_points)
+      && (factor.status === 'included' || factor.change_points !== 0);
+    const points = element('span', hasPointChange
+      ? `${signedPoints.format(factor.change_points)} pts` : '—', 'rva-lifestyle-score-points');
+    row.append(description, points);
+    return row;
+  }
+
+  function renderLifestyleScore(card, data) {
+    const wasOpen = card.querySelector('details')?.open;
+    const header = element('header', null, 'rva-lifestyle-score-header');
+    header.append(element('h2', 'Lifestyle Score'), element('span',
+      data?.placeholder === false ? 'Staging preview' : 'Placeholder weights', 'rva-lifestyle-score-badge'));
+    card.replaceChildren(header);
+    if (data?.status !== 'ready' || !Number.isFinite(data.score)) {
+      const message = data?.status === 'awaiting_assessment'
+        ? 'Your score starts once your Vitality Assessment results are released.'
+        : 'The Lifestyle Score preview is unavailable. Refresh activity to try again.';
+      const status = element('p', message);
+      status.setAttribute('role', 'status');
+      card.append(status);
+      return;
+    }
+
+    const score = element('p', null, 'rva-lifestyle-score-value');
+    score.append(element('strong', scoreNumber.format(data.score)));
+    const change = Number.isFinite(data.moved) ? data.moved
+      : Number.isFinite(data.previous_score) ? data.score - data.previous_score : null;
+    if (change !== null) score.append(element('span', `${signedPoints.format(change)} pts since the previous score`));
+    card.append(score);
+
+    const baseline = scoreTime(data.baseline_date);
+    if (Number.isFinite(data.baseline_score)) {
+      const reference = element('p', `Assessment baseline ${scoreNumber.format(data.baseline_score)}`);
+      if (baseline) reference.append(' · ', baseline);
+      card.append(reference);
+    }
+    const due = scoreTime(data.reassessment_due_on);
+    if (due) {
+      const reminder = element('p', 'Next reassessment · ');
+      reminder.append(due);
+      card.append(reminder);
+    }
+
+    const details = element('details', null, 'rva-lifestyle-score-breakdown');
+    details.open = Boolean(wasOpen);
+    details.append(element('summary', 'Why your score moved'));
+    if (data.recalibrated) details.append(element('p', 'Your latest Vitality Assessment recalibrated your baseline.'));
+    if (data.configuration_changed) details.append(element('p', 'The score configuration changed since your previous score.'));
+    const factors = Array.isArray(data.factors)
+      ? data.factors.filter(factor => factor && typeof factor.label === 'string') : [];
+    for (const [group, heading] of scoreGroups) {
+      const rows = factors.filter(factor => factor.group === group);
+      if (!rows.length) continue;
+      const list = element('ul', null, 'rva-lifestyle-score-factors');
+      list.append(...rows.map(scoreFactor));
+      details.append(element('h3', heading), list);
+    }
+    if (Number.isFinite(data.adjustment) && data.adjustment !== 0) {
+      const reason = data.recalibrated ? 'Assessment recalibration'
+        : data.configuration_changed ? 'Configuration adjustment' : 'Score limit adjustment';
+      details.append(element('p', `${reason} ${signedPoints.format(data.adjustment)} pts`));
+    }
+    card.append(details);
+  }
+
   function mountLifestyle(panel, client, isCurrent) {
     const section = element('section', null, 'rva-community-challenge rva-lifestyle');
     section.innerHTML = `
@@ -43,7 +137,9 @@
       <h3>Attendance history</h3>
       <ul class="rva-lifestyle-history" aria-label="Attendance history" data-lifestyle-history></ul>
       <button type="button" data-lifestyle-refresh>Refresh activity</button>`;
-    panel.replaceChildren(section);
+    const scoreCard = element('section', null, 'rva-community-challenge rva-lifestyle-score');
+    scoreCard.hidden = true;
+    panel.replaceChildren(scoreCard, section);
 
     const form = section.querySelector('[data-lifestyle-form]');
     const save = section.querySelector('[data-lifestyle-save]');
@@ -56,6 +152,7 @@
     const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
     let busy = false;
     let loaded = false;
+    let scoreRequest = 0;
 
     const write = async (name, parameters) => {
       const { error } = await client.rpc(name, parameters);
@@ -64,6 +161,19 @@
 
     function metric(name, value) {
       section.querySelector(`[data-lifestyle-${name}]`).textContent = value;
+    }
+
+    async function loadScore(request) {
+      let score;
+      try {
+        const { data, error } = await client.rpc('get_my_wave2_score_movement');
+        if (!error) score = data;
+      } catch {
+        // The engagement history remains usable when scoring is unavailable.
+      }
+      if (!isActive() || request !== scoreRequest) return;
+      renderLifestyleScore(scoreCard, score);
+      scoreCard.hidden = false;
     }
 
     function render({ inputs, attendance }) {
@@ -102,6 +212,7 @@
     async function run({ change, success, failure } = {}) {
       if (!isActive() || busy) return;
       busy = true;
+      const scoreRun = ++scoreRequest;
       save.disabled = refresh.disabled = true;
       status.textContent = change ? 'Saving attendance…' : 'Loading engagement…';
       let changed = false;
@@ -117,6 +228,7 @@
         render(data);
         loaded = true;
         status.textContent = success || '';
+        void loadScore(scoreRun);
       } catch {
         if (isActive()) status.textContent = changed ? `${success} Refresh activity to see the update.`
           : (failure || 'Engagement could not be loaded. Try refreshing.');

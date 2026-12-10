@@ -1072,3 +1072,9 @@ Community’s Lifestyle engagement view uses the existing Evergreen and cream de
 Migration `20261209090003_wave2_lifestyle_engagement.sql` requires the Wave 2 contact helper and uses the isolated Community data and visibility functions when installed. It copies the latest same-day aggregates into private evidence linked to new health-score snapshots, the existing input to family aggregation. Numeric Health Score and Family Health Score weighting requires founder-approved methodology. This candidate is for staging acceptance under David’s Release 1.0 gate.
 
 Three focused browser DOM tests and the PostgreSQL suite passed locally. PostgreSQL used the recovered RVA schema, the client lifecycle and messaging migrations, and the Community data migration in a disposable database.
+
+## Release 2.0 Wave 2 lifestyle score movement preview — 2026-12-10
+
+Draft #310 adds Lifestyle Score under Community → Lifestyle engagement. The starting score comes from the member’s issued Vitality Assessment. Subsequent comparisons use that member’s baseline, behavior, outcome and milestone data. The screen identifies placeholder weights, shows the next reassessment date and explains signed changes by factor. It distinguishes recalibration, configuration changes and score-limit adjustments.
+
+Apply `supabase/environment-migrations/wave2-preview/20261210115000_wave2_lifestyle_score_movement.sql` only to the isolated Wave 2 preview after the issued Roadmap and lifestyle evidence migrations. The preview stores its own baselines, daily movement and versioned configuration. Its data stays out of the official Health and Family Health Score stores. The Community surface requires the isolated staging project and matching preview origin. Formula, range, pace, cadence, direction and weights all come from runtime database configuration. [Configuration and testing](docs/WAVE2_LIFESTYLE_SCORE_PREVIEW.md)

@@ -258,6 +258,47 @@
 
 .rva-lifestyle-history li > div { display: grid; overflow-wrap: anywhere; }
 
+.rva-lifestyle-score { overflow-wrap: anywhere; }
+.rva-lifestyle-score-header, .rva-lifestyle-score-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .35rem .65rem;
+}
+
+.rva-lifestyle-score-header { justify-content: space-between; }
+.rva-lifestyle-score-badge {
+  border-radius: 1rem;
+  padding: .2rem .55rem;
+  background: var(--client-cream);
+  color: var(--client-green);
+  font-weight: 650;
+}
+
+.rva-lifestyle-score-value strong { color: var(--client-green); font-size: 1.85rem; line-height: 1.25; }
+.rva-lifestyle-score-breakdown { margin-block-start: .65rem; border-block-start: 1px solid var(--client-line); }
+.rva-lifestyle-score-breakdown summary {
+  min-height: 44px;
+  padding: .6rem 0;
+  color: var(--client-green);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.rva-lifestyle-score-breakdown h3 { margin-block: .65rem .25rem; font-size: .9rem; }
+.rva-lifestyle-score-factors { margin: 0; padding: 0; list-style: none; }
+.rva-lifestyle-score-factors li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem;
+  align-items: start;
+  padding: .45rem 0;
+  border-block-end: 1px solid var(--client-line);
+}
+
+.rva-lifestyle-score-factors li > div { display: grid; }
+.rva-lifestyle-score .rva-lifestyle-score-points { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 650; }
+
 @media (max-width: 520px) {
   .rva-lifestyle-form { grid-template-columns: minmax(0, 1fr); }
 }
