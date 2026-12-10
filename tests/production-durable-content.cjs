@@ -46,3 +46,29 @@ test('portal initialization reaches getSession with current markup; legacy Accou
  const p=harness();let called=0;const db={...p.w.RA_PORTAL.authClient,auth:{getSession:async()=>{called++;return{data:{session:null},error:null}},onAuthStateChange:()=>{},signOut:async()=>({error:null})}};
  p.w.supabase={createClient:()=>db};p.w.RVA_ENV={resolve:()=>({supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co',supabasePublishableKey:'public-test'})};p.w.eval(read('production-dist/portal/portal.js'));await tick();assert.equal(called,1);assert.equal(p.d.getElementById('login-form').classList.contains('hidden'),false);assert.doesNotMatch(read('portal/portal.js'),/el\("account-done"\)\.addEventListener/);assert.deepEqual(p.errors,[]);p.dom.window.close();
 });
+
+test('workout category editor and filter keep legacy rows under their renamed categories', async () => {
+  const p = harness();
+  const workouts = p.rows.workout_templates ??= [];
+  workouts.push(
+    { id: 'old-hiit', title: 'Interval workout', workout_type: 'hiit', methodology_id: 'f', status: 'published' },
+    { id: 'old-mobility', title: 'Warm-up workout', category: 'Mobility', methodology_id: 'f', status: 'published' },
+    { id: 'cardio', title: 'Cardio workout', workout_type: 'cardio', methodology_id: 'f', status: 'published' }
+  );
+  await p.w.RA_PROGRAM_CONTENT.reload();
+  p.d.querySelector('[data-program-content="workouts"]').click();
+  const filter = p.d.getElementById('program-workout-category-filter');
+  const options = Array.from(filter.options, option => option.textContent);
+  for (const label of ['Cardio', 'Athletic', 'Range Of Motion']) assert(options.includes(label));
+  assert(!options.includes('HIIT'));
+  assert(!options.includes('Mobility'));
+  filter.value = 'range_of_motion';
+  filter.dispatchEvent(new p.w.Event('change'));
+  const list = p.d.getElementById('program-content-list');
+  assert.match(list.textContent, /Warm-up workout.*Range Of Motion/);
+  assert.doesNotMatch(list.textContent, /Interval workout/);
+  Array.from(list.querySelectorAll('button')).find(button => button.textContent === 'Edit').click();
+  await tick();
+  assert.equal(p.d.getElementById('content-workout-type').value, 'range_of_motion');
+  p.dom.window.close();
+});

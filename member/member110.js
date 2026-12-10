@@ -2405,6 +2405,14 @@
     }
   }
 
+  function workoutCategoryLabel(row) {
+    const value = row.workout_type || row.category;
+    const key = String(value ?? "").trim().toLowerCase().replace(/\s+/g, "_");
+    if (key === "hiit" || key === "athletic") return "Athletic";
+    if (key === "mobility" || key === "range_of_motion") return "Range Of Motion";
+    return title(value);
+  }
+
   function renderFitnessPlan(plan, workouts) {
     const chip=el("rm-fitness-plan-chip");
     const summary=el("rm-fitness-plan-summary");
@@ -2439,7 +2447,7 @@
       top.append(name,state);
       item.append(top);
       const metaEl=document.createElement("small");
-      metaEl.textContent=[formatDate(row.scheduled_date),row.duration_minutes?row.duration_minutes+" min":"",title(row.environment)].filter(Boolean).join(" · ");
+      metaEl.textContent=[formatDate(row.scheduled_date),row.duration_minutes?row.duration_minutes+" min":"",title(row.environment),workoutCategoryLabel(row)].filter(Boolean).join(" · ");
       item.append(metaEl);
 
       if(row.status==="assigned"){

@@ -1035,3 +1035,5 @@ The original legacy goal/habit RPCs remain present for compatibility.
 ### Workout taxonomy — December 10, 2026
 
 The Track 4 draft adds `Hips` to the Exercise Library picker and filter. The forward migration extends the catalog constraint to accept `Hips` alongside the existing labels. Production program import awaits the authored workout schedules. The production draft Functional Foundations and the beta draft 5x15 4 Week Bodyweight Workout both belong to Justyn and have zero scheduled workouts. The separate published 5x15 At Home Bodyweight Workout has five exercise links.
+
+The same Track 4 draft retains Cardio as an explicit workout type and replaces the HIIT and Mobility labels with Athletic and Range Of Motion. Staff authoring, the workout category filter, program scheduling choices and member workout metadata use the revised taxonomy. The forward migration converts legacy workout types and exact category aliases while preserving workout identifiers and scheduling links.
