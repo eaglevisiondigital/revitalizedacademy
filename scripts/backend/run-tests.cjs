@@ -34,6 +34,7 @@ const sharedPreviewMigrations = new Set([
   '20261202124000_scoped_habit_tracking.sql',
   '20261205045203_client_dashboard_progress.sql',
   '20261205062315_client_vitality_roadmap.sql',
+  '20261208212313_client_vitality_roadmap_issued_snapshot.sql',
 ]);
 
 function migrationNames(directory) {

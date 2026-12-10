@@ -114,7 +114,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.roadmap-progress progress {
+.roadmap-progress :is(progress, meter) {
   display: block;
   width: 100%;
   height: 0.5rem;
@@ -130,6 +130,10 @@
 .roadmap-progress progress::-webkit-progress-bar { background: #e4ebe0; }
 .roadmap-progress progress::-webkit-progress-value { background: var(--roadmap-green); border-radius: 1rem; }
 .roadmap-progress progress::-moz-progress-bar { background: var(--roadmap-green); border-radius: 1rem; }
+
+.roadmap-progress meter::-webkit-meter-bar { background: #e4ebe0; border: 0; }
+.roadmap-progress meter::-webkit-meter-optimum-value { background: var(--roadmap-green); border-radius: 1rem; }
+.roadmap-progress meter::-moz-meter-bar { background: var(--roadmap-green); border-radius: 1rem; }
 
 .roadmap-dates {
   display: flex;
@@ -154,6 +158,41 @@
 .roadmap-empty { color: var(--roadmap-muted); }
 .roadmap-card > .roadmap-empty:first-child { margin-top: 0; }
 .roadmap-report-message { white-space: pre-wrap; }
+
+.roadmap-report-score {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.58rem;
+  color: var(--roadmap-forest);
+  background: var(--roadmap-pale);
+  font-weight: 650;
+}
+
+.roadmap-report-score strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+
+.roadmap-report-chart,
+.roadmap-report-recommendations {
+  margin: 0.8rem 0 0;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--roadmap-line);
+}
+
+.roadmap-report-chart figcaption,
+.roadmap-report-recommendations h3 {
+  margin: 0;
+  color: var(--roadmap-forest);
+  font-size: 0.95rem;
+  font-weight: 730;
+}
+
+.roadmap-report-recommendations ol { margin: 0.5rem 0 0; padding-inline-start: 1.15rem; }
+.roadmap-report-recommendations li + li { margin-top: 0.4rem; }
+.roadmap-report-recommendations p { margin: 0.18rem 0 0; white-space: pre-wrap; }
 
 .roadmap-step-list {
   margin: 0.85rem 0 0;

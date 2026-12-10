@@ -1,8 +1,10 @@
-## DRAFT CANDIDATE — Client Vitality Roadmap — 2026-12-05
+## DRAFT CANDIDATE — Client Vitality Roadmap (CL-19) — 2026-12-10
 
-Eligible members can open Vitality Roadmap from the Round 1 dashboard or its workspace navigation at `/member/app/#roadmap`. The read-only view shows the latest available Vitality assessment status and completion, the client-facing message on the most recent approved report marked sent, and assessment-linked journeys with their recorded client-facing steps. Each section has an empty state for missing records.
+Eligible members can open the read-only Roadmap at `/member/app/#roadmap`. It shows the latest available Vitality assessment, the latest approved and sent report, and recorded client-facing steps on assessment-first or assessment/report-linked journeys. The report card shows the issued Vitality score, score breakdown, and recommendations when a matching released snapshot supplies them. Legacy sent report messages remain readable. The projection exposes only member-facing fields and preserves #281's claimed-member contact gate.
 
-The Roadmap read uses the Round 1 active member contact check and selects only the current member’s records. The existing data provides assessment and journey progress. Personalized Roadmap plans, phases, scoring, released founder snapshots, and PDF access through the member dashboard are still pending. The Roadmap SQL migration remains unapplied to hosted databases. Hosted proof is pending the member-enabled preview.
+A fresh fictional account on isolated hosted #277 first showed all three empty states. After adding the assessment workflow, journey with three steps, approved and sent report, and synthetic released snapshot, it showed 100% assessment completion, the report message, a 78/100 score, two chart rows, a recommendation, and three ordered steps. The hosted proof uses the convergence build's Roadmap reader. The #281 draft has its own entry point and requires its prerequisite [#279](https://github.com/eaglevisiondigital/revitalizedacademy/pull/279).
+
+The synthetic issued snapshot tests the read path. Normal member results require a real assessment, recorded journey steps, an approved and sent report, and a matching snapshot issued through the authorized founder release flow. The draft adds no founder publication or member PDF download path.
 
 ## DRAFT CANDIDATE — Client dashboard and Progress — 2026-12-04
 

@@ -14,6 +14,7 @@ const scalar = async (sql, args) => Object.values((await query(sql, args)).rows[
 const denied = { code: '42501' };
 const iso = value => new Date(value).toISOString();
 let staff, member, other, empty, held, contact, otherContact, otherWorkflow, otherJourney;
+let issuedReport, issuedWorkflow;
 
 async function asUser(user, sql, args = []) {
   const role = user ? 'authenticated' : 'anon';
@@ -60,10 +61,18 @@ async function workflow(contactId, type, status, progress, lastActivity, complet
 }
 
 async function report(contactId, { workflowId, journeyId, status = 'sent', message, approved = '2026-10-03', sent = '2026-10-05' }) {
-  await query(`INSERT INTO public.vitality_reports
+  return scalar(`INSERT INTO public.vitality_reports
     (contact_id,workflow_id,journey_id,status,client_message,coach_summary,storage_path,approved_by,approved_at,sent_at)
-    VALUES($1,$2,$3,$4,$5,'Private coach note','private-report.pdf',$6,$7,$8)`,
+    VALUES($1,$2,$3,$4,$5,'Private coach note','private-report.pdf',$6,$7,$8) RETURNING id`,
   [contactId, workflowId, journeyId, status, message, staff, approved, sent]);
+}
+
+function releaseVersion({ version, snapshot, recipient = contact, workflowId = issuedWorkflow,
+  state = 'released', released = '2026-10-05' }) {
+  return scalar(`INSERT INTO private.vitality_roadmap_versions
+    (report_id,contact_id,source_workflow_id,version,state,scoring_version,approved_snapshot,approved_by,approved_at,released_at)
+    VALUES($1,$2,$3,$4,$5,'synthetic-case-v1',$6,$7,'2026-10-03',$8) RETURNING id`,
+  [issuedReport, recipient, workflowId, version, state, snapshot, staff, released]);
 }
 
 before(async () => {
@@ -117,14 +126,14 @@ before(async () => {
     ($3,'other_step',1,'Other operational step','coach_action','pending',NULL,NULL,'{}')`,
   [assessmentJourney, linkedJourney, otherJourney]);
 
-  const completed = await workflow(contact, 'vitality_assessment', 'completed', 100, '2026-10-02', '2026-10-02');
+  issuedWorkflow = await workflow(contact, 'vitality_assessment', 'completed', 100, '2026-10-02', '2026-10-02');
   await workflow(contact, 'vitality_assessment', 'abandoned', 12, '2026-10-08');
   await workflow(contact, 'enrollment', 'in_progress', 30, '2026-10-09');
   const mismatchedWorkflow = await workflow(emptyContact, 'vitality_assessment', 'in_progress', 32, '2026-10-10', null, other);
   otherWorkflow = await workflow(otherContact, 'vitality_assessment', 'in_progress', 65, '2026-10-02', null, other);
 
   await report(contact, { message: 'Older delivered message', sent: '2026-10-04' });
-  await report(contact, { workflowId: completed, journeyId: linkedJourney, message: 'Delivered member message' });
+  issuedReport = await report(contact, { workflowId: issuedWorkflow, journeyId: linkedJourney, message: 'Delivered member message' });
   await report(contact, { status: 'awaiting_review', message: 'Unreleased review message', approved: null, sent: null });
   await report(contact, { status: 'approved', message: 'Approved draft awaiting delivery', sent: null });
   await report(contact, { message: 'Sent without approval', approved: null, sent: '2026-10-06' });
@@ -171,6 +180,41 @@ test('Roadmap returns only the latest sent and approved client message', async (
   });
   assert.equal(await asUser(member, 'SELECT count(*)::int FROM public.vitality_reports'), 0);
   await assert.rejects(asUser(member, 'SELECT count(*) FROM private.vitality_assessment_drafts'), denied);
+});
+
+test('Roadmap projects one immutable issued version and rejects another recipient or unpublished draft', async () => {
+  await releaseVersion({ version: 1, snapshot: { score: 53 } });
+  const snapshotId = await releaseVersion({ version: 2, snapshot: {
+    score: 78,
+    chart: [
+      { label: 'Nutrition', score: 81, trace: 'Private evidence' },
+      { label: 'Sleep', score: 0 },
+      { label: 'Invalid', score: 120 },
+    ],
+    recommendations: [{ title: 'Keep a sleep routine', description: 'Reviewed recommendation', ref: 'Private citation' }],
+    internal: 'Private report trace',
+  } });
+  await releaseVersion({ version: 3, snapshot: { score: 30 }, state: 'approved', released: null });
+  await releaseVersion({ version: 4, snapshot: { score: 40 }, recipient: otherContact });
+  await releaseVersion({ version: 5, snapshot: { score: 50 }, workflowId: otherWorkflow });
+  await releaseVersion({ version: 6, snapshot: { score: 60 }, released: '2999-01-01' });
+
+  const { report: delivered } = await roadmap(member);
+  assert.deepEqual({ ...delivered, sent_at: iso(delivered.sent_at) }, {
+    status: 'sent', sent_at: '2026-10-05T00:00:00.000Z', message: 'Delivered member message', score: 78,
+    chart: [{ label: 'Nutrition', score: 81 }, { label: 'Sleep', score: 0 }],
+    recommendations: [{ title: 'Keep a sleep routine', description: 'Reviewed recommendation' }],
+  });
+  assert.equal((await roadmap(other)).report.score, undefined);
+  await assert.rejects(asUser(member, 'SELECT count(*) FROM private.vitality_roadmap_versions'), denied);
+  await assert.rejects(asUser(member, 'SELECT private.client_roadmap_issued_results($1,$2,$3)',
+    [issuedReport, contact, issuedWorkflow]), denied);
+
+  await query('SAVEPOINT before_immutable_write');
+  await assert.rejects(query("UPDATE private.vitality_roadmap_versions SET approved_snapshot='{}' WHERE id=$1", [snapshotId]),
+    { code: '55000' });
+  await query('ROLLBACK TO SAVEPOINT before_immutable_write');
+  await query('RELEASE SAVEPOINT before_immutable_write');
 });
 
 test('a secure assessment can link a stored journey before any report exists', async () => {

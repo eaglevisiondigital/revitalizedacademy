@@ -108,6 +108,29 @@ test('the dashboard shortcut opens the Roadmap and renders the saved assessment,
   for (const date of [startedAt, completedAt, sentAt, dueAt]) assert.ok(dates.includes(Date.parse(date)));
 });
 
+test('the sent report shows issued score, chart and recommendations', async t => {
+  const text = '<img src=x onerror=alert(1)>';
+  const app = member(t, { snapshot: () => ({ data: {
+    ...completed,
+    report: {
+      ...completed.report,
+      score: 78,
+      chart: [{ label: 'Nutrition', score: 81 }, { label: 'Sleep', score: 0 },
+        { label: 'Invalid', score: 120 }],
+      recommendations: [{ title: 'Keep a routine', description: text }]
+    }
+  } }) });
+  await until(() => !app.roadmap.hidden, 'The issued Roadmap should open');
+
+  assert.match(app.roadmap.querySelector('.roadmap-report-score').textContent, /78 \/ 100/);
+  assert.deepEqual([...app.roadmap.querySelectorAll('meter')].map(meter => [
+    meter.getAttribute('aria-label'), meter.value
+  ]), [['Nutrition', 81], ['Sleep', 0]]);
+  assert.match(app.roadmap.textContent, /Recommendations.*Keep a routine/);
+  assert.ok(app.roadmap.textContent.includes(text));
+  assert.equal(app.roadmap.querySelector('img, [onerror]'), null);
+});
+
 test('empty records display the absence of assessment, report and journey steps', async t => {
   const app = member(t, { snapshot: () => ({ data: empty }) });
   await until(() => !app.roadmap.hidden, 'The Roadmap should still open with empty records');

@@ -88,6 +88,49 @@
     return card;
   }
 
+  function validScore(value) {
+    return Number.isFinite(value) && value >= 0 && value <= 100;
+  }
+
+  function reportChart(document, chart) {
+    const scores = Array.isArray(chart)
+      ? chart.filter(point => storedText(point?.label) && validScore(point.score)) : [];
+    if (!scores.length) return null;
+
+    const figure = element(document, 'figure', 'roadmap-report-chart');
+    figure.append(element(document, 'figcaption', '', 'Vitality score breakdown'));
+    for (const { label, score } of scores) {
+      const row = element(document, 'div', 'roadmap-progress');
+      const caption = element(document, 'div', 'roadmap-progress-caption');
+      caption.append(element(document, 'span', '', label), element(document, 'strong', '', `${score} / 100`));
+      const meter = element(document, 'meter', '', `${score} out of 100`);
+      meter.setAttribute('aria-label', label);
+      meter.min = 0;
+      meter.max = 100;
+      meter.value = score;
+      row.append(caption, meter);
+      figure.append(row);
+    }
+    return figure;
+  }
+
+  function recommendations(document, records) {
+    const items = Array.isArray(records) ? records.filter(record => storedText(record?.title)) : [];
+    if (!items.length) return null;
+
+    const section = element(document, 'section', 'roadmap-report-recommendations');
+    section.append(element(document, 'h3', '', 'Recommendations'));
+    const list = element(document, 'ol');
+    for (const { title, description } of items) {
+      const row = element(document, 'li');
+      row.append(element(document, 'strong', '', title));
+      if (storedText(description)) row.append(element(document, 'p', '', description));
+      list.append(row);
+    }
+    section.append(list);
+    return section;
+  }
+
   function reportCard(document, report) {
     const card = element(document, 'section', 'roadmap-card');
     card.append(heading(document, 'h2', 'Vitality Report', report?.status === 'sent' ? report.status : null));
@@ -97,9 +140,21 @@
     }
     appendDates(document, card, [['Sent on', report.sent_at]]);
     const message = storedText(report.message);
-    card.append(message
-      ? element(document, 'p', 'roadmap-report-message', message)
-      : empty(document, 'No message was included with this report.'));
+    if (message) card.append(element(document, 'p', 'roadmap-report-message', message));
+
+    const chart = reportChart(document, report.chart);
+    const actions = recommendations(document, report.recommendations);
+    if (validScore(report.score)) {
+      const score = element(document, 'p', 'roadmap-report-score');
+      score.append(element(document, 'span', '', 'Vitality score'),
+        element(document, 'strong', '', `${report.score} / 100`));
+      card.append(score);
+    }
+    if (chart) card.append(chart);
+    if (actions) card.append(actions);
+    if (!validScore(report.score) && !chart && !actions) {
+      card.append(empty(document, 'This issued report has no structured results.'));
+    }
     return card;
   }
 
