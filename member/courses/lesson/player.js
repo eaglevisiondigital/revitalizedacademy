@@ -393,6 +393,8 @@
     const status = byId("lesson-access-status");
     const workspace = byId("lesson-workspace");
     const player = byId("lesson-player");
+    const dock = document.querySelector("[data-rva-dock]");
+    const courseLink = workspace.querySelector(".rva-lesson-header a");
     const params = new URL(window.location.href).searchParams;
     const enrollmentId = params.get("enrollment");
     const lessonId = params.get("lesson");
@@ -423,6 +425,7 @@
       stopPlayback?.();
       stopPlayback = undefined;
       workspace.hidden = true;
+      dock.hidden = true;
       gate.hidden = false;
       player.replaceChildren();
       byId("lesson-course-title").textContent = "";
@@ -472,7 +475,10 @@
           return;
         }
         userId = auth.data.user.id;
-        const lesson = await read("get_my_member_course_lesson");
+        const [lesson, fullAccess] = await Promise.all([
+          read("get_my_member_course_lesson"),
+          Promise.resolve(client.rpc("member_paid_access_allowed")).catch(() => ({ data: false }))
+        ]);
         if (!current()) return;
         if (!lesson) {
           status.textContent = "This lesson is unavailable for your account.";
@@ -509,6 +515,9 @@
           }
         });
         gate.hidden = true;
+        const memberNavigation = fullAccess?.data === true && !fullAccess.error;
+        courseLink.href = memberNavigation ? "/member/courses/" : "/member/courses/?view=mine";
+        dock.hidden = !memberNavigation;
         workspace.hidden = false;
 
         if (progressWarning) {
