@@ -12,28 +12,28 @@
     ] },
     { key: 'sleep', label: 'Sleep', text: 'Enter your sleep duration. Add stage times if you have them.', fields: [
       csvFields[1],
-      { key: 'sleep_light_minutes', label: 'Light sleep', inputLabel: 'Light sleep (minutes)', max: 1440, step: 1 },
-      { key: 'sleep_deep_minutes', label: 'Deep sleep', inputLabel: 'Deep sleep (minutes)', max: 1440, step: 1 },
-      { key: 'sleep_rem_minutes', label: 'REM sleep', inputLabel: 'REM sleep (minutes)', max: 1440, step: 1 },
-      { key: 'sleep_awake_minutes', label: 'Awake during sleep', inputLabel: 'Awake during sleep (minutes)', max: 1440, step: 1 },
-      { key: 'sleep_unclassified_minutes', label: 'Sleep stage unknown', inputLabel: 'Sleep stage unknown (minutes)', max: 1440, step: 1 },
+      { key: 'sleep_light_minutes', label: 'Light sleep', inputLabel: 'Light sleep (minutes)', max: 1440, step: 'any' },
+      { key: 'sleep_deep_minutes', label: 'Deep sleep', inputLabel: 'Deep sleep (minutes)', max: 1440, step: 'any' },
+      { key: 'sleep_rem_minutes', label: 'REM sleep', inputLabel: 'REM sleep (minutes)', max: 1440, step: 'any' },
+      { key: 'sleep_awake_minutes', label: 'Awake during sleep', inputLabel: 'Awake during sleep (minutes)', max: 1440, step: 'any' },
+      { key: 'sleep_unclassified_minutes', label: 'Sleep stage unknown', inputLabel: 'Sleep stage unknown (minutes)', max: 1440, step: 'any' },
     ] },
     { key: 'heart', label: 'Pulse and heart-rate variability', text: 'Copy your measured value. Enter HRV only when you know the measurement method.', fields: [
-      { key: 'resting_heart_rate', label: 'Resting pulse', inputLabel: 'Resting pulse (bpm)', min: 1, max: 300, step: 1 },
-      { key: 'heart_rate', label: 'Pulse', inputLabel: 'Pulse (bpm)', min: 1, max: 300, step: 1 },
+      { key: 'resting_heart_rate', label: 'Resting pulse', inputLabel: 'Resting pulse (bpm)', min: 1, max: 300, step: 'any' },
+      { key: 'heart_rate', label: 'Pulse', inputLabel: 'Pulse (bpm)', min: 1, max: 300, step: 'any' },
       { key: 'heart_rate_variability_sdnn', label: 'HRV (SDNN)', inputLabel: 'HRV SDNN (ms)', max: 1000, step: 'any' },
       { key: 'heart_rate_variability_rmssd', label: 'HRV (RMSSD)', inputLabel: 'HRV RMSSD (ms)', max: 1000, step: 'any' },
     ] },
     { key: 'workout', label: 'Workout heart rate', fields: [
-      { key: 'workout_heart_rate', label: 'Workout heart rate', inputLabel: 'Average workout pulse (bpm)', min: 1, max: 300, step: 1 },
+      { key: 'workout_heart_rate', label: 'Workout heart rate', inputLabel: 'Average workout pulse (bpm)', min: 1, max: 300, step: 'any' },
     ] },
     { key: 'breathing', label: 'Blood oxygen and breathing', text: 'Copy your measured blood oxygen or breathing rate.', fields: [
       { key: 'oxygen_saturation', label: 'Blood oxygen', inputLabel: 'Blood oxygen (SpO₂ %)', max: 100, step: 'any' },
       { key: 'respiratory_rate', label: 'Respiratory rate', inputLabel: 'Respiratory rate (breaths/min)', min: 1, max: 150, step: 'any' },
     ] },
     { key: 'bp', label: 'Blood pressure', text: 'Use a blood pressure cuff. A compatible connected cuff can sync through Apple Health or Android Health Connect. You can also type both numbers from your cuff here.', fields: [
-      { key: 'blood_pressure_systolic', label: 'Systolic blood pressure', inputLabel: 'Systolic (top number, mmHg)', min: 1, max: 400, step: 1 },
-      { key: 'blood_pressure_diastolic', label: 'Diastolic blood pressure', inputLabel: 'Diastolic (bottom number, mmHg)', min: 1, max: 400, step: 1 },
+      { key: 'blood_pressure_systolic', label: 'Systolic blood pressure', inputLabel: 'Systolic (top number, mmHg)', min: 1, max: 400, step: 'any' },
+      { key: 'blood_pressure_diastolic', label: 'Diastolic blood pressure', inputLabel: 'Diastolic (bottom number, mmHg)', min: 1, max: 400, step: 'any' },
     ] },
     { key: 'weight', label: 'Check-in weight', fields: [
       { key: 'weight', label: 'Weight', min: 50, max: 1000, step: 'any' },
