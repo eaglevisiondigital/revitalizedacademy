@@ -1,0 +1,91 @@
+diff --git a/netlify/functions/affiliate-friday-referral.mjs b/netlify/functions/affiliate-friday-referral.mjs
+index d2502f275f00459706797251c61027655d25dddd..106d9eb25bba55ebe2bf776c8100fb2a38ec3dd7 100644
+--- a/netlify/functions/affiliate-friday-referral.mjs
++++ b/netlify/functions/affiliate-friday-referral.mjs
+@@ -81,15 +81,16 @@ async function referralClick(request, url, context, env) {
+   const item = itemParameters.length === 1 ? shareItem(itemParameters[0]) : null;
+   const matchingItem = destinationAllowed && item?.destination === destination;
+   const location = matchingItem ? item.path : destinations[destination];
++  const isCrawler = (request.method === "GET" || request.method === "HEAD") && isSocialCrawler(request);
+
+   function rejected(reason, upstreamStatus) {
+     console.warn("affiliate_referral_click_rejected", {
+       requestId: context.requestId, reason, destination, upstreamStatus,
+     });
+-    return redirectTo(location);
++    // The anonymous share page preserves the item card and its untracked continuation.
++    return redirectTo(isCrawler && matchingItem ? `/share/${item.id}` : location);
+   }
+
+-  const isCrawler = isSocialCrawler(request);
+   if (request.method !== "GET" && !(request.method === "HEAD" && isCrawler)) {
+     return rejected("unsupported_referral_method");
+   }
+diff --git a/scripts/verify-social-share.mjs b/scripts/verify-social-share.mjs
+index 1b00db6fd35cdf4fbf2d01c12e8f3577029a378f..cf4c189c5e046a6e706fb66927a42f8fbe2248c1 100644
+--- a/scripts/verify-social-share.mjs
++++ b/scripts/verify-social-share.mjs
+@@ -45,6 +45,8 @@ function casesFor(origin, eventOrigin) {
+       ["anonymous share", sharePath],
+       ["synthetic personal share", personalPath],
+       ["synthetic direct referral", directPath, personalPath],
++      ["synthetic item without referral code",
++        `/r/?${new URLSearchParams({ to: item.destination, item: item.id })}`, sharePath, item.path],
+       ...(item.destination === item.id ? [["synthetic legacy direct referral",
+         `/r/${syntheticCode}?${new URLSearchParams({ to: item.destination, gbraid: "synthetic" })}`, personalPath]] : []),
+       ...(item.id === "website" ? [
+@@ -53,7 +55,7 @@ function casesFor(origin, eventOrigin) {
+         ["synthetic ambiguous items", `/r/${syntheticCode}?to=website&item=longevity-matrix&item=founders`, item.path],
+       ] : []),
+     ];
+-    return paths.flatMap(([surface, path, canonicalPath = path]) => agents.map(agent => ({
++    return paths.flatMap(([surface, path, canonicalPath = path, continuation]) => agents.map(agent => ({
+       item: item.id,
+       type: item.kind,
+       surface,
+@@ -61,6 +63,7 @@ function casesFor(origin, eventOrigin) {
+       url: itemOrigin + path,
+       canonical: itemOrigin + canonicalPath,
+       image: itemOrigin + imagePath,
++      ...(continuation ? { continuation } : {}),
+       expected: {
+         "og:title": title,
+         "og:description": item.description,
+@@ -123,6 +126,10 @@ async function checkCase(entry, directory, loopback) {
+           window.document.querySelector('script[src="/js/social-share-redirect.js"]')) {
+         errors.push("crawler auto-continuation");
+       }
++      if (entry.continuation &&
++          window.document.querySelector('#share-continue')?.getAttribute('href') !== entry.continuation) {
++        errors.push("anonymous continuation");
++      }
+       tags = Object.fromEntries(Object.keys(expected).map(name => {
+         const values = [...window.document.querySelectorAll("head meta")]
+           .filter(tag => [tag.getAttribute("property"), tag.getAttribute("name")].includes(name))
+diff --git a/tests/affiliate-friday-referral.test.mjs b/tests/affiliate-friday-referral.test.mjs
+index 24af2746451a8000a00de9986896878d3f7c493b..9bd4ea24942ed94f83b992515613f0cac5d19c7d 100644
+--- a/tests/affiliate-friday-referral.test.mjs
++++ b/tests/affiliate-friday-referral.test.mjs
+@@ -339,6 +339,22 @@ test("serves destination cards without touches for legacy referral crawler reque
+   assert.equal(fetch.mock.callCount(), 0);
+ });
+
++test("keeps the item card for crawlers when a referral is missing its code", async (t) => {
++  configure(t);
++  const warn = t.mock.method(console, "warn", () => {});
++  const fetch = t.mock.method(globalThis, "fetch", async () => { throw new Error("unexpected RPC"); });
++  const url = `${origin}/r/?to=website&item=holistic-foundations`;
++  for (const userAgent of ["facebookexternalhit/1.1", "Facebot", "Twitterbot/1.0"]) {
++    for (const method of ["GET", "HEAD"]) {
++      const request = new Request(url, { method, headers: { "User-Agent": userAgent } });
++      await assertUnattributedRedirect(await referral(request, context), "/share/holistic-foundations");
++    }
++  }
++  await assertUnattributedRedirect(await referral(new Request(url), context), "/plans.html#holistic-foundations");
++  assert.equal(fetch.mock.callCount(), 0);
++  assert.deepEqual(warn.mock.calls.map(call => call.arguments[1].reason), Array(7).fill("invalid_code_format"));
++});
++
+ test("keeps the intended page and emits scrubbed reasons across RPC rejection and response failures", async (t) => {
+   const privateMarker = "synthetic-body-or-credential-do-not-log";
+   const rejectedByRpc = (status, code, message) => () => Response.json({ code, message, details: privateMarker }, { status });
