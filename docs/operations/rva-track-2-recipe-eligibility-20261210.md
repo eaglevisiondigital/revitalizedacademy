@@ -39,3 +39,7 @@ Netlify asset deploy `6b1a91adb076499842bbafdc` contains these images only. The 
 | Brown Onion Soup | 15 | `assets/images/living-diet-recipes/bfba0fe2-fd74-4576-a110-149bfbbd520d-f4fb467fffb9.jpg` |
 | Homemade Pizza | 19 | `assets/images/living-diet-recipes/132509d1-6f90-41e1-b3c3-eb957154e948-a3ad4b201404.jpg` |
 | Chicken Pear Pot Pie | 21 | `assets/images/living-diet-recipes/f277adaa-0253-4497-bc4c-e1b4fc28c78f-3a43ad5eac71.jpg` |
+
+## Urgent production publication
+
+David waived photos as a publication gate for recipes with ingredients and a method. Production read-back verified 33 published recipes, 83 drafts, and the archived QA record. The 33 published records all have ingredients and a method and currently use the existing text-forward rendering. Breakfast has 4, Lunch 2, Dinner 11, Snacks 4, Beverages 5, Desserts 5, and Other 2. Main Dishes and Soups cookbook matches were filed under Dinner. For the remaining records, meal categories were assigned by dish type. The hosted page currently has All, Breakfast, Lunch, and Dinner filters. Browser sign-in was required for verification of recipe cards and details. The asset deploy registered all 13 images, but the Cloud environment denied direct HTTPS verification of that deploy hostname. No production image URLs were added.
