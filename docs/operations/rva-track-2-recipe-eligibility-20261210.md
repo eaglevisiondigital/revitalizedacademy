@@ -17,3 +17,25 @@ The hosted Recipes route loaded in the browser without a member session. The ser
 ## December 10 continuation
 
 Production still shows 116 drafts, zero stored recipe photos, and one archived QA record under published methodologies. Visual inspection of the Main Dishes cookbook recovered six exact finished-dish photos for drafts with staff-side ingredients and methods. Five other recipe pages showed individual ingredients. The six verified images need durable member-readable URLs before those records can be published. The available production database connection cannot upload Storage objects, and the Storage dashboard was unreachable from the Cloud browser. The specified KB V4 text export was still unavailable for recovery of missing ingredients and methods. The continuation made no production writes.
+
+## Cookbook recovery and asset deploy
+
+The supplied KB V4 export includes post transcriptions and references to separate cookbook attachments. The production data recovery restored ingredient rows and methods for three name-matched drafts. The photo source was the original Main Dishes and Soups PDF. Each asset below is the embedded image from its named recipe page. Several of those pages illustrate an ingredient rather than the finished dish.
+
+Netlify asset deploy `6b1a91adb076499842bbafdc` contains these images only. The locked production site deploy was preserved.
+
+| Recipe | PDF page | Asset |
+| --- | ---: | --- |
+| Butternut Squash Soup | 3 | `assets/images/living-diet-recipes/d368d26b-670e-4c73-9ba5-7ecb516678f8-39155d81a575.jpg` |
+| Mung Bean Soup | 4 | `assets/images/living-diet-recipes/7f0d5212-8492-48b3-979b-3ade55d13d38-43906d1fc57d.jpg` |
+| Raw Tomato Soup | 5 | `assets/images/living-diet-recipes/c94fa4bb-628b-4d58-b299-322323dbfc35-7aa26e920a5e.jpg` |
+| Cabbage Lentil Soup | 6 | `assets/images/living-diet-recipes/45ea6ce0-90a6-43b8-baa0-8758ddadd18a-e614ff6dd281.jpg` |
+| Ginger Potato Soup | 7 | `assets/images/living-diet-recipes/6adf9252-6bab-4bd4-9615-fe6dcc8f9b43-8da52b4c1c7e.jpg` |
+| Raw Mushroom Soup | 8 | `assets/images/living-diet-recipes/6af59d92-d3e7-4ee0-a135-95448203c9f8-e3c7e35d9fcb.jpg` |
+| Veggie Broth | 9 | `assets/images/living-diet-recipes/68d7b923-2f84-4bf3-aaab-63b647d305b0-5dc4e1347c1e.jpg` |
+| Almost Raw Chili | 12 | `assets/images/living-diet-recipes/25f49943-369b-45f1-8603-79c3531a1b65-a38507f3a5b7.jpg` |
+| Ultimate Chili | 13 | `assets/images/living-diet-recipes/af803ad3-721d-45d6-bfe3-3d14df22ca7a-0aef395fd0ed.jpg` |
+| Pineapple Chicken | 14 | `assets/images/living-diet-recipes/3702f332-e291-4ffc-b368-20ceb5e77345-3e16afe425f4.jpg` |
+| Brown Onion Soup | 15 | `assets/images/living-diet-recipes/bfba0fe2-fd74-4576-a110-149bfbbd520d-f4fb467fffb9.jpg` |
+| Homemade Pizza | 19 | `assets/images/living-diet-recipes/132509d1-6f90-41e1-b3c3-eb957154e948-a3ad4b201404.jpg` |
+| Chicken Pear Pot Pie | 21 | `assets/images/living-diet-recipes/f277adaa-0253-4497-bc4c-e1b4fc28c78f-3a43ad5eac71.jpg` |
