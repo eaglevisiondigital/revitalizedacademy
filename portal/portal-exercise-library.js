@@ -1,7 +1,7 @@
 (()=>{
  'use strict';
  const p=window.RA_PORTAL;if(!p?.authClient)return;const db=p.authClient;
- const muscles=['Neck','Shoulders','Chest','Upper Back','Lats','Biceps','Triceps','Forearms & Grip','Abdominals','Spinal / Lower Back','Glutes','Hip Flexors','Hip Adductors & Abductors','Quadriceps','Hamstrings','Calves & Lower Leg','Feet & Ankles'];
+ const muscles=['Neck','Shoulders','Chest','Upper Back','Lats','Biceps','Triceps','Forearms & Grip','Abdominals','Spinal / Lower Back','Glutes','Hips','Hip Flexors','Hip Adductors & Abductors','Quadriceps','Hamstrings','Calves & Lower Leg','Feet & Ankles'];
  const movements=['Squat','Hinge','Pull','Push','Lunge','Carry','Rotation','Core','Cardio','Mobility / Range of Motion','Balance / Proprioception','Prehab / Corrective','Athletic / Power'];
  const admin=()=>p.hasPermission?.('learning.manage')===true&&['owner','admin'].includes(p.currentStaffRole?.());
  let dialog=null,epoch=0,busy=false,filters={source:'all',muscle:'',equipment:'',movement:''},returnFocus=null;

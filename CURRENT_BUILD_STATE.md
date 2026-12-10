@@ -1031,3 +1031,7 @@ Both:
 The member Goal and Habit forms now retain request UUIDs through failed retries, generate a new UUID when the payload changes, disable submit while active, and clear retry state on success/modal close.
 
 The original legacy goal/habit RPCs remain present for compatibility.
+
+### Workout taxonomy — December 10, 2026
+
+The Track 4 draft adds `Hips` to the Exercise Library picker, filter, and primary muscle selector. The forward migration extends the catalog constraint to accept `Hips` alongside the existing labels. Production program import awaits the authored workout schedules. The production readback showed one draft fitness program with no scheduled workouts and zero client fitness plans or workout assignments.
