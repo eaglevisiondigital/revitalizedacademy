@@ -97,10 +97,79 @@ test('daily logging and prepared device files share the client profile with dist
     assert.deepEqual(profile.readings.filter(row => row.source === 'sync').map(({ value, provider, unit }) => [value, provider, unit]),
       [[6300, 'Apple Health', 'steps']]);
     assert.deepEqual(profile.connections.map(row => [row.provider_key, row.status]), [['apple_health', 'connected']]);
-    assert.deepEqual(await read(other.id), { readings: [], connections: [] });
+    assert.deepEqual(await read(other.id), { readings: [], connections: [], consents: {} });
 
     await q("DELETE FROM public.contact_tags WHERE contact_id = $1 AND tag = 'client'", [member.contact]);
     await assert.rejects(read(member.id), { code: '42501' });
+  } finally {
+    await q('ROLLBACK');
+  }
+});
+
+test('manual and health-store signals use the same private Progress records with atomic cuff provenance', async () => {
+  await q('BEGIN');
+  try {
+    await q(`INSERT INTO public.program_catalog(program_code, name, program_type)
+      VALUES ('holistic-foundations', 'Holistic Foundations', 'membership') ON CONFLICT DO NOTHING`);
+    await q(`INSERT INTO public.health_integration_providers (provider_key, name, provider_type, connection_mode, supported_metrics)
+      VALUES ('apple_health','Apple Health','device_platform','mobile_bridge','["steps"]'),
+        ('health_connect','Health Connect','device_platform','mobile_bridge','["steps"]') ON CONFLICT DO NOTHING`);
+    const member = await client(true);
+    const other = await client(true);
+    const today = await scalar('SELECT current_date::text');
+    const at = await scalar('SELECT now()');
+    const catalog = (await q('select * from private.wave2_signal_catalog()')).rows;
+    const pressures = ['blood_pressure_systolic', 'blood_pressure_diastolic'];
+    const manual = catalog.map(({ metric_key, low }) => ({ metric_key, day: today,
+      value: metric_key === pressures[0] ? 120 : metric_key === pressures[1] ? 78 : Number(low) }));
+    const consent = (provider, keys) => act(member.id, 'select public.set_my_wave2_wearable_consents($1,$2)', [provider, keys]);
+    const sync = (who, provider, samples) => act(who, 'select public.sync_my_wave2_wearable_readings($1,$2)',
+      [provider, JSON.stringify(samples)]);
+    const sample = (metric_key, value_numeric, unit, external_record_id, metadata) =>
+      ({ metric_key, value_numeric, unit, external_record_id, observed_at: at, metadata });
+    const step = sample('steps', 5000, 'steps', 'phone-steps');
+    const cuff = pressures.map((metric, index) => sample(metric, [123, 80][index], 'mmHg', 'cuff-pair',
+      { source_kind: 'cuff', cuff_vendor: 'omron' }));
+
+    await assert.rejects(write(member.id, 'manual', [manual.find(row => row.metric_key === pressures[0])]), { code: '22023' });
+    assert.equal(await write(member.id, 'manual', manual), catalog.length);
+    await assert.rejects(sync(member.id, 'fitbit', [step]), { code: '22023' });
+    await assert.rejects(sync(member.id, 'apple_health', [step]), { code: '42501' });
+    await assert.rejects(consent('apple_health', ['heart_rate_variability_rmssd']), { code: '22023' });
+    await assert.rejects(consent('apple_health', [pressures[0]]), { code: '22023' });
+    assert.deepEqual(await consent('apple_health', ['steps', ...pressures]), [...pressures, 'steps'].sort());
+    await assert.rejects(sync(member.id, 'apple_health', [cuff[0]]), { code: '22023' });
+    await assert.rejects(sync(member.id, 'apple_health', cuff.map(row => ({ ...row, metadata: { source_kind: 'watch' } }))), { code: '22023' });
+    await assert.rejects(sync(member.id, 'apple_health', [{ ...step, unit: 'km' }]), { code: '22023' });
+    assert.deepEqual(await sync(member.id, 'apple_health', [step, ...cuff]), { received: 3, imported: 3, duplicates: 0 });
+    assert.deepEqual(await sync(member.id, 'apple_health', [step, ...cuff]), { received: 3, imported: 0, duplicates: 3 });
+    assert.deepEqual(await sync(member.id, 'apple_health', [{ ...step, value_numeric: 5800 }]), { received: 1, imported: 1, duplicates: 0 });
+    await assert.rejects(sync(other.id, 'apple_health', [step]), { code: '42501' });
+    await assert.rejects(sync(null, 'apple_health', [step]), { code: '42501' });
+    const profile = await read(member.id);
+    assert.equal(profile.readings.length, catalog.length + 3);
+    assert.equal(profile.readings.find(row => row.metric_key === 'steps' && row.source === 'sync').value, 5800);
+    assert.equal(profile.readings.filter(row => row.source_kind === 'cuff').length, 2);
+    assert.equal(profile.readings.filter(row => row.source === 'manual').length, catalog.length);
+    assert.equal(await scalar('select count(*)::integer from public.progress_entries where contact_id=$1', [member.contact]), catalog.length + 3);
+    assert.deepEqual((await read(other.id)).readings, []);
+
+    const coach = randomUUID();
+    await q('insert into auth.users(id,email) values($1,$2)', [coach, `${coach}@example.invalid`]);
+    await q(`insert into public.staff_access(user_id,role,status,contact_scope) values($1,'coach','active','assigned')`, [coach]);
+    await q(`update public.staff_access set onboarding_status='waived' where user_id=$1`, [coach]);
+    await q(`insert into public.staff_permission_catalog (permission_key,label,category)
+      values ('crm.view','View','CRM'),('health.private.view','Health','Health') on conflict do nothing`);
+    await q(`insert into public.staff_permission_overrides(user_id,permission_key,allowed,updated_by)
+      values($1,'crm.view',true,$1),($1,'health.private.view',true,$1)`, [coach]);
+    await q('update public.contacts set assigned_to=$1 where id=$2', [coach, member.contact]);
+    const staffRead = (actor, contact) => act(actor, 'select public.admin_get_wave2_progress_signals($1)', [contact]);
+    assert.equal((await staffRead(coach, member.contact)).length, catalog.length + 3);
+    await assert.rejects(staffRead(coach, other.contact), { code: '42501' });
+    await assert.rejects(staffRead(member.id, member.contact), { code: '42501' });
+    assert.deepEqual(await consent('apple_health', []), []);
+    await assert.rejects(sync(member.id, 'apple_health', [step]), { code: '42501' });
+    assert.equal((await read(member.id)).connections[0].status, 'disconnected');
   } finally {
     await q('ROLLBACK');
   }

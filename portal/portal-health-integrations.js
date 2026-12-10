@@ -4,6 +4,8 @@
   if(!portal)return;
   const client=portal.authClient;
   const el=(id)=>document.getElementById(id);
+  const showWave2=()=>['staging','local'].includes(window.RVA_ENV?.environment)
+    &&portal.hasPermission?.('health.private.view')===true;
 
   let activeContactId=null;
   let metricRows=[];
@@ -26,27 +28,30 @@
       .eq("contact_id",contactId)
       .maybeSingle();
 
+    if(contactId!==activeContactId)return;
+    const section=el("client-health-integrations-section");
+
     if(error){
       console.error("Health integration summary failed",error);
+      section.classList.toggle("hidden",!showWave2());
       return;
     }
 
-    const section=el("client-health-integrations-section");
-    if(!data){
+    if(!data&&!showWave2()){
       section.classList.add("hidden");
       return;
     }
 
     section.classList.remove("hidden");
-    const connected=Number(data.connected_providers||0);
-    const attention=Number(data.connections_needing_attention||0);
+    const connected=Number(data?.connected_providers||0);
+    const attention=Number(data?.connections_needing_attention||0);
     el("client-health-integrations-chip").textContent=connected+" Connected";
     el("client-connected-providers").textContent=String(connected);
     el("client-health-attention").textContent=String(attention);
-    el("client-health-last-sync").textContent=data.last_successful_sync_at
+    el("client-health-last-sync").textContent=data?.last_successful_sync_at
       ? portal.formatDate(data.last_successful_sync_at,true)
       : "None";
-    el("client-health-observations").textContent=String(data.observations_24h||0);
+    el("client-health-observations").textContent=String(data?.observations_24h||0);
   }
 
   function reviewValue(row){
@@ -138,20 +143,53 @@
 
   async function loadHealthReview(){
     if(!activeContactId)return;
+    const contactId=activeContactId;
     portal.showStatus(el("client-health-review-status"),"Loading client Health & Progress...");
-    const {data,error}=await client.rpc("admin_get_client_health_progress_review",{
-      p_contact_id:activeContactId,
-      p_days:30
-    });
+    const [{data,error},signals]=await Promise.all([
+      client.rpc("admin_get_client_health_progress_review",{p_contact_id:contactId,p_days:30}),
+      showWave2()?client.rpc("admin_get_wave2_progress_signals",{p_contact_id:contactId}):null
+    ]);
+    if(contactId!==activeContactId||!healthReviewOpen)return;
+    healthReviewRows=error?[]:data||[];
+    renderHealthReview();
+    if(signals&&!signals.error)renderWave2Signals(signals.data||[]);
     if(error){
-      healthReviewRows=[];
-      renderHealthReview();
       portal.showStatus(el("client-health-review-status"),error.message,"error");
       return;
     }
-    healthReviewRows=data||[];
-    renderHealthReview();
     portal.showStatus(el("client-health-review-status"),"30-day descriptive review ready.","success");
+  }
+
+  function renderWave2Signals(rows){
+    const section=document.createElement('details');
+    section.className='client-health-review-card';
+    section.open=true;
+    const heading=document.createElement('summary');
+    heading.textContent='Health readings in the last 30 days';
+    section.append(heading);
+    if(!rows.length){
+      const empty=document.createElement('p');
+      empty.textContent='Entered and device readings will appear here.';
+      section.append(empty);
+    }
+    const history=document.createElement('div');
+    history.className='client-health-review-history';
+    for(const reading of rows){
+      const row=document.createElement('div');
+      row.className='client-health-history-row';
+      const label=document.createElement('span');
+      label.textContent=reading.label;
+      const value=document.createElement('strong');
+      value.textContent=[reading.value,reading.unit].filter(part=>part!==null&&part!=='').join(' ');
+      const source=document.createElement('small');
+      const badge=reading.source==='manual'?'Entered':reading.source==='csv'?'CSV import':reading.source==='sync'
+        ?(reading.source_kind==='cuff'?'Device · Connected cuff':'Device'):'Recorded';
+      source.textContent=[badge,portal.formatDate(reading.recorded_at,true)].join(' · ');
+      row.append(label,value,source);
+      history.append(row);
+    }
+    section.append(history);
+    el('client-health-review-list').prepend(section);
   }
 
   async function openHealthTrend(row,button){

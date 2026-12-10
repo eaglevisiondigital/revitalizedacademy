@@ -1072,3 +1072,11 @@ Both:
 The member Goal and Habit forms now retain request UUIDs through failed retries, generate a new UUID when the payload changes, disable submit while active, and clear retry state on success/modal close.
 
 The original legacy goal/habit RPCs remain present for compatibility.
+
+## Release 2.0 Wave 2 health-store and manual Progress preview — 2026-12-10
+
+Draft #304 extends the staging-only member onboarding and account settings with an optional wearable connection. Its native shells read only the selected signals through Apple HealthKit or Android Health Connect on the exact preview origin. Showing signal support does not establish sensor availability, permission, or a successful read. The settings flow distinguishes those states and keeps manual entry available.
+
+Typed and imported readings use the same contact-scoped Progress records. The member can enter every supported signal and see it in Progress, and the assigned, health-authorized coach can review the same records. Entered and device badges identify provenance. Blood pressure uses a complete systolic/diastolic pair. Device pressure requires recognized connected-cuff metadata from the health store. A manual pair needs no device. The backend validates ranges, source, unit, timestamp and sharing permission, and handles device retries by source record ID.
+
+The exact isolated Supabase project has the forward migration. Synthetic staging account verification covered all 22 manual metrics, correction and retry of a pressure pair, fresh-session persistence, assignment-scoped coach access and unrelated-member denial. Local browser and PostgreSQL verification cover the same Progress and provenance behavior. Physical iPhone, Android and cuff tests remain open. Direct preview browser access depends on Cloud egress to the two draft hosts. David's publishing gate stays in force.

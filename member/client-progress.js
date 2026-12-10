@@ -270,6 +270,33 @@
     return grid;
   }
 
+  function healthReadingsCard(document, rows, headingTag) {
+    const card = element(document, 'section', 'rva-progress-card');
+    cardHeading(document, card, headingTag, 'Health readings');
+    const actions = element(document, 'p', 'rva-progress-note');
+    const entry = element(document, 'a', '', 'Enter a reading');
+    entry.href = '/member/app/#devices';
+    const connect = element(document, 'a', '', 'Connect your wearable');
+    connect.href = '/member/account/#wearables';
+    actions.append(entry, ' · ', connect);
+    card.append(actions);
+    if (!Array.isArray(rows)) {
+      card.append(empty(document, 'Health readings are unavailable right now.'));
+      return card;
+    }
+    const latest = new Map();
+    for (const row of rows) {
+      const when = Date.parse(row.recorded_at);
+      if (!row.label || !Number.isFinite(row.value) || !Number.isFinite(when) || latest.has(row.metric_key)) continue;
+      const source = row.source === 'sync' ? (row.source_kind === 'cuff' ? 'Device · Connected cuff' : 'Device')
+        : row.source === 'manual' ? 'Entered' : row.source === 'csv' ? 'CSV import' : 'Recorded';
+      latest.set(row.metric_key, [row.label, withUnit(row.value, row.unit), longDate.format(when), source]);
+    }
+    if (latest.size) appendTable(document, card, 'Latest health readings', ['Reading', 'Value', 'Date', 'Source'], [...latest.values()]);
+    else card.append(empty(document, 'Entered and device readings will appear here.'));
+    return card;
+  }
+
   async function showPhotos(card, client, contactId, isCurrent) {
     const document = card.ownerDocument;
     const status = empty(document, 'Loading progress photos…');
@@ -360,6 +387,7 @@
         const grid = element(document, 'div', 'rva-progress-grid');
         grid.append(habitCard(document, habits, cardHeadingTag), nutritionCard(document, data?.nutrition, cardHeadingTag));
         panel.replaceChildren(metricGrid(document, data?.metrics, cardHeadingTag, true), weightCard(document, weight, cardHeadingTag), grid);
+        if (data?.showHealthReadings) panel.append(healthReadingsCard(document, data.healthReadings, cardHeadingTag));
       } else {
         const card = element(document, 'section', 'rva-progress-card');
         cardHeading(document, card, cardHeadingTag, 'Progress photos');
@@ -409,12 +437,16 @@
       p_days: 30, p_end_date: day, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
     });
     const readings = metricDefinitions.flatMap(({ keys }) => [reading('my_health_metric_latest', keys), reading('my_recent_progress', keys)]);
-    Promise.allSettled([snapshot, ...readings]).then(([summary, ...results]) => {
+    const showHealthReadings = ['staging', 'local'].includes(window.RVA_ENV?.environment);
+    const healthReadings = showHealthReadings ? client.rpc('get_my_wave2_device_profile') : null;
+    Promise.allSettled([snapshot, healthReadings, ...readings]).then(([summary, health, ...results]) => {
       if (!isCurrent()) return;
       const metrics = results.some(result => result.status === 'fulfilled')
         ? results.flatMap(result => result.value || []).sort((left, right) => right.timestamp - left.timestamp) : null;
       const data = summary.value?.data;
-      render(root, { ...data, metrics }, { usesPageHeader, loadPhotos: card => showPhotos(card, client, contactId, isCurrent) });
+      const healthRows = health.value?.error ? null : health.value?.data?.readings;
+      render(root, { ...data, metrics, showHealthReadings, healthReadings: healthRows },
+        { usesPageHeader, loadPhotos: card => showPhotos(card, client, contactId, isCurrent) });
     });
   }
 
