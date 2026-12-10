@@ -359,7 +359,7 @@
     }
   }
 
-  function render(target, data, { headingLevel = 2, usesPageHeader = false, loadPhotos } = {}) {
+  function render(target, data, { headingLevel = 2, usesPageHeader = false, loadPhotos, loadWorkoutZones } = {}) {
     const document = target.ownerDocument;
     const heading = `h${headingLevel}`;
     const cardHeadingTag = `h${Math.min(6, headingLevel + 1)}`;
@@ -407,6 +407,11 @@
         grid.append(habitCard(document, habits, cardHeadingTag), nutritionCard(document, data?.nutrition, cardHeadingTag));
         panel.replaceChildren(metricGrid(document, data?.metrics, cardHeadingTag, true), weightCard(document, weight, cardHeadingTag), grid);
         if (data?.showHealthReadings) panel.append(healthReadingsCard(document, data.healthReadings, cardHeadingTag));
+        if (loadWorkoutZones) {
+          const zones = element(document, 'section', 'rva-progress-card rva-progress-workout-zones');
+          panel.append(zones);
+          loadWorkoutZones(zones, cardHeadingTag);
+        }
       } else {
         const card = element(document, 'section', 'rva-progress-card');
         cardHeading(document, card, cardHeadingTag, 'Progress photos');
@@ -457,6 +462,7 @@
     });
     const readings = metricDefinitions.flatMap(({ keys }) => [reading('my_health_metric_latest', keys), reading('my_recent_progress', keys)]);
     const showHealthReadings = ['staging', 'local'].includes(window.RVA_ENV?.environment);
+    const workoutZones = showHealthReadings && window.RVAWorkoutZones;
     const healthReadings = showHealthReadings ? client.rpc('get_my_wave2_device_profile') : null;
     Promise.allSettled([snapshot, healthReadings, ...readings]).then(([summary, health, ...results]) => {
       if (!isCurrent()) return;
@@ -465,7 +471,11 @@
       const data = summary.value?.data;
       const healthRows = health.value?.error ? null : health.value?.data?.readings;
       render(root, { ...data, metrics, showHealthReadings, healthReadings: healthRows },
-        { usesPageHeader, loadPhotos: card => showPhotos(card, client, contactId, isCurrent) });
+        {
+          usesPageHeader,
+          loadPhotos: card => showPhotos(card, client, contactId, isCurrent),
+          loadWorkoutZones: workoutZones ? (card, headingTag) => workoutZones.mount(card, { client, isCurrent, headingTag }) : undefined,
+        });
     });
   }
 
