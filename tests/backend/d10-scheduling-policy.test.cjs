@@ -803,3 +803,88 @@ test('CL-20 current member access still supports ordinary client-enabled coachin
   await query("UPDATE public.client_coach_assignments SET status='inactive',ended_at=now() WHERE contact_id=$1",[contact]);
   assert.deepEqual(await memberTimes(purpose,ids.coach,0),[]);
 });
+
+async function setUpMemberAdvocateHost(primaryCoach) {
+  const { contact, purpose } = await setUpMemberThreeWay(primaryCoach);
+  const host = ids.seniorAdvocate;
+  const hostContact = await scalar('SELECT contact_id FROM public.profiles WHERE user_id=$1', [host]);
+  await query("INSERT INTO public.scheduling_advocates(user_id,display_name) VALUES ($1,'Fixture Senior Health Advocate')", [host]);
+  await query(`INSERT INTO public.scheduling_hosts(user_id,host_type,time_zone,identity_kind,require_booker_approval)
+    VALUES ($1,'team','UTC','advocate',true)`, [host]);
+  await query(`INSERT INTO public.staff_availability_rules
+    (user_id,day_of_week,start_time,end_time,time_zone,effective_from)
+    SELECT $1,weekday,'09:00','13:00','UTC',$2 FROM generate_series(0,6) AS weekday`, [host, dates[0]]);
+  await query(`INSERT INTO public.referral_profiles(contact_id,user_id,referral_code)
+    VALUES ($1,$2,$3)`, [hostContact, host, host.replaceAll('-', '')]);
+  const referral = await scalar(`INSERT INTO public.referrals(referrer_contact_id,referred_contact_id,status)
+    VALUES ($1,$2,'converted') RETURNING id`, [hostContact, contact]);
+  return { host, purpose, referral };
+}
+
+function memberHosts(workspace, purpose) {
+  return workspace.purposes.find(row => row.id === purpose)?.hosts.map(host => host.user_id) ?? [];
+}
+
+test('CL-20 approved member can book all three purposes on their Health Advocate’s open availability', async () => {
+  const { host, purpose, referral } = await setUpMemberAdvocateHost(ids.coach);
+  const { rows: nextPurposes } = await query(`SELECT id,purpose_key FROM public.scheduling_purposes
+    WHERE purpose_key IN ('meet_and_greet','consultation') ORDER BY purpose_key`);
+  const configuration = await rpc(host, 'SELECT public.rva_scheduling_list_bookers()');
+  assert.equal(configuration.find(booker => booker.user_id === ids.client).enabled, false);
+  assert.deepEqual(await memberTimes(purpose, host, 0), []);
+  await assert.rejects(rpc(host, 'SELECT public.rva_scheduling_set_booker($1,true)', [ids.peer]), { code: '42501' });
+  await assert.rejects(rpc(ids.client, 'SELECT public.rva_scheduling_set_booker($1,true)', [ids.client]), { code: '42501' });
+  assert.equal(await rpc(host, 'SELECT public.rva_scheduling_set_booker($1,true)', [ids.client]), true);
+
+  const workspace = await rpc(ids.client, 'SELECT public.rva_scheduling_member_workspace(true)');
+  const legacyWorkspace = await rpc(ids.client, 'SELECT public.rva_scheduling_member_workspace()');
+  const choices = [...nextPurposes, { id: purpose, purpose_key: 'three_way_call' }];
+  for (const [day, choice] of choices.entries()) {
+    assert(memberHosts(workspace, choice.id).includes(host));
+    assert(!memberHosts(legacyWorkspace, choice.id).includes(host));
+    assert.equal(slotAt(await memberTimes(choice.id, host, day), day, '10:30').booking_mode, 'instant');
+
+    const threeWay = choice.purpose_key === 'three_way_call';
+    const booking = await rpc(ids.client, 'SELECT public.rva_scheduling_member_book($1,$2,$3,$4)', [
+      choice.id, host, iso(day, '10:30'), threeWay ? memberThreeWayAnswers : {},
+    ]);
+    assert.equal(booking.status, 'scheduled');
+    const { rows: participants } = await query(`SELECT participant_role,user_id
+      FROM public.scheduling_booking_participants WHERE booking_id=$1 ORDER BY participant_role`, [booking.id]);
+    assert.deepEqual(participants, [
+      ...(threeWay ? [{ participant_role: 'advocate', user_id: ids.coach }] : []),
+      { participant_role: 'client', user_id: ids.client },
+      { participant_role: 'host', user_id: host },
+    ]);
+    assert.deepEqual(await outcomes(host, booking.id, day), { calendar: 1, todos: 1 });
+    assert.deepEqual(await outcomes(ids.client, booking.id, day), { calendar: 1, todos: 0 });
+  }
+
+  const consultation = nextPurposes.find(choice => choice.purpose_key === 'consultation').id;
+  await assert.rejects(rpc(ids.client, 'SELECT public.rva_scheduling_book($1,$2,$3,$4)', [
+    consultation, host, iso(3, '10:30'), { client_name: 'Unverified attendee', client_email: 'unverified@example.invalid', answers: {} },
+  ]), { code: '42501' });
+  await query('UPDATE public.scheduling_purposes SET eligible_host_ids=ARRAY[$1::uuid] WHERE id=$2', [ids.justyn, consultation]);
+  assert.deepEqual(await memberTimes(consultation, host, 3), []);
+  await query("UPDATE public.referrals SET status='cancelled' WHERE id=$1", [referral]);
+  assert.deepEqual(await memberTimes(purpose, host, 3), []);
+});
+
+test('CL-20 Health Advocate host must select an eligible advocate for an unassigned member Three-way Call', async () => {
+  const { host, purpose } = await setUpMemberAdvocateHost();
+  await rpc(host, 'SELECT public.rva_scheduling_set_booker($1,true)', [ids.client]);
+  assert.equal(slotAt(await memberTimes(purpose, host, 0), 0, '10:30').booking_mode, 'request');
+  const request = await memberCall(purpose, host, 0, '10:30');
+  assert.equal(request.status, 'requested');
+  await assert.rejects(decide(host, request.id, true), { code: '22023', message: 'ADVOCATE_REQUIRED' });
+  await assert.rejects(approveWithAdvocate(ids.justyn, request.id, ids.peer), { code: '42501' });
+  await assert.rejects(approveWithAdvocate(host, request.id, host), { code: '42501', message: 'ADVOCATE_UNAVAILABLE' });
+  await rpc(host, 'SELECT public.rva_scheduling_set_booker($1,false)', [ids.client]);
+  await assert.rejects(approveWithAdvocate(host, request.id, ids.peer), { code: '42501', message: 'BOOKER_INELIGIBLE' });
+  await rpc(host, 'SELECT public.rva_scheduling_set_booker($1,true)', [ids.client]);
+  assert.equal((await approveWithAdvocate(host, request.id, ids.peer)).status, 'scheduled');
+  assert.deepEqual(await outcomes(host, request.id, 0), { calendar: 1, todos: 1 });
+  assert.deepEqual(await outcomes(ids.peer, request.id, 0), { calendar: 1, todos: 1 });
+  assert.equal(await scalar(`SELECT user_id FROM public.scheduling_booking_participants
+    WHERE booking_id=$1 AND participant_role='advocate'`, [request.id]), ids.peer);
+});

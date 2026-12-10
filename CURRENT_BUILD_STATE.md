@@ -4,6 +4,8 @@ CL-20 carries the existing Round 12 Scheduling Setup, booking, request approvals
 
 The dedicated scheduling page adds the approved member booking layout and reuses the member appointment APIs. A member's Three-way Call uses their active primary coach as the advocate. Without a primary coach, the selected host chooses an eligible Health Advocate at approval. The 45-minute deadline applies to pending requests. The older member workspace keeps its existing scheduling catalog. Production publication requires all 24 hosted checks.
 
+Forward migration `20261210182352_cl20_client_advocate_availability.sql` enables the dedicated scheduling page to show availability for Three-way Calls, Meet and Greets, and Consultations with the member's eligible Health Advocate. The advocate must be an active scheduling host and approve the verified member in their existing booker settings. Their active referral relationship and the purpose's configured host access also apply. The migration follows `20261210023943_cl20_client_three_way_calls.sql` and requires isolated preview application and signed-in verification before release.
+
 ## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 
 Netlify production is locked to deploy `6b180bd861ef6ec2d72a6fcb`. The builder pins the previous live deploy, `6b12a2469d7be62c85611dff`. All 496 static files matched the Netlify manifest by size and SHA-1. The public baseline returned identical bytes for 468 files, documented Netlify HTML processing for 26 files, and the expected redirects for the two webinar entry files. The repository manifest records SHA-256 for each static file and for the assembled archive.
