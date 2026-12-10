@@ -20,6 +20,8 @@ for file in \
   supabase/migrations/20261201073914_d10a_booking_request_timeout.sql \
   supabase/migrations/20261201074308_scheduling_window_booking_controls.sql \
   supabase/migrations/20261201075104_scheduling_meet_and_greet_default.sql \
+  supabase/migrations/20261208212631_client_scheduling_self_service.sql \
+  supabase/migrations/20261210023943_cl20_client_three_way_calls.sql \
   supabase/rollbacks/20261130051859_round12_scheduling_rules.sql \
   supabase/rollbacks/20261130051918_round12_calendar_and_project_tasks.sql \
   supabase/rollbacks/20261130202000_d10_booking_policy.sql \

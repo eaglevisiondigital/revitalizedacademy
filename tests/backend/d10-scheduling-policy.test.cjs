@@ -649,3 +649,155 @@ test('explicit coach approval tightens booker scope and preserves the structural
   assert.equal((await book(ids.justyn, ids.coach, 'coach_call', 0, '10:30')).status, 'scheduled');
   assert.equal((await book(ids.elle, ids.coach, 'coach_call', 0, '11:30')).status, 'scheduled');
 });
+
+const memberThreeWayAnswers = { goal: 'Synthetic scheduling acceptance' };
+
+async function setUpMemberThreeWay(primaryCoach) {
+  const contact = await scalar('SELECT contact_id FROM public.profiles WHERE user_id=$1', [ids.client]);
+  await activateLocalClient(contact);
+  if (primaryCoach) {
+    await query(`INSERT INTO public.client_coach_assignments(contact_id,coach_user_id)
+      VALUES ($1,$2)`, [contact, primaryCoach]);
+  }
+  const purpose = await scalar("SELECT id FROM public.scheduling_purposes WHERE purpose_key='three_way_call'");
+  return { contact, purpose };
+}
+
+function memberCall(purpose, host, day, time) {
+  return rpc(ids.client, 'SELECT public.rva_scheduling_member_book($1,$2,$3,$4)',
+    [purpose, host, iso(day,time), memberThreeWayAnswers]);
+}
+
+function memberTimes(purpose, host, day, previous = null) {
+  return rpc(ids.client, 'SELECT public.rva_scheduling_member_slots($1,$2,$3,$4,$5)',
+    [purpose, iso(day,'08:00'), iso(day,'17:00'), host, previous]);
+}
+
+function approveWithAdvocate(host, request, advocate) {
+  return rpc(host, 'SELECT public.rva_scheduling_decide_request_with_advocate($1,$2)', [request, advocate]);
+}
+
+test('CL-20 member Three-way Call uses the real primary coach, not the initiator, for its advocate', async () => {
+  const { purpose } = await setUpMemberThreeWay(ids.coach);
+  assert.equal((await rpc(ids.client, 'SELECT public.rva_scheduling_access()')).client, true);
+  const workspace = await rpc(ids.client, 'SELECT public.rva_scheduling_member_workspace()');
+  const listed = workspace.purposes.find(row => row.id === purpose);
+  assert(listed.hosts.some(host => host.user_id === ids.justyn));
+  assert(!listed.hosts.some(host => host.user_id === ids.coach));
+  assert.equal(slotAt(await memberTimes(purpose, ids.justyn, 0), 0, '09:30').booking_mode, 'instant');
+
+  const booking = await memberCall(purpose, ids.justyn, 0, '09:30');
+  assert.equal(booking.status, 'scheduled');
+  assert.equal(await scalar('SELECT host_selected_advocate_user_id FROM public.scheduling_bookings WHERE id=$1', [booking.id]), null);
+  const { rows: participants } = await query(`SELECT participant_role,user_id
+    FROM public.scheduling_booking_participants WHERE booking_id=$1 ORDER BY participant_role`, [booking.id]);
+  assert.deepEqual(participants, [
+    { participant_role: 'advocate', user_id: ids.coach },
+    { participant_role: 'client', user_id: ids.client },
+    { participant_role: 'host', user_id: ids.justyn },
+  ]);
+  const { rows: tasks } = await query(`SELECT assigned_to FROM public.scheduling_booking_tasks WHERE booking_id=$1`, [booking.id]);
+  assert.deepEqual(new Set(tasks.map(task => task.assigned_to)), new Set([ids.coach, ids.justyn]));
+  assert.deepEqual(await outcomes(ids.coach, booking.id, 0), { calendar: 1, todos: 1 });
+  assert.deepEqual(await outcomes(ids.client, booking.id, 0), { calendar: 1, todos: 0 });
+  assert.equal(await scalar(`SELECT count(*)::int FROM public.member_notifications WHERE source_id=$1`, [booking.id]), 3);
+  assert.equal(await scalar(`SELECT count(*)::int FROM public.notification_delivery_jobs d
+    JOIN public.member_notifications n ON n.id=d.notification_id WHERE n.source_id=$1`, [booking.id]), 0);
+});
+
+test('CL-20 no-primary Three-way Call waits for the actual host to choose an eligible Health Advocate', async () => {
+  const { purpose } = await setUpMemberThreeWay();
+  assert.equal(slotAt(await memberTimes(purpose, ids.justyn, 0), 0, '09:30').booking_mode, 'request');
+  const request = await memberCall(purpose, ids.justyn, 0, '09:30');
+  assert.equal(request.status, 'requested');
+  assert.equal(await scalar(`SELECT extract(epoch from request_expires_at-created_at)::int
+    FROM public.scheduling_bookings WHERE id=$1`, [request.id]), 2700);
+  assert.deepEqual(await outcomes(ids.justyn, request.id, 0), { calendar: 0, todos: 0 });
+  assert.equal((await requests(ids.justyn)).find(row => row.id === request.id).needs_advocate_selection, true);
+  assert.equal((await requests(ids.client)).find(row => row.id === request.id).needs_advocate_selection, false);
+  const choice = await rpc(ids.justyn, 'SELECT public.rva_scheduling_request_advocates($1)', [request.id]);
+  assert(choice.some(advocate => advocate.user_id === ids.booker));
+  await assert.rejects(rpc(ids.elle, 'SELECT public.rva_scheduling_request_advocates($1)', [request.id]), { code: '42501' });
+  await assert.rejects(approveWithAdvocate(ids.client, request.id, ids.booker), { code: '42501' });
+  await assert.rejects(approveWithAdvocate(ids.elle, request.id, ids.booker), { code: '42501' });
+  await assert.rejects(approveWithAdvocate(ids.justyn, request.id, ids.coach), { code: '42501', message: 'ADVOCATE_UNAVAILABLE' });
+  await assert.rejects(decide(ids.justyn, request.id, true), { code: '22023', message: 'ADVOCATE_REQUIRED' });
+  assert.equal((await approveWithAdvocate(ids.justyn, request.id, ids.booker)).status, 'scheduled');
+  assert.equal((await approveWithAdvocate(ids.justyn, request.id, ids.peer)).status, 'scheduled');
+  assert.equal(await scalar(`SELECT user_id FROM public.scheduling_booking_participants
+    WHERE booking_id=$1 AND participant_role='advocate'`, [request.id]), ids.booker);
+  assert.deepEqual(await outcomes(ids.booker, request.id, 0), { calendar: 1, todos: 1 });
+  assert.deepEqual(await outcomes(ids.peer, request.id, 0), { calendar: 0, todos: 0 });
+  assert.equal(await scalar('SELECT count(*)::int FROM public.scheduling_booking_participants WHERE booking_id=$1', [request.id]), 3);
+});
+
+test('CL-20 member cannot skip the role-gated flow even with a coach host and forged details', async () => {
+  const { contact, purpose } = await setUpMemberThreeWay();
+  await query(`INSERT INTO public.client_coach_assignments(contact_id,coach_user_id,role)
+    VALUES ($1,$2,'secondary')`, [contact, ids.coach]);
+  await query('UPDATE public.scheduling_purposes SET eligible_host_ids=ARRAY[$1::uuid] WHERE id=$2', [ids.coach, purpose]);
+  await assert.rejects(rpc(ids.client, 'SELECT public.rva_scheduling_book($1,$2,$3,$4)', [
+    purpose, ids.coach, iso(0,'09:30'), { client_name: 'Forged', client_email: 'forged@example.invalid', answers: memberThreeWayAnswers },
+  ]), { code: '42501' });
+  await assert.rejects(rpc(ids.client, 'SELECT private.scheduling_member_book_with_previous($1,$2,$3,$4,$5)', [
+    purpose, ids.coach, iso(0,'09:30'), memberThreeWayAnswers, ids.booker,
+  ]), { code: '42501' });
+  assert.equal((await memberCall(purpose, ids.coach, 0, '09:30')).status, 'requested');
+});
+
+test('CL-20 Three-way reschedule keeps the same approved advocate and is atomic on slot conflict', async () => {
+  const { purpose } = await setUpMemberThreeWay();
+  const prior = await memberCall(purpose, ids.justyn, 0, '09:30');
+  await approveWithAdvocate(ids.justyn, prior.id, ids.booker);
+  const contender = await memberCall(purpose, ids.justyn, 0, '11:00');
+  await approveWithAdvocate(ids.justyn, contender.id, ids.peer);
+  const change = (id, time) => rpc(ids.client, 'SELECT public.rva_scheduling_member_change($1,$2)', [id, time]);
+  await assert.rejects(change(prior.id, iso(0,'11:00')), { code: '23P01', message: 'SLOT_TAKEN' });
+  assert.equal(await scalar('SELECT status FROM public.scheduling_bookings WHERE id=$1', [prior.id]), 'scheduled');
+  assert.equal(slotAt(await memberTimes(purpose, ids.justyn, 0, prior.id), 0, '12:30').booking_mode, 'instant');
+  const replacement = await change(prior.id, iso(0,'12:30'));
+  assert.equal(replacement.status, 'scheduled');
+  assert.equal(await scalar('SELECT host_selected_advocate_user_id FROM public.scheduling_bookings WHERE id=$1', [replacement.id]), ids.booker);
+  assert.equal(await scalar('SELECT status FROM public.scheduling_bookings WHERE id=$1', [prior.id]), 'cancelled');
+  assert.equal((await change(replacement.id, null)).status, 'cancelled');
+  assert.equal(await scalar(`SELECT count(*)::int FROM private.scheduling_host_reservations
+    WHERE source_id=any($1::uuid[])`, [[prior.id,replacement.id]]), 0);
+});
+
+test('CL-20 unassigned meeting expires after 45 minutes and restores the held open block', async () => {
+  const { purpose } = await setUpMemberThreeWay();
+  const request = await memberCall(purpose, ids.justyn, 0, '09:30');
+  assert.equal(slotAt(await memberTimes(purpose, ids.justyn, 0), 0, '09:30'), undefined);
+  await query('UPDATE public.scheduling_bookings SET request_expires_at=clock_timestamp()-interval \'1 second\' WHERE id=$1', [request.id]);
+  assert.equal(await scalar('SELECT private.scheduling_expire_requests()'), 1);
+  assert.equal(await scalar('SELECT status FROM public.scheduling_bookings WHERE id=$1', [request.id]), 'auto_declined');
+  assert.equal(slotAt(await memberTimes(purpose, ids.justyn, 0), 0, '09:30').booking_mode, 'request');
+});
+
+test('CL-20 newly assigned primary coach takes precedence before a pending request is approved', async () => {
+  const { contact, purpose } = await setUpMemberThreeWay();
+  const request = await memberCall(purpose, ids.justyn, 0, '09:30');
+  assert.equal((await requests(ids.justyn)).find(row => row.id === request.id).needs_advocate_selection, true);
+  await query('INSERT INTO public.client_coach_assignments(contact_id,coach_user_id) VALUES ($1,$2)', [contact, ids.coach]);
+  assert.equal((await requests(ids.justyn)).find(row => row.id === request.id).needs_advocate_selection, false);
+  await assert.rejects(approveWithAdvocate(ids.justyn, request.id, ids.booker), {
+    code: '22023', message: 'ADVOCATE_ALREADY_ASSIGNED'
+  });
+  assert.equal((await decide(ids.justyn, request.id, true)).status, 'scheduled');
+  assert.equal(await scalar(`SELECT user_id FROM public.scheduling_booking_participants
+    WHERE booking_id=$1 AND participant_role='advocate'`, [request.id]), ids.coach);
+});
+
+test('CL-20 current member access still supports ordinary client-enabled coaching bookings', async () => {
+  const { contact } = await setUpMemberThreeWay(ids.coach);
+  const purpose = purposes.coach_call;
+  await query(`UPDATE public.scheduling_purposes
+    SET bookable_by=ARRAY['advocate','client'],required_participants=ARRAY['client','host'] WHERE id=$1`, [purpose]);
+  const workspace = await rpc(ids.client,'SELECT public.rva_scheduling_member_workspace()');
+  assert(workspace.purposes.find(row => row.id === purpose).hosts.some(host => host.user_id === ids.coach));
+  const booking = await rpc(ids.client,'SELECT public.rva_scheduling_member_book($1,$2,$3,$4)',
+    [purpose,ids.coach,iso(0,'09:30'),{}]);
+  assert.equal(booking.status,'scheduled');
+  await query("UPDATE public.client_coach_assignments SET status='inactive',ended_at=now() WHERE contact_id=$1",[contact]);
+  assert.deepEqual(await memberTimes(purpose,ids.coach,0),[]);
+});
