@@ -14,7 +14,7 @@ test("Holistic Clarity keeps its video panel and strips legacy course destinatio
       content_html: '<p>Approved writing <a href="https://revitalizedacademy.mn.co/posts/legacy">source</a></p>',
       resources: [
         { title: "Legacy", url: "https://www.mightynetworks.com/legacy" },
-        { title: "Academy", url: "https://revitalizedacademy.com/member/app/" }
+        { title: "Worksheet PDF", url: "https://revitalizedacademy.com/assets/worksheet.pdf" }
       ],
       questions: [{ id: "fixture", prompt: "Written question" }]
     }, { saveWork: async () => {} });
@@ -23,12 +23,14 @@ test("Holistic Clarity keeps its video panel and strips legacy course destinatio
     assert.equal(container.querySelector(".rva-course-without-video"), null);
     assert.equal(container.querySelector("iframe"), null);
     assert.deepEqual([...container.querySelectorAll("a")].map(link => link.href), [
-      "https://revitalizedacademy.com/member/app/"
+      "https://revitalizedacademy.com/assets/worksheet.pdf"
     ]);
     const teaching = container.querySelector(".rva-course-teaching");
     assert.match(teaching.textContent, /Approved writing source/);
     assert.match(teaching.textContent, /Written question/);
     assert.match(teaching.textContent, /Personal notes/);
+    assert.equal(teaching.querySelector(".rva-course-attachments h4").textContent, "Lesson attachments");
+    assert.equal(teaching.querySelector(".rva-course-attachments a").textContent, "Worksheet PDF");
   } finally {
     dom.window.close();
   }

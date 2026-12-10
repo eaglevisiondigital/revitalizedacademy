@@ -300,9 +300,19 @@
     if (lesson.lesson_description) body.append(make("p", lesson.lesson_description));
     if (lesson.content_html) body.append(renderWritten(document, lesson.content_html, holistic));
     if (lesson.written_content) body.append(make("div", lesson.written_content, "rva-course-plain-text"));
+    const attachments = make("ul", null, "rva-course-attachment-list");
     for (const resource of lesson.resources || []) {
       const anchor = httpsLink(document, resource.url, resource.title || "Resource", holistic);
-      if (anchor) body.append(anchor);
+      if (!anchor) continue;
+      const item = make("li");
+      item.append(anchor);
+      attachments.append(item);
+    }
+    if (attachments.childElementCount) {
+      const section = make("section", null, "rva-course-attachments");
+      const heading = make("h4", "Lesson attachments");
+      section.append(heading, attachments);
+      body.append(section);
     }
 
     if (actions.saveWork) {

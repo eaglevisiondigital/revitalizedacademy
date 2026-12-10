@@ -8,7 +8,9 @@ Production had 37 imported source-link lines in the published bodies. The cleanu
 
 ## Playback and source status
 
-Seven Bunny records are wired and published. The production signer POST returned 404. The live player still uses its external-recording fallback, and the signed in-player implementation and fixed unwired state are in Draft PR #315. Signed-in playback remains unverified for all seven. Slot 62 (Movement Rehabilitation Targets) and slot 74 (Daily Regimen Targets) await their supplied GUIDs.
+Seven published records have Bunny video IDs stored as bare GUIDs. The previous production player treated full Bunny URLs as external recording links. The bare GUIDs preserve the mapping for the signed player and suppress that fallback on the live release. The production signer POST still returns 404. All seven remain pending David's signed-in mobile acceptance and are labeled mapped in the ledger. Slot 62 (Movement Rehabilitation Targets) and slot 74 (Daily Regimen Targets) await their GUIDs.
+
+The served catalog JavaScript was exercised with all 86 production lesson IDs in a 390px Chromium touch fixture. All 86 outline links resolved to the Academy lesson route. Fixture taps for the seven mapped lessons opened the draft player, loaded the corresponding simulated Bunny embed and restored 42 seconds after pause and reload. The media panel stayed fixed above the scrollable notes and content. A tap on Welcome opened the pending panel and its fixture PDF returned HTTP 200. No Mighty Networks destination was rendered for the tested lessons. The production course had zero attached resource rows at this check. Real PDF accessibility and real signed-in video playback remain unverified.
 
 The verified KB V4 `04-health-library` source and the completed lesson transcript queue were unavailable. Zero Health Library articles were imported and zero transcripts were added. The Basecamp Knowledge Base includes Living Diet, General Knowledge, Morning Encouragement, Controlled Breathing, Functional Fitness, Gut Health and Video Transcripts. These source sets are not independent courses in the production catalog. Holistic Clarity is the only published course. It has zero active program mappings. The live catalog uses enrollment-based access; tag-based access remains pending an integration with the live member catalog.
 
@@ -28,18 +30,18 @@ The verified KB V4 `04-health-library` source and the completed lesson transcrip
 | 10 | Step 1 - The Grateful White Belt | Mentality Targets | Published | Pending | Unwired |
 | 11 | Step 1 - The Grateful White Belt | Psychological Homeostasis | Published | Pending | Unwired |
 | 12 | Step 1 - The Grateful White Belt | Learn To Learn Better | Published | Pending | Unwired |
-| 13 | Step 1 - The Grateful White Belt | Gratitude Is A Superpower | Published | Present | Wired · 18410511-443e-48df-a73e-46c2d0f903e2 |
+| 13 | Step 1 - The Grateful White Belt | Gratitude Is A Superpower | Published | Present | Mapped · 18410511-443e-48df-a73e-46c2d0f903e2 |
 | 14 | Step 1 - The Grateful White Belt | The White Belt Mentality | Published | Pending | Unwired |
 | 15 | Step 1 - The Grateful White Belt | Multiplied Community Learning | Published | Pending | Unwired |
 | 16 | Step 1 - The Grateful White Belt | Start Your Gratitude Log | Published | Present | Unwired |
-| 17 | Step 2 - Rehydration | Rehydration Targets | Published | Present | Wired · ce2f78a4-c174-4cb3-bd5b-7ca5b9f3a0c3 |
+| 17 | Step 2 - Rehydration | Rehydration Targets | Published | Present | Mapped · ce2f78a4-c174-4cb3-bd5b-7ca5b9f3a0c3 |
 | 18 | Step 2 - Rehydration | The Dangers Of Chronic Dehydration | Published | Present | Unwired |
 | 19 | Step 2 - Rehydration | The Ultimate Drinking Water | Published | Present | Unwired |
 | 20 | Step 2 - Rehydration | Water Is The Most Important Nutrient | Published | Present | Unwired |
 | 21 | Step 2 - Rehydration | Water's Electrical Roles Inside The Cell | Published | Pending | Unwired |
 | 22 | Step 2 - Rehydration | The Sodium-Potassium Cellular Pump | Published | Present | Unwired |
 | 23 | Step 2 - Rehydration | Daily Rehydration Equation | Published | Present | Unwired |
-| 24 | Step 3 - Open Drainage Pathways | Drainage Targets | Published | Pending | Wired · 3f4e5242-ff12-4348-aa92-638d431cbdd0 |
+| 24 | Step 3 - Open Drainage Pathways | Drainage Targets | Published | Pending | Mapped · 3f4e5242-ff12-4348-aa92-638d431cbdd0 |
 | 25 | Step 3 - Open Drainage Pathways | Toxemia A Root Cause of Disease | Published | Pending | Unwired |
 | 26 | Step 3 - Open Drainage Pathways | The Colon Is The Biggest Drain | Published | Pending | Unwired |
 | 27 | Step 3 - Open Drainage Pathways | A Clean Gut-Brain Is Needed For Peace | Published | Pending | Unwired |
@@ -54,19 +56,19 @@ The verified KB V4 `04-health-library` source and the completed lesson transcrip
 | 36 | Step 3 - Open Drainage Pathways | Nano Silver: Immune Supporting Anti-Parasitic | Published | Present | Unwired |
 | 37 | Step 4 - Enhance Digestion | Digestion Enhancement Targets | Published | Present | Unwired |
 | 38 | Step 4 - Enhance Digestion | All Diets Are Limited By Digestion Efficiency | Published | Pending | Unwired |
-| 39 | Step 4 - Enhance Digestion | The Living Diet Simplified | Published | Present | Wired · 699c54d1-6819-4d3d-a315-f342b4ae9369 |
+| 39 | Step 4 - Enhance Digestion | The Living Diet Simplified | Published | Present | Mapped · 699c54d1-6819-4d3d-a315-f342b4ae9369 |
 | 40 | Step 4 - Enhance Digestion | Longevity Friendly Recipes | Published | Present | Unwired |
 | 41 | Step 4 - Enhance Digestion | Holistic Food Sourcing Guide | Published | Present | Unwired |
-| 42 | Step 4 - Enhance Digestion | The 4-Meal Eating Window | Published | Present | Wired · 57e34513-8bf0-45e8-b4cb-6d48ed370220 |
+| 42 | Step 4 - Enhance Digestion | The 4-Meal Eating Window | Published | Present | Mapped · 57e34513-8bf0-45e8-b4cb-6d48ed370220 |
 | 43 | Step 4 - Enhance Digestion | Pre-Meal Smile Test | Published | Present | Unwired |
 | 44 | Step 4 - Enhance Digestion | Raw Food with Every Meal | Published | Pending | Unwired |
-| 45 | Step 5 - De-Stress The Brain | De-Stressed Brain Targets | Published | Pending | Wired · 0fda1c54-458c-42e9-a14d-1217842659fd |
+| 45 | Step 5 - De-Stress The Brain | De-Stressed Brain Targets | Published | Pending | Mapped · 0fda1c54-458c-42e9-a14d-1217842659fd |
 | 46 | Step 5 - De-Stress The Brain | The Root Factors Of Cognitive Decline | Published | Pending | Unwired |
 | 47 | Step 5 - De-Stress The Brain | Brain Health Simplified | Published | Present | Unwired |
 | 48 | Step 5 - De-Stress The Brain | Understand Your Cognitive Ability | Published | Pending | Unwired |
 | 49 | Step 5 - De-Stress The Brain | History Of Stress | Published | Pending | Unwired |
 | 50 | Step 5 - De-Stress The Brain | 5-Minute Stress Pattern Breaking Protocol | Published | Present | Unwired |
-| 51 | Step 6 - Calm Hormone Disruption | Hormone Calming Targets | Published | Pending | Wired · b8becbf8-1ca5-4370-83b2-93be89d871d0 |
+| 51 | Step 6 - Calm Hormone Disruption | Hormone Calming Targets | Published | Pending | Mapped · b8becbf8-1ca5-4370-83b2-93be89d871d0 |
 | 52 | Step 6 - Calm Hormone Disruption | The Stages Of Hormone Collapse | Published | Pending | Unwired |
 | 53 | Step 6 - Calm Hormone Disruption | Stabilize The Circadian Rhythm | Published | Pending | Unwired |
 | 54 | Step 6 - Calm Hormone Disruption | Cleansing Out The Interference | Published | Pending | Unwired |

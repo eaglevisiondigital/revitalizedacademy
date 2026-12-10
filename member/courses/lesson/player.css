@@ -118,9 +118,23 @@ body:has(.rva-unified-dock:not([hidden])) .rva-lesson-page {
   white-space: pre-wrap;
 }
 
-.rva-course-teaching > a {
-  display: block;
-  margin: 1rem 0;
+.rva-course-attachments {
+  margin-block: 1rem;
+}
+
+.rva-course-attachments h4 {
+  margin-block: 0 .5rem;
+}
+
+.rva-course-attachment-list {
+  margin-block: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.rva-course-attachment-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }
 
 .rva-course-lesson-work {
