@@ -310,6 +310,10 @@ The following sections record the isolated preview branch as it stood before thi
 
 # ReVitalized Academy — current build state
 
+## Holistic Clarity production cleanup — Dec 10
+
+Removed imported Mighty Networks links from all 37 published lesson bodies and cleaned 81 source-capture records. Production readback found no legacy references and no Bunny video bindings across 88 lesson records representing 86 distinct titles. Draft PR #315 adds a fixed video panel for Holistic Clarity while uploads are pending and blocks legacy destinations in lesson content. [Production cleanup and per-lesson video ledger](docs/HOLISTIC_CLARITY_VIDEO_LEDGER_20261210.md)
+
 ## Course player and mobile web app — Dec 10 draft
 
 The CL-5 source candidate extends the production lesson route with member-authorized Bunny Stream embeds for library 838059. It retains the locked video and independently scrolling teaching pane. Fixture browser tests verify pause and resume at 390px and 1440px. The published Welcome lesson awaits its Bunny video binding, the production signer key, and signed-in playback proof.

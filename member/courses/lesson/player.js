@@ -8,10 +8,11 @@
     return node;
   }
 
-  function httpsLink(document, value, title) {
+  function httpsLink(document, value, title, blockLegacy = false) {
     try {
       const url = new URL(value);
       if (url.protocol !== "https:" || url.username || url.password) return null;
+      if (blockLegacy && /(?:^|\.)(?:mn\.co|mightynetworks\.(?:com|net)|mightybell\.com)\.?$/i.test(url.hostname)) return null;
       const link = element(document, "a", title);
       link.href = url.href;
       link.target = "_blank";
@@ -46,7 +47,7 @@
   ]);
   const discardedElements = new Set(["script", "style", "iframe", "object", "svg", "math", "template"]);
 
-  function renderWritten(document, html) {
+  function renderWritten(document, html, blockLegacy) {
     const source = document.createElement("template");
     source.innerHTML = html;
     const output = element(document, "div", null, "rva-course-written");
@@ -59,7 +60,7 @@
         }
         if (child.nodeType !== 1 || discardedElements.has(child.localName)) continue;
         const tag = child.localName;
-        const node = tag === "a" ? httpsLink(document, child.getAttribute("href")) :
+        const node = tag === "a" ? httpsLink(document, child.getAttribute("href"), null, blockLegacy) :
           textElements.has(tag) ? element(document, tag) : null;
         copy(node || parent, child.childNodes);
         if (node) parent.append(node);
@@ -264,7 +265,8 @@
     const playbackStatus = make("div");
     playbackStatus.setAttribute("role", "status");
     const bunny = usesBunny(lesson.media_url);
-    const embed = bunny ? lesson.signed_embed : youtubeEmbed(lesson.media_url);
+    const holistic = lesson.course_title?.trim().toLowerCase() === "holistic clarity";
+    const embed = bunny ? lesson.signed_embed : !holistic && youtubeEmbed(lesson.media_url);
     let frame;
     if (embed) {
       const url = new URL(embed);
@@ -280,6 +282,9 @@
       frame.allowFullscreen = true;
       frame.referrerPolicy = "strict-origin-when-cross-origin";
       media.append(frame, playbackStatus);
+    } else if (holistic) {
+      media.append(make("p", bunny ? "Video is temporarily unavailable. Reload the lesson to try again." :
+        "Video is not available for this lesson yet.", "rva-course-video-status"));
     } else {
       const recording = !bunny && httpsLink(document, lesson.media_url, "Open recording");
       media.append(make("p", bunny ? "Video is temporarily unavailable. Reload the lesson to try again." :
@@ -287,16 +292,16 @@
       if (recording) media.append(recording);
     }
 
-    if (!embed) shell.classList.add("rva-course-without-video");
+    if (!embed && !holistic) shell.classList.add("rva-course-without-video");
     const lessonTitle = make("h3", lesson.lesson_title || "Lesson");
     body.append(lessonTitle);
     body.tabIndex = 0;
     body.setAttribute("aria-label", "Lesson content");
     if (lesson.lesson_description) body.append(make("p", lesson.lesson_description));
-    if (lesson.content_html) body.append(renderWritten(document, lesson.content_html));
+    if (lesson.content_html) body.append(renderWritten(document, lesson.content_html, holistic));
     if (lesson.written_content) body.append(make("div", lesson.written_content, "rva-course-plain-text"));
     for (const resource of lesson.resources || []) {
-      const anchor = httpsLink(document, resource.url, resource.title || "Resource");
+      const anchor = httpsLink(document, resource.url, resource.title || "Resource", holistic);
       if (anchor) body.append(anchor);
     }
 

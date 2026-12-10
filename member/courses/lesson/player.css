@@ -76,7 +76,8 @@ body:has(.rva-unified-dock:not([hidden])) .rva-lesson-page {
   margin: .25rem 0;
 }
 
-.rva-course-media iframe {
+.rva-course-media iframe,
+.rva-course-video-status {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
@@ -84,6 +85,16 @@ body:has(.rva-unified-dock:not([hidden])) .rva-lesson-page {
   max-height: 48dvh;
   background: #123329;
   border-radius: .5rem;
+}
+
+.rva-course-media .rva-course-video-status {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 1rem;
+  color: #fffdf9;
+  text-align: center;
 }
 
 .rva-course-teaching {
@@ -200,7 +211,8 @@ body:has(.rva-unified-dock:not([hidden])) .rva-lesson-page {
     gap: .5rem;
   }
 
-  .rva-course-media iframe {
+  .rva-course-media iframe,
+  .rva-course-video-status {
     max-height: 32dvh;
   }
 
