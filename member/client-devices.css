@@ -19,7 +19,7 @@
 .rva-devices p, .rva-devices dd { color: #4b6258; font-size: 0.87rem; }
 .rva-devices a { color: #155938; text-underline-offset: 0.16rem; }
 .rva-devices label { display: grid; gap: 0.3rem; margin: 0.5rem 0; font-size: 0.85rem; font-weight: 650; }
-.rva-devices input {
+.rva-devices :is(input, select) {
   min-width: 0;
   width: 100%;
   min-height: 44px;
@@ -31,7 +31,19 @@
   font: inherit;
 }
 .rva-devices form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0.6rem; }
-.rva-devices form :is(button, [role="status"]) { grid-column: 1 / -1; }
+.rva-devices form :is(button, fieldset, [role="status"]) { grid-column: 1 / -1; }
+.rva-devices fieldset {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 0.6rem;
+  margin: 0 0 0.3rem;
+  padding: 0;
+  border: 0;
+}
+.rva-devices fieldset[hidden] { display: none; }
+.rva-devices fieldset :is(p, a) { grid-column: 1 / -1; }
+.rva-devices fieldset a { justify-self: start; font-size: 0.87rem; }
 .rva-devices button {
   justify-self: start;
   min-height: 44px;
@@ -55,6 +67,15 @@
 .rva-devices table { width: 100%; border-collapse: collapse; font-size: 0.79rem; }
 .rva-devices :is(td, th) { padding: 0.42rem 0.3rem; text-align: left; border-bottom: 1px solid #dce5da; }
 .rva-devices td:nth-child(3) { font-variant-numeric: tabular-nums; }
+.rva-devices-source {
+  display: inline-block;
+  width: fit-content;
+  padding: 0.18rem 0.45rem;
+  border-radius: 0.9rem;
+  background: #edf1e7;
+  color: #23493a;
+  font-weight: 650;
+}
 
 @media (max-width: 680px) {
   .rva-devices { grid-template-columns: minmax(0, 1fr); }

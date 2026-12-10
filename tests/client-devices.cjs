@@ -78,13 +78,13 @@ test('manual and confirmed CSV readings persist through the RPC and show their d
   await flush();
   assert.match(root.textContent, /Apple HealthRequires an iPhone app/);
   assert.match(root.textContent, /Android Health ConnectLast sync/);
-  assert.match(root.textContent, /Resting heart rate62 bpmApple Health/);
+  assert.match(root.textContent, /Resting pulse62 bpmDevice · Apple Health/);
   root.querySelector('[name="steps"]').value = '6700';
   root.querySelector('form').dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
   await flush();
   assert.equal(saved.length, 1);
   assert.match(root.textContent, /Reading saved/);
-  assert.match(root.querySelector('tbody').textContent, /6[,.]?700Manual entry/);
+  assert.match(root.querySelector('tbody').textContent, /6[,.]?700Entered/);
 
   const date = root.querySelector('[name="reading-date"]').value;
   const csv = root.querySelector('input[type="file"]');
@@ -98,6 +98,111 @@ test('manual and confirmed CSV readings persist through the RPC and show their d
   assert.equal(saved.length, 3);
   assert.match(root.querySelector('tbody').textContent, /Sleep duration7.25CSV import/);
   assert.match(root.querySelector('tbody').textContent, /Active minutes30CSV import/);
+});
+
+function chooseReading(dom, root, key) {
+  const select = root.querySelector('[name="reading-type"]');
+  select.value = key;
+  select.dispatchEvent(new dom.window.Event('change'));
+  const fieldset = root.querySelector('fieldset:not([hidden])');
+  assert.ok(fieldset);
+  assert.equal(fieldset.disabled, false);
+  return fieldset;
+}
+
+function setReadings(root, values) {
+  for (const [key, value] of Object.entries(values)) root.querySelector(`[name="${key}"]`).value = value;
+}
+
+function submitReading(dom, root) {
+  root.querySelector('form').dispatchEvent(new dom.window.Event('submit', { cancelable: true }));
+  return flush();
+}
+
+test('every new signal has an optional manual path with its canonical metric and unit', async t => {
+  const { dom, root, devices } = browser(t);
+  const batches = [];
+  devices.mount({ root, client: { async rpc(name, input) {
+    if (name === 'get_my_wave2_device_profile') return { data: { readings: [], connections: [] } };
+    assert.equal(name, 'save_my_wave2_device_readings');
+    assert.equal(input.p_source, 'manual');
+    batches.push(plain(input.p_readings));
+    return { data: input.p_readings.length };
+  } } });
+  await flush();
+
+  const cases = [
+    ['activity', { steps: '500', active_minutes: '0', workouts: '2' }],
+    ['sleep', { sleep_hours: '7' }],
+    ['sleep', { sleep_hours: '7.25', sleep_light_minutes: '100', sleep_deep_minutes: '75', sleep_rem_minutes: '95', sleep_awake_minutes: '25', sleep_unclassified_minutes: '10' }],
+    ['heart', { resting_heart_rate: '57', heart_rate: '65', heart_rate_variability_sdnn: '48.2', heart_rate_variability_rmssd: '63.7' }],
+    ['workout', { workout_heart_rate: '122' }],
+    ['breathing', { oxygen_saturation: '96.2', respiratory_rate: '14.4' }],
+    ['temperature', { skin_temperature_c: '35.4', skin_temperature_delta_c: '-0.3' }],
+    ['weight', { bmi: '24.5' }],
+  ];
+  for (const [key, values] of cases) {
+    const fieldset = chooseReading(dom, root, key);
+    setReadings(fieldset, values);
+    await submitReading(dom, root);
+    assert.ok([...fieldset.querySelectorAll('input')].every(input => input.value === ''));
+    assert.deepEqual(Object.fromEntries(batches.at(-1).map(reading => [reading.metric_key, reading.value])),
+      Object.fromEntries(Object.entries(values).map(([metric, value]) => [metric === 'sleep_hours' ? 'sleep_duration' : metric, Number(value)])));
+  }
+
+  setReadings(chooseReading(dom, root, 'weight'), { weight: '165' });
+  await submitReading(dom, root);
+  assert.equal(batches.at(-1)[0].value, 165);
+
+  const fieldset = chooseReading(dom, root, 'weight');
+  const units = fieldset.querySelector('[name="weight-unit"]');
+  units.value = 'kg';
+  units.dispatchEvent(new dom.window.Event('change'));
+  setReadings(fieldset, { weight: '70', bmi: '25' });
+  await submitReading(dom, root);
+  assert.deepEqual(batches.at(-1).map(row => [row.metric_key, row.value]), [['weight', 154.32], ['bmi', 25]]);
+  assert.equal(batches.length, cases.length + 2);
+});
+
+test('blood pressure is paired, retry-safe and presented as cuff readings only', async t => {
+  const { dom, root, devices } = browser(t);
+  const batches = [];
+  const staged = [
+    { metric_key: 'blood_pressure_systolic', recorded_at: '2026-12-08T12:00:00Z', value: 120, unit: 'mmHg', source: 'sync', source_kind: 'cuff', provider_key: 'health_connect' },
+    { metric_key: 'blood_pressure_systolic', recorded_at: '2026-12-09T12:00:00Z', value: 99, unit: 'mmHg', source: 'sync', source_kind: 'device', provider: 'Watch source' },
+  ];
+  devices.mount({ root, client: { async rpc(name, input) {
+    if (name === 'get_my_wave2_device_profile') return { data: { readings: staged, connections: [] } };
+    batches.push(plain(input.p_readings));
+    if (batches.length === 1) return { error: true };
+    staged.push(...input.p_readings.map(row => ({ ...row, recorded_at: row.day + 'T12:00:00Z', unit: 'mmHg', source: input.p_source })));
+    return { data: input.p_readings.length };
+  } } });
+  await flush();
+  assert.match(root.querySelector('tbody').textContent, /120 mmHgConnected cuff · Android Health Connect/);
+  assert.doesNotMatch(root.querySelector('tbody').textContent, /Watch source|99 mmHg/);
+
+  const bp = chooseReading(dom, root, 'bp');
+  assert.match(bp.textContent, /Use a blood pressure cuff/);
+  assert.equal(bp.querySelector('a').getAttribute('href'), '/member/account/#wearables');
+  setReadings(bp, { blood_pressure_systolic: '117' });
+  await submitReading(dom, root);
+  assert.match(root.textContent, /Enter both blood pressure numbers/);
+  setReadings(bp, { blood_pressure_diastolic: '125' });
+  await submitReading(dom, root);
+  assert.match(root.textContent, /top number must be greater/);
+  assert.equal(batches.length, 0);
+
+  setReadings(bp, { blood_pressure_diastolic: '76' });
+  await submitReading(dom, root);
+  assert.match(root.textContent, /could not be saved/);
+  assert.equal(bp.querySelector('[name="blood_pressure_diastolic"]').value, '76');
+  await submitReading(dom, root);
+  assert.deepEqual(batches[0], batches[1]);
+  assert.deepEqual(batches[1].map(row => [row.metric_key, row.value]), [['blood_pressure_systolic', 117], ['blood_pressure_diastolic', 76]]);
+  assert.equal(batches[1][0].day, batches[1][1].day);
+  assert.match(root.querySelector('tbody').textContent, /117 mmHgEntered from cuff/);
+  assert.match(root.querySelector('tbody').textContent, /76 mmHgEntered from cuff/);
 });
 
 test('a failed history request can be retried and an old view cannot receive a new response', async t => {

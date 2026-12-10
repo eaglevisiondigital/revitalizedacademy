@@ -1,20 +1,58 @@
 (() => {
   'use strict';
 
-  const fields = [
+  const csvFields = [
     { key: 'steps', column: 'steps', label: 'Steps', max: 100000, step: 1 },
     { key: 'sleep_duration', column: 'sleep_hours', label: 'Sleep duration', inputLabel: 'Sleep duration (hours)', max: 24, step: 'any' },
     { key: 'active_minutes', column: 'active_minutes', label: 'Active minutes', max: 1440, step: 1 },
   ];
-  const extraMetrics = new Map([['resting_heart_rate', 'Resting heart rate'], ['active_energy', 'Active energy']]);
+  const manualGroups = [
+    { key: 'activity', label: 'Steps and activity', fields: [csvFields[0], csvFields[2],
+      { key: 'workouts', label: 'Workouts completed', max: 50, step: 1 },
+    ] },
+    { key: 'sleep', label: 'Sleep', text: 'Enter your sleep duration. Add stage times if you have them.', fields: [
+      csvFields[1],
+      { key: 'sleep_light_minutes', label: 'Light sleep', inputLabel: 'Light sleep (minutes)', max: 1440, step: 1 },
+      { key: 'sleep_deep_minutes', label: 'Deep sleep', inputLabel: 'Deep sleep (minutes)', max: 1440, step: 1 },
+      { key: 'sleep_rem_minutes', label: 'REM sleep', inputLabel: 'REM sleep (minutes)', max: 1440, step: 1 },
+      { key: 'sleep_awake_minutes', label: 'Awake during sleep', inputLabel: 'Awake during sleep (minutes)', max: 1440, step: 1 },
+      { key: 'sleep_unclassified_minutes', label: 'Sleep stage unknown', inputLabel: 'Sleep stage unknown (minutes)', max: 1440, step: 1 },
+    ] },
+    { key: 'heart', label: 'Pulse and heart-rate variability', text: 'Copy your measured value. Enter HRV only when you know the measurement method.', fields: [
+      { key: 'resting_heart_rate', label: 'Resting pulse', inputLabel: 'Resting pulse (bpm)', min: 1, max: 300, step: 1 },
+      { key: 'heart_rate', label: 'Pulse', inputLabel: 'Pulse (bpm)', min: 1, max: 300, step: 1 },
+      { key: 'heart_rate_variability_sdnn', label: 'HRV (SDNN)', inputLabel: 'HRV SDNN (ms)', max: 1000, step: 'any' },
+      { key: 'heart_rate_variability_rmssd', label: 'HRV (RMSSD)', inputLabel: 'HRV RMSSD (ms)', max: 1000, step: 'any' },
+    ] },
+    { key: 'workout', label: 'Workout heart rate', fields: [
+      { key: 'workout_heart_rate', label: 'Workout heart rate', inputLabel: 'Average workout pulse (bpm)', min: 1, max: 300, step: 1 },
+    ] },
+    { key: 'breathing', label: 'Blood oxygen and breathing', text: 'Copy your measured blood oxygen or breathing rate.', fields: [
+      { key: 'oxygen_saturation', label: 'Blood oxygen', inputLabel: 'Blood oxygen (SpO₂ %)', max: 100, step: 'any' },
+      { key: 'respiratory_rate', label: 'Respiratory rate', inputLabel: 'Respiratory rate (breaths/min)', min: 1, max: 150, step: 'any' },
+    ] },
+    { key: 'bp', label: 'Blood pressure', text: 'Use a blood pressure cuff. A compatible connected cuff can sync through Apple Health or Android Health Connect. You can also type both numbers from your cuff here.', fields: [
+      { key: 'blood_pressure_systolic', label: 'Systolic blood pressure', inputLabel: 'Systolic (top number, mmHg)', min: 1, max: 400, step: 1 },
+      { key: 'blood_pressure_diastolic', label: 'Diastolic blood pressure', inputLabel: 'Diastolic (bottom number, mmHg)', min: 1, max: 400, step: 1 },
+    ] },
+    { key: 'weight', label: 'Check-in weight', fields: [
+      { key: 'weight', label: 'Weight', min: 50, max: 1000, step: 'any' },
+      { key: 'bmi', label: 'BMI', inputLabel: 'Measured BMI', min: 5, max: 150, step: 'any' },
+    ] },
+    { key: 'temperature', label: 'Skin temperature', text: 'Copy the measured skin temperature or the deviation from your own baseline.', fields: [
+      { key: 'skin_temperature_c', label: 'Skin temperature', inputLabel: 'Skin temperature (°C)', min: 15, max: 50, step: 'any' },
+      { key: 'skin_temperature_delta_c', label: 'Skin temperature deviation', inputLabel: 'Skin temperature deviation (°C)', min: -20, max: 20, step: 'any' },
+    ] },
+  ];
+  const metricLabels = new Map(manualGroups.flatMap(group => group.fields.map(field => [field.key, field.label])));
+  metricLabels.set('heart_rate_variability', 'Heart-rate variability');
+  metricLabels.set('active_energy', 'Active energy');
+  const poundsPerKilogram = 2.20462262185;
   const providers = [
     ['apple_health', 'Apple Health', 'Requires an iPhone app with HealthKit access.'],
     ['health_connect', 'Android Health Connect', 'Samsung Health can share supported readings through an Android app with Health Connect access.'],
-    ['fitbit', 'Fitbit', 'Account sync requires Fitbit authorization.'],
-    ['garmin', 'Garmin', 'Account sync requires Garmin Health API access.'],
-    ['oura', 'Oura', 'Account sync requires Oura authorization.'],
   ];
-  const csvHeader = ['date', ...fields.map(field => field.column)].join(',');
+  const csvHeader = ['date', ...csvFields.map(field => field.column)].join(',');
   const formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
   const utcDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
   const localDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -30,7 +68,7 @@
     return { start: dayKey(start), end: dayKey(today) };
   }
 
-  function readingsForDay(day, values, limits) {
+  function readingsForDay(day, values, limits, fields = csvFields) {
     const date = new Date(day + 'T12:00:00Z');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(date.getTime()) ||
         !date.toISOString().startsWith(day) || day < limits.start || day > limits.end) {
@@ -40,13 +78,31 @@
       const input = values[index]?.trim() ?? '';
       if (!input) return [];
       const value = Number(input);
-      if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(input) || !Number.isFinite(value) || value < 0 || value > field.max ||
+      const minimum = field.min ?? 0;
+      const syntax = minimum < 0 ? /^-?(?:\d+(?:\.\d+)?|\.\d+)$/ : /^(?:\d+(?:\.\d+)?|\.\d+)$/;
+      if (!syntax.test(input) || !Number.isFinite(value) || value < minimum || value > field.max ||
           (field.step === 1 && !Number.isInteger(value))) {
-        throw new Error(`${field.label} must be between 0 and ${formatter.format(field.max)}${field.step === 1 ? ' as a whole number' : ''}.`);
+        throw new Error(`${field.label} must be between ${formatter.format(minimum)} and ${formatter.format(field.max)}${field.step === 1 ? ' as a whole number' : ''}.`);
       }
       return [{ metric_key: field.key, day, value }];
     });
     if (!readings.length) throw new Error('Add at least one reading.');
+    return readings;
+  }
+
+  function manualReadings(day, group, values, limits, weightUnit) {
+    if (group.key === 'bp' && values.some(value => !value.trim())) throw new Error('Enter both blood pressure numbers from your cuff.');
+    const kilograms = group.key === 'weight' && weightUnit === 'kg';
+    const fields = kilograms ? group.fields.map(field => field.key === 'weight' ? { ...field, min: 22.68, max: 453.59 } : field) : group.fields;
+    const readings = readingsForDay(day, values, limits, fields);
+    if (group.key === 'bp' && readings[0].value <= readings[1].value) {
+      throw new Error('The top number must be greater than the bottom number. Check both values on your cuff.');
+    }
+    if (group.key === 'sleep' && readings.reduce((sum, reading) => sum + (reading.metric_key === 'sleep_duration' ? 0 : reading.value), 0) > 1440) {
+      throw new Error('Sleep stages and awake time can total up to 1,440 minutes for one day.');
+    }
+    const weight = kilograms && readings.find(reading => reading.metric_key === 'weight');
+    if (weight) weight.value = Math.round(weight.value * poundsPerKilogram * 100) / 100;
     return readings;
   }
 
@@ -57,7 +113,7 @@
     const days = new Set();
     return rows.flatMap((row, index) => {
       const [day, ...values] = row.split(',').map(value => value.trim());
-      if (values.length !== fields.length) throw new Error(`Row ${index + 2} must have four columns.`);
+      if (values.length !== csvFields.length) throw new Error(`Row ${index + 2} must have four columns.`);
       if (days.has(day)) throw new Error(`Row ${index + 2} repeats an earlier date.`);
       days.add(day);
       return readingsForDay(day, values, limits);
@@ -84,10 +140,93 @@
   }
 
   function describeSource(reading) {
+    if (reading.metric_key.startsWith('blood_pressure_')) {
+      if (reading.source === 'manual') return 'Entered from cuff';
+      if (reading.source === 'sync' && reading.source_kind === 'cuff') {
+        const store = providers.find(([key]) => key === reading.provider_key)?.[1];
+        return store ? `Connected cuff · ${store}` : 'Connected cuff';
+      }
+      return null;
+    }
     if (reading.source === 'csv') return 'CSV import';
-    if (reading.source === 'manual') return 'Manual entry';
-    if (reading.source === 'sync') return reading.provider || 'Device sync';
+    if (reading.source === 'manual') return 'Entered';
+    if (reading.source === 'sync') return reading.provider ? `Device · ${reading.provider}` : 'Device';
     return 'Profile entry';
+  }
+
+  function selectOption(document, select, value, label) {
+    const option = node(document, 'option', label);
+    option.value = value;
+    select.append(option);
+  }
+
+  function manualForm(document, limits) {
+    const form = node(document, 'form');
+    const day = node(document, 'input');
+    day.name = 'reading-date';
+    day.type = 'date';
+    day.min = limits.start;
+    day.max = limits.end;
+    day.value = limits.end;
+    day.required = true;
+    const dateLabel = node(document, 'label', 'Date');
+    dateLabel.append(day);
+
+    const kindLabel = node(document, 'label', 'Reading type');
+    const kind = node(document, 'select');
+    kind.name = 'reading-type';
+    kindLabel.append(kind);
+    form.append(kindLabel, dateLabel);
+
+    const groups = manualGroups.map(group => {
+      selectOption(document, kind, group.key, group.label);
+      const fieldset = node(document, 'fieldset');
+      fieldset.setAttribute('aria-label', group.label);
+      if (group.text) fieldset.append(node(document, 'p', group.text));
+      if (group.key === 'bp') {
+        const link = node(document, 'a', 'Manage health app connections');
+        link.href = '/member/account/#wearables';
+        fieldset.append(link);
+      }
+      const inputs = group.fields.map(field => {
+        const label = node(document, 'label', field.inputLabel ?? field.label);
+        const input = node(document, 'input');
+        input.name = field.column || field.key;
+        input.type = 'number';
+        input.min = field.min ?? 0;
+        input.max = field.max;
+        input.step = field.step;
+        input.required = group.key === 'bp';
+        label.append(input);
+        fieldset.append(label);
+        return input;
+      });
+      form.append(fieldset);
+      return { group, fieldset, inputs };
+    });
+
+    const weight = groups.find(({ group }) => group.key === 'weight');
+    const units = node(document, 'select');
+    units.name = 'weight-unit';
+    selectOption(document, units, 'lb', 'Pounds (lb)');
+    selectOption(document, units, 'kg', 'Kilograms (kg)');
+    const unitLabel = node(document, 'label', 'Unit');
+    unitLabel.append(units);
+    weight.inputs[0].parentElement.after(unitLabel);
+    units.addEventListener('change', () => {
+      const pounds = units.value === 'lb';
+      const [input] = weight.inputs;
+      input.min = pounds ? 50 : 22.68;
+      input.max = pounds ? 1000 : 453.59;
+    });
+
+    const selectGroup = () => groups.forEach(({ group, fieldset }) => {
+      fieldset.hidden = group.key !== kind.value;
+      fieldset.disabled = fieldset.hidden;
+    });
+    kind.addEventListener('change', selectGroup);
+    selectGroup();
+    return { form, day, kind, units, activeGroup: () => groups.find(({ group }) => group.key === kind.value) };
   }
 
   function mount({ root, client, isCurrent = () => true }) {
@@ -102,33 +241,13 @@
     const view = node(document, 'div');
     view.className = 'rva-devices';
     const manual = section(document, 'Log a reading');
-    const form = node(document, 'form');
-    const day = node(document, 'input');
-    day.name = 'reading-date';
-    day.type = 'date';
-    day.min = limits.start;
-    day.max = limits.end;
-    day.value = limits.end;
-    day.required = true;
-    const dateLabel = node(document, 'label', 'Date');
-    dateLabel.append(day);
-    form.append(dateLabel);
-    const inputs = fields.map(field => {
-      const label = node(document, 'label', field.inputLabel ?? field.label);
-      const input = node(document, 'input');
-      input.name = field.column;
-      input.type = 'number';
-      input.min = 0;
-      input.max = field.max;
-      input.step = field.step;
-      label.append(input);
-      form.append(label);
-      return input;
-    });
+    manual.append(node(document, 'p', 'You can enter readings without connecting a device.'));
+    const { form, day, kind, units, activeGroup } = manualForm(document, limits);
     const save = node(document, 'button', 'Save reading');
     save.type = 'submit';
     const manualStatus = status(document, '');
     form.append(save, manualStatus);
+    kind.addEventListener('change', () => { manualStatus.textContent = ''; });
     manual.append(form);
 
     const importCard = section(document, 'Import device readings');
@@ -155,7 +274,9 @@
     const connections = section(document, 'Health app connections');
     const connectionStatus = status(document, 'Loading connection history…');
     const connectionList = node(document, 'dl');
-    connections.append(connectionStatus, connectionList);
+    const manageConnections = node(document, 'a', 'Open wearable settings');
+    manageConnections.href = '/member/account/#wearables';
+    connections.append(connectionStatus, connectionList, manageConnections);
     view.append(manual, importCard, readings, connections);
     root.replaceChildren(view);
 
@@ -172,8 +293,16 @@
 
     function renderReadings(rows) {
       history.replaceChildren();
-      historyStatus.textContent = rows.length ? 'Recent readings' : 'Saved and synchronized readings will appear here.';
-      if (!rows.length) return;
+      const visible = rows.flatMap(row => {
+        const date = new Date(row.recorded_at);
+        const label = metricLabels.get(row.metric_key);
+        const source = label && describeSource(row);
+        if (!source || !Number.isFinite(date.getTime()) || row.value == null || !Number.isFinite(Number(row.value))) return [];
+        const displayDate = row.source === 'manual' || row.source === 'csv' ? utcDate.format(date) : localDate.format(date);
+        return [{ displayDate, label, value: [formatter.format(row.value), row.unit].filter(Boolean).join(' '), source }];
+      });
+      historyStatus.textContent = visible.length ? 'Recent readings' : 'Saved and synchronized readings will appear here.';
+      if (!visible.length) return;
       const table = node(document, 'table');
       const header = table.createTHead().insertRow();
       for (const label of ['Date', 'Metric', 'Value', 'Source']) {
@@ -182,15 +311,14 @@
         header.append(heading);
       }
       const body = table.createTBody();
-      for (const row of rows) {
-        const date = new Date(row.recorded_at);
-        const label = fields.find(field => field.key === row.metric_key)?.label ?? extraMetrics.get(row.metric_key);
-        if (!label || !Number.isFinite(date.getTime()) || !Number.isFinite(Number(row.value))) continue;
+      for (const reading of visible) {
         const tr = body.insertRow();
-        const displayDate = row.source === 'manual' || row.source === 'csv' ? utcDate.format(date) : localDate.format(date);
-        for (const value of [displayDate, label, [formatter.format(row.value), row.unit].filter(Boolean).join(' '), describeSource(row)]) {
+        for (const value of [reading.displayDate, reading.label, reading.value]) {
           tr.insertCell().textContent = value;
         }
+        const badge = node(document, 'span', reading.source);
+        badge.className = 'rva-devices-source';
+        tr.insertCell().append(badge);
       }
       history.append(table);
     }
@@ -234,15 +362,22 @@
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (!current() || save.disabled) return;
-      let values;
-      try { values = readingsForDay(day.value, inputs.map(input => input.value), limits); }
-      catch (error) { manualStatus.textContent = error.message; return; }
+      const { group, fieldset, inputs } = activeGroup();
       const inputSnapshot = inputs.map(input => input.value);
+      let values;
+      try { values = manualReadings(day.value, group, inputSnapshot, limits, units.value); }
+      catch (error) { manualStatus.textContent = error.message; return; }
       save.disabled = true;
+      kind.disabled = true;
+      day.disabled = true;
+      fieldset.disabled = true;
       const saved = await store('manual', values, manualStatus);
       if (!current()) return;
       if (saved) inputs.forEach((input, index) => { if (input.value === inputSnapshot[index]) input.value = ''; });
       save.disabled = false;
+      kind.disabled = false;
+      day.disabled = false;
+      fieldset.disabled = false;
     });
 
     file.addEventListener('change', async () => {
