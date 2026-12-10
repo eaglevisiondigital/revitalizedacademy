@@ -8,9 +8,9 @@ Production had 37 imported source-link lines in the published bodies. The cleanu
 
 ## Playback and source status
 
-Seven published records have Bunny video IDs stored as bare GUIDs. The previous production player treated full Bunny URLs as external recording links. The bare GUIDs preserve the mapping for the signed player and suppress that fallback on the live release. The production signer POST still returns 404. All seven remain pending David's signed-in mobile acceptance and are labeled mapped in the ledger. Slot 62 (Movement Rehabilitation Targets) and slot 74 (Daily Regimen Targets) await their GUIDs.
+Eight published records have Bunny video IDs stored as bare GUIDs. The previous production player treated full Bunny URLs as external recording links. The bare GUIDs preserve the mapping for the signed player and suppress that fallback on the live release. The production signer POST still returns 404. All eight remain pending David's signed-in mobile acceptance and are labeled mapped in the ledger. Slot 62 (Movement Rehabilitation Targets) is mapped. Slot 74 (Daily Regimen Targets) awaits its replacement GUID.
 
-The served catalog JavaScript was exercised with all 86 production lesson IDs in a 390px Chromium touch fixture. All 86 outline links resolved to the Academy lesson route. Fixture taps for the seven mapped lessons opened the draft player, loaded the corresponding simulated Bunny embed and restored 42 seconds after pause and reload. The media panel stayed fixed above the scrollable notes and content. A tap on Welcome opened the pending panel and its fixture PDF returned HTTP 200. No Mighty Networks destination was rendered for the tested lessons. The production course had zero attached resource rows at this check. Real PDF accessibility and real signed-in video playback remain unverified.
+The served catalog JavaScript was exercised with all 86 production lesson IDs in a 390px Chromium touch fixture. All 86 outline links resolved to the Academy lesson route. Fixture taps for the eight mapped lessons opened the draft player, loaded the corresponding simulated Bunny embed and restored 42 seconds after pause and reload. The media panel stayed fixed above the scrollable notes and content. A tap on Welcome opened the pending panel and its fixture PDF returned HTTP 200. No Mighty Networks destination was rendered for the tested lessons. The production course had zero attached resource rows at this check. Real PDF accessibility and real signed-in video playback remain unverified.
 
 The verified KB V4 `04-health-library` source and the completed lesson transcript queue were unavailable. Zero Health Library articles were imported and zero transcripts were added. The Basecamp Knowledge Base includes Living Diet, General Knowledge, Morning Encouragement, Controlled Breathing, Functional Fitness, Gut Health and Video Transcripts. These source sets are not independent courses in the production catalog. Holistic Clarity is the only published course. It has zero active program mappings. The live catalog uses enrollment-based access; tag-based access remains pending an integration with the live member catalog.
 
@@ -79,7 +79,7 @@ The verified KB V4 `04-health-library` source and the completed lesson transcrip
 | 59 | Step 6 - Calm Hormone Disruption | Nightly Rest Routine | Published | Pending | Unwired |
 | 60 | Step 6 - Calm Hormone Disruption | Hormone Imbalance Symptom Chart | Published | Pending | Unwired |
 | 61 | Step 6 - Calm Hormone Disruption | Remove Hormone Disruptors | Published | Pending | Unwired |
-| 62 | Step 7 - Movement Rehabilitation | Movement Rehabilitation Targets | Published | Present | Unwired |
+| 62 | Step 7 - Movement Rehabilitation | Movement Rehabilitation Targets | Published | Present | Mapped · 87f40ea5-1735-48f0-9901-776940df4dc1 |
 | 63 | Step 7 - Movement Rehabilitation | You Are An Athlete! | Published | Pending | Unwired |
 | 64 | Step 7 - Movement Rehabilitation | Movement Is Medicine | Published | Pending | Unwired |
 | 65 | Step 7 - Movement Rehabilitation | Components Of Functional Fitness | Published | Pending | Unwired |
