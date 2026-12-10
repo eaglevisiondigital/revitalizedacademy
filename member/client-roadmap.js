@@ -80,6 +80,9 @@
     card.append(heading(document, 'h2', 'Vitality Assessment', assessment?.status));
     if (!assessment) {
       card.append(empty(document, 'No Vitality Assessment is available for your account.'));
+      const start = element(document, 'a', '', 'Start Vitality Assessment');
+      start.href = '/consult.html';
+      card.append(start);
       return card;
     }
     const meter = progress(document, assessment.completion_percent, 'Assessment completion');

@@ -138,7 +138,12 @@ test('assignment submit retains selected membership and resets the form after in
   await settle();
   assert.equal(f.el('coaching-habit-checkin-status').textContent, 'No habit check-ins yet.');
 
+  const picker = f.el('coaching-habit-template');
+  picker.value = 'habit-paused';
+  picker.dispatchEvent(new picker.ownerDocument.defaultView.Event('change'));
+  assert.equal(f.el('coaching-habit-title').value, 'Fixture walk');
   f.el('coaching-habit-title').value = ' Fixture stretch ';
+  f.el('coaching-habit-start').value = '2026-12-10';
   f.el('coaching-habit-frequency').value = 'weekly';
   f.el('coaching-habit-target').value = '3';
   f.submit();
@@ -149,6 +154,8 @@ test('assignment submit retains selected membership and resets the form after in
   assert.equal(f.inserts[0].row.membership_id, 'membership-a');
   assert.equal(f.inserts[0].row.created_by, 'fixture-staff');
   assert.equal(f.inserts[0].row.title, 'Fixture stretch');
+  assert.equal(f.inserts[0].row.starts_on, '2026-12-10');
+  assert.equal(f.inserts[0].row.metadata.assignment_source, 'coach');
   f.inserts[0].resolve();
   await settle();
 
@@ -156,7 +163,7 @@ test('assignment submit retains selected membership and resets the form after in
   assert.equal(f.el('coaching-habit-frequency').value, 'daily');
   assert.equal(f.el('coaching-habit-target').value, '1');
   assert.equal(f.el('coaching-add-habit').disabled, false);
-  assert.match(f.el('coaching-habit-status').textContent, /Habit added/);
+  assert.match(f.el('coaching-habit-status').textContent, /Habit assigned/);
   assert.match(f.el('coaching-habit-list').textContent, /Fixture stretch/);
 });
 

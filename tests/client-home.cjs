@@ -7,7 +7,7 @@ const html = readFileSync('member/app/index.html', 'utf8');
 const script = readFileSync('member/app/client-home.js', 'utf8');
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function fixture(access, hash = '', habitRpc, dashboard = false) {
+function fixture(access, hash = '', habitRpc, dashboard = false, taskRows = []) {
   const dom = new JSDOM(html, {
     runScripts: 'outside-only',
     url: 'https://preview.example.invalid/member/app/' + hash,
@@ -27,8 +27,9 @@ function fixture(access, hash = '', habitRpc, dashboard = false) {
       rpc: async (name, args) => {
         requests.push({ name, args });
         if (name === 'get_my_client_migration_access') return access(member);
+        if (name === "get_my_client_workspace_tasks") return { data: taskRows };
         if (habitRpc) return habitRpc(name, args);
-        if (name === 'get_my_client_migration_habits') return { data: [] };
+        if (name === 'get_my_scheduled_habit_details') return { data: [] };
         throw Error('Unexpected RPC ' + name);
       },
     }),
@@ -98,7 +99,7 @@ test('a session switch clears the previous client while its replacement is reaut
 const clientAccess = () => ({ data: { contact_id: 'contact-a' } });
 const firstHabit = { id: 'walk', title: 'Walk after lunch', target_per_period: 15, unit: 'minutes', value: null };
 const secondHabit = { id: 'read', title: 'Read for ten minutes', target_per_period: 10, unit: 'minutes', value: null };
-const getHabits = 'get_my_client_migration_habits';
+const getHabits = 'get_my_scheduled_habit_details';
 const checkIn = 'check_in_my_client_migration_habit';
 const checkInButtons = window => [...window.document.querySelectorAll('#client-habits button')];
 const feedback = window => window.document.querySelector('#client-habits [role="status"]').textContent;
@@ -199,7 +200,7 @@ test('an open Home reloads a new local day before sending a check-in', async () 
     today = 6;
     checkInButtons(window)[0].click();
     await flush();
-    assert.deepEqual(requests.filter(request => request.name !== 'get_my_client_migration_access')
+    assert.deepEqual(requests.filter(request => request.name === getHabits)
       .map(request => [request.name, request.args.p_date]), [[getHabits, '2026-12-05'], [getHabits, '2026-12-06']]);
     assert.equal(checkInButtons(window)[0].disabled, false);
   } finally {
@@ -212,6 +213,7 @@ test('the guarded dashboard retries a check-in with the same key and reads it on
   let checkedIn = false;
   let attempts = 0;
   const dashboardRpc = (name, args) => {
+    if (name === getHabits) return { data: [] };
     if (name === 'get_my_client_dashboard') {
       return { data: { first_name: 'Synthetic', date: args.p_date, habits: [{
         id: habitId, name: 'Walk after lunch', target: 15, unit: 'minutes',
@@ -244,7 +246,7 @@ test('the guarded dashboard retries a check-in with the same key and reads it on
     const writes = requests.filter(({ name }) => name === 'sync_my_habit_checkin');
     assert.ok(writes[0].args.p_idempotency_key.length >= 8);
     assert.equal(writes[1].args.p_idempotency_key, writes[0].args.p_idempotency_key);
-    const dates = requests.slice(1).map(({ args }) => args.p_date || args.p_checkin_date);
+    const dates = requests.filter(({ args }) => args).map(({ args }) => args.p_date || args.p_checkin_date);
     assert.equal(new Set(dates).size, 1);
   } finally {
     first.dom.window.close();
@@ -256,8 +258,22 @@ test('the guarded dashboard retries a check-in with the same key and reads it on
     assert.equal(panel.querySelector('button'), null);
     assert.equal(panel.querySelector('.dashboard-list-status').textContent, 'Done');
     assert.equal(panel.querySelector('.dashboard-badge').textContent, '100% Complete');
-    assert.deepEqual(reloaded.requests.map(({ name }) => name), ['get_my_client_migration_access', 'get_my_client_dashboard']);
+    assert.deepEqual(reloaded.requests.map(({ name }) => name), ['get_my_client_migration_access', getHabits, 'get_my_client_dashboard', 'get_my_client_workspace_tasks']);
   } finally {
     reloaded.dom.window.close();
+  }
+});
+
+
+test('the member Home renders an assigned task and labels coach provenance', async () => {
+  const task = { title: 'Plan a short walk', status: 'assigned', instructions: 'Choose a time.' };
+  const { dom, window } = fixture(clientAccess, '#home',
+    () => ({ data: [{ ...firstHabit, coach_assigned: true, instructions: 'Wear comfortable shoes.' }] }), false, [task]);
+  try {
+    await flush();
+    assert.match(window.document.getElementById('client-tasks').textContent, /Plan a short walkAssignedChoose a time/);
+    assert.match(window.document.getElementById('client-habits').textContent, /Coach-assigned.*Wear comfortable shoes/);
+  } finally {
+    dom.window.close();
   }
 });

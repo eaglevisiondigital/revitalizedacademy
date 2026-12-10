@@ -77,6 +77,7 @@
     el("coaching-modal").classList.remove("hidden");
     el("coaching-modal").setAttribute("aria-hidden", "false");
     loadHabitCheckins();
+    if (el("coaching-standard-habits").open) loadStandardHabits();
     if (scrollToSessions) {
       window.setTimeout(() => {
         el("coaching-sessions-block").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -279,7 +280,23 @@
     });
   }
 
+  function useHabitTemplate() {
+    const template = habits.find((habit) => habit.id === el("coaching-habit-template").value);
+    el("coaching-habit-title").value = template?.title ?? "";
+    el("coaching-habit-category").value = template?.category ?? "";
+    el("coaching-habit-frequency").value = template?.frequency === "weekly" ? "weekly" : "daily";
+    el("coaching-habit-target").value = template?.target_per_period ?? 1;
+    el("coaching-habit-unit").value = template?.unit ?? "";
+  }
+
   function renderHabits() {
+    const picker = el("coaching-habit-template");
+    const selected = picker.value;
+    picker.replaceChildren(new Option("Create a habit", ""));
+    for (const habit of habits) {
+      picker.add(new Option(habit.title, habit.id));
+    }
+    picker.value = habits.some((habit) => habit.id === selected) ? selected : "";
     const list = el("coaching-habit-list");
     list.replaceChildren();
     const active = habits.filter((row) => row.status === "active");
@@ -641,6 +658,7 @@
     if (!membership) return;
 
     el("coaching-habit-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
+    el("coaching-standard-habits").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
     populateCoachSelect(el("coaching-primary-coach"), membership.assigned_coach_id || "");
     populateCoachSelect(el("coaching-session-coach"), membership.assigned_coach_id || portal.currentUserId() || "");
     renderGoals();
@@ -735,6 +753,71 @@
     await refreshAll();
   }
 
+  async function loadStandardHabits() {
+    const current = captureContact();
+    const picker = el("coaching-use-standard-habit").elements.habit;
+    if (!current() || permissionsRefreshing || !portal.hasPermission("coaching.manage")) return false;
+    try {
+      const { data, error } = await client.from("standard_habits").select("id,title,frequency").order("title");
+      if (!current() || permissionsRefreshing || !portal.hasPermission("coaching.manage")) return false;
+      if (error) throw error;
+      picker.replaceChildren(new Option("Choose a standard habit", ""));
+      for (const habit of data) picker.add(new Option(habit.title + " · " + title(habit.frequency), habit.id));
+      return true;
+    } catch {
+      if (current()) setStatus("coaching-standard-habit-status", "Could not load the habit library.", "error");
+      return false;
+    }
+  }
+
+  async function submitStandardHabit(event, create) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const submit = form.querySelector('button[type="submit"]');
+    const current = captureContact();
+    const status = "coaching-standard-habit-status";
+    if (!current() || !membership || submit.disabled || permissionsRefreshing || !portal.hasPermission("coaching.manage")) return;
+
+    const input = new FormData(form);
+    submit.disabled = true;
+    setStatus(status, create ? "Saving habit to the library..." : "Assigning standard habit...");
+    try {
+      if (create) {
+        const { data, error } = await client.from("standard_habits").insert({
+          title: input.get("title").trim(),
+          frequency: input.get("frequency"),
+          target_per_period: Number(input.get("target")),
+          unit: input.get("unit").trim() || null,
+          instructions: input.get("instructions").trim(),
+          created_by: portal.currentUserId()
+        }).select("id").single();
+        if (error) throw error;
+        if (!current()) return;
+        form.reset();
+        setStatus(status, "Standard habit saved.", "success");
+        if (await loadStandardHabits() && current()) el("coaching-use-standard-habit").elements.habit.value = data.id;
+      } else {
+        const { data, error } = await client.rpc("assign_standard_habit", {
+          p_contact_id: contact.id,
+          p_membership_id: membership.id,
+          p_standard_habit_id: input.get("habit")
+        });
+        if (error || !data) throw error || new Error("Could not confirm the assignment.");
+        if (!current()) return;
+        setStatus(status, "Standard habit assigned.", "success");
+        try {
+          await refreshAll();
+        } catch {
+          if (current()) setStatus(status, "Standard habit assigned. Reopen the client to refresh the list.", "success");
+        }
+      }
+    } catch (error) {
+      if (current()) setStatus(status, error.code === "23505" ? "A standard habit already uses that name." : "The standard habit could not be saved.", "error");
+    } finally {
+      if (current()) submit.disabled = false;
+    }
+  }
+
   async function addHabit(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -745,8 +828,9 @@
     const titleValue = el("coaching-habit-title").value.trim();
     if (!titleValue) return;
 
-    setStatus("coaching-habit-status", "Adding habit...");
+    setStatus("coaching-habit-status", "Assigning habit...");
     submit.disabled = true;
+    const startsOn = el("coaching-habit-start").value;
     try {
       const { error } = await client.from("client_habits").insert({
         contact_id: contact.id,
@@ -757,23 +841,25 @@
         target_per_period: Number(el("coaching-habit-target").value || 1),
         unit: el("coaching-habit-unit").value.trim() || null,
         status: "active",
+        ...(startsOn ? { starts_on: startsOn } : {}),
+        metadata: { assignment_source: "coach" },
         created_by: portal.currentUserId()
       });
       if (!current()) return;
       if (error) throw error;
     } catch (error) {
-      if (current()) setStatus("coaching-habit-status", error.message || "Unable to add habit.", "error");
+      if (current()) setStatus("coaching-habit-status", error.message || "Unable to assign habit.", "error");
       return;
     } finally {
       if (current()) submit.disabled = false;
     }
 
     form.reset();
-    setStatus("coaching-habit-status", "Habit added.", "success");
+    setStatus("coaching-habit-status", "Habit assigned.", "success");
     try {
       await refreshAll();
     } catch {
-      if (current()) setStatus("coaching-habit-status", "Habit added. Reopen the client record to refresh the list.", "success");
+      if (current()) setStatus("coaching-habit-status", "Habit assigned. Reopen the client record to refresh the list.", "success");
     }
   }
 
@@ -792,32 +878,42 @@
 
   async function addAssignment(event) {
     event.preventDefault();
-    if (!membership) return;
-
+    const form = event.currentTarget;
+    const submit = el("coaching-add-assignment");
+    const current = captureContact();
+    if (!current() || !membership || submit.disabled || permissionsRefreshing || !portal.hasPermission("coaching.manage")) return;
     const titleValue = el("coaching-assignment-title").value.trim();
     if (!titleValue) return;
 
     setStatus("coaching-assignment-status", "Assigning...");
-    const { error } = await client.from("client_assignments").insert({
-      contact_id: contact.id,
-      membership_id: membership.id,
-      assigned_by: portal.currentUserId(),
-      title: titleValue,
-      instructions: el("coaching-assignment-instructions").value.trim() || null,
-      assignment_type: el("coaching-assignment-type").value,
-      due_at: fromDatetimeLocal(el("coaching-assignment-due").value),
-      status: "assigned"
-    });
-
-    if (error) {
-      setStatus("coaching-assignment-status", error.message, "error");
+    submit.disabled = true;
+    try {
+      const { error } = await client.from("client_assignments").insert({
+        contact_id: contact.id,
+        membership_id: membership.id,
+        assigned_by: portal.currentUserId(),
+        title: titleValue,
+        instructions: el("coaching-assignment-instructions").value.trim() || null,
+        assignment_type: el("coaching-assignment-type").value,
+        due_at: fromDatetimeLocal(el("coaching-assignment-due").value),
+        status: "assigned"
+      });
+      if (error) throw error;
+      if (!current()) return;
+    } catch (error) {
+      if (current()) setStatus("coaching-assignment-status", error.message || "Assignment could not be saved.", "error");
       return;
+    } finally {
+      if (current()) submit.disabled = false;
     }
 
-    event.currentTarget.reset();
-    el("coaching-assignment-type").value = "action";
+    form.reset();
     setStatus("coaching-assignment-status", "Assignment added to the Member Dashboard.", "success");
-    await refreshAll();
+    try {
+      await refreshAll();
+    } catch {
+      if (current()) setStatus("coaching-assignment-status", "Assignment saved. Reopen the client record to refresh the list.", "success");
+    }
   }
 
   async function updateAssignment(id, statusValue) {
@@ -982,7 +1078,19 @@
     notes = [];
     coachCapacity = [];
     el("coaching-habit-list").replaceChildren();
+    el("coaching-habit-template").replaceChildren();
     el("coaching-habit-form").reset();
+    el("coaching-standard-habits").open = false;
+    el("coaching-use-standard-habit").elements.habit.replaceChildren();
+    for (const formId of ["coaching-use-standard-habit", "coaching-create-standard-habit"]) {
+      const form = el(formId);
+      form.reset();
+      form.querySelector('button[type="submit"]').disabled = false;
+    }
+    setStatus("coaching-standard-habit-status", "");
+    el("coaching-assignment-form").reset();
+    el("coaching-add-assignment").disabled = false;
+    setStatus("coaching-assignment-status", "");
     el("coaching-add-habit").disabled = false;
     setStatus("coaching-habit-status", "");
     setStatus("client-coaching-status", "");
@@ -1016,6 +1124,7 @@
       return;
     }
     el("coaching-habit-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
+    el("coaching-standard-habits").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
     loadHabitCheckins();
   });
 
@@ -1025,6 +1134,12 @@
 
   el("coaching-save-coach").addEventListener("click", saveCoach);
   el("coaching-goal-form").addEventListener("submit", addGoal);
+  el("coaching-habit-template").addEventListener("change", useHabitTemplate);
+  el("coaching-standard-habits").addEventListener("toggle", event => {
+    if (event.currentTarget.open) loadStandardHabits();
+  });
+  el("coaching-create-standard-habit").addEventListener("submit", event => submitStandardHabit(event, true));
+  el("coaching-use-standard-habit").addEventListener("submit", event => submitStandardHabit(event, false));
   el("coaching-habit-form").addEventListener("submit", addHabit);
   el("coaching-assignment-form").addEventListener("submit", addAssignment);
   el("coaching-checkin-review-form").addEventListener("submit", reviewCheckin);

@@ -1064,3 +1064,11 @@ Both:
 The member Goal and Habit forms now retain request UUIDs through failed retries, generate a new UUID when the payload changes, disable submit while active, and clear retry state on success/modal close.
 
 The original legacy goal/habit RPCs remain present for compatibility.
+
+### Coach task and habit assignment preview
+
+The client convergence workspace lists open assignments from the signed-in client's own active membership. Coaches can create or reuse a habit with daily or weekly recurrence, a start date and a target. Daily and weekly habit check-ins use the existing client records and the scoped Coaching completion reader. The Roadmap empty state links to the existing assessment entry route.
+
+On the #277 preview backend, three synthetic Auth sessions verified coach task and habit writes, member readback, habit completion, coach completion readback, and cross-client denial. Assessment intake, final submission, and coach assessment readback require independent verification.
+
+The standard habit library is staff managed. Creating a library entry and assigning it use separate actions. A repeated assignment returns the existing active client habit. The client receives a snapshot of the cadence, target and instructions. The hosted #277 backend verified regular coach creation, authenticated assignment, member readback with instructions, and isolation from an unrelated client. The existing assessment Edge Function rejected the #277 browser origin before intake. The candidate accepts explicitly configured non-production fallback origins while preserving the verified delivery origin.
