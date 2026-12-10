@@ -19,10 +19,16 @@
     ["ultimate chili", "living-diet-main-dishes-p13-0aef395fd0ed.jpg"],
   ]);
   const reviewedPath = "/assets/images/recipes/";
+  const generatedPhotoTag = "photo-source:generated";
 
   function createImage(recipe, title, className) {
-    const file = typeof title === "string" ? reviewedPhotos.get(title.trim().toLowerCase()) : undefined;
-    if (!file || typeof recipe?.image_url !== "string" || !recipe.image_url.trim()) return null;
+    if (typeof title !== "string" || typeof recipe?.image_url !== "string" || !recipe.image_url.trim()) return null;
+    const name = title.trim().toLowerCase();
+    const cookbookFile = reviewedPhotos.get(name);
+    const generated = Array.isArray(recipe.tags) && recipe.tags.includes(generatedPhotoTag);
+    const slug = name.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const file = cookbookFile || (generated && slug ? "generated-review/" + slug + ".jpg" : null);
+    if (!file) return null;
     let url;
     try {
       url = new URL(recipe.image_url, location.origin);
@@ -34,7 +40,8 @@
 
     const image = document.createElement("img");
     if (className) image.className = className;
-    image.alt = typeof recipe.image_alt === "string" ? recipe.image_alt.trim() : "";
+    const alt = typeof recipe.image_alt === "string" ? recipe.image_alt.trim() : "";
+    image.alt = generated && !cookbookFile ? "Generated illustration of " + (alt || title) : alt;
     image.decoding = "async";
     image.loading = "lazy";
     image.referrerPolicy = "no-referrer";
