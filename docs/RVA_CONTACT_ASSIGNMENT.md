@@ -26,3 +26,16 @@ Prepare the isolated Supabase project with the tracked staff, CRM, Coach, and Of
 | Advocate scope and full record | In `/portal/?workspace=affiliate#referrals`, open the assigned contact and permitted follow-up history. Confirm the unassigned advocate cannot list or open the same record. |
 | Coach scope | In `/portal/#my-clients`, open the assigned client's record. Confirm the unassigned coach cannot list or open the same record. |
 | Reassignment | Move each slot and refresh the respective old and new assignee views. Verify the old holder loses the slot-derived record and the new holder gains it. |
+
+## PR #298 preview readiness and assignment evidence
+
+Use only the dedicated Supabase branch `xwhfxihilkgmkauazqkf`. Its original migration ledger ended at `20260925013531`. The preview has the scoped assignment migration, its missing staff scope/session prerequisites, the self-only staff lookup, and the synthetic Advocate membership adapter in `supabase/environment-migrations/pr298-preview/`. The adapter opens the isolated Office assignment reads. Legacy task and referral operations require their original services.
+
+The unpublished Netlify deployment `6b1aa14f25f92254dbb7af41` serves the portal with HTTP 200. Without a session the Office endpoint returns HTTP 401. The preview contains three confirmed synthetic accounts and two active Advocate grants. Managed Auth egress returned CONNECT 403 with the browser sign-in proof still open.
+
+| Fixture | Contact ID | Current assignment ID |
+| --- | --- | --- |
+| RVA #298 QA Lead | `5a38f018-18ae-4732-a0cd-11a34cfdbfe9` | `86386ef1-47c0-47fa-8d23-74b90093e524` |
+| RVA #298 QA Client | `01ed4273-c7de-4ff9-b784-73a86d07abf1` | `c01c1430-f3a2-4b6c-827c-bfdd39b6b4cf` |
+
+Both assignments were written by `staff_set_contact_assignment` in the hosted database under a simulated synthetic staff identity. Use the staff fixture at `/portal/#people` and the Advocate and control fixtures at `/portal/?workspace=affiliate#referrals` for browser readback.
