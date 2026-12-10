@@ -8,6 +8,7 @@
   const feature = el('client-feature');
   const home = el('client-home');
   const habits = el('client-habits');
+  const personalHabit = el('client-personal-habit');
   const modules = {
     courses: window.RvaClientCourses,
     nutrition: window.RVAClientNutrition,
@@ -38,6 +39,10 @@
     habitsDay = undefined;
     feature.replaceChildren();
     habits.replaceChildren();
+    personalHabit.reset();
+    personalHabit.querySelector('button').disabled = false;
+    personalHabit.querySelector('[role=status]').textContent = '';
+    personalHabit.closest('details').open = false;
   }
 
   function clearWorkspace(message) {
@@ -58,7 +63,7 @@
   }
 
   async function readHabits(day) {
-    const { data, error } = await client.rpc('get_my_client_migration_habits', { p_date: day });
+    const { data, error } = await client.rpc('get_my_scheduled_habits', { p_date: day });
     if (error) throw error;
     if (!Array.isArray(data)) throw new Error('Habit check-ins unavailable');
     return data;
@@ -79,7 +84,7 @@
       const data = await readHabits(day);
       if (!current()) return;
       if (!data.length) {
-        habits.textContent = 'No daily habits are assigned today.';
+        habits.textContent = 'No habits are scheduled today.';
         return;
       }
       const list = document.createElement('ul');
@@ -91,6 +96,11 @@
         const title = document.createElement('strong');
         title.textContent = habit.title;
         label.append(title);
+        if (habit.coach_assigned) {
+          const source = document.createElement('small');
+          source.textContent = 'Coach-assigned';
+          label.append(source);
+        }
         if (habit.target_per_period != null) {
           const target = document.createElement('small');
           target.textContent = [habit.target_per_period, habit.unit].filter(Boolean).join(' ');
@@ -141,6 +151,34 @@
       habits.replaceChildren(message, retry);
     }
   }
+
+  personalHabit.addEventListener('submit', async event => {
+    event.preventDefault();
+    const run = pageRun;
+    const isCurrent = () => Boolean(account) && run === pageRun;
+    const button = personalHabit.querySelector('button');
+    const feedback = personalHabit.querySelector('[role=status]');
+    if (!isCurrent() || button.disabled) return;
+    const input = new FormData(personalHabit);
+    const day = localDate();
+    button.disabled = true;
+    feedback.textContent = 'Adding habit…';
+    try {
+      const { error } = await client.rpc('create_my_personal_habit', {
+        p_title: input.get('title').trim(), p_frequency: input.get('frequency'),
+        p_target: Number(input.get('target')), p_date: day,
+      });
+      if (error) throw error;
+      if (!isCurrent()) return;
+      personalHabit.reset();
+      feedback.textContent = 'Personal habit added.';
+      await renderHabits(isCurrent, day);
+    } catch {
+      if (isCurrent()) feedback.textContent = 'The habit could not be added. Please try again.';
+    } finally {
+      if (isCurrent()) button.disabled = false;
+    }
+  });
 
   function navigate(focus = false) {
     if (!account) return;
