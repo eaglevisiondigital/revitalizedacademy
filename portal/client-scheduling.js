@@ -148,7 +148,7 @@
         feedback.textContent = 'Loading appointments…';
       }
       try {
-        const data = await call('workspace');
+        const data = await call('workspace', { p_include_three_way: true });
         if (!isCurrent() || version !== loadVersion) return;
         purposes = data.purposes || [];
         const rows = data.appointments || [];

@@ -222,6 +222,7 @@ test('member appointment UI books, reschedules and cancels through the existing 
       case 'rva_scheduling_access':
         return { data: { advocate: false, book: true, client: true } };
       case 'rva_scheduling_member_workspace':
+        assert.equal(args.p_include_three_way, true);
         return { data: { purposes: [purpose], appointments } };
       case 'rva_scheduling_member_slots':
         assert.equal(args.p_purpose_id, 'consult');

@@ -680,7 +680,9 @@ function approveWithAdvocate(host, request, advocate) {
 test('CL-20 member Three-way Call uses the real primary coach, not the initiator, for its advocate', async () => {
   const { purpose } = await setUpMemberThreeWay(ids.coach);
   assert.equal((await rpc(ids.client, 'SELECT public.rva_scheduling_access()')).client, true);
-  const workspace = await rpc(ids.client, 'SELECT public.rva_scheduling_member_workspace()');
+  const legacyWorkspace = await rpc(ids.client, 'SELECT public.rva_scheduling_member_workspace()');
+  assert(!legacyWorkspace.purposes.some(row => row.id === purpose));
+  const workspace = await rpc(ids.client, 'SELECT public.rva_scheduling_member_workspace(true)');
   const listed = workspace.purposes.find(row => row.id === purpose);
   assert(listed.hosts.some(host => host.user_id === ids.justyn));
   assert(!listed.hosts.some(host => host.user_id === ids.coach));

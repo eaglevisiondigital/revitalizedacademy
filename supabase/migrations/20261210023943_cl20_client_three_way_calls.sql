@@ -599,7 +599,7 @@ begin
 end;
 $$;
 
-create or replace function private.scheduling_member_workspace()
+create function private.scheduling_member_workspace_with_three_way()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
   actor uuid := private.scheduling_actor();
@@ -850,6 +850,13 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     'manage_bookers',private.scheduling_active_host(private.scheduling_actor()))
 $$;
 
+-- The older member shell still uses the original workspace and slot endpoints.
+create function public.rva_scheduling_member_workspace(p_include_three_way boolean)
+returns jsonb language sql stable security invoker set search_path = '' as $$
+  select case when p_include_three_way then private.scheduling_member_workspace_with_three_way()
+    else private.scheduling_member_workspace() end
+$$;
+
 create function public.rva_scheduling_member_slots(
   p_purpose_id uuid,p_range_start timestamptz,p_range_end timestamptz,p_host_user_id uuid,p_booking_id uuid default null
 )
@@ -879,6 +886,8 @@ revoke all on function
   private.scheduling_create_booking(uuid,uuid,timestamptz,jsonb,boolean,uuid,boolean),
   private.scheduling_decide_booking_request(uuid,boolean,uuid),
   private.scheduling_member_book_with_previous(uuid,uuid,timestamptz,jsonb,uuid),
+  private.scheduling_member_workspace_with_three_way(),
+  public.rva_scheduling_member_workspace(boolean),
   private.scheduling_member_slots(uuid,timestamptz,timestamptz,uuid,uuid),
   public.rva_scheduling_member_slots(uuid,timestamptz,timestamptz,uuid,uuid),
   private.scheduling_request_advocates(uuid),
@@ -888,6 +897,8 @@ revoke all on function
 from public,anon,authenticated;
 
 grant execute on function
+  private.scheduling_member_workspace_with_three_way(),
+  public.rva_scheduling_member_workspace(boolean),
   private.scheduling_member_slots(uuid,timestamptz,timestamptz,uuid,uuid),
   public.rva_scheduling_member_slots(uuid,timestamptz,timestamptz,uuid,uuid),
   private.scheduling_request_advocates(uuid),
