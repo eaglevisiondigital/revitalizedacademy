@@ -142,14 +142,14 @@
     return chart;
   }
 
-  function weightTicks(rows) {
+  function measurementTicks(rows, minimum = 0) {
     const values = rows.map((row) => row.value);
     const low = Math.min(...values);
     const high = Math.max(...values);
     const approximateStep = Math.max((high - low) / 3, 0.25);
     const scale = 10 ** Math.floor(Math.log10(approximateStep));
     const step = [1, 2, 2.5, 5, 10].map((value) => value * scale).find((value) => value >= approximateStep);
-    const bottom = Math.max(0, Math.floor(low / step) - Number(low % step === 0));
+    const bottom = Math.max(minimum, Math.floor(low / step) - Number(low % step === 0));
     const top = Math.max(bottom + 3, Math.ceil(high / step) + Number(high % step === 0));
     return Array.from({ length: top - bottom + 1 }, (_, index) => (bottom + index) * step);
   }
@@ -185,7 +185,7 @@
     current.append(element(document, 'strong', '', withUnit(latest.value, latest.unit)),
       element(document, 'span', '', `Latest · ${longDate.format(latest.date)}`));
     card.append(current);
-    if (hasTrend) card.append(renderChart(document, comparable, weightTicks(comparable), { unit: latest.unit }));
+    if (hasTrend) card.append(renderChart(document, comparable, measurementTicks(comparable), { unit: latest.unit }));
     else card.append(empty(document, 'A trend appears after two readings in the same unit.'));
     if (comparable.length < rows.length) card.append(element(document, 'p', 'rva-progress-note', 'The trend uses the unit of the latest reading. All recorded units are listed below.'));
     appendTable(document, card, 'Recorded weights', ['Date', 'Weight'], rows.slice().reverse().map((row) => [longDate.format(row.date), withUnit(row.value, row.unit)]));
@@ -294,6 +294,25 @@
     }
     if (latest.size) appendTable(document, card, 'Latest health readings', ['Reading', 'Value', 'Date', 'Source'], [...latest.values()]);
     else card.append(empty(document, 'Entered and device readings will appear here.'));
+    for (const [key, label] of [['skin_temperature_c', 'Skin temperature trend'], ['skin_temperature_delta_c', 'Skin temperature change trend']]) {
+      const daily = new Map();
+      for (const row of rows) {
+        if (row.metric_key !== key || row.unit !== '°C' || !Number.isFinite(row.value)) continue;
+        const when = Date.parse(row.recorded_at);
+        if (!Number.isFinite(when)) continue;
+        const day = dateStamp(new Date(when).toISOString().slice(0, 10));
+        if (!daily.has(day) || daily.get(day).when < when) daily.set(day, { date: day, when, value: row.value });
+      }
+      if (daily.size < 2) continue;
+      const trend = element(document, 'section');
+      cardHeading(document, trend, headingTag, label);
+      trend.append(element(document, 'p', 'rva-progress-note', 'Latest reading on each recorded day'));
+      const points = [...daily.values()].sort((left, right) => left.date - right.date);
+      trend.append(renderChart(document, points, measurementTicks(points, -Infinity), { unit: '°C' }));
+      appendTable(document, trend, label + ' readings', ['Date', 'Value'], points.slice().reverse().map(point =>
+        [longDate.format(point.date), withUnit(point.value, '°C')]));
+      card.append(trend);
+    }
     return card;
   }
 
