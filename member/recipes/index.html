@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0a3025">
+  <title>Recipes | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/member/recipes/shell.css">
+  <link rel="stylesheet" href="/member/member-recipes.css?v=library-2">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="/member/navigation/member-dock.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/recipe-photography.js?v=2"></script>
+  <script defer src="/member/member-recipes.js?v=library-3"></script>
+  <link rel="stylesheet" href="/member/navigation/member-dock.css">
+</head>
+<body class="rva-client rm-recipes-page">
+  <header class="rva-client-header">
+    <a class="rva-client-back" href="/member/app/" aria-label="Back to Home">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+    </a>
+    <h1 id="rm-recipes-title">Recipes</h1>
+    <button type="button" id="recipes-search-action" class="rva-client-action" aria-label="Focus recipe search" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+    </button>
+  </header>
+  <main class="rva-client-main rm-recipes-main">
+    <p id="recipes-access-status" role="status">Checking your account access…</p>
+    <a id="recipes-sign-in" href="/member/" hidden>Go to member sign-in</a>
+    <button type="button" id="recipes-access-retry" hidden>Try again</button>
+
+    <section id="rm-recipes-card" class="rm-recipes-card" aria-labelledby="rm-recipes-title" hidden>
+      <div class="rm-recipes-toolbar">
+        <div class="rm-recipes-searchbox">
+          <input id="rm-recipes-search" type="search" placeholder="Search recipes…" aria-label="Search recipes">
+        </div>
+        <div id="rm-recipes-filter" class="rm-recipes-filters" role="group" aria-label="Filter recipes by meal type">
+          <button type="button" aria-pressed="true" data-meal-type="all">All</button>
+          <button type="button" aria-pressed="false" data-meal-type="breakfast">Breakfast</button>
+          <button type="button" aria-pressed="false" data-meal-type="lunch">Lunch</button>
+          <button type="button" aria-pressed="false" data-meal-type="dinner">Dinner</button>
+          <button type="button" aria-pressed="false" data-meal-type="snack">Snacks</button>
+          <button type="button" aria-pressed="false" data-meal-type="beverage">Beverages</button>
+          <button type="button" aria-pressed="false" data-meal-type="desserts">Desserts</button>
+          <button type="button" aria-pressed="false" data-meal-type="other">Other</button>
+        </div>
+      </div>
+      <p id="rm-recipes-status" class="rm-recipes-status" role="status"></p>
+      <div id="rm-recipes-list" class="rm-recipes-list"></div>
+      <button id="rm-recipes-refresh" class="rm-recipes-refresh" type="button" hidden>Refresh recipes</button>
+    </section>
+
+    <div id="rm-recipe-detail-shade" class="rm-recipe-detail-shade" aria-hidden="true" hidden></div>
+    <dialog id="rm-recipe-detail-modal" class="rm-recipe-detail-dialog" aria-labelledby="rm-recipe-detail-title">
+      <div class="rm-recipe-detail-head">
+        <h2 id="rm-recipe-detail-title" tabindex="-1">Recipe</h2>
+        <button type="button" class="rm-recipe-detail-close" data-recipe-detail-close aria-label="Close recipe" autofocus>×</button>
+      </div>
+      <p id="rm-recipe-detail-status" class="rm-recipes-status" role="status"></p>
+      <div id="rm-recipe-detail-content" class="rm-recipe-detail-content"></div>
+    </dialog>
+  </main>
+  <nav class="rva-client-nav" aria-label="Member navigation" data-rva-dock="more"></nav>
+  <dialog id="recipe-sections" aria-labelledby="recipe-sections-title">
+    <form method="dialog"><button type="submit">Close</button></form>
+    <h2 id="recipe-sections-title">Member sections</h2>
+    <ul>
+      <li><a href="/member/app/">Home</a></li>
+      <li><a href="/member/courses/">Courses</a></li>
+      <li><a href="/member/recipes/" aria-current="page">Recipes</a></li>
+      <li><a href="/member/">Enrollment and agreements</a></li>
+    </ul>
+    <button type="button" id="recipes-sign-out" class="rm-recipes-sign-out" hidden>Sign out</button>
+  </dialog>
+</body>
+</html>

@@ -43,3 +43,11 @@ Netlify asset deploy `6b1a91adb076499842bbafdc` contains these images only. The 
 ## Urgent production publication
 
 David waived photos as a publication gate for recipes with ingredients and a method. Production read-back verified 33 published recipes, 83 drafts, and the archived QA record. The 33 published records all have ingredients and a method and currently use the existing text-forward rendering. Breakfast has 4, Lunch 2, Dinner 11, Snacks 4, Beverages 5, Desserts 5, and Other 2. Main Dishes and Soups cookbook matches were filed under Dinner. For the remaining records, meal categories were assigned by dish type. The hosted page currently has All, Breakfast, Lunch, and Dinner filters. Browser sign-in was required for verification of recipe cards and details. The asset deploy registered all 13 images, but the Cloud environment denied direct HTTPS verification of that deploy hostname. No production image URLs were added.
+
+## Round 2
+
+Production published Veggie Broth under Dinner after recovering its cookbook method and 11 ingredient rows. Production now shows 34 published recipes and 82 drafts, with the QA recipe archived. Cabbage Lentil Soup has its method and 11 identified ingredient rows. Page 6 contains an unlabeled “1.5 Tbsp” entry, so the record stays draft pending confirmation of what it measures. The other 80 incomplete records had no ingredient rows or preparation method. Tropic Thunder has six staff ingredients and needs Elle's confirmation of the formula and matching method.
+
+The Recipes candidate adds Snacks, Beverages, Desserts and Other and extends the existing same-origin cookbook image allowlist. The offline renderer check exercised all eight filters against the production list payload, including All (34), and rendered 12 matched cookbook image elements using the candidate URLs. The deployed photo allowlist's seven paths all returned 404. Production URLs remain empty.
+
+The locked production snapshot has 647 files, 21 functions, one Edge Function route and five schedules. The scoped draft deploy rehearsal preserved existing static file digests in its request, but Netlify required fresh uploads for all 21 function artifacts. The exact bundles are needed to publish the candidate without removing or changing existing production functions. The live deploy was preserved.
