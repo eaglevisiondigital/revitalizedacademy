@@ -25,9 +25,10 @@ export function assessmentTags(snapshot:any):string[]{
 export function createHandler(deps:Dependencies){return async(req:Request)=>{
  const bad=configurationError();if(bad)return bad;
  const env=edgeEnvironment(),origin=req.headers.get('origin');
- const headers={'Access-Control-Allow-Origin':env.appOrigin,'Access-Control-Allow-Headers':'content-type,apikey','Access-Control-Allow-Methods':'POST,OPTIONS','Content-Type':'application/json','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Vary':'Origin'};
+ const acceptedOrigin=origin===env.appOrigin||(origin!==null&&env.environment!=='production'&&env.allowedOrigins.includes(origin));
+ const headers={'Access-Control-Allow-Origin':acceptedOrigin?origin:env.appOrigin,'Access-Control-Allow-Headers':'content-type,apikey','Access-Control-Allow-Methods':'POST,OPTIONS','Content-Type':'application/json','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Vary':'Origin'};
  const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers});
- if(origin!==env.appOrigin)return reply({error:'Origin not allowed'},403);
+ if(!acceptedOrigin)return reply({error:'Origin not allowed'},403);
  if(req.method==='OPTIONS')return reply({});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
  try{

@@ -29,7 +29,7 @@ function fixture(access, hash = '', habitRpc, dashboard = false, taskRows = []) 
         if (name === 'get_my_client_migration_access') return access(member);
         if (name === "get_my_client_workspace_tasks") return { data: taskRows };
         if (habitRpc) return habitRpc(name, args);
-        if (name === 'get_my_scheduled_habits') return { data: [] };
+        if (name === 'get_my_scheduled_habit_details') return { data: [] };
         throw Error('Unexpected RPC ' + name);
       },
     }),
@@ -99,7 +99,7 @@ test('a session switch clears the previous client while its replacement is reaut
 const clientAccess = () => ({ data: { contact_id: 'contact-a' } });
 const firstHabit = { id: 'walk', title: 'Walk after lunch', target_per_period: 15, unit: 'minutes', value: null };
 const secondHabit = { id: 'read', title: 'Read for ten minutes', target_per_period: 10, unit: 'minutes', value: null };
-const getHabits = 'get_my_scheduled_habits';
+const getHabits = 'get_my_scheduled_habit_details';
 const checkIn = 'check_in_my_client_migration_habit';
 const checkInButtons = window => [...window.document.querySelectorAll('#client-habits button')];
 const feedback = window => window.document.querySelector('#client-habits [role="status"]').textContent;
@@ -268,11 +268,11 @@ test('the guarded dashboard retries a check-in with the same key and reads it on
 test('the member Home renders an assigned task and labels coach provenance', async () => {
   const task = { title: 'Plan a short walk', status: 'assigned', instructions: 'Choose a time.' };
   const { dom, window } = fixture(clientAccess, '#home',
-    () => ({ data: [{ ...firstHabit, coach_assigned: true }] }), false, [task]);
+    () => ({ data: [{ ...firstHabit, coach_assigned: true, instructions: 'Wear comfortable shoes.' }] }), false, [task]);
   try {
     await flush();
     assert.match(window.document.getElementById('client-tasks').textContent, /Plan a short walkAssignedChoose a time/);
-    assert.match(window.document.getElementById('client-habits').textContent, /Coach-assigned/);
+    assert.match(window.document.getElementById('client-habits').textContent, /Coach-assigned.*Wear comfortable shoes/);
   } finally {
     dom.window.close();
   }

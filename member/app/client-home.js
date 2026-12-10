@@ -82,7 +82,7 @@
   }
 
   async function readHabits(day) {
-    const { data, error } = await client.rpc('get_my_scheduled_habits', { p_date: day });
+    const { data, error } = await client.rpc('get_my_scheduled_habit_details', { p_date: day });
     if (error) throw error;
     if (!Array.isArray(data)) throw new Error('Habit check-ins unavailable');
     return data;
@@ -154,6 +154,11 @@
             feedback.textContent = 'The check-in could not be confirmed. Please try again.';
           }
         });
+        if (habit.instructions) {
+          const instructions = document.createElement('small');
+          instructions.textContent = habit.instructions;
+          label.append(instructions);
+        }
         row.append(label, button);
         list.append(row);
       }
