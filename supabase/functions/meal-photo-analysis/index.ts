@@ -6,12 +6,8 @@ Deno.serve(async (request) => {
     const { supabaseUrl, allowedOrigins } = edgeEnvironment();
     const anonymousKey = Deno.env.get("SUPABASE_ANON_KEY");
     if (!anonymousKey) throw new Error("Database unavailable");
-    const apiKey = Deno.env.get("RVA_MEAL_PHOTO_OPENAI_API_KEY");
-    const model = Deno.env.get("RVA_MEAL_PHOTO_OPENAI_MODEL");
-    const provider = Deno.env.get("RVA_MEAL_PHOTO_ANALYSIS_ENABLED") === "true" && apiKey && model
-      ? { apiKey, model } : undefined;
     return await mealPhotoHandler({
-      allowedOrigins, provider,
+      allowedOrigins,
       async authorize(bearer) {
         const response = await fetch(`${supabaseUrl}/rest/v1/rpc/get_my_client_migration_access`, {
           method: "POST", body: "{}", signal: AbortSignal.timeout(5000),

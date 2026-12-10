@@ -226,3 +226,12 @@
   for = "/runtime-config.js"
   [headers.values]
     Cache-Control = "no-store"
+
+
+[context."codex/rva-track3-nutrition"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/meal-photo-preview-functions"
+
+[context."codex/rva-track3-nutrition".functions]
+  directory = "netlify/nutrition-preview-functions"

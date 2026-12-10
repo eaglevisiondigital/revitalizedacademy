@@ -10,6 +10,7 @@ const isolatedPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 const portalPreviews = [
  { review: '274', branch: 'codex/rva-content-library-tab-20261202', name: 'content-library' },
  { review: '276', branch: 'rva-elle-part-b-preview', name: 'elle-part-b' },
+ { branch: 'codex/rva-track3-nutrition', name: 'nutrition' },
  { review: '291', branch: 'codex/rva-client-meal-photo-20261205', name: 'meal-photo' },
 ];
 
@@ -24,7 +25,7 @@ function hasPreviewRef(env, {review, branch}) {
 
 function portalPreview(env) {
  if (!env.NETLIFY) return undefined;
- return portalPreviews.find(preview => env.REVIEW_ID === preview.review || hasPreviewRef(env, preview));
+ return portalPreviews.find(preview => (preview.review && env.REVIEW_ID === preview.review) || hasPreviewRef(env, preview));
 }
 
 function previewOrigin(env) {
@@ -40,7 +41,7 @@ function previewOrigin(env) {
 function isolatedPreviewOrigins(env) {
  const preview = portalPreview(env);
  if (preview &&
-     (env.SITE_ID !== linkedSiteId || env.REVIEW_ID !== preview.review || !hasPreviewRef(env, preview))) {
+     (env.SITE_ID !== linkedSiteId || (preview.review && env.REVIEW_ID !== preview.review) || !hasPreviewRef(env, { ...preview, review: env.REVIEW_ID }))) {
   throw Error(`The ${preview.name} preview requires its approved Netlify site, branch and pull request`);
  }
  const alias = previewOrigin(env);

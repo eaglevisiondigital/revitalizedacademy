@@ -1,0 +1,82 @@
+"use strict";
+
+const { normalize, searchInput, summarizeSearch } = require("./fooddata.cjs");
+const { createFdcClient } = require("./usda-fdc.cjs");
+
+const codePattern = /^(?:\d{8}|\d{12,14})$/;
+function gtin(code) {
+  if (!codePattern.test(code)) return null;
+  const padded = code.padStart(14, "0");
+  const sum = [...padded].reduce((total, digit, i) => total + Number(digit) * (i % 2 ? 1 : 3), 0);
+  return sum % 10 === 0 ? padded : null;
+}
+
+function createHandler({ env, project, request = fetch }) {
+  const fdc = createFdcClient({ env, request });
+  return async (req) => {
+    const json = (status, data) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+    if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
+    const bearer = req.headers.get("authorization");
+    if (!/^Bearer [A-Za-z0-9._-]{1,8192}$/.test(bearer || "")) return json(401, { error: "sign_in_required" });
+
+    let input, barcode;
+    try {
+      const raw = await req.text();
+      if (raw.length > 1024) return json(413, { error: "invalid_lookup" });
+      const { action, query } = JSON.parse(raw);
+      if (action === "barcode" && typeof query === "string" && (barcode = gtin(query))) {
+        input = searchInput({ query, mode: "branded" });
+      } else if (action === "search" && typeof query === "string") {
+        input = searchInput({ query, mode: "all" });
+      } else {
+        return json(400, { error: "invalid_lookup" });
+      }
+    } catch {
+      return json(400, { error: "invalid_lookup" });
+    }
+
+    try {
+      const { supabaseUrl, supabaseKey } = project();
+      if (!supabaseUrl || !supabaseKey) return json(503, { error: "member_lookup_unavailable" });
+      const access = await request(supabaseUrl + "/rest/v1/rpc/get_my_client_migration_access", {
+        method: "POST", body: "{}", signal: AbortSignal.timeout(5000),
+        headers: { apikey: supabaseKey, Authorization: bearer, "Content-Type": "application/json" },
+      });
+      if (access.status === 401 || access.status === 403) return json(403, { error: "nutrition_access_required" });
+      if (!access.ok) return json(503, { error: "member_lookup_unavailable" });
+      if (typeof (await access.json())?.contact_id !== "string") return json(403, { error: "nutrition_access_required" });
+
+      const signal = AbortSignal.timeout(9000);
+      const search = await fdc("foods/search", input, signal);
+      if (barcode && Array.isArray(search.foods)) {
+        const matching = food => typeof food.gtinUpc === "string" && gtin(food.gtinUpc) === barcode;
+        let matches = search.foods.filter(matching);
+        const alternate = input.query.length < 13 ? barcode.slice(1) : barcode.slice(2);
+        if (!matches.length && gtin(alternate) === barcode && alternate !== input.query) {
+          const retry = await fdc("foods/search", { ...input, query: alternate }, signal);
+          if (!Array.isArray(retry.foods)) throw new Error("Invalid food search");
+          matches = retry.foods.filter(matching);
+        }
+        search.foods = matches.sort((a, b) =>
+          String(b.publicationDate || "").localeCompare(String(a.publicationDate || "")) || b.fdcId - a.fdcId);
+      }
+      const ids = [...new Set(summarizeSearch(search).map(food => food.fdcId))].slice(0, barcode ? 1 : 10);
+      if (!ids.length) return json(200, { foods: [] });
+      const detail = await fdc("foods", { fdcIds: ids, format: "full" }, signal);
+      if (!Array.isArray(detail)) throw new Error("Invalid food details");
+      const byId = new Map(detail.map(food => [food.fdcId, food]));
+      const foods = ids.flatMap(fdcId => {
+        const food = byId.get(fdcId);
+        if (!food || (barcode && (typeof food.gtinUpc !== "string" || gtin(food.gtinUpc) !== barcode))) return [];
+        const { name, brand, nutrition } = normalize(food);
+        return [{ id: "usda:" + fdcId, fdc_id: fdcId, name, brand, nutrition, serving_size: 100, serving_unit: "g" }];
+      });
+      return json(200, { foods });
+    } catch (error) {
+      const status = [429, 503].includes(error.status) ? error.status : 502;
+      return json(status, { error: "fooddata_central_unavailable" });
+    }
+  };
+}
+
+module.exports = { createHandler };

@@ -28,7 +28,9 @@ function fixture(t, { foods = [], recipes = [], handlers = {}, ...mountOptions }
   const root = window.document.querySelector('main');
   const calls = [];
   const items = [];
+  window.fetch = async () => ({ ok: true, json: async () => ({ foods: [] }) });
   const client = {
+    auth: { getSession: async () => ({ data: { session: { access_token: "fixture-session" } } }) },
     async rpc(name, args) {
       calls.push({ name, args: JSON.parse(JSON.stringify(args)) });
       if (Object.hasOwn(handlers, name)) return handlers[name](args);

@@ -5,7 +5,7 @@
     ["snack", "Snacks"], ["supplement", "Supplements"], ["water", "Water / Hydration"], ["other", "Other"]];
   const mealSlots = new Set(meals.map(([slot]) => slot));
 
-  function mount({ root, client, environment, isCurrent = () => true }) {
+  function mount({ root, client, isCurrent = () => true }) {
     root.innerHTML = `
       <section class="rvan-diary" data-nutrition="diary-card" aria-label="Nutrition diary" aria-busy="true">
         <div class="rvan-heading">
@@ -135,7 +135,7 @@
         el("quantity").focus();
       },
     });
-    const photo = window.RVAClientMealPhoto?.mount({ root: el("photo"), client, environment, meals, canUse,
+    const photo = window.RVAClientMealPhoto?.mount({ root: el("photo"), meals, canUse,
       onSave(params) {
         void mutate("log_my_client_meal_photo", { ...params, p_log_date: selectedDate }, "Meal added to your diary.");
       },
@@ -212,7 +212,7 @@
           const row = node("article", undefined, "rvan-diary-item"), description = node("div");
           description.append(node("strong", item.label || "Nutrition item"));
           const known = core.filter(([key]) => number(item.nutrients?.[key]) !== null);
-          const basis = item.source === "photo" ? (known.length ? "Meal-photo estimate" : "Logged from a meal photo")
+          const basis = item.source === "photo" ? (known.length ? "Meal-photo estimate" : "Meal name only")
             : `${format(item.quantity)} × ${format(item.serving_quantity)} ${item.serving_unit || "serving"}`;
           description.append(node("span", basis));
           description.append(node("small", known.length ? known.map(([key, name, unit]) => `${name}: ${format(item.nutrients[key])} ${unit}`).join(" · ") : "Nutrient values unavailable."));
@@ -313,10 +313,9 @@
         const button = node("button");
         button.type = "button";
         button.append(node("strong", displayName(row)), node("small", foodBasis(row)));
+        if (row.fdc_id) button.append(node("small", providerBasis(row)));
         button.addEventListener("click", () => {
-          selectFood(row);
-          el("find-status").textContent = `${displayName(row)} selected.`;
-          el("quantity").focus();
+          chooseLookupResult(row);
         });
         return button;
       }));
@@ -330,13 +329,54 @@
     }
     const currentLookup = token => token === findRequest && active() && ready && !writing;
     const usableFood = row => typeof row?.id === "string" && typeof row.name === "string";
+    function providerBasis(row) {
+      const calories = number(row.nutrition?.energy_kcal);
+      const protein = number(row.nutrition?.protein_g);
+      const fat = number(row.nutrition?.fat_g);
+      const carbs = number(row.nutrition?.carbohydrate_g);
+      const nutrients = [[calories, "kcal"], [protein, "g protein"], [fat, "g fat"], [carbs, "g carbs"]]
+        .filter(([value]) => value !== null).map(([value, unit]) => `${format(value)} ${unit}`);
+      return `USDA FoodData Central #${row.fdc_id} · ${nutrients.length ? nutrients.join(" · ") + " per 100 g" : "Nutrient values unavailable"}`;
+    }
+    function chooseLookupResult(row) {
+      if (row.fdc_id) {
+        setManual(true);
+        el("manual-label").value = row.name.slice(0, el("manual-label").maxLength);
+        el("find-status").textContent = `${displayName(row)}. ${providerBasis(row)}. Save as a manual entry to record the name.`;
+        lockControls();
+      } else {
+        selectFood(row);
+        el("find-status").textContent = `${displayName(row)} selected.`;
+      }
+      el("quantity").focus();
+    }
+    async function providerLookup(action, query) {
+      const { data, error } = await client.auth.getSession();
+      const token = data?.session?.access_token;
+      if (error || !token) throw new Error("Sign-in required");
+      const response = await fetch("/.netlify/functions/member-food-lookup", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ action, query }),
+      });
+      if (!response.ok) throw new Error("USDA FoodData Central unavailable");
+      const { foods } = await response.json();
+      if (!Array.isArray(foods) || !foods.every(row => usableFood(row) && Number.isSafeInteger(row.fdc_id))) {
+        throw new Error("Incomplete USDA FoodData Central results");
+      }
+      return foods;
+    }
     async function searchFoods(query) {
       if (!active() || !ready || writing) return;
       const token = startLookup("Searching foods…");
       try {
-        const rows = await rpc("search_my_nutrition_foods", { p_query: query });
+        const [provider, catalog] = await Promise.allSettled([
+          providerLookup("search", query), rpc("search_my_nutrition_foods", { p_query: query }),
+        ]);
         if (!currentLookup(token)) return;
-        if (!Array.isArray(rows) || !rows.every(usableFood)) throw new Error("Incomplete food search");
+        const local = Array.isArray(catalog.value) ? catalog.value.filter(usableFood) : [];
+        const rows = [...(provider.value || []), ...local];
+        if (!rows.length && provider.status === "rejected") throw provider.reason;
         showResults(rows);
         el("find-status").textContent = rows.length ? `${rows.length} ${rows.length === 1 ? "food found" : "foods found"}. Choose a result.`
           : "No foods match. Try another search, check the barcode, or enter the food manually.";
@@ -353,16 +393,23 @@
         return;
       }
       try {
-        const row = await rpc("lookup_my_nutrition_barcode", { p_barcode: code });
+        const [provider, catalog] = await Promise.allSettled([
+          providerLookup("barcode", code), rpc("lookup_my_nutrition_barcode", { p_barcode: code }),
+        ]);
         if (!currentLookup(token)) return;
-        if (row === null) {
+        const remote = provider.value?.[0];
+        const local = usableFood(catalog.value) ? catalog.value : null;
+        const row = local || remote;
+        if (!row && catalog.reason?.code === "22023") throw catalog.reason;
+        if (!row && provider.status === "rejected") throw provider.reason;
+        if (!row) {
           el("find-status").textContent = "No matching food for this barcode. Search by name or enter the food manually.";
           return;
         }
         if (!usableFood(row)) throw new Error("Incomplete barcode result");
-        selectFood(row);
-        el("find-status").textContent = `${displayName(row)} selected.`;
-        el("quantity").focus();
+        if (remote) showResults([remote]);
+        chooseLookupResult(row);
+        if (local && remote) el("find-status").textContent += ` ${providerBasis(remote)}.`;
       } catch (error) {
         if (currentLookup(token)) el("find-status").textContent = error?.code === "22023"
           ? "Barcode not recognized. Check the digits, search by name, or enter the food manually."
