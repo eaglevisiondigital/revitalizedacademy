@@ -38,6 +38,16 @@ final class HealthBridgePolicyTests: XCTestCase {
         XCTAssertEqual(HealthBridgePolicy.requested(["steps", "steps", "not_supported", "heart_rate_variability_rmssd"]), [.steps])
     }
 
+    func testHealthValuesMustFitTheStagingWireContract() {
+        XCTAssertTrue(HealthSignal.workoutHeartRate.supportsValue(123.4))
+        XCTAssertFalse(HealthSignal.workoutHeartRate.supportsValue(.infinity))
+        XCTAssertFalse(HealthSignal.steps.supportsValue(1.5))
+        XCTAssertTrue(HealthSignal.oxygen.supportsValue(98))
+        XCTAssertFalse(HealthSignal.oxygen.supportsValue(101))
+        XCTAssertTrue(HealthSignal.sleepDuration.supportsValue(7.6))
+        XCTAssertFalse(HealthSignal.sleepDuration.supportsValue(25))
+    }
+
     func testSleepTotalMergesOverlappingIntervals() {
         let origin = Date(timeIntervalSince1970: 0)
         let ranges = [DateInterval(start: origin, duration: 60),

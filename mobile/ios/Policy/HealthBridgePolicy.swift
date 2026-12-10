@@ -31,6 +31,23 @@ enum HealthSignal: String, CaseIterable {
     }
 
     var isPressure: Bool { self == .systolic || self == .diastolic }
+
+    func supportsValue(_ value: Double) -> Bool {
+        switch self {
+        case .restingHeartRate, .heartRate, .workoutHeartRate: return (1...300).contains(value)
+        case .hrv: return (0...1000).contains(value)
+        case .sleepDuration: return (0...24).contains(value)
+        case .sleepAwake, .sleepLight, .sleepDeep, .sleepREM, .sleepUnclassified, .activeMinutes:
+            return (0...1440).contains(value)
+        case .steps: return (0...100000).contains(value) && value.rounded() == value
+        case .oxygen: return (0...100).contains(value)
+        case .respiratoryRate: return (1...150).contains(value)
+        case .systolic, .diastolic: return (1...400).contains(value)
+        case .weight: return (50...1000).contains(value)
+        case .bmi: return (5...150).contains(value)
+        case .skinTemperature: return (15...50).contains(value)
+        }
+    }
 }
 
 enum HealthBridgePolicy {
@@ -77,6 +94,11 @@ enum HealthBridgePolicy {
 
     private static func normalize(_ value: String?) -> String {
         (value ?? "").lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
+    }
+
+    static func isWatchOrRing(_ value: String?) -> Bool {
+        let description = normalize(value)
+        return description.contains("watch") || description.contains("ring")
     }
 
     /// The system Health app can store handwritten BP and readings from unsupported sources.

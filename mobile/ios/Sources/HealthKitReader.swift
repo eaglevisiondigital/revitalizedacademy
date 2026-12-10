@@ -151,7 +151,10 @@ final class HealthKitReader {
         }
 
         let pressure = readings.filter { $0.signal.isPressure }
-        let standard = readings.filter { !$0.signal.isPressure }.sorted { $0.start > $1.start }
+        var seen = Set<String>()
+        let standard = readings.filter { !$0.signal.isPressure && $0.signal.supportsValue($0.value) }
+            .sorted { $0.start > $1.start }
+            .filter { seen.insert($0.signal.rawValue + ":" + $0.identifier).inserted }
         let safeBatch = pressure + standard.prefix(max(0, 500 - pressure.count))
         let present = Set(safeBatch.map(\.signal))
         return [
@@ -294,7 +297,11 @@ final class HealthKitReader {
                   let diastolic = sample.objects(for: low).first as? HKQuantitySample else { return [] }
             let components: [HKSample] = [sample, systolic, diastolic]
             let manuallyEntered = components.contains { $0.metadata?[HKMetadataKeyWasUserEntered] as? Bool == true }
-            let looksLikeWatch = components.contains { $0.sourceRevision.productType?.lowercased().hasPrefix("watch") == true }
+            let looksLikeWatch = components.contains {
+                HealthBridgePolicy.isWatchOrRing($0.sourceRevision.productType) ||
+                HealthBridgePolicy.isWatchOrRing($0.device?.name) ||
+                HealthBridgePolicy.isWatchOrRing($0.device?.model)
+            }
             let devices = components.compactMap(\.device)
             guard !manuallyEntered, !looksLikeWatch,
                   let vendor = devices.compactMap({
@@ -303,7 +310,7 @@ final class HealthKitReader {
                   }).first else { return [] }
             let a = systolic.quantity.doubleValue(for: .millimeterOfMercury())
             let b = diastolic.quantity.doubleValue(for: .millimeterOfMercury())
-            guard a.isFinite, b.isFinite, a <= 400, a > b, b >= 1 else { return [] }
+            guard HealthSignal.systolic.supportsValue(a), HealthSignal.diastolic.supportsValue(b), a > b else { return [] }
             let metadata = ["source_kind": "cuff", "cuff_vendor": vendor]
             return [
                 HealthReading(signal: .systolic, identifier: sample.uuid.uuidString, value: a, unit: "mmHg",
