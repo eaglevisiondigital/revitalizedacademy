@@ -1,0 +1,23 @@
+# Wave 2 Lifestyle Score preview
+
+The December 10 Health Score brief separates the issued starting score from lifestyle movement. This preview uses the issued Vitality Assessment score as its starting point. Community → Lifestyle engagement shows the preview estimate, assessment date, reassessment due date, and a “Why your score moved” panel. Draft #310 carries the behavior, outcome and milestone engine and the explanation surface.
+
+## Inputs and recalibration
+
+The engine reads the member’s own assigned habits, daily tasks, workouts, meal plans, nutrition logs, weekly check-ins, Progress, and completed Roadmap steps. Symptom severity uses the Wave 2 symptom journal when installed. The existing Community, class and coach activity is available as candidate input. Recorded sleep is compared with the configured 7 to 8 hour placeholder range. A missing recorded night is excluded from the sleep percentage. Workout and nutrition totals compare against applicable dated assignments and logs.
+
+Weight, BMI, blood pressure, waist, body fat and lean mass have candidate personal-goal factors. Their score references the same-unit goal assigned to that member. A missing goal or missing comparable reading leaves that factor out of the arithmetic while its configured allocation stays fixed. A numeric candidate can use any existing canonical Progress key through a configuration row. Additional candidate wearable signals start at zero weight pending the founders’ factor selection. Both entered and device measurements use the same value aggregation and daily measurement rule. The most recent daily reading per metric is used regardless of source. This prevents repeated transmission or mixed entry from counting the same day multiple times.
+
+The assessment baseline is loaded from the released Roadmap version. For numeric observations, the engine uses the pre-assessment window or the member’s first available comparable value. The configured blend shifts weight from behavior toward outcomes over time. The configured score range and trailing seven-day cap constrain movement. A new authorized reassessment starts a new baseline at its issued score and shows the recalibration separately. A scheduled reassessment uses the configured cadence. An issued revision linked to `private.wave2_score_reassessments` must carry an independently completed retake date after the original workflow completion and within the new version’s release time.
+
+The current public intake keeps one non-abandoned Vitality Assessment workflow per contact. The preview engine supports a trusted reassessment receipt on a released Roadmap version. Connecting a new member-facing retake to that receipt requires the approved reassessment workflow and founder cadence.
+
+## Replace preview weights without rebuilding
+
+Database access is required to publish a configuration on isolated staging. Insert a new version row in `private.wave2_score_configurations`, insert its factor rows in `private.wave2_score_factors`, and update the singleton `private.wave2_score_activation` pointer in one transaction. Keep older versions available for historical results. Versions carry the placeholder label. Factor weights are relative within their groups and may be zero. The behavior, outcome and milestone shares sum to one at the start and at the end of the blend. The factor direction is higher, lower, or distance toward the member’s own goal. A factor’s full-change value sets how much measured change earns its allocated points. The app reads the active version on every score request.
+
+The migration lives outside the production migration sequence. The public RPC accepts no member ID and uses the authenticated client lifecycle gate. Configuration, score history and measurement baselines stay in private tables. David’s publishing gate and Justyn and Elle’s decisions on factor selection, weights, cadence, wearable use and movement bounds govern the production handoff.
+
+## Verification
+
+The local PostgreSQL test restores the canonical tracking and #310 history, then applies only the isolated preview migration. It verifies initial assessment projection, equal source treatment, per-day de-duplication, trailing weekly bounds, exact contribution arithmetic, released reassessment, runtime weight version updates, and account isolation. Run `node --test tests/wave2-score-backend.cjs` with a disposable loopback database and its standard PostgreSQL connection variables. The Community DOM suite is `node --test tests/wave2-lifestyle.cjs`. Chromium verified the assembled preview with synthetic traffic at 320, 390 and 1280 pixels.
