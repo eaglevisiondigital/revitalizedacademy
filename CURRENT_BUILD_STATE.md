@@ -1,3 +1,11 @@
+## DRAFT CANDIDATE — Client Vitality Roadmap (CL-19) — 2026-12-10
+
+Eligible members can open the read-only Roadmap at `/member/app/#roadmap`. It shows the latest available Vitality assessment, the latest approved and sent report, and recorded client-facing steps on assessment-first or assessment/report-linked journeys. The report card shows the issued Vitality score, score breakdown, and recommendations when a matching released snapshot supplies them. Legacy sent report messages remain readable. The projection exposes only member-facing fields and preserves #281's claimed-member contact gate.
+
+A fresh fictional account on isolated hosted #277 first showed all three empty states. After adding the assessment workflow, journey with three steps, approved and sent report, and synthetic released snapshot, it showed 100% assessment completion, the report message, a 78/100 score, two chart rows, a recommendation, and three ordered steps. The hosted proof uses the convergence build's Roadmap reader. The #281 draft has its own entry point and requires its prerequisite [#279](https://github.com/eaglevisiondigital/revitalizedacademy/pull/279).
+
+The synthetic issued snapshot tests the read path. Normal member results require a real assessment, recorded journey steps, an approved and sent report, and a matching snapshot issued through the authorized founder release flow. The draft adds no founder publication or member PDF download path.
+
 ## DRAFT CANDIDATE — Client dashboard and Progress — 2026-12-04
 
 Eligible signed-in clients open their personal dashboard at `/member/app/` through the existing member sign-in. Home shows the day’s habits and nutrition, the current course, unread conversation previews, and the next coaching session. Progress shows 30 days of recorded weight, daily habit completion, and nutrition adherence. Assigned meal completion and self-reported adherence display separately. The health score appears only when an existing score is available. Otherwise the dashboard shows today’s recorded habit completion.

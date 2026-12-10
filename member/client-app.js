@@ -4,6 +4,7 @@
   const byId = id => document.getElementById(id);
   const dashboard = byId('client-dashboard');
   const progress = byId('client-progress');
+  const roadmap = byId('client-roadmap');
   const nav = byId('client-nav');
   const account = byId('client-account-actions');
   const state = byId('client-state');
@@ -35,7 +36,8 @@
     revision++;
     dashboard.replaceChildren();
     progress.replaceChildren();
-    dashboard.hidden = progress.hidden = nav.hidden = account.hidden = true;
+    roadmap.replaceChildren();
+    dashboard.hidden = progress.hidden = roadmap.hidden = nav.hidden = account.hidden = true;
   }
 
   if (!window.RVA_ENV || !window.supabase) {
@@ -60,20 +62,30 @@
   function route() {
     const hash = window.location.hash;
     if (hash === '#progress') return 'progress';
+    if (hash === '#roadmap') return 'roadmap';
     if (hash === '#messages') return 'messages';
     return 'dashboard';
   }
 
   function openView(active, data, focus) {
-    const isProgress = active === 'progress';
-    const target = isProgress ? progress : dashboard;
-    if (isProgress) window.RVAClientProgress.render(target, data, { headingLevel: 1 });
-    else window.RVAClientDashboard.render(target, data);
+    let target = dashboard;
+    let title = 'Member Dashboard';
+    if (active === 'progress') {
+      target = progress;
+      title = 'Progress';
+      window.RVAClientProgress.render(target, data, { headingLevel: 1 });
+    } else if (active === 'roadmap') {
+      target = roadmap;
+      title = 'Vitality Roadmap';
+      window.RVAClientRoadmap.render(target, data);
+    } else {
+      window.RVAClientDashboard.render(target, data);
+    }
     for (const link of nav.querySelectorAll('[data-client-route]')) {
       if (link.dataset.clientRoute === active) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    document.title = `${isProgress ? 'Progress' : 'Member Dashboard'} | ReVitalized Academy`;
+    document.title = `${title} | ReVitalized Academy`;
     target.hidden = nav.hidden = account.hidden = false;
     state.hidden = true;
 
@@ -114,12 +126,16 @@
         showState('Member access is unavailable', 'Check your enrollment status for next steps.', 'enrollment');
         return;
       }
-      const today = localDate();
-      const snapshot = active === 'progress'
-        ? await read('get_my_client_progress', {
-          p_days: 30, p_end_date: today, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-        })
-        : await read('get_my_client_dashboard', { p_date: today });
+      let snapshot;
+      if (active === 'roadmap') {
+        snapshot = await read('get_my_client_roadmap');
+      } else if (active === 'progress') {
+        snapshot = await read('get_my_client_progress', {
+          p_days: 30, p_end_date: localDate(), p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+        });
+      } else {
+        snapshot = await read('get_my_client_dashboard', { p_date: localDate() });
+      }
       if (run !== revision) return;
       if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) throw new Error('Member snapshot unavailable');
       openView(active, snapshot, focus);

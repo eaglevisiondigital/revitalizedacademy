@@ -213,6 +213,8 @@
   "member/client-dashboard.js",
   "member/client-progress.css",
   "member/client-progress.js",
+  "member/client-roadmap.css",
+  "member/client-roadmap.js",
   "member/index.html",
   "member/password-reset.html",
   "member/onboarding/index.html",
