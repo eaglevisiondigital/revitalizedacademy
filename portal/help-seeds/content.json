@@ -1,0 +1,92 @@
+[
+  {
+    "slug": "create-publish-course-lesson",
+    "title": "Create and publish a course lesson",
+    "category": "Courses and Content",
+    "steps": [
+      "Open Content Library and select Courses. If the course does not exist, select New Content, choose Course, enter the Title and any course details, and select Save Draft.",
+      "Find the course and select Build Course.",
+      "If you need a new module, fill in Module Title and, if needed, Description and Order. Select Add Module.",
+      "In Add Lesson, choose the Module and enter the Lesson Title. Choose a Type and add Duration in minutes, a Media URL, and a Description as needed. Leave Required For Completion checked if members must complete the lesson.",
+      "Select Add Lesson. Find the new Draft lesson under its module and select Publish. Check that the lesson status changes to Published.",
+      "If the module is inactive, select Activate on the module. If the course is still a draft, close the builder and select Publish on the course row."
+    ],
+    "keywords": ["create lesson", "add lesson", "build course", "publish training", "publish module", "lesson video", "media URL"],
+    "availability": "available",
+    "note": "Members see published lessons in active modules of published courses they are enrolled in."
+  },
+  {
+    "slug": "add-recipe",
+    "title": "Add a recipe",
+    "category": "Nutrition and Recipes",
+    "steps": [
+      "Open Recipes under Reusable Content in the sidebar. Select New Content and make sure Content type is Recipe.",
+      "Enter the Title, choose a Nutrition methodology and Meal type, and enter Servings. Add Instructions, prep and cook times, and an image URL and alt text as appropriate. Select Save Draft.",
+      "Find the draft recipe and select Build Recipe. In Add Ingredient, choose a Food / ingredient. Use Search Food Database if you need to find and import an ingredient.",
+      "Enter Weight (grams), or enter a Quantity and select the matching Unit / source portion. Add an Order or Note as needed, then select Add Ingredient. Repeat for the remaining ingredients.",
+      "Review Calculated Nutrition Per Serving. If you change Recipe servings, select Save beside that field. Use Recalculate Nutrition to refresh the calculation and review any incomplete ingredients.",
+      "Close the builder. When the recipe is ready, select Publish on the recipe row."
+    ],
+    "keywords": ["create recipe", "build recipe", "recipe ingredients", "nutrition per serving", "calculate macros", "recalculate nutrition", "publish recipe"],
+    "availability": "available"
+  },
+  {
+    "slug": "add-food-to-database",
+    "title": "Add a food to the database",
+    "category": "Nutrition and Recipes",
+    "steps": [
+      "Open Foods under Reusable Content in the sidebar.",
+      "To add a custom food, select New Content. Make sure Content type is Food / Ingredient. Enter the food name in Title and choose a Nutrition methodology.",
+      "Enter the serving basis and available nutrition values. Include Grams per serving when available for recipe calculation. Use Core Nutrition or expand Full Nutrient Profile for more fields. Select Save Draft.",
+      "To import a USDA food instead, select Search Food Database. Enter the food name, choose a database food type, and select Search.",
+      "On a matching result, select View portions & select. Review the preparation and portion information, choose a nutrition methodology, and select Use this food.",
+      "Find the saved food in Foods & Ingredients. New foods are saved as Inactive. Select Activate on the food row when it is ready for active use."
+    ],
+    "keywords": ["add ingredient", "food catalog", "food library", "custom food", "USDA", "FoodData Central", "import food", "activate food", "food nutrition"],
+    "availability": "available"
+  },
+  {
+    "slug": "add-exercise",
+    "title": "Add an exercise",
+    "category": "Workouts and Exercises",
+    "steps": [
+      "Open Exercises under Reusable Content in the sidebar.",
+      "To add a custom exercise, select New Content or Create Custom Exercise when available. Make sure Content type is Exercise.",
+      "Enter the exercise name in Title and choose a Fitness methodology. Choose the Exercise type and Primary muscle group. Add equipment, instructions, restrictions or modifications, and a demo video URL as applicable.",
+      "Select Save Draft. Find the exercise in the list and select Publish when it is ready for the workout builder.",
+      "To import a RepDB exercise instead, an owner or admin with content management access can select Search Exercise Library. Enter an exercise name and select Search.",
+      "Choose a Fitness methodology, then select Add to ReVitalized Library on the matching result. The imported exercise is published for use in workouts for that methodology."
+    ],
+    "keywords": ["create custom exercise", "exercise catalog", "exercise library", "RepDB", "import exercise", "publish exercise", "strength movement"],
+    "availability": "available"
+  },
+  {
+    "slug": "build-workout",
+    "title": "Build a workout",
+    "category": "Workouts and Exercises",
+    "steps": [
+      "Open Workouts under Reusable Content in the sidebar. Select New Content and make sure Content type is Workout.",
+      "Enter the Title and choose a Fitness methodology. Set the Workout type, Difficulty, and Environment. Add the category, muscle groups, equipment, duration, and other details as needed. Select Save Draft.",
+      "Find the draft workout and select Build Workout. Under Published content, choose an exercise. The picker shows published exercises in the workout's fitness methodology.",
+      "Enter Sets, Repetitions, Duration (seconds), Rest (seconds), Order, and Notes as applicable. Leave Duration (seconds) blank for an untimed exercise.",
+      "Select Add Item. Repeat for each exercise. To revise an item, select Edit beside it, change the details, and select Save Item.",
+      "Select Close. When the workout is ready, select Publish on the workout row."
+    ],
+    "keywords": ["create workout template", "workout builder", "build exercise plan", "add sets and reps", "rest seconds", "publish workout"],
+    "availability": "available"
+  },
+  {
+    "slug": "assign-habit",
+    "title": "Assign a habit to a client",
+    "category": "Clients",
+    "steps": [
+      "Open People, select Directory, and open the client's contact record.",
+      "Under Client coaching workspace, select Manage Coaching.",
+      "Under Coaching rhythms, enter the Habit name and choose a Frequency. Enter the Target and add a Category and Unit as needed.",
+      "Select Add Habit and check that the habit appears in the active habits list."
+    ],
+    "keywords": ["add habit", "assign coaching habit", "habit tracking", "coaching rhythms", "habit goal", "daily habit", "weekly habit", "coaching and progress"],
+    "availability": "available",
+    "note": "The client needs a membership linked to their access record. Adding habits requires coaching management permission and access to the client."
+  }
+]

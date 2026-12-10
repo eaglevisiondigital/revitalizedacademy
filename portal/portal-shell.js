@@ -6,6 +6,7 @@
   const aside = document.getElementById("staff-office-navigation");
   const content = portalView?.querySelector(".portal-content");
   if (!aside || !content) return;
+  const helpPanel = content.querySelector("#staff-help-panel[data-staff-help-ready]");
 
   const icon = (name) => {
     const icons = {
@@ -21,6 +22,7 @@
       billing:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg>',
       team:'<svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.2 8.2-8 10-4.8-1.8-8-5-8-10V6l8-3Z"/><path d="M9 11h6M12 8v6"/></svg>',
       reports:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+      help:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.3 2.3 0 1 1 3.8 1.8c-1 .7-1.6 1.3-1.6 2.5M12 16.5h.01"/></svg>',
       settings:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 13.5V10.5l2-1-2-3.4-2.2.6-2.6-1.5L13.5 3h-3l-.7 2.2-2.6 1.5L5 6.1 3 9.5l2 1v3l-2 1 2 3.4 2.2-.6 2.6 1.5.7 2.2h3l.7-2.2 2.6-1.5 2.2.6 2-3.4-2-1Z"/></svg>'
     };
     return (icons[name] || icons.dashboard).replace("<svg ", '<svg class="office-icon" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ');
@@ -38,7 +40,8 @@
     {key:"community",label:"Community",subs:[["Announcements",".community-admin-panel"]]},
     {key:"billing",label:"Billing & Agreements",subs:[["Billing","#billing-operations-panel"],["Agreements","#agreement-library-panel"]]},
     {key:"team",label:"Team",subs:[["Permissions","#staff-access-panel"],["Workload","#team-workload-panel"]]},
-    {key:"reports",label:"Reports",subs:[["Executive Pulse",".executive-pulse-panel"]]}
+    {key:"reports",label:"Reports",subs:[["Executive Pulse",".executive-pulse-panel"]]},
+    ...(helpPanel?[{key:"help",label:"Help",subs:[]}]:[])
   ];
 
   const navEl = aside.querySelector("nav.office-nav");
@@ -140,7 +143,8 @@
     community:["COMMUNITY","Community","Announcements, spaces and member engagement across ReVitalized."],
     billing:["FINANCE & AGREEMENTS","Billing & Agreements","Membership billing, payments, agreements and signature workflows."],
     team:["TEAM OPERATIONS","Team","Staff access, permissions, workload, onboarding and coach operations."],
-    reports:["EXECUTIVE VIEW","Reports & Analytics","Growth, engagement, conversion and platform health for ReVitalized leadership."]
+    reports:["EXECUTIVE VIEW","Reports & Analytics","Growth, engagement, conversion and platform health for ReVitalized leadership."],
+    help:["STAFF SUPPORT","Help","Find step-by-step instructions for working in the staff portal."]
   };
 
   const dashboardGrid=content.querySelector(".dashboard-grid");
@@ -159,7 +163,8 @@
     community:[content.querySelector(".community-admin-panel")],
     billing:[document.getElementById("billing-operations-panel"),document.getElementById("agreement-library-panel")],
     team:[document.getElementById("staff-access-panel"),document.getElementById("team-workload-panel")],
-    reports:[content.querySelector(".executive-pulse-panel")]
+    reports:[content.querySelector(".executive-pulse-panel")],
+    ...(helpPanel?{help:[helpPanel]}:{})
   };
 
   const known = new Set();
@@ -200,7 +205,7 @@
     return [...set];
   }
 
-  function setWorkspace(key,target){
+  function setWorkspace(key,target,hash=key){
     if(!Object.hasOwn(workspaceMap,key)) key="dashboard";
     document.body.dataset.raWorkspace=key;
     const [eye,title,desc]=headings[key];
@@ -230,7 +235,7 @@
       window.scrollTo({top:0,behavior:"smooth"});
     }
     setMenu(false, portalView.classList.contains("menu-open"));
-    try{history.replaceState(null,"","#"+key);}catch(e){}
+    try{history.replaceState(null,"","#"+hash);}catch(e){}
     document.dispatchEvent(new CustomEvent("ra:workspace-changed",{detail:{workspace:key,target:target||null}}));
   }
 
@@ -249,14 +254,17 @@
   portalView.classList.add("ra-shell-ready");
   function workspaceFromHash(){
     const hash=location.hash.slice(1);
-    if(hash==="program-content-panel")return "content-library";
-    return Object.hasOwn(workspaceMap,hash)?hash:null;
+    if(hash==="program-content-panel")return {workspace:"content-library"};
+    if(helpPanel&&/^help\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(hash))return {workspace:"help",hash};
+    return Object.hasOwn(workspaceMap,hash)?{workspace:hash}:null;
   }
-  window.addEventListener("hashchange",()=>{
-    const workspace=workspaceFromHash();
-    if(workspace)setWorkspace(workspace);
-  });
-  setWorkspace(workspaceFromHash()||"dashboard");
+  function openHashWorkspace(fallback){
+    const route=workspaceFromHash();
+    if(route)setWorkspace(route.workspace,null,route.hash);
+    else if(fallback)setWorkspace(fallback);
+  }
+  window.addEventListener("hashchange",()=>openHashWorkspace());
+  openHashWorkspace("dashboard");
 
   // Keep hidden-by-permission panels hidden without breaking workspace state.
   document.addEventListener("ra:dashboard-loaded",()=>{

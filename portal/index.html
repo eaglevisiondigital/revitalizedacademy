@@ -50,6 +50,7 @@
   <link rel="stylesheet" href="portal-staff-onboarding.css?v=144">
   <link rel="stylesheet" href="portal-shell.css?v=advocate-shell">
   <link rel="stylesheet" href="portal-polish.css?v=advocate-shell">
+  <link rel="stylesheet" href="portal-staff-help.css?v=1">
 <link rel="stylesheet" href="portal-client-lifecycle.css?v=101">
 <link rel="stylesheet" href="portal-payment-requests.css?v=102">
   <link rel="stylesheet" href="/css/vitality-roadmap-workspace.css?v=100">
@@ -2759,6 +2760,48 @@
         </section>
 
 
+        <section id="staff-help-panel" class="panel ra-workspace-hidden" aria-labelledby="staff-help-title">
+          <div class="panel-heading staff-help-heading">
+            <h2 id="staff-help-title">Staff how-to library</h2>
+            <button id="staff-help-add" class="primary-button compact" type="button" hidden>New article</button>
+          </div>
+          <div id="staff-help-library" hidden>
+            <form id="staff-help-search-form" class="staff-help-search portal-form" role="search" aria-label="Staff help">
+              <label for="staff-help-search">
+                <span>Search how-to articles</span>
+                <input id="staff-help-search" type="search" placeholder="How do I void a payment?" maxlength="200" autocomplete="off">
+              </label>
+              <div class="staff-help-actions">
+                <button class="primary-button compact" type="submit">Search</button>
+                <button id="staff-help-topics" class="secondary-button compact" type="button" hidden>All topics</button>
+              </div>
+            </form>
+            <div id="staff-help-view"></div>
+          </div>
+          <p id="staff-help-status" class="form-status" role="status"></p>
+          <button id="staff-help-retry" class="secondary-button compact" type="button" hidden>Try again</button>
+          <form id="staff-help-editor" class="portal-form staff-help-editor" hidden>
+            <h3 id="staff-help-editor-title"></h3>
+            <label for="staff-help-article-title"><span>Title</span><input id="staff-help-article-title" required maxlength="120"></label>
+            <div class="staff-help-editor-columns">
+              <label for="staff-help-category"><span>Topic</span><select id="staff-help-category" required></select></label>
+              <label for="staff-help-availability"><span>Availability</span><select id="staff-help-availability">
+                <option value="available">Available</option>
+                <option value="unavailable">Not available</option>
+              </select></label>
+            </div>
+            <label for="staff-help-steps"><span>Steps, one per line</span><textarea id="staff-help-steps" rows="8" maxlength="36030"></textarea></label>
+            <label for="staff-help-note"><span>Availability note</span><textarea id="staff-help-note" rows="3" maxlength="2000" aria-describedby="staff-help-note-hint"></textarea></label>
+            <p id="staff-help-note-hint" class="panel-note">Required for unavailable articles. Use this field for any prerequisites or limits.</p>
+            <label for="staff-help-keywords"><span>Keywords and phrases, one per line</span><textarea id="staff-help-keywords" rows="3" maxlength="3240"></textarea></label>
+            <div class="staff-help-actions">
+              <button class="primary-button compact" type="submit">Save article</button>
+              <button id="staff-help-cancel" class="secondary-button compact" type="button">Cancel</button>
+            </div>
+            <p id="staff-help-editor-status" class="form-status" role="status"></p>
+          </form>
+        </section>
+
         <section id="staff-access-panel" class="panel staff-access-panel hidden" aria-labelledby="staff-access-title">
           <div class="panel-heading staff-access-heading">
             <div>
@@ -3239,7 +3282,8 @@
   <script defer src="portal-invoices.js"></script>
   <script defer src="portal-coach-capacity.js?v=140"></script>
   <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202-146"></script>
-  <script defer src="portal-shell.js?v=content-library"></script>
+  <script defer src="portal-staff-help.js?v=1"></script>
+  <script defer src="portal-shell.js?v=staff-help-1"></script>
   <script defer src="portal-recipe-builder.js?v=104"></script>
   <script defer src="portal-recipe-ingestion.js?v=1"></script>
   <script defer src="portal-content-composition.js?v=102"></script>

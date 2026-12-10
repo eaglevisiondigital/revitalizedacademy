@@ -1,0 +1,87 @@
+[
+  {
+    "slug": "create-an-invoice",
+    "title": "Create an invoice",
+    "category": "Payments and Billing",
+    "steps": [
+      "Go to People → Directory, search for the client by name, email, or phone, and open their row.",
+      "In the contact record, find Invoices and select Create invoice.",
+      "Enter the Description and a positive Amount in the contact’s currency with no more than two decimal places. The portal uses CAD for Canadian contacts and USD for U.S. contacts.",
+      "Select Create draft. Check that the new invoice appears as Draft with the intended description, amount, and currency."
+    ],
+    "keywords": ["run invoice", "create invoice", "generate invoice", "invoice draft", "draft bill"],
+    "availability": "available",
+    "note": "Use Bill a client for delivery and reconciliation. Live online payments are currently disabled in production."
+  },
+  {
+    "slug": "bill-a-client",
+    "title": "Bill a client",
+    "category": "Payments and Billing",
+    "steps": [
+      "Go to People → Directory, open the client’s contact record, and confirm their email and billing country.",
+      "In Invoices, find the draft. If there is no draft, use Create invoice and then Create draft.",
+      "When payment delivery is enabled, select Send invoice on the draft. The portal emails the client a secure checkout link. Check for Sent · Awaiting payment.",
+      "After the client pays, select Refresh invoices to check the ledger balance. Select Reconcile to match the invoice to the payment ledger, then select Mark paid once its status is Reconciled."
+    ],
+    "keywords": ["bill client", "send invoice", "email invoice", "request payment", "reconcile invoice", "mark paid", "ledger balance"],
+    "availability": "available",
+    "note": "Invoice delivery and live checkout require an enabled gateway and configured email delivery. Live payments are currently disabled in production."
+  },
+  {
+    "slug": "take-a-payment",
+    "title": "Take a payment",
+    "category": "Payments and Billing",
+    "steps": [
+      "For online checkout, go to People → Directory and open the client. Use the invoice payment link or choose Create Payment Request under Payment Requests. For a signed enrollment, use Create Enrollment Payment Link under Program & Next Steps when that button is enabled.",
+      "When creating a payment request, choose the Product and check the amount, payment plan, and due dates. Select Create Secure Payment Link, then copy the private link for the intended payer before closing the dialog. The portal displays this link once.",
+      "The payer opens the link, reviews and authorizes the amount due and any recurring terms, then selects Continue to Secure Card Entry. On NMI checkout, the payer submits the card using Pay now. Use Check Payment Status to confirm the outcome.",
+      "To record money already received outside the portal, an authorized Owner or Admin opens the client’s Payment & Agreement journey step by selecting its status button. Enter the Reason, then review Amount, Currency, Payment method, Date received, and any reference or source in Record payment received. Select Record Payment and check Payment history."
+    ],
+    "keywords": ["take payment", "collect money", "credit card", "secure payment link", "record external payment", "cash", "interac", "paid outside portal"],
+    "availability": "available",
+    "note": "Live online checkout is currently disabled in production. The payer enters card details on secure checkout. Staff can record an external payment already received, which creates an audit record without moving money."
+  },
+  {
+    "slug": "void-a-payment",
+    "title": "Void a payment",
+    "category": "Payments and Billing",
+    "steps": [
+      "Go to People → Directory and open the client’s contact record.",
+      "In Invoices, find the invoice and verify the description and amount. Select Void if it appears for the payment. For Monthly Coaching Membership, select Void latest payment on the applicable membership.",
+      "Read the confirmation and confirm the void. Wait for the portal to show the reversal outcome.",
+      "For an invoice, use Refresh invoices if needed and verify the status is Voided. If the reversal is processing or requires review, wait for the outcome before trying again."
+    ],
+    "keywords": ["void payment", "void transaction", "void charge", "void invoice payment", "cancel unsettled payment", "reverse pending charge"],
+    "availability": "available",
+    "note": "This NMI action requires finance management permission and enabled payments. Live payments are currently disabled in production. Use the refund flow for a settled invoice payment. Reverse / Correct on a manual payment record only changes the staff ledger."
+  },
+  {
+    "slug": "refund-a-payment",
+    "title": "Process a refund or return",
+    "category": "Payments and Billing",
+    "steps": [
+      "Go to People → Directory and open the client’s contact record.",
+      "In Invoices, find the eligible invoice payment and select Refund. For Monthly Coaching Membership, select Refund latest payment on the applicable membership.",
+      "Confirm the refund. The request is for the full original payment amount. Wait for the reversal outcome, then check that an invoice shows Refunded or that the membership shows Payment reversal recorded.",
+      "For an external payment already returned outside the portal, an authorized Owner or Admin can open the Payment & Agreement journey step, find the original row in Payment history, choose Reverse / Correct, and enter the reason. The original record remains in the audit history."
+    ],
+    "keywords": ["refund payment", "process refund", "return payment", "return money", "full refund", "reverse external payment", "refund customer"],
+    "availability": "available",
+    "note": "The portal implements full NMI refunds on eligible payments. A partial refund has no portal control. Live gateway reversals are currently disabled in production."
+  },
+  {
+    "slug": "recover-a-failed-payment",
+    "title": "Retry or recover a failed payment",
+    "category": "Payments and Billing",
+    "steps": [
+      "Go to People → Directory and open the client. Review the relevant invoice, payment request, or Monthly Coaching Membership before taking another payment.",
+      "For a declined invoice or enrollment payment, have the payer open the original private checkout link and choose Check Payment Status. If a payment is still due and Continue to Secure Card Entry is available, the payer can authorize the payment and use another card.",
+      "For Monthly Coaching Membership, check for Retry scheduled or New card required. Retry scheduled shows the next retry date. The payer can wait for that retry or use their private link to enter another card. When a new card is required, have the payer use the link to retry with another card.",
+      "If the coaching link is unavailable, select Create replacement link on the membership when offered and confirm. This expires the old link. Give the new private link only to the intended payer.",
+      "If the status shows processing or requires review, check the existing payment’s status before anyone submits another charge."
+    ],
+    "keywords": ["retry payment", "recover failed payment", "card declined", "payment failed", "dunning", "replacement link", "new card required", "retry scheduled"],
+    "availability": "available",
+    "note": "Recovery uses payer checkout or a scheduled coaching retry. A general staff Retry payment button does not exist. Live online retries are currently disabled in production."
+  }
+]
