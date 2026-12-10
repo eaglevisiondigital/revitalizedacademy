@@ -107,6 +107,9 @@
     const slotList = part('slots');
     const feedback = part('appointment-status');
     const days = part('days');
+    const params = new URLSearchParams(window.location.search);
+    let openFromLink = params.get('open') === '1' ? { purposeId: params.get('purpose'), hostId: params.get('host') } : null;
+    let openOnly = false;
     let purposes = [];
     let slots = [];
     let replacing = null;
@@ -156,6 +159,10 @@
           part('no-appointments').hidden = Boolean(rows.length);
           bookTab.disabled = !purposes.length;
           snapshot = result;
+        }
+        if (openFromLink && purposes.length) {
+          showForm(null, openFromLink);
+          openFromLink = null;
         }
         if (!background) feedback.textContent = message;
       } catch {
@@ -255,8 +262,9 @@
           ...(replacing ? { p_booking_id: replacing.id } : {}),
         });
         if (!isCurrent() || version !== slotVersion) return;
-        slots = (data || []).filter(slot => !replacing || (
-          slot.booking_mode !== 'request' && Date.parse(slot.starts_at) !== Date.parse(replacing.starts_at)
+        slots = (data || []).filter(slot => (
+          (!openOnly && !replacing || slot.booking_mode !== 'request')
+          && (!replacing || Date.parse(slot.starts_at) !== Date.parse(replacing.starts_at))
         ));
         renderSlots();
       } catch {
@@ -308,15 +316,17 @@
       part('host-role').textContent = host?.role_label || ({ founder: 'Founder', coach: 'Coach', team: 'Team member' })[host?.host_type] || '';
       part('host-help').textContent = replacing
         ? 'Choose an open block to change your appointment.'
-        : 'Choose an open block for instant booking or request a time outside open hours.';
+        : openOnly ? 'Choose an open block to book instantly.'
+          : 'Choose an open block for instant booking or request a time outside open hours.';
       allTimes = false;
       void showSlots();
     }
 
-    function showPurpose() {
+    function showPurpose(preferredHost) {
       const purpose = purposes.find(row => row.id === purposeSelect.value);
       const hosts = (purpose?.hosts || []).filter(host => !replacing || host.user_id === replacing.host_id);
       hostSelect.replaceChildren(...hosts.map(host => new Option(host.display_name, host.user_id)));
+      if (hosts.some(host => host.user_id === preferredHost)) hostSelect.value = preferredHost;
       part('host-field').hidden = hosts.length <= 1;
       questions.replaceChildren();
       if (!replacing) {
@@ -334,11 +344,12 @@
       showHost();
     }
 
-    function showForm(appointment = null) {
+    function showForm(appointment = null, linkedSelection = null) {
       if (submitting || (!appointment && !form.hidden && !replacing)) return;
       const choices = purposes.filter(purpose => !appointment || purpose.id === appointment.purpose_id);
       if (!choices.length) return;
       replacing = appointment;
+      openOnly = Boolean(linkedSelection);
       form.hidden = false;
       part('upcoming').hidden = true;
       upcomingTab.setAttribute('aria-pressed', 'false');
@@ -346,11 +357,14 @@
       part('booking-title').hidden = !appointment;
       part('booking-policy').hidden = Boolean(appointment);
       purposeSelect.replaceChildren(...choices.map(purpose => new Option(purpose.title, purpose.id)));
+      if (choices.some(purpose => purpose.id === linkedSelection?.purposeId)) {
+        purposeSelect.value = linkedSelection.purposeId;
+      }
       purposeSelect.disabled = hostSelect.disabled = Boolean(appointment);
       windowStart = addDays(new Date(), 0);
       selectedDay = windowStart;
       renderDays();
-      showPurpose();
+      showPurpose(linkedSelection?.hostId);
       if (appointment) part('booking-title').focus();
     }
 
@@ -385,7 +399,7 @@
     });
     bookTab.addEventListener('click', () => showForm());
     retry.addEventListener('click', () => void load());
-    purposeSelect.addEventListener('change', showPurpose);
+    purposeSelect.addEventListener('change', () => showPurpose());
     hostSelect.addEventListener('change', showHost);
     part('prev-days').addEventListener('click', () => moveDays(-daysShown));
     part('next-days').addEventListener('click', () => moveDays(daysShown));

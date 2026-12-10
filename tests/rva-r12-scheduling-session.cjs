@@ -357,3 +357,31 @@ test('a host selects an eligible Health Advocate before approving a member Three
   assert.equal(approvals[0].p_advocate_user_id, 'eligible');
   assert.match(fixture.document.querySelector('[data-request-list]').textContent, /Approved and booked/);
 });
+
+test('a member following a request outcome link sees open blocks for the same eligible host', async (t) => {
+  const today = new Date();
+  const instant = new Date(today).setHours(12, 0, 0, 0);
+  const request = new Date(today).setHours(14, 0, 0, 0);
+  const coach = { user_id: 'linked-host', display_name: 'Linked Coach', host_type: 'coach' };
+  const other = { user_id: 'other-host', display_name: 'Other Coach', host_type: 'coach' };
+  const choices = [{ id: 'first-purpose', title: 'Consultation', hosts: [other] },
+    { id: 'linked-purpose', title: 'Meet & Greet', hosts: [other, coach] }];
+  const fixture = load(t, (name, args) => {
+    if (name === 'rva_scheduling_access') return { data: { client: true } };
+    if (name === 'rva_scheduling_member_workspace') return { data: { purposes: choices, appointments: [] } };
+    assert.equal(name, 'rva_scheduling_member_slots');
+    assert.equal(args.p_purpose_id, 'linked-purpose');
+    assert.equal(args.p_host_user_id, 'linked-host');
+    return { data: [{ starts_at: new Date(instant).toISOString(), booking_mode: 'instant' },
+      { starts_at: new Date(request).toISOString(), booking_mode: 'request' }] };
+  });
+  fixture.window.history.replaceState({}, '', '?open=1&purpose=linked-purpose&host=linked-host');
+  fixture.window.eval(fs.readFileSync('portal/client-scheduling.js', 'utf8'));
+  fixture.emit('SIGNED_IN', { user: { id: 'verified-client' } });
+  await fixture.settle();
+  const q = selector => fixture.document.querySelector(selector);
+  assert(!q('[data-booking-form]').hidden);
+  assert.equal(q('[data-host-name]').textContent, coach.display_name);
+  assert.equal(q('[data-slots]').childElementCount, 1);
+  assert.equal(q('[data-slots] small'), null);
+});
