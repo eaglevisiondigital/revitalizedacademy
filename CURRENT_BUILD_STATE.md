@@ -1,3 +1,11 @@
+## Production corrective release — Meal Plans and Nutrition Summary — 2026-12-10
+
+Netlify production deploy `6b1a971b9d909b7280b5ea20` overlays six nutrition assets on deploy `6b1a94fdfef166002c226144`. Existing function digests, routes, effective resources, Edge files, and schedules were checked against the baseline. The corrective source overlay is `release/track3/production-nutrition-corrective.patch`.
+
+Barcode eligibility is evaluated before revealing the scanner action. A supported viewfinder appears after video playback starts and can be canceled. Unsupported contexts use the UPC or EAN field. Voice search is shown for supported browsers and the meal-photo panel is removed. The existing USDA lookup and photo capability endpoints are still deployed. Manual entries store calories, protein, carbohydrates, fat and optional fiber per serving, with the server scaling by servings. Reference values fill missing core targets while coach and assigned-program targets take precedence. Nutrition Summary shows the selected day, grouped plan sections or a designed empty state, daily totals against targets, and button-styled diary navigation.
+
+The isolated database verified manual write, identical retry, nutrient totals and seven-day trends, malformed amount rejection, and denied writes. Production exposed six reference targets and grants the manual RPC only to authenticated callers, with authorization checked in the RPC. A mobile-viewport fixture exercised input modes, manual entry, trends, and summary rendering. Fresh signed-in screenshots, exact board grading, and the real-phone camera check remain pending.
+
 ## Draft candidate — Track 3 USDA member lookup — 2026-12-10
 
 Draft PR #312 connects signed-in food search and typed or scanned barcode lookup to the same Netlify Functions client and `USDA_FDC_API_KEY` used by staff FoodData. Results show FoodData Central IDs and measured nutrients per 100 g when available. The local catalog still supports its existing diary writes. A USDA-only result can supply a name for a manual diary entry. Live lookup does not require recipe ingestion.
