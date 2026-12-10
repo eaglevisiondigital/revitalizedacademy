@@ -183,7 +183,13 @@ final class HealthKitReader {
     private func quantityReadings(_ signal: HealthSignal, predicate: NSPredicate) async throws -> [HealthReading] {
         guard let metric = metric(for: signal), let type = HKObjectType.quantityType(forIdentifier: metric.identifier) else { return [] }
         return try await samples(type, predicate: predicate, limit: 35).compactMap { sample in
-            guard let sample = sample as? HKQuantitySample else { return nil }
+            guard let sample = sample as? HKQuantitySample, !wasEntered(sample) else { return nil }
+            if signal == .weight {
+                guard let device = sample.device, HealthBridgePolicy.isSmartScale(
+                    manufacturer: device.manufacturer, device: device.name, model: device.model,
+                    sourceProduct: sample.sourceRevision.productType, manuallyEntered: false
+                ) else { return nil }
+            }
             let value = sample.quantity.doubleValue(for: metric.unit) * metric.multiplier
             guard value.isFinite && value >= 0 else { return nil }
             return HealthReading(signal: signal, identifier: sample.uuid.uuidString, value: value,
@@ -231,7 +237,7 @@ final class HealthKitReader {
             let associated = HKQuery.predicateForObjects(from: workout)
             let points = try await samples(type, predicate: associated, limit: 150)
             for point in points {
-                guard let point = point as? HKQuantitySample else { continue }
+                guard let point = point as? HKQuantitySample, !wasEntered(point) else { continue }
                 let value = point.quantity.doubleValue(for: bpm)
                 guard value.isFinite && value > 0 else { continue }
                 readings.append(HealthReading(signal: .workoutHeartRate, identifier: point.uuid.uuidString,
@@ -253,7 +259,8 @@ final class HealthKitReader {
             HKCategoryValueSleepAnalysis.asleepREM.rawValue: .sleepREM,
             HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue: .sleepUnclassified
         ]
-        let sleep = samples.compactMap { $0 as? HKCategorySample }.filter { stages[$0.value] != nil && $0.endDate > $0.startDate }
+        let sleep = samples.compactMap { $0 as? HKCategorySample }
+            .filter { !wasEntered($0) && stages[$0.value] != nil && $0.endDate > $0.startDate }
         // Noon-to-noon keeps the common overnight sleep period under the day the member woke up.
         let days = Dictionary(grouping: sleep) { sample in
             let day = calendar.startOfDay(for: sample.endDate)
@@ -300,7 +307,7 @@ final class HealthKitReader {
                   let systolic = sample.objects(for: high).first as? HKQuantitySample,
                   let diastolic = sample.objects(for: low).first as? HKQuantitySample else { return [] }
             let components: [HKSample] = [sample, systolic, diastolic]
-            let manuallyEntered = components.contains { $0.metadata?[HKMetadataKeyWasUserEntered] as? Bool == true }
+            let manuallyEntered = components.contains(where: wasEntered)
             let looksLikeWatch = components.contains {
                 HealthBridgePolicy.isWatchOrRing($0.sourceRevision.productType) ||
                 HealthBridgePolicy.isWatchOrRing($0.device?.name) ||
@@ -323,5 +330,9 @@ final class HealthKitReader {
                               start: sample.startDate, end: nil, metadata: metadata)
             ]
         }
+    }
+
+    private func wasEntered(_ sample: HKSample) -> Bool {
+        sample.metadata?[HKMetadataKeyWasUserEntered] as? Bool == true
     }
 }

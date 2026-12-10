@@ -27,6 +27,20 @@ final class HealthBridgePolicyTests: XCTestCase {
         XCTAssertNil(source("Beurer", nil))
     }
 
+    func testScaleProvenanceRequiresKnownHardwareAndRejectsManualEntries() {
+        func scale(_ manufacturer: String?, _ model: String?, product: String? = nil, manual: Bool = false) -> Bool {
+            HealthBridgePolicy.isSmartScale(manufacturer: manufacturer, device: nil, model: model,
+                                            sourceProduct: product, manuallyEntered: manual)
+        }
+        XCTAssertTrue(scale("Withings", "Body+"))
+        XCTAssertTrue(scale("Garmin", "Index S2"))
+        XCTAssertFalse(scale("Withings", "Body+", manual: true))
+        XCTAssertFalse(scale("Garmin", "Index S2", product: "Watch7,5"))
+        XCTAssertFalse(scale("Withings", "ScanWatch"))
+        XCTAssertFalse(scale("Unknown", "Body+"))
+        XCTAssertFalse(scale("Fitbit", nil))
+    }
+
     func testRecentWindowAndSelectiveSignals() {
         let now = HealthBridgePolicy.date(from: "2026-12-10T12:00:00.000Z")!
         let expected = HealthBridgePolicy.date(from: "2026-11-10T12:00:00Z")!

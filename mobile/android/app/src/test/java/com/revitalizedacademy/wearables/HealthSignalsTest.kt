@@ -1,7 +1,10 @@
 package com.revitalizedacademy.wearables
 
 import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.units.Mass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -21,6 +24,19 @@ class HealthSignalsTest {
         assertNull(CuffProvenance.identify(cuff.copy(instrumentRecorded = false)))
         assertNull(CuffProvenance.identify(cuff.copy(model = null)))
         assertNull(CuffProvenance.identify(cuff.copy(model = "ScanWatch")))
+    }
+
+    @Test
+    fun `only automatically recorded scale weight is attributed to a device`() {
+        val scale = Device(Device.TYPE_SCALE, "Withings", "Body+")
+        val watch = Device(Device.TYPE_WATCH, "Fitbit", "Sense")
+        fun weight(metadata: Metadata) = WeightRecord(midnight, null, Mass.pounds(165.0), metadata)
+
+        val recorded = mapScaleWeight(weight(Metadata.autoRecordedWithId("scale-1", scale)))
+        assertEquals(Reading(Signal.WEIGHT, "scale-1", 165.0, midnight), recorded)
+        assertNull(mapScaleWeight(weight(Metadata.manualEntryWithId("entered", scale))))
+        assertNull(mapScaleWeight(weight(Metadata.unknownRecordingMethodWithId("unknown", scale))))
+        assertNull(mapScaleWeight(weight(Metadata.autoRecordedWithId("watch", watch))))
     }
 
     @Test
@@ -57,6 +73,30 @@ class HealthSignalsTest {
         val values = mapSleep(session).associate { it.signal to it.value.toDouble() }
         assertEquals(mapOf(Signal.SLEEP_LIGHT to 60.0, Signal.SLEEP_AWAKE to 60.0,
             Signal.SLEEP_UNCLASSIFIED to 60.0, Signal.SLEEP to 2.0), values)
+    }
+
+    @Test
+    fun `repeated stages record one total per sleep session on its end date`() {
+        val start = midnight.minusSeconds(7200)
+        val session = SleepSessionRecord(
+            startTime = start,
+            startZoneOffset = null,
+            endTime = midnight.plusSeconds(3600),
+            endZoneOffset = null,
+            metadata = Metadata.unknownRecordingMethodWithId("sleep-2"),
+            stages = listOf(
+                SleepSessionRecord.Stage(start, start.plusSeconds(3600), SleepSessionRecord.STAGE_TYPE_LIGHT),
+                SleepSessionRecord.Stage(start.plusSeconds(3600), midnight, SleepSessionRecord.STAGE_TYPE_AWAKE),
+                SleepSessionRecord.Stage(midnight, midnight.plusSeconds(3600), SleepSessionRecord.STAGE_TYPE_LIGHT),
+            ),
+        )
+
+        val rows = mapSleep(session)
+        assertEquals(3, rows.size)
+        assertEquals(Reading(Signal.SLEEP_LIGHT, "sleep-2:sleep_light_minutes", 120.0, session.endTime),
+            rows.single { it.signal == Signal.SLEEP_LIGHT })
+        assertEquals(2.0, rows.single { it.signal == Signal.SLEEP }.value)
+        assertTrue(rows.all { it.measuredAt == session.endTime })
     }
 
     @Test

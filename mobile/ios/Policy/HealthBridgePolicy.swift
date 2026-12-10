@@ -101,6 +101,24 @@ enum HealthBridgePolicy {
         return description.contains("watch") || description.contains("ring")
     }
 
+    static func isSmartScale(manufacturer: String?, device: String?, model: String?,
+                             sourceProduct: String?, manuallyEntered: Bool) -> Bool {
+        guard !manuallyEntered, !isWatchOrRing(sourceProduct),
+              !isWatchOrRing(device), !isWatchOrRing(model) else { return false }
+        let labels = [device, model].map { normalize($0?.replacingOccurrences(of: "+", with: " plus")) }
+        let knownModels: Set<String>
+        switch normalize(manufacturer) {
+        case "withings":
+            knownModels = ["body", "bodyplus", "bodycardio", "bodycomp", "bodysmart", "bodyscan",
+                           "smartbodyanalyzer", "wbs01", "wbs04", "wbs05", "wbs06", "wbs08", "wbs12", "wbs13"]
+        case "garmin", "garminltd": knownModels = ["index", "indexsmartscale", "indexs2", "indexs2smartscale"]
+        case "fitbit", "fitbitinc": knownModels = ["aria", "aria2", "ariaair"]
+        case "qardio", "qardioinc": knownModels = ["qardiobase", "qardiobase2", "qardiobasex"]
+        default: return false
+        }
+        return labels.contains(where: knownModels.contains)
+    }
+
     /// The system Health app can store handwritten BP and readings from unsupported sources.
     /// A device description that matches a documented cuff is required for a sync payload.
     static func cuffVendor(manufacturer: String?, device: String?, model: String?,

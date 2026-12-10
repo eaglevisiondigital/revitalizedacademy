@@ -16,8 +16,8 @@ The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. Use a synthetic ac
 
 ## Data mapping
 
-- Resting pulse, pulse, RMSSD HRV, SpO₂, respiratory rate and weight use corresponding Health Connect records. Weight converts to pounds, and SpO₂ remains a percentage.
-- Sleep with stages records actual asleep duration and authored stage intervals. A session without stages uses its reported session duration and leaves stages blank.
+- Resting pulse, pulse, RMSSD HRV, SpO₂, and respiratory rate use corresponding Health Connect records. Weight converts to pounds and requires a scale device type plus an automatic recording method. SpO₂ remains a percentage. The reader excludes explicitly manual individual records. Aggregate activity totals follow Health Connect's source aggregation.
+- Sleep with stages records the asleep duration and total minutes per stage in the session. Sleep is dated when the session ends. A session without stages uses its reported duration and leaves stages blank.
 - Step and activity totals use Health Connect's source-prioritized aggregation by local calendar day. Activity is recorded exercise time. The current day's total is partial and refreshes in place.
 - Workout heart-rate values retain their timestamps when they fall inside a recorded exercise session. This requires permission for both heart rate and exercise. The app reads captured samples from Health Connect.
 - Health Connect reports device-supplied skin temperature changes. An absolute skin temperature also requires a device-supplied baseline. Health Connect 1.1.0 has no direct BMI record.

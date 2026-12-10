@@ -80,7 +80,7 @@ internal class HealthStoreReader(private val store: HealthConnectClient) {
                 page = response.pageToken
             } while (page != null && records.size < 400)
             limited = limited || page != null
-            return records
+            return records.filterNot { it.metadata.recordingMethod == Metadata.RECORDING_METHOD_MANUAL_ENTRY }
         }
 
         load(setOf(Signal.STEPS, Signal.ACTIVITY)) { dailyAggregates(it, window) }
@@ -97,7 +97,7 @@ internal class HealthStoreReader(private val store: HealthConnectClient) {
             recent(RespiratoryRateRecord::class).map { Reading(Signal.RESPIRATION, it.metadata.id, it.rate, it.time) }
         }
         load(setOf(Signal.WEIGHT)) {
-            recent(WeightRecord::class).map { Reading(Signal.WEIGHT, it.metadata.id, it.weight.inPounds, it.time) }
+            recent(WeightRecord::class).mapNotNull(::mapScaleWeight)
         }
         load(skinTemperature) {
             recent(SkinTemperatureRecord::class).flatMap { reading ->
@@ -174,8 +174,7 @@ private fun Duration.minutes(): Double = seconds / 60.0 + nano / 60_000_000_000.
 private fun durationInMinutes(start: java.time.Instant, end: java.time.Instant) = Duration.between(start, end).minutes()
 
 internal fun mapSleep(session: SleepSessionRecord): List<Reading> {
-    var asleepMinutes = 0.0
-    val rows = mutableListOf<Reading>()
+    val stageMinutes = mutableMapOf<Signal, Double>()
     for (stage in session.stages) {
         val signal = when (stage.stage) {
             SleepSessionRecord.STAGE_TYPE_LIGHT -> Signal.SLEEP_LIGHT
@@ -188,14 +187,16 @@ internal fun mapSleep(session: SleepSessionRecord): List<Reading> {
             else -> continue
         }
         val minutes = durationInMinutes(stage.startTime, stage.endTime)
-        if (signal != Signal.SLEEP_AWAKE) asleepMinutes += minutes
-        rows += Reading(signal, "${session.metadata.id}:${stage.startTime}", minutes, stage.startTime, stage.endTime)
+        stageMinutes[signal] = (stageMinutes[signal] ?: 0.0) + minutes
     }
-    if (session.stages.isEmpty()) asleepMinutes = durationInMinutes(session.startTime, session.endTime)
-    if (asleepMinutes > 0) rows += Reading(
-        Signal.SLEEP, session.metadata.id, asleepMinutes / 60.0, session.startTime, session.endTime
-    )
-    return rows
+    val asleepMinutes = if (session.stages.isEmpty()) durationInMinutes(session.startTime, session.endTime)
+        else stageMinutes.filterKeys { it != Signal.SLEEP_AWAKE }.values.sum()
+    return buildList {
+        for ((signal, minutes) in stageMinutes) {
+            add(Reading(signal, "${session.metadata.id}:${signal.key}", minutes, session.endTime))
+        }
+        if (asleepMinutes > 0) add(Reading(Signal.SLEEP, session.metadata.id, asleepMinutes / 60.0, session.endTime))
+    }
 }
 
 internal fun mapCuff(record: BloodPressureRecord): List<Reading> {
@@ -216,4 +217,12 @@ internal fun mapCuff(record: BloodPressureRecord): List<Reading> {
         Reading(Signal.BP_SYSTOLIC, record.metadata.id, systolic, record.time, cuffVendor = vendor),
         Reading(Signal.BP_DIASTOLIC, record.metadata.id, diastolic, record.time, cuffVendor = vendor),
     )
+}
+
+internal fun mapScaleWeight(record: WeightRecord): Reading? {
+    val metadata = record.metadata
+    if (metadata.device?.type != Device.TYPE_SCALE || metadata.recordingMethod != Metadata.RECORDING_METHOD_AUTOMATICALLY_RECORDED) {
+        return null
+    }
+    return Reading(Signal.WEIGHT, metadata.id, record.weight.inPounds, record.time)
 }
