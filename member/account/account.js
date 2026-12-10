@@ -14,6 +14,8 @@
   const unread = byId('account-unread');
   const billingRoot = byId('member-billing');
   const notificationsRoot = byId('member-notifications');
+  const wearableRoot = byId('member-wearables');
+  const wearables = window.RVAWearableConnect;
 
   function showGate(message, { canSignIn = false, canRetry = false } = {}) {
     gate.hidden = false;
@@ -35,12 +37,20 @@
     billing: { label: 'Billing', root: billingRoot },
     notifications: { label: 'Notifications', root: notificationsRoot },
   };
+  if (wearableRoot && wearables?.enabled()) views.wearables = { label: 'Wearable settings', root: wearableRoot };
   let epoch = 0;
   let expectedUserId = null;
   let billing;
   let notifications;
+  let wearableOptions;
+  let disposeWearable;
   let signingOut = false;
   const loaded = new Set();
+
+  function clearWearable() {
+    disposeWearable?.();
+    disposeWearable = undefined;
+  }
 
   function setUnread(count) {
     unread.hidden = !(count > 0);
@@ -54,6 +64,9 @@
     notifications?.clear();
     billing = null;
     notifications = null;
+    wearableOptions = undefined;
+    clearWearable();
+    if (wearableRoot) wearableRoot.hidden = true;
     loaded.clear();
     billingRoot.replaceChildren();
     notificationsRoot.replaceChildren();
@@ -69,13 +82,19 @@
 
   function showView() {
     if (!billing || !notifications) return;
-    const name = location.hash === '#notifications' ? 'notifications' : 'billing';
+    const route = location.hash.slice(1);
+    const name = Object.hasOwn(views, route) ? route : 'billing';
     const view = views[name];
     heading.textContent = view.label;
     document.title = `${view.label} | ReVitalized Academy`;
     if (search) search.hidden = name !== 'notifications';
     signOut.hidden = name === 'notifications';
     for (const [key, { root }] of Object.entries(views)) root.hidden = name !== key;
+    if (name === 'wearables') {
+      if (!disposeWearable) disposeWearable = wearables.mount(wearableOptions);
+      return;
+    }
+    clearWearable();
     if (!loaded.has(name)) {
       loaded.add(name);
       const run = epoch;
@@ -118,6 +137,10 @@
         userId,
         onUnreadCountChange: count => { if (run === epoch) setUnread(count); },
       });
+      wearableOptions = {
+        root: wearableRoot, client, userId, activeMember: access.data.status === 'active',
+        isCurrent: () => run === epoch && location.hash === '#wearables',
+      };
       gate.hidden = true;
       navigation.hidden = false;
       signOut.hidden = false;

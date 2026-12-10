@@ -223,6 +223,8 @@
   "member/client-progress.js",
   "member/client-devices.css",
   "member/client-devices.js",
+  "member/wearable-connect.css",
+  "member/wearable-connect.js",
   "member/client-roadmap.css",
   "member/client-roadmap.js",
   "member/client-scheduling.css",

@@ -20,7 +20,9 @@
   const more = [
     ['Coaching', `${shell}#messages`], ['Courses', `${shell}#courses`], ['Meal Plans', `${shell}#nutrition`], ['Recipes', '/member/recipes/'],
     ['Progress', `${shell}#progress`], ['Files', `${shell}#files`], ['Vitality Roadmap', `${shell}#roadmap`],
-    ...(['staging', 'local'].includes(window.RVA_ENV?.environment) ? [['Device readings', `${shell}#devices`]] : []),
+    ...(['staging', 'local'].includes(window.RVA_ENV?.environment) ? [
+      ['Device readings', `${shell}#devices`], ['Wearable settings', '/member/account/#wearables'],
+    ] : []),
     ['Appointments', `${shell}#appointments`], ['Family Hub', '/member/family/'],
     ['Notifications', '/member/account/#notifications'], ['Billing', '/member/account/#billing'], ['Enrollment', '/member/'],
   ];
