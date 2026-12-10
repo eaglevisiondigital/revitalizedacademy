@@ -101,8 +101,8 @@
       node('p', 'Choose which readings ReVitalized may receive through your phone’s health store. This step is optional.'),
       details, availability,
       node('p', 'Your device can supply only the readings it measures and shares to the health store. Some devices cannot provide sleep stages, blood oxygen, respiratory rate, skin temperature, or BMI.'),
-      node('p', 'Workout heart rate can sync when your health store has heart-rate samples during a recorded workout. Log workout completion in the app.'),
-      node('p', 'Blood pressure sync requires a compatible connected cuff that saves both numbers to your health store. Watch-based blood pressure is excluded. Weight sync requires a scale that shares weight to the health store.'),
+      node('p', 'Workout heart rate can sync when your health store has heart-rate samples during a recorded workout. Set personal zone cutoffs in Progress to group device and entered samples.'),
+      node('p', 'Blood pressure sync requires a compatible connected cuff that saves both numbers to your health store. Watch-based blood pressure is excluded. Weight sync requires a smart scale whose readings the health store identifies as device measurements.'),
       controls, actionBar, feedback, linked, footer
     );
     root.replaceChildren(panel);
