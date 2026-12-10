@@ -59,3 +59,19 @@
 .work-actions button.primary:hover{background:#103b2a;border-color:#103b2a}
 .work-actions button.gold:hover{background:#9d783b;border-color:#9d783b}
 .work-tab:focus-visible,.work-actions button:focus-visible{outline:2px solid #5f9f79;outline-offset:2px}
+
+#project-task-board{border-top:1px solid #d6e1da;margin-top:20px;padding-top:18px}
+#project-task-board h2{margin:0 0 12px;color:#154734}
+.project-task-form{display:grid;grid-template-columns:minmax(150px,2fr) minmax(140px,1fr) minmax(130px,1fr) auto;gap:10px;align-items:end}
+.project-task-form label{display:grid;gap:4px;color:#294134;font-size:12px;font-weight:750}
+.project-task-form input,.project-task-form select{width:100%;min-width:0;min-height:42px;border:1px solid #cedbd3;border-radius:9px;background:#fff;color:#294134;padding:8px;font:inherit}
+.project-task-form button{min-height:42px}
+.project-task-columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.project-task-columns>section{min-width:0;padding:10px;background:#f9f6ed;border:1px solid #e3dac4;border-radius:12px}
+.project-task-columns h3{margin:2px 0 12px;color:#154734;font-size:14px}
+.project-task-card{margin-top:8px;padding:12px;border:1px solid #d6e1da;border-radius:9px;background:#fff;overflow-wrap:anywhere}
+.project-task-card h4,.project-task-card p,.project-task-empty{margin:0 0 4px;color:#294134}
+.project-task-card time,.project-task-card>span,.project-task-empty{font-size:12px;color:#4b6054}
+.project-task-actions{justify-content:flex-start;margin-top:8px}
+@media(max-width:800px){.project-task-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.project-task-columns,.project-task-form{grid-template-columns:1fr}}

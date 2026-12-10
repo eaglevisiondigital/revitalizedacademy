@@ -44,12 +44,22 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm test
+      - run: npm run test:scheduling
       - run: npm run test:office-recovery
       - name: Check public JavaScript syntax
         run: |
-          git ls-files -z -- ':(glob)js/**/*.js' ':(glob)member/**/*.js' ':(glob)portal/**/*.js' ':(glob)journey/**/*.js' ':(glob)v/**/*.js' |
+          git ls-files -z -- ':(glob)js/**/*.js' ':(glob)member/**/*.js' ':(glob)portal/**/*.js' ':(glob)journey/**/*.js' ':(glob)v/**/*.js' 'scripts/*.cjs' 'scripts/staging/*.cjs' |
             xargs -0 -r -n 1 node --check
       - run: node scripts/backend/run-tests.cjs
+      - name: Check the isolated scheduling migration chain
+        run: npm run test:scheduling:backend
+        env:
+          TZ: America/Chicago
+      - name: Verify the production build requires its locked baseline
+        run: |
+          if env -u RVA_LOCKED_STATIC_DIR node scripts/build-production-vitality.cjs >"$RUNNER_TEMP/production-build-guard.log" 2>&1; then
+            exit 1
+          fi
+          grep -F 'Error: RVA_LOCKED_STATIC_DIR is required.' "$RUNNER_TEMP/production-build-guard.log"
       - run: npx --yes --package=deno@2.9.6 deno check --frozen --config supabase/functions/deno.json supabase/functions/*/index.ts
       - run: npx --yes --package=deno@2.9.6 deno test --frozen --config supabase/functions/deno.json tests/edge/

@@ -4,6 +4,30 @@
   command = "node scripts/prepare-repdb.cjs && node scripts/build-production-vitality.cjs"
   publish = "production-dist"
 
+[context."codex/rva-cl20-scheduling-acceptance-20261205"]
+  command = "node scripts/build-scheduling-preview.cjs"
+  publish = "preview-dist"
+  edge_functions = "netlify/preview-functions/edge"
+
+[context."codex/rva-cl20-scheduling-acceptance-20261205".functions]
+  directory = "netlify/preview-functions"
+
+[context."pull/293/head"]
+  command = "node scripts/build-scheduling-preview.cjs"
+  publish = "preview-dist"
+  edge_functions = "netlify/preview-functions/edge"
+
+[context."pull/293/head".functions]
+  directory = "netlify/preview-functions"
+
+[context."refs/pull/293/head"]
+  command = "node scripts/build-scheduling-preview.cjs"
+  publish = "preview-dist"
+  edge_functions = "netlify/preview-functions/edge"
+
+[context."refs/pull/293/head".functions]
+  directory = "netlify/preview-functions"
+
 [context."codex/rva-habit-tracking-20261202"]
   command = "npm run build"
   publish = "dist"

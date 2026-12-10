@@ -151,7 +151,7 @@
     people:[content.querySelector(".contacts-panel"),document.getElementById("vitality-assessments-panel"),document.getElementById("referral-admin-panel"),document.getElementById("family-requests-panel")],
     journey:[content.querySelector(".journey-pipeline-panel")],
     coaching:[content.querySelector(".work-desk-panel"),content.querySelector(".companion-panel")],
-    calendar:[document.getElementById("team-calendar-panel")],
+    calendar:[document.getElementById("team-calendar-panel"),document.getElementById("scheduling-requests-panel"),document.getElementById("advocate-booking-panel"),document.getElementById("staff-scheduling-setup")],
     messages:[content.querySelector(".staff-inbox-panel")],
     // The original #programs bookmark also served the library.
     programs:[document.getElementById("program-catalog-panel"),document.getElementById("program-access-panel"),contentLibraryPanel,content.querySelector(".refuel-admin-panel")],
