@@ -1,3 +1,11 @@
+## Release 2.0 Wave 2 device readings — 2026-12-09
+
+The staging client workspace exposes Device readings from More. A client can log steps, sleep duration and active minutes or import those daily totals using the provided CSV template. Both actions write to the existing profile progress entries and retain the source. Repeating or correcting a daily reading updates its existing record within that source. Reading history displays earlier device observations from the existing wearable tables when available. Migration `20261209090001_wave2_device_readings.sql` uses the shared scoped client profile access check.
+
+The Apple Health and Android Health Connect backend contracts still require native apps with device permissions for live sync. Samsung Health can supply supported readings to a native Health Connect app. Fitbit, Garmin and Oura account sync require vendor app access and credentials. The preview supports manual entry and prepared CSV transfer for readings from these apps and devices.
+
+The focused DOM tests cover input validation, confirmed CSV import, distinct source labels, connection display and stale responses. Disposable PostgreSQL verifies persistence, retry, source isolation, profile history and denied anonymous or unrelated access. Use `node --test tests/client-devices.cjs` and the `wave2-device-readings.test.cjs` backend test. The new screen uses the existing Progress palette and client workspace shell.
+
 ## Client 31 shell convergence retest — 2026-12-08
 
 The next isolated shell candidate groups Dashboard streak and level in the right-hand card, strengthens the portrait and Journey treatment, and retains the existing account and habit data. Courses uses compact thumbnails, chevrons, and progress meters. The dock preserves Learn on Courses and Coaching on the other member screens. Meal Plans retains seven selectable days, the approved photo fallbacks, and the selected-date Summary link. The diary uses compact mobile tiles and the recipe library adds search focus from the header. Recipe details leave the separate dock accessible and retain deep links and keyboard dismissal.
@@ -1064,3 +1072,15 @@ Both:
 The member Goal and Habit forms now retain request UUIDs through failed retries, generate a new UUID when the payload changes, disable submit while active, and clear retry state on success/modal close.
 
 The original legacy goal/habit RPCs remain present for compatibility.
+
+## Release 2.0 Wave 2 health-store and manual Progress preview — 2026-12-10
+
+Draft #304 extends the staging-only member onboarding and account settings with an optional wearable connection. Its native shells read only the selected signals through Apple HealthKit or Android Health Connect on the exact preview origin. Showing signal support does not establish sensor availability, permission, or a successful read. The settings flow distinguishes those states and keeps manual entry available.
+
+Typed and imported readings use the same contact-scoped Progress records. The member can enter every supported signal and see it in Progress, and the assigned, health-authorized coach can review the same records. Entered and device badges identify provenance. Blood pressure uses a complete systolic/diastolic pair. Device pressure requires recognized connected-cuff metadata from the health store. A manual pair needs no device. The backend validates ranges, source, unit, timestamp and sharing permission, and handles device retries by source record ID.
+
+The exact isolated Supabase project has the forward migration. Synthetic staging account verification covered all 22 manual metrics, correction and retry of a pressure pair, fresh-session persistence, assignment-scoped coach access and unrelated-member denial. Local browser and PostgreSQL verification cover the same Progress and provenance behavior. Physical iPhone, Android and cuff tests remain open. Direct preview browser access depends on Cloud egress to the two draft hosts. David's publishing gate stays in force.
+
+The updated #304 preview also shows separate skin-temperature and temperature-change trends, grouped by recorded day. Both native adapters filter explicitly user-entered individual store records from device sync. Android scale weight requires automatic scale-device metadata. Apple requires a recognized scale model or manufacturer with compatible instrument metadata. If the store lacks the required identification, members can enter a weight directly. Store-provided daily activity totals use the platform's aggregation rules.
+
+Progress shows five workout heart-rate zones when the member saves personal BPM cutoffs. Health-store workout pulse samples and timed entered readings use the same cutoffs and report 30-day sample counts by source. A daily average remains a separate descriptive reading. The assigned health-authorized coach sees the same zone and source in contact review. The preview migration and disposable database assertions are documented in [Workout heart-rate zones](docs/WAVE2_WORKOUT_HEART_RATE_ZONES.md).

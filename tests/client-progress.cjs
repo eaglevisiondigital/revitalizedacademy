@@ -61,6 +61,23 @@ test('Weight line sorts and spaces actual records proportionally by date', (t) =
   assert.deepEqual([...target.querySelectorAll('tbody tr')].map((row) => row.lastChild.textContent), ['180 lb', '184 lb', '185 lb']);
 });
 
+test('skin temperature and temperature change use separate daily series with negative changes visible', (t) => {
+  const reading = (metric_key, value, day, hour = '12', source = 'sync') => ({
+    metric_key, label: metric_key, value, unit: '°C', recorded_at: `${date(day)}T${hour}:00:00Z`, source
+  });
+  const { target, tabs } = fixture(t, { showHealthReadings: true, healthReadings: [
+    reading('skin_temperature_c', 34.2, 10), reading('skin_temperature_c', 33.3, 9),
+    reading('skin_temperature_delta_c', -0.3, 10), reading('skin_temperature_delta_c', -0.7, 9, '20', 'manual'),
+    reading('skin_temperature_delta_c', -0.9, 9, '08')
+  ] });
+  tabs[1].click();
+  const absolute = [...target.querySelectorAll('details')].find(card => card.textContent.startsWith('Skin temperature trend readings'));
+  const delta = [...target.querySelectorAll('details')].find(card => card.textContent.startsWith('Skin temperature change trend readings'));
+  assert.deepEqual([...absolute.querySelectorAll('tbody td:last-child')].map(cell => cell.textContent), ['34.2 °C', '33.3 °C']);
+  assert.deepEqual([...delta.querySelectorAll('tbody td:last-child')].map(cell => cell.textContent), ['-0.3 °C', '-0.7 °C']);
+  assert.equal(delta.parentElement.querySelectorAll('.rva-progress-point').length, 2);
+});
+
 test('One recorded weight stays visible with a sparse-data explanation', (t) => {
   const { target } = fixture(t, { weight: [weight(1, 80, 'kg')] });
   assert.match(target.textContent, /80 kg.*after two readings/);

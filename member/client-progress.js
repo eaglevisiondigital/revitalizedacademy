@@ -142,14 +142,14 @@
     return chart;
   }
 
-  function weightTicks(rows) {
+  function measurementTicks(rows, minimum = 0) {
     const values = rows.map((row) => row.value);
     const low = Math.min(...values);
     const high = Math.max(...values);
     const approximateStep = Math.max((high - low) / 3, 0.25);
     const scale = 10 ** Math.floor(Math.log10(approximateStep));
     const step = [1, 2, 2.5, 5, 10].map((value) => value * scale).find((value) => value >= approximateStep);
-    const bottom = Math.max(0, Math.floor(low / step) - Number(low % step === 0));
+    const bottom = Math.max(minimum, Math.floor(low / step) - Number(low % step === 0));
     const top = Math.max(bottom + 3, Math.ceil(high / step) + Number(high % step === 0));
     return Array.from({ length: top - bottom + 1 }, (_, index) => (bottom + index) * step);
   }
@@ -185,7 +185,7 @@
     current.append(element(document, 'strong', '', withUnit(latest.value, latest.unit)),
       element(document, 'span', '', `Latest · ${longDate.format(latest.date)}`));
     card.append(current);
-    if (hasTrend) card.append(renderChart(document, comparable, weightTicks(comparable), { unit: latest.unit }));
+    if (hasTrend) card.append(renderChart(document, comparable, measurementTicks(comparable), { unit: latest.unit }));
     else card.append(empty(document, 'A trend appears after two readings in the same unit.'));
     if (comparable.length < rows.length) card.append(element(document, 'p', 'rva-progress-note', 'The trend uses the unit of the latest reading. All recorded units are listed below.'));
     appendTable(document, card, 'Recorded weights', ['Date', 'Weight'], rows.slice().reverse().map((row) => [longDate.format(row.date), withUnit(row.value, row.unit)]));
@@ -270,6 +270,52 @@
     return grid;
   }
 
+  function healthReadingsCard(document, rows, headingTag) {
+    const card = element(document, 'section', 'rva-progress-card');
+    cardHeading(document, card, headingTag, 'Health readings');
+    const actions = element(document, 'p', 'rva-progress-note');
+    const entry = element(document, 'a', '', 'Enter a reading');
+    entry.href = '/member/app/#devices';
+    const connect = element(document, 'a', '', 'Connect your wearable');
+    connect.href = '/member/account/#wearables';
+    actions.append(entry, ' · ', connect);
+    card.append(actions);
+    if (!Array.isArray(rows)) {
+      card.append(empty(document, 'Health readings are unavailable right now.'));
+      return card;
+    }
+    const latest = new Map();
+    for (const row of rows) {
+      const when = Date.parse(row.recorded_at);
+      if (!row.label || !Number.isFinite(row.value) || !Number.isFinite(when) || latest.has(row.metric_key)) continue;
+      const source = row.source === 'sync' ? (row.source_kind === 'cuff' ? 'Device · Connected cuff' : 'Device')
+        : row.source === 'manual' ? 'Entered' : row.source === 'csv' ? 'CSV import' : 'Recorded';
+      latest.set(row.metric_key, [row.label, withUnit(row.value, row.unit), longDate.format(when), source]);
+    }
+    if (latest.size) appendTable(document, card, 'Latest health readings', ['Reading', 'Value', 'Date', 'Source'], [...latest.values()]);
+    else card.append(empty(document, 'Entered and device readings will appear here.'));
+    for (const [key, label] of [['skin_temperature_c', 'Skin temperature trend'], ['skin_temperature_delta_c', 'Skin temperature change trend']]) {
+      const daily = new Map();
+      for (const row of rows) {
+        if (row.metric_key !== key || row.unit !== '°C' || !Number.isFinite(row.value)) continue;
+        const when = Date.parse(row.recorded_at);
+        if (!Number.isFinite(when)) continue;
+        const day = dateStamp(new Date(when).toISOString().slice(0, 10));
+        if (!daily.has(day) || daily.get(day).when < when) daily.set(day, { date: day, when, value: row.value });
+      }
+      if (daily.size < 2) continue;
+      const trend = element(document, 'section');
+      cardHeading(document, trend, headingTag, label);
+      trend.append(element(document, 'p', 'rva-progress-note', 'Latest reading on each recorded day'));
+      const points = [...daily.values()].sort((left, right) => left.date - right.date);
+      trend.append(renderChart(document, points, measurementTicks(points, -Infinity), { unit: '°C' }));
+      appendTable(document, trend, label + ' readings', ['Date', 'Value'], points.slice().reverse().map(point =>
+        [longDate.format(point.date), withUnit(point.value, '°C')]));
+      card.append(trend);
+    }
+    return card;
+  }
+
   async function showPhotos(card, client, contactId, isCurrent) {
     const document = card.ownerDocument;
     const status = empty(document, 'Loading progress photos…');
@@ -313,7 +359,7 @@
     }
   }
 
-  function render(target, data, { headingLevel = 2, usesPageHeader = false, loadPhotos } = {}) {
+  function render(target, data, { headingLevel = 2, usesPageHeader = false, loadPhotos, loadWorkoutZones } = {}) {
     const document = target.ownerDocument;
     const heading = `h${headingLevel}`;
     const cardHeadingTag = `h${Math.min(6, headingLevel + 1)}`;
@@ -360,6 +406,12 @@
         const grid = element(document, 'div', 'rva-progress-grid');
         grid.append(habitCard(document, habits, cardHeadingTag), nutritionCard(document, data?.nutrition, cardHeadingTag));
         panel.replaceChildren(metricGrid(document, data?.metrics, cardHeadingTag, true), weightCard(document, weight, cardHeadingTag), grid);
+        if (data?.showHealthReadings) panel.append(healthReadingsCard(document, data.healthReadings, cardHeadingTag));
+        if (loadWorkoutZones) {
+          const zones = element(document, 'section', 'rva-progress-card rva-progress-workout-zones');
+          panel.append(zones);
+          loadWorkoutZones(zones, cardHeadingTag);
+        }
       } else {
         const card = element(document, 'section', 'rva-progress-card');
         cardHeading(document, card, cardHeadingTag, 'Progress photos');
@@ -409,12 +461,21 @@
       p_days: 30, p_end_date: day, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
     });
     const readings = metricDefinitions.flatMap(({ keys }) => [reading('my_health_metric_latest', keys), reading('my_recent_progress', keys)]);
-    Promise.allSettled([snapshot, ...readings]).then(([summary, ...results]) => {
+    const showHealthReadings = ['staging', 'local'].includes(window.RVA_ENV?.environment);
+    const workoutZones = showHealthReadings && window.RVAWorkoutZones;
+    const healthReadings = showHealthReadings ? client.rpc('get_my_wave2_device_profile') : null;
+    Promise.allSettled([snapshot, healthReadings, ...readings]).then(([summary, health, ...results]) => {
       if (!isCurrent()) return;
       const metrics = results.some(result => result.status === 'fulfilled')
         ? results.flatMap(result => result.value || []).sort((left, right) => right.timestamp - left.timestamp) : null;
       const data = summary.value?.data;
-      render(root, { ...data, metrics }, { usesPageHeader, loadPhotos: card => showPhotos(card, client, contactId, isCurrent) });
+      const healthRows = health.value?.error ? null : health.value?.data?.readings;
+      render(root, { ...data, metrics, showHealthReadings, healthReadings: healthRows },
+        {
+          usesPageHeader,
+          loadPhotos: card => showPhotos(card, client, contactId, isCurrent),
+          loadWorkoutZones: workoutZones ? (card, headingTag) => workoutZones.mount(card, { client, isCurrent, headingTag }) : undefined,
+        });
     });
   }
 

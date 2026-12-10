@@ -16,6 +16,7 @@
     courses: 'Courses', nutrition: 'Meal Plans', 'nutrition-summary': 'Nutrition Summary',
     files: 'Files', messages: 'Coaching', progress: 'Progress', roadmap: 'Vitality Roadmap',
     community: 'Community', shop: 'ReFuel Store', more: 'More', appointments: 'Coaching',
+    devices: 'Device readings',
   };
   const modules = {
     courses: window.RvaClientCourses,
@@ -25,6 +26,7 @@
     messages: window.RvaClientMessaging,
     progress: window.RVAClientProgress,
     roadmap: window.RVAClientRoadmap,
+    devices: ['staging', 'local'].includes(window.RVA_ENV?.environment) ? window.RVAClientDevices : undefined,
     community: window.RVAClientCommunity,
     appointments: window.RVAClientScheduling,
     shop: { mount: shell?.mountShop },
