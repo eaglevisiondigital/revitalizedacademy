@@ -160,6 +160,8 @@ final class HealthKitReader {
         return [
             "provider": HealthBridgePolicy.provider,
             "records": safeBatch.sorted { $0.start > $1.start }.map(\.json),
+            "truncated": standard.count + pressure.count > safeBatch.count ||
+                readings.filter { $0.signal == .workoutHeartRate }.count == 170,
             "unavailable": input.filter { raw in
                 guard let signal = HealthSignal(rawValue: raw) else { return true }
                 return !present.contains(signal)
@@ -193,9 +195,11 @@ final class HealthKitReader {
                              calendar: Calendar) async throws -> [HealthReading] {
         guard let metric = metric(for: signal), let type = HKObjectType.quantityType(forIdentifier: metric.identifier)
         else { return [] }
-        let firstDay = calendar.startOfDay(for: start)
+        let selectedDay = calendar.startOfDay(for: start)
+        let firstDay = selectedDay < start ? calendar.date(byAdding: .day, value: 1, to: selectedDay) ?? selectedDay : selectedDay
         let today = calendar.startOfDay(for: now)
-        let predicate = HKQuery.predicateForSamples(withStart: firstDay, end: today, options: [.strictStartDate, .strictEndDate])
+        guard firstDay < now else { return [] }
+        let predicate = HKQuery.predicateForSamples(withStart: firstDay, end: now, options: [.strictStartDate, .strictEndDate])
         let collection: HKStatisticsCollection? = try await withCheckedThrowingContinuation { continuation in
             let query = HKStatisticsCollectionQuery(quantityType: type, quantitySamplePredicate: predicate,
                                                     options: .cumulativeSum, anchorDate: today, intervalComponents: DateComponents(day: 1))
@@ -206,14 +210,14 @@ final class HealthKitReader {
             store.execute(query)
         }
         var readings: [HealthReading] = []
-        // Whole days avoid freezing partial totals when the same window is retried.
-        collection?.enumerateStatistics(from: firstDay, to: today) { stats, _ in
-            guard stats.endDate <= today, let sum = stats.sumQuantity() else { return }
+        // The same date identifier lets staging refresh today's partial total.
+        collection?.enumerateStatistics(from: firstDay, to: now) { stats, _ in
+            guard stats.startDate <= today, let sum = stats.sumQuantity() else { return }
             let value = sum.doubleValue(for: metric.unit)
             guard value.isFinite && value >= 0 else { return }
             let identifier = "\(signal.rawValue):\(HealthBridgePolicy.iso(stats.startDate))"
             readings.append(HealthReading(signal: signal, identifier: identifier, value: value.rounded(),
-                                          unit: metric.outputUnit, start: stats.startDate, end: stats.endDate))
+                                          unit: metric.outputUnit, start: stats.startDate, end: min(stats.endDate, now)))
         }
         return readings
     }
