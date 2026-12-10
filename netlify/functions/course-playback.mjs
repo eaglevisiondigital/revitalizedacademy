@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { createRequire } from "node:module";
+import production from "../../config/production.json" with { type: "json" };
 
-const { supabaseUrl, supabaseKey } = createRequire(import.meta.url)("../../config/production.json");
+const { supabaseUrl, supabaseKey } = production;
 const library = "838059";
 const hosts = new Set(["revitalizedacademy.com", "www.revitalizedacademy.com", "revitalizedacademy.netlify.app"]);
 const cdn = "vz-f19810ae-101.b-cdn.net";
