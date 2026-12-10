@@ -258,7 +258,7 @@ test('the guarded dashboard retries a check-in with the same key and reads it on
     assert.equal(panel.querySelector('button'), null);
     assert.equal(panel.querySelector('.dashboard-list-status').textContent, 'Done');
     assert.equal(panel.querySelector('.dashboard-badge').textContent, '100% Complete');
-    assert.deepEqual(reloaded.requests.map(({ name }) => name), ['get_my_client_migration_access', 'get_my_client_dashboard']);
+    assert.deepEqual(reloaded.requests.map(({ name }) => name), ['get_my_client_migration_access', getHabits, 'get_my_client_dashboard', 'get_my_client_workspace_tasks']);
   } finally {
     reloaded.dom.window.close();
   }
