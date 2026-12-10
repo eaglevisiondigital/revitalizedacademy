@@ -20,7 +20,7 @@
   function canUseCalendar(){
     if(!isAdvocate())return portal.hasPermission?.("crm.view")||portal.hasPermission?.("coaching.view");
     const access=portal.schedulingAccess?.();
-    return portal.currentUserId()&&(access?.advocate||access?.book);
+    return portal.currentUserId()&&!access?.member&&(access?.advocate||access?.book);
   }
 
   function stat(label,value){

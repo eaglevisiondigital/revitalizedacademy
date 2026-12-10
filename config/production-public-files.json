@@ -251,6 +251,8 @@
   "netlify.toml",
   "outreach.html",
   "plans.html",
+  "portal/client-scheduling.css",
+  "portal/client-scheduling.js",
   "portal/index.html",
   "portal/manifest.webmanifest",
   "portal/password-reset.html",

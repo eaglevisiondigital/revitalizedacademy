@@ -31,7 +31,7 @@
   function canUseWork() {
     if (!advocate) return true;
     const access = portal.schedulingAccess?.();
-    return Boolean(access?.advocate || access?.book);
+    return !access?.member && Boolean(access?.advocate || access?.book);
   }
 
   function personName(row) {

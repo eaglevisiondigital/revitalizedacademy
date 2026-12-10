@@ -15,11 +15,13 @@
   });
   const submit = form.querySelector('button[type="submit"]');
   const signOut = element("scheduling-sign-out");
-  const noAccess = Object.freeze({ advocate: false, book: false, configure: false, manage_bookers: false });
-  const canEnter = (access) => access.advocate || access.book || access.manage_bookers;
+  const memberPanel = element("member-booking-panel");
+  const noAccess = Object.freeze({ advocate: false, book: false, configure: false, manage_bookers: false, member: false });
+  const canEnter = (access) => access.advocate || access.book || access.manage_bookers || access.member;
   let access = noAccess;
   let userId = null;
   let authVersion = 0;
+  let unmountMember;
 
   window.RA_PORTAL = {
     authClient,
@@ -44,7 +46,16 @@
     userId = nextUserId;
     const allowed = canEnter(nextAccess);
     element("auth-view").classList.toggle("hidden", allowed);
-    element("portal-view").classList.toggle("hidden", !allowed);
+    const portalView = element("portal-view");
+    portalView.classList.toggle("hidden", !allowed);
+    portalView.classList.toggle("rva-client-scheduling", nextAccess.member);
+    memberPanel.hidden = !nextAccess.member;
+    unmountMember?.();
+    unmountMember = nextAccess.member ? window.RVAClientScheduling.mount({
+      root: memberPanel,
+      client: authClient,
+      isCurrent: () => nextAccess === access && nextUserId === userId
+    }) : undefined;
     document.dispatchEvent(new CustomEvent("ra:scheduling-access", { detail: access }));
     document.dispatchEvent(new CustomEvent(allowed ? "ra:permissions-loaded" : "ra:staff-access-reset"));
   }
@@ -63,11 +74,14 @@
       const result = await authClient.rpc("rva_scheduling_access");
       if (version !== authVersion) return;
       const advocate = result.data?.advocate === true;
+      const manageBookers = result.data?.manage_bookers === true;
+      const member = !advocate && !manageBookers && result.data?.client === true;
       const nextAccess = Object.freeze({
         advocate,
         book: (result.data?.book ?? advocate) === true,
         configure: false,
-        manage_bookers: result.data?.manage_bookers === true
+        manage_bookers: manageBookers,
+        member
       });
       if (result.error || !canEnter(nextAccess)) {
         feedback.textContent = result.error ? "Scheduling access could not be checked. Try signing in again." :

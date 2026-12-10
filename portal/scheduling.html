@@ -5,12 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="theme-color" content="#154734">
-  <title>Health Advocate Scheduling | ReVitalized Academy</title>
+  <title>Scheduling | ReVitalized Academy</title>
   <link rel="icon" type="image/png" href="../assets/images/revitalized-icon-approved.png">
   <link rel="stylesheet" href="portal.css?v=174">
   <link rel="stylesheet" href="portal-team-calendar.css?v=20261130">
   <link rel="stylesheet" href="portal-work-desk.css?v=20261130">
-  <link rel="stylesheet" href="portal-advocate-booking.css?v=20261130d10">
+  <link rel="stylesheet" href="portal-advocate-booking.css?v=20261209">
+  <link rel="stylesheet" href="client-scheduling.css?v=20261209">
 </head>
 <body>
   <main class="portal-page">
@@ -23,7 +24,7 @@
       </div>
       <div class="auth-card">
         <div class="auth-copy">
-          <h1 id="scheduling-sign-in-title">Health Advocate Scheduling</h1>
+          <h1 id="scheduling-sign-in-title">Scheduling</h1>
         </div>
         <form id="scheduling-login" class="portal-form">
           <label><span>Email address</span><input id="scheduling-email" type="email" autocomplete="username" required></label>
@@ -44,6 +45,7 @@
         </div>
       </header>
       <div class="portal-content">
+        <div id="member-booking-panel" hidden></div>
         <section id="advocate-booking-panel" class="panel advocate-booking-panel hidden" aria-labelledby="advocate-booking-title"></section>
         <section id="scheduling-requests-panel" class="panel advocate-booking-panel hidden" aria-labelledby="scheduling-requests-title"></section>
         <section id="team-calendar-panel" class="panel team-calendar-panel hidden" aria-labelledby="team-calendar-title">
@@ -147,10 +149,11 @@
   </main>
   <noscript>Scheduling requires JavaScript.</noscript>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
-  <script defer src="scheduling-session.js?v=20261130d10s7"></script>
-  <script defer src="portal-advocate-booking.js?v=20261130d10s8"></script>
-  <script defer src="portal-scheduling-requests.js?v=20261130d10s7"></script>
-  <script defer src="portal-team-calendar.js?v=20261130d10s7"></script>
-  <script defer src="portal-work-desk.js?v=20261130d10s7"></script>
+  <script defer src="client-scheduling.js?v=20261209"></script>
+  <script defer src="scheduling-session.js?v=20261209"></script>
+  <script defer src="portal-advocate-booking.js?v=20261209"></script>
+  <script defer src="portal-scheduling-requests.js?v=20261209"></script>
+  <script defer src="portal-team-calendar.js?v=20261209"></script>
+  <script defer src="portal-work-desk.js?v=20261209"></script>
 </body>
 </html>

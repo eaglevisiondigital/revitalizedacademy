@@ -462,7 +462,7 @@
   }
 
   function onAccess(access) {
-    if (access?.book ?? access?.advocate) start();
+    if (!access?.member && (access?.book ?? access?.advocate)) start();
     else reset();
   }
 

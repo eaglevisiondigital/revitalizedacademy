@@ -1,0 +1,187 @@
+#portal-view.rva-client-scheduling {
+  min-height: 100dvh;
+  background: #fcfaf6;
+}
+
+.rva-client-scheduling .portal-header {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  height: auto;
+  gap: .35rem;
+  padding: .85rem max(1rem, calc((100vw - 45rem) / 2));
+  background: #fcfaf6;
+  border: 0;
+  backdrop-filter: none;
+}
+
+.rva-client-scheduling .portal-header > a { grid-column: 2; }
+.rva-client-scheduling .portal-header img { display: block; width: clamp(5rem, 32vw, 8rem); height: auto; }
+.rva-client-scheduling .portal-header-actions { grid-column: 3; justify-self: end; margin: 0; }
+.rva-client-scheduling #scheduling-sign-out { min-height: 44px; padding-inline: .4rem; background: transparent; border: 0; font-size: .8rem; }
+.rva-client-scheduling .portal-content { width: min(42rem, calc(100% - 2rem)); padding: 0 0 2rem; }
+
+.rva-appointments {
+  --appointment-green: #154734;
+  --appointment-line: #e8e2d8;
+  --appointment-cream: #fffefa;
+  --appointment-ink: #20251c;
+  --appointment-muted: #555d51;
+  color: var(--appointment-ink);
+}
+
+.rva-appointments [hidden] { display: none !important; }
+.rva-appointments h1, .rva-appointments h2 { font-family: Georgia, 'Times New Roman', serif; line-height: 1.16; }
+.rva-appointments h1 { margin: .2rem 0 1rem; font-size: clamp(1.65rem, 7vw, 2.25rem); letter-spacing: -.045em; }
+.rva-appointments h2 { margin: 0; font-size: 1.18rem; }
+.rva-appointments p { margin: 0; color: var(--appointment-muted); font-size: .9rem; }
+
+.rva-appointment-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .25rem;
+  margin-bottom: .9rem;
+  padding: .22rem;
+  background: #f0ebe2;
+  border-radius: 999px;
+}
+
+.rva-appointment-tabs button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 999px;
+  padding: .35rem .6rem;
+  background: transparent;
+  color: var(--appointment-green);
+  font-weight: 750;
+}
+
+.rva-appointments button[aria-pressed='true'], .rva-booking-confirm {
+  border-color: var(--appointment-green);
+  background: var(--appointment-green);
+  color: #fff;
+}
+
+.rva-appointments button:disabled { opacity: .55; cursor: default; }
+.rva-appointments :is(button, select, textarea, a):focus-visible { outline: 2px solid #956b25; outline-offset: 2px; }
+.rva-appointments form, .rva-appointment-list { display: grid; gap: .75rem; }
+.rva-appointment-list { margin: 0; padding: 0; list-style: none; }
+
+.rva-appointment-card {
+  padding: .85rem 1rem;
+  background: var(--appointment-cream);
+  border: 1px solid var(--appointment-line);
+  border-radius: .9rem;
+  box-shadow: 0 2px 9px rgb(70 49 22 / 4%);
+}
+
+.rva-booking-host { display: grid; gap: .55rem; }
+.rva-booking-identity { display: flex; align-items: center; gap: .65rem; }
+.rva-booking-identity strong { display: block; font-size: 1.05rem; }
+.rva-booking-identity [data-host-role] { display: block; color: var(--appointment-muted); font-size: .82rem; }
+.rva-booking-identity [data-host-initials] {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #e5eee7;
+  color: var(--appointment-green);
+  font-weight: 800;
+}
+
+.rva-booking-selectors { display: grid; gap: .55rem; }
+.rva-appointments label { display: grid; gap: .25rem; font-size: .82rem; font-weight: 700; }
+.rva-appointments select, .rva-appointments textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: .4rem .55rem;
+  border: 1px solid var(--appointment-line);
+  border-radius: .45rem;
+  background: #fff;
+  color: var(--appointment-ink);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.rva-appointments textarea { resize: vertical; }
+.rva-appointments [data-questions]:not(:empty) { display: grid; gap: .55rem; margin-top: .75rem; }
+
+.rva-booking-date-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .4rem;
+  margin: .25rem -.18rem;
+  color: var(--appointment-muted);
+  font-size: .85rem;
+  text-align: center;
+}
+
+.rva-booking-date-header button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: .45rem;
+  background: transparent;
+  color: var(--appointment-green);
+  font: 700 1.4rem/1 Georgia, serif;
+}
+
+.rva-booking-dates, .rva-booking-slots { display: grid; gap: .35rem; }
+.rva-booking-dates { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.rva-booking-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rva-booking-dates button, .rva-booking-slots button {
+  display: grid;
+  place-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: .3rem .12rem;
+  border: 1px solid var(--appointment-line);
+  border-radius: .55rem;
+  background: #f9f6ef;
+  color: var(--appointment-green);
+  font-size: .78rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.rva-booking-dates button strong { margin-top: .12rem; font-size: 1rem; }
+.rva-booking-slots button small { color: inherit; font-size: .68rem; font-weight: 600; }
+.rva-booking-times { margin-top: .75rem; padding-top: .65rem; border-top: 1px solid var(--appointment-line); }
+.rva-booking-times h2 { margin-bottom: .55rem; }
+.rva-booking-times [role='status']:empty, .rva-booking-feedback:empty { display: none; }
+.rva-booking-times [data-more-times] { margin-top: .45rem; }
+
+.rva-booked-appointment { display: grid; gap: .4rem; }
+.rva-booked-appointment-heading { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+.rva-booked-appointment time { font-size: .88rem; font-weight: 700; }
+.rva-booking-pending-badge, .rva-appointments .rva-booking-policy { color: #6a4a15; background: #fbefce; }
+.rva-booking-pending-badge { padding: .2rem .5rem; border-radius: 999px; font-size: .74rem; font-weight: 750; }
+.rva-appointments .rva-booking-policy { padding: .65rem .8rem; border: 1px solid #eedda8; border-radius: .55rem; font-size: .82rem; }
+.rva-appointment-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.rva-booking-confirm, .rva-booking-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: .35rem .65rem;
+  border: 1px solid var(--appointment-line);
+  border-radius: .55rem;
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.rva-booking-confirm { width: 100%; min-height: 48px; }
+.rva-booking-secondary { background: var(--appointment-cream); color: var(--appointment-green); }
+.rva-appointments .rva-booking-feedback { margin: .65rem 0; }
+
+@media (min-width: 36rem) {
+  .rva-booking-selectors:has([data-host-field]:not([hidden])) { grid-template-columns: 1fr 1fr; }
+  .rva-appointment-card { padding: 1rem 1.2rem; }
+}

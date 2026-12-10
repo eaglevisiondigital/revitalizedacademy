@@ -206,3 +206,154 @@ test('a host without booker access can approve requests and manage bookers in th
   assert.equal(list.childElementCount, 0);
   assert(fixture.document.querySelector('#portal-view').classList.contains('hidden'));
 });
+
+test('member appointment UI books, reschedules and cancels through the existing member RPCs', async (t) => {
+  const office = { user_id: 'assigned-coach', display_name: 'Coach Fixture', host_type: 'coach' };
+  const purpose = { id: 'consult', title: 'Consultation', hosts: [office], preparation_questions: [] };
+  const time = new Date();
+  time.setHours(10, 0, 0, 0);
+  const first = time.toISOString();
+  time.setHours(12, 0, 0, 0);
+  const second = time.toISOString();
+  const controls = [];
+  let appointments = [];
+  const fixture = load(t, (name, args) => {
+    switch (name) {
+      case 'rva_scheduling_access':
+        return { data: { advocate: false, book: true, client: true } };
+      case 'rva_scheduling_member_workspace':
+        return { data: { purposes: [purpose], appointments } };
+      case 'rva_scheduling_member_slots':
+        assert.equal(args.p_purpose_id, 'consult');
+        assert.equal(args.p_host_user_id, office.user_id);
+        assert.equal(args.p_booking_id, appointments[0]?.id);
+        return { data: [{ starts_at: first, booking_mode: 'instant' }, { starts_at: second, booking_mode: 'instant' }] };
+      case 'rva_scheduling_member_book':
+        controls.push({ name, args });
+        appointments = [{ id: 'member-booking', title: purpose.title, purpose_id: purpose.id,
+          host_name: office.display_name, host_id: office.user_id, starts_at: args.p_starts_at,
+          status: 'scheduled', meeting_url: 'https://example.test/meeting', can_manage: true }];
+        return { data: appointments[0] };
+      case 'rva_scheduling_member_change':
+        controls.push({ name, args });
+        appointments = args.p_starts_at ? [{ ...appointments[0], starts_at: args.p_starts_at }] : [];
+        return { data: { id: args.p_booking_id } };
+      default:
+        assert.fail(`Unexpected member request ${name}`);
+    }
+  });
+  fixture.window.confirm = () => true;
+  fixture.window.eval(fs.readFileSync('portal/client-scheduling.js', 'utf8'));
+  for (const module of [requestScript, bookingScript, calendarScript, workScript]) fixture.window.eval(module);
+  fixture.emit('SIGNED_IN', { user: { id: 'verified-client' } });
+  await fixture.settle();
+  const q = selector => fixture.document.querySelector(selector);
+  const click = selector => q(selector).click();
+  const action = label => Array.from(q('[data-appointments]').querySelectorAll('button')).find(button => button.textContent === label);
+  assert.equal(q('#rva-appointments-heading').textContent, 'Booking & Appointments');
+  assert(q('#portal-view').classList.contains('rva-client-scheduling'));
+  assert(q('#advocate-booking-panel').classList.contains('hidden'));
+  assert(!q('[data-no-appointments]').hidden);
+  click('[data-book-tab]');
+  await fixture.settle();
+  assert.equal(q('[data-host-name]').textContent, office.display_name);
+  assert.equal(q('[data-days]').childElementCount, 5);
+  assert.equal(q('[data-booking-form] button[type=submit]').disabled, true);
+  click('[data-slots] button');
+  click('[data-booking-form] button[type=submit]');
+  await fixture.settle();
+  assert.equal(controls[0].args.p_starts_at, first);
+  assert.equal(q('[data-appointments] a').href, 'https://example.test/meeting');
+  action('Reschedule').click();
+  await fixture.settle();
+  assert.equal(q('[data-slots]').childElementCount, 1);
+  click('[data-slots] button');
+  click('[data-booking-form] button[type=submit]');
+  await fixture.settle();
+  assert.equal(q('[data-appointments] time').dateTime, second);
+  assert.equal(controls[1].args.p_booking_id, 'member-booking');
+  assert.equal(controls[1].args.p_starts_at, second);
+  action('Cancel').click();
+  await fixture.settle();
+  assert.equal(controls[2].args.p_starts_at, null);
+  assert(!q('[data-no-appointments]').hidden);
+  click('#scheduling-sign-out');
+  await fixture.settle();
+  assert(q('#member-booking-panel').hidden);
+  assert.equal(q('#member-booking-panel').childElementCount, 0);
+});
+
+test('member requests display the pending card and 45-minute policy on real slot selection', async (t) => {
+  const startsAt = new Date().toISOString();
+  const coach = { user_id: 'fixture-host', display_name: 'Coach Fixture', host_type: 'coach' };
+  const purpose = { id: 'three-way', title: 'Three-way call', hosts: [coach], preparation_questions: [] };
+  let request;
+  const fixture = load(t, (name, args) => {
+    if (name === 'rva_scheduling_access') return { data: { client: true } };
+    if (name === 'rva_scheduling_member_workspace') return { data: { purposes: [purpose], appointments: request ? [request] : [] } };
+    if (name === 'rva_scheduling_member_slots') return { data: [{ starts_at: startsAt, booking_mode: 'request' }] };
+    assert.equal(name, 'rva_scheduling_member_book');
+    assert.equal(args.p_host_user_id, coach.user_id);
+    request = { id: 'request-fixture', status: 'requested', title: purpose.title, starts_at: startsAt,
+      host_name: coach.display_name, meeting_url: 'https://example.test/private' };
+    return { data: request };
+  });
+  fixture.window.eval(fs.readFileSync('portal/client-scheduling.js', 'utf8'));
+  fixture.emit('SIGNED_IN', { user: { id: 'verified-client' } });
+  await fixture.settle();
+  const q = selector => fixture.document.querySelector(selector);
+  q('[data-book-tab]').click();
+  await fixture.settle();
+  q('[data-slots] button').click();
+  assert.match(q('[data-booking-policy]').textContent, /auto-decline after 45 minutes/);
+  const submit = q('[data-booking-form] button[type=submit]');
+  assert.equal(submit.textContent, 'Send Request');
+  submit.click();
+  await fixture.settle();
+  assert.match(q('[data-appointments]').textContent, /Pending Request.*awaiting approval from Coach Fixture/);
+  assert.equal(q('[data-appointments] a'), null);
+  q('[data-book-tab]').click();
+  assert(!q('[data-pending-appointments]').hidden);
+});
+
+test('a host selects an eligible Health Advocate before approving a member Three-way request', async (t) => {
+  const requests = [{ id: 'member-request', host_user_id: 'fixture-host', can_decide: true, status: 'requested',
+    purpose_title: 'Three-way call', needs_advocate_selection: true, starts_at: new Date().toISOString() }];
+  const approvals = [];
+  const fixture = load(t, (name, args) => {
+    switch (name) {
+      case 'rva_scheduling_access':
+        return { data: { advocate: false, book: false, manage_bookers: true } };
+      case 'rva_scheduling_list_bookers':
+        return { data: [] };
+      case 'rva_scheduling_list_requests':
+        return { data: requests };
+      case 'rva_scheduling_request_advocates':
+        assert.equal(args.p_request_id, 'member-request');
+        return { data: [{ user_id: 'eligible', display_name: 'Eligible Health Advocate' }] };
+      case 'rva_scheduling_decide_request_with_advocate':
+        approvals.push(args);
+        requests[0].status = 'scheduled';
+        return { data: { status: 'scheduled' } };
+      default:
+        assert.fail(`Unexpected host request ${name}`);
+    }
+  });
+  fixture.window.eval(requestScript);
+  fixture.emit('SIGNED_IN', { user: { id: 'fixture-host' } });
+  await fixture.settle();
+  const action = label => Array.from(fixture.document.querySelectorAll('[data-request-list] button'))
+    .find(button => button.textContent === label);
+  assert(action('Approve booking').hidden);
+  action('Choose Health Advocate').click();
+  await fixture.settle();
+  assert(action('Approve booking').disabled);
+  const chooser = fixture.document.querySelector('[data-request-list] select');
+  chooser.value = 'eligible';
+  chooser.dispatchEvent(new fixture.window.Event('change'));
+  action('Approve booking').click();
+  await fixture.settle();
+  assert.equal(approvals[0].p_request_id, 'member-request');
+  assert.equal(approvals[0].p_advocate_user_id, 'eligible');
+  assert.match(fixture.document.querySelector('[data-request-list]').textContent, /Approved and booked/);
+});

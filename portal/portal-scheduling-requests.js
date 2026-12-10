@@ -100,10 +100,16 @@
 
       const actions = element("div", "", "scheduling-request-actions");
       if (asHost && row.can_decide && row.status === "requested") {
-        const approve = action("Approve booking", () => void decide(next, row, true, actions), true);
         const decline = action("Decline request", () => void decide(next, row, false, actions));
-        approve.disabled = decline.disabled = next.deciding.has(row.id);
-        actions.append(approve, decline);
+        decline.disabled = next.deciding.has(row.id);
+        if (row.needs_advocate_selection) {
+          appendAdvocateApproval(next, row, actions);
+        } else {
+          const approve = action("Approve booking", () => void decide(next, row, true, actions), true);
+          approve.disabled = next.deciding.has(row.id);
+          actions.append(approve);
+        }
+        actions.append(decline);
       } else if (!asHost && next.canBook && (row.status === "declined" || row.status === "auto_declined")) {
         actions.append(action("Choose an open block", () => document.dispatchEvent(new CustomEvent("ra:scheduling-open-times", {
           detail: { purposeId: row.purpose_id, hostId: row.host_user_id }
@@ -113,6 +119,47 @@
       items.push(item);
     }
     requestList.replaceChildren(...items);
+  }
+
+  function appendAdvocateApproval(next, row, actions) {
+    const label = element("label", "Health Advocate", "scheduling-request-advocate");
+    const chooser = element("select");
+    chooser.disabled = true;
+    label.hidden = true;
+    label.append(chooser);
+    const open = action("Choose Health Advocate", async () => {
+      if (!current(next) || open.disabled) return;
+      open.disabled = true;
+      announce(requestStatus, "Loading eligible Health Advocates…");
+      try {
+        const advocates = await rpc("request_advocates", { p_request_id: row.id });
+        if (!current(next) || !label.isConnected) return;
+        if (!advocates.length) {
+          announce(requestStatus, "No eligible Health Advocates are available for this request.");
+          return;
+        }
+        chooser.replaceChildren(new Option("Choose a Health Advocate", ""), ...advocates.map(advocate =>
+          new Option(advocate.display_name, advocate.user_id)));
+        chooser.disabled = false;
+        label.hidden = false;
+        approve.hidden = false;
+        open.hidden = true;
+        chooser.focus();
+        announce(requestStatus);
+      } catch {
+        if (current(next)) announce(requestStatus, "Eligible Health Advocates could not be loaded. Try again.", true);
+      } finally {
+        if (current(next)) open.disabled = false;
+      }
+    }, true);
+    const approve = action("Approve booking", () => {
+      if (chooser.value) void decide(next, row, true, actions, chooser.value);
+    }, true);
+    open.disabled = next.deciding.has(row.id);
+    approve.hidden = true;
+    approve.disabled = true;
+    chooser.addEventListener("change", () => { approve.disabled = !chooser.value; });
+    actions.append(open, label, approve);
   }
 
   async function refreshRequests(next) {
@@ -144,13 +191,16 @@
     }
   }
 
-  async function decide(next, row, approve, actions) {
+  async function decide(next, row, approve, actions, advocateId) {
     if (!current(next) || next.deciding.has(row.id)) return;
     next.deciding.add(row.id);
-    for (const button of actions.children) button.disabled = true;
+    const enabled = actions.querySelectorAll("button:not(:disabled), select:not(:disabled)");
+    for (const control of enabled) control.disabled = true;
     announce(requestStatus, approve ? "Approving booking…" : "Declining request…");
     try {
-      const result = await rpc("decide_request", { p_request_id: row.id, p_approve: approve });
+      const result = advocateId
+        ? await rpc("decide_request_with_advocate", { p_request_id: row.id, p_advocate_user_id: advocateId })
+        : await rpc("decide_request", { p_request_id: row.id, p_approve: approve });
       if (!current(next)) return;
       if (result.status === "scheduled") {
         announce(requestStatus, "Booking approved and added to Calendar.");
@@ -167,7 +217,7 @@
     } finally {
       next.deciding.delete(row.id);
       await refreshRequests(next);
-      if (current(next)) for (const button of actions.children) button.disabled = false;
+      if (current(next)) for (const control of enabled) control.disabled = false;
     }
   }
 
@@ -224,7 +274,7 @@
   function start(access) {
     const user = portal.currentUserId();
     const manageBookers = access?.manage_bookers === true;
-    if (!user || (advocateWorkspace && !access?.advocate && !access?.book && !manageBookers)) return stop();
+    if (!user || (advocateWorkspace && (access?.member || (!access?.advocate && !access?.book && !manageBookers)))) return stop();
     if (session?.user === user) return;
     stop();
     const canBook = Boolean(access?.book ?? access?.advocate);
