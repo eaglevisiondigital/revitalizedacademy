@@ -133,6 +133,7 @@ test('every new signal has an optional manual path with its canonical metric and
 
   const cases = [
     ['activity', { steps: '500', active_minutes: '0', workouts: '2' }],
+    ['activity', { active_minutes: '22.5' }],
     ['sleep', { sleep_hours: '7' }],
     ['sleep', { sleep_hours: '7.25', sleep_light_minutes: '100', sleep_deep_minutes: '75', sleep_rem_minutes: '95', sleep_awake_minutes: '25', sleep_unclassified_minutes: '10' }],
     ['heart', { resting_heart_rate: '57', heart_rate: '65', heart_rate_variability_sdnn: '48.2', heart_rate_variability_rmssd: '63.7' }],

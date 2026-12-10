@@ -7,7 +7,7 @@
     { key: 'active_minutes', column: 'active_minutes', label: 'Active minutes', max: 1440, step: 1 },
   ];
   const manualGroups = [
-    { key: 'activity', label: 'Steps and activity', fields: [csvFields[0], csvFields[2],
+    { key: 'activity', label: 'Steps and activity', fields: [csvFields[0], { ...csvFields[2], step: 'any' },
       { key: 'workouts', label: 'Workouts completed', max: 50, step: 1 },
     ] },
     { key: 'sleep', label: 'Sleep', text: 'Enter your sleep duration. Add stage times if you have them.', fields: [
