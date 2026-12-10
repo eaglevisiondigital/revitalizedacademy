@@ -17,6 +17,15 @@ On Dec 10 the production Enrollment module had no media bindings for **Welcome T
 
 Local Chromium checks at 390px and 1440px used a fixture signed-in session and simulated Bunny Player.js events. The fixture restored 17 seconds, saved 42 seconds after pause, and restored 42 seconds on reload. The video bounds stayed fixed when the teaching pane scrolled. Signing tests exercised the exact library and CDN, request validation, authorization, missing key and expiration.
 
+
+## Catalog and lesson thumbnails
+
+The thumbnail candidate uses the existing Library and My Courses views and preserves the live course and trial access rules. Every course card uses its verified Academy photo or an Emerald shield tile. Every lesson row carries an image inside its existing same-origin lesson link. Mapped lessons prefer the signed Bunny thumbnail. The verified course photo and shield tile provide fallbacks if the video image is unavailable.
+
+The catalog migration adds Bunny IDs to the existing enrollment-scoped course overview. The signer requests that same overview on behalf of the member and signs only the thumbnails returned by it. Production requires the Bunny **CDN token authentication key** in the Netlify Functions environment as `RVA_BUNNY_CDN_TOKEN_KEY`. This is separate from `RVA_BUNNY_STREAM_EMBED_TOKEN_KEY` for playback. Deploy the catalog files and its two WebP assets alongside the signer. Preserve the live Academy course photography and the rest of the locked release.
+
+The production inventory has one published course, 86 published lessons and nine Bunny mappings. At 390px, the simulated member browser test decoded one course thumbnail in Library, one in My Courses and all 86 lesson thumbnails. Nine rows selected their video thumbnail path. Bunny image delivery and signed-in production coverage remain unverified.
+
 ## CL-31 mobile milestone
 
 The milestone is an online, home-screen web app candidate at `/member/mobile/`. It supplies a standalone manifest, branded icons and install guidance. Its links use the existing member sign-in, Home and Courses on the same origin. After signing in, an eligible member follows the existing authorization flow to their courses and lessons, where they can read the lesson, save answers and notes, and mark it complete. Bunny playback requires the CL-5 production binding. The app entry adds no cache or service worker for private data. Chromium verified the route, manifest and links locally. Installation and session continuity on physical iOS and Android devices remain open.

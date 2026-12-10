@@ -32,6 +32,14 @@ export function signedEmbed(id, key, expires) {
   return url.href;
 }
 
+function signedThumbnail(id, key, expires) {
+  const path = `/${id}/thumbnail.jpg`;
+  const token = createHash("sha256").update(key + path + expires).digest("base64url");
+  const url = new URL(path, `https://${cdn}`);
+  url.search = new URLSearchParams({ token, expires: String(expires) });
+  return url.href;
+}
+
 function reply(status, data) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
@@ -47,28 +55,42 @@ export default async function handler(request) {
   } catch {
     return reply(400, { error: "Invalid request" });
   }
-  if (!isId.test(input?.enrollment) || !isId.test(input?.lesson)) {
+  const thumbnails = input?.purpose === "thumbnails";
+  if (!isId.test(input?.enrollment) || (!thumbnails && !isId.test(input?.lesson))) {
     return reply(400, { error: "Invalid lesson" });
   }
   try {
-    // Forward the member token to the existing paid-access and enrollment gate.
-    // The requested asset comes from the authorized lesson, never from input.
-    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/get_my_member_course_lesson`, {
+    // Forward the member token to the existing enrollment gates.
+    // Asset IDs are looked up in the authorized course or lesson.
+    const rpc = thumbnails ? "get_my_migration_course" : "get_my_member_course_lesson";
+    const args = { p_enrollment_id: input.enrollment };
+    if (!thumbnails) args.p_lesson_id = input.lesson;
+    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/${rpc}`, {
       method: "POST",
       headers: { apikey: supabaseKey, authorization, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_enrollment_id: input.enrollment, p_lesson_id: input.lesson }),
+      body: JSON.stringify(args),
       signal: AbortSignal.timeout(8000)
     });
     if (response.status === 401) return reply(401, { error: "Sign in required" });
     if (response.status === 403) return reply(403, { error: "Access denied" });
     if (!response.ok) return reply(502, { error: "Lesson access unavailable" });
-    const lesson = await response.json();
-    if (!lesson) return reply(404, { error: "Lesson unavailable" });
-    const videoId = bunnyVideoId(lesson.media_url);
+    const authorized = await response.json();
+    const expires = Math.floor(Date.now() / 1000) + 600;
+    if (thumbnails) {
+      if (!authorized) return reply(404, { error: "Course unavailable" });
+      const key = process.env.RVA_BUNNY_CDN_TOKEN_KEY?.trim();
+      if (!key) return reply(503, { error: "Thumbnails unavailable" });
+      const images = Object.fromEntries((authorized.lessons || [])
+        .filter(lesson => isId.test(lesson.lesson_id) && isId.test(lesson.bunny_video_id))
+        .map(lesson => [lesson.lesson_id, signedThumbnail(lesson.bunny_video_id.toLowerCase(), key, expires)]));
+      return reply(200, { images });
+    }
+    if (!authorized) return reply(404, { error: "Lesson unavailable" });
+    const videoId = bunnyVideoId(authorized.media_url);
     if (!videoId) return reply(404, { error: "Video unavailable" });
     const key = process.env.RVA_BUNNY_STREAM_EMBED_TOKEN_KEY?.trim();
     if (!key) return reply(503, { error: "Playback unavailable" });
-    return reply(200, { url: signedEmbed(videoId, key, Math.floor(Date.now() / 1000) + 600) });
+    return reply(200, { url: signedEmbed(videoId, key, expires) });
   } catch {
     return reply(502, { error: "Playback unavailable" });
   }

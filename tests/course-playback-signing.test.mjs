@@ -66,3 +66,35 @@ test("issues a short-lived no-store embed only for the authorized lesson asset",
   assert.ok(expires >= now + 595 && expires <= now + 600);
   assert.equal(embed.searchParams.get("token"), createHash("sha256").update(key + asset + expires).digest("hex"));
 });
+
+test("signs only thumbnail IDs returned by the member's authorized course", async t => {
+  const key = "fixture-cdn-key";
+  const original = process.env.RVA_BUNNY_CDN_TOKEN_KEY;
+  t.after(() => {
+    if (original === undefined) delete process.env.RVA_BUNNY_CDN_TOKEN_KEY;
+    else process.env.RVA_BUNNY_CDN_TOKEN_KEY = original;
+  });
+  process.env.RVA_BUNNY_CDN_TOKEN_KEY = key;
+  let course;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.match(url, /\/rest\/v1\/rpc\/get_my_migration_course$/);
+    assert.equal(options.headers.authorization, "Bearer fixture");
+    assert.deepEqual(JSON.parse(options.body), { p_enrollment_id: enrollment });
+    return Response.json(course ?? null);
+  });
+  const input = { enrollment, purpose: "thumbnails", lesson: asset };
+  assert.equal((await handler(request("fixture", input))).status, 404);
+  course = { lessons: [
+    { lesson_id: lesson, bunny_video_id: asset },
+    { lesson_id: enrollment, bunny_video_id: null }
+  ] };
+  const response = await handler(request("fixture", input));
+  assert.equal(response.status, 200);
+  const { images } = await response.json();
+  assert.deepEqual(Object.keys(images), [lesson]);
+  const image = new URL(images[lesson]);
+  assert.equal(image.origin, "https://vz-f19810ae-101.b-cdn.net");
+  assert.equal(image.pathname, "/" + asset + "/thumbnail.jpg");
+  assert.equal(image.searchParams.get("token"), createHash("sha256")
+    .update(key + image.pathname + image.searchParams.get("expires")).digest("base64url"));
+});
