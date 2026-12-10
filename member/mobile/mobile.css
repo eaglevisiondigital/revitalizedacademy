@@ -1,0 +1,39 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #082b22;
+  background: #f9f5ec;
+}
+
+body {
+  margin: 0;
+  padding: max(1.75rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
+    max(1.75rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+}
+
+main { max-width: 28rem; margin-inline: auto; }
+img { border-radius: 1rem; }
+h1 { margin-block: .85rem 1.5rem; font-size: clamp(1.85rem, 7vw, 2.5rem); line-height: 1.1; }
+h2 { font-size: 1.15rem; }
+p { line-height: 1.5; }
+nav { display: grid; gap: .65rem; }
+nav a, button {
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: .75rem 1rem;
+  border: 1px solid #082b22;
+  border-radius: .6rem;
+  color: #082b22;
+  background: transparent;
+  font: inherit;
+  font-weight: 650;
+}
+
+nav a:first-child, button { color: white; background: #082b22; }
+nav a { display: block; text-decoration: none; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #8a6017; outline-offset: 3px; }
+section { margin-top: 2rem; }
+
+@media (display-mode: standalone) {
+  #install-help { display: none; }
+}

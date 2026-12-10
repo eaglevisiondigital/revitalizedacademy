@@ -310,6 +310,13 @@ The following sections record the isolated preview branch as it stood before thi
 
 # ReVitalized Academy — current build state
 
+## Course player and mobile web app — Dec 10 draft
+
+The CL-5 source candidate extends the production lesson route with member-authorized Bunny Stream embeds for library 838059. It retains the locked video and independently scrolling teaching pane. Fixture browser tests verify pause and resume at 390px and 1440px. The published Welcome lesson awaits its Bunny video binding, the production signer key, and signed-in playback proof.
+
+CL-31 adds an online, home-screen web app entry at `/member/mobile/` that links to existing member sign-in, Home and Courses. The standalone manifest and entry links are verified locally. Production publication, physical-device installation and store builds remain open. [Release details](docs/CL_5_CL_31_TRACK_7.md)
+
+
 ## Member course workspace — migration branch
 
 The authenticated Courses screen opens each enrolled lesson in the member portal. The player keeps the video in view while lesson text, resources, written questions and personal notes scroll in their own pane. The course title and completion percentage stay visible above the player and teaching pane. Published lessons provide interactive prompts in the Lesson Q&A section through `learning_lessons.metadata.questions` as objects with a stable string `id` and a `prompt`.
