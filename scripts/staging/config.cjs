@@ -12,6 +12,7 @@ const portalPreviews = [
  { review: '274', branch: 'codex/rva-content-library-tab-20261202', name: 'content-library' },
  { review: '276', branch: 'rva-elle-part-b-preview', name: 'elle-part-b' },
  enrollmentPaymentPreview,
+ { review: '314', branch: 'codex/rva-track4-workout-taxonomy', name: 'workout-taxonomy' },
 ];
 
 function isHabitPreview(env) {
