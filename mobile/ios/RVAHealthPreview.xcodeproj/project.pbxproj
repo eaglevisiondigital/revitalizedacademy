@@ -1,0 +1,30 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 56;
+    objects = {
+        010000000000000000000001 = {isa = PBXProject; attributes = {LastUpgradeCheck = 1600; TargetAttributes = {010000000000000000000002 = {CreatedOnToolsVersion = 16.0; SystemCapabilities = {com.apple.HealthKit = {enabled = 1;};};};};}; buildConfigurationList = 010000000000000000000020; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = 010000000000000000000003; productRefGroup = 010000000000000000000004; projectDirPath = ""; projectRoot = ""; targets = (010000000000000000000002);};
+        010000000000000000000002 = {isa = PBXNativeTarget; buildConfigurationList = 010000000000000000000021; buildPhases = (010000000000000000000005, 010000000000000000000006); buildRules = (); dependencies = (); name = RVAHealthPreview; productName = RVAHealthPreview; productReference = 010000000000000000000010; productType = "com.apple.product-type.application";};
+        010000000000000000000003 = {isa = PBXGroup; children = (010000000000000000000011, 010000000000000000000012, 010000000000000000000013, 010000000000000000000014, 010000000000000000000015, 010000000000000000000004); sourceTree = "<group>";};
+        010000000000000000000004 = {isa = PBXGroup; children = (010000000000000000000010); name = Products; sourceTree = "<group>";};
+        010000000000000000000005 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (010000000000000000000016, 010000000000000000000017, 010000000000000000000018); runOnlyForDeploymentPostprocessing = 0;};
+        010000000000000000000006 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+        010000000000000000000010 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RVAHealthPreview.app; sourceTree = BUILT_PRODUCTS_DIR;};
+        010000000000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/PreviewApp.swift; sourceTree = "<group>";};
+        010000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/HealthKitReader.swift; sourceTree = "<group>";};
+        010000000000000000000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Policy/HealthBridgePolicy.swift; sourceTree = "<group>";};
+        010000000000000000000014 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>";};
+        010000000000000000000015 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RVAHealthPreview.entitlements; sourceTree = "<group>";};
+        010000000000000000000016 = {isa = PBXBuildFile; fileRef = 010000000000000000000011;};
+        010000000000000000000017 = {isa = PBXBuildFile; fileRef = 010000000000000000000012;};
+        010000000000000000000018 = {isa = PBXBuildFile; fileRef = 010000000000000000000013;};
+        010000000000000000000020 = {isa = XCConfigurationList; buildConfigurations = (010000000000000000000022, 010000000000000000000023); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug;};
+        010000000000000000000021 = {isa = XCConfigurationList; buildConfigurations = (010000000000000000000024, 010000000000000000000025); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug;};
+        010000000000000000000022 = {isa = XCBuildConfiguration; buildSettings = {ENABLE_TESTABILITY = YES; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; SWIFT_OPTIMIZATION_LEVEL = "-Onone";}; name = Debug;};
+        010000000000000000000023 = {isa = XCBuildConfiguration; buildSettings = {IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; SWIFT_COMPILATION_MODE = wholemodule;}; name = Release;};
+        010000000000000000000024 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_ENTITLEMENTS = RVAHealthPreview.entitlements; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.revitalizedacademy.health.preview; PRODUCT_NAME = RVAHealthPreview; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1;}; name = Debug;};
+        010000000000000000000025 = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_ENTITLEMENTS = RVAHealthPreview.entitlements; CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.revitalizedacademy.health.preview; PRODUCT_NAME = RVAHealthPreview; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1;}; name = Release;};
+    };
+    rootObject = 010000000000000000000001;
+}
