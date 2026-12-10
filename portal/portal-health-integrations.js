@@ -145,14 +145,17 @@
     if(!activeContactId)return;
     const contactId=activeContactId;
     portal.showStatus(el("client-health-review-status"),"Loading client Health & Progress...");
-    const [{data,error},signals]=await Promise.all([
+    const wave2=showWave2();
+    const [{data,error},signals,zones]=await Promise.all([
       client.rpc("admin_get_client_health_progress_review",{p_contact_id:contactId,p_days:30}),
-      showWave2()?client.rpc("admin_get_wave2_progress_signals",{p_contact_id:contactId}):null
+      wave2?client.rpc("admin_get_wave2_progress_signals",{p_contact_id:contactId}):null,
+      wave2?client.rpc("admin_get_wave2_workout_zones",{p_contact_id:contactId}):null
     ]);
     if(contactId!==activeContactId||!healthReviewOpen)return;
     healthReviewRows=error?[]:data||[];
     renderHealthReview();
     if(signals&&!signals.error)renderWave2Signals(signals.data||[]);
+    if(zones?.data&&!zones.error)renderWave2WorkoutZones(zones.data);
     if(error){
       portal.showStatus(el("client-health-review-status"),error.message,"error");
       return;
@@ -186,6 +189,37 @@
         ?(reading.source_kind==='cuff'?'Device · Connected cuff':'Device'):'Recorded';
       source.textContent=[badge,portal.formatDate(reading.recorded_at,true)].join(' · ');
       row.append(label,value,source);
+      history.append(row);
+    }
+    section.append(history);
+    el('client-health-review-list').prepend(section);
+  }
+
+  function renderWave2WorkoutZones({cutoffs,readings}){
+    if(!Array.isArray(readings)||!readings.length)return;
+    const section=document.createElement('details');
+    section.className='client-health-review-card';
+    const heading=document.createElement('summary');
+    heading.textContent='Workout heart-rate readings';
+    section.append(heading);
+    if(!cutoffs){
+      const note=document.createElement('p');
+      note.textContent='The member has yet to set personal zone cutoffs.';
+      section.append(note);
+    }
+    const history=document.createElement('div');
+    history.className='client-health-review-history';
+    for(const reading of readings){
+      const row=document.createElement('div');
+      row.className='client-health-history-row';
+      const when=document.createElement('span');
+      when.textContent=portal.formatDate(reading.recorded_at,true);
+      const value=document.createElement('strong');
+      value.textContent=reading.bpm+' bpm';
+      const source=document.createElement('small');
+      source.textContent=[reading.zone?'Zone '+reading.zone:'',reading.source==='entered'?'Entered':'Device']
+        .filter(Boolean).join(' · ');
+      row.append(when,value,source);
       history.append(row);
     }
     section.append(history);
