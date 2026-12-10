@@ -115,7 +115,7 @@
     function setBusy(value) {
       pending = value;
       save.disabled = pending || (activeMember && !canChangeSharing) || !selected().length;
-      sync.disabled = pending || !canChangeSharing || !allowedByProvider.get(provider)?.length;
+      sync.disabled = pending || !canChangeSharing || !syncSignals().length;
       settings.disabled = pending;
       for (const control of linked.querySelectorAll('button')) control.disabled = pending;
       for (const input of checkboxes.keys()) input.disabled = pending;
@@ -123,6 +123,11 @@
 
     function selected() {
       return [...checkboxes].flatMap(([input, metrics]) => input.checked ? metrics : []);
+    }
+
+    function syncSignals() {
+      const selection = new Set(selected());
+      return completePairs((allowedByProvider.get(provider) || []).filter(key => selection.has(key)));
     }
 
     function refreshLinked() {
@@ -269,7 +274,7 @@
     }
 
     async function syncReadings() {
-      const signals = completePairs((allowedByProvider.get(provider) || []).filter(key => supported.includes(key)));
+      const signals = syncSignals();
       if (!current() || pending || !activeMember || !signals.length || !provider) return;
       setBusy(true);
       feedback.textContent = 'Reading recent health-store samples…';

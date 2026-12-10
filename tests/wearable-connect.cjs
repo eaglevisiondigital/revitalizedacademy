@@ -119,6 +119,8 @@ test('Android permission choices write only the selected grants, and sync checks
     args: { p_provider_key: 'health_connect', p_records: [{ metric_key: 'steps', value_numeric: 300 }] },
   });
   assert.match(root.textContent, /1 reading added to Progress/);
+  [...root.querySelectorAll('label')].find(label => label.textContent === 'Steps').querySelector('input').click();
+  assert.equal(byText(root, 'Sync recent readings').disabled, true);
 });
 
 test('browser settings can revoke host-side consent and show an actual prior import', async t => {
