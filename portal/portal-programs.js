@@ -498,14 +498,14 @@
 
   const workoutCategories = {
     strength: "Strength / Weights", cardio: "Cardio", athletic: "Athletic",
-    range_of_motion: "Range Of Motion", stretching: "Stretching", core: "Core",
+    range_of_motion: "Range Of Motion Training (RMT)", prehab_rehab: "Prehab/Rehab", core: "Core",
     bodyweight: "Bodyweight", bands: "Resistance Bands", recovery: "Recovery / Low Impact",
     circuit: "Circuit Training", conditioning: "Conditioning", aquatic: "Pool / Aquatic"
   };
   let workoutCategoryFilter = "";
   function workoutCategoryKey(value) {
     const key = String(value ?? "").trim().toLowerCase().replace(/\s+/g, "_");
-    return key === "hiit" ? "athletic" : key === "mobility" ? "range_of_motion" : key;
+    return key === "hiit" ? "athletic" : key === "mobility" ? "range_of_motion" : key === "stretching" ? "prehab_rehab" : key;
   }
   function workoutCategoryLabel(row) {
     const value = row.workout_type || row.category;

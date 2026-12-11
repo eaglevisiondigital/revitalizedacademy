@@ -18,8 +18,8 @@
     ['Strength', 'strength', 'workout'],
     ['Cardio', 'cardio', 'workout'],
     ['Athletic', 'athletic', 'upper'],
-    ['Range Of Motion', 'range_of_motion', 'lower'],
-    ['Stretching', 'stretching', 'core'],
+    ['Range Of Motion Training (RMT)', 'range_of_motion', 'lower'],
+    ['Prehab/Rehab', 'prehab_rehab', 'core'],
   ];
 
   function render(target, data, actions) {
@@ -74,7 +74,7 @@
 
     function categoryKey(value) {
       const key = String(value ?? '').trim().toLowerCase().replace(/\s+/g, '_');
-      return key === 'hiit' ? 'athletic' : key === 'mobility' ? 'range_of_motion' : key;
+      return key === 'hiit' ? 'athletic' : key === 'mobility' ? 'range_of_motion' : key === 'stretching' ? 'prehab_rehab' : key;
     }
 
     function categoryLabel(value) {

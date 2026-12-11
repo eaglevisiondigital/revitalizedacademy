@@ -2409,7 +2409,8 @@
     const value = row.workout_type || row.category;
     const key = String(value ?? "").trim().toLowerCase().replace(/\s+/g, "_");
     if (key === "hiit" || key === "athletic") return "Athletic";
-    if (key === "mobility" || key === "range_of_motion") return "Range Of Motion";
+    if (key === "mobility" || key === "range_of_motion") return "Range Of Motion Training (RMT)";
+    if (key === "stretching" || key === "prehab_rehab") return "Prehab/Rehab";
     return title(value);
   }
 

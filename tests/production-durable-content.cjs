@@ -59,13 +59,13 @@ test('workout category editor and filter keep legacy rows under their renamed ca
   p.d.querySelector('[data-program-content="workouts"]').click();
   const filter = p.d.getElementById('program-workout-category-filter');
   const options = Array.from(filter.options, option => option.textContent);
-  for (const label of ['Cardio', 'Athletic', 'Range Of Motion']) assert(options.includes(label));
+  for (const label of ['Cardio', 'Athletic', 'Range Of Motion Training (RMT)', 'Prehab/Rehab']) assert(options.includes(label));
   assert(!options.includes('HIIT'));
   assert(!options.includes('Mobility'));
   filter.value = 'range_of_motion';
   filter.dispatchEvent(new p.w.Event('change'));
   const list = p.d.getElementById('program-content-list');
-  assert.match(list.textContent, /Warm-up workout.*Range Of Motion/);
+  assert.match(list.textContent, /Warm-up workout.*Range Of Motion Training \(RMT\)/);
   assert.doesNotMatch(list.textContent, /Interval workout/);
   Array.from(list.querySelectorAll('button')).find(button => button.textContent === 'Edit').click();
   await tick();
