@@ -24,7 +24,7 @@
 
   const env = window.RVA_ENV;
   if (!env || !window.supabase) {
-    showGate('AI Coach is currently unavailable. Please try again later.');
+    showGate('AI Advisor is currently unavailable. Please try again later.');
     return;
   }
 
@@ -67,7 +67,7 @@
       const user = await client.auth.getUser();
       if (run !== authRun) return;
       if (user.error || user.data?.user?.id !== expectedUser) {
-        showGate('Sign in to open AI Coach.', { canSignIn: true });
+        showGate('Sign in to open AI Advisor.', { canSignIn: true });
         return;
       }
       signOut.hidden = false;
@@ -75,11 +75,11 @@
       const { data, error } = await client.rpc('get_my_ai_coach_chat');
       if (run !== authRun) return;
       if (error?.code === '42501') {
-        showGate('Your membership doesn’t currently include access to AI Coach.', { canSignIn: true });
+        showGate('Your membership doesn’t currently include access to AI Advisor.', { canSignIn: true });
         return;
       }
       if (error || data?.available !== false || !Object.hasOwn(statusDetails, data.status) || !Array.isArray(data.history)) {
-        showGate('AI Coach could not be loaded. Please try again.', { canRetry: true });
+        showGate('AI Advisor could not be loaded. Please try again.', { canRetry: true });
         return;
       }
       renderHistory(data.history);
@@ -89,7 +89,7 @@
     } catch {
       if (run !== authRun) return;
       clearWorkspace();
-      showGate('AI Coach could not be loaded. Please try again.', { canRetry: true });
+      showGate('AI Advisor could not be loaded. Please try again.', { canRetry: true });
     }
   }
 
@@ -99,7 +99,7 @@
     clearWorkspace();
     signOut.hidden = true;
     if (!userId) {
-      showGate('Sign in to open AI Coach.', { canSignIn: true });
+      showGate('Sign in to open AI Advisor.', { canSignIn: true });
       return;
     }
     showGate('Checking your member access…');
