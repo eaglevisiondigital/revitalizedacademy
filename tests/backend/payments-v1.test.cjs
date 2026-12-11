@@ -26,6 +26,66 @@ before(()=>db.connect());after(()=>db.end());beforeEach(async()=>{
  event=await val("insert into public.webinar_events(slug,title,starts_at,capacity) values($1,'Local Webinar',now()+interval '1 day',50) returning id",[randomUUID()]);
  await q("update private.payment_configuration set enabled=true,provider_mode='sandbox',canadian_currency_verified=true,webinar_event_id=$1",[event]);
 });afterEach(()=>q('rollback'));
+async function workerCanIdle(expectedMode = 'sandbox') {
+ const result = await actor(null, 'select public.payment_authorize_net_worker_can_idle($1) as idle', [expectedMode], 'service_role');
+ return result.rows[0].idle;
+}
+
+test('worker idle check is service-only and requires both routes explicitly unavailable', async () => {
+ for (const role of ['anon', 'authenticated']) {
+  await assert.rejects(actor(member, "select public.payment_authorize_net_worker_can_idle('sandbox')", [], role), /permission denied/);
+ }
+ assert.equal(await workerCanIdle(), false);
+ await q('update private.payment_configuration set canadian_currency_verified=false');
+ assert.equal(await workerCanIdle('live'), false);
+ assert.equal(await workerCanIdle(null), false);
+ assert.equal(await workerCanIdle(), true);
+ await q("update public.payment_merchant_routes set configuration_state='live_ready', payment_enabled=true where route_key='CA_AUTHORIZE_NET'");
+ assert.equal(await workerCanIdle(), false);
+ await q("update public.payment_merchant_routes set configuration_state='disabled', payment_enabled=false where route_key='CA_AUTHORIZE_NET'");
+ await q("update public.payment_merchant_routes set configuration_state='sandbox_ready' where route_key='US_AUTHORIZE_NET'");
+ assert.equal(await workerCanIdle(), false);
+});
+
+test('legacy worker protects future installments and unresolved attempts, and allows completed history', async () => {
+ const {id} = await create();
+ await q('update private.payment_configuration set canadian_currency_verified=false');
+ assert.equal(await workerCanIdle(), false);
+ await q("update private.payment_requests set expires_at=now()-interval '1 day' where id=$1", [id]);
+ assert.equal(await workerCanIdle(), true);
+ await q("update private.payment_requests set status='settled', plan='installments', consent_at=now(), payment_profile_id='test' where id=$1", [id]);
+ const installment = await val("update private.payment_installments set due_at=now()+interval '1 month' where request_id=$1 returning id", [id]);
+ assert.equal(await workerCanIdle(), false);
+ await q("update private.payment_installments set status='settled' where id=$1", [installment]);
+ assert.equal(await workerCanIdle(), true);
+ await q("insert into private.payment_attempts(installment_id,kind,status) values($1,'profile_charge','review')", [installment]);
+ assert.equal(await workerCanIdle(), false);
+ await q("update private.payment_attempts set status='settled' where installment_id=$1", [installment]);
+ assert.equal(await workerCanIdle(), true);
+});
+
+test('worker idle check covers shared webhooks, receipts, reconciliation and recurring queues', async () => {
+ const {id} = await create();
+ await q('update private.payment_configuration set canadian_currency_verified=false');
+ await q("update private.payment_requests set merchant_route='CA_NMI', status='settled' where id=$1", [id]);
+ const installment = await val("update private.payment_installments set status='settled' where request_id=$1 returning id", [id]);
+ assert.equal(await workerCanIdle(), true);
+ await q("insert into private.payment_webhook_inbox(notification_id,event_type,entity_id,provider_mode,attempts) values('test-idle-webhook','test','1','live',10)");
+ assert.equal(await workerCanIdle(), false);
+ await q("update private.payment_webhook_inbox set processed_at=now() where notification_id='test-idle-webhook'");
+ await q("insert into private.payment_receipt_outbox(request_id,transaction_id,amount_cents,provider_mode) values($1,'test-idle-receipt',100,'live')", [id]);
+ assert.equal(await workerCanIdle(), false);
+ await q("update private.payment_receipt_outbox set cancelled_at=now() where request_id=$1", [id]);
+ assert.equal(await workerCanIdle(), true);
+ await q(`insert into private.payment_provider_transactions(merchant_route,provider_mode,transaction_id,request_id,installment_id,amount_cents,status,occurred_at)
+   values('CA_NMI','sandbox','test-idle-transaction',$1,$2,100,'paid',now())`, [id, installment]);
+ assert.equal(await workerCanIdle(), false);
+ await q("update private.payment_provider_transactions set status='settled' where transaction_id='test-idle-transaction'");
+ assert.equal(await workerCanIdle(), true);
+ await q(`update private.payment_requests set country='GB', currency='GBP', merchant_route='GB_PAYMENT_PROVIDER_PENDING',
+   plan='monthly', recurring_state='profile_ready', payment_profile_id='test' where id=$1`, [id]);
+ assert.equal(await workerCanIdle(), false);
+});
 test('Owner/Admin and authorized assigned Coach create; member/inactive/pending/out-of-scope denied',async()=>{for(const u of [owner,admin,coach])assert((await create(u)).id);for(const u of [member,inactive,pending])await assert.rejects(create(u),/Not authorized/);await assert.rejects(create(coach,other),/Not authorized/);});
 test('explicit financial deny override defeats Owner default',async()=>{await q("insert into public.staff_permission_overrides(user_id,permission_key,allowed,updated_by) values($1,'finance.manage',false,$1)",[owner]);await assert.rejects(create(),/Not authorized/);});
 test('staff list requires finance.view and contact scope; member cannot inspect billing',async()=>{await create();assert.equal((await actor(coach,'select public.staff_list_payment_requests($1) r',[contact])).rows[0].r.length,1);for(const[u,c]of[[member,contact],[coach,other],[inactive,contact]])await assert.rejects(actor(u,'select public.staff_list_payment_requests($1)',[c]),/Not authorized/);});

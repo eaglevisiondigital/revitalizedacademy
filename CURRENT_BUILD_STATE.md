@@ -1,3 +1,11 @@
+## December 10, 2026 · Scheduled payment worker repair tested locally
+
+Wave 1 deploy `6b1af58ce545695a64186385` was locked and live during this investigation. Its every-minute `payment-worker` returned `503 payments_worker_unavailable`. The production configuration lookup succeeded. The legacy Authorize.Net preflight raised `payments_unavailable` because Canadian currency verification was false. NMI was the selected gateway, both Authorize.Net routes were unavailable, and read-only queries found no legacy work requiring processing.
+
+The local fix returns `200` with `status=idle` for that state. The service-role-only SQL function added by migration `20261210191313` checks the expected mode, currency verification, both merchant routes and outstanding obligations in one read-only snapshot. A forced run of the scheduled handler against disposable PostgreSQL 17 processed zero items and made zero external requests. The migration and function change await release together, with the migration applied first.
+
+Netlify recorded this Wave 1 release as a manual API deploy with 21 functions and five schedules. The production function directory on GitHub `main` at `7e67ba05` contained 19 entry points. `meal-photo-analysis` and `member-food-lookup` were missing. A Git-linked release carrying the full production set remains unverified. [Wave 1 deploy](https://app.netlify.com/projects/revitalizedacademy/deploys/6b1af58ce545695a64186385)
+
 ## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 
 Netlify production is locked to deploy `6b180bd861ef6ec2d72a6fcb`. The builder pins the previous live deploy, `6b12a2469d7be62c85611dff`. All 496 static files matched the Netlify manifest by size and SHA-1. The public baseline returned identical bytes for 468 files, documented Netlify HTML processing for 26 files, and the expected redirects for the two webinar entry files. The repository manifest records SHA-256 for each static file and for the assembled archive.

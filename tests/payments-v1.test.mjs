@@ -12,6 +12,91 @@ import {paymentEnvironment,paymentMode} from '../netlify/functions/_shared/payme
 const origin='https://beta.revitalizedacademy.com',values={RVA_PAYMENTS_ORIGIN:origin,RVA_PAYMENTS_SUPABASE_URL:'https://bvooallokgfktssadsrv.supabase.co',RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:'local-service-fixture',RVA_PAYMENTS_SUPABASE_ANON_KEY:'local-public-fixture',RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENTS_SANDBOX_RECIPIENTS:'local@example.invalid',RVA_PAYMENTS_ENABLED:'true',RVA_CA_ANET_SANDBOX_API_LOGIN_ID:'local-login-fixture',RVA_CA_ANET_SANDBOX_TRANSACTION_KEY:'local-key-fixture',RVA_CA_ANET_SANDBOX_SIGNATURE_KEY:'ab'.repeat(64)},env={get:k=>values[k]};
 const json=j=>new Response(JSON.stringify(j),{status:200,headers:{'Content-Type':'application/json'}});
 const req=(action,body={},headers={})=>new Request(origin+'/api/payments/'+action,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
+
+const unverifiedAuthorizeNet = {enabled: true, provider_mode: 'live', canadian_currency_verified: false};
+const workerDatabase = 'https://voalfpxiyznnqfcqcymd.supabase.co';
+const idleCheckUrl = workerDatabase + '/rest/v1/rpc/payment_authorize_net_worker_can_idle';
+
+function legacyWorkerFixture({config = unverifiedAuthorizeNet, responses = {}, overrides = {}, providerFactory} = {}) {
+  const settings = {
+    RVA_PAYMENTS_ORIGIN: 'https://revitalizedacademy.com',
+    RVA_PAYMENTS_SUPABASE_URL: workerDatabase,
+    RVA_PAYMENTS_ENABLED: 'true', RVA_PAYMENTS_MODE: 'live', RVA_PAYMENT_GATEWAY: 'nmi',
+    RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY: 'local-worker-fixture', ...overrides,
+  };
+  const calls = [];
+  const results = {configuration: config, ...responses};
+  const app = paymentApp({get: name => settings[name]}, {
+    fetcher: async (url, options) => {
+      const body = JSON.parse(options.body);
+      const command = url === workerDatabase + '/rest/v1/rpc/payment_service_command' ? body.p_action : url;
+      calls.push(command);
+      if (url === idleCheckUrl) {
+        assert.deepEqual(body, {p_expected_mode: settings.RVA_PAYMENTS_MODE});
+      }
+      assert.ok(Object.hasOwn(results, command), 'Unexpected worker request: ' + command);
+      const result = results[command];
+      return result instanceof Response ? result : json(result);
+    },
+    providerFactory: providerFactory ?? (() => assert.fail('Unexpected Authorize.Net provider construction')),
+  });
+  return {app, calls};
+}
+
+test('an inactive Authorize.Net worker confirms the database is clear before returning idle', async () => {
+  const {app, calls} = legacyWorkerFixture({responses: {[idleCheckUrl]: true}});
+  assert.deepEqual(await app.worker(), {processed: 0, status: 'idle', reason: 'authorize_net_inactive'});
+  assert.deepEqual(calls, ['configuration', idleCheckUrl]);
+});
+
+test('pending obligations, malformed responses and failed reads never authorize idling or queue claims', async () => {
+  for (const [result, error] of [
+    ...[false, null, 'true', [true], {can_idle: true}].map(value => [value, {code: 'payments_unavailable'}]),
+    [new Response('invalid JSON'), SyntaxError],
+    [new Response(null, {status: 500}), {code: 'request_not_available', status: 503}],
+  ]) {
+    const {app, calls} = legacyWorkerFixture({responses: {[idleCheckUrl]: result}});
+    await assert.rejects(app.worker(), error);
+    assert.deepEqual(calls, ['configuration', idleCheckUrl]);
+  }
+});
+
+test('the idle exception requires explicit NMI, valid payment settings and explicitly unverified CAD', async () => {
+  for (const config of [null, {...unverifiedAuthorizeNet, enabled: false}, {...unverifiedAuthorizeNet, enabled: 'true'},
+    {...unverifiedAuthorizeNet, provider_mode: 'sandbox'}, {...unverifiedAuthorizeNet, canadian_currency_verified: null},
+    {...unverifiedAuthorizeNet, canadian_currency_verified: 'false'}]) {
+    const {app, calls} = legacyWorkerFixture({config});
+    await assert.rejects(app.worker(), {code: 'payments_unavailable'});
+    assert.deepEqual(calls, ['configuration']);
+  }
+  for (const gateway of [undefined, 'authorize_net', '']) {
+    const {app, calls} = legacyWorkerFixture({overrides: {RVA_PAYMENT_GATEWAY: gateway}});
+    await assert.rejects(app.worker(), {code: 'payments_unavailable'});
+    assert.deepEqual(calls, ['configuration']);
+  }
+  for (const overrides of [{RVA_PAYMENTS_ENABLED: 'false'}, {RVA_PAYMENTS_MODE: 'sandbox'},
+    {RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY: undefined}]) {
+    const {app, calls} = legacyWorkerFixture({overrides});
+    await assert.rejects(app.worker(), {status: 503});
+    assert.deepEqual(calls, []);
+  }
+});
+
+test('verified Authorize.Net still handles a legacy webhook with NMI selected', async () => {
+  let providers = 0;
+  const {app, calls} = legacyWorkerFixture({
+    config: {...unverifiedAuthorizeNet, canadian_currency_verified: true},
+    providerFactory: () => { providers++; return {}; },
+    responses: {
+      inbox_claim: [{event_type: 'net.authorize.customer.subscription.suspended', entity_id: '123', notification_id: 'fixture'}],
+      subscription_state: {}, inbox_done: {},
+    },
+  });
+  assert.deepEqual(await app.worker(), {processed: 1});
+  assert.equal(providers, 1);
+  assert.deepEqual(calls, ['configuration', 'inbox_claim', 'subscription_state', 'inbox_done']);
+});
+
 const plan={product:'coaching',country:'CA',currency:'CAD',route:'CA_AUTHORIZE_NET',mode:'installments',total_cents:10001,schedule:[{amount_cents:5001,due_at:new Date().toISOString()},{amount_cents:5000,due_at:new Date(Date.now()+86400000).toISOString()}]};
 test('cent conversion rejects rounding, malformed and negative amounts',()=>{assert.equal(cents('89.00'),8900);assert.equal(decimal(5000),'50.00');for(const v of ['0','1.001','-1','1e3',null,'',NaN])assert.throws(()=>cents(v));});
 test('equal splits balance every approved count without fractional cents',()=>{for(const n of [2,3,4])assert.equal(equalSplit(10001,n).reduce((a,b)=>a+b),10001);assert.deepEqual(equalSplit(10001,3),[3334,3334,3333]);});

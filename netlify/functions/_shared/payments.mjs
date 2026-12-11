@@ -213,7 +213,19 @@ export function paymentApp(env,{fetcher=fetch,providerFactory=authorizeProvider,
    }catch{return response({error:'webhook_not_accepted'},503);}
   },
   async worker(){
-   await configured();const p=providerFactory(env,fetcher);let processed=0;
+   const mode = paymentMode(env);
+   const config = await command('configuration');
+   if (config?.enabled !== true || config.provider_mode !== mode) {
+    throw new PaymentError('payments_unavailable', 503);
+   }
+   if (config.canadian_currency_verified !== true) {
+    if (config.canadian_currency_verified === false && env.get('RVA_PAYMENT_GATEWAY') === 'nmi' &&
+        await rpc('payment_authorize_net_worker_can_idle', {p_expected_mode: mode}) === true) {
+     return {processed: 0, status: 'idle', reason: 'authorize_net_inactive'};
+    }
+    throw new PaymentError('payments_unavailable', 503);
+   }
+   const p=providerFactory(env,fetcher);let processed=0;
    for(const e of await command('inbox_claim')){
     try{if(e.event_type.includes('.subscription.'))await command('subscription_state',{subscription_id:e.entity_id});else await reconcile(p,e.entity_id);
      await command('inbox_done',{notification_id:e.notification_id});processed++;
