@@ -1,5 +1,34 @@
 import { configurationError,edgeEnvironment } from '../_shared/environment.ts';
-export type Dependencies={reserve:(email:string)=>Promise<boolean>;eligible:(email:string)=>Promise<boolean>;generate:(email:string)=>Promise<string>;mail:(email:string,url:string)=>Promise<void>};
+type RecoveryUser = {
+  id: string;
+  email?: string;
+  email_confirmed_at?: string;
+  confirmation_sent_at?: string;
+  banned_until?: string | null;
+  deleted_at?: string | null;
+  app_metadata: Record<string, unknown>;
+};
+
+export function canRecover(user: RecoveryUser | null, memberId: string, email: string): boolean {
+  if (!user || user.id !== memberId || user.email?.trim().toLowerCase() !== email || user.deleted_at) return false;
+  if (user.banned_until && !(Date.parse(user.banned_until) <= Date.now())) return false;
+
+  const metadata = user.app_metadata;
+  if (metadata.rva_trial_reserved === true || metadata.rva_trial_confirm_before_invite === true) return false;
+  if (user.email_confirmed_at) return true;
+
+  // A released reservation can prove inbox ownership by redeeming a recovery OTP.
+  return !!user.confirmation_sent_at && metadata.rva_trial_reserved === false &&
+    metadata.rva_trial_confirm_before_invite === false &&
+    typeof metadata.rva_trial_reservation_id === 'string' && metadata.rva_trial_reservation_id.trim() !== '';
+}
+
+export type Dependencies = {
+  reserve: (email: string) => Promise<boolean>;
+  eligibleMemberId: (email: string) => Promise<string | null>;
+  generate: (email: string, memberId: string) => Promise<string>;
+  mail: (email: string, url: string) => Promise<void>;
+};
 const message='If that email belongs to an eligible member account, a password reset email will be sent.';
 export function createHandler(deps:Dependencies){return async(req:Request)=>{
  const bad=configurationError();if(bad)return bad;
@@ -14,8 +43,9 @@ export function createHandler(deps:Dependencies){return async(req:Request)=>{
   const body=JSON.parse(raw),email=String(body.email||'').trim().toLowerCase();
   if(email.length>254||!/^\S+@\S+\.\S+$/.test(email))return json({ok:true,message});
   // Persistent reservation precedes identity lookup: all addresses get the same response.
-  if(await deps.reserve(email)&&await deps.eligible(email)){
-   const url=await deps.generate(email),u=new URL(url);
+  const memberId = await deps.reserve(email) ? await deps.eligibleMemberId(email) : null;
+  if(memberId){
+   const url=await deps.generate(email,memberId),u=new URL(url);
    if(u.origin!==env.appOrigin||u.pathname!=='/member/password-reset.html'||!u.searchParams.get('token_hash'))throw Error('Invalid recovery URL');
    await deps.mail(email,url);
   }

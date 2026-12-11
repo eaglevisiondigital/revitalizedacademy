@@ -113,7 +113,12 @@ function harness(t,hub,options={}){
   if(options.officeEnabled!==undefined)w.RVA_PUBLIC_CONFIG={affiliateOfficeEnabled:options.officeEnabled};
   w.eval(read('portal/portal-dashboard-switcher.js'));
   w.RVA_DASHBOARD_SWITCHER.checkAdvocate=async()=>options.officeEnabled===true&&Boolean(options.officeAccess);
-  w.eval(source);
+  if (options.officeConnection) {
+    w.fixtureOffice = {connectLiveAffiliateOffice: options.officeConnection};
+    w.eval(source.replace('await import("/portal/affiliate-office/connected.mjs")', 'window.fixtureOffice'));
+  } else {
+    w.eval(source);
+  }
   if(options.officeEnabled!==undefined)w.eval(read('portal/portal-permissions.js'));
   if(options.autoInitial!==false)w.setTimeout(()=>listener?.('INITIAL_SESSION',makeSession(state.user,hub.token)),0);
   t.after(()=>{hub.detach(state);dom.window.close();});
@@ -149,6 +154,31 @@ test('staff auth client keeps persistent storage and automatic token refresh ena
   assert.equal(h.clientOptions().auth.persistSession,true);
   assert.equal(h.clientOptions().auth.autoRefreshToken,true);
   assert.equal(h.clientOptions().auth.detectSessionInUrl,true);
+});
+
+test('plain portal checks independent Advocate access for inactive staff on first login', async t => {
+  for (const [status, granted, shouldOpen] of [
+    ['inactive', true, true], ['inactive', false, false], ['suspended', true, false],
+  ]) {
+    const hub = authHub('synthetic-advocate');
+    let checks = 0;
+    const {w} = harness(t, hub, {
+      staff: {role: 'coach', status}, officeEnabled: true,
+      officeConnection: () => {
+        checks++;
+        return {ready: granted ? Promise.resolve() : Promise.reject(Error('Office access denied')), dispose() {}};
+      },
+    });
+    await wait();
+    const visible = id => {
+      const element = w.document.getElementById(id);
+      return !!element && !element.classList.contains('hidden');
+    };
+    assert.equal(checks > 0, status === 'inactive');
+    assert.equal(visible('advocate-workspace'), shouldOpen);
+    assert.equal(visible('portal-view'), false);
+    assert.equal(hub.signOutCalls > 0, !shouldOpen);
+  }
 });
 
 test('temporary empty startup session remains neutral until INITIAL_SESSION restores staff',async t=>{
