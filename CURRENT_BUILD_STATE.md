@@ -1031,3 +1031,7 @@ Both:
 The member Goal and Habit forms now retain request UUIDs through failed retries, generate a new UUID when the payload changes, disable submit while active, and clear retry state on success/modal close.
 
 The original legacy goal/habit RPCs remain present for compatibility.
+
+### Member Progress units and Labs
+
+The recovered production Progress route now has a release candidate for explicit pounds and kilograms, a switchable weight chart, and member confirmation of the original unit on legacy manual entries. The weight write stores the entered number and unit, with a pounds equivalent for existing database consumers. Unit confirmation preserves the old number and catalog label and leaves device readings alone. The candidate adds manual VO2 Max and a private member-entered Labs panel. Production publication and signed-in production readback are pending.
