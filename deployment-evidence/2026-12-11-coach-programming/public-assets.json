@@ -1,0 +1,312 @@
+{
+  "/css/vitality-roadmap-workspace.css": {
+    "request_id": "01M9JYA2Z1SW6FXF017BWV1N1H",
+    "sha256": "1e4d959502aeaf16a3d9c8622651e7837585b10dc23c6d897168a41e87060f7a",
+    "url": "https://revitalizedacademy.com/css/vitality-roadmap-workspace.css?v=100"
+  },
+  "/member/app/client-home.css": {
+    "request_id": "01M9JYA3J2PVP271YCZ5M8HAVZ",
+    "sha256": "508ebdfdff5493cfa314a26d3a69c19284171f5f0325a1d52be78d4d9da765cf",
+    "url": "https://revitalizedacademy.com/member/app/client-home.css?v=7"
+  },
+  "/member/app/dashboard-view.js": {
+    "request_id": "01M9JYA3C4Q0PW42KMKGB6C1H2",
+    "sha256": "13d0ddbae5dca1a9647bba4354180477427ee3f2f96e5617feb7bed415bee320",
+    "url": "https://revitalizedacademy.com/member/app/dashboard-view.js?v=1"
+  },
+  "/member/app/health-mission.css": {
+    "request_id": "01M9JYA3GNVYA93G0AXAYKTZZQ",
+    "sha256": "ae0e7d7e47b7dcca74c062c6736002e1f0a2c5cc4c9453e4e596c4d2f2b7d2e6",
+    "url": "https://revitalizedacademy.com/member/app/health-mission.css?v=1"
+  },
+  "/member/app/health-mission.js": {
+    "request_id": "01M9JYA3FJ43Y3V4RVAEJ53PKB",
+    "sha256": "07cf2b68cab068821a4bc94e861952f94f8dd29204d30cb097f68c0065941e25",
+    "url": "https://revitalizedacademy.com/member/app/health-mission.js?v=1"
+  },
+  "/member/app/index.html": {
+    "request_id": "01M9JYA1Z18S2W9R5YZ8P7HT55",
+    "sha256": "08c05653d44ef7dd108f0a9c09550de708ad6bb93d6ed368b5103748d7df1e1c",
+    "url": "https://revitalizedacademy.com/member/app/"
+  },
+  "/member/app/member-intake.css": {
+    "request_id": "01M9JYA3JRRE93VGXZFSADYXY4",
+    "sha256": "4631a8e00c0907c332014ef3d143aaef464b126370dc38ae035c615b37bf055d",
+    "url": "https://revitalizedacademy.com/member/app/member-intake.css?v=1"
+  },
+  "/member/app/member-profile-age.css": {
+    "request_id": "01M9JYA3J67DEAGNQ7DZ7ZD3B9",
+    "sha256": "87bddeead68951a1fbf65986b879deaeb8674783742f0e89720ba06ece55968c",
+    "url": "https://revitalizedacademy.com/member/app/member-profile-age.css?v=1"
+  },
+  "/member/navigation/member-dock.css": {
+    "request_id": "01M9JYA3JY9FG3X9XYTZAAZCWB",
+    "sha256": "33c0b1b5e952663d183b375e1d9bfe2a976baf4c864567877b085abb994ffc38",
+    "url": "https://revitalizedacademy.com/member/navigation/member-dock.css"
+  },
+  "/portal/affiliate-office/shell.css": {
+    "request_id": "01M9JYA30GXPG853DTA7FNJH69",
+    "sha256": "d6a99a0ef7c2861bc81193299225b12d29f45b7bb40cc1f5d37f6aca72389041",
+    "url": "https://revitalizedacademy.com/portal/affiliate-office/shell.css"
+  },
+  "/portal/index.html": {
+    "request_id": "01M9JYA1JTXMK1PN10MGVEVR1E",
+    "sha256": "21abd25abeebb2968a221efc943e31f4c24c4e77a278f34a585046cc1433855a",
+    "url": "https://revitalizedacademy.com/portal/"
+  },
+  "/portal/portal-action-center.css": {
+    "request_id": "01M9JYA24046GAAZRMHF6PBAP5",
+    "sha256": "ddd0aa1756c532d067a4fbd1d960fb4527c00747445b7f70ffb99d60953cc7bf",
+    "url": "https://revitalizedacademy.com/portal/portal-action-center.css?v=109"
+  },
+  "/portal/portal-agreements.css": {
+    "request_id": "01M9JYA2P97X9CP283EVMBZA1K",
+    "sha256": "0c85e2182a60e63a5cffd3eef3a3b277be45f7b91d4d8495e340e19b722325c0",
+    "url": "https://revitalizedacademy.com/portal/portal-agreements.css?v=144"
+  },
+  "/portal/portal-billing.css": {
+    "request_id": "01M9JYA2P2EM31338A3XEJG5BT",
+    "sha256": "5f952ecd104917b9499b868b886bfb56cb14da16b4c2884f5a9db2305319cfb4",
+    "url": "https://revitalizedacademy.com/portal/portal-billing.css?v=137"
+  },
+  "/portal/portal-challenges.css": {
+    "request_id": "01M9JYA2C0126PWV0BHH49JJ1C",
+    "sha256": "ea091db8d79eaf126e450122be383e0d4cbd4efbca4bb69d9a1d51a84c5cae1d",
+    "url": "https://revitalizedacademy.com/portal/portal-challenges.css?v=124"
+  },
+  "/portal/portal-client-foundation.css": {
+    "request_id": "01M9JYA23NSM2141PSM3808AF5",
+    "sha256": "c81f5221365095eaf395dfcf04497aacff3d1350875848a8247a8aa264b864b6",
+    "url": "https://revitalizedacademy.com/portal/portal-client-foundation.css?v=113"
+  },
+  "/portal/portal-client-lifecycle.css": {
+    "request_id": "01M9JYA2WSWN72WAGS4GNS6JNN",
+    "sha256": "13784ba6ba6519268983fef92669a98a0997c503253ec85f6f8cc92bf1a9cf14",
+    "url": "https://revitalizedacademy.com/portal/portal-client-lifecycle.css?v=101"
+  },
+  "/portal/portal-coach-capacity.css": {
+    "request_id": "01M9JYA2QVFWRCEFC8VPMRSHSG",
+    "sha256": "c18df3c3d73efaba6740fb3d1d080b3c77e67ae22d5e3a384f1c90a2fa2b418c",
+    "url": "https://revitalizedacademy.com/portal/portal-coach-capacity.css?v=140"
+  },
+  "/portal/portal-coach-capacity.js": {
+    "request_id": "01M9JYA36PX2NTJ1B4YXZMNDAH",
+    "sha256": "5149342f6cc5b54f60cd8e4f334a7db553379cdb5093901b4a7274658dcaa178",
+    "url": "https://revitalizedacademy.com/portal/portal-coach-capacity.js?v=140"
+  },
+  "/portal/portal-coach-meals.js": {
+    "request_id": "01M9JYA3EV4V6T9KS50RXBXW4R",
+    "sha256": "7b61b6e9d28b707b70434f1b2aaaf1c7da1aac88e9dd91ba1448c860f8d779a4",
+    "url": "https://revitalizedacademy.com/portal/portal-coach-meals.js?v=1"
+  },
+  "/portal/portal-coach-programs.js": {
+    "request_id": "01M9JYA3FXW5FJ51S2AKHC688N",
+    "sha256": "b5ef4bca40f14cb6a139a330ab2ff5a3975f24b38e91ecd860103757149e28d2",
+    "url": "https://revitalizedacademy.com/portal/portal-coach-programs.js?v=1"
+  },
+  "/portal/portal-coach-workspace.css": {
+    "request_id": "01M9JYA30RARDNWNQR3XDC9Q68",
+    "sha256": "898ec85ece462968b881c34fc41df8842159f3fdc1f32b89c5aefcfd34b3beaa",
+    "url": "https://revitalizedacademy.com/portal/portal-coach-workspace.css?v=1"
+  },
+  "/portal/portal-coach-workspace.js": {
+    "request_id": "01M9JYA3G8G2JRQQG1FKAZR83W",
+    "sha256": "512a6747c295a75d1d84c858241cad054753d69ca412daac1d1dc07ea6a61708",
+    "url": "https://revitalizedacademy.com/portal/portal-coach-workspace.js?v=1"
+  },
+  "/portal/portal-coaching-membership.js": {
+    "request_id": "01M9JYA36PKDEVT03NBKGVYVVJ",
+    "sha256": "63a627d88e6bc2e4d112d3e8cd63aaf29394191d17750c58d6fc37bc00830f34",
+    "url": "https://revitalizedacademy.com/portal/portal-coaching-membership.js?v=101"
+  },
+  "/portal/portal-coaching.css": {
+    "request_id": "01M9JYA2808T2KDDFY8C98R861",
+    "sha256": "77e44d74f9847d417f7a14bfdfecd52efea4813f813dc24e3fc897478b8427b5",
+    "url": "https://revitalizedacademy.com/portal/portal-coaching.css?v=115"
+  },
+  "/portal/portal-coaching.js": {
+    "request_id": "01M9JYA33X80EAGYJCGMKX9TDA",
+    "sha256": "e2f42f2282bf47785155629e42541d293ef5e27317a51c769094218328726af7",
+    "url": "https://revitalizedacademy.com/portal/portal-coaching.js?v=119"
+  },
+  "/portal/portal-community.css": {
+    "request_id": "01M9JYA2D1RFQ16JWF33D0WBSD",
+    "sha256": "d9ebae90b94cabcfbe783bace74b113c046594739e22a1d0e00bf08420539a34",
+    "url": "https://revitalizedacademy.com/portal/portal-community.css?v=126"
+  },
+  "/portal/portal-companion.css": {
+    "request_id": "01M9JYA29W7SJEH0ET18SY8Q7S",
+    "sha256": "cda9041c649bd1c51fb0c027fe6b804aa384750e6d9e939aeb230809ba02c9ff",
+    "url": "https://revitalizedacademy.com/portal/portal-companion.css?v=122"
+  },
+  "/portal/portal-dashboard-switcher.css": {
+    "request_id": "01M9JYA30G5Z6R4PFT7BB5ARTN",
+    "sha256": "5a7901209248f2cb1309e5fd37e75010ebf66f0d6991aed71ec60b7aea3fe804",
+    "url": "https://revitalizedacademy.com/portal/portal-dashboard-switcher.css"
+  },
+  "/portal/portal-documents.css": {
+    "request_id": "01M9JYA2N3983AQ99KJE2KCC7Y",
+    "sha256": "0787e97a6753238035933b5c2a5b545d8783d84cda9347821bf7f9484c483a77",
+    "url": "https://revitalizedacademy.com/portal/portal-documents.css?v=136"
+  },
+  "/portal/portal-documents.js": {
+    "request_id": "01M9JYA36A61MBDR5VM53792SA",
+    "sha256": "dd3a34561b48146b9372743289a7bc73696addbffbbdf356b86b1abcc5029753",
+    "url": "https://revitalizedacademy.com/portal/portal-documents.js?v=136"
+  },
+  "/portal/portal-executive.css": {
+    "request_id": "01M9JYA2CP04E39C1E33D0FMCK",
+    "sha256": "f478a47cc7eaae898c913752fd880052ec12e9415d67bd50c9e751f4dc26d7e8",
+    "url": "https://revitalizedacademy.com/portal/portal-executive.css?v=156"
+  },
+  "/portal/portal-exercise-library.css": {
+    "request_id": "01M9JYA2FWB837MW1TYEQXZ5KR",
+    "sha256": "8707d06435c38ebd061da37a1c7cbcce367f17d9fcc44b82d289e55beb1e99d8",
+    "url": "https://revitalizedacademy.com/portal/portal-exercise-library.css?v=100"
+  },
+  "/portal/portal-family-requests.css": {
+    "request_id": "01M9JYA2P2JENNSJ05JK5BV5XS",
+    "sha256": "34a553118c4cd924baced3d917107d26d6a107e7783dda22fa16abd571090891",
+    "url": "https://revitalizedacademy.com/portal/portal-family-requests.css?v=159"
+  },
+  "/portal/portal-food-database.css": {
+    "request_id": "01M9JYA2GC5GFH3QXNVTNXKRHM",
+    "sha256": "a374ec3058dbea7d6ab1ba3a5d64704ac9c7302c793da30e9aab87a88ca6eecd",
+    "url": "https://revitalizedacademy.com/portal/portal-food-database.css?v=100"
+  },
+  "/portal/portal-health-integrations.css": {
+    "request_id": "01M9JYA2B29SV739A25BMNP69P",
+    "sha256": "27ea910dba40b08b2464dbfd4ab2a1585885436293a19c60a1e8ec7b67c9e296",
+    "url": "https://revitalizedacademy.com/portal/portal-health-integrations.css?v=126"
+  },
+  "/portal/portal-health-mission.css": {
+    "request_id": "01M9JYA26RDDJ2AWMKCFTPGE9V",
+    "sha256": "860f86dbf72d6479a089830afa7f01dd2ccd4d4bcba3c36d8c38d7c5cba63b28",
+    "url": "https://revitalizedacademy.com/portal/portal-health-mission.css?v=1"
+  },
+  "/portal/portal-journey.css": {
+    "request_id": "01M9JYA24KDTR8XKQ1BSXY49MP",
+    "sha256": "be8b3167c2a9d892a1238308a7f5cee5c40663ae7e48d26fa31ae3e0615b87e9",
+    "url": "https://revitalizedacademy.com/portal/portal-journey.css?v=118"
+  },
+  "/portal/portal-learning.css": {
+    "request_id": "01M9JYA280QQP2PDJ81WKB2E93",
+    "sha256": "278cd74f618c3da10bb8f09b70bb14a7e85d29b3a5701aa03e997d10f3c762fb",
+    "url": "https://revitalizedacademy.com/portal/portal-learning.css?v=119"
+  },
+  "/portal/portal-member-messaging.css": {
+    "request_id": "01M9JYA29HXCB6489M0HBRWZ91",
+    "sha256": "4314731bed815232a589b167fe277a76db0cf4f599049467682302eef4fd0d25",
+    "url": "https://revitalizedacademy.com/portal/portal-member-messaging.css?v=121"
+  },
+  "/portal/portal-member-messaging.js": {
+    "request_id": "01M9JYA36PFJCK13WW4FE8SJKG",
+    "sha256": "9f746999a04cbd597b279b1ff65cb61ae49a443187e74c79a4e2d16978196e8a",
+    "url": "https://revitalizedacademy.com/portal/portal-member-messaging.js?v=167"
+  },
+  "/portal/portal-messaging.css": {
+    "request_id": "01M9JYA23N1HF76BMVKS8CKF54",
+    "sha256": "76ddd4b5bd38e9c31aef4183e18dc4aede6a16e3dcda674f425d51acef462ebf",
+    "url": "https://revitalizedacademy.com/portal/portal-messaging.css?v=105"
+  },
+  "/portal/portal-overrides.css": {
+    "request_id": "01M9JYA28CHP7HTS23QK436150",
+    "sha256": "f496bd958fbf2e83aa5098bcfb0df42062888ddbf39f567e2277d1892e69cd1c",
+    "url": "https://revitalizedacademy.com/portal/portal-overrides.css?v=118"
+  },
+  "/portal/portal-payment-requests.css": {
+    "request_id": "01M9JYA2XQS6J58Y3M28BT7P56",
+    "sha256": "8bd3df1ea2f26c96073a904cde75c6839532bbdc17f89f29b2037362a95de14c",
+    "url": "https://revitalizedacademy.com/portal/portal-payment-requests.css?v=102"
+  },
+  "/portal/portal-people.css": {
+    "request_id": "01M9JYA2GW2AV9C3ZDMC286TXV",
+    "sha256": "3ef35257fba72df4db22a74e073580099d8e5653fafbe3398657b1eab7198f55",
+    "url": "https://revitalizedacademy.com/portal/portal-people.css?v=154"
+  },
+  "/portal/portal-polish.css": {
+    "request_id": "01M9JYA2WSAF2CZAT6AX8TT99X",
+    "sha256": "df085d5f9270e31f5fb583fbfc3528613ae82bb67ad85818d188c8b753564845",
+    "url": "https://revitalizedacademy.com/portal/portal-polish.css?v=advocate-shell"
+  },
+  "/portal/portal-programs.css": {
+    "request_id": "01M9JYA2EAN254NZ1E5HYNB4XH",
+    "sha256": "98a2f37e2c3aa7ef643bea735d946cc274f90509e552860d6dfb2a1af5cd095d",
+    "url": "https://revitalizedacademy.com/portal/portal-programs.css?v=lesson-edit-20261210"
+  },
+  "/portal/portal-referrals.css": {
+    "request_id": "01M9JYA2KWF8SXD3EY9QKS3QZM",
+    "sha256": "33f8037968f5352e82d99d64e531d491e11d807b5fa75428bc267f35c4cd7fde",
+    "url": "https://revitalizedacademy.com/portal/portal-referrals.css?v=130"
+  },
+  "/portal/portal-refuel.css": {
+    "request_id": "01M9JYA2DK6W7SZMD8Y4DRS0EJ",
+    "sha256": "e9be1c79a9a416275410f93e0545fed6adb90247039729f833eb9b303999200c",
+    "url": "https://revitalizedacademy.com/portal/portal-refuel.css?v=127"
+  },
+  "/portal/portal-roadmap-calibration.css": {
+    "request_id": "01M9JYA38JEVYY3Y7VKYBW8P8Q",
+    "sha256": "fcb65460cf03ccc3ff3944d56f2e1aa1f6f416c17aedc3aa51040c952fd670b2",
+    "url": "https://revitalizedacademy.com/portal/portal-roadmap-calibration.css?v=100"
+  },
+  "/portal/portal-roadmap-processing.css": {
+    "request_id": "01M9JYA38S2Y6YE8Z1TRTNMT32",
+    "sha256": "ee689c0b234f1d0b58707f0cee0b06aecd49d789156640f7f748d9642bdee345",
+    "url": "https://revitalizedacademy.com/portal/portal-roadmap-processing.css?v=100"
+  },
+  "/portal/portal-roadmap-scoring-lab.css": {
+    "request_id": "01M9JYA375N307GD5QBZSN1D4X",
+    "sha256": "bc3a2cd5aa3c1aca647141e1f422bdc0196c4773bf8d926a76b9357001694087",
+    "url": "https://revitalizedacademy.com/portal/portal-roadmap-scoring-lab.css?v=102"
+  },
+  "/portal/portal-roadmap-verification.css": {
+    "request_id": "01M9JYA36PJTEHA6TB9F1T2VAR",
+    "sha256": "1dbef6614938d1c61d79d16f3182635e060fa423393a1541e8ffdbdea3224f89",
+    "url": "https://revitalizedacademy.com/portal/portal-roadmap-verification.css?v=101"
+  },
+  "/portal/portal-shell.css": {
+    "request_id": "01M9JYA2VD48KG1MG298TZQTSQ",
+    "sha256": "80fd1fab3f9e85271b369bbeeebf70d3c32ca4cc5e4630bded8388ef5773560f",
+    "url": "https://revitalizedacademy.com/portal/portal-shell.css?v=advocate-shell"
+  },
+  "/portal/portal-staff-access.css": {
+    "request_id": "01M9JYA2JA0Z6TZRKPXVZNN846",
+    "sha256": "cd19a4f0f40ecc1ff11ee171afb70f453181be4f0d48c9b420ec680abd1ccfe4",
+    "url": "https://revitalizedacademy.com/portal/portal-staff-access.css?v=154"
+  },
+  "/portal/portal-staff-onboarding.css": {
+    "request_id": "01M9JYA2TH6W5EZMERNYJQJ1AW",
+    "sha256": "dff20e4e1da5e09b366205743be617783d7246d22be71555656a7c175c64ddef",
+    "url": "https://revitalizedacademy.com/portal/portal-staff-onboarding.css?v=144"
+  },
+  "/portal/portal-team-calendar.css": {
+    "request_id": "01M9JYA2M8YED383CMG8MFGE1H",
+    "sha256": "ecc41e7ebdf31fb6f1f718c2301e941880c219a7b44d40ee153fdcd06032cd8a",
+    "url": "https://revitalizedacademy.com/portal/portal-team-calendar.css?v=135"
+  },
+  "/portal/portal-vitality-assessments.css": {
+    "request_id": "01M9JYA2JA989AT8WR5P1PVFBK",
+    "sha256": "473d64f7ef9bda60b35fc36e629bbee8096bb8759249f96c1a64e53f08f066b7",
+    "url": "https://revitalizedacademy.com/portal/portal-vitality-assessments.css?v=101"
+  },
+  "/portal/portal-wellness.css": {
+    "request_id": "01M9JYA27C78F4Q64R2N3QZNMQ",
+    "sha256": "a4dccb6de7c786032bd56e11e239ad979d16993b459488e86d2ed2b9c1c70cc2",
+    "url": "https://revitalizedacademy.com/portal/portal-wellness.css?v=120"
+  },
+  "/portal/portal-work-desk.css": {
+    "request_id": "01M9JYA258PYVXTJGNNESRP0B1",
+    "sha256": "3e7f19d53b335d8e63fed969a7c5e1099deaaabf94b2d9f07aebb5847e18d3c2",
+    "url": "https://revitalizedacademy.com/portal/portal-work-desk.css?v=146"
+  },
+  "/portal/portal.css": {
+    "request_id": "01M9JYA240D8803VZY6AW6J4D1",
+    "sha256": "e4db5d0a52fad0a484b0cb44a669d8e2de7305ef49162e0cd42c936bebc29134",
+    "url": "https://revitalizedacademy.com/portal/portal.css?v=174"
+  },
+  "/portal/v3-founder-review/workspace.css": {
+    "request_id": "01M9JYA3AXT7MMSKMVFE5420FE",
+    "sha256": "1e4d959502aeaf16a3d9c8622651e7837585b10dc23c6d897168a41e87060f7a",
+    "url": "https://revitalizedacademy.com/portal/v3-founder-review/workspace.css?v=1e4d959502aeaf16"
+  }
+}

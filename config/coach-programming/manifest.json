@@ -1,0 +1,65 @@
+{
+  "baseline_deploy": "6b1c0eb7366fce480af99a4d",
+  "files": {
+    "member/app/client-shell.js": {
+      "before": "fa037dae9fbf75ec748bc816e715eb8feb41b48d2fcac42f9a7e454ac7b45fe6",
+      "after": "5efab5d98042b45e11932713106de5a83ef35487f7791a5f15747053ec3c9553"
+    },
+    "member/app/dashboard-view.js": {
+      "before": null,
+      "after": "13d0ddbae5dca1a9647bba4354180477427ee3f2f96e5617feb7bed415bee320"
+    },
+    "member/app/health-mission.js": {
+      "before": "0ae5a626484a2936c9f601205c5e2f53f2352acd82cc7ddcd5127a1b3a3a76c2",
+      "after": "07cf2b68cab068821a4bc94e861952f94f8dd29204d30cb097f68c0065941e25"
+    },
+    "member/app/index.html": {
+      "before": "182c7e9475582a245014d9c42a4e4564d02e1e671fcc0f37b02fec74b256acbe",
+      "after": "08c05653d44ef7dd108f0a9c09550de708ad6bb93d6ed368b5103748d7df1e1c"
+    },
+    "member/files/client-files.js": {
+      "before": "e5ccbcfbb81d2dc39ef60845c56fe337a66cfec30aa56ee89029e914a3037ed2",
+      "after": "8b13ae874446733997bee7300cd6cce68f3aaadaec410c4c02a04f5450bfdfc1"
+    },
+    "member/files/files-access.js": {
+      "before": "c2dbf3755198ce3907b4969b5049cfa908af63d6104e66052a6f61d729364f38",
+      "after": "b58768940ab3c3c273b7a98d25c4958d3623f073e6cbaf3520702e14710e449c"
+    },
+    "member/nutrition/nutrition.js": {
+      "before": "18cb6356c632b3cf8ab1a537a070240084658cf0691d81c4d36faef510c2efc9",
+      "after": "fc0ab744ab3cbf56fa0879137a022169c168748666888e8ad978faef06355b87"
+    },
+    "portal/index.html": {
+      "before": "93439051f8f10bdaa7bb29d9d7b26960330cd0198ecf063c6c51ff16ca0a1a8b",
+      "after": "21abd25abeebb2968a221efc943e31f4c24c4e77a278f34a585046cc1433855a"
+    },
+    "portal/portal-coach-meals.js": {
+      "before": null,
+      "after": "7b61b6e9d28b707b70434f1b2aaaf1c7da1aac88e9dd91ba1448c860f8d779a4"
+    },
+    "portal/portal-coach-programs.js": {
+      "before": null,
+      "after": "b5ef4bca40f14cb6a139a330ab2ff5a3975f24b38e91ecd860103757149e28d2"
+    },
+    "portal/portal-coach-workspace.css": {
+      "before": null,
+      "after": "898ec85ece462968b881c34fc41df8842159f3fdc1f32b89c5aefcfd34b3beaa"
+    },
+    "portal/portal-coach-workspace.js": {
+      "before": null,
+      "after": "512a6747c295a75d1d84c858241cad054753d69ca412daac1d1dc07ea6a61708"
+    },
+    "portal/portal-coaching.js": {
+      "before": "166be79c0490b425c02795bfd8755ff2b311031af22f1078c23080a6b907577b",
+      "after": "e2f42f2282bf47785155629e42541d293ef5e27317a51c769094218328726af7"
+    },
+    "portal/portal-documents.js": {
+      "before": "10f90ee19ce3882a677e8c0b103c99bf575d7dae55179ad18bf2309cc017f46d",
+      "after": "dd3a34561b48146b9372743289a7bc73696addbffbbdf356b86b1abcc5029753"
+    },
+    "portal/portal-member-messaging.js": {
+      "before": "c1b9c932450f06528ff24eb54ab18aa83702c67c62a75edc2a84e59777990f41",
+      "after": "9f746999a04cbd597b279b1ff65cb61ae49a443187e74c79a4e2d16978196e8a"
+    }
+  }
+}

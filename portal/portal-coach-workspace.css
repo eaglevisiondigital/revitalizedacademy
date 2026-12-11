@@ -1,0 +1,43 @@
+/* Member-home tokens inside the read-only dashboard's shadow root. The layout
+   itself uses the same client-home, intake and mission styles as the member. */
+:host {
+  --paper:#f5f2ec; --card:#faf8f3; --ink:#192a21; --forest:#0f452e;
+  --green:#286347; --muted:#506054; --line:#e7e2d9; --gold:#9d550d;
+  display:block; overflow:hidden; color:var(--ink); background:var(--paper);
+  border:1px solid var(--line); border-radius:16px;
+  font:1rem/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+:host .dashboard { max-width:34rem; margin-inline:auto; }
+#coach-record-actions[hidden], .coach-home-slot[hidden], #coach-other-tools[hidden] { display:none!important }
+.coach-shortcuts { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:0 }
+.coach-shortcuts button {
+  border:1px solid #b5c9bc; border-radius:.65rem; padding:.55rem .9rem; min-height:42px;
+  background:#fff; color:#174c34; font:inherit; font-size:.88rem; font-weight:650; cursor:pointer;
+}
+.coach-shortcuts button:hover { background:#edf4ee; border-color:#71977f }
+.coach-shortcuts button[aria-pressed="true"] { color:#fff; background:#174c34; border-color:#174c34 }
+.coach-shortcuts button:focus-visible, .coach-other-tools summary:focus-visible { outline:2px solid #326345; outline-offset:3px }
+.coach-record-actions { margin:0 0 1rem }
+.coach-record-actions .form-status:empty, #coach-modal-action-status:empty { display:none }
+.coach-home-slot { min-width:0 }
+.coach-workspace-grid { display:grid; gap:1.25rem; margin-top:1.25rem; align-items:start }
+.coach-programming { min-width:0; background:#fff; border:1px solid #d9e4dc; border-radius:16px; padding:clamp(.8rem,2vw,1.35rem) }
+.coach-programming h3 { margin:0 0 .8rem; color:#153d2b; font:600 1.2rem/1.2 Georgia,serif }
+#coach-programming-panel:not(:empty) { margin-top:1.1rem; border-top:1px solid #e1e9e3; padding-top:1rem }
+#coach-programming-panel :is(input,textarea,select) { max-width:100% }
+.coach-other-tools { margin-top:1rem; color:#264a36 }
+.coach-other-tools > summary { width:fit-content; padding:.65rem 0; font-weight:650; cursor:pointer }
+@media (min-width: 900px) {
+  #contact-drawer:has(.coach-record-active) .contact-drawer-panel { width:min(1220px,96vw) }
+  #contact-content.coach-record-active:not(.hidden) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; align-items:start }
+  #contact-content.coach-record-active > * { min-width:0; margin:0 }
+  #contact-content.coach-record-active > :is(.coach-record-actions,.contact-actions,.journey-ops-section,#client-nutrition-review-section,.contact-section:has(table)) { grid-column:1/-1 }
+  #coaching-modal .coaching-dialog { width:min(1270px,97vw) }
+  .coach-workspace-grid { grid-template-columns:minmax(0,.92fr) minmax(0,1.18fr) }
+}
+@media (max-width:899px) {
+  .coach-workspace-grid { display:flex; flex-direction:column }
+  .coach-workspace-grid > * { width:100% }
+  .coach-workspace-grid .coach-programming { order:-1 }
+  #coach-record-home { margin-bottom:.75rem }
+}
