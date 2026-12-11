@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="theme-color" content="#082b22">
+  <title>Lesson | ReVitalized Academy</title>
+  <link rel="icon" href="/assets/images/revitalized-icon-approved.png">
+  <link rel="stylesheet" href="/member/courses/catalog.css">
+  <link rel="stylesheet" href="/member/courses/lesson/player.css?v=20261210-4">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="/member/navigation/member-dock.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/courses/lesson/player.js?v=20261210-4"></script>
+  <link rel="stylesheet" href="/member/navigation/member-dock.css">
+</head>
+<body class="rva-client">
+  <section id="lesson-access" class="rva-course-access">
+    <h1>Lesson</h1>
+    <p id="lesson-access-status" role="status">Checking your account access…</p>
+    <a href="/member/">Back to your account</a>
+  </section>
+  <div id="lesson-workspace" class="rva-lesson-page" hidden>
+    <header class="rva-lesson-header">
+      <a href="/member/courses/">‹ Courses</a>
+      <div class="rva-lesson-course">
+        <h1 id="lesson-course-title"></h1>
+        <p id="lesson-module-title"></p>
+      </div>
+      <div class="rva-lesson-progress">
+        <progress id="lesson-progress" max="100" aria-label="Course progress"></progress>
+        <span id="lesson-progress-label"></span>
+      </div>
+    </header>
+    <main id="lesson-player" class="rva-lesson-main rva-client-courses"></main>
+  </div>
+<nav data-rva-dock="more" aria-label="Member navigation" hidden></nav>
+</body>
+</html>

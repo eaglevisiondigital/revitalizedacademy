@@ -310,6 +310,20 @@ The following sections record the isolated preview branch as it stood before thi
 
 # ReVitalized Academy — current build state
 
+## Holistic Clarity production cleanup — Dec 10
+
+Removed imported Mighty Networks links from all 37 published lesson bodies and cleaned 81 capture records. Production now lists 86 distinct titles, with 37 authored bodies and nine Bunny bindings. Two duplicate captures remain drafts. The updated in-player Bunny experience is in Draft PR #315 and awaits production publication and signed-in acceptance. [Production cleanup and per-lesson video ledger](docs/HOLISTIC_CLARITY_VIDEO_LEDGER_20261210.md)
+
+## Course player and mobile web app — Dec 10 draft
+
+
+The catalog thumbnail candidate covers Library, My Courses, and the lesson outline. It uses signed Bunny video thumbnails, verified Academy photography, and an Emerald shield fallback. Local member fixtures decoded all 86 lesson images. The production release and authenticated verification remain open.
+
+The CL-5 source candidate extends the production lesson route with member-authorized Bunny Stream embeds for library 838059. It retains the locked video and independently scrolling teaching pane. Fixture browser tests verify pause and resume at 390px and 1440px. Nine Holistic Clarity lessons have Bunny bindings. The published Welcome lesson still awaits its video GUID. The signer release and signed-in playback proof remain pending.
+
+CL-31 adds an online, home-screen web app entry at `/member/mobile/` that links to existing member sign-in, Home and Courses. The standalone manifest and entry links are verified locally. Production publication, physical-device installation and store builds remain open. [Release details](docs/CL_5_CL_31_TRACK_7.md)
+
+
 ## Member course workspace — migration branch
 
 The authenticated Courses screen opens each enrolled lesson in the member portal. The player keeps the video in view while lesson text, resources, written questions and personal notes scroll in their own pane. The course title and completion percentage stay visible above the player and teaching pane. Published lessons provide interactive prompts in the Lesson Q&A section through `learning_lessons.metadata.questions` as objects with a stable string `id` and a `prompt`.
