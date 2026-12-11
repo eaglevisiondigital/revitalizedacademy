@@ -88,7 +88,7 @@ test('priority webinar retains fifty-seat copy, free priority form and required 
  assert.equal(f.querySelector('[name="form-name"]').value,f.name);assert.match(d.body.textContent,/Only 50 seats/);assert.match(d.body.textContent,/No payment (?:is required )?today/i);assert.match(d.body.textContent,/does not guarantee a seat/);
 });
 test('held member entry serves production enrollment with the displayed agreement hash', () => {
-  const aiCoachLink = '<a href="/member/ai-coach/">AI Coach</a>';
+  const aiCoachLink = '<a href="/member/ai-coach/">AI Advisor</a>';
   for (const file of ['member/index.html', 'member/onboarding/index.html']) {
     const html = read(file);
     assert.equal(html.replace(aiCoachLink, ''), readProduction(file));
@@ -99,7 +99,7 @@ test('held member entry serves production enrollment with the displayed agreemen
       assert.equal(document.querySelector('script[src*="member110.js"]'), null);
       const account = document.querySelector('#account-panel');
       assert(account.hidden);
-      assert.equal(account.querySelector('a[href="/member/ai-coach/"]').textContent, 'AI Coach');
+      assert.equal(account.querySelector('a[href="/member/ai-coach/"]').textContent, 'AI Advisor');
     } finally {
       dom.window.close();
     }

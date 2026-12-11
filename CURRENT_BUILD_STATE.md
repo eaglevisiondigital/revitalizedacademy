@@ -1,3 +1,7 @@
+## DRAFT CANDIDATE — AI Advisor member naming — 2026-12-11
+
+Member navigation and chat use AI Advisor. The existing `/member/ai-coach/` URL remains valid for existing links.
+
 ## DRAFT CANDIDATE — Client AI Coach — 2026-12-05
 
 The Enrollment & Signature Center links to `/member/ai-coach/`. The chat uses the existing member access and AI Advisor entitlement checks. It displays up to 20 of the signed-in member's own Coach Companion questions associated with their current contact. The chat composer is disabled while answer generation is unavailable. The page shows an unavailable state when the knowledge base has no active, embedded chunks from approved sources.

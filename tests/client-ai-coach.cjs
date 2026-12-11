@@ -10,7 +10,7 @@ const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'member/ai-coach/index.html'), 'utf8');
 const script = fs.readFileSync(path.join(root, 'member/ai-coach/ai-coach.js'), 'utf8');
 const memberId = 'synthetic-member-a';
-const unavailable = /AI Coach isn’t available yet/i;
+const unavailable = /AI Advisor isn’t available yet/i;
 
 function chat(status, history = []) {
   return { data: { available: false, status, history }, error: null };
@@ -67,7 +67,7 @@ async function eventually(predicate) {
     if (predicate()) return;
     await new Promise(resolve => setTimeout(resolve, 5));
   }
-  assert.ok(predicate(), 'The expected AI Coach state never appeared');
+  assert.ok(predicate(), 'The expected AI Advisor state never appeared');
 }
 
 test('signed-out members see the sign-in link before any chat read', async t => {
@@ -121,11 +121,11 @@ test('a read error keeps history private and allows a member to retry', async t 
 
 test('members denied by the backend never enter the workspace', async t => {
   const { element, calls } = setup(t, { read: () => ({
-    data: null, error: { code: '42501', message: 'AI Coach access is required.' },
+    data: null, error: { code: '42501', message: 'AI Advisor access is required.' },
   }) });
   await eventually(() => /membership doesn’t currently include access/i.test(element('gate-status').textContent));
   assert.ok(element('workspace').hidden);
-  assert.doesNotMatch(element('history').textContent, /AI Coach access is required/);
+  assert.doesNotMatch(element('history').textContent, /AI Advisor access is required/);
   assert.equal(calls.length, 1);
 });
 
