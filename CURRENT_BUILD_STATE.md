@@ -1,3 +1,11 @@
+## December 11, 2026 · Coach programming in client records
+
+People → client record → Manage Coaching now exposes client-scoped habits, meal plans, scheduled workouts with individual instructions, private file sharing, and the client's Message thread. The wider desktop workspace shares its dashboard renderer with the member view. The four SQL migrations use the production ledger versions 20261211161327, 20261211161336, 20261211161339 and 20261211161343.
+
+The release changes 15 static assets from locked deploy `6b1c0eb7366fce480af99a4d`. The production member app, nutrition and files routes are absent from this branch's baseline. Prepare the five new assets and ten verified serving-source patches with `python3 scripts/prepare-coach-programming.py <baseline-static-root> <new-output-directory>`. That command reconstructs the 15 release bytes and checks each SHA-256 in `config/coach-programming/manifest.json`. Locked production began serving all 15 assets at 16:16:18 UTC on [deploy 6b1c210c](https://app.netlify.com/projects/revitalizedacademy/deploys/6b1c210c296ecbec38b3800d).
+
+The focused tests live in `tests/coach-programming/`. The SQL checks run in an empty disposable PostgreSQL 17 database. The desktop/mobile harness accepts the baseline and prepared overlay directories, and the file-sharing harness accepts the prepared overlay directory.
+
 ## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 
 Netlify production is locked to deploy `6b180bd861ef6ec2d72a6fcb`. The builder pins the previous live deploy, `6b12a2469d7be62c85611dff`. All 496 static files matched the Netlify manifest by size and SHA-1. The public baseline returned identical bytes for 468 files, documented Netlify HTML processing for 26 files, and the expected redirects for the two webinar entry files. The repository manifest records SHA-256 for each static file and for the assembled archive.

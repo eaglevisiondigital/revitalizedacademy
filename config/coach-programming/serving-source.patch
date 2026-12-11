@@ -1,0 +1,810 @@
+diff --git a/member/app/client-shell.js b/member/app/client-shell.js
+index 44e7b39..d9ea7dc 100644
+--- a/member/app/client-shell.js
++++ b/member/app/client-shell.js
+@@ -25,89 +25,11 @@
+   let dashboardLoading = false;
+   let activePanel;
+
+-  function numeric(value) {
+-    if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+-    return Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
+-  }
+-
+-  function localDate() {
+-    const now = new Date();
+-    const pad = value => String(value).padStart(2, '0');
+-    return [now.getFullYear(), pad(now.getMonth() + 1), pad(now.getDate())].join('-');
+-  }
+-
+-  function span(className, text) {
+-    const node = document.createElement('span');
+-    if (className) node.className = className;
+-    node.textContent = text;
+-    return node;
+-  }
+-
++  const { numeric, localDate } = window.RVAClientDashboardView;
+   function renderDashboard(data, loading = false) {
+     snapshot = data;
+     dashboardLoading = loading;
+-    const firstName = typeof data?.first_name === 'string' ? data.first_name.trim() : '';
+-    const hour = new Date().getHours();
+-    const greeting = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
+-    el('greeting-line').textContent = firstName ? 'Good ' + greeting + ',' : 'Welcome back!';
+-    const name = el('member-name');
+-    name.replaceChildren();
+-    if (firstName) {
+-      const wave = span('greeting-wave', '👋');
+-      wave.setAttribute('aria-hidden', 'true');
+-      name.append(document.createTextNode(firstName + '!'), wave);
+-    }
+-    const measuredScore = numeric(data?.health_score);
+-    const healthScore = measuredScore !== null && measuredScore <= 100 ? measuredScore : null;
+-    const hasScore = healthScore !== null;
+-    el('dashboard-overview').classList.toggle('score-unavailable', !hasScore);
+-    const ring = el('score-ring');
+-    ring.style.setProperty('--score-end', ((healthScore ?? 0) * 2.7) + 'deg');
+-    el('health-score').hidden = !hasScore;
+-    el('health-score').textContent = hasScore ? Math.round(healthScore) : '';
+-    const recordedCaption = typeof data?.health_score_caption === 'string' ? data.health_score_caption.trim() : '';
+-    el('health-caption').classList.toggle('stat-empty', !hasScore);
+-    el('health-caption').textContent = !hasScore
+-      ? (loading ? 'Loading…' : data ? 'No score yet' : 'Unavailable')
+-      : (recordedCaption || 'Recorded score');
+-
+-    const streak = numeric(data?.streak);
+-    const hasStreak = Number.isInteger(streak);
+-    el('streak-value').hidden = !hasStreak;
+-    el('streak-value').textContent = hasStreak ? (streak === 30 ? '30+' : streak) : '';
+-    el('streak-unit').classList.toggle('stat-empty', !hasStreak);
+-    el('streak-unit').textContent = hasStreak ? (streak === 1 ? 'day' : 'days')
+-      : (loading ? 'Loading…' : data ? 'No streak yet' : 'Unavailable');
+-    const level = typeof data?.dashboard_level === 'string' ? data.dashboard_level.trim() : '';
+-    const levelValue = el('level-value');
+-    levelValue.textContent = level;
+-    levelValue.hidden = !level;
+-    levelValue.classList.toggle('is-gold', level.toLowerCase() === 'gold');
+-    el('level-status').hidden = Boolean(level);
+-    el('level-status').textContent = loading ? 'Loading…' : data ? 'No level yet' : 'Unavailable';
+-
+-    const habits = Array.isArray(data?.habits) ? data.habits.filter(habit =>
+-      typeof habit?.id === 'string' && habit.id.trim() && typeof habit.name === 'string' && habit.name.trim()) : [];
+-    const count = habits.filter(habit => habit?.completed === true).length;
+-    const progress = el('journey-progress');
+-    progress.hidden = !habits.length;
+-    progress.textContent = habits.length ? Math.round(count * 100 / habits.length) + '% Complete' : '';
+-    progress.title = habits.length ? count + ' of ' + habits.length + ' complete' : '';
+-    el('journey-empty').hidden = habits.length > 0;
+-    el('journey-empty').textContent = loading ? 'Loading today’s journey…' : data ? 'No habits are due today.' : 'Journey details are unavailable.';
+-    const rows = habits.map(habit => {
+-      const row = document.createElement('li');
+-      const complete = habit?.completed === true;
+-      row.classList.toggle('complete', complete);
+-      const mark = span('check', '✓');
+-      mark.setAttribute('aria-hidden', 'true');
+-      const label = span('habit-name', habit.name.trim());
+-      const end = span('result', complete ? '✓' : '');
+-      end.setAttribute('aria-hidden', 'true');
+-      row.append(mark, label, end, span('visually-hidden', complete ? 'Complete' : 'Due'));
+-      return row;
+-    });
+-    el('journey-habits').replaceChildren(...rows);
++    window.RVAClientDashboardView.render(document, data, loading);
+     if (panel.open && activePanel === 'coaching') renderPanel(activePanel);
+   }
+
+diff --git a/member/app/health-mission.js b/member/app/health-mission.js
+index f79c54b..99de92b 100644
+--- a/member/app/health-mission.js
++++ b/member/app/health-mission.js
+@@ -32,10 +32,10 @@
+     return data;
+   }
+
+-  function connect(client) {
+-    const card = document.getElementById('health-mission');
+-    const content = document.getElementById('health-mission-content');
+-    const status = document.getElementById('health-mission-status');
++  function connect(client, { root = document, readOnly = false } = {}) {
++    const card = root.getElementById('health-mission');
++    const content = root.getElementById('health-mission-content');
++    const status = root.getElementById('health-mission-status');
+     let scope;
+
+     async function rpc(operation, args) {
+@@ -145,18 +145,18 @@
+       const active = current.data.state === 'active' && milestone.status === 'active';
+       for (const habit of milestone.habits) {
+         const li = element('li');
+-        const control = active
++        const control = active && !readOnly
+           ? button(undefined, () => void checkIn(current, habit), 'mission-habit')
+           : element('div', undefined, 'mission-habit');
+         const mark = element('span', active && habit.done_today === true ? '✓' : '', 'mission-habit-mark');
+         mark.setAttribute('aria-hidden', 'true');
+-        if (active) {
++        if (active && !readOnly) {
+           control.dataset.missionHabit = habit.id;
+           control.setAttribute('aria-label', habit.title);
+           control.setAttribute('aria-pressed', String(habit.done_today === true));
+         }
+         const metric = element('small', undefined, 'mission-metric');
+-        if (active) metric.append(element('span', habit.done_today === true ? 'Done today' : 'Check in'), element('br'));
++        if (active) metric.append(element('span', habit.done_today === true ? 'Done today' : readOnly ? 'Due today' : 'Check in'), element('br'));
+         if (Number.isInteger(habit.completed_days) && Number.isInteger(habit.target_days)) {
+           metric.append(document.createTextNode(`${habit.completed_days} of ${habit.target_days} days`));
+         }
+@@ -192,6 +192,12 @@
+       content.replaceChildren(position(data), progress, milestoneControls(current, selected), target);
+     }
+
++    if (readOnly) {
++      return { show(data) {
++        scope = { data: verifyMission(data), revision: 0 };
++        render(scope);
++      } };
++    }
+     return { load, reset };
+   }
+
+diff --git a/member/app/index.html b/member/app/index.html
+index 3915ecf..f487146 100644
+--- a/member/app/index.html
++++ b/member/app/index.html
+@@ -20,7 +20,8 @@
+   <script defer src="/member/app/home-profile-photo.js?v=2"></script>
+   <script defer src="/member/app/member-intake.js?v=1"></script>
+   <script defer src="/member/app/health-mission.js?v=1"></script>
+-  <script defer src="/member/app/client-shell.js?v=10"></script>
++  <script defer src="/member/app/dashboard-view.js?v=1"></script>
++  <script defer src="/member/app/client-shell.js?v=11"></script>
+   <link rel="stylesheet" href="/member/navigation/member-dock.css">
+ </head>
+ <body>
+diff --git a/member/files/client-files.js b/member/files/client-files.js
+index a56b53c..bd628df 100644
+--- a/member/files/client-files.js
++++ b/member/files/client-files.js
+@@ -9,7 +9,7 @@
+   const maxBytes = 25 * 1024 * 1024;
+   const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+
+-  function mount({ root, client, isCurrent = () => root.isConnected }) {
++  function mount({ root, client, canUpload = true, isCurrent = () => root.isConnected }) {
+     let mounted = true;
+     let requestId;
+     let latestLoad = 0;
+@@ -41,6 +41,7 @@
+     const listStatus = root.querySelector('[data-files-status]');
+     const retry = root.querySelector('[data-files-retry]');
+     const form = root.querySelector('form');
++    form.closest('section').hidden = !canUpload;
+     const uploadStatus = root.querySelector('[data-upload-status]');
+     const submit = form.querySelector('button[type="submit"]');
+     form.elements.file.accept = fileTypes.join(',');
+@@ -124,7 +125,7 @@
+     form.addEventListener('change', () => { requestId = undefined; });
+     form.addEventListener('submit', async (event) => {
+       event.preventDefault();
+-      if (!active() || submit.disabled) return;
++      if (!canUpload || !active() || submit.disabled) return;
+       const file = form.elements.file.files[0];
+       const title = form.elements.title.value.trim();
+       if (!file || !file.size || !title) {
+diff --git a/member/files/files-access.js b/member/files/files-access.js
+index f6feff3..595dce0 100644
+--- a/member/files/files-access.js
++++ b/member/files/files-access.js
+@@ -15,6 +15,7 @@
+   });
+   let revision = 0;
+   let activeUser;
++  let selfUpload = false;
+   let pendingUser;
+   let mount;
+   let dispose;
+@@ -42,21 +43,24 @@
+       }
+       if (activeUser && activeUser !== identity) clear('Checking your file access…');
+       pendingUser = identity;
+-      const scope = await client.rpc('get_my_client_migration_access');
++      const scope = await client.rpc('get_my_client_file_access');
+       if (check !== revision) return;
+       pendingUser = undefined;
+       if (scope.error) throw scope.error;
+-      if (!scope.data?.contact_id) {
++      if (scope.data?.can_read !== true) {
+         clear('Client Files is unavailable for this account.');
+         return;
+       }
+-      if (activeUser === identity) return;
++      const canUpload = scope.data.can_upload === true;
++      if (activeUser === identity && selfUpload === canUpload) return;
++      dispose?.();
+       activeUser = identity;
++      selfUpload = canUpload;
+       mount = {};
+       const activeMount = mount;
+       workspace.hidden = false;
+       accessPanel.hidden = true;
+-      dispose = window.RvaClientFiles.mount({ root: workspace, client, isCurrent: () => activeMount === mount });
++      dispose = window.RvaClientFiles.mount({ root: workspace, client, canUpload, isCurrent: () => activeMount === mount });
+     } catch {
+       if (check === revision) clear('File access could not be checked. Reload the page to try again.');
+     }
+diff --git a/member/nutrition/nutrition.js b/member/nutrition/nutrition.js
+index c267e74..f07f0aa 100644
+--- a/member/nutrition/nutrition.js
++++ b/member/nutrition/nutrition.js
+@@ -59,10 +59,10 @@
+       }
+       if (member && member.userId !== userId) clear("Checking your account access…");
+       verifyingUserId = userId;
+-      const access = await client.rpc("get_my_client_migration_access");
++      const access = await client.rpc("get_my_client_nutrition_contact");
+       if (run !== authorizationRun) return;
+       if (access.error) throw access.error;
+-      const contactId = access.data?.contact_id;
++      const contactId = access.data;
+       if (!contactId) {
+         clear("Nutrition is unavailable for this account.");
+         if (signOut) signOut.hidden = false;
+diff --git a/portal/index.html b/portal/index.html
+index 241bf22..585d742 100644
+--- a/portal/index.html
++++ b/portal/index.html
+@@ -72,6 +72,7 @@
+       }
+     }
+   </style>
++  <link rel="stylesheet" href="/portal/portal-coach-workspace.css?v=1">
+ </head>
+ <body>
+   <main id="shared-portal-page" class="portal-page">
+@@ -307,6 +308,41 @@
+           <div id="contact-loading" class="contact-loading">Loading contact record...</div>
+
+           <div id="contact-content" class="hidden">
++            <section id="coach-record-actions" class="coach-record-actions" aria-label="Client coaching" hidden>
++<div class="coach-shortcuts" role="group" aria-label="Client coaching actions">
++                <button type="button" data-coach-action="habits">Habits</button>
++                <button type="button" data-coach-action="meals">Meals</button>
++                <button type="button" data-coach-action="workouts">Workouts</button>
++                <button type="button" data-coach-action="message">Message</button>
++                <button type="button" data-coach-action="upload">Upload</button>
++              </div>
++              <p id="coach-record-action-status" class="form-status" role="status"></p>
++            </section>
++            <div id="coach-record-home" class="coach-home-slot" hidden></div>
++            <section id="client-coaching-section" class="contact-section client-coaching-section hidden">
++              <div class="contact-section-heading">
++                <div>
++                  <p class="section-kicker">COACHING &amp; PROGRESS</p>
++                  <h3>Client coaching workspace</h3>
++                </div>
++                <span id="client-coaching-chip" class="status-badge">Active</span>
++              </div>
++
++              <div class="client-coaching-summary-grid">
++                <div><span>Primary coach</span><strong id="client-coach-name">—</strong></div>
++                <div><span>Active goals</span><strong id="client-goal-count">0</strong></div>
++                <div><span>Active habits</span><strong id="client-habit-count">0</strong></div>
++                <div><span>Open assignments</span><strong id="client-assignment-count">0</strong></div>
++                <div><span>Last check-in</span><strong id="client-last-checkin">None yet</strong></div>
++                <div><span>Last progress</span><strong id="client-last-progress">None yet</strong></div>
++              </div>
++
++              <div class="client-coaching-actions">
++                <button id="client-manage-coaching" class="primary-button compact-action" type="button">Manage Coaching</button>
++                <button id="client-schedule-session" class="secondary-button compact-action" type="button">Schedule Coaching Session</button>
++              </div>
++              <p id="client-coaching-status" class="form-status" aria-live="polite"></p>
++            </section>
+             <div class="contact-actions">
+               <a id="contact-email-action" class="contact-action primary" href="#">Email</a>
+               <a id="contact-call-action" class="contact-action" href="#">Call</a>
+@@ -392,30 +428,7 @@
+             </section>
+
+
+-            <section id="client-coaching-section" class="contact-section client-coaching-section hidden">
+-              <div class="contact-section-heading">
+-                <div>
+-                  <p class="section-kicker">COACHING &amp; PROGRESS</p>
+-                  <h3>Client coaching workspace</h3>
+-                </div>
+-                <span id="client-coaching-chip" class="status-badge">Active</span>
+-              </div>
+
+-              <div class="client-coaching-summary-grid">
+-                <div><span>Primary coach</span><strong id="client-coach-name">—</strong></div>
+-                <div><span>Active goals</span><strong id="client-goal-count">0</strong></div>
+-                <div><span>Active habits</span><strong id="client-habit-count">0</strong></div>
+-                <div><span>Open assignments</span><strong id="client-assignment-count">0</strong></div>
+-                <div><span>Last check-in</span><strong id="client-last-checkin">None yet</strong></div>
+-                <div><span>Last progress</span><strong id="client-last-progress">None yet</strong></div>
+-              </div>
+-
+-              <div class="client-coaching-actions">
+-                <button id="client-manage-coaching" class="primary-button compact-action" type="button">Manage Coaching</button>
+-                <button id="client-schedule-session" class="secondary-button compact-action" type="button">Schedule Coaching Session</button>
+-              </div>
+-              <p id="client-coaching-status" class="form-status" aria-live="polite"></p>
+-            </section>
+
+
+             <section id="client-wellness-section" class="contact-section client-wellness-section hidden">
+@@ -1329,7 +1342,23 @@
+           <button class="coaching-close" type="button" data-coaching-close aria-label="Close coaching manager">×</button>
+           <p class="eyebrow">CLIENT COACHING</p>
+           <h2 id="coaching-title">Coaching &amp; Progress</h2>
+-          <p class="coaching-intro">Manage coach ownership, goals, habits, action items, weekly check-ins, progress and coaching sessions without leaving the client record.</p>
++          <div class="coach-workspace-grid">
++            <div id="coach-modal-home" class="coach-home-slot"></div>
++            <section class="coach-programming" aria-labelledby="coach-programming-title">
++              <h3 id="coach-programming-title">Client programming</h3>
++              <div class="coach-shortcuts" role="group" aria-label="Client coaching actions">
++                <button type="button" data-coach-action="habits">Habits</button>
++                <button type="button" data-coach-action="meals">Meals</button>
++                <button type="button" data-coach-action="workouts">Workouts</button>
++                <button type="button" data-coach-action="message">Message</button>
++                <button type="button" data-coach-action="upload">Upload</button>
++              </div>
++              <p id="coach-modal-action-status" class="form-status" role="status"></p>
++              <div id="coach-programming-panel"></div>
++            </section>
++          </div>
++          <details id="coach-other-tools" class="coach-other-tools">
++            <summary>Goals, progress, sessions and coach assignment</summary>
+
+           <section class="coaching-block">
+             <div class="coaching-block-head">
+@@ -1507,6 +1536,7 @@
+             </form>
+             <div id="coaching-note-list" class="coaching-list"></div>
+           </section>
++          </details>
+         </section>
+       </div>
+
+@@ -3217,7 +3247,7 @@
+   <script defer src="portal-action-center.js?v=130"></script>
+   <script defer src="portal-work-desk.js?v=161"></script>
+   <script defer src="portal-client-foundation.js?v=113"></script>
+-  <script defer src="portal-coaching.js?v=118"></script>
++  <script defer src="portal-coaching.js?v=119"></script>
+   <script defer src="/portal/portal-health-mission.js?v=1"></script>
+   <script defer src="portal-wellness.js?v=119"></script>
+   <script defer src="portal-nutrition-review.js?v=103"></script>
+@@ -3294,5 +3324,10 @@
+ <script defer src="/portal/v3-founder-review/v3-numeric-review.js?v=f58fabebf0be72f4"></script>
+ <script defer src="/portal/v3-founder-review/host.js?v=24022b6ac12608b9"></script>
+ <script defer src="/portal/v3-founder-review/founder.js?v=34451feb53f93a22"></script>
++<script defer src="/member/app/dashboard-view.js?v=1"></script>
++<script defer src="/member/app/health-mission.js?v=2"></script>
++<script defer src="/portal/portal-coach-meals.js?v=1"></script>
++<script defer src="/portal/portal-coach-programs.js?v=1"></script>
++<script defer src="/portal/portal-coach-workspace.js?v=1"></script>
+ </body>
+ </html>
+diff --git a/portal/portal-coaching.js b/portal/portal-coaching.js
+index 0e51937..f133bc3 100644
+--- a/portal/portal-coaching.js
++++ b/portal/portal-coaching.js
+@@ -8,6 +8,8 @@
+   const el = (id) => document.getElementById(id);
+
+   let contact = null;
++  let loadedContactId = null;
++  let loadRevision = 0;
+   let access = null;
+   let membership = null;
+   let summary = null;
+@@ -58,20 +60,29 @@
+   function closeModal() {
+     el("coaching-modal").classList.add("hidden");
+     el("coaching-modal").setAttribute("aria-hidden", "true");
++    document.dispatchEvent(new Event("ra:coaching-closed"));
+   }
+
+-  function openModal(scrollToSessions = false) {
+-    if (!contact || !membership) return;
++  function openModal(scrollToSessions = false, action = "habits") {
++    if (!contact || !membership || contact.id !== loadedContactId) return false;
+     renderManager();
+     el("coaching-modal").classList.remove("hidden");
+     el("coaching-modal").setAttribute("aria-hidden", "false");
++    document.dispatchEvent(new CustomEvent("ra:coaching-opened", { detail: { contactId: contact.id, action } }));
+     if (scrollToSessions) {
++      el("coach-other-tools").open = true;
+       window.setTimeout(() => {
+         el("coaching-sessions-block").scrollIntoView({ behavior: "smooth", block: "start" });
+       }, 100);
+     }
++    return true;
+   }
+
++  portal.openCoachingManager = (contactId, action) => {
++    if (!contactId || contactId !== contact?.id || document.getElementById("contact-content").classList.contains("hidden")) return false;
++    return openModal(false, action);
++  };
++
+   function populateCoachSelect(select, selected = "") {
+     select.replaceChildren();
+
+@@ -127,8 +138,17 @@
+   }
+
+   async function loadCoaching(contactId, contactRecord = contact) {
+-    contact = contactRecord || contact;
+-    if (!contactId) return;
++    if (!contactId || contactRecord?.id !== contactId) return;
++    const revision = ++loadRevision;
++    const session = portal.captureStaffSession();
++    const stillCurrent = () => loadRevision === revision && contact?.id === contactId && portal.isStaffSessionCurrent(session);
++    if (!portal.isStaffSessionCurrent(session)) return;
++    if (loadedContactId !== contactId) {
++      membership = null;
++      el("client-coaching-section").classList.add("hidden");
++    }
++    contact = contactRecord;
++    loadedContactId = null;
+
+     const accessResult = await client
+       .from("client_access")
+@@ -136,6 +156,7 @@
+       .eq("contact_id", contactId)
+       .maybeSingle();
+
++    if (!stillCurrent()) return;
+     if (accessResult.error) throw accessResult.error;
+     access = accessResult.data || null;
+     membership = null;
+@@ -166,8 +187,7 @@
+       metricResult,
+       fieldResult,
+       sessionsResult,
+-      notesResult,
+-      capacityResult
++      notesResult
+     ] = await Promise.all([
+       client.from("client_memberships").select("*").eq("id", access.membership_id).maybeSingle(),
+       client.from("admin_client_coaching_summary").select("*").eq("contact_id", contactId).maybeSingle(),
+@@ -182,6 +202,7 @@
+       client.from("coaching_session_notes").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(20)
+     ]);
+
++    if (!stillCurrent()) return;
+     const failed = [
+       membershipResult,summaryResult,goalsResult,habitsResult,assignmentsResult,
+       checkinsResult,progressResult,metricResult,fieldResult,sessionsResult,notesResult
+@@ -200,9 +221,10 @@
+     (fieldResult.data || []).forEach((row) => checkinFieldMap.set(row.field_key, row.label));
+     sessions = sessionsResult.data || [];
+     notes = notesResult.data || [];
+-    coachCapacity = capacityResult.data || [];
++    loadedContactId = contactId;
+
+     renderSummary();
++    document.dispatchEvent(new CustomEvent("ra:coaching-data-ready", { detail: { contactId } }));
+   }
+
+   function empty(message) {
+@@ -902,7 +924,9 @@
+   });
+
+   document.addEventListener("ra:contact-closed", () => {
++    ++loadRevision;
+     contact = null;
++    loadedContactId = null;
+     access = null;
+     membership = null;
+     summary = null;
+@@ -931,6 +955,7 @@
+   el("coaching-note-form").addEventListener("submit", saveNote);
+
+   document.addEventListener("keydown", (event) => {
+-    if (event.key === "Escape" && !el("coaching-modal").classList.contains("hidden")) closeModal();
++    if (event.key === "Escape" && !el("coaching-modal").classList.contains("hidden") &&
++        (el("coaching-modal").contains(document.activeElement) || document.activeElement === document.body)) closeModal();
+   });
+ })();
+\ No newline at end of file
+diff --git a/portal/portal-documents.js b/portal/portal-documents.js
+index 6a66c53..c829964 100644
+--- a/portal/portal-documents.js
++++ b/portal/portal-documents.js
+@@ -8,6 +8,8 @@
+
+   let activeContact=null;
+   let documents=[];
++  let uploadTarget=null;
++  const submitButton=el("client-document-form").querySelector('[type="submit"]');
+
+   function setStatus(id,message,type=""){
+     const target=el(id);if(!target)return;
+@@ -35,6 +37,7 @@
+   }
+
+   function closeModal(){
++    uploadTarget=null;
+     el("client-document-modal").classList.add("hidden");
+     el("client-document-modal").setAttribute("aria-hidden","true");
+     setStatus("client-document-form-status","");
+@@ -48,16 +51,32 @@
+     if(!canManageCategory(current)&&first)select.value=first.value;
+   }
+
+-  function openModal(){
+-    if(!activeContact)return;
+-    populateAllowedCategories();
++  function openModal(coaching=false){
++    const session=portal.captureStaffSession();
++    if(!activeContact||!portal.isStaffSessionCurrent(session))return false;
++    uploadTarget={contactId:activeContact.id,session,coaching};
++    submitButton.disabled=false;
+     el("client-document-form").reset();
+     populateAllowedCategories();
+-    el("client-document-visible").checked=true;
++    const category=el("client-document-category"),visible=el("client-document-visible");
++    category.disabled=coaching;
++    if(coaching)category.value="coaching";
++    visible.checked=true;
++    visible.disabled=coaching;
++    visible.nextElementSibling.textContent=coaching?"Shared in this client’s Client Files":"Visible to member in their Document Vault";
++    el("client-document-modal-title").textContent=coaching?"Upload to Client Files":"Upload client document";
++    setStatus("client-document-form-status","");
+     el("client-document-modal").classList.remove("hidden");
+     el("client-document-modal").setAttribute("aria-hidden","false");
++    el("client-document-title").focus();
++    return true;
+   }
+
++  portal.openCoachingUpload=(contactId)=>{
++    if(!contactId||activeContact?.id!==contactId||!canManageCategory("coaching"))return false;
++    return openModal(true);
++  };
++
+   function render(){
+     const section=el("client-documents-section");
+     if(!activeContact){
+@@ -120,6 +139,7 @@
+   async function load(contactId){
+     const {data,error}=await client.from("admin_client_documents")
+       .select("*").eq("contact_id",contactId).order("created_at",{ascending:false});
++    if(activeContact?.id!==contactId)return;
+     if(error){
+       setStatus("client-documents-status",error.message,"error");
+       documents=[];render();return;
+@@ -138,46 +158,76 @@
+
+   async function uploadDocument(event){
+     event.preventDefault();
+-    if(!activeContact)return;
++    const target=uploadTarget;
++    if(!target||submitButton.disabled||activeContact?.id!==target.contactId||!portal.isStaffSessionCurrent(target.session))return;
+     const file=el("client-document-file").files?.[0];
+     if(!file)return;
+     if(file.size>26214400){setStatus("client-document-form-status","File must be 25 MB or smaller.","error");return;}
+
+-    const category=el("client-document-category").value;
++    const category=target.coaching?"coaching":el("client-document-category").value;
+     if(!canManageCategory(category)){setStatus("client-document-form-status","You do not have permission to upload this document category.","error");return;}
+
+     const id=crypto.randomUUID();
+-    const path=activeContact.id+"/"+id+"/"+safeFilename(file.name);
+-
+-    setStatus("client-document-form-status","Preparing secure upload...");
+-    const {error:rowError}=await client.from("client_documents").insert({
+-      id,
+-      contact_id:activeContact.id,
+-      category,
+-      title:el("client-document-title").value.trim(),
+-      description:el("client-document-description").value.trim()||null,
+-      storage_path:path,
+-      original_filename:file.name,
+-      content_type:file.type||null,
+-      size_bytes:file.size,
+-      member_visible:el("client-document-visible").checked,
+-      uploaded_by_user_id:portal.currentUserId()
+-    });
+-    if(rowError){setStatus("client-document-form-status",rowError.message,"error");return;}
+-
+-    const {error:uploadError}=await client.storage.from("client-documents").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});
+-    if(uploadError){
+-      await client.from("client_documents").update({status:"archived"}).eq("id",id);
+-      setStatus("client-document-form-status",uploadError.message,"error");return;
++    const path=target.contactId+"/"+id+"/"+safeFilename(file.name);
++    const title=el("client-document-title").value.trim();
++    if(!title){setStatus("client-document-form-status","Enter a title for this file.","error");return;}
++    const current=()=>uploadTarget===target&&portal.isStaffSessionCurrent(target.session);
++    submitButton.disabled=true;
++
++    try{
++      setStatus("client-document-form-status","Preparing secure upload...");
++      const {error:rowError}=await client.from("client_documents").insert({
++        id,
++        contact_id:target.contactId,
++        category,
++        title,
++        description:el("client-document-description").value.trim()||null,
++        storage_path:path,
++        original_filename:file.name,
++        content_type:file.type||null,
++        size_bytes:file.size,
++        member_visible:!target.coaching&&el("client-document-visible").checked,
++        ...(target.coaching?{client_workspace:true}:{}),
++        uploaded_by_user_id:target.session.userId
++      });
++      if(rowError)throw rowError;
++      if(!portal.isStaffSessionCurrent(target.session))return;
++
++      const {error:uploadError}=await client.storage.from("client-documents").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});
++      if(uploadError){
++        await client.from("client_documents").update({status:"archived"}).eq("id",id);
++        throw uploadError;
++      }
++
++      if(!portal.isStaffSessionCurrent(target.session))return;
++      if(target.coaching){
++        // The member should only see an entry once its private object exists.
++        const {error:shareError}=await client.from("client_documents").update({member_visible:true})
++          .eq("id",id).eq("contact_id",target.contactId).select("id").single();
++        if(shareError){
++          await client.from("client_documents").update({status:"archived"}).eq("id",id);
++          throw shareError;
++        }
++      }
++      if(current()){
++        setStatus("client-document-form-status",target.coaching?"Shared in Client Files.":"Document uploaded securely.","success");
++        window.setTimeout(()=>{if(current())closeModal();},850);
++      }
++    }catch(error){
++      if(current()){
++        setStatus("client-document-form-status",error.message||"The upload could not be completed.","error");
++        submitButton.disabled=false;
++      }
++      return;
++    }
++    if(portal.isStaffSessionCurrent(target.session)){
++      await portal.logActivity(target.contactId,"document_uploaded","Client document uploaded",title,{document_id:id,category});
++      if(activeContact?.id===target.contactId)await load(target.contactId);
+     }
+-
+-    await portal.logActivity(activeContact.id,"document_uploaded","Client document uploaded",el("client-document-title").value.trim(),{document_id:id,category});
+-    setStatus("client-document-form-status","Document uploaded securely.","success");
+-    await load(activeContact.id);
+-    window.setTimeout(closeModal,500);
+   }
+
+   document.addEventListener("ra:contact-opened",(event)=>{
++    if(activeContact?.id!==event.detail.contactId)closeModal();
+     activeContact=event.detail.contact;
+     load(event.detail.contactId);
+   });
+@@ -186,7 +236,7 @@
+   });
+   document.addEventListener("ra:permissions-loaded",()=>{if(activeContact)render();});
+
+-  el("client-document-upload-button").addEventListener("click",openModal);
++  el("client-document-upload-button").addEventListener("click",()=>openModal());
+   el("client-document-form").addEventListener("submit",uploadDocument);
+   document.querySelectorAll("[data-client-document-close]").forEach((n)=>n.addEventListener("click",closeModal));
+-})();
+\ No newline at end of file
++})();
+diff --git a/portal/portal-member-messaging.js b/portal/portal-member-messaging.js
+index 01225e4..f0b79b7 100644
+--- a/portal/portal-member-messaging.js
++++ b/portal/portal-member-messaging.js
+@@ -60,6 +60,8 @@
+     el("staff-message-modal").classList.add("hidden");
+     el("staff-message-modal").setAttribute("aria-hidden","true");
+     el("staff-message-body").value="";
++    el("staff-message-file").value="";
++    el("staff-message-thread").replaceChildren();
+     setStatus("staff-message-status","");
+   }
+
+@@ -170,6 +172,10 @@
+   }
+
+   async function openConversation(row){
++    const session=portal.captureStaffSession();
++    if(!portal.isStaffSessionCurrent(session)||portal.hasPermission?.("messaging.manage")!==true)return;
++    const current=()=>activeConversationId===row.conversation_id&&portal.isStaffSessionCurrent(session);
++    if(activeConversationId!==row.conversation_id)closeModal();
+     activeConversationId=row.conversation_id;
+     el("staff-message-title").textContent=row.title||"ReVitalized Conversation";
+     el("staff-message-meta").textContent=[
+@@ -186,6 +192,7 @@
+       .eq("conversation_id",row.conversation_id)
+       .is("deleted_at",null)
+       .order("created_at");
++    if(!current())return;
+
+     if(error){
+       el("staff-message-thread").innerHTML='<div class="empty-state">Messages could not be loaded.</div>';
+@@ -199,6 +206,7 @@
+     const attachmentMap=new Map();
+     if(ids.length){
+       const {data:attachments}=await client.from("member_message_attachments").select("*").in("message_id",ids);
++      if(!current())return;
+       for(const attachment of attachments||[]){
+         if(!attachmentMap.has(attachment.message_id))attachmentMap.set(attachment.message_id,[]);
+         attachmentMap.get(attachment.message_id).push(attachment);
+@@ -218,6 +226,7 @@
+         files.className="staff-message-files";
+         for(const attachment of attachments){
+           const href=await signedAttachmentUrl(attachment.storage_path);
++          if(!current())return;
+           if(!href)continue;
+           const link=document.createElement("a");
+           link.className="staff-message-file";
+@@ -239,15 +248,19 @@
+     if(activeContact?.id===row.contact_id)await loadContactConversation(activeContact.id);
+   }
+
+-  async function loadContactConversation(contactId){
+-    const task=contactTasks.begin();
+-    if(!task||portal.hasPermission?.("messaging.manage")!==true)return;
+-    const {data,error}=await client.from("admin_contact_conversations")
++  function contactThread(contactId){
++    return client.from("admin_contact_conversations")
+       .select("*")
+       .eq("contact_id",contactId)
+       .eq("conversation_type","coach_client")
+       .maybeSingle();
+-    if(!contactTasks.current(task)||portal.hasPermission?.("messaging.manage")!==true)return;
++  }
++
++  async function loadContactConversation(contactId){
++    const task=contactTasks.begin();
++    if(!task||portal.hasPermission?.("messaging.manage")!==true)return;
++    const {data,error}=await contactThread(contactId);
++    if(!contactTasks.current(task)||activeContact?.id!==contactId||portal.hasPermission?.("messaging.manage")!==true)return;
+
+     if(error){
+       setStatus("client-message-status",error.message,"error");
+@@ -282,6 +295,16 @@
+     setStatus("client-message-status","");
+   }
+
++  portal.openCoachingMessage=async(contactId)=>{
++    const session=portal.captureStaffSession();
++    if(!contactId||activeContact?.id!==contactId||!portal.isStaffSessionCurrent(session)||
++        portal.hasPermission?.("messaging.manage")!==true)return false;
++    const {data:row,error}=await contactThread(contactId);
++    if(error||!row||row.contact_id!==contactId||activeContact?.id!==contactId||!portal.isStaffSessionCurrent(session))return false;
++    await openConversation({...row,first_name:activeContact.first_name,last_name:activeContact.last_name,email:activeContact.email});
++    return activeConversationId===row.conversation_id&&portal.isStaffSessionCurrent(session);
++  };
++
+   async function sendMessage(event){
+     event.preventDefault();
+     if(!activeConversationId)return;
+@@ -360,9 +383,15 @@
+   document.addEventListener("ra:contact-opened",async(event)=>{
+     const session=portal.captureStaffSession();
+     if(!session||portal.hasPermission?.("messaging.manage")!==true)return;
++    if(activeContact?.id!==event.detail.contactId){
++      contactTasks.cancel();
++      closeModal();
++      contactConversation=null;
++      el("client-messaging-section").classList.add("hidden");
++    }
+     activeContact=event.detail.contact;
+     if(!inboxRows.length)await loadInbox();
+-    if(!portal.isStaffSessionCurrent(session))return;
++    if(!portal.isStaffSessionCurrent(session)||activeContact?.id!==event.detail.contactId)return;
+     await loadContactConversation(event.detail.contactId);
+   });
+
+@@ -383,4 +412,4 @@
+   document.addEventListener("keydown",(event)=>{
+     if(event.key==="Escape"&&!el("staff-message-modal").classList.contains("hidden"))closeModal();
+   });
+-})();
+\ No newline at end of file
++})();
