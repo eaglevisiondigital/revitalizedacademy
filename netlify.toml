@@ -76,6 +76,31 @@
 [context."refs/pull/300/head".functions]
   directory = "netlify/enrollment-payment-preview-functions"
 
+# The workout taxonomy preview uses the isolated staff application build.
+[context."codex/rva-track4-workout-taxonomy"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/workout-taxonomy-preview-functions"
+
+[context."codex/rva-track4-workout-taxonomy".functions]
+  directory = "netlify/workout-taxonomy-preview-functions"
+
+[context."pull/314/head"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/workout-taxonomy-preview-functions"
+
+[context."pull/314/head".functions]
+  directory = "netlify/workout-taxonomy-preview-functions"
+
+[context."refs/pull/314/head"]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "netlify/workout-taxonomy-preview-functions"
+
+[context."refs/pull/314/head".functions]
+  directory = "netlify/workout-taxonomy-preview-functions"
+
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"

@@ -36,7 +36,11 @@
     });
     const form=dialog.querySelector('form');form.replaceChildren();
     const selectField=field(cfg.child,'Published content','select','');const select=selectField.querySelector('select');select.required=true;select.replaceChildren(new Option('Choose content',''));
-    choices.forEach(choice=>select.append(new Option(choice.title||choice.name,choice.id)));form.append(selectField);
+    choices.forEach(choice=>{
+      const category=cfg.catalog==='workout_templates'?window.RA_PROGRAM_CONTENT?.workoutCategoryLabel?.(choice):null;
+      select.append(new Option([choice.title||choice.name,category].filter(Boolean).join(' · '),choice.id));
+    });
+    form.append(selectField);
     cfg.fields.forEach(([key,label,type,options,minimum])=>{
       const wrapper=field(key,label,type,type==='select'?options:type==='number'?key==='sort_order'?rows.length+1:options:'',minimum??(typeof options==='number'?options:undefined));
       const input=wrapper.querySelector('input,select');if(['day_number','week_number'].includes(key))input.required=true;

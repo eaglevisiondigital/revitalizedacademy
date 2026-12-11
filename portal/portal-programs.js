@@ -496,6 +496,44 @@
 
   const slugify=(value)=>String(value||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,100);
 
+  const workoutCategories = {
+    strength: "Strength / Weights", cardio: "Cardio", athletic: "Athletic",
+    range_of_motion: "Range Of Motion Training (RMT)", prehab_rehab: "Prehab/Rehab", core: "Core",
+    bodyweight: "Bodyweight", bands: "Resistance Bands", recovery: "Recovery / Low Impact",
+    circuit: "Circuit Training", conditioning: "Conditioning", aquatic: "Pool / Aquatic"
+  };
+  let workoutCategoryFilter = "";
+  function workoutCategoryKey(value) {
+    const key = String(value ?? "").trim().toLowerCase().replace(/\s+/g, "_");
+    return key === "hiit" ? "athletic" : key === "mobility" ? "range_of_motion" : key === "stretching" ? "prehab_rehab" : key;
+  }
+  function workoutCategoryLabel(row) {
+    const value = row.workout_type || row.category;
+    const key = workoutCategoryKey(value);
+    return Object.hasOwn(workoutCategories, key) ? workoutCategories[key] : value ? portal.titleCase(value) : "";
+  }
+  function workoutCategoryOptions() {
+    return Object.entries(workoutCategories).map(([key, label]) => new Option(label, key));
+  }
+  function renderWorkoutCategoryFilter() {
+    const previous = document.getElementById("program-workout-category-filter");
+    if (activeContent !== "workouts") {
+      previous?.remove();
+      return;
+    }
+    if (previous) return;
+    const select = document.createElement("select");
+    select.id = "program-workout-category-filter";
+    select.setAttribute("aria-label", "Workout category");
+    select.append(new Option("All workout categories", ""), ...workoutCategoryOptions());
+    select.value = workoutCategoryFilter;
+    select.addEventListener("change", () => {
+      workoutCategoryFilter = select.value;
+      renderContent();
+    });
+    contentList.before(select);
+  }
+
   const contentDetail=(key,row)=>{
     if(key==="courses")return [row.version?"Version "+row.version:null,row.estimated_minutes?row.estimated_minutes+" min":null].filter(Boolean).join(" · ")||"Course Content";
     if(key==="challenges")return [row.scope?portal.titleCase(row.scope):null,row.starts_on&&row.ends_on?row.starts_on+" to "+row.ends_on:null].filter(Boolean).join(" · ")||"Wellness Challenge";
@@ -503,7 +541,7 @@
     if(key==="recipes")return [row.meal_type?portal.titleCase(row.meal_type):null,row.nutrition?.protein_g!==undefined?row.nutrition.protein_g+"g protein":null,row.prep_minutes?row.prep_minutes+" min prep":null,row.cook_minutes?row.cook_minutes+" min cook":null].filter(Boolean).join(" · ")||"Recipe";
     if(key==="foods")return [row.category?portal.titleCase(row.category):null,row.serving_guidance||null,row.nutrition?.protein_g!==undefined?row.nutrition.protein_g+"g protein":null].filter(Boolean).join(" · ")||"Food / Ingredient";
     if(key==="fitness")return [row.difficulty?portal.titleCase(row.difficulty):null,row.environment?portal.titleCase(row.environment):null,row.weeks?row.weeks+" weeks":null].filter(Boolean).join(" · ")||"Fitness Program";
-    if(key==="workouts")return [row.workout_type?portal.titleCase(row.workout_type):row.category?portal.titleCase(row.category):null,Array.isArray(row.muscle_groups)&&row.muscle_groups.length?row.muscle_groups.map(portal.titleCase).join(", "):null,row.difficulty?portal.titleCase(row.difficulty):null,row.duration_minutes?row.duration_minutes+" min":null].filter(Boolean).join(" · ")||"Workout";
+    if(key==="workouts")return [workoutCategoryLabel(row),Array.isArray(row.muscle_groups)&&row.muscle_groups.length?row.muscle_groups.map(portal.titleCase).join(", "):null,row.difficulty?portal.titleCase(row.difficulty):null,row.duration_minutes?row.duration_minutes+" min":null].filter(Boolean).join(" · ")||"Workout";
     if(key==="exercises")return [row.primary_muscle_group?portal.titleCase(row.primary_muscle_group):null,row.movement_type?portal.titleCase(row.movement_type):row.category?portal.titleCase(row.category):null,row.difficulty?portal.titleCase(row.difficulty):null,row.low_impact?"Low Impact":null].filter(Boolean).join(" · ")||"Exercise";
     if(key==="resources")return [row.resource_type?portal.titleCase(row.resource_type):null,row.category||null].filter(Boolean).join(" · ")||"Resource";
     return "";
@@ -561,7 +599,7 @@
     }else if(type==="fitness"){
       dynamicFields.innerHTML='<label class="wide"><span>Fitness methodology</span><select id="content-methodology" required>'+methodologyOptions(fitnessMethodologies)+'</select></label><label><span>Difficulty</span><select id="content-difficulty"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label><span>Environment</span><select id="content-environment"><option value="either">Home or Gym</option><option value="home">Home</option><option value="gym">Gym</option></select></label><label><span>Weeks</span><input id="content-weeks" type="number" min="1" step="1"></label><label class="wide"><span>Program image URL</span><input id="content-image-url" type="url" maxlength="1200" placeholder="https://..."></label><label class="wide"><span>Image alt text</span><input id="content-image-alt" type="text" maxlength="240"></label>';
     }else if(type==="workouts"){
-      dynamicFields.innerHTML='<label class="wide"><span>Fitness methodology</span><select id="content-methodology" required>'+methodologyOptions(fitnessMethodologies)+'</select></label><label><span>Workout type</span><select id="content-workout-type"><option value="strength">Strength / Weights</option><option value="cardio">Cardio</option><option value="hiit">HIIT</option><option value="mobility">Mobility</option><option value="stretching">Stretching</option><option value="core">Core</option><option value="bodyweight">Bodyweight</option><option value="bands">Resistance Bands</option><option value="recovery">Recovery / Low Impact</option><option value="circuit">Circuit Training</option><option value="conditioning">Conditioning</option><option value="aquatic">Pool / Aquatic</option></select></label><label><span>Category</span><input id="content-category" type="text" maxlength="80" placeholder="Upper Body, Lower Body, Full Body..."></label><label class="wide"><span>Muscle groups</span><input id="content-muscle-groups" type="text" maxlength="500" placeholder="chest, back, shoulders"></label><label class="wide"><span>Equipment</span><input id="content-equipment" type="text" maxlength="500" placeholder="dumbbells, bench, resistance bands"></label><label><span>Difficulty</span><select id="content-difficulty"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label><span>Environment</span><select id="content-environment"><option value="either">Home or Gym</option><option value="home">Home</option><option value="gym">Gym</option></select></label><label><span>Duration minutes</span><input id="content-duration" type="number" min="1" step="1"></label><label class="wide"><span>Workout image URL</span><input id="content-image-url" type="url" maxlength="1200" placeholder="https://..."></label><label class="wide"><span>Image alt text</span><input id="content-image-alt" type="text" maxlength="240"></label>';
+      dynamicFields.innerHTML='<label class="wide"><span>Fitness methodology</span><select id="content-methodology" required>'+methodologyOptions(fitnessMethodologies)+'</select></label><label><span>Workout type</span><select id="content-workout-type">'+workoutCategoryOptions().map(option=>option.outerHTML).join("")+'</select></label><label><span>Category</span><input id="content-category" type="text" maxlength="80" placeholder="Upper Body, Lower Body, Full Body..."></label><label class="wide"><span>Muscle groups</span><input id="content-muscle-groups" type="text" maxlength="500" placeholder="chest, back, shoulders"></label><label class="wide"><span>Equipment</span><input id="content-equipment" type="text" maxlength="500" placeholder="dumbbells, bench, resistance bands"></label><label><span>Difficulty</span><select id="content-difficulty"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label><span>Environment</span><select id="content-environment"><option value="either">Home or Gym</option><option value="home">Home</option><option value="gym">Gym</option></select></label><label><span>Duration minutes</span><input id="content-duration" type="number" min="1" step="1"></label><label class="wide"><span>Workout image URL</span><input id="content-image-url" type="url" maxlength="1200" placeholder="https://..."></label><label class="wide"><span>Image alt text</span><input id="content-image-alt" type="text" maxlength="240"></label>';
     }else if(type==="exercises"){
       dynamicFields.innerHTML='<label class="wide"><span>Fitness methodology</span><select id="content-methodology" required>'+methodologyOptions(fitnessMethodologies)+'</select></label><label><span>Exercise type</span><select id="content-movement-type"><option value="strength">Strength / Weights</option><option value="cardio">Cardio</option><option value="hiit">HIIT</option><option value="mobility">Mobility</option><option value="stretching">Stretching</option><option value="core">Core</option><option value="bodyweight">Bodyweight</option><option value="bands">Resistance Bands</option><option value="recovery">Recovery / Low Impact</option><option value="aquatic">Pool / Aquatic</option></select></label><label><span>Primary muscle group</span><select id="content-primary-muscle"><option value="chest">Chest</option><option value="back">Back</option><option value="shoulders">Shoulders</option><option value="biceps">Biceps</option><option value="triceps">Triceps</option><option value="forearms">Forearms</option><option value="core">Core / Abs</option><option value="glutes">Glutes</option><option value="quadriceps">Quadriceps</option><option value="hamstrings">Hamstrings</option><option value="calves">Calves</option><option value="full_body">Full Body</option></select></label><label class="wide"><span>Secondary muscle groups</span><input id="content-secondary-muscles" type="text" maxlength="500" placeholder="triceps, shoulders"></label><label class="wide"><span>Equipment</span><input id="content-equipment" type="text" maxlength="500" placeholder="dumbbells, barbell, cable"></label><label><span>Difficulty</span><select id="content-difficulty"><option value="all">All Levels</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label><label><span>Environment</span><select id="content-environment"><option value="either">Home or Gym</option><option value="home">Home</option><option value="gym">Gym</option></select></label><label class="wide"><span>Exercise image URL</span><input id="content-image-url" type="url" maxlength="1200" placeholder="https://..."></label><label class="wide"><span>Demo video URL (optional)</span><input id="content-video-url" type="url" maxlength="1200" placeholder="https://..."></label><label class="wide"><span>Image alt text</span><input id="content-image-alt" type="text" maxlength="240"></label><label class="wide"><span>Instructions / coaching cues</span><textarea id="content-instructions" rows="4"></textarea></label><label class="wide"><span>Restrictions / modifications</span><textarea id="content-restrictions" rows="3" placeholder="Low knee impact, no jumping, seated option..."></textarea></label><label class="program-content-check"><input id="content-low-impact" type="checkbox"><span>Low-impact option</span></label>';
     }else{
@@ -614,6 +652,7 @@
       const value=input.dataset.nutrientKey?data.nutrition?.[input.dataset.nutrientKey]:data[aliases[field]||field];
       if(key==="recipes"&&data.nutrition_calculated_at&&input.dataset.nutrientKey)input.disabled=true;
       if(input.type==="checkbox")input.checked=value===true;
+      else if(key==="workouts"&&field==="workout_type")input.value=workoutCategoryKey(value || data.category);
       else input.value=Array.isArray(value)?value.join(", "):value??"";
       if(key==="foods"&&data.provider==='usda_fdc'&&(input.dataset.nutrientKey||["content-brand","content-barcode","content-serving-size","content-serving-unit","content-grams-serving","content-data-source","content-source-record-id","content-source-verified"].includes(input.id)))input.disabled=true;
     });
@@ -914,13 +953,14 @@
     window.RA_FOOD_DATABASE?.tools(activeContent);
     window.RA_EXERCISE_LIBRARY?.tools(activeContent);
     window.RA_CONTENT_SYNC?.tools();
-    const rows=(contentCache[activeContent]||[]).filter(row=>activeContent!=="foods"||!window.RA_FOOD_DATABASE||window.RA_FOOD_DATABASE.matches(row)).filter(row=>activeContent!=="exercises"||!window.RA_EXERCISE_LIBRARY||window.RA_EXERCISE_LIBRARY.matches(row));
+    renderWorkoutCategoryFilter();
+    const rows=(contentCache[activeContent]||[]).filter(row=>activeContent!=="foods"||!window.RA_FOOD_DATABASE||window.RA_FOOD_DATABASE.matches(row)).filter(row=>activeContent!=="exercises"||!window.RA_EXERCISE_LIBRARY||window.RA_EXERCISE_LIBRARY.matches(row)).filter(row=>activeContent!=="workouts"||!workoutCategoryFilter||workoutCategoryKey(row.workout_type||row.category)===workoutCategoryFilter);
     contentTabs.forEach(b=>b.classList.toggle("active",b.dataset.programContent===activeContent));
     contentList.replaceChildren();
     if(!rows.length){
       const empty=document.createElement("div");
       empty.className="program-content-empty";
-      empty.textContent="No "+contentSources[activeContent].label.toLowerCase()+" yet. Use New Content to create the first draft.";
+      empty.textContent=activeContent==="workouts"&&workoutCategoryFilter?"No workouts match this category.":"No "+contentSources[activeContent].label.toLowerCase()+" yet. Use New Content to create the first draft.";
       contentList.append(empty);
       return;
     }
@@ -1225,8 +1265,8 @@
   document.addEventListener("ra:dashboard-loaded",()=>{syncContentManagementAccess();loadContent();});
   document.addEventListener("ra:permissions-loaded",()=>{syncContentManagementAccess();loadContent();});
 
-  document.addEventListener("ra:staff-access-reset",()=>{contentReadEpoch++;nutritionMethodologies=[];fitnessMethodologies=[];nutritionNutrients=[];closeContentModal();contentCache={};contentList?.replaceChildren();contentSummary?.replaceChildren();});
-  window.RA_PROGRAM_CONTENT={reload:loadContent,render:renderContent};
+  document.addEventListener("ra:staff-access-reset",()=>{contentReadEpoch++;workoutCategoryFilter="";document.getElementById("program-workout-category-filter")?.remove();nutritionMethodologies=[];fitnessMethodologies=[];nutritionNutrients=[];closeContentModal();contentCache={};contentList?.replaceChildren();contentSummary?.replaceChildren();});
+  window.RA_PROGRAM_CONTENT={reload:loadContent,render:renderContent,workoutCategoryLabel};
   load();
   loadProgramAccess();
   loadContent();
