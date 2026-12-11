@@ -30,6 +30,7 @@ nav a, button {
 
 nav a:first-child, button { color: white; background: #082b22; }
 nav a { display: block; text-decoration: none; }
+.member-sign-in a { color: inherit; text-underline-offset: .16em; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid #8a6017; outline-offset: 3px; }
 section { margin-top: 2rem; }
