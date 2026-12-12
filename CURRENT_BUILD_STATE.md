@@ -1,6 +1,6 @@
-## Dec 12, 2026 · MK4 intake deployed, signed-in acceptance pending
+## Dec 12, 2026 · MK4 intake live and four signed-in production proofs passed
 
-[Source, counts, release and proof status](docs/MK4_INTAKE.md). Production migration 20261212015432 and locked Netlify deploy 6b1caa50322998e978ea7329 serve /member/intake/ and /member/intake/?coach. Only the six onboarding and profile files changed. All 21 function IDs, five schedules and edge assets matched the previous deployment. Verified public assets and anonymous denial. No production test sign-ins were available. The four authenticated checks remain open. The Dec 12 read-only payment switch check returned enabled. Live checkout was not tested.
+[Proof, screen captures and release details](docs/MK4_INTAKE.md). Supabase 20261212015432 and 20261212021549, locked Netlify deployment 6b1caeb7dbc033ccddb7f46e. TEST MK4 members completed 226 and 232 inputs respectively. Assigned TEST coach reviewed both records and shared a PDF with the Roadmap member. Download matched the uploaded bytes. The second member saw no file and successfully updated their profile. Migrated client access and the upload sequence were corrected during verification. All TEST sessions signed out. No assessment questions or payment settings changed.
 
 ## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 

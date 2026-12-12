@@ -106,9 +106,11 @@
       const path = target+'/'+id+'/coaching-plan.pdf';
       const docs = () => client.from('client_documents');
       note.textContent = 'Uploading…';
+      // Storage requires an active row and workspace rows require member_visible.
+      // Only select it as the current plan after the upload succeeds.
       const {error} = await docs().insert({
-        id, contact_id:target, category:'coaching', title:'Coaching plan', client_workspace:true,
-        member_visible:false, storage_path:path, original_filename:'coaching-plan.pdf',
+        id, contact_id:target, category:'coaching', title:'Uploading coaching plan', client_workspace:true,
+        member_visible:true, storage_path:path, original_filename:'coaching-plan.pdf',
         size_bytes:file.size, content_type:'application/pdf', uploaded_by_user_id:user
       });
       if(error) { note.textContent='Upload unavailable for this client.'; throw error; }
@@ -117,7 +119,7 @@
         const upload = await client.storage.from('client-documents').upload(path,file,{contentType:'application/pdf',upsert:false});
         if(upload.error) throw upload.error;
         if (!card.isConnected) throw Error('Selection changed');
-        const shared = await docs().update({member_visible:true}).eq('id',id).eq('contact_id',target).select('id').single();
+        const shared = await docs().update({title:'Coaching plan'}).eq('id',id).eq('contact_id',target).select('id').single();
         if(shared.error) throw shared.error;
         note.textContent = 'Shared in Client Files.';
         input.value = '';

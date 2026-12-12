@@ -45,7 +45,15 @@ async function setup(){
   const vitality=migration('vitality_assessment_staff_review');
   await db.exec(vitality.slice(vitality.indexOf('create or replace function private.vitality_snapshot_values'),vitality.indexOf('create or replace function private.vitality_snapshot_first_text')));
   await db.exec(migration('member_mk4_intake'));
-  await db.exec('set role authenticated');
+  await db.exec(migration('mk4_existing_coaching_members'));
+  await db.exec(`
+    alter table public.client_memberships add column primary_contact_id uuid;
+    update public.client_memberships set primary_contact_id=id;
+    alter table public.journey_enrollment_activations add column contact_id uuid;
+    create function private.client_migration_access(uuid) returns boolean language sql as $$select $1=auth.uid()$$;
+    create function private.coaching_file_member_entitled(uuid) returns boolean language sql as $$select $1='${b}'::uuid$$;
+    set role authenticated;
+  `);
 }
 const actor=id=>db.exec("set app.actor='"+id+"'");
 async function call(op,target=null,payload={}){
@@ -61,7 +69,7 @@ function files(id){
   return {
     from(table){
       if(table==='my_client_files'){
-        const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>({data:[...docs.values()].filter(d=>d.member_visible&&d.contact_id===id)})};
+        const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>({data:[...docs.values()].filter(d=>d.title==='Coaching plan'&&d.member_visible&&d.contact_id===id)})};
         return q;
       }
       assert.equal(table,'client_documents');
@@ -69,7 +77,8 @@ function files(id){
       return {
         insert(row){
           assert.equal(row.contact_id,a);
-          assert.equal(row.member_visible,false);
+          assert.equal(row.member_visible,true);
+          assert.equal(row.title,'Uploading coaching plan');
           docs.set(row.id,row);
           return {};
         },
@@ -147,6 +156,14 @@ async function fill(id){
   await actor(b);
   assert.equal((await call('read')).source,null);
   await db.exec("reset role; delete from private.vitality_assessment_drafts where contact_id='"+b+"'; set role authenticated");
+  await db.exec(`reset role; update client_memberships set activation_id=null;
+    update journey_enrollment_activations set contact_id=id; set role authenticated`);
+  await assert.rejects(call('read')); // Enrollment must never fall through.
+  await db.exec('reset role; delete from journey_enrollment_activations; set role authenticated');
+  await actor(a);
+  await assert.rejects(call('read')); // Lacks coaching entitlement.
+  await db.exec(`reset role; update client_memberships set activation_id=id where id='${a}';
+    insert into journey_enrollment_activations values ('${a}','active','${a}'); set role authenticated`);
   const full=await fill(b);
   assert.equal(full.size,232);
   assert.equal(partial.size,226);
