@@ -25,6 +25,33 @@ alter table private.roadmap_plus_score_anchors enable row level security;
 alter table private.roadmap_plus_daily_scores enable row level security;
 revoke all on private.roadmap_plus_score_anchors, private.roadmap_plus_daily_scores from public, anon, authenticated, service_role;
 
+-- A dated member report is the input. Assessment answers and other logs
+-- do not imply a detox entry.
+create table private.roadmap_plus_detox_logs (
+  contact_id uuid not null references public.contacts(id) on delete cascade,
+  log_date date not null,
+  completed boolean not null,
+  primary key (contact_id,log_date)
+);
+alter table private.roadmap_plus_detox_logs enable row level security;
+revoke all on private.roadmap_plus_detox_logs from public, anon, authenticated, service_role;
+
+create function public.save_my_roadmap_plus_detox_log(p_date date, p_completed boolean)
+returns void language plpgsql security definer set search_path=''
+as $$
+begin
+  if p_date is null or not isfinite(p_date) or p_date>(statement_timestamp() at time zone 'UTC')::date
+    or p_completed is null then
+    raise exception 'A valid date and completion value are required' using errcode='22023';
+  end if;
+  insert into private.roadmap_plus_detox_logs(contact_id,log_date,completed)
+  values(private.wave2_my_client_contact(),p_date,p_completed)
+  on conflict(contact_id,log_date) do update set completed=excluded.completed;
+end;
+$$;
+revoke all on function public.save_my_roadmap_plus_detox_log(date,boolean) from public, anon;
+grant execute on function public.save_my_roadmap_plus_detox_log(date,boolean) to authenticated;
+
 -- Compute completed versus scheduled non-negotiables within each configured
 -- mission milestone. Earlier milestone days contribute only while elapsed.
 create function private.roadmap_plus_mission_adherence(subject uuid, first_day date, last_day date)
@@ -65,6 +92,7 @@ declare
   habits numeric;
   streak numeric;
   nutrition numeric;
+  detox numeric;
   workouts numeric;
   measurements numeric;
   adjustment numeric;
@@ -107,13 +135,16 @@ begin
   into habits,streak from scheduled;
   if habits is not null then habits := (habits*3+coalesce(streak,0))/4; end if;
 
-  select 2.0*count(*)/nullif(day_utc-first_day+
-    (count(*) filter (where log_date=day_utc)>0)::integer,0)-1 into nutrition
+  -- The fixed window gives each logged day credit. A gap adds zero.
+  select count(*)::numeric/7 into nutrition
   from (
     select log_date from public.nutrition_logs where contact_id=subject and log_date between first_day and day_utc
     union
     select log_date from public.nutrition_diary_items where contact_id=subject and log_date between first_day and day_utc
   ) logged;
+
+  select coalesce(sum(case when completed then 1 else -1 end),0)::numeric/7 into detox
+  from private.roadmap_plus_detox_logs where contact_id=subject and log_date between first_day and day_utc;
 
   with due as (
     select assignment.scheduled_date as day
@@ -156,15 +187,14 @@ begin
 
   -- Preview defaults use descending rank points. Persist signed factors and
   -- the bounded adjustment separately from the approved anchor.
-  if mission is not null and checkins is not null then mission := (mission*3+checkins)/4;
-  else mission := coalesce(mission,checkins); end if;
-  adjustment := 5*coalesce(mission,0)+4*coalesce(habits,0)+3*coalesce(nutrition,0)
-    +2*coalesce(workouts,0)+coalesce(measurements,0);
+  adjustment := 7*coalesce(mission,0)+6*coalesce(habits,0)+5*nutrition
+    +4*detox+3*coalesce(workouts,0)+2*coalesce(measurements,0)+coalesce(checkins,0);
   result := round(greatest(0,least(100,anchor.base_score+adjustment)),2);
   insert into private.roadmap_plus_daily_scores as daily(anchor_id,day,base_score,daily_adjustment,score,factors,calculated_at)
   values(anchor.id,day_utc,anchor.base_score,result-anchor.base_score,result,
-    jsonb_build_object('mission_and_checkins',mission,'habits_and_streak',habits,
-      'nutrition_logging',nutrition,'workout_logging',workouts,'progress_measurements',measurements),saved_at)
+    jsonb_build_object('mission_adherence',mission,'habits_and_streak',habits,
+      'nutrition_logging',nutrition,'detox_logging',detox,'workout_logging',workouts,
+      'progress_measurements',measurements,'checkins',checkins),saved_at)
   on conflict(anchor_id,day) do update set
     base_score=excluded.base_score,daily_adjustment=excluded.daily_adjustment,score=excluded.score,
     factors=excluded.factors,calculated_at=excluded.calculated_at;
@@ -207,6 +237,7 @@ declare relation regclass;
 begin
   foreach target in array array['private.roadmap_plus_score_anchors','public.habit_checkins','public.client_habits',
     'public.progress_entries','public.client_goals','public.nutrition_logs','public.nutrition_diary_items',
+    'private.roadmap_plus_detox_logs',
     'public.workout_completions','public.client_workout_assignments','public.client_checkins',
     'private.health_mission_checkins','private.health_missions','private.health_mission_habits','private.health_mission_milestones']
   loop
