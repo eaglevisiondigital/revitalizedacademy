@@ -756,7 +756,7 @@
                     <option value="assessment_lead">Assessment Lead</option>
                     <option value="webinar_lead">Webinar Lead</option>
                     <option value="applicant">Applicant</option>
-                    <option value="client">Client</option>
+                    <option value="client">Client</option><option value="member">Member</option><option value="customer">Customer</option>
                     <option value="inactive">Inactive</option>
                     <option value="registered_guest" disabled>Registered Guest</option>
                     <option value="engaged_guest" disabled>Engaged Guest</option>
@@ -1339,6 +1339,14 @@
               <button id="coaching-save-coach" class="primary-button compact-action" type="button">Save Coach</button>
             </div>
             <p id="coaching-coach-status" class="form-status" aria-live="polite"></p>
+            <h3>Coaching team</h3>
+            <ul id="coaching-team"></ul>
+            <form id="coaching-team-form" class="coaching-inline-row">
+              <label>Coach <select id="coaching-team-coach" required></select></label>
+              <label>Role <select id="coaching-team-role"><option value="secondary">Secondary coach</option><option value="support">Support coach</option></select></label>
+              <button class="secondary-button compact-action" type="submit">Add coach</button>
+            </form>
+            <p id="coaching-team-status" class="form-status" role="status"></p>
           </section>
 
           <div class="coaching-two-col">
@@ -2077,7 +2085,7 @@
                   <option value="assessment_lead">Assessment Lead</option>
                   <option value="webinar_lead">Webinar Lead</option>
                   <option value="applicant">Applicant</option>
-                  <option value="client">Client</option>
+                  <option value="client">Client</option><option value="member">Member</option><option value="customer">Customer</option>
                 </select>
               </label>
 
@@ -3094,9 +3102,10 @@
               <select id="people-type-filter"><option value="">All people</option><option value="crm">CRM People</option><option value="staff">Staff</option><option value="system">System</option></select>
             </label>
             <label><span>Stage</span>
-              <select id="people-stage-filter"><option value="">All stages</option><option value="lead">Lead</option><option value="assessment_lead">Assessment Lead</option><option value="webinar_lead">Webinar Lead</option><option value="applicant">Applicant</option><option value="client">Client</option><option value="inactive">Inactive</option><option value="registered_guest">Registered Guest</option><option value="engaged_guest">Engaged Guest</option><option value="prospective_client">Prospective Client</option></select>
+              <select id="people-stage-filter"><option value="">All stages</option><option value="lead">Lead</option><option value="assessment_lead">Assessment Lead</option><option value="webinar_lead">Webinar Lead</option><option value="applicant">Applicant</option><option value="client">Client</option><option value="member">Member</option><option value="customer">Customer</option><option value="inactive">Inactive</option><option value="registered_guest">Registered Guest</option><option value="engaged_guest">Engaged Guest</option><option value="prospective_client">Prospective Client</option></select>
             </label>
             <label><span>Assigned</span><select id="people-assigned-filter"><option value="">All staff</option><option value="unassigned">Unassigned</option></select></label>
+            <label><span>Coach</span><select id="people-coach-filter"><option value="">All coaches</option><option value="mine">My coaching clients</option></select></label>
             <label><span>Source</span><select id="people-source-filter"><option value="">All sources</option></select></label>
             <label><span>Assessment</span><select id="people-assessment-filter"><option value="">Any</option><option value="not_started">Not Started</option><option value="in_progress">In Progress</option><option value="completed">Completed</option></select></label>
             <label><span>Enrollment</span><select id="people-enrollment-filter"><option value="">Any</option><option value="not_started">Not Started</option><option value="in_progress">In Progress</option><option value="completed">Completed</option></select></label>
@@ -3136,7 +3145,7 @@
                   <th>Stage</th>
                   <th>Assessment</th>
                   <th>Enrollment</th>
-                  <th>Assigned</th>
+                  <th>Assigned</th><th>Coaches</th>
                   <th>Enrolled</th>
                   <th>Last Activity</th>
                   <th>Follow-up</th>
@@ -3205,7 +3214,7 @@
   <script defer src="portal-action-center.js?v=130"></script>
   <script defer src="portal-work-desk.js?v=161"></script>
   <script defer src="portal-client-foundation.js?v=113"></script>
-  <script defer src="portal-coaching.js?v=118"></script>
+  <script defer src="portal-coaching.js?v=119"></script>
   <script defer src="portal-wellness.js?v=119"></script>
   <script defer src="portal-nutrition-review.js?v=103"></script>
   <script defer src="portal-overrides.js?v=118"></script>
@@ -3222,7 +3231,7 @@
   <script defer src="portal-food-database.js?v=101"></script>
   <script defer src="portal-content-sync.js?v=100"></script>
   <script defer src="portal-people.js?v=133"></script>
-  <script defer src="portal-people-directory.js?v=145"></script>
+  <script defer src="portal-people-directory.js?v=146"></script>
   <script defer src="vitality-question-catalog.js?v=100"></script>
   <script defer src="portal-vitality-assessments.js?v=102"></script>
   <script defer src="portal-staff-access.js?v=183-advocate-onboarding-20261202"></script>

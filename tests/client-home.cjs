@@ -27,6 +27,7 @@ function fixture(access, hash = '', habitRpc, dashboard = false) {
       rpc: async (name, args) => {
         requests.push({ name, args });
         if (name === 'get_my_client_migration_access') return access(member);
+        if (name === 'record_my_roadmap_plus_client_start') return { data: true };
         if (habitRpc) return habitRpc(name, args);
         if (name === 'get_my_client_migration_habits') return { data: [] };
         throw Error('Unexpected RPC ' + name);
@@ -55,15 +56,17 @@ function fixture(access, hash = '', habitRpc, dashboard = false) {
 test('a deep link mounts only after a verified client grant and unmounts on navigation', async () => {
   let authorize;
   const access = new Promise(resolve => { authorize = resolve; });
-  const { dom, window, changes } = fixture(() => access, '#courses');
+  const { dom, window, changes, requests } = fixture(() => access, '#courses');
   try {
     const workspace = window.document.getElementById('client-workspace');
     await flush();
     assert.equal(workspace.hidden, true);
     assert.equal(changes.length, 0);
+    assert.deepEqual(requests.map(({ name }) => name), ['get_my_client_migration_access']);
     authorize({ data: { contact_id: 'contact-a', first_name: 'Preview' } });
     await flush();
     assert.equal(workspace.hidden, false);
+    assert.deepEqual(requests.map(({ name }) => name), ['get_my_client_migration_access', 'record_my_roadmap_plus_client_start']);
     assert.equal(changes.length, 1);
     assert.equal(changes[0].userId, 'client-a');
     assert.equal(changes[0].isCurrent(), true);
@@ -199,7 +202,7 @@ test('an open Home reloads a new local day before sending a check-in', async () 
     today = 6;
     checkInButtons(window)[0].click();
     await flush();
-    assert.deepEqual(requests.filter(request => request.name !== 'get_my_client_migration_access')
+    assert.deepEqual(requests.filter(request => request.name === getHabits)
       .map(request => [request.name, request.args.p_date]), [[getHabits, '2026-12-05'], [getHabits, '2026-12-06']]);
     assert.equal(checkInButtons(window)[0].disabled, false);
   } finally {
@@ -244,7 +247,7 @@ test('the guarded dashboard retries a check-in with the same key and reads it on
     const writes = requests.filter(({ name }) => name === 'sync_my_habit_checkin');
     assert.ok(writes[0].args.p_idempotency_key.length >= 8);
     assert.equal(writes[1].args.p_idempotency_key, writes[0].args.p_idempotency_key);
-    const dates = requests.slice(1).map(({ args }) => args.p_date || args.p_checkin_date);
+    const dates = requests.filter(({ args }) => args).map(({ args }) => args.p_date || args.p_checkin_date);
     assert.equal(new Set(dates).size, 1);
   } finally {
     first.dom.window.close();
@@ -256,7 +259,7 @@ test('the guarded dashboard retries a check-in with the same key and reads it on
     assert.equal(panel.querySelector('button'), null);
     assert.equal(panel.querySelector('.dashboard-list-status').textContent, 'Done');
     assert.equal(panel.querySelector('.dashboard-badge').textContent, '100% Complete');
-    assert.deepEqual(reloaded.requests.map(({ name }) => name), ['get_my_client_migration_access', 'get_my_client_dashboard']);
+    assert.deepEqual(reloaded.requests.map(({ name }) => name), ['get_my_client_migration_access', 'record_my_roadmap_plus_client_start', 'get_my_client_dashboard']);
   } finally {
     reloaded.dom.window.close();
   }

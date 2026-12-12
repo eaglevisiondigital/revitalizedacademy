@@ -39,6 +39,7 @@
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   });
   let account = null;
+  let scoreStartRecordedFor = null;
   let userId = null;
   let verifyingUserId = null;
   let authorizationRun = 0;
@@ -59,6 +60,7 @@
 
   function clearWorkspace(message) {
     account = null;
+    scoreStartRecordedFor = null;
     userId = null;
     verifyingUserId = null;
     workspace.hidden = true;
@@ -285,6 +287,17 @@
         return;
       }
       const needsRender = !account || userId !== currentUser || account.contact_id !== access.data.contact_id;
+      const startKey = currentUser + ':' + access.data.contact_id;
+      if (scoreStartRecordedFor !== startKey) {
+        // Preview RPC availability must never prevent opening the workspace.
+        try {
+          const start = await client.rpc('record_my_roadmap_plus_client_start');
+          if (run !== authorizationRun) return;
+          if (!start.error && start.data === true) scoreStartRecordedFor = startKey;
+        } catch {
+          if (run !== authorizationRun) return;
+        }
+      }
       account = access.data;
       userId = currentUser;
       el('client-greeting').textContent = account.first_name ? 'Welcome back, ' + account.first_name : 'Welcome back';

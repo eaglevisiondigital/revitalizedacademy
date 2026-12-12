@@ -77,6 +77,7 @@
     el("coaching-modal").classList.remove("hidden");
     el("coaching-modal").setAttribute("aria-hidden", "false");
     loadHabitCheckins();
+    void loadCoachTeam().catch(() => {});
     if (scrollToSessions) {
       window.setTimeout(() => {
         el("coaching-sessions-block").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -641,6 +642,8 @@
     if (!membership) return;
 
     el("coaching-habit-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
+    el("coaching-team-form").classList.toggle("hidden", !canManageCoachTeam());
+    populateCoachSelect(el("coaching-team-coach"));
     populateCoachSelect(el("coaching-primary-coach"), membership.assigned_coach_id || "");
     populateCoachSelect(el("coaching-session-coach"), membership.assigned_coach_id || portal.currentUserId() || "");
     renderGoals();
@@ -658,6 +661,59 @@
     if (!(await loadCoaching(contact.id))) return;
     renderManager();
     await portal.loadDashboard();
+  }
+
+  async function loadCoachTeam() {
+    const current = captureContact();
+    const list = el("coaching-team");
+    if (!contact || !current()) return;
+    const { data, error } = await client.rpc("staff_contact_coach_team", { p_contact_id: contact.id });
+    if (!current() || !portal.hasPermission("coaching.view")) return;
+    list.replaceChildren();
+    if (error) {
+      list.append(empty("The coaching team could not be loaded."));
+      return;
+    }
+    for (const coach of data || []) {
+      const row = document.createElement("li");
+      row.textContent = coach.display_name + " · " + title(coach.role);
+      if (coach.role !== "primary" && canManageCoachTeam()) {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "secondary-button compact-action";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", "Remove " + coach.display_name + " as " + coach.role + " coach");
+        remove.addEventListener("click", () => changeCoachTeam(coach.coach_user_id, coach.role, false, remove));
+        row.append(" ", remove);
+      }
+      list.append(row);
+    }
+    if (!list.children.length) list.append(empty("No active coaches assigned."));
+  }
+
+  function canManageCoachTeam() {
+    return !permissionsRefreshing && portal.hasPermission("coaching.manage") && portal.hasPermission("crm.manage");
+  }
+
+  async function changeCoachTeam(coachId, role, active, button) {
+    const current = captureContact();
+    const status = "coaching-team-status";
+    if (!current() || !membership || !coachId || !canManageCoachTeam() || button.disabled) return;
+    button.disabled = true;
+    const contactId = contact.id;
+    try {
+      const { error } = await client.rpc("staff_set_additional_coach", {
+        p_contact_id: contactId, p_coach_user_id: coachId, p_role: role, p_active: active
+      });
+      if (!current()) return;
+      if (error) throw error;
+      setStatus(status, "Coaching team updated.", "success");
+      await Promise.allSettled([loadCoachTeam(), portal.loadDashboard()]);
+    } catch {
+      if (current()) setStatus(status, "Could not update the coaching team.", "error");
+    } finally {
+      if (current()) button.disabled = false;
+    }
   }
 
   async function saveCoach() {
@@ -685,6 +741,7 @@
 
     setStatus("coaching-coach-status", "Primary coach saved.", "success");
     await refreshAll();
+    await loadCoachTeam();
   }
 
   async function addGoal(event) {
@@ -981,6 +1038,10 @@
     sessions = [];
     notes = [];
     coachCapacity = [];
+    el("coaching-team").replaceChildren();
+    el("coaching-team-form").reset();
+    el("coaching-team-form").querySelector("button").disabled = false;
+    setStatus("coaching-team-status", "");
     el("coaching-habit-list").replaceChildren();
     el("coaching-habit-form").reset();
     el("coaching-add-habit").disabled = false;
@@ -1023,6 +1084,11 @@
   el("client-schedule-session").addEventListener("click", () => openModal(true));
   document.querySelectorAll("[data-coaching-close]").forEach((node) => node.addEventListener("click", closeModal));
 
+  el("coaching-team-form").addEventListener("submit", event => {
+    event.preventDefault();
+    changeCoachTeam(el("coaching-team-coach").value, el("coaching-team-role").value,
+      true, event.currentTarget.querySelector("button"));
+  });
   el("coaching-save-coach").addEventListener("click", saveCoach);
   el("coaching-goal-form").addEventListener("submit", addGoal);
   el("coaching-habit-form").addEventListener("submit", addHabit);
