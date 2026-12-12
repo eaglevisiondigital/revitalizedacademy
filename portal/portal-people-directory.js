@@ -182,7 +182,8 @@
 
     if(action==="assign_staff"){
       add("","Unassigned");
-      portal.staffDirectory().forEach((s)=>add(s.user_id,s.display_name));
+      portal.staffDirectory().filter(s=>s.assignable).forEach((s)=>add(s.user_id,
+        s.display_name+(s.role==="coach"||s.is_coach?" · Coach":"")));
     }else if(action==="set_stage"){
       [["lead","Lead"],["assessment_lead","Assessment Lead"],["webinar_lead","Webinar Lead"],["applicant","Applicant"],["client","Client"],["inactive","Inactive"]].forEach(([v,l])=>add(v,l));
     }else if(action==="set_followup_status"){

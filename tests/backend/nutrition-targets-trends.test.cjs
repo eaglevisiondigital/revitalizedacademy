@@ -85,6 +85,63 @@ const trends=(days=7,uid=staff,cid=contact,end=today)=>rpc(uid,'SELECT public.ad
 const setTarget=(uid=staff,cid=contact,min=75,target=100,max=150)=>rpc(uid,'SELECT public.admin_set_client_nutrient_target($1,$2,$3,$4,$5)',[cid,'protein_g',min,target,max]);
 const clearTarget=(uid=staff,cid=contact)=>rpc(uid,'SELECT public.admin_clear_client_nutrient_target($1,$2)',[cid,'protein_g']);
 const protein=rows=>rows.find(t=>t.nutrient_key==='protein_g');
+
+for(const [role,flag] of [['owner',false],['owner',true],['coach',false],['admin',true]]){
+  test(`nutrition override: ${role}, coach flag ${flag}, saves and clears in scope without wider plan permissions`,async()=>{
+    // Exercise real role defaults instead of the older tests' explicit denials.
+    await q('delete from public.staff_permission_overrides where user_id=$1',[staff]);
+    await q('update public.staff_access set role=$2,is_coach=$3 where user_id=$1',[staff,role,flag]);
+    if(role==='coach'){
+      // Assigning the primary Coach role in the empty fixture starts NDA onboarding.
+      await assert.rejects(setTarget(),/Not authorized/);
+      await q("update public.staff_access set onboarding_status='complete' where user_id=$1",[staff]);
+    }
+    assert.equal(await val("select private.staff_has_permission($1,'plan.override')",[staff]),false);
+    assert.equal(protein(await targets()).can_override,true);
+    const id=await setTarget();
+    assert.equal(await val('select created_by from public.client_nutrient_targets where id=$1',[id]),staff);
+    const saved=protein(await targets());
+    assert.deepEqual([saved.source,saved.minimum,saved.target,saved.maximum],['coach',75,100,150]);
+    assert.equal(await clearTarget(),true);
+    assert.equal(protein(await targets()).source,'program');
+    await assert.rejects(setTarget(staff,otherContact),/Not authorized/);
+    await assert.rejects(clearTarget(staff,otherContact),/Not authorized/);
+  });
+}
+test('nutrition override: revoked coach flag and explicit deny take effect even after a successful read',async()=>{
+  await q('delete from public.staff_permission_overrides where user_id=$1',[staff]);
+  await q('update public.staff_access set is_coach=true where user_id=$1',[staff]);
+  assert.equal(protein(await targets()).can_override,true);
+  await setTarget();
+  await q('update public.staff_access set is_coach=false where user_id=$1',[staff]);
+  assert.equal(protein(await targets()).can_override,false);
+  await assert.rejects(clearTarget(),/Not authorized/);
+  await q('update public.staff_access set is_coach=true where user_id=$1',[staff]);
+  await permissions({'health.private.view':true,'plan.override':false});
+  assert.equal(protein(await targets()).can_override,false);
+  await assert.rejects(setTarget(),/Not authorized/);
+  assert.equal(protein(await targets()).target,100);
+});
+test('nutrition override: pending, inactive and private-health denied staff cannot use the coach flag',async()=>{
+  await q('delete from public.staff_permission_overrides where user_id=$1',[staff]);
+  await q("update public.staff_access set is_coach=true,onboarding_status='pending' where user_id=$1",[staff]);
+  await assert.rejects(setTarget(),/Not authorized/);
+  await q("update public.staff_access set status='inactive',onboarding_status='complete' where user_id=$1",[staff]);
+  await assert.rejects(setTarget(),/Not authorized/);
+  await q("update public.staff_access set status='active' where user_id=$1",[staff]);
+  await q("insert into public.staff_permission_overrides(user_id,permission_key,allowed,updated_by) values($1,'health.private.view',false,$2)",[staff,owner]);
+  await assert.rejects(targets(),/Not authorized/);
+  await assert.rejects(setTarget(),/Not authorized/);
+  await assert.rejects(clearTarget(),/Not authorized/);
+});
+test('nutrition override: nonfinite values cannot replace a saved target',async()=>{
+  await setTarget(owner);
+  for(const invalid of ['NaN','Infinity','-Infinity']){
+    await assert.rejects(setTarget(owner,contact,75,invalid),/finite|negative/);
+  }
+  assert.equal(protein(await targets(owner)).target,100);
+});
+
 async function snapshot(offset,values,cid=contact){
   await q("INSERT INTO public.nutrition_diary_items(contact_id,log_date,custom_label,nutrient_snapshot,created_by) VALUES($1,current_date+$2::int,'Isolated target/trend fixture',$3,$4)",[cid,offset,JSON.stringify(values),member]);
 }

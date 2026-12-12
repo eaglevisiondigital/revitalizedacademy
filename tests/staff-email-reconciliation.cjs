@@ -179,3 +179,91 @@ test('the staff email recovery does not create a second invite in the browser',(
   assert.doesNotMatch(fn,/action:"invite"/);
   assert.doesNotMatch(fn,/from\("staff_invitations"\)/);
 });
+
+test('Invite Staff blocks duplicates before submit and discards stale preflight replies',async t=>{
+  const dom=new JSDOM(html,{runScripts:'outside-only',url:previewOrigin+'/portal/'});
+  t.after(()=>dom.window.close());
+  const w=dom.window,doc=w.document,calls=[];
+  const el=id=>doc.getElementById('staff-invite-'+id);
+  const submit=el('form').querySelector('button[type="submit"]');
+  let resolveOldCheck;
+  const client={
+    from(table){
+      const data=table==='my_staff_permissions_view'
+        ?['staff.view','staff.manage','referrals.manage'].map(permission_key=>({permission_key,allowed:true})):[];
+      return {data,select(){return this;},order(){return this;},limit(){return this;}};
+    },
+    functions:{async invoke(name,{body}){
+      calls.push({name,...body});
+      if(body.action==='invite'){
+        return {error:{context:new Response(JSON.stringify({error:'A staff invitation is already pending.'}),{status:409})}};
+      }
+      if(body.email==='test-old@example.invalid')return new Promise(resolve=>{resolveOldCheck=resolve;});
+      const conflict=body.email==='test-new@example.invalid'?null:'This email already has a member account or record.';
+      return {data:{ok:true,conflict}};
+    }},
+    async rpc(name){calls.push({name});return {data:true};}
+  };
+  w.RA_PORTAL={
+    authClient:client,currentStaffRole:()=>'owner',captureStaffSession:()=>1,isStaffSessionCurrent:token=>token===1
+  };
+  w.RVA_PUBLIC_CONFIG={affiliateOfficeEnabled:true};
+  w.eval(source);
+  doc.dispatchEvent(new w.Event('ra:permissions-loaded'));
+  await new Promise(setImmediate);
+  el('button').click();
+  el('name').value='TEST New';
+  el('phone').value='555-0100';
+  const input=async value=>{
+    el('email').value=value;
+    el('email').dispatchEvent(new w.Event('input'));
+    assert.equal(submit.disabled,true);
+    await new Promise(resolve=>setTimeout(resolve,340));
+  };
+  const forceSubmit=()=>el('form').dispatchEvent(new w.Event('submit',{cancelable:true}));
+  await input('test-old@example.invalid');
+  await input('  TEST-MEMBER@EXAMPLE.INVALID ');
+  resolveOldCheck({data:{ok:true,conflict:null}});
+  await new Promise(setImmediate);
+  assert.match(el('status').textContent,/member account/);
+  assert.equal(submit.disabled,true);
+  forceSubmit();
+  assert.deepEqual(calls.map(c=>[c.action,c.email]),[
+    ['check_invite','test-old@example.invalid'],['check_invite','test-member@example.invalid']
+  ]);
+
+  await input('test-new@example.invalid');
+  assert.equal(submit.disabled,false);
+  assert.equal(el('status').textContent,'');
+  el('role').value='admin';
+  el('contact-scope').value='none';
+  forceSubmit();
+  await new Promise(resolve=>setTimeout(resolve,30));
+  assert.match(el('status').textContent,/already pending/);
+  assert.equal(submit.disabled,true);
+  assert.equal(calls.at(-1).action,'invite');
+  assert.equal(calls.at(-1).contact_scope,'none');
+  assert.equal(calls.at(-1).role,'admin');
+  assert.equal(calls.filter(c=>c.name==='set_staff_phone_by_email').length,0);
+
+  await input('test-new@example.invalid');
+  forceSubmit();
+  await input('test-member@example.invalid');
+  assert.equal(calls.at(-1).action,'check_invite');
+  assert.equal(calls.at(-1).email,'test-member@example.invalid');
+  assert.match(el('status').textContent,/member account/);
+  assert.equal(submit.disabled,true);
+
+  doc.querySelector('[data-staff-invite-close]').click();
+  doc.getElementById('staff-advocate-invite-button').click();
+  assert.equal(submit.disabled,false);
+  assert.equal(submit.textContent,'Send Advocate Invitation');
+  assert.equal(el('status').textContent,'');
+  el('name').value='TEST Advocate';
+  el('email').value='test-advocate@example.invalid';
+  el('phone').value='555-0100';
+  forceSubmit();
+  await new Promise(setImmediate);
+  assert.equal(calls.at(-1).name,'staff-advocate-onboarding');
+  assert.equal('contact_scope' in calls.at(-1),false);
+});

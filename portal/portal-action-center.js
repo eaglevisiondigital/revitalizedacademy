@@ -68,9 +68,11 @@
     select.append(unassigned);
 
     portal.staffDirectory().forEach((staff) => {
+      if (!staff.assignable && staff.user_id !== selectedValue) return;
       const option = document.createElement("option");
       option.value = staff.user_id;
-      option.textContent = staff.display_name + " · " + portal.titleCase(staff.role);
+      option.textContent = staff.display_name + " · " + portal.titleCase(staff.is_coach ? "coach" : staff.role);
+      option.disabled = !staff.assignable;
       option.selected = staff.user_id === selectedValue;
       select.append(option);
     });

@@ -11,7 +11,7 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
 test('review asset and accessible independent private-health section are published',()=>{
  const d=new JSDOM(html).window.document;
  assert.ok(JSON.parse(fs.readFileSync(repo+'/config/public-files.json')).includes('portal/portal-nutrition-review.js'));
- assert.match(fs.readFileSync(root+'/portal/index.html','utf8'),/portal-nutrition-review\.js\?v=103/);
+ assert.match(fs.readFileSync(root+'/portal/index.html','utf8'),/portal-nutrition-review\.js\?v=104/);
  assert.ok(d.getElementById('client-nutrition-review-section'));
  assert.equal(d.getElementById('client-wellness-section').contains(d.getElementById('client-nutrition-review-panel')),false);
  assert.ok(d.getElementById('client-nutrition-date').getAttribute('aria-label'));

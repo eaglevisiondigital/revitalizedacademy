@@ -85,9 +85,10 @@
     select.append(blank);
 
     portal.staffDirectory().forEach((staff)=>{
+      if(staff.assignable===false)return;
       const option=document.createElement("option");
       option.value=staff.user_id;
-      option.textContent=staff.display_name+" · "+portal.titleCase(staff.role);
+      option.textContent=staff.display_name+" · "+portal.titleCase(staff.is_coach?"coach":staff.role);
       select.append(option);
     });
   }

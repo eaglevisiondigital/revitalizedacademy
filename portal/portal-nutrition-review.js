@@ -27,12 +27,19 @@
   const fmt=(v,d=1)=>Number(v).toLocaleString(undefined,{maximumFractionDigits:d});
   const hasValue=(v)=>typeof v==="number"&&Number.isFinite(v);
   const canReview=()=>Boolean(contactId&&!permissionsRefreshing&&portal.hasPermission?.("health.private.view"));
+  function canOverride(){
+    // The server evaluates the capability for this contact, including explicit
+    // denials. Only older snapshots omit it and use the legacy plan permission.
+    if(!targetRows.length)return false;
+    if(targetRows.every(row=>row.can_override===undefined))return portal.hasPermission?.("plan.override");
+    return targetRows.every(row=>row.can_override===true);
+  }
 
   function currentContext(context,needsOverride=false){
     if(!canReview()){updateVisibility();return false;}
     const current=context&&context.sequence===requestSequence&&context.contact===contactId&&
       context.date===date&&context.days===trendDays&&open;
-    if(current&&needsOverride&&!portal.hasPermission?.("plan.override")){
+    if(current&&needsOverride&&!canOverride()){
       clearReview();
       return false;
     }
@@ -131,7 +138,7 @@
     if(!root)return;
     root.replaceChildren();
     const context=loadedContext;
-    const canEdit=Boolean(currentContext(context)&&portal.hasPermission?.("plan.override"));
+    const canEdit=Boolean(currentContext(context)&&canOverride());
     const access=el("client-nutrition-target-access");
     if(access)access.textContent=canEdit?"Coach Override Enabled":"Read Only";
 

@@ -1,6 +1,16 @@
 # Coach Nutrition Review — current target/trend repair and release history
 
-## Current JS103 target/trend repair
+## JS104 candidate for Owner and Coach target overrides
+
+The nutrition preview migration `20261212202632_nutrition_target_override.sql` follows `20261212202621_staff_coach_identity.sql` and requires the existing nutrition engine and target/trend functions. The isolated preview has those dependencies. The historical production schema fixture lacks them.
+
+The existing target read returns `can_override` for the signed-in staff member and selected contact. An active Owner, primary Coach or staff member with the Coach flag can set or clear client nutrient targets when onboarding is complete or waived, the client is in scope and the staff member has private-health access. An explicit user-level `plan.override` denial takes precedence. No broad plan permission, contact assignment or private-health read permission is added.
+
+Both mutations recheck the current session, onboarding, eligibility and scope. The existing scoped `plan.override` write-only contract remains available separately. That grant alone cannot read targets, diary data or trends. UI review still requires private-health access. JS104 honors an explicit server denial even if the page has stale permissions. It uses the previous plan gate only for older target responses that omit the capability entirely.
+
+Run `node --test tests/coach-nutrition-review.cjs tests/nutrition-targets-trends.cjs tests/nutrition-targets-trends-runtime.cjs` for the UI. The disposable PostgreSQL runner `npm run test:backend` exercises role defaults, scope, flag revocation, explicit denial, onboarding, non-finite inputs and persisted coach values with restoration of program defaults.
+
+## Historical JS103 target/trend repair
 
 The current repair extends the original read-only review with approved, secure nutrient target set/clear controls. Private reads are limited to `admin_get_client_nutrition_day`, `admin_get_client_nutrition_targets` and `admin_get_client_nutrition_trends`; mutations are limited to `admin_set_client_nutrient_target` and `admin_clear_client_nutrient_target`. No direct table reads or writes exist. Private-health permission and contact scope remain required by the database; editing also requires scoped `plan.override`.
 

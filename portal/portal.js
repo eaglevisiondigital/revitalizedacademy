@@ -242,26 +242,29 @@
     select.append(unassigned);
 
     staffDirectory.forEach((staff) => {
+      if (!staff.assignable && staff.user_id !== selectedValue) return;
       const option = document.createElement("option");
       option.value = staff.user_id;
-      option.textContent = staff.display_name + " · " + titleCase(staff.role);
+      option.textContent = staff.display_name + " · " + titleCase(staff.is_coach ? "coach" : staff.role);
       option.selected = staff.user_id === selectedValue;
+      option.disabled = !staff.assignable;
       select.append(option);
     });
   }
 
   async function loadStaffDirectory() {
     const epoch=sessionEpoch;
-    const { data, error } = await authClient
-      .from("staff_directory")
-      .select("user_id,display_name,role")
-      .order("display_name");
-    if(epoch!==sessionEpoch||terminatingSession)return;
-    if (error) {
-      staffDirectory = [];
-      return;
-    }
-    staffDirectory = data || [];
+    // Keep historical authors and existing assignees visible even after deactivation.
+    const [directory, assignments] = await Promise.all([
+      authClient.from("staff_directory").select("user_id,display_name,role").order("display_name"),
+      authClient.from("staff_assignment_directory").select("user_id,is_coach")
+    ]);
+    if (epoch !== sessionEpoch || terminatingSession) return false;
+    const flags = new Map((assignments.data || []).map(row => [row.user_id, row.is_coach]));
+    staffDirectory = (directory.data || []).map(row => ({
+      ...row, assignable: flags.has(row.user_id), is_coach: flags.get(row.user_id) === true
+    }));
+    return !directory.error && !assignments.error;
   }
 
   async function logActivity(contactId, activityType, title, detail = null, metadata = {}) {
@@ -1200,6 +1203,7 @@
     personName,
     makeBadge,
     renderContacts,
+    loadStaffDirectory,
     staffDirectory: () => [...staffDirectory],
     currentStaffRole: () => staffDirectory.find((row) => row.user_id === currentUserId)?.role || null
   };
