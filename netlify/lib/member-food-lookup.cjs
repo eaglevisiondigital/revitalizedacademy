@@ -3,6 +3,7 @@
 const { normalize, searchInput, summarizeSearch } = require("./fooddata.cjs");
 const { createFdcClient } = require("./usda-fdc.cjs");
 
+const contactUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const codePattern = /^(?:\d{8}|\d{12,14})$/;
 function gtin(code) {
   if (!codePattern.test(code)) return null;
@@ -38,15 +39,20 @@ function createHandler({ env, project, mealPhoto = false, request = fetch }) {
     }
 
     try {
-      const { supabaseUrl, supabaseKey } = project(req, context);
+      const { supabaseUrl, supabaseKey, legacyAccess = false } = project(req, context);
       if (!supabaseUrl || !supabaseKey) return json(503, { error: "member_lookup_unavailable" });
-      const access = await request(supabaseUrl + "/rest/v1/rpc/get_my_client_migration_access", {
+      const accessRpc = legacyAccess ? "get_my_client_migration_access" : "get_my_client_nutrition_contact";
+      const access = await request(supabaseUrl + "/rest/v1/rpc/" + accessRpc, {
         method: "POST", body: "{}", signal: AbortSignal.timeout(5000),
         headers: { apikey: supabaseKey, Authorization: bearer, "Content-Type": "application/json" },
       });
       if (access.status === 401 || access.status === 403) return json(403, { error: "nutrition_access_required" });
       if (!access.ok) return json(503, { error: "member_lookup_unavailable" });
-      if (typeof (await access.json())?.contact_id !== "string") return json(403, { error: "nutrition_access_required" });
+      const membership = await access.json();
+      const contact = legacyAccess ? membership?.contact_id : membership;
+      if (typeof contact !== "string" || !contactUuid.test(contact)) {
+        return json(403, { error: "nutrition_access_required" });
+      }
 
       if (mealPhoto) {
         fdc.assertConfigured();

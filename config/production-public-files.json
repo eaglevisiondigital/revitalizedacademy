@@ -323,6 +323,7 @@
   "portal/portal-team-calendar.js",
   "portal/portal-vitality-assessments.css",
   "portal/portal-vitality-assessments.js",
+  "portal/portal-nutrition-review.js",
   "portal/portal-wellness.css",
   "portal/portal-wellness.js",
   "portal/portal-work-desk.css",

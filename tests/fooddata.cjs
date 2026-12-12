@@ -53,8 +53,8 @@ test('member lookup shares FoodData Central credentials and requires signed-in n
     async request(url, init) {
       const endpoint = new URL(url);
       if (endpoint.hostname === 'fixture.supabase.co') {
-        assert.equal(endpoint.pathname, '/rest/v1/rpc/get_my_client_migration_access');
-        return Response.json(init.headers.Authorization === 'Bearer fixture-member' ? { contact_id: 'fixture-contact' } : null);
+        assert.equal(endpoint.pathname, '/rest/v1/rpc/get_my_client_nutrition_contact');
+        return Response.json(init.headers.Authorization === 'Bearer fixture-member' ? '06caa278-92a4-4805-91d9-e20227a590b7' : null);
       }
       assert.equal(endpoint.hostname, 'api.nal.usda.gov');
       assert.equal(endpoint.searchParams.get('api_key'), 'fixture-only');
