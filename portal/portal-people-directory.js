@@ -29,7 +29,7 @@
     if(!rows.length){
       const tr=document.createElement("tr");
       const td=document.createElement("td");
-      td.colSpan=10;
+      td.colSpan=11;
       td.className="empty-state";
       td.textContent="No people match this view.";
       tr.append(td); body.append(tr);
@@ -65,12 +65,13 @@
       const assess=document.createElement("td"); assess.textContent=portal.titleCase(row.vitality_status||"not_started");
       const enroll=document.createElement("td"); enroll.textContent=portal.titleCase(row.enrollment_status||"not_started");
       const assigned=document.createElement("td"); assigned.textContent=row.assigned_name||"Unassigned";
+      const coaches=document.createElement("td"); coaches.textContent=row.coach_names||"—";
       const enrolled=document.createElement("td"); enrolled.textContent=dateText(row.enrolled_at);
       const activity=document.createElement("td"); activity.textContent=dateText(row.last_activity_at);
       const follow=document.createElement("td"); follow.textContent=row.next_follow_up_at?dateText(row.next_follow_up_at):portal.titleCase(row.follow_up_status||"");
       const created=document.createElement("td"); created.textContent=dateText(row.created_at);
 
-      tr.append(selectTd,name,stage,assess,enroll,assigned,enrolled,activity,follow,created);
+      tr.append(selectTd,name,stage,assess,enroll,assigned,coaches,enrolled,activity,follow,created);
       tr.addEventListener("click",()=>portal.openContact(row.id));
       body.append(tr);
     });
@@ -95,7 +96,7 @@
 
   async function load(){
     const search=el("people-search-input").value.trim();
-    let q=client.from("admin_people_directory").select("*",{count:"exact"});
+    let q=client.from("admin_people_coach_directory").select("*",{count:"exact"});
 
     if(search){
       const safe=search.replace(/[,%]/g," ").trim();
@@ -117,6 +118,9 @@
     const assigned=el("people-assigned-filter").value;
     if(assigned==="unassigned")q=q.is("assigned_to",null);
     else if(assigned)q=q.eq("assigned_to",assigned);
+
+    const coach=el("people-coach-filter").value;
+    if(coach)q=q.contains("coach_ids",[coach==="mine"?portal.currentUserId():coach]);
 
     const source=el("people-source-filter").value;
     if(source)q=q.eq("first_source",source);
@@ -158,6 +162,7 @@
       const o=document.createElement("option");
       o.value=row.user_id;o.textContent=row.display_name;
       assigned.append(o);
+      if(["coach","owner","admin"].includes(row.role))el("people-coach-filter").append(o.cloneNode(true));
     });
 
     const {data}=await client.from("admin_people_directory").select("first_source").not("first_source","is",null).limit(1000);
@@ -220,6 +225,10 @@
   }
 
   async function exportCsv(){
+    if(el("people-coach-filter").value){
+      el("people-result-count").textContent="Clear the Coach filter before exporting.";
+      return;
+    }
     if(!(portal.hasPermission?.("people.export")??false)){
       window.alert("You do not have permission to export the People database.");
       return;
@@ -403,6 +412,7 @@
       type:el("people-type-filter").value,
       stage:el("people-stage-filter").value,
       assigned:el("people-assigned-filter").value,
+      coach:el("people-coach-filter").value,
       source:el("people-source-filter").value,
       assessment:el("people-assessment-filter").value,
       enrollment:el("people-enrollment-filter").value
@@ -417,6 +427,7 @@
     el("people-type-filter").value=config.type||"";
     el("people-stage-filter").value=config.stage||"";
     el("people-assigned-filter").value=config.assigned||"";
+    el("people-coach-filter").value=config.coach||"";
     el("people-source-filter").value=config.source||"";
     el("people-assessment-filter").value=config.assessment||"";
     el("people-enrollment-filter").value=config.enrollment||"";
@@ -511,7 +522,7 @@
   el("people-next").addEventListener("click",()=>{if((page+1)*pageSize<total){page++;load();}});
   el("people-search-input").addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>{page=0;load();},220);});
 
-  ["people-sort","people-type-filter","people-stage-filter","people-assigned-filter","people-source-filter","people-assessment-filter","people-enrollment-filter"]
+  ["people-sort","people-type-filter","people-stage-filter","people-assigned-filter","people-coach-filter","people-source-filter","people-assessment-filter","people-enrollment-filter"]
     .forEach(id=>el(id).addEventListener("change",()=>{page=0;load();}));
 
   el("people-clear-filters").addEventListener("click",()=>{
@@ -520,6 +531,7 @@
     el("people-type-filter").value="";
     el("people-stage-filter").value="";
     el("people-assigned-filter").value="";
+    el("people-coach-filter").value="";
     el("people-source-filter").value="";
     el("people-assessment-filter").value="";
     el("people-enrollment-filter").value="";
