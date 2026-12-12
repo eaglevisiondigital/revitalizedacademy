@@ -1,3 +1,7 @@
+## Dec 12, 2026 · MK4 member intake branch candidate
+
+[Source, counts, tests and release procedure](docs/MK4_INTAKE.md). Adds a gated member profile, assigned coach review and existing Client Files integration. Migration 20261212012932 is local only. Use the additive overlay against the current serving member pages. No assessment edits or hosted release. Dec 12 read-only check found the production database payment switch enabled, superseding the older switch state below. Live checkout was not tested.
+
 ## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 
 Netlify production is locked to deploy `6b180bd861ef6ec2d72a6fcb`. The builder pins the previous live deploy, `6b12a2469d7be62c85611dff`. All 496 static files matched the Netlify manifest by size and SHA-1. The public baseline returned identical bytes for 468 files, documented Netlify HTML processing for 26 files, and the expected redirects for the two webinar entry files. The repository manifest records SHA-256 for each static file and for the assembled archive.

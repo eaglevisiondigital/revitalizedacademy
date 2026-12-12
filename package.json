@@ -18,6 +18,7 @@
     "test:fooddata:browser": "node tests/fooddata-browser.cjs",
     "test:repdb": "node scripts/prepare-repdb.cjs && node --test tests/repdb-exercise-library.cjs",
     "test:repdb:browser": "node tests/repdb-exercise-browser.cjs",
+    "test:member-intake": "node tests/member-intake.cjs",
     "test:client-lifecycle": "node --test tests/production-client-lifecycle.cjs",
     "test:client-lifecycle:browser": "node tests/production-client-lifecycle-browser.cjs",
     "test:session": "node --test tests/staff-session-runtime.cjs",
@@ -36,6 +37,7 @@
     "test:habit-coaching": "node --test tests/habit-coaching.cjs"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "jsdom": "26.1.0",
     "pg": "8.16.3"
   }

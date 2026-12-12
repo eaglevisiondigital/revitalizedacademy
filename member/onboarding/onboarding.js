@@ -62,6 +62,12 @@
       if(['inactive','suspended'].includes(context.access_state)){el('enrollments').append(node('h2','Your membership is '+context.access_state),node('p','Contact ReVitalized Academy to review your account status.'));status('Account signed in. Member access is '+context.access_state+'.');return;}
       if(!context.enrollments?.length&&!context.agreements?.length){el('enrollments').append(node('h2','Open your enrollment invitation'),node('p','Reopen the original private invitation after verifying your email. If you need a new invitation, contact ReVitalized Academy.'));}
       for(const enrollment of context.enrollments||[])el('enrollments').append(renderEnrollment(enrollment,context.full_access));
+      if(context.full_access===true){
+        const profile=node('article'),link=node('a','Complete your profile');
+        link.href='/member/intake/';
+        profile.append(link,node('p','Update your answers or download your coaching plan.'));
+        el('enrollments').append(profile);
+      }
       for(const a of context.agreements||[])el('agreements').append(renderAgreement(a));
       if(!context.agreements?.length)el('agreements').append(node('p','No issued agreements are available. Reopen your original invitation or contact ReVitalized Academy.'));
       status(message);

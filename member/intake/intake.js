@@ -1,0 +1,283 @@
+(() => {
+  'use strict';
+  const root = document.querySelector('#profile');
+  const status = document.querySelector('[role=status]');
+  const coach = new URLSearchParams(location.search).has('coach');
+  const account = document.querySelector('header a');
+  if (coach) {
+    document.querySelector('h1').textContent = 'Client profiles';
+    account.href = '/portal/';
+    account.textContent = 'Staff portal';
+  }
+  const node = (tag, text) => {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    return element;
+  };
+  const reasons = {
+    lead1:'First and last name', lead2:'Email', lead3:'Phone', lead6:'Referral source',
+    health3:'Most concerning symptoms', health93:'Bowel movement frequency'
+  };
+  const sections = Object.entries(window.MK4).map(([title, items], i) => {
+    const prefix = ['lead','basic','discovery','health'][i];
+    return {title, questions:items.flatMap((text,index) => Array.isArray(text)
+      ? text.slice(1).map((label,j) => ({id:'rating'+(j+1),label:'1'+String.fromCharCode(97+j)+'. '+label}))
+      : [{id:prefix+(index+1),label:(index+1)+'. '+text}])};
+  });
+  const instructions = Object.values(window.MK4)[3][0][0];
+  sections[1].questions.push({id:'height',label:'Height (include units)'},{id:'weight',label:'Weight (include units)'});
+  let epoch = 0, user, client;
+  function clear() {
+    epoch++;
+    root.replaceChildren();
+    status.textContent = 'Return to your account to sign in again.';
+  }
+  window.addEventListener('pagehide',clear);
+  window.addEventListener('pageshow',event => { if(event.persisted) location.reload(); });
+  async function rpc(op,target=null,payload={}) {
+    const {data,error} = await client.rpc('mk4_intake',{op,target,payload});
+    if (error) throw error;
+    return data;
+  }
+  function button(label,action) {
+    const b = node('button',label);
+    b.type = 'button';
+    b.onclick = async () => {
+      b.disabled = true;
+      try { await action(); }
+      catch (e) {
+        if (b.isConnected) {
+          status.textContent = e.code==='40001' ? 'Profile changed elsewhere. Reload before saving.' :
+            'Could not complete this action. Check your entries and access, then retry.';
+          status.scrollIntoView();
+        }
+      } finally { b.disabled = false; }
+    };
+    return b;
+  }
+  async function plan(box,record,target) {
+    const card = node('article');
+    card.append(node('h2','Coaching plan'));
+    box.append(card);
+    if (!coach) {
+      const link = node('a','Open all my files');
+      link.href = '/member/files/';
+      card.append(link);
+      const {data,error} = await client.from('my_client_files')
+        .select('title,storage_path,created_at').eq('category','coaching')
+        .eq('title','Coaching plan').order('created_at',{ascending:false}).limit(1);
+      if (!card.isConnected) return;
+      if (error || !data?.length) {
+        card.append(node('p',error?'Could not load your plan. Check your files.':'No plan uploaded yet.'));
+        return;
+      }
+      const file = data[0];
+      card.append(node('p','Uploaded '+new Date(file.created_at).toLocaleDateString()),button('Download plan (PDF)',async () => {
+        const {data,error} = await client.storage.from('client-documents').download(file.storage_path);
+        if(error) throw error;
+        if(!card.isConnected) return;
+        const a = node('a');
+        a.href = URL.createObjectURL(data);
+        a.download = 'coaching-plan.pdf';
+        a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      }));
+      return;
+    }
+    if (!record.writable) {
+      card.append(node('p','Read-only access'));
+      return;
+    }
+    const label = node('label','Plan PDF · up to 25 MB');
+    const input = node('input');
+    input.type = 'file';
+    input.accept = 'application/pdf';
+    label.append(input);
+    const note = node('p');
+    note.setAttribute('role','status');
+    card.append(label,button('Upload plan',async () => {
+      const file = input.files[0];
+      if (!file || file.size>26214400 || await file.slice(0,5).text()!=='%PDF-') {
+        note.textContent = 'Choose a PDF up to 25 MB.';
+        return;
+      }
+      if (!card.isConnected) return;
+      const id = crypto.randomUUID();
+      const path = target+'/'+id+'/coaching-plan.pdf';
+      const docs = () => client.from('client_documents');
+      note.textContent = 'Uploading…';
+      const {error} = await docs().insert({
+        id, contact_id:target, category:'coaching', title:'Coaching plan', client_workspace:true,
+        member_visible:false, storage_path:path, original_filename:'coaching-plan.pdf',
+        size_bytes:file.size, content_type:'application/pdf', uploaded_by_user_id:user
+      });
+      if(error) { note.textContent='Upload unavailable for this client.'; throw error; }
+      try {
+        if (!card.isConnected) throw Error('Selection changed');
+        const upload = await client.storage.from('client-documents').upload(path,file,{contentType:'application/pdf',upsert:false});
+        if(upload.error) throw upload.error;
+        if (!card.isConnected) throw Error('Selection changed');
+        const shared = await docs().update({member_visible:true}).eq('id',id).eq('contact_id',target).select('id').single();
+        if(shared.error) throw shared.error;
+        note.textContent = 'Shared in Client Files.';
+        input.value = '';
+      } catch(e) {
+        note.textContent = 'Could not share the plan.';
+        await docs().update({status:'archived'}).eq('id',id);
+        throw e;
+      }
+    }),note);
+  }
+  function review(box,record) {
+    const group = (title,rows) => {
+      const section = node('details'), list = node('dl');
+      section.append(node('summary',title),list);
+      for(const [label,value] of rows) list.append(node('dt',label),node('dd',value));
+      box.append(section);
+    };
+    for (const {title,questions} of sections) {
+      group(title,questions.map(({id,label})=>[label,record.answers[id] ||
+        (record.carried[id] ? record.carried[id]+' · Vitality Roadmap' : 'Unanswered')]));
+    }
+    const catalog = window.RVA_VITALITY_QUESTION_CATALOG?.Adult.fields;
+    if (record.source) group('Vitality Roadmap',Object.entries(record.roadmap).map(([k,v])=>
+      [catalog?.[k]?.label || k,v.join(', ')]));
+  }
+  function editor(box,record) {
+    const form = node('form'), answers = {...record.answers};
+    form.autocomplete = 'off';
+    form.onsubmit = event=>event.preventDefault();
+    const pages = [];
+    for (const {title,questions} of sections) {
+      const visible = questions.filter(q=>!record.carried[q.id]);
+      for(let i=0;i<visible.length;i+=6) pages.push({title,items:visible.slice(i,i+6)});
+    }
+    function render(index) {
+      const {title,items} = pages[index];
+      const heading = node('h2',title);
+      const jump = node('select');
+      jump.setAttribute('aria-label','Go to profile page');
+      pages.forEach((page,i)=>{
+        const start = page.items[0].label.split('.')[0];
+        const end = page.items.at(-1).label.split('.')[0];
+        jump.add(new Option(page.title+' · '+start+' – '+end,i));
+      });
+      jump.value = String(index);
+      jump.onchange = ()=>render(Number(jump.value));
+      heading.tabIndex = -1;
+      const bar = node('progress');
+      bar.max = pages.length;
+      bar.value = index+1;
+      bar.setAttribute('aria-label','Profile pages');
+      form.replaceChildren(node('small','Page '+(index+1)+' of '+pages.length),bar,heading,jump);
+      if (items[0].id.startsWith('rating')) form.append(node('p',instructions));
+      form.append(node('p','Save before leaving. Enter N/A where a written question does not apply.'));
+      for (const {id,label} of items) {
+        if(id==='height') form.append(node('h3','Additional measurements'));
+        const row = node('label',label);
+        const rating = id.startsWith('rating');
+        const input = node(rating?'select':'textarea');
+        if(rating) {
+          input.add(new Option('Choose 1–10',''));
+          for(let n=1;n<=10;n++) input.add(new Option(n,n));
+        } else input.maxLength = 3000;
+        input.required = true;
+        input.name = id;
+        input.value = answers[id] || '';
+        input.oninput = () => {
+          input.setCustomValidity(input.value && !input.value.trim()?'Enter an answer.':'');
+          if(input.value.trim()) answers[id] = input.value.trim();
+          else delete answers[id];
+        };
+        row.append(input);
+        form.append(row);
+      }
+      const nav = node('nav'), message = node('p');
+      message.setAttribute('role','status');
+      async function save(next,update=false) {
+        if(next && !form.reportValidity()) return;
+        const finish = update || (next && index===pages.length-1);
+        if(finish) {
+          const missing = pages.findIndex(page=>page.items.some(q=>!answers[q.id]));
+          if(missing>=0) {
+            render(missing);
+            form.reportValidity();
+            return;
+          }
+        }
+        const controls = [...form.elements];
+        controls.forEach(c=>c.disabled=true);
+        message.textContent = 'Saving…';
+        try {
+          const updated = await rpc(finish?'finish':'save',null,{answers,revision:record.revision,source:record.source});
+          if (!form.isConnected) return;
+          record = updated;
+          if(finish) await show(box,null);
+          else if(next) render(index+1);
+          else message.textContent = 'Progress saved.';
+        } finally {
+          controls.forEach(c=>c.disabled=false);
+          if(message.textContent==='Saving…') message.textContent='';
+        }
+      }
+      if (record.completed && index<pages.length-1) nav.append(button('Save updates',()=>save(true,true)));
+      if(index) nav.append(button('Back',()=>render(index-1)));
+      nav.append(button('Save progress',()=>save(false)),button(index===pages.length-1?'Finish profile':'Save and continue',()=>save(true)));
+      form.append(nav,message);
+      heading.focus();
+    }
+    box.append(form);
+    const first = pages.findIndex(page=>page.items.some(q=>!answers[q.id]));
+    render(first<0?0:first);
+  }
+  async function show(box,target) {
+    const run = ++epoch;
+    const record = await rpc('read',target);
+    if(run!==epoch || !box.isConnected) return;
+    box.replaceChildren();
+    status.textContent = record.completed?'Profile complete':record.revision?'Profile in progress':'Profile not started';
+    plan(box,record,target).catch(()=>{ if(run===epoch) status.textContent='Plan unavailable. Reload to retry.'; });
+    const skips = Object.keys(record.carried);
+    if(skips.length) {
+      const details = node('details');
+      details.append(node('summary',skips.length+' answers from your Vitality Roadmap'));
+      for(const {title,questions} of sections) for(const {id,label} of questions) {
+        if(record.carried[id]) details.append(node('p',title+' · '+label+' — '+reasons[id]+' · '+record.carried[id]));
+      }
+      box.append(details);
+    }
+    if(coach) review(box,record);
+    else if(record.completed) {
+      const edit = button('Update your profile',()=>{edit.remove();editor(box,record);});
+      box.append(edit);
+    } else editor(box,record);
+  }
+  async function start() {
+    const env = window.RVA_ENV;
+    client = window.supabase.createClient(env.supabaseUrl,env.supabaseKey);
+    client.auth.onAuthStateChange((event,session)=>{
+      if(event==='SIGNED_OUT'||(user && user!==session?.user.id)) clear();
+    });
+    const run = epoch;
+    const result = await client.auth.getUser();
+    if(run!==epoch) return;
+    if(!result.data.user) return clear();
+    user = result.data.user.id;
+    if(!coach) return show(root,null);
+    const clients = await rpc('clients');
+    if(run!==epoch) return;
+    const box = node('div'), select = node('select');
+    select.setAttribute('aria-label','Client');
+    select.add(new Option('Select a client',''));
+    for(const c of clients) select.add(new Option(c.name+' · '+c.email,c.id));
+    select.onchange = () => {
+      epoch++;
+      box.replaceChildren();
+      status.textContent = '';
+      if(select.value) show(box,select.value).catch(()=>{status.textContent='Could not load client profile.';});
+    };
+    root.append(select,box);
+    status.textContent = clients.length?'':'No accessible client profiles.';
+  }
+  start().catch(()=>{status.textContent='Profile unavailable. Check your sign-in and access, then reload.';});
+})();

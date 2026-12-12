@@ -31,6 +31,7 @@ test('member refresh renders enrollment and dashboard access from the server gat
   context.full_access=true;
   await refresh();
   assert.equal(enrollments.querySelector('a').getAttribute('href'),'/member/');
+  assert.equal(enrollments.querySelector('a[href="/member/intake/"]').textContent,'Complete your profile');
   enrollment.payment_satisfied=false;
   enrollment.requirements_complete=false;
   context.full_access=false;
