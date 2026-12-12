@@ -2,7 +2,9 @@
 
 The draft builds on the Wave 2 lifestyle branch. The Roadmap+ implementation runs in the isolated migration sequence. An approved issuer must supply a released Roadmap version, the approved base score and an intake receipt. The score engine does not copy the intake answers. An assessment-only score does not create a Roadmap+ anchor.
 
-Each qualifying save refreshes the same contact's current UTC-day snapshot. The record stores the base score, signed daily adjustment, bounded score and factor evidence separately. The migration listens for habit and streak changes, Progress measurements, nutrition, detox and workout logging, check-ins, and 40 Day Mission activity. Mission adherence follows the configured milestone schedule and saved non-negotiables. If the mission schema is installed afterward, the database owner runs the idempotent `private.install_roadmap_plus_score_triggers()` to attach its hooks.
+The released Roadmap+ anchor is the initial score for everyone who receives it. It stands alone until an active client first opens the authenticated client workspace. That opening records the start against the client's own contact, membership and login. Repeat openings retain the first timestamp. Enrollment and Roadmap completion do not trigger daily movement.
+
+After activation, each qualifying save refreshes the same contact's current UTC-day snapshot. The calculation window starts at or after the workspace start and anchor approval. Timestamped activity from before that point is excluded, including activity earlier on the activation day. The record stores the base score, signed daily adjustment, bounded score and factor evidence separately. The migration listens for habit and streak changes, Progress measurements, nutrition, detox and workout logging, check-ins, and 40 Day Mission activity. Mission adherence follows the configured milestone schedule and saved non-negotiables. If the mission schema is installed afterward, the database owner runs the idempotent `private.install_roadmap_plus_score_triggers()` to attach its hooks.
 
 The preview uses a provisional seven-day window and provisional point allocations in Justyn’s priority order.
 
