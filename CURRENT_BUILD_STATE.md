@@ -1,3 +1,11 @@
+## CL-12 meal-photo estimate candidate — 2026-12-12
+
+The member photo flow asks where the meal was prepared, how it was cooked and what oil was used, and for optional notes. It resizes the image in the browser and sends it with the answers to the authenticated estimate route. OpenAI returns food search terms and estimated grams. FoodData Central supplies nutrient values for matched foods. The member sees those matches and portions before confirming. Saving uses the existing idempotent manual-nutrition writer, with preparation context in the diary note. The app saves no photo.
+
+The estimator reads the existing OpenAI credential convention, `OPENAI_API_KEY`, and the existing USDA key, `USDA_FDC_API_KEY`. The form appears after the signed-in capability check confirms both bindings. The live AI Advisor currently reads history and reports that generation is unavailable. Netlify production lists the USDA key but does not list an OpenAI binding. Verify the intended shared OpenAI connection before promoting CL-12. The production overlay is `release/track3/production-meal-photo-estimates.patch` plus `member/client-meal-photo.js`, based on the live Meal Plans HTML SHA-1 `edc26e03cd10b9e8f15b1877d6a164aadf782609` and diary JS SHA-1 `d6021476cef3e4c552b556f34a216de5a5147c0d`.
+
+Twelve FoodData tests and 73 built-browser fixture checks passed. Intake MK4 deployed at `6b1caa50322998e978ea7329`; its release notes record that designated production test sessions were unavailable. Signed-in production photo, search, barcode, manual save and coach acceptance remain pending.
+
 ## Production member food lookup and coach Nutrition Review — 2026-12-12
 
 The diary already used the active Nutrition entitlement RPC. The deployed Netlify lookup still used the legacy tagged-client RPC, returning HTTP 403 before calling USDA. Deploy `6b1ca732b35186a80f0be37b` aligned the lookup with `get_my_client_nutrition_contact`. The next deploy, `6b1ca7ba3c2f5bd7e6cd7807`, kept both nutrition function digests and restored the coach portal's referenced `portal-nutrition-review.js` asset. The coach day RPC checks active staff, `health.private.view`, and contact access.

@@ -44,6 +44,11 @@ function mockClient({ food, code }) {
       } };
       if (name === 'lookup_my_nutrition_barcode') return { data: args.p_barcode === code ? food : null };
       if (name === 'search_my_nutrition_foods') return { data: [food] };
+      if (name === 'log_my_client_manual_nutrition') {
+        state.entries.push({ id: args.p_request_id, label: args.p_label, meal_slot: args.p_meal_slot,
+          quantity: args.p_quantity, serving_quantity: 1, serving_unit: 'serving', nutrients: args.p_nutrients });
+        return { data: args.p_request_id };
+      }
       if (name === 'log_my_client_nutrition_item') {
         const id = `fixture-entry-${state.entries.length + 1}`;
         const logged = args.p_source_type === 'manual'
@@ -101,6 +106,19 @@ function mockClient({ food, code }) {
     await page.addInitScript(mockClient, { food, code });
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
+      if (url.origin === appOrigin && url.pathname === '/.netlify/functions/meal-photo-analysis') {
+        const value = route.request().postDataJSON();
+        if (value.action === 'availability') return route.fulfill({ json: { available: true } });
+        assert.equal(value.origin, 'home');
+        assert.equal(value.preparation, 'Grilled with olive oil');
+        assert.equal(value.note, 'Lunch');
+        assert.match(value.image, /^\/9j\//);
+        return route.fulfill({ json: {
+          label: 'Estimated lunch', foods: [{ name: 'Fixture apple', grams: 180, fdcId: 1750340 }],
+          nutrients: { energy_kcal: 95, protein_g: 1, carbohydrate_g: 25, fat_g: 0 },
+          note: 'Photo estimate · Home-prepped · Grilled with olive oil · Lunch',
+        } });
+      }
       if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.endsWith('/supabase.min.js')) {
         return route.fulfill({ status: 200, contentType: 'text/javascript', body: '/* synthetic client supplied by fixture */' });
       }
@@ -205,19 +223,29 @@ function mockClient({ food, code }) {
     const photo = id => page.locator(`[data-photo="${id}"]`);
     for (const width of [320, 390, 768, 1440]) {
       await page.setViewportSize({ width, height: 920 });
-      await page.getByText(/USDA FoodData Central cannot identify/).waitFor();
+      await page.getByRole("heading", { name: "Log a meal from a photo" }).waitFor();
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}px photo review overflow`);
       checks += 2;
     }
+    await photo('file').setInputFiles({
+      name: 'fixture.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGElEQVR4nGNkaGAgCTCRpnxUw6iGoaQBALsfAKDg6Y6zAAAAAElFTkSuQmCC', 'base64'),
+    });
+    await photo('origin').selectOption('home');
+    await photo('preparation').fill('Grilled with olive oil');
+    await photo('note').fill('Lunch');
+    await page.getByRole('button', { name: 'Estimate nutrition' }).click();
+    await photo('foods').getByText('Fixture apple · 180 g · USDA #1750340').waitFor();
+    assert.equal(await page.evaluate(() => window.fixture.entries.length), 1);
     await photo('slot').selectOption('lunch');
-    await photo('label').fill('Named meal without image analysis');
-    await photo('review').getByRole('button', { name: 'Save meal name to diary' }).click();
-    await el('diary-list').getByText('Named meal without image analysis').waitFor();
-    assert.equal(await el('summary').getByText('40 kcal', { exact: true }).count(), 1);
-    assert.deepEqual(await page.evaluate(() => window.fixture.entries.at(-1).nutrients), {});
-    await el('next').click();
-    assert.equal(await photo('label').inputValue(), '');
-    checks += 4;
+    await page.getByRole('button', { name: 'Save estimated meal' }).click();
+    await el('diary-list').getByText('Estimated lunch').waitFor();
+    await el('summary').getByText('135 kcal', { exact: true }).waitFor();
+    const photoSave = await page.evaluate(() => window.fixture.calls.find(call => call.name === 'log_my_client_manual_nutrition').args);
+    assert.equal(photoSave.p_meal_slot, 'lunch');
+    assert.match(photoSave.p_note, /Home-prepped.*olive oil.*Lunch/);
+    assert.equal(photoSave.p_nutrients.energy_kcal, 95);
+    checks += 6;
 
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ checks: checks + 1, viewports: [320, 390, 768, 1440], hostedWrites: 0 }));

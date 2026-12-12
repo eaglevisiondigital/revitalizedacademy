@@ -135,12 +135,9 @@
         el("quantity").focus();
       },
     });
-    const photo = window.RVAClientMealPhoto?.mount({ root: el("photo"), meals, canUse,
-      onSave(label, slot) {
-        void mutate("log_my_client_nutrition_item", {
-          p_log_date: selectedDate, p_meal_slot: slot, p_source_type: "manual",
-          p_source_id: null, p_custom_label: label, p_quantity: 1, p_note: null,
-        }, "Meal added to your diary.");
+    const photo = window.RVAClientMealPhoto?.mount({ root: el("photo"), client, meals, canUse,
+      onSave(params) {
+        return mutate("log_my_client_manual_nutrition", { ...params, p_log_date: selectedDate }, "Meal added to your diary.");
       },
     });
 
@@ -541,7 +538,6 @@
       findRequest++;
       stopCamera();
       voice?.clear();
-      photo?.clear();
       lockControls();
       status("Saving diary…");
       try {
@@ -553,8 +549,10 @@
           el("quantity").value = "1";
         }
         await refresh(savedMessage);
+        return true;
       } catch {
         if (!active()) return;
+        if (name === "log_my_client_manual_nutrition") return false;
         clear();
         status("The change could not be confirmed. Refresh the diary before trying again.", true);
         el("retry").hidden = false;
@@ -639,7 +637,7 @@
       disposed = true;
       stopCamera();
       voice?.clear();
-      photo?.clear();
+      photo?.dispose();
       panel.remove();
     };
   }

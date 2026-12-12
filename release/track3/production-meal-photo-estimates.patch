@@ -1,0 +1,26 @@
+--- member/nutrition/diary.js
++++ member/nutrition/diary.js
+@@ -70,0 +71 @@
++            <section class="rvan-meal-photo" data-nutrition="photo" aria-label="Meal-photo logging" hidden></section>
+@@ -151,0 +153,7 @@
++    const photo = window.RVAClientMealPhoto?.mount({
++      root: el("photo"), client, meals, canUse: () => active() && ready && !writing,
++      onSave(params) {
++        return mutate("log_my_client_manual_nutrition", { ...params, p_log_date: selectedDate }, "Meal added to your diary.");
++      },
++    });
++
+@@ -170,0 +179 @@
++      photo?.lock();
+@@ -173,0 +183 @@
++      photo?.clear();
+@@ -693,0 +704 @@
++        return true;
+@@ -819,0 +831 @@
++      photo?.dispose();
+--- member/nutrition/index.html
++++ member/nutrition/index.html
+@@ -16 +16,2 @@
+-  <script defer src="/member/nutrition/diary.js?v=9"></script>
++  <script defer src="/member/client-meal-photo.js?v=3"></script>
++  <script defer src="/member/nutrition/diary.js?v=10"></script>
