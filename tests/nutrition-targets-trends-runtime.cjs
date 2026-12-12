@@ -36,6 +36,60 @@ function harness(t){
  };return h;
 }
 async function ready(t){const h=harness(t);h.open();h.finish();await tick();return h;}
+test('scoped override enables save and clear without plan.override and reads back the saved target',async t=>{
+ const h=harness(t);
+ h.rights.delete('plan.override');
+ h.open();
+ h.finish(0,'CURRENT',{admin_get_client_nutrition_targets:[{...target(),source:'program',can_override:true}]});
+ await tick();
+ assert.equal(h.el('target-access').textContent,'Coach Override Enabled');
+ assert.equal(h.button().disabled,false);
+ assert.equal(h.button(true).disabled,true);
+ const input=h.el('targets').querySelector('[data-target-key="target"]');
+ assert.equal(input.disabled,false);
+ input.value='87.5';
+ h.button().click();
+ assert.equal(h.calls[3].name,'admin_set_client_nutrient_target');
+ assert.equal(h.calls[3].args.p_target,87.5);
+ h.calls[3].resolve({data:'fixture-id'});
+ await tick();
+ h.finish(4,'CURRENT',{admin_get_client_nutrition_targets:[{...target(),target:87.5,can_override:true}]});
+ await tick();
+ assert.equal(h.el('targets').querySelector('[data-target-key="target"]').value,'87.5');
+ assert.equal(h.button(true).disabled,false);
+ h.button(true).click();
+ assert.equal(h.calls[7].name,'admin_clear_client_nutrient_target');
+ h.calls[7].resolve({data:true});
+ await tick();
+ h.finish(8,'CURRENT',{admin_get_client_nutrition_targets:[{...target(),source:'program',can_override:true}]});
+ await tick();
+ assert.equal(h.button(true).disabled,true);
+});
+test('server denials and malformed or inconsistent capabilities fail closed even with stale plan.override',async t=>{
+ const h=harness(t);
+ for(const caps of [[false],['true'],[true,undefined],[false,true]]){
+  const start=h.calls.length;
+  h.open();
+  h.finish(start,'CURRENT',{admin_get_client_nutrition_targets:caps.map((can_override,i)=>({...target(i),can_override}))});
+  await tick();
+  assert.equal(h.el('target-access').textContent,'Read Only');
+  assert.ok([...h.el('targets').querySelectorAll('button,input')].every(node=>node.disabled));
+ }
+});
+test('a scoped override from a previous contact cannot be reused',async t=>{
+ const h=harness(t);
+ h.rights.delete('plan.override');
+ h.open();
+ h.finish(0,'A',{admin_get_client_nutrition_targets:[{...target(),can_override:true}]});
+ await tick();
+ const oldSave=h.button();
+ h.open('b');
+ h.finish(3,'B',{admin_get_client_nutrition_targets:[{...target(),can_override:false}]});
+ await tick();
+ oldSave.click();
+ assert.equal(h.calls.length,6);
+ assert.equal(h.button().disabled,true);
+});
 function transition(h,kind){
  if(kind==='client')h.open('b');
  if(kind==='client-cycle'){h.open('b');h.open('a');}

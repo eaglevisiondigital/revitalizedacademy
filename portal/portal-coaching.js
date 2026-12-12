@@ -25,6 +25,7 @@
   let coachingLoad = 0;
   let habitCheckinLoad = 0;
   let permissionsRefreshing = false;
+  let savingCoachFor = null;
 
   function setStatus(id, message, type = "") {
     const target = el(id);
@@ -38,7 +39,8 @@
   }
 
   function staffRows() {
-    return portal.staffDirectory().filter((row) => ["owner","admin","coach"].includes(row.role));
+    return portal.staffDirectory().filter((row) =>
+      row.assignable && (row.is_coach || ["owner","admin","coach"].includes(row.role)));
   }
 
   function staffName(userId) {
@@ -93,7 +95,6 @@
     select.append(blank);
 
     staffRows().forEach((row) => {
-      if (!["owner","admin","coach"].includes(row.role)) return;
       const cap = coachCapacity.find((c) => c.user_id === row.user_id);
       const option = document.createElement("option");
       option.value = row.user_id;
@@ -108,11 +109,20 @@
               : cap.scheduled_sessions_this_week + "/" + cap.max_sessions_per_week + " sessions this week"
           ].join(" · ")
         : "capacity not configured";
-      option.textContent = row.display_name + " · " + capacityText;
-      option.selected = row.user_id === selected;
-      if (cap && !cap.accepts_new_clients && row.user_id !== selected) option.disabled = true;
+      const assignmentRole = row.is_coach || row.role === "coach" ? "Coach" : title(row.role);
+      option.textContent = row.display_name + " · " + assignmentRole + " · " + capacityText;
+      option.disabled = cap?.accepts_new_clients === false && row.user_id !== membership?.assigned_coach_id;
+      option.selected = !option.disabled && row.user_id === selected;
       select.append(option);
     });
+    if (select.id === "coaching-primary-coach" && selected && selected === membership?.assigned_coach_id && !select.value) {
+      const previous = document.createElement("option");
+      previous.value = selected;
+      previous.textContent = staffName(selected) + " · Unavailable";
+      previous.selected = true;
+      previous.disabled = true;
+      select.append(previous);
+    }
   }
 
   function renderSummary() {
@@ -637,10 +647,18 @@
     });
   }
 
+  function updateCoachControls() {
+    const disabled = permissionsRefreshing || !portal.hasPermission("crm.manage") ||
+      !portal.hasPermission("coaching.manage") || savingCoachFor === membership;
+    el("coaching-primary-coach").disabled = disabled;
+    el("coaching-save-coach").disabled = disabled;
+  }
+
   function renderManager() {
     if (!membership) return;
 
     el("coaching-habit-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
+    updateCoachControls();
     populateCoachSelect(el("coaching-primary-coach"), membership.assigned_coach_id || "");
     populateCoachSelect(el("coaching-session-coach"), membership.assigned_coach_id || portal.currentUserId() || "");
     renderGoals();
@@ -661,30 +679,38 @@
   }
 
   async function saveCoach() {
-    if (!membership) return;
-    const coachId = el("coaching-primary-coach").value || null;
+    const current = captureContact();
+    const target = membership;
+    if (!current() || !target || permissionsRefreshing || savingCoachFor === target ||
+        !portal.hasPermission("crm.manage") || !portal.hasPermission("coaching.manage")) return;
+    const select = el("coaching-primary-coach");
+    if (select.disabled || select.selectedOptions[0]?.disabled) return;
+    const coachId = select.value || null;
+    savingCoachFor = target;
+    updateCoachControls();
     setStatus("coaching-coach-status", "Saving coach...");
-
-    const { error } = await client
-      .from("client_memberships")
-      .update({ assigned_coach_id: coachId, updated_at: new Date().toISOString() })
-      .eq("id", membership.id);
-
-    if (error) {
-      setStatus("coaching-coach-status", error.message, "error");
-      return;
+    try {
+      const { error } = await client.rpc("staff_set_primary_coach", {
+        p_membership_id: target.id,
+        p_coach_user_id: coachId,
+        p_expected_coach_user_id: target.assigned_coach_id || null
+      });
+      if (!current() || permissionsRefreshing || target !== membership) return;
+      if (error) throw error;
+      await refreshAll();
+      if (!current() || permissionsRefreshing) return;
+      if (membership?.id !== target.id || (membership.assigned_coach_id || null) !== coachId) {
+        throw Error("The assignment could not be confirmed. Reopen the client record.");
+      }
+      setStatus("coaching-coach-status", "Primary coach saved.", "success");
+    } catch (error) {
+      if (current() && !permissionsRefreshing) {
+        setStatus("coaching-coach-status", error.message || "Could not save the primary coach.", "error");
+      }
+    } finally {
+      if (savingCoachFor === target) savingCoachFor = null;
+      if (current()) updateCoachControls();
     }
-
-    await portal.logActivity(
-      contact.id,
-      "primary_coach_assigned",
-      "Primary coach updated",
-      coachId ? staffName(coachId) : "Unassigned",
-      { membership_id: membership.id, coach_user_id: coachId }
-    );
-
-    setStatus("coaching-coach-status", "Primary coach saved.", "success");
-    await refreshAll();
   }
 
   async function addGoal(event) {
@@ -880,11 +906,19 @@
 
   async function scheduleSession(event) {
     event.preventDefault();
-    if (!membership) return;
+    const form = event.currentTarget;
+    const submit = form.querySelector('button[type="submit"]');
+    const current = captureContact();
+    if (!current() || !membership || submit.disabled || permissionsRefreshing) return;
+    if (!portal.hasPermission("coaching.manage")) {
+      setStatus("coaching-session-status", "Coaching management permission is required to schedule a session.", "error");
+      return;
+    }
 
-    const coachId = el("coaching-session-coach").value || membership.assigned_coach_id;
+    const select = el("coaching-session-coach");
+    const coach = select.selectedOptions[0];
     const start = fromDatetimeLocal(el("coaching-session-start").value);
-    if (!coachId || !start) {
+    if (select.disabled || !coach?.value || coach.disabled || !start) {
       setStatus("coaching-session-status", "Choose a coach and session start time.", "error");
       return;
     }
@@ -894,26 +928,31 @@
       : 1;
 
     setStatus("coaching-session-status", "Scheduling session...");
-    const { error } = await client.from("coaching_sessions").insert({
-      contact_id: contact.id,
-      membership_id: membership.id,
-      coach_user_id: coachId,
-      session_number: nextNumber,
-      status: "scheduled",
-      scheduled_start: start,
-      scheduled_end: fromDatetimeLocal(el("coaching-session-end").value),
-      format: el("coaching-session-format").value || null,
-      location_url: el("coaching-session-link").value.trim() || null,
-      client_agenda: el("coaching-session-agenda").value.trim() || null,
-      created_by: portal.currentUserId()
-    });
-
-    if (error) {
-      setStatus("coaching-session-status", error.message, "error");
+    submit.disabled = true;
+    try {
+      const { error } = await client.from("coaching_sessions").insert({
+        contact_id: contact.id,
+        membership_id: membership.id,
+        coach_user_id: coach.value,
+        session_number: nextNumber,
+        status: "scheduled",
+        scheduled_start: start,
+        scheduled_end: fromDatetimeLocal(el("coaching-session-end").value),
+        format: el("coaching-session-format").value || null,
+        location_url: el("coaching-session-link").value.trim() || null,
+        client_agenda: el("coaching-session-agenda").value.trim() || null,
+        created_by: portal.currentUserId()
+      });
+      if (error) throw error;
+    } catch (error) {
+      if (current()) setStatus("coaching-session-status", error.message, "error");
       return;
+    } finally {
+      if (current()) submit.disabled = false;
     }
+    if (!current()) return;
 
-    event.currentTarget.reset();
+    form.reset();
     populateCoachSelect(el("coaching-session-coach"), membership.assigned_coach_id || portal.currentUserId() || "");
     el("coaching-session-format").value = "Zoom / video";
     setStatus("coaching-session-status", "Coaching session scheduled and prep added to the coach Work Desk.", "success");
@@ -984,6 +1023,10 @@
     el("coaching-habit-list").replaceChildren();
     el("coaching-habit-form").reset();
     el("coaching-add-habit").disabled = false;
+    el("coaching-session-form").reset();
+    el("coaching-session-form").querySelector('button[type="submit"]').disabled = false;
+    setStatus("coaching-session-status", "");
+    setStatus("coaching-coach-status", "");
     setStatus("coaching-habit-status", "");
     setStatus("client-coaching-status", "");
     el("client-coaching-section").classList.add("hidden");
@@ -1003,6 +1046,7 @@
   document.addEventListener("ra:contact-closed", resetContact);
   function pauseHabitReview() {
     permissionsRefreshing = true;
+    updateCoachControls();
     clearHabitCheckins();
     el("coaching-habit-checkin-section").classList.add("hidden");
   }
@@ -1010,6 +1054,7 @@
   document.addEventListener("ra:permissions-refresh", pauseHabitReview);
   document.addEventListener("ra:permissions-loaded", () => {
     permissionsRefreshing = false;
+    updateCoachControls();
     if (el("coaching-modal").classList.contains("hidden")) return;
     if (!portal.hasPermission("coaching.view")) {
       closeModal();

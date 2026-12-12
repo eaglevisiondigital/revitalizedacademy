@@ -60,7 +60,8 @@ function harness(t,hub,options={}){
     admin_due_tasks:[],
     admin_contact_overview:options.contacts||[],
     contacts:options.contact||null,
-    my_staff_permissions_view:options.permissions||[]
+    my_staff_permissions_view:options.permissions||[],
+    ...options.tables
   };
   const query=table=>{
     const chain={};
@@ -74,8 +75,8 @@ function harness(t,hub,options={}){
   };
   const client={
     from:query,
-    rpc:async name=>{
-      if(name!=='get_my_staff_access')return {data:null,error:null};
+    rpc:async (name,args)=>{
+      if(name!=='get_my_staff_access')return options.rpc?.(name,args)??{data:null,error:null};
       staffAccessCalls++;
       if(options.staffAccess)return options.staffAccess(staffAccessCalls);
       return {data:staff,error:null};
@@ -366,4 +367,154 @@ test('Portal Auth and MFA share the validated preview project and only use legac
     }
   }
   await wait(0);
+});
+
+test('Team saves Coach independently and both assignment selectors refresh in the Owner session',async t=>{
+  const staff={user_id:'owner-a',role:'owner',status:'active',is_coach:false,
+    display_name:'TEST Owner',onboarding_status:'complete',contact_scope:'all'};
+  const primary={...staff,user_id:'coach-b',role:'coach',display_name:'TEST Coach'};
+  const inactive={...primary,user_id:'coach-c',status:'inactive',display_name:'TEST Inactive'};
+  const secondary={...staff,user_id:'support-d',role:'support',is_coach:true,display_name:'TEST Secondary'};
+  const directory=[staff,primary,inactive,secondary];
+  const calls=[];
+  const membership={id:'membership',assigned_coach_id:'coach-b'};
+  const h=harness(t,authHub(),{
+    staff,
+    contact:{id:'client',first_name:'TEST',last_name:'Client'},
+    permissions:['staff.view','staff.manage'].map(permission_key=>({permission_key,allowed:true})),
+    tables:{
+      admin_staff_access_directory:directory,admin_staff_workload:[staff],
+      staff_directory:directory.map(({user_id,display_name,role})=>({user_id,display_name,role})),
+      staff_assignment_directory:[staff,primary,secondary],
+      client_access:{membership_id:'membership'},client_memberships:membership,
+      admin_coach_capacity:[{user_id:'support-d',accepts_new_clients:false,active_clients:2,scheduled_sessions_this_week:0}]
+    },
+    rpc(name,args){
+      calls.push([name,{...args}]);
+      if(name==='staff_set_primary_coach'){
+        membership.assigned_coach_id=args.p_coach_user_id;
+        return {error:null};
+      }
+      if(name!=='set_staff_coach')throw Error('Unexpected test call');
+      staff.is_coach=args.p_is_coach;
+      return {data:staff.is_coach,error:null};
+    }
+  });
+  const {w}=h;
+  const el=id=>w.document.getElementById(id);
+  const summary=()=>Array.from(el('staff-access-summary').querySelectorAll('strong'),node=>node.textContent);
+  w.RA_PORTAL.hasPermission=key=>key==='coaching.view';
+  w.eval(read('portal/portal-staff-access.js'));
+  w.eval(read('portal/portal-coaching.js'));
+  await wait();
+  assert.deepEqual(summary(),['3','1','2','0','0']);
+  el('staff-access-list').querySelector('.staff-access-actions button:last-child').click();
+  assert.equal(el('staff-edit-role').value,'owner');
+  el('staff-edit-coach').value='true';
+  el('staff-save-coach').click();
+  assert.match(el('staff-account-status').textContent,/reason/);
+  assert.deepEqual(calls,[]);
+  el('staff-edit-reason').value='TEST independent role';
+  el('staff-save-coach').click();
+  await wait();
+  assert.deepEqual(calls,[['set_staff_coach',{p_user_id:'owner-a',p_is_coach:true,p_reason:'TEST independent role'}]]);
+  assert.equal(el('staff-account-status').textContent,'Coach status saved.');
+  assert.deepEqual(summary(),['3','1','3','0','0']);
+  assert.match(el('staff-access-list').textContent,/Owner · Coach · All People/);
+  assert.match(el('team-workload-list').textContent,/Owner · Coach/);
+  assert.equal(w.RA_PORTAL.currentStaffRole(),'owner');
+  w.document.querySelector('button[data-staff-permissions-close]').click();
+  await w.RA_PORTAL.openContact('client');
+  await wait();
+  el('client-manage-coaching').click();
+  for(const id of ['contact-assigned-to','coaching-primary-coach','coaching-session-coach']){
+    const options=Array.from(el(id).options);
+    const owner=options.filter(option=>option.value==='owner-a');
+    assert.equal(owner.length,1);
+    assert.match(owner[0].textContent,/^TEST Owner · Coach/);
+    assert.equal(owner[0].disabled,false);
+    assert.equal(options.some(option=>option.value==='coach-c'),false);
+    if(id!=='contact-assigned-to'){
+      assert.equal(el(id).value,'coach-b');
+      assert.equal(options.find(option=>option.value==='support-d').disabled,true);
+    }
+  }
+  assert.equal(el('coaching-save-coach').disabled,true);
+  w.RA_PORTAL.hasPermission=key=>['coaching.view','coaching.manage','crm.manage'].includes(key);
+  w.document.dispatchEvent(new w.CustomEvent('ra:permissions-loaded'));
+  el('coaching-primary-coach').value='owner-a';
+  el('coaching-save-coach').click();
+  await wait();
+  assert.deepEqual(calls.at(-1),['staff_set_primary_coach',{
+    p_membership_id:'membership',p_coach_user_id:'owner-a',p_expected_coach_user_id:'coach-b'
+  }]);
+  assert.equal(el('coaching-coach-status').textContent,'Primary coach saved.');
+  assert.equal(el('coaching-primary-coach').value,'owner-a');
+  assert.deepEqual(h.errors,[]);
+});
+
+test('Scheduling never reuses an unavailable primary coach or resets another contact’s session',async t=>{
+  const owner={user_id:'owner-a',role:'owner',display_name:'TEST Owner',is_coach:true};
+  const former={user_id:'former',role:'coach',display_name:'TEST Former'};
+  const limited={user_id:'limited',role:'coach',display_name:'TEST Closed'};
+  const {w,errors}=harness(t,authHub(),{
+    tables:{
+      staff_directory:[owner,former,limited],staff_assignment_directory:[owner,limited],
+      client_access:{membership_id:'membership'},client_memberships:{id:'membership',assigned_coach_id:'former'},
+      admin_coach_capacity:[{user_id:'limited',accepts_new_clients:false,active_clients:2,scheduled_sessions_this_week:0}]
+    }
+  });
+  const {document}=w;
+  const el=id=>document.getElementById(id);
+  const calls=[];
+  const client=w.RA_PORTAL.authClient;
+  const from=client.from;
+  client.from=table=>{
+    const query=from(table);
+    if(table==='coaching_sessions')query.insert=row=>new Promise(resolve=>calls.push({row,resolve}));
+    return query;
+  };
+  w.RA_PORTAL.hasPermission=key=>['coaching.view','coaching.manage'].includes(key);
+  w.eval(read('portal/portal-coaching.js'));
+  const open=async id=>{
+    document.dispatchEvent(new w.CustomEvent('ra:contact-opened',{detail:{contactId:id,contact:{id}}}));
+    await wait();
+    el('client-manage-coaching').click();
+  };
+  await wait();
+  await open('client-a');
+  const primary=el('coaching-primary-coach');
+  const coach=el('coaching-session-coach');
+  const submit=()=>el('coaching-session-form').dispatchEvent(new w.Event('submit',{cancelable:true}));
+  assert.equal(primary.value,'former');
+  assert.equal(primary.selectedOptions[0].disabled,true);
+  assert.equal(coach.value,'');
+  assert(!Array.from(coach.options).some(option=>option.value==='former'));
+  el('coaching-session-start').value='2026-12-13T10:00';
+  submit();
+  coach.value='limited';
+  submit();
+  assert.equal(calls.length,0);
+  assert.match(el('coaching-session-status').textContent,/Choose a coach/);
+  coach.value='owner-a';
+  submit();
+  submit();
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].row.coach_user_id,'owner-a');
+  calls[0].resolve({error:null});
+  await wait();
+  assert.equal(el('coaching-session-start').value,'');
+  assert.match(el('coaching-session-status').textContent,/session scheduled/);
+
+  coach.value='owner-a';
+  el('coaching-session-start').value='2026-12-14T11:00';
+  submit();
+  assert.equal(calls.length,2);
+  await open('client-b');
+  el('coaching-session-agenda').value='TEST Client B';
+  calls[1].resolve({error:null});
+  await wait();
+  assert.equal(el('coaching-session-agenda').value,'TEST Client B');
+  assert.equal(el('coaching-session-status').textContent,'');
+  assert.deepEqual(errors,[]);
 });

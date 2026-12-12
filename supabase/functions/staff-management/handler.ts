@@ -44,7 +44,7 @@ export async function handleRequest(req:Request){
 
   const actor=userData.user;
   const caller=callerClient(supabaseUrl,secretKey,bearer);
-  const {data:actorStaff,error:actorStaffError}=await admin.from("staff_access")
+  const {data:actorStaff,error:actorStaffError}=await caller.from("staff_access")
     .select("user_id,role,display_name,status")
     .eq("user_id",actor.id).maybeSingle();
   if(actorStaffError||!actorStaff||actorStaff.status!=="active")return json(origin,{error:"Active staff access required"},403);
@@ -221,53 +221,59 @@ export async function handleRequest(req:Request){
       });
     }
 
-    if(action==="invite"){
-      const email=clean(body.email,320).toLowerCase();
+    if(action==="check_invite"||action==="invite"){
+      const email=typeof body.email==="string"?body.email.trim().toLowerCase():"";
+      if(email.length>320||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+        return json(origin,{error:"A valid staff email is required."},400);
+      }
       const displayName=clean(body.display_name,240);
       const role=String(body.role||"support");
       const contactScope=String(body.contact_scope||(["owner","admin","financial"].includes(role)?"all":"assigned"));
-      if(!email||!displayName)return json(origin,{error:"Name and email are required."},400);
+      if(action==="invite"&&!displayName)return json(origin,{error:"Name and email are required."},400);
       if(!roles.has(role))return json(origin,{error:"Invalid staff role."},400);
       if(!new Set(["all","assigned","none"]).has(contactScope))return json(origin,{error:"Invalid People data scope."},400);
       if(role==="owner"&&actorStaff.role!=="owner")return json(origin,{error:"Only an Owner can invite another Owner."},403);
 
+      // Never trust a browser preflight. Check again before reserving, sending
+      // mail, touching profiles, or granting any access.
+      const {data:match,error:lookupError}=await admin.rpc("staff_invitation_conflict",{
+        p_actor:actor.id,p_email:email
+      });
+      const pendingMessage="A staff invitation is already pending for this email. Review the existing invitation in Team.";
+      const conflict=match==="staff"?"This email already has a staff record. Manage the existing account in Team.":
+        match==="member"?"This email already has a member account or record. Review the existing person in the Directory.":
+        match==="pending"?pendingMessage:null;
+      if(lookupError||(!conflict&&match!=="available")){
+        return json(origin,{error:"Could not check this email for existing accounts. Please try again."},503);
+      }
+      if(action==="check_invite")return json(origin,{ok:true,conflict});
+      if(conflict)return json(origin,{error:conflict},409);
+
       assertSyntheticRecipient(email);
       const redirectTo=edgeEnvironment().staffRedirect+"?setup=staff";
 
-      let existingAuthUser=null;
-      let page=1;
-      for(let i=0;i<10&&!existingAuthUser;i++){
-        const {data:listData,error:listError}=await admin.auth.admin.listUsers({page,perPage:100});
-        if(listError)throw listError;
-        existingAuthUser=(listData.users||[]).find((candidate)=>
-          String(candidate.email||"").toLowerCase()===email
-        )||null;
-        if((listData.users||[]).length<100)break;
-        page+=1;
-      }
+      // The active-email unique index serializes simultaneous invitations
+      // before either request can send a second message.
+      const {data:pending,error:reserveError}=await admin.from("staff_invitations").insert({
+        email,display_name:displayName,role,status:"pending",invited_by:actor.id
+      }).select("id").single();
+      if(reserveError?.code==="23505")return json(origin,{error:pendingMessage},409);
+      if(reserveError)throw reserveError;
 
-      let userId=null;
-      let invitationSent=false;
-
-      if(existingAuthUser?.id){
-        const {data:existingStaff,error:existingStaffError}=await admin.from("staff_access").select("user_id,role,status").eq("user_id",existingAuthUser.id).maybeSingle();
-        if(existingStaffError)throw existingStaffError;
-        if(existingStaff)return json(origin,{error:"This account already has staff access. Use the existing staff record to manage or resend access."},409);
-        userId=existingAuthUser.id;
-      }else{
-        const {data:invite,error:inviteError}=await admin.auth.admin.inviteUserByEmail(email,{
-          redirectTo,
-          data:{
-            full_name:displayName,
-            staff_invite:true,
-            staff_role:role
-          }
-        });
-        if(inviteError)throw inviteError;
-        if(!invite.user?.id)throw new Error("Supabase did not return the invited user.");
-        userId=invite.user.id;
-        invitationSent=true;
+      const {data:invite,error:inviteError}=await admin.auth.admin.inviteUserByEmail(email,{
+        redirectTo,data:{full_name:displayName,staff_invite:true,staff_role:role}
+      });
+      if(inviteError||!invite.user?.id){
+        const {error:releaseError}=await admin.from("staff_invitations")
+          .update({status:"failed",updated_at:new Date().toISOString()})
+          .eq("id",pending.id).eq("status","pending");
+        if(releaseError)throw releaseError;
+        if(inviteError?.code==="email_exists"||inviteError?.code==="user_already_exists"){
+          return json(origin,{error:"This email already belongs to a ReVitalized account. Review the existing record."},409);
+        }
+        throw inviteError||new Error("Supabase did not return the invited user.");
       }
+      const userId=invite.user.id;
       const contact=await ensureStaffContact(userId,email,displayName);
 
       const {error:staffError}=await admin.from("staff_access").insert({
@@ -281,18 +287,13 @@ export async function handleRequest(req:Request){
       });
       if(staffError)throw staffError;
 
-      const {data:invitation,error:invitationError}=await admin.from("staff_invitations").insert({
-        email,
-        display_name:displayName,
-        role,
-        status:invitationSent?"invited":"accepted",
+      const {data:invitation,error:invitationError}=await admin.from("staff_invitations").update({
+        status:"invited",
         auth_user_id:userId,
-        invited_by:actor.id,
         invited_at:new Date().toISOString(),
-        accepted_at:invitationSent?null:new Date().toISOString(),
-        expires_at:invitationSent?new Date(Date.now()+7*86400000).toISOString():null,
-        metadata:{contact_id:contact.id,existing_auth_user:!invitationSent}
-      }).select("*").single();
+        expires_at:new Date(Date.now()+7*86400000).toISOString(),
+        metadata:{contact_id:contact.id,existing_auth_user:false}
+      }).eq("id",pending.id).eq("status","pending").select("*").single();
       if(invitationError)throw invitationError;
 
       await audit(userId,"staff_invited",{},{
@@ -304,8 +305,8 @@ export async function handleRequest(req:Request){
         user_id:userId,
         contact_id:contact.id,
         invitation,
-        invitation_sent:invitationSent,
-        existing_auth_user:!invitationSent
+        invitation_sent:true,
+        existing_auth_user:false
       });
     }
 

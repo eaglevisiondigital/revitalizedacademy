@@ -1,29 +1,94 @@
 import { handleRequest } from '../../supabase/functions/staff-management/handler.ts';
 function assert(value:unknown,message='Assertion failed'):asserts value{if(!value)throw Error(message);}
 const actor='10000000-0000-4000-8000-000000000001',target='10000000-0000-4000-8000-000000000002';
-async function run(options:{existingStaff?:boolean;permission?:boolean;active?:boolean;bound?:boolean;role?:string;newUser?:boolean}={}){
- const env=Deno.env.get,fetch=globalThis.fetch;const calls:Array<{path:string;method:string;body:any;search:string}>=[];
+async function run(options:{
+  action?:string; email?:string; match?:string; active?:boolean; permission?:boolean; race?:boolean; providerReject?:boolean
+}={}){
+ const env=Deno.env.get,fetch=globalThis.fetch;const calls:Array<{path:string;method:string;body:any}>=[];
  Deno.env.get=k=>({RVA_ENVIRONMENT:'local',RVA_APP_ORIGIN:'https://synthetic.invalid',RVA_PAYMENT_MODE:'synthetic',RVA_SYNTHETIC_EMAIL_ALLOWLIST:'beta@example.invalid',SUPABASE_URL:'https://synthetic.invalid',SUPABASE_SERVICE_ROLE_KEY:'test-key'}[k]);
  globalThis.fetch=async(input,init)=>{
-  const request=new Request(input,init),url=new URL(request.url),text=await request.text(),body=text?JSON.parse(text):null;calls.push({path:url.pathname,method:request.method,body,search:url.search});
-  let data:any=null;
+  const request=new Request(input,init),url=new URL(request.url),text=await request.text(),body=text?JSON.parse(text):null;
+  calls.push({path:url.pathname,method:request.method,body});
+  let data:any=null,status=200;
   if(url.pathname==='/auth/v1/user')data={id:actor,email:'operator@example.invalid'};
-  else if(url.pathname.endsWith('/rpc/staff_action_allowed')){assert(request.headers.get('authorization')==='Bearer caller');data=options.permission!==false;}
-  else if(url.pathname==='/auth/v1/admin/users')data={users:options.newUser?[]:[{id:target,email:'beta@example.invalid'}]};
-  else if(url.pathname==='/auth/v1/invite')data={id:target,email:'beta@example.invalid'};
-  else if(url.pathname.endsWith('/staff_access'))data=request.method==='GET'?(url.search.includes(actor)?{user_id:actor,role:options.role||'admin',status:options.active===false?'inactive':'active'}:options.existingStaff?{user_id:target,role:'owner',status:'active'}:null):null;
-  else if(url.pathname.endsWith('/profiles'))data=request.method==='GET'?(url.search.includes('user_id=eq.')?{contact_id:'bound-contact'}:[]):null;
-  else if(url.pathname.endsWith('/contacts'))data={id:'bound-contact',email:'beta@example.invalid',lifecycle_stage:'client',follow_up_status:'active'};
-  else if(url.pathname.endsWith('/staff_invitations'))data={id:'invite'};
-  return new Response(JSON.stringify(data),{headers:{'content-type':'application/json'}});
+  else if(url.pathname.endsWith('/rpc/staff_action_allowed')){
+   assert(request.headers.get('authorization')==='Bearer caller');
+   data=options.permission!==false;
+  }else if(url.pathname.endsWith('/rpc/staff_invitation_conflict')){
+   assert(request.headers.get('authorization')==='Bearer test-key');
+   data=options.match??'available';
+  }else if(url.pathname==='/auth/v1/invite'){
+   if(options.providerReject){status=422;data={code:'email_exists',message:'Already registered'};}
+   else data={id:target,email:'beta@example.invalid'};
+  }else if(url.pathname.endsWith('/staff_access')&&request.method==='GET'){
+   assert(request.headers.get('authorization')==='Bearer caller');
+   data={user_id:actor,role:'admin',status:options.active===false?'inactive':'active'};
+  }else if(url.pathname.endsWith('/profiles'))data={contact_id:'bound-contact'};
+  else if(url.pathname.endsWith('/contacts'))data={id:'bound-contact',email:'beta@example.invalid',lifecycle_stage:'lead'};
+  else if(url.pathname.endsWith('/staff_invitations')){
+   if(options.race){status=409;data={code:'23505',message:'active invitation exists'};}
+   else data={id:'invite'};
+  }
+  return new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json','x-supabase-api-version':'2024-01-01'}});
  };
- try{const response=await handleRequest(new Request('https://synthetic.invalid/function',{method:'POST',headers:{authorization:'Bearer caller','content-type':'application/json'},body:JSON.stringify({action:'invite',email:'beta@example.invalid',display_name:'Synthetic Beta',role:'coach',contact_scope:'assigned'})}));return{response,calls};}
- finally{Deno.env.get=env;globalThis.fetch=fetch;}
+ try{
+  const response=await handleRequest(new Request('https://synthetic.invalid/function',{method:'POST',
+   headers:{authorization:'Bearer caller','content-type':'application/json'},
+   body:JSON.stringify({action:options.action??'invite',email:options.email??'  BeTa@example.INVALID ',display_name:'TEST Beta',role:'coach',contact_scope:'assigned'})}));
+  return {response,calls};
+ }finally{Deno.env.get=env;globalThis.fetch=fetch;}
 }
-Deno.test('beta duplicate staff invite cannot demote an existing owner or mutate contacts',async()=>{const {response,calls}=await run({existingStaff:true});assert(response.status===409);assert(!calls.some(c=>['PATCH','DELETE'].includes(c.method)||c.path.endsWith('/staff_access')&&c.method==='POST'||c.path.endsWith('/contacts')));});
-for(const option of [{permission:false},{active:false}])Deno.test('beta staff invitation denies missing authority '+JSON.stringify(option),async()=>{const {response,calls}=await run(option);assert(response.status===403);assert(!calls.some(c=>c.path.includes('/admin/users')||c.path==='/auth/v1/invite'||c.method==='PATCH'));});
-Deno.test('beta existing account invitation preserves profile binding and client lifecycle',async()=>{const {response,calls}=await run();assert(response.status===200,await response.text());assert(!calls.some(c=>['PATCH','POST'].includes(c.method)&&(/\/(profiles|contacts)$/.test(c.path))));const staff=calls.find(c=>c.path.endsWith('/staff_access')&&c.method==='POST');assert(staff?.body.role==='coach'&&staff?.body.contact_scope==='assigned');assert(!calls.some(c=>c.path==='/auth/v1/invite'));});
-Deno.test('beta new staff invitation uses the normal Auth invitation and narrow staff insertion',async()=>{const {response,calls}=await run({newUser:true});assert(response.status===200,await response.text());assert(calls.filter(c=>c.path==='/auth/v1/invite').length===1);assert(calls.filter(c=>c.path.endsWith('/staff_access')&&c.method==='POST').length===1);assert(!calls.some(c=>c.method==='PATCH'));});
+for(const match of ['staff','member','pending']){
+ Deno.test('staff invitations block '+match+' on preflight and direct submission without writing or sending',async()=>{
+  for(const action of ['check_invite','invite']){
+   const {response,calls}=await run({match,action});
+   assert(response.status===(action==='invite'?409:200));
+   const result=await response.json();
+   assert((result.conflict||result.error).includes(match));
+   const lookup=calls.find(c=>c.path.endsWith('/rpc/staff_invitation_conflict'));
+   assert(lookup?.body.p_actor===actor&&lookup.body.p_email==='beta@example.invalid');
+   assert(calls.every(c=>c.method==='GET'||c.path.includes('/rpc/staff_')));
+   assert(!calls.some(c=>c.path.includes('/admin/users')||c.path.endsWith('/contacts')));
+  }
+ });
+}
+for(const option of [{permission:false},{active:false}])Deno.test('staff invitation denies missing authority '+JSON.stringify(option),async()=>{
+ for(const action of ['check_invite','invite']){
+  const {response,calls}=await run({...option,action});assert(response.status===403);
+  assert(!calls.some(c=>c.path.includes('staff_invitation')||c.path==='/auth/v1/invite'||c.method==='PATCH'));
+ }
+});
+Deno.test('staff invitations reject malformed email and fail closed on unknown lookup results',async()=>{
+ for(const email of ['no-email','a@b@c.invalid','x'.repeat(310)+'@example.invalid']){
+  const {response,calls}=await run({email});assert(response.status===400);
+  assert(!calls.some(c=>c.path.includes('staff_invitation')||c.path==='/auth/v1/invite'));
+ }
+ const {response,calls}=await run({match:'unknown'});assert(response.status===503);
+ assert(!calls.some(c=>c.path.endsWith('/staff_invitations')||c.path==='/auth/v1/invite'));
+});
+Deno.test('staff preflight permits an unused address without sending or reserving',async()=>{
+ const {response,calls}=await run({action:'check_invite'});
+ assert(response.status===200&&(await response.json()).conflict===null);
+ assert(calls.every(c=>c.method==='GET'||c.path.includes('/rpc/staff_')));
+});
+Deno.test('a concurrent reservation loss stops the invitation before Auth',async()=>{
+ const {response,calls}=await run({race:true});assert(response.status===409);
+ assert(!calls.some(c=>c.path==='/auth/v1/invite'||c.path.endsWith('/staff_access')&&c.method==='POST'));
+});
+Deno.test('Auth refusal releases the pending row and never grants staff access',async()=>{
+ const {response,calls}=await run({providerReject:true});assert(response.status===409,await response.text());
+ assert(calls.some(c=>c.path.endsWith('/staff_invitations')&&c.body?.status==='failed'));
+ assert(!calls.some(c=>c.path.endsWith('/staff_access')&&c.method==='POST'));
+});
+Deno.test('a new invitation reserves before one Auth send and grants the selected scope once',async()=>{
+ const {response,calls}=await run();assert(response.status===200,await response.text());
+ const reserved=calls.findIndex(c=>c.path.endsWith('/staff_invitations')&&c.body?.status==='pending');
+ assert(reserved>0&&reserved<calls.findIndex(c=>c.path==='/auth/v1/invite'));
+ assert(calls.filter(c=>c.path==='/auth/v1/invite').length===1);
+ const staff=calls.filter(c=>c.path.endsWith('/staff_access')&&c.method==='POST');
+ assert(staff.length===1&&staff[0].body.role==='coach'&&staff[0].body.contact_scope==='assigned');
+ assert(calls.some(c=>c.path.endsWith('/staff_invitations')&&c.body?.status==='invited'&&c.body.auth_user_id===target));
+});
 
 async function runReconcile(options:{role?:string;onboarding?:string;collision?:boolean;email?:string}={}){
  const env=Deno.env.get,fetch=globalThis.fetch;const calls:Array<{path:string;method:string;body:any;search:string}>=[];

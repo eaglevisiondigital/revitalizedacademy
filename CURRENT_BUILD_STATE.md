@@ -1,3 +1,11 @@
+## PREVIEW CANDIDATE — Staff access audit E1–E4 — 2026-12-12
+
+Team can save a secondary Coach flag without changing the primary role. Coach selection, capacity, assignments and the Team count use that identity. A scoped assignment function checks the previous coach and records activity in the same transaction. Owner and Coach nutrition access respects private-health permissions, contact scope and explicit denials. The CRM shows Office status and referral codes, and Referral Growth lists the names behind the active profile count. Invite Staff checks for existing staff, members and outstanding invitations in the form and again on the server.
+
+The [signed-in preview report](docs/engineering/staff-access-20261212/README.md) records TEST-only read-backs, screenshots, the five migration versions and test limits. The branch build ran locally against the isolated preview database with its own staff-management handler. Temporary logins were disabled after verification. Production and real accounts were unchanged.
+
+Before any release, reconcile preview migration history, verify the target has the nutrition engine and coordinate the portal, assignment function and staff-management handler. The nutrition override remains in the habit-preview migration path. No production release is included.
+
 ## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 
 Netlify production is locked to deploy `6b180bd861ef6ec2d72a6fcb`. The builder pins the previous live deploy, `6b12a2469d7be62c85611dff`. All 496 static files matched the Netlify manifest by size and SHA-1. The public baseline returned identical bytes for 468 files, documented Netlify HTML processing for 26 files, and the expected redirects for the two webinar entry files. The repository manifest records SHA-256 for each static file and for the assembled archive.

@@ -2236,6 +2236,13 @@
                 <span>Pending staff email</span>
                 <input id="staff-edit-email" type="email" maxlength="320" autocomplete="off">
               </label>
+              <label>
+                <span>Coach assignment</span>
+                <select id="staff-edit-coach">
+                  <option value="false">Primary role only</option>
+                  <option value="true">Also a Coach</option>
+                </select>
+              </label>
               <label class="staff-admin-wide">
                 <span>Reason for role/status change</span>
                 <input id="staff-edit-reason" type="text" maxlength="2000" placeholder="Required when changing access">
@@ -2243,6 +2250,7 @@
             </div>
             <div class="staff-admin-actions">
               <button id="staff-save-role" class="secondary-button" type="button">Save Role</button>
+              <button id="staff-save-coach" class="secondary-button" type="button">Save Coach</button>
               <button id="staff-save-status" class="secondary-button" type="button">Save Status</button>
               <button id="staff-save-contact-scope" class="secondary-button" type="button">Save People Scope</button>
               <button id="staff-reconcile-email" class="secondary-button" type="button">Update Email &amp; Reissue Setup</button>
@@ -2640,6 +2648,8 @@
           <div id="referral-admin-list" class="referral-admin-list">
             <div class="empty-state">Loading referral pipeline...</div>
           </div>
+          <h3 id="referral-admin-advocates-title">Active Advocates</h3>
+          <div id="referral-admin-advocates" class="referral-admin-list" role="list" aria-labelledby="referral-admin-advocates-title"></div>
         </section>
 
         <section id="family-requests-panel" class="panel family-requests-panel hidden" aria-labelledby="family-requests-title">
@@ -3196,17 +3206,17 @@
   <script defer src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
   <script defer src="portal-mfa.js?v=987d6e564e607ed3"></script>
   <script defer src="/portal/portal-dashboard-switcher.js"></script>
-  <script defer src="portal.js?v=6955ec1c94b21adb"></script>
+  <script defer src="portal.js?v=eb83d41c38eb4cfd"></script>
   <script defer src="owner-auth-diagnostic.js?v=temporary-owner-check-20261106"></script>
   <script defer src="portal-messaging.js?v=107"></script>
   <script defer src="portal-journey.js?v=118"></script>
   <script defer src="portal-pipeline.js?v=167"></script>
-  <script defer src="portal-action-center.js?v=130"></script>
+  <script defer src="portal-action-center.js?v=131"></script>
   <script defer src="portal-work-desk.js?v=161"></script>
   <script defer src="portal-client-foundation.js?v=113"></script>
-  <script defer src="portal-coaching.js?v=118"></script>
+  <script defer src="portal-coaching.js?v=119"></script>
   <script defer src="portal-wellness.js?v=119"></script>
-  <script defer src="portal-nutrition-review.js?v=103"></script>
+  <script defer src="portal-nutrition-review.js?v=104"></script>
   <script defer src="portal-overrides.js?v=118"></script>
   <script defer src="portal-learning.js?v=119"></script>
   <script defer src="portal-member-messaging.js?v=167"></script>
@@ -3220,13 +3230,13 @@
   <script defer src="portal-programs.js?v=181"></script>
   <script defer src="portal-food-database.js?v=101"></script>
   <script defer src="portal-content-sync.js?v=100"></script>
-  <script defer src="portal-people.js?v=133"></script>
-  <script defer src="portal-people-directory.js?v=145"></script>
+  <script defer src="portal-people.js?v=134"></script>
+  <script defer src="portal-people-directory.js?v=146"></script>
   <script defer src="vitality-question-catalog.js?v=100"></script>
   <script defer src="portal-vitality-assessments.js?v=102"></script>
-  <script defer src="portal-staff-access.js?v=183-advocate-onboarding-20261202"></script>
+  <script defer src="portal-staff-access.js?v=183-staff-access-20261212"></script>
   <script defer src="portal-permissions.js?v=content-library-136"></script>
-  <script defer src="portal-referrals.js?v=166"></script>
+  <script defer src="portal-referrals.js?v=167"></script>
   <script defer src="portal-family-requests.js?v=167"></script>
   <script defer src="portal-team-calendar.js?v=166"></script>
   <script defer src="portal-documents.js?v=136"></script>
