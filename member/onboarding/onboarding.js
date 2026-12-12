@@ -23,9 +23,25 @@
     }
     return card;
   }
-  function renderEnrollment(enrollment, fullAccess){
+  function showProgramCopy(card, packageCopy){
+    if(!packageCopy)return;
+    if(packageCopy.description){
+      const description=node('p',packageCopy.description);
+      description.style.whiteSpace='pre-line';
+      description.style.overflowWrap='anywhere';
+      card.append(description);
+    }
+    if(Array.isArray(packageCopy.inclusions) && packageCopy.inclusions.length){
+      const list=node('ul');
+      list.style.overflowWrap='anywhere';
+      for(const item of packageCopy.inclusions)list.append(node('li',item));
+      card.append(node('h3',"What's included"),list);
+    }
+  }
+  function renderEnrollment(enrollment, fullAccess, packages){
     const card=node('article');
     card.append(node('h2',enrollment.program_name));
+    showProgramCopy(card,packages.get(enrollment.program_code));
     if(enrollment.amount_cents!=null && /^[A-Z]{3}$/.test(enrollment.currency||'')){
       const price=new Intl.NumberFormat(undefined,{style:'currency',currency:enrollment.currency,currencyDisplay:'code'}).format(enrollment.amount_cents/100);
       card.append(node('p',price+(enrollment.billing_choice==='monthly'?' / month':' pay in full')));
@@ -58,10 +74,17 @@
       if(enrollment){await rpc('claim_onboarding_enrollment',{p_token:enrollment});enrollment=null;}
       if(invitation){await rpc('redeem_secondary_signer_invitation',{p_token:invitation});invitation=null;}
       const context=await rpc('my_onboarding_context');if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
+      // A failed optional copy lookup must not prevent signing or account access.
+      const packages=new Map();
+      if(context.enrollments?.some(item=>item.program_code)){
+        const rows=await rpc('my_program_packages').catch(()=>[]);
+        if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
+        if(Array.isArray(rows))for(const row of rows)packages.set(row.program_code,row);
+      }
       el('enrollments').replaceChildren();el('agreements').replaceChildren();panel('account-panel');
       if(['inactive','suspended'].includes(context.access_state)){el('enrollments').append(node('h2','Your membership is '+context.access_state),node('p','Contact ReVitalized Academy to review your account status.'));status('Account signed in. Member access is '+context.access_state+'.');return;}
       if(!context.enrollments?.length&&!context.agreements?.length){el('enrollments').append(node('h2','Open your enrollment invitation'),node('p','Reopen the original private invitation after verifying your email. If you need a new invitation, contact ReVitalized Academy.'));}
-      for(const enrollment of context.enrollments||[])el('enrollments').append(renderEnrollment(enrollment,context.full_access));
+      for(const enrollment of context.enrollments||[])el('enrollments').append(renderEnrollment(enrollment,context.full_access,packages));
       for(const a of context.agreements||[])el('agreements').append(renderAgreement(a));
       if(!context.agreements?.length)el('agreements').append(node('p','No issued agreements are available. Reopen your original invitation or contact ReVitalized Academy.'));
       status(message);

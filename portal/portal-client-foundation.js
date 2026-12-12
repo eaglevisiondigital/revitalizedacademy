@@ -15,6 +15,7 @@
   let entitlements = [];
   let program = null;
   let currentJourneyId = null;
+  let foundationVersion = 0;
 
   function title(value) {
     return portal.titleCase(value || "");
@@ -106,6 +107,12 @@
   async function loadFoundation(contactId, contactRecord = contact) {
     contact = contactRecord || contact;
     if (!contactId) return;
+    const version = ++foundationVersion;
+    // Invalidate the last membership while the drawer switches contacts or refreshes.
+    el("client-foundation-section").classList.add("hidden");
+    el("client-entitlements-preview").replaceChildren();
+    el("client-entitlement-count").textContent = "0 included features";
+    document.dispatchEvent(new CustomEvent("ra:client-foundation-loaded", {detail: {contactId}}));
 
     const accessResult = await client
       .from("client_access")
@@ -113,6 +120,7 @@
       .eq("contact_id", contactId)
       .maybeSingle();
 
+    if (version !== foundationVersion) return;
     if (accessResult.error) {
       setStatus("client-foundation-status", accessResult.error.message, "error");
       return;
@@ -163,6 +171,7 @@
 
     const [membershipResult, householdResult, entitlementResult, memberResult, journeyResult] = await Promise.all(queries);
 
+    if (version !== foundationVersion) return;
     const failed = [membershipResult, householdResult, entitlementResult, memberResult, journeyResult].find((result) => result.error);
     if (failed?.error) {
       setStatus("client-foundation-status", failed.error.message, "error");
@@ -182,10 +191,19 @@
         .eq("program_code", membership.program_code)
         .maybeSingle();
 
+      if (version !== foundationVersion) return;
       if (!error) program = data || null;
     }
 
     renderPanel();
+    document.dispatchEvent(new CustomEvent("ra:client-foundation-loaded", {
+      detail: {
+        contactId,
+        activationId: membership?.activation_id,
+        active: access.status === "active" && membership?.status === "active",
+        activeEntitlements: entitlements.length
+      }
+    }));
   }
 
   async function copyActivationLink() {
@@ -436,6 +454,7 @@
   });
 
   document.addEventListener("ra:contact-closed", () => {
+    foundationVersion++;
     contact = null;
     access = null;
     membership = null;

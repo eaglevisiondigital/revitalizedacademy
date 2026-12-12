@@ -1,0 +1,225 @@
+{
+  "owner": {
+    "auth": {
+      "role": "owner",
+      "permission": true,
+      "environment": "local"
+    },
+    "Before": {
+      "program_name": "TEST Program",
+      "description": "Coaching program",
+      "inclusions": "",
+      "program_type": "coaching",
+      "active": "true",
+      "commitment_months": "",
+      "duration_days": "40",
+      "billing": "one_time",
+      "one_time_cents": "139.25"
+    },
+    "Saved copy": {
+      "http": 200,
+      "program": "test-program",
+      "metadata": {
+        "test_only": true,
+        "inclusions": [
+          "Kickoff session",
+          "Weekly progress review",
+          "Personalized closing checklist"
+        ],
+        "description": "TEST coaching package for a guided 40-day start.",
+        "duration_days": 40
+      },
+      "price": {
+        "one_time_cents": 13925
+      }
+    },
+    "Full reload and reopen": {
+      "program_name": "TEST Program",
+      "description": "TEST coaching package for a guided 40-day start.",
+      "inclusions": "Kickoff session\nWeekly progress review\nPersonalized closing checklist",
+      "program_type": "coaching",
+      "active": "true",
+      "commitment_months": "",
+      "duration_days": "40",
+      "billing": "one_time",
+      "one_time_cents": "139.25"
+    },
+    "Enrollment picker": "Program description\n\nTEST coaching package for a guided 40-day start.\n\nWhat's included\nKickoff session\nWeekly progress review\nPersonalized closing checklist\nTEST Program — One time · $139.25\n\n40 days · Catalog assignment only. Confirm pricing with the coach before billing.",
+    "Enrollment summary": {
+      "http": 200,
+      "program": "test-program",
+      "summary": "Recipient\ntest-client-04@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\nTEST Program\nPlan\nTEST Program — One time\nMarket\nCA / CAD\nBilling\n$139.25\nAgreement\nnot_sent\nInvitation\nNot sent\nPayment\nNot configured\nMembership\npending\nAccess\nonboarding\nProgram description\n\nTEST coaching package for a guided 40-day start.\n\nWhat's included\nKickoff session\nWeekly progress review\nPersonalized closing checklist"
+    }
+  },
+  "denial": {
+    "auth": {
+      "role": "admin",
+      "permission": false,
+      "environment": "local"
+    },
+    "B unauthorized admin": {
+      "editButtons": 0,
+      "code": "42501",
+      "message": "Manage Programs permission required.",
+      "http": 403,
+      "p_description": "UNAUTHORIZED CHANGE",
+      "p_inclusions": [
+        "UNAUTHORIZED ITEM"
+      ]
+    }
+  },
+  "assignedMember": {
+    "signIn": 200,
+    "reloadedRpc": 200,
+    "first": {
+      "heading": "TEST Program",
+      "description": "TEST coaching package for a guided 40-day start.",
+      "inclusions": [
+        "Kickoff session",
+        "Weekly progress review",
+        "Personalized closing checklist"
+      ]
+    },
+    "fresh": {
+      "heading": "TEST Program",
+      "description": "TEST coaching package for a guided 40-day start.",
+      "inclusions": [
+        "Kickoff session",
+        "Weekly progress review",
+        "Personalized closing checklist"
+      ]
+    }
+  },
+  "publicPages": {
+    "save": {
+      "program": "TEST Accelerator",
+      "code": "vitality-accelerator",
+      "http": 200,
+      "description": "TEST package with hands-on coaching.",
+      "inclusions": [
+        "TEST launch call",
+        "TEST private check-ins"
+      ]
+    },
+    "plans": {
+      "http": 200,
+      "description": "Best for: TEST package with hands-on coaching.",
+      "inclusions": [
+        "TEST launch call",
+        "TEST private check-ins"
+      ]
+    },
+    "enroll": {
+      "http": 200,
+      "description": "Best for: TEST package with hands-on coaching.",
+      "inclusions": [
+        "TEST launch call",
+        "TEST private check-ins"
+      ]
+    }
+  },
+  "countryPreview": {
+    "auth": {
+      "role": "owner",
+      "permission": true,
+      "environment": "local"
+    },
+    "A blocked": "Choose a country to preview plans.\n\nClient country\nChoose country\nCanada\nUnited States\nUnited Kingdom\n Save Country",
+    "Read-only preview": {
+      "country": "CA",
+      "http": 200,
+      "calls": [
+        "preview_enrollment_plans"
+      ],
+      "options": [
+        [
+          "Established Member Annual · $948.00/year",
+          "holistic_foundations_annual_established",
+          true
+        ],
+        [
+          "Holistic Foundations 3-Month Commitment · $89.00/month",
+          "holistic_foundations_3_month",
+          false
+        ],
+        [
+          "Holistic Foundations Monthly Flex · $100.00/month",
+          "holistic_foundations_monthly_flex",
+          false
+        ]
+      ],
+      "saveDisabled": true
+    },
+    "A country update": {
+      "status": 204
+    },
+    "A choices": {
+      "Holistic Foundations": [
+        [
+          "Holistic Foundations Monthly Flex · $100.00/month",
+          "holistic_foundations_monthly_flex",
+          false
+        ],
+        [
+          "Holistic Foundations 3-Month Commitment · $89.00/month",
+          "holistic_foundations_3_month",
+          false
+        ],
+        [
+          "Established Member Annual · $948.00/year",
+          "holistic_foundations_annual_established",
+          true
+        ]
+      ],
+      "12-Month Intensive": [
+        [
+          "12-Month Intensive — Price discussed with coach",
+          "catalog:total-wellness-12:coach",
+          false
+        ]
+      ],
+      "6-Month Intensive": [
+        [
+          "6-Month Intensive — Price discussed with coach",
+          "catalog:total-wellness-6:coach",
+          false
+        ]
+      ],
+      "TEST Program": [
+        [
+          "TEST Program — One time · $139.25",
+          "catalog:test-program:one_time",
+          false
+        ]
+      ],
+      "Vitality Accelerator": [
+        [
+          "Vitality Accelerator — One time · $2000.00",
+          "catalog:vitality-accelerator:one_time",
+          false
+        ]
+      ],
+      "Vitality Accelerator Cohort": [
+        [
+          "Vitality Accelerator Cohort — One time · $1000.00",
+          "catalog:vitality-accelerator-cohort:one_time",
+          false
+        ]
+      ]
+    },
+    "A committed": {
+      "status": 200,
+      "activation": "07348545-c3ee-4418-843f-b574aefd20a7",
+      "program": "Holistic Foundations",
+      "plan": "holistic_foundations_3_month",
+      "currency": "CAD",
+      "amount": 8900
+    },
+    "A after reload": {
+      "activation": "07348545-c3ee-4418-843f-b574aefd20a7",
+      "summary": "Recipient\ntest-client-01@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\nHolistic Foundations\nPlan\nHolistic Foundations 3-Month Commitment\nMarket\nCA / CAD\nBilling\n$89.00/month · 3-month minimum\nAgreement\nnot_sent\nInvitation\nNot sent\nPayment\nAwaiting payment\nMembership\npending\nAccess\nonboarding",
+      "country": "CA",
+      "paymentLinkDisabled": true
+    }
+  }
+}
