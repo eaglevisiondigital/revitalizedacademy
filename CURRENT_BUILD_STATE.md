@@ -1,3 +1,9 @@
+## Production member food lookup and coach Nutrition Review — 2026-12-12
+
+The diary already used the active Nutrition entitlement RPC. The deployed Netlify lookup still used the legacy tagged-client RPC, returning HTTP 403 before calling USDA. Deploy `6b1ca732b35186a80f0be37b` aligned the lookup with `get_my_client_nutrition_contact`. The next deploy, `6b1ca7ba3c2f5bd7e6cd7807`, kept both nutrition function digests and restored the coach portal's referenced `portal-nutrition-review.js` asset. The coach day RPC checks active staff, `health.private.view`, and contact access.
+
+The aggregate production audit found one of 17 eligible accounts could pass the legacy lookup gate and 16 were blocked. After the repair the shared Nutrition entitlement returned a contact and the diary read succeeded for all 17 in a read-only database authorization audit. Browser acceptance requires an authorized production member and coach session. USDA FoodData Central accepts food and identifier queries and does not analyze meal images.
+
 ## Production corrective release — Meal Plans and Nutrition Summary — 2026-12-10
 
 Netlify production deploy `6b1a971b9d909b7280b5ea20` overlays six nutrition assets on deploy `6b1a94fdfef166002c226144`. Existing function digests, routes, effective resources, Edge files, and schedules were checked against the baseline. The corrective source overlay is `release/track3/production-nutrition-corrective.patch`.
