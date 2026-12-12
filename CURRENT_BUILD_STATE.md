@@ -1,3 +1,11 @@
+## REVIEW CANDIDATE — Staff program assignment and record consistency — 2026-12-12
+
+The Staff Portal now handles missing country inline, filters plans by active program and lets authorized staff save and reopen a pending enrollment. Market-priced products retain their existing eligibility, payment and agreement rules. For a program without those products, the catalog supplies an assignment-only option. Saving keeps the terms on the activation and membership. It cannot overwrite issued terms or rebind protected access.
+
+Owners inherit Manage Programs. Other roles default to denied and use the existing permission overrides. Audited catalog edits cover name, type, status, duration and billing. They preserve approved payment rates and saved enrollments. People search matches all name tokens. The active enrollment banner requires the same completed workflow and active entitlements displayed on the client record.
+
+The local forward migrations are `20261212192159_staff_manage_programs.sql` and `20261212192209_program_enrollment_choices.sql`. The locked static builder carries the changed portal sections forward and preserves unrelated session guards. [Signed-in TEST evidence and limitations](docs/engineering/program-assignment-test/README.md) cover all four acceptance items. No production data was touched. No remote migration, publication or merge took place. Full-archive staging verification remains a separate release step.
+
 ## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 
 Netlify production is locked to deploy `6b180bd861ef6ec2d72a6fcb`. The builder pins the previous live deploy, `6b12a2469d7be62c85611dff`. All 496 static files matched the Netlify manifest by size and SHA-1. The public baseline returned identical bytes for 468 files, documented Netlify HTML processing for 26 files, and the expected redirects for the two webinar entry files. The repository manifest records SHA-256 for each static file and for the assembled archive.

@@ -7,13 +7,19 @@
   const client=portal.authClient;
   const canManagePrograms=()=>portal.hasPermission?.("learning.manage")===true;
 
+  // Catalog pricing is independent of the learning.manage controls for benefits and lessons.
+  const canEditCatalog=()=>portal.hasPermission?.("programs.manage")===true;
+  let catalogRead=0;
+  let catalogEditor=null;
+
   const describe=(row)=>{
     const code=row.program_code;
-    if(code==="holistic-foundations")return "6-month membership for individuals or families who want education, community, tools and self-paced support.";
-    if(code==="vitality-accelerator-cohort")return "Focused 40-day group coaching experience for individuals or couples.";
-    if(code==="vitality-accelerator")return "Focused 40-day private plus group coaching experience for individuals or couples.";
-    if(code==="total-wellness-6")return "High-touch six-month private coaching with an evolving Longevity Lifestyle plan.";
-    if(code==="total-wellness-12")return "Highest-touch twelve-month private coaching with Justyn & Elle and an evolving 12-driver plan.";
+    const days=row.metadata?.duration_days,months=days?null:row.default_commitment_months;
+    if(code==="holistic-foundations"&&row.program_type==="membership"&&months===6)return "6-month membership for individuals or families who want education, community, tools and self-paced support.";
+    if(code==="vitality-accelerator-cohort"&&row.program_type==="cohort"&&days===40)return "Focused 40-day group coaching experience for individuals or couples.";
+    if(code==="vitality-accelerator"&&row.program_type==="coaching"&&days===40)return "Focused 40-day private plus group coaching experience for individuals or couples.";
+    if(code==="total-wellness-6"&&row.program_type==="coaching"&&months===6)return "High-touch six-month private coaching with an evolving Longevity Lifestyle plan.";
+    if(code==="total-wellness-12"&&row.program_type==="coaching"&&months===12)return "Highest-touch twelve-month private coaching with Justyn & Elle and an evolving 12-driver plan.";
     return row.program_type ? portal.titleCase(row.program_type)+" program" : "ReVitalized program";
   };
 
@@ -25,13 +31,14 @@
       if(Number.isFinite(p.monthly_cents))parts.push("$"+(p.monthly_cents/100).toLocaleString("en-US",{maximumFractionDigits:2})+"/month");
       return [parts.join(" or "),"Recurring"];
     }
-    if(Number.isFinite(p.one_time_cents))return ["$"+(p.one_time_cents/100).toLocaleString("en-US",{maximumFractionDigits:0}),"One Time"];
+    if(Number.isFinite(p.one_time_cents))return ["$"+(p.one_time_cents/100).toLocaleString("en-US",{maximumFractionDigits:2}),"One Time"];
     return ["Personalized Investment","Discussed With Coach"];
   };
 
   const length=(row)=>{
-    if(row.metadata&&row.metadata.duration_days)return row.metadata.duration_days+" Days";
-    if(row.default_commitment_months)return row.default_commitment_months+" Months";
+    const days=row.metadata?.duration_days,months=row.default_commitment_months;
+    if(days)return days===1?"1 Day":days+" Days";
+    if(months)return months===1?"1 Month":months+" Months";
     return "Flexible";
   };
 
@@ -64,12 +71,148 @@
     }
 
     article.append(top,pricing,meta);
+    if(canEditCatalog()){
+      const edit=document.createElement("button");
+      edit.type="button";
+      edit.className="program-benefit-manage";
+      edit.textContent="Edit Program";
+      edit.setAttribute("aria-haspopup","dialog");
+      edit.addEventListener("click",()=>openCatalogEditor(row,edit));
+      article.append(edit);
+    }
     return article;
   }
 
+  function closeCatalogEditor(){
+    if(!catalogEditor)return;
+    const {modal,opener}=catalogEditor;
+    catalogEditor=null;
+    modal.remove();
+    opener.focus();
+  }
+
+  function openCatalogEditor(row,opener){
+    if(!opener.isConnected||!canEditCatalog()||!portal.isStaffSessionCurrent?.(portal.captureStaffSession?.())||catalogEditor)return;
+    const modal=document.createElement("div");
+    modal.className="program-content-modal";
+    modal.innerHTML=`
+      <div class="program-content-modal-backdrop" data-catalog-close></div>
+      <section class="program-content-dialog" role="dialog" aria-modal="true" aria-labelledby="program-catalog-edit-title">
+        <button class="program-content-close" type="button" data-catalog-close aria-label="Close program editor">×</button>
+        <h2 id="program-catalog-edit-title">Edit Program</h2>
+        <p class="program-content-intro">Changes apply to the catalog. Existing enrollments, agreements and approved payment rates stay the same.</p>
+        <form id="program-catalog-form" class="program-content-form">
+          <div class="program-content-form-grid">
+            <label class="program-content-wide"><span>Program name</span><input name="program_name" maxlength="160" required></label>
+            <label><span>Type</span><select name="program_type" required>
+              <option value="membership">Membership</option><option value="coaching">Private Coaching</option><option value="cohort">Group Coaching</option>
+            </select></label>
+            <label><span>Status</span><select name="active" required>
+              <option value="true">Active</option><option value="false">Inactive</option>
+            </select></label>
+            <label><span>Commitment (months)</span><input type="number" name="commitment_months" min="1" max="2147483647" placeholder="Flexible"></label>
+            <label><span>Duration (days)</span><input type="number" name="duration_days" min="1" max="2147483647" placeholder="Flexible"></label>
+            <label class="program-content-wide"><span>Billing</span><select name="billing" required>
+              <option value="recurring">Recurring</option><option value="one_time">One Time</option><option value="coach">Discussed With Coach</option>
+            </select></label>
+            <label><span>Weekly price ($)</span><input type="number" name="weekly_cents" min="0" max="21474836.47" step="0.01" placeholder="Optional"></label>
+            <label><span>Monthly price ($)</span><input type="number" name="monthly_cents" min="0" max="21474836.47" step="0.01" placeholder="Optional"></label>
+            <label><span>One-time price ($)</span><input type="number" name="one_time_cents" min="0" max="21474836.47" step="0.01" required></label>
+          </div>
+          <div class="program-content-form-actions">
+            <button class="secondary-button" type="button" data-catalog-close>Cancel</button>
+            <button class="primary-button" type="submit">Save Program</button>
+          </div>
+          <p class="form-status" role="status"></p>
+        </form>
+      </section>`;
+    const form=modal.querySelector("form");
+    const fields=form.elements;
+    const status=form.querySelector("[role=status]");
+    const save=form.querySelector("[type=submit]");
+    const prices=["weekly_cents","monthly_cents","one_time_cents"];
+    const pricing=row.pricing||{};
+    fields.program_name.value=row.name;
+    fields.program_type.value=row.program_type;
+    fields.active.value=String(row.active);
+    fields.commitment_months.value=row.default_commitment_months??"";
+    fields.duration_days.value=row.metadata?.duration_days??"";
+    for(const key of prices)fields[key].value=pricing[key]==null?"":(pricing[key]/100).toFixed(2);
+    fields.billing.value=pricing.one_time_cents!=null?"one_time":
+      (pricing.weekly_cents!=null||pricing.monthly_cents!=null?"recurring":"coach");
+    function syncPrices(){
+      for(const key of prices){
+        const mode=key==="one_time_cents"?"one_time":"recurring";
+        fields[key].disabled=fields.billing.value!==mode;
+        fields[key].closest("label").classList.toggle("hidden",fields[key].disabled);
+      }
+    }
+    syncPrices();
+    fields.billing.addEventListener("change",syncPrices);
+    const close=()=>{if(!save.disabled)closeCatalogEditor();};
+    modal.querySelectorAll("[data-catalog-close]").forEach(node=>node.addEventListener("click",close));
+    modal.addEventListener("keydown",event=>{
+      if(event.key==="Escape"){event.stopPropagation();close();}
+      if(event.key!=="Tab")return;
+      const controls=modal.querySelectorAll("button:enabled,input:enabled,select:enabled");
+      const first=controls[0],last=controls[controls.length-1];
+      if(event.shiftKey&&event.target===first){event.preventDefault();last.focus();}
+      if(!event.shiftKey&&event.target===last){event.preventDefault();first.focus();}
+    });
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(save.disabled||catalogEditor?.modal!==modal)return;
+      const session=portal.captureStaffSession?.();
+      if(!canEditCatalog()||!portal.isStaffSessionCurrent?.(session)){closeCatalogEditor();return;}
+      const name=fields.program_name.value.trim();
+      if(!name)return portal.showStatus(status,"Enter a program name.","error");
+      const months=Number(fields.commitment_months.value)||null;
+      const days=Number(fields.duration_days.value)||null;
+      if(months&&days&&!(row.default_commitment_months&&row.metadata?.duration_days)){
+        return portal.showStatus(status,"Enter the duration in months or days. Leave both blank for a flexible duration.","error");
+      }
+      const cents=input=>input.disabled||input.value===""?null:Math.round(input.valueAsNumber*100);
+      const weekly=cents(fields.weekly_cents),monthly=cents(fields.monthly_cents);
+      if(fields.billing.value==="recurring"&&weekly===null&&monthly===null){
+        return portal.showStatus(status,"Enter a weekly or monthly price.","error");
+      }
+      save.disabled=true;
+      portal.showStatus(status,"Saving program…");
+      try{
+        const {data,error}=await client.rpc("staff_update_program",{
+          p_program_code:row.program_code,p_expected_updated_at:row.updated_at,p_name:name,
+          p_program_type:fields.program_type.value,p_active:fields.active.value==="true",
+          p_commitment_months:months,p_duration_days:days,
+          p_weekly_cents:weekly,p_monthly_cents:monthly,p_one_time_cents:cents(fields.one_time_cents)
+        });
+        if(error)throw error;
+        if(data?.program_code!==row.program_code)throw new Error("Save could not be confirmed. Reload the catalog before trying again.");
+      }catch(error){
+        if(catalogEditor?.modal===modal){
+          save.disabled=false;
+          portal.showStatus(status,error.message||"Program could not be saved.","error");
+          if(error.code==="40001")load();
+        }
+        return;
+      }
+      if(catalogEditor?.modal!==modal)return;
+      closeCatalogEditor();
+      if(!portal.isStaffSessionCurrent(session))return;
+      document.dispatchEvent(new CustomEvent("ra:program-catalog-changed",{detail:{programCode:row.program_code}}));
+      await Promise.all([load(),loadProgramAccess()]);
+    });
+    catalogEditor={modal,opener};
+    document.body.append(modal);
+    fields.program_name.focus();
+  }
+
   async function load(){
-    const {data,error}=await client.from("program_catalog").select("program_code,name,program_type,default_commitment_months,pricing,active,metadata").order("created_at",{ascending:true});
-    if(error){root.innerHTML='<div class="empty-state">Program catalog could not be loaded. '+error.message+'</div>';return;}
+    const session=portal.captureStaffSession?.();
+    if(!session)return;
+    const read=++catalogRead;
+    const {data,error}=await client.from("program_catalog").select("program_code,name,program_type,default_commitment_months,pricing,active,metadata,updated_at").order("created_at",{ascending:true});
+    if(read!==catalogRead||!portal.isStaffSessionCurrent(session))return;
+    if(error){summary.replaceChildren();root.textContent="Program catalog could not be loaded. "+error.message;return;}
     const rows=(data||[]).filter(r=>r.active);
     const memberships=rows.filter(r=>r.program_type==="membership").length;
     const coaching=rows.filter(r=>r.program_type==="coaching").length;
@@ -82,9 +225,22 @@
       stat.append(l,v);summary.append(stat);
     });
     root.replaceChildren();
-    if(!rows.length){root.innerHTML='<div class="empty-state">No active programs are currently configured.</div>';return;}
-    rows.forEach(r=>root.append(card(r)));
+    const visible=canEditCatalog()?data||[]:rows;
+    if(!visible.length){root.innerHTML='<div class="empty-state">No active programs are currently configured.</div>';return;}
+    visible.forEach(r=>root.append(card(r)));
   }
+  document.addEventListener("ra:permissions-loaded",()=>{
+    if(!canEditCatalog())closeCatalogEditor();
+    load();
+  });
+  function clearCatalog(){
+    catalogRead++;
+    closeCatalogEditor();
+    root.replaceChildren();
+    summary.replaceChildren();
+  }
+  document.addEventListener("ra:staff-access-reset",clearCatalog);
+  document.addEventListener("ra:staff-access-unavailable",clearCatalog);
   const accessRoot=document.getElementById("program-access-list");
   let programRows=[];
   let entitlementRows=[];

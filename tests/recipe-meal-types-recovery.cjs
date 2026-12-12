@@ -154,7 +154,7 @@ test('the Office release stages the exact reviewed overlays and additions', t =>
   const html = built(index);
   assert.match(html, /Advocate Office/);
   assert.doesNotMatch(html, /Affiliate Office/);
-  assert.match(html, /src="portal-programs\.js\?v=181"/);
+  assert.match(html, /src="portal-programs\.js\?v=182"/);
   const expected = '<select id="content-meal-type">' + options([...labels, 'Remedy', 'Desserts']) + '</select>';
   assert.equal(built(programs), baseline[programs].replace(selector(baseline[programs]), expected));
   assert.equal(selector(fs.readFileSync(path.join(__dirname, '..', programs), 'utf8')), expected);
@@ -207,9 +207,47 @@ test('prepare rejects a new shell asset if its path already exists in the locked
   assert.equal(fs.existsSync(output), false);
 });
 
-test('production applies enrollment changes while retaining locked portal asset versions', t => {
+test('production preserves locked session guards and overlays only reviewed enrollment code', t => {
   const releaseId = '6b12a2469d7be62c85611dff';
-  const extraOverlays = ['enroll.html', 'js/enrollment88-family.js', 'plans.html', 'member/index.html'];
+  const directory = 'portal/portal-people-directory.js';
+  const foundation = 'portal/portal-client-foundation.js';
+  const core = 'portal/portal.js';
+  const journey = 'portal/portal-journey.js';
+  const extraOverlays = ['enroll.html', 'js/enrollment88-family.js', 'plans.html', 'member/index.html', journey];
+  const lockedScripts = {
+    [core]: `function dispatch() {
+    document.dispatchEvent(new CustomEvent("ra:contact-opened", { detail: { contactId, contact } }));
+  }
+  function closeContact() { lockedNavigation(); }`,
+    [foundation]: `  let currentJourneyId = null;
+  function title(value) { return value; }
+  async function loadFoundation() {}
+  async function copyActivationLink() { lockedActivation(); }
+  document.addEventListener("ra:contact-closed", () => {});
+  el("client-copy-activation").addEventListener("click", copyActivationLink);`,
+    [programs]: `  const describe=(row)=>row.name;
+  async function load(){
+    const task=catalogTasks.begin();
+    if(!task)return;
+    const {data,error}=await client.from("program_catalog");
+    if(!catalogTasks.current(task))return;
+    if(error){root.innerHTML="error";}
+  }
+  const accessRoot=lockedProgramAccess();`,
+    [directory]: `  let currentRows=[];
+  const selectedIds=new Set();
+  async function load(){
+    const task=directoryTasks.begin();
+    if(!task||portal.hasPermission?.("crm.view")!==true)return;
+    const search=el("people-search-input").value.trim();
+    let q=client.from("admin_people_directory");
+    if(search){q=q.or("oldFilter");}
+    const type=el("people-type-filter").value;
+    const {data,error,count}=await q;
+    if(!directoryTasks.current(task)||portal.hasPermission?.("crm.view")!==true)return;
+  }
+  function exportCsv(){ lockedCsvAudit(); }`,
+  };
   const versions = [
     '<script src="portal-mfa.js?v=locked-mfa"></script>',
     '<script src="portal.js?v=locked-portal"></script>',
@@ -217,9 +255,10 @@ test('production applies enrollment changes while retaining locked portal asset 
   ];
   const { root, locked, baseline } = fixture(t, {
     ...Object.fromEntries(extraOverlays.map(file => [file, 'locked ' + file])),
+    ...lockedScripts,
     [index]: versions.join('\n'),
   });
-  for (const file of extraOverlays) {
+  for (const file of [...extraOverlays, ...Object.keys(lockedScripts)]) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.copyFileSync(path.join(__dirname, '..', file), path.join(root, file));
   }
@@ -231,13 +270,31 @@ test('production applies enrollment changes while retaining locked portal asset 
   }));
   const built = file => fs.readFileSync(path.join(root, 'production-dist', file), 'utf8');
   assert.equal(receipt.baseline_deploy_id, releaseId);
-  assert.deepEqual(receipt.changed_files.sort(), [index, ...extraOverlays, ...paymentOverlays].sort());
+  assert.deepEqual(receipt.changed_files.sort(), [index, ...extraOverlays, ...paymentOverlays, ...Object.keys(lockedScripts)].sort());
   assert.deepEqual(receipt.added_files, []);
-  assert.equal(built(programs), baseline[programs]);
   assert.equal(built('index.html'), baseline['index.html']);
+  assert.equal(built(journey), fs.readFileSync(path.join(root, journey), 'utf8'));
+  assert.match(built(core), /enrollmentStatus: enrollment\?\.status/);
+  assert.match(built(core), /lockedNavigation/);
+  assert.match(built(foundation), /ra:client-foundation-loaded/);
+  assert.match(built(foundation), /lockedActivation/);
+  assert.match(built(programs), /staff_update_program/);
+  assert.match(built(programs), /catalogTasks\.begin\(\)[\s\S]*metadata,updated_at[\s\S]*catalogTasks\.current\(task\)/);
+  assert.match(built(programs), /lockedProgramAccess/);
+  assert.match(built(directory), /directoryTasks\.begin\(\)[\s\S]*q\.or\(searchFilter\(search\)\)[\s\S]*directoryTasks\.current\(task\)/);
+  assert.match(built(directory), /lockedCsvAudit/);
+  assert.doesNotMatch(built(directory), /oldFilter/);
   const portal = built(index);
-  for (const reference of versions) {
+  const coreVersion = createHash('sha256').update(built(core)).digest('hex').slice(0, 16);
+  assert.ok(portal.includes('src="portal.js?v=' + coreVersion + '"'));
+  for (const reference of versions.filter(line => !line.includes('portal.js?'))) {
     assert.ok(portal.includes(reference.match(/src="[^"]+"/)[0]));
   }
+  for (const [asset, version] of [[programs, 182], [directory, 146], [journey, 119], [foundation, 114], ['portal/portal-client-lifecycle.js', 105]]) {
+    assert.ok(portal.includes('src="' + path.basename(asset) + '?v=' + version + '"'), asset);
+  }
   assert.match(portal, /id="lifecycle-request-payment"/);
+  const { applyEnrollmentEdits } = require(path.join(root, 'scripts/prepare-office-static.cjs'));
+  assert.throws(() => applyEnrollmentEdits(Buffer.from(lockedScripts[core].repeat(2)), core), /Expected one enrollment section/);
+  assert.throws(() => applyEnrollmentEdits(Buffer.from('missing catalog'), programs), /Expected one enrollment section/);
 });

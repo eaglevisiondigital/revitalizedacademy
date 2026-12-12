@@ -10,6 +10,7 @@
   const pageSize=100;
   let total=0;
   let currentRows=[];
+  let loadVersion=0;
   const selectedIds=new Set();
   let timer=null;
   let quickView="all";
@@ -93,14 +94,27 @@
     return q.order(col,{ascending:asc,nullsFirst:false});
   }
 
+  function searchFilter(search){
+    // Quote PostgREST logic values separately from escaping ILIKE wildcards.
+    const pattern=value=>JSON.stringify("%"+value.replace(/[\\%_*]/g,"\\$&")+"%");
+    const terms=search.split(/[\s,]+/).filter(Boolean);
+    const names=terms.map(term=>{
+      const match=pattern(term);
+      return "or(first_name.ilike."+match+",last_name.ilike."+match+")";
+    });
+    // Every name token must match. Keep formatted phone and email queries intact.
+    const full=pattern(search);
+    const fields=["email.ilike."+full,"phone.ilike."+full];
+    if(names.length)fields.unshift(names.length===1?names[0]:"and("+names.join(",")+")");
+    return fields.join(",");
+  }
+
   async function load(){
+    const version=++loadVersion;
     const search=el("people-search-input").value.trim();
     let q=client.from("admin_people_directory").select("*",{count:"exact"});
 
-    if(search){
-      const safe=search.replace(/[,%]/g," ").trim();
-      q=q.or("first_name.ilike.%"+safe+"%,last_name.ilike.%"+safe+"%,email.ilike.%"+safe+"%,phone.ilike.%"+safe+"%");
-    }
+    if(search)q=q.or(searchFilter(search));
 
     const type=el("people-type-filter").value;
     if(type)q=q.eq("record_kind",type);
@@ -138,6 +152,7 @@
     }
 
     const {data,error,count}=await q;
+    if(version!==loadVersion||search!==el("people-search-input").value.trim())return;
     if(error){
       el("people-result-count").textContent="People could not be loaded.";
       return;

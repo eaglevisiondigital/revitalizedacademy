@@ -5,6 +5,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { Script } = require('node:vm');
 const { execFileSync } = require('node:child_process');
 const { ADVOCATE_OFFICE_EDITS, applyAdvocateOfficeEdits } = require('./advocate-workspace-label-edits.cjs');
 const root = path.resolve(__dirname, '..');
@@ -15,10 +16,60 @@ const ENROLLMENT_RELEASE_OVERLAYS = Object.freeze([
   'member/onboarding/index.html', 'member/onboarding/onboarding.js',
   'pay/index.html', 'pay/payment.css', 'pay/payment.js',
   'portal/index.html', 'portal/portal-client-lifecycle.js', 'portal/portal-payment-requests.js',
+  'portal/portal-journey.js',
 ]);
+// Locked modules include separate navigation, activation-link, CRM export and
+// session guard changes. Only transplant the reviewed sections between markers.
+// Each entry names [locked start, locked end, optional source start, source end].
+const ENROLLMENT_EDITS = new Map([
+  ['portal/portal.js', [
+    ['    document.dispatchEvent(new CustomEvent("ra:contact-opened"', '  function closeContact()'],
+  ]],
+  ['portal/portal-client-foundation.js', [
+    ['  let currentJourneyId = null;', '  function title(value)'],
+    ['  async function loadFoundation(', '  async function copyActivationLink()'],
+    ['  document.addEventListener("ra:contact-closed"', '  el("client-copy-activation").addEventListener'],
+  ]],
+  ['portal/portal-programs.js', [
+    ['  const describe=(row)=>', '  async function load(){', '  const canEditCatalog='],
+    ['    const {data,error}=await client.from("program_catalog")', '    if(!catalogTasks.current(task))',
+     '    const session=portal.captureStaffSession?.();\n    if(!session)return;', '    if(error){summary.replaceChildren();'],
+    ['    if(error){root.innerHTML=', '  const accessRoot=', '    if(error){summary.replaceChildren();'],
+  ]],
+  ['portal/portal-people-directory.js', [
+    ['  let currentRows=[];', '  const selectedIds='],
+    ['  async function load(){', '    const task=directoryTasks.begin();', '  function searchFilter(search){', '    const search=el("people-search-input")'],
+    ['    if(search){', '    const type=el("people-type-filter")', '    if(search)q=q.or('],
+    ['    const {data,error,count}=await q;', '    if(!directoryTasks.current(task)', undefined, '    if(error){\n      el("people-result-count")'],
+  ]],
+]);
+
+function applyEnrollmentEdits(locked, file) {
+  if (!ENROLLMENT_EDITS.has(file)) throw Error('Unexpected enrollment module: ' + file);
+  const sourceFile = path.join(root, file);
+  rejectSymlinks(sourceFile);
+  if (!fs.lstatSync(sourceFile).isFile()) throw Error('Nonregular enrollment source file: ' + file);
+  const source = fs.readFileSync(sourceFile, 'utf8');
+  let text = locked.toString('utf8');
+  function section(input, begin, end) {
+    const left = input.indexOf(begin), right = input.indexOf(end);
+    if (left < 0 || right <= left || left !== input.lastIndexOf(begin) || right !== input.lastIndexOf(end)) {
+      throw Error('Expected one enrollment section in ' + file + ' from ' + begin + ' to ' + end);
+    }
+    return input.slice(left, right);
+  }
+  for (const [begin, end, from = begin, to = end] of ENROLLMENT_EDITS.get(file)) {
+    const before = section(text, begin, end);
+    const after = section(source, from, to);
+    text = text.replace(before, () => after);
+  }
+  new Script(text, { filename: file });
+  return Buffer.from(text);
+}
+
 const lockedPortalAssets = /src="portal(?:-mfa|-account)?\.js\?v=[^"]+"/g;
 
-function preservePortalAssetVersions(overlay, locked) {
+function portalAssetVersions(overlay, locked, coreHash) {
   const original = locked.toString('utf8').match(lockedPortalAssets);
   const candidate = overlay.toString('utf8');
   if (original?.length !== 3 || candidate.match(lockedPortalAssets)?.length !== original.length) {
@@ -28,7 +79,7 @@ function preservePortalAssetVersions(overlay, locked) {
   return Buffer.from(candidate.replace(lockedPortalAssets, reference => {
     const existing = versions.get(reference.split('?')[0]);
     if (!existing) throw Error('Missing locked portal asset reference');
-    return existing;
+    return existing.startsWith('src="portal.js?') ? 'src="portal.js?v=' + coreHash.slice(0, 16) + '"' : existing;
   }));
 }
 const OVERLAYS = Object.freeze([
@@ -122,16 +173,16 @@ function prepare({
   if (digest(manifestBytes) !== verified.manifest_sha256) throw Error('Manifest changed during baseline verification');
   const baseline = JSON.parse(manifestBytes);
   if (verified.file_count !== baseline.file_count) throw Error('Verified file count mismatch');
-  const changes = [];
   const overlays = new Set(productionPaymentRelease
-    ? ENROLLMENT_RELEASE_OVERLAYS
+    ? [...ENROLLMENT_RELEASE_OVERLAYS, ...ENROLLMENT_EDITS.keys()]
     : [...OVERLAYS, ...(includePortalAdditions ? PAYMENT_OVERLAYS : [])]);
   const expectedChanges = new Set([...overlays, ...(includeRecipeMealTypes ? recipeEdits.keys() : [])]);
   const planned = baseline.files.map(entry => {
     const overlay = overlays.has(entry.path);
     // These two Office modules have unrelated behavior changes in the repository.
     const officeEdit = !productionPaymentRelease && overlay && ADVOCATE_OFFICE_EDITS.has(entry.path);
-    const useRepoCopy = overlay && !officeEdit;
+    const enrollmentEdit = productionPaymentRelease && ENROLLMENT_EDITS.has(entry.path);
+    const useRepoCopy = overlay && !officeEdit && !enrollmentEdit;
     const file = path.join(useRepoCopy ? root : source, entry.path);
     rejectSymlinks(file);
     if (!fs.lstatSync(file).isFile()) throw Error('Nonregular source file: ' + entry.path);
@@ -141,16 +192,22 @@ function prepare({
     const edit = includeRecipeMealTypes && recipeEdits.get(entry.path);
     let bytes = original;
     if (officeEdit) bytes = applyAdvocateOfficeEdits(original, entry.path);
-    if (productionPaymentRelease && entry.path === 'portal/index.html') {
-      const locked = fs.readFileSync(path.join(source, entry.path));
-      if (digest(locked) !== entry.sha256) throw Error('Baseline changed during portal preparation');
-      bytes = preservePortalAssetVersions(original, locked);
-    }
-    if (edit) bytes = applyRecipeEdit(original, entry.path, edit);
-    const sha256 = bytes === original ? originalSha256 : digest(bytes);
-    if (sha256 !== entry.sha256) changes.push({ path: entry.path, before_sha256: entry.sha256, after_sha256: sha256, bytes: bytes.length });
-    return { path: entry.path, bytes, sha256 };
+    if (enrollmentEdit) bytes = applyEnrollmentEdits(original, entry.path);
+    if (edit) bytes = applyRecipeEdit(bytes, entry.path, edit);
+    return { path: entry.path, bytes, sha256: bytes === original ? originalSha256 : digest(bytes), before: entry.sha256 };
   });
+  if (productionPaymentRelease) {
+    const index = planned.find(entry => entry.path === 'portal/index.html');
+    const core = planned.find(entry => entry.path === 'portal/portal.js');
+    if (!index || !core) throw Error('Missing portal entry point or core module');
+    const locked = fs.readFileSync(path.join(source, index.path));
+    if (digest(locked) !== index.before) throw Error('Baseline changed during portal preparation');
+    index.bytes = portalAssetVersions(index.bytes, locked, core.sha256);
+    index.sha256 = digest(index.bytes);
+  }
+  const changes = planned.filter(entry => entry.sha256 !== entry.before).map(entry => ({
+    path: entry.path, before_sha256: entry.before, after_sha256: entry.sha256, bytes: entry.bytes.length,
+  }));
   if (changes.length !== expectedChanges.size || changes.some(entry => !expectedChanges.has(entry.path))) {
     throw Error('Prepared static changes do not match the reviewed overlay paths');
   }
@@ -233,4 +290,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { prepare, OVERLAYS };
+module.exports = { prepare, OVERLAYS, ENROLLMENT_EDITS, applyEnrollmentEdits };

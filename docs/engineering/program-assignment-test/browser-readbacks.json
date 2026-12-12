@@ -1,0 +1,373 @@
+{
+  "A": {
+    "auth": {
+      "role": "owner",
+      "permission": true,
+      "environment": "local"
+    },
+    "A blocked": "Choose and save the client’s country to load plans.\n\nClient country\nChoose country\nCanada\nUnited States\nUnited Kingdom\n Save Country",
+    "A country update": {
+      "status": 204
+    },
+    "A choices": {
+      "Holistic Foundations": [
+        [
+          "Holistic Foundations Monthly Flex · $100.00/month",
+          "holistic_foundations_monthly_flex",
+          false
+        ],
+        [
+          "Holistic Foundations 3-Month Commitment · $89.00/month",
+          "holistic_foundations_3_month",
+          false
+        ],
+        [
+          "Established Member Annual · $948.00/year",
+          "holistic_foundations_annual_established",
+          true
+        ]
+      ],
+      "12-Month Intensive": [
+        [
+          "12-Month Intensive — Price discussed with coach",
+          "catalog:total-wellness-12:coach",
+          false
+        ]
+      ],
+      "6-Month Intensive": [
+        [
+          "6-Month Intensive — Price discussed with coach",
+          "catalog:total-wellness-6:coach",
+          false
+        ]
+      ],
+      "TEST Program": [
+        [
+          "TEST Program — One time · $139.25",
+          "catalog:test-program:one_time",
+          false
+        ]
+      ],
+      "Vitality Accelerator": [
+        [
+          "Vitality Accelerator — One time · $2000.00",
+          "catalog:vitality-accelerator:one_time",
+          false
+        ]
+      ],
+      "Vitality Accelerator Cohort": [
+        [
+          "Vitality Accelerator Cohort — One time · $1000.00",
+          "catalog:vitality-accelerator-cohort:one_time",
+          false
+        ]
+      ]
+    },
+    "A committed": {
+      "status": 200,
+      "activation": "0b4db295-d25e-47e2-946f-bf356b2d30ac",
+      "program": "Holistic Foundations",
+      "plan": "holistic_foundations_3_month",
+      "currency": "CAD",
+      "amount": 8900
+    },
+    "A after reload": {
+      "activation": "0b4db295-d25e-47e2-946f-bf356b2d30ac",
+      "summary": "Recipient\ntest-client-01@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\nHolistic Foundations\nPlan\nHolistic Foundations 3-Month Commitment\nMarket\nCA / CAD\nBilling\n$89.00/month · 3-month minimum\nAgreement\nnot_sent\nInvitation\nNot sent\nPayment\nAwaiting payment\nMembership\npending\nAccess\nonboarding",
+      "country": "CA",
+      "paymentLinkDisabled": true
+    }
+  },
+  "A other four programs": {
+    "auth": {
+      "role": "owner",
+      "permission": true,
+      "environment": "local"
+    },
+    "vitality-accelerator-cohort": {
+      "save": 200,
+      "read": 200,
+      "activation": "997cdd92-8935-462a-b8c0-79b1ed17b51d",
+      "plan": "catalog:vitality-accelerator-cohort:one_time",
+      "label": "Vitality Accelerator Cohort — One time",
+      "summary": "Recipient\ntest-client-04@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\nVitality Accelerator Cohort\nPlan\nVitality Accelerator Cohort — One time\nMarket\nCA / CAD\nBilling\n$1000.00\nAgreement\nnot_sent\nInvitation\nNot sent\nPayment\nNot configured\nMembership\npending\nAccess\nonboarding"
+    },
+    "vitality-accelerator": {
+      "save": 200,
+      "read": 200,
+      "activation": "997cdd92-8935-462a-b8c0-79b1ed17b51d",
+      "plan": "catalog:vitality-accelerator:one_time",
+      "label": "Vitality Accelerator — One time",
+      "summary": "Recipient\ntest-client-04@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\nVitality Accelerator\nPlan\nVitality Accelerator — One time\nMarket\nCA / CAD\nBilling\n$2000.00\nAgreement\nnot_sent\nInvitation\nNot sent\nPayment\nNot configured\nMembership\npending\nAccess\nonboarding"
+    },
+    "total-wellness-6": {
+      "save": 200,
+      "read": 200,
+      "activation": "997cdd92-8935-462a-b8c0-79b1ed17b51d",
+      "plan": "catalog:total-wellness-6:coach",
+      "label": "6-Month Intensive — Price discussed with coach",
+      "summary": "Recipient\ntest-client-04@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\n6-Month Intensive\nPlan\n6-Month Intensive — Price discussed with coach\nMarket\nCA / CAD\nBilling\nPrice discussed with coach\nAgreement\nnot_sent\nInvitation\nNot sent\nPayment\nNot configured\nMembership\npending\nAccess\nonboarding"
+    },
+    "total-wellness-12": {
+      "save": 200,
+      "read": 200,
+      "activation": "997cdd92-8935-462a-b8c0-79b1ed17b51d",
+      "plan": "catalog:total-wellness-12:coach",
+      "label": "12-Month Intensive — Price discussed with coach",
+      "summary": "Recipient\ntest-client-04@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\n12-Month Intensive\nPlan\n12-Month Intensive — Price discussed with coach\nMarket\nCA / CAD\nBilling\nPrice discussed with coach\nAgreement\nnot_sent\nInvitation\nNot sent\nPayment\nNot configured\nMembership\npending\nAccess\nonboarding"
+    }
+  },
+  "A repeat with TEST Missing": {
+    "auth": {
+      "role": "owner",
+      "permission": true,
+      "environment": "local"
+    },
+    "A blocked": "Choose and save the client’s country to load plans.\n\nClient country\nChoose country\nCanada\nUnited States\nUnited Kingdom\n Save Country",
+    "A country update": {
+      "status": 204
+    },
+    "A choices": {
+      "Holistic Foundations": [
+        [
+          "Holistic Foundations Monthly Flex · $100.00/month",
+          "holistic_foundations_monthly_flex",
+          false
+        ],
+        [
+          "Holistic Foundations 3-Month Commitment · $89.00/month",
+          "holistic_foundations_3_month",
+          false
+        ],
+        [
+          "Established Member Annual · $948.00/year",
+          "holistic_foundations_annual_established",
+          true
+        ]
+      ],
+      "12-Month Intensive": [
+        [
+          "12-Month Intensive — Price discussed with coach",
+          "catalog:total-wellness-12:coach",
+          false
+        ]
+      ],
+      "6-Month Intensive": [
+        [
+          "6-Month Intensive — Price discussed with coach",
+          "catalog:total-wellness-6:coach",
+          false
+        ]
+      ],
+      "TEST Program": [
+        [
+          "TEST Program — One time · $139.25",
+          "catalog:test-program:one_time",
+          false
+        ]
+      ],
+      "Vitality Accelerator": [
+        [
+          "Vitality Accelerator — One time · $2000.00",
+          "catalog:vitality-accelerator:one_time",
+          false
+        ]
+      ],
+      "Vitality Accelerator Cohort": [
+        [
+          "Vitality Accelerator Cohort — One time · $1000.00",
+          "catalog:vitality-accelerator-cohort:one_time",
+          false
+        ]
+      ]
+    },
+    "A committed": {
+      "status": 200,
+      "activation": "a7d59e0a-9ec2-46e2-8bbb-595c57e682a0",
+      "program": "Holistic Foundations",
+      "plan": "holistic_foundations_3_month",
+      "currency": "CAD",
+      "amount": 8900
+    },
+    "A after reload": {
+      "activation": "a7d59e0a-9ec2-46e2-8bbb-595c57e682a0",
+      "summary": "Recipient\ntest-client-07@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\nHolistic Foundations\nPlan\nHolistic Foundations 3-Month Commitment\nMarket\nCA / CAD\nBilling\n$89.00/month · 3-month minimum\nAgreement\nnot_sent\nInvitation\nNot sent\nPayment\nAwaiting payment\nMembership\npending\nAccess\nonboarding",
+      "country": "CA",
+      "paymentLinkDisabled": true
+    }
+  },
+  "B defaults": {
+    "auth": {
+      "role": "owner",
+      "permission": true,
+      "environment": "local"
+    },
+    "B Owner permission": {
+      "role": "Owner",
+      "control": "Inherited",
+      "roleDefault": "Allowed"
+    },
+    "B Admin permission": {
+      "role": "Admin",
+      "control": "Inherited",
+      "roleDefault": "Denied"
+    }
+  },
+  "B": {
+    "auth": {
+      "role": "owner",
+      "permission": true,
+      "environment": "local"
+    },
+    "B prefill Holistic Foundations": {
+      "program_name": "Holistic Foundations",
+      "program_type": "membership",
+      "active": "true",
+      "commitment_months": "6",
+      "duration_days": "",
+      "billing": "recurring",
+      "weekly_cents": "25.00",
+      "monthly_cents": "89.00"
+    },
+    "B prefill Vitality Accelerator Cohort": {
+      "program_name": "Vitality Accelerator Cohort",
+      "program_type": "cohort",
+      "active": "true",
+      "commitment_months": "",
+      "duration_days": "40",
+      "billing": "one_time",
+      "one_time_cents": "1000.00"
+    },
+    "B prefill Vitality Accelerator": {
+      "program_name": "Vitality Accelerator",
+      "program_type": "coaching",
+      "active": "true",
+      "commitment_months": "",
+      "duration_days": "40",
+      "billing": "one_time",
+      "one_time_cents": "2000.00"
+    },
+    "B prefill 6-Month Intensive": {
+      "program_name": "6-Month Intensive",
+      "program_type": "coaching",
+      "active": "true",
+      "commitment_months": "6",
+      "duration_days": "",
+      "billing": "coach"
+    },
+    "B prefill 12-Month Intensive": {
+      "program_name": "12-Month Intensive",
+      "program_type": "coaching",
+      "active": "true",
+      "commitment_months": "12",
+      "duration_days": "",
+      "billing": "coach"
+    },
+    "B before": {
+      "program_name": "TEST Program",
+      "program_type": "coaching",
+      "active": "true",
+      "commitment_months": "",
+      "duration_days": "40",
+      "billing": "one_time",
+      "one_time_cents": "125.00"
+    },
+    "B commit": {
+      "http": 200,
+      "name": "TEST Program",
+      "active": true,
+      "pricing": {
+        "one_time_cents": 13925
+      },
+      "metadata": {
+        "test_only": true,
+        "duration_days": 40
+      },
+      "created_at": "2026-12-12T13:23:08.447115-06:00",
+      "updated_at": "2026-12-12T13:31:54.509308-06:00",
+      "program_code": "test-program",
+      "program_type": "coaching",
+      "default_commitment_months": null
+    },
+    "B after reload": {
+      "program_name": "TEST Program",
+      "program_type": "coaching",
+      "active": "true",
+      "commitment_months": "",
+      "duration_days": "40",
+      "billing": "one_time",
+      "one_time_cents": "139.25"
+    }
+  },
+  "B negative control": {
+    "auth": {
+      "role": "admin",
+      "permission": false,
+      "environment": "local"
+    },
+    "B unauthorized admin": {
+      "editButtons": 0,
+      "code": "42501",
+      "message": "Manage Programs permission required."
+    }
+  },
+  "C": {
+    "auth": {
+      "role": "owner",
+      "permission": true,
+      "environment": "local"
+    },
+    "C Michael": [
+      "test-client-01@example.invalid",
+      "test-client-04@example.invalid"
+    ],
+    "C Painter": [
+      "test-client-01@example.invalid",
+      "test-client-05@example.invalid"
+    ],
+    "C Michael Unknown": [],
+    "C  painTER   mICHael ": [
+      "test-client-01@example.invalid"
+    ],
+    "C Michael Painter": [
+      "test-client-01@example.invalid"
+    ]
+  },
+  "D": {
+    "auth": {
+      "role": "owner",
+      "permission": true,
+      "environment": "local"
+    },
+    "D Mismatch": {
+      "contact-title": "TEST Mismatch",
+      "lifecycle-next": "Enrollment not started. Review the journey and membership before confirming access.",
+      "client-entitlement-count": "0 included features",
+      "contact-journey-grid": "VITALITY ROADMAP\nNot Started\nNot started\nENROLLMENT\nNot Started\nNot started\nWEBINAR\nNot Started\nNo registration\nREFUEL\nNot Started\nNo interest record",
+      "lifecycle-state": "Recipient\ntest.mismatch@example.invalid\nAccount\nVerified account linked\nEnrollment\nSaved\nProgram\nHolistic Foundations\nPlan\nEstablished Member Annual\nMarket\nCA / CAD\nBilling\n$948.00/year · one payment\nAgreement\nsigned\nInvitation\nqueued\nPayment\nConfirmed\nMembership\nactive\nAccess\nactive"
+    },
+    "D Active": {
+      "contact-title": "TEST Active",
+      "lifecycle-next": "Enrollment is complete and member access is active.",
+      "client-entitlement-count": "7 included features",
+      "contact-journey-grid": "VITALITY ROADMAP\nNot Started\nNot started\nENROLLMENT\nCompleted\n100% complete\nWEBINAR\nNot Started\nNo registration\nREFUEL\nNot Started\nNo interest record",
+      "lifecycle-state": "Recipient\ntest.active@example.invalid\nAccount\nVerified account linked\nEnrollment\nSaved\nProgram\nHolistic Foundations\nPlan\nEstablished Member Annual\nMarket\nCA / CAD\nBilling\n$948.00/year · one payment\nAgreement\nsigned\nInvitation\nqueued\nPayment\nConfirmed\nMembership\nactive\nAccess\nactive"
+    }
+  },
+  "D before": [
+    {
+      "contact-title": "TEST Mismatch",
+      "lifecycle-next": "Enrollment is complete and member access is active.",
+      "client-entitlement-count": "0 included features",
+      "contact-journey-grid": "VITALITY ROADMAP\nNot Started\nNot started\nENROLLMENT\nNot Started\nNot started\nWEBINAR\nNot Started\nNo registration\nREFUEL\nNot Started\nNo interest record",
+      "lifecycle-state": "Recipient\ntest.mismatch@example.invalid\nAccount\nVerified account linked\nEnrollment\nSaved\nProgram\nHolistic Foundations\nPlan\nholistic_foundations_annual_established\nMarket\nCA / CAD\nBilling\n$948.00/year · one payment\nAgreement\nsigned\nInvitation\nqueued\nPayment\nConfirmed\nMembership\nactive\nAccess\nactive"
+    },
+    {
+      "contact-title": "TEST Active",
+      "lifecycle-next": "Enrollment is complete and member access is active.",
+      "client-entitlement-count": "7 included features",
+      "contact-journey-grid": "VITALITY ROADMAP\nNot Started\nNot started\nENROLLMENT\nCompleted\n100% complete\nWEBINAR\nNot Started\nNo registration\nREFUEL\nNot Started\nNo interest record",
+      "lifecycle-state": "Recipient\ntest.active@example.invalid\nAccount\nVerified account linked\nEnrollment\nSaved\nProgram\nHolistic Foundations\nPlan\nholistic_foundations_annual_established\nMarket\nCA / CAD\nBilling\n$948.00/year · one payment\nAgreement\nsigned\nInvitation\nqueued\nPayment\nConfirmed\nMembership\nactive\nAccess\nactive"
+    }
+  ]
+}

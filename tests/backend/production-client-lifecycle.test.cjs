@@ -23,7 +23,7 @@ test('existing contact reused and original referral/Sales Rep attribution preser
 test('phone collision with different email rejects without duplicate or identity overwrite',async()=>{await q("update contacts set phone='+1 819 598 3893' where id=$1",[contact]);await assert.rejects(actor(owner,create,[randomUUID(),payload()]),/different email/);assert.equal(await value("select count(*)::int from contacts where phone='+1 819 598 3893'"),1);});
 test('creation rejects member/Coach/anonymous, unsupported fields, missing conditional values and request reuse',async()=>{for(const u of [member,coach])await assert.rejects(actor(u,create,[randomUUID(),payload()]),/Authorized/);await assert.rejects(actor(null,create,[randomUUID(),payload()],'anon'),/permission denied/);await assert.rejects(actor(owner,create,[randomUUID(),{...payload(),status:'active'}]),/Unsupported/);await assert.rejects(actor(owner,create,[randomUUID(),{...payload(),sales_rep_name:''}]),/conditional/);const r=randomUUID(),p=payload();await actor(owner,create,[r,p]);await assert.rejects(actor(owner,create,[r,{...p,last_name:'Changed'}]),/details changed/);});
 test('Owner/Admin enrollment resolves catalog price/route/commitment without mail or payment and retry reuses identity',async()=>{const s=await saveEnrollment();assert.equal(s.program_code,program);assert.equal(s.plan_code,'holistic_foundations_3_month');assert.equal(s.amount_cents,8900);assert.equal(s.currency,'CAD');assert.equal(s.market_code,'CA');assert.equal(s.merchant_route,'CA_AUTHORIZE_NET');assert.equal(s.commitment_months,3);assert.equal(s.payment_status,'pending');assert.equal(s.member_access,'onboarding');assert.equal(s.invitation,null);assert.equal(s.agreement_mapping_ready,false);await actor(admin,save,[contact,'holistic_foundations_3_month']);assert.equal(await value('select count(*)::int from journey_enrollment_activations where contact_id=$1',[contact]),1);assert.equal(await value('select count(*)::int from payment_records'),0);});
-test('enrollment rejects member/Coach/anonymous/inactive/out-of-scope Admin and invalid plan',async()=>{for(const u of [member,coach])await assert.rejects(actor(u,save,[contact,'holistic_foundations_3_month']),/Authorized/);await assert.rejects(actor(null,save,[contact,'holistic_foundations_3_month'],'anon'),/permission denied/);await q("update staff_access set contact_scope='assigned' where user_id=$1",[admin]);await assert.rejects(actor(admin,save,[contact,'holistic_foundations_3_month']),/scope/);await assert.rejects(actor(owner,save,[contact,'unknown']),/Active Holistic Foundations/);await q("update staff_access set status='inactive' where user_id=$1",[owner]);await assert.rejects(saveEnrollment(),/Authorized/);});
+test('enrollment rejects member/Coach/anonymous/inactive/out-of-scope Admin and invalid plan',async()=>{for(const u of [member,coach])await assert.rejects(actor(u,save,[contact,'holistic_foundations_3_month']),/Authorized/);await assert.rejects(actor(null,save,[contact,'holistic_foundations_3_month'],'anon'),/permission denied/);await q("update staff_access set contact_scope='assigned' where user_id=$1",[admin]);await assert.rejects(actor(admin,save,[contact,'holistic_foundations_3_month']),/scope/);await assert.rejects(actor(owner,save,[contact,'unknown']),/Active program and approved plan/);await q("update staff_access set status='inactive' where user_id=$1",[owner]);await assert.rejects(saveEnrollment(),/Authorized/);});
 test('payment holds deny manual paid/waived state, URL, ledger writes, even zero-price full access',async()=>{await saveEnrollment();for(const s of ['paid','waived','partially_paid'])await assert.rejects(actor(owner,'update journey_enrollment_activations set payment_status=$1 where contact_id=$2',[s,contact]),/Payments v1/);await assert.rejects(actor(owner,"update journey_enrollment_activations set payment_url='https://example.invalid/pay' where contact_id=$1",[contact]),/Payments v1/);await assert.rejects(actor(owner,"insert into payment_records(contact_id,amount_cents,payment_method,recorded_by) values($1,8900,'cash',$2)",[contact,owner]),/permission denied/);await q('savepoint held_ledger');await assert.rejects(q("insert into payment_records(contact_id,amount_cents,payment_method,recorded_by) values($1,8900,'cash',$2)",[contact,owner]),/payment recording/);await q('rollback to held_ledger');await q('release held_ledger');await q('update journey_enrollment_activations set amount_cents=0 where contact_id=$1',[contact]);assert.equal(await value('select private.enrollment_payment_satisfied(a) from journey_enrollment_activations a where contact_id=$1',[contact]),false);assert.equal((await actor(member,'select public.member_paid_access_allowed() ok')).rows[0].ok,false);});
 test('production origin configured and no beta recipient registry or synthetic recorder promoted',async()=>{assert.deepEqual(await value("select config_value from app_runtime_config where config_key='client_onboarding'"),{origin:'https://revitalizedacademy.com'});assert.equal(await value("select to_regprocedure('public.record_enrollment_payment(uuid,integer,text,text,text,text)') is not null"),false);assert.equal(await value("select to_regclass('private.beta_test_recipients') is not null"),false);});
 test('new private request table RLS enabled and browser/service cannot read cached identity',async()=>{assert.equal(await value("select relrowsecurity from pg_class where oid='private.production_client_creation_requests'::regclass"),true);for(const role of ['authenticated','anon','service_role'])await assert.rejects(actor(member,'select * from private.production_client_creation_requests',[],role),/permission denied/);});
@@ -68,7 +68,7 @@ test('tampered beta onboarding origin cannot issue production invitation',async(
 });
 
 test('three approved plans resolve from country while annual remains eligibility-gated',async()=>{
- await assert.rejects(actor(owner,save,[contact,'unknown']),/Active Holistic Foundations/);await assert.rejects(actor(owner,save,[contact,'holistic_foundations_annual_established']),/six qualifying months/);
+ await assert.rejects(actor(owner,save,[contact,'unknown']),/Active program and approved plan/);await assert.rejects(actor(owner,save,[contact,'holistic_foundations_annual_established']),/six qualifying months/);
  await actor(owner,save,[contact,'holistic_foundations_monthly_flex']);let s=(await actor(owner,'select public.production_client_enrollment_state($1) s',[contact])).rows[0].s;assert.equal(s.amount_cents,10000);assert.equal(s.commitment_months,1);
  await actor(owner,save,[contact,'holistic_foundations_3_month']);s=(await actor(owner,'select public.production_client_enrollment_state($1) s',[contact])).rows[0].s;assert.equal(s.amount_cents,8900);assert.equal(s.minimum_contract_amount_cents,26700);assert.equal(s.commitment_months,3);
 });
@@ -142,9 +142,196 @@ test('six authoritative active months establish annual eligibility without combi
 test('US and GB use isolated explicit currencies/routes and GBP stays configuration pending',async()=>{
  await q("update contacts set country='United States' where id=$1",[contact]);let result=(await actor(owner,'select public.production_client_plan_options($1) p',[contact])).rows[0].p;assert.equal(result.market_code,'US');assert.ok(result.plans.every(p=>p.currency==='USD'&&p.merchant_route==='US_AUTHORIZE_NET'&&p.checkout_state==='held'));
  await q("update contacts set country='United Kingdom' where id=$1",[contact]);result=(await actor(owner,'select public.production_client_plan_options($1) p',[contact])).rows[0].p;assert.equal(result.market_code,'GB');assert.ok(result.plans.every(p=>p.currency==='GBP'&&p.merchant_route==='GB_PAYMENT_PROVIDER_PENDING'&&p.checkout_state==='configuration_pending'));
- await q("update contacts set country=null where id=$1",[contact]);await assert.rejects(actor(owner,'select public.production_client_plan_options($1)',[contact]),/Set the client country/);
+ await q("update contacts set country=null where id=$1",[contact]);
+ const missing=await enrollmentOptions();
+ assert.equal(missing.country_required,true);
+ assert.deepEqual(missing.plans,[]);
+ await assert.rejects(saveEnrollment(),/Set the client country/);
 });
 test('catalog tables are not directly readable or writable by browsers and all routes remain disabled',async()=>{
  for(const table of ['program_product_plans','program_plan_prices','payment_merchant_routes','program_plan_eligibility_overrides'])for(const role of ['anon','authenticated'])await assert.rejects(actor(member,'select * from public.'+table,[],role),/permission denied/);
  assert.equal(await value('select count(*)::int from payment_merchant_routes where payment_enabled'),0);assert.equal(await value("select config_value->>'status' from app_runtime_config where config_key='production_client_agreement_publication'"),'held');assert.equal(await value("select count(*)::int from program_agreement_requirements where program_code='holistic-foundations' and active"),0);
+});
+
+const setCountry = 'SELECT public.set_enrollment_country($1,$2)';
+async function enrollmentOptions() {
+  return (await actor(owner, 'SELECT public.production_client_plan_options($1) AS options', [contact])).rows[0].options;
+}
+async function enrollmentState() {
+  return (await actor(owner, 'SELECT public.production_client_enrollment_state($1) AS state', [contact])).rows[0].state;
+}
+async function catalogFixture() {
+  await q(`INSERT INTO program_catalog(program_code,name,program_type,default_commitment_months,pricing,metadata) VALUES
+    ('vitality-accelerator-cohort','TEST Vitality Accelerator Cohort','cohort',null,'{"one_time_cents":100000}','{"duration_days":40}'),
+    ('vitality-accelerator','TEST Vitality Accelerator','coaching',null,'{"one_time_cents":200000}','{"duration_days":40}'),
+    ('total-wellness-6','TEST 6-Month Intensive','coaching',6,'{}','{}'),
+    ('total-wellness-12','TEST 12-Month Intensive','coaching',12,'{}','{}'),
+    ('test-recurring','TEST Recurring','membership',4,'{"weekly_cents":2000,"monthly_cents":7900,"currency":"CAD"}','{}')`);
+}
+
+test('Unsupported country blocks assignment until authorized staff set a market on this record', async () => {
+  await catalogFixture();
+  await q("UPDATE contacts SET country='Unknown' WHERE id=$1", [contact]);
+  const missing = await enrollmentOptions();
+  assert.equal(missing.country_required, true);
+  assert.equal(missing.market_code, null);
+  assert.equal(missing.programs.length, 6);
+  assert.deepEqual(missing.plans, []);
+  await assert.rejects(actor(owner, save, [contact, 'catalog:total-wellness-6:coach']), /Set the client country/);
+  for (const country of ['AU', '', null]) await assert.rejects(actor(owner, setCountry, [contact, country]), { code: '22023' });
+  for (const id of [member, coach]) await assert.rejects(actor(id, setCountry, [contact, 'CA']), { code: '42501' });
+  await assert.rejects(actor(null, setCountry, [contact, 'CA'], 'anon'), { code: '42501' });
+  await q("UPDATE staff_access SET contact_scope='assigned' WHERE user_id=$1", [admin]);
+  await assert.rejects(actor(admin, setCountry, [contact, 'CA']), /scope/);
+  await q("INSERT INTO staff_permission_overrides(user_id,permission_key,allowed,updated_by) VALUES($1,'crm.manage',false,$1)", [owner]);
+  await assert.rejects(actor(owner, setCountry, [contact, 'CA']), /Manage People & CRM/);
+  assert.equal(await value('SELECT country FROM contacts WHERE id=$1', [contact]), 'Unknown');
+  await q("DELETE FROM staff_permission_overrides WHERE user_id=$1 AND permission_key='crm.manage'", [owner]);
+  await actor(owner, setCountry, [contact, 'CA']);
+  await assert.rejects(actor(owner, setCountry, [contact, 'GB']), { code: '40001' });
+  assert.equal(await value('SELECT country FROM contacts WHERE id=$1', [contact]), 'CA');
+  assert.equal(await value("SELECT count(*)::int FROM contact_activity WHERE contact_id=$1 AND activity_type='enrollment_country_set' AND actor_user_id=$2", [contact, owner]), 1);
+  const available = await enrollmentOptions();
+  assert.equal(available.country_required, false);
+  assert.deepEqual(available.plans.filter(p => p.program_code === program).map(p => p.display_name), [
+    'Holistic Foundations Monthly Flex', 'Holistic Foundations 3-Month Commitment', 'Established Member Annual',
+  ]);
+  assert.equal((await saveEnrollment()).currency, 'CAD');
+});
+
+test('Catalog choices save and read back per program without a payment, agreement or paid access', async () => {
+  await catalogFixture();
+  const options = await enrollmentOptions();
+  assert.equal(options.programs.length, 6);
+  assert.equal(options.plans.length, 9);
+  for (const [code, cadence, cents, days, months] of [
+    ['vitality-accelerator-cohort', 'one_time', 100000, 40, null],
+    ['vitality-accelerator', 'one_time', 200000, 40, null],
+    ['total-wellness-6', 'coach', null, null, 6],
+    ['total-wellness-12', 'coach', null, null, 12],
+    ['test-recurring', 'weekly', 2000, null, 4],
+    ['test-recurring', 'monthly', 7900, null, 4],
+  ]) {
+    const key = 'catalog:' + code + ':' + cadence;
+    const choice = options.plans.find(p => p.plan_code === key);
+    assert.equal(choice.program_code, code);
+    assert.equal(choice.catalog_cents, cents);
+    assert.equal(choice.duration_days, days);
+    assert.equal(choice.minimum_commitment_months, months);
+    assert.equal(choice.payment_enabled, false);
+    const saved = (await actor(admin, save, [contact, key])).rows[0].state;
+    const state = await enrollmentState();
+    assert.deepEqual(state, saved);
+    assert.equal(state.program_code, code);
+    assert.equal(state.enrollment_created, true);
+    assert.deepEqual(state.enrollment_plan, choice);
+    assert.equal(state.billing_choice, cadence);
+    assert.equal(state.amount_cents, choice.currency === 'CAD' ? cents : null);
+    assert.equal(state.plan_code, null);
+    assert.equal(state.plan_price_id, null);
+    assert.equal(state.merchant_route, null);
+    assert.equal(state.activation_status, 'pending');
+    assert.equal(state.membership_status, 'pending');
+    assert.equal(state.member_access, 'onboarding');
+    assert.equal(state.ready_for_access, false);
+    assert.equal(state.agreement_mapping_ready, false);
+    assert.equal(state.payment_satisfied, false);
+    assert.equal(state.agreement_count, 0);
+  }
+  await actor(owner, save, [contact, 'catalog:test-recurring:monthly']);
+  assert.equal(await value("SELECT count(*)::int FROM contact_activity WHERE contact_id=$1 AND activity_type='production_plan_intent_configured'", [contact]), 6);
+  assert.equal(await value('SELECT count(*)::int FROM private.payment_requests WHERE contact_id=$1', [contact]), 0);
+  assert.equal(await value('SELECT count(*)::int FROM payment_records WHERE contact_id=$1', [contact]), 0);
+  assert.equal(await value('SELECT count(*)::int FROM notification_delivery_jobs'), 0);
+});
+
+test('Inactive, fabricated, cross-program and restricted payment choices cannot be saved', async () => {
+  await catalogFixture();
+  await q("UPDATE program_catalog SET active=false WHERE program_code='vitality-accelerator'");
+  await q("UPDATE program_plan_prices SET active=false WHERE market_code='CA' AND plan_code='holistic_foundations_monthly_flex'");
+  const options = await enrollmentOptions();
+  assert.equal(options.programs.some(p => p.program_code === 'vitality-accelerator'), false);
+  assert.equal(options.plans.some(p => p.program_code === 'vitality-accelerator'), false);
+  for (const code of ['catalog:vitality-accelerator:one_time', 'catalog:total-wellness-6:one_time',
+    'catalog:holistic-foundations:monthly', 'catalog:vitality-accelerator-cohort:coach', 'holistic_foundations_monthly_flex', null]) {
+    await assert.rejects(actor(owner, save, [contact, code]), /Active program and approved plan/);
+  }
+  await assert.rejects(actor(member, save, [contact, 'catalog:test-recurring:monthly']), /Authorized/);
+  assert.equal((await enrollmentState()).enrollment_created, false);
+});
+
+test('Pending reassignment updates the linked membership and entitlements without duplicating the activation', async () => {
+  await catalogFixture();
+  const first = await saveEnrollment();
+  const membership = await value('SELECT membership_id FROM client_access WHERE contact_id=$1', [contact]);
+  for (const code of ['catalog:vitality-accelerator:one_time', 'holistic_foundations_3_month']) {
+    const state = (await actor(owner, save, [contact, code])).rows[0].state;
+    assert.equal(state.activation_id, first.activation_id);
+    assert.equal(state.enrollment_plan.plan_code, code);
+    const { rows } = await q(`SELECT m.*, ca.membership_id FROM client_memberships m
+      JOIN client_access ca ON ca.membership_id=m.id WHERE m.primary_contact_id=$1`, [contact]);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].membership_id, membership);
+    assert.deepEqual(rows[0].metadata.enrollment_plan, state.enrollment_plan);
+    for (const field of ['program_code', 'plan_code', 'plan_price_id', 'merchant_route', 'amount_cents',
+      'currency', 'market_code', 'billing_choice', 'billing_cadence', 'commitment_months', 'minimum_contract_amount_cents']) {
+      assert.equal(rows[0][field], state[field], field);
+    }
+    assert.equal(await value("SELECT count(*)::int FROM membership_entitlements WHERE membership_id=$1 AND status='active'", [membership]),
+      code === 'holistic_foundations_3_month' ? 6 : 0);
+  }
+  assert.equal(await value('SELECT count(*)::int FROM journey_enrollment_activations WHERE contact_id=$1', [contact]), 1);
+});
+
+test('Retired product remains readable and a pending enrollment can switch to a current choice', async () => {
+  await catalogFixture();
+  const initial = await saveEnrollment();
+  await q('UPDATE program_product_plans SET active=false WHERE plan_code=$1', [initial.plan_code]);
+  const read = await enrollmentState();
+  assert.deepEqual(read.enrollment_plan, initial.enrollment_plan);
+  assert.equal(read.eligibility, null);
+  assert.equal((await enrollmentOptions()).plans.some(p => p.plan_code === initial.plan_code), false);
+  const next = (await actor(owner, save, [contact, 'holistic_foundations_monthly_flex'])).rows[0].state;
+  assert.equal(next.activation_id, initial.activation_id);
+  assert.equal(next.plan_code, 'holistic_foundations_monthly_flex');
+});
+
+test('First assignment leaves existing protected access intact even without a previous activation', async () => {
+  await q("INSERT INTO client_access(contact_id,status) VALUES($1,'inactive')", [contact]);
+  for (const status of ['inactive','suspended','payment_suspended','active','ready']) {
+    await q('UPDATE client_access SET status=$2 WHERE contact_id=$1', [contact, status]);
+    await assert.rejects(saveEnrollment(), /terms are locked/);
+    assert.equal(await value('SELECT status FROM client_access WHERE contact_id=$1', [contact]), status);
+    assert.equal((await enrollmentState()).enrollment_created, false);
+  }
+});
+
+test('Issued agreements lock previously saved terms against reassignment to a different program', async () => {
+  await catalogFixture();
+  await agreementFixture();
+  const initial = await enrollmentState();
+  await assert.rejects(actor(owner, save, [contact, 'catalog:total-wellness-6:coach']), /terms are locked/);
+  assert.deepEqual(await enrollmentState(), initial);
+});
+
+test('Owner price edits affect future choices and preserve the saved snapshot without cross-market billing', async () => {
+  await catalogFixture();
+  const key = 'catalog:test-recurring:monthly';
+  await actor(owner, save, [contact, key]);
+  const original = await enrollmentState();
+  assert.equal(original.amount_cents, 7900);
+  const revision = await value("SELECT updated_at::text FROM program_catalog WHERE program_code='test-recurring'");
+  await actor(owner, `SELECT public.staff_update_program(
+    'test-recurring',$1,'TEST Recurring','membership',true,4,null,2000,8100,null)`, [revision]);
+  assert.equal((await enrollmentOptions()).plans.find(p => p.plan_code === key).catalog_cents, 8100);
+  assert.deepEqual(await enrollmentState(), original);
+  const second = await value(`INSERT INTO contacts(first_name,last_name,email,country)
+    VALUES('TEST','US Client',$1,'US') RETURNING id`, [randomUUID() + '@example.invalid']);
+  const state = (await actor(owner, save, [second, key])).rows[0].state;
+  assert.equal(state.enrollment_plan.catalog_cents, 8100);
+  assert.equal(state.enrollment_plan.currency, 'CAD');
+  assert.equal(state.currency, 'USD');
+  assert.equal(state.amount_cents, null);
+  assert.equal(state.merchant_route, null);
+  assert.equal(state.payment_satisfied, false);
 });

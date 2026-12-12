@@ -537,7 +537,7 @@
     contactLoading.classList.add("hidden");
     contactContent.classList.remove("hidden");
     document.dispatchEvent(new CustomEvent("ra:contact-opened", {
-      detail: { contactId, contact }
+      detail: { contactId, contact, enrollmentStatus: enrollment?.status || "not_started" }
     }));
   }
 

@@ -11,6 +11,7 @@
   let journey = null;
   let steps = [];
   let jobs = [];
+  let journeyVersion = 0;
 
   function title(value) {
     const labels = {
@@ -179,8 +180,9 @@
     setJourneyStatus("");
   }
 
-  async function loadJourney(contactId, contactRecord) {
+  async function loadJourney(contactId, contactRecord, version) {
     contact = contactRecord;
+    renderNoJourney();
 
     const { data: summary, error: summaryError } = await client
       .from("admin_contact_journey_summary")
@@ -188,6 +190,7 @@
       .eq("contact_id", contactId)
       .maybeSingle();
 
+    if (version !== journeyVersion) return;
     if (summaryError) {
       renderNoJourney();
       setJourneyStatus("Journey data could not be loaded. " + summaryError.message, "error");
@@ -198,8 +201,6 @@
       renderNoJourney();
       return;
     }
-
-    journey = summary;
 
     const [stepsResult, jobsResult] = await Promise.all([
       client
@@ -215,6 +216,7 @@
         .order("scheduled_for")
     ]);
 
+    if (version !== journeyVersion) return;
     if (stepsResult.error || jobsResult.error) {
       renderNoJourney();
       setJourneyStatus(
@@ -224,6 +226,7 @@
       return;
     }
 
+    journey = summary;
     steps = stepsResult.data || [];
     jobs = jobsResult.data || [];
     renderJourney();
@@ -307,13 +310,16 @@
   }
 
   document.addEventListener("ra:contact-opened", (event) => {
-    loadJourney(event.detail.contactId, event.detail.contact).catch((error) => {
+    const version = ++journeyVersion;
+    loadJourney(event.detail.contactId, event.detail.contact, version).catch((error) => {
+      if (version !== journeyVersion) return;
       renderNoJourney();
       setJourneyStatus("Journey data could not be loaded. " + error.message, "error");
     });
   });
 
   document.addEventListener("ra:contact-closed", () => {
+    journeyVersion++;
     contact = null;
     journey = null;
     steps = [];
