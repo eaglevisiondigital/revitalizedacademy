@@ -4,7 +4,7 @@ async function member(options={}){
  const dom=new JSDOM(read('member/onboarding/index.html'),{url:'https://revitalizedacademy.com/member/onboarding/'+(options.hash||''),runScripts:'outside-only'}),w=dom.window;
  let user=options.user||null,callback;const calls=[];const contexts={a:{email:'a@example.invalid',enrollments:[{program_name:'Private A Program',amount_cents:8900,currency:'CAD',billing_choice:'monthly'}],agreements:[{client_agreement_id:'agreement-a',name:'Private A Agreement',template_version:'approved',content_text:'Private A terms',content_hash:'immutable-hash',status:'sent',accepted_signatures:0,required_client_signatures:1,signer_role:'primary_client',already_signed:false}]},b:{email:'b@example.invalid',enrollments:[],agreements:[]}};
  w.RVA_ENV={appOrigin:'https://revitalizedacademy.com',supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co',supabaseKey:'public-fixture'};
- w.supabase={createClient:()=>({auth:{getUser:async()=>({data:{user}}),onAuthStateChange:fn=>{callback=fn;},signInWithPassword:async args=>{calls.push(['signIn',args.email]);user={id:'a',email:args.email,email_confirmed_at:'now'};return {data:{user},error:null};},signUp:async args=>{calls.push(['signup',args.email,args.options.emailRedirectTo]);return {data:{session:null},error:null};},signOut:async()=>{user=null;callback('SIGNED_OUT',null);return {error:null};}},rpc:async(name,args)=>{calls.push([name,args]);if(name==='my_onboarding_context'){if(options.context) return {data:await options.context(user),error:null};return {data:contexts[user.id],error:null};}return {data:true,error:null};},functions:{invoke:async(name,args)=>{calls.push([name,args]);return {data:{ok:true},error:null};}}})};
+ w.supabase={createClient:()=>({auth:{getUser:async()=>({data:{user}}),onAuthStateChange:fn=>{callback=fn;},signInWithPassword:async args=>{calls.push(['signIn',args.email]);user={id:'a',email:args.email,email_confirmed_at:'now'};return {data:{user},error:null};},signUp:async args=>{calls.push(['signup',args.email,args.options.emailRedirectTo]);return {data:{session:null},error:null};},signOut:async()=>{user=null;callback('SIGNED_OUT',null);return {error:null};}},rpc:async(name,args)=>{calls.push([name,args]);if(name==='my_program_packages'&&options.packages)return {data:await options.packages(),error:null};if(name==='my_onboarding_context'){if(options.context) return {data:await options.context(user),error:null};return {data:contexts[user.id],error:null};}return {data:true,error:null};},functions:{invoke:async(name,args)=>{calls.push([name,args]);return {data:{ok:true},error:null};}}})};
  w.eval(read('member/onboarding/onboarding.js'));await tick();return {dom,w,calls,setUser(next){user=next;callback('SIGNED_IN',{user});},close:()=>dom.window.close()};
 }
 test('new-account action displays dedicated confirmation, clears password, preserves production-only redirect',async()=>{const f=await member();try{f.w.document.getElementById('email').value='New@Example.invalid';f.w.document.getElementById('password').value='local-passphrase';f.w.document.getElementById('create-account').click();await tick();assert.equal(f.w.document.getElementById('signup-confirmation').hidden,false);assert.equal(f.w.document.getElementById('auth-panel').hidden,true);assert.equal(f.w.document.getElementById('password').value,'');assert.deepEqual(f.calls.find(c=>c[0]==='signup'),['signup','new@example.invalid','https://revitalizedacademy.com/member/onboarding/']);}finally{f.close();}});
@@ -153,3 +153,27 @@ test('actual portal core clears private DOM synchronously on logout or a differe
 
 test('established annual enrollment never populates its total as a monthly contract fee',async()=>{const f=await staffAgreement({mappingPlan:'holistic_foundations_annual_established',state:{plan_code:'holistic_foundations_annual_established',amount_cents:94800,billing_choice:'one_time',billing_cadence:'annual',commitment_months:12,coverage_months:12,minimum_contract_amount_cents:94800}});try{f.open('a');await tick();f.w.document.getElementById('client-agreement-assign').click();await tick();const select=f.w.document.getElementById('client-agreement-template-select');select.value='mapped-contract';select.dispatchEvent(new f.w.Event('change'));await tick();assert.equal(f.w.document.getElementById('contract-monthly-fee').value,'');assert.equal(f.w.document.getElementById('contract-adjusted-monthly-payment').value,'');assert.match(f.w.document.getElementById('client-agreement-assign-status').textContent,/approved pay-in-full/);assert.match(f.w.document.getElementById('contract-appendix-a').value,/948/);assert.equal(f.w.document.getElementById('contract-term-duration').value,'12-month paid term');}finally{f.close();}});
 test('agreement picker excludes a contract mapped to a different plan',async()=>{const f=await staffAgreement({state:{plan_code:'holistic_foundations_annual_established',amount_cents:94800,billing_choice:'one_time',billing_cadence:'annual'}});try{f.open('a');await tick();f.w.document.getElementById('client-agreement-assign').click();await tick();const select=f.w.document.getElementById('client-agreement-template-select');assert.equal(select.options.length,1);assert.match(select.options[0].textContent,/No billing-specific/);}finally{f.close();}});
+
+test('Client enrollment shows fresh ordered package text only for its own program and clears on sign out', async () => {
+  const description = 'TEST <a> program';
+  let items = ['Session <b>one</b>', 'Second visit'];
+  const f = await member({
+    user:{id:'a',email:'a@example.invalid',email_confirmed_at:'now'},
+    context:()=>({enrollments:[{program_code:'test',program_name:'TEST Program'}]}),
+    packages:()=>[{program_code:'other',description:'Unrelated'}, {program_code:'test',description,inclusions:items}]
+  });
+  try {
+    const doc = f.w.document, card=doc.getElementById('enrollments');
+    assert.ok(card.textContent.includes(description));
+    assert.deepEqual(Array.from(card.querySelectorAll('li'),x=>x.textContent),items);
+    assert.equal(card.querySelector('a,b'),null);
+    assert.doesNotMatch(card.textContent,/Unrelated/);
+    items=[];
+    doc.getElementById('refresh').click();
+    await tick();
+    assert.equal(card.querySelector('ul'),null);
+    doc.getElementById('sign-out').click();
+    await tick();
+    assert.equal(card.textContent,'');
+  } finally { f.close(); }
+});

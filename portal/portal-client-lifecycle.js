@@ -7,6 +7,7 @@
   const allowed=key=>['owner','admin'].includes(portal.currentStaffRole?.())&&portal.hasPermission?.(key)===true;
   let epoch=0,contact=null,state=null,options=null,creationRequest=null,creationPayload=null;
   let enrollmentStatus=null,foundation=null;
+  let countryPreview=null,previewRequest=0;
   const status=(id,message)=>{const target=el(id);if(target)target.textContent=message||'';};
   async function rpc(name,args){const r=await client.rpc(name,args);if(r.error)throw r.error;return r.data;}
   function close(){
@@ -19,7 +20,7 @@
   }
   function reset(){
     enrollmentStatus=foundation=null;status('lifecycle-next','');status('lifecycle-status','');
-    close();contact=null;state=null;options=null;
+    close();contact=null;state=null;options=countryPreview=null;
     const section=el('client-lifecycle-section'),summary=el('lifecycle-state'),form=el('lifecycle-enrollment-form'),plan=el('lifecycle-plan');
     if(section)section.hidden=true;
     if(summary)summary.replaceChildren();
@@ -34,34 +35,73 @@
     if(plan.catalog_cents==null)return 'Price discussed with coach';
     return plan.currency?money(plan.catalog_cents,plan.currency):'$'+(plan.catalog_cents/100).toFixed(2);
   }
+  function approvedPrice(plan,summary=false){
+    const interval=plan.billing_interval_months??plan.enrollment_plan?.billing_interval_months??1;
+    const total=money(plan.amount_cents,plan.currency);
+    if(interval>1)return `${money(plan.amount_cents/interval,plan.currency)}/month · ${total} every ${interval} months`;
+    if(plan.billing_cadence==='annual')return total+(summary?'/year · one payment':'/year');
+    if(!summary)return total+'/month';
+    return total+(plan.commitment_months===3?'/month · 3-month minimum':'/month · flexible');
+  }
   function planText(plan){
     const name=plan.display_name||plan.name||plan.plan_code;
     if(plan.catalog_only)return plan.catalog_cents==null?name:name+' · '+catalogPrice(plan);
-    const price=money(plan.amount_cents,plan.currency)+(plan.billing_cadence==='monthly'?'/month':'/year');
-    return name+' · '+price;
+    return name+' · '+approvedPrice(plan);
   }
+  // Preview data can populate the picker but must never replace the saved market.
+  function pickerOptions(){return options?.country_required?countryPreview:options;}
   function programPlans(){
     const code=el('lifecycle-program').value;
-    return (options?.plans||[]).filter(plan=>(plan.program_code||'holistic-foundations')===code);
+    return (pickerOptions()?.plans||[]).filter(plan=>(plan.program_code||'holistic-foundations')===code);
   }
   function selectedPlan(){
     return programPlans().find(plan=>plan.plan_code===el('lifecycle-plan').value);
   }
+  function appendProgramDetails(target,code,source=options){
+    const program=source?.programs?.find(row=>row.program_code===code);
+    if(!program)return;
+    const add=(label,content)=>{
+      content.style.overflowWrap='anywhere';
+      if(target.tagName==='DL'){
+        const row=node('div'),value=node('dd');
+        row.className='lifecycle-wide';
+        value.append(content);
+        row.append(node('dt',label),value);
+        target.append(row);
+      }else{
+        target.append(node('strong',label),content);
+      }
+    };
+    if(typeof program.description==='string'&&program.description.trim()){
+      const copy=node('p',program.description.trim());
+      copy.style.whiteSpace='pre-line';
+      add('Program description',copy);
+    }
+    if(Array.isArray(program.inclusions)){
+      const items=node('ul');
+      for(const item of program.inclusions){
+        if(typeof item==='string'&&item.trim())items.append(node('li',item.trim()));
+      }
+      if(items.childElementCount)add("What's included",items);
+    }
+  }
   function renderPlanDetail(){
     const plan=selectedPlan(),box=el('lifecycle-plan-detail'),override=el('lifecycle-annual-override');
+    const readOnly=!options||options.country_required===true;
     box.replaceChildren();
-    el('lifecycle-save-enrollment').disabled=!plan||!plan.eligibility?.eligible;
+    appendProgramDetails(box,el('lifecycle-program').value,pickerOptions());
+    el('lifecycle-save-enrollment').disabled=readOnly||plan?.eligibility?.eligible!==true;
     override.hidden=true;
     el('lifecycle-override-reason').disabled=true;
-    el('lifecycle-override-save').disabled=false;
+    el('lifecycle-override-save').disabled=readOnly;
     if(!plan){
       const annual=programPlans().find(p=>p.plan_code==='holistic_foundations_annual_established');
       if(annual?.eligibility?.eligible===false){
         box.append(node('p','Annual plan unavailable: '+(annual.eligibility.reason||'six qualifying months required')+'.'));
-        override.hidden=false;
-        el('lifecycle-override-reason').disabled=false;
+        override.hidden=readOnly;
+        el('lifecycle-override-reason').disabled=readOnly;
       }
-      if(!options?.country_required&&!programPlans().length)box.append(node('p',
+      if(pickerOptions()&&!programPlans().length)box.append(node('p',
         el('lifecycle-program').value?'No approved price for this market. Ask an Owner to review the program.':'No active programs are available.'));
       return;
     }
@@ -76,9 +116,10 @@
     if(plan.minimum_contract_amount_cents)box.append(node('p',money(plan.minimum_contract_amount_cents,plan.currency)+' minimum.'));
     if(plan.plan_code==='holistic_foundations_annual_established'){
       box.append(node('p',eligibility.eligible?`Annual Discount Eligible (${eligibility.qualifying_months||0} qualifying months).`:`Annual plan unavailable: ${eligibility.reason||'six qualifying months required'}.`));
-      override.hidden=!!eligibility.eligible;
+      override.hidden=readOnly||!!eligibility.eligible;
       el('lifecycle-override-reason').disabled=override.hidden;
     }
+    if(readOnly)return;
     if(plan.checkout_state==='configuration_pending')box.append(node('p','Payment configuration pending for this market. Enrollment intent may be saved; checkout is unavailable.'));
     else if(state?.agreement_publication_status==='held')box.append(node('p','Agreement publication is held. You can save the enrollment intent.'));
     else box.append(node('p','Save the enrollment, then prepare the required agreement.'));
@@ -101,15 +142,18 @@
     el('lifecycle-country-step').hidden=!needsCountry;
     el('lifecycle-client-country').disabled=!needsCountry||!canEdit;
     el('lifecycle-save-country').disabled=!needsCountry||!canEdit;
-    status('lifecycle-country-note',canEdit?'Choose and save the client’s country to load plans.':'Ask staff with Manage People & CRM to set the client country to Canada, United States or United Kingdom.');
-    el('lifecycle-choices').hidden=needsCountry;
-    el('lifecycle-plan-detail').hidden=needsCountry;
+    const note=countryPreview?'Preview only. Save Country to assign a plan.':'Choose a country to preview plans.';
+    status('lifecycle-country-note',canEdit?note:'Ask staff with Manage People & CRM to set the client country to Canada, United States or United Kingdom.');
+    const source=pickerOptions();
+    el('lifecycle-choices').hidden=!source;
+    el('lifecycle-plan-detail').hidden=!source;
     const programs=el('lifecycle-program');
+    const selected=(!el('lifecycle-enrollment-form').hidden&&programs.value)||state.program_code;
     programs.replaceChildren();
-    const rows=options.programs||[{program_code:'holistic-foundations',name:'Holistic Foundations'}];
+    const rows=source?(source.programs||[{program_code:'holistic-foundations',name:'Holistic Foundations'}]):[];
     for(const row of rows)programs.add(new Option(row.name,row.program_code));
-    programs.disabled=needsCountry||!rows.length;
-    if(rows.some(row=>row.program_code===state.program_code))programs.value=state.program_code;
+    programs.disabled=!rows.length;
+    if(rows.some(row=>row.program_code===selected))programs.value=selected;
     renderPlans();
   }
   function canRequestEnrollmentPayment(){
@@ -117,7 +161,7 @@
       state.payment_satisfied!==true && !['inactive','suspended'].includes(state.member_access);
   }
   function nextStep(){
-    if(!state.enrollment_created)return options.country_required?'Enrollment not started. Set the client country to see available plans.':'Enrollment not started. Choose a program and plan.';
+    if(!state.enrollment_created)return options.country_required?'Enrollment not started. Choose a country to preview plans.':'Enrollment not started. Choose a program and plan.';
     if(state.enrollment_plan?.catalog_only)return 'Program assignment saved. Confirm the billing terms with the coach before proceeding.';
     if(state.agreement_publication_status==='held')return 'Agreement issuance is unavailable while the legal release gate is held.';
     if(!state.agreement_mapping_ready)return 'An approved plan-specific agreement mapping is required.';
@@ -131,7 +175,7 @@
         return 'Enrollment is complete and member access is active.';
       return 'Review membership and active entitlements before confirming access.';
     }
-    if(state.agreement_status==='not_sent' || !state.agreement_status)return 'Prepare and send the approved agreement.';
+    if(!['signed','waived'].includes(state.agreement_status))return 'The enrollment payment link requires a signed or waived agreement.';
     if(canRequestEnrollmentPayment())return 'Create a private payment link for this enrollment.';
     if(state.payment_satisfied===true)return 'The payment requirement is satisfied. Review the required agreements.';
     return 'Review the agreement and payment statuses.';
@@ -140,12 +184,12 @@
     if(!state||!contact)return;
     el('client-lifecycle-section').hidden=false;
     const agreementState=state.agreement_publication_status==='held'?'Publication held — legal review pending':state.agreement_status||'Not prepared';
-    let billing='Not selected';if(state.amount_cents!=null)billing=money(state.amount_cents,state.currency)+(state.billing_cadence==='annual'?'/year · one payment':state.commitment_months===3?'/month · 3-month minimum':'/month · flexible');
     const saved=state.enrollment_plan||options.plans?.find(plan=>plan.plan_code===state.plan_code);
-    if(saved?.catalog_only)billing=catalogPrice(saved);
+    const billing=saved?.catalog_only?catalogPrice(saved):state.amount_cents!=null?approvedPrice(state,true):'Not selected';
     const payment=saved?.catalog_only?'Not configured':state.payment_satisfied===true?(state.payment_status==='waived'?'Waived':'Confirmed'):state.enrollment_created?'Awaiting payment':'Not prepared';
     const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:state.program_name||'Not selected',Plan:saved?.display_name||state.plan_code||'Not selected',Market:state.market_code?`${state.market_code} / ${state.currency}`:options.market_code||'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:payment,Membership:state.membership_status||'Not prepared',Access:state.member_access||'Not prepared'};
     const list=el('lifecycle-state');list.replaceChildren();for(const [key,value]of Object.entries(values)){const d=node('div');d.append(node('dt',key),node('dd',value));list.append(d);}
+    if(state.enrollment_created)appendProgramDetails(list,state.program_code);
     status('lifecycle-next',nextStep());
     el('lifecycle-prepare-agreement').disabled=!state.enrollment_created||!state.agreement_mapping_ready;
     el('lifecycle-request-payment').disabled=!canRequestEnrollmentPayment();
@@ -153,10 +197,15 @@
   }
   async function load(){
     const run=++epoch,id=contact?.id,user=portal.currentUserId();if(!id||!allowed('finance.manage')){reset();return;}
+    if(options?.country_required){
+      countryPreview=null;
+      renderOptions();
+      el('lifecycle-client-country').value='';
+    }
     state=options=null;
     status('lifecycle-next','');
     status('lifecycle-status','');
-    for(const action of ['choose-program','prepare-agreement','request-payment','save-enrollment','save-country'])el('lifecycle-'+action).disabled=true;
+    for(const action of ['choose-program','prepare-agreement','request-payment','save-enrollment','save-country','client-country'])el('lifecycle-'+action).disabled=true;
     try{
       const [enrollment,plans]=await Promise.all([rpc('production_client_enrollment_state',{p_contact_id:id}),rpc('production_client_plan_options',{p_contact_id:id})]);
       if(!valid(run,id,user))return;
@@ -190,21 +239,58 @@
     el('lifecycle-enrollment-form').hidden=false;
     el(options.country_required?'lifecycle-client-country':'lifecycle-program').focus();
   });
+  el('lifecycle-client-country').addEventListener('change',async event=>{
+    if(!contact||!options?.country_required||!allowed('finance.manage')||!allowed('crm.manage')||event.target.disabled)return;
+    const country=event.target.value,request=++previewRequest,run=epoch,id=contact.id,user=portal.currentUserId();
+    const current=()=>request===previewRequest&&valid(run,id,user)&&allowed('crm.manage')&&event.target.value===country;
+    countryPreview=null;
+    renderOptions();
+    status('lifecycle-status','');
+    if(!country)return;
+    status('lifecycle-country-note','Loading plan preview…');
+    try{
+      const data=await rpc('preview_enrollment_plans',{p_contact_id:id,p_country:country});
+      if(!current())return;
+      if(data?.country_required!==true||data.market_code!==country||!Array.isArray(data.programs)||!Array.isArray(data.plans))
+        throw new Error('Plan preview unavailable. Choose the country again.');
+      countryPreview=data;
+      renderOptions();
+    }catch(error){
+      if(!current())return;
+      countryPreview=null;
+      renderOptions();
+      status('lifecycle-status',error.message);
+    }
+  });
   el('lifecycle-save-country').addEventListener('click',async()=>{
-    if(!contact||!allowed('crm.manage')||!options?.country_required)return;
-    const country=el('lifecycle-client-country').value;
+    const field=el('lifecycle-client-country');
+    if(!contact||!allowed('crm.manage')||!allowed('finance.manage')||!options?.country_required||field.disabled)return;
+    const country=field.value;
     if(!country){status('lifecycle-status','Choose Canada, United States or United Kingdom.');return;}
     const run=epoch,id=contact.id,user=portal.currentUserId(),button=el('lifecycle-save-country');
-    button.disabled=true;
+    const program=el('lifecycle-program'),plan=el('lifecycle-plan');
+    const programCode=program.value,planCode=plan.value;
+    previewRequest++;
+    button.disabled=field.disabled=program.disabled=plan.disabled=true;
     try{
       await rpc('set_enrollment_country',{p_contact_id:id,p_country:country});
       if(!valid(run,id,user))return;
       contact.country=country;
       status('contact-location',[contact.city,contact.state,country].filter(Boolean).join(', '));
       await load();
-      if(contact?.id===id&&options?.market_code===country)el('lifecycle-program').focus();
+      if(!valid(run+1,id,user)||options?.country_required||options?.market_code!==country)return;
+      // A preview is only a preference. Recheck it against the persisted country's fresh options.
+      if(programCode&&[...program.options].some(o=>o.value===programCode)){
+        program.value=programCode;
+        renderPlans();
+        if(planCode&&[...plan.options].some(o=>o.value===planCode&&!o.disabled)){
+          plan.value=planCode;
+          renderPlanDetail();
+        }
+      }
+      program.focus();
     }catch(error){
-      if(valid(run,id,user)){status('lifecycle-status',error.message);button.disabled=false;}
+      if(valid(run,id,user)){countryPreview=null;renderOptions();status('lifecycle-status',error.message);}
     }
   });
   el('lifecycle-program').addEventListener('change',()=>{
@@ -214,7 +300,7 @@
   el('lifecycle-plan').addEventListener('change',renderPlanDetail);
   document.addEventListener('ra:program-catalog-changed',()=>{if(contact)load();});
   el('lifecycle-override-save').addEventListener('click',async()=>{
-    if(!contact||!options||!allowed('finance.manage')||el('lifecycle-annual-override').hidden)return;
+    if(!contact||!options||options.country_required||!allowed('finance.manage')||el('lifecycle-annual-override').hidden)return;
     const reason=el('lifecycle-override-reason').value.trim();if(reason.length<12){status('lifecycle-status','Enter a specific reason of at least 12 characters.');return;}
     const button=el('lifecycle-override-save'),run=epoch,id=contact.id,user=portal.currentUserId();
     button.disabled=true;
@@ -229,8 +315,8 @@
     }
   });
   el('lifecycle-enrollment-form').addEventListener('submit',async event=>{
-    event.preventDefault();if(!contact||!allowed('finance.manage')||!event.target.reportValidity())return;
-    const plan=selectedPlan();if(!plan||plan.eligibility?.eligible!==true||options.country_required||el('lifecycle-save-enrollment').disabled){status('lifecycle-status','Choose an eligible approved plan.');return;}
+    event.preventDefault();if(!contact||!options||options.country_required||!allowed('finance.manage')||!event.target.reportValidity())return;
+    const plan=selectedPlan();if(!plan||plan.eligibility?.eligible!==true||el('lifecycle-save-enrollment').disabled){status('lifecycle-status','Choose an eligible approved plan.');return;}
     const run=epoch,id=contact.id,user=portal.currentUserId(),button=el('lifecycle-save-enrollment');
     button.disabled=true;
     el('lifecycle-plan').disabled=el('lifecycle-program').disabled=true;

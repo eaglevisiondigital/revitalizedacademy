@@ -335,3 +335,129 @@ test('Owner price edits affect future choices and preserve the saved snapshot wi
   assert.equal(state.merchant_route, null);
   assert.equal(state.payment_satisfied, false);
 });
+
+test('Staff program descriptions and ordered inclusions are separate from plan terms and prices', async () => {
+  await catalogFixture();
+  const before = await enrollmentOptions();
+  const description = 'TEST program description';
+  const inclusions = ['TEST check-in', 'TEST coaching session'];
+  const revision = await value("SELECT updated_at::text FROM program_catalog WHERE program_code='test-recurring'");
+  await actor(owner, `SELECT public.staff_update_program(
+    'test-recurring',$1,'TEST Recurring','membership',true,4,null,2000,7900,null,$2,$3)`, [revision, description, inclusions]);
+  const after = await enrollmentOptions();
+  assert.deepEqual(after.programs.find(row => row.program_code === 'test-recurring'), {
+    program_code: 'test-recurring', name: 'TEST Recurring', description, inclusions,
+  });
+  assert.deepEqual(after.plans, before.plans);
+  await assert.rejects(actor(member, 'SELECT public.production_client_plan_options($1)', [contact]), { code: '42501' });
+});
+
+test('Public package copy exposes only the four active public codes and saved text fields', async () => {
+  await catalogFixture();
+  const publicCopy = 'SELECT public.public_program_packages() AS packages';
+  assert.deepEqual((await actor(null, publicCopy, [], 'anon')).rows[0].packages, []);
+  await q(`UPDATE program_catalog SET metadata=metadata || jsonb_build_object(
+    'description', 'TEST '||program_code, 'inclusions', jsonb_build_array('TEST B','TEST A'),
+    'unrelated', 'private data')`);
+  const expected = ['holistic-foundations','total-wellness-12','total-wellness-6','vitality-accelerator']
+    .map(program_code => ({ program_code, description: 'TEST ' + program_code, inclusions: ['TEST B', 'TEST A'] }));
+  for (const [id, role] of [[null, 'anon'], [member, 'authenticated']]) {
+    assert.deepEqual((await actor(id, publicCopy, [], role)).rows[0].packages, expected);
+    await assert.rejects(actor(id, "SELECT private.program_package_copy('x','{}')", [], role), { code: '42501' });
+  }
+  await assert.rejects(actor(null, 'SELECT * FROM program_catalog', [], 'anon'), { code: '42501' });
+  await q("UPDATE program_catalog SET active=false WHERE program_code='holistic-foundations'");
+  await q(`UPDATE program_catalog SET metadata='{"description":{"internal":true},"inclusions":[{"internal":true}]}'
+    WHERE program_code='total-wellness-12'`);
+  await q(`UPDATE program_catalog SET metadata='{"description":"","inclusions":[]}' WHERE program_code='total-wellness-6'`);
+  assert.deepEqual((await actor(null, publicCopy, [], 'anon')).rows[0].packages, [
+    { program_code: 'total-wellness-6', description: '', inclusions: [] }, expected[3],
+  ]);
+});
+
+test('Claimed clients read only their own assigned internal package, never a suspended or unrelated one', async () => {
+  await catalogFixture();
+  const mine = 'SELECT public.my_program_packages() AS packages';
+  const packages = async id => (await actor(id, mine)).rows[0].packages;
+  await assert.rejects(actor(null, mine, [], 'anon'), { code: '42501' });
+  await assert.rejects(actor(null, 'SELECT private.my_program_packages()', [], 'anon'), { code: '42501' });
+  await q(`UPDATE program_catalog SET metadata=metadata || jsonb_build_object(
+    'description', 'TEST internal '||program_code, 'inclusions', jsonb_build_array('TEST check-in'), 'internal_id', 23)
+    WHERE program_code IN ('vitality-accelerator-cohort','test-recurring')`);
+  assert.deepEqual((await actor(null, 'SELECT public.public_program_packages() AS packages', [], 'anon')).rows[0].packages, []);
+  await actor(owner, save, [contact, 'catalog:vitality-accelerator-cohort:one_time']);
+  const second = await value(`INSERT INTO contacts(first_name,last_name,email,country)
+    VALUES('TEST','Other Client',$1,'CA') RETURNING id`, [randomUUID() + '@example.invalid']);
+  await actor(owner, save, [second, 'catalog:test-recurring:monthly']);
+  await q('UPDATE client_access SET user_id=$2,needs_onboarding_claim=true WHERE contact_id=$1', [contact, member]);
+  await q('UPDATE client_access SET user_id=$2,needs_onboarding_claim=false WHERE contact_id=$1', [second, other]);
+  const expected = program_code => [{ program_code, description: 'TEST internal ' + program_code, inclusions: ['TEST check-in'] }];
+  assert.deepEqual(await packages(member), []);
+  assert.deepEqual(await packages(other), expected('test-recurring'));
+  assert.deepEqual(await packages(owner), []);
+  await q('UPDATE client_access SET needs_onboarding_claim=false WHERE contact_id=$1', [contact]);
+  assert.deepEqual(await packages(member), expected('vitality-accelerator-cohort'));
+  assert.equal((await actor(member, 'SELECT public.member_paid_access_allowed() AS paid')).rows[0].paid, false);
+  for (const status of ['suspended', 'inactive', 'payment_suspended']) {
+    await q('UPDATE client_access SET status=$2 WHERE contact_id=$1', [contact, status]);
+    assert.deepEqual(await packages(member), []);
+  }
+  assert.deepEqual(await packages(other), expected('test-recurring'));
+});
+
+test('Market billing intervals preserve both the charge amount and the period across assignment', async () => {
+  await q(`UPDATE program_plan_prices SET amount_cents=26700,
+    metadata=metadata || '{"nmi_billing_interval_months":3}'::jsonb
+    WHERE market_code='CA' AND plan_code='holistic_foundations_3_month'`);
+  const option=(await enrollmentOptions()).plans.find(p=>p.plan_code==='holistic_foundations_3_month');
+  assert.equal(option.billing_interval_months,3);
+  assert.equal(option.amount_cents,26700);
+  const state=await saveEnrollment();
+  assert.equal(state.billing_interval_months,3);
+  assert.equal(state.amount_cents,26700);
+  assert.deepEqual(await enrollmentState(),state);
+  for(const routine of ['enrollment_market_options','enrollment_gate_state']) {
+    await assert.rejects(actor(owner, 'SELECT private.' + routine + '($1)', [contact]), {code:'42501'});
+  }
+});
+
+test('Country preview is scoped, read-only and cannot substitute for a saved country', async () => {
+  await catalogFixture();
+  await q('UPDATE contacts SET country=NULL WHERE id=$1',[contact]);
+  const preview='SELECT public.preview_enrollment_plans($1,$2) AS options';
+  const original=await value('SELECT to_jsonb(c) FROM contacts c WHERE id=$1',[contact]);
+  for (const [market,currency] of [['CA','CAD'],['US','USD'],['GB','GBP']]) {
+    const {options}=(await actor(owner,preview,[contact,market])).rows[0];
+    assert.equal(options.country_required,true);
+    assert.equal(options.market_code,market);
+    assert.equal(options.plans.filter(p=>p.program_code===program && p.currency===currency).length,3);
+    await assert.rejects(saveEnrollment(), /Set the client country/);
+  }
+  assert.deepEqual(original,await value('SELECT to_jsonb(c) FROM contacts c WHERE id=$1',[contact]));
+  assert.equal((await enrollmentState()).enrollment_created,false);
+  for(const value of [null,'AU'])await assert.rejects(actor(owner,preview,[contact,value]),{code:'22023'});
+  await assert.rejects(actor(member,preview,[contact,'CA']),{code:'42501'});
+  await assert.rejects(actor(null,preview,[contact,'CA'],'anon'),{code:'42501'});
+  await q("UPDATE staff_access SET contact_scope='assigned' WHERE user_id=$1", [admin]);
+  await assert.rejects(actor(admin,preview,[contact,'CA']),{code:'42501'});
+  await actor(owner,setCountry,[contact,'CA']);
+  await assert.rejects(actor(owner,preview,[contact,'US']),{code:'22023'});
+});
+
+test('Installed market restrictions and display copy survive the program picker',async()=>{
+  await q(`CREATE OR REPLACE FUNCTION private.enrollment_market_options(p_contact_id uuid)
+    RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+      SELECT '{"plans":[{"plan_code":"holistic_foundations_3_month","display_name":"TEST offer",
+        "description":"TEST description","eligibility":{"eligible":false,"reason":"TEST hold"},
+        "payment_enabled":false,"checkout_state":"held"},
+        {"plan_code":"holistic_foundations_monthly_flex","amount_cents":1}]}'::jsonb
+    $$`);
+  const {plans}=await enrollmentOptions();
+  assert.equal(plans.length,1);
+  assert.equal(plans[0].display_name,'TEST offer');
+  assert.equal(plans[0].description,'TEST description');
+  assert.equal(plans[0].eligibility.eligible,false);
+  assert.equal(plans[0].payment_enabled,false);
+  assert.equal(plans[0].checkout_state,'held');
+  await assert.rejects(saveEnrollment(),{code:'22023'});
+});

@@ -115,3 +115,42 @@ test('Malformed prices, durations and required fields fail without changing the 
   await assert.rejects(asUser(owner, save, edit.with(0, 'test-missing')), { code: 'P0002' });
   assert.equal((await asUser(owner, read, [code])).program.updated_at, edit[1]);
 });
+
+const saveCopy = 'SELECT public.staff_update_program($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) AS program';
+
+test('Manage Programs protects, preserves and audits description and ordered inclusions including explicit clears', async () => {
+  const description = 'TEST multi-line description\nSecond paragraph.';
+  const inclusions = ['TEST welcome call', 'TEST coach check-in', 'TEST meal guide'];
+  const args = [...edit, description, inclusions];
+  for (const id of [null, member, admin]) await assert.rejects(asUser(id, saveCopy, args), { code: '42501' });
+  const { program: authored } = await asUser(owner, saveCopy, args);
+  assert.deepEqual(authored.metadata, { family_profiles: 5, preserve: null, description, inclusions });
+  assert.deepEqual((await asUser(owner, read, [code])).program, authored);
+  await assert.rejects(asUser(owner, saveCopy, args), { code: '40001' });
+  // A previous editor version or a partial payload must not delete authored copy.
+  const { program: legacy } = await asUser(owner, save, edit.with(1, authored.updated_at));
+  assert.deepEqual(legacy.metadata, authored.metadata);
+  const { program: updated } = await asUser(owner, saveCopy, [...edit.with(1, legacy.updated_at), 'TEST revised', null]);
+  assert.deepEqual(updated.metadata, { ...authored.metadata, description: 'TEST revised' });
+  const { program: cleared } = await asUser(owner, saveCopy, [...edit.with(1, updated.updated_at), '', []]);
+  assert.deepEqual(cleared.metadata, { family_profiles: 5, preserve: null, description: '', inclusions: [] });
+  const audit = await query(`SELECT previous_value,new_value FROM public.manual_override_audit
+    WHERE actor_user_id=$1 AND action='program_updated' AND new_value->>'program_code'=$2
+      AND new_value->'metadata'->>'description'=''`, [owner, code]);
+  assert.deepEqual(audit.rows, [{ previous_value: updated, new_value: cleared }]);
+});
+
+test('Description and inclusion limits are enforced before changing the catalog', async () => {
+  for (const [text, items] of [
+    ['X'.repeat(4001), []], ['TEST\x01', []], ['', Array(51).fill('TEST')], ['', ['X'.repeat(301)]],
+    ['', [' ']], ['', ['two\nlines']], ['', [null]], ['', [['nested']]],
+  ]) {
+    await assert.rejects(asUser(owner, saveCopy, [...edit, text, items]), { code: '22023' });
+  }
+  assert.equal((await asUser(owner, read, [code])).program.updated_at, edit[1]);
+  const description = 'X'.repeat(4000);
+  const inclusions = Array.from({ length: 50 }, (_, i) => String(i).padEnd(300, 'X'));
+  const { program } = await asUser(owner, saveCopy, [...edit, description, inclusions]);
+  assert.equal(program.metadata.description, description);
+  assert.deepEqual(program.metadata.inclusions, inclusions);
+});

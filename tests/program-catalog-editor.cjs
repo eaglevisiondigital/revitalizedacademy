@@ -40,11 +40,32 @@ async function fixture(t, manage = true) {
 }
 
 test('all five TEST catalog entries retain their existing fields when opened and cancelled', async t => {
-  const { state, open, writes } = await fixture(t);
+  const { state, open, writes, doc } = await fixture(t);
+  const plans = new JSDOM(fs.readFileSync('plans.html', 'utf8')).window.document;
+  t.after(() => plans.defaultView.close());
   for (const [i, row] of state.tables.program_catalog.entries()) {
     const form = open(i);
     const f = form.elements;
     assert.equal(f.program_name.value, row.name);
+    const card = doc.querySelectorAll('.program-catalog-card')[i];
+    assert.equal(card.querySelector('.program-catalog-inclusions'), null);
+    if (row.program_code === 'vitality-accelerator-cohort') {
+      // Last published Cohort details from e5c9e1a^:plans.html.
+      assert.equal(f.description.value, 'Someone who wants the 40-day Accelerator structure in a more affordable group-coaching format.');
+      assert.deepEqual(f.inclusions.value.split('\n'), [
+        '40-day Vitality Accelerator structure', 'Group coaching format',
+        'No ongoing one-on-one time except for emergencies', 'Individual or couple enrollment', 'Up to 2 participants'
+      ]);
+    } else if (row.program_code === 'test-program') {
+      assert.equal(f.description.value, card.querySelector('p').textContent);
+      assert.equal(f.inclusions.value, '');
+    } else {
+      const published = plans.getElementById(row.program_code);
+      assert.equal(f.description.value, published.querySelector('.ra85-best').textContent.replace(/^Best for:\s*/, '').trim());
+      assert.deepEqual(f.inclusions.value.split('\n'),
+        [...published.querySelectorAll('.ra85-benefits li')].map(li => li.textContent.trim()));
+      assert.notEqual(f.description.value, card.querySelector('p').textContent);
+    }
     assert.equal(f.program_type.value, row.program_type);
     assert.equal(f.active.value, 'true');
     assert.equal(f.commitment_months.value, String(row.default_commitment_months ?? ''));
@@ -57,6 +78,31 @@ test('all five TEST catalog entries retain their existing fields when opened and
     form.querySelector('[data-catalog-close]').click();
   }
   assert.equal(writes().length, 0);
+});
+
+test('public prefill is left untouched on unrelated edits and explicit clears suppress the defaults', async t => {
+  const { state, open, writes } = await fixture(t);
+  const row = state.tables.program_catalog[0];
+  state.overrides.staff_update_program = args => {
+    if (args.p_description !== null) row.metadata.description = args.p_description;
+    if (args.p_inclusions !== null) row.metadata.inclusions = args.p_inclusions;
+    return { data: row };
+  };
+  const form = open(0);
+  form.elements.monthly_cents.value = '100';
+  form.requestSubmit();
+  await tick();
+  assert.equal(writes()[0].args.p_description, null);
+  assert.equal(writes()[0].args.p_inclusions, null);
+  assert.deepEqual(row.metadata, { family_profiles: 5 });
+  const reopened = open(0);
+  reopened.elements.description.value = '';
+  reopened.elements.inclusions.value = '';
+  reopened.requestSubmit();
+  await tick();
+  const cleared = open(0);
+  assert.equal(cleared.elements.description.value, '');
+  assert.equal(cleared.elements.inclusions.value, '');
 });
 
 test('TEST program saves exact cents, duration, type, status and version, then reloads for reactivation', async t => {
@@ -87,6 +133,7 @@ test('TEST program saves exact cents, duration, type, status and version, then r
   await tick();
   assert.deepEqual(writes().map(call => call.args), [{
     p_program_code: 'test-program', p_expected_updated_at: timestamp,
+    p_description: null, p_inclusions: null,
     p_name: 'TEST Coaching', p_program_type: 'coaching', p_active: false,
     p_commitment_months: null, p_duration_days: 30,
     p_weekly_cents: null, p_monthly_cents: null, p_one_time_cents: 11995
@@ -96,6 +143,71 @@ test('TEST program saves exact cents, duration, type, status and version, then r
   assert.match(doc.querySelectorAll('.program-catalog-card')[5].textContent, /TEST Coaching.*Inactive.*\$119\.95.*30 Days/);
   assert.equal(open(5).elements.active.value, 'false');
   assert.equal(state.calls.some(call => call.table === 'program_catalog' && call.op !== 'select'), false);
+});
+
+test('TEST description and ordered inclusions round-trip as plain text, then clear explicitly', async t => {
+  const { state, open, doc, writes, emit } = await fixture(t);
+  const row = state.tables.program_catalog[5];
+  state.overrides.staff_update_program = args => {
+    if (args.p_description !== null) row.metadata.description = args.p_description;
+    if (args.p_inclusions !== null) row.metadata.inclusions = args.p_inclusions;
+    return { data: row };
+  };
+  const description = 'TEST first line\nSecond line <img src=x>';
+  const items = ['Weekly check-in', 'Events & workshops', '<b>TEST</b>'];
+  const form = open(5);
+  form.elements.description.value = description;
+  form.elements.inclusions.value = ' Weekly check-in \n\nEvents & workshops\n<b>TEST</b>\n';
+  form.requestSubmit();
+  await tick();
+  assert.equal(writes()[0].args.p_description, description);
+  assert.deepEqual(writes()[0].args.p_inclusions, items);
+  state.rights.delete('programs.manage');
+  emit('ra:permissions-loaded');
+  await tick();
+  const card = doc.querySelectorAll('.program-catalog-card')[5];
+  assert.equal(card.querySelector('p').textContent, description);
+  assert.deepEqual([...card.querySelectorAll('.program-catalog-inclusions li')].map(li => li.textContent), items);
+  assert.equal(card.querySelector('button, img, li b'), null);
+  state.rights.add('programs.manage');
+  emit('ra:permissions-loaded');
+  await tick();
+  const reopened = open(5);
+  assert.equal(reopened.elements.description.value, description);
+  assert.equal(reopened.elements.inclusions.value, items.join('\n'));
+  reopened.elements.description.value = '';
+  reopened.elements.inclusions.value = '';
+  reopened.requestSubmit();
+  await tick();
+  assert.equal(writes()[1].args.p_description, '');
+  assert.deepEqual(writes()[1].args.p_inclusions, []);
+  assert.equal(doc.querySelectorAll('.program-catalog-card')[5].querySelector('p, .program-catalog-inclusions'), null);
+  const cleared = open(5);
+  assert.equal(cleared.elements.description.value, '');
+  assert.equal(cleared.elements.inclusions.value, '');
+});
+
+test('TEST description and inclusion limits are checked before save', async t => {
+  const { open, writes } = await fixture(t);
+  const form = open(5);
+  const { description, inclusions } = form.elements;
+  description.value = 'd'.repeat(4001);
+  form.requestSubmit();
+  assert.match(form.querySelector('[role=status]').textContent, /4,000/);
+  description.value = 'd'.repeat(4000);
+  inclusions.value = 'item\n'.repeat(51);
+  form.requestSubmit();
+  assert.match(form.querySelector('[role=status]').textContent, /50/);
+  inclusions.value = 'i'.repeat(301);
+  form.requestSubmit();
+  assert.match(form.querySelector('[role=status]').textContent, /300/);
+  assert.equal(writes().length, 0);
+  inclusions.value = Array(50).fill('i'.repeat(300)).join('\n');
+  form.requestSubmit();
+  await tick();
+  assert.equal(writes()[0].args.p_description.length, 4000);
+  assert.equal(writes()[0].args.p_inclusions.length, 50);
+  assert.equal(writes()[0].args.p_inclusions[49].length, 300);
 });
 
 test('recurring price validation preserves zero and protects against stale edits', async t => {

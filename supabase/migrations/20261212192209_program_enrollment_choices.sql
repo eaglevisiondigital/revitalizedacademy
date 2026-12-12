@@ -33,31 +33,65 @@ GRANT EXECUTE ON FUNCTION private.set_enrollment_country(uuid,text), public.set_
 -- Pricing v2 products retain their exact market, eligibility and agreement
 -- rules. Other catalog choices are assignment only. They have no processor,
 -- contract mapping or payable price. A coach quote is not a zero-dollar sale.
-CREATE OR REPLACE FUNCTION private.production_client_plan_options(p_contact_id uuid)
+-- Preserve the installed market-specific product selection and client gates.
+-- Their releases may include billing intervals and trial fields newer than the
+-- recovered schema. Keep them internal to the scoped entry points below.
+ALTER FUNCTION private.production_client_plan_options(uuid) RENAME TO enrollment_market_options;
+ALTER FUNCTION private.production_client_enrollment_state(uuid) RENAME TO enrollment_gate_state;
+REVOKE ALL ON FUNCTION private.enrollment_market_options(uuid), private.enrollment_gate_state(uuid)
+  FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE FUNCTION private.enrollment_options_for_market(p_contact_id uuid,p_preview_country text)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
-DECLARE market text; result jsonb;
+DECLARE market text; result jsonb; market_plans jsonb;
 BEGIN
   PERFORM private.require_production_enrollment_owner(p_contact_id);
   SELECT private.normalized_contact_market(country) INTO market FROM public.contacts WHERE id=p_contact_id;
+  IF p_preview_country IS NOT NULL THEN
+    IF private.staff_has_permission(auth.uid(),'crm.manage') IS NOT TRUE THEN
+      RAISE EXCEPTION 'Manage People & CRM permission required' USING ERRCODE='42501';
+    END IF;
+    IF market IS NOT NULL OR p_preview_country NOT IN ('CA','US','GB') THEN
+      RAISE EXCEPTION 'Preview requires a missing country and a supported market' USING ERRCODE='22023';
+    END IF;
+    market:=p_preview_country;
+  ELSIF market IS NOT NULL THEN
+    market_plans:=private.enrollment_market_options(p_contact_id)->'plans';
+  END IF;
   WITH programs AS (
     SELECT * FROM public.program_catalog WHERE active
   ), approved AS (
-    SELECT p.program_code, p.plan_code, p.display_name,
-      jsonb_build_object(
-        'program_code',p.program_code,'plan_code',p.plan_code,'display_name',p.display_name,
-        'description',p.metadata->>'description','billing_cadence',p.billing_cadence,
+    SELECT p.program_code, p.plan_code, coalesce(offer.terms->>'display_name',p.display_name) AS display_name,
+      coalesce(offer.terms,'{}'::jsonb) || jsonb_build_object(
+        'billing_interval_months',coalesce(offer.terms->>'billing_interval_months',
+          price.metadata->>'nmi_billing_interval_months','1')::integer,
+        'program_code',p.program_code,'plan_code',p.plan_code,
+        'description',coalesce(offer.terms->>'description',p.metadata->>'description'),'billing_cadence',p.billing_cadence,
         'minimum_commitment_months',p.minimum_commitment_months,'coverage_months',p.coverage_months,
         'minimum_contract_amount_cents',p.minimum_contract_amount_cents,
         'post_commitment_behavior',p.post_commitment_behavior,'amount_cents',price.amount_cents,
         'market_code',market,'currency',price.currency,'merchant_route',price.merchant_route,
-        'checkout_state',price.checkout_state,'payment_enabled',route.payment_enabled,
-        'eligibility',private.plan_eligibility(p_contact_id,p.plan_code),'price_id',price.id
+        'checkout_state',CASE WHEN offer.terms ? 'checkout_state' AND
+          offer.terms->>'checkout_state' IS DISTINCT FROM price.checkout_state THEN 'held' ELSE price.checkout_state END,
+        'payment_enabled',route.payment_enabled AND coalesce((offer.terms->>'payment_enabled')::boolean,true),
+        'eligibility',CASE WHEN offer.terms ? 'eligibility' AND
+          (offer.terms#>>'{eligibility,eligible}')::boolean IS NOT TRUE
+          THEN offer.terms->'eligibility' ELSE private.plan_eligibility(p_contact_id,p.plan_code) END,
+        'price_id',price.id
       ) AS terms
     FROM programs c JOIN public.program_product_plans p USING(program_code)
     JOIN public.program_plan_prices price USING(plan_code)
     JOIN public.payment_merchant_routes route ON route.route_key=price.merchant_route
       AND route.market_code=price.market_code AND route.currency=price.currency
-    WHERE p.active AND price.active AND price.market_code=market
+    LEFT JOIN LATERAL jsonb_array_elements(market_plans) WITH ORDINALITY AS offer(terms,position)
+      ON offer.terms->>'plan_code'=p.plan_code
+    WHERE (p_preview_country IS NOT NULL OR p.program_code<>'holistic-foundations' OR offer.terms IS NOT NULL)
+      AND coalesce(offer.terms->>'market_code',market)=market
+      AND coalesce(offer.terms->>'currency',price.currency)=price.currency
+      AND coalesce(offer.terms->>'merchant_route',price.merchant_route)=price.merchant_route
+      AND coalesce((offer.terms->>'amount_cents')::integer,price.amount_cents)=price.amount_cents
+      AND coalesce((offer.terms->>'price_id')::uuid,price.id)=price.id
+      AND p.active AND price.active AND price.market_code=market
       AND p.effective_from<=now() AND (p.effective_until IS NULL OR p.effective_until>now())
       AND price.effective_from<=now() AND (price.effective_until IS NULL OR price.effective_until>now())
   ), catalog AS (
@@ -88,17 +122,41 @@ BEGIN
     SELECT * FROM approved UNION ALL SELECT * FROM catalog
   )
   SELECT jsonb_build_object(
-    'market_code',market,'country_required',market IS NULL,
-    'programs',coalesce((SELECT jsonb_agg(jsonb_build_object('program_code',program_code,'name',name)
+    'market_code',market,'country_required',market IS NULL OR p_preview_country IS NOT NULL,
+    'programs',coalesce((SELECT jsonb_agg(jsonb_build_object(
+      'program_code',program_code,'name',name,
+      'description',CASE WHEN jsonb_typeof(metadata->'description')='string' THEN metadata->>'description' END,
+      'inclusions',CASE WHEN jsonb_typeof(metadata->'inclusions')='array' THEN metadata->'inclusions' END)
       ORDER BY program_code='holistic-foundations' DESC,created_at,name) FROM programs),'[]'),
     'plans',coalesce((SELECT jsonb_agg(terms||jsonb_build_object('plan_code',plan_code,'display_name',display_name)
-      ORDER BY program_code,CASE plan_code WHEN 'holistic_foundations_monthly_flex' THEN 1
-        WHEN 'holistic_foundations_3_month' THEN 2 ELSE 3 END,display_name) FROM choices),'[]'),
+      ORDER BY program_code, (SELECT min(pos) FROM jsonb_array_elements(market_plans)
+        WITH ORDINALITY AS original(value,pos) WHERE value->>'plan_code'=choices.plan_code),
+        display_name) FROM choices),'[]'),
     'agreement_publication_status',(SELECT config_value->>'status' FROM public.app_runtime_config
       WHERE config_key='production_client_agreement_publication' AND active)
   ) INTO result;
   RETURN result;
 END $$;
+
+-- Preview uses effective catalog terms without modifying the contact. The
+-- save RPC below still re-resolves options from the persisted country only.
+REVOKE ALL ON FUNCTION private.enrollment_options_for_market(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION private.production_client_plan_options(p_contact_id uuid)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+  SELECT private.enrollment_options_for_market(p_contact_id,NULL)
+$$;
+CREATE FUNCTION private.preview_enrollment_plans(p_contact_id uuid,p_country text)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+  SELECT private.enrollment_options_for_market(p_contact_id,coalesce(p_country,''))
+$$;
+CREATE FUNCTION public.preview_enrollment_plans(p_contact_id uuid,p_country text)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
+  SELECT private.preview_enrollment_plans(p_contact_id,p_country)
+$$;
+REVOKE ALL ON FUNCTION private.preview_enrollment_plans(uuid,text), public.preview_enrollment_plans(uuid,text)
+  FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION private.preview_enrollment_plans(uuid,text), public.preview_enrollment_plans(uuid,text)
+  TO authenticated;
 
 -- Store the selected option as an immutable snapshot. Keep the payment system's
 -- plan_code / plan_price_id FKs exclusively for approved, priced products.
@@ -196,14 +254,22 @@ END $$;
 
 CREATE OR REPLACE FUNCTION private.production_client_enrollment_state(p_contact_id uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
-DECLARE a public.journey_enrollment_activations%rowtype; c public.contacts%rowtype; delivery jsonb; eligibility jsonb;
+DECLARE a public.journey_enrollment_activations%rowtype; c public.contacts%rowtype; delivery jsonb; installed jsonb;
 BEGIN
  PERFORM private.require_production_enrollment_owner(p_contact_id);
  SELECT * INTO c FROM public.contacts WHERE id=p_contact_id;
  SELECT * INTO a FROM public.journey_enrollment_activations WHERE contact_id=p_contact_id ORDER BY created_at DESC LIMIT 1;
- IF EXISTS (SELECT FROM public.program_product_plans p WHERE p.plan_code=a.plan_code
+ IF a.plan_code IS NULL OR EXISTS (SELECT FROM public.program_product_plans p WHERE p.plan_code=a.plan_code
      AND p.active AND p.effective_from<=now() AND (p.effective_until IS NULL OR p.effective_until>now()))
- THEN eligibility:=private.plan_eligibility(p_contact_id,a.plan_code); END IF;
+ THEN
+   installed:=private.enrollment_gate_state(p_contact_id);
+   RETURN installed || jsonb_build_object(
+     'enrollment_plan',a.metadata->'enrollment_plan',
+     'billing_interval_months',coalesce((installed->>'billing_interval_months')::integer,
+        (a.metadata->'enrollment_plan'->>'billing_interval_months')::integer,1));
+ END IF;
+ -- The existing eligibility routine rejects a retired product. Keep the saved
+ -- snapshot readable without allowing a new agreement or claim of readiness.
  SELECT jsonb_build_object('status',d.status,'provider_accepted',d.provider_message_id IS NOT NULL,'updated_at',d.updated_at)
  INTO delivery FROM public.notification_delivery_jobs d JOIN public.client_agreements g ON g.id=d.client_agreement_id
  WHERE g.activation_id=a.id ORDER BY d.created_at DESC LIMIT 1;
@@ -212,20 +278,22 @@ BEGIN
   'program_code',a.program_code,'program_name',a.program_name,'plan_code',a.plan_code,'plan_price_id',a.plan_price_id,
   'market_code',a.market_code,'merchant_route',a.merchant_route,'billing_choice',a.billing_choice,'billing_cadence',a.billing_cadence,
   'amount_cents',a.amount_cents,'currency',a.currency,'commitment_months',a.commitment_months,'coverage_months',a.coverage_months,
-  'minimum_contract_amount_cents',a.minimum_contract_amount_cents,'post_commitment_behavior',a.post_commitment_behavior,'eligibility',eligibility,
+  'minimum_contract_amount_cents',a.minimum_contract_amount_cents,'post_commitment_behavior',a.post_commitment_behavior,'eligibility',NULL,
   'agreement_status',a.agreement_status,'payment_status',a.payment_status,
   'payment_satisfied',coalesce(private.enrollment_payment_satisfied(a),false),'activation_status',a.access_status,
   'agreement_publication_status',(SELECT config_value->>'status' FROM public.app_runtime_config WHERE config_key='production_client_agreement_publication' AND active),
   'agreement_publication_reason',(SELECT config_value->>'reason' FROM public.app_runtime_config WHERE config_key='production_client_agreement_publication' AND active),
-  'agreement_mapping_ready',private.production_client_agreement_publication_released() AND a.plan_code IS NOT NULL AND EXISTS(
-    SELECT 1 FROM public.program_agreement_requirements r JOIN public.agreement_templates t ON t.id=r.agreement_template_id
-    WHERE r.program_code=a.program_code AND r.plan_code=a.plan_code AND (r.currency IS NULL OR r.currency=a.currency)
-      AND r.active AND r.required AND t.status='published' AND t.audience='client' AND t.document_type='client_contract'),
+  'agreement_mapping_ready',false,
+  'billing_interval_months',coalesce((a.metadata->'enrollment_plan'->>'billing_interval_months')::integer,1),
   'agreement_count',(SELECT count(*) FROM public.client_agreements WHERE activation_id=a.id),'invitation',delivery,
-  'ready_for_access',CASE WHEN a.id IS NOT NULL THEN private.enrollment_gates_complete(a) ELSE false END,
+  'ready_for_access',false,
   'member_access',(SELECT status FROM public.client_access WHERE contact_id=p_contact_id),
   'account_claimed',(SELECT user_id IS NOT NULL AND NOT needs_onboarding_claim FROM public.client_access WHERE contact_id=p_contact_id),
   'membership_status',(SELECT m.status FROM public.client_access ca JOIN public.client_memberships m ON m.id=ca.membership_id WHERE ca.contact_id=p_contact_id));
 END $$;
 
+REVOKE ALL ON FUNCTION private.production_client_plan_options(uuid), private.production_client_enrollment_state(uuid)
+  FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION private.production_client_plan_options(uuid), private.production_client_enrollment_state(uuid)
+  TO authenticated;
 COMMIT;

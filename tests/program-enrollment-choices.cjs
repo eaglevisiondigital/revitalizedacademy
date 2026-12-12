@@ -7,6 +7,7 @@ const {JSDOM} = require('jsdom');
 
 const tick = () => new Promise(setImmediate);
 const optionsRpc = 'production_client_plan_options';
+const previewRpc = 'preview_enrollment_plans';
 const stateRpc = 'production_client_enrollment_state';
 const saveRpc = 'save_production_client_plan_intent';
 const overrideRpc = 'set_program_plan_eligibility_override';
@@ -45,6 +46,7 @@ function drawer(t) {
   const calls = [], payments = [], denied = new Set();
   const replies = {
     [optionsRpc]: () => ({data: options}),
+    [previewRpc]: ({p_country}) => ({data: {...options, country_required: true, market_code: p_country}}),
     [stateRpc]: () => ({data: record}),
     [saveRpc]: ({p_plan_code}) => {
       const plan = options.plans.find(p => p.plan_code === p_plan_code);
@@ -52,6 +54,7 @@ function drawer(t) {
         enrollment_created: true, activation_id: 'TEST activation', enrollment_plan: structuredClone(plan),
         program_code: plan.program_code, program_name: programs.find(p => p.program_code === plan.program_code).name,
         plan_code: plan.catalog_only ? null : plan.plan_code, billing_cadence: plan.billing_cadence,
+        billing_interval_months: plan.billing_interval_months,
         commitment_months: plan.minimum_commitment_months, amount_cents: plan.amount_cents, currency: 'CAD',
         market_code: 'CA', agreement_mapping_ready: !plan.catalog_only, agreement_status: 'not_sent'
       });
@@ -82,13 +85,9 @@ function drawer(t) {
       [row.querySelector('dt').textContent, row.querySelector('dd').textContent]))};
 }
 
-test('Unknown country blocks plan selection, then an inline CRM update reloads the three approved names', async t => {
-  const {open, replies, options, el, select, calls} = drawer(t);
+test('Country selection previews the catalog without changing the client, assigning a plan or granting annual eligibility', async t => {
+  const {open, replies, options, el, select, calls, summary} = drawer(t);
   replies[optionsRpc] = () => ({data: {country_required: true, programs: options.programs, plans: []}});
-  replies.set_enrollment_country = () => {
-    replies[optionsRpc] = () => ({data: options});
-    return {data: null};
-  };
   await open();
   el('choose-program').click();
   assert.equal(el('country-step').hidden, false);
@@ -97,20 +96,109 @@ test('Unknown country blocks plan selection, then an inline CRM update reloads t
   el('save-country').click();
   assert.match(el('status').textContent, /Canada.*United States.*United Kingdom/);
   select('client-country', 'CA');
-  el('save-country').click();
   await tick();
-  assert.deepEqual(calls('set_enrollment_country'), [{name: 'set_enrollment_country', p_contact_id: 'TEST client', p_country: 'CA'}]);
+  assert.deepEqual(calls(previewRpc), [{name: previewRpc, p_contact_id: 'TEST client', p_country: 'CA'}]);
+  assert.equal(el('country-note').textContent, 'Preview only. Save Country to assign a plan.');
   assert.equal(el('choices').hidden, false);
-  assert.equal(el('country-step').hidden, true);
+  assert.equal(el('country-step').hidden, false);
   assert.equal(el('program').options.length, 5);
   assert.deepEqual([...el('plan').options].slice(1).map(o => o.text.split(' · ')[0]), [
     'Holistic Foundations Monthly Flex', 'Holistic Foundations 3-Month Commitment', 'Established Member Annual'
   ]);
+  assert.equal(el('plan').options[3].disabled, true);
+  assert.equal(el('annual-override').hidden, true);
+  assert.equal(el('override-save').disabled, true);
+  el('override-reason').value = 'TEST eligibility';
+  el('override-save').click();
+  select('plan', monthly);
+  assert.match(el('plan-detail').textContent, /89\.00\/month/);
+  assert.doesNotMatch(el('plan-detail').textContent, /Save the enrollment/);
+  assert.equal(el('save-enrollment').disabled, true);
+  el('enrollment-form').requestSubmit();
+  select('program', 'cohort');
+  select('plan', 'catalog:cohort:one_time');
+  assert.match(el('plan-detail').textContent, /40 days/);
+  assert.equal(el('save-enrollment').disabled, true);
+  el('enrollment-form').requestSubmit();
+  assert.equal(summary().Market, 'Set client country');
+  assert.equal(summary().Enrollment, 'Not started');
+  assert.equal(calls('set_enrollment_country').length, 0);
+  assert.equal(calls(overrideRpc).length, 0);
+  assert.equal(calls(saveRpc).length, 0);
+});
+
+test('Explicit Save Country reloads eligible choices and rechecks the selected preview against the saved market', async t => {
+  const {open, replies, options, el, select, calls} = drawer(t);
+  replies[optionsRpc] = () => ({data: {country_required: true, programs: options.programs, plans: []}});
+  replies.set_enrollment_country = () => {
+    replies[optionsRpc] = () => ({data: options});
+    return {data: null};
+  };
+  await open();
+  el('choose-program').click();
+  select('client-country', 'CA');
+  await tick();
+  select('program', 'cohort');
+  select('plan', 'catalog:cohort:one_time');
+  options.plans[3].catalog_cents = 123400;
+  el('save-country').click();
+  await tick();
+  assert.deepEqual(calls('set_enrollment_country'), [{name: 'set_enrollment_country', p_contact_id: 'TEST client', p_country: 'CA'}]);
+  assert.equal(calls(optionsRpc).length, 2);
+  assert.equal(el('country-step').hidden, true);
+  assert.equal(el('program').value, 'cohort');
+  assert.equal(el('plan').value, 'catalog:cohort:one_time');
+  assert.match(el('plan-detail').textContent, /1234\.00/);
+  assert.equal(el('save-enrollment').disabled, false);
+  assert.equal(calls(saveRpc).length, 0);
+});
+
+test('Late, failed, cleared and mismatched country previews cannot reveal stale prices', async t => {
+  const {open, replies, options, el, select, calls} = drawer(t);
+  const pending = [];
+  replies[optionsRpc] = () => ({data: {country_required: true, programs: options.programs, plans: []}});
+  replies[previewRpc] = () => new Promise(resolve => pending.push(resolve));
+  const canadian = {data: {...options, country_required: true}};
+  await open();
+  el('choose-program').click();
+  for(const country of ['CA','US','CA'])select('client-country', country);
+  pending[0](canadian);
+  await tick();
+  assert.equal(el('choices').hidden, true);
+  pending[2](canadian);
+  await tick();
+  pending[1]({error: {message: 'TEST stale error'}});
+  await tick();
+  assert.equal(el('status').textContent, '');
+  assert.equal(el('plan').options.length, 4);
+  select('client-country', 'GB');
+  assert.equal(el('choices').hidden, true);
+  assert.equal(el('plan').options.length, 1);
+  pending[3](canadian);
+  await tick();
+  assert.match(el('status').textContent, /preview unavailable/i);
+  assert.equal(el('choices').hidden, true);
+  select('client-country', 'US');
+  pending[4]({error: {message: 'TEST preview failed'}});
+  await tick();
+  assert.equal(el('status').textContent, 'TEST preview failed');
+  assert.equal(el('plan').options.length, 1);
+  select('client-country', 'CA');
+  select('client-country', '');
+  pending[5](canadian);
+  await tick();
+  assert.equal(el('choices').hidden, true);
+  select('client-country', 'CA');
+  await open('TEST other');
+  pending[6](canadian);
+  await tick();
+  assert.equal(el('choices').hidden, true);
+  assert.equal(calls('set_enrollment_country').length, 0);
   assert.equal(calls(saveRpc).length, 0);
 });
 
 test('Missing CRM or finance permission leaves country correction or the whole enrollment action unavailable', async t => {
-  const {open, denied, options, el, calls} = drawer(t);
+  const {open, denied, options, el, calls, select} = drawer(t);
   Object.assign(options, {country_required: true, plans: []});
   denied.add('crm.manage');
   await open();
@@ -118,6 +206,8 @@ test('Missing CRM or finance permission leaves country correction or the whole e
   assert.match(el('country-note').textContent, /Manage People & CRM.*Canada.*United States.*United Kingdom/);
   assert.equal(el('client-country').disabled, true);
   assert.equal(el('save-country').disabled, true);
+  select('client-country', 'CA');
+  assert.equal(calls(previewRpc).length, 0);
   denied.add('finance.manage');
   await open();
   assert.equal(el('choose-program').closest('section').hidden, true);
@@ -170,15 +260,55 @@ test('The approved plan snapshot survives reload and payment requires the signed
   assert.equal(summary().Plan, 'Holistic Foundations 3-Month Commitment');
   assert.match(summary().Billing, /89\.00\/month.*3-month minimum/);
   assert.equal(el('request-payment').disabled, true);
+  assert.match(el('next').textContent, /requires a signed or waived agreement/);
+  record.agreement_status = 'sent';
+  emit('ra:lifecycle-agreement-updated');
+  await tick();
+  assert.match(el('next').textContent, /requires a signed or waived agreement/);
+  assert.equal(el('request-payment').disabled, true);
   record.agreement_status = 'signed';
   emit('ra:lifecycle-agreement-updated');
   await tick();
   el('request-payment').click();
   assert.deepEqual(payments, [{contactId: 'TEST client', activationId: 'TEST activation'}]);
+  record.agreement_status = 'waived';
+  emit('ra:lifecycle-agreement-updated');
+  await tick();
+  assert.equal(el('request-payment').disabled, false);
   record.payment_satisfied = true;
   emit('ra:lifecycle-agreement-updated');
   await tick();
   assert.equal(el('request-payment').disabled, true);
+});
+
+test('Approved multi-month prices show the monthly equivalent and exact charge in the picker and saved summary', async t => {
+  const {open, options, record, select, el, summary, calls} = drawer(t);
+  const cad = new Intl.NumberFormat(undefined, {style: 'currency', currency: 'CAD'});
+  const intervals = [[3, 267], [6, 534], [12, 1068]];
+  options.plans = intervals.map(([months, total]) => ({
+    program_code: hf, plan_code: 'test_' + months, display_name: 'TEST ' + months + '-month billing',
+    billing_cadence: 'monthly', billing_interval_months: months, amount_cents: total * 100,
+    currency: 'CAD', eligibility: {eligible: true}
+  }));
+  await open();
+  for (const [months, total] of intervals) {
+    const charge = cad.format(89) + '/month · ' + cad.format(total) + ' every ' + months + ' months';
+    const name = 'TEST ' + months + '-month billing';
+    el('choose-program').click();
+    select('plan', 'test_' + months);
+    assert.equal(el('plan').selectedOptions[0].text, name + ' · ' + charge);
+    assert.equal(el('plan-detail').querySelector('strong').textContent, name + ' · ' + charge);
+    el('save-enrollment').click();
+    await tick();
+    assert.equal(summary().Plan, name);
+    assert.equal(summary().Billing, charge);
+    assert.deepEqual(calls(saveRpc).at(-1), {name: saveRpc, p_contact_id: 'TEST client', p_plan_code: 'test_' + months});
+    // Previously saved records may carry the interval only in the activation or only in its snapshot.
+    if (months === 3) delete record.enrollment_plan;
+    else delete record.billing_interval_months;
+    await open();
+    assert.equal(summary().Billing, charge);
+  }
 });
 
 test('A partial annual override reason cannot block another plan or carry over to a different program', async t => {
@@ -295,4 +425,70 @@ test('A delayed annual override error stays with the original TEST contact', asy
   finish({error: {message: 'Old TEST error'}});
   await tick();
   assert.equal(el('status').textContent, '');
+});
+
+test('Program descriptions and ordered inclusions follow the selection and keep plan-specific guidance', async t => {
+  const {open, options, el, select, calls, emit} = drawer(t);
+  const hfCopy = 'TEST Foundations <b>description</b>';
+  const inclusions = ['TEST coaching', '<img src=x>', 'TEST classes'];
+  Object.assign(options.programs[0], {description: hfCopy, inclusions});
+  Object.assign(options.programs[1], {description: 'TEST group sessions', inclusions: ['TEST group support']});
+  Object.assign(options.programs[2], {description: '  ', inclusions: ['', '  ', null]});
+  options.plans[1].description = 'TEST three-month billing terms';
+  await open();
+  el('choose-program').click();
+  const detail = el('plan-detail');
+  const items = () => [...detail.querySelectorAll('li')].map(item => item.textContent);
+  assert.ok(detail.textContent.includes(hfCopy));
+  assert.deepEqual(items(), inclusions);
+  assert.equal(detail.querySelector('img,b'), null);
+  assert.equal(el('save-enrollment').disabled, true);
+  assert.equal(el('annual-override').hidden, false);
+  select('plan', monthly);
+  assert.match(detail.textContent, /TEST three-month billing terms/);
+  assert.deepEqual(items(), inclusions);
+  select('program', 'cohort');
+  assert.match(detail.textContent, /TEST group sessions/);
+  assert.doesNotMatch(detail.textContent, /TEST Foundations|three-month billing terms/);
+  assert.deepEqual(items(), ['TEST group support']);
+  options.programs[1].description = 'Revised TEST sessions';
+  options.programs[1].inclusions = ['TEST workbook', 'TEST live sessions'];
+  emit('ra:program-catalog-changed');
+  await tick();
+  assert.equal(el('program').value, 'cohort');
+  assert.match(detail.textContent, /Revised TEST sessions/);
+  assert.deepEqual(items(), options.programs[1].inclusions);
+  for (const program of ['accelerator', 'six']) {
+    select('program', program);
+    assert.doesNotMatch(detail.textContent, /Program description|What's included|TEST|undefined|null/);
+    assert.equal(detail.querySelector('ul'), null);
+  }
+  assert.equal(calls(saveRpc).length, 0);
+});
+
+test('Saved enrollment shows current catalog copy before opening the form, independently of a proposed program', async t => {
+  const {open, options, record, summary, el, select, emit, calls} = drawer(t);
+  const plan = options.plans[3];
+  Object.assign(options.programs[1], {description: 'TEST cohort', inclusions: ['TEST live Q&A']});
+  Object.assign(record, {enrollment_created: true, program_code: plan.program_code,
+    program_name: options.programs[1].name, enrollment_plan: plan});
+  await open();
+  assert.equal(el('enrollment-form').hidden, true);
+  assert.equal(summary()['Program description'], 'TEST cohort');
+  assert.equal(summary()["What's included"], 'TEST live Q&A');
+  options.programs[1].description = 'TEST updated cohort';
+  options.programs[1].inclusions = [];
+  emit('ra:program-catalog-changed');
+  await tick();
+  assert.equal(summary()['Program description'], 'TEST updated cohort');
+  assert.equal(summary()["What's included"], undefined);
+  assert.equal(summary().Plan, plan.display_name);
+  el('choose-program').click();
+  select('program', hf);
+  assert.doesNotMatch(el('plan-detail').textContent, /TEST updated cohort/);
+  assert.equal(summary()['Program description'], 'TEST updated cohort');
+  emit('ra:contact-closed');
+  assert.equal(el('state').textContent, '');
+  assert.equal(el('plan-detail').textContent, '');
+  assert.equal(calls(saveRpc).length, 0);
 });

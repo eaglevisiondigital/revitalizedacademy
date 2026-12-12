@@ -13,6 +13,7 @@
   let catalogEditor=null;
 
   const describe=(row)=>{
+    if(typeof row.metadata?.description==="string")return row.metadata.description;
     const code=row.program_code;
     const days=row.metadata?.duration_days,months=days?null:row.default_commitment_months;
     if(code==="holistic-foundations"&&row.program_type==="membership"&&months===6)return "6-month membership for individuals or families who want education, community, tools and self-paced support.";
@@ -22,6 +23,76 @@
     if(code==="total-wellness-12"&&row.program_type==="coaching"&&months===12)return "Highest-touch twelve-month private coaching with Justyn & Elle and an evolving 12-driver plan.";
     return row.program_type ? portal.titleCase(row.program_type)+" program" : "ReVitalized program";
   };
+
+  // Only prefill the editor. Published copy is not a grant of benefits or a
+  // catalog override. The Cohort's last public card is in e5c9e1a^:plans.html.
+  const editorDefaults=new Map([
+    ["holistic-foundations",{
+      description:"Families who want the most budget-friendly way to begin, learn the ReVitalized approach and move at their own pace.",
+      inclusions:[
+        "ReVitalized Academy platform access",
+        "Private like-minded community",
+        "Direct connection with the ReVitalized team",
+        "Educational content and monthly community livestream Q&A",
+        "AI advisor",
+        "Signature nutrition and fitness plans",
+        "Nutrition and workout tracking",
+        "Longevity Lifestyle habit builder",
+        "Gamified health challenges",
+        "Personal biometric recording",
+        "Family Health Hub"
+      ]
+    }],
+    ["vitality-accelerator-cohort",{
+      description:"Someone who wants the 40-day Accelerator structure in a more affordable group-coaching format.",
+      inclusions:[
+        "40-day Vitality Accelerator structure",
+        "Group coaching format",
+        "No ongoing one-on-one time except for emergencies",
+        "Individual or couple enrollment",
+        "Up to 2 participants"
+      ]
+    }],
+    ["vitality-accelerator",{
+      description:"Someone who wants a faster-paced coaching experience with private guidance and a clear 40-day structure.",
+      inclusions:[
+        "Full ReVitalized Academy app access",
+        "4 one-on-one video meetings with a coach",
+        "Direct coach support through messages and calls when needed",
+        "Weekly live group coaching",
+        "6 group classes in the coaching-session plan",
+        "Holistic Clarity Course included ($750 stated value)",
+        "Individual or couple enrollment, up to 2 people"
+      ]
+    }],
+    ["total-wellness-6",{
+      description:"Clients who want a higher standard of ongoing coaching, more personal support and a custom plan that evolves month by month.",
+      inclusions:[
+        "Full ReVitalized Academy app access",
+        "One 90-minute private video meeting each month",
+        "2–3 direct coach check-ins each week by message or call",
+        "Custom Longevity Lifestyle plan built by the coach",
+        "Plan based on all 12 Drivers of Holistic Health",
+        "Plan updated monthly",
+        "Weekly live group coaching",
+        "Holistic Clarity Course included ($750 stated value)"
+      ]
+    }],
+    ["total-wellness-12",{
+      description:"Clients who need the highest level of private support and want an ongoing coaching relationship with Justyn & Elle.",
+      inclusions:[
+        "Full ReVitalized Academy app access",
+        "One 90-minute private video meeting each month with Justyn & Elle",
+        "2–3 direct weekly check-ins with Justyn & Elle by message or call",
+        "Custom Longevity Lifestyle plan built around all 12 Drivers of Holistic Health",
+        "Custom plan updated monthly",
+        "Live group coaching classes",
+        "Holistic Clarity Course included ($750 stated value)"
+      ]
+    }]
+  ]);
+
+  const inclusions=(row,fallback=[])=>Array.isArray(row.metadata?.inclusions)?row.metadata.inclusions:fallback;
 
   const price=(row)=>{
     const p=row.pricing||{};
@@ -49,8 +120,15 @@
     const top=document.createElement("div");top.className="program-catalog-card-top";
     const copy=document.createElement("div");copy.className="program-catalog-card-copy";
     const name=document.createElement("strong");name.textContent=row.name;
-    const desc=document.createElement("p");desc.textContent=describe(row);
-    copy.append(name,desc);
+    copy.append(name);
+    const description=describe(row);
+    if(description){
+      const desc=document.createElement("p");
+      desc.textContent=description;
+      desc.style.whiteSpace="pre-line";
+      desc.style.overflowWrap="anywhere";
+      copy.append(desc);
+    }
     const status=document.createElement("span");status.className="program-catalog-status";status.textContent=row.active?"Active":"Inactive";
     top.append(copy,status);
 
@@ -71,6 +149,22 @@
     }
 
     article.append(top,pricing,meta);
+    const items=inclusions(row);
+    if(items.length){
+      const included=document.createElement("div");
+      included.className="program-catalog-inclusions program-catalog-card-copy";
+      included.style.overflowWrap="anywhere";
+      const heading=document.createElement("b");
+      heading.textContent="What's Included";
+      const list=document.createElement("ul");
+      for(const item of items){
+        const li=document.createElement("li");
+        const text=document.createElement("p");text.textContent=item;
+        li.append(text);list.append(li);
+      }
+      included.append(heading,list);
+      article.append(included);
+    }
     if(canEditCatalog()){
       const edit=document.createElement("button");
       edit.type="button";
@@ -104,6 +198,9 @@
         <form id="program-catalog-form" class="program-content-form">
           <div class="program-content-form-grid">
             <label class="program-content-wide"><span>Program name</span><input name="program_name" maxlength="160" required></label>
+            <label><span>Description</span><textarea name="description" rows="4" maxlength="4000"></textarea></label>
+            <label><span>What's Included</span><textarea name="inclusions" rows="4" placeholder="One item per line" aria-describedby="program-inclusion-help"></textarea></label>
+            <small class="program-content-wide" id="program-inclusion-help">List up to 50 included items, one per line. Each item can be up to 300 characters.</small>
             <label><span>Type</span><select name="program_type" required>
               <option value="membership">Membership</option><option value="coaching">Private Coaching</option><option value="cohort">Group Coaching</option>
             </select></label>
@@ -132,7 +229,12 @@
     const save=form.querySelector("[type=submit]");
     const prices=["weekly_cents","monthly_cents","one_time_cents"];
     const pricing=row.pricing||{};
+    const defaults=editorDefaults.get(row.program_code);
     fields.program_name.value=row.name;
+    fields.description.value=row.metadata?.description??defaults?.description??describe(row);
+    fields.inclusions.value=inclusions(row,defaults?.inclusions).join("\n");
+    const initialDescription=fields.description.value;
+    const initialItems=fields.inclusions.value;
     fields.program_type.value=row.program_type;
     fields.active.value=String(row.active);
     fields.commitment_months.value=row.default_commitment_months??"";
@@ -154,7 +256,7 @@
     modal.addEventListener("keydown",event=>{
       if(event.key==="Escape"){event.stopPropagation();close();}
       if(event.key!=="Tab")return;
-      const controls=modal.querySelectorAll("button:enabled,input:enabled,select:enabled");
+      const controls=modal.querySelectorAll("button:enabled,input:enabled,select:enabled,textarea:enabled");
       const first=controls[0],last=controls[controls.length-1];
       if(event.shiftKey&&event.target===first){event.preventDefault();last.focus();}
       if(!event.shiftKey&&event.target===last){event.preventDefault();first.focus();}
@@ -166,6 +268,12 @@
       if(!canEditCatalog()||!portal.isStaffSessionCurrent?.(session)){closeCatalogEditor();return;}
       const name=fields.program_name.value.trim();
       if(!name)return portal.showStatus(status,"Enter a program name.","error");
+      const description=fields.description.value;
+      if(description.length>4000)return portal.showStatus(status,"Keep the description to 4,000 characters or fewer.","error");
+      const items=fields.inclusions.value.split("\n").map(item=>item.trim()).filter(Boolean);
+      if(items.length>50||items.some(item=>item.length>300)){
+        return portal.showStatus(status,"Enter up to 50 included items, with no more than 300 characters on each line.","error");
+      }
       const months=Number(fields.commitment_months.value)||null;
       const days=Number(fields.duration_days.value)||null;
       if(months&&days&&!(row.default_commitment_months&&row.metadata?.duration_days)){
@@ -181,6 +289,9 @@
       try{
         const {data,error}=await client.rpc("staff_update_program",{
           p_program_code:row.program_code,p_expected_updated_at:row.updated_at,p_name:name,
+          // A null leaves existing metadata or the built-in fallback untouched.
+          p_description:description===initialDescription?null:description,
+          p_inclusions:fields.inclusions.value===initialItems?null:items,
           p_program_type:fields.program_type.value,p_active:fields.active.value==="true",
           p_commitment_months:months,p_duration_days:days,
           p_weekly_cents:weekly,p_monthly_cents:monthly,p_one_time_cents:cents(fields.one_time_cents)

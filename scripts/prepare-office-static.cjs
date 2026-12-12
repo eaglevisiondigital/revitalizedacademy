@@ -226,6 +226,7 @@ function prepare({
     }
   }
   const additionGroups = [
+    [productionPaymentRelease ? ['js/program-package.js'] : [], 'Program display'],
     [includePortalAdditions ? [...PORTAL_ADDITIONS, ...PAYMENT_ADDITIONS] : [], 'Portal addition'],
     [includeReleaseAdditions ? RELEASE_ADDITIONS : [], 'Release addition'],
   ];
