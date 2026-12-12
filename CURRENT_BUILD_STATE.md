@@ -1,6 +1,6 @@
-## Dec 12, 2026 · MK4 member intake branch candidate
+## Dec 12, 2026 · MK4 intake deployed, signed-in acceptance pending
 
-[Source, counts, tests and release procedure](docs/MK4_INTAKE.md). Adds a gated member profile, assigned coach review and existing Client Files integration. Migration 20261212012932 is local only. Use the additive overlay against the current serving member pages. No assessment edits or hosted release. Dec 12 read-only check found the production database payment switch enabled, superseding the older switch state below. Live checkout was not tested.
+[Source, counts, release and proof status](docs/MK4_INTAKE.md). Production migration 20261212015432 and locked Netlify deploy 6b1caa50322998e978ea7329 serve /member/intake/ and /member/intake/?coach. Only the six onboarding and profile files changed. All 21 function IDs, five schedules and edge assets matched the previous deployment. Verified public assets and anonymous denial. No production test sign-ins were available. The four authenticated checks remain open. The Dec 12 read-only payment switch check returned enabled. Live checkout was not tested.
 
 ## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 
