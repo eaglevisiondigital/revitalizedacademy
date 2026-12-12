@@ -1,0 +1,80 @@
+.rva-community-peer {
+  color: #203b2d;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  margin-block-end: 1rem;
+}
+
+.rva-community-peer section {
+  background: #fdf9ef;
+  border: 1px solid #d8ca9d;
+  border-radius: .75rem;
+  padding: 1.25rem;
+}
+
+.rva-community-peer h2 {
+  color: #18382a;
+  margin-block: 0 .5rem;
+}
+
+.rva-community-peer p {
+  margin-block: 0 .75rem;
+}
+
+.rva-community-peer p[role="status"] {
+  margin-block: .75rem 0;
+}
+
+.rva-community-peer-actions,
+.rva-community-peer form {
+  align-items: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.rva-community-peer form {
+  margin-block-start: .75rem;
+}
+
+.rva-community-peer form[hidden] {
+  display: none;
+}
+
+.rva-community-peer label {
+  display: grid;
+  gap: .25rem;
+  min-width: 0;
+}
+
+.rva-community-peer select,
+.rva-community-peer button {
+  border: 1px solid #486050;
+  border-radius: .375rem;
+  font: inherit;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: .4rem .65rem;
+}
+
+.rva-community-peer select {
+  background: #fffefa;
+  color: #203b2d;
+}
+
+.rva-community-peer button {
+  background: #203b2d;
+  color: #fdf9ef;
+  cursor: pointer;
+}
+
+.rva-community-peer button:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+.rva-community-peer :focus-visible {
+  outline: 2px solid #9b731e;
+  outline-offset: 2px;
+}
