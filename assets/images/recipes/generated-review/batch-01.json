@@ -1,0 +1,142 @@
+[
+  {
+    "recipe_id": "372ba45e-4a67-44f8-bb3c-d607a3e6f9bf",
+    "recipe_name": "Apple Cinnamon Overnight Oats",
+    "photo_source": "generated",
+    "placeholder": true,
+    "review_status": "approved",
+    "production_attachment": false,
+    "image_path": "assets/images/recipes/generated-review/apple-cinnamon-overnight-oats.jpg",
+    "sha256": "c887de218e18042a290ec12516a820c70f396bb4495b1e7ff25bcf99ceab4d48",
+    "production_tags": [
+      "photo-source:generated",
+      "photo-status:pending-delivery"
+    ]
+  },
+  {
+    "recipe_id": "ca472115-52f7-4c2c-97ab-9df9f58184bc",
+    "recipe_name": "Better Bread",
+    "photo_source": "generated",
+    "placeholder": true,
+    "review_status": "approved",
+    "production_attachment": false,
+    "image_path": "assets/images/recipes/generated-review/better-bread.jpg",
+    "sha256": "70c14cb51f2a979017f8a2de00e9430283254a616bcbe6f66939c5c2ffe5c001",
+    "production_tags": [
+      "photo-source:generated",
+      "photo-status:pending-delivery"
+    ]
+  },
+  {
+    "recipe_id": "e0725749-0430-443f-9b4d-03d190a8b000",
+    "recipe_name": "Breakfast Cookies",
+    "photo_source": "generated",
+    "placeholder": true,
+    "review_status": "approved",
+    "production_attachment": false,
+    "image_path": "assets/images/recipes/generated-review/breakfast-cookies.jpg",
+    "sha256": "1f417f32c72858039e6dcfb9317961b83d814154543192ba992d63f5cd71594e",
+    "production_tags": [
+      "photo-source:generated",
+      "photo-status:pending-delivery"
+    ]
+  },
+  {
+    "recipe_id": "73705889-d22c-4016-8c9a-a81652e7f6f4",
+    "recipe_name": "Date Caramel",
+    "photo_source": "generated",
+    "placeholder": true,
+    "review_status": "approved",
+    "production_attachment": false,
+    "image_path": "assets/images/recipes/generated-review/date-caramel.jpg",
+    "sha256": "9f78a0ffe7b8d116e4cd2331d67d44e512865228b22876290fc48806e57575ae",
+    "production_tags": [
+      "photo-source:generated",
+      "photo-status:pending-delivery"
+    ]
+  },
+  {
+    "recipe_id": "76c4589e-79c4-41c0-bf2c-6d6f6b05c843",
+    "recipe_name": "Ginger Carrot Muffins",
+    "photo_source": "generated",
+    "placeholder": true,
+    "review_status": "approved",
+    "production_attachment": false,
+    "image_path": "assets/images/recipes/generated-review/ginger-carrot-muffins.jpg",
+    "sha256": "1781b8f02278804e34ad6e614c28bcb240b3531a3298b7f1137bc7367f4746a3",
+    "production_tags": [
+      "photo-source:generated",
+      "photo-status:pending-delivery"
+    ]
+  },
+  {
+    "recipe_id": "602a8ae2-c911-46d9-9e48-5cc28f9ebc14",
+    "recipe_name": "Gorilla Juice",
+    "photo_source": "generated",
+    "placeholder": true,
+    "review_status": "approved",
+    "production_attachment": false,
+    "image_path": "assets/images/recipes/generated-review/gorilla-juice.jpg",
+    "sha256": "eae1d39150876cbdc1fb9b9bb44f55dab38b901cff02702ed81e300d8ed043e1",
+    "production_tags": [
+      "photo-source:generated",
+      "photo-status:pending-delivery"
+    ]
+  },
+  {
+    "recipe_id": "eb090575-44ff-4189-bd14-5b927c2f6e74",
+    "recipe_name": "Grain-free Cacao Cookies",
+    "photo_source": "generated",
+    "placeholder": true,
+    "review_status": "approved",
+    "production_attachment": false,
+    "image_path": "assets/images/recipes/generated-review/grain-free-cacao-cookies.jpg",
+    "sha256": "f110958b04a17e754bb72f88881b596a403e17de9af55f3987b5f2f86ba91be7",
+    "production_tags": [
+      "photo-source:generated",
+      "photo-status:pending-delivery"
+    ]
+  },
+  {
+    "recipe_id": "36e892db-81a1-41a1-9eba-cd05d179f0cf",
+    "recipe_name": "Living Bowl",
+    "photo_source": "generated",
+    "placeholder": true,
+    "review_status": "approved",
+    "production_attachment": false,
+    "image_path": "assets/images/recipes/generated-review/living-bowl.jpg",
+    "sha256": "b3889cb476414aeb8fc41f24ce789b662dc12b47f1d0fe59bd26945acf4ceb67",
+    "production_tags": [
+      "photo-source:generated",
+      "photo-status:pending-delivery"
+    ]
+  },
+  {
+    "recipe_id": "309dd7c9-9ba9-4cbc-8d51-3f01c5a18716",
+    "recipe_name": "Oat Milk",
+    "photo_source": "generated",
+    "placeholder": true,
+    "review_status": "approved",
+    "production_attachment": false,
+    "image_path": "assets/images/recipes/generated-review/oat-milk.jpg",
+    "sha256": "28edf287ed4e12f5dfb59323475cdf2a18673eff3c6e76c44ac7c74b53480804",
+    "production_tags": [
+      "photo-source:generated",
+      "photo-status:pending-delivery"
+    ]
+  },
+  {
+    "recipe_id": "2b320e1e-d198-4ac0-ba04-386070a27072",
+    "recipe_name": "Orange Protein Smoothie",
+    "photo_source": "generated",
+    "placeholder": true,
+    "review_status": "approved",
+    "production_attachment": false,
+    "image_path": "assets/images/recipes/generated-review/orange-protein-smoothie.jpg",
+    "sha256": "a923263c48b745c4d9d686aa08bb8dea9556185fc53048560ca03dfc116aa6c9",
+    "production_tags": [
+      "photo-source:generated",
+      "photo-status:pending-delivery"
+    ]
+  }
+]
