@@ -1,0 +1,488 @@
+path	pinned_bytes	pinned_sha256	result	exact_source	prior_local_output	main_tree	git_blob	production_canonical_get	production_get_time_utc	owner_or_scope
+_headers	1109	4c4cef0103e1483e73f478217fa882db013b49fe5723f388e72d3ccc7dcf6f1d	blocked		absent	absent		CONNECT 200 / HTTP 404	2026-12-01T14:51:00+00:00	DT and Private Release Custody
+_redirects	228	f04e726ce5887ca0d8ef8a79f5ad82b15081afb1bb4a88588dd4a6b9b0a2949f	blocked		absent	absent		CONNECT 200 / HTTP 404	2026-12-01T14:51:00+00:00	DT and Private Release Custody
+about-our-founders-hero-approved.png	1816875	bfa25f155625577e7fd2d7ac377ce44ab437bfba58e6d2fb17b9f646f43dd1b6	verified	prior_output	match	match				-
+account.html	3338	1039edaf42b02ddd66d5e3b7421f43d1bafb24c59d07740981eb233360b2a33a	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:00+00:00	DT and Private Release Custody
+admin.html	12189	9dbee9a8c5abd021457e0a8edeca1751db11d191dd38e2d3b20c8908654b27a1	verified	prior_output	match	match				-
+app-screen-dashboard.png	321964	963e4afb5d67a61382c95106bbb8b03fa9be3bdf7e3853ad79cdd683cdc4766f	verified	prior_output	match	match				-
+app-screen-meal-plans.png	305189	ab2dd3301dae924a0c937a101cd7d9c47650699aeae54e207a89f835a03496cc	verified	prior_output	match	match				-
+app-screen-progress.png	228360	8927a1d6a53742c85ebc86edbd0b5ce8874f3b4041a679dec7804a20f10dfaef	verified	prior_output	match	match				-
+app-screen-refuel.png	308842	f06febf8ca242123534e5f5cfa47b0f74136b7954b645efb7c409896949aedb8	verified	prior_output	match	match				-
+approved-founders-only.png	2303598	d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e	verified	prior_output	match	match				-
+approved-hero-justyn-elle.png	2303598	d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e	verified	prior_output	match	match				-
+approved-homepage-mockup.png	2293584	8be4f77893aeed8596a543750aad63039563bfeff46e94fa37302820465ba98c	verified	prior_output	match	match				-
+assets/data/social-proof-mini.json	2107	1ae64e902a387ffa2cb343887573f3091d3cdda4066a72ad7afd3231ad6fd742	verified	main_tree	absent	match				-
+assets/data/transformation-stories.json	2652	70b1a54ef660364d80b16aad4e37127a24cdf50cc973c1cabe591b3c73167b88	verified	prior_output	match	match				-
+assets/fonts/dmserifdisplay-regular.ttf	76580	8cc3643535edf039aa5d95440a8542735e9197e4f4b8d9303e980fefbf5ab616	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:00+00:00	-
+assets/fonts/ofl-dmserifdisplay.txt	4605	a3e5cdd67d4571dd0a24fcc968de0efde7ae97ef752daf0906e4767619dd7231	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:00+00:00	-
+assets/fonts/ofl-ooohbaby.txt	4397	a768f4c2b04f8e960236f9854c8afeb3626fb34927f25aa66aa7f1cc8cea715e	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:00+00:00	-
+assets/fonts/ooohbaby-regular.ttf	135104	904d1b79093da1ae4b7436ac2190ddf5048e3cb839b2dc0c0516d0f58a1c25ee	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:00+00:00	-
+assets/images/about-our-founders-hero-approved-v96.jpg	12690	2e59dd78fe746fa42324d052f456419861fc169e394e13c2f50fe91188929d27	verified	prior_output	match	match				-
+assets/images/about-our-founders-hero-approved.png	1816875	bfa25f155625577e7fd2d7ac377ce44ab437bfba58e6d2fb17b9f646f43dd1b6	verified	prior_output	match	match				-
+assets/images/app-screen-dashboard.png	321964	963e4afb5d67a61382c95106bbb8b03fa9be3bdf7e3853ad79cdd683cdc4766f	verified	prior_output	match	match				-
+assets/images/app-screen-meal-plans.png	305189	ab2dd3301dae924a0c937a101cd7d9c47650699aeae54e207a89f835a03496cc	verified	prior_output	match	match				-
+assets/images/app-screen-progress.png	228360	8927a1d6a53742c85ebc86edbd0b5ce8874f3b4041a679dec7804a20f10dfaef	verified	prior_output	match	match				-
+assets/images/app-screen-refuel.png	308842	f06febf8ca242123534e5f5cfa47b0f74136b7954b645efb7c409896949aedb8	verified	prior_output	match	match				-
+assets/images/approved-hero-justyn-elle.png	2255174	1da278396f98a7ad6c8b30948ddc7a97498411d1aaa36dcd18878afb5f89906c	verified	prior_output	match	match				-
+assets/images/approved-homepage-mockup.png	2293584	8be4f77893aeed8596a543750aad63039563bfeff46e94fa37302820465ba98c	verified	prior_output	match	match				-
+assets/images/athletic-focus-approved.png	700667	5105d12f18bee1f5ab6befa66c67030f9f8b410fe0a41540e9cb674d4e234066	verified	prior_output	match	match				-
+assets/images/coaching76/accountability.png	9141	9c7947fa17d095104f6867ee50eaee56e0bfc2301498f54c4de610fb7af0bdd8	verified	prior_output	match	match				-
+assets/images/coaching76/approved-desktop.png	1655774	aa4716501e9050c978a2cad2c451828c72af4b52f860d0973774fe6dd61fce82	verified	prior_output	match	match				-
+assets/images/coaching76/botanical-edge.png	98299	169c28a12e83b023cfa6719a34c229945411a1ae4abfad6d30959691ee01d555	verified	prior_output	match	match				-
+assets/images/coaching76/clarity-signature.png	32694	4b261eb3020ddf6673f4ded39d66be860e574c2f3ad0dc3f2f1b23dd20e7ed0f	verified	prior_output	match	match				-
+assets/images/coaching76/coaches.png	8959	6b6164c2d5a2b3dc54ca6f14a19d4833337f6fce91c40a7937d9e4bab5bbef15	verified	prior_output	match	match				-
+assets/images/coaching76/compass.png	9096	ea3fc045f10167cad2a79ee321fe9c52abc2c43949ac913021caac3bfb118856	verified	prior_output	match	match				-
+assets/images/coaching76/mountain-detail.png	105551	a5987118f763ad574f5aedf3cd030bb08e204b7ae77c92822dad183d98db727c	verified	prior_output	match	match				-
+assets/images/coaching76/person.png	8441	d9bc0a5b0b71d4309b15208ae4a218108d9346444dbd9675cd060d878f0c0fcc	verified	prior_output	match	match				-
+assets/images/coaching76/progress.png	8199	63812fcf8dd144f7f3315f0b46434a15555b139dcd015b6b86d4c95da5755efc	verified	prior_output	match	match				-
+assets/images/coaching76/star.png	8644	f5e49abdc5926ff7526e09676ed18955c0fad202f1f35a3f198edaa9060ea6a0	verified	prior_output	match	match				-
+assets/images/coaching99/accountability.svg	310	ac0c42cf6a78b25fd8dd9d1d58486900d4c843e452036436b9351f0155fcdbd8	verified	prior_output	match	match				-
+assets/images/coaching99/brand-background.svg	1853	f6da9cc714c53745d6fa51a1bfc7f726e8b371344b1692da33c3064eb2ae6e43	verified	prior_output	match	match				-
+assets/images/coaching99/coaches.svg	365	913491c679ec5d765dabc316082cee3dff71ebdcf7bf237fa1b31b3ee2c07709	verified	prior_output	match	match				-
+assets/images/coaching99/compass.svg	371	14c93398cb2ad777e7f14060fd6b9a3ad784655d8372507ed0003daee8be5f64	verified	prior_output	match	match				-
+assets/images/coaching99/person.svg	321	2b6d66565125691d7b5c35dd1611ca784b744311f41d9a822d525715456d2501	verified	prior_output	match	match				-
+assets/images/coaching99/progress.svg	297	5be8ce6b7f9221aa9d5f7082b413d45023ac3946ed4d8adf4018075a900582a0	verified	prior_output	match	match				-
+assets/images/coaching99/star.svg	316	b11814b65dd3467d0f6bd9394ba9d5088e7f145509f9c05c9dfd53bf8da56133	verified	prior_output	match	match				-
+assets/images/ecosystem-preview-placeholder.png	454168	2953111875525089283fdad723c82a675ac9776e8791502d72aff255020b524a	verified	prior_output	match	match				-
+assets/images/family-health77/approved-desktop.png	1795121	6e1aad6dd8174564cf39378374bb238ace22b576cf1ec93ce1b2a148934364c0	verified	prior_output	match	match				-
+assets/images/family-health77/approved-family-mobile.webp	539354	c8929331c087903001fb143bfdf5927630b5be03a029b8f045566d0feefc77d5	verified	prior_output	match	match				-
+assets/images/family-health77/together-signature.png	64685	daa3b22a7fdc9c3ad8fc0327a07420ba6a8531e78c6f767bcb3fa699df638665	verified	prior_output	match	match				-
+assets/images/family-health78/grandparents.png	16519	b97e73603467074b37cd137283dfa925ca86406c580eb16d7dab690fdfa6a67a	verified	prior_output	match	match				-
+assets/images/family-health78/kids.png	14139	0f5ba29311a7b2d1d976904e8249a98c975f1110e4d11d696fc6e8e24d6c9f08	verified	prior_output	match	match				-
+assets/images/family-health78/parents.png	16320	c40b61a9e0988e763f29d032f9274e20c89d9e5a7ed84d286cb642be9895f81c	verified	prior_output	match	match				-
+assets/images/family-health78/teens.png	16583	a93b1d5d5014748ad1d43dec4a8c2f2692e9538dfd935cc0db444eb384a892bd	verified	prior_output	match	match				-
+assets/images/family-health79/family-walk.webp	17236	7d96f714cac17aad469bd8777cf398dbae08d91308bb03435016c3da0900b204	verified	prior_output	match	match				-
+assets/images/family-photo-clean-v56.jpg	201286	11668eb90869890ee7870f7b031747b0d92ccf4431429f044c3541e935f87d6b	verified	prior_output	match	match				-
+assets/images/founders-hero-approved.png	1469582	6c8a5528794b3250e80e050ae05e78eb5a05801705ae05e5555da57cb46693b9	verified	prior_output	match	match				-
+assets/images/founders-hero-background-build117.webp	15009	7209c796953bc3b48e4d1b3b5b49e151a6363434522d24bc8fdd68f0c3e74b05	verified	prior_output	match	match				-
+assets/images/free-help80/cream-library.webp	41622	9d3274ec6dd9995f47159757360d8b827729a4a4345455fe8de928245316f89b	verified	prior_output	match	match				-
+assets/images/free-help80/emerald-botanical.webp	107812	2da83721c975a43e2aa99133a48b4f57971ff807a89b47e712c2a191448a5586	verified	prior_output	match	match				-
+assets/images/hero54-background.png	2070418	afd200d8767d362d889eb6bd87b71812d7a33d6ab31ec75e2b619e85bc73f476	verified	prior_output	match	match				-
+assets/images/home/hero-approved.png	1496967	1de1daf063ad02a97c99a06aad170f98e67f8ae59bfe4dba9262452b86c42d46	verified	prior_output	match	match				-
+assets/images/home/mobile-hero-photographic-v3.png	1738423	32300c421a071f5fdafb4c2046a9c5cf0d61f39042f71c5230f517d34e7ad0b2	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:00+00:00	-
+assets/images/home/source/hero-digital-solutions.png	1496967	1de1daf063ad02a97c99a06aad170f98e67f8ae59bfe4dba9262452b86c42d46	verified	prior_output	match	match				-
+assets/images/home/web/hero-digital-solutions.webp	293432	7c1b6c1806398c8a950b8132426e2db59dc6cffde4398c21888895540694253f	verified	prior_output	match	match				-
+assets/images/icon-athletic-approved.png	1410083	922843d17827ddaa0e0612cb00ad5bcb99f05d28fd47346cf3cee9fe5fc66a97	verified	prior_output	match	match				-
+assets/images/icon-energized-approved.png	814285	c1ca76d9d95011bfd033d27367250b74d68bca6efe3328e587ef3648b6d44844	verified	prior_output	match	match				-
+assets/images/icon-organized-approved.png	1709773	4001e11955a69ef21b358e194e1defa5804c58a91bfd6549ce4eb6795e245365	verified	prior_output	match	match				-
+assets/images/icon-refined-approved.png	1610939	ccd5319263467875001b2471719560041e15692e9ee476911cb5c752102fe29c	verified	prior_output	match	match				-
+assets/images/justyn-elle-approved-only.png	2303598	d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e	verified	prior_output	match	match				-
+assets/images/justyn-elle-approved-untouched.png	2303598	d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e	verified	prior_output	match	match				-
+assets/images/justyn-elle-professional-approved-102.png	2194000	83719262d46ad793deccf87964549c4debadd7a51673267b818379098eec8816	verified	prior_output	match	match				-
+assets/images/justyn-elle-source.png	722383	af4a634337702f7df955a54dd52d5c778e7fbfb00c5af0d1f1743b0ac31be3f7	verified	prior_output	match	match				-
+assets/images/longevity-lifestyle-green-webinar.svg	5843	de08449d59ee677a7f6fdb9d47aeeb55dba1670b1f5f9564e63250187f3787cc	verified	prior_output	match	match				-
+assets/images/longevity-matrix-approved-2026.png	741373	6a3a04ad8317c120c0e5e10afa6dfc0432b633f6f8d0de033dd5608ea81a5ee4	verified	prior_output	match	match				-
+assets/images/longevity-matrix-approved-right-transparent.png	824349	385c3d41d1ccd1551f3507a1456fbcae0384882424609faed1bf110a62e2259e	verified	prior_output	match	match				-
+assets/images/longevity-matrix-approved-right.png	710597	12cf42ba73ff2b5c47855238f1b0eaa8a313d1d97816f70ca4eaad486ef73ee6	verified	prior_output	match	match				-
+assets/images/longevity-matrix-approved.png	1308874	39171eec2d641de1b3b42680750649b420dc60341a94152cb2ad50f3a071661b	verified	prior_output	match	match				-
+assets/images/longevity-matrix-brief.jpg	211958	be1dce8c1a4d2a8ddb99e5b6827a57da7f5d187d7764be50f7cc69bba3573756	verified	prior_output	match	match				-
+assets/images/longevity-matrix-full.jpg	320008	b1b82a1987c81a99529af9ee77536e9a4176a8d380279e7be080b7d1b88103fb	verified	prior_output	match	match				-
+assets/images/longevity-matrix-square.png	1252747	2ccda8d67bcda6a775e7e5d94f450ebb4a6daa9617474d7149b49ad41a10761d	verified	prior_output	match	match				-
+assets/images/matrix-athletic-detail.jpg	53568	c873a5416a8e1fc2c9882895ad3e5b927a240227dc1625d60d0d53c054fc9ee6	verified	prior_output	match	match				-
+assets/images/matrix-energized-detail.jpg	71451	8c5706c50fef3a3a825e8647564b30774dd149c0edda497efa5260d201ded189	verified	prior_output	match	match				-
+assets/images/matrix-focus-athletic.png	430452	aa2255624f5e608a0a39d775ed93c2d5d4c7c0c139055f83bac00688b25d68de	verified	prior_output	match	match				-
+assets/images/matrix-focus-energized.png	469536	94abe14e7accbfb548388125e2142ad8bb1c5d6d73684864afaa5ac40610005d	verified	prior_output	match	match				-
+assets/images/matrix-focus-organized.png	410723	b38d9c3c7cc2512448c9efd685d87bcb09310e22088480af1a8c6dd55789e28e	verified	prior_output	match	match				-
+assets/images/matrix-focus-refined.png	464820	147cfa2d948ac6126815cc24bb2d37cd2a6a860ea274e1c91330909c087d82e3	verified	prior_output	match	match				-
+assets/images/matrix-organized-detail.jpg	55627	94731ba02ee9c114cc117e65c5eafcafa1538cd1260c57e58699be18b6ce6564	verified	prior_output	match	match				-
+assets/images/matrix-refined-detail.jpg	73988	17a287c727a33621d9f72a3c2ea97fa546a1549091407c810c46b5e67daaf9f3	verified	prior_output	match	match				-
+assets/images/refuel-coming-2027.png	353299	984e12768f8d28c23ec56f6724a1d4b61d5c692d06673e624afe1fb7781cfb1d	verified	prior_output	match	match				-
+assets/images/refuel-vanilla-pouch.png	1761760	e823f363349552f537750c5dc5fb5f23f8d63663988554c9bd56363489e305e7	verified	prior_output	match	match				-
+assets/images/revitalized-app-ecosystem-four-phone.png	1574539	eff0b848a2c08e4956cb364356b18b69d8ff23c37624dd4c0ec3a0b0660fc8b9	verified	prior_output	match	match				-
+assets/images/revitalized-icon-approved.png	887268	57a74be0b726e22e3798ae58263ca47fe3bdbce55da8f4eb5943d786077a07c3	verified	prior_output	match	match				-
+assets/images/revitalized-logo-dark-approved-v69.png	9625	b00de1a2943bdf26cf70a265f3e2aef5614bdd59698724057f2efecffdcb3ba4	verified	prior_output	match	match				-
+assets/images/revitalized-logo-dark-approved.png	9625	b00de1a2943bdf26cf70a265f3e2aef5614bdd59698724057f2efecffdcb3ba4	verified	prior_output	match	match				-
+assets/images/revitalized-logo-dark.png	9625	b00de1a2943bdf26cf70a265f3e2aef5614bdd59698724057f2efecffdcb3ba4	verified	prior_output	match	match				-
+assets/images/revitalized-logo-light-approved.png	575279	23d5ed12350a7e8f960820a9c454f7a80a3c21d819c6c63eabddd8c49001eb0c	verified	prior_output	match	match				-
+assets/images/revitalized-logo-light.png	575279	23d5ed12350a7e8f960820a9c454f7a80a3c21d819c6c63eabddd8c49001eb0c	verified	prior_output	match	match				-
+assets/images/revitalized-shield-approved-v69.png	241165	b764c6dbed64e86fc1c78a4f8553086bbfde50102392f15e3566184c61193328	verified	prior_output	match	match				-
+assets/images/revitalized-shield.png	160174	4c806b2646028c96ee50916e5fd43cecc76f2c6daeab1f1654e0477ddbd16933	verified	prior_output	match	match				-
+assets/images/social-proof/claudia-emerald-testimonial.svg	2100918	db5719cbe1c0a033b3b23e55a6bb5c0b5b6c9aacb83cabce5346d30fb91ac32f	verified	main_tree	absent	match				-
+assets/images/social-proof/img_6979.svg	334125	3eb3bb7f76f9800172093a9d63fb9083b8b2dc34986448652c72cd3d23125224	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:00+00:00	-
+assets/images/social-proof/img_6980.svg	437769	82651487d85137eb8e7a263b0a4d4e0cf1b01e8ac2b6db902ef60916a2845f14	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:01+00:00	-
+assets/images/social-proof/img_6981.svg	383669	8849ba53e001a7f6c546248e48ca57a50618f87d71b3f59e1dde6ec5a04a7862	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:01+00:00	-
+assets/images/social-proof/img_6982.svg	325949	3af1ac847e0ae35d9dfa93feaad7ec01c9ffbef124d743b2217549903130fb85	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:01+00:00	-
+assets/images/social-proof/img_6983.svg	286093	33c03a2be51dc2364f66e63bf930586b4c562abebc8bcf7c132c5c62d740c5c7	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:01+00:00	-
+assets/images/social-proof/img_6984.svg	453905	2c0aa8899704ba5387ae87bf896d16b87c2994dba45832be043337d7f0dd35c0	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:01+00:00	-
+assets/images/social-proof/img_6985.svg	290361	6f9e61a04001da5b414249f4bf99fb55fb7158d1f068223c96fe7740d5a5769c	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:01+00:00	-
+assets/images/social-proof/img_6987.svg	396357	4715aaf4f337a1ed4cb369481b80814228fc27bd498b9761069fe250dc661f09	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:01+00:00	-
+assets/images/social-proof/img_6988.svg	305573	f096cfa02092df4e24dbe5dd07334366eefd86e4a2c6efce8c52e37421b023f8	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:01+00:00	-
+assets/images/social-proof/img_6989.svg	379709	6805e0c2758ee756eb7ce914b1c3a10df269ab35f1646ea481e8769a7569266c	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:01+00:00	-
+assets/images/social-proof/img_6990.svg	302161	a99949e7e43eab1c89d348778bec3e192a0081eeaf0d12518224f0ae251eb321	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:01+00:00	-
+assets/images/social-proof/img_6991.svg	375793	d8c154d81a9b6e07f5e70f9fbdae7a6f31b54997c2cdb9a61d4551aab79c5988	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:01+00:00	-
+assets/images/social-proof/img_6992.svg	400545	285005691615fe4d21f4ac916dbaa920d167b8c12db9285bbeba0a32829cdd5a	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:01+00:00	-
+assets/images/social-proof/img_6993.svg	305481	e87b5808d1bdfb11eb3c8a3b900b66722e5094a8dcd4f32a561f108c0457338f	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:02+00:00	-
+assets/images/social-proof/img_6994.svg	326985	79c4d4b176a00f0baf5f332fec8badf4f981906e6c60c2242eb3164b608bfd89	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:02+00:00	-
+assets/images/social-proof/img_6995.svg	351685	eea75f4ae3b825c869a9eb24a7f7073260c9e4f1fd7ad5b53e68640bb136d8fe	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:02+00:00	-
+assets/images/social-proof/img_6997.svg	398793	6c259046bb2c638f4f9785ad3b1fc3655ae1fed9db232081135bd8a314c75ebb	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:02+00:00	-
+assets/images/social-proof/img_6998.svg	332137	7e9d9c5d1551aa75dc7a8e9728f939e047e7ef8125529f5c880eb7306bacfbf8	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:02+00:00	-
+assets/images/social-proof/img_6999.svg	337149	eebbbbb07868d08c02e49fa0aac3af5da064076e91faca03af8bc455682c596e	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:02+00:00	-
+assets/images/social-proof/img_7001.svg	378557	3bcca0aeeb7bbe1346b2cd1cca1a387453f7bba2fe79af368a9c09b8c114efe1	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:02+00:00	-
+assets/images/social-proof/img_7002.svg	267445	1b220a117d03c93ee79c5fff5639b52c8adbd9f57c437739ac18c51d4f7c67c5	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:02+00:00	-
+assets/images/social-proof/img_7003.svg	300573	ce2ad45cd98b80ec6f3d822ed7ff9614f2ccdfeb8698c2606c842fcde74f344c	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:02+00:00	-
+assets/images/social-proof/rodney-emerald-testimonial.svg	2411926	8bdc386b75cb70eaf4bbe495f2bc038ead5a45bf583a71bba6eddb08943a21c2	verified	main_tree	absent	match				-
+assets/images/story-claudia.jpg	177141	172ec395d9aa4e23468b31e0e4361018b1a8fb894098e2149db4a7c3a4a7ec40	verified	prior_output	match	match				-
+assets/images/story-claudia.webp	79600	a0399104ffab64be2bc52bc2443b3028fc1ce588f95646de2d2f73b43c7b97f9	verified	prior_output	match	match				-
+assets/images/story-julien.jpg	121269	35a0cf8c11c4ff59651bbfa38b56ea0f77e216723284171733c9f097d02889c2	verified	prior_output	match	match				-
+assets/images/story-julien.webp	47876	422ede9e4891db615ac6cb6875fa9e646e15bf00d8e2ec4492ae3b849989531b	verified	prior_output	match	match				-
+assets/images/video-thumb-coaching-approved.png	2071028	4010c29633ab41a9981cfb144975f5f5e16a09f72794c7a30c116ab150fa156a	verified	prior_output	match	match				-
+assets/images/video-thumb-coaching.png	2071028	4010c29633ab41a9981cfb144975f5f5e16a09f72794c7a30c116ab150fa156a	verified	prior_output	match	match				-
+assets/images/video-thumb-longevity-matrix-approved.png	2144474	be42496af53c23b49a40449107df54709c31ec529d2859b7a090414180546587	verified	prior_output	match	match				-
+assets/images/video-thumb-longevity-matrix.png	2144474	be42496af53c23b49a40449107df54709c31ec529d2859b7a090414180546587	verified	prior_output	match	match				-
+assets/images/video-thumb-revitalized-journey-approved.png	2012191	69a54477433baae62a3644450ca2c288767f2b4fe3d08773f85ac474a4eada30	verified	prior_output	match	match				-
+assets/images/video-thumb-revitalized-journey.png	2012191	69a54477433baae62a3644450ca2c288767f2b4fe3d08773f85ac474a4eada30	verified	prior_output	match	match				-
+assets/images/vitality-roadmap-results-sample-v2.svg	315419	323f539bbfd86f9cf5efa9515cdbc2b843dd471ebd47d2c88da045d4c437d394	verified	prior_output	match	match				-
+athletic-focus-approved.png	700667	5105d12f18bee1f5ab6befa66c67030f9f8b410fe0a41540e9cb674d4e234066	verified	prior_output	match	match				-
+build70-restore-notes.txt	1163	da296169b994f3832b13b922c731bb487400535577d2e8eb38d93e2c7fae64d6	verified	reachable_git_blob	absent	absent	380f454e35be336b9403a9272456029c24477cef			-
+build71-assessment-restore.md	2444	6cb610614fce5d0b4efe2aa4208260f43c9bbbab79f5fac9cfe3d71c1545a1ae	verified	reachable_git_blob	absent	absent	704dc28d856fd09b9490efbec8c60064b48c7694			-
+build72-child-assessment.md	3191	026672ea1340d410d6330af564e4047e81f999aa789429f804e28b77edfe3dba	verified	reachable_git_blob	absent	absent	54ac0a37afbb7c065b035c344f49b00bb85e4bb1			-
+build72-coaching-readme.txt	1064	bae99928403035275b9ef28035bee329e3f9aa4efad11ea73bd1c4c7ddf3666e	verified	reachable_git_blob	absent	absent	ef43db8f544462e0a5fe6ea17a22cfb293c7d67e			-
+build73-coaching-readme.txt	722	c4fe9b85e8d6f6e1d9ddb807900146b31cc5d5b8cd9c75925938b3b58490b49b	verified	reachable_git_blob	absent	absent	f676c63cf132534e98e2ff2c7c0250be4ba88b74			-
+build74-assessment-notes.md	3280	55792e55a050ecd30a19d53e3f085bc40175482656ff21dd14d80ac0c427596f	verified	reachable_git_blob	absent	absent	134f530f9874b57325f4718824595a9c30b7087a			-
+build76-checks.json	7329	970df0549ce5bc0ce36ba47ab48c1a1ada2c7cf83aff73d7187ed80ad661b9e4	verified	reachable_git_blob	absent	absent	c6588dc01c3acfbd02b1da35bafcde136ec8285e			-
+build76-readme.txt	3453	458fcd441337726e0587526f3359dde2a81db7f8189ef6dd4ba05049a350b04e	verified	reachable_git_blob	absent	absent	0f9d91d80eee83899d976b5c4b790cff8745ebdc			-
+build77-checks.json	18336	9ed262d48b137bb25c39dd657bb9bff05020d77d0a7a791359892c9165fc8335	verified	reachable_git_blob	absent	absent	e3aee1f5910ce9b567e025657a37aed9a7026f0d			-
+build77-readme.txt	3721	a73d9e81b437a0b8b97a2aaadf09619b4349d6dac27bfbd617bf1182283aab1f	verified	reachable_git_blob	absent	absent	cebcc744db4219e5be83f7b7840968ba3d2d54b8			-
+build78-checks.json	16176	df98066a5aadcf9d4db62cbf42bc04d9dff7e3317c3a489034144b445528f162	verified	reachable_git_blob	absent	absent	183e5731a14dd652b3517c05752f767d66f7eaa0			-
+build78-readme.txt	3154	91f49ef4fc4632085b1df3fe4c6bb9afb596c35bc926b54d3e551b0a53b1e4a0	verified	reachable_git_blob	absent	absent	8e5a9ba2e1a3ece58f7b4c020d959662a6bb9a31			-
+build79-checks.json	9354	9fae27327111b00ea4d652e3c1ced3bc76950f2a758499582d476e9a26f36705	verified	reachable_git_blob	absent	absent	b97f541336f219511560a6f0e90e0602710436a7			-
+build79-readme.txt	3852	232c7ebede313bdf37eb80622dd6265db824b758f45a7d12ac23cf32a555cdff	verified	reachable_git_blob	absent	absent	ac7bd8f17c6d7dabf5c2cf31f4ccdd12cbdb3e2f			-
+build80-checks.json	11456	5d681be9126e97fe95966e82e06d642500b81cc62689ce2c4e2099d78dfd0c6c	verified	reachable_git_blob	absent	absent	b88b5356cc10d2f57ea8dc939cba4c7e5f4d38ac			-
+build80-readme.txt	3795	e434ae201846cdef7e8fc2a10634f9b496cf3149b111dec277dbb211ac236e6e	verified	reachable_git_blob	absent	absent	b73950c57d7d62937b2984b75b806dbce82d3be8			-
+build81-checks.json	6423	ec607322eb54f4168c52c4019a69242fb9d84013d40cdebfb3ca47e55bbc863e	verified	reachable_git_blob	absent	absent	adc61b9fa8f5926adb7d0545f456156ff72c5891			-
+build81-readme.txt	2633	e9ad0b4f43fd9b2c0c249aad8ab9e5b7706dc7a624a6e2b55d78e16880f6bf0d	verified	reachable_git_blob	absent	absent	2910d4ab4ea9feaf1493e02fe75acb8e4c691b20			-
+build86-programs-polish.txt	735	89a49699ac6be14fb0ae88396f3e4ef7352e62923a8d74088fa340cf80b9e047	verified	reachable_git_blob	absent	absent	107138f768475a11ecb52ce9d094f079c93c6c1c			-
+build97-portal-layer1.md	1145	52fde38106f5269aa10b225ca272e266148fb494a84d646f7303e093959448de	verified	reachable_git_blob	absent	absent	82db2c4b07cae4f8125c47ae17b26b8f09ef4bc6			-
+coaching-path.html	14371	b13b9e7900cc1e872095849b2231c86a42dfe430ee0cbff57e16c2d01744e8ce	verified	prior_output	match	match				-
+consult.html	19377	57feabf8f7bee60ecb121c1c2a7556419a15d0f5e365a28b7b61227fe474f8b0	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:02+00:00	DT and Private Release Custody
+css/account104.css	3930	b4fdce7531cef8df855e00955edcca046b01b40bd10a62573c797058d319262b	verified	prior_output	match	match				-
+css/admin104.css	17101	7318d8a65e3d554cf24ca86149375551166223b9f28adb75fb0373a6401f9c5c	verified	prior_output	match	match				-
+css/coaching-path94.css	11915	3d1c08ed2a586252c6c9ff10dbbcfff99a4c8728254a9dff7fb08504a4be14d5	verified	prior_output	match	match				-
+css/coaching76-base.css	14173	71b2a51ebdb58e985afd50c1eeabc1b99519ced660ecbe47aa9f5d895b7e6f5c	verified	prior_output	match	match				-
+css/coaching76.css	4818	5a2b71fba02dd6995be1aa9e08fe77c40eccedfe6c22a1cd7a84c366e2d2c020	verified	prior_output	match	match				-
+css/coaching98-photo-layers.css	8162	8e225d4df613d172061cc694ac05dd97b29876a1e8d45c49b7bf11b0b569190f	verified	prior_output	match	match				-
+css/coaching99-brand-layers.css	19953	ebf27d8d8bf1cdaaca4aa4b205cefa411f3f7094d0101efdd602d46b9bfcbb76	verified	prior_output	match	match				-
+css/enrollment-health90.css	12383	545b05a23fb9b20fb76a13e092c59f324c6fcd0f8550e5bbf0bd7a694c6f0a04	verified	prior_output	match	match				-
+css/enrollment82-program-picker.css	6456	dc41681644694b0935c343ab5b8fdaad1eb07a4c81277fa9823f92ca4e9990fd	verified	prior_output	match	match				-
+css/enrollment82.css	22865	54195ff01be7947c46e567e75e0c0743e8ba313d0a9fc7632b3fce7cce027127	verified	prior_output	match	match				-
+css/enrollment83-premium.css	14541	1d1932be3519a1cedf279af6fb0edde466e81c8e436f00c76339212ef2c12a8a	verified	prior_output	match	match				-
+css/enrollment84-premium.css	10841	e2d90b474b698bfc3e0cc34d2f2573fe6a88a392a9435736c860e8bab68c3fff	verified	prior_output	match	match				-
+css/enrollment88-refinement.css	11717	350faa81d516ea3dc039ca621ca1a9b489fd3137ee91ff0f96b78f966d3b6ecb	verified	prior_output	match	match				-
+css/enrollment93-program-modal.css	6524	7de9699c52d869af51f4cbd0e0ac8f3c75d8da6c9ae4048d7ec70f4bb97b4553	verified	prior_output	match	match				-
+css/family-health77.css	8845	ceb1329c40b4ca5ee66f174a7b150e84279105a275f6b1c8ce21fdd4d67fa271	verified	prior_output	match	match				-
+css/family-health78.css	6560	63e6ccdfd600c05cd90ceafb97855a5eaede0ead2165b755694d52c2dffa16d5	verified	prior_output	match	match				-
+css/family-health79.css	12554	e1ec0a31044f457c4997c8a6029a0beb4e947c4b02091b98c57878153b8c432a	verified	prior_output	match	match				-
+css/founders103.css	7172	43efe83bc2fd5b56d9fec4c13798894f435a4b2daca1ff72c040a0aba76b0034	verified	canonical_production_exact	digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:02+00:00	-
+css/founders64.css	6622	70cae8814c4da4d996928771ae1feb77723223be1c3f20fae0aa50f7267da227	verified	prior_output	match	match				-
+css/founders65.css	10608	d988cb449aa20ee120d1cc03c2b19c0232ffbecce80e010e20546c3206c52a2d	verified	prior_output	match	match				-
+css/free-help80.css	34072	37f4ec0526ccaafe3d78a8674ccfbe958d20285a80dceddb66e94e2b3f36c6b1	verified	prior_output	match	match				-
+css/header-glass.css	7460	35742e1040eff705cc0fa7232f325fd9d5e8b759a78df991258e609eb9fc32d5	verified	prior_output	match	match				-
+css/header87-continuity.css	6868	8b315a1cd1a281a74f8b0a9d64114cd4539f686b880fe6eb5037bfadbb134165	verified	prior_output	match	match				-
+css/health-hope-live.css	17796	f92d375ff9e0c0b952975c88477c87f62247b0f981823126d800812e7da42846	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:02+00:00	-
+css/health-profile91.css	10635	d51cb0e712902d6d96624a42a6e10c0ccb48131ad8f25c7b57a2a7fb326be681	verified	prior_output	match	match				-
+css/health-profile92-polish.css	10079	c1f0dedec5cedc05b0b3381209acfc52ebc1ab075a0917342e48228f7e211bb5	verified	prior_output	match	match				-
+css/health-profile95-nav.css	852	4d0a20796cf5775ccd0603e158f9093be36dd8786b83e2cc46b2e4ddbb13b0ac	verified	prior_output	match	match				-
+css/hero102-portrait.css	3953	871921aedbe48388b25a546b2bc9dcb2ddccdb49375ad4d7a1b5797d4e330d67	verified	prior_output	match	match				-
+css/hero54.css	3207	b7f53f22312b7f0c86dc75d40e12b0466993b507b3e757f45eac02525ba484a8	verified	prior_output	match	match				-
+css/home-programs-banner89.css	2634	9a1d4ae714f4722f27e9a5aec100279dc21d293175910ccbb45d16976bc17356	verified	prior_output	match	match				-
+css/homepage-mobile-hero.css	5018	8188728d20bd4a8e8d2dde85e2dc70dc177618295ef0c200ca9df3d987858c5f	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:02+00:00	-
+css/plans85-base.css	25038	5de4d59819868e39bd46db525a4af0cab9b9336ebe83b8a28085a3551550c328	verified	prior_output	match	match				-
+css/plans85-loader.css	83	749e30255fa9a83e537c43f430641073c733dbce8a73431dc117bd44548e8ac3	verified	prior_output	match	match				-
+css/plans85-premium.css	128	0c986ace12292a108b3f3219de34fa71a0522c5bef2c5e9f338e19734c0b6df7	verified	prior_output	match	match				-
+css/plans86-readability.css	8041	ba14672b20bfce0ac9fa37553ff5a8622541e18a8931634981d26708d407f45c	verified	prior_output	match	match				-
+css/social-proof-mini.css	4431	10013fdc3a59e01aea3646489c67c023b19b68454ed12c1441cabb3ccb912657	verified	main_tree	absent	match				-
+css/story-video95.css	3712	549f6ea806a621f29056be8229fa9386bc6d1f3e5a2bcc140f9fe4e7c541c737	verified	prior_output	match	match				-
+css/styles.css	302817	e5b39dc6ba188ba7161c93502b4932fb0929211a92d3ef3744fdb4ea0ee6c901	verified	prior_output	match	match				-
+css/vitality-next106.css	5067	2152baea1215e2d67c4e0ca9eccf90b2e5fd1dc389aa38c3a397ff08bde16516	verified	prior_output	match	match				-
+css/vitality-report-preview.css	7753	5be6b8be4706a2b137010627373b78090fd1ae8843d9f86f78b038a6e90f927e	verified	main_tree	absent	match				-
+css/vitality-roadmap-workspace.css	5082	1e4d959502aeaf16a3d9c8622651e7837585b10dc23c6d897168a41e87060f7a	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+css/vitality55.css	24920	bef203c612d24af42d952d38846b02e3e3e96dc454cb79b1819e51b1b2c795c9	verified	prior_output	match	match				-
+css/webinar-founders.css	42572	1e720c37701a4eb3a17a21c2712aff89aa6ba45d1116064b94448f145c048438	verified	prior_output	match	match				-
+css/webinar-hero-promo.css	9280	5dccd25e82f5af9cbd9b9a2e9620776799ee861f4dfaab887b741ad7a290f861	verified	prior_output	match	match				-
+css/webinar81.css	21117	a801824fb5a75fb579e477c089f6d2ebf018b88ccd73ea99101b41dfcbe115f3	verified	prior_output	match	match				-
+data/transformation-stories.json	2652	70b1a54ef660364d80b16aad4e37127a24cdf50cc973c1cabe591b3c73167b88	verified	prior_output	match	match				-
+disclaimer.html	4505	c61801cdd8f3507d9f64b22d4ef154efc2a314debf8fcadbb45e628fdde8806d	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:02+00:00	DT and Private Release Custody
+ecosystem-preview-placeholder.png	454168	2953111875525089283fdad723c82a675ac9776e8791502d72aff255020b524a	verified	prior_output	match	match				-
+enroll.html	18344	763a8ba7b185991844b6fc60497ec2c319a58419b83e740e5a36a5217b1ca916	verified	prior_output	match	match				-
+enrollment-thank-you.html	6398	00ec9eb4a02bc141f52b2ccce8ccda4236692c041e08d32a83a892377470f7a0	verified	prior_output	match	match				-
+families.html	1308641	743c7262a0024b5ded9ef5f1d5d5505e6e78b3ff988e03ee1eff7a184263951e	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:03+00:00	DT and Private Release Custody
+families_thrive_together_homepage.png	2154574	e335dd8b3e586e4b8a9f071bb142628b8895a45dd90a0748daf844d2670fc41b	verified	prior_output	match	match				-
+family-hero-approved.jpg	179085	8b26a64f78420ca38a100b8d336e1b9b10c4ddbdd55d1559d45beca9e6af6110	verified	prior_output	match	match				-
+family-icon-athletic.png	198704	610bcedc1a141d492e41ffb58d4b5e8118bf1a73d3ed71d421a34b1b0de9e509	verified	prior_output	match	match				-
+family-icon-energized.png	151120	9570a51ebb593ecd7a709206796e7126aa1c0f1cab33937dc2b444ca6dd334db	verified	prior_output	match	match				-
+family-icon-organized.png	286700	29ac900bba4a1a524142ed25d505c4f983327d094c210b2327bdda6e9cb7807e	verified	prior_output	match	match				-
+family-icon-refined.png	331452	934b5f917c462f8a17301ba156afee1c229ebad473c8b138f76a342efb940841	verified	prior_output	match	match				-
+family-photo-approved-v2.jpg	175298	2d60dd868cb4b6a3cecec8216be64db1ec7050a537b6a9e937dd4edf3179cd59	verified	prior_output	match	match				-
+family-photo-clean-v56.jpg	201286	11668eb90869890ee7870f7b031747b0d92ccf4431429f044c3541e935f87d6b	verified	prior_output	match	match				-
+founders-hero-approved.png	2303598	d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e	verified	prior_output	match	match				-
+founders.html	16675	eafa4aa1a5a8a10974f0453a33655f862d58b409cfd2372bbbd7cf4a18e1d19b	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:03+00:00	DT and Private Release Custody
+free-help.html	29913	71b3c6812badde5bf0da136445f532cdc4b204d8abcbbd7702b85d6e44a49fbe	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:03+00:00	DT and Private Release Custody
+health-hope-live.html	13431	68fc086b0a5116fc6fce2f8d09938f3e774f703b8b65c7f18e9e2b04be8bb8d3	blocked		absent	absent		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:03+00:00	DT and Private Release Custody
+health-profile.html	7906	6d30a2a1ba7ec9993577bd157cc2caf14d9301b6c21694511b6cd0e62d114c03	verified	prior_output	match	match				-
+hero54-background.png	2070418	afd200d8767d362d889eb6bd87b71812d7a33d6ab31ec75e2b619e85bc73f476	verified	prior_output	match	match				-
+icon-athletic-approved.png	1410083	922843d17827ddaa0e0612cb00ad5bcb99f05d28fd47346cf3cee9fe5fc66a97	verified	prior_output	match	match				-
+icon-energized-approved.png	814285	c1ca76d9d95011bfd033d27367250b74d68bca6efe3328e587ef3648b6d44844	verified	prior_output	match	match				-
+icon-organized-approved.png	1709773	4001e11955a69ef21b358e194e1defa5804c58a91bfd6549ce4eb6795e245365	verified	prior_output	match	match				-
+icon-refined-approved.png	1610939	ccd5319263467875001b2471719560041e15692e9ee476911cb5c752102fe29c	verified	prior_output	match	match				-
+index.html	39347	9c22dcde1c77fbc1aa7bb612a9bbfd27d1b62dea8378d4234a1d7caa25cf45ce	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:03+00:00	DT and Private Release Custody
+journey/index.html	5256	35ea6487a0e5f690d7c2681b8aa1f685b9b8fffc22c204c46ea280b110738ed5	verified	prior_output	match	match				-
+journey/journey107.css	5590	f922cdaa9be6787fb398aee4320679639e779b0db74d0f3d5bb8153297c5c011	verified	prior_output	match	match				-
+journey/journey107.js	8606	2d65d04cc89e2dec0101d175de68f7c6deedd9bee43fa6c3055d382e6c835783	verified	prior_output	match	match				-
+js/account104.js	3492	07e0df21538527c1dd5029f04da1fd6b7d9ec8312fcb189a27536b788910b713	verified	canonical_production_exact	digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:03+00:00	-
+js/admin104.js	17310	e2417079de931c30bf3c2cc8e414478a9532416ec4126a0bb8a6c6aa2a8cbecd	verified	prior_output	match	match				-
+js/app.js	14159	1c19cab1cae9e68b6f45ce24f4fe2a29bec00155ea72674e36c269eb463a29a4	verified	prior_output	match	match				-
+js/coaching-path94.js	4171	c314bf0d15f8624aee8a0bffea0d0156d5bdc5b50cd3828e57b737641815bd13	verified	prior_output	match	match				-
+js/enrollment-health90-bridge.js	5608	32d2e4c277f5a4cbc3c5e40b19b5c19595b826bf5af660a394758a06cef1d054	verified	prior_output	match	match				-
+js/enrollment82.js	4346	bdac10920d9d8a68d14168d474cf8d207f026bee6bc67ed378e0be45d20ea153	verified	prior_output	match	match				-
+js/enrollment83-bridge.js	2163	ece1e06bc85b097a75dd14f46814095ec41d26f6507234202211f218c5eee0ad	verified	prior_output	match	match				-
+js/enrollment88-family.js	13428	2ab03c0ef8f08ac25ee13279ee5a7ade6c8908d601f9d5fe30083f3368f48c3b	verified	prior_output	match	match				-
+js/environment.js	4484	b87d45e9ae09946e218ac3856aad0d0d0de692e87518e4ed07a5119b1c2d9b25	verified	prior_output	match	match				-
+js/family-health77.js	1395	75f9921d1630bab6552c1a1a5d2aa2a74eb4efa8473d891aefebf20766b72b27	verified	prior_output	match	match				-
+js/family-health79.js	3584	81487b2bde2d5ff193cf110d23fe1180a486f8af5fc87934ac616117620b2782	verified	prior_output	match	match				-
+js/free-help80.js	6773	bf2f2117ef31d94684c951ca1cf7bf742fdfb7ea09f5f78478b1144a08c33d7b	verified	prior_output	match	match				-
+js/health-hope-live.js	9998	f01a0e2c13dd04e5a9cc8cdc137b74a4e2239a6cc6687fa277a41d530bf4061c	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:03+00:00	-
+js/health-profile107-bridge.js	3645	73dc0b27ee13a847bd08ff69ee63bdc23809aa20003da44a21ddba43d5766610	verified	prior_output	match	match				-
+js/health-profile91-data-1.js	7512	53ebc17348db2fd60bc2a0d1e55fe639cbd43ab8b02ffc02d834479cf7036d82	verified	prior_output	match	match				-
+js/health-profile91-data-2.js	10999	72ceb8ef69ca1b48477f213cd732b64a183c2179d05397aca02ada9969e96b92	verified	prior_output	match	match				-
+js/health-profile91-data-3.js	10213	7a8a0f496c90c2fcc30db80eafb05f8d7004b648d7fd877ea0e31487c06b9cf2	verified	prior_output	match	match				-
+js/health-profile91-data-4.js	10399	6de5b415b57042821f988c7380974f32f4a942458626fe1d5397f7aff8d87dfe	verified	prior_output	match	match				-
+js/health-profile91-engine.js	10699	226225cc0b1170dab3546f4237e6121bedb3e11b49669cf4c5b55e691da3cd5f	verified	prior_output	match	match				-
+js/revitalized-data.js	10503	8a908ae7260d31519c6f32921a5960d4139265da6c8bab00c041f48c6b949f3b	verified	prior_output	match	match				-
+js/social-proof-mini.js	6601	ab2d457bf5e0d475c7093f66778f3d15d0054a193ac7d7af4b8da09c34f69dc0	verified	main_tree	absent	match				-
+js/transformation-stories.js	9862	43f7d129b69b02a7d00b92ffd2792cd1a5afbdb16a44552575051f2d6a211c62	verified	prior_output	match	match				-
+js/vitality-child.js	41263	ef6c024bdb5abc96d2d7dd3affc5f2c4326ff8b366c85b0717f751619babaee2	verified	prior_output	match	match				-
+js/vitality-next106.js	1873	92d57f18b9bd3a42a9b5947aad90bf7d1062f04e467f331b369a495e881a4f64	verified	prior_output	match	match				-
+js/vitality-report-preview.js	7539	b7a23457b7320ead885dc5aa4db06c8d01a60cb290b8b95e96cc305b3b60a1fd	blocked		absent	digest_or_size_mismatch		Archive only (scope collision)		DT and Private Release Custody
+js/vitality-resume.js	10216	e86de4a86bdc333aa9ae882a0f708b42e5ed0a14cf5f16cec9577d30306e9831	blocked		digest_or_size_mismatch	digest_or_size_mismatch		Archive only (scope collision)		DT and Private Release Custody
+js/vitality-roadmap-b4-coverage.js	4574	2fe30c8bfc9a39da7e96394ecca897b87e05035c9fea9b0ba3e14ded91864781	verified	main_tree	absent	match				-
+js/vitality-roadmap-b4-source-map.js	307698	cbeab7a1c4a9efaa783da1d9f6a2d4ccdc21f3d7fd89d4e4a4f354bf623ff289	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+js/vitality-roadmap-view.js	8217	d3db20ca5f3fa43468f1a19bc754a3c795e66588c9778868547d8c93d31848bc	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+js/vitality55.js	61399	f37245fe91407b8e2b02fbbebf91cf4af32f468ef67e321753f8d91ce0c4af59	verified	prior_output	match	match				-
+justyn-elle-approved-only.png	2303598	d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e	verified	prior_output	match	match				-
+justyn-elle-approved-untouched.png	2303598	d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e	verified	prior_output	match	match				-
+justyn-elle-professional-approved-102.png	2194000	83719262d46ad793deccf87964549c4debadd7a51673267b818379098eec8816	verified	prior_output	match	match				-
+justyn-elle-source.png	2303598	d55fee36130abb700e23ca3ed0a62b407c8a38b3a16e2d2aec5d812d25bbf77e	verified	prior_output	match	match				-
+longevity-matrix-approved-2026.png	741373	6a3a04ad8317c120c0e5e10afa6dfc0432b633f6f8d0de033dd5608ea81a5ee4	verified	prior_output	match	match				-
+longevity-matrix-approved-right-transparent.png	824349	385c3d41d1ccd1551f3507a1456fbcae0384882424609faed1bf110a62e2259e	verified	prior_output	match	match				-
+longevity-matrix-approved-right.png	710597	12cf42ba73ff2b5c47855238f1b0eaa8a313d1d97816f70ca4eaad486ef73ee6	verified	prior_output	match	match				-
+longevity-matrix-approved.png	1308874	39171eec2d641de1b3b42680750649b420dc60341a94152cb2ad50f3a071661b	verified	prior_output	match	match				-
+longevity-matrix-brief.jpg	211958	be1dce8c1a4d2a8ddb99e5b6827a57da7f5d187d7764be50f7cc69bba3573756	verified	prior_output	match	match				-
+longevity-matrix-full.jpg	320008	b1b82a1987c81a99529af9ee77536e9a4176a8d380279e7be080b7d1b88103fb	verified	prior_output	match	match				-
+longevity-matrix-square.png	1252747	2ccda8d67bcda6a775e7e5d94f450ebb4a6daa9617474d7149b49ad41a10761d	verified	prior_output	match	match				-
+matrix-athletic-detail.jpg	53568	c873a5416a8e1fc2c9882895ad3e5b927a240227dc1625d60d0d53c054fc9ee6	verified	prior_output	match	match				-
+matrix-energized-detail.jpg	71451	8c5706c50fef3a3a825e8647564b30774dd149c0edda497efa5260d201ded189	verified	prior_output	match	match				-
+matrix-focus-athletic.png	430452	aa2255624f5e608a0a39d775ed93c2d5d4c7c0c139055f83bac00688b25d68de	verified	prior_output	match	match				-
+matrix-focus-energized.png	469536	94abe14e7accbfb548388125e2142ad8bb1c5d6d73684864afaa5ac40610005d	verified	prior_output	match	match				-
+matrix-focus-organized.png	410723	b38d9c3c7cc2512448c9efd685d87bcb09310e22088480af1a8c6dd55789e28e	verified	prior_output	match	match				-
+matrix-focus-refined.png	464820	147cfa2d948ac6126815cc24bb2d37cd2a6a860ea274e1c91330909c087d82e3	verified	prior_output	match	match				-
+matrix-organized-detail.jpg	55627	94731ba02ee9c114cc117e65c5eafcafa1538cd1260c57e58699be18b6ce6564	verified	prior_output	match	match				-
+matrix-refined-detail.jpg	73988	17a287c727a33621d9f72a3c2ea97fa546a1549091407c810c46b5e67daaf9f3	verified	prior_output	match	match				-
+member/activate/activate112.css	3260	0773a583a9be5ecdd0feee53bb87d3805ae86ceb2d11337903c0cb49d3873618	verified	prior_output	match	match				-
+member/activate/activate112.js	404	df9ab6306d05963d317238e944b60a2c927f07da27a224d1ceee068e3aa245dc	verified	prior_output	match	match				-
+member/activate/index.html	3242	4a83114fb2e2f1520a625f8f54016bc71cb3a9d556bdc75ff0916ede00412160	verified	prior_output	match	match				-
+member/index.html	3209	bf672eb1bb5f936a6fc34e7b76517bc3f21efb89dbfb8d96a13347e07dcbf423	verified	prior_output	match	match				-
+member/manifest.webmanifest	366	9e354e96e227b18f06c811e5facb6e3316a2fc81b1226ad8d1785a3ab378fe31	verified	prior_output	match	match				-
+member/member110.css	63480	aef6cd75a1068ab4a381201a46903e3ea9b13f77dd9f90461742300f481774dc	verified	prior_output	match	match				-
+member/member110.js	149601	e0d2c83772234788c59675f72b516cfe30e0d13388c6a5001b338160c950a5bb	verified	prior_output	match	match				-
+member/onboarding/index.html	3209	bf672eb1bb5f936a6fc34e7b76517bc3f21efb89dbfb8d96a13347e07dcbf423	verified	prior_output	match	match				-
+member/onboarding/onboarding.css	1605	b1127c54d2522c1a47262697a4c8b67d2d7bbf5ca95e7e22d989c44ee1a12cbe	verified	prior_output	match	match				-
+member/onboarding/onboarding.js	8666	c04581828dca9eca3f497d1c8168e47c933a0ebd9e91fb4f3597f4edbb13d1c5	verified	prior_output	match	match				-
+member/password-reset.html	6565	12c72012777aafc606bedef928189da53cf8143d9611605c31eeac216f8b4fe1	verified	prior_output	match	match				-
+netlify.toml	2771	d2082c2e92e59c085bc4ae967f1cbebbc3c324cc3aaf978bd80f68fd832a3d55	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 404	2026-12-01T14:51:03+00:00	DT and Private Release Custody
+outreach.html	18075	90496ba859dae76385f73674a7e6ac8fdf07689ca885e972f193b5180a32bebe	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:03+00:00	DT and Private Release Custody
+pay/index.html	2931	4b39b350992db939c0a930e46fd1f349be3f326dbcf072d027cdc1e30424c983	verified	prior_output	match	match				-
+pay/payment.css	1836	82c74bb20bbe0e1f093fb140103ec98753701d1e370baf766b15eb33141c44ca	verified	prior_output	match	match				-
+pay/payment.js	6261	a06e4b294659114885465829d0b04ca96516bc77cbae1f7fd881578339eff3cc	verified	prior_output	match	match				-
+plans.html	25253	d1c4609757907c96f5f20bf5f8e73066b49c25c27776d4122d6970bade8917c3	verified	prior_output	match	match				-
+portal/affiliate-office/affiliate-api-transport.mjs	8966	634e3a946c14c088feea115facab3e1d6745160c57eb636d030333192b53c1f8	verified	main_tree	absent	match				-
+portal/affiliate-office/app.mjs	19170	41b8b9b836e5fc962e5696db9145bfb051fdcdfbfdadc44bfa9682c75a8c5bd7	verified	main_tree	absent	match				-
+portal/affiliate-office/backend-contracts.mjs	12163	db9fc182dcd62962bce832060fc21d15b931fd8cec29ac876a4bd02e7a0e82d3	verified	main_tree	absent	match				-
+portal/affiliate-office/connected.mjs	7846	ece61f17ab43c31466359f246d2a1b2771efd6d727114a29f1eee72cb93962ef	verified	main_tree	absent	match				-
+portal/affiliate-office/hhl-adapter.mjs	9213	237e1b993650340a74d0b2d97f64be9f024573acb7678c737229f100990b5538	verified	main_tree	absent	match				-
+portal/affiliate-office/icons.mjs	1961	4df0a5ee2961d28c3a42b37ee28d7e6330c100cc461bf0ff7a4efdba6c4272ea	verified	main_tree	absent	match				-
+portal/affiliate-office/live-office.mjs	20271	e997975852f4930e46ed8e1d37a98dc3d3a72b6753e6a43f2de10fab84aeac72	verified	main_tree	absent	match				-
+portal/affiliate-office/live-operations.mjs	6995	3bba2c915f1b4cbc3e3eedcd1deb2af18731d7f1165825aa111eb6490c41bdab	verified	main_tree	absent	match				-
+portal/affiliate-office/model.mjs	10290	bc9ac5707af6f7b1f477449138cf6a230577ed310ce8a7f2f81482d57f0dcb32	verified	main_tree	absent	match				-
+portal/affiliate-office/office.css	28695	e6b18ac65b920f8d93eef2c6df40ea5a32b3859eaa9a71be4d4007970f7496f1	verified	main_tree	absent	match				-
+portal/affiliate-office/operations-adapter.mjs	12729	a61fe32bd5800674ff20a2b581e87ea4a5cb12ae0eccd5d8f2fd6aa1cb7763a4	verified	main_tree	absent	match				-
+portal/affiliate-office/pages.mjs	16674	560ad464064101f38956823cf00850a7453f1a4fc9d2cc80c9fa6db8009e97f1	verified	main_tree	absent	match				-
+portal/health-hope-live.css	13502	170cde3ed78616cdfd6026661d7e8e5adced4e8d047899c55242841321eebb00	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:03+00:00	-
+portal/health-hope-live.html	9504	99d3a64268b56076269c31425bd0c14f71a218ae6259bbbd07a5a04c471d52cb	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:03+00:00	-
+portal/health-hope-live.js	30203	b94061472ecd8e6cb039bac9cbb63bfe9f1c5f2376235b59b630f490547f51e6	verified	canonical_production_exact	absent	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:03+00:00	-
+portal/index.html	183380	9dc05ac090de42b59c8675b0259cc8898949ccb9b46e20f17318a04984cd5871	verified	main_tree	digest_or_size_mismatch	match				-
+portal/manifest.webmanifest	380	370140d8c01316866638ef68f21f4024b00c2aef77c854a57468197aa1ddbc33	verified	prior_output	match	match				-
+portal/owner-auth-diagnostic.js	4366	a03d84fa46e5394aa53888e03ef3920e9f203c3e76ca48134c0f815fd65186c2	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/owner-custody-binding.js	5363	2ecdf22b4ee979db533131ac989a8f17ba900e28caf23c494eb5ee835e292452	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/owner-custody-run.js	7130	8b7fa0f6a34e67dc9687a6013526167c6f279e810d9c0abd9033e8b921162ce7	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/password-reset.html	5994	636025926be2ddeeb26577da88320d75bc1626f568ed167129ac73a8e1c6b2b7	verified	prior_output	match	match				-
+portal/portal-account.js	8913	e4eaf37f075fcf45fe416cb3cc7117a00d206f677ecf04043714b89eb0171594	verified	prior_output	match	match				-
+portal/portal-action-center.css	6072	ddd0aa1756c532d067a4fbd1d960fb4527c00747445b7f70ffb99d60953cc7bf	verified	prior_output	match	match				-
+portal/portal-action-center.js	37986	743981b4e6cd88109a012a7073773eed7c3435bc88a101395473c020a31fcebe	verified	prior_output	match	match				-
+portal/portal-agreements.css	3315	0c85e2182a60e63a5cffd3eef3a3b277be45f7b91d4d8495e340e19b722325c0	verified	prior_output	match	match				-
+portal/portal-agreements.js	24019	77adde499919f00629ad688b569b24f1ab3ed19245e42689edcba08fa4497047	verified	prior_output	match	match				-
+portal/portal-billing.css	3179	5f952ecd104917b9499b868b886bfb56cb14da16b4c2884f5a9db2305319cfb4	verified	prior_output	match	match				-
+portal/portal-billing.js	7413	f402a20ef82c1ca893f82cb6dbae30ca60cf904f8458f7d8a3e3907f38eab111	verified	prior_output	match	match				-
+portal/portal-challenges.css	4103	ea091db8d79eaf126e450122be383e0d4cbd4efbca4bb69d9a1d51a84c5cae1d	verified	prior_output	match	match				-
+portal/portal-challenges.js	10942	9b2232a53793085f27be8630c51740686de046f06d53807c15443cc5358f05da	verified	prior_output	match	match				-
+portal/portal-client-billing.js	7237	2a5eedd4ae641790552a5969e38c0391f2d25b83a3243b02b6500b7ffb5a40c9	verified	prior_output	match	match				-
+portal/portal-client-foundation.css	5099	c81f5221365095eaf395dfcf04497aacff3d1350875848a8247a8aa264b864b6	verified	prior_output	match	match				-
+portal/portal-client-foundation.js	15363	04d97b4567ae0c08513f7e0571cec42f4ec39216a3174b24f8ba5067361ac0cd	verified	prior_output	match	match				-
+portal/portal-client-lifecycle.css	1564	13784ba6ba6519268983fef92669a98a0997c503253ec85f6f8cc92bf1a9cf14	verified	prior_output	match	match				-
+portal/portal-client-lifecycle.js	11091	604f6f94a528921b1a3c4485e74bf23d6e7af363da7a679c58cd72f1c3f28a6e	verified	prior_output	match	match				-
+portal/portal-coach-capacity.css	1696	c18df3c3d73efaba6740fb3d1d080b3c77e67ae22d5e3a384f1c90a2fa2b418c	verified	prior_output	match	match				-
+portal/portal-coach-capacity.js	13648	5149342f6cc5b54f60cd8e4f334a7db553379cdb5093901b4a7274658dcaa178	verified	prior_output	match	match				-
+portal/portal-coaching.css	5572	77e44d74f9847d417f7a14bfdfecd52efea4813f813dc24e3fc897478b8427b5	verified	prior_output	match	match				-
+portal/portal-coaching.js	32856	166be79c0490b425c02795bfd8755ff2b311031af22f1078c23080a6b907577b	verified	prior_output	match	match				-
+portal/portal-community.css	3343	d9ebae90b94cabcfbe783bace74b113c046594739e22a1d0e00bf08420539a34	verified	prior_output	match	match				-
+portal/portal-community.js	7341	10f0362dc6ffd3ab19c7567b88475b9c7581df95650aa9ebb5663f16f8892f56	verified	prior_output	match	match				-
+portal/portal-companion.css	5772	cda9041c649bd1c51fb0c027fe6b804aa384750e6d9e939aeb230809ba02c9ff	verified	prior_output	match	match				-
+portal/portal-companion.js	16745	31c950f85f533cb7e3a710fa74542c377e7cc2eb6f8612f69598efc59eb4d658	verified	canonical_production_exact	digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:03+00:00	-
+portal/portal-content-composition.js	8013	50fa70cf2eb7b841df1e9b73c4160eee551171e453125036860f1c50a6ea23fc	verified	prior_output	match	match				-
+portal/portal-content-sync.js	6091	dd87460725510780fe91f3c29e2b24b02ae878532be128b73199a12064a74574	verified	prior_output	match	match				-
+portal/portal-documents.css	1361	0787e97a6753238035933b5c2a5b545d8783d84cda9347821bf7f9484c483a77	verified	prior_output	match	match				-
+portal/portal-documents.js	7820	10f90ee19ce3882a677e8c0b103c99bf575d7dae55179ad18bf2309cc017f46d	verified	prior_output	match	match				-
+portal/portal-executive.css	3912	f478a47cc7eaae898c913752fd880052ec12e9415d67bd50c9e751f4dc26d7e8	verified	prior_output	match	match				-
+portal/portal-executive.js	5165	d32b57a1813909b4386181470a07cdfedabf0b668f053cecba039d8aa034eb86	verified	prior_output	match	match				-
+portal/portal-exercise-library.css	1562	8707d06435c38ebd061da37a1c7cbcce367f17d9fcc44b82d289e55beb1e99d8	verified	prior_output	match	match				-
+portal/portal-exercise-library.js	10271	1d33279da6fe1739bb6e6d076aa4b589865018111155c91fe78d0ed0e04a26eb	verified	prior_output	match	match				-
+portal/portal-family-requests.css	2856	34a553118c4cd924baced3d917107d26d6a107e7783dda22fa16abd571090891	verified	prior_output	match	match				-
+portal/portal-family-requests.js	6839	4a34af53c74d71278d2b8eb2caf2813dc269ec701dc76055ad6dd1fa4b040f31	blocked		digest_or_size_mismatch	digest_or_size_mismatch		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-food-database.css	1885	a374ec3058dbea7d6ab1ba3a5d64704ac9c7302c793da30e9aab87a88ca6eecd	verified	prior_output	match	match				-
+portal/portal-food-database.js	10651	c4a5e67b4cfab146eccb4ad517f2e6b968197a570b390ffa84674155374fb1a6	verified	prior_output	match	match				-
+portal/portal-health-integrations.css	1170	27ea910dba40b08b2464dbfd4ab2a1585885436293a19c60a1e8ec7b67c9e296	verified	prior_output	match	match				-
+portal/portal-health-integrations.js	1459	7dfe6a50954234e09dc9068a33bd5124270f9a60afb6f08aca42c6f8a38d1b7a	verified	prior_output	match	match				-
+portal/portal-journey.css	8010	be8b3167c2a9d892a1238308a7f5cee5c40663ae7e48d26fa31ae3e0615b87e9	verified	prior_output	match	match				-
+portal/portal-journey.js	12649	ea0e5c7a74292621517a14003567ae691bf7dc3cd4acb9b14483dc9a13cadff6	verified	prior_output	match	match				-
+portal/portal-learning.css	3811	278cd74f618c3da10bb8f09b70bb14a7e85d29b3a5701aa03e997d10f3c762fb	verified	prior_output	match	match				-
+portal/portal-learning.js	11459	4e95ab475f4c05251a4ecbfcb975b41b5d9d01c93338561365df33adfc00ae2d	verified	prior_output	match	match				-
+portal/portal-member-messaging.css	4752	4314731bed815232a589b167fe277a76db0cf4f599049467682302eef4fd0d25	verified	prior_output	match	match				-
+portal/portal-member-messaging.js	14525	c1b9c932450f06528ff24eb54ab18aa83702c67c62a75edc2a84e59777990f41	blocked		digest_or_size_mismatch	digest_or_size_mismatch		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-messaging.css	5515	76ddd4b5bd38e9c31aef4183e18dc4aede6a16e3dcda674f425d51acef462ebf	verified	prior_output	match	match				-
+portal/portal-messaging.js	24270	700b1d90bc9f07afb07c7fe88f2075d492ff621ff21fa00b61807e379daec7b8	verified	prior_output	match	match				-
+portal/portal-mfa.js	16334	d2b9e29ac19ecc82029775e3ef035f5e893aa4d8438d52f05b9814915d081aef	verified	main_tree	absent	match				-
+portal/portal-overrides.css	4981	f496bd958fbf2e83aa5098bcfb0df42062888ddbf39f567e2277d1892e69cd1c	verified	prior_output	match	match				-
+portal/portal-overrides.js	23338	9356c3ed9e3ec14b04d7ebe634978ae59ac5a4480b8045f0c42e81d80069b132	verified	prior_output	match	match				-
+portal/portal-payment-requests.css	1254	8bd3df1ea2f26c96073a904cde75c6839532bbdc17f89f29b2037362a95de14c	verified	prior_output	match	match				-
+portal/portal-payment-requests.js	9039	9322f93115e4a433ef5ec000cce86e5f51824938097712b9573747ef099735a8	verified	prior_output	match	match				-
+portal/portal-people-directory.js	31610	69021d81538209a57286af3598fa341a8ea5d600a41bb146476b7fc0e2bcf158	verified	canonical_production_exact	digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:03+00:00	-
+portal/portal-people.css	10263	3ef35257fba72df4db22a74e073580099d8e5653fafbe3398657b1eab7198f55	verified	prior_output	match	match				-
+portal/portal-people.js	8842	dc52e427e6e16bd115e1f14fc6e52f6336295cf205b54f5541d41b201e221030	verified	prior_output	match	match				-
+portal/portal-permissions.js	4439	087c276a9284914a5fe70849f14e6e7a7da3f7d06fd2393db8df069398fd2be8	verified	canonical_production_exact	digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:03+00:00	-
+portal/portal-pipeline.js	5282	0c9ad7c58dd4f6783a65023776816830d8405b020973711b5a0c3af0c9050247	verified	prior_output	match	match				-
+portal/portal-polish.css	19700	b0412fb64d2ddd917e077567c684dc2ddc6b18b9bcef8d0a26c70df2606e81df	verified	prior_output	match	match				-
+portal/portal-programs.css	34779	8f922ca59115bbc4b31b078bfb5f42846a4d61ac9168137498e88c2244054e33	verified	prior_output	match	match				-
+portal/portal-programs.js	86015	b5cb13ded9638e4844504f4c982b8efefee3d40cf077a561c80607181c006f83	verified	canonical_production_exact	digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:03+00:00	-
+portal/portal-recipe-builder.js	19809	04662c483568b01a847b4a126daf11aa2d1938ee607f8bf5eedef9d56f6660db	verified	prior_output	match	match				-
+portal/portal-referrals.css	3266	33f8037968f5352e82d99d64e531d491e11d807b5fa75428bc267f35c4cd7fde	verified	prior_output	match	match				-
+portal/portal-referrals.js	7537	6fd68faa430fa0f0636b00d83e52113039dabe4bc93398c2451be188bb9d86f8	verified	prior_output	match	match				-
+portal/portal-refuel.css	3049	e9be1c79a9a416275410f93e0545fed6adb90247039729f833eb9b303999200c	verified	prior_output	match	match				-
+portal/portal-refuel.js	9218	c41139c792720d8a415837740f59c580c82679aa8e17316aad5583bf70bf54ad	verified	prior_output	match	match				-
+portal/portal-roadmap-calibration-bootstrap.js	1173	fa391b53cd430eb016893c87c34745fcb58b78751cb5d89d9619aa6b6e324743	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-calibration.css	1293	fcb65460cf03ccc3ff3944d56f2e1aa1f6f416c17aedc3aa51040c952fd670b2	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-calibration.js	30226	705de13fb33d7ee7bf0d83d2290b7fab8572e7e9691063ff3c94fcbc29181721	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-founder.js	15837	d2672b7441d207067588e91ee88a9204fc2f886cb82ab40266f646181b27dcb6	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-owner-continuation.js	5847	b8092c1346234aeb2b11568379f1718199f0f3b9c638d5c19de989ca1eea1ffa	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-owner-recovery.js	5235	fb8c2804cc65ab8b101d771a5783f5fb004038feecfaa377842ebd1846abfce6	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-processing-bootstrap.js	7072	cc86c94fc3e6343887137911eb522132c826d872f3ef54509f7edb3eea4c7800	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-processing.css	1197	ee689c0b234f1d0b58707f0cee0b06aecd49d789156640f7f748d9642bdee345	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-processing.js	28053	9119ca86b03a27c792e20f0ae9aa6085aa92059e9bbae48ebc78b5568a180ace	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-saved-review.js	13493	7e2fdfebf5b915654d169d4080c5d3babccee0ff185b698851143cb3c79f50ff	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-scoring-lab-bootstrap.js	1014	e7ed0a1ac6252dec3f64a5333f25cd7d8776591b4d6c445cebbaf218e2c8be16	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-scoring-lab-reference.js	372360	61fbd4bba66d268af876dee55f176099e44291ff25e129c31e448b878e8bb5ce	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-scoring-lab-view.js	20163	8cd8555e428ef423376936c5bb36f17ebc9bc3bbefeaf58eca9c57c7c4f74e7c	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-scoring-lab.css	5399	bc3a2cd5aa3c1aca647141e1f422bdc0196c4773bf8d926a76b9357001694087	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-scoring-lab.js	20983	bd3f886bc5ecc1ebe21f86601a4db972992b7a4e0edf77dae1d47fb03581499e	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-verification.css	5931	1dbef6614938d1c61d79d16f3182635e060fa423393a1541e8ffdbdea3224f89	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-roadmap-verification.js	25668	fa7eb3f433bba5bfb73f20df435d7fbea936f3f8c3f120839eff387c5197c61d	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/portal-shell.css	34108	c175f9f74beb0a8db08efb0ef4c6f45cb78e94d1363b453ad2149471e29c15d8	verified	prior_output	match	match				-
+portal/portal-shell.js	14877	c58c6f43c13aa7eee75f11d060415ccf54eb122e585e4b3daeb2f1fa5ddd67ac	verified	prior_output	match	match				-
+portal/portal-staff-access.css	8710	cd19a4f0f40ecc1ff11ee171afb70f453181be4f0d48c9b420ec680abd1ccfe4	verified	prior_output	match	match				-
+portal/portal-staff-access.js	24730	e95702d89462870a4576ab6e7d83c9b781c51104f9469854b1e8c37d11b32af4	verified	canonical_production_exact	digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:03+00:00	-
+portal/portal-staff-onboarding.css	2586	dff20e4e1da5e09b366205743be617783d7246d22be71555656a7c175c64ddef	verified	prior_output	match	match				-
+portal/portal-staff-onboarding.js	13559	d4eb740611e2ca00abd4f20edd811f6bdf22156e43874db8cda70d5a4d08181e	verified	canonical_production_exact	digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:03+00:00	-
+portal/portal-team-calendar.css	2968	ecc41e7ebdf31fb6f1f718c2301e941880c219a7b44d40ee153fdcd06032cd8a	verified	prior_output	match	match				-
+portal/portal-team-calendar.js	7910	0823785373f6a1fb196522534cddc09408b5552efe659b9e52849f83a426e1f8	verified	prior_output	match	match				-
+portal/portal-vitality-assessments.css	6572	473d64f7ef9bda60b35fc36e629bbee8096bb8759249f96c1a64e53f08f066b7	verified	prior_output	match	match				-
+portal/portal-vitality-assessments.js	16425	54c497b9b149af86955133523cd8efbd31d9b9e27e148f3648bc46e771cf40b4	verified	canonical_production_exact	digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:04+00:00	-
+portal/portal-wellness.css	4651	a4dccb6de7c786032bd56e11e239ad979d16993b459488e86d2ed2b9c1c70cc2	verified	prior_output	match	match				-
+portal/portal-wellness.js	15634	da3d073361414c0c1e694a8ae96a14834ac69d34d2512f5ad03322cfa84bfd37	verified	prior_output	match	match				-
+portal/portal-work-desk.css	4429	3e7f19d53b335d8e63fed969a7c5e1099deaaabf94b2d9f07aebb5847e18d3c2	verified	prior_output	match	match				-
+portal/portal-work-desk.js	10438	4e6ef3cb23d8d5d9b10cf49614a89b458a244180bb272fe401b2dfb2faeb21a7	verified	canonical_production_exact	digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:04+00:00	-
+portal/portal.css	18974	e4db5d0a52fad0a484b0cb44a669d8e2de7305ef49162e0cd42c936bebc29134	verified	prior_output	match	match				-
+portal/portal.js	50056	c404e21ae08af8a2b3a52e48bb8ba3bf3b2747df908a3744b577f35c5362accd	verified	main_tree	digest_or_size_mismatch	match				-
+portal/v3-founder-review/b4-canonical-edit-contract.js	9580	e4c3bbf6353a24d173608d9986f7f8ccc118d7f86fa5c362c3833c0a7caec885	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/v3-founder-review/founder.js	143980	34451feb53f93a221fb41a0ec39d7fcdb3f5ce367b00f7f146507da9359fa1d4	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/v3-founder-review/host.js	1350	24022b6ac12608b949a54cabf35d5cb35177dd38a83e6d43173f46cbfedb5951	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/v3-founder-review/v3-numeric-review.js	5472	f58fabebf0be72f4767a3a861a90348247095d9e0ab2f55f76edff287a9f2a5d	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/v3-founder-review/v3-stage2-normal-projection.js	2113	62ae17f4b999c44c2bd94a4ffc6b06607e2d3de7c784b5bd628c80b894771d96	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/v3-founder-review/v3-stage2-normal-view.js	4637	9d9b2aaf3eaf4f0c24faa6fe4ecb83a387c22ae985d7c16dd71124abab8a8c7f	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/v3-founder-review/vitality-roadmap-b4-coverage.js	4574	2fe30c8bfc9a39da7e96394ecca897b87e05035c9fea9b0ba3e14ded91864781	verified	reachable_git_blob	absent	absent	efe205ebc583075e762807bfb2f1ad3e36e7a50d			-
+portal/v3-founder-review/vitality-roadmap-b4-source-map.js	307698	cbeab7a1c4a9efaa783da1d9f6a2d4ccdc21f3d7fd89d4e4a4f354bf623ff289	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/v3-founder-review/vitality-roadmap-view.js	8217	d3db20ca5f3fa43468f1a19bc754a3c795e66588c9778868547d8c93d31848bc	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/v3-founder-review/workspace.css	5082	1e4d959502aeaf16a3d9c8622651e7837585b10dc23c6d897168a41e87060f7a	blocked		absent	absent		Archive only (scope collision)		DT and Private Release Custody
+portal/vitality-question-catalog.js	52737	66daae2e5d086bbaeb7626515baa3723c22198f9ee448b8524d264c8c95965e5	verified	prior_output	match	match				-
+previews/build41-desktop-preview.png	584705	771a977c4539ebc3ff57e3d08d45c1c79ff591a42ba1cd243e0f2ba9763984b3	verified	prior_output	match	match				-
+previews/build41-homepage-flow-preview.png	627098	7915e7469c56e4e6bfa659d3f0fef7f97844e5b15799346305e5a87d36f7e7b1	verified	prior_output	match	match				-
+previews/build41-mobile-preview.png	240653	3d55c947755da55aecc9301b74b3b84e154e280030869f76926c18f46a384b6c	verified	prior_output	match	match				-
+previews/healthy_families_grow_stronger_together.png	2086284	5cfb0d0735e9635258921fa115939681f1360bd6494a9026ac9d93a026625cf5	verified	prior_output	match	match				-
+previews/revitalized_academy_family_wellness_landing_page.png	1920493	a8dfe680873367d89fd562accc9d79491e28c74124a62c68d19a2ff900bc849f	verified	prior_output	match	match				-
+previews/revitalized_academy_transformation_story.png	1819753	7a5d65fca849e88a5097f0868c2fd6955935ce5d411ecb38400507096657410e	verified	prior_output	match	match				-
+privacy.html	9673	9013bdf52c3bcfa78b0a06e4e7bbd696205785399be785bf3cb18591d18cc769	blocked		absent	absent		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:04+00:00	DT and Private Release Custody
+readme-fixes-only.txt	607	db222e2a7cf63e0d6cee7162a8f7891d0e901aabedcd6f5969ed9d9ae2473bbf	verified	reachable_git_blob	absent	absent	29d3ca65ef5d60e37525172e18bef246c3ecc777			-
+readme-homepage-hero-desktop-blend-fix-2026-08-27.md	516	4ceca17e263fd0b02ee0e62ff43a70276f0e923e859d5784b5482d53cdd54a1d	verified	reachable_git_blob	absent	absent	7a16ad6a61c408f150a952e500120969ba0f4d44			-
+readme-outreach-schedule.txt	1018	a57114ad5d61fef77579096be48c329a6bf93ae9e9b78b0bbf330f6f554cc09c	verified	reachable_git_blob	absent	absent	7b6772fab186ac42e7b276f02a49c50178447cfc			-
+readme.md	13888	0f76674d45f92b0e4716cdab4874e045911865b9938c5f7ee246ec7a89b76331	verified	reachable_git_blob	absent	absent	1d680d82a5119ce692db5da5891bd5ece745b968			-
+readme.txt	887	9b3e08ae5875f64f923be5a5f2adadc8464c57bcdad3bf27045ca40eb2411260	verified	reachable_git_blob	absent	absent	e06aacbd273bf385035b9a5147eddd8bfa5dbcce			-
+refuel-coming-2027.png	353299	984e12768f8d28c23ec56f6724a1d4b61d5c692d06673e624afe1fb7781cfb1d	verified	prior_output	match	match				-
+refuel-vanilla-pouch.png	1761760	e823f363349552f537750c5dc5fb5f23f8d63663988554c9bd56363489e305e7	verified	prior_output	match	match				-
+revitalized-app-ecosystem-four-phone.png	1574539	eff0b848a2c08e4956cb364356b18b69d8ff23c37624dd4c0ec3a0b0660fc8b9	verified	prior_output	match	match				-
+revitalized-logo-dark-approved-v69.png	9625	b00de1a2943bdf26cf70a265f3e2aef5614bdd59698724057f2efecffdcb3ba4	verified	prior_output	match	match				-
+revitalized-logo-dark-approved.png	9625	b00de1a2943bdf26cf70a265f3e2aef5614bdd59698724057f2efecffdcb3ba4	verified	prior_output	match	match				-
+revitalized-logo-dark.png	9625	b00de1a2943bdf26cf70a265f3e2aef5614bdd59698724057f2efecffdcb3ba4	verified	prior_output	match	match				-
+revitalized-logo-light-approved.png	575279	23d5ed12350a7e8f960820a9c454f7a80a3c21d819c6c63eabddd8c49001eb0c	verified	prior_output	match	match				-
+revitalized-logo-light.png	575279	23d5ed12350a7e8f960820a9c454f7a80a3c21d819c6c63eabddd8c49001eb0c	verified	prior_output	match	match				-
+revitalized-shield-approved-v69.png	241165	b764c6dbed64e86fc1c78a4f8553086bbfde50102392f15e3566184c61193328	verified	prior_output	match	match				-
+revitalized-shield.png	160174	4c806b2646028c96ee50916e5fd43cecc76f2c6daeab1f1654e0477ddbd16933	verified	prior_output	match	match				-
+revitalized-wordmark-dark-approved-v69.png	21211	19758072d1870ab84e7aa41382a1d3a1f58c06e6a0db1f84de1a4673a9250938	verified	prior_output	match	match				-
+revitalized_academy_healthy_you_journey.png	2120599	5ba476e0618b710c6a8b93ea562b47711047ca52d8dbd6f1135c2ee67d16623a	verified	prior_output	match	match				-
+runtime-config.js	1233	88c986099f0614c6c346f28c8554f0bea480724c111cdf3503add348513b98a7	verified	canonical_production_exact	digest_or_size_mismatch	absent		CONNECT 200 / HTTP 200 exact bytes and SHA-256	2026-12-01T14:51:04+00:00	-
+site-build/consult.html	3083	dd4e48baaaeecf37dc909831c2036332cbffd004f59426fcf746bcf6e921b38f	verified	prior_output	match	match				-
+site-build/enroll.html	3473	6e66f3756a735ef40308913c79b1fb614159229fffdd2070c39ba108b36865d3	verified	prior_output	match	match				-
+site-build/families.html	8088	c38602962a881305549b7dd62ec863b5c211dc9c9ae8bce780ee5543a4996762	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:04+00:00	DT and Private Release Custody
+site-build/founders.html	8414	ace18f623963865b850b8acebe0bde680d0d0abac7eeb330bc4b82f511496931	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:04+00:00	DT and Private Release Custody
+site-build/free-help.html	11260	b6a48aae5b36bd71faafcacce748be63d0805eb95b3859a7d11e5a1ea32d4274	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:04+00:00	DT and Private Release Custody
+site-build/index.html	29848	31a8105c4ce6af397bab6531fdb34f6faba937c985ab8c3f0eb2ec5b42c5155f	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:04+00:00	DT and Private Release Custody
+site-build/readme.md	7467	e1012557d7479869273ea9d91c876724d9a4fbaf7a1f9119f260d8dbf1bd96c2	verified	reachable_git_blob	absent	absent	1170f4ab085d42845ec37f468acdc07bd99a312a			-
+site-build/stories.html	8603	6ad5fa9dcf15e48edb025f264d3ee93292b58ada5132f3ed05c89c1dafcbec34	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:04+00:00	DT and Private Release Custody
+stories.html	10105	05300f0e86be9cd36e930313ab8631732b39832cc450053059e340e16c259d83	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:04+00:00	DT and Private Release Custody
+story-claudia.jpg	177141	172ec395d9aa4e23468b31e0e4361018b1a8fb894098e2149db4a7c3a4a7ec40	verified	prior_output	match	match				-
+story-claudia.webp	79600	a0399104ffab64be2bc52bc2443b3028fc1ce588f95646de2d2f73b43c7b97f9	verified	prior_output	match	match				-
+story-julien.jpg	121269	35a0cf8c11c4ff59651bbfa38b56ea0f77e216723284171733c9f097d02889c2	verified	prior_output	match	match				-
+story-julien.webp	47876	422ede9e4891db615ac6cb6875fa9e646e15bf00d8e2ec4492ae3b849989531b	verified	prior_output	match	match				-
+terms.html	10454	52e3c10c074de0e2e8735399300e62f24cfebd2f1d283461c328bb561f6aac49	blocked		absent	absent		CONNECT 200 / HTTP 200 digest or size mismatch	2026-12-01T14:51:04+00:00	DT and Private Release Custody
+tests/assessment-person.cjs	22203	b52f652d12ab56b36519dcc42c457d2f847d428e93e441a70ca28f8ebb1a2021	verified	prior_output	match	match				-
+tests/coaching76-integrity.cjs	5023	30ab2965145c84a6e94cb5528f87d71e22bd0807c8e13c3e899920e4bc54d263	verified	prior_output	match	match				-
+tests/coaching99_visual.py	7925	78c5186c0f88edccd38e94fe32313cc59287730a25b4bcd2edb7c6faec605468	verified	prior_output	match	match				-
+tests/enrollment82.cjs	3828	7c8a02433b7770bc77a6dc7e6e32e9fb3814a386d05d1e8d16ef29779d42649c	verified	prior_output	match	match				-
+tests/family-health77-integrity.cjs	2694	4fe9e2949bb5c8e2f02378f4494fcac3803ae8efb8cf5d9f7269b02f88c1db1d	verified	prior_output	match	match				-
+tests/family-health78-integrity.cjs	3172	5cf36325a399137b74bafbd68735b8a7145a1c141517f25991fb274fa78ab8a1	verified	prior_output	match	match				-
+tests/family-health79-integrity.cjs	4433	aaaffd68c43e3590fe6ba277cd492e953b5c54b7ca598a03cfedc29bc448d4f8	verified	prior_output	match	match				-
+tests/free-help80.cjs	3101	459d22aad7b58df00480354f2e50a45779ef3d1d28d4d83672c18b5b1b73bf24	verified	prior_output	match	match				-
+tests/header101_visual.py	8744	a225e94407eeef78f11164afb9f59322ac5b0b3b400175ed6331f36d5deac878	verified	prior_output	match	match				-
+tests/hero102_apply.py	2246	5572dcbc702538dad500d8b7b1887fa58dde268eb6f4134b49e6be29aa057aad	verified	prior_output	match	match				-
+tests/hero102_visual.py	8905	1ab40e6ae21aa57548ec860b897b75b7d28121ab19a2c2ff910718fffac24bea	verified	prior_output	match	match				-
+tests/webinar81-integrity.cjs	4410	d3bdacd6175a7f1f582836ec869fa740af8ba5be6186ba049bb1b901c628923b	verified	prior_output	match	match				-
+v/index.html	1820	7d3bf9bfd17bb50a9bba14988a9bfb40a15f6095af127e90ef7a5c56b00c7524	verified	prior_output	match	match				-
+v/video-message.css	2268	2b5cf904c2b207501d0a98e111eea3706acbc3111aa0d2c9dd95f666a3b8cf27	verified	prior_output	match	match				-
+v/video-message.js	2005	825f2c16d79ff514bc6a237471bfc2916a888af1d5add2a50c79b073d2ee6aae	verified	prior_output	match	match				-
+video-thumb-coaching-approved.png	2071028	4010c29633ab41a9981cfb144975f5f5e16a09f72794c7a30c116ab150fa156a	verified	prior_output	match	match				-
+video-thumb-coaching.png	2071028	4010c29633ab41a9981cfb144975f5f5e16a09f72794c7a30c116ab150fa156a	verified	prior_output	match	match				-
+video-thumb-longevity-matrix-approved.png	2144474	be42496af53c23b49a40449107df54709c31ec529d2859b7a090414180546587	verified	prior_output	match	match				-
+video-thumb-longevity-matrix.png	2144474	be42496af53c23b49a40449107df54709c31ec529d2859b7a090414180546587	verified	prior_output	match	match				-
+video-thumb-revitalized-journey-approved.png	2012191	69a54477433baae62a3644450ca2c288767f2b4fe3d08773f85ac474a4eada30	verified	prior_output	match	match				-
+video-thumb-revitalized-journey.png	2012191	69a54477433baae62a3644450ca2c288767f2b4fe3d08773f85ac474a4eada30	verified	prior_output	match	match				-
+vitality-next.html	4150	6309d7f0100d9314726549bed62bc833989604369541cfceeb9039ab95b1816e	verified	prior_output	match	match				-
+webinar-priority.html	466	8941174c3c2e593ec9ed521d334324480914be2305431936ecef81a08059cb67	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 301 to /health-hope-live (confirmed 2026-12-01T14:52:14Z)	2026-12-01T14:51:04+00:00	DT and Private Release Custody
+webinar-seat-card-change.patch	314	c64f2723cab7129d4fb162f27c02780cfac5b6e54625d72d074c69ab87a810a7	verified	prior_output	match	match				-
+webinar-seat-card-override.css	153	5674e093c49a6f8dcd8a5a80a34addc7a9fe00b1894ff5b3148e5f2e4dc0ff77	verified	prior_output	match	match				-
+webinar.html	466	8941174c3c2e593ec9ed521d334324480914be2305431936ecef81a08059cb67	blocked		digest_or_size_mismatch	digest_or_size_mismatch		CONNECT 200 / HTTP 301 to /health-hope-live (confirmed 2026-12-01T14:52:14Z)	2026-12-01T14:51:04+00:00	DT and Private Release Custody
