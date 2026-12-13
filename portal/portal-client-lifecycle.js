@@ -183,13 +183,18 @@
         'The program starts after signing and reaching the deposit threshold.';
     }
     if(state.ready_for_access===true){
-      // Readiness alone doesn't establish that this journey and membership are active.
-      if(enrollmentStatus==='not_started')return 'Enrollment not started. Review the journey and membership before confirming access.';
+      // Access can be verified independently. Only an explicit completed workflow proves completion.
+      const activeAccess=state.activation_id && state.activation_status==='active' && state.account_claimed===true &&
+        state.member_access==='active' && state.membership_status==='active' &&
+        foundation?.activationId===state.activation_id && foundation.active && foundation.activeEntitlements>0;
+      if(enrollmentStatus===null)return activeAccess
+        ? 'Member access is active. The enrollment workflow record is missing. Review the enrollment history.'
+        : 'No enrollment workflow record was found. Review membership and active entitlements before confirming access.';
+      if(enrollmentStatus==='not_started')return activeAccess
+        ? 'Member access is active. The enrollment workflow has not started. Review the enrollment history.'
+        : 'Enrollment not started. Review the journey and membership before confirming access.';
       if(enrollmentStatus!=='completed')return 'Review the enrollment journey before confirming access.';
-      if(state.activation_id && state.activation_status==='active' && state.account_claimed===true &&
-         state.member_access==='active' && state.membership_status==='active' &&
-         foundation?.activationId===state.activation_id && foundation.active && foundation.activeEntitlements>0)
-        return 'Enrollment is complete and member access is active.';
+      if(activeAccess)return 'Enrollment is complete and member access is active.';
       return 'Review membership and active entitlements before confirming access.';
     }
     if(state.enrollment_plan?.catalog_only&&!state.external_payment&&!state.terms_locked&&state.fixed_total_cents){

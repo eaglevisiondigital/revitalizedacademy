@@ -63,3 +63,14 @@ test("People keeps contact searches intact and quotes special characters in filt
   assert.ok(query('TEST")').filter.startsWith('or(first_name.ilike."%TEST\\")%"'));
   assert.equal(query("  ").filter,undefined);
 });
+
+test("People distinguishes an absent enrollment workflow from an explicit status",async t=>{
+  const {el,requests}=await directory(t);
+  requests[0].resolve({count:3,data:[null,"not_started","completed"].map((enrollment_status,i)=>({
+    id:String(i),first_name:"TEST",last_name:String(i),enrollment_status
+  }))});
+  await tick();
+  const cells=el("contacts-body").querySelectorAll("td:nth-child(5)");
+  assert.deepEqual(Array.from(cells,cell=>cell.textContent),["No workflow record","not_started","completed"]);
+  assert.equal(el("people-enrollment-filter").options[1].textContent,"No workflow record");
+});

@@ -42,7 +42,7 @@ test('member refresh renders enrollment and dashboard access from the server gat
 test('normal logout immediately removes all private DOM and passwords',async()=>{const f=await member({user:{id:'a',email:'a@example.invalid',email_confirmed_at:'now'}});try{f.w.document.getElementById('sign-out').click();assert.equal(f.w.document.getElementById('agreements').textContent,'');assert.equal(f.w.document.getElementById('enrollments').textContent,'');await tick();assert.equal(f.w.document.getElementById('auth-panel').hidden,false);}finally{f.close();}});
 test('delayed prior-account context cannot populate the next account',async()=>{let resolve;const f=await member({user:{id:'a',email:'a@example.invalid',email_confirmed_at:'now'},context:user=>user.id==='a'?new Promise(r=>{resolve=r;}):Promise.resolve({enrollments:[],agreements:[]})});try{f.setUser({id:'b',email:'b@example.invalid',email_confirmed_at:'now'});await tick();resolve({enrollments:[{program_name:'SECRET-A',currency:'USD',amount_cents:1}],agreements:[]});await tick();assert.ok(!f.w.document.body.textContent.includes('SECRET-A'));assert.equal(f.w.document.getElementById('account-email').textContent,'b@example.invalid');}finally{f.close();}});
 test('unverified/wrong-account invitation cannot bypass claim; raw credential stripped from address',async()=>{const f=await member({hash:'#enroll='+ 'a'.repeat(64),user:{id:'a',email:'a@example.invalid',email_confirmed_at:null}});try{assert.equal(f.w.location.hash,'');assert.equal(f.calls.some(c=>c[0]==='claim_onboarding_enrollment'),false);assert.match(f.w.document.getElementById('status').textContent,/Verify your email/);}finally{f.close();}});
-test('built allowlist and cache version include the lifecycle repair without server/private source',()=>{const files=require('../config/production-public-files.json');for(const file of ['portal/portal-client-lifecycle.js','portal/portal-client-lifecycle.css','member/onboarding/index.html','member/onboarding/onboarding.js','member/onboarding/onboarding.css','member/password-reset.html'])assert.ok(files.includes(file));assert.match(read('portal/index.html'),/portal-client-lifecycle\.js\?v=106/);assert.ok(!files.some(f=>f.startsWith('supabase/')||f.startsWith('netlify/private-')));});
+test('built allowlist and cache version include the lifecycle repair without server/private source',()=>{const files=require('../config/production-public-files.json');for(const file of ['portal/portal-client-lifecycle.js','portal/portal-client-lifecycle.css','member/onboarding/index.html','member/onboarding/onboarding.js','member/onboarding/onboarding.css','member/password-reset.html'])assert.ok(files.includes(file));assert.match(read('portal/index.html'),/portal-client-lifecycle\.js\?v=107/);assert.ok(!files.some(f=>f.startsWith('supabase/')||f.startsWith('netlify/private-')));});
 test('staff enrollment payment opens the exact signed activation in secure link creation', async () => {
  const dom=new JSDOM(read('portal/index.html'),{url:'https://revitalizedacademy.com/portal/',runScripts:'outside-only'});
  const w=dom.window,document=w.document,writes=[];
@@ -287,6 +287,45 @@ test('ordinary login puts expanded pending terms before billing and history even
     finish([{program_code:'test',description:'Private old package'}]);
     await tick();
     assert.doesNotMatch(doc.body.textContent,/Private old package|TEST current terms/);
+  }finally{f.close();}
+});
+test('a portal-only offer opens for the primary client and signs the displayed offer hash',async()=>{
+  const offer={...pendingAgreement,status:'not_sent',portal_offer:true,
+    client_agreement_id:'trial-offer',content_hash:'trial-offer-hash'};
+  let reads=0;
+  const f=await member({user:verifiedClient,context:()=>({agreements:[{...offer,already_signed:reads++>0}]})});
+  try{
+    const doc=f.w.document;
+    assert.equal(doc.querySelector('#agreements details').open,true);
+    const form=doc.querySelector('#agreements form');
+    form.querySelector('input').value='Test Adult';
+    form.querySelector('[type=checkbox]').checked=true;
+    form.querySelector('button').click();
+    await tick();
+    const signed=f.calls.filter(([name])=>name==='sign_client_agreement_atomic');
+    assert.equal(signed.length,1);
+    const args=signed[0][1];
+    assert.equal(args.p_client_agreement_id,'trial-offer');
+    assert.equal(args.p_expected_content_hash,'trial-offer-hash');
+    assert.equal(args.p_signatures.length,1);
+    assert.equal(args.p_signatures[0].signer_role,'primary_client');
+    assert.equal(doc.querySelector('#agreements form'),null);
+  }finally{f.close();}
+});
+test('ordinary drafts and ineligible portal-only offers have no signing action',async()=>{
+  const offer={...pendingAgreement,status:'not_sent',portal_offer:true};
+  const agreements=[
+    {...pendingAgreement,status:'not_sent'}, {...offer,portal_offer:false}, {...offer,portal_offer:'true'},
+    {...offer,signer_role:'secondary_client'}, {...offer,signer_role:null}, {...offer,already_signed:true},
+    {...offer,client_agreement_id:null}, {...offer,content_hash:null}, {...offer,content_text:'  '},
+    {...offer,status:'declined'}
+  ];
+  const f=await member({user:verifiedClient,context:()=>({agreements})});
+  try{
+    const doc=f.w.document;
+    assert.equal(doc.querySelectorAll('#agreements article').length,agreements.length);
+    assert.equal(doc.querySelector('#agreements form, #agreements details[open]'),null);
+    assert.equal(f.calls.some(([name])=>name==='sign_client_agreement_atomic'),false);
   }finally{f.close();}
 });
 test('a stale link does not hide an independently authorized assignment or create a second signing slot',async()=>{

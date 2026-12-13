@@ -917,3 +917,65 @@ test('a legacy status label cannot activate or prevent correction and actual rec
   assert.equal(saved.external_payment.installment_cents,120000);
   assert.equal(saved.ready_for_access,false);
 });
+
+// The recovered database has no trial grants. Substitute only the private
+// grant predicates in this transaction, without copying real offers or IDs.
+test('a managed grant cannot be corrected, billed or assigned a paid agreement',async()=>{
+  const {client,a,template}=await agreementFixture();
+  await q(`CREATE OR REPLACE FUNCTION private.enrollment_has_grant(a public.journey_enrollment_activations)
+    RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$ SELECT true $$`);
+  const state=await enrollmentState();
+  assert.equal(state.terms_locked,true);
+  assert.equal(state.fixed_total_cents,null);
+  assert.equal(state.agreement_mapping_ready,false);
+  assert.match(state.signing_blocker,/complimentary or trial agreement/);
+  await assert.rejects(actor(owner,save,[contact,'holistic_foundations_monthly_flex']),/terms are locked/);
+  await assert.rejects(actor(owner,'SELECT public.assign_enrollment_agreement($1,$2,$3,false)',
+    [contact,template,{client_name:'Test'}]),/complimentary or trial agreement/);
+  await assert.rejects(actor(owner,`SELECT public.record_external_enrollment_deposit(
+      $1,$2,'holistic_foundations_3_month',8900,'monthly',2,'2027-02-01')`,
+    [contact,a.activation_id]),/unsigned enrollment with pending membership/);
+  assert.equal(await value('SELECT count(*)::int FROM private.external_enrollment_deposits WHERE activation_id=$1',
+    [a.activation_id]),0);
+  await assert.rejects(actor(client,'SELECT private.enrollment_has_grant(null)'),{code:'42501'});
+  assert.deepEqual(await enrollmentState(),state);
+});
+
+test('portal offer flag requires the installed context, primary role and matching recipient',async()=>{
+  const {client,a}=await agreementFixture();
+  await q("UPDATE public.client_agreements SET status='not_sent',sent_at=NULL WHERE id=$1",[a.id]);
+  const context=async who=>(await actor(who,'SELECT public.my_onboarding_context() AS data')).rows[0].data;
+  assert.deepEqual((await context(client)).agreements,[]);
+  // Simulate the installed portal-only offer returned to an eligible recipient.
+  await q(`CREATE OR REPLACE FUNCTION private.onboarding_context_before_corrections()
+    RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+    SELECT jsonb_build_object('enrollments','[]'::jsonb,'agreements',jsonb_agg(jsonb_build_object(
+      'client_agreement_id',g.id,'signer_role',private.agreement_signer_role(g.id),'status',g.status)))
+    FROM public.client_agreements g WHERE g.id='${a.id}'::uuid
+    $$`);
+  assert.equal((await context(client)).agreements[0].portal_offer,undefined);
+  await q(`CREATE OR REPLACE FUNCTION private.enrollment_portal_offer(g public.client_agreements)
+    RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$
+      SELECT g.id='${a.id}'::uuid AND auth.uid()='${client}'::uuid
+    $$`);
+  assert.equal((await context(client)).agreements[0].portal_offer,true);
+  assert.equal((await context(other)).agreements[0].portal_offer,undefined);
+  await assert.rejects(actor(client,'SELECT private.enrollment_portal_offer(null)'),{code:'42501'});
+});
+
+test('migration rejects an unknown sync or a disabled trigger before installing any adapters', async()=>{
+  const migration=require('node:fs').readFileSync(resolve(__dirname,
+    '../../supabase/migrations/20261212233938_enrollment_terms_and_agreement.sql'),'utf8');
+  const [guard]=migration.match(/DO \$review\$[\s\S]*?END \$review\$;/);
+  // The disposable database has already upgraded the recovery sync. Restore
+  // the original email binding to isolate the unexpected function test.
+  await q(`DROP TRIGGER queue_primary_client_agreement_email_trigger ON public.client_agreements;
+    CREATE TRIGGER queue_primary_client_agreement_email_trigger AFTER INSERT OR UPDATE OF status,sent_at
+    ON public.client_agreements FOR EACH ROW EXECUTE FUNCTION private.queue_primary_client_agreement_email()`);
+  await q('SAVEPOINT before_review');
+  await assert.rejects(q(guard),/Unreviewed agreement installation/);
+  await q('ROLLBACK TO before_review');
+  await q('ALTER TABLE public.client_agreements DISABLE TRIGGER sync_client_agreement_to_activation_trigger');
+  await assert.rejects(q(guard),/Review changed agreement trigger bindings/);
+  await q('ROLLBACK TO before_review');
+});

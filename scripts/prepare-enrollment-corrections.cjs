@@ -20,6 +20,8 @@ const inputs = {
   "portal/portal-action-center.js": "743981b4e6cd88109a012a7073773eed7c3435bc88a101395473c020a31fcebe",
   "portal/portal-agreements.js": "3b03f2dec398d767f092baee3fa1c5dc997b85c15496a340891e45b58382011f",
   "portal/portal-client-lifecycle.js": "5631c240741a8d3396b1d25ad0217b3e2ad677e4dc277df666d85c326252c631",
+  "portal/portal.js": "33ea20f290af84c7fdf7515a7a920207c5641b40703379f0bbee56e5c9788fe1",
+  "portal/portal-people-directory.js": "de250b5bb679f10609dd710ed63feab10e334533c2de9a14ef972a57ed6870a3",
   "portal/portal-programs.js": "372e733f96ae9a03aeaba4a6692d10121c27bab72eacc2c58fbe2d6a757b7ce5"
 };
 
@@ -97,10 +99,18 @@ function prepare(dir, output) {
   files[actions] = actionCenterEdits(files[actions], read(root, actions));
   files[agreements] = agreementEdits(files[agreements], read(root, agreements));
   files[lifecycle] = read(root, lifecycle);
+  // Keep the deployed shell and directory, including their session and export checks.
+  const core = 'portal/portal.js', directory = 'portal/portal-people-directory.js';
+  const shell = read(root, core);
+  for (const anchor of ['makeJourneyCard("Enrollment",', 'detail: { contactId, contact, enrollmentStatus:', 'enrollment.append(makeBadge(']) {
+    files[core] = splice(files[core], shell, anchor, '\n');
+  }
+  files[directory] = splice(files[directory], read(root, directory), 'enroll.textContent=', '\n');
+  files[page] = splice(files[page], read(root, page), '<select id="people-enrollment-filter"', '</select>');
   files[page] = splice(files[page], read(root, page), '<section id="client-lifecycle-section"', '<section id="payment-requests-section"');
   files[page] = splice(files[page], read(root, page), '<input id="client-agreement-send-now"', '            </div>');
   for (const name of [page, picker, 'enroll.html', 'plans.html']) files[name] = programNames(files[name]);
-  for (const name of [programs, agreements, lifecycle, actions]) files[page] = version(files[page], path.basename(name), files[name]);
+  for (const name of [programs, agreements, lifecycle, actions, core, directory]) files[page] = version(files[page], path.basename(name), files[name]);
   files['enroll.html'] = version(files['enroll.html'], picker, files[picker]);
   files[member] = applyMemberAgreementEdits(files[member]);
   for (const name of ['member/index.html', 'member/onboarding/index.html']) {

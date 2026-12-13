@@ -64,7 +64,7 @@
 
       const stage=document.createElement("td"); stage.append(portal.makeBadge?portal.makeBadge(row.lifecycle_stage):document.createTextNode(portal.titleCase(row.lifecycle_stage||"")));
       const assess=document.createElement("td"); assess.textContent=portal.titleCase(row.vitality_status||"not_started");
-      const enroll=document.createElement("td"); enroll.textContent=portal.titleCase(row.enrollment_status||"not_started");
+      const enroll=document.createElement("td"); enroll.textContent=row.enrollment_status==null?"No workflow record":portal.titleCase(row.enrollment_status);
       const assigned=document.createElement("td"); assigned.textContent=row.assigned_name||"Unassigned";
       const enrolled=document.createElement("td"); enrolled.textContent=dateText(row.enrolled_at);
       const activity=document.createElement("td"); activity.textContent=dateText(row.last_activity_at);
