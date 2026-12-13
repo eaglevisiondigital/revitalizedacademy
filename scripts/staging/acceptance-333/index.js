@@ -33,7 +33,7 @@ function authorize(e) {
     const payload = JSON.parse(Buffer.from(key.split('.')[1], 'base64url'));
     assert(payload.ref === project && payload.role === 'anon');
   }
-  const {fixtures, token, targetDeployId, runnerReview, cases = Object.keys(shots), retry = false} = JSON.parse(e.RVA333_ACCEPTANCE);
+  const {fixtures, token, targetDeployId, runnerReview, trialOfferId, cases = Object.keys(shots), retry = false} = JSON.parse(e.RVA333_ACCEPTANCE);
   assert(typeof targetDeployId === 'string' && /^[a-f0-9]{24}$/.test(targetDeployId));
   const origin = 'https://' + targetDeployId + suffix;
   assert(origin !== e.DEPLOY_URL);
@@ -50,7 +50,11 @@ function authorize(e) {
   }
   assert(fixtures.program === 'TEST 329 Program' && typeof fixtures.owner.password === 'string' && fixtures.owner.password.length > 10);
   assert(/^[0-9a-f-]{36}$/.test(fixtures.owner.id));
-  return {key, fixtures, token, targetDeployId, origin, cases, retry, commit: e.COMMIT_REF};
+  if (trialOfferId !== undefined) {
+    assert(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(trialOfferId));
+    assert(cases.length === 1 && cases[0] === 'Probe' && !retry);
+  }
+  return {key, fixtures, token, targetDeployId, origin, cases, retry, trialOfferId, commit: e.COMMIT_REF};
 }
 
 // The upload policy requires a verified TEST owner and the short-lived capability.
@@ -92,6 +96,7 @@ async function accept(root, options) {
   const dir = path.join(root, 'hosted-proof');
   const env = {PATH: process.env.PATH, HOME: root, TMPDIR: root, CI: 'true', LANG: 'C.UTF-8',
     PYTHONPATH: path.join(root, 'lib'), APPROVED_PREVIEW_TARGET: project, APPROVED_PREVIEW_COMMIT: sourceCommit, RVA333_DEPLOY_ID: targetDeployId};
+  if (options.trialOfferId) env.RVA333_TRIAL_OFFER = options.trialOfferId;
   const run = (cmd, args) => exec(cmd, args, {cwd: root, env, timeout: 150000, maxBuffer: 1024 * 1024});
 
   async function upload(file, data) {
@@ -127,9 +132,11 @@ async function accept(root, options) {
       phase = name;
       const folder = path.join(dir, 'evidence-hosted', name);
       const args = [path.join(dir, 'hosted.py'), name];
+      if (options.trialOfferId) args.push('trial');
       if (retry && !['Probe', 'Public'].includes(name)) args.push('retry');
       const exit = await run('python3', args).then(() => 0, err => Number.isInteger(err.code) ? err.code : -1);
       const files = ['browser.json', 'rpc.jsonl', ...shots[name].split(' ').filter(Boolean).map(id => id + '.png')];
+      if (options.trialOfferId) files.push('trial-login.png', 'trial-signed.png');
       if (exit !== 0) files.unshift('diagnostics.jsonl');
       const missing = [];
       let receipt;

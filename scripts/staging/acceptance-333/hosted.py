@@ -96,6 +96,8 @@ def guard(r,who):
     if re.fullmatch(r'/rest/v1/(rpc/)?[a-z_]{2,70}',u.path):return refuse('Refused unapproved REST route '+u.path)
     return refuse('Refused unapproved REST route')
    if req.method=='POST':
+    if mode=='trial' and u.path==RPC_BASE+'sign_client_agreement_atomic' and req.post_data_json.get('p_client_agreement_id')!=os.environ['RVA333_TRIAL_OFFER']:
+     return refuse('Unexpected trial offer')
     if u.path==RPC_BASE+'assign_enrollment_agreement' and req.post_data_json.get('p_send') is not False:
      return refuse('Refused email delivery')
     if u.path==RPC_BASE+'staff_update_program':
@@ -162,16 +164,17 @@ def get_context(key,full,agreement_signed=None):
  if agreement_signed is not None:
   assert len(data['agreements'])==1 and (data['agreements'][0]['status']=='signed') is agreement_signed
  return result_data
-def login(page,staff=True):
+def login(page,staff=True,trial=False):
  path='/portal/' if staff else '/member/'
  response=page.goto(base+path,wait_until='domcontentloaded')
  assert response.status==200 and page.url.split('#')[0]==base+path
  env=page.evaluate('''()=>{const c=window.RVA_ENV;if(!c || !c.allowedOrigins.includes(location.origin))return null;return {environment:c.environment,projectRef:c.projectRef,appOrigin:c.appOrigin,paymentMode:c.paymentMode,supabaseUrl:c.supabaseUrl}}''')
  assert env and env.get("appOrigin") in (base,HOSTED)
  assert env==dict(environment=environment,projectRef=project,appOrigin=env["appOrigin"],paymentMode='synthetic',supabaseUrl=backend)
- info=fixtures['owner'] if staff else client
+ if trial:assert surname=='Probe' and mode=='trial' and not staff
+ info=fixtures['owner'] if staff or trial else client
  email=info['email']
- assert is_fixture(info,'Owner' if staff else surname,fixtures['run_id'])
+ assert is_fixture(info,'Owner' if staff or trial else surname,fixtures['run_id'])
  page.locator('#login-email' if staff else '#email').fill(email)
  page.locator('#login-password' if staff else '#password').fill(info['password'])
  with page.expect_response(lambda r:r.request.method=='POST' and r.url.startswith(backend+'/auth/v1/token?grant_type=password')) as resp:
@@ -197,7 +200,7 @@ def binding():
  assert os.environ.get('APPROVED_PREVIEW_TARGET')==project
  surname=sys.argv[1]
  assert surname in case_codes
- if surname in ('Probe','Public'):
+ if surname in ('Probe','Public') and sys.argv[2:]!=['trial']:
   fixtures={'owner':{},'clients':{}}
  else:
   f=access_path
@@ -642,6 +645,43 @@ def probe(p):
  record('asset verification',observed)
  assert set(observed)==set(ASSETS)|set(CORE)
 
+def trial_offer(p):
+ # Real Supabase sign-in as the synthetic tester on the member route.
+ # Only the expected TEST-only, portal-assigned agreement may be accepted.
+ assert surname=='Probe' and mode=='trial'
+ expected=os.environ['RVA333_TRIAL_OFFER']
+ assert re.fullmatch('[a-f0-9-]{36}',expected)
+ login(p,staff=False,trial=True)
+ expect(p.locator('#agreements form')).to_have_count(1)
+ expect(p.locator('#agreements details[open]')).to_be_visible()
+ expect(p.locator('#agreements details summary').first).to_be_in_viewport()
+ expect(p.locator('#account-panel article').first.locator('form')).to_have_count(1)
+ state=get_context('trial before',False,False)
+ entry=contexts[-1].json()['agreements'][0]
+ assert entry['client_agreement_id']==expected and entry['portal_offer'] is True
+ assert entry['status']=='not_sent' and entry['signer_role']=='primary_client'
+ assert entry['template_version']=='COMP-20261210-FULL30-1'
+ assert entry['content_text']=='TEST ONLY. Synthetic agreement for QA.'
+ assert entry['content_hash']==hashlib.sha256(entry['content_text'].encode()).hexdigest()
+ expect(p.locator('#agreements .agreement-copy')).to_have_text(entry['content_text'])
+ expect(p.locator('a[href*="/pay/"]')).to_have_count(0)
+ record('portal offer',dict(status=entry['status'],portal_offer=True,version=entry['template_version'],
+      agreement=expected,visible_open=True,forms=1,agreements=len(state['agreements']),paid_draft_hidden=True))
+ snap(p.locator('main'),'trial-login')
+ p.locator('#agreements form input[autocomplete=name]').fill('Synthetic Adult')
+ p.locator('#agreements form input[type=checkbox]').check()
+ with p.expect_response(rpc('sign_client_agreement_atomic')) as receipt:
+  p.locator('#agreements form button').click()
+ response=receipt.value
+ assert response.ok and response.request.post_data_json['p_client_agreement_id']==expected
+ assert response.request.post_data_json['p_expected_content_hash']==entry['content_hash']
+ record('trial signature',dict(http=response.status,agreement=expected,acceptance=response.json()))
+ expect(p.locator('#agreements')).to_contain_text('Agreement Signed')
+ expect(p.locator('#agreements form')).to_have_count(0)
+ expect(p.locator('a[href="/member/intake/"]')).to_be_visible()
+ get_context('trial after',True,True)
+ snap(p.locator('main'),'trial-signed')
+
 def public(p):
  labels={'vitality-accelerator':'Vitality Accelerator','total-wellness-6':'6-Month Wellness Intensive','total-wellness-12':'12-Month Total Wellness Intensive'}
  r=p.goto(base+'/plans.html',wait_until='domcontentloaded')
@@ -817,7 +857,9 @@ def run():
    b=pw.chromium.launch(executable_path=binary,headless=True,args=['--disable-dev-shm-usage'])
    p=tab(b,'owner')
    stamp(p)
-   if surname=='Probe':probe(p)
+   if surname=='Probe':
+    probe(p)
+    if mode=='trial':trial_offer(p)
    elif surname=='Public':public(p)
    elif surname=='Catalog':edit(p,mode!='reopen')
    else:enroll_case(p)

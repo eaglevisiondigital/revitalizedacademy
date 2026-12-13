@@ -100,3 +100,16 @@ test('allow synthetic ref only if review is explicitly pinned',async()=>{
   const a=await runMock(p);assert.equal(a.fails,1);assert.equal(a.args.length,0);
   const b=await runMock(p,{...secret,runnerReview:'334'});assert.equal(b.fails,0);
 });
+
+const trialOfferId='11111111-2222-3333-4444-555555555555';
+test('offer probe is explicit and separate from the staff cases',async()=>{
+ const r=await runMock({}, {...secret, cases:['Probe'], trialOfferId});
+ assert.equal(r.fails,0);assert.equal(r.args.at(-1).at(-1),'trial');
+ assert(r.files['Probe/trial-login.png']);assert(r.files['Probe/trial-signed.png']);
+});
+test('offer probe refuses mixed application writes and retries',async()=>{
+ for (const patch of [{cases:['Probe','Grove']},{cases:['Probe'],retry:true},{cases:['Probe'],trialOfferId:'bad'}]){
+  const r=await runMock({}, {...secret,trialOfferId,...patch});
+  assert.equal(r.fails,1);assert.equal(r.args.length,0);
+ }
+});
