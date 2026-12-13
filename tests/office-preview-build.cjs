@@ -67,6 +67,68 @@ test('a nonverified archive or existing output is rejected without touching exis
   assert.throws(() => buildPreview({ ...options, lockedStaticDir: source, outputDir: path.join(source, 'nested') }), /inside the locked source/);
 });
 
+test('contact assignment preview binds the exact staff scripts and Office function to a dedicated target', async t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-contact-assignment-preview-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const outputDir = path.join(directory, 'output');
+  const assignedOrigin = 'https://rva-contact-assignment--revitalizedacademy.netlify.app';
+  const projectRef = 'rvatestcontactassign';
+  const project = `https://${projectRef}.supabase.co`;
+  const sourceCommit = 'a'.repeat(40);
+  const bindings = {
+    repositorySource: true, contactAssignments: true, useBuildBindings: true, outputDir, sourceCommit,
+    previewOrigin: assignedOrigin, previewSupabaseUrl: project, previewPublicKey: jwt({ role: 'anon', ref: projectRef }),
+  };
+  for (const existingRef of ['voalfpxiyznnqfcqcymd', 'ferlxtisjxdvkjkgkqiy', 'bvooallokgfktssadsrv']) {
+    assert.throws(() => validateConfig({ ...bindings, previewSupabaseUrl: `https://${existingRef}.supabase.co` }), /dedicated Supabase/);
+  }
+  for (const previewOrigin of ['https://revitalizedacademy.netlify.app', 'https://deploy-preview-277--revitalizedacademy.netlify.app',
+    'https://other--revitalizedacademy.netlify.app', 'https://deploy-preview-300--revitalizedacademy.netlify.app']) {
+    assert.throws(() => validateConfig({ ...bindings, previewOrigin }));
+  }
+  assert.doesNotThrow(() => validateConfig({ ...bindings, previewPullRequestNumber: 300,
+    previewOrigin: 'https://deploy-preview-300--revitalizedacademy.netlify.app' }));
+  assert.throws(() => validateConfig({ ...bindings, previewPullRequestNumber: 277,
+    previewOrigin: 'https://deploy-preview-277--revitalizedacademy.netlify.app' }));
+  assert.throws(() => validateConfig({ ...bindings, previewPublicKey: jwt({ role: 'service_role', ref: projectRef }) }));
+  const evidence = buildPreview(bindings);
+  const read = name => fs.readFileSync(path.join(outputDir, name), 'utf8');
+  assert.equal(evidence.source_commit, sourceCommit);
+  assert.equal(evidence.hosted_acceptance, false);
+  assert.equal(evidence.preview_supabase_url, project);
+  assert.deepEqual(fs.readdirSync(path.join(outputDir, 'netlify/functions')), ['affiliate-friday-office.mjs']);
+  assert.equal(read('netlify/lib/affiliate-office-core.mjs'), fs.readFileSync(path.join(repo, 'netlify/functions/affiliate-friday-office.mjs'), 'utf8'));
+  const html = read('public/portal/index.html');
+  for (const script of ['portal-people.js', 'portal-people-directory.js', 'portal-coaching.js']) {
+    assert.ok(html.includes(`src="${script}?`));
+    assert.equal(evidence.files.find(file => file.path === `public/portal/${script}`).source_sha256,
+      digest(fs.readFileSync(path.join(repo, 'portal', script))));
+  }
+  assert.equal(fs.existsSync(path.join(outputDir, 'public/pay')), false);
+  assert.equal(fs.existsSync(path.join(outputDir, 'public/member')), false);
+  const dom = new JSDOM(html, { url: `${assignedOrigin}/portal/`, runScripts: 'outside-only' });
+  t.after(() => dom.window.close());
+  dom.window.eval(read('public/runtime-config.js'));
+  assert.equal(dom.window.RVA_PUBLIC_CONFIG.notificationOrigin, assignedOrigin);
+  assert.equal(dom.window.RVA_PUBLIC_CONFIG.supabaseUrl, project);
+  const { default: handler } = await import(pathToFileURL(path.join(outputDir, 'netlify/functions/affiliate-friday-office.mjs')));
+  const upstream = t.mock.method(globalThis, 'fetch', async (url, request) => {
+    assert.equal(url.origin, project);
+    assert.equal(request.headers.apikey, bindings.previewPublicKey);
+    if (url.pathname === '/auth/v1/user') return Response.json({ id: actor, email_confirmed_at: confirmedAt });
+    assert.equal(url.pathname, '/rest/v1/rpc/my_contact_assignments');
+    assert.equal(JSON.parse(request.body).p_role, 'advocate');
+    return Response.json({ items: [], next: null });
+  });
+  const optionsFor = iss => ({ headers: { Authorization: `Bearer ${token({ iss })}` } });
+  const requestFor = (host, iss) => new Request(`${host}/api/affiliate-office/contacts`, optionsFor(iss));
+  assert.equal((await handler(requestFor('https://revitalizedacademy.com', `${project}/auth/v1`), {})).status, 403);
+  assert.equal((await handler(requestFor(assignedOrigin, `${PREVIEW_SUPABASE_URL}/auth/v1`), {})).status, 401);
+  assert.equal(upstream.mock.callCount(), 0);
+  assert.deepEqual((await (await handler(requestFor(assignedOrigin, `${project}/auth/v1`), {})).json()).data, { items: [], next: null });
+  assert.equal(upstream.mock.callCount(), 2);
+});
+
 test('workspace preview uses its sample session and ships no live network bindings', t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-workspace-fixture-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
@@ -227,7 +289,8 @@ async function exercisePreview(t, source) {
       assert.deepEqual([...nav.querySelectorAll('.ra-subnav button')].map(button => [button.dataset.workspace, label(button), button.dataset.target]), [
         ['people', 'Directory', '.contacts-panel'], ['people', 'Vitality Assessments', '#vitality-assessments-panel'],
         ['people', 'Referrals', '#referral-admin-panel'], ['people', 'Family Requests', '#family-requests-panel'],
-        ['journey', 'Pipeline', '.journey-pipeline-panel'], ['coaching', 'Work Desk', '.work-desk-panel'],
+        ['journey', 'Pipeline', '.journey-pipeline-panel'], ['coaching', 'My Clients', '#my-clients-panel'],
+        ['coaching', 'Work Desk', '.work-desk-panel'],
         ['coaching', 'Coach Companion', '.companion-panel'], ['calendar', 'Team Calendar', '#team-calendar-panel'],
         ['messages', 'Coach Inbox', '.staff-inbox-panel'], ['programs', 'Program Catalog', '#program-catalog-panel'],
         ['programs', 'Access Rules', '#program-access-panel'],

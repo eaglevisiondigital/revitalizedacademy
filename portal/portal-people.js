@@ -389,6 +389,228 @@
     });
   }
 
+  const assignmentRoles={advocate:"Health Advocate",coach:"Coach"};
+  let assignmentContactId=null;
+  let assignmentPanel=null;
+
+  function clearAssignmentPanel(){
+    assignmentPanel?.remove();
+    assignmentPanel=null;
+  }
+
+  function closeContactAssignments(){
+    assignmentContactId=null;
+    clearAssignmentPanel();
+  }
+
+  function createElement(tag,className,text){
+    const element=document.createElement(tag);
+    if(className)element.className=className;
+    if(text)element.textContent=text;
+    return element;
+  }
+
+  async function loadContactAssignments(message=""){
+    clearAssignmentPanel();
+    const contactId=assignmentContactId;
+    const session=portal.captureStaffSession();
+    const anchor=el("contact-email")?.closest(".contact-section");
+    if(!contactId||!session||!anchor)return;
+
+    const panel=createElement("section","contact-section");
+    panel.id="contact-care-team";
+    const heading=createElement("div","contact-section-heading");
+    heading.append(createElement("h3","","Care team"));
+    const status=createElement("p","form-status","Loading assignments…");
+    status.setAttribute("role","status");
+    panel.append(heading,status);
+    anchor.after(panel);
+    assignmentPanel=panel;
+    const active=()=>assignmentPanel===panel&&portal.isStaffSessionCurrent(session)
+      &&!el("contact-content")?.classList.contains("hidden");
+
+    let result;
+    try{
+      result=await client.rpc("staff_contact_assignments",{p_contact_id:contactId});
+    }catch(error){result={error};}
+    if(!active())return;
+    if(result.error||!result.data){
+      if(result.error?.code==="42501"){clearAssignmentPanel();return;}
+      portal.showStatus(status,"Care team assignments could not be loaded.","error");
+      const retry=createElement("button","secondary-button compact-action","Retry");
+      retry.type="button";
+      retry.addEventListener("click",()=>loadContactAssignments());
+      panel.append(retry);
+      return;
+    }
+
+    portal.showStatus(status,message,message?"error":"");
+    status.hidden=!message;
+    const slots=createElement("div","journey-grid");
+    panel.append(slots);
+    const {data}=result;
+    const slotControls={};
+    const syncControls=()=>Object.values(slotControls).forEach(control=>control.update());
+    let writing=false;
+
+    for(const [role,roleName] of Object.entries(assignmentRoles)){
+      const slot=createElement("div","journey-card");
+      slots.append(slot);
+      let current=data[role];
+      const slotStatus=createElement("p","form-status");
+      slotStatus.setAttribute("role","status");
+      renderSlot(data);
+
+      function renderSlot(state){
+        current=state[role];
+        const label=createElement("span","",`Assigned ${roleName}`);
+        const assignee=createElement("strong","",current?.display_name||"Unassigned");
+        slot.replaceChildren(label,assignee);
+        if(current?.assigned_at){
+          slot.append(createElement("small","",`Assigned ${portal.formatDate(current.assigned_at,true)}`));
+        }
+        if(!state.can_manage)return;
+
+        const form=createElement("form","contact-form-grid");
+        const pickerLabel=createElement("label","contact-form-wide");
+        const select=createElement("select");
+        select.id=`contact-assigned-${role}`;
+        pickerLabel.append(createElement("span","",`Choose ${roleName}`),select);
+        const blank=createElement("option","",`Select a ${roleName}`);
+        blank.value="";
+        select.append(blank);
+        for(const candidate of state[`${role}_options`]||[]){
+          const option=createElement("option","",candidate.display_name);
+          option.value=candidate.assignee_id;
+          select.append(option);
+        }
+        select.value=[...select.options].some(option=>option.value===current?.assignee_id)
+          ? current.assignee_id : "";
+
+        const actions=createElement("div","contact-form-actions contact-form-wide");
+        const save=createElement("button","primary-button compact-action","Save");
+        save.type="submit";
+        save.setAttribute("aria-label",`Save ${roleName} assignment`);
+        const clear=createElement("button","secondary-button compact-action","Clear");
+        clear.type="button";
+        clear.setAttribute("aria-label",`Clear ${roleName} assignment`);
+        const retryNotice=createElement("button","secondary-button compact-action","Retry email");
+        retryNotice.type="button";
+        retryNotice.setAttribute("aria-label",`Retry ${roleName} assignment email`);
+        let noticeId=current?.notice_assignment_id||null;
+        let delivering=false;
+        actions.append(save,clear,retryNotice);
+        slotStatus.classList.add("contact-form-wide");
+        form.append(pickerLabel,actions,slotStatus);
+        slot.append(form);
+
+        function updateControls(){
+          save.disabled=writing||!select.value||select.value===current?.assignee_id;
+          clear.disabled=writing||!current;
+          retryNotice.hidden=!noticeId||delivering;
+          retryNotice.disabled=writing||delivering;
+        }
+
+        async function sendAssignmentNotice(id){
+          try{
+            const {data,error}=await client.functions.invoke("notification-delivery",{
+              body:{action:"process_contact_assignment",assignment_id:id}
+            });
+            return error?null:data?.status;
+          }catch{return null;}
+        }
+
+        async function showAssignmentNotice(id){
+          noticeId=id;
+          delivering=true;
+          updateControls();
+          portal.showStatus(slotStatus,"Assignment saved. Sending email…");
+          const delivery=await sendAssignmentNotice(id);
+          if(!active()||slotControls[role]?.update!==updateControls)return;
+          delivering=false;
+          if(delivery==="sent")noticeId=null;
+          updateControls();
+          if(delivery==="sent")portal.showStatus(slotStatus,"Assignment saved. Email sent.","success");
+          else if(delivery==="processing")portal.showStatus(slotStatus,"Assignment saved. Email is processing.");
+          else portal.showStatus(slotStatus,"Assignment saved. Email could not be sent.","error");
+        }
+
+        async function setAssignee(assigneeId){
+          const previousId=current?.assignee_id||null;
+          if(writing||!active()||assigneeId===previousId)return;
+          writing=true;
+          syncControls();
+          portal.showStatus(slotStatus,"Saving assignment…");
+          let saved;
+          try{
+            saved=await client.rpc("staff_set_contact_assignment",{
+              p_contact_id:contactId,
+              p_role:role,
+              p_assignee_id:assigneeId,
+              p_expected_assignee_id:previousId
+            });
+          }catch(error){saved={error};}
+          if(!active()){
+            if(saved.data?.notice_assignment_id&&portal.isStaffSessionCurrent(session)){
+              void sendAssignmentNotice(saved.data.notice_assignment_id);
+            }
+            return;
+          }
+          writing=false;
+          if(saved.error?.code==="40001"||saved.error?.code==="42501"){
+            await loadContactAssignments("Assignment access or values changed. Review this contact and try again.");
+            return;
+          }
+          if(saved.error||!saved.data){
+            syncControls();
+            portal.showStatus(slotStatus,"Assignment could not be saved. Try again.","error");
+            return;
+          }
+          if(!saved.data.can_manage){
+            if(saved.data.notice_assignment_id)void sendAssignmentNotice(saved.data.notice_assignment_id);
+            await loadContactAssignments();
+            return;
+          }
+          const focusInForm=form.contains(document.activeElement);
+          renderSlot(saved.data);
+          syncControls();
+          if(focusInForm)el(`contact-assigned-${role}`)?.focus();
+          portal.showStatus(slotStatus,assigneeId?"Assignment saved.":"Assignment cleared.","success");
+          if(saved.data.notice_assignment_id){
+            void slotControls[role].sendNotice(saved.data.notice_assignment_id);
+          }
+        }
+
+        select.addEventListener("change",updateControls);
+        form.addEventListener("submit",event=>{
+          event.preventDefault();
+          if(!save.disabled)void setAssignee(select.value);
+        });
+        clear.addEventListener("click",()=>{if(!clear.disabled)void setAssignee(null);});
+        retryNotice.addEventListener("click",()=>{
+          if(active()&&!retryNotice.disabled&&noticeId)void showAssignmentNotice(noticeId);
+        });
+        slotControls[role]={update:updateControls,sendNotice:showAssignmentNotice};
+        updateControls();
+      }
+    }
+  }
+
+  document.addEventListener("ra:contact-opened",event=>{
+    assignmentContactId=event.detail.contactId;
+    void loadContactAssignments();
+  });
+  document.addEventListener("ra:contact-closed",closeContactAssignments);
+  document.addEventListener("ra:staff-access-reset",closeContactAssignments);
+  document.addEventListener("ra:staff-access-refreshing",clearAssignmentPanel);
+  document.addEventListener("ra:staff-access-refreshed",()=>{if(assignmentContactId)void loadContactAssignments();});
+  const drawerContent=el("contact-content");
+  if(drawerContent){
+    new MutationObserver(()=>{
+      if(drawerContent.classList.contains("hidden"))closeContactAssignments();
+    }).observe(drawerContent,{attributes:true,attributeFilter:["class"]});
+  }
+
   document.addEventListener("ra:staff-access-reset",closeModal);
   el("people-add-button").addEventListener("click",openModal);
   el("people-source").addEventListener("change",syncReferralField);

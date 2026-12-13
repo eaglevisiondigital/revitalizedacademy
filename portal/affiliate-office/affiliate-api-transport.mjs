@@ -157,6 +157,13 @@ export function createAffiliateApiTransport({
     if (cursor !== undefined) query.set('cursor', cursor);
     return `/${collection}?${query}`;
   }
+  function assignedContactsPath(cursor) {
+    if (cursor === undefined || cursor === null) return '/contacts';
+    if (!object(cursor) || typeof cursor.before_at !== 'string' ||
+        !Number.isFinite(Date.parse(cursor.before_at)) || !identifier(cursor.before_id)) fail('invalid_page');
+    const query = new URLSearchParams({before_at: cursor.before_at, before_id: cursor.before_id});
+    return '/contacts?' + query;
+  }
   function issueLink(input, options) {
     const body = selected(input, ['destination_path']);
     const path = body.destination_path;
@@ -171,7 +178,7 @@ export function createAffiliateApiTransport({
 
   return Object.freeze({
     readAccess: () => request('GET', '/session'),
-    listContacts: page => request('GET', listPath('contacts', page)),
+    listContacts: cursor => request('GET', assignedContactsPath(cursor)),
     readContact: id => request('GET', recordPath('contacts', id)),
     createContact: (input, options) => request('POST', '/contacts', selected(input, contactFields), options),
     updateContact: (id, input, options) => request('PATCH', recordPath('contacts', id), contactUpdate(input), options),

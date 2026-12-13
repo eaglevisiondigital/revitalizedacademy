@@ -27,6 +27,9 @@
 .coaching-form input:focus,.coaching-form select:focus,.coaching-form textarea:focus{border-color:#659d79;box-shadow:0 0 0 3px rgba(35,148,8,.06)}
 .coaching-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.coaching-wide{grid-column:1/-1}
 .coaching-list{display:grid;gap:7px;margin-top:10px}
+#my-clients-list{list-style:none;padding:0}
+#my-clients-list .coaching-item strong,#my-clients-list .coaching-item p{font-size:inherit}
+#my-clients-list .coaching-item button{margin-top:8px}
 .coaching-item{padding:10px 11px;border:1px solid #e5ebe7;border-radius:10px;background:#fbfcfb}
 .coaching-item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .coaching-item strong{display:block;font-size:11px;color:#30463a}.coaching-item p{margin:4px 0 0;color:#718078;font-size:10px;line-height:1.45;white-space:pre-wrap}.coaching-item small{display:block;margin-top:3px;color:#839088;font-size:9px}

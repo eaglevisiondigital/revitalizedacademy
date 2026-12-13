@@ -45,6 +45,9 @@ figure.trend-chart{height:auto;min-height:180px}figure.trend-chart svg{height:au
 .affiliate-live .affiliate-destinations{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
 .affiliate-live .affiliate-list>li+li{padding-top:10px;border-top:1px solid var(--line)}
 .affiliate-live .affiliate-action-row{display:flex;gap:8px;flex-wrap:wrap}
+.affiliate-live .affiliate-contact-record{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:16px 0 0}
+.affiliate-live .affiliate-contact-record dt{font-weight:700}
+.affiliate-live .affiliate-contact-record dd{margin:3px 0 0;overflow-wrap:anywhere}
 .affiliate-live .affiliate-qr{margin-top:12px}
 .affiliate-live .affiliate-qr summary{cursor:pointer}
 .affiliate-live .affiliate-qr img{display:block;margin:10px 0;max-width:100%;height:auto}

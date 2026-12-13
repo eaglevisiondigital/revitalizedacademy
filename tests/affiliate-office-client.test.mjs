@@ -40,7 +40,7 @@ function fixture(t, upstream, getSession = async () => session) {
     assert.equal(options.headers.Authorization, 'Bearer synthetic-current-token');
     if (url.pathname === '/auth/v1/user') return Response.json({ id: actor, email_confirmed_at: '2026-11-30' });
     if (url.pathname === '/rest/v1/rpc/get_my_staff_access') return Response.json([]);
-    assert.equal(url.pathname, '/rest/v1/rpc/affiliate_friday_operation');
+    assert.match(url.pathname, /\/rest\/v1\/rpc\/(affiliate_friday_operation|my_contact_assignments)$/);
     const payload = JSON.parse(options.body);
     seen.push(payload);
     return upstream(payload);
@@ -90,13 +90,13 @@ test('HTTP 200 does not bypass the required capabilities', async t => {
 
 test('contact and task reads preserve pagination and require valid envelopes', async t => {
   const { api, seen } = fixture(t, payload => Response.json(envelope(
-    payload.p_action === 'session' ? limited : { items: [], next_cursor: null }
+    payload.p_action === 'session' ? limited : payload.p_role ? { items: [], next: null } : { items: [], next_cursor: null }
   )));
   await api.verifyAccess();
   assert.deepEqual(await api.listContacts(), { items: [], next: null });
   assert.deepEqual(await api.listTasks(), { items: [], next: null });
   assert.deepEqual(seen.slice(1), [
-    { p_action: 'contacts.list', p_input: { limit: 50 }, p_idempotency_key: null },
+    { p_role: 'advocate', p_contact_id: null, p_before_at: null, p_before_id: null },
     { p_action: 'tasks.list', p_input: { limit: 50 }, p_idempotency_key: null },
   ]);
 });
@@ -118,7 +118,13 @@ test('an eligible owner explicitly signs the Office NDA before the scoped worksp
   t.after(() => { globalThis.Netlify = original; window.close(); });
   const routes = [], lost = [], setupCalls = [];
   const termsHash = 'a'.repeat(64);
-  const contact = { id: 'fictional-contact', first_name: 'Fictional Contact' };
+  const contact = {
+    id: 'fictional-contact', first_name: 'Fictional Contact', email: 'fixture@example.test', phone: '+1 (555) 0100',
+    lifecycle_stage: 'client', follow_up_status: 'needs_follow_up', first_source: 'affiliate_office',
+    advocate: { assignee_id: actor, display_name: 'Fictional Advocate' },
+    coach: { assignee_id: actor, display_name: 'Fictional Advocate' }, legacy_access: false,
+  };
+  let assigned = true;
   let granted = true, full = false, staffRole = 'owner';
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url.origin, 'https://synthetic-office.supabase.invalid');
@@ -131,14 +137,21 @@ test('an eligible owner explicitly signs the Office NDA before the scoped worksp
       assert.equal(url.searchParams.get('permission_key'), 'eq.referrals.manage');
       return Response.json([{ allowed: granted }]);
     }
+    if (url.pathname === '/rest/v1/rpc/my_contact_assignments') {
+      const input = JSON.parse(options.body);
+      assert.equal(input.p_role, 'advocate');
+      assert.ok(input.p_contact_id === contact.id || input.p_contact_id === null);
+      if (!assigned && input.p_contact_id) return Response.json({ code: '42501' }, { status: 403 });
+      return Response.json({ items: assigned ? (input.p_contact_id ? [contact] : [contact, contact]) : [], next: null });
+    }
+    if (url.pathname === '/rest/v1/rpc/my_contact_assignment_notes') {
+      assert.equal(JSON.parse(options.body).p_contact_id, contact.id);
+      return Response.json({ items: [{ id: 'fictional-note', contact_id: contact.id, body: 'Fictional follow-up note' }], next: null });
+    }
     assert.equal(url.pathname, '/rest/v1/rpc/affiliate_friday_operation');
     const { p_action } = JSON.parse(options.body);
     if (!full) return Response.json({ code: '42501' }, { status: 403 });
     if (p_action === 'session') return Response.json(limited);
-    if (p_action === 'contacts.list') return Response.json({
-      items: [contact], next_cursor: null,
-    });
-    if (p_action === 'contacts.read') return Response.json(contact);
     return Response.json({ items: [], next_cursor: null });
   });
 
@@ -186,6 +199,7 @@ test('an eligible owner explicitly signs the Office NDA before the scoped worksp
   assert.equal(setupCalls.length, 2);
   assert.ok(routes.includes('/api/affiliate-office/tasks'));
   assert.match(host.textContent, /Fictional Contact/);
+  assert.equal(host.querySelectorAll('[data-affiliate-action="open-contact"]').length, 1);
   assert.equal(host.querySelector('.office-heading strong').textContent, 'Advocate Office');
   assert.equal(host.querySelector('h1').textContent, 'Your Advocate Dashboard');
   assert.equal(host.querySelector('.nav-caption').textContent, 'ADVOCATE OPERATIONS');
@@ -201,9 +215,29 @@ test('an eligible owner explicitly signs the Office NDA before the scoped worksp
 
   host.querySelector('[data-affiliate-action="open-contact"]').click();
   await new Promise(resolve => setImmediate(resolve));
-  assert.match(host.textContent, /Advocate notes/);
-  assert.match(host.textContent, /Advocate follow-up note/);
+  assert.match(host.textContent, /Follow-up history/);
+  assert.match(host.textContent, /Fictional follow-up note/);
+  assert.match(host.textContent, /fixture@example.test/);
+  assert.match(host.textContent, /Health Advocate Office/);
+  assert.match(host.textContent, /Assigned Health AdvocateFictional Advocate/);
+  assert.match(host.textContent, /Assigned CoachFictional Advocate/);
+  assert.equal(host.querySelector('[data-affiliate-form="update-contact"]'), null);
+  assert.equal(host.querySelector('[data-affiliate-form="create-note"]'), null);
+  assert.equal(host.querySelector('[data-affiliate-form="create-task"]'), null);
   assert.doesNotMatch(host.textContent, /\baffiliate\b/i);
+
+  contact.legacy_access = true;
+  host.querySelector('[data-affiliate-action="open-contact"]').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(host.querySelector('[data-affiliate-form="update-contact"]'));
+  assert.ok(host.querySelector('[data-affiliate-form="create-note"]'));
+
+  assigned = false;
+  await connection.revalidate();
+  assert.doesNotMatch(host.textContent, /Fictional Contact|Fictional follow-up note/);
+  host.querySelector('[data-affiliate-action="refresh-contacts"]').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.doesNotMatch(host.textContent, /Fictional Contact|Fictional follow-up note/);
 
   host.querySelector('.office-nav [data-page="reports"]').click();
   assert.equal(host.querySelector('.office-topbar .dashboard-switcher'), switcher);
