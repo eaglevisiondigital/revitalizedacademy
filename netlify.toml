@@ -82,6 +82,9 @@
   command = "npm run build"
   publish = "dist"
 
+[[context."codex/enrollment-terms-agreement-20261212".plugins]]
+  package = "./scripts/staging/enrollment-329/acceptance"
+
 [context."codex/enrollment-terms-agreement-20261212".functions]
   directory = "netlify/enrollment-corrections-preview-functions"
 
@@ -89,12 +92,18 @@
   command = "npm run build"
   publish = "dist"
 
+[[context."pull/329/head".plugins]]
+  package = "./scripts/staging/enrollment-329/acceptance"
+
 [context."pull/329/head".functions]
   directory = "netlify/enrollment-corrections-preview-functions"
 
 [context."refs/pull/329/head"]
   command = "npm run build"
   publish = "dist"
+
+[[context."refs/pull/329/head".plugins]]
+  package = "./scripts/staging/enrollment-329/acceptance"
 
 [context."refs/pull/329/head".functions]
   directory = "netlify/enrollment-corrections-preview-functions"

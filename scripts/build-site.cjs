@@ -11,14 +11,18 @@ function build(env=process.env,output=path.join(root,'dist')){
  const c=config(env);deploymentGuard(c,env);
  const preview=portalPreview(env);
  const enrollmentPayments=preview?.name==='enrollment-payments';
- const files=[...require('../config/public-files.json'),...(enrollmentPayments?enrollmentCheckoutFiles:[])];
+ const corrections=preview?.name==='enrollment-corrections';
+ const proofRoot=path.join(__dirname,'staging/enrollment-329');
+ // Pinned MK4 entry point from b085581. Keep the shared release allowlist untouched.
+ const intake=corrections ? ['index.html','intake.css','intake.js','questions.js'].map(name=>'member/intake/'+name) : [];
+ const files=[...require('../config/public-files.json'),...(enrollmentPayments?enrollmentCheckoutFiles:[]),...intake];
  // Resolve and validate before touching the output; never publish the repository root.
  if(path.resolve(output)===root)throw Error('Cannot publish repository root');
  fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(output,{recursive:true});
  for(const file of files){
   const approvedPath=/^((assets|css|data|js|member|portal|journey|v)\/.*\.(html|css|js|mjs|json|png|jpg|jpeg|webp|svg|ico|woff2?|mp4)|[^/]+\.(html|ico|png|webmanifest|txt|xml)|_redirects|_headers)$/.test(file);
   if(file.includes('..')||file.startsWith('/')||!(approvedPath||enrollmentPayments&&enrollmentCheckoutFiles.has(file)))throw Error('Unsafe public manifest path: '+file);
-  const source=path.join(root,file);if(fs.lstatSync(source).isSymbolicLink())throw Error('Public symlinks are forbidden');
+  const source=path.join(intake.includes(file)?proofRoot:root,file);if(fs.lstatSync(source).isSymbolicLink())throw Error('Public symlinks are forbidden');
   const target=path.join(output,file);fs.mkdirSync(path.dirname(target),{recursive:true});
   if(file.endsWith('.html')){
    const environmentScripts = /<script src="\/(?:runtime-config|js\/environment)\.js"><\/script>\s*/g;
@@ -28,10 +32,13 @@ function build(env=process.env,output=path.join(root,'dist')){
    fs.writeFileSync(target,text);
   }else fs.copyFileSync(source,target);
  }
- fs.writeFileSync(path.join(output,'runtime-config.js'),'window.RVA_PUBLIC_CONFIG = '+JSON.stringify(c)+';\n');
+ const runtime=corrections
+  ? fs.readFileSync(path.join(proofRoot,'transport.js'),'utf8')+'('+JSON.stringify(c)+','+JSON.stringify(require('./staging/enrollment-329/allowlist.json'))+');'
+  : 'window.RVA_PUBLIC_CONFIG = '+JSON.stringify(c)+';';
+ fs.writeFileSync(path.join(output,'runtime-config.js'),runtime+'\n');
  if(isHabitPreview(env)||preview){
   const checkoutSource = enrollmentPayments ? ' https://secure.nmi.com' : '';
-  const policy = `connect-src 'self' ${c.supabaseUrl} wss://${c.projectRef}.supabase.co${checkoutSource}; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'`;
+  const policy = `connect-src 'self' ${c.supabaseUrl} ${corrections?'':'wss://'+c.projectRef+'.supabase.co'}${checkoutSource}; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'`;
   fs.writeFileSync(path.join(output,'_headers'), `/*\n  Content-Security-Policy: ${policy}\n  X-Robots-Tag: noindex, nofollow, noarchive\n`);
   const receipt=(preview?.name ?? 'habit')+'-preview-build.json';
   fs.writeFileSync(path.join(output,receipt),JSON.stringify({commit:env.COMMIT_REF,projectRef:c.projectRef})+'\n');
