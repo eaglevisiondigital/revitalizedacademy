@@ -1,3 +1,7 @@
+## PREVIEW ONLY — Member shell colors — 2026-12-13
+
+The Final 3 candidate applies a cream header, emerald field and gold background accents to the member dashboard, its shared shell and the member profile editor. The checked overlay targets only `member/navigation/member-dock.css` and `member/intake/intake.css` in the December 12 archive. Enrollment, staff review, app logic, layout and typography are unchanged. [Preview comparisons, grades and scope limits](docs/engineering/member-shell-standard/README.md) are ready for DT review. No production builder or release configuration changed.
+
 ## RELEASE CANDIDATE — Staff program assignment and record consistency — 2026-12-12
 
 The Staff Portal now previews plans for a missing country without a write, saves a country only on explicit confirmation, filters plans by active program and lets authorized staff save and reopen a pending enrollment. Market-priced products retain their existing eligibility, payment and agreement rules. For a program without those products, the catalog supplies an assignment-only option. Saving keeps the terms on the activation and membership. It cannot overwrite issued terms or rebind protected access.

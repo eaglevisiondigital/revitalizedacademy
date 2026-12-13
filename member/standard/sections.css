@@ -1,0 +1,158 @@
+/* Member sections with a title, back link or search action in the header. */
+body :is(.mast, .messages-header, .rva-files-page-header,
+  .habit-header, .help-page-header, .rvan-meal-page .rvan-masthead,
+  .progress-page-header, .share-header, .workout-page .client-workouts-header) {
+  color: var(--rva-title);
+  background-color: var(--rva-cream);
+  box-shadow: inset 0 -1px var(--rva-rule);
+}
+.account-masthead {
+  color: var(--rva-title);
+  background-color: var(--rva-cream);
+  border-bottom-color: var(--rva-rule);
+}
+.mast > a, .account-topbar button, .rva-client .account-back, .rva-files-page-header a,
+.habit-back, .help-page-header a, .rvan-masthead :is(a, button), .progress-page-header a,
+.share-header > a, .workout-page .client-workouts-calendar, .client-workouts-home, .messages-header-back,
+.messages-header button, .progress-search-toggle, .refuel-search-toggle {
+  color: var(--rva-action);
+}
+.messages-header h1 { color: var(--rva-title); }
+.messages-header p { color: var(--rva-muted); }
+.account-unread { background-color: var(--rva-action); }
+
+/* Use each module's own palette for controls, dividers and secondary copy. */
+.member-account {
+  --account-green: var(--rva-action);
+  --account-forest: var(--rva-title);
+  --account-ivory: var(--rva-paper);
+  --account-ink: var(--rva-ink);
+  --account-muted: var(--rva-muted);
+  --account-line: var(--rva-divider);
+}
+.messages-main, .messages-dialog { --paper: var(--rva-paper); }
+body:has(> .habit-header) {
+  --habit-green: var(--rva-action);
+  --habit-cream: var(--rva-paper);
+  --habit-line: var(--rva-divider);
+  --habit-ink: var(--rva-ink);
+  --habit-muted: var(--rva-muted);
+}
+.rva-files-page, .help-page-main {
+  --client-cream: var(--rva-paper);
+  --client-ink: var(--rva-ink);
+  --client-line: var(--rva-divider);
+  --client-green: var(--rva-action);
+  --client-evergreen: var(--rva-title);
+}
+.rm-recipes-page { --rm-forest: var(--rva-title); --rm-muted: var(--rva-muted); }
+.rvan-meal-page {
+  --meal-forest: var(--rva-title);
+  --meal-green: var(--rva-action);
+  --meal-cream: var(--rva-paper);
+  --meal-line: var(--rva-divider);
+}
+.rvan-diary { --rvan-muted: var(--rva-muted); }
+.rva-progress {
+  --rva-progress-forest: var(--rva-title);
+  --rva-progress-ink: var(--rva-ink);
+  --rva-progress-muted: var(--rva-muted);
+  --rva-progress-line: var(--rva-divider);
+  --rva-progress-paper: var(--rva-paper);
+}
+.client-workouts {
+  --workout-green: var(--rva-action);
+  --workout-ink: var(--rva-ink);
+  --workout-muted: var(--rva-muted);
+  --workout-paper: var(--rva-paper);
+  --workout-border: var(--rva-divider);
+}
+.rva-client-roadmap {
+  --roadmap-forest: var(--rva-title);
+  --roadmap-green: var(--rva-action);
+  --roadmap-ink: var(--rva-ink);
+  --roadmap-muted: var(--rva-muted);
+  --roadmap-line: var(--rva-divider);
+  --roadmap-paper: var(--rva-paper);
+  border-color: transparent;
+}
+.progress-page-main, .rva-client-roadmap, .roadmap-header {
+  background-color: transparent;
+  color: var(--rva-text);
+}
+.roadmap-header::after { background-color: transparent; }
+.roadmap-journeys > h2, .intro h1, .program-library > h1, .rva-help-content > h2,
+.ambassador-earnings h2 { color: #fff; }
+.intro p, #add-info, .client-workouts-panel > .client-workouts-empty,
+.member-billing-status, .coaching-search, .help-page-availability,
+.rvan-summary-day time, .rvan-diary > .rvan-status-line, #messages-thread-status {
+  color: var(--rva-sub);
+}
+.rvan-diary > .rvan-status-line.rvan-error, .rvan-status-line .rvan-error { color: #ffdad4; }
+#nutrition-sign-in, #recipes-sign-in, [data-files-access] a, [data-help-access] a,
+.rva-lesson-page .rva-course-media a, .workout-program-link a, .messages-back {
+  color: var(--rva-link);
+}
+.rvan-meal-page #nutrition-sign-out { color: var(--rva-text); }
+
+/* Apply the same finish to generated cards, dialogs and empty states. */
+body :is(.account-gate, .member-billing-card, .rva-notification-inbox,
+  .ambassador .stats div, .metrics, .notice, .lane, .rva-client-files-card,
+  .habit-panel, :where(#habit-editor, #recipe-sections), .rva-help-tools, .rva-help-list,
+  .rva-help-topics li, .rva-help-article,
+  .messages-card:not(.messages-thread), .messages-dialog, .rvan-panel, .rvan-summary-card,
+  .rvan-assigned-plan, .program-library-section, .progress-page-access, .rva-progress-card,
+  .rm-recipes-card, .rm-recipe-detail-dialog, .rm-recipe-detail-page, .rm-recipe-detail-section,
+  .roadmap-card, .share-list > li, .client-workouts-section, .client-workouts-card,
+  [data-workspace] .card, .ambassador-tools, .client-workouts-featured,
+  .messages-coach, .messages-form, .refuel-search-panel, .progress-search-panel) {
+  background-color: var(--rva-paper);
+  color: var(--rva-ink);
+  border-color: var(--rva-edge);
+  border-radius: 18px;
+  box-shadow: var(--rva-shadow);
+}
+body :is([data-workspace] .card, .ambassador-tools, .client-workouts-featured,
+  .messages-coach, .messages-form, .refuel-search-panel, .progress-search-panel) {
+  box-shadow: inset 0 0 0 1px var(--rva-edge), var(--rva-shadow);
+}
+#recipe-sections { border-color: var(--rva-edge); border-radius: 18px; }
+
+/* Card labels and controls. Keep status, activity and series colors distinct. */
+body :is(.rva-notification-inbox, .metrics, .rva-client-files-card, .habit-panel,
+  .rva-help-article, .messages-dialog, .messages-card-header,
+  .rvan-panel, .program-library-section, .rva-progress-card-heading, .rm-recipe-detail-head,
+  .share-list, .client-workouts-section, .client-workouts-featured, [data-workspace] .card)
+  :is(h2, h3, dd) { color: var(--rva-title); }
+.ambassador-tool summary, .ambassador-tool-link, .rva-notification-settings summary,
+.rva-client-files-card a, .rvan-panel > summary, .rva-progress-card summary,
+.program-library-section a, .share-list a, .client-workouts-schedule summary,
+.coaching .coaching-more-messages, .rva-help-row { color: var(--rva-action); }
+.ambassador-tool, .metrics > div + div, .program-library-section li,
+.coaching .coaching-appointment-empty, .messages li + li, .appointments li + li,
+.rvan-summary-meal + .rvan-summary-meal, .rva-progress-reading-list > div + div {
+  border-color: var(--rva-divider);
+}
+.task time, .lane .empty, .family-score p, .family-locked p, .program-library-empty,
+.coaching .coaching-appointment-empty, .coaching .quiet, .coaching .card time,
+.rva-client-files-card > p:not(.rva-client-files-error),
+.rva-client-files-card form p:not(.rva-client-files-error),
+.rva-client-files-card li small:not(.rva-client-files-error),
+.client-workouts-featured .client-workouts-meta { color: var(--rva-muted); }
+.family-score-ring { border-color: #BFE6CC; color: #77806F; }
+.progress-page .rva-progress-header, .workout-page .client-workouts-tabs, .rvan-week-tabs {
+  background-color: var(--rva-emerald);
+}
+.refuel-product-info .refuel-tagline, .refuel-benefits, .ambassador-tool-body {
+  color: var(--rva-ink);
+}
+.coaching .tabs [aria-current], .progress-page .rva-progress-tabs button[aria-selected="true"],
+.workout-page .client-workouts-tabs button[aria-selected="true"] {
+  background-color: var(--rva-paper);
+  color: var(--rva-action);
+}
+.client-workouts-category, .rva-notification-filters [aria-pressed="true"],
+.refuel-product-info .refuel-release-state, .coaching .primary, .rvan-summary-page .rvan-back {
+  background-color: var(--rva-action);
+  color: #fff;
+}

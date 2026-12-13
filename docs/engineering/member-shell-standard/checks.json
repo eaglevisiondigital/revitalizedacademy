@@ -1,0 +1,96 @@
+{
+  "before": "6b1dfb63d22a714dd4b49cfe",
+  "after": "6b1dfd365be9314c5f4715bf",
+  "chromium": "156.0.8078.79",
+  "transport": "Deploy Files API",
+  "counts": {
+    "320": {
+      "home": 109,
+      "community": 158,
+      "learn": 145,
+      "advisor": 124,
+      "profile": 33
+    },
+    "390": {
+      "home": 109,
+      "community": 158,
+      "learn": 145,
+      "advisor": 124,
+      "profile": 33,
+      "populated": 121,
+      "details": 121,
+      "photo": 131,
+      "more": 206,
+      "billing": 120,
+      "notifications": 138,
+      "coaching": 120,
+      "family": 121,
+      "files": 122,
+      "habits": 147,
+      "help": 132,
+      "messages": 122,
+      "nutrition": 234,
+      "program-library": 117,
+      "progress": 165,
+      "refuel": 134,
+      "recipes": 129,
+      "roadmap": 120,
+      "share-graphics": 120,
+      "workouts": 134,
+      "ambassador": 165,
+      "challenges": 111,
+      "nutrition/summary": 135,
+      "ambassador/tasks": 170,
+      "lesson": 125,
+      "recipe": 137,
+      "coach": 7
+    },
+    "430": {
+      "home": 109,
+      "community": 158,
+      "learn": 145,
+      "advisor": 124,
+      "profile": 33
+    },
+    "768": {
+      "home": 109,
+      "community": 158,
+      "learn": 145,
+      "advisor": 124,
+      "profile": 33
+    }
+  },
+  "gold": {
+    "home": [
+      1841,
+      1889,
+      1308,
+      864
+    ],
+    "community": [
+      248,
+      262,
+      847,
+      864
+    ],
+    "learn": [
+      301,
+      310,
+      909,
+      864
+    ],
+    "advisor": [
+      530,
+      471,
+      870,
+      565
+    ],
+    "profile": [
+      808,
+      1002,
+      218,
+      112
+    ]
+  },
+  "errors": []
+}
