@@ -63,7 +63,14 @@ def guard(r,who):
    print(utc(),who,reason,flush=True)
   return r.abort()
  if host==base:
+  # Netlify adds its own review toolbar to every preview HTML response.
+  # Block that optional script. Keep every application API fail-closed.
+  if req.method=='GET' and req.resource_type=='script' and u.path.startswith('/.netlify/') and not u.path.startswith('/.netlify/functions/'):
+   timeline.append(dict(at=utc(),who=who,blocked='Netlify preview script',resource=req.resource_type))
+   return refuse(None)
   if req.method not in ('GET','HEAD','OPTIONS') or u.path.startswith(('/rest/','/auth/','/storage/','/functions/','/.netlify/','/api/')):
+   timeline.append(dict(at=utc(),who=who,method=req.method,resource=req.resource_type,
+                         path=u.path if re.fullmatch('/[a-zA-Z0-9._/-]{1,110}',u.path) else '[omitted]'))
    return refuse('Refused unexpected application-origin API')
   return r.continue_()
  if host==backend:
@@ -557,6 +564,7 @@ def probe(p):
  record('staff runtime',env)
  for path in ['/member/','/member/intake/']:
   resp=p.goto(base+path,wait_until='domcontentloaded')
+  assert resp.status==200 and p.url==base+path
   record(path,dict(http=resp.status,heading=p.locator('h1').first.inner_text() if p.locator('h1').count() else None))
 def public(p):
  labels={'vitality-accelerator':'Vitality Accelerator','total-wellness-6':'6-Month Wellness Intensive','total-wellness-12':'12-Month Total Wellness Intensive'}
