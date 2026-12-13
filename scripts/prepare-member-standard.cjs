@@ -1,6 +1,6 @@
 'use strict';
 
-// CSS overlay for archive 6b1caeb7dbc033ccddb7f46e, following
+// Member CSS and font overlay for archive 6b1caeb7dbc033ccddb7f46e, following
 // prepare-program-assignment.cjs. Never publish this directory by itself.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -28,19 +28,29 @@ function prepare(source, output) {
     throw Error('Expected the approved 945 × 285 dark header logo');
   }
   const field = standard('field.css');
+  const faces = standard('noto-sans.css');
   const candidate = styles.map(([file, expected, ...parts]) => {
     const input = path.join(source, file);
     if (fs.realpathSync(input) !== input || !fs.statSync(input).isFile()) throw Error('Invalid input ' + file);
     const original = fs.readFileSync(input);
     if (digest(original) !== expected) throw Error('Reconcile changed member stylesheet ' + file);
-    return [file, [original, field, ...parts.map(standard)].join('\n')];
+    return [file, [original, faces, field, ...parts.map(standard)].join('\n')];
   });
+  // Bundle the licensed files referenced by the CSS without replacing archive assets.
+  const fonts = [...faces.matchAll(/url\(\/(assets\/fonts\/noto-sans\/[a-z-]+\.woff2)\)/g)].map(m => m[1]);
+  if (!fonts.length || new Set(fonts).size !== fonts.length) throw Error('Check Noto Sans font sources');
+  for (const file of [...fonts, 'assets/fonts/noto-sans/ofl.txt']) {
+    if (fs.existsSync(path.join(source, file))) throw Error('Reconcile existing font asset ' + file);
+    const bytes = fs.readFileSync(path.join(__dirname, '..', file));
+    if (file.endsWith('.woff2') && bytes.toString('ascii', 0, 4) !== 'wOF2') throw Error('Invalid font ' + file);
+    candidate.push([file, bytes]);
+  }
   fs.mkdirSync(output);
-  return Object.fromEntries(candidate.map(([file, css]) => {
+  return Object.fromEntries(candidate.map(([file, contents]) => {
     const target = path.join(output, file);
     fs.mkdirSync(path.dirname(target), {recursive: true});
-    fs.writeFileSync(target, css, {flag: 'wx'});
-    const hash = digest(css);
+    fs.writeFileSync(target, contents, {flag: 'wx'});
+    const hash = digest(contents);
     if (digest(fs.readFileSync(target)) !== hash) throw Error('Output mismatch ' + file);
     return [file, hash];
   }));

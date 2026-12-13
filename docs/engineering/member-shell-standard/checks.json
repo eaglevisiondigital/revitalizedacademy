@@ -1,6 +1,6 @@
 {
   "before": "6b1dfb63d22a714dd4b49cfe",
-  "after": "6b1dfd365be9314c5f4715bf",
+  "after": "6b1e987aa8f616e6e6fee599",
   "chromium": "156.0.8078.79",
   "transport": "Deploy Files API",
   "counts": {
@@ -60,34 +60,232 @@
       "profile": 33
     }
   },
+  "fonts": {
+    "320": {
+      "home": {
+        "rendered": 21,
+        "fontOnlyRectChanges": 39
+      },
+      "community": {
+        "rendered": 25,
+        "fontOnlyRectChanges": 26
+      },
+      "learn": {
+        "rendered": 19,
+        "fontOnlyRectChanges": 10
+      },
+      "advisor": {
+        "rendered": 14,
+        "fontOnlyRectChanges": 5
+      },
+      "profile": {
+        "rendered": 17,
+        "fontOnlyRectChanges": 2
+      }
+    },
+    "390": {
+      "home": {
+        "rendered": 21,
+        "fontOnlyRectChanges": 41
+      },
+      "community": {
+        "rendered": 25,
+        "fontOnlyRectChanges": 28
+      },
+      "learn": {
+        "rendered": 19,
+        "fontOnlyRectChanges": 8
+      },
+      "advisor": {
+        "rendered": 14,
+        "fontOnlyRectChanges": 9
+      },
+      "profile": {
+        "rendered": 17,
+        "fontOnlyRectChanges": 2
+      },
+      "populated": {
+        "rendered": 27,
+        "fontOnlyRectChanges": 44
+      },
+      "details": {
+        "rendered": 51,
+        "fontOnlyRectChanges": 44
+      },
+      "photo": {
+        "rendered": 34,
+        "fontOnlyRectChanges": 45
+      },
+      "more": {
+        "rendered": 48,
+        "fontOnlyRectChanges": 45
+      },
+      "billing": {
+        "rendered": 15,
+        "fontOnlyRectChanges": 6
+      },
+      "notifications": {
+        "rendered": 16,
+        "fontOnlyRectChanges": 6
+      },
+      "coaching": {
+        "rendered": 14,
+        "fontOnlyRectChanges": 9
+      },
+      "family": {
+        "rendered": 14,
+        "fontOnlyRectChanges": 9
+      },
+      "files": {
+        "rendered": 15,
+        "fontOnlyRectChanges": 4
+      },
+      "habits": {
+        "rendered": 20,
+        "fontOnlyRectChanges": 4
+      },
+      "help": {
+        "rendered": 19,
+        "fontOnlyRectChanges": 29
+      },
+      "messages": {
+        "rendered": 7,
+        "fontOnlyRectChanges": 24
+      },
+      "nutrition": {
+        "rendered": 71,
+        "fontOnlyRectChanges": 21
+      },
+      "program-library": {
+        "rendered": 13,
+        "fontOnlyRectChanges": 8
+      },
+      "progress": {
+        "rendered": 23,
+        "fontOnlyRectChanges": 16
+      },
+      "refuel": {
+        "rendered": 15,
+        "fontOnlyRectChanges": 9
+      },
+      "recipes": {
+        "rendered": 12,
+        "fontOnlyRectChanges": 7
+      },
+      "roadmap": {
+        "rendered": 11,
+        "fontOnlyRectChanges": 6
+      },
+      "share-graphics": {
+        "rendered": 12,
+        "fontOnlyRectChanges": 8
+      },
+      "workouts": {
+        "rendered": 15,
+        "fontOnlyRectChanges": 8
+      },
+      "ambassador": {
+        "rendered": 21,
+        "fontOnlyRectChanges": 11
+      },
+      "challenges": {
+        "rendered": 7,
+        "fontOnlyRectChanges": 11
+      },
+      "nutrition/summary": {
+        "rendered": 22,
+        "fontOnlyRectChanges": 10
+      },
+      "ambassador/tasks": {
+        "rendered": 24,
+        "fontOnlyRectChanges": 7
+      },
+      "lesson": {
+        "rendered": 16,
+        "fontOnlyRectChanges": 10
+      },
+      "recipe": {
+        "rendered": 20,
+        "fontOnlyRectChanges": 17
+      },
+      "coach": {
+        "rendered": 0,
+        "fontOnlyRectChanges": 0
+      }
+    },
+    "430": {
+      "home": {
+        "rendered": 21,
+        "fontOnlyRectChanges": 41
+      },
+      "community": {
+        "rendered": 25,
+        "fontOnlyRectChanges": 30
+      },
+      "learn": {
+        "rendered": 19,
+        "fontOnlyRectChanges": 8
+      },
+      "advisor": {
+        "rendered": 14,
+        "fontOnlyRectChanges": 9
+      },
+      "profile": {
+        "rendered": 17,
+        "fontOnlyRectChanges": 2
+      }
+    },
+    "768": {
+      "home": {
+        "rendered": 21,
+        "fontOnlyRectChanges": 39
+      },
+      "community": {
+        "rendered": 25,
+        "fontOnlyRectChanges": 30
+      },
+      "learn": {
+        "rendered": 19,
+        "fontOnlyRectChanges": 8
+      },
+      "advisor": {
+        "rendered": 14,
+        "fontOnlyRectChanges": 11
+      },
+      "profile": {
+        "rendered": 17,
+        "fontOnlyRectChanges": 2
+      }
+    }
+  },
   "gold": {
     "home": [
-      1841,
+      1844,
       1889,
       1308,
-      864
+      862
     ],
     "community": [
       248,
       262,
       847,
-      864
+      862
     ],
     "learn": [
       301,
       310,
       909,
-      864
+      862
     ],
     "advisor": [
       530,
       471,
       870,
-      565
+      560
     ],
     "profile": [
-      808,
-      1002,
+      815,
+      989,
       218,
       112
     ]

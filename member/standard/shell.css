@@ -1,3 +1,20 @@
+/* A font shorthand on these controls resets the family inherited from the shell. */
+body :is(button, input, select, textarea),
+.rva-client-nav > *,
+.rva-unified-dock[aria-label] > a,
+.rva-unified-dock[aria-label] summary,
+.rva-home-dock > :is(a, button),
+:is(.rva-unified-dock .rva-more-list, #more-links.rva-more-list) > :is(a, button),
+.rva-client-files-card :is(input, select, textarea),
+.rva-client-files-card input[type="file"]::file-selector-button,
+.rm-recipes-filters button,
+.rvan-meal-page .rvan-diary .rvan-heading h2 {
+  font-family: var(--rva-font);
+}
+@media (max-width: 38rem) {
+  .rvan-meal-page .rvan-summary-card > strong { font-family: var(--rva-font); }
+}
+
 /* The last stylesheet on the member routes is member-dock.css. */
 :root {
   --card: var(--rva-paper);

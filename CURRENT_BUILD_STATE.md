@@ -1,7 +1,3 @@
-## PREVIEW ONLY — Member shell colors — 2026-12-13
-
-The Final 3 candidate applies a cream header, emerald field and gold background accents to the member dashboard, its shared shell and the member profile editor. The checked overlay targets only `member/navigation/member-dock.css` and `member/intake/intake.css` in the December 12 archive. Enrollment, staff review, app logic, layout and typography are unchanged. [Preview comparisons, grades and scope limits](docs/engineering/member-shell-standard/README.md) are ready for DT review. No production builder or release configuration changed.
-
 ## RELEASE CANDIDATE — Staff program assignment and record consistency — 2026-12-12
 
 The Staff Portal now previews plans for a missing country without a write, saves a country only on explicit confirmation, filters plans by active program and lets authorized staff save and reopen a pending enrollment. Market-priced products retain their existing eligibility, payment and agreement rules. For a program without those products, the catalog supplies an assignment-only option. Saving keeps the terms on the activation and membership. It cannot overwrite issued terms or rebind protected access.
@@ -9,6 +5,10 @@ The Staff Portal now previews plans for a missing country without a write, saves
 Owners inherit Manage Programs. Other roles default to denied and use the existing permission overrides. Audited catalog edits cover name, type, status, duration, billing, description and ordered inclusions. The enrollment drawer, assigned member view and public offerings read the saved copy. Edits preserve approved payment rates and saved enrollments. People search matches all name tokens. The active enrollment banner requires the same completed workflow and active entitlements displayed on the client record.
 
 The local forward migrations are `20261212192159_staff_manage_programs.sql` and `20261212192209_program_enrollment_choices.sql`. The release builder overlays twelve checked assets and one additional public script on locked Netlify deployment `6b1caeb7dbc033ccddb7f46e`. The database retains the installed market selection and enrollment checks. [Signed-in TEST evidence and limitations](docs/engineering/program-assignment-test/README.md) cover A–E.
+
+## PREVIEW ONLY — Member shell colors and Noto Sans — 2026-12-13
+
+Draft #332 applies the approved Final 3 colors and gold accents, with self-hosted Noto Sans replacing the member shell’s system stacks under DT’s Dec 13 ruling. The checked overlay includes the shared dock and member intake styles, the font files and their license. The separate enrollment page, staff review and existing layout rules are unchanged. [Preview comparisons, grades and limits](docs/engineering/member-shell-standard/README.md) are ready for DT. Production remains on hold until the #333 release is verified live under its release order. This PR makes no production changes.
 
 ## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 

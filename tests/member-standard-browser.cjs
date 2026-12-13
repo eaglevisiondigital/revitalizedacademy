@@ -7,7 +7,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const before = '6b1dfb63d22a714dd4b49cfe';
-const after = '6b1dfd365be9314c5f4715bf';
+const after = '6b1e987aa8f616e6e6fee599';
 const output = process.argv[2];
 assert(output && !output.startsWith('--'), 'Pass a directory for screenshots');
 const api = process.argv.includes('--api');
@@ -41,9 +41,15 @@ async function deployFiles(deploy) {
   async function read(suffix, raw = false) {
     const headers = { Authorization: 'Bearer ' + process.env.NETLIFY_AUTH_TOKEN };
     if (raw) headers['Content-Type'] = 'application/vnd.bitballoon.v1.raw';
-    const response = await fetch(root + suffix, { headers, redirect: 'error' });
-    assert(response.ok, suffix + ' HTTP ' + response.status);
-    return raw ? Buffer.from(await response.arrayBuffer()) : response.json();
+    for (let attempt = 0; ; attempt++) {
+      const response = await fetch(root + suffix, { headers, redirect: 'error' });
+      if (response.ok) return raw ? Buffer.from(await response.arrayBuffer()) : response.json();
+      await response.body?.cancel();
+      if (attempt >= 2 || ![429, 502, 503, 504].includes(response.status)) {
+        throw Error(suffix + ' HTTP ' + response.status);
+      }
+      await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+    }
   }
   const meta = await read('');
   assert.equal(meta.id, deploy);
@@ -68,7 +74,7 @@ async function deployFiles(deploy) {
   }
   assert(headers['Content-Security-Policy'].includes("form-action 'none'"));
   const mime = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css',
-    png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', webp: 'image/webp' };
+    woff2: 'font/woff2', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml', webp: 'image/webp' };
   return async (route, url) => {
     const name = url.pathname.replace(/\/$/, '/index.html');
     await route.fulfill({ body: await file(name), contentType: mime[name.split('.').pop()], headers });
@@ -95,12 +101,18 @@ async function capture(page, origin, screen, route) {
     const visible = selector => [...document.querySelectorAll(selector)].filter(x => x.getClientRects().length);
     const nodes = visible('body *');
     const style = (selector, pseudo) => getComputedStyle(visible(selector)[0], pseudo);
+    const families = nodes.map(x => getComputedStyle(x).fontFamily);
+    const metrics = nodes.map(x => {
+      const c = getComputedStyle(x);
+      return [x.localName, x.id, c.fontSize, c.fontStyle, c.fontWeight, c.lineHeight, c.letterSpacing];
+    });
     const geometry = nodes.map(x => {
       const { x: left, y, width, height } = x.getBoundingClientRect();
-      const c = getComputedStyle(x);
-      return [x.localName, x.id, left, y, width, height, c.font, c.letterSpacing];
+      return [left, y, width, height];
     });
-    const result = { geometry, text: document.body.innerText, width: document.documentElement.scrollWidth,
+    const result = { geometry, metrics, families,
+      webfont: [...document.fonts].some(f => f.family.replaceAll('"', '') === 'Noto Sans' && f.status === 'loaded'),
+      text: document.body.innerText, width: document.documentElement.scrollWidth,
       actions: visible('a, button, input, summary, select, textarea').map(x => [x.getAttribute('href'), x.type, x.disabled]),
       fixture: window.RVA_ENV?.paymentMode, field: style('body', '::before').backgroundImage };
     if (screen === 'coach') result.colors = nodes.map(x => [getComputedStyle(x).color, getComputedStyle(x).backgroundColor]);
@@ -134,11 +146,20 @@ async function capture(page, origin, screen, route) {
 
 function grade(s, width, a, b) {
   assert.equal(b.fixture, 'synthetic');
-  for (const key of ['text', 'geometry', 'actions', 'width', 'colors']) {
+  for (const key of ['text', 'metrics', 'actions', 'width', 'colors']) {
     assert.deepEqual(b[key], a[key], s + ' changed ' + key + ' at ' + width);
   }
   assert(b.width <= width, s + ' overflow');
-  if (s === 'coach') return assert.equal(b.field, a.field);
+  if (s === 'coach') {
+    assert.deepEqual(b.families, a.families);
+    assert.deepEqual(b.geometry, a.geometry);
+    return assert.equal(b.field, a.field);
+  }
+  assert(b.webfont, s + ' did not load the Noto Sans webfont');
+  for (const [i, original] of a.families.entries()) {
+    if (original.startsWith('Georgia')) assert.equal(b.families[i], original);
+    else assert.equal(b.families[i].split(',')[0].replaceAll('"', ''), 'Noto Sans', s + ' ' + b.metrics[i]);
+  }
   for (const value of ['rgb(11, 81, 54)', 'rgb(7, 61, 39)', ...['34','2','28','22'].map(n => 'rgba(201, 162, 75, 0.' + n + ')')]) {
     assert(b.field.includes(value), s + ' field missing ' + value);
   }
@@ -162,6 +183,53 @@ function grade(s, width, a, b) {
       'rgb(231, 225, 210)', 'rgba(255, 255, 255, 0.65)', 'rgba(0, 0, 0, 0.3) 0px 2px 10px 0px', 'underline']);
     assert(b.gauge.includes('rgb(191, 230, 204)'));
   }
+}
+
+// Chromium can resolve system-ui to an installed Noto Sans. Require real
+// downloaded glyphs on the member pages, even on machines with that font.
+async function renderedNoto(page) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    const { root } = await cdp.send('DOM.getDocument');
+    const { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector: 'body *' });
+    const indices = await page.evaluate(() => [...document.querySelectorAll('body *')].flatMap((el, i) => {
+      if (!el.getClientRects().length || getComputedStyle(el).fontFamily.startsWith('Georgia')) return [];
+      return [...el.childNodes].some(n => n.nodeType === 3 && /[a-z0-9]/i.test(n.data)) ? [i] : [];
+    }));
+    const rendered = await Promise.all(indices.map(async index => {
+      const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId: nodeIds[index] });
+      if (!fonts.length) return 0;
+      assert(fonts.some(f => f.isCustomFont && f.familyName === 'Noto Sans'), JSON.stringify(fonts));
+      return 1;
+    }));
+    const count = rendered.reduce((a, b) => a + b, 0);
+    assert(count > 0, 'No rendered Noto Sans text');
+    return count;
+  } finally { await cdp.detach(); }
+}
+
+// After saving the real screenshots, isolate font metrics by removing only
+// the new family declarations in this browser tab. The next case navigates away.
+async function verifyLayout(page, original, actual) {
+  const fixed = await page.evaluate(() => {
+    function clearFamily(rules) {
+      for (const rule of rules) {
+        if (rule.style?.fontFamily === 'var(--rva-font)') rule.style.removeProperty('font-family');
+        if (rule.cssRules) clearFamily(rule.cssRules);
+      }
+    }
+    for (const sheet of document.styleSheets) {
+      if (sheet.href && /\/(member-dock|intake)\.css$/.test(new URL(sheet.href).pathname)) clearFamily(sheet.cssRules);
+    }
+    return [...document.querySelectorAll('body *')].filter(x => x.getClientRects().length).map(x => {
+      const r = x.getBoundingClientRect();
+      return [r.x, r.y, r.width, r.height];
+    });
+  });
+  assert.deepEqual(fixed, original.geometry, 'Non-font layout change at ' + page.url());
+  return actual.geometry.filter((rect, i) => rect.some((v, j) => v !== fixed[i][j])).length;
 }
 
 // Compare the saved, unmodified capture to a temporary control with only
@@ -208,14 +276,14 @@ async function goldPixels(page, screen, capture) {
   try {
     const serve = api ? await Promise.all([before, after].map(deployFiles)) : [];
     const errors = [];
-    const totals = {}, gold = {};
+    const totals = {}, gold = {}, fonts = {};
     for (const width of [390, 320, 430, 768]) {
       const pair = [];
       for (const [index, deploy] of [before, after].entries()) {
         const origin = 'https://' + deploy + '--revitalizedacademy.netlify.app';
         const page = await browser.newPage({ viewport: { width, height: 846 }, deviceScaleFactor: width === 390 ? 2.084 : 1,
           hasTouch: true, isMobile: true, locale: 'en-US', timezoneId: 'UTC', reducedMotion: 'reduce', serviceWorkers: 'block' });
-        page.setDefaultTimeout(api ? 90000 : 30000);
+        page.setDefaultTimeout(api ? 180000 : 30000);
         page.on('pageerror', e => errors.push(e.message));
         page.on('response', res => { if (!res.ok() && res.status() >= 400) errors.push(res.status() + ' ' + res.url()); });
         await page.route('**/*', async route => {
@@ -233,22 +301,26 @@ async function goldPixels(page, screen, capture) {
         pair.push({ page, origin });
       }
       const counts = totals[width] = {};
+      fonts[width] = {};
       for (const [s, route] of Object.entries(width === 390 ? all : main)) {
         const states = await Promise.all(pair.map(({ page, origin }) => capture(page, origin, s, route)));
         grade(s, width, ...states);
         counts[s] = states[1].geometry.length;
+        const rendered = s === 'coach' ? 0 : await renderedNoto(pair[1].page);
         if (width === 390 && (card[s] || ['populated', 'photo', 'details'].includes(s))) {
           for (const [i, { page }] of pair.entries()) {
             const shot = await page.screenshot({ path: path.join(output, i ? 'after' : 'before', s + '.png'), animations: 'disabled' });
             if (i && card[s]) gold[s] = await goldPixels(page, s, shot);
           }
         }
+        const changed = await verifyLayout(pair[1].page, ...states);
+        fonts[width][s] = { rendered, fontOnlyRectChanges: changed };
       }
       for (const { page } of pair) await page.close();
       console.log(width, Object.keys(counts).length, 'states,', Object.values(counts).reduce((a,b) => a+b), 'rectangles');
     }
     assert.deepEqual(errors, []);
-    const report = { before, after, chromium: browser.version(), transport: api ? 'Deploy Files API' : 'CDN', counts: totals, gold, errors };
+    const report = { before, after, chromium: browser.version(), transport: api ? 'Deploy Files API' : 'CDN', counts: totals, fonts, gold, errors };
     fs.writeFileSync(path.join(output, 'checks.json'), JSON.stringify(report, null, 2) + '\n');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

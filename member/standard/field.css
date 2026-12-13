@@ -1,5 +1,6 @@
 /* Final 3. The profile editor also serves coaches, whose account link points to /portal/. */
 :root:has(.rva-home-dock, [data-rva-dock], main > header > a[href="/member/"]) {
+  --rva-font: "Noto Sans", sans-serif;
   --rva-emerald: #073D27;
   --rva-cream: #F7F3E9;
   --rva-rule: rgba(18,59,38,.20);
@@ -19,12 +20,14 @@
     transparent 119.25px, rgba(var(--rva-gold),.22) 119.75px 120.25px, transparent 120.75px);
   background: var(--rva-emerald);
   color: var(--rva-text);
+  font-family: var(--rva-font);
 }
 
 /* Keep the field behind the document, including when the page scrolls. */
 body:has(.rva-home-dock, [data-rva-dock], main > header > a[href="/member/"]) {
   background: transparent;
   color: var(--rva-text);
+  font-family: var(--rva-font);
 }
 body:has(.rva-home-dock, [data-rva-dock], main > header > a[href="/member/"])::before {
   content: "";
