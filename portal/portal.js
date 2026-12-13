@@ -804,6 +804,10 @@
     }
 
     if (staff.status !== "active") {
+      if (!renewing && staff.status === "inactive") {
+        if (await openAdvocateWorkspace(session, epoch)) return;
+        if (epoch !== sessionEpoch || terminatingSession) return;
+      }
       showLogin();
       showStatus(
         loginStatus,
