@@ -6,6 +6,12 @@ Owners inherit Manage Programs. Other roles default to denied and use the existi
 
 The local forward migrations are `20261212192159_staff_manage_programs.sql` and `20261212192209_program_enrollment_choices.sql`. The release builder overlays twelve checked assets and one additional public script on locked Netlify deployment `6b1caeb7dbc033ccddb7f46e`. The database retains the installed market selection and enrollment checks. [Signed-in TEST evidence and limitations](docs/engineering/program-assignment-test/README.md) cover A–E.
 
+## REVIEW ONLY — Member daily rollover — 2026-12-12
+
+Home, Health Mission and Habit Tracker now share a member-local calendar. The candidate counts distinct days of attributed activity, advances the mission from its assigned start date and clears prior-day inputs without deleting history. It includes a guarded five-file overlay for Netlify deploy `6b1dbe70b4c82cfb6f28643c` and a forward migration for the released member schema under `supabase/environment-migrations/member-app`.
+
+[Isolated Chromium and PostgreSQL proof](docs/engineering/member-daily-rollover/README.md) passed for consecutive use, a missed date, mission progression and retained check-ins. Hosted rollout and the release owner's proof pass remain pending. No production data was changed.
+
 ## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 
 Netlify production is locked to deploy `6b180bd861ef6ec2d72a6fcb`. The builder pins the previous live deploy, `6b12a2469d7be62c85611dff`. All 496 static files matched the Netlify manifest by size and SHA-1. The public baseline returned identical bytes for 468 files, documented Netlify HTML processing for 26 files, and the expected redirects for the two webinar entry files. The repository manifest records SHA-256 for each static file and for the assembled archive.

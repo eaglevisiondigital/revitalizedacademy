@@ -1,0 +1,226 @@
+--- a/member/app/client-shell.js
++++ b/member/app/client-shell.js
+@@ -17,7 +17,9 @@
+   });
+   const profilePhoto = window.RVAHomeProfilePhoto?.connect(client);
+   const memberIntake = window.RVAMemberIntake?.connect(client, { refreshAge: () => profilePhoto?.refreshReportedAge?.() });
+-  const healthMission = window.RVAHealthMission?.connect(client);
++  const healthMission = window.RVAHealthMission?.connect(client, {
++    onSaved: () => void loadDashboard(authorization, localDate()),
++  });
+   let identity;
+   let authorization = 0;
+   let signingOut = false;
+@@ -25,7 +27,21 @@
+   let dashboardLoading = false;
+   let activePanel;
+
+-  const { numeric, localDate } = window.RVAClientDashboardView;
++  const { numeric } = window.RVAClientDashboardView;
++  const { localDay: localDate } = window.RVAMemberDay;
++  let dashboardRead = 0;
++  const calendar = window.RVAMemberDay.connect(client, day => {
++    // Invalidate yesterday before awaiting any auth or network result.
++    healthMission?.reset();
++    renderDashboard(null, true);
++    if (identity) {
++      void healthMission?.load(identity, day);
++      void loadDashboard(authorization, day);
++    }
++  }, day => {
++    void healthMission?.load(identity, day);
++    void loadDashboard(authorization, day);
++  });
+   function renderDashboard(data, loading = false) {
+     snapshot = data;
+     dashboardLoading = loading;
+@@ -44,6 +60,7 @@
+   }
+
+   function lock(message) {
++    calendar.reset();
+     identity = undefined;
+     if (panel.open) panel.close();
+     profilePhoto?.reset();
+@@ -83,23 +100,26 @@
+       if (opening) renderDashboard(null, true);
+       void profilePhoto?.load(userId);
+       void memberIntake?.load(userId);
+-      void healthMission?.load(userId);
+-      void loadDashboard(run);
++      const day = await calendar.open(userId);
++      if (run !== authorization || !day) return;
++      void healthMission?.load(userId, day);
++      void loadDashboard(run, day);
+       void loadNotificationBadge(run);
+     } catch {
+       if (run === authorization) lock('Member access could not be checked. Reload the page to try again.');
+     }
+   }
+
+-  async function loadDashboard(run) {
++  async function loadDashboard(run, day) {
++    const read = ++dashboardRead;
+     let dashboard = null;
+     try {
+-      const result = await client.rpc('get_my_client_dashboard', { p_date: localDate() });
+-      if (!result.error) dashboard = result.data;
++      const result = await client.rpc('get_my_client_dashboard', { p_date: day });
++      if (!result.error && result.data?.date === day) dashboard = result.data;
+     } catch {
+       // Access and navigation are already available for the verified member.
+     }
+-    if (run === authorization) renderDashboard(dashboard);
++    if (run === authorization && read === dashboardRead && day === localDate()) renderDashboard(dashboard);
+   }
+
+   function renderPanel(kind) {
+--- a/member/app/health-mission.js
++++ b/member/app/health-mission.js
+@@ -32,7 +32,7 @@
+     return data;
+   }
+
+-  function connect(client, { root = document, readOnly = false } = {}) {
++  function connect(client, { root = document, readOnly = false, onSaved } = {}) {
+     const card = root.getElementById('health-mission');
+     const content = root.getElementById('health-mission-content');
+     const status = root.getElementById('health-mission-status');
+@@ -51,16 +51,18 @@
+       status.textContent = '';
+     }
+
+-    async function load(userId) {
+-      if (scope?.userId !== userId) {
++    async function load(userId, day = window.RVAMemberDay.localDay()) {
++      if (scope?.userId !== userId || scope.day !== day) {
+         reset();
+-        scope = { userId, revision: 0 };
++        scope = { userId, day, revision: 0 };
+       }
+       const current = scope;
+       if (current.saving) return;
+       const revision = ++current.revision;
+       try {
+         const data = await rpc('get_my_health_mission');
++        if (day !== window.RVAMemberDay.localDay()) return;
++        if (data && data.today !== day) throw Error('Mission day changed');
+         if (scope !== current || revision !== current.revision || JSON.stringify(data) === JSON.stringify(current.data)) return;
+         const moved = data?.today !== current.data?.today || data?.state !== current.data?.state;
+         current.data = data;
+@@ -116,14 +118,21 @@
+
+     async function checkIn(current, habit) {
+       if (scope !== current || current.saving) return;
++      if (current.day !== window.RVAMemberDay.localDay()) {
++        void load(current.userId);
++        return;
++      }
+       current.saving = true;
+       const revision = ++current.revision;
+       disable(card, true);
+       status.textContent = 'Saving check-in…';
+       try {
+-        const updated = await rpc('set_my_health_mission_habit', { p_habit_id: habit.id, p_completed: habit.done_today !== true });
+-        if (scope !== current || revision !== current.revision) return;
+-        if (!updated) throw Error('Mission unavailable');
++        const updated = await rpc('set_my_health_mission_habit_for_day', {
++          p_habit_id: habit.id, p_completed: habit.done_today !== true, p_expected_day: current.day,
++        });
++        if (scope !== current || revision !== current.revision || current.day !== window.RVAMemberDay.localDay()) return;
++        if (updated?.today !== current.day) throw Error('Mission day changed');
++        onSaved?.();
+         current.data = updated;
+         render(current);
+         const replacement = Array.from(content.querySelectorAll('[data-mission-habit]'))
+--- a/member/habits/habits.js
++++ b/member/habits/habits.js
+@@ -34,10 +34,19 @@
+   let loadedDay;
+   let createRequest;
+
+-  function localDay(date = new Date()) {
+-    return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+-      .map(part => String(part).padStart(2, '0')).join('-');
+-  }
++  const { localDay } = window.RVAMemberDay;
++  const calendar = window.RVAMemberDay.connect(client, () => {
++    readRun += 1;
++    loadedDay = undefined;
++    list.replaceChildren();
++    el('habit-history').replaceChildren();
++    el('habit-completion').hidden = true;
++    el('habit-date').textContent = '';
++    el('habit-date').removeAttribute('datetime');
++    requestKeys.clear();
++    savingHabits.clear();
++    if (identity) void loadDay();
++  });
+
+   function addDays(day, amount) {
+     const date = new Date(`${day}T12:00:00`);
+@@ -59,6 +68,7 @@
+   }
+
+   function lock(message) {
++    calendar.reset();
+     identity = undefined;
+     scope += 1;
+     readRun += 1;
+@@ -167,8 +177,9 @@
+       client.from('my_daily_plan_history_30d').select('action_date,habits_assigned,habits_completed')
+         .gte('action_date', first).lte('action_date', day),
+     ]);
+-    if (!current()) return;
+-    if (today.status !== 'fulfilled' || today.value.error || !Array.isArray(today.value.data?.habits)) {
++    if (!current() || day !== localDay()) return;
++    if (today.status !== 'fulfilled' || today.value.error || today.value.data?.date !== day ||
++        !Array.isArray(today.value.data?.habits)) {
+       list.replaceChildren();
+       el('habit-completion').hidden = true;
+       status.textContent = confirmation ? `${confirmation} The list could not be refreshed.` : 'Couldn’t load your habits.';
+@@ -179,7 +190,17 @@
+       status.textContent = confirmation || (length ? '' : 'No habits are scheduled for today.');
+     }
+     const historyReady = history.status === 'fulfilled' && !history.value.error && Array.isArray(history.value.data);
+-    if (historyReady) renderHistory(history.value.data, day);
++    if (historyReady) {
++      const rows = [...history.value.data];
++      // The server-date history view can end yesterday east of UTC.
++      if (loadedDay === day && today.status === 'fulfilled' && !today.value.error &&
++          today.value.data?.date === day && Array.isArray(today.value.data.habits)) {
++        const habits = today.value.data.habits;
++        rows.push({ action_date: day, habits_assigned: habits.length,
++          habits_completed: habits.filter(row => row.completed === true).length });
++      }
++      renderHistory(rows, day);
++    }
+     else el('habit-history').replaceChildren();
+     el('habit-history-status').textContent = historyReady ? '' : 'Habit history is temporarily unavailable.';
+   }
+@@ -203,13 +224,13 @@
+         p_checkin_date: day,
+         p_value: Number(habit.target),
+       });
+-      if (currentScope !== scope) return;
++      if (currentScope !== scope || day !== localDay()) return;
+       if (error || data?.status !== 'ok' || !data.record_id || data.checkin_date !== day) throw error || Error('Missing check-in receipt');
+       requestKeys.delete(attempt);
+       savingHabits.delete(habit.id);
+       await loadDay(habit.id, true, 'Check-in saved.');
+     } catch {
+-      if (currentScope !== scope) return;
++      if (currentScope !== scope || day !== localDay()) return;
+       savingHabits.delete(habit.id);
+       button.setAttribute('aria-disabled', 'false');
+       button.lastElementChild.textContent = '';
+@@ -240,7 +261,8 @@
+       identity = user.id;
+       access.hidden = true;
+       workspace.hidden = false;
+-      if (!loadedDay || loadedDay !== localDay()) await loadDay();
++      const day = await calendar.open(identity);
++      if (version === authRun && day && loadedDay !== day) await loadDay();
+     } catch {
+       if (version === authRun) lock('Habit access could not be checked. Reload the page to try again.');
+     }
