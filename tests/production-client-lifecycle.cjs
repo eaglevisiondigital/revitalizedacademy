@@ -289,6 +289,45 @@ test('ordinary login puts expanded pending terms before billing and history even
     assert.doesNotMatch(doc.body.textContent,/Private old package|TEST current terms/);
   }finally{f.close();}
 });
+test('a portal-only offer opens for the primary client and signs the displayed offer hash',async()=>{
+  const offer={...pendingAgreement,status:'not_sent',portal_offer:true,
+    client_agreement_id:'trial-offer',content_hash:'trial-offer-hash'};
+  let reads=0;
+  const f=await member({user:verifiedClient,context:()=>({agreements:[{...offer,already_signed:reads++>0}]})});
+  try{
+    const doc=f.w.document;
+    assert.equal(doc.querySelector('#agreements details').open,true);
+    const form=doc.querySelector('#agreements form');
+    form.querySelector('input').value='Test Adult';
+    form.querySelector('[type=checkbox]').checked=true;
+    form.querySelector('button').click();
+    await tick();
+    const signed=f.calls.filter(([name])=>name==='sign_client_agreement_atomic');
+    assert.equal(signed.length,1);
+    const args=signed[0][1];
+    assert.equal(args.p_client_agreement_id,'trial-offer');
+    assert.equal(args.p_expected_content_hash,'trial-offer-hash');
+    assert.equal(args.p_signatures.length,1);
+    assert.equal(args.p_signatures[0].signer_role,'primary_client');
+    assert.equal(doc.querySelector('#agreements form'),null);
+  }finally{f.close();}
+});
+test('ordinary drafts and ineligible portal-only offers have no signing action',async()=>{
+  const offer={...pendingAgreement,status:'not_sent',portal_offer:true};
+  const agreements=[
+    {...pendingAgreement,status:'not_sent'}, {...offer,portal_offer:false}, {...offer,portal_offer:'true'},
+    {...offer,signer_role:'secondary_client'}, {...offer,signer_role:null}, {...offer,already_signed:true},
+    {...offer,client_agreement_id:null}, {...offer,content_hash:null}, {...offer,content_text:'  '},
+    {...offer,status:'declined'}
+  ];
+  const f=await member({user:verifiedClient,context:()=>({agreements})});
+  try{
+    const doc=f.w.document;
+    assert.equal(doc.querySelectorAll('#agreements article').length,agreements.length);
+    assert.equal(doc.querySelector('#agreements form, #agreements details[open]'),null);
+    assert.equal(f.calls.some(([name])=>name==='sign_client_agreement_atomic'),false);
+  }finally{f.close();}
+});
 test('a stale link does not hide an independently authorized assignment or create a second signing slot',async()=>{
   const f=await member({
     hash:'#enroll='+'a'.repeat(64),user:verifiedClient,reject:'claim_onboarding_enrollment',

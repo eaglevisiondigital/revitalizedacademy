@@ -13,7 +13,9 @@
   async function rpc(name,args){const r=await client.rpc(name,args);if(r.error)throw r.error;return r.data;}
   async function action(button,work){if(busy)return;const run=epoch;busy=true;button.disabled=true;try{await work();}catch(error){if(run===epoch)status(error.message||'Unable to complete this action.',true);}finally{button.disabled=false;busy=false;}}
   function needsSignature(a){
-    return ['sent','viewed'].includes(a.status)&&!a.already_signed&&
+    // Trial and complimentary offers can be assigned in the portal without an email.
+    const portalOffer=a.status==='not_sent'&&a.portal_offer===true&&a.signer_role==='primary_client';
+    return (portalOffer||['sent','viewed'].includes(a.status))&&!a.already_signed&&
       ['primary_client','secondary_client'].includes(a.signer_role)&&
       Boolean(a.client_agreement_id&&a.content_hash&&a.content_text?.trim());
   }

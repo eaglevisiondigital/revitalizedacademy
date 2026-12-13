@@ -1,3 +1,7 @@
+## RELEASE HOLD — Enrollment production compatibility — 2026-12-13
+
+The #329 Git merge did not replace the locked #327 production deploy. The [compatibility review](docs/engineering/enrollment-corrections/production-review.md) covers the manual baseline, the pending revision of `20261212233938_enrollment_terms_and_agreement.sql`, the dependency on matching RPCs and the independent catalog edits. The reviewed production sync and activation functions are preserved. Local synthetic checks covered trial conversion, complimentary and course-only signing, price matching and the two-phase deposit. No production SQL write, catalog change, environment change, unlock or publication has been performed for this review.
+
 ## REVIEW ONLY — Enrollment corrections, agreement login and external installments — 2026-12-12
 
 On the #327 baseline, the picker could save its first program, an issued contract could freeze unsigned terms, and a verified account could sign in while the invitation claim hid the agreement. New enrollments now require an explicit program and plan. Authorized corrections keep the activation, audit the change and withdraw superseded terms. The first adult signature freezes those terms. Processing or posted gateway transactions, accepted waivers and protected access still prevent unsafe changes.

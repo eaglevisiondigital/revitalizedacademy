@@ -1,4 +1,81 @@
 BEGIN;
+SET LOCAL lock_timeout = '5s';
+
+-- The recovered migration history lacks the deployed trial/complimentary
+-- release. Only the known, older sync needs the plan-specific replacement.
+-- Validate both trigger bindings before touching either path. Never infer
+-- that an unfamiliar installation is safe to overwrite.
+DO $review$
+DECLARE
+  sync_hash text := encode(sha256(convert_to(pg_get_functiondef(
+    'private.sync_client_agreement_to_activation()'::regprocedure),'UTF8')),'hex');
+  recovered boolean := sync_hash='646c120c0795eead08e808b62ad6955c7bf84b25325ccdb31ffb275791391a37';
+BEGIN
+  IF (SELECT count(*) FROM pg_trigger
+      WHERE tgrelid='public.client_agreements'::regclass AND tgenabled='O'
+        AND pg_get_triggerdef(oid) IN (
+          'CREATE TRIGGER sync_client_agreement_to_activation_trigger AFTER INSERT OR UPDATE OF status ON public.client_agreements FOR EACH ROW EXECUTE FUNCTION private.sync_client_agreement_to_activation()',
+          'CREATE TRIGGER queue_primary_client_agreement_email_trigger AFTER INSERT OR UPDATE OF status, sent_at ON public.client_agreements FOR EACH ROW EXECUTE FUNCTION private.queue_primary_client_agreement_email()'
+        )) <> 2 THEN
+    RAISE EXCEPTION 'Review changed agreement trigger bindings before installing enrollment corrections';
+  END IF;
+
+  IF recovered AND to_regclass('private.complimentary_agreement_offers') IS NULL
+     AND to_regprocedure('private.full_member_trial_cutover(uuid)') IS NULL
+     AND to_regprocedure('private.agreement_requirement_matches_price(public.program_agreement_requirements,uuid)') IS NULL
+  THEN
+    CREATE FUNCTION private.enrollment_has_grant(a public.journey_enrollment_activations)
+      RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$ SELECT false $$;
+    CREATE FUNCTION private.enrollment_portal_offer(g public.client_agreements)
+      RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$ SELECT false $$;
+    CREATE FUNCTION private.enrollment_price_matches(r public.program_agreement_requirements,
+        a public.journey_enrollment_activations, prior jsonb)
+      RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$
+        SELECT (to_jsonb(r)->>'billing_interval_months') IS NOT DISTINCT FROM (prior->>'offer_billing_interval_months')
+      $$;
+  ELSIF sync_hash='5e4148550deeb2f5219e62551fdf2316784316ad77fa591a09b287936adb7db5'
+    AND to_regclass('private.complimentary_agreement_offers') IS NOT NULL
+    AND NOT EXISTS (
+      SELECT FROM (VALUES
+        ('private.agreement_requirement_matches_price(public.program_agreement_requirements,uuid)', 'd90fa934f080819912ca042c1088faa2381ccf87b4928bcf9765f3c9063d8cca'),
+        ('private.enrollment_gates_complete(public.journey_enrollment_activations)', 'd0c8ded744e596be514bcc7294ae669574308e3055f39f00ccff728bde07ae93'),
+        ('private.full_member_trial_cutover(uuid)', '0ae53c0abe6b2ccc028df6593c1a2b5ee9e0505ed1287f5c3be5b0b9932b7213'),
+        ('private.queue_primary_client_agreement_email()', '945c07de1c3305dbed50f14acd2fb8fb5405de229c65bb3f209bc14420d82de8'),
+        ('private.client_onboarding_context()', 'b6fae9ac9cb8340cba1d54c090053cf6189316cf94f8f66c72a30ca0a3796f48'),
+        ('private.complimentary_agreement_available_to_signer(public.client_agreements)', 'd64c7d38ad434bf88d7fdafbdaa88405a6ea180785745bf9aab2f0cdcfe46b23'),
+        ('private.complimentary_agreement_matches_offer(public.client_agreements)', '770b327d5405a9108f67c501df396f9c3ea5372b0183c050fa943ad7c5e582a6')
+      ) expected(signature,hash)
+      LEFT JOIN pg_proc p ON p.oid=to_regprocedure(expected.signature)
+      WHERE encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') IS DISTINCT FROM expected.hash)
+  THEN
+    -- Never turn a managed offer into a paid enrollment, even after expiry.
+    CREATE FUNCTION private.enrollment_has_grant(a public.journey_enrollment_activations)
+      RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$
+        SELECT private.complimentary_enrollment_grant_is_valid(a) OR EXISTS (
+          SELECT FROM private.complimentary_agreement_offers o WHERE o.activation_id=a.id)
+      $$;
+    -- The full trial switches memberships only after signing. Its own checks
+    -- verify the previous membership, grant, offer, recipient and document.
+    -- Do not call available_to_signer here. It calls agreement_signer_role.
+    CREATE FUNCTION private.enrollment_portal_offer(g public.client_agreements)
+      RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$
+        SELECT EXISTS (SELECT FROM private.complimentary_agreement_offers o
+          WHERE o.agreement_id=g.id AND o.recipient_user_id=auth.uid())
+          AND private.complimentary_agreement_matches_offer(g)
+      $$;
+    CREATE FUNCTION private.enrollment_price_matches(r public.program_agreement_requirements,
+        a public.journey_enrollment_activations, prior jsonb)
+      RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$
+        SELECT private.agreement_requirement_matches_price(r,a.plan_price_id)
+      $$;
+  ELSE
+    RAISE EXCEPTION 'Unreviewed agreement installation. Stop and compare the installed functions';
+  END IF;
+END $review$;
+REVOKE ALL ON FUNCTION private.enrollment_has_grant(public.journey_enrollment_activations),
+  private.enrollment_portal_offer(public.client_agreements),
+  private.enrollment_price_matches(public.program_agreement_requirements,public.journey_enrollment_activations,jsonb)
+  FROM PUBLIC,anon,authenticated,service_role;
 
 -- A link is not a payment. Serialize with checkout (which also locks the
 -- request), retain financial history, and never detach an in-flight charge.
@@ -62,7 +139,8 @@ CREATE TRIGGER require_membership_terms_rpc BEFORE UPDATE OF
 CREATE FUNCTION private.enrollment_terms_locked(a public.journey_enrollment_activations)
 RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $$
   SELECT a.id IS NOT NULL AND (
-    a.provider_payment_id IS NOT NULL OR a.provider_subscription_id IS NOT NULL OR a.payment_waived_at IS NOT NULL
+    private.enrollment_has_grant(a)
+    OR a.provider_payment_id IS NOT NULL OR a.provider_subscription_id IS NOT NULL OR a.payment_waived_at IS NOT NULL
     OR a.payment_status NOT IN ('pending','paid','partially_paid')
     OR a.access_status<>'pending' OR a.agreement_status IN ('signed','waived') OR a.agreement_signed_at IS NOT NULL
     OR EXISTS (SELECT FROM public.client_agreements g WHERE g.activation_id=a.id
@@ -718,6 +796,7 @@ BEGIN
     WHERE ca.user_id=auth.uid() AND ca.needs_onboarding_claim FOR UPDATE OF e;
     IF NOT FOUND THEN RETURN; END IF;
   END IF;
+  IF private.enrollment_has_grant(a) THEN RETURN; END IF;
   SELECT ca.user_id INTO member_id FROM public.client_access ca
   WHERE ca.contact_id=a.contact_id AND ca.needs_onboarding_claim AND ca.activated_at IS NULL
     AND ca.status IN ('invited','onboarding','ready') AND a.access_status='pending'
@@ -754,7 +833,8 @@ DECLARE role_name text:=private.enrollment_original_signer_role(p_id);
 BEGIN
   IF role_name='primary_client' AND EXISTS (
     SELECT FROM public.client_agreements g JOIN public.journey_enrollment_activations a ON a.id=g.activation_id
-    WHERE g.id=p_id AND g.status IN ('sent','viewed') AND (g.contact_id<>a.contact_id OR
+    WHERE g.id=p_id AND g.status IN ('sent','viewed') AND NOT private.enrollment_portal_offer(g)
+      AND (g.contact_id<>a.contact_id OR
       NOT EXISTS (SELECT FROM public.client_access ca WHERE ca.contact_id=g.contact_id AND ca.membership_id=g.membership_id)
       OR private.enrollment_identity_issue(a) IS NOT NULL)
   ) THEN RETURN NULL; END IF;
@@ -785,7 +865,7 @@ RETURNS uuid[] LANGUAGE sql STABLE SET search_path='' AS $$
         OR (r.plan_code IS NULL AND a.plan_code IS NULL AND a.program_code<>'holistic-foundations'))
       AND (r.billing_choice IS NULL OR r.billing_choice=a.billing_choice)
       AND (r.currency IS NULL OR r.currency=a.currency)
-      AND (to_jsonb(r)->>'billing_interval_months') IS NOT DISTINCT FROM (prior->>'offer_billing_interval_months')
+      AND private.enrollment_price_matches(r,a,prior)
       AND (coalesce((prior->>'billing_interval_months')::integer,1)=1 OR
          t.merge_schema->'required' ? 'billing_interval_months')
     ORDER BY r.sort_order,t.id)
@@ -805,6 +885,7 @@ DECLARE
   payment text;
   schedule text;
   phase jsonb;
+  price_interval integer;
 BEGIN
   IF total IS NULL OR (a.plan_code IS NOT NULL AND terms IS NULL) THEN RETURN fields; END IF;
   appendix:=a.program_name||' · Total '||a.currency||' '||to_char(total/100.0,'FM9999999990.00');
@@ -830,9 +911,11 @@ BEGIN
     fields:=fields||jsonb_build_object('good_faith_deposit',a.currency||' '||
       to_char((terms->>'threshold_cents')::numeric/100,'FM9999999990.00'),
       'monthly_fee',payment,'adjusted_monthly_payment',payment,'payment_schedule',appendix);
-    IF coalesce((a.metadata#>>'{enrollment_plan,billing_interval_months}')::integer,1)>1 THEN
+    SELECT (pp.metadata->>'nmi_billing_interval_months')::integer INTO price_interval
+      FROM public.program_plan_prices pp WHERE pp.id=a.plan_price_id;
+    IF price_interval>1 THEN
       fields:=fields||jsonb_build_object('adjusted_billing_payment','See payment schedule',
-        'billing_interval_months',a.metadata#>'{enrollment_plan,billing_interval_months}');
+        'billing_interval_months',price_interval);
     END IF;
   ELSE
     fields:=fields||jsonb_build_object('good_faith_deposit','See payment terms',
@@ -901,6 +984,9 @@ BEGIN
   IF jsonb_typeof(p_merge_values) IS DISTINCT FROM 'object' THEN
     RAISE EXCEPTION 'Review the agreement details before assignment.' USING ERRCODE='22023';
   END IF;
+  IF private.enrollment_has_grant(a) THEN
+    RAISE EXCEPTION 'Use the existing complimentary or trial agreement for this enrollment.' USING ERRCODE='22023';
+  END IF;
   allowed:=private.enrollment_template_ids(a,private.enrollment_state_before_corrections(p_contact_id));
   IF p_agreement_template_id IS NULL OR NOT (p_agreement_template_id=ANY(allowed)) THEN
     RAISE EXCEPTION 'Approved plan-specific agreement mapping required. Reopen the current enrollment.' USING ERRCODE='22023';
@@ -956,6 +1042,11 @@ BEGIN
   prior:=private.enrollment_state_before_corrections(p_contact_id);
   SELECT * INTO a FROM public.journey_enrollment_activations WHERE contact_id=p_contact_id ORDER BY created_at DESC LIMIT 1;
   IF NOT FOUND THEN RETURN prior; END IF;
+  IF private.enrollment_has_grant(a) THEN
+    RETURN prior||jsonb_build_object('agreement_mapping_ready',false,'agreement_template_ids','[]'::jsonb,
+      'signing_blocker','This enrollment uses a separate complimentary or trial agreement. Review that offer in the member account.',
+      'terms_locked',true,'fixed_total_cents',NULL,'external_payment',NULL);
+  END IF;
   templates:=private.enrollment_template_ids(a,prior);
   ext:=private.external_enrollment_terms(a);
   IF NOT private.production_client_agreement_publication_released() THEN
@@ -1011,7 +1102,13 @@ DECLARE result jsonb; agreements jsonb; enrollments jsonb;
 BEGIN
   PERFORM private.claim_assigned_enrollment();
   result:=private.onboarding_context_before_corrections();
-  SELECT coalesce(jsonb_agg(item ORDER BY pos),'[]') INTO agreements
+  -- The installed context has already run the offer-specific eligibility
+  -- checks. Only flag a portal-only offer in that result, never a paid draft.
+  SELECT coalesce(jsonb_agg(CASE WHEN item->>'status'='not_sent'
+      AND item->>'signer_role'='primary_client' AND EXISTS (
+        SELECT FROM public.client_agreements g WHERE g.id=(item->>'client_agreement_id')::uuid
+          AND g.status='not_sent' AND private.enrollment_portal_offer(g))
+      THEN item||jsonb_build_object('portal_offer',true) ELSE item END ORDER BY pos),'[]') INTO agreements
     FROM jsonb_array_elements(result->'agreements') WITH ORDINALITY x(item,pos)
     WHERE item->>'status' NOT IN ('sent','viewed') OR item->>'signer_role' IN ('primary_client','secondary_client');
   SELECT coalesce(jsonb_agg(CASE WHEN ext.terms IS NULL THEN
@@ -1022,7 +1119,7 @@ BEGIN
     FROM jsonb_array_elements(result->'enrollments') WITH ORDINALITY x(item,pos)
     LEFT JOIN public.journey_enrollment_activations a ON a.id::text=item->>'activation_id'
     LEFT JOIN LATERAL (SELECT private.external_enrollment_terms(a) AS terms WHERE a.id IS NOT NULL) ext ON true
-    WHERE a.id IS NULL OR NOT EXISTS (
+    WHERE a.id IS NULL OR private.enrollment_has_grant(a) OR NOT EXISTS (
       SELECT FROM public.client_access ca WHERE ca.contact_id=a.contact_id AND ca.user_id=auth.uid()
         AND private.enrollment_identity_issue(a) IS NOT NULL
         AND EXISTS (SELECT FROM public.client_agreements g WHERE g.activation_id=a.id AND g.status IN ('sent','viewed')));
@@ -1065,6 +1162,19 @@ CREATE TRIGGER require_enrollment_account_insert BEFORE INSERT ON public.client_
   FOR EACH ROW WHEN (NEW.membership_id IS NOT NULL) EXECUTE FUNCTION private.require_enrollment_terms_rpc();
 -- The agreement status must count exactly the requirements considered by
 -- enrollment_gates_complete. Two plans can share both a currency and cadence.
+-- Leave the reviewed deployed trigger, function, privileges and owner intact.
+-- Recheck the target immediately before replacing the recovered version.
+DO $install_sync$
+DECLARE
+  sync_hash text := encode(sha256(convert_to(pg_get_functiondef(
+    'private.sync_client_agreement_to_activation()'::regprocedure),'UTF8')),'hex');
+BEGIN
+  IF sync_hash='5e4148550deeb2f5219e62551fdf2316784316ad77fa591a09b287936adb7db5' THEN
+    RETURN;
+  ELSIF sync_hash IS DISTINCT FROM '646c120c0795eead08e808b62ad6955c7bf84b25325ccdb31ffb275791391a37' THEN
+    RAISE EXCEPTION 'Agreement sync changed during installation';
+  END IF;
+
 CREATE OR REPLACE FUNCTION private.sync_client_agreement_to_activation()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE
@@ -1116,6 +1226,8 @@ BEGIN
   RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION private.sync_client_agreement_to_activation() FROM PUBLIC,anon,authenticated,service_role;
+END $install_sync$;
+
 -- Add a currency only when staff explicitly qualify a one-time catalog price.
 -- Keep the 10–12 argument editor unchanged for all other saves. The original
 -- routine authorizes programs.manage, checks the version, locks the row and
