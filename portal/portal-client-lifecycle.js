@@ -21,6 +21,7 @@
   }
   function reset(){
     enrollmentStatus=foundation=null;status('lifecycle-next','');status('lifecycle-status','');
+    clearReplacement();
     closeExternal();
     resetReceipt();
     close();contact=null;state=null;options=countryPreview=null;
@@ -166,7 +167,13 @@
   function canRequestEnrollmentPayment(){
     return Boolean(state?.activation_id) && !state.external_payment && !state.enrollment_plan?.catalog_only &&
       state.agreement_mapping_ready===true && ['signed','waived'].includes(state.agreement_status) &&
-      state.payment_satisfied!==true && !['inactive','suspended'].includes(state.member_access);
+      state.payment_status!=='waived' && state.payment_satisfied!==true && !['inactive','suspended'].includes(state.member_access);
+  }
+  function canViewPaymentLink(){
+    if(!state?.activation_id)return false;
+    if(state.payment_status==='waived')return !state.external_payment&&state.currency==='CAD'&&
+      state.amount_cents===0&&state.verified_zero_due===true;
+    return state.external_payment?.supersession===true;
   }
   function canRecordExternal(){
     return state?.terms_locked===false&&state.fixed_total_cents>0&&state.activation_id&&state.currency&&!state.external_payment&&
@@ -174,6 +181,7 @@
   }
   function nextStep(){
     if(state.signing_blocker)return state.signing_blocker;
+    if(state.payment_status==='waived'&&!canViewPaymentLink())return 'Verify the trial or complimentary payment waiver before creating a statement. No charge is available.';
     if(!state.enrollment_created)return options.country_required?'Enrollment not started. Choose a country to preview plans.':'Enrollment not started. Choose a program and plan.';
     if(state.agreement_publication_status==='held')return 'Agreement issuance is unavailable while the legal release gate is held.';
     if(!state.agreement_mapping_ready)return 'An approved plan-specific agreement mapping is required.';
@@ -215,20 +223,29 @@
     const agreementState=state.agreement_publication_status==='held'?'Publication held — legal review pending':state.agreement_status?.replaceAll('_',' ')||'Not prepared';
     const saved=state.enrollment_plan||options.plans?.find(plan=>plan.plan_code===state.plan_code);
     const billing=saved?.catalog_only?catalogPrice(saved):state.amount_cents!=null?approvedPrice(state,true):'Not selected';
-    const payment=saved?.catalog_only?'Not configured':state.payment_satisfied===true?(state.payment_status==='waived'?'Waived':'Confirmed'):state.enrollment_created?'Awaiting payment':'Not prepared';
+    const payment=state.payment_status==='waived'?(canViewPaymentLink()?'Waived · CAD $0.00 due':'Waived · Verification required'):
+      saved?.catalog_only?'Not configured':state.payment_satisfied===true?'Confirmed':state.enrollment_created?'Awaiting payment':'Not prepared';
     const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:state.program_name||'Not selected',Plan:saved?.display_name||state.plan_code||'Not selected',Market:state.market_code?`${state.market_code} / ${state.currency}`:options.market_code||'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:payment,Membership:state.membership_status||'Not prepared',Access:state.member_access||'Not prepared'};
+    if(state.verified_zero_due===false)values.Account='Verify the account and waiver';
     const external=state.external_payment;
     if(external){
       const format=cents=>money(cents,external.currency);
       values.Billing=external.threshold_met?'Phase 2 · Remaining balance':'Phase 1 · Deposit';
-      if(external.paid_cents===external.total_cents)values.Billing='Paid in full externally';
+      if(external.paid_cents===external.total_cents)values.Billing=external.gateway_paid_cents>0?'Paid in full':'Paid in full externally';
       values.Payment=`${format(external.paid_cents)} received · ${format(external.total_cents-external.paid_cents)} remaining · ${format(external.total_cents)} total`;
       values['Deposit threshold']=depositProgress(external);
       if(external.installment_count)values['Remainder plan']=installmentSummary(external);
-    }else if(saved?.catalog_only&&!state.fixed_total_cents&&state.terms_locked===false){
+    }else if(state.payment_status!=='waived'&&saved?.catalog_only&&!state.fixed_total_cents&&state.terms_locked===false){
       values.Payment='In Programs, set the one-time price and program currency to match this enrollment. Then save the updated plan here.';
     }
     if(state.terms_locked)values.Terms='Locked';
+    if(state.supersession){
+      const change=state.supersession;
+      values['Superseded agreement']=`${change.old_program_name} · ${change.original_agreement_id} · ${new Date(change.superseded_at).toLocaleString()}`;
+      values['Replacement agreement']=change.agreement_id;
+      values['Replaced by']=change.actor||change.actor_id;
+      values['Reason for replacement']=change.reason;
+    }
     const list=el('lifecycle-state');list.replaceChildren();for(const [key,value]of Object.entries(values)){const d=node('div');d.append(node('dt',key),node('dd',value));list.append(d);}
     if(external?.installment_count||external?.deposit_installment_count){
       const row=node('div'),value=node('dd'),details=node('details'),schedule=node('ol');
@@ -258,13 +275,16 @@
     el('lifecycle-choose-program').disabled=state.terms_locked===true;
     if(state.terms_locked)el('lifecycle-enrollment-form').hidden=true;
     el('lifecycle-record-external').hidden=!canRecordExternal();
-    el('lifecycle-prepare-agreement').disabled=!state.enrollment_created||!state.agreement_mapping_ready||
+    el('lifecycle-prepare-agreement').disabled=!!state.supersession||!state.enrollment_created||!state.agreement_mapping_ready||
       state.agreement_publication_status==='held'||state.agreement_status==='signed';
-    el('lifecycle-request-payment').disabled=!canRequestEnrollmentPayment();
+    el('lifecycle-request-payment').textContent=canViewPaymentLink()?'View member payment link':'Create Enrollment Payment Link';
+    el('lifecycle-request-payment').disabled=!(canRequestEnrollmentPayment()||canViewPaymentLink());
+    replaceButton.hidden=!canReplace();
     renderOptions();
   }
   async function load(){
     const run=++epoch,id=contact?.id,user=portal.currentUserId();if(!id||!allowed('finance.manage')){reset();return;}
+    clearReplacement();
     closeExternal();
     resetReceipt();
     el('lifecycle-record-external').hidden=true;
@@ -410,6 +430,197 @@
         renderPlanDetail();
       }
     }
+  });
+  // This action never unlocks the ordinary editor. Only the dedicated RPC can
+  // approve a new document, including the external receipt, in one transaction.
+  const replaceButton=node('button','Replace signed agreement');
+  replaceButton.id='lifecycle-supersede';
+  replaceButton.className='secondary-button';
+  replaceButton.type='button';
+  replaceButton.hidden=true;
+  el('lifecycle-request-payment').after(replaceButton);
+  let replacementForm=null;
+  function clearReplacement(){
+    replacementForm?.remove();
+    replacementForm=null;
+    replaceButton.hidden=true;
+  }
+  function canReplace(){
+    return allowed('finance.manage')&&state?.terms_locked===true&&state.agreement_status==='signed'&&
+      state.agreement_publication_status!=='held'&&!state.signing_blocker&&
+      state.agreement_mapping_ready===true&&state.agreement_count===1&&state.account_claimed===true&&
+      state.payment_status==='pending'&&state.payment_satisfied===false&&state.activation_status==='pending'&&
+      state.membership_status==='pending'&&state.member_access==='onboarding'&&!state.external_payment&&
+      !state.supersession&&state.activation_id&&state.currency&&options?.country_required===false;
+  }
+  function validReplacementPreview(data,terms,plan){
+    const rows=data?.schedule;
+    return data?.original_agreement_id&&data.contract_name&&data.contract_version&&data.program_name&&
+      typeof data.rendered_content_text==='string'&&data.rendered_content_text.trim()&&
+      typeof data.review_hash==='string'&&data.review_hash.trim()&&data.currency===plan.currency&&
+      data.total_cents===plan.catalog_cents&&data.deposit_cents===terms.p_deposit_cents&&
+      data.balance_cents===data.total_cents-data.deposit_cents&&Array.isArray(rows)&&
+      rows.length===terms.p_installment_count&&rows[0]?.due_date===terms.p_first_due_date&&
+      rows.every(row=>Number.isSafeInteger(row?.amount_cents)&&row.amount_cents>0&&row.due_date)&&
+      rows.reduce((sum,row)=>sum+row.amount_cents,0)===data.balance_cents;
+  }
+  replaceButton.addEventListener('click',()=>{
+    if(!canReplace()||!contact||replacementForm)return;
+    const run=epoch,id=contact.id,user=portal.currentUserId();
+    const form=replacementForm=node('form');
+    const current=()=>replacementForm===form&&valid(run,id,user)&&canReplace();
+    form.id='lifecycle-supersede-form';
+    form.className='lifecycle-plan-detail';
+    form.autocomplete='off';
+    const grid=node('div'),actions=node('div'),review=node('section'),note=node('p');
+    grid.className='lifecycle-grid contact-form-grid';
+    actions.className='lifecycle-actions';
+    review.id='lifecycle-supersede-review';
+    note.id='lifecycle-supersede-note';
+    note.setAttribute('role','status');
+    const control=(name,tag,label,attributes={})=>{
+      const wrapper=node('label',label),field=node(tag);
+      Object.assign(field,{id:'lifecycle-supersede-'+name,required:true},attributes);
+      wrapper.className='lifecycle-wide';
+      wrapper.append(field);
+      grid.append(wrapper);
+      return field;
+    };
+    const plans=options.plans.filter(p=>p.catalog_only===true&&p.billing_cadence==='one_time'&&
+      p.eligibility?.eligible===true&&p.currency===state.currency&&p.catalog_cents>0&&p.program_code!==state.program_code);
+    const plan=control('plan','select','Replacement program');
+    plan.add(new Option('Choose a fixed-price program',''));
+    for(const row of plans)plan.add(new Option(planText(row),row.plan_code));
+    const deposit=control('deposit','input','Payment received outside the platform ('+state.currency+')',
+      {type:'number',min:'0.01',step:'0.01',inputMode:'decimal'});
+    const frequency=control('frequency','select','Remaining payment frequency');
+    for(const [value,label] of [['','Choose frequency'],['weekly','Weekly'],['biweekly','Bi-weekly'],['monthly','Monthly']]){
+      frequency.add(new Option(label,value));
+    }
+    const count=control('count','input','Number of installments',{type:'number',min:'1',max:'520',step:'1'});
+    const due=control('first-due','input','First installment date',
+      {type:'date',min:new Date(Date.now()+86400000).toISOString().slice(0,10),max:'9999-12-31'});
+    const reason=control('reason','textarea','Reason for correction (saved in the audit history)',
+      {minLength:12,maxLength:1000,rows:3});
+    const button=(name,label,type='button')=>{
+      const b=node('button',label);
+      b.id='lifecycle-supersede-'+name;
+      b.type=type;
+      b.className='secondary-button';
+      return b;
+    };
+    const preview=button('preview','Review replacement','submit'),cancel=button('cancel','Cancel');
+    const save=button('save','Record payment and assign replacement'),confirm=node('input');
+    save.className='primary-button';
+    confirm.id='lifecycle-supersede-confirm';
+    confirm.type='checkbox';
+    actions.append(preview,cancel);
+    form.append(node('h4','Replace signed agreement'),
+      node('p',`${state.email} · ${state.program_name} · ${state.currency} ${money(state.amount_cents,state.currency)} agreed charge`),
+      node('p','This correction covers one signer. Check the exact contract and its terms before confirming. The signed original stays in the audit history. The member must sign the replacement at login before access can start. No card will be charged.'),
+      grid,actions,note,review);
+    el('lifecycle-enrollment-form').before(form);
+    replaceButton.hidden=true;
+    el('lifecycle-request-payment').disabled=true;
+    status('lifecycle-status','');
+    if(!plans.length){
+      grid.hidden=preview.hidden=true;
+      note.textContent='No eligible fixed-price program is available. Check the one-time price and program currency for this market.';
+      cancel.focus();
+    }else plan.focus();
+    let request=null,saving=false;
+    const args=()=>({
+      p_contact_id:id,p_activation_id:state.activation_id,p_plan_code:plan.value,
+      p_deposit_cents:cents('supersede-deposit'),p_frequency:frequency.value,
+      p_installment_count:Number(count.value),p_first_due_date:due.value,p_reason:reason.value.trim()
+    });
+    function invalidate(){
+      request=null;
+      confirm.checked=false;
+      save.disabled=true;
+      review.replaceChildren();
+      note.textContent='';
+      preview.disabled=false;
+    }
+    for(const event of ['input','change'])grid.addEventListener(event,invalidate);
+    cancel.addEventListener('click',()=>{
+      if(saving||!current())return;
+      clearReplacement();
+      render();
+      replaceButton.focus();
+    });
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      if(!current()||saving||preview.disabled||preview.hidden||!form.reportValidity())return;
+      invalidate();
+      const selected=plans.find(row=>row.plan_code===plan.value),terms=args();
+      if(!selected||!terms.p_deposit_cents||terms.p_deposit_cents>=selected.catalog_cents){
+        note.textContent='Enter the amount already received, less than the program total.';
+        return;
+      }
+      if(terms.p_reason.length<12||terms.p_reason.length>1000){
+        note.textContent='Enter a specific reason of 12–1,000 characters.';
+        return;
+      }
+      const check=request={terms};
+      preview.disabled=true;
+      note.textContent='Checking the existing signature, agreement mapping and payment schedule…';
+      try{
+        const data=await rpc('preview_signed_enrollment_supersession',terms);
+        if(!current()||request!==check)return;
+        if(!validReplacementPreview(data,terms,selected)){
+          throw new Error('The returned terms do not match the proposed correction. Reopen the record and review the catalog.');
+        }
+        check.data=data;
+        const schedule=node('ol'),contract=node('p',data.rendered_content_text),attestation=node('label');
+        for(const row of data.schedule)schedule.append(node('li',row.due_date+' · '+money(row.amount_cents,data.currency)));
+        contract.style.whiteSpace='pre-wrap';
+        contract.style.overflowWrap='anywhere';
+        attestation.append(confirm,' I verified this outside payment and approve the full replacement agreement.');
+        const approval=node('div');
+        approval.className='lifecycle-actions';
+        approval.append(save);
+        review.append(node('h4',data.program_name+' · '+data.currency+' '+money(data.total_cents,data.currency)),
+          node('p',money(data.deposit_cents,data.currency)+' received externally · '+money(data.balance_cents,data.currency)+' remaining'),
+          schedule,node('strong',data.contract_name+' · '+data.contract_version),
+          node('p','Supersedes signed agreement '+data.original_agreement_id),contract,attestation,approval);
+        note.textContent='This review is logged. The enrollment and payment stay unchanged until you confirm.';
+      }catch(error){
+        if(current()&&request===check){invalidate();note.textContent=error.message;}
+      }
+    });
+    confirm.addEventListener('change',()=>{save.disabled=saving||!request?.data||!confirm.checked;});
+    save.addEventListener('click',async()=>{
+      if(!current()||saving||save.disabled||!request?.data||!confirm.checked)return;
+      if(!form.reportValidity()||JSON.stringify(request.terms)!==JSON.stringify(args())){
+        invalidate();
+        note.textContent='Review the updated terms before continuing.';
+        return;
+      }
+      const {data,terms}=request;
+      saving=true;
+      for(const field of form.elements)field.disabled=true;
+      note.textContent='Recording the payment and assigning the replacement…';
+      try{
+        const result=await rpc('supersede_signed_enrollment',{...terms,p_review_hash:data.review_hash});
+        if(!current())return;
+        if(!result?.activation_id||!result.agreement_id||result.agreement_id===data.original_agreement_id||
+            result.original_agreement_id!==data.original_agreement_id||result.review_hash!==data.review_hash){
+          throw new Error('The replacement could not be confirmed.');
+        }
+      }catch(error){
+        if(!current())return;
+        clearReplacement();
+        status('lifecycle-status',error.message+' Reopen this record and check the agreement and payment before retrying.');
+        return;
+      }
+      clearReplacement();
+      document.dispatchEvent(new CustomEvent('ra:lifecycle-enrollment-saved',{detail:{contactId:id}}));
+      await portal.openContact(id);
+      if(contact?.id===id&&portal.currentUserId()===user&&allowed('finance.manage')){
+        status('lifecycle-status','Outside payment recorded. Original agreement preserved and replacement assigned for signature at login.');
+      }
+    });
   });
   // Only the authenticated preview can set installment amounts and dates.
   function closeExternal(){
@@ -609,9 +820,9 @@
       if(valid(run,id,user))button.disabled=field.disabled=false;
     }
   });
-  el('lifecycle-prepare-agreement').addEventListener('click',()=>{if(state?.agreement_mapping_ready)el('client-agreement-assign').click();});
+  el('lifecycle-prepare-agreement').addEventListener('click',()=>{if(state?.agreement_mapping_ready&&!state.supersession)el('client-agreement-assign').click();});
   el('lifecycle-request-payment').addEventListener('click',()=>{
-    if(!contact||!allowed('finance.manage')||!canRequestEnrollmentPayment())return;
+    if(!contact||!allowed('finance.manage')||replacementForm||!(canRequestEnrollmentPayment()||canViewPaymentLink()))return;
     document.dispatchEvent(new CustomEvent('ra:lifecycle-payment-requested',{
       detail:{contactId:contact.id,activationId:state.activation_id}
     }));
@@ -624,7 +835,9 @@
     foundation=event.detail;
     if(state)status('lifecycle-next',nextStep());
   });
-  document.addEventListener('ra:contact-closed',reset);document.addEventListener('ra:staff-access-reset',reset);
+  for(const event of ['ra:contact-closed','ra:staff-access-reset','ra:identity-reset','ra:permissions-reset']){
+    document.addEventListener(event,reset);
+  }
   document.addEventListener('ra:lifecycle-agreement-updated',()=>{if(contact)load();});
   document.addEventListener('ra:permissions-loaded',()=>{el('people-add-client').hidden=!allowed('crm.manage');if(contact)load();});
   client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(portal.currentUserId()&&session?.user?.id!==portal.currentUserId()))reset();});

@@ -532,6 +532,187 @@ const paidPlan = () => ({
   deposit_installment_count: 0, deposit_frequency: null, deposit_first_due_date: null,
   frequency: 'monthly', installment_count: 5, first_due_date: '2027-01-01', schedule: schedule(5, 120000)
 });
+const previewSigned = 'preview_signed_enrollment_supersession';
+const replaceSigned = 'supersede_signed_enrollment';
+const signedReason = 'Correct the program selected at enrollment.';
+const firstDue = '2099-01-01';
+function signedFixture(t) {
+  const f = drawer(t);
+  const target = f.options.plans.find(p => p.program_code === 'six');
+  Object.assign(f.options, {country_required: false});
+  Object.assign(target, {plan_code: 'catalog:six:one_time', currency: 'CAD', billing_cadence: 'one_time',
+    catalog_cents: 900000, display_name: '6-Month Intensive'});
+  Object.assign(f.record, {
+    email: 'synthetic@example.invalid', account_claimed: true, enrollment_created: true, activation_id: 'old',
+    program_code: hf, program_name: 'Holistic Foundations', plan_code: 'holistic_foundations_6_month',
+    agreement_status: 'signed', agreement_count: 1, agreement_mapping_ready: true, terms_locked: true,
+    activation_status: 'pending', membership_status: 'pending', member_access: 'onboarding', currency: 'CAD',
+    amount_cents: 47400, billing_interval_months: 6, payment_status: 'pending', payment_satisfied: false
+  });
+  const preview = {
+    original_agreement_id: 'original', currency: 'CAD', total_cents: 900000, deposit_cents: 300000,
+    balance_cents: 600000, program_name: target.display_name, contract_name: 'Synthetic published contract',
+    contract_version: 'MK7-6-MONTH', rendered_content_text: 'Synthetic terms <b>unaltered</b>', review_hash: 'reviewed',
+    schedule: schedule(5, 120000).map(row => ({...row, due_date: row.due_date.replace('2027', '2099')}))
+  };
+  f.replies[previewSigned] = () => ({data: preview});
+  const fill = () => {
+    f.el('supersede').click();
+    for (const [field, value] of Object.entries({
+      plan: target.plan_code, deposit: '3000', frequency: 'monthly', count: '5', 'first-due': firstDue, reason: signedReason
+    })) f.select('supersede-' + field, value);
+  };
+  return {...f, preview, target, fill};
+}
+
+test('Signed correction uses an explicit review, payment attestation and a single hash-bound assignment', async t => {
+  const {open, el, record, target, fill, replies, calls, summary, payments, preview} = signedFixture(t);
+  replies[replaceSigned] = () => {
+    const supersession = {agreement_id: 'replacement', original_agreement_id: 'original', old_program_name: record.program_name,
+      reason: signedReason, actor: 'Synthetic operator', actor_id: 'test-staff', superseded_at: '2026-12-13T22:00:00Z'};
+    Object.assign(record, {activation_id: 'new', agreement_status: 'sent', payment_satisfied: true,
+      payment_status: 'paid', plan_code: null, enrollment_plan: target, program_name: target.display_name, supersession,
+      external_payment: {...paidPlan(), schedule: preview.schedule, first_due_date: firstDue, supersession: true}});
+    return {data: {...supersession, activation_id: 'new', review_hash: 'reviewed'}};
+  };
+  await open();
+  assert.equal(el('choose-program').disabled, true);
+  assert.equal(el('record-external').hidden, true);
+  assert.equal(el('supersede').hidden, false);
+  fill();
+  assert.match(el('supersede-form').textContent, /one signer.*exact contract/);
+  assert.equal(el('request-payment').disabled, true);
+  assert.equal(el('supersede-plan').options.length, 2);
+  assert.equal(el('supersede-save'), null);
+  el('supersede-preview').click();
+  await tick();
+  const args = {p_contact_id: 'TEST client', p_activation_id: 'old', p_plan_code: target.plan_code,
+    p_deposit_cents: 300000, p_frequency: 'monthly', p_installment_count: 5, p_first_due_date: firstDue, p_reason: signedReason};
+  assert.deepEqual(calls(previewSigned), [{name: previewSigned, ...args}]);
+  assert.match(el('supersede-review').textContent, /9,000\.00.*3,000\.00.*6,000\.00.*1,200\.00.*MK7-6-MONTH.*original.*<b>unaltered<\/b>/);
+  assert.equal(el('supersede-review').querySelector('b'), null);
+  assert.equal(el('supersede-review').querySelectorAll('li').length, 5);
+  assert.equal(el('supersede-save').disabled, true);
+  el('supersede-form').requestSubmit();
+  assert.equal(calls(replaceSigned).length, 0);
+  el('supersede-confirm').click();
+  el('supersede-save').click();
+  el('supersede-save').click();
+  await tick();
+  await tick(); // openContact refreshes the original record asynchronously.
+  assert.deepEqual(calls(replaceSigned), [{name: replaceSigned, ...args, p_review_hash: 'reviewed'}]);
+  for (const rpc of [saveRpc, saveDeposit, saveReceipt, 'assign_enrollment_agreement'])assert.equal(calls(rpc).length, 0);
+  assert.equal(el('supersede-form'), null);
+  assert.equal(el('supersede').hidden, true);
+  assert.match(summary()['Superseded agreement'], /Holistic Foundations.*original/);
+  assert.equal(summary()['Replacement agreement'], 'replacement');
+  assert.equal(summary()['Replaced by'], 'Synthetic operator');
+  assert.equal(summary()['Reason for replacement'], signedReason);
+  assert.match(el('next').textContent, /review and sign.*login/);
+  assert.equal(el('request-payment').textContent, 'View member payment link');
+  el('request-payment').click();
+  assert.deepEqual(payments, [{contactId: 'TEST client', activationId: 'new'}]);
+});
+
+test('The correction action is restricted to a single eligible pending signed enrollment', async t => {
+  const {open, el, calls, record} = signedFixture(t);
+  const signed = structuredClone(record);
+  for (const restriction of [
+    {agreement_count: 2}, {agreement_status: 'waived'}, {agreement_status: 'sent'},
+    {agreement_publication_status: 'held'}, {signing_blocker: 'Trial offer'}, {agreement_mapping_ready: false},
+    {payment_satisfied: true}, {payment_status: 'processing'}, {activation_status: 'active'},
+    {membership_status: 'active'}, {account_claimed: false}, {terms_locked: false}
+  ]) {
+    Object.assign(record, signed, {agreement_publication_status: 'released', signing_blocker: null}, restriction);
+    await open();
+    assert.equal(el('supersede').hidden, true, JSON.stringify(restriction));
+    el('supersede').click();
+    assert.equal(el('supersede-form'), null);
+  }
+  assert.equal(calls(previewSigned).length, 0);
+  assert.equal(calls(replaceSigned).length, 0);
+});
+
+test('Signed correction rejects missing currency, malformed previews, unreviewed edits and loss of permissions', async t => {
+  const {el, open, calls, select, fill, target, preview, denied, emit} = signedFixture(t);
+  target.currency = null;
+  await open();
+  el('supersede').click();
+  assert.match(el('supersede-note').textContent, /currency/);
+  assert.equal(el('supersede-preview').hidden, true);
+  el('supersede-cancel').click();
+  target.currency = 'CAD';
+  await open();
+  fill();
+  select('supersede-reason', '   short    ');
+  el('supersede-preview').click();
+  assert.equal(calls(previewSigned).length, 0);
+  select('supersede-reason', signedReason);
+  preview.schedule[0].amount_cents -= 1;
+  el('supersede-preview').click();
+  await tick();
+  assert.match(el('supersede-note').textContent, /do not match/);
+  assert.equal(el('supersede-save'), null);
+  preview.schedule[0].amount_cents += 1;
+  el('supersede-preview').click();
+  await tick();
+  el('supersede-confirm').click();
+  select('supersede-deposit', '3100');
+  assert.equal(el('supersede-save'), null);
+  select('supersede-deposit', '3000');
+  el('supersede-preview').click();
+  await tick();
+  assert.equal(el('supersede-confirm').checked, false);
+  el('supersede-confirm').click();
+  denied.add('finance.manage');
+  el('supersede-save').click();
+  assert.equal(calls(replaceSigned).length, 0);
+  emit('ra:permissions-loaded');
+  assert.equal(el('supersede-form'), null);
+  assert.equal(el('supersede').hidden, true);
+});
+
+test('Late signed preview cannot cross contacts or expose stale terms after a new selection', async t => {
+  const {open, el, record, calls, fill, replies, preview, select} = signedFixture(t);
+  let finish;
+  replies[previewSigned] = () => new Promise(resolve => {finish = resolve;});
+  await open();
+  fill();
+  el('supersede-preview').click();
+  select('supersede-count', '4');
+  finish({data: preview});
+  await tick();
+  assert.equal(el('supersede-save'), null);
+  select('supersede-count', '5');
+  el('supersede-preview').click();
+  record.member_access = 'active';
+  await open('TEST different');
+  finish({data: preview});
+  await tick();
+  assert.equal(el('supersede-review'), null);
+  assert.equal(el('supersede').hidden, true);
+  assert.equal(calls(replaceSigned).length, 0);
+});
+
+test('Stale or ambiguous assignment results never announce a successful supersession or permit a blind retry', async t => {
+  const {open, el, calls, fill, replies} = signedFixture(t);
+  for (const reply of [{error: {message: 'The reviewed agreement changed.'}},
+    {data: {agreement_id: 'original', original_agreement_id: 'original', activation_id: 'new', review_hash: 'changed'}}]) {
+    replies[replaceSigned] = () => reply;
+    await open();
+    fill();
+    el('supersede-preview').click();
+    await tick();
+    el('supersede-confirm').click();
+    el('supersede-save').click();
+    await tick();
+    assert.match(el('status').textContent, /Reopen this record/);
+    assert.equal(el('supersede-form'), null);
+    assert.equal(el('supersede').hidden, true);
+    assert.equal(el('request-payment').disabled, true);
+  }
+  assert.equal(calls(replaceSigned).length, 2);
+});
 function setBalance(f, count = 5) {
   f.select('frequency', 'monthly');
   f.select('installment-count', String(count));

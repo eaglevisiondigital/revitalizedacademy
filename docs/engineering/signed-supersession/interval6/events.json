@@ -1,0 +1,433 @@
+[
+  {
+    "step": "Isolated browser and reviewed overlay",
+    "at": "2026-12-13T22:34:41.280460+00:00",
+    "chromium": "156.0.8078.79",
+    "postgres": "17.12 (Debian 17.12-0+deb13u1)",
+    "origin": "http://127.0.0.1:3374",
+    "assets": {
+      "member/index.html": "70dbd509861466bf3224c88eeba200b469faf99b420663ffcaf2abf388051e16",
+      "member/onboarding/index.html": "70dbd509861466bf3224c88eeba200b469faf99b420663ffcaf2abf388051e16",
+      "member/onboarding/onboarding.js": "57b1cb5b8500adb67fa8fa2fc2dc875a2f548b229cb7d59d73a9ceac2ece814b",
+      "portal/index.html": "80af5dd80f63ecefd376e277bf7381b0304a969252e556638533b5fadb6197be",
+      "portal/portal-client-lifecycle.js": "a7f231a9c9f41964b7069419bb4dd4dcc8c263eff4f2fd0481649edc0a1d5a3c",
+      "portal/portal-payment-requests.js": "9e610e91b454f5ef5450ce2c642dfc034daa02227292e7660b627c71f65d82b1"
+    },
+    "migration_filename": "20261213220820_signed_enrollment_supersession.sql",
+    "checkout_migration_sha256": "cd9f8fba2f5f0262118a4bb41fbde28a1ab1e3e12375e16a6d7f53250a0a15a7"
+  },
+  {
+    "step": "Original signature and independent signed control",
+    "at": "2026-12-13T22:34:41.832416+00:00",
+    "original": {
+      "subject": "4e8a3160-413d-40cf-a999-000000000001",
+      "original": "cacae9d4-7629-4ee1-a7d5-9febddbd8a0d",
+      "original_activation": "819a07ad-4024-4423-9403-55b5d9f1e36c",
+      "signed_on": "2026-12-13T22:19:06.470921+00:00",
+      "content_sha256": "2117b306f8f5d6806314be896b9d05b8d431dc887da813b54e4a9b672d7b3248",
+      "rendered_hash": "2117b306f8f5d6806314be896b9d05b8d431dc887da813b54e4a9b672d7b3248",
+      "row_sha256": "a5a7455910aad88aa5de599b063ff11d2f3219b754eeb5e6a0860cd81f26d082",
+      "acceptance_sha256": "15d4ac0ae5ccf8354330ce782f544977a05c5f819dd01a5ca6eeb95dda6bacd1"
+    },
+    "before_migration": [
+      {
+        "agreement": "cacae9d4-7629-4ee1-a7d5-9febddbd8a0d",
+        "row_location": "(1,2)",
+        "row_version": "388837",
+        "agreement_sha256": "87a4752288e146b55fa8a6b244199510559b515b17232c6213ba07ebca60500d",
+        "content_sha256": "2117b306f8f5d6806314be896b9d05b8d431dc887da813b54e4a9b672d7b3248",
+        "acceptance": "6f7516dd-d87b-4e30-befa-c522c63d7ab6",
+        "acceptance_location": "(0,19)",
+        "acceptance_version": "388837",
+        "acceptance_sha256": "15d4ac0ae5ccf8354330ce782f544977a05c5f819dd01a5ca6eeb95dda6bacd1"
+      },
+      {
+        "agreement": "46602db9-617c-440b-a063-4c3aec7bca20",
+        "row_location": "(1,7)",
+        "row_version": "388837",
+        "agreement_sha256": "25939852f29ca6c062206e55d1d97c5a640c39d63fa8f06f48b830c0eacb4186",
+        "content_sha256": "edeae9d2d9e78819c0e9d54c6f5d01b371d5fddc4b04c2654f65a62ce0dd0669",
+        "acceptance": "54eb46ee-4e37-40bf-be58-bc5cdf9de0e8",
+        "acceptance_location": "(0,20)",
+        "acceptance_version": "388837",
+        "acceptance_sha256": "449ec4d80e06ddba0cb2a6799e26d8bc4a9648cf9943e081b5b1a562c9295ddf"
+      }
+    ],
+    "control_file": "controls-before.json"
+  },
+  {
+    "step": "Authenticated staff",
+    "at": "2026-12-13T22:34:44.753812+00:00",
+    "http": 200,
+    "route": "/portal/",
+    "verified": true
+  },
+  {
+    "step": "Original signed enrollment locked",
+    "at": "2026-12-13T22:34:50.036160+00:00",
+    "details": "Recipient\nsupersede-client@example.invalid\nAccount\nVerified account linked\nEnrollment\nSaved\nProgram\nHolistic Foundations\nPlan\n6-Month Holistic Foundations\nMarket\nCA / CAD\nBilling\n$79.00/month · $474.00 every 6 months\nAgreement\nsigned\nInvitation\nNot sent\nPayment\nAwaiting payment\nMembership\npending\nAccess\nonboarding\nTerms\nLocked"
+  },
+  {
+    "step": "Authenticated member",
+    "at": "2026-12-13T22:34:52.474579+00:00",
+    "http": 200,
+    "route": "/member/",
+    "verified": true
+  },
+  {
+    "step": "Original account review",
+    "at": "2026-12-13T22:34:53.521263+00:00",
+    "copy": "Enrollment & Signature Center\n\nAccount status loaded.\n\nsupersede-client@example.invalid\nRefresh Status\nSign Out\nHolistic Foundations\n\nCAD 474.00 / month\n\nPayment Required\n\nAwaiting Payment. Use the private payment link from ReVitalized Academy, then refresh your status here.\n\nYour checkout link shows the first payment and monthly billing terms.\n\nRequired Agreements\nReVitalized Academy New Client Agreement · MK7-6-MONTH\n\nAgreement Signed\n\nReview Full Agreement\nNeed help?\n\nFor an invitation, agreement or account access, contact ReVitalized Academy."
+  },
+  {
+    "step": "Ordinary authenticated edit rejected",
+    "at": "2026-12-13T22:34:53.791324+00:00",
+    "http": 400,
+    "code": "22023",
+    "error": "Signed or activated enrollment terms are locked. Review the existing agreement and payment."
+  },
+  {
+    "step": "Staff reviewed exact replacement and external payment",
+    "at": "2026-12-13T22:34:55.487710+00:00",
+    "http": 200,
+    "preview": {
+      "currency": "CAD",
+      "schedule": [
+        {
+          "due_date": "2027-01-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-02-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-03-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-04-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-05-01",
+          "amount_cents": 120000
+        }
+      ],
+      "frequency": "monthly",
+      "total_cents": 900000,
+      "program_name": "6-Month Intensive",
+      "balance_cents": 600000,
+      "contract_name": "ReVitalized Academy New Client Agreement",
+      "deposit_cents": 300000,
+      "first_due_date": "2027-01-01",
+      "threshold_cents": 300000,
+      "contract_version": "MK7-6-MONTH",
+      "deposit_schedule": [],
+      "deposit_frequency": null,
+      "installment_cents": 120000,
+      "installment_count": 5,
+      "original_agreement_id": "cacae9d4-7629-4ee1-a7d5-9febddbd8a0d",
+      "rendered_content_text": "SYNTHETIC TEST ONLY. No legal effect.\nDate 2026-12-13\nMember Casey Supersession\nProgram 6-Month Intensive\nTerm 6 months\nDeposit CAD 3000.00\nPayment CAD 1200.00\nBilling interval in months 1\nApproved by TEST Owner on 2026-12-13\n6-Month Intensive · Total CAD 9000.00\nPaid externally CAD 3000.00\nBalance CAD 6000.00 in 5 monthly installments\n2027-01-01 · CAD 1200.00\n2027-02-01 · CAD 1200.00\n2027-03-01 · CAD 1200.00\n2027-04-01 · CAD 1200.00\n2027-05-01 · CAD 1200.00\n",
+      "deposit_first_due_date": null,
+      "deposit_installment_cents": 0,
+      "deposit_installment_count": 0
+    }
+  },
+  {
+    "step": "Replacement assigned, signed original in history",
+    "at": "2026-12-13T22:35:01.078564+00:00",
+    "http": 200,
+    "change": {
+      "status": "superseded",
+      "agreement_id": "8060da2a-2a42-4067-80aa-1f27590dbf27",
+      "activation_id": "dff7a47c-8af0-456a-b13c-f27f82c5aca6",
+      "original_agreement_id": "cacae9d4-7629-4ee1-a7d5-9febddbd8a0d",
+      "original_activation_id": "819a07ad-4024-4423-9403-55b5d9f1e36c"
+    },
+    "staff": "Recipient\nsupersede-client@example.invalid\nAccount\nVerified account linked\nEnrollment\nSaved\nProgram\n6-Month Intensive\nPlan\n6-Month Intensive — One time\nMarket\nCA / CAD\nBilling\nPhase 2 · Remaining balance\nAgreement\nsent\nInvitation\nNot sent\nPayment\n$3,000.00 received · $6,000.00 remaining · $9,000.00 total\nMembership\npending\nAccess\nonboarding\nDeposit threshold\n$3,000.00 threshold reached.\nRemainder plan\n5 monthly × $1,200.00 starting 2027-01-01\nTerms\nLocked\nSuperseded agreement\nHolistic Foundations · cacae9d4-7629-4ee1-a7d5-9febddbd8a0d · 2026-12-13, 10:34:56 p.m.\nReplacement agreement\n8060da2a-2a42-4067-80aa-1f27590dbf27\nReplaced by\nTEST Owner\nReason for replacement\nSynthetic correction of signed program selection. Outside payment verified by test staff.\nExternal payment schedule\nView installments\nProgram description\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile",
+    "review_hash_matched": true
+  },
+  {
+    "step": "Staff generated and copied the scoped payment link",
+    "at": "2026-12-13T22:35:03.275025+00:00",
+    "http": 200,
+    "details": "Member payment link\n\n6-Month Intensive · CAD $3,000.00 paid externally · CAD $6,000.00 remaining\n\nDue today · CAD $0.00\n\nThe member must sign in to view this statement. It cannot collect a payment.\n\nStatement · CAD $0.00 · Expires 2026-12-14, 10:35:02 p.m.\n\nhttp://127.0.0.1:3374/member/#payment/2c2282e2-3258-42f8-bebe-98bfe6f4e611\n\nPrivate link copied.\n\nCopy link\nClose",
+    "href": "/member/#payment/2c2282e2-3258-42f8-bebe-98bfe6f4e611",
+    "audit": {
+      "id": "2c2282e2-3258-42f8-bebe-98bfe6f4e611",
+      "reason": null,
+      "actor_id": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "currency": "CAD",
+      "due_cents": 0,
+      "contact_id": "4e8a3160-413d-40cf-a999-000000000001",
+      "created_at": "2026-12-13T22:35:02.195939+00:00",
+      "expires_at": "2026-12-14T22:35:02.195939+00:00",
+      "paid_cents": 300000,
+      "request_id": null,
+      "amount_cents": 0,
+      "activation_id": "dff7a47c-8af0-456a-b13c-f27f82c5aca6"
+    }
+  },
+  {
+    "step": "Authenticated staff cannot read another user’s member statement",
+    "at": "2026-12-13T22:35:03.316972+00:00",
+    "http": 403,
+    "code": "42501",
+    "error": "Statement unavailable. Reopen the current enrollment.",
+    "empty": true
+  },
+  {
+    "step": "Portal assignment pending, access gated",
+    "at": "2026-12-13T22:35:03.395267+00:00",
+    "reviewed_by": "7174288e-aef9-443e-82db-b98aa2ee036f",
+    "reviewed_at": "2026-12-13T22:34:54.462727+00:00",
+    "superseded_by": "7174288e-aef9-443e-82db-b98aa2ee036f",
+    "superseded_at": "2026-12-13T22:34:56.406751+00:00",
+    "reason": "Synthetic correction of signed program selection. Outside payment verified by test staff.",
+    "status": "superseded",
+    "old_amount_cents": 47400,
+    "old_price_id": "0e85c788-462b-415b-a915-54c239f24ff1",
+    "old_billing_interval_months": 6,
+    "original_row_sha256": "a5a7455910aad88aa5de599b063ff11d2f3219b754eeb5e6a0860cd81f26d082",
+    "original_acceptance_sha256": "15d4ac0ae5ccf8354330ce782f544977a05c5f819dd01a5ca6eeb95dda6bacd1",
+    "program": "6-Month Intensive",
+    "amount_cents": 900000,
+    "deposit_cents": 300000,
+    "paid_by_staff": "7174288e-aef9-443e-82db-b98aa2ee036f",
+    "recorded_at": "2026-12-13T22:34:55.907133+00:00",
+    "schedule": [
+      {
+        "due_date": "2027-01-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-02-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-03-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-04-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-05-01",
+        "amount_cents": 120000
+      }
+    ],
+    "agreement": "8060da2a-2a42-4067-80aa-1f27590dbf27",
+    "template": "eb0dabbf-1f08-4543-9720-24df1e666a50",
+    "status_in_portal": "sent",
+    "hash": "b37cd7dceb635df5af853114ed6e8f4c8eef230745b90c17ba6dd62d4b1c4265",
+    "reviewed_hash": "b37cd7dceb635df5af853114ed6e8f4c8eef230745b90c17ba6dd62d4b1c4265",
+    "email_sent_at": null,
+    "signed_at": null,
+    "signed_by": null,
+    "agreement_status": "sent",
+    "payment": "paid",
+    "access": "pending",
+    "membership": "pending",
+    "member_access": "onboarding",
+    "log": {
+      "external_enrollment_deposit": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "signed_enrollment_superseded": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "replacement_agreement_assigned": "7174288e-aef9-443e-82db-b98aa2ee036f"
+    }
+  },
+  {
+    "step": "All unrelated rows match",
+    "at": "2026-12-13T22:35:03.886813+00:00",
+    "stage": "assigned",
+    "tables": 224,
+    "unrelated_contacts": 7,
+    "unrelated_enrollments": 3,
+    "unchanged_tables": 224,
+    "only_new_rows_in": [],
+    "control_file": "controls-assigned.json"
+  },
+  {
+    "step": "Authenticated member",
+    "at": "2026-12-13T22:35:05.308289+00:00",
+    "http": 200,
+    "route": "/member/",
+    "verified": true
+  },
+  {
+    "step": "Next member sign-in presents the reviewed replacement first",
+    "at": "2026-12-13T22:35:06.373585+00:00",
+    "copy": "Enrollment & Signature Center\n\nReview and sign your agreement to continue.\n\nsupersede-client@example.invalid\nRefresh Status\nSign Out\nRequired Agreements\nReVitalized Academy New Client Agreement · MK7-6-MONTH\n\n0 of 1 adult signatures recorded\n\nReview Full Agreement\nSYNTHETIC TEST ONLY. No legal effect.\nDate 2026-12-13\nMember Casey Supersession\nProgram 6-Month Intensive\nTerm 6 months\nDeposit CAD 3000.00\nPayment CAD 1200.00\nBilling interval in months 1\nApproved by TEST Owner on 2026-12-13\n6-Month Intensive · Total CAD 9000.00\nPaid externally CAD 3000.00\nBalance CAD 6000.00 in 5 monthly installments\n2027-01-01 · CAD 1200.00\n2027-02-01 · CAD 1200.00\n2027-03-01 · CAD 1200.00\n2027-04-01 · CAD 1200.00\n2027-05-01 · CAD 1200.00\n\nYour full legal name\nI am an adult, have reviewed this agreement, accept its terms, and am signing for myself.\nSign Agreement\n6-Month Intensive\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile\nDue today · CAD $0.00\n\nRemaining balance · CAD 6,000.00.\n\nDeposit paid externally\n\nCAD 3,000.00 paid externally. Total CAD 9,000.00.\n\nDeposit progress · CAD 3,000.00 of CAD 3,000.00\n\nBalance schedule · 5 × CAD 1,200.00 monthly starting 2027-01-01\nNeed help?\n\nFor an invitation, agreement or account access, contact ReVitalized Academy."
+  },
+  {
+    "step": "Unknown statement refused without hiding the assigned agreement",
+    "at": "2026-12-13T22:35:06.810355+00:00",
+    "http": 403
+  },
+  {
+    "step": "No statement details or lookup before authentication",
+    "at": "2026-12-13T22:35:07.907852+00:00"
+  },
+  {
+    "step": "Authenticated member",
+    "at": "2026-12-13T22:35:08.323190+00:00",
+    "http": 200,
+    "route": "/member/#payment/2c2282e2-3258-42f8-bebe-98bfe6f4e611",
+    "verified": true
+  },
+  {
+    "step": "Authenticated member resolved the issued statement",
+    "at": "2026-12-13T22:35:09.455229+00:00",
+    "http": 200,
+    "amount_cents": 0,
+    "activation_id": "dff7a47c-8af0-456a-b13c-f27f82c5aca6",
+    "expires_at": "2026-12-14T22:35:02.195939+00:00"
+  },
+  {
+    "step": "Fresh member session resolves the payment link",
+    "at": "2026-12-13T22:35:09.826361+00:00",
+    "copy": "6-Month Intensive\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile\nDue today · CAD $0.00\n\nRemaining balance · CAD 6,000.00.\n\nDeposit paid externally\n\nCAD 3,000.00 paid externally. Total CAD 9,000.00.\n\nDeposit progress · CAD 3,000.00 of CAD 3,000.00\n\nBalance schedule · 5 × CAD 1,200.00 monthly starting 2027-01-01\n2027-01-01 · CAD 1,200.00\n2027-02-01 · CAD 1,200.00\n2027-03-01 · CAD 1,200.00\n2027-04-01 · CAD 1,200.00\n2027-05-01 · CAD 1,200.00"
+  },
+  {
+    "step": "Standard signer RPC and member access granted",
+    "at": "2026-12-13T22:35:11.704584+00:00",
+    "http": 200,
+    "copy": "Enrollment & Signature Center\n\nYour signature was recorded.\n\nsupersede-client@example.invalid\nRefresh Status\nSign Out\nComplete your profile\n\nUpdate your answers or download your coaching plan.\n\n6-Month Intensive\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile\nDue today · CAD $0.00\n\nRemaining balance · CAD 6,000.00.\n\nDeposit paid externally\n\nCAD 3,000.00 paid externally. Total CAD 9,000.00.\n\nDeposit progress · CAD 3,000.00 of CAD 3,000.00\n\nBalance schedule · 5 × CAD 1,200.00 monthly starting 2027-01-01\n2027-01-01 · CAD 1,200.00\n2027-02-01 · CAD 1,200.00\n2027-03-01 · CAD 1,200.00\n2027-04-01 · CAD 1,200.00\n2027-05-01 · CAD 1,200.00\nEnrollment Complete\nOpen Member Dashboard\nRequired Agreements\nReVitalized Academy New Client Agreement · MK7-6-MONTH\n\nAgreement Signed\n\nReview Full Agreement\nNeed help?\n\nFor an invitation, agreement or account access, contact ReVitalized Academy."
+  },
+  {
+    "step": "Member signed and activated",
+    "at": "2026-12-13T22:35:11.750113+00:00",
+    "reviewed_by": "7174288e-aef9-443e-82db-b98aa2ee036f",
+    "reviewed_at": "2026-12-13T22:34:54.462727+00:00",
+    "superseded_by": "7174288e-aef9-443e-82db-b98aa2ee036f",
+    "superseded_at": "2026-12-13T22:34:56.406751+00:00",
+    "reason": "Synthetic correction of signed program selection. Outside payment verified by test staff.",
+    "status": "superseded",
+    "old_amount_cents": 47400,
+    "old_price_id": "0e85c788-462b-415b-a915-54c239f24ff1",
+    "old_billing_interval_months": 6,
+    "original_row_sha256": "a5a7455910aad88aa5de599b063ff11d2f3219b754eeb5e6a0860cd81f26d082",
+    "original_acceptance_sha256": "15d4ac0ae5ccf8354330ce782f544977a05c5f819dd01a5ca6eeb95dda6bacd1",
+    "program": "6-Month Intensive",
+    "amount_cents": 900000,
+    "deposit_cents": 300000,
+    "paid_by_staff": "7174288e-aef9-443e-82db-b98aa2ee036f",
+    "recorded_at": "2026-12-13T22:34:55.907133+00:00",
+    "schedule": [
+      {
+        "due_date": "2027-01-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-02-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-03-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-04-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-05-01",
+        "amount_cents": 120000
+      }
+    ],
+    "agreement": "8060da2a-2a42-4067-80aa-1f27590dbf27",
+    "template": "eb0dabbf-1f08-4543-9720-24df1e666a50",
+    "status_in_portal": "signed",
+    "hash": "b37cd7dceb635df5af853114ed6e8f4c8eef230745b90c17ba6dd62d4b1c4265",
+    "reviewed_hash": "b37cd7dceb635df5af853114ed6e8f4c8eef230745b90c17ba6dd62d4b1c4265",
+    "email_sent_at": null,
+    "signed_at": "2026-12-13T22:35:10.166797+00:00",
+    "signed_by": "4e8a3160-413d-40cf-a999-000000000002",
+    "agreement_status": "signed",
+    "payment": "paid",
+    "access": "active",
+    "membership": "active",
+    "member_access": "active",
+    "log": {
+      "external_enrollment_deposit": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "replacement_agreement_signed": "4e8a3160-413d-40cf-a999-000000000002",
+      "signed_enrollment_superseded": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "replacement_agreement_assigned": "7174288e-aef9-443e-82db-b98aa2ee036f"
+    }
+  },
+  {
+    "step": "Standard activation provisioned two new spaces for the test member",
+    "at": "2026-12-13T22:35:11.986405+00:00",
+    "spaces": [
+      {
+        "space": "program",
+        "name": "6-Month Intensive Community",
+        "member": "4e8a3160-413d-40cf-a999-000000000001"
+      },
+      {
+        "space": "household",
+        "name": "Casey Supersession Household",
+        "member": "4e8a3160-413d-40cf-a999-000000000001"
+      }
+    ]
+  },
+  {
+    "step": "All unrelated rows match",
+    "at": "2026-12-13T22:35:11.987058+00:00",
+    "stage": "signed",
+    "tables": 224,
+    "unrelated_contacts": 7,
+    "unrelated_enrollments": 3,
+    "unchanged_tables": 223,
+    "only_new_rows_in": [
+      "public.community_spaces"
+    ],
+    "control_file": "controls-signed.json"
+  },
+  {
+    "step": "Original signatures intact and no payment creation calls",
+    "at": "2026-12-13T22:35:12.006212+00:00",
+    "after_signature": [
+      {
+        "agreement": "cacae9d4-7629-4ee1-a7d5-9febddbd8a0d",
+        "row_location": "(1,2)",
+        "row_version": "388837",
+        "agreement_sha256": "87a4752288e146b55fa8a6b244199510559b515b17232c6213ba07ebca60500d",
+        "content_sha256": "2117b306f8f5d6806314be896b9d05b8d431dc887da813b54e4a9b672d7b3248",
+        "acceptance": "6f7516dd-d87b-4e30-befa-c522c63d7ab6",
+        "acceptance_location": "(0,19)",
+        "acceptance_version": "388837",
+        "acceptance_sha256": "15d4ac0ae5ccf8354330ce782f544977a05c5f819dd01a5ca6eeb95dda6bacd1"
+      },
+      {
+        "agreement": "46602db9-617c-440b-a063-4c3aec7bca20",
+        "row_location": "(1,7)",
+        "row_version": "388837",
+        "agreement_sha256": "25939852f29ca6c062206e55d1d97c5a640c39d63fa8f06f48b830c0eacb4186",
+        "content_sha256": "edeae9d2d9e78819c0e9d54c6f5d01b371d5fddc4b04c2654f65a62ce0dd0669",
+        "acceptance": "54eb46ee-4e37-40bf-be58-bc5cdf9de0e8",
+        "acceptance_location": "(0,20)",
+        "acceptance_version": "388837",
+        "acceptance_sha256": "449ec4d80e06ddba0cb2a6799e26d8bc4a9648cf9943e081b5b1a562c9295ddf"
+      }
+    ],
+    "original": {
+      "subject": "4e8a3160-413d-40cf-a999-000000000001",
+      "original": "cacae9d4-7629-4ee1-a7d5-9febddbd8a0d",
+      "original_activation": "819a07ad-4024-4423-9403-55b5d9f1e36c",
+      "signed_on": "2026-12-13T22:19:06.470921+00:00",
+      "content_sha256": "2117b306f8f5d6806314be896b9d05b8d431dc887da813b54e4a9b672d7b3248",
+      "rendered_hash": "2117b306f8f5d6806314be896b9d05b8d431dc887da813b54e4a9b672d7b3248",
+      "row_sha256": "a5a7455910aad88aa5de599b063ff11d2f3219b754eeb5e6a0860cd81f26d082",
+      "acceptance_sha256": "15d4ac0ae5ccf8354330ce782f544977a05c5f819dd01a5ca6eeb95dda6bacd1"
+    },
+    "blocked_list_requests": [
+      "/api/payments/coaching/staff-list",
+      "/api/payments/staff-invoice-list",
+      "/api/payments/staff-list"
+    ],
+    "payment_creations": 0,
+    "external_hosts_blocked": []
+  }
+]

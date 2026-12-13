@@ -1,0 +1,16 @@
+{
+  "locked_deploy": "6b1ef661709d1e2115b49331",
+  "baseline_sha256": "6db565c9c2251f9e287393029af6de5bceb38577771818835b2f7a3f4d48a675",
+  "files": 718,
+  "unchanged": 712,
+  "overlay": [
+    "member/index.html",
+    "member/onboarding/index.html",
+    "member/onboarding/onboarding.js",
+    "portal/index.html",
+    "portal/portal-client-lifecycle.js",
+    "portal/portal-payment-requests.js"
+  ],
+  "manifest_sha256": "ac9601a7ba268187c8d0791dc7fa5cd11da3cf6c98775d263b832727ddee9683",
+  "published": false
+}
