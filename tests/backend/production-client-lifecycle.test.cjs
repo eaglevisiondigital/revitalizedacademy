@@ -39,8 +39,18 @@ async function agreementFixture(){
  const id=(await actor(owner,'select public.prepare_client_contract($1,$2,$3,true) id',[contact,template,{client_name:'Local Adult'}])).rows[0].id;
  const a=(await q('select * from client_agreements where id=$1',[id])).rows[0];return {client,a,template};
 }
+async function checkAssignmentDelivery(id, invitations) {
+  const notices = (await q(`SELECT n.id, d.id AS email_job FROM member_notifications n
+    LEFT JOIN notification_delivery_jobs d ON d.notification_id=n.id AND d.channel='email'
+    WHERE n.notification_type='agreement_sent' AND n.source_type='agreement' AND n.source_id=$1`,[id])).rows;
+  assert.equal(notices.length,1,'retain the in-app notice');
+  assert.equal(notices[0].email_job,null,'no parallel invitation via program updates');
+  assert.equal(await value(`SELECT count(*)::int FROM notification_delivery_jobs
+    WHERE client_agreement_id=$1 AND channel='email'`,[id]),invitations);
+}
 test('authorized contract preparation queues production-only mail, immutable authenticated signature is idempotent, paid access remains denied',async()=>{
  const {client,a}=await agreementFixture(),args=[a.id,JSON.stringify([{signer_role:'primary_client',signer_name:'Local Adult'}]),a.rendered_content_hash];
+ await checkAssignmentDelivery(a.id,1);
  const job=(await q('select recipient,body from notification_delivery_jobs where client_agreement_id=$1',[a.id])).rows[0];assert.ok(job.body.includes('https://revitalizedacademy.com/member/onboarding/'));assert.ok(!job.body.includes('beta.revitalizedacademy.com'));
  const first=(await actor(client,'select public.sign_client_agreement_atomic($1,$2,$3) id',args)).rows[0].id;
  const before=(await q('select * from agreement_acceptances where id=$1',[first])).rows[0];
@@ -617,6 +627,48 @@ test('Market billing intervals preserve both the charge amount and the period ac
   }
 });
 
+test('Same-code CAD prices require an exact eligible price and keep both enrollment records on that interval', async () => {
+  const code = 'holistic_foundations_3_month';
+  const exact = 'SELECT public.save_production_client_plan_intent($1,$2,$3) AS state';
+  const monthly = await value("SELECT id FROM program_plan_prices WHERE plan_code=$1 AND market_code='CA'",[code]);
+  const original = await saveEnrollment();
+  assert.equal(original.plan_price_id,monthly);
+  assert.equal(original.amount_cents,8900);
+
+  // Only this rolled-back fixture models a release with more than one
+  // approved price per market for a single plan.
+  await q('ALTER TABLE program_plan_prices DROP CONSTRAINT program_plan_prices_plan_code_market_code_currency_key');
+  const quarterly = await value(`INSERT INTO program_plan_prices
+      (plan_code,market_code,country_code,currency,amount_cents,merchant_route,checkout_state,metadata)
+    SELECT plan_code,market_code,country_code,currency,26700,merchant_route,checkout_state,
+      metadata || '{"nmi_billing_interval_months":3}'::jsonb FROM program_plan_prices WHERE id=$1 RETURNING id`,[monthly]);
+  const offers = (await enrollmentOptions()).plans.filter(plan=>plan.plan_code===code);
+  assert.equal(offers.length,2);
+  assert.deepEqual(offers.map(plan=>plan.price_id).sort(),[monthly,quarterly].sort());
+  await assert.rejects(saveEnrollment(),/Choose the exact price and billing interval/);
+  await assert.rejects(actor(member,exact,[contact,code,monthly]),{code:'42501'});
+  const foreign = await value("SELECT id FROM program_plan_prices WHERE plan_code=$1 AND market_code='US'",[code]);
+  const otherPlan = await value("SELECT id FROM program_plan_prices WHERE plan_code='holistic_foundations_monthly_flex' AND market_code='CA'");
+  for (const invalid of [randomUUID(),foreign,otherPlan]) {
+    await assert.rejects(actor(owner,exact,[contact,code,invalid]),/Active program and approved plan required/);
+  }
+  assert.deepEqual(await enrollmentState(),original);
+
+  for (const [price,amount,interval] of [[quarterly,26700,3],[monthly,8900,1]]) {
+    const state = (await actor(owner,exact,[contact,code,price])).rows[0].state;
+    assert.equal(state.activation_id,original.activation_id);
+    assert.equal(state.plan_price_id,price);
+    assert.equal(state.amount_cents,amount);
+    assert.equal(state.billing_interval_months,interval);
+    assert.equal(state.enrollment_plan.price_id,price);
+    assert.deepEqual(await enrollmentState(),state);
+    const membership = (await q(`SELECT plan_price_id,amount_cents,
+      (metadata#>>'{enrollment_plan,billing_interval_months}')::integer AS months
+      FROM client_memberships WHERE activation_id=$1`,[state.activation_id])).rows;
+    assert.deepEqual(membership,[{plan_price_id:price,amount_cents:amount,months:interval}]);
+  }
+});
+
 test('Country preview is scoped, read-only and cannot substitute for a saved country', async () => {
   await catalogFixture();
   await q('UPDATE contacts SET country=NULL WHERE id=$1',[contact]);
@@ -768,9 +820,125 @@ test('Pre-sign correction keeps money received, recomputes the schedule and neve
   assert.equal(await value('SELECT recorded_by FROM private.external_enrollment_deposits WHERE activation_id=$1',[id[1]]),owner);
 });
 
-test('External payment disables processor link issuance even with local gateway controls enabled', async () => {
+async function mapFixedCharge(literal) {
+  await q(`UPDATE app_runtime_config SET config_value='{"status":"released"}' WHERE config_key='production_client_agreement_publication'`);
+  const text = 'TEST agreement for {{client_name}}. Pay '+literal+' every three months.\n{{appendix_a_plan_structure}}';
+  const template = await value(`INSERT INTO agreement_templates(agreement_key,name,version,content_text,content_hash,
+    status,audience,document_type,merge_schema) VALUES ($1,'TEST fixed charge','local',$2,$3,
+    'published','client','client_contract','{"required":["client_name","appendix_a_plan_structure"]}') RETURNING id`,
+    [randomUUID(),text,createHash('sha256').update(text).digest('hex')]);
+  await q(`INSERT INTO program_agreement_requirements(program_code,agreement_template_id,required,active,billing_choice,currency)
+    VALUES('total-wellness-6',$1,true,true,'one_time','CAD')`,[template]);
+  return [contact,template,{client_name:'TEST Client'}];
+}
+
+test('A fixed template charge blocks the full upfront receipt without blocking a partial payment schedule', async () => {
+  const id = await fixedEnrollment();
+  await mapFixedCharge('$267');
+  await assert.rejects(actor(owner,externalSave,[...id,900000,null,0,null]),/contract contains a fixed charge/);
+  assert.equal((await enrollmentState()).external_payment,null);
+  assert.equal(await value('SELECT count(*)::int FROM private.external_enrollment_deposits'),0);
+  assert.equal(await value("SELECT count(*)::int FROM contact_activity WHERE activity_type='external_enrollment_deposit'"),0);
+  const partial = (await actor(owner,externalSave,[...id,300000,'monthly',5,'2027-01-01'])).rows[0].state;
+  assert.equal(partial.external_payment.installment_count,5);
+});
+
+test('A fixed charge mapped after payment cannot be assigned or emailed to a paid-in-full member', async () => {
+  const id = await fixedEnrollment();
+  await actor(owner,externalSave,[...id,900000,null,0,null]);
+  const args = await mapFixedCharge('CAD 0.01');
+  await assert.rejects(actor(owner,'SELECT public.assign_enrollment_agreement($1,$2,$3,true)',args),
+    /contract contains a fixed charge/);
+  assert.equal(await value('SELECT count(*)::int FROM notification_delivery_jobs WHERE contact_id=$1',[contact]),0);
+  assert.equal((await enrollmentState()).agreement_status,'not_sent');
+});
+
+test('Unsigned refresh checks the actual contract even when its mapping was removed after assignment', async () => {
+  const id = await fixedEnrollment();
+  const args = await mapFixedCharge('267.00 CAD');
+  const key = (await actor(owner,'SELECT public.assign_enrollment_agreement($1,$2,$3,false) AS id',args)).rows[0].id;
+  const hash = () => value('SELECT rendered_content_hash FROM client_agreements WHERE id=$1',[key]);
+  const initial = await hash();
+  await q('DELETE FROM program_agreement_requirements WHERE agreement_template_id=$1',[args[1]]);
+  await assert.rejects(actor(owner,externalSave,[...id,900000,null,0,null]),/contract contains a fixed charge/);
+  assert.equal(await hash(),initial);
+  assert.equal((await enrollmentState()).external_payment,null);
+});
+
+test('Full external payment at setup zeroes the signed charges but preserves the amount received and the approval threshold', async () => {
+  const client = await user(null,await value('SELECT email FROM contacts WHERE id=$1',[contact]));
+  const id = await fixedEnrollment();
+  const paid = (await actor(owner,externalSave,[...id,900000,null,0,null])).rows[0].state;
+  assert.equal(paid.ready_for_access,false);
+  assert.equal(paid.external_payment.threshold_cents,300000);
+  assert.equal(paid.external_payment.paid_cents,900000);
+  assert.equal(paid.external_payment.total_cents,900000);
+  assert.deepEqual(paid.external_payment.deposit_schedule,[]);
+  assert.deepEqual(paid.external_payment.schedule,[]);
+
+  await q(`UPDATE app_runtime_config SET config_value='{"status":"released"}' WHERE config_key='production_client_agreement_publication'`);
+  const fields = ['monthly_fee','good_faith_deposit','adjusted_monthly_payment','adjusted_billing_payment'];
+  const content = 'TEST {{client_name}} ' + fields.map(key=>'{{'+key+'}}').join(' / ') + '\n{{payment_schedule}}';
+  const template = await value(`INSERT INTO agreement_templates(agreement_key,name,version,content_text,content_hash,
+    status,audience,document_type,merge_schema) VALUES ($1,'TEST full payment','local',$2,$3,
+    'published','client','client_contract',$4) RETURNING id`,
+    [randomUUID(),content,createHash('sha256').update(content).digest('hex'),{required:['client_name',...fields,'payment_schedule']}]);
+  await q(`INSERT INTO program_agreement_requirements(program_code,agreement_template_id,required,active,billing_choice,currency)
+    VALUES('total-wellness-6',$1,true,true,'one_time','CAD')`,[template]);
+  const browserValues = {client_name:'TEST Client',...Object.fromEntries(fields.map(key=>[key,'$99.99'])),
+    payment_schedule:'Browser schedule',appendix_a_plan_structure:'Browser appendix'};
+  const deliveries = async () => (await q(`SELECT id,client_agreement_id,signer_invitation_id,status
+    FROM notification_delivery_jobs WHERE contact_id=$1 ORDER BY id`,[contact])).rows;
+  const before = await deliveries();
+  assert.ok(before.every(job=>!job.client_agreement_id && !job.signer_invitation_id));
+  await assert.rejects(actor(owner,'SELECT public.assign_enrollment_agreement($1,$2,$3,true)',
+    [contact,template,{...browserValues,special_conditions:'Charge $99 per month'}]),/Special Conditions/);
+  assert.deepEqual(await deliveries(),before);
+  const key = (await actor(owner,'SELECT public.assign_enrollment_agreement($1,$2,$3,false) AS id',
+    [contact,template,browserValues])).rows[0].id;
+  await checkAssignmentDelivery(key,0);
+  assert.deepEqual(await deliveries(),before);
+  const read = async () => (await actor(client,'SELECT public.my_onboarding_context() AS c')).rows[0].c;
+  const context = await read();
+  assert.equal(context.full_access,false);
+  assert.equal(context.enrollments[0].payment_url,null);
+  const agreement = context.agreements[0];
+  assert.equal(agreement.client_agreement_id,key);
+  assert.match(agreement.content_text,/TEST Client (\$0\.00 \/ ){3}\$0\.00/);
+  assert.match(agreement.content_text,/Total CAD 9000\.00\nDeposit threshold \(met\): CAD 3000\.00\nPaid externally at setup: CAD 9000\.00/);
+  assert.match(agreement.content_text,/Paid in full externally\. Balance due: CAD \$0\.00\. No platform charges or recurring billing\./);
+  assert.doesNotMatch(agreement.content_text,/Browser|99\.99|See payment schedule/);
+  assert.equal(agreement.content_hash,createHash('sha256').update(agreement.content_text).digest('hex'));
+  await actor(client,signAgreement,[key,primary,agreement.content_hash]);
+  assert.equal(await value(`SELECT count(*)::int FROM member_notifications n
+    JOIN notification_delivery_jobs d ON d.notification_id=n.id AND d.channel='email'
+    WHERE n.source_id=$1 AND n.notification_type='agreement_signed'`,[key]),1);
+  assert.equal((await read()).full_access,true);
+  const active = await enrollmentState();
+  assert.equal(active.member_access,'active');
+  assert.equal(active.membership_status,'active');
+  assert.equal(active.agreement_status,'signed');
+  await assert.rejects(actor(owner,receipt,[contact,id[1],1,randomUUID()]),/exceeds the remaining/);
+  assert.equal(await value('SELECT count(*)::int FROM private.payment_requests WHERE activation_id=$1',[id[1]]),0);
+  assert.equal(await value('SELECT count(*)::int FROM payment_records WHERE activation_id=$1',[id[1]]),0);
+  assert.equal(await value('SELECT count(*)::int FROM notification_delivery_jobs WHERE client_agreement_id=$1',[key]),0);
+});
+
+test('Full payment after assignment refreshes the unsigned appendix and invalidates the old signature hash', async () => {
+  const {id,client,context,initial,activation} = await assignedIntensive();
+  await actor(owner,externalSave,[contact,activation,intensivePlan,900000,null,0,null]);
+  const updated = (await context()).agreements[0];
+  assert.match(updated.content_text,/Balance due: CAD \$0\.00/);
+  assert.notEqual(updated.content_hash,initial.content_hash);
+  await assert.rejects(actor(client,signAgreement,[id,primary,initial.content_hash]),/content changed/);
+  await actor(client,signAgreement,[id,primary,updated.content_hash]);
+  assert.equal((await context()).full_access,true);
+});
+
+for (const full of [false,true]) test(`External ${full?'full':'partial'} payment disables processor link issuance even with local gateway controls enabled`, async () => {
   const state = await saveEnrollment();
-  await actor(owner,externalSave,[contact,state.activation_id,state.plan_code,8900,'monthly',2,'2027-01-01']);
+  const terms = full ? [state.fixed_total_cents,null,0,null] : [8900,'monthly',2,'2027-01-01'];
+  await actor(owner,externalSave,[contact,state.activation_id,state.plan_code,...terms]);
   await q("UPDATE private.payment_configuration SET enabled=true,provider_mode='sandbox',canadian_currency_verified=true");
   await q("UPDATE public.payment_merchant_routes SET configuration_state='live_ready',payment_enabled=true WHERE route_key='CA_AUTHORIZE_NET'");
   await q("UPDATE public.program_plan_prices SET checkout_state='live_ready' WHERE market_code='CA'");
@@ -778,6 +946,11 @@ test('External payment disables processor link issuance even with local gateway 
     plan:'monthly',currency:'CAD',country:'CA',schedule:[{amount_cents:8900,due_at:new Date().toISOString()}] };
   await assert.rejects(actor(owner,'SELECT public.staff_create_payment_request($1,$2,$3,$4)',
     [contact,request,randomBytes(32).toString('hex'),randomUUID()]), /external deposit/i);
+  await q("UPDATE contacts SET state='ON' WHERE id=$1",[contact]);
+  await q("UPDATE program_plan_prices SET checkout_state='sandbox_ready' WHERE id=$1",[state.plan_price_id]);
+  const nmi = {...request,actor_id:owner,gateway:'nmi',provider_mode:'sandbox'};
+  await assert.rejects(actor(null,'SELECT public.staff_create_enrollment_payment_request($1,$2,$3,$4)',
+    [contact,nmi,randomBytes(32).toString('hex'),randomUUID()],'service_role'), /external deposit/i);
   assert.equal(await value('SELECT count(*)::int FROM private.payment_requests WHERE activation_id=$1',[state.activation_id]),0);
 });
 

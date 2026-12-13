@@ -131,7 +131,7 @@ async function staffAgreement(options={}){
  w.RA_PORTAL={authClient:db,currentUserId:()=>actor,hasPermission:()=>true,currentStaffRole:()=> 'owner',personName:c=>c.name||'Local Client',staffDirectory:()=>[],showStatus:(n,s)=>{n.textContent=s;},titleCase:s=>s,formatDate:()=>'',loadDashboard:async()=>{}};
  w.eval(read('portal/portal-agreements.js'));w.document.dispatchEvent(new w.CustomEvent('ra:permissions-loaded'));await tick();
  const open=id=>w.document.dispatchEvent(new w.CustomEvent('ra:contact-opened',{detail:{contactId:id,contact:{id,name:'Client '+id}}}));
- return {w,calls,pending,open,setActor:v=>{actor=v;w.document.dispatchEvent(new w.CustomEvent('ra:staff-access-reset'));},close:()=>dom.window.close()};
+ return {w,calls,pending,open,tables,setActor:v=>{actor=v;w.document.dispatchEvent(new w.CustomEvent('ra:staff-access-reset'));},close:()=>dom.window.close()};
 }
 test('current agreement module selects only mapped contracts, captures enrollment and dispatches one exact agreement',async()=>{
  const f=await staffAgreement();try{f.open('a');await tick();f.w.document.getElementById('client-agreement-assign').click();await tick();const select=f.w.document.getElementById('client-agreement-template-select');assert.equal(select.options.length,2);select.value='mapped-contract';select.dispatchEvent(new f.w.Event('change'));await tick();assert.equal(f.w.document.getElementById('contract-client-name').value,'Client a');assert.equal(f.w.document.getElementById('contract-monthly-fee').value,'89.00');assert.match(f.w.document.getElementById('contract-appendix-a').value,/Holistic Foundations/);assert.equal(f.w.document.getElementById('contract-program-name').value,'Holistic Foundations');const form=f.w.document.getElementById('client-agreement-assign-form');form.dispatchEvent(new f.w.Event('submit',{cancelable:true}));form.dispatchEvent(new f.w.Event('submit',{cancelable:true}));await tick();assert.equal(f.calls.filter(c=>c[0]==='assign_enrollment_agreement').length,1);assert.equal(f.calls.find(c=>c[0]==='assign_enrollment_agreement')[1].p_contact_id,'a');assert.equal(f.calls.find(c=>c[0]==='client-lifecycle-delivery')[1].body.client_agreement_id,'agreement-a');}finally{f.close();}
@@ -171,6 +171,85 @@ test('Assignment without email uses the exact server-mapped contract and its loc
     assert.equal(assignments[0][1].p_send,false);
     assert.equal(fixture.calls.some(([name])=>name==='client-lifecycle-delivery'),false);
   }finally{fixture.close();}
+});
+
+async function openMappedAgreement(t,state){
+  const fixture=await staffAgreement({state});
+  t.after(fixture.close);
+  const el=id=>fixture.w.document.getElementById(id);
+  fixture.open('TEST');
+  await tick();
+  el('client-agreement-assign').click();
+  await tick();
+  const picker=el('client-agreement-template-select');
+  picker.value='mapped-contract';
+  picker.dispatchEvent(new fixture.w.Event('change'));
+  await tick();
+  return {...fixture,el};
+}
+
+test('Full external payment retains the receipt and locks all charge fields at zero for sign-in assignment',async t=>{
+  const state={agreement_template_ids:['mapped-contract'],external_payment:{
+    total_cents:26700,threshold_cents:8900,deposit_cents:26700,paid_cents:26700,threshold_met:true,
+    deposit_schedule:[],schedule:[],frequency:null
+  }};
+  const {el,calls}=await openMappedAgreement(t,state);
+  for(const key of ['monthly-fee','good-faith-deposit','adjusted-monthly-payment']){
+    assert.equal(el('contract-'+key).value,'0.00',key);
+    assert.equal(el('contract-'+key).readOnly,true,key);
+  }
+  assert.equal(el('client-agreement-send-now').checked,false);
+  assert.match(el('contract-appendix-a').value,/Deposit threshold \(met\).*89\.00\nReceived at setup: .*267\.00\nPaid in full externally\. Balance due: CAD \$0\.00\. No platform charges or recurring billing\./);
+  el('client-agreement-assign-form').requestSubmit();
+  await tick();
+  const assignment=calls.find(([name])=>name==='assign_enrollment_agreement')[1];
+  assert.equal(assignment.p_send,false);
+  assert.match(assignment.p_merge_values.adjusted_monthly_payment,/\$0\.00/);
+  assert.equal(calls.some(([name])=>name==='client-lifecycle-delivery'),false);
+  assert.match(el('client-agreements-status').textContent,/assigned without an invitation email.*\/member\//);
+});
+
+test('Assignment survives 503, and resend distinguishes unknown email acceptance from provider acceptance',async t=>{
+  const {w,el,calls,tables,open}=await openMappedAgreement(t,{agreement_template_ids:['mapped-contract']});
+  const deliveries=[
+    {error:{context:{status:503}}},{data:{ok:true,queued_or_already_processed:true}},
+    Error('Do not expose TEST provider detail'),{data:{ok:true,provider_accepted:true}}
+  ];
+  let updates=0;
+  w.document.addEventListener('ra:lifecycle-agreement-updated',()=>updates++);
+  w.RA_PORTAL.authClient.functions.invoke=async(name,options)=>{
+    calls.push([name,options]);
+    const delivery=deliveries.shift();
+    if(delivery instanceof Error)throw delivery;
+    return delivery;
+  };
+  tables.admin_client_agreements=[{id:'agreement-a',contact_id:'TEST',status:'sent',document_type:'client_contract',
+    agreement_name:'TEST contract',agreement_template_id:'mapped-contract',merge_values:{client_name:'TEST'}}];
+  const form=el('client-agreement-assign-form');
+  form.requestSubmit();
+  await tick();
+  assert.match(el('client-agreement-assign-status').textContent,/Agreement assigned.*HTTP 503.*\/member\//);
+  assert.equal(form.querySelector('[type=submit]').disabled,true);
+  form.requestSubmit();
+  await tick();
+  assert.equal(calls.filter(([name])=>name==='assign_enrollment_agreement').length,1);
+  form.querySelector('[data-client-agreement-close]').click();
+  const note=el('client-agreements-status');
+  assert.match(note.textContent,/HTTP 503/);
+  for(const feedback of [/acceptance is unconfirmed.*\/member\//,/delivery failed.*\/member\//,/provider accepted.*Inbox delivery is unconfirmed/]){
+    const button=el('client-agreements-list').querySelector('button');
+    assert.equal(button.textContent,'Resend');
+    button.click();button.click();
+    await tick();
+    assert.match(note.textContent,feedback);
+    assert.doesNotMatch(note.textContent,/TEST provider detail/);
+  }
+  assert.equal(updates,4);
+  assert.deepEqual(calls.filter(([name])=>name==='client-lifecycle-delivery').map(([,arg])=>arg.body.client_agreement_id),
+    Array(4).fill('agreement-a'));
+  tables.admin_client_agreements=[];
+  open('TEST next');
+  assert.equal(note.textContent,'');
 });
 
 test('A stale picker cannot assign a superseded template and a failed delivery still refreshes signing status', async () => {
@@ -349,7 +428,7 @@ test('external deposit and schedule never request checkout, and only a refreshed
     Object.assign(enrollment.external_payment,{installment_count:0,deposit_cents:900000,paid_cents:900000,
       installment_cents:0,frequency:null,first_due_date:null,schedule:[]});
     await refresh();
-    assert.match(card.textContent,/Paid in full externally/);
+    assert.match(card.textContent,/Paid in full externally.*CAD\s+0\.00 due\. No platform charges or recurring billing\./);
     assert.equal(card.querySelector('ol'),null);
     noCheckout();
     context.full_access=false;

@@ -69,6 +69,12 @@ test('Active banner depends on the same enrollment workflow and linked entitleme
   await open('TEST mismatch', 'not_started', { empty: true });
   assert.match(text(), /Enrollment not started/);
   assert.equal(text('client-entitlement-count'), '0 included features');
+  await open('TEST direct', 'not_started', {enrollment: {
+    agreement_status: 'signed', external_payment: {currency: 'CAD', total_cents: 26700, paid_cents: 26700,
+      threshold_cents: 8900, threshold_met: true}
+  }});
+  assert.match(text(), /Agreement signed.*No completed enrollment form/);
+  assert.notEqual(text(), activeBanner);
   await open('TEST incomplete', 'in_progress');
   assert.notEqual(text(), activeBanner);
   for (const record of [
