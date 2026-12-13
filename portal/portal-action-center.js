@@ -16,16 +16,6 @@
   let appointment = null;
   let activation = null;
   let report = null;
-  let programTag = "";
-
-  const PROGRAMS = {
-    "holistic-foundations": { name: "Holistic Foundations", commitment: 6, weekly: 25, monthly: 89 },
-    "vitality-accelerator-cohort": { name: "Vitality Accelerator Cohort", commitment: null, one_time: 1000 },
-    "vitality-accelerator": { name: "Vitality Accelerator", commitment: null, one_time: 2000 },
-    "total-wellness-6": { name: "6-Month Intensive", commitment: 6 },
-    "total-wellness-12": { name: "12-Month Intensive", commitment: 12 }
-  };
-
   function setStatus(message, type = "") {
     const target = el("action-center-status");
     target.textContent = message || "";
@@ -223,29 +213,6 @@
     if (step.step_key.startsWith("consultation")) return "consultation";
     return appointment?.appointment_type || null;
   }
-
-  function programFromTag() {
-    if (summary?.journey_key === "direct_membership") return "holistic-foundations";
-    return String(programTag || "").replace(/^program:/, "");
-  }
-
-  function applyActivationDefaults(force = false) {
-    const code = el("activation-program").value;
-    const billing = el("activation-billing").value;
-    const config = PROGRAMS[code] || {};
-
-    if (force || !el("activation-commitment").value) {
-      el("activation-commitment").value = config.commitment || "";
-    }
-
-    if (force || !el("activation-amount").value) {
-      if (billing === "weekly" && config.weekly) el("activation-amount").value = config.weekly.toFixed(2);
-      else if (billing === "monthly" && config.monthly) el("activation-amount").value = config.monthly.toFixed(2);
-      else if (billing === "one_time" && config.one_time) el("activation-amount").value = config.one_time.toFixed(2);
-      else if (force) el("activation-amount").value = "";
-    }
-  }
-
 
   function safeReportFilename(name) {
     const cleaned = String(name || "vitality-report.pdf")
@@ -470,15 +437,14 @@
       wrap.classList.remove("hidden");
       activationPanel.classList.remove("hidden");
 
-      const inferredProgram = activation?.program_code || programFromTag();
-      el("activation-program").value = inferredProgram || "";
+      el("activation-program").value = activation?.program_code || "";
       el("activation-billing").value = activation?.billing_choice || "";
       el("activation-commitment").value = activation?.commitment_months || "";
       el("activation-amount").value = activation?.amount_cents != null ? (Number(activation.amount_cents) / 100).toFixed(2) : "";
       el("activation-payment-status").value = activation?.payment_status || "pending";
       el("activation-agreement-status").value = activation?.agreement_status || "not_sent";
       el("activation-access-status").value = activation?.access_status || "pending";
-      el("activation-currency").value = activation?.currency || "USD";
+      el("activation-currency").value = activation?.currency || "";
       el("activation-payment-url").value = activation?.payment_url || "";
       el("activation-agreement-url").value = activation?.agreement_url || "";
       el("activation-ops-state").textContent =
@@ -486,21 +452,7 @@
           ? "Access " + portal.titleCase(activation?.access_status || "pending")
           : "Payment " + portal.titleCase(activation?.payment_status || "pending");
 
-      if (!activation) {
-        if (inferredProgram === "holistic-foundations") {
-          el("activation-billing").value = "monthly";
-          el("activation-commitment").value = "6";
-          el("activation-amount").value = "89.00";
-        } else if (inferredProgram === "vitality-accelerator-cohort") {
-          el("activation-billing").value = "one_time";
-          el("activation-amount").value = "1000.00";
-        } else if (inferredProgram === "vitality-accelerator") {
-          el("activation-billing").value = "one_time";
-          el("activation-amount").value = "2000.00";
-        }
-      }
-
-      setOperationalStatus("activation-status-message", "");
+      setOperationalStatus("activation-status-message", "Use Program & Next Steps on this client record to manage enrollment.");
     }
 
     renderReportOperational();
@@ -585,102 +537,21 @@
     await refreshOperationalJourney();
   }
 
-  async function saveActivation() {
-    if (!contact?.id || !summary?.journey_id || !step?.id) return;
-
-    const programCode = el("activation-program").value;
-    if (!programCode) {
-      setOperationalStatus("activation-status-message", "Choose the program before saving enrollment.", "error");
+  function openEnrollment() {
+    const section = el("client-lifecycle-section");
+    const choose = el("lifecycle-choose-program");
+    if (!contact?.id || summary?.contact_id !== contact.id ||
+        step?.journey_id !== summary.journey_id || el("contact-content").classList.contains("hidden")) {
+      setOperationalStatus("activation-status-message", "The client record changed. Reopen the intended client before choosing a program.", "error");
       return;
     }
-
-    const config = PROGRAMS[programCode] || {};
-    const amount = Number(el("activation-amount").value || 0);
-    const agreementStatus = el("activation-agreement-status").value;
-    const paymentStatus = el("activation-payment-status").value;
-    const accessStatus = el("activation-access-status").value;
-    const now = new Date().toISOString();
-
-    const payload = {
-      contact_id: contact.id,
-      journey_id: summary.journey_id,
-      program_code: programCode,
-      program_name: config.name || portal.titleCase(programCode),
-      billing_choice: el("activation-billing").value || null,
-      commitment_months: el("activation-commitment").value ? Number(el("activation-commitment").value) : null,
-      amount_cents: Number.isFinite(amount) ? Math.round(amount * 100) : null,
-      currency: el("activation-currency").value || "USD",
-      payment_provider: activation?.payment_provider || (el("activation-payment-url").value.trim() ? "external_link" : null),
-      payment_url: el("activation-payment-url").value.trim() || null,
-      payment_status: paymentStatus === "paid" ? (activation?.payment_status === "paid" ? "paid" : "pending") : paymentStatus,
-      agreement_status: agreementStatus,
-      agreement_url: el("activation-agreement-url").value.trim() || null,
-      agreement_signed_at: agreementStatus === "signed" ? (activation?.agreement_signed_at || now) : null,
-      access_status: accessStatus,
-      updated_at: now
-    };
-
-    setOperationalStatus("activation-status-message", "Saving enrollment activation...");
-
-    let result;
-    if (activation?.id) {
-      result = await client.from("journey_enrollment_activations").update(payload).eq("id", activation.id).select("*").single();
-    } else {
-      result = await client.from("journey_enrollment_activations").insert({
-        ...payload,
-        journey_step_id: step.id,
-        created_by: portal.currentUserId()
-      }).select("*").single();
-    }
-
-    if (result.error) {
-      setOperationalStatus("activation-status-message", result.error.message, "error");
+    if (!section || section.hidden || !choose || !portal.hasPermission?.("finance.manage")) {
+      setOperationalStatus("activation-status-message", "Open Program & Next Steps on the client record with enrollment permission.", "error");
       return;
     }
-
-    activation = result.data;
-
-    if(paymentStatus==="paid"){
-      const paymentResult=await client.rpc("record_enrollment_payment",{
-        p_activation_id:activation.id,
-        p_amount_cents:null,
-        p_payment_method:"other",
-        p_reference_number:null,
-        p_notes:"Recorded from Enrollment Activation by authorized staff."
-      });
-      if(paymentResult.error){
-        setOperationalStatus(
-          "activation-status-message",
-          "Enrollment saved, but payment could not be recorded: "+paymentResult.error.message,
-          "error"
-        );
-        return;
-      }
-      const refreshed=await client.from("journey_enrollment_activations")
-        .select("*").eq("id",activation.id).single();
-      if(refreshed.error){
-        setOperationalStatus("activation-status-message",refreshed.error.message,"error");
-        return;
-      }
-      activation=refreshed.data;
-    }
-
-    await portal.logActivity(
-      contact.id,
-      "enrollment_activation_updated",
-      "Enrollment activation updated",
-      (config.name || programCode) + " · Payment " + portal.titleCase(paymentStatus) + " · Agreement " + portal.titleCase(agreementStatus),
-      {
-        activation_id: activation.id,
-        program_code: programCode,
-        payment_status: paymentStatus,
-        agreement_status: agreementStatus,
-        access_status: accessStatus
-      }
-    );
-
-    setOperationalStatus("activation-status-message", "Enrollment activation saved.", "success");
-    await refreshOperationalJourney();
+    closeModal();
+    if (!choose.disabled) choose.click();
+    section.scrollIntoView({block: "start"});
   }
 
   function renderOpenActions() {
@@ -733,7 +604,6 @@
     appointment = null;
     activation = null;
     report = null;
-    programTag = "";
 
     el("action-center-step-name").textContent = "No active journey assigned";
     el("action-center-due").value = "";
@@ -779,7 +649,7 @@
 
     summary = journeySummary;
 
-    const [stepResult, templateResult, actionResult, appointmentResult, activationResult, programTagResult, reportResult] = await Promise.all([
+    const [stepResult, templateResult, actionResult, appointmentResult, activationResult, reportResult] = await Promise.all([
       client
         .from("contact_journey_steps")
         .select("*")
@@ -807,16 +677,8 @@
         .maybeSingle(),
       client
         .from("journey_enrollment_activations")
-        .select("*")
+        .select("program_code,program_name,billing_choice,commitment_months,amount_cents,currency,payment_status,agreement_status,access_status,payment_url,agreement_url")
         .eq("journey_id", summary.journey_id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      client
-        .from("contact_tags")
-        .select("tag")
-        .eq("contact_id", contact.id)
-        .like("tag", "program:%")
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
@@ -829,7 +691,7 @@
         .maybeSingle()
     ]);
 
-    const loadError = stepResult.error || templateResult.error || actionResult.error || appointmentResult.error || activationResult.error || programTagResult.error || reportResult.error;
+    const loadError = stepResult.error || templateResult.error || actionResult.error || appointmentResult.error || activationResult.error || reportResult.error;
     if (loadError || !stepResult.data) {
       renderNoJourneyActionState(loadError?.message || "The current journey step could not be loaded.");
       return false;
@@ -845,7 +707,6 @@
     appointment = appointmentResult.data || null;
     activation = activationResult.data || null;
     report = reportResult.data || null;
-    programTag = programTagResult.data?.tag || "";
 
     el("action-center-step-name").textContent = step.name;
     el("action-center-due").value = toDatetimeLocal(step.due_at);
@@ -864,7 +725,6 @@
     appointment = null;
     activation = null;
     report = null;
-    programTag = "";
     el("action-center-link").value = "";
     el("action-center-link-box").classList.add("hidden");
     setStatus("Loading next-step options...");
@@ -1026,7 +886,6 @@
     appointment = null;
     activation = null;
     report = null;
-    programTag = "";
 
     client
       .from("admin_contact_journey_summary")
@@ -1079,7 +938,13 @@
   el("action-center-assign").addEventListener("click", assignAction);
   el("action-center-do-now").addEventListener("click", doNow);
   el("appointment-save").addEventListener("click", saveAppointment);
-  el("activation-save").addEventListener("click", saveActivation);
+  // The legacy action is a shortcut only. Terms and receipts belong to the scoped enrollment workflow.
+  // Keep this view of the saved terms. All edits go through the scoped catalog picker.
+  for (const field of el("action-center-activation").querySelectorAll("input,select")) field.disabled = true;
+  el("activation-amount").placeholder = "";
+  el("activation-payment-status").querySelector('[value="paid"]').textContent = "Initial payment received";
+  el("activation-save").textContent = "Open Client Enrollment";
+  el("activation-save").addEventListener("click", openEnrollment);
   el("report-save").addEventListener("click", () => saveReportReview());
   el("report-approve").addEventListener("click", () => saveReportReview("approved"));
   el("report-preview").addEventListener("click", previewReport);
@@ -1087,9 +952,6 @@
     const file = el("report-file").files?.[0];
     if (file) el("report-file-state").textContent = "Selected PDF: " + file.name;
   });
-  el("activation-program").addEventListener("change", () => applyActivationDefaults(true));
-  el("activation-billing").addEventListener("change", () => applyActivationDefaults(true));
-
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !el("journey-action-modal").classList.contains("hidden")) {
       closeModal();

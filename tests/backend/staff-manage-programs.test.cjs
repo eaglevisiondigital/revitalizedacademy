@@ -117,6 +117,49 @@ test('Malformed prices, durations and required fields fail without changing the 
 });
 
 const saveCopy = 'SELECT public.staff_update_program($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) AS program';
+const saveCurrency = 'SELECT public.staff_update_program($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) AS program';
+
+test('One-time catalog currency requires Manage Programs, is audited and cannot be replaced', async () => {
+  await query("UPDATE public.program_catalog SET pricing='{}' WHERE program_code=$1", [code]);
+  const { program: unpriced } = await asUser(owner, read, [code]);
+  const args = [code, unpriced.updated_at, '6-Month Wellness Intensive', 'coaching', true, 6, null,
+    null, null, 900000, 'TEST coaching', ['TEST kickoff'], 'CAD'];
+  for (const id of [null, member, admin]) await assert.rejects(asUser(id, saveCurrency, args), { code: '42501' });
+  for (const currency of [null, '', 'EUR', 'cad']) {
+    await assert.rejects(asUser(owner, saveCurrency, args.with(12, currency)), { code: '22023' });
+  }
+  for (const invalid of [args.with(9, null), args.with(9, null).with(8, 8900)]) {
+    await assert.rejects(asUser(owner, saveCurrency, invalid), { code: '22023' });
+  }
+  assert.deepEqual((await asUser(owner, read, [code])).program, unpriced);
+  const { program: priced } = await asUser(owner, saveCurrency, args);
+  assert.deepEqual(priced.pricing, { one_time_cents: 900000, currency: 'CAD' });
+  assert.deepEqual(priced.metadata, { ...unpriced.metadata, description: args[10], inclusions: args[11] });
+  await assert.rejects(asUser(owner, saveCurrency, args), { code: '40001' });
+  const replace = args.with(1, priced.updated_at).with(12, 'USD').with(9, 700000);
+  await assert.rejects(asUser(owner, saveCurrency, replace), { code: '22023' });
+  assert.deepEqual((await asUser(owner, read, [code])).program, priced);
+  const { rows } = await query(`SELECT action,actor_user_id,previous_value,new_value FROM public.manual_override_audit
+    WHERE permission_key='programs.manage' AND new_value->>'program_code'=$1 ORDER BY action`, [code]);
+  const interim = { ...priced, pricing: { one_time_cents: 900000 } };
+  assert.deepEqual(rows, [
+    { action: 'program_currency_set', actor_user_id: owner, previous_value: interim, new_value: priced },
+    { action: 'program_updated', actor_user_id: owner, previous_value: unpriced, new_value: interim },
+  ]);
+});
+
+test('Older clients keep unqualified catalog prices until an authorized editor chooses a currency', async () => {
+  await query("UPDATE public.program_catalog SET pricing='{}' WHERE program_code=$1", [code]);
+  const args = [code, edit[1], '12-Month Total Wellness Intensive', 'coaching', true, 12, null, null, null, 123456];
+  const { program: legacy } = await asUser(owner, save, args);
+  assert.deepEqual(legacy.pricing, { one_time_cents: 123456 });
+  await query(override, [admin, true, owner]);
+  const updated = [...args.with(1, legacy.updated_at), null, null, 'GBP'];
+  const { program: priced } = await asUser(admin, saveCurrency, updated);
+  assert.deepEqual(priced.pricing, { one_time_cents: 123456, currency: 'GBP' });
+  const { program: reopened } = await asUser(owner, save, args.with(1, priced.updated_at));
+  assert.deepEqual(reopened.pricing, priced.pricing);
+});
 
 test('Manage Programs protects, preserves and audits description and ordered inclusions including explicit clears', async () => {
   const description = 'TEST multi-line description\nSecond paragraph.';

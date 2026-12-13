@@ -23,8 +23,8 @@ async function fixture(t, manage = true) {
     ['holistic-foundations', 'Holistic Foundations', 'membership', 6, { weekly_cents: 2500, monthly_cents: 8900 }, { family_profiles: 5 }],
     ['vitality-accelerator-cohort', 'Vitality Accelerator Cohort', 'cohort', null, { one_time_cents: 100000 }, { duration_days: 40 }],
     ['vitality-accelerator', 'Vitality Accelerator', 'coaching', null, { one_time_cents: 200000 }, { duration_days: 40 }],
-    ['total-wellness-6', '6-Month Intensive', 'coaching', 6, {}, {}],
-    ['total-wellness-12', '12-Month Intensive', 'coaching', 12, {}, {}],
+    ['total-wellness-6', '6-Month Wellness Intensive', 'coaching', 6, {}, {}],
+    ['total-wellness-12', '12-Month Total Wellness Intensive', 'coaching', 12, {}, {}],
     ['test-program', 'TEST Program', 'membership', 6, { monthly_cents: 0 }, {}],
   ].map(([program_code, name, program_type, default_commitment_months, pricing, metadata]) => ({
     program_code, name, program_type, default_commitment_months, pricing, metadata, updated_at: timestamp, active: true
@@ -71,6 +71,8 @@ test('all five TEST catalog entries retain their existing fields when opened and
     assert.equal(f.commitment_months.value, String(row.default_commitment_months ?? ''));
     assert.equal(f.duration_days.value, String(row.metadata.duration_days ?? ''));
     assert.equal(f.billing.value, ['recurring', 'one_time', 'one_time', 'coach', 'coach', 'recurring'][i]);
+    assert.equal(f.currency.disabled, f.billing.value !== 'one_time');
+    assert.equal(f.currency.value, '');
     for (const key of ['weekly_cents', 'monthly_cents', 'one_time_cents']) {
       assert.equal(f[key].value, key in row.pricing ? (row.pricing[key] / 100).toFixed(2) : '');
       if (key in row.pricing) assert.equal(f[key].disabled, false);
@@ -78,6 +80,49 @@ test('all five TEST catalog entries retain their existing fields when opened and
     form.querySelector('[data-catalog-close]').click();
   }
   assert.equal(writes().length, 0);
+});
+
+test('Program currency is optional, chosen explicitly for a one-time price and read-only once set', async t => {
+  const { state, open, doc, writes } = await fixture(t);
+  const row = state.tables.program_catalog[3];
+  const form = open(3);
+  const f = form.elements;
+  f.billing.value = 'one_time';
+  f.billing.dispatchEvent(new doc.defaultView.Event('change'));
+  assert.equal(f.currency.disabled, false);
+  assert.deepEqual([...f.currency.options].map(option => option.value), ['', 'CAD', 'USD', 'GBP']);
+  assert.equal(f.currency.value, '');
+  f.one_time_cents.value = '9000';
+  f.currency.value = 'CAD';
+  state.overrides.staff_update_program = args => {
+    row.pricing.one_time_cents = args.p_one_time_cents;
+    if (args.p_currency) row.pricing.currency = args.p_currency;
+    return { data: row };
+  };
+  form.requestSubmit();
+  await tick();
+  assert.equal(writes()[0].args.p_currency, 'CAD');
+  assert.equal(writes()[0].args.p_one_time_cents, 900000);
+  assert.match(doc.querySelectorAll('.program-catalog-card')[3].textContent, /CAD.*9,000/);
+  const reopened = open(3);
+  assert.equal(reopened.elements.currency.disabled, true);
+  assert.match(reopened.elements.one_time_cents.closest('label').textContent, /CAD/);
+  reopened.requestSubmit();
+  await tick();
+  assert.equal('p_currency' in writes()[1].args, false);
+});
+
+test('Switching away from a one-time price excludes a previously selected currency', async t => {
+  const { open, doc, writes } = await fixture(t);
+  const form = open(1);
+  form.elements.currency.value = 'GBP';
+  form.elements.billing.value = 'coach';
+  form.elements.billing.dispatchEvent(new doc.defaultView.Event('change'));
+  assert.equal(form.elements.currency.disabled, true);
+  form.requestSubmit();
+  await tick();
+  assert.equal('p_currency' in writes()[0].args, false);
+  assert.equal(writes()[0].args.p_one_time_cents, null);
 });
 
 test('public prefill is left untouched on unrelated edits and explicit clears suppress the defaults', async t => {
