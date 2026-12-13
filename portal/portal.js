@@ -513,7 +513,7 @@
     const journeyGrid = el("contact-journey-grid");
     journeyGrid.replaceChildren(
       makeJourneyCard("Vitality roadmap", vitality?.status, vitality ? (vitality.completion_percent || 0) + "% complete" + (vitality.current_step ? " · " + vitality.current_step : "") : "Not started"),
-      makeJourneyCard("Enrollment", enrollment?.status, enrollment ? (enrollment.completion_percent || 0) + "% complete" + (enrollment.current_step ? " · " + enrollment.current_step : "") : "Not started"),
+      makeJourneyCard("Enrollment", enrollment?.status ?? "no_workflow_record", enrollment ? (enrollment.completion_percent || 0) + "% complete" + (enrollment.current_step ? " · " + enrollment.current_step : "") : "Check member access separately."),
       makeJourneyCard("Webinar", webinar?.status, webinar ? "Payment: " + titleCase(webinar.payment_status) : "No registration"),
       makeJourneyCard("ReFuel", refuel?.status, refuel ? "Joined " + formatDate(refuel.created_at) : "No interest record")
     );
@@ -537,7 +537,7 @@
     contactLoading.classList.add("hidden");
     contactContent.classList.remove("hidden");
     document.dispatchEvent(new CustomEvent("ra:contact-opened", {
-      detail: { contactId, contact, enrollmentStatus: enrollment?.status || "not_started" }
+      detail: { contactId, contact, enrollmentStatus: enrollment?.status ?? null }
     }));
   }
 
@@ -1038,7 +1038,7 @@
       vitality.append(makeBadge(row.vitality_status));
 
       const enrollment = document.createElement("td");
-      enrollment.append(makeBadge(row.enrollment_status));
+      enrollment.append(makeBadge(row.enrollment_status ?? "no_workflow_record"));
 
       const webinar = document.createElement("td");
       webinar.append(makeBadge(row.webinar_status));

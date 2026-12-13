@@ -95,3 +95,49 @@ test('Late journey and benefit responses and failed reads cannot restore the pre
   assert.notEqual(text(), activeBanner);
   assert.match(text('lifecycle-status'), /TEST read failed/);
 });
+
+const accessOnly = 'Member access is active. The enrollment workflow record is missing. Review the enrollment history.';
+
+test('Verified access without a workflow is distinct from completion or a saved not-started workflow', async t => {
+  const { open, text } = drawer(t);
+  await open('TEST missing', null);
+  assert.equal(text(), accessOnly);
+  await open('TEST explicit', 'not_started');
+  assert.equal(text(), 'Member access is active. The enrollment workflow has not started. Review the enrollment history.');
+  await open('TEST completed', 'completed');
+  assert.equal(text(), activeBanner);
+  await open('TEST omitted', undefined);
+  assert.doesNotMatch(text(), /is active|is complete|record is missing/);
+});
+
+test('Missing workflow never implies active access when any linked membership check fails', async t => {
+  const { open, text } = drawer(t);
+  for (const record of [
+    { empty: true }, { activation: 'old' }, { enrollment: { ready_for_access: false } },
+    { enrollment: { activation_id: null } }, { enrollment: { activation_status: 'pending' } },
+    { enrollment: { account_claimed: false } }, { enrollment: { member_access: 'suspended' } },
+    { enrollment: { membership_status: 'inactive' } }
+  ]) {
+    await open('TEST missing', null, record);
+    assert.doesNotMatch(text(), /is active|is complete|Enrollment not started/);
+  }
+  await open('TEST blocked', null, { enrollment: { signing_blocker: 'Assignment is missing.' } });
+  assert.equal(text(), 'Assignment is missing.');
+  await open('TEST deposit', null, { enrollment: { external_payment: { currency: "USD", total_cents: 900000, paid_cents: 0, threshold_cents: 300000, threshold_met: false } } });
+  assert.match(text(), /deposit threshold/);
+  await open('TEST new', null, { enrollment: { enrollment_created: false } });
+  assert.match(text(), /Enrollment not started. Choose a program and plan/);
+});
+
+test('Missing workflow waits for linked benefits and ignores late results for a different contact', async t => {
+  const { open, text } = drawer(t);
+  let finish;
+  await open('TEST slow', null, { delay: new Promise(resolve => { finish = resolve; }) });
+  assert.match(text(), /No enrollment workflow record/);
+  assert.doesNotMatch(text(), /is active|is complete|Enrollment not started/);
+  await open('TEST other', null, { empty: true });
+  finish();
+  await tick();
+  assert.match(text(), /No enrollment workflow record/);
+  assert.doesNotMatch(text(), /is active|is complete|Enrollment not started/);
+});
