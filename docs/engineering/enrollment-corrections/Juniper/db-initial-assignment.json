@@ -1,0 +1,79 @@
+{
+  "contact": {
+    "id": "5fd3cd95-0828-48a2-9bde-baca792040aa",
+    "first_name": "Taylor",
+    "last_name": "Juniper",
+    "email": "test-juniper@example.invalid",
+    "country": "CA"
+  },
+  "state": [
+    {
+      "activation": "4fcd656e-fc91-4a9d-9538-c9b7bfc604c4",
+      "program_code": "total-wellness-6",
+      "program_name": "6-Month Wellness Intensive",
+      "plan": "catalog:total-wellness-6:one_time",
+      "amount_cents": 900000,
+      "currency": "CAD",
+      "payment_status": "pending",
+      "agreement_status": "sent",
+      "access_status": "pending",
+      "membership_status": "pending",
+      "client_access": "onboarding",
+      "needs_onboarding_claim": false,
+      "linked_to_correct_account": true,
+      "initial_payment_satisfied": false,
+      "gates_complete": false,
+      "active_entitlements": 6,
+      "processor_ledger_count": 0,
+      "checkout_requests": 0
+    }
+  ],
+  "activity": [
+    {
+      "activity_type": "production_plan_intent_configured",
+      "title": "Enrollment plan saved",
+      "detail": null,
+      "display_name": "TEST Owner",
+      "actor_user_id": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "created_at": "2026-12-12T23:59:19.586Z"
+    },
+    {
+      "activity_type": "assigned_enrollment_linked",
+      "title": "Agreement linked to the verified client account",
+      "detail": null,
+      "display_name": "TEST Owner",
+      "actor_user_id": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "created_at": "2026-12-12T23:59:23.383Z"
+    }
+  ],
+  "agreements": [
+    {
+      "id": "c2b13b7a-566b-4301-b6d0-9ab557c73a16",
+      "agreement_key": "test-intensive-flex",
+      "status": "sent",
+      "activation_id": "4fcd656e-fc91-4a9d-9538-c9b7bfc604c4",
+      "signed_at": null,
+      "has_snapshot": true,
+      "acceptance_id": null,
+      "hash_matched": null,
+      "signed_by_member": null
+    }
+  ],
+  "deliveries": [
+    {
+      "client_agreement_id": null,
+      "status": "queued",
+      "accepted_by_provider": false
+    },
+    {
+      "client_agreement_id": null,
+      "status": "queued",
+      "accepted_by_provider": false
+    }
+  ],
+  "links": [],
+  "external": [],
+  "member": {
+    "paid_access": false
+  }
+}

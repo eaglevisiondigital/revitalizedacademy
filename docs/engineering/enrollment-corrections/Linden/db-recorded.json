@@ -1,0 +1,111 @@
+{
+  "contact": {
+    "id": "dffe1931-e54d-4168-bddd-ee7f7dbd403d",
+    "first_name": "Taylor",
+    "last_name": "Linden",
+    "email": "test-linden@example.invalid",
+    "country": "CA"
+  },
+  "state": [
+    {
+      "activation": "7e0d9741-e3fa-4fed-81e4-d339f822b723",
+      "program_code": "total-wellness-6",
+      "program_name": "6-Month Wellness Intensive",
+      "plan": "catalog:total-wellness-6:one_time",
+      "amount_cents": 900000,
+      "currency": "CAD",
+      "payment_status": "paid",
+      "agreement_status": "not_sent",
+      "access_status": "pending",
+      "membership_status": "pending",
+      "client_access": "onboarding",
+      "needs_onboarding_claim": true,
+      "linked_to_correct_account": true,
+      "initial_payment_satisfied": true,
+      "gates_complete": false,
+      "active_entitlements": 6,
+      "processor_ledger_count": 0,
+      "checkout_requests": 0
+    }
+  ],
+  "activity": [
+    {
+      "activity_type": "production_plan_intent_configured",
+      "title": "Enrollment plan saved",
+      "detail": null,
+      "display_name": "TEST Owner",
+      "actor_user_id": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "created_at": "2026-12-12T23:59:05.170Z"
+    },
+    {
+      "activity_type": "external_enrollment_deposit",
+      "title": "External payment schedule recorded",
+      "detail": null,
+      "display_name": "TEST Owner",
+      "actor_user_id": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "created_at": "2026-12-12T23:59:08.481Z"
+    }
+  ],
+  "agreements": [],
+  "deliveries": [
+    {
+      "client_agreement_id": null,
+      "status": "queued",
+      "accepted_by_provider": false
+    }
+  ],
+  "links": [],
+  "external": [
+    {
+      "activation_id": "7e0d9741-e3fa-4fed-81e4-d339f822b723",
+      "terms": {
+        "currency": "CAD",
+        "schedule": [
+          {
+            "due_date": "2027-01-01",
+            "amount_cents": 114283
+          },
+          {
+            "due_date": "2027-01-08",
+            "amount_cents": 114282
+          },
+          {
+            "due_date": "2027-01-15",
+            "amount_cents": 114282
+          },
+          {
+            "due_date": "2027-01-22",
+            "amount_cents": 114282
+          },
+          {
+            "due_date": "2027-01-29",
+            "amount_cents": 114282
+          },
+          {
+            "due_date": "2027-02-05",
+            "amount_cents": 114282
+          },
+          {
+            "due_date": "2027-02-12",
+            "amount_cents": 114282
+          }
+        ],
+        "frequency": "weekly",
+        "total_cents": 900000,
+        "deposit_cents": 100025,
+        "first_due_date": "2027-01-01",
+        "threshold_cents": 100025,
+        "deposit_schedule": [],
+        "deposit_frequency": null,
+        "installment_cents": 114282,
+        "installment_count": 7,
+        "deposit_first_due_date": null,
+        "deposit_installment_cents": 0,
+        "deposit_installment_count": 0
+      }
+    }
+  ],
+  "member": {
+    "paid_access": false
+  }
+}

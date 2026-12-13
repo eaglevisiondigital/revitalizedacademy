@@ -1,0 +1,18 @@
+{
+  "staff login": {
+    "email": "test-owner@example.invalid",
+    "status": 200,
+    "url": "http://127.0.0.1:3099/portal/#dashboard"
+  },
+  "staff mismatched profile": {
+    "state": "Recipient\ndifferent-carpenter@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\nHolistic Foundations\nPlan\nHolistic Foundations 3-Month Commitment\nMarket\nCA / CAD\nBilling\n$89.00/month · 3-month minimum\nAgreement\nsent\nInvitation\nqueued\nPayment\nAwaiting payment\nMembership\npending\nAccess\nonboarding",
+    "next": "The linked account does not match this client or email. Review the account link.",
+    "status": ""
+  },
+  "member login": {
+    "email": "test-carpenter@example.invalid",
+    "status": 200,
+    "url": "http://127.0.0.1:3099/member/"
+  },
+  "mismatched login": "Enrollment & Signature Center\n\nAccount status loaded.\n\ntest-carpenter@example.invalid\nRefresh Status\nSign Out\nOpen your enrollment invitation\n\nReopen the original private invitation after verifying your email. If you need a new invitation, contact ReVitalized Academy.\n\nRequired Agreements\n\nNo issued agreements are available. Reopen your original invitation or contact ReVitalized Academy.\n\nNeed help?\n\nFor an invitation, agreement or account access, contact ReVitalized Academy."
+}

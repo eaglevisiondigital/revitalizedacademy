@@ -1,0 +1,23 @@
+{
+  "plans": {
+    "http": 200,
+    "names": {
+      "Vitality Accelerator": 3,
+      "6-Month Wellness Intensive": 2,
+      "12-Month Total Wellness Intensive": 2
+    }
+  },
+  "enroll": {
+    "http": 200,
+    "names": [
+      "Holistic Foundations",
+      "Vitality Accelerator",
+      "6-Month Wellness Intensive",
+      "12-Month Total Wellness Intensive",
+      "I’m not sure yet"
+    ]
+  },
+  "selected vitality-accelerator": "Vitality Accelerator",
+  "selected total-wellness-6": "6-Month Wellness Intensive",
+  "selected total-wellness-12": "12-Month Total Wellness Intensive"
+}

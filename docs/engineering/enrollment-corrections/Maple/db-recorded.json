@@ -1,0 +1,82 @@
+{
+  "contact": {
+    "id": "d716e3f4-39ce-4b7e-8131-746dc3d9054f",
+    "first_name": "Taylor",
+    "last_name": "Maple",
+    "email": "test-maple@example.invalid",
+    "country": "CA"
+  },
+  "state": [
+    {
+      "activation": "2228cf9c-03ef-4667-825d-672e785e31c7",
+      "program_code": "total-wellness-6",
+      "program_name": "6-Month Wellness Intensive",
+      "plan": "catalog:total-wellness-6:one_time",
+      "amount_cents": 900000,
+      "currency": "CAD",
+      "payment_status": "paid",
+      "agreement_status": "not_sent",
+      "access_status": "pending",
+      "membership_status": "pending",
+      "client_access": "onboarding",
+      "needs_onboarding_claim": true,
+      "linked_to_correct_account": true,
+      "initial_payment_satisfied": true,
+      "gates_complete": false,
+      "active_entitlements": 6,
+      "processor_ledger_count": 0,
+      "checkout_requests": 0
+    }
+  ],
+  "activity": [
+    {
+      "activity_type": "production_plan_intent_configured",
+      "title": "Enrollment plan saved",
+      "detail": null,
+      "display_name": "TEST Owner",
+      "actor_user_id": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "created_at": "2026-12-12T23:58:39.097Z"
+    },
+    {
+      "activity_type": "external_enrollment_deposit",
+      "title": "External payment schedule recorded",
+      "detail": null,
+      "display_name": "TEST Owner",
+      "actor_user_id": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "created_at": "2026-12-12T23:58:46.310Z"
+    }
+  ],
+  "agreements": [],
+  "deliveries": [
+    {
+      "client_agreement_id": null,
+      "status": "queued",
+      "accepted_by_provider": false
+    }
+  ],
+  "links": [],
+  "external": [
+    {
+      "activation_id": "2228cf9c-03ef-4667-825d-672e785e31c7",
+      "terms": {
+        "currency": "CAD",
+        "schedule": [],
+        "frequency": null,
+        "total_cents": 900000,
+        "deposit_cents": 900000,
+        "first_due_date": null,
+        "threshold_cents": 300000,
+        "deposit_schedule": [],
+        "deposit_frequency": null,
+        "installment_cents": 0,
+        "installment_count": 0,
+        "deposit_first_due_date": null,
+        "deposit_installment_cents": 0,
+        "deposit_installment_count": 0
+      }
+    }
+  ],
+  "member": {
+    "paid_access": false
+  }
+}
