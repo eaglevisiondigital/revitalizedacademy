@@ -1,0 +1,191 @@
+[
+  {
+    "actor": "owner",
+    "method": "GET",
+    "route": "/portal/",
+    "status": 200,
+    "count": 6
+  },
+  {
+    "actor": "owner",
+    "method": "POST",
+    "route": "/auth/v1/token",
+    "status": 200,
+    "count": 2
+  },
+  {
+    "actor": "owner",
+    "method": "POST",
+    "route": "/rest/v1/rpc/get_my_staff_access",
+    "status": 200,
+    "count": 4
+  },
+  {
+    "actor": "owner",
+    "method": "POST",
+    "route": "/rest/v1/rpc/production_client_enrollment_state",
+    "status": 200,
+    "count": 7
+  },
+  {
+    "actor": "owner",
+    "method": "POST",
+    "route": "/rest/v1/rpc/production_client_plan_options",
+    "status": 200,
+    "count": 5
+  },
+  {
+    "actor": "owner",
+    "method": "POST",
+    "route": "/rest/v1/rpc/save_production_client_plan_intent",
+    "status": 200,
+    "count": 1
+  },
+  {
+    "actor": "owner",
+    "method": "POST",
+    "route": "/rest/v1/rpc/preview_external_enrollment_deposit",
+    "status": 200,
+    "count": 1
+  },
+  {
+    "actor": "owner",
+    "method": "POST",
+    "route": "/rest/v1/rpc/record_external_enrollment_deposit",
+    "status": 200,
+    "count": 1
+  },
+  {
+    "actor": "owner",
+    "method": "POST",
+    "route": "/rest/v1/rpc/assign_enrollment_agreement",
+    "status": 200,
+    "count": 1
+  },
+  {
+    "actor": "owner",
+    "method": "POST",
+    "route": "/auth/v1/logout",
+    "status": 204,
+    "count": 2
+  },
+  {
+    "actor": "member",
+    "method": "GET",
+    "route": "/member/",
+    "status": 200,
+    "count": 4
+  },
+  {
+    "actor": "member",
+    "method": "POST",
+    "route": "/auth/v1/token",
+    "status": 200,
+    "count": 2
+  },
+  {
+    "actor": "member",
+    "method": "POST",
+    "route": "/rest/v1/rpc/my_onboarding_context",
+    "status": 200,
+    "count": 5
+  },
+  {
+    "actor": "member",
+    "method": "POST",
+    "route": "/rest/v1/rpc/sign_client_agreement_atomic",
+    "status": 200,
+    "count": 1
+  },
+  {
+    "actor": "member",
+    "method": "GET",
+    "route": "/member/intake/",
+    "status": 200,
+    "count": 1
+  },
+  {
+    "actor": "member",
+    "method": "POST",
+    "route": "/rest/v1/rpc/mk4_intake",
+    "status": 200,
+    "count": 41
+  },
+  {
+    "actor": "member",
+    "method": "POST",
+    "route": "/auth/v1/logout",
+    "status": 204,
+    "count": 2
+  },
+  {
+    "actor": "owner",
+    "method": "POST",
+    "route": "/rest/v1/rpc/staff_intake_status",
+    "status": 200,
+    "count": 1
+  },
+  {
+    "actor": "coach",
+    "method": "GET",
+    "route": "/portal/",
+    "status": 200,
+    "count": 2
+  },
+  {
+    "actor": "coach",
+    "method": "POST",
+    "route": "/auth/v1/token",
+    "status": 200,
+    "count": 1
+  },
+  {
+    "actor": "coach",
+    "method": "POST",
+    "route": "/rest/v1/rpc/get_my_staff_access",
+    "status": 200,
+    "count": 2
+  },
+  {
+    "actor": "coach",
+    "method": "POST",
+    "route": "/rest/v1/rpc/staff_intake_status",
+    "status": 200,
+    "count": 1
+  },
+  {
+    "actor": "coach",
+    "method": "GET",
+    "route": "/member/intake/",
+    "status": 200,
+    "count": 1
+  },
+  {
+    "actor": "coach",
+    "method": "POST",
+    "route": "/rest/v1/rpc/mk4_intake",
+    "status": 200,
+    "count": 1
+  },
+  {
+    "actor": "coach",
+    "method": "POST",
+    "route": "/auth/v1/logout",
+    "status": 204,
+    "count": 1
+  },
+  {
+    "actor": "member",
+    "method": "GET",
+    "route": "/member/app/",
+    "status": 200,
+    "count": 1
+  },
+  {
+    "actor": "member",
+    "method": "POST",
+    "route": "/rest/v1/rpc/member_paid_access_allowed",
+    "status": 200,
+    "count": 1
+  }
+]

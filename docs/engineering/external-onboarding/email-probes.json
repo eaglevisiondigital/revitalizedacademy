@@ -1,0 +1,56 @@
+[
+  {
+    "environment": "production",
+    "version": 9,
+    "checked": "2026-12-13T01:53:29.831318+00:00",
+    "origin": "https://revitalizedacademy.com",
+    "method": "OPTIONS",
+    "route": "/functions/v1/client-lifecycle-delivery",
+    "authenticated": false,
+    "status": 200,
+    "response": {},
+    "request_id": "01a26d1a-e7ea-7c63-9cc3-c0d6b415a0e5"
+  },
+  {
+    "environment": "production",
+    "version": 9,
+    "checked": "2026-12-13T01:53:29.997563+00:00",
+    "origin": "https://revitalizedacademy.com",
+    "method": "POST",
+    "route": "/functions/v1/client-lifecycle-delivery",
+    "authenticated": false,
+    "status": 401,
+    "response": {
+      "error": "Authentication required"
+    },
+    "request_id": "01a26d1a-e966-7ed1-932c-c9701d9e8e09"
+  },
+  {
+    "environment": "preview",
+    "version": 3,
+    "checked": "2026-12-13T01:53:30.342203+00:00",
+    "origin": "https://deploy-preview-301--revitalizedacademy.netlify.app",
+    "method": "OPTIONS",
+    "route": "/functions/v1/client-lifecycle-delivery",
+    "authenticated": false,
+    "status": 503,
+    "response": {
+      "error": "Production lifecycle configuration required"
+    },
+    "request_id": "01a26d1a-e9ee-7166-995d-acaa69d116eb"
+  },
+  {
+    "environment": "preview",
+    "version": 3,
+    "checked": "2026-12-13T01:53:30.479924+00:00",
+    "origin": "https://deploy-preview-301--revitalizedacademy.netlify.app",
+    "method": "POST",
+    "route": "/functions/v1/client-lifecycle-delivery",
+    "authenticated": false,
+    "status": 503,
+    "response": {
+      "error": "Production lifecycle configuration required"
+    },
+    "request_id": "01a26d1a-eb4a-7a3c-a9a0-044ae841abf3"
+  }
+]

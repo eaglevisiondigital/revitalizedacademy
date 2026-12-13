@@ -1,0 +1,95 @@
+{
+  "intake": {
+    "revision": 39,
+    "completed_at": "2026-12-13T02:04:55.836889+00:00",
+    "direct_answers": 226,
+    "no_direct_duplicates": true
+  },
+  "roadmap": {
+    "id": "646a93e1-c1e6-4b59-9c26-d9871e4d583d",
+    "self": true,
+    "status": "completed",
+    "pathway": "Adult",
+    "verified": true,
+    "workflow": "completed"
+  },
+  "agreement": {
+    "id": "3093976e-84f3-4afc-8ca0-d7448f04dd1f",
+    "state": "signed",
+    "terms": "TEST Holistic Foundations · Total CAD 267.00\nDeposit threshold (met): CAD 89.00\nPaid externally at setup: CAD 267.00\nPaid in full externally. Balance due: CAD $0.00. No platform charges or recurring billing.",
+    "template": "TEST-1",
+    "signed_at": "2026-12-13T02:04:43.122325+00:00",
+    "approved_at": "2026-12-13T02:04:34.508023+00:00",
+    "deposit_due": "$0.00",
+    "monthly_fee": "$0.00",
+    "hash_verified": true,
+    "rendered_sha256": "b0e1b58182b4a2ae34b96a48c69f02831921a3587e036e5d084977af8fd4c286",
+    "matching_acceptances": 1,
+    "approved_by_test_owner": true,
+    "adjusted_monthly_payment": "$0.00"
+  },
+  "member_id": "d719762d-36d8-4f99-b8ce-648ea623a721",
+  "contact_id": "625541b0-03c4-41f7-b60b-736aa42654b4",
+  "enrollment": {
+    "id": "24d80910-5934-46f0-9c84-f727b5f669bb",
+    "plan": "holistic_foundations_3_month",
+    "method": "external_deposit",
+    "status": "active",
+    "payment": "paid",
+    "program": "holistic-foundations",
+    "price_id": "e8a0072c-edda-412b-a1df-5fbf5cd9ea29",
+    "monthly_cents": 8900,
+    "gates_complete": true,
+    "agreement_status": "signed",
+    "commitment_months": 3
+  },
+  "membership": {
+    "id": "b9866e39-2489-43b4-ab47-d07c4818b870",
+    "state": "active",
+    "access": "active",
+    "activated_at": "2026-12-13T02:04:43.122325+00:00",
+    "verified_account": true,
+    "active_entitlements": 6
+  },
+  "captured_at": "2026-12-13T02:04:56.450185+00:00",
+  "delivery_jobs": 0,
+  "assigned_coach": true,
+  "external_receipt": {
+    "at": "2026-12-13T02:04:32.829544+00:00",
+    "currency": "CAD",
+    "due_cents": 0,
+    "total_cents": 26700,
+    "received_cents": 26700,
+    "future_installments": 0,
+    "recorded_by_test_owner": true
+  },
+  "payment_requests": 0,
+  "notification_summary": {
+    "other_email_jobs": [
+      {
+        "type": "billing_onboarding_required",
+        "status": "queued",
+        "has_provider_receipt": false
+      },
+      {
+        "type": "account_active",
+        "status": "queued",
+        "has_provider_receipt": false
+      },
+      {
+        "type": "agreement_signed",
+        "status": "queued",
+        "has_provider_receipt": false
+      },
+      {
+        "type": "billing_access_restored",
+        "status": "queued",
+        "has_provider_receipt": false
+      }
+    ],
+    "in_app_agreement_ready": 1,
+    "generic_agreement_ready_emails": 0
+  },
+  "provider_transactions": 0,
+  "platform_payment_records": 0
+}

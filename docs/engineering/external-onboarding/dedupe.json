@@ -1,0 +1,15 @@
+{
+  "pages": 39,
+  "distinct_inputs": 226,
+  "full_inputs": 232,
+  "skipped_ids": [
+    "health3",
+    "health93",
+    "lead1",
+    "lead2",
+    "lead3",
+    "lead6"
+  ],
+  "roadmap_answers": 6,
+  "status": "Profile complete"
+}

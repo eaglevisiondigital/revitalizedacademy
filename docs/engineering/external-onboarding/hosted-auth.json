@@ -1,0 +1,20 @@
+[
+  {
+    "test_identity": "coach",
+    "confirmed": true,
+    "last_hosted_sign_in_utc": "2026-12-13 02:05:09.970159+00",
+    "sessions_remaining": 0
+  },
+  {
+    "test_identity": "member",
+    "confirmed": true,
+    "last_hosted_sign_in_utc": "2026-12-13 02:05:23.116126+00",
+    "sessions_remaining": 0
+  },
+  {
+    "test_identity": "owner",
+    "confirmed": true,
+    "last_hosted_sign_in_utc": "2026-12-13 02:04:59.310258+00",
+    "sessions_remaining": 0
+  }
+]
