@@ -1,0 +1,359 @@
+{
+  "staff login": {
+    "email": "test-owner@example.invalid",
+    "status": 200,
+    "url": "http://127.0.0.1:3099/portal/#dashboard"
+  },
+  "people": [
+    "\t\nTaylor Willow\ntest-willow@example.invalid\n\tLead\tNot Started\tNot Started\tUnassigned\t—\tDec 12, 6:56 PM\tNew\tDec 12, 6:56 PM"
+  ],
+  "staff first": {
+    "state": "Recipient\ntest-willow@example.invalid\nAccount\nSetup not complete\nEnrollment\nNot started\nProgram\nNot selected\nPlan\nNot selected\nMarket\nCA\nBilling\nNot selected\nAgreement\nNot prepared\nInvitation\nNot sent\nPayment\nNot prepared\nMembership\nNot prepared\nAccess\nNot prepared",
+    "next": "Enrollment not started. Choose a program and plan.",
+    "status": ""
+  },
+  "options switch": [
+    [
+      "Choose an approved plan",
+      "",
+      false
+    ],
+    [
+      "6-Month Wellness Intensive — One time · $9,000.00",
+      "catalog:total-wellness-6:one_time",
+      false
+    ]
+  ],
+  "save switch": {
+    "http": 200,
+    "activation_id": "86687221-b3e9-4c8d-83d9-e1374f2027e7",
+    "program_code": "total-wellness-6",
+    "program_name": "6-Month Wellness Intensive",
+    "plan_code": null,
+    "agreement_status": "not_sent",
+    "payment_status": "pending",
+    "membership_status": "pending",
+    "member_access": "onboarding",
+    "agreement_mapping_ready": true,
+    "signing_blocker": "An agreement has not been assigned. Select Prepare Agreement and assign the current contract.",
+    "last_correction": null,
+    "fixed_total_cents": 900000,
+    "terms_locked": false
+  },
+  "saved switch": {
+    "state": "Recipient\ntest-willow@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\n6-Month Wellness Intensive\nPlan\n6-Month Wellness Intensive — One time\nMarket\nCA / CAD\nBilling\n$9,000.00\nAgreement\nnot sent\nInvitation\nNot sent\nPayment\nNot configured\nMembership\npending\nAccess\nonboarding\nProgram description\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile",
+    "next": "An agreement has not been assigned. Select Prepare Agreement and assign the current contract.",
+    "status": "Enrollment plan saved."
+  },
+  "threshold default": "3000.00",
+  "preview": {
+    "currency": "CAD",
+    "schedule": [
+      {
+        "due_date": "2027-02-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-03-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-04-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-05-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-06-01",
+        "amount_cents": 120000
+      }
+    ],
+    "frequency": "monthly",
+    "paid_cents": 100000,
+    "total_cents": 900000,
+    "deposit_cents": 100000,
+    "threshold_met": false,
+    "first_due_date": "2027-02-01",
+    "threshold_cents": 300000,
+    "deposit_schedule": [
+      {
+        "due_date": "2027-01-01",
+        "amount_cents": 100000
+      },
+      {
+        "due_date": "2027-01-08",
+        "amount_cents": 100000
+      }
+    ],
+    "deposit_frequency": "weekly",
+    "installment_cents": 120000,
+    "installment_count": 5,
+    "deposit_first_due_date": "2027-01-01",
+    "deposit_installment_cents": 100000,
+    "deposit_installment_count": 2
+  },
+  "auto calculation": {
+    "http": 200,
+    "summary": "$1,000.00 of $3,000.00 received. $2,000.00 to go. · 5 monthly × $1,200.00 starting 2027-02-01 · $8,000.00 remaining",
+    "schedule": [
+      "Remainder · 2027-02-01 · $1,200.00",
+      "Remainder · 2027-03-01 · $1,200.00",
+      "Remainder · 2027-04-01 · $1,200.00",
+      "Remainder · 2027-05-01 · $1,200.00",
+      "Remainder · 2027-06-01 · $1,200.00"
+    ],
+    "expected": [
+      {
+        "due_date": "2027-02-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-03-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-04-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-05-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-06-01",
+        "amount_cents": 120000
+      }
+    ]
+  },
+  "payment": {
+    "http": 200,
+    "activation": "86687221-b3e9-4c8d-83d9-e1374f2027e7",
+    "payment": {
+      "currency": "CAD",
+      "schedule": [
+        {
+          "due_date": "2027-02-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-03-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-04-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-05-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-06-01",
+          "amount_cents": 120000
+        }
+      ],
+      "frequency": "monthly",
+      "paid_cents": 100000,
+      "total_cents": 900000,
+      "deposit_cents": 100000,
+      "threshold_met": false,
+      "first_due_date": "2027-02-01",
+      "threshold_cents": 300000,
+      "deposit_schedule": [
+        {
+          "due_date": "2027-01-01",
+          "amount_cents": 100000
+        },
+        {
+          "due_date": "2027-01-08",
+          "amount_cents": 100000
+        }
+      ],
+      "deposit_frequency": "weekly",
+      "installment_cents": 120000,
+      "installment_count": 5,
+      "deposit_first_due_date": "2027-01-01",
+      "deposit_installment_cents": 100000,
+      "deposit_installment_count": 2
+    },
+    "satisfied": false,
+    "access": "onboarding"
+  },
+  "staff external": {
+    "state": "Recipient\ntest-willow@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\n6-Month Wellness Intensive\nPlan\n6-Month Wellness Intensive — One time\nMarket\nCA / CAD\nBilling\nPhase 1 · Deposit\nAgreement\nnot sent\nInvitation\nNot sent\nPayment\n$1,000.00 received · $8,000.00 remaining · $9,000.00 total\nMembership\npending\nAccess\nonboarding\nDeposit threshold\n$1,000.00 of $3,000.00 received. $2,000.00 to go.\nRemainder plan\n5 monthly × $1,200.00 starting 2027-02-01\nExternal payment schedule\nView installments\nProgram description\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile",
+    "next": "An agreement has not been assigned. Select Prepare Agreement and assign the current contract.",
+    "status": ""
+  },
+  "agreement choices intensive": [
+    "Select published agreement",
+    "TEST Intensive agreement · vTEST 1.0"
+  ],
+  "send intensive": false,
+  "agreement intensive": {
+    "http": 200,
+    "id": "a604c502-84c7-41d9-aa68-d3dca8eba2a9"
+  },
+  "staff issued intensive": {
+    "state": "Recipient\ntest-willow@example.invalid\nAccount\nVerified account linked\nEnrollment\nSaved\nProgram\n6-Month Wellness Intensive\nPlan\n6-Month Wellness Intensive — One time\nMarket\nCA / CAD\nBilling\nPhase 1 · Deposit\nAgreement\nsent\nInvitation\nNot sent\nPayment\n$1,000.00 received · $8,000.00 remaining · $9,000.00 total\nMembership\npending\nAccess\nonboarding\nDeposit threshold\n$1,000.00 of $3,000.00 received. $2,000.00 to go.\nRemainder plan\n5 monthly × $1,200.00 starting 2027-02-01\nExternal payment schedule\nView installments\nProgram description\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile",
+    "next": "The program starts after signing and reaching the deposit threshold.",
+    "status": ""
+  },
+  "member login": {
+    "email": "test-willow@example.invalid",
+    "status": 200,
+    "url": "http://127.0.0.1:3099/member/"
+  },
+  "first screen": {
+    "text": "Enrollment & Signature Center\n\nReview and sign your agreement to continue.\n\ntest-willow@example.invalid\nRefresh Status\nSign Out\nRequired Agreements\nTEST Intensive agreement · TEST 1.0\n\n0 of 1 adult signatures recorded\n\nReview Full Agreement\nTEST ONLY. Taylor Willow agrees to 6-Month Wellness Intensive.\nStartup deposit threshold: CAD 3000.00.\nPayment terms: CAD 1200.00 (see schedule).\nTerm: 6 months.\n6-Month Wellness Intensive · Total CAD 9000.00\nDeposit required to start: CAD 3000.00\nPaid externally at setup: CAD 1000.00\nDeposit (2 weekly installments)\n2027-01-01 · CAD 1000.00\n2027-01-08 · CAD 1000.00\nBalance (5 monthly installments)\n2027-02-01 · CAD 1200.00\n2027-03-01 · CAD 1200.00\n2027-04-01 · CAD 1200.00\n2027-05-01 · CAD 1200.00\n2027-06-01 · CAD 1200.00\nYour full legal name\nI am an adult, have reviewed this agreement, accept its terms, and am signing for myself.\nSign Agreement\n6-Month Wellness Intensive\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile\nDeposit in progress\n\nCAD 1,000.00 paid externally. Total CAD 9,000.00.\n\nDeposit progress · CAD 1,000.00 of CAD 3,000.00\n\nAccess opens once your agreement is signed and the full deposit has been recorded.\n\nDeposit schedule · 2 × CAD 1,000.00 weekly starting 2027-01-01\nBalance schedule · 5 × CAD 1,200.00 monthly starting 2027-02-01\nNeed help?\n\nFor an invitation, agreement or account access, contact ReVitalized Academy.",
+    "firstArticle": "TEST Intensive agreement · TEST 1.0\n\n0 of 1 adult signatures recorded\n\nReview Full Agreement\nTEST ONLY. Taylor Willow agrees to 6-Month Wellness Intensive.\nStartup deposit threshold: CAD 3000.00.\nPayment terms: CAD 1200.00 (see schedule).\nTerm: 6 months.\n6-Month Wellness Intensive · Total CAD 9000.00\nDeposit required to start: CAD 3000.00\nPaid externally at setup: CAD 1000.00\nDeposit (2 weekly installments)\n2027-01-01 · CAD 1000.00\n2027-01-08 · CAD 1000.00\nBalance (5 monthly installments)\n2027-02-01 · CAD 1200.00\n2027-03-01 · CAD 1200.00\n2027-04-01 · CAD 1200.00\n2027-05-01 · CAD 1200.00\n2027-06-01 · CAD 1200.00\nYour full legal name\nI am an adult, have reviewed this agreement, accept its terms, and am signing for myself.\nSign Agreement",
+    "signY": 1060.9375,
+    "paymentLinks": 0
+  },
+  "member schedules": [
+    "2027-01-01 · CAD 1,000.00",
+    "2027-01-08 · CAD 1,000.00",
+    "2027-02-01 · CAD 1,200.00",
+    "2027-03-01 · CAD 1,200.00",
+    "2027-04-01 · CAD 1,200.00",
+    "2027-05-01 · CAD 1,200.00",
+    "2027-06-01 · CAD 1,200.00"
+  ],
+  "signature": {
+    "http": 200,
+    "acceptance": "50e56799-3827-4ada-9db3-52575be297b8"
+  },
+  "signed before threshold": "Enrollment & Signature Center\n\nYour signature was recorded.\n\ntest-willow@example.invalid\nRefresh Status\nSign Out\n6-Month Wellness Intensive\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile\nDeposit in progress\n\nCAD 1,000.00 paid externally. Total CAD 9,000.00.\n\nDeposit progress · CAD 1,000.00 of CAD 3,000.00\n\nAccess opens once your agreement is signed and the full deposit has been recorded.\n\nDeposit schedule · 2 × CAD 1,000.00 weekly starting 2027-01-01\nBalance schedule · 5 × CAD 1,200.00 monthly starting 2027-02-01\nRequired Agreements\nTEST Intensive agreement · TEST 1.0\n\nAgreement Signed\n\nReview Full Agreement\nNeed help?\n\nFor an invitation, agreement or account access, contact ReVitalized Academy.",
+  "direct intake before threshold": {
+    "http": 403,
+    "code": "42501",
+    "text": "My account\nComplete your profile\n\nProfile unavailable. Check your sign-in and access, then reload."
+  },
+  "staff awaiting deposit": {
+    "state": "Recipient\ntest-willow@example.invalid\nAccount\nVerified account linked\nEnrollment\nSaved\nProgram\n6-Month Wellness Intensive\nPlan\n6-Month Wellness Intensive — One time\nMarket\nCA / CAD\nBilling\nPhase 1 · Deposit\nAgreement\nsigned\nInvitation\nNot sent\nPayment\n$1,000.00 received · $8,000.00 remaining · $9,000.00 total\nMembership\npending\nAccess\nonboarding\nDeposit threshold\n$1,000.00 of $3,000.00 received. $2,000.00 to go.\nRemainder plan\n5 monthly × $1,200.00 starting 2027-02-01\nTerms\nLocked\nExternal payment schedule\nView installments\nProgram description\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile",
+    "next": "Waiting for the deposit threshold. Record each installment when received.",
+    "status": ""
+  },
+  "receipt 1": {
+    "http": 200,
+    "access": "onboarding",
+    "paymentSatisfied": false,
+    "payment": {
+      "currency": "CAD",
+      "schedule": [
+        {
+          "due_date": "2027-02-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-03-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-04-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-05-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-06-01",
+          "amount_cents": 120000
+        }
+      ],
+      "frequency": "monthly",
+      "paid_cents": 200000,
+      "total_cents": 900000,
+      "deposit_cents": 100000,
+      "threshold_met": false,
+      "first_due_date": "2027-02-01",
+      "threshold_cents": 300000,
+      "deposit_schedule": [
+        {
+          "due_date": "2027-01-01",
+          "amount_cents": 100000
+        },
+        {
+          "due_date": "2027-01-08",
+          "amount_cents": 100000
+        }
+      ],
+      "deposit_frequency": "weekly",
+      "installment_cents": 120000,
+      "installment_count": 5,
+      "deposit_first_due_date": "2027-01-01",
+      "deposit_installment_cents": 100000,
+      "deposit_installment_count": 2
+    }
+  },
+  "member after receipt 1": "Enrollment & Signature Center\n\nAccount status loaded.\n\ntest-willow@example.invalid\nRefresh Status\nSign Out\n6-Month Wellness Intensive\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile\nDeposit in progress\n\nCAD 2,000.00 paid externally. Total CAD 9,000.00.\n\nDeposit progress · CAD 2,000.00 of CAD 3,000.00\n\nAccess opens once your agreement is signed and the full deposit has been recorded.\n\nDeposit schedule · 2 × CAD 1,000.00 weekly starting 2027-01-01\nBalance schedule · 5 × CAD 1,200.00 monthly starting 2027-02-01\nRequired Agreements\nTEST Intensive agreement · TEST 1.0\n\nAgreement Signed\n\nReview Full Agreement\nNeed help?\n\nFor an invitation, agreement or account access, contact ReVitalized Academy.",
+  "receipt 2": {
+    "http": 200,
+    "access": "active",
+    "paymentSatisfied": true,
+    "payment": {
+      "currency": "CAD",
+      "schedule": [
+        {
+          "due_date": "2027-02-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-03-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-04-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-05-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-06-01",
+          "amount_cents": 120000
+        }
+      ],
+      "frequency": "monthly",
+      "paid_cents": 300000,
+      "total_cents": 900000,
+      "deposit_cents": 100000,
+      "threshold_met": true,
+      "first_due_date": "2027-02-01",
+      "threshold_cents": 300000,
+      "deposit_schedule": [
+        {
+          "due_date": "2027-01-01",
+          "amount_cents": 100000
+        },
+        {
+          "due_date": "2027-01-08",
+          "amount_cents": 100000
+        }
+      ],
+      "deposit_frequency": "weekly",
+      "installment_cents": 120000,
+      "installment_count": 5,
+      "deposit_first_due_date": "2027-01-01",
+      "deposit_installment_cents": 100000,
+      "deposit_installment_count": 2
+    }
+  },
+  "member after receipt 2": "Enrollment & Signature Center\n\nAccount status loaded.\n\ntest-willow@example.invalid\nRefresh Status\nSign Out\nComplete your profile\n\nUpdate your answers or download your coaching plan.\n\n6-Month Wellness Intensive\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile\nDeposit paid externally\n\nCAD 3,000.00 paid externally. Total CAD 9,000.00.\n\nDeposit progress · CAD 3,000.00 of CAD 3,000.00\n\nDeposit schedule · 2 × CAD 1,000.00 weekly starting 2027-01-01\nBalance schedule · 5 × CAD 1,200.00 monthly starting 2027-02-01\nEnrollment Complete\nOpen Member Dashboard\nRequired Agreements\nTEST Intensive agreement · TEST 1.0\n\nAgreement Signed\n\nReview Full Agreement\nNeed help?\n\nFor an invitation, agreement or account access, contact ReVitalized Academy.",
+  "activation": "test-willow@example.invalid\nRefresh Status\nSign Out\nComplete your profile\n\nUpdate your answers or download your coaching plan.\n\n6-Month Wellness Intensive\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile\nDeposit paid externally\n\nCAD 3,000.00 paid externally. Total CAD 9,000.00.\n\nDeposit progress · CAD 3,000.00 of CAD 3,000.00\n\nDeposit schedule · 2 × CAD 1,000.00 weekly starting 2027-01-01\nBalance schedule · 5 × CAD 1,200.00 monthly starting 2027-02-01\nEnrollment Complete\nOpen Member Dashboard\nRequired Agreements\nTEST Intensive agreement · TEST 1.0\n\nAgreement Signed\n\nReview Full Agreement",
+  "intake": {
+    "http": 200,
+    "url": "http://127.0.0.1:3099/member/intake/",
+    "heading": "Complete your profile",
+    "fields": 6,
+    "progress": "Page 1 of 40"
+  },
+  "staff signed": {
+    "state": "Recipient\ntest-willow@example.invalid\nAccount\nVerified account linked\nEnrollment\nSaved\nProgram\n6-Month Wellness Intensive\nPlan\n6-Month Wellness Intensive — One time\nMarket\nCA / CAD\nBilling\nPhase 2 · Remaining balance\nAgreement\nsigned\nInvitation\nNot sent\nPayment\n$3,000.00 received · $6,000.00 remaining · $9,000.00 total\nMembership\nactive\nAccess\nactive\nDeposit threshold\n$3,000.00 threshold reached.\nRemainder plan\n5 monthly × $1,200.00 starting 2027-02-01\nTerms\nLocked\nExternal payment schedule\nView installments\nProgram description\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile",
+    "next": "Enrollment not started. Review the journey and membership before confirming access.",
+    "status": ""
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "contact": {
+    "id": "21c570cc-c2f1-4d80-8aa6-507a11c0bfa1",
+    "first_name": "Taylor",
+    "last_name": "Franklin",
+    "email": "test-franklin@example.invalid",
+    "country": "CA"
+  },
+  "state": [
+    {
+      "activation": "d53eca3c-508f-4a6c-bb51-be83f9d3e209",
+      "program_code": "holistic-foundations",
+      "program_name": "Holistic Foundations",
+      "plan": "holistic_foundations_3_month",
+      "amount_cents": 8900,
+      "currency": "CAD",
+      "payment_status": "pending",
+      "agreement_status": "sent",
+      "access_status": "pending",
+      "membership_status": "pending",
+      "client_access": "onboarding",
+      "needs_onboarding_claim": true,
+      "linked_to_correct_account": true,
+      "initial_payment_satisfied": false,
+      "gates_complete": false,
+      "active_entitlements": 6,
+      "processor_ledger_count": 0,
+      "checkout_requests": 0
+    }
+  ],
+  "activity": [
+    {
+      "activity_type": "production_plan_intent_configured",
+      "title": "Enrollment plan saved",
+      "detail": null,
+      "display_name": "TEST Owner",
+      "actor_user_id": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "created_at": "2026-12-12T23:41:04.897Z"
+    }
+  ],
+  "agreements": [
+    {
+      "id": "9f6f2e09-c50e-4e2f-884e-320d07a6ef86",
+      "agreement_key": "test-foundations",
+      "status": "sent",
+      "activation_id": "d53eca3c-508f-4a6c-bb51-be83f9d3e209",
+      "signed_at": null,
+      "has_snapshot": true,
+      "acceptance_id": null,
+      "hash_matched": null,
+      "signed_by_member": null
+    }
+  ],
+  "deliveries": [
+    {
+      "client_agreement_id": null,
+      "status": "queued",
+      "accepted_by_provider": false
+    },
+    {
+      "client_agreement_id": "9f6f2e09-c50e-4e2f-884e-320d07a6ef86",
+      "status": "queued",
+      "accepted_by_provider": false
+    },
+    {
+      "client_agreement_id": null,
+      "status": "queued",
+      "accepted_by_provider": false
+    }
+  ],
+  "links": [
+    {
+      "active": true,
+      "created_at": "2026-12-12T23:41:07.153Z"
+    }
+  ],
+  "external": [],
+  "member": {
+    "paid_access": false
+  }
+}

@@ -102,7 +102,10 @@
       if(Number.isFinite(p.monthly_cents))parts.push("$"+(p.monthly_cents/100).toLocaleString("en-US",{maximumFractionDigits:2})+"/month");
       return [parts.join(" or "),"Recurring"];
     }
-    if(Number.isFinite(p.one_time_cents))return ["$"+(p.one_time_cents/100).toLocaleString("en-US",{maximumFractionDigits:2}),"One Time"];
+    if(Number.isFinite(p.one_time_cents)){
+      const prefix=p.currency==="GBP"?"GBP £":p.currency?p.currency+" $":"$";
+      return [prefix+(p.one_time_cents/100).toLocaleString("en-US",{maximumFractionDigits:2}),"One Time"];
+    }
     return ["Personalized Investment","Discussed With Coach"];
   };
 
@@ -214,7 +217,10 @@
             </select></label>
             <label><span>Weekly price ($)</span><input type="number" name="weekly_cents" min="0" max="21474836.47" step="0.01" placeholder="Optional"></label>
             <label><span>Monthly price ($)</span><input type="number" name="monthly_cents" min="0" max="21474836.47" step="0.01" placeholder="Optional"></label>
-            <label><span>One-time price ($)</span><input type="number" name="one_time_cents" min="0" max="21474836.47" step="0.01" required></label>
+            <label><span>One-time price</span><input type="number" name="one_time_cents" min="0" max="21474836.47" step="0.01" required></label>
+            <label><span>Program currency (optional, set once)</span><select name="currency">
+              <option value="">Not set</option><option>CAD</option><option>USD</option><option>GBP</option>
+            </select></label>
           </div>
           <div class="program-content-form-actions">
             <button class="secondary-button" type="button" data-catalog-close>Cancel</button>
@@ -229,6 +235,8 @@
     const save=form.querySelector("[type=submit]");
     const prices=["weekly_cents","monthly_cents","one_time_cents"];
     const pricing=row.pricing||{};
+    const currency=String(pricing.currency??"").trim();
+    if(currency)fields.one_time_cents.closest("label").querySelector("span").textContent="One-time price ("+currency+")";
     const defaults=editorDefaults.get(row.program_code);
     fields.program_name.value=row.name;
     fields.description.value=row.metadata?.description??defaults?.description??describe(row);
@@ -243,6 +251,8 @@
     fields.billing.value=pricing.one_time_cents!=null?"one_time":
       (pricing.weekly_cents!=null||pricing.monthly_cents!=null?"recurring":"coach");
     function syncPrices(){
+      fields.currency.disabled=fields.billing.value!=="one_time"||Boolean(currency);
+      fields.currency.closest("label").classList.toggle("hidden",fields.currency.disabled);
       for(const key of prices){
         const mode=key==="one_time_cents"?"one_time":"recurring";
         fields[key].disabled=fields.billing.value!==mode;
@@ -287,6 +297,7 @@
       save.disabled=true;
       portal.showStatus(status,"Saving program…");
       try{
+        const selectedCurrency=fields.currency.disabled?"":fields.currency.value;
         const {data,error}=await client.rpc("staff_update_program",{
           p_program_code:row.program_code,p_expected_updated_at:row.updated_at,p_name:name,
           // A null leaves existing metadata or the built-in fallback untouched.
@@ -294,10 +305,12 @@
           p_inclusions:fields.inclusions.value===initialItems?null:items,
           p_program_type:fields.program_type.value,p_active:fields.active.value==="true",
           p_commitment_months:months,p_duration_days:days,
-          p_weekly_cents:weekly,p_monthly_cents:monthly,p_one_time_cents:cents(fields.one_time_cents)
+          p_weekly_cents:weekly,p_monthly_cents:monthly,p_one_time_cents:cents(fields.one_time_cents),
+          ...(selectedCurrency?{p_currency:selectedCurrency}:{})
         });
         if(error)throw error;
-        if(data?.program_code!==row.program_code)throw new Error("Save could not be confirmed. Reload the catalog before trying again.");
+        if(data?.program_code!==row.program_code||(selectedCurrency&&data.pricing?.currency!==selectedCurrency))
+          throw new Error("Save could not be confirmed. Reload the catalog before trying again.");
       }catch(error){
         if(catalogEditor?.modal===modal){
           save.disabled=false;

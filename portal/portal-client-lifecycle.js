@@ -8,6 +8,7 @@
   let epoch=0,contact=null,state=null,options=null,creationRequest=null,creationPayload=null;
   let enrollmentStatus=null,foundation=null;
   let countryPreview=null,previewRequest=0;
+  let externalPreview=null,receipt=null;
   const status=(id,message)=>{const target=el(id);if(target)target.textContent=message||'';};
   async function rpc(name,args){const r=await client.rpc(name,args);if(r.error)throw r.error;return r.data;}
   function close(){
@@ -20,6 +21,8 @@
   }
   function reset(){
     enrollmentStatus=foundation=null;status('lifecycle-next','');status('lifecycle-status','');
+    closeExternal();
+    resetReceipt();
     close();contact=null;state=null;options=countryPreview=null;
     const section=el('client-lifecycle-section'),summary=el('lifecycle-state'),form=el('lifecycle-enrollment-form'),plan=el('lifecycle-plan');
     if(section)section.hidden=true;
@@ -52,7 +55,8 @@
   function pickerOptions(){return options?.country_required?countryPreview:options;}
   function programPlans(){
     const code=el('lifecycle-program').value;
-    return (pickerOptions()?.plans||[]).filter(plan=>(plan.program_code||'holistic-foundations')===code);
+    if(!code)return [];
+    return (pickerOptions()?.plans||[]).filter(plan=>(plan.program_code||state?.program_code)===code);
   }
   function selectedPlan(){
     return programPlans().find(plan=>plan.plan_code===el('lifecycle-plan').value);
@@ -87,7 +91,7 @@
   }
   function renderPlanDetail(){
     const plan=selectedPlan(),box=el('lifecycle-plan-detail'),override=el('lifecycle-annual-override');
-    const readOnly=!options||options.country_required===true;
+    const readOnly=!options||options.country_required===true||state?.terms_locked===true;
     box.replaceChildren();
     appendProgramDetails(box,el('lifecycle-program').value,pickerOptions());
     el('lifecycle-save-enrollment').disabled=readOnly||plan?.eligibility?.eligible!==true;
@@ -101,15 +105,15 @@
         override.hidden=readOnly;
         el('lifecycle-override-reason').disabled=readOnly;
       }
-      if(pickerOptions()&&!programPlans().length)box.append(node('p',
-        el('lifecycle-program').value?'No approved price for this market. Ask an Owner to review the program.':'No active programs are available.'));
+      if(pickerOptions()&&el('lifecycle-program').disabled)box.append(node('p','No active programs are available.'));
+      else if(el('lifecycle-program').value&&!programPlans().length)box.append(node('p','No approved price for this market. Ask an Owner to review the program.'));
       return;
     }
     box.append(node('strong',planText(plan)));
     if(plan.description)box.append(node('p',plan.description));
     if(plan.catalog_only){
       const duration=plan.duration_days?plan.duration_days+' days':plan.minimum_commitment_months?plan.minimum_commitment_months+' months':'Flexible duration';
-      box.append(node('p',duration+' · Catalog assignment only. Confirm pricing with the coach before billing.'));
+      box.append(node('p',duration+' · Catalog assignment only. Confirm pricing with the coach before recording an external payment.'));
       return;
     }
     const eligibility=plan.eligibility||{};
@@ -148,23 +152,36 @@
     el('lifecycle-choices').hidden=!source;
     el('lifecycle-plan-detail').hidden=!source;
     const programs=el('lifecycle-program');
-    const selected=(!el('lifecycle-enrollment-form').hidden&&programs.value)||state.program_code;
-    programs.replaceChildren();
-    const rows=source?(source.programs||[{program_code:'holistic-foundations',name:'Holistic Foundations'}]):[];
+    const selected=(!el('lifecycle-enrollment-form').hidden&&programs.value)||(state.enrollment_created&&state.program_code);
+    programs.replaceChildren(new Option('Choose a program',''));
+    // Older plan responses can describe an existing enrollment without a catalog.
+    // Never infer a program for a new enrollment from the first row or a default.
+    const rows=source?(source.programs||(state.enrollment_created&&state.program_code?
+      [{program_code:state.program_code,name:state.program_name}]:[])):[];
     for(const row of rows)programs.add(new Option(row.name,row.program_code));
     programs.disabled=!rows.length;
     if(rows.some(row=>row.program_code===selected))programs.value=selected;
     renderPlans();
   }
   function canRequestEnrollmentPayment(){
-    return Boolean(state?.activation_id) && state.agreement_mapping_ready===true && ['signed','waived'].includes(state.agreement_status) &&
+    return Boolean(state?.activation_id) && !state.external_payment && !state.enrollment_plan?.catalog_only &&
+      state.agreement_mapping_ready===true && ['signed','waived'].includes(state.agreement_status) &&
       state.payment_satisfied!==true && !['inactive','suspended'].includes(state.member_access);
   }
+  function canRecordExternal(){
+    return state?.terms_locked===false&&state.fixed_total_cents>0&&state.activation_id&&state.currency&&!state.external_payment&&
+      (state.plan_code||state.enrollment_plan?.plan_code)&&allowed('finance.manage');
+  }
   function nextStep(){
+    if(state.signing_blocker)return state.signing_blocker;
     if(!state.enrollment_created)return options.country_required?'Enrollment not started. Choose a country to preview plans.':'Enrollment not started. Choose a program and plan.';
-    if(state.enrollment_plan?.catalog_only)return 'Program assignment saved. Confirm the billing terms with the coach before proceeding.';
     if(state.agreement_publication_status==='held')return 'Agreement issuance is unavailable while the legal release gate is held.';
     if(!state.agreement_mapping_ready)return 'An approved plan-specific agreement mapping is required.';
+    if(state.external_payment&&!state.external_payment.threshold_met){
+      return ['signed','waived'].includes(state.agreement_status)?
+        'Waiting for the deposit threshold. Record each installment when received.':
+        'The program starts after signing and reaching the deposit threshold.';
+    }
     if(state.ready_for_access===true){
       // Readiness alone doesn't establish that this journey and membership are active.
       if(enrollmentStatus==='not_started')return 'Enrollment not started. Review the journey and membership before confirming access.';
@@ -175,7 +192,14 @@
         return 'Enrollment is complete and member access is active.';
       return 'Review membership and active entitlements before confirming access.';
     }
-    if(!['signed','waived'].includes(state.agreement_status))return 'The enrollment payment link requires a signed or waived agreement.';
+    if(state.enrollment_plan?.catalog_only&&!state.external_payment&&!state.terms_locked&&state.fixed_total_cents){
+      return 'Record the external payment schedule before the member signs. This program has no online checkout.';
+    }
+    if(!['signed','waived'].includes(state.agreement_status)){
+      if(state.agreement_status==='not_sent')return 'Prepare the agreement for this program and plan.';
+      return 'The member can review and sign the agreement at login.';
+    }
+    if(state.external_payment)return 'External deposit recorded. Review the membership and access requirements.';
     if(canRequestEnrollmentPayment())return 'Create a private payment link for this enrollment.';
     if(state.payment_satisfied===true)return 'The payment requirement is satisfied. Review the required agreements.';
     return 'Review the agreement and payment statuses.';
@@ -183,20 +207,62 @@
   function render(){
     if(!state||!contact)return;
     el('client-lifecycle-section').hidden=false;
-    const agreementState=state.agreement_publication_status==='held'?'Publication held — legal review pending':state.agreement_status||'Not prepared';
+    const agreementState=state.agreement_publication_status==='held'?'Publication held — legal review pending':state.agreement_status?.replaceAll('_',' ')||'Not prepared';
     const saved=state.enrollment_plan||options.plans?.find(plan=>plan.plan_code===state.plan_code);
     const billing=saved?.catalog_only?catalogPrice(saved):state.amount_cents!=null?approvedPrice(state,true):'Not selected';
     const payment=saved?.catalog_only?'Not configured':state.payment_satisfied===true?(state.payment_status==='waived'?'Waived':'Confirmed'):state.enrollment_created?'Awaiting payment':'Not prepared';
     const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:state.program_name||'Not selected',Plan:saved?.display_name||state.plan_code||'Not selected',Market:state.market_code?`${state.market_code} / ${state.currency}`:options.market_code||'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:payment,Membership:state.membership_status||'Not prepared',Access:state.member_access||'Not prepared'};
+    const external=state.external_payment;
+    if(external){
+      const format=cents=>money(cents,external.currency);
+      values.Billing=external.threshold_met?'Phase 2 · Remaining balance':'Phase 1 · Deposit';
+      if(external.paid_cents===external.total_cents)values.Billing='Paid in full externally';
+      values.Payment=`${format(external.paid_cents)} received · ${format(external.total_cents-external.paid_cents)} remaining · ${format(external.total_cents)} total`;
+      values['Deposit threshold']=depositProgress(external);
+      if(external.installment_count)values['Remainder plan']=installmentSummary(external);
+    }else if(saved?.catalog_only&&!state.fixed_total_cents&&state.terms_locked===false){
+      values.Payment='In Programs, set the one-time price and program currency to match this enrollment. Then save the updated plan here.';
+    }
+    if(state.terms_locked)values.Terms='Locked';
     const list=el('lifecycle-state');list.replaceChildren();for(const [key,value]of Object.entries(values)){const d=node('div');d.append(node('dt',key),node('dd',value));list.append(d);}
+    if(external?.installment_count||external?.deposit_installment_count){
+      const row=node('div'),value=node('dd'),details=node('details'),schedule=node('ol');
+      row.className='lifecycle-wide';
+      renderSchedule(schedule,external);
+      details.append(node('summary','View installments'),schedule);
+      value.append(details);
+      row.append(node('dt','External payment schedule'),value);
+      list.append(row);
+    }
+    const receiptForm=el('lifecycle-receipt-form');
+    receiptForm.hidden=!external||external.paid_cents>=external.total_cents;
+    if(!receiptForm.hidden){
+      el('lifecycle-receipt-amount').max=((external.total_cents-external.paid_cents)/100).toFixed(2);
+      status('lifecycle-receipt-note',depositProgress(external)+' Record only new payments received in '+external.currency+'.');
+    }
+    const change=state.last_correction;
+    if(change){
+      const row=node('div');row.className='lifecycle-wide';
+      const when=new Date(change.changed_at).toLocaleString();
+      row.append(node('dt','Last correction'),node('dd',
+        `${change.actor} changed ${change.from_program} (${change.from_plan}) to ${change.to_program} (${change.to_plan}) on ${when}`));
+      list.append(row);
+    }
     if(state.enrollment_created)appendProgramDetails(list,state.program_code);
     status('lifecycle-next',nextStep());
-    el('lifecycle-prepare-agreement').disabled=!state.enrollment_created||!state.agreement_mapping_ready;
+    el('lifecycle-choose-program').disabled=state.terms_locked===true;
+    if(state.terms_locked)el('lifecycle-enrollment-form').hidden=true;
+    el('lifecycle-record-external').hidden=!canRecordExternal();
+    el('lifecycle-prepare-agreement').disabled=!state.enrollment_created||!state.agreement_mapping_ready||
+      state.agreement_publication_status==='held'||state.agreement_status==='signed';
     el('lifecycle-request-payment').disabled=!canRequestEnrollmentPayment();
     renderOptions();
   }
   async function load(){
     const run=++epoch,id=contact?.id,user=portal.currentUserId();if(!id||!allowed('finance.manage')){reset();return;}
+    closeExternal();
+    resetReceipt();
+    el('lifecycle-record-external').hidden=true;
     if(options?.country_required){
       countryPreview=null;
       renderOptions();
@@ -211,7 +277,6 @@
       if(!valid(run,id,user))return;
       if(!enrollment||!Array.isArray(plans?.plans))throw new Error('Enrollment could not be loaded. Reopen the record.');
       state=enrollment;options=plans;
-      el('lifecycle-choose-program').disabled=false;
       render();
     }catch(error){
       if(!valid(run,id,user))return;
@@ -236,6 +301,8 @@
     try{const id=await rpc('create_production_client',{p_request_id:creationRequest,p_payload:payload});if(run!==epoch||user!==portal.currentUserId())return;close();await portal.openContact(id);await portal.loadDashboard();}catch(error){if(run===epoch&&user===portal.currentUserId())status('lifecycle-create-status',error.message);}finally{button.disabled=false;}
   });
   el('lifecycle-choose-program').addEventListener('click',()=>{
+    if(!state||state.terms_locked)return;
+    closeExternal();
     el('lifecycle-enrollment-form').hidden=false;
     el(options.country_required?'lifecycle-client-country':'lifecycle-program').focus();
   });
@@ -315,7 +382,7 @@
     }
   });
   el('lifecycle-enrollment-form').addEventListener('submit',async event=>{
-    event.preventDefault();if(!contact||!options||options.country_required||!allowed('finance.manage')||!event.target.reportValidity())return;
+    event.preventDefault();if(!contact||!options||options.country_required||state?.terms_locked||event.target.hidden||!allowed('finance.manage')||!event.target.reportValidity())return;
     const plan=selectedPlan();if(!plan||plan.eligibility?.eligible!==true||el('lifecycle-save-enrollment').disabled){status('lifecycle-status','Choose an eligible approved plan.');return;}
     const run=epoch,id=contact.id,user=portal.currentUserId(),button=el('lifecycle-save-enrollment');
     button.disabled=true;
@@ -337,6 +404,204 @@
         el('lifecycle-plan').disabled=!programPlans().length;
         renderPlanDetail();
       }
+    }
+  });
+  // Only the authenticated preview can set installment amounts and dates.
+  function closeExternal(){
+    externalPreview=null;
+    const form=el('lifecycle-external-form');
+    if(!form)return;
+    form.hidden=true;
+    form.reset();
+    for(const field of form.elements)field.disabled=false;
+    el('lifecycle-installments').hidden=false;
+    el('lifecycle-deposit-installments').hidden=el('lifecycle-deposit-installments').disabled=true;
+    for(const id of ['threshold','deposit'])el('lifecycle-'+id).removeAttribute('max');
+    el('lifecycle-save-external').disabled=true;
+    status('lifecycle-external-plan','');
+    status('lifecycle-external-total','');
+    el('lifecycle-external-schedule').replaceChildren();
+  }
+  function cents(id){
+    const value=el('lifecycle-'+id).value;
+    if(!/^\d+(?:\.\d{1,2})?$/.test(value))return NaN;
+    const [units,fraction='']=value.split('.');
+    return Number(units)*100+Number(fraction.padEnd(2,'0'));
+  }
+  function externalTerms(){
+    const deposit=cents('deposit'),threshold=cents('threshold'),total=state.fixed_total_cents;
+    const phaseOne=deposit<threshold,phaseTwo=Math.max(deposit,threshold)<total;
+    for(const [id,show] of [['deposit-installments',phaseOne],['installments',phaseTwo]]){
+      const fields=el('lifecycle-'+id);
+      fields.hidden=fields.disabled=!show;
+    }
+    if(!Number.isInteger(deposit)||!threshold||deposit>total||threshold>total)return null;
+    return {
+      p_contact_id:contact.id,p_activation_id:state.activation_id,p_plan_code:state.plan_code||state.enrollment_plan.plan_code,
+      p_expected_total_cents:total,p_deposit_cents:deposit,p_threshold_cents:threshold,
+      p_deposit_frequency:phaseOne?el('lifecycle-deposit-frequency').value:null,
+      p_deposit_installment_count:phaseOne?Number(el('lifecycle-deposit-count').value):0,
+      p_deposit_first_due_date:phaseOne?el('lifecycle-deposit-first-due').value:null,
+      p_frequency:phaseTwo?el('lifecycle-frequency').value:null,
+      p_installment_count:phaseTwo?Number(el('lifecycle-installment-count').value):0,
+      p_first_due_date:phaseTwo?el('lifecycle-first-due').value:null
+    };
+  }
+  function matchesTerms(payment,terms){
+    if(payment?.deposit_cents!==terms.p_deposit_cents||payment.threshold_cents!==terms.p_threshold_cents||
+       payment.currency!==state.currency||payment.total_cents!==state.fixed_total_cents)return false;
+    let total=payment.deposit_cents;
+    for(const prefix of ['deposit_','']){
+      const rows=payment[prefix+'schedule'];
+      if(!Array.isArray(rows)||rows.length!==terms['p_'+prefix+'installment_count'])return false;
+      for(const key of ['installment_count','frequency','first_due_date']){
+        if(payment[prefix+key]!==terms['p_'+prefix+key])return false;
+      }
+      for(const row of rows)total+=row.amount_cents;
+      if(prefix&&total!==Math.max(payment.deposit_cents,payment.threshold_cents))return false;
+    }
+    return total===payment.total_cents;
+  }
+  function depositProgress(payment){
+    const format=value=>money(value,payment.currency),threshold=format(payment.threshold_cents);
+    return payment.threshold_met?`${threshold} threshold reached.`:
+      `${format(payment.paid_cents)} of ${threshold} received. ${format(payment.threshold_cents-payment.paid_cents)} to go.`;
+  }
+  function renderSchedule(list,payment){
+    list.replaceChildren();
+    for(const [name,rows] of [['Deposit',payment.deposit_schedule],['Remainder',payment.schedule]]){
+      for(const row of rows)list.append(node('li',name+' · '+row.due_date+' · '+money(row.amount_cents,payment.currency)));
+    }
+  }
+  function installmentSummary(payment){
+    if(!payment.installment_count)return '';
+    const amounts=payment.schedule.map(row=>row.amount_cents);
+    const min=Math.min(...amounts),max=Math.max(...amounts);
+    const range=money(min,payment.currency)+(min===max?'':'–'+money(max,payment.currency));
+    const frequency=payment.frequency==='biweekly'?'bi-weekly':payment.frequency;
+    return `${payment.installment_count} ${frequency} × ${range} starting ${payment.first_due_date}`;
+  }
+  async function previewExternal(){
+    const form=el('lifecycle-external-form'),submit=el('lifecycle-save-external');
+    if(!contact||form.hidden||!canRecordExternal()||el('lifecycle-deposit').disabled)return;
+    const terms=externalTerms(),key=JSON.stringify(terms);
+    if(externalPreview?.key===key)return;
+    externalPreview=null;
+    submit.disabled=true;
+    el('lifecycle-external-schedule').replaceChildren();
+    status('lifecycle-external-total','');
+    status('lifecycle-status','');
+    if(!terms||!form.checkValidity())return;
+    const request=externalPreview={key};
+    const run=epoch,id=contact.id,user=portal.currentUserId();
+    status('lifecycle-external-total','Calculating payment schedule…');
+    try{
+      const payment=await rpc('preview_external_enrollment_deposit',terms);
+      if(externalPreview!==request||!valid(run,id,user))return;
+      if(!matchesTerms(payment,terms))throw new Error('Payment terms changed. Reopen the record before recording payment.');
+      const balance=money(payment.total_cents-payment.deposit_cents,payment.currency);
+      status('lifecycle-external-total',[depositProgress(payment),installmentSummary(payment),balance+' remaining'].filter(Boolean).join(' · '));
+      renderSchedule(el('lifecycle-external-schedule'),payment);
+      request.terms=terms;
+      submit.disabled=false;
+    }catch(error){
+      if(externalPreview!==request||!valid(run,id,user))return;
+      externalPreview=null;
+      status('lifecycle-external-total',error.message);
+    }
+  }
+  el('lifecycle-record-external').addEventListener('click',()=>{
+    if(!canRecordExternal())return;
+    const form=el('lifecycle-enrollment-form');
+    if(!form.hidden&&selectedPlan()?.plan_code!==(state.plan_code||state.enrollment_plan?.plan_code)){
+      status('lifecycle-status','Save the selected enrollment before recording a deposit.');
+      return;
+    }
+    form.hidden=true;
+    status('lifecycle-status','');
+    status('lifecycle-external-plan',`${state.program_name} · ${state.currency} ${money(state.fixed_total_cents,state.currency)} total`);
+    if(el('lifecycle-external-form').hidden){
+      for(const id of ['threshold','deposit'])el('lifecycle-'+id).max=(state.fixed_total_cents/100).toFixed(2);
+      el('lifecycle-threshold').value=(Math.ceil(state.fixed_total_cents/3)/100).toFixed(2);
+      el('lifecycle-external-form').hidden=false;
+    }
+    el('lifecycle-deposit').focus();
+  });
+  el('lifecycle-cancel-external').addEventListener('click',closeExternal);
+  el('lifecycle-external-form').addEventListener('input',previewExternal);
+  el('lifecycle-external-form').addEventListener('change',previewExternal);
+  el('lifecycle-external-form').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const form=event.target,submit=el('lifecycle-save-external');
+    if(!contact||form.hidden||submit.disabled||!canRecordExternal()||!form.reportValidity())return;
+    if(!externalPreview?.terms||externalPreview.key!==JSON.stringify(externalTerms()))return previewExternal();
+    const run=epoch,id=contact.id,user=portal.currentUserId(),terms=externalPreview.terms;
+    for(const field of form.elements)field.disabled=true;
+    el('lifecycle-choose-program').disabled=el('lifecycle-prepare-agreement').disabled=true;
+    status('lifecycle-status','Saving external payment…');
+    try{
+      const data=await rpc('record_external_enrollment_deposit',terms);
+      if(!valid(run,id,user))return;
+      if(data?.activation_id!==terms.p_activation_id||(data.plan_code||data.enrollment_plan?.plan_code)!==terms.p_plan_code||
+        !matchesTerms(data.external_payment,terms))
+        throw new Error('Payment not confirmed. Reopen the record and check the payment before retrying.');
+      state=data;
+      closeExternal();
+      document.dispatchEvent(new CustomEvent('ra:lifecycle-enrollment-saved',{detail:{contactId:id}}));
+      status('lifecycle-status','External payment plan saved.');
+    }catch(error){
+      if(valid(run,id,user))status('lifecycle-status',error.message);
+    }finally{
+      if(valid(run,id,user)){
+        if(!form.hidden){
+          for(const field of form.elements)field.disabled=false;
+          for(const id of ['installments','deposit-installments'])el('lifecycle-'+id).disabled=el('lifecycle-'+id).hidden;
+        }
+        render();
+      }
+    }
+  });
+  function resetReceipt(){
+    receipt=null;
+    const form=el('lifecycle-receipt-form');
+    if(!form)return;
+    form.hidden=true;
+    form.reset();
+    el('lifecycle-receipt-amount').removeAttribute('max');
+    el('lifecycle-receipt-amount').disabled=el('lifecycle-save-receipt').disabled=false;
+    status('lifecycle-receipt-note','');
+  }
+  el('lifecycle-receipt-form').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const field=el('lifecycle-receipt-amount'),button=el('lifecycle-save-receipt');
+    const external=state?.external_payment;
+    if(!contact||!external||event.target.hidden||button.disabled||!allowed('finance.manage')||!event.target.reportValidity())return;
+    const amount=cents('receipt-amount');
+    if(!amount||amount>external.total_cents-external.paid_cents){
+      status('lifecycle-status','Enter a positive amount up to the outstanding balance.');
+      return;
+    }
+    // Keep the receipt ID across retries in case the first response was lost.
+    if(receipt?.amount!==amount)receipt={amount,id:crypto.randomUUID()};
+    const run=epoch,id=contact.id,user=portal.currentUserId(),activation=state.activation_id;
+    button.disabled=field.disabled=true;
+    status('lifecycle-status','Recording installment…');
+    try{
+      const data=await rpc('record_external_enrollment_receipt',{
+        p_contact_id:id,p_activation_id:activation,p_received_cents:amount,p_receipt_id:receipt.id
+      });
+      if(!valid(run,id,user))return;
+      if(data?.activation_id!==activation||!(data.external_payment?.paid_cents>=external.paid_cents+amount))
+        throw new Error('Payment not confirmed. Reopen the record and review the amount received.');
+      resetReceipt();
+      state=data;
+      render();
+      await portal.openContact(id);
+      if(contact?.id===id&&portal.currentUserId()===user)status('lifecycle-status','Installment recorded.');
+    }catch(error){
+      if(valid(run,id,user))status('lifecycle-status',error.message);
+    }finally{
+      if(valid(run,id,user))button.disabled=field.disabled=false;
     }
   });
   el('lifecycle-prepare-agreement').addEventListener('click',()=>{if(state?.agreement_mapping_ready)el('client-agreement-assign').click();});

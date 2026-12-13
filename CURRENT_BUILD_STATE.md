@@ -1,3 +1,13 @@
+## REVIEW ONLY — Enrollment corrections, agreement login and external installments — 2026-12-12
+
+On the #327 baseline, the picker could save its first program, an issued contract could freeze unsigned terms, and a verified account could sign in while the invitation claim hid the agreement. New enrollments now require an explicit program and plan. Authorized corrections keep the activation, audit the change and withdraw superseded terms. The first adult signature freezes those terms. Processing or posted gateway transactions, accepted waivers and protected access still prevent unsafe changes.
+
+In the Signature Center, eligible pending agreements open first. Staff see assignment, publication and account blockers separately from email delivery. A fixed-price external schedule can split the required deposit and the remaining balance at independent frequencies. Staff record actual receipts. Signing activates a funded enrollment. When a member signs earlier, the receipt that reaches the threshold activates access automatically. Both paths retain the existing account, signature and membership checks. There is no card charge or billing provider change.
+
+The forward migration is `20261212233938_enrollment_terms_and_agreement.sql`. The [signed-in TEST report](docs/engineering/enrollment-corrections/README.md) covers the original failure, before-and-after evidence, external schedules and #327 controls. [Integration notes](docs/engineering/enrollment-corrections/integration.md) cover the isolated 11-file overlay, legal and pricing prerequisites and test limits. No production data, program names, settings or deployments changed.
+
+PR #329 now packages a preview-only [isolated enrollment test](scripts/staging/enrollment-329/README.md) with the MK4 profile route. The application database is a separate set of schemas on the TEST branch. Existing shared enrollments, production migrations, production program names and the member shell are outside the preview setup. The loopback report above documents earlier tests. Use the hosted check receipts for the merge decision.
+
 ## RELEASE CANDIDATE — Staff program assignment and record consistency — 2026-12-12
 
 The Staff Portal now previews plans for a missing country without a write, saves a country only on explicit confirmation, filters plans by active program and lets authorized staff save and reopen a pending enrollment. Market-priced products retain their existing eligibility, payment and agreement rules. For a program without those products, the catalog supplies an assignment-only option. Saving keeps the terms on the activation and membership. It cannot overwrite issued terms or rebind protected access.

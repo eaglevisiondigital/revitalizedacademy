@@ -23,7 +23,7 @@ function drawer(t) {
   const emit = (name, detail) => doc.dispatchEvent(new window.CustomEvent(name, {detail}));
   const programs = [
     [hf, 'Holistic Foundations'], ['cohort', 'Vitality Accelerator Cohort'], ['accelerator', 'Vitality Accelerator'],
-    ['six', '6-Month Intensive'], ['twelve', '12-Month Intensive']
+    ['six', '6-Month Wellness Intensive'], ['twelve', '12-Month Total Wellness Intensive']
   ].map(([program_code, name]) => ({program_code, name}));
   const approved = [
     ['holistic_foundations_monthly_flex', 'Holistic Foundations Monthly Flex', 10000, 1],
@@ -77,7 +77,7 @@ function drawer(t) {
   window.eval(readFileSync('portal/portal-client-lifecycle.js', 'utf8'));
   function select(id, value) {
     el(id).value = value;
-    el(id).dispatchEvent(new window.Event('change'));
+    el(id).dispatchEvent(new window.Event('change', {bubbles: true}));
   }
   return {options, record, denied, replies, payments, open, select, emit, el,
     calls: name => calls.filter(call => call.name === name),
@@ -101,7 +101,9 @@ test('Country selection previews the catalog without changing the client, assign
   assert.equal(el('country-note').textContent, 'Preview only. Save Country to assign a plan.');
   assert.equal(el('choices').hidden, false);
   assert.equal(el('country-step').hidden, false);
-  assert.equal(el('program').options.length, 5);
+  assert.equal(el('program').options.length, 6);
+  assert.equal(el('program').value, '');
+  select('program', hf);
   assert.deepEqual([...el('plan').options].slice(1).map(o => o.text.split(' · ')[0]), [
     'Holistic Foundations Monthly Flex', 'Holistic Foundations 3-Month Commitment', 'Established Member Annual'
   ]);
@@ -170,6 +172,7 @@ test('Late, failed, cleared and mismatched country previews cannot reveal stale 
   pending[1]({error: {message: 'TEST stale error'}});
   await tick();
   assert.equal(el('status').textContent, '');
+  select('program', hf);
   assert.equal(el('plan').options.length, 4);
   select('client-country', 'GB');
   assert.equal(el('choices').hidden, true);
@@ -218,6 +221,7 @@ test('Program changes clear stale choices and all four catalog programs save and
   const {open, el, select, calls, options, summary, payments} = drawer(t);
   await open();
   el('choose-program').click();
+  select('program', hf);
   select('plan', monthly);
   for (const plan of options.plans.slice(3)) {
     select('program', plan.program_code);
@@ -252,6 +256,7 @@ test('The approved plan snapshot survives reload and payment requires the signed
   const {open, select, record, el, summary, emit, payments, calls} = drawer(t);
   await open();
   el('choose-program').click();
+  select('program', hf);
   select('plan', monthly);
   assert.match(el('plan-detail').textContent, /267\.00 minimum/);
   el('save-enrollment').click();
@@ -260,11 +265,11 @@ test('The approved plan snapshot survives reload and payment requires the signed
   assert.equal(summary().Plan, 'Holistic Foundations 3-Month Commitment');
   assert.match(summary().Billing, /89\.00\/month.*3-month minimum/);
   assert.equal(el('request-payment').disabled, true);
-  assert.match(el('next').textContent, /requires a signed or waived agreement/);
+  assert.match(el('next').textContent, /Prepare the agreement/);
   record.agreement_status = 'sent';
   emit('ra:lifecycle-agreement-updated');
   await tick();
-  assert.match(el('next').textContent, /requires a signed or waived agreement/);
+  assert.match(el('next').textContent, /review and sign the agreement at login/);
   assert.equal(el('request-payment').disabled, true);
   record.agreement_status = 'signed';
   emit('ra:lifecycle-agreement-updated');
@@ -295,6 +300,7 @@ test('Approved multi-month prices show the monthly equivalent and exact charge i
     const charge = cad.format(89) + '/month · ' + cad.format(total) + ' every ' + months + ' months';
     const name = 'TEST ' + months + '-month billing';
     el('choose-program').click();
+    select('program', hf);
     select('plan', 'test_' + months);
     assert.equal(el('plan').selectedOptions[0].text, name + ' · ' + charge);
     assert.equal(el('plan-detail').querySelector('strong').textContent, name + ' · ' + charge);
@@ -315,6 +321,7 @@ test('A partial annual override reason cannot block another plan or carry over t
   const {open, el, select, calls} = drawer(t);
   await open();
   el('choose-program').click();
+  select('program', hf);
   assert.equal(el('override-reason').disabled, false);
   el('override-reason').value = 'short';
   select('plan', monthly);
@@ -332,6 +339,7 @@ test('Annual eligibility cannot be bypassed by selecting the disabled option and
   const {open, el, select, calls, options, summary, replies} = drawer(t);
   await open();
   el('choose-program').click();
+  select('program', hf);
   assert.equal(el('plan').options[3].disabled, true);
   assert.equal(el('annual-override').hidden, false);
   select('plan', annual);
@@ -357,10 +365,11 @@ test('Annual eligibility cannot be bypassed by selecting the disabled option and
 });
 
 test('Missing market prices and failed catalog reloads leave no stale save or payment action', async t => {
-  const {open, el, options, record, emit, replies} = drawer(t);
+  const {open, el, options, record, emit, replies, select} = drawer(t);
   options.plans = [];
   await open();
   el('choose-program').click();
+  select('program', hf);
   assert.match(el('plan-detail').textContent, /No approved price/);
   assert.equal(el('plan').disabled, true);
   assert.equal(el('save-enrollment').disabled, true);
@@ -380,6 +389,7 @@ test('Missing eligibility cannot be submitted even with keyboard form submission
   delete options.plans[1].eligibility;
   await open();
   el('choose-program').click();
+  select('program', hf);
   select('plan', monthly);
   assert.equal(el('save-enrollment').disabled, true);
   el('enrollment-form').requestSubmit();
@@ -392,6 +402,7 @@ test('Pending saves lock choices, reject duplicate submissions and never acknowl
   replies[saveRpc] = () => new Promise(resolve => { finish = resolve; });
   await open();
   el('choose-program').click();
+  select('program', hf);
   select('plan', monthly);
   el('save-enrollment').click();
   el('enrollment-form').requestSubmit();
@@ -414,11 +425,12 @@ test('Pending saves lock choices, reject duplicate submissions and never acknowl
 });
 
 test('A delayed annual override error stays with the original TEST contact', async t => {
-  const {open, el, replies} = drawer(t);
+  const {open, el, replies, select} = drawer(t);
   let finish;
   replies[overrideRpc] = () => new Promise(resolve => { finish = resolve; });
   await open();
   el('choose-program').click();
+  select('program', hf);
   el('override-reason').value = 'TEST approved eligibility';
   el('override-save').click();
   await open('TEST other');
@@ -437,6 +449,7 @@ test('Program descriptions and ordered inclusions follow the selection and keep 
   options.plans[1].description = 'TEST three-month billing terms';
   await open();
   el('choose-program').click();
+  select('program', hf);
   const detail = el('plan-detail');
   const items = () => [...detail.querySelectorAll('li')].map(item => item.textContent);
   assert.ok(detail.textContent.includes(hfCopy));
@@ -491,4 +504,256 @@ test('Saved enrollment shows current catalog copy before opening the form, indep
   assert.equal(el('state').textContent, '');
   assert.equal(el('plan-detail').textContent, '');
   assert.equal(calls(saveRpc).length, 0);
+});
+
+const previewDeposit = 'preview_external_enrollment_deposit';
+const saveDeposit = 'record_external_enrollment_deposit';
+const saveReceipt = 'record_external_enrollment_receipt';
+
+function intensive(t) {
+  const f = drawer(t);
+  const plan = f.options.plans.find(row => row.program_code === 'six');
+  Object.assign(plan, {plan_code: 'catalog:six:one_time', catalog_cents: 900000,
+    display_name: '6-Month Wellness Intensive — One time', currency: 'CAD'});
+  Object.assign(f.record, {
+    enrollment_created: true, activation_id: 'TEST six', enrollment_plan: plan, program_code: 'six',
+    program_name: '6-Month Wellness Intensive', market_code: 'CA', currency: 'CAD', agreement_status: 'sent',
+    agreement_mapping_ready: true, fixed_total_cents: 900000, terms_locked: false
+  });
+  return f;
+}
+
+const schedule = (count, amount) => Array.from({length: count}, (_, index) => ({
+  due_date: '2027-0' + (index + 1) + '-01', amount_cents: amount
+}));
+const paidPlan = () => ({
+  currency: 'CAD', total_cents: 900000, deposit_cents: 300000, paid_cents: 300000,
+  threshold_cents: 300000, threshold_met: true, deposit_schedule: [],
+  deposit_installment_count: 0, deposit_frequency: null, deposit_first_due_date: null,
+  frequency: 'monthly', installment_count: 5, first_due_date: '2027-01-01', schedule: schedule(5, 120000)
+});
+function setBalance(f, count = 5) {
+  f.select('frequency', 'monthly');
+  f.select('installment-count', String(count));
+  f.select('first-due', '2027-01-01');
+}
+
+test('Opening enrollment cannot select Foundations or save a program silently', async t => {
+  const {open, el, calls, select, record} = drawer(t);
+  record.program_code = hf; // An unrelated contact default is not an assignment.
+  await open();
+  el('choose-program').click();
+  assert.equal(el('program').value, '');
+  assert.equal(el('plan').disabled, true);
+  el('enrollment-form').requestSubmit();
+  assert.equal(calls(saveRpc).length, 0);
+  select('program', hf);
+  assert.equal(el('plan').value, '');
+  assert.equal(el('save-enrollment').disabled, true);
+  select('plan', monthly);
+  el('save-enrollment').click();
+  await tick();
+  assert.equal(calls(saveRpc).length, 1);
+});
+
+test('Corrections and current signing blockers appear on the right record, even when the prior enrollment looked active', async t => {
+  const {open, el, record, summary, emit} = intensive(t);
+  Object.assign(record, {ready_for_access: true,
+    last_correction: {actor: 'TEST <b>Owner</b>', changed_at: '2026-12-12T17:32:00Z',
+      from_program: 'Holistic Foundations', from_plan: 'Monthly Flex', to_program: record.program_name, to_plan: 'One time'}
+  });
+  for (const reason of ['Assign a contract first.', 'The linked account does not match.', 'Agreement has expired.']) {
+    record.signing_blocker = reason;
+    await open();
+    assert.equal(el('next').textContent, reason);
+    assert.equal(el('choose-program').disabled, false);
+    assert.match(summary()['Last correction'], /TEST <b>Owner<\/b>.*Holistic Foundations.*Monthly Flex.*6-Month Wellness Intensive.*One time.*2026/);
+    assert.equal(el('state').querySelector('b'), null);
+  }
+  Object.assign(record, {terms_locked: true, agreement_status: 'signed', signing_blocker: null});
+  await open();
+  assert.equal(el('choose-program').disabled, true);
+  assert.equal(el('record-external').hidden, true);
+  emit('ra:contact-closed');
+  assert.equal(el('state').textContent, '');
+  assert.equal(el('next').textContent, '');
+});
+
+test('Fixed total and deposit yield a read-only schedule and no enrollment checkout', async t => {
+  const f = intensive(t), {el, open, record, replies, calls, select, summary, payments} = f;
+  replies[previewDeposit] = () => ({data: paidPlan()});
+  replies[saveDeposit] = () => ({data: Object.assign(record, {external_payment: paidPlan()})});
+  await open();
+  el('record-external').click();
+  assert.equal(el('threshold').value, '3000.00');
+  assert.match(el('external-plan').textContent, /9,000\.00/);
+  select('deposit', '3000');
+  assert.equal(el('deposit-installments').hidden, true);
+  setBalance(f);
+  await tick();
+  const args = {p_contact_id: 'TEST client', p_activation_id: 'TEST six', p_plan_code: 'catalog:six:one_time',
+    p_expected_total_cents: 900000, p_deposit_cents: 300000, p_threshold_cents: 300000, p_deposit_frequency: null,
+    p_deposit_installment_count: 0, p_deposit_first_due_date: null,
+    p_frequency: 'monthly', p_installment_count: 5, p_first_due_date: '2027-01-01'};
+  assert.deepEqual(calls(previewDeposit), [{name: previewDeposit, ...args}]);
+  assert.match(el('external-total').textContent, /5 monthly.*1,200\.00.*6,000\.00 remaining/);
+  assert.equal(el('external-schedule').querySelectorAll('li').length, 5);
+  assert.equal(el('external-schedule').querySelector('input'), null);
+  assert.equal(calls(saveDeposit).length, 0);
+  el('save-external').click();
+  el('external-form').requestSubmit();
+  await tick();
+  assert.deepEqual(calls(saveDeposit), [{name: saveDeposit, ...args}]);
+  assert.equal(el('record-external').hidden, true);
+  assert.match(summary().Payment, /3,000\.00 received.*6,000\.00 remaining.*9,000\.00 total/);
+  record.agreement_status = 'signed';
+  record.terms_locked = true;
+  await open();
+  assert.equal(el('request-payment').disabled, true);
+  assert.equal(el('receipt-form').hidden, false);
+  assert.equal(payments.length, 0);
+});
+
+test('Two phases allow a custom threshold, nine months for a six-month program and retry-safe receipts after signing', async t => {
+  const f = intensive(t), {el, open, record, replies, calls, select, summary} = f;
+  const plan = {...paidPlan(), deposit_cents: 0, paid_cents: 0, threshold_cents: 270000, threshold_met: false,
+    deposit_frequency: 'biweekly', deposit_installment_count: 2, deposit_first_due_date: '2026-12-01',
+    deposit_schedule: [{amount_cents: 135000, due_date: '2026-12-01'}, {amount_cents: 135000, due_date: '2026-12-15'}],
+    installment_count: 9, schedule: schedule(9, 70000)};
+  replies[previewDeposit] = () => ({data: plan});
+  replies[saveDeposit] = () => ({data: Object.assign(record, {external_payment: plan})});
+  await open();
+  el('record-external').click();
+  select('threshold', '2700');
+  select('deposit', '0');
+  assert.equal(el('deposit-installments').hidden, false);
+  setBalance(f, 9);
+  assert.equal(calls(previewDeposit).length, 0);
+  select('deposit-frequency', 'biweekly');
+  select('deposit-count', '2');
+  select('deposit-first-due', '2026-12-01');
+  await tick();
+  assert.equal(el('external-schedule').querySelectorAll('li').length, 11);
+  assert.match(el('external-schedule').textContent, /Deposit.*2026-12-15.*Remainder.*2027-09-01/);
+  el('save-external').click();
+  await tick();
+  assert.equal(calls(saveDeposit)[0].p_threshold_cents, 270000);
+  assert.equal(calls(saveDeposit)[0].p_deposit_cents, 0);
+  assert.match(summary().Billing, /Phase 1/);
+  assert.match(summary()['Deposit threshold'], /2,700\.00 to go/);
+  Object.assign(record, {terms_locked: true, agreement_status: 'signed'});
+  await open();
+  assert.match(el('next').textContent, /Waiting for the deposit/);
+  replies[saveReceipt] = () => ({error: {message: 'TEST timeout'}});
+  select('receipt-amount', '1350');
+  el('save-receipt').click();
+  await tick();
+  assert.match(el('status').textContent, /timeout/);
+  replies[saveReceipt] = ({p_received_cents}) => {
+    plan.paid_cents += p_received_cents;
+    plan.threshold_met = plan.paid_cents >= plan.threshold_cents;
+    return {data: record};
+  };
+  el('save-receipt').click();
+  await tick();
+  assert.match(summary()['Deposit threshold'], /1,350\.00 to go/);
+  assert.deepEqual(calls(saveReceipt)[0], calls(saveReceipt)[1]);
+  select('receipt-amount', '1350');
+  el('save-receipt').click();
+  await tick();
+  assert.notEqual(calls(saveReceipt)[2].p_receipt_id, calls(saveReceipt)[1].p_receipt_id);
+  assert.match(summary().Billing, /Phase 2/);
+  assert.match(summary()['Deposit threshold'], /threshold reached/);
+  assert.match(summary()['Remainder plan'], /9 monthly.*700\.00/);
+  assert.equal(calls(saveDeposit).length, 1);
+  assert.equal(el('request-payment').disabled, true);
+});
+
+test('Full payment skips both phases, and stale, malformed or unauthorized previews cannot be saved', async t => {
+  const f = intensive(t), {el, open, record, replies, calls, select, denied} = f;
+  let finish;
+  replies[previewDeposit] = () => new Promise(resolve => {finish = resolve;});
+  await open();
+  el('record-external').click();
+  select('deposit', '3000');
+  setBalance(f);
+  assert.equal(el('save-external').disabled, true);
+  select('deposit', '9001');
+  finish({data: paidPlan()});
+  await tick();
+  assert.equal(el('external-schedule').textContent, '');
+  assert.equal(el('save-external').disabled, true);
+  replies[previewDeposit] = () => ({data: paidPlan()});
+  select('deposit', '8999');
+  await tick();
+  assert.match(el('external-total').textContent, /terms changed/);
+  assert.equal(el('save-external').disabled, true);
+  replies[previewDeposit] = () => ({data: {...paidPlan(), deposit_cents: 900000, paid_cents: 900000,
+    frequency: null, installment_count: 0, first_due_date: null, schedule: []}});
+  select('deposit', '9000');
+  await tick();
+  assert.equal(el('installments').hidden, true);
+  assert.equal(el('deposit-installments').hidden, true);
+  assert.equal(el('save-external').disabled, false);
+  assert.equal(calls(previewDeposit).at(-1).p_first_due_date, null);
+  denied.add('finance.manage');
+  el('save-external').click();
+  assert.equal(calls(saveDeposit).length, 0);
+  denied.clear();
+  record.fixed_total_cents = null;
+  await open('TEST other');
+  assert.equal(el('deposit').value, '');
+  assert.equal(el('record-external').hidden, true);
+  assert.match(el('state').textContent, /one-time price and program currency/);
+});
+
+test('Action Center opens only the same client’s enrollment picker and never writes defaults or receipts', async t => {
+  const {window} = new JSDOM(readFileSync('portal/index.html', 'utf8'), {runScripts:'outside-only'});
+  t.after(() => window.close());
+  const doc = window.document, el = id => doc.getElementById(id);
+  const emit = id => doc.dispatchEvent(new window.CustomEvent('ra:contact-opened', {detail:{contact:{id},contactId:id}}));
+  const tables = {
+    admin_contact_journey_summary: {journey_id:'journey', contact_id:'TEST A', current_step_key:'payment_agreement', journey_key:'direct_membership'},
+    contact_journey_steps: {id:'step', journey_id:'journey', step_key:'payment_agreement'},
+    journey_action_templates: [], journey_step_actions: []
+  };
+  const reads = [];
+  const db = {from(table) {
+    reads.push(table);
+    const result = {data:tables[table] ?? null};
+    const q = {then:resolve=>resolve(result), maybeSingle:async()=>result};
+    for(const method of ['select','eq','in','order','limit'])q[method]=()=>q;
+    return q;
+  }};
+  let allowed=true, clicks=0;
+  window.RA_PORTAL = {authClient:db, currentUserId:()=> 'TEST Owner', currentStaffRole:()=> 'owner',
+    staffDirectory:()=>[], titleCase:value=>value, hasPermission:key=>key!=='finance.manage'||allowed};
+  window.eval(readFileSync('portal/portal-action-center.js','utf8'));
+  el('contact-content').classList.remove('hidden');
+  el('client-lifecycle-section').hidden=false;
+  el('client-lifecycle-section').scrollIntoView=()=>{};
+  el('lifecycle-choose-program').addEventListener('click',()=>clicks++);
+  emit('TEST A');
+  el('journey-action-center').click();
+  await tick();
+  assert.equal(el('action-center-activation').classList.contains('hidden'), false);
+  for (const field of ['activation-program', 'activation-amount', 'activation-currency']) {
+    assert.equal(el(field).value, '');
+    assert.equal(el(field).disabled, true);
+  }
+  assert.equal(reads.includes('contact_tags'), false);
+  el('activation-save').click();
+  assert.equal(clicks,1);
+  assert.equal(el('journey-action-modal').getAttribute('aria-hidden'),'true');
+  el('journey-action-center').click();
+  await tick();
+  allowed=false;
+  el('activation-save').click();
+  assert.match(el('activation-status-message').textContent,/permission/);
+  allowed=true;
+  emit('TEST B');
+  await tick();
+  el('activation-save').click();
+  assert.match(el('activation-status-message').textContent,/record changed/);
+  assert.equal(clicks,1);
 });

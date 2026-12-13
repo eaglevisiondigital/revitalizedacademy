@@ -1,0 +1,48 @@
+{
+  "before temporary test setup": {
+    "membership": "865d5fed-109b-4322-ab8a-dbb1b335a583",
+    "membership_status": "active",
+    "active": 6,
+    "workflow": null,
+    "access": "active"
+  },
+  "staff login": {
+    "email": "test-owner@example.invalid",
+    "status": 200,
+    "url": "http://127.0.0.1:3099/portal/#dashboard"
+  },
+  "staff missing": {
+    "state": "Recipient\ntest-grove@example.invalid\nAccount\nVerified account linked\nEnrollment\nSaved\nProgram\n6-Month Wellness Intensive\nPlan\n6-Month Wellness Intensive — One time\nMarket\nCA / CAD\nBilling\nPhase 2 · Remaining balance\nAgreement\nsigned\nInvitation\nqueued\nPayment\n$3,000.00 received · $6,000.00 remaining · $9,000.00 total\nMembership\nactive\nAccess\nactive\nDeposit threshold\n$3,000.00 threshold reached.\nRemainder plan\n5 monthly × $1,200.00 starting 2027-01-01\nTerms\nLocked\nExternal payment schedule\nView installments\nLast correction\nTEST Owner changed Holistic Foundations (Holistic Foundations 3-Month Commitment) to 6-Month Wellness Intensive (6-Month Wellness Intensive — One time) on 2026-12-12, 6:57:31 p.m.\nProgram description\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile",
+    "next": "Enrollment not started. Review the journey and membership before confirming access.",
+    "status": ""
+  },
+  "missing": {
+    "db": {
+      "membership": "865d5fed-109b-4322-ab8a-dbb1b335a583",
+      "membership_status": "active",
+      "active": 0,
+      "workflow": null,
+      "access": "active"
+    },
+    "journey": "Vitality roadmapNot StartedNot startedEnrollmentNot StartedNot startedWebinarNot StartedNo registrationReFuelNot StartedNo interest record",
+    "included": "0 included features",
+    "banner": "Enrollment not started. Review the journey and membership before confirming access."
+  },
+  "staff complete": {
+    "state": "Recipient\ntest-grove@example.invalid\nAccount\nVerified account linked\nEnrollment\nSaved\nProgram\n6-Month Wellness Intensive\nPlan\n6-Month Wellness Intensive — One time\nMarket\nCA / CAD\nBilling\nPhase 2 · Remaining balance\nAgreement\nsigned\nInvitation\nqueued\nPayment\n$3,000.00 received · $6,000.00 remaining · $9,000.00 total\nMembership\nactive\nAccess\nactive\nDeposit threshold\n$3,000.00 threshold reached.\nRemainder plan\n5 monthly × $1,200.00 starting 2027-01-01\nTerms\nLocked\nExternal payment schedule\nView installments\nLast correction\nTEST Owner changed Holistic Foundations (Holistic Foundations 3-Month Commitment) to 6-Month Wellness Intensive (6-Month Wellness Intensive — One time) on 2026-12-12, 6:57:31 p.m.\nProgram description\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile",
+    "next": "Enrollment is complete and member access is active.",
+    "status": ""
+  },
+  "complete": {
+    "db": {
+      "membership": "865d5fed-109b-4322-ab8a-dbb1b335a583",
+      "membership_status": "active",
+      "active": 6,
+      "workflow": "completed",
+      "access": "active"
+    },
+    "journey": "Vitality roadmapNot StartedNot startedEnrollmentCompleted100% completeWebinarNot StartedNo registrationReFuelNot StartedNo interest record",
+    "included": "6 included features",
+    "banner": "Enrollment is complete and member access is active."
+  }
+}

@@ -152,7 +152,7 @@
     {
       code: 'total-wellness-6',
       label: 'Ongoing support',
-      name: '6-Month Intensive',
+      name: '6-Month Wellness Intensive',
       price: 'Personalized investment · discussed with coach',
       best: 'Clients who want a higher standard of ongoing coaching, more personal support and a custom plan that evolves month by month.',
       premium: true,
@@ -161,7 +161,7 @@
     {
       code: 'total-wellness-12',
       label: 'Highest-touch support',
-      name: '12-Month Intensive',
+      name: '12-Month Total Wellness Intensive',
       price: 'Personalized investment · discussed with coach',
       best: 'Clients who want the highest level of private support and an ongoing coaching relationship with Justyn & Elle.',
       premium: true,

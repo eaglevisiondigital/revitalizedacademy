@@ -1,0 +1,97 @@
+{
+  "contact": {
+    "id": "21c570cc-c2f1-4d80-8aa6-507a11c0bfa1",
+    "first_name": "Taylor",
+    "last_name": "Franklin",
+    "email": "test-franklin@example.invalid",
+    "country": "CA"
+  },
+  "state": [
+    {
+      "activation": "d53eca3c-508f-4a6c-bb51-be83f9d3e209",
+      "program_code": "total-wellness-6",
+      "program_name": "6-Month Wellness Intensive",
+      "plan": "catalog:total-wellness-6:one_time",
+      "amount_cents": 900000,
+      "currency": "CAD",
+      "payment_status": "pending",
+      "agreement_status": "not_sent",
+      "access_status": "pending",
+      "membership_status": "pending",
+      "client_access": "onboarding",
+      "needs_onboarding_claim": true,
+      "linked_to_correct_account": true,
+      "initial_payment_satisfied": false,
+      "gates_complete": false,
+      "active_entitlements": 6,
+      "processor_ledger_count": 0,
+      "checkout_requests": 0
+    }
+  ],
+  "activity": [
+    {
+      "activity_type": "production_plan_intent_configured",
+      "title": "Enrollment plan saved",
+      "detail": null,
+      "display_name": "TEST Owner",
+      "actor_user_id": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "created_at": "2026-12-12T23:41:04.897Z"
+    },
+    {
+      "activity_type": "enrollment_terms_corrected",
+      "title": "Unsigned enrollment corrected",
+      "detail": "Holistic Foundations (Holistic Foundations 3-Month Commitment) → 6-Month Wellness Intensive (6-Month Wellness Intensive — One time)",
+      "display_name": "TEST Owner",
+      "actor_user_id": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "created_at": "2026-12-12T23:57:10.923Z"
+    },
+    {
+      "activity_type": "production_plan_intent_configured",
+      "title": "Enrollment plan saved",
+      "detail": null,
+      "display_name": "TEST Owner",
+      "actor_user_id": "7174288e-aef9-443e-82db-b98aa2ee036f",
+      "created_at": "2026-12-12T23:57:10.923Z"
+    }
+  ],
+  "agreements": [
+    {
+      "id": "9f6f2e09-c50e-4e2f-884e-320d07a6ef86",
+      "agreement_key": "test-foundations",
+      "status": "not_sent",
+      "activation_id": null,
+      "signed_at": null,
+      "has_snapshot": false,
+      "acceptance_id": null,
+      "hash_matched": null,
+      "signed_by_member": null
+    }
+  ],
+  "deliveries": [
+    {
+      "client_agreement_id": null,
+      "status": "queued",
+      "accepted_by_provider": false
+    },
+    {
+      "client_agreement_id": null,
+      "status": "queued",
+      "accepted_by_provider": false
+    },
+    {
+      "client_agreement_id": "9f6f2e09-c50e-4e2f-884e-320d07a6ef86",
+      "status": "cancelled",
+      "accepted_by_provider": false
+    }
+  ],
+  "links": [
+    {
+      "active": false,
+      "created_at": "2026-12-12T23:41:07.153Z"
+    }
+  ],
+  "external": [],
+  "member": {
+    "paid_access": false
+  }
+}
