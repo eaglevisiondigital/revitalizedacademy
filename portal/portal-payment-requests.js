@@ -22,6 +22,119 @@
  }
  const cents=s=>{if(!/^\d+(\.\d{1,2})?$/.test(s))throw Error('Use an amount with at most two decimal places.');const[a,b='']=s.split('.');return Number(a)*100+Number(b.padEnd(2,'0'));};
  function rows(){const count=fields.plan.value==='installments'?Number(fields.count.value):1,total=cents(fields.total.value||'0'),base=Math.floor(total/count);schedule.replaceChildren();for(let n=0;n<count;n++){const row=document.createElement('div');row.className='payment-request-row';const date=new Date();date.setMonth(date.getMonth()+n);date.setMinutes(date.getMinutes()-date.getTimezoneOffset());row.innerHTML='<label>Amount<input data-amount type="number" step="0.01" min="0.01" required></label><label>Due date<input data-date type="datetime-local" required></label>';row.querySelector('[data-amount]').value=((base+(n<total%count?1:0))/100).toFixed(2);row.querySelector('[data-date]').value=date.toISOString().slice(0,16);schedule.append(row);}}
+ function showExternalPaymentLink(selected,user){
+  const currentStaff=()=>dialog===paymentDialog&&paymentDialog.isConnected&&contact?.id===id&&user&&
+    portal.currentUserId?.()===user&&['owner','admin'].includes(portal.currentStaffRole?.())&&portal.hasPermission?.('finance.manage')===true;
+  if(!currentStaff())return closeDialog();
+  const plan=selected.external_payment,waived=selected.payment_status==='waived';
+  const {activation_id:activation,currency}=selected;
+  const node=(tag,text)=>{const element=document.createElement(tag);element.textContent=text;return element;};
+  const title=node('h2','Member payment link');
+  const close=node('button','Close');close.type='button';close.dataset.close='';close.onclick=closeDialog;
+  if(waived&&(!activation||plan||currency!=='CAD'||selected.amount_cents!==0||selected.verified_zero_due!==true)){
+   const blocked=node('p','Payment waiver could not be verified. No charge is available. '+(selected.signing_blocker||'Review the enrollment and verify trial or complimentary access.'));
+   blocked.dataset.waivedEnrollment='';
+   paymentDialog.replaceChildren(title,blocked,close);
+   return close.focus();
+  }
+  if(!waived&&plan?.supersession!==true)throw Error('This enrollment is paid externally. Review the saved schedule.');
+  const paid=waived?0:plan.paid_cents,due=waived?0:plan.due_today_cents;
+  const online=plan?.gateway_paid_cents??0;
+  if(!waived&&(!activation||currency!==plan.currency||!['CAD','USD','GBP'].includes(currency)||
+    ![paid,due,online,plan.total_cents,plan.balance_cents].every(Number.isSafeInteger)||online<0||online>paid||plan.total_cents<=0||
+    paid<0||plan.balance_cents!==plan.total_cents-paid||due<0||due>plan.balance_cents)){
+   throw Error('Unable to verify the amount due. Refresh the enrollment.');
+  }
+  const display=new Intl.NumberFormat('en-CA',{style:'currency',currency,currencyDisplay:'narrowSymbol'});
+  const amount=cents=>currency+' '+display.format(cents/100);
+  const summary=node('p',(selected.program_name||'Enrollment')+' · '+(waived?'Payment waived':
+   amount(paid-online)+' paid externally · '+(online?amount(online)+' paid online · ':'')+amount(plan.balance_cents)+' remaining'));
+  const today=node('strong','Due today · '+amount(due));
+  const message=node('p','');message.dataset.enrollmentLinkStatus='';message.setAttribute('role','status');
+  const actions=document.createElement('div');actions.className='payment-request-actions';
+  const create=node('button',due===0?'Create member statement link':'Create payment link');
+  create.type='button';create.dataset.createEnrollmentLink='';
+  paymentDialog.replaceChildren(title,summary,today);
+  if(due>0&&(selected.agreement_status!=='signed'||selected.activation_status!=='active'||selected.member_access!=='active'||
+      currency!=='CAD'||selected.market_code!=='CA')){
+   message.textContent=selected.signing_blocker||'A payment link requires a signed agreement and active Canadian enrollment with CAD billing.';
+   paymentDialog.append(message,close);
+   return close.focus();
+  }
+  let custom,reason;
+  if(due===0){
+   paymentDialog.append(node('p','The member must sign in to view this statement. It cannot collect a payment.'));
+  }else{
+   paymentDialog.append(node('p','Leave both fields blank to request the amount due today. A smaller request leaves the unpaid balance due.'));
+   const amountLabel=node('label','Optional amount in CAD, from $0.01 up to '+amount(due));
+   custom=document.createElement('input');custom.inputMode='decimal';custom.dataset.linkAmount='';
+   amountLabel.append(custom);
+   const reasonLabel=node('label','Reason for a custom amount (at least 12 characters)');
+   reason=document.createElement('textarea');reason.maxLength=1000;reason.dataset.linkReason='';
+   reasonLabel.append(reason);
+   paymentDialog.append(amountLabel,reasonLabel);
+  }
+  actions.append(create,close);
+  paymentDialog.append(message,actions);
+  create.focus();
+  create.onclick=async()=>{
+   if(create.disabled)return;
+   if(!currentStaff())return closeDialog();
+   const entered=custom?.value,note=reason?.value.trim()||null;
+   let requested=null;
+   if(entered){
+    try{requested=cents(entered.trim());}catch(error){message.textContent=error.message;return custom.focus();}
+    if(!Number.isSafeInteger(requested)||requested<1||requested>due){
+     message.textContent='Enter an amount from $0.01 up to '+amount(due)+'.';return custom.focus();
+    }
+    if(!note||note.length<12||note.length>1000||note.replace(/\s/g,'').length<6){
+     message.textContent='Give a reason of at least 12 characters for the custom amount.';return reason.focus();
+    }
+   }else if(note){
+    message.textContent='Enter a custom amount or clear the reason to use the full amount due.';return custom.focus();
+   }
+   create.disabled=true;
+   if(custom)custom.disabled=reason.disabled=true;
+   message.textContent='Verifying the balance and creating a private link…';
+   const failed='Could not verify the link. Refresh the enrollment and check existing requests before trying again.';
+   try{
+    const {data,error}=await portal.authClient.rpc('issue_enrollment_payment_link',{
+     p_contact_id:id,p_activation_id:activation,p_expected_paid_cents:paid,p_expected_due_cents:due,
+     p_amount_cents:requested,p_reason:note,
+    });
+    if(!currentStaff())return closeDialog();
+    if(error){
+     message.textContent=['22023','40001','42501'].includes(error.code)&&error.message?error.message:failed;
+     return;
+    }
+    const validPath=due===0?
+     data?.kind==='statement'&&/^\/member\/#payment\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(data.path):
+     data?.kind==='payment'&&/^\/pay\/[A-Za-z0-9_-]{43}$/.test(data.path);
+    const expires=new Date(data?.expires_at);
+    if(!validPath||typeof data.path!=='string'||data.currency!==currency||data.amount_cents!==(requested??due)||
+       typeof data.expires_at!=='string'||!(expires>Date.now())){
+     message.textContent=failed;return;
+    }
+    const url=location.origin+data.path;
+    const link=node('a',url);link.href=url;link.dataset.issuedEnrollmentLink='';
+    const copy=node('button','Copy link');copy.type='button';copy.dataset.copyEnrollmentLink='';
+    copy.onclick=async()=>{
+     if(!currentStaff())return closeDialog();
+     try{await navigator.clipboard.writeText(url);message.textContent='Private link copied.';}
+     catch{message.textContent='Select and copy the private link above.';link.focus();}
+    };
+    actions.replaceChildren(copy,close);
+    const details=node('p',(due===0?'Statement':'Payment request')+' · '+amount(data.amount_cents)+' · Expires '+expires.toLocaleString());
+    message.before(details,link);
+    message.textContent='Share this private link only with the intended member.';
+    copy.focus();
+    if(due>0)await load();
+   }catch{
+    if(!currentStaff())return closeDialog();
+    message.textContent=failed;
+   }
+  };
+ }
  async function product(){
   const p=productSelect.value,run=++productRun;
   current=null;
@@ -29,10 +142,14 @@
   info.textContent='';
   submit.disabled=true;
   if(p==='program_plan'){
+   const user=portal.currentUserId?.();
    const selected=await enrollment(id);
    if(dialog!==paymentDialog||run!==productRun)return;
+   if(!portal.hasPermission?.('finance.manage')||contact?.id!==id)return closeDialog();
+   if(expectedActivationId&&expectedActivationId!==selected?.activation_id)throw Error('The enrollment changed. Refresh its status before creating a link.');
+   if(selected?.supersession&&!selected.external_payment)throw Error('Unable to verify the corrected payment schedule. Refresh the enrollment.');
+   if(selected?.external_payment||selected?.payment_status==='waived')return showExternalPaymentLink(selected,user);
    if(!selected?.plan_code)throw Error('Save an approved enrollment plan first.');
-   if(expectedActivationId&&expectedActivationId!==selected.activation_id)throw Error('The enrollment changed. Refresh its status before creating a link.');
    current=selected;
    fields.description.value=current.plan_code;
    fields.market.value=current.market_code;
@@ -113,6 +230,13 @@
  document.addEventListener('ra:lifecycle-payment-requested',event=>{
   if(!contact||contact.id!==event.detail?.contactId)return;
   open('program_plan',event.detail.activationId).catch(error=>status.textContent=error.message);
+ });
+ document.addEventListener('ra:lifecycle-enrollment-saved',event=>{
+  if(!contact||contact.id!==event.detail?.contactId)return;
+  // Discard stale amounts and recovered links when enrollment terms change.
+  dialog?.remove();
+  dialog=null;
+  load();
  });
  document.addEventListener('ra:contact-opened',e=>{clear();contact=e.detail.contact;load();});document.addEventListener('ra:contact-closed',clear);document.addEventListener('ra:permissions-loaded',()=>{if(contact)load();});for(const e of ['ra:staff-access-reset','ra:identity-reset','ra:permissions-reset'])document.addEventListener(e,clear);portal.authClient.auth.onAuthStateChange?.(event=>{if(['SIGNED_OUT','USER_UPDATED'].includes(event))clear();});
 })();

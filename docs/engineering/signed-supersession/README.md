@@ -1,0 +1,39 @@
+# Replacing signed enrollment terms
+
+**Review candidate, December 13, 2026.** Both isolated browser rehearsals passed. No production migration, catalog edit, client mutation, message or deployment took place. No preview database service was purchased.
+
+This change builds on the released behavior of #333 at `0b0b799`. The release package uses the locked #332 Noto Sans artifact. The ordinary Git build is unsuitable for that artifact. See the [release sequence](release.md).
+
+## Acceptance results
+
+All names, signers, logins and agreement bodies in the preview are synthetic. Both cases use a real local GoTrue login, PostgREST, Chromium and PostgreSQL. The browser used the six files rebuilt from the locked deployment. All services were isolated on loopback. Screenshots and logs document a completed rehearsal. They do not provide a running hosted preview.
+
+| Case | Observed result | Evidence |
+| --- | --- | --- |
+| A | PASS. Signed, pending payment and access on 6-Month Holistic Foundations. One fixture charged CAD 474 each month. The second used the approved six-month interval, CAD 474 per six months, equivalent to CAD 79/month. | [Monthly](monthly/01-locked.png) · [Six-month interval](interval6/01-locked.png) · [Original member view](interval6/01-member.png) |
+| B | PASS. An authorized owner reviewed the fixed CAD 9,000 6-Month Intensive and confirmed the replacement. | [Staff review](interval6/02-review.png) |
+| C | PASS. The same transaction recorded a CAD 3,000 external receipt against the successor and scheduled CAD 1,200 on the first of each month, January through May 2027. The dates are test inputs. | [Staff result](interval6/03-corrected.png) |
+| D | PASS. The supersession entry marks the original as superseded. Both the original agreement and its acceptance retain their signed bytes, full prior row hashes and PostgreSQL row locations and versions. | [Audit events](interval6/events.json) · [Monthly events](monthly/events.json) |
+| E | PASS. Fresh login at `/member/` presented the reviewed replacement first. Payment alone left access pending. The member signed using the standard signer RPC, became active and reached the intake link. | [First sign-in](interval6/05-first-login.png) · [After signing](interval6/07-signed.png) |
+| F | PASS. Staff created and copied an account-bound, 24-hour statement. A second fresh member login showed CAD 0 due today and CAD 6,000 outstanding. No card request, provider call or email was sent. Staff opening the private member statement received 403. | [Staff link](interval6/04-payment-link.png) · [Member link](interval6/06-linked-balance.png) |
+| G | PASS. An ordinary plan edit returned HTTP 400, SQLSTATE 22023. Both the awaiting-signature and signed replacement also resisted ordinary edits. | [HTTP results](interval6/requests.json) · [Negative checks](../../../tests/supersession/verification.sql) |
+| H | PASS for existing records. In both runs all 224 unrelated-row table digests matched at assignment. After signature 223 matched. The only changed table outside the subject filters held two newly provisioned spaces for the subject, one program and one household. There were no edits to the seven other contacts, three other enrollments or the independent signed control. | [Before](interval6/controls-before.json) · [Assigned](interval6/controls-assigned.json) · [Signed](interval6/controls-signed.json) |
+
+The staff action creates a shareable private link. Staff can copy it into the approved channel. This preview did not send a message. The statement does not accept a card or change an account. Expired, unknown and wrong-account links cannot hide or confirm an agreement.
+
+## Guardrails and additional proof
+
+* The owner or administrator needs completed onboarding, active access, finance management permission and scope over the contact. A specific reason, a verified existing primary signer, a single signed original and pending payment and access are required. Active, waived, multi-signer, already paid and grant-based cases stop. The original contract cannot be repurposed as a draft.
+* Staff review records the actor, time, old and proposed terms, original ID, reason and exact rendered hash. Approval rechecks those inputs within 30 minutes and serializes on the contact and activation. Two contending staff sessions committed one successor and one deposit. The second failed as stale. With all outbound channels enabled, the correction retained internal notices and queued no email, SMS or push. An ordinary delivery control still queued all three.
+* The pending predecessor membership and payment obligation are cancelled. An independent pending enrollment retains the verified identity and household. The existing unsigned-only deposit routine applies to this new enrollment. The original acceptance cannot satisfy the successor. The threshold is met by the recorded payment. The fresh signature and normal access checks still govern activation.
+* A verified CAD 0 waiver with a current eligible offer can issue a statement. An unset price is never treated as a waiver. The isolated full-member trial reproduced an unverified login with no prior membership. It blocked the offer and $0 link until verification. The verified case opened a statement and signed without a gateway request. The trial ran for 720 hours from signature. A second case also transferred the prior membership and course and revoked the previous grant. Founder eligibility was simulated. The founder and course-only cases, unrelated paid drafts, exact price matching and the preserved synchronization function passed.
+* The positive-payment test advanced the first due date in a separate disposable fixture only. The signed agreement and the two browser runs were unchanged. The database returned the full CAD 1,200 due or accepted a staff request of CAD 500 with a reason. Crediting the payment left CAD 700 due. A refund or void restored CAD 1,200. Claims, declinations, retries, stale receipts, provider modes, authorization and duplicate prevention were tested with simulated NMI outcomes. No processor or actual funds were involved.
+* The positive route is limited to signed, active, eligible Canadian CAD replacements with the existing NMI configuration enabled. It cannot change the fixed total, request an advance, exceed today's due or charge a trial. It issues one one-time installment, never a subscription. Other payment products retain their rules.
+
+## Reproduction and limits
+
+See [the rehearsal instructions](../../../tests/supersession/README.md), [test results](test-summary.json), [the monthly HTTP trace](monthly/requests.json) and [the offline manifest check](manifest-check.json). Each browser trace contains 25 recorded steps. Review nonces are omitted from the evidence. Control digests cover public and private application data. The rehearsal blocks outside services and unrelated dashboard widgets can return unauthorized or unavailable responses. The proof covers the requested enrollment endpoints.
+
+Seven configured suites passed 805 tests. Two additional Office recovery tests skipped because they require a separate complete historical locked snapshot. The 21 payment and member statement tests passed again on the actual overlay. The syntax check passed for 132 JavaScript files. Separate exploratory runs of the old onboarding lifecycle and privacy-center suites reproduced 14 failures on the unmodified base as well, including obsolete Auth mocks and missing privacy selectors. They are excluded from the passing counts.
+
+The preview template has the published contract's ID, key, version and merge schema. Its body is synthetic. A separate read-only check on the published template returned six booleans verifying client, program, deposit, payment, and appendix substitutions and no unresolved placeholders. This checks technical rendering. Staff must review the actual words and dates before committing.

@@ -1,0 +1,106 @@
+{
+  "node": {
+    "test:backend": {
+      "tests": 467,
+      "pass": 467,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "test": {
+      "tests": 106,
+      "pass": 106,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "test:client-lifecycle": {
+      "tests": 53,
+      "pass": 53,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "test:pricing-v2": {
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "test:payments": {
+      "tests": 41,
+      "pass": 41,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "test:office-recovery": {
+      "tests": 106,
+      "pass": 104,
+      "fail": 0,
+      "skipped": 2,
+      "cancelled": 0
+    },
+    "test:portal": {
+      "tests": 27,
+      "pass": 27,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    },
+    "artifact": {
+      "tests": 21,
+      "pass": 21,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0
+    }
+  },
+  "migration_sha256": "cd9f8fba2f5f0262118a4bb41fbde28a1ab1e3e12375e16a6d7f53250a0a15a7",
+  "sql": {
+    "regressions_installed_shape": [
+      "PASS preserved definitions and security, RPC grants, private audit, member denied",
+      "PASS selected price, exact null, stale snapshot, counted requirements, decline",
+      "PASS unsigned full-member trial remains locked, owner preview denied, no changes",
+      "PASS trial unverified denied, positive amount denied, verified $0 statement without gateway",
+      "PASS single_trial portal offer, recipient, signed state, access, unrelated draft and outbound counts",
+      "PASS unsigned full-member trial remains locked, owner preview denied, no changes",
+      "PASS trial unverified denied, positive amount denied, verified $0 statement without gateway",
+      "PASS trial portal offer, recipient, signed state, access, unrelated draft and outbound counts",
+      "PASS founder portal offer, recipient, signed state, access, unrelated draft and outbound counts",
+      "PASS course portal offer, recipient, signed state, access, unrelated draft and outbound counts"
+    ],
+    "regressions_recovered_shape": [
+      "PASS preserved definitions and security, RPC grants, private audit, member denied",
+      "PASS selected price, exact null, stale snapshot, counted requirements, decline",
+      "PASS unsigned full-member trial remains locked, owner preview denied, no changes",
+      "PASS trial unverified denied, positive amount denied, verified $0 statement without gateway",
+      "PASS single_trial portal offer, recipient, signed state, access, unrelated draft and outbound counts",
+      "PASS unsigned full-member trial remains locked, owner preview denied, no changes",
+      "PASS trial unverified denied, positive amount denied, verified $0 statement without gateway",
+      "PASS trial portal offer, recipient, signed state, access, unrelated draft and outbound counts",
+      "PASS founder portal offer, recipient, signed state, access, unrelated draft and outbound counts",
+      "PASS course portal offer, recipient, signed state, access, unrelated draft and outbound counts"
+    ],
+    "interval6": [
+      "PASS permissions, signed lock, no arbitrary zero, deposit/date/reason validation, five stale/forged requests without side effects",
+      "PASS atomic replacement, audit identity/time/terms, replay prevention, retained lock, zero statement, no gateway, due date and partial payment math",
+      "PASS direct-write guards, stale signature denial, fresh acceptance and activation, idempotent receipt, expired quote, unchanged original",
+      "PASS role, signature, provider, region, future date, stale quote, amount and reason checks",
+      "PASS partial, claim guard, review, replay-safe settlement, refund and signed net balance",
+      "PASS partial, claim guard, review, replay-safe settlement, void and signed net balance",
+      "PASS default outstanding amount, stale receipt rejection, decline retry, no waiver or schedule edit"
+    ],
+    "monthly": [
+      "PASS permissions, signed lock, no arbitrary zero, deposit/date/reason validation, five stale/forged requests without side effects",
+      "PASS atomic replacement, audit identity/time/terms, replay prevention, retained lock, zero statement, no gateway, due date and partial payment math",
+      "PASS direct-write guards, stale signature denial, fresh acceptance and activation, idempotent receipt, expired quote, unchanged original",
+      "PASS role, signature, provider, region, future date, stale quote, amount and reason checks",
+      "PASS partial, claim guard, review, replay-safe settlement, refund and signed net balance",
+      "PASS partial, claim guard, review, replay-safe settlement, void and signed net balance",
+      "PASS default outstanding amount, stale receipt rejection, decline retry, no waiver or schedule edit"
+    ]
+  },
+  "concurrency": "PASS two staff sessions contended, one correction, one CAD 3000 deposit, one successor, two originals and signatures unchanged, no outbound jobs, ordinary delivery preserved"
+}

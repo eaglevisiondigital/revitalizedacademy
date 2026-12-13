@@ -75,8 +75,19 @@
     const format=new Intl.NumberFormat(undefined,{style:'currency',currency:plan.currency,currencyDisplay:'code'});
     const money=cents=>format.format(cents/100);
     const depositMet=plan.threshold_met===true&&enrollment.payment_satisfied===true;
-    card.append(node('h3',paid===total?'Paid in full externally':depositMet?'Deposit paid externally':'Deposit in progress'),
-      node('p',money(paid)+' paid externally. Total '+money(total)+'.'),
+    const linked=plan.supersession===true&&location.hash.startsWith('#payment');
+    const online=plan.supersession===true?(plan.gateway_paid_cents??0):0;
+    if(plan.supersession===true){
+      const {due_today_cents:due,balance_cents:balance}=plan;
+      if(![due,balance,online].every(Number.isSafeInteger)||due<0||due>balance||online<0||online>paid||balance!==total-paid){
+        card.append(node('p','Contact ReVitalized Academy to confirm the amount due.'));
+        return;
+      }
+      card.append(dueHeading(plan.currency,due,linked),node('p','Remaining balance · '+money(balance)+'.'));
+    }
+    const received=online>0?money(paid-online)+' received externally and '+money(online)+' paid online.':money(paid)+' paid externally.';
+    card.append(node('h3',paid===total?(online>0?'Paid in full':'Paid in full externally'):depositMet?'Deposit paid externally':'Deposit in progress'),
+      node('p',received+' Total '+money(total)+'.'),
       node('p','Deposit progress · '+money(Math.min(paid,target))+' of '+money(target)));
     if(!depositMet){
       card.append(node('p','Access opens once your agreement is signed and the full deposit has been recorded.'));
@@ -88,6 +99,7 @@
       const amounts=rows.map(row=>row.amount_cents),min=Math.min(...amounts),max=Math.max(...amounts);
       const range=money(min)+(min===max?'':'–'+money(max));
       const details=node('details'),list=node('ol');
+      details.open=linked;
       details.append(node('summary',title+' · '+rows.length+' × '+range+' '+cadence+' starting '+rows[0].due_date),list);
       for(const row of rows)list.append(node('li',row.due_date+' · '+money(row.amount_cents)));
       card.append(details);
@@ -95,6 +107,72 @@
     schedule('Deposit schedule',plan.deposit_schedule,plan.deposit_frequency);
     schedule('Balance schedule',plan.schedule,plan.frequency);
   }
+  function dueHeading(currency,amount,linked){
+    const display=new Intl.NumberFormat('en-CA',{style:'currency',currency,currencyDisplay:'narrowSymbol'});
+    const heading=node('h3','Due today · '+currency+' '+display.format(amount/100));
+    heading.dataset.externalDue='';
+    if(linked){
+      heading.tabIndex=-1;
+      queueMicrotask(()=>{
+        if(heading.isConnected&&!el('agreements').querySelector('form'))heading.focus();
+      });
+    }
+    return heading;
+  }
+  // Issued links are references, never a source of payment status or amount.
+  // Leave the normal agreement form usable while the statement is checked.
+  function showEnrollments(context,serial,render){
+    const hash=location.hash,list=el('enrollments'),rows=context.enrollments||[];
+    if(hash==='#payment'||!hash.startsWith('#payment')){
+      for(const row of rows)list.append(render(row));
+      return;
+    }
+    const pending=node('p','Checking your payment link…');
+    pending.setAttribute('role','status');
+    list.append(pending);
+    const current=()=>serial===loadRun&&hash===location.hash&&pending.isConnected;
+    function unavailable(){
+      if(!current())return;
+      pending.dataset.paymentLinkWarning='';
+      pending.textContent='This payment link is unavailable for this account or has expired. Ask ReVitalized Academy for a new link. ';
+      const back=node('a','View your account');
+      back.href='/member/';
+      pending.append(back);
+    }
+    const match=/^#payment\/([a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12})$/i.exec(hash);
+    if(!match)return unavailable();
+    rpc('my_enrollment_payment_link',{p_link_id:match[1]}).then(statement=>{
+      if(!current())return;
+      if(statement?.kind!=='statement'||statement.amount_cents!==0||typeof statement.activation_id!=='string'||!statement.activation_id||
+         !['CAD','USD','GBP'].includes(statement.currency)||typeof statement.expires_at!=='string'||
+         !(Date.parse(statement.expires_at)>Date.now()))return unavailable();
+      const eligible=rows.filter(row=>row.activation_id===statement.activation_id);
+      if(eligible.length!==1)return unavailable();
+      const [row]=eligible,plan=row.external_payment;
+      const waived=!plan&&row.payment_status==='waived'&&row.amount_cents===0&&statement.currency==='CAD'&&
+        (row.currency==='CAD'||(row.currency==null&&row.payment_satisfied===true));
+      if(!waived&&(row.currency!==statement.currency||plan?.supersession!==true||
+          plan.currency!==statement.currency||plan.due_today_cents!==statement.amount_cents))return unavailable();
+      // The locked release has dedicated trial and complimentary views. The
+      // generic billing view would ask for payment on some verified waivers.
+      const offerView=typeof renderFullMemberTrial==='function'&&
+        (row.full_member_trial===true||(row.complimentary_access===true&&row.currency==='CAD'));
+      let card;
+      if(waived&&!offerView&&row.payment_satisfied!==true){
+        card=node('article');
+        card.append(node('h2',row.program_name),node('p','Payment is waived. Review your agreement status to continue.'));
+      }else card=render(row);
+      if(waived)card.querySelector('h2').after(dueHeading(statement.currency,statement.amount_cents,true));
+      if(!card.querySelector('[data-external-due]'))return unavailable();
+      card.dataset.paymentStatement='';
+      pending.replaceWith(card);
+    }).catch(unavailable);
+  }
+  window.addEventListener('hashchange',event=>{
+    if(!identity||![event.oldURL,event.newURL].some(url=>new URL(url).hash.startsWith('#payment')))return;
+    el('enrollments').replaceChildren();
+    load();
+  });
   function showProgramCopy(card, pendingCopy){
     if(!pendingCopy)return;
     const title=card.lastElementChild;
@@ -179,7 +257,7 @@
       if(['inactive','suspended'].includes(context.access_state)){el('enrollments').append(node('h2','Your membership is '+context.access_state),node('p','Contact ReVitalized Academy to review your account status.'));status('Account signed in. Member access is '+context.access_state+'.');return;}
       presentAgreements(context.agreements||[],message);
       if(!context.enrollments?.length&&!context.agreements?.length){el('enrollments').append(node('h2','Open your enrollment invitation'),node('p','Reopen the original private invitation after verifying your email. If you need a new invitation, contact ReVitalized Academy.'));}
-      for(const enrollment of context.enrollments||[])el('enrollments').append(renderEnrollment(enrollment,context.full_access,packages));
+      showEnrollments(context,serial,enrollment=>renderEnrollment(enrollment,context.full_access,packages));
       if(context.full_access===true){
         const profile=node('article'),link=node('a','Complete your profile');
         link.href='/member/intake/';

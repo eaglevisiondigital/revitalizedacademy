@@ -1,3 +1,9 @@
+## REVIEW ONLY — Signed enrollment corrections — 2026-12-13
+
+The [isolated acceptance record](docs/engineering/signed-supersession/README.md) covers two signed six-month price fixtures, preserved signatures, one external deposit, five installments, a zero statement, member sign-in, fresh acceptance, activation, verified trials and bounded staff payment requests. The original signed lock remains in place.
+
+This candidate is stacked on the #333 release branch. Its [release sequence](docs/engineering/signed-supersession/release.md) requires the reviewed database change and the pinned #332 static manifest. Production publication, catalog configuration and an individual correction are separate decisions. No production changes are included in the rehearsal.
+
 ## RELEASE HOLD — Enrollment production compatibility — 2026-12-13
 
 The #329 Git merge did not replace the locked #327 production deploy. The [compatibility review](docs/engineering/enrollment-corrections/production-review.md) covers the manual baseline, the pending revision of `20261212233938_enrollment_terms_and_agreement.sql`, the dependency on matching RPCs and the independent catalog edits. The reviewed production sync and activation functions are preserved. Local synthetic checks covered trial conversion, complimentary and course-only signing, price matching and the two-phase deposit. No production SQL write, catalog change, environment change, unlock or publication has been performed for this review.
