@@ -1,0 +1,185 @@
+/* A font shorthand on these controls resets the family inherited from the shell. */
+body :is(button, input, select, textarea),
+.rva-client-nav > *,
+.rva-unified-dock[aria-label] > a,
+.rva-unified-dock[aria-label] summary,
+.rva-home-dock > :is(a, button),
+:is(.rva-unified-dock .rva-more-list, #more-links.rva-more-list) > :is(a, button),
+.rva-client-files-card :is(input, select, textarea),
+.rva-client-files-card input[type="file"]::file-selector-button,
+.rm-recipes-filters button,
+.rvan-meal-page .rvan-diary .rvan-heading h2 {
+  font-family: var(--rva-font);
+}
+@media (max-width: 38rem) {
+  .rvan-meal-page .rvan-summary-card > strong { font-family: var(--rva-font); }
+}
+
+/* The last stylesheet on the member routes is member-dock.css. */
+:root {
+  --card: var(--rva-paper);
+  --ink: var(--rva-ink);
+  --forest: var(--rva-action);
+  --green: var(--rva-action);
+  --muted: var(--rva-muted);
+  --line: var(--rva-divider);
+}
+body.rva-client {
+  --client-green: var(--rva-action);
+  --client-ink: var(--rva-ink);
+  --client-line: var(--rva-divider);
+  --client-cream: var(--rva-paper);
+}
+body :is(.member-home, .walk-shell, .ai-coach-shell, .rva-lesson-page) {
+  background: transparent;
+  border-inline-color: rgba(255,255,255,.16);
+}
+body :is(.masthead, .walk-head, .rva-client-header, .ai-coach-header, .rva-lesson-header),
+.ambassador .masthead {
+  background: var(--rva-cream);
+  border-bottom-color: var(--rva-rule);
+  color: var(--rva-title);
+}
+.walk-head, .rva-client-header, .rva-lesson-header {
+  box-shadow: inset 0 -1px var(--rva-rule);
+}
+.masthead :is(a, button), .walk-head :is(.walk-back, .community-search-toggle),
+.rva-client-header :is(a, button), .ai-coach-toolbar :is(a, button), .rva-client .rva-lesson-header > a {
+  color: var(--rva-action);
+}
+.masthead .bell span { background: var(--rva-action); border-color: var(--rva-cream); }
+.walk-back img { filter: brightness(0) saturate(100%) invert(25%) sepia(32%) saturate(1298%) hue-rotate(101deg); }
+
+/* Both the static Home dock and the generated dock keep their original hit areas.
+   Continue the lower arc across the opaque dock so scrolled text stays covered. */
+nav.rva-unified-dock[aria-label], .member-home .dock.rva-home-dock {
+  background: var(--rva-arc) no-repeat border-box var(--rva-emerald);
+  border-top-color: rgba(255,255,255,.16);
+}
+nav:is(.rva-unified-dock, .rva-home-dock)[aria-label] > :is(a, button),
+nav.rva-unified-dock[aria-label] summary {
+  background: transparent;
+  color: #A9C9B4;
+}
+nav:is(.rva-unified-dock, .rva-home-dock)[aria-label] > [aria-current="page"],
+nav.rva-unified-dock[aria-label] summary[data-current] {
+  background: rgba(255,255,255,.14);
+  border-radius: 14px;
+  color: #fff;
+}
+nav.rva-unified-dock[aria-label] details.rva-dock-more,
+.member-home nav.dock.rva-home-dock > button {
+  border-inline-start-color: rgba(255,255,255,.20);
+}
+/* Separate the translucent arc from small navigation labels. */
+nav:is(.rva-unified-dock, .rva-home-dock) > a span {
+  text-shadow: 0 0 2px var(--rva-emerald);
+}
+nav:is(.rva-unified-dock, .rva-home-dock) :focus-visible,
+.greeting :focus-visible, .dashboard > p > a:focus-visible { outline-color: var(--rva-link); }
+:is(.rva-unified-dock .rva-more-list, #more-links.rva-more-list) > :is(a, button) {
+  color: var(--rva-action);
+}
+:is(.rva-unified-dock .rva-more-list, #more-links.rva-more-list) > :is(a, button) svg {
+  stroke: var(--rva-action);
+}
+
+#more-links.rva-more-list a span { color: var(--rva-action); }
+
+/* Use an inset edge on surfaces that originally had no border. */
+.member-home :is(.score, .stat, .health-mission, .member-intake), .access, .photo-dialog,
+#home-panel, .rva-unified-dock .rva-more-list, .walk-body .walk-card, .community-search-panel,
+.ai-coach-bubble, .ai-coach-history li, .ai-coach-composer, .rva-course-access,
+.rva-course-list > [role="status"], .rva-course-card, .rva-course-featured,
+.rva-course-module, .rva-course-dialog, .rva-course-teaching, .rva-course-lesson-work, #member-sections {
+  background: var(--rva-paper);
+  color: var(--rva-ink);
+  border-color: var(--rva-edge);
+  border-radius: 18px;
+  box-shadow: var(--rva-shadow);
+}
+.access, .community-search-panel, .ai-coach-bubble, .ai-coach-composer,
+.rva-course-access, .rva-course-featured {
+  outline: 1px solid var(--rva-edge);
+  outline-offset: -1px;
+}
+.member-home :is(.score, .stat, .health-mission, .member-intake, dialog) :is(h2, h3),
+.walk-body .walk-card :is(h2, h3), .ai-coach-bubble h2,
+.rva-client-courses :is(h2, h3), .rva-course-dialog :is(h2, h3) {
+  color: var(--rva-title);
+}
+
+/* Member Home and the profile panels. */
+.greeting h1, .journey h2, .ai-coach-history-panel h2 { color: #fff; }
+.greeting p, .journey p { color: var(--rva-sub); }
+.greeting .photo-add { color: var(--rva-text); border-color: var(--rva-link); }
+.greeting .avatar {
+  border-color: rgba(255,255,255,.65);
+  box-shadow: 0 2px 10px rgba(0,0,0,.30);
+}
+.greeting .avatar:not(:focus-visible) {
+  outline: 1px solid rgba(255,255,255,.65);
+  outline-offset: -2px;
+}
+.dashboard > p { color: #E4F1E7; }
+.dashboard > p > a { color: var(--rva-link); text-decoration: underline; }
+.member-intake summary { color: var(--rva-action); }
+.member-home :is(.score-ring span, .stat-empty), .member-home .stat .stat-empty { color: #77806F; }
+.journey :is(header span, .result) { color: var(--rva-link); }
+.journey li { border-color: rgba(255,255,255,.20); }
+.journey .check { border-color: #A9C9B4; }
+.journey .complete .check { color: var(--rva-ink); background: var(--rva-link); }
+.stat.level .is-gold { color: var(--rva-title); }
+
+/* Keep the app's score angle. The track and its round caps are background paint. */
+.score-ring {
+  --track: #BFE6CC;
+  --start-color: #103e2a;
+  --end-color: var(--track);
+  --cap: calc(14.64466% + 6.01px); /* 45 degrees, inset half the 17px stroke */
+}
+.score-unavailable .score-ring { --start-color: var(--track); }
+.score-ring[style*="--score-end: 0deg"] { --start-color: var(--track); }
+.score-ring[style*="--score-end: 270deg"] { --end-color: #103e2a; }
+.score-ring::before, .score-ring::after {
+  mask: radial-gradient(farthest-side, transparent calc(100% - 17.5px), #000 calc(100% - 16.5px));
+}
+.score-ring::after {
+  background:
+    radial-gradient(circle at left var(--cap) bottom var(--cap), var(--start-color) 8px, transparent 9px),
+    radial-gradient(circle at right var(--cap) bottom var(--cap), var(--end-color) 8px, transparent 9px),
+    conic-gradient(from 225deg, transparent var(--score-end, 0deg), var(--track) var(--score-end, 0deg) 270deg, transparent 270deg);
+}
+.score-unavailable .score-ring::before { background: transparent; }
+
+/* Community, Challenges and shared section tabs. */
+.walk-tabs button, .rva-course-switcher button {
+  background: var(--rva-paper);
+  color: var(--rva-action);
+}
+.walk-tabs button[aria-pressed="true"], .rva-course-switcher button[aria-pressed="true"],
+.community-primary, .member-challenge-action, .ai-coach-composer button {
+  background: var(--rva-action);
+  color: #fff;
+}
+.walk-body .walk-card :is(.walk-meta, small, time, .community-post-space, .community-group-count,
+  .community-group-copy p, .community-engagement, .member-challenge-dates, .community-action-status,
+  .community-post-label),
+.ai-coach-bubble p, .ai-coach-history time { color: var(--rva-muted); }
+.walk-card :is(.community-engagement, .community-thread), .walk-list > li + li {
+  border-color: var(--rva-divider);
+}
+.walk-card :is(a:not(.member-challenge-action, .community-primary), summary, .walk-label, .community-action:not([aria-pressed="true"])),
+.ai-coach-gate-actions :is(a, button) { color: var(--rva-action); }
+.community-author strong { color: var(--rva-title); }
+.community-calendar { background: #BFE6CC; color: var(--rva-title); }
+.sample-challenge-hero { background: var(--rva-emerald); color: var(--rva-text); }
+
+/* Learn. Keep course artwork, progress values and the transparent whole-card control. */
+.rva-course-switcher { background: transparent; }
+.rva-course-featured p, .rva-course-progress-copy, .rva-course-rail-empty { color: var(--rva-muted); }
+.rva-course-featured .rva-course-entry-progress { text-shadow: none; }
+.rva-course-list-progress, .rva-course-list-progress::-webkit-progress-bar { background: #BFE6CC; }
+.rva-course-list-progress::-webkit-progress-value { background: var(--rva-action); }
+.rva-course-list-progress::-moz-progress-bar { background: var(--rva-action); }
+.rva-course-card-header button, .rva-course-row button { color: var(--rva-action); }

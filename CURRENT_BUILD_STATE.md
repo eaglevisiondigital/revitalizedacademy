@@ -16,6 +16,10 @@ Owners inherit Manage Programs. Other roles default to denied and use the existi
 
 The local forward migrations are `20261212192159_staff_manage_programs.sql` and `20261212192209_program_enrollment_choices.sql`. The release builder overlays twelve checked assets and one additional public script on locked Netlify deployment `6b1caeb7dbc033ccddb7f46e`. The database retains the installed market selection and enrollment checks. [Signed-in TEST evidence and limitations](docs/engineering/program-assignment-test/README.md) cover A–E.
 
+## PREVIEW ONLY — Member shell colors and Noto Sans — 2026-12-13
+
+Draft #332 applies the approved Final 3 colors and gold accents, with self-hosted Noto Sans replacing the member shell’s system stacks under DT’s Dec 13 ruling. The checked overlay includes the shared dock and member intake styles, the font files and their license. The separate enrollment page, staff review and existing layout rules are unchanged. [Preview comparisons, grades and limits](docs/engineering/member-shell-standard/README.md) are ready for DT. Production remains on hold until the #333 release is verified live under its release order. This PR makes no production changes.
+
 ## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 
 Netlify production is locked to deploy `6b180bd861ef6ec2d72a6fcb`. The builder pins the previous live deploy, `6b12a2469d7be62c85611dff`. All 496 static files matched the Netlify manifest by size and SHA-1. The public baseline returned identical bytes for 468 files, documented Netlify HTML processing for 26 files, and the expected redirects for the two webinar entry files. The repository manifest records SHA-256 for each static file and for the assembled archive.

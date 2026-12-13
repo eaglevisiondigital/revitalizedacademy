@@ -1,0 +1,49 @@
+/* Final 3. The profile editor also serves coaches, whose account link points to /portal/. */
+:root:has(.rva-home-dock, [data-rva-dock], main > header > a[href="/member/"]) {
+  --rva-font: "Noto Sans", sans-serif;
+  --rva-emerald: #073D27;
+  --rva-cream: #F7F3E9;
+  --rva-rule: rgba(18,59,38,.20);
+  --rva-paper: #FCFBF5;
+  --rva-edge: rgba(255,255,255,.25);
+  --rva-shadow: 0 2px 4px rgba(0,0,0,.18), 0 12px 26px rgba(0,0,0,.22);
+  --rva-ink: #16281D;
+  --rva-title: #123B26;
+  --rva-muted: #6E7568;
+  --rva-divider: #E7E1D2;
+  --rva-action: #0B5A37;
+  --rva-text: #F2F7F1;
+  --rva-sub: #D7EDDD;
+  --rva-link: #A9E8C3;
+  --rva-gold: 201,162,75; /* #C9A24B */
+  --rva-arc: radial-gradient(circle at calc(50% + 50vw + 26px) calc(100% + 27px),
+    transparent 119.25px, rgba(var(--rva-gold),.22) 119.75px 120.25px, transparent 120.75px);
+  background: var(--rva-emerald);
+  color: var(--rva-text);
+  font-family: var(--rva-font);
+}
+
+/* Keep the field behind the document, including when the page scrolls. */
+body:has(.rva-home-dock, [data-rva-dock], main > header > a[href="/member/"]) {
+  background: transparent;
+  color: var(--rva-text);
+  font-family: var(--rva-font);
+}
+body:has(.rva-home-dock, [data-rva-dock], main > header > a[href="/member/"])::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at right 33px top 150px,
+      transparent 71.25px, rgba(var(--rva-gold),.20) 71.75px 72.25px, transparent 72.75px 85.25px,
+      rgba(var(--rva-gold),.34) 85.75px 86.25px, transparent 86.75px),
+    radial-gradient(circle at left 14px bottom 140px,
+      transparent 55.25px, rgba(var(--rva-gold),.28) 55.75px 56.25px, transparent 56.75px),
+    var(--rva-arc),
+    linear-gradient(180deg, #0B5136, var(--rva-emerald));
+  /* Stop the top ring just inside fractional device pixels at the header edge. */
+  background-size: calc(100% - 1px) 100%, auto, auto, auto;
+  background-repeat: no-repeat;
+}
