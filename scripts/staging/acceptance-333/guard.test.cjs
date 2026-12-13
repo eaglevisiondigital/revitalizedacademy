@@ -20,7 +20,7 @@ const run='7'.repeat(24), token='8'.repeat(64);
 const owner={id:'00000000-0000-0000-0000-000000000001',email:'test-329-owner-'+run+'@example.invalid', password:'mock-owner-password'};
 const fixtures={program:"TEST 329 Program",owner,clients:{},run_id:run};
 const targetDeployId='b'.repeat(24), jwt='synthetic.jwt.test';
-const sourceCommit='c649b538f3c25a0d6172668f52087b03ecdd249a';
+const sourceCommit='0b0b79980db77d263e5a55da6e29e3f190c296ce';
 const secret={fixtures, token, targetDeployId};
 const original=readFileSync(join(__dirname,'index.js'),'utf8');
 const runMock=async (patch={},config=secret,failCase=null,malformed=null)=>{
@@ -60,6 +60,7 @@ const runMock=async (patch={},config=secret,failCase=null,malformed=null)=>{
       const id=a[1]; accepted.push(id);
       data={deployment:{commit:sourceCommit,sourceCommit,project:'ferlxtisjxdvkjkgkqiy',origin:'https://'+targetDeployId+'--revitalizedacademy.netlify.app',
         application_scope:'hosted', api_prefix:'rva333_'},result:'PASS'};
+      if(a[2]==='workflow' && id!=='Probe')data.workflow={record:id,readOnly:true};
       if(malformed && id===malformed)data.bad=owner.password;
       if(id===failCase)throw Error();
     }
@@ -112,4 +113,27 @@ test('offer probe refuses mixed application writes and retries',async()=>{
   const r=await runMock({}, {...secret,trialOfferId,...patch});
   assert.equal(r.fails,1);assert.equal(r.args.length,0);
  }
+});
+
+const workflowConfig={...secret,workflowProof:true,cases:['Probe','Grove','Willow','Birch','Lake']};
+test('read-only workflow proof uses the four staff controls and allowed evidence paths',async()=>{
+ const r=await runMock({},workflowConfig);
+ assert.equal(r.fails,0);assert.deepEqual(r.accepted,workflowConfig.cases);
+ assert(r.args.filter(a=>a[0].endsWith('hosted.py')).every(a=>a[2]==='workflow' && a.length===3));
+ assert(Object.keys(r.files).every(path=>/^(Boot|Finish|Probe|Grove|Willow|Birch)\//.test(path)));
+ for (const path of ['Grove/','Willow/','Birch/','Grove/lake-']) {
+  for(const name of ['state.json','browser.json','rpc.jsonl','01-people.png','02-workflow.png'])assert(r.files[path+name]);
+ }
+ assert(!r.files['Grove/10-login.png']);assert(!r.files['Willow/receipt-1.png']);
+});
+test('workflow proof never falls through to trial, recovery or other account cases',async()=>{
+ for(const patch of [{retry:true},{trialOfferId},{workflowProof:'true'},{workflowProof:false},
+   {cases:['Probe','Grove']},{cases:['Probe','Grove','Willow','Birch','Maple']},{cases:['Probe','Grove','Willow','Lake','Birch']}]){
+  const r=await runMock({},{...workflowConfig,...patch});
+  assert.equal(r.fails,1);assert.equal(r.args.length,0);assert.deepEqual(r.files,{});
+ }
+});
+test('workflow preflight must pass before staff searches',async()=>{
+ const r=await runMock({},workflowConfig,'Probe');
+ assert.equal(r.fails,1);assert.deepEqual(r.accepted,['Probe']);
 });

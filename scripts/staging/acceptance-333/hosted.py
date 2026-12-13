@@ -7,7 +7,7 @@ from datetime import date,timedelta
 root=Path(__file__).resolve().parent
 from namespace import HOSTED, PROJECT, BACKEND, PREFIX, RPC_BASE, ALLOWED_RPC, browser_origin, rest_allowed, is_fixture, target_origin
 base=os.environ.get('APPROVED_PREVIEW_ORIGIN',target_origin())
-SOURCE='c649b538f3c25a0d6172668f52087b03ecdd249a'
+SOURCE='0b0b79980db77d263e5a55da6e29e3f190c296ce'
 ASSETS={
  "/enroll.html": "b9b85ac90d304f8da43fed2391a9cc537bfc20f0699954c08f780513734d9f16",
  "/js/enrollment88-family.js": "4dd547870e28e208d6b1f0bc2cf02f55213897489bea59e397725cdc1d830601",
@@ -15,11 +15,13 @@ ASSETS={
  "/member/onboarding/index.html": "34f8c442160d59e0438dc5ead3fd42e73a030b517fbef3182e11ea62989ee3b1",
  "/member/onboarding/onboarding.js": "f06f8d998305b29f9d01db857141320a4a92760f96cdf03c965d63dbfcc99599",
  "/plans.html": "4c4d38d55af787bf6dcbf9aaf39be3a0952dead0bd1d875284b35a91af154643",
- "/portal/index.html": "b5bdbded303ef86496cdb1691e94638709f79e1eebad5068fa094216cc175b61",
+ "/portal/index.html": "5f03ed7b0fc83c1a3a353790ba156b67918f054e83ab10711be71ccf2b9736eb",
  "/portal/portal-action-center.js": "9617a45578849372cb9ca9596761f399969ca4966e857d32ad4b46e37a289ef0",
  "/portal/portal-agreements.js": "a1559cd4d78dced3db54442c0bbf2db2f3e8c024431871022ade5b0c9632811e",
- "/portal/portal-client-lifecycle.js": "8f2a3b949ba3b31e06b4f00201f585d977716e124d9019b7f0e3501e22479f95",
- "/portal/portal-programs.js": "788def25815e754d380106f15d60e67c114629fe0062d2d3d9bbdc1d4a64f6a2"
+ "/portal/portal-client-lifecycle.js": "d1af08aad36833a8942c2fa65e09367b044e4fb5f0ff8eb40db89ae5e0a21f7e",
+ "/portal/portal-people-directory.js": "771ff136578e857302fbdeb18c28c9fc26e48f55ec302e01103f12633ceef7a0",
+ "/portal/portal-programs.js": "788def25815e754d380106f15d60e67c114629fe0062d2d3d9bbdc1d4a64f6a2",
+ "/portal/portal.js": "ed05179d727dcf093095a8d92629bf196dfe7f61626efa654e310dfece8558a1"
 }
 scope,environment=browser_origin(base)
 project=PROJECT
@@ -30,7 +32,9 @@ binary=os.environ.get('CHROMIUM_EXECUTABLE','/usr/bin/chromium')
 owner_states=[]
 failures=[]
 last_event='initialization'
-case_codes={'Probe':'T0','Public':'T1','Grove':'T2','Willow':'T3','Birch':'T4','Cedar':'T5','Catalog':'T6','Maple':'T7','Linden':'T8'}
+case_codes={'Probe':'T0','Public':'T1','Grove':'T2','Willow':'T3','Birch':'T4','Cedar':'T5','Catalog':'T6','Maple':'T7','Linden':'T8','Lake':'T9'}
+workflow_cases=('Probe','Grove','Willow','Birch','Lake')
+workflow_reads=frozenset(RPC_BASE+x for x in ('get_my_staff_access','production_client_enrollment_state','production_client_plan_options'))
 os.umask(0o077)
 timeline=[]
 known={}
@@ -96,6 +100,8 @@ def guard(r,who):
     if re.fullmatch(r'/rest/v1/(rpc/)?[a-z_]{2,70}',u.path):return refuse('Refused unapproved REST route '+u.path)
     return refuse('Refused unapproved REST route')
    if req.method=='POST':
+    if mode=='workflow' and u.path not in workflow_reads:
+     return refuse('Workflow proof permits only staff enrollment reads')
     if mode=='trial' and u.path==RPC_BASE+'sign_client_agreement_atomic' and req.post_data_json.get('p_client_agreement_id')!=os.environ['RVA333_TRIAL_OFFER']:
      return refuse('Unexpected trial offer')
     if u.path==RPC_BASE+'assign_enrollment_agreement' and req.post_data_json.get('p_send') is not False:
@@ -108,6 +114,7 @@ def guard(r,who):
   if u.path=='/auth/v1/user' and req.method in ('GET','OPTIONS'):return r.continue_()
   if u.path=='/auth/v1/token' and req.method in ('POST','OPTIONS') and u.query=='grant_type=password':
    if req.method=='POST':
+    if mode=='workflow' and who!='owner':return refuse('Workflow proof requires staff only')
     info=fixtures['owner'] if who=='owner' else client
     if not is_fixture(info,'Owner' if who=='owner' else surname,fixtures['run_id']) or req.post_data_json.get('email')!=info['email']:
      return refuse('Refused non-fixture authentication')
@@ -209,14 +216,22 @@ def binding():
   assert is_fixture(fixtures['owner'],'Owner',fixtures['run_id'])
   assert fixtures['program']=='TEST 329 Program'
  mode=sys.argv[2] if len(sys.argv)>2 else 'run'
+ if mode=='workflow':
+  assert surname in workflow_cases and sys.argv[2:]==['workflow'] and not os.environ.get('RVA333_TRIAL_OFFER')
+ else:assert surname!='Lake'
  client=fixtures['clients'].get(surname,{})
+ if surname=='Lake':
+  # The seeded no-enrollment control is a plain contact with no Auth account.
+  client=dict(first='Taylor',last='Lake',email='test-329-lake-'+fixtures['run_id']+'@example.invalid')
  full_name=(client.get('first','')+' '+client.get('last','')).strip()
- if client:
+ if mode=='workflow' and surname!='Probe':assert full_name=='Taylor '+surname
+ if client and surname!='Lake':
   assert is_fixture(client,surname,fixtures['run_id'])
   assert len(full_name)>3
  out=run_root/('evidence-'+scope)/surname
  out.mkdir(exist_ok=True,parents=True)
  fn=out/'browser.json'
+ if mode=='workflow':assert not fn.exists()
  if fn.exists() and mode=='run':mode='retry'
  result=json.loads(fn.read_text()) if fn.exists() else {}
  if 'deployment' in result:
@@ -245,7 +260,11 @@ def people(p,stage):
  expect(rows).to_have_count(1)
  expect(rows.first).to_contain_text(full_name)
  expect(rows.first).to_contain_text(client['email'])
- if stage=='first':
+ if stage=='workflow':
+  cell=rows.first.locator('td:nth-child(5)')
+  expect(cell).to_have_text('No workflow record')
+  record('People enrollment',cell.text_content())
+ if stage in ('first','workflow'):
   record('people',rows.all_inner_texts())
   snap(p.locator('.contacts-panel'),'01-people')
  rows.first.click()
@@ -254,6 +273,41 @@ def people(p,stage):
  p.wait_for_timeout(250)
  record('staff '+stage,stats(p))
  if stage in ['first','external','issued intensive','issued foundations','mismatched profile']:assert 'Enrollment is complete' not in stats(p)['next']
+def workflow(p):
+ login(p)
+ people(p,'workflow')
+ card=p.locator('#contact-journey-grid .journey-card').filter(has=p.locator('span',has_text=re.compile('^Enrollment$')))
+ expect(card.locator('strong')).to_have_text('No Workflow Record')
+ expect(card.locator('small')).to_have_text('Check member access separately.')
+ record('Enrollment card',card.text_content())
+ current=state()
+ active=surname in ('Grove','Willow')
+ if active:
+  expected='Member access is active. The enrollment workflow record is missing. Review the enrollment history.'
+ elif surname=='Birch':
+  expected='An agreement has not been assigned. Select Prepare Agreement and assign the current contract.'
+ else:
+  assert surname=='Lake'
+  expected='Enrollment not started. Choose a program and plan.'
+ expect(p.locator('#lifecycle-next')).to_have_text(expected)
+ snapshot=stats(p)
+ endpoints={path:[row['http'] for row in timeline if row.get('path')==path] for path in sorted(workflow_reads)}
+ fields=('enrollment_created','member_access','membership_status','activation_status','ready_for_access',
+         'account_claimed','agreement_status','signing_blocker','program_code','terms_locked')
+ record('workflow',dict(record=surname,readOnly=True,expected=expected,ui=snapshot,http=endpoints,
+                        enrollment={k:current.get(k) for k in fields}))
+ snap(p.locator('#client-lifecycle-section'),'02-workflow')
+ assert snapshot['next']==expected and stats(p)['next']==expected
+ assert all(values and all(code==200 for code in values) for values in endpoints.values())
+ assert current['enrollment_created'] is (surname!='Lake')
+ if active:
+  assert current['member_access']=='active' and current['membership_status']=='active'
+  assert current['activation_status']=='active' and current['ready_for_access'] is True
+  assert current['account_claimed'] is True and current['agreement_status']=='signed'
+  assert 'Enrollment not started' not in snapshot['next'] and 'Enrollment is complete' not in snapshot['next']
+ elif surname=='Birch':
+  assert current['agreement_status']=='not_sent' and current['signing_blocker']==expected
+ else:assert not current.get('activation_id')
 def select(p,prog,plan,stage):
  p.click('#lifecycle-choose-program')
  if stage=='first':
@@ -582,12 +636,10 @@ HTML_LENGTHS={
  "/member/index.html": 3222,
  "/member/onboarding/index.html": 3222,
  "/plans.html": 25489,
- "/portal/index.html": 203028
+ "/portal/index.html": 203035
 }
 CORE={
- '/portal/portal.js':'33ea20f290af84c7',
- '/portal/portal-client-foundation.js':'c63027be5eed8540',
- '/portal/portal-people-directory.js':'de250b5bb679f106',
+ "/portal/portal-client-foundation.js": "c63027be5eed8540ce4d0a35bafe94c7704368caf47b4844655bafd42fd534e1"
 }
 def toolbar_only(path,body,digest):
  if path not in HTML_LENGTHS:return False
@@ -860,6 +912,7 @@ def run():
    if surname=='Probe':
     probe(p)
     if mode=='trial':trial_offer(p)
+   elif mode=='workflow':workflow(p)
    elif surname=='Public':public(p)
    elif surname=='Catalog':edit(p,mode!='reopen')
    else:enroll_case(p)

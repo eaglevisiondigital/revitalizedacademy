@@ -7,9 +7,12 @@ const os = require('node:os');
 const exec = require('node:util').promisify(require('node:child_process').execFile);
 const project = 'ferlxtisjxdvkjkgkqiy';
 const backend = 'https://' + project + '.supabase.co';
-const sourceCommit = 'c649b538f3c25a0d6172668f52087b03ecdd249a';
+const sourceCommit = '0b0b79980db77d263e5a55da6e29e3f190c296ce';
 const branch = 'codex/acceptance-333-runner-20261213';
 const suffix = '--revitalizedacademy.netlify.app';
+const workflowCases = ['Probe','Grove','Willow','Birch','Lake'];
+// The evidence sink already accepts Grove/. Keep the control under that prefix.
+const evidencePath = (name, file) => name === 'Lake' ? 'Grove/lake-' + file : name + '/' + file;
 const shots = {
   Probe: '',
   Public: 'plans choices',
@@ -33,7 +36,7 @@ function authorize(e) {
     const payload = JSON.parse(Buffer.from(key.split('.')[1], 'base64url'));
     assert(payload.ref === project && payload.role === 'anon');
   }
-  const {fixtures, token, targetDeployId, runnerReview, trialOfferId, cases = Object.keys(shots), retry = false} = JSON.parse(e.RVA333_ACCEPTANCE);
+  const {fixtures, token, targetDeployId, runnerReview, trialOfferId, workflowProof = false, cases = Object.keys(shots), retry = false} = JSON.parse(e.RVA333_ACCEPTANCE);
   assert(typeof targetDeployId === 'string' && /^[a-f0-9]{24}$/.test(targetDeployId));
   const origin = 'https://' + targetDeployId + suffix;
   assert(origin !== e.DEPLOY_URL);
@@ -43,7 +46,11 @@ function authorize(e) {
     refs.some(ref => ref === 'pull/' + e.REVIEW_ID + '/head' || ref === 'refs/pull/' + e.REVIEW_ID + '/head')));
   assert(/^[a-f0-9]{64}$/.test(token) && /^[a-f0-9]{24}$/.test(fixtures.run_id));
   assert(Array.isArray(cases) && cases[0] === 'Probe' && cases.length === new Set(cases).size);
-  assert(cases.every(c => typeof c === 'string' && Object.hasOwn(shots, c)) && typeof retry === 'boolean');
+  assert(typeof workflowProof === 'boolean' && typeof retry === 'boolean');
+  if (workflowProof) {
+    assert(!retry && trialOfferId === undefined);
+    assert(cases.length === workflowCases.length && cases.every((name,i) => name === workflowCases[i]));
+  } else assert(cases.every(c => typeof c === 'string' && Object.hasOwn(shots, c)));
   const accounts = {Owner: fixtures.owner, ...fixtures.clients};
   for (const [name, account] of Object.entries(accounts)) {
     assert(account.email === 'test-329-' + name.toLowerCase() + '-' + fixtures.run_id + '@example.invalid');
@@ -54,7 +61,7 @@ function authorize(e) {
     assert(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(trialOfferId));
     assert(cases.length === 1 && cases[0] === 'Probe' && !retry);
   }
-  return {key, fixtures, token, targetDeployId, origin, cases, retry, trialOfferId, commit: e.COMMIT_REF};
+  return {key, fixtures, token, targetDeployId, origin, cases, retry, trialOfferId, workflowProof, commit: e.COMMIT_REF};
 }
 
 // The upload policy requires a verified TEST owner and the short-lived capability.
@@ -116,11 +123,11 @@ async function accept(root, options) {
     assert(response.ok);
     await response.body?.cancel();
   }
-  const report = (name, fields) => upload(name + '/state.json', Buffer.from(JSON.stringify({at: new Date(), commit, sourceCommit, origin, ...fields})));
+  const report = (name, fields) => upload(evidencePath(name, 'state.json'), Buffer.from(JSON.stringify({at: new Date(), commit, sourceCommit, origin, ...fields})));
   let phase = 'install';
   const results = {};
   let disconnected = 0;
-  await report('Boot', {cases});
+  await report('Boot', {cases, workflowProof: options.workflowProof});
   try {
     await install(root, env, run, step => { phase = step; });
     phase = 'fixtures';
@@ -132,10 +139,12 @@ async function accept(root, options) {
       phase = name;
       const folder = path.join(dir, 'evidence-hosted', name);
       const args = [path.join(dir, 'hosted.py'), name];
+      if (options.workflowProof) args.push('workflow');
       if (options.trialOfferId) args.push('trial');
       if (retry && !['Probe', 'Public'].includes(name)) args.push('retry');
       const exit = await run('python3', args).then(() => 0, err => Number.isInteger(err.code) ? err.code : -1);
-      const files = ['browser.json', 'rpc.jsonl', ...shots[name].split(' ').filter(Boolean).map(id => id + '.png')];
+      const images = options.workflowProof && name !== 'Probe' ? '01-people 02-workflow' : shots[name];
+      const files = ['browser.json', 'rpc.jsonl', ...images.split(' ').filter(Boolean).map(id => id + '.png')];
       if (options.trialOfferId) files.push('trial-login.png', 'trial-signed.png');
       if (exit !== 0) files.unshift('diagnostics.jsonl');
       const missing = [];
@@ -143,11 +152,12 @@ async function accept(root, options) {
       for (const file of files) {
         try {
           const data = await fs.readFile(path.join(folder, file));
-          await upload(name + '/' + file, data);
+          await upload(evidencePath(name, file), data);
           if (file === 'browser.json') receipt = JSON.parse(data);
         } catch { missing.push(file); }
       }
       const ok = exit === 0 && receipt?.result === 'PASS' && receipt.deployment?.commit === sourceCommit && receipt.deployment.sourceCommit === sourceCommit &&
+        (!options.workflowProof || name === 'Probe' || receipt.workflow?.record === name && receipt.workflow.readOnly === true) &&
         receipt.deployment.origin === origin && receipt.deployment.project === project &&
         receipt.deployment.application_scope === 'hosted' && receipt.deployment.api_prefix === 'rva333_' && (missing.length === 0 || retry && missing.every(f => f.endsWith('.png')));
       results[name] = ok ? 'PASS' : 'FAIL';
