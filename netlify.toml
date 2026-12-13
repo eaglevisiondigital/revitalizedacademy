@@ -296,3 +296,38 @@
 [[edge_functions]]
   function = "referral-social-share"
   path = "/r/:code"
+
+# Disposable PR 333 browser runner. These three TEST-only contexts serve a blank landing page.
+
+[context."codex/acceptance-333-runner-20261213"]
+  command = "node scripts/staging/acceptance-333/prepare.cjs"
+  publish = "proof-runner-dist"
+  edge_functions = "netlify/enrollment-corrections-preview-functions/edge"
+
+[context."codex/acceptance-333-runner-20261213".functions]
+  directory = "netlify/enrollment-corrections-preview-functions"
+
+[[context."codex/acceptance-333-runner-20261213".plugins]]
+  package = "./scripts/staging/acceptance-333"
+
+[context."pull/334/head"]
+  command = "node scripts/staging/acceptance-333/prepare.cjs"
+  publish = "proof-runner-dist"
+  edge_functions = "netlify/enrollment-corrections-preview-functions/edge"
+
+[context."pull/334/head".functions]
+  directory = "netlify/enrollment-corrections-preview-functions"
+
+[[context."pull/334/head".plugins]]
+  package = "./scripts/staging/acceptance-333"
+
+[context."refs/pull/334/head"]
+  command = "node scripts/staging/acceptance-333/prepare.cjs"
+  publish = "proof-runner-dist"
+  edge_functions = "netlify/enrollment-corrections-preview-functions/edge"
+
+[context."refs/pull/334/head".functions]
+  directory = "netlify/enrollment-corrections-preview-functions"
+
+[[context."refs/pull/334/head".plugins]]
+  package = "./scripts/staging/acceptance-333"
