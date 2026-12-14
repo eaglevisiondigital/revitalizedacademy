@@ -1,0 +1,14 @@
+[
+  {
+    "test": "mismatched recipient",
+    "status": 200,
+    "accountCreated": false,
+    "mailSent": false
+  },
+  {
+    "test": "invalid credential",
+    "status": 200,
+    "accountCreated": false,
+    "mailSent": false
+  }
+]

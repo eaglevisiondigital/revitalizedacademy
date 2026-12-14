@@ -463,3 +463,6 @@ verify_jwt = false
 
 [functions.video-message-view]
 verify_jwt = false
+
+[functions.member-enrollment-signup]
+verify_jwt = false

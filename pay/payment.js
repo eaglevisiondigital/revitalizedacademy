@@ -3,6 +3,27 @@
  const client=window.supabase?.createClient(window.RVA_PUBLIC_CONFIG.supabaseUrl,window.RVA_PUBLIC_CONFIG.supabaseKey);
  const money=(n,currency)=>'$'+(Number(n)/100).toFixed(2)+' '+currency;
  const nmiRequest=r=>['CA_NMI','US_NMI'].includes(r?.merchant_route);
+ const billingInterval=r=>{
+  // Older enrollment summaries omitted the interval. Keep the three verified
+  // multi-month charges distinct from the legacy 89/month commitment.
+  if(r.product==='program_plan'&&r.plan==='monthly'&&['CAD','USD'].includes(r.currency)&&
+     (r.billing_interval_months==null||r.billing_interval_months===1)){
+   return ({26700:3,47400:6,82800:12})[r.monthly_amount_cents]??1;
+  }
+  return r.billing_interval_months||1;
+ };
+ const billingFrequency=r=>billingInterval(r)===1?'each month':'every '+billingInterval(r)+' months';
+ function planPrice(r){
+  const cents=r.monthly_amount_cents??r.contract_total_cents;
+  if(r.product!=='program_plan')return money(cents,r.currency);
+  // For enrollment, monthly_amount_cents holds the full billing-period charge.
+  const price=r.currency+' '+(cents/100).toFixed(2);
+  if(r.plan==='monthly')return price+(billingInterval(r)===1?'/month':' per '+billingInterval(r)+' months');
+  if(r.plan==='one_time'&&Number.isSafeInteger(r.coverage_months)&&r.coverage_months>0){
+   return price+' for '+r.coverage_months+(r.coverage_months===1?' month':' months');
+  }
+  return price;
+ }
  const monthlyEnrollment=r=>r?.product==='program_plan'&&r.plan==='monthly'&&nmiRequest(r);
  let busy=false,disposeCard,cardRun=0,current,selectedOption,checkoutOption;
  const optionFieldset=$('payment-enrollment-options');
@@ -42,20 +63,22 @@
     'I authorize the displayed payment and, where applicable, the recurring or installment schedule using my securely stored payment method.';
   if(!enabled)return;
   const months=r.minimum_commitment_months,total=r.minimum_contract_amount_cents;
-  if(months>1&&total>0){
+  if(billingInterval(r)>1){
+   terms.append('The '+price(r.monthly_amount_cents)+' payment covers '+billingInterval(r)+' months. ');
+  }else if(months>1&&total>0){
    terms.append(prepaid?
     'The '+price(total)+' payment at signup covers the first '+months+' months. ':
     'Your initial commitment is '+months+' monthly payments totaling '+price(total)+'. ');
   }
-  if(r.post_commitment_behavior==='continues_month_to_month'){
+  if(billingInterval(r)===1&&r.post_commitment_behavior==='continues_month_to_month'){
    terms.append('After the initial term, billing continues monthly without a new minimum commitment. ');
   }
   const agreement=document.createElement('a');
-  agreement.href='/member/onboarding/';
+  agreement.href='/member/#agreements';
   agreement.textContent='Review your signed agreement for cancellation terms.';
   terms.append(agreement);
   $('payment-recurring-consent-text').textContent=
-    'I authorize ReVitalized Academy to store my payment method securely with its payment processor and charge '+price(r.monthly_amount_cents)+' each month'+
+    'I authorize ReVitalized Academy to store my payment method securely with its payment processor and charge '+price(r.monthly_amount_cents)+' '+billingFrequency(r)+
     (prepaid&&due?.number===1?' after the first '+months+' months are covered':'')+' under my signed agreement.';
  }
  function render(r,choice){
@@ -79,15 +102,15 @@
   const scheduledCents=Number(r.scheduled_cents)+(canChoose?previewAmount-first.amount_cents:0);
   const due=schedule.find(i=>paymentDue(i)&&new Date(i.due_at)<=new Date());
   checkoutOption=due?.number===1?selectedOption:undefined;
-  const values=[['Payment Plan',prepaid?'First three months prepaid, then monthly':r.plan==='monthly'?'Monthly recurring':r.plan==='installments'?r.schedule.length+' installments':'One payment'],
-   [r.plan==='monthly'?'Monthly Payment':'Total Investment',price(r.monthly_amount_cents??r.contract_total_cents)],['Paid',price(paid)],['Scheduled',price(scheduledCents)],['Due Now',price(due?.amount_cents||0)],
-   ['Remaining Balance',remaining===null?'Recurring monthly schedule':price(remaining)],['Next Payment',r.next_due_at?new Date(r.next_due_at).toLocaleDateString():'None scheduled']];
+  const values=[['Payment Plan',prepaid?'First three months prepaid, then monthly':r.plan==='monthly'?(billingInterval(r)===1?'Monthly recurring':'Recurring every '+billingInterval(r)+' months'):r.plan==='installments'?r.schedule.length+' installments':'One payment'],
+   [r.plan==='monthly'?(billingInterval(r)===1?'Monthly Payment':'Payment per Billing Period'):'Total Investment',planPrice(r)],['Paid',price(paid)],['Scheduled',price(scheduledCents)],['Due Now',price(due?.amount_cents||0)],
+   ['Remaining Balance',remaining===null?'Recurring schedule':price(remaining)],['Next Payment',r.next_due_at?new Date(r.next_due_at).toLocaleDateString():'None scheduled']];
   $('payment-totals').replaceChildren();for(const[k,v]of values){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;$('payment-totals').append(dt,dd);}
   $('payment-schedule').replaceChildren();for(const i of schedule){const li=document.createElement('li');li.textContent=price(i.amount_cents)+' — '+new Date(i.due_at).toLocaleDateString()+' — '+i.status.replaceAll('_',' ');$('payment-schedule').append(li);}
   $('payment-recurring').textContent=enrollmentMonthly?
     (prepaid&&r.recurring_state==='not_started'?'Automatic monthly payments begin after the first three months.':
-      recurringStates[r.recurring_state]||'Check your payment status for monthly billing details.'):
-    r.plan==='monthly'?'Recurring monthly billing: '+price(r.monthly_amount_cents)+'. Status: '+r.recurring_state+'.':'';
+      (billingInterval(r)>1&&r.recurring_state==='active'?'Automatic payments are active.':recurringStates[r.recurring_state])||'Check your payment status for billing details.'):
+    r.plan==='monthly'?(r.product==='program_plan'?'Recurring billing: '+planPrice(r):'Recurring monthly billing: '+price(r.monthly_amount_cents))+'. Status: '+r.recurring_state+'.':'';
   renderEnrollmentTerms(r,enrollmentMonthly,due,prepaid);
   $('payment-disclosure').textContent=r.checkout_disclosure||'';
   $('payment-terms').replaceChildren();for(const[label,url]of [['Terms / Cancellation',r.terms_url],['Refund Policy',r.refund_url]])if(url&&/^https:\/\//.test(url)){const a=document.createElement('a');a.textContent=label;a.href=url;a.target='_blank';a.rel='noopener noreferrer';$('payment-terms').append(a,document.createTextNode(' '));}
@@ -112,7 +135,7 @@
   if(r.provider_mode==='sandbox')$('payment-description').textContent='Sandbox — '+r.description;
   status(['paid','settled'].includes(r.status)?'Payment received. Thank you.':r.status==='review'?'Your payment requires review. Please contact ReVitalized Academy before paying again.':'Payment status: '+r.status.replaceAll('_',' ')+'.');
   if(r.payment_outcome==='failed')status('Your card was declined. You can use another card.');
-  else if(firstPaymentConfirmed&&r.recurring_state==='active'&&r.status!=='review')status('Your first payment was received and automatic monthly payments are active.');
+  else if(firstPaymentConfirmed&&r.recurring_state==='active'&&r.status!=='review')status(billingInterval(r)===1?'Your first payment was received and automatic monthly payments are active.':'Your first payment was received and automatic payments are active.');
  }
  async function run(fn){
   if(busy)return;
@@ -134,7 +157,7 @@
  function paymentConsent(){
   if(!$('consent').checked)throw Error('Please review and authorize the displayed payment schedule.');
   if(!monthlyEnrollment(current))return {consent:true};
-  if(!$('recurring-consent').checked)throw Error('Authorize secure card storage and monthly payments to continue.');
+  if(!$('recurring-consent').checked)throw Error('Authorize secure card storage and '+(billingInterval(current)===1?'monthly payments':'payments '+billingFrequency(current))+' to continue.');
   return {consent:true,recurring_consent:true,...(checkoutOption?{enrollment_payment_option:checkoutOption}:{})};
  }
  async function beginPayment(){

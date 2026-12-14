@@ -3,12 +3,24 @@
   'use strict';
   const el=id=>document.getElementById(id),node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
   const params=new URLSearchParams(location.hash.slice(1));let enrollment=params.get('enroll'),invitation=params.get('invite');
-  if(enrollment||invitation)history.replaceState(null,'',location.pathname);
+  let confirmation=params.get('confirm');
+  const memberLogin=!enrollment&&!invitation&&confirmation===null&&!location.hash.startsWith('#payment');
+  if(enrollment||invitation||confirmation!==null)history.replaceState(null,'',location.pathname);
   if(!window.RVA_ENV){el('status').textContent='Account configuration unavailable. Please contact support.';return;}
   const client=window.supabase.createClient(window.RVA_ENV.supabaseUrl,window.RVA_ENV.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   let epoch=0,identity=null,busy=false,loadRun=0;
   function status(text,error=false){el('status').textContent=text;el('status').className=error?'error':'';}
-  function panel(id){for(const key of ['auth-panel','signup-confirmation','recovery-panel','recovery-confirmation','account-panel'])el(key).hidden=key!==id;}
+  function panel(id){
+    const title=document.querySelector('main h1');
+    title.hidden=false;
+    if(id==='auth-panel'){
+      const invited=Boolean(enrollment||invitation);
+      el('create-account').hidden=!invited;
+      for(const p of el('auth-panel').querySelectorAll('p'))p.hidden=!invited;
+    }
+    title.textContent=memberLogin&&id==='auth-panel'?'Member Sign In':'Enrollment & Signature Center';
+    for(const key of ['auth-panel','signup-confirmation','recovery-panel','recovery-confirmation','account-panel'])el(key).hidden=key!==id;
+  }
   function clearPrivate(){epoch++;loadRun++;el('agreements').replaceChildren();el('enrollments').replaceChildren();el('account-email').textContent='';el('password').value='';panel('auth-panel');}
   async function rpc(name,args){const r=await client.rpc(name,args);if(r.error)throw r.error;return r.data;}
   async function action(button,work){if(busy)return;const run=epoch;busy=true;button.disabled=true;try{await work();}catch(error){if(run===epoch)status(error.message||'Unable to complete this action.',true);}finally{button.disabled=false;busy=false;}}
@@ -19,9 +31,8 @@
   }
   function renderAgreement(a){
     const card=node('article');card.append(node('h3',a.name+' · '+a.template_version),node('p',a.status==='signed'?'Agreement Signed':a.status==='waived'?'Signature requirement waived':a.accepted_signatures+' of '+a.required_client_signatures+' adult signatures recorded'));
-    const details=node('details'),summary=node('summary','Review Full Agreement'),copy=node('div',a.content_text);copy.className='agreement-copy';copy.tabIndex=0;details.append(summary,copy);card.append(details);
+    const details=node('details'),summary=node('summary',needsSignature(a)?'Review and Sign':'Review Full Agreement'),copy=node('div',a.content_text);copy.className='agreement-copy';copy.tabIndex=0;details.append(summary,copy);card.append(details);
     if(needsSignature(a)){
-      details.open=true;
       const form=node('form'),label=node('label','Your full legal name'),name=node('input');name.required=true;name.minLength=2;name.maxLength=240;name.autocomplete='name';label.append(name);
       const acceptance=node('label'),check=node('input');check.type='checkbox';check.required=true;acceptance.className='acceptance';acceptance.append(check,document.createTextNode('I am an adult, have reviewed this agreement, accept its terms, and am signing for myself.'));
       const submit=node('button','Sign Agreement');submit.type='submit';form.append(label,acceptance,submit);
@@ -44,7 +55,7 @@
           }
         });
       });
-      card.append(form);
+      details.append(form);
     }
     return card;
   }
@@ -59,8 +70,8 @@
       status(message);
     }
     for(const a of [...pending,...agreements.filter(a=>!needsSignature(a))])list.append(renderAgreement(a));
-    if(pending.length)list.querySelector('summary').focus();
-    if(!agreements.length)list.append(node('p','No issued agreements are available. Reopen your original invitation or contact ReVitalized Academy.'));
+    if(pending.length)list.querySelector('summary').focus({preventScroll:true});
+    if(!agreements.length)list.append(node('p','No issued agreements are available for this account.'));
   }
   function showExternalPayment(card,enrollment){
     const plan=enrollment.external_payment;
@@ -114,6 +125,26 @@
       title.after(copy);
     });
   }
+  // The legacy context calls every recurring Foundations tier "monthly".
+  // A minimum commitment is not a billing interval (e.g. 3 × 89 vs 1 × 267).
+  // Display only, scoped to the verified market tiers. Never derive a charge here.
+  const foundationsPeriods=new Map([[8900,1],[9900,1],[10000,1],[26700,3],[47400,6],[82800,12]]);
+  function enrollmentPrice({program_code,currency,amount_cents,billing_choice,billing_interval_months,coverage_months}){
+    const price=currency+' '+(amount_cents/100).toFixed(2);
+    const foundations=program_code==='holistic-foundations';
+    if(billing_choice==='one_time'){
+      const months=coverage_months??(foundations&&amount_cents===94800?12:null);
+      return price+' pay in full'+(Number.isSafeInteger(months)&&months>0?' for '+months+(months===1?' month':' months'):'');
+    }
+    if(billing_choice!=='monthly')return price;
+    let months=billing_interval_months;
+    if(foundations&&(months==null||months===1)){
+      if(currency==='CAD'||currency==='USD')months=foundationsPeriods.get(amount_cents)??months;
+      else if(currency==='GBP'&&[8900,10000].includes(amount_cents))months=1;
+    }
+    if(months===1)return price+'/month';
+    return Number.isSafeInteger(months)&&months>1?price+' per '+months+' months':price;
+  }
   function renderEnrollment(enrollment, fullAccess, packages){
     const card=node('article');
     card.append(node('h2',enrollment.program_name));
@@ -126,15 +157,14 @@
         card.append(node('p','Your coach will confirm the payment schedule for this program.'));
         return card;
       }
-    }else if(enrollment.amount_cents!=null && /^[A-Z]{3}$/.test(enrollment.currency||'')){
-      const price=new Intl.NumberFormat(undefined,{style:'currency',currency:enrollment.currency,currencyDisplay:'code'}).format(enrollment.amount_cents/100);
-      card.append(node('p',price+(enrollment.billing_choice==='monthly'?' / month':' pay in full')));
+    }else if(Number.isSafeInteger(enrollment.amount_cents) && /^[A-Z]{3}$/.test(enrollment.currency||'')){
+      card.append(node('p',enrollmentPrice(enrollment)));
     }
     if(enrollment.requirements_complete===true && enrollment.payment_satisfied===true){
       card.append(node('h3','Enrollment Complete'));
       if(fullAccess===true){
         const dashboard=node('a','Open Member Dashboard');
-        dashboard.href='/member/';
+        dashboard.href='/member/app/';
         card.append(dashboard);
       }
     }else if(enrollment.payment_satisfied===true){
@@ -143,18 +173,23 @@
     }else{
       card.append(node('h3','Payment Required'),
         node('p','Awaiting Payment. Use the private payment link from ReVitalized Academy, then refresh your status here.'));
-      if(enrollment.billing_choice==='monthly')card.append(node('p','Your checkout link shows the first payment and monthly billing terms.'));
+      if(enrollment.billing_choice==='monthly')card.append(node('p','Your checkout link shows the first payment and billing terms.'));
     }
     return card;
   }
   async function load(message='Account status loaded.'){
     const serial=++loadRun,run=epoch;
     const {data,error}=await client.auth.getUser();if(serial!==loadRun||run!==epoch)return;
-    if(error||!data.user){identity=null;clearPrivate();status('Sign in or create your own account to continue.');return;}
+    if(error||!data.user){
+      // Both entry paths serve the same account page. Keep private invitation
+      // and payment entries in place, and use member login for a plain visit.
+      if(memberLogin&&location.pathname==='/member/onboarding/')history.replaceState(null,'','/member/');
+      identity=null;clearPrivate();status(enrollment||invitation?'Sign in or create your own account to continue.':'Sign in to continue.');return;
+    }
     const user=data.user;if(identity&&identity!==user.id)clearPrivate();identity=user.id;const currentEpoch=epoch;
     el('account-email').textContent=user.email||'';
     try{
-      if((enrollment||invitation)&&!user.email_confirmed_at){panel('auth-panel');status('Verify your email, then reopen the original invitation.');return;}
+      if(!user.email_confirmed_at){clearPrivate();status('Verify your email to review your agreements.');return;}
       // Expired links must not hide agreements independently available to this account.
       try{
         if(enrollment)await rpc('claim_onboarding_enrollment',{p_token:enrollment});
@@ -165,6 +200,13 @@
       enrollment=null;invitation=null;
       if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
       const context=await rpc('my_onboarding_context');if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
+      // The server still decides paid access. Never skip an outstanding
+      // signature, a co-signer's assignment or an explicit payment statement.
+      if(context.full_access===true&&!(context.agreements||[]).some(needsSignature)&&
+          location.hash!=='#agreements'&&!location.hash.startsWith('#payment')&&!['inactive','suspended'].includes(context.access_state)){
+        location.replace('/member/app/');
+        return;
+      }
       // A failed optional copy lookup must not prevent signing or account access.
       const packages=new Map();
       if(context.enrollments?.some(item=>item.program_code)){
@@ -176,7 +218,6 @@
       el('enrollments').replaceChildren();el('agreements').replaceChildren();panel('account-panel');
       if(['inactive','suspended'].includes(context.access_state)){el('enrollments').append(node('h2','Your membership is '+context.access_state),node('p','Contact ReVitalized Academy to review your account status.'));status('Account signed in. Member access is '+context.access_state+'.');return;}
       presentAgreements(context.agreements||[],message);
-      if(!context.enrollments?.length&&!context.agreements?.length){el('enrollments').append(node('h2','Open your enrollment invitation'),node('p','Reopen the original private invitation after verifying your email. If you need a new invitation, contact ReVitalized Academy.'));}
       for(const enrollment of context.enrollments||[])el('enrollments').append(renderEnrollment(enrollment,context.full_access,packages));
       if(context.full_access===true){
         const profile=node('article'),link=node('a','Complete your profile');
@@ -184,15 +225,44 @@
         profile.append(link,node('p','Update your answers or download your coaching plan.'));
         el('enrollments').append(profile);
       }
-    }catch(error){if(currentEpoch!==epoch||serial!==loadRun)return;clearPrivate();status(error.message||'Unable to load your enrollment. Reopen the original invitation.',true);}
+    }catch(error){if(currentEpoch!==epoch||serial!==loadRun)return;clearPrivate();status(error.message||'Unable to load your enrollment. Please try again.',true);}
   }
   el('login-form').addEventListener('submit',event=>{event.preventDefault();if(!event.target.reportValidity())return;action(el('sign-in'),async()=>{status('Signing in…');const r=await client.auth.signInWithPassword({email:el('email').value.trim().toLowerCase(),password:el('password').value});if(r.error)throw r.error;await load();});});
-  el('create-account').addEventListener('click',()=>{if(!el('login-form').reportValidity())return;if(el('password').value.length<10){status('Choose a password with at least 10 characters.',true);return;}action(el('create-account'),async()=>{const email=el('email').value.trim().toLowerCase(),run=epoch;const r=await client.auth.signUp({email,password:el('password').value,options:{emailRedirectTo:window.RVA_ENV.appOrigin+'/member/onboarding/'}});if(r.error)throw r.error;if(run!==epoch)return;el('password').value='';if(r.data.session){await load();return;}el('signup-email').textContent=email;panel('signup-confirmation');status('Check your email to confirm your account.');el('signup-confirmation').focus();});});
+  el('create-account').addEventListener('click',()=>{
+    if((!enrollment&&!invitation)||!el('login-form').reportValidity())return;
+    if(el('password').value.length<10){status('Choose a password with at least 10 characters.',true);return;}
+    action(el('create-account'),async()=>{
+      const email=el('email').value.trim().toLowerCase(),run=epoch;
+      const result=await client.functions.invoke('member-enrollment-signup',{
+        body:{email,password:el('password').value,enroll:enrollment,invite:invitation}
+      });
+      if(run!==epoch)return;
+      el('password').value='';
+      if(result.error||!result.data?.ok)throw Error('Unable to send your confirmation email. Please try again in a minute.');
+      el('signup-email').textContent=email;panel('signup-confirmation');
+      status('Check your email to confirm your account.');el('signup-confirmation').focus();
+    });
+  });
   for(const id of ['back-to-sign-in','recovery-back','recovery-confirmation-back'])el(id).addEventListener('click',()=>{panel('auth-panel');status('Sign in with the email on your invitation.');});
   el('open-recovery').addEventListener('click',()=>{panel('recovery-panel');el('recovery-email').value=el('email').value;el('recovery-email').focus();});
   el('recovery-form').addEventListener('submit',event=>{event.preventDefault();if(!event.target.reportValidity())return;action(event.target.querySelector('button'),async()=>{const r=await client.functions.invoke('member-password-reset',{body:{email:el('recovery-email').value.trim().toLowerCase()}});if(r.error)throw Error('Unable to request a reset email. Please try again.');panel('recovery-confirmation');status('Reset request received. Check your email.');el('recovery-confirmation').focus();});});
   el('refresh').addEventListener('click',()=>action(el('refresh'),load));
   el('sign-out').addEventListener('click',async()=>{enrollment=null;invitation=null;identity=null;clearPrivate();try{const r=await client.auth.signOut();status(r.error?'Sign-out could not be completed. Please close this tab and retry.':'Signed out.',!!r.error);}catch{status('Sign-out could not be completed. Please close this tab and retry.',true);}});
   client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){identity=null;enrollment=null;invitation=null;clearPrivate();status('Signed out.');}else if(session?.user?.id&&identity&&identity!==session.user.id){identity=null;clearPrivate();setTimeout(load,0);}});
-  load();
+  async function openAccount(){
+    if(confirmation!==null){
+      const token=confirmation;confirmation=null;
+      status('Confirming your email…');
+      try{
+        const {data,error}=await client.auth.verifyOtp({token_hash:token,type:'signup'});
+        if(error||!data.session||!data.user?.email_confirmed_at)throw Error();
+      }catch{
+        enrollment=null;invitation=null;clearPrivate();
+        status('This confirmation link is invalid or expired. Sign in if you have already confirmed your email, or contact ReVitalized Academy for help.',true);
+        return;
+      }
+    }
+    await load();
+  }
+  openAccount();
 })();

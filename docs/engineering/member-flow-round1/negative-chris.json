@@ -1,0 +1,16 @@
+{
+  "email": "chris@example.invalid",
+  "status": 200,
+  "neutral": true,
+  "mailBefore": 1,
+  "mailAfter": 1,
+  "inboxUnchanged": true,
+  "calls": [
+    "POST 200 /auth/v1/admin/generate_link",
+    "POST 400 /auth/v1/token",
+    "POST 200 /functions/v1/member-enrollment-signup"
+  ],
+  "unconfirmed": true,
+  "unclaimed": true,
+  "no_session": true
+}

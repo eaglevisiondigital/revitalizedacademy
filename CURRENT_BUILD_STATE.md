@@ -1,3 +1,7 @@
+## RELEASE CANDIDATE — Member enrollment Round 1 — 2026-12-14
+
+The [fresh-client report and screenshots](docs/engineering/member-flow-round1/README.md) cover invitation signup, verified email matching, signing, routing, both dashboard reveals and plan labels. The pinned nine-file overlay preserves the locked production release. The signed-in member redeems the invitation automatically through the existing verified-email claim. Signup and invitation delivery use separate Supabase functions. No database migration is needed. No legal template or payment processing change is included.
+
 ## RELEASE CANDIDATE — Staff Help Center — 2026-12-09
 
 The staff portal source adds Help at `/portal/#help`. Search ranks titles, keywords, and article text. The topic index groups 25 articles across nine areas, with explicit availability notes where steps depend on a gate or the workflow is absent. Active staff can read the library. Active Owners and Admins with completed onboarding and effective `staff.manage` can create and edit articles. The API validates each session, and the article store rejects stale edits.

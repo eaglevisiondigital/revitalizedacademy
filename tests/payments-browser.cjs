@@ -109,7 +109,7 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
   assert.match(await page.locator('#payment-totals').textContent(),new RegExp('\\$89\\.00 '+currency));checks++;
   assert.match(await page.locator('#payment-enrollment-terms').textContent(),new RegExp('3 monthly payments totaling \\$267\\.00 '+currency));checks++;
   assert.match(await page.locator('#payment-enrollment-terms').textContent(),/continues monthly without a new minimum commitment/);checks++;
-  assert.equal(await page.getByRole('link',{name:/signed agreement for cancellation/}).getAttribute('href'),'/member/onboarding/');checks++;
+  assert.equal(await page.getByRole('link',{name:/signed agreement for cancellation/}).getAttribute('href'),'/member/#agreements');checks++;
   assert.match(await page.locator('#payment-recurring-consent').textContent(),new RegExp('store my payment method.*\\$89\\.00 '+currency+' each month'));checks++;
   assert.equal(await page.locator('#payment-update-card').isHidden(),true);checks++;
   const enrollmentOptions=page.getByRole('group',{name:'Choose how to pay'});
