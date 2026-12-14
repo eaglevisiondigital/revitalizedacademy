@@ -1,0 +1,89 @@
+{
+  "base": "https://deploy-preview-342--revitalizedacademy.netlify.app",
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "commit": "ec1cbf3f12253b6b69de6b6aa36ef10270b939d3",
+  "name": "modules",
+  "start": "2026-12-14T20:28:35.444Z",
+  "shots": [
+    {
+      "name": "01-before-member",
+      "role": "member",
+      "time": "2026-12-14T20:28:41.383Z",
+      "route": "/member/courses/?view=mine",
+      "description": "Rowan Testgarden → My Courses → Longevity Matrix · TEST. Before the edit, “Evening routine” contains Small steps.",
+      "viewport": {
+        "width": 430,
+        "height": 1000
+      },
+      "sha256": "a3417bfad88cf81dc85e5f6dca1347223fe2196e24a75f10fc3ee884f304bbe4"
+    },
+    {
+      "name": "01-edit",
+      "role": "owner",
+      "time": "2026-12-14T20:28:41.859Z",
+      "route": "/portal/#content-library",
+      "description": "Owner → Content Library → Courses → Longevity Matrix · TEST → Build Course → Edit Module. Existing module fields and published lessons.",
+      "viewport": {
+        "width": 1480,
+        "height": 1060
+      },
+      "sha256": "1ac4e86dcac7dca6bb1c7ceabd633a80a59f8f46d38827cb291f379e8212cc91"
+    },
+    {
+      "name": "01-saved",
+      "role": "owner",
+      "time": "2026-12-14T20:28:42.512Z",
+      "route": "/portal/#content-library",
+      "description": "Owner → Content Library → Courses → Longevity Matrix · TEST → Build Course → Save module. Updated title, description and order with the same published lesson.",
+      "viewport": {
+        "width": 1480,
+        "height": 1060
+      },
+      "sha256": "c01d69e69908b2588d124b988217bd475629a34db1a48ab92e3957a70d6dc7a2"
+    },
+    {
+      "name": "01-reopened",
+      "role": "owner",
+      "time": "2026-12-14T20:28:44.871Z",
+      "route": "/portal/#content-library",
+      "description": "Owner → Content Library → Courses → Longevity Matrix · TEST → Build Course after reloading. “Daily routine” now occupies position 1.",
+      "viewport": {
+        "width": 1480,
+        "height": 1060
+      },
+      "sha256": "eb59731ea25ca7aec5b6e6b16b5df4c92ae885cb9240a9ab2853f84201091a22"
+    },
+    {
+      "name": "01-member",
+      "role": "member",
+      "time": "2026-12-14T20:28:46.749Z",
+      "route": "/member/courses/?view=mine",
+      "description": "Rowan Testgarden → My Courses → Longevity Matrix · TEST. Updated title and order with Small steps still under the same module.",
+      "viewport": {
+        "width": 430,
+        "height": 1000
+      },
+      "sha256": "001f3eedc52fc9e0196ed98fb5e8fa0edc3ffccb1f2750810ab99e702ee8cf8d"
+    }
+  ],
+  "state": "pass",
+  "end": "2026-12-14T20:28:46.855Z",
+  "logins": [
+    {
+      "role": "owner",
+      "entry": "/portal/",
+      "home": "/portal/",
+      "time": "2026-12-14T20:28:37.030Z",
+      "authStatus": 200,
+      "identityMatched": true
+    },
+    {
+      "role": "member",
+      "entry": "/member/",
+      "home": "/member/app/",
+      "time": "2026-12-14T20:28:39.378Z",
+      "authStatus": 200,
+      "identityMatched": true
+    }
+  ]
+}

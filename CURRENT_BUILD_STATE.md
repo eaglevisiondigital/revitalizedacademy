@@ -1,3 +1,9 @@
+## REVIEW ONLY — Justyn Basecamp fixes and Health Score questions · December 14, 2026
+
+[Draft PR #342](https://github.com/eaglevisiondigital/revitalizedacademy/pull/342) extends #338. Staff can edit published course modules and save multiline 40 Day Health Mission targets and habits. Members can read restored recipe directions and follow the Health Score button through outstanding adult Roadmap and intake questions. Item 26 supplies the guided profile path and item 27 retains the existing starting score. New calculation remains disabled pending Justyn’s V4 verification and testing.
+
+All four [signed-in TEST walkthroughs](docs/engineering/justyn-basecamp/README.md) passed. [Integration notes](docs/engineering/justyn-basecamp/integration.md) list three TEST migrations and release prerequisites. Before release, review [25 ingredient-count differences](docs/engineering/justyn-basecamp/recipe-review.md) among the 48 recoverable methods. No production changes or merge.
+
 ## REVIEW ONLY — Justyn system review · December 14, 2026
 
 [PR #338](https://github.com/eaglevisiondigital/revitalizedacademy/pull/338) contains the three requested batches and two Program Library concepts. The [hosted TEST evidence](docs/engineering/justyn-review/README.md) covers all 28 items across serial signed-in walkthroughs. Each item records its preview route, actor, action sequence and screenshots. The [receipt index](docs/engineering/justyn-review/proof/receipts.json) pins the actual capture commits. The design options do not change the live Program Library.
