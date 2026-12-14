@@ -16,6 +16,8 @@ The calculation uses the signed-in member's recorded habit check-ins and, when t
 
 **Owner → Content Library → Habits → New Content → Save habit → Assign habit** creates one reusable standard. The migration creates an empty structure where the standard habit tables are absent. It seeds no entries. Eligible staff can assign to one member, a program, a plan or a nutrition phase. Plan comes from the active membership's product plan. Phase comes from the current assigned meal plan and requires private health access.
 
+A plan with no product codes anywhere on the visible roster appears under its program name with a **whole program** label. The same roster and scope checks apply. A selected product plan never expands to an entire program.
+
 Each assignment applies to the displayed roster at submission. The server recomputes that roster and rejects a changed or out-of-scope selection. Assigning the same standard again skips active or paused assignments. Future members require a new assignment.
 
 ## Verification

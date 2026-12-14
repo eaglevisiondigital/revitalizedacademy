@@ -1,24 +1,40 @@
-.rvan-meal-page {
+body.rvan-page.rvan-meal-page {
   --meal-forest: #073D27;
   --meal-green: #0B5136;
   --meal-cream: #FCFBF5;
   --meal-line: #e4e0d6;
   --meal-width: 38rem;
-  background: var(--meal-cream);
+  --rva-font: "Noto Sans", sans-serif;
+  --rva-title: var(--meal-forest);
+  --rva-action: var(--meal-green);
+  --rva-muted: #50655b;
+  --rva-cream: #F7F3E9;
+  --rva-paper: var(--meal-cream);
+  background: var(--ra-review-field,linear-gradient(145deg,#073D27,#0B5136)) fixed;
+  font-family: var(--rva-font);
 }
 
-.rvan-meal-page .rvan-masthead { background: var(--meal-forest); }
+body.rvan-page.rvan-meal-page::before { content: none; }
+.rvan-meal-page .rvan-masthead { background: var(--rva-cream); color: var(--meal-forest); }
 .rvan-meal-page .rvan-masthead .rvan-shell {
   width: min(100%, var(--meal-width));
-  min-height: 3.125rem;
+  min-height: 4rem;
+  display: flex;
+  gap: clamp(.25rem,1vw,.55rem);
   padding-inline: 0.5rem;
 }
-.rvan-meal-page .rvan-masthead h1 { font-size: 1.05rem; }
+.rvan-meal-page .rvan-masthead h1 {
+  margin-left: auto;
+  font-size: clamp(.95rem,4vw,1.1rem);
+  line-height: 1.2;
+  text-align: right;
+}
+.rvan-meal-page .rvan-logo { width: clamp(5.6rem,27vw,8rem); height: auto; }
 .rvan-meal-page .rvan-masthead a,
 .rvan-meal-page .rvan-masthead button:not([hidden]) {
   display: grid;
   place-items: center;
-  width: 44px;
+  flex: 0 0 44px;
   min-height: 44px;
   border: 0;
   padding: 0;
@@ -32,7 +48,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.rvan-meal-page .rvan-main { padding-block: 0 calc(4.25rem + env(safe-area-inset-bottom)); }
+.rvan-meal-page .rvan-main { padding-block: 1rem calc(4.25rem + env(safe-area-inset-bottom)); }
 .rvan-meal-page #nutrition-access-status { margin-block: 0; padding-block: 1rem; }
 .rvan-meal-page .rvan-diary {
   --rvan-emerald: var(--meal-forest);
@@ -46,7 +62,7 @@
   border: 1px solid var(--meal-line);
   border-radius: 0.5rem;
   background: transparent;
-  color: var(--meal-forest);
+  color: var(--meal-cream);
   font: inherit;
   cursor: pointer;
 }
@@ -56,16 +72,16 @@
   margin-inline: auto;
   padding-bottom: 0.6rem;
   border: 1px solid var(--meal-line);
-  border-top: 0;
-  border-radius: 0 0 0.75rem 0.75rem;
+  border-radius: 0.9rem;
   background: var(--meal-cream);
 }
 .rvan-week-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.3rem;
-  margin-inline: -1px;
-  padding: 0.2rem 0.55rem 0.55rem;
+  margin: .5rem .5rem 0;
+  padding: .25rem;
+  border-radius: 99rem;
   background: var(--meal-forest);
 }
 .rvan-week-tabs button {
@@ -73,7 +89,7 @@
   padding: 0.2rem 0.45rem;
   border: 1px solid transparent;
   border-radius: 99rem;
-  background: #123b2d;
+  background: transparent;
   color: #fffdf7;
   font-size: 0.84rem;
   font-weight: 700;
@@ -203,7 +219,7 @@
     flex-direction: column;
     width: auto;
     min-height: calc(100svh - 6.275rem - env(safe-area-inset-bottom));
-    margin-inline: calc(-1 * clamp(0.75rem, 3vw, 2rem));
+    margin-inline: 0;
   }
   .rvan-plan-body { display: flex; flex: 1; flex-direction: column; }
   .rvan-assigned-plan [data-nutrition="plan"],
@@ -223,8 +239,18 @@
   .rvan-meal-page .rvan-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.rvan-summary-page { padding-block: 0.75rem 0; }
-.rvan-summary-page time { color: var(--rvan-muted); }
+.rvan-meal-page :is(.rvan-summary-page time,#nutrition-access-status,#nutrition-sign-in,#nutrition-access-retry) { color: var(--meal-cream); }
+.rvan-meal-page :is(.rvan-panel,.rvan-summary-card,.rvan-saved-item,.rvan-diary-item,.rvan-target-row) { background: var(--meal-cream); }
+.rvan-meal-page .rvan-saved-item { border: 1px solid var(--meal-line); }
+.rvan-meal-page .rvan-summary-day { padding: 0; }
+.rvan-meal-page .rvan-diary > .rvan-status-line {
+  color: var(--meal-forest);
+  background: var(--meal-cream);
+  border-radius: .7rem;
+  padding: .6rem .9rem;
+}
+.rvan-meal-page .rvan-diary :is(.rvan-status-line.rvan-error,.rvan-status-line .rvan-error) { color: #8c3127; }
+.rvan-meal-page .rvan-diary .rvan-back { background: var(--meal-cream); color: var(--meal-forest); }
 .rvan-member-dock a[aria-disabled="true"] { cursor: default; }
 
 .rvan-plan-empty {

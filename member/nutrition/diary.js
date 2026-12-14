@@ -656,18 +656,18 @@
         }
       } catch { /* The typed barcode control is already visible. */ }
     }
-    async function prepareVoice() {
-      const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!window.isSecureContext || typeof Speech !== "function") return;
+    // Some browsers expose SpeechRecognition.available() without a working
+    // device service. Avoid that probe and open local capture only on demand.
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const localVoice = window.isSecureContext && typeof Speech === "function" &&
+      Speech.prototype && "processLocally" in Speech.prototype;
+    function prepareVoice() {
+      if (!localVoice) return;
       try {
         const capture = new Speech();
         capture.lang = "en-US";
-        if (typeof Speech.available === "function") {
-          if (!("processLocally" in capture)) return;
-          capture.processLocally = true;
-          if (await Speech.available({ langs: [capture.lang], processLocally: true }) !== "available") return;
-        }
-        if (!active()) return;
+        capture.processLocally = true;
+        if (capture.processLocally !== true) return;
         recognition = capture;
         capture.onstart = () => { if (listening) voiceStatus("Listening…"); };
         capture.onend = () => {
@@ -690,8 +690,7 @@
             void searchFoods(query);
           }
         };
-        el("voice-controls").hidden = false;
-        lockControls();
+        return capture;
       } catch { /* The food search form remains available. */ }
     }
     function renderTrends(rows, endDate) {
@@ -930,8 +929,13 @@
       });
     }
     el("voice").addEventListener("click", () => {
-      if (!recognition || !active() || !ready || writing) return;
+      if (!active() || !ready || writing) return;
       if (listening) { stopVoice(); return; }
+      if (!recognition && !prepareVoice()) {
+        el("voice-controls").hidden = true;
+        el("search").focus();
+        return;
+      }
       listening = true;
       el("voice").textContent = "Cancel voice search";
       voiceStatus("Opening microphone…");
@@ -1013,7 +1017,7 @@
 
     renderWeek();
     void prepareInputModes();
-    void prepareVoice();
+    el("voice-controls").hidden = !localVoice;
     void refresh();
     return () => {
       if (disposed) return;

@@ -23,6 +23,7 @@ test('new standard is reusable across assignment scopes, with an exact roster an
   const clientA = {contact_id:'a', member_name:'Member A', program_code:'p', program_name:'Program',
     plan_code:'monthly', plan_name:'Monthly', phase_id:'f', phase_name:'Phase'};
   const clientB = {...clientA, contact_id:'b', member_name:'Member B', phase_id:null};
+  const legacy = {contact_id:'c', member_name:'Member C', program_code:'legacy', program_name:'Legacy'};
   const library = [];
   const calls = [];
   const db = {
@@ -41,7 +42,7 @@ test('new standard is reusable across assignment scopes, with an exact roster an
       return query;
     },
     async rpc(name,args) {
-      if (name === 'habit_assignment_targets') return {data:[clientA, {...clientA,phase_id:'other'}, clientB]};
+      if (name === 'habit_assignment_targets') return {data:[clientA, {...clientA,phase_id:'other'}, clientB, legacy]};
       assert.equal(name, 'assign_habit_template');
       calls.push(args);
       return {data:args.p_expected.length};
@@ -86,6 +87,16 @@ test('new standard is reusable across assignment scopes, with an exact roster an
     });
   }
   assert.equal(calls.length,4);
+  assert.equal(el('habit-assign-target').querySelector('option[value="program:p"]'),null);
+  el('habit-assign-target').value='program:legacy';
+  el('habit-assign-target').dispatchEvent(new w.Event('change'));
+  assert.match(el('habit-assign-target').selectedOptions[0].textContent,/Legacy · whole program/);
+  assert.equal(el('habit-assign-roster').textContent,'Member C');
+  el('habit-assign-submit').click();
+  await settle();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), {
+    p_template_id:'standard',p_scope:'program',p_target:'legacy',p_expected:['c']
+  });
   d.dispatchEvent(new w.Event('ra:staff-access-reset'));
   assert.equal(el('habit-assign').open,false);
   assert.equal(el('habit-assign-roster').textContent,'');

@@ -1246,11 +1246,18 @@
     const groupField = {member:"contact_id", program:"program_code", plan:"plan_code", phase:"phase_id"}[mode];
     const labelField = {member:"member_name", program:"program_name", plan:"plan_name", phase:"phase_name"}[mode];
     const groups = new Map();
+    // Reports and People use enrollment programs as plans. A migrated roster can
+    // have a program but no product plan. Label this scope explicitly, and never
+    // expand a product selection to other members of the same program.
+    const withProducts = new Set(assignment.targets.filter(t => t.plan_code).map(t => t.program_code));
     for (const target of assignment.targets) {
-      const key = target[groupField];
-      if (!key) continue;
-      const label = target[labelField] || key;
-      if (!groups.has(key)) groups.set(key, { label, members:new Map() });
+      const wholeProgram = mode==="plan" && !target.plan_code && target.program_code && !withProducts.has(target.program_code);
+      const scope = wholeProgram ? "program" : mode;
+      const id = wholeProgram ? target.program_code : target[groupField];
+      if (!id) continue;
+      const key = wholeProgram ? "program:"+id : id;
+      const label = wholeProgram ? (target.program_name || id)+" · whole program" : target[labelField] || id;
+      if (!groups.has(key)) groups.set(key, { label, scope, id, members:new Map() });
       groups.get(key).members.set(target.contact_id, target.member_name);
     }
     assignment.groups = groups;
@@ -1298,12 +1305,14 @@
     event.preventDefault();
     const request = assignment;
     if (!currentAssignment(request) || request.saving || !request.ids.length || habitSubmit.disabled) return;
+    const group = request.groups.get(habitTarget.value);
+    if (!group) return;
     request.saving = habitSubmit.disabled = habitScope.disabled = habitTarget.disabled = true;
     habitStatus.textContent = "Assigning habit…";
     try {
       const { data, error } = await client.rpc("assign_habit_template", {
-        p_template_id:request.row.id, p_scope:habitScope.value,
-        p_target:habitTarget.value, p_expected:request.ids
+        p_template_id:request.row.id, p_scope:group.scope,
+        p_target:group.id, p_expected:request.ids
       });
       if (!currentAssignment(request)) return;
       if (error || !Number.isInteger(data)) throw error || new Error("Unable to confirm the assignment.");

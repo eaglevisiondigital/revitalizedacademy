@@ -223,10 +223,10 @@ async function main(){
         const mask=lane==="reports"?[
           page.locator(".report-list .report-name:visible").filter({hasNotText:/Testgarden|synthetic|fixture|\bQA\b/i}),
           page.locator("#contacts-body .people-directory-name:visible").filter({hasNotText:/Testgarden|synthetic|fixture|\bQA\b/i}),
-          page.locator("#contacts-body .people-directory-name small:visible")
+          page.locator("#contacts-body .people-directory-name > span:visible")
         ]:[];
-        mask.push(page.getByText(/test-justyn-[a-z0-9]+-[a-f0-9]{18}@example\.invalid/i),
-          page.locator("#account-email-input:visible"));
+        if(lane==="calendar")mask.push(page.locator("#account-email-input:visible"));
+        else if(lane!=="reports")mask.push(page.getByText(/test-justyn-[a-z0-9]+-[a-f0-9]{18}@example\.invalid/i));
         const bytes=await page.screenshot({type:"png",fullPage:false,timeout:15000,mask,maskColor:"#365749"});
         const row={
           runId,lane,item:parseInt(name,10),name,file,role:state.role,base,

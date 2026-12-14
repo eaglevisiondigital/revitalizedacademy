@@ -55,7 +55,7 @@ async function fixture(t,init) {
   const w=dom.window,doc=w.document;
   w.HTMLElement.prototype.scrollIntoView=()=>{};
   const client=syntheticClient(targets);
-  init?.(client);
+  init?.(client,w);
   w.eval(read('member/nutrition/diary.js'));
   const root=doc.querySelector('#nutrition-feature');
   const dispose=w.RVAClientNutrition.mount({root,client,initialDate:'2026-12-13'});
@@ -190,4 +190,37 @@ test('Nutrition access compatibility only handles missing RPCs and never retries
       assert.equal(feature.querySelectorAll('.rvan-nutrient').length,101);
     }
   }
+});
+
+test('Voice input requires explicit choice and on-device recognition. No availability probe on load or click.',async t=>{
+  const events=[];
+  const {el}=await fixture(t,(_,w)=>{
+    w.isSecureContext=true;
+    w.SpeechRecognition=class {
+      static available(){events.push('probe');}
+      constructor(){events.push('created');}
+      get processLocally(){return this.local;}
+      set processLocally(value){this.local=value;}
+      start(){events.push(this.local?'on-device':'remote');}
+      abort(){events.push('abort');}
+    };
+  });
+  assert.deepEqual(events,[]);
+  assert.equal(el('voice-controls').hidden,false);
+  el('voice').click();
+  assert.deepEqual(events,['created','on-device']);
+  el('voice').click();
+  assert.deepEqual(events,['created','on-device','abort']);
+});
+
+test('Speech services without on-device support stay inactive and typed search stays usable',async t=>{
+  let created=false;
+  const {el}=await fixture(t,(_,w)=>{
+    w.isSecureContext=true;
+    w.webkitSpeechRecognition=class {constructor(){created=true;}};
+  });
+  assert.equal(el('voice-controls').hidden,true);
+  el('voice').click();
+  assert.equal(created,false);
+  assert.equal(el('search').disabled,false);
 });

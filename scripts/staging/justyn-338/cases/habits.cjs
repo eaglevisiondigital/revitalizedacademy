@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-module.exports = async ({login, shot, base}) => {
+module.exports = async ({login, shot, base, retry}) => {
   const title = 'TEST · Habit assignment 6814';
   const prefix = 'Owner → Content Library → Habits';
   const owner = await login('owner');
@@ -39,6 +39,11 @@ module.exports = async ({login, shot, base}) => {
     await o('#habit-assign-status').filter({hasText:/Assigned to/}).waitFor();
     await shot(owner,'24-'+mode,prefix+' → '+title+' → Assign habit → '+mode+' → '+label+' → '+action+'. '+(await o('#habit-assign-status').innerText()));
   };
+  if(retry) {
+    await doAssign('plan',/RVA synthetic progress and habit QA · whole program/);
+    await o('#habit-assign-close').click();
+    return;
+  }
   await doAssign('member',/Rowan Testgarden/);
   await doAssign('phase',/Phase 6814/);
   await doAssign('plan',/.+/,false);
