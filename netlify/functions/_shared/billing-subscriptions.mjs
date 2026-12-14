@@ -3,16 +3,18 @@ import {PaymentError, hash, newToken, tokenHash} from './payment-domain.mjs';
 import {requireEnrollmentNmi} from './payment-gateway.mjs';
 import {nmiGateway, validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
-import {paymentEnvironment, paymentRpc, sandboxRecipient, sandboxRecipients} from './payment-rpc.mjs';
+import {paymentEnvironment, paymentMode, paymentRpc, sandboxRecipient, sandboxRecipients} from './payment-rpc.mjs';
 
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const staffActions = new Set(['assign', 'link', 'pause', 'resume', 'cancel', 'retry', 'external', 'charge_due']);
+const staffActions = new Set(['assign', 'link', 'pause', 'resume', 'cancel', 'retry', 'external', 'charge_due', 'refund']);
+const staffChargeActions = new Set(['staff_charge_due', 'staff_retry']);
 const publicActions = new Set(['summary', 'checkout', 'complete']);
+const validUuid = value => typeof value === 'string' && uuidPattern.test(value);
 
 function billingEnvironment(env, fetcher) {
   const {origin, url} = paymentEnvironment(env);
   if (env.get('CONTEXT') !== 'deploy-preview' || env.get('RVA_PAYMENT_GATEWAY') !== 'nmi' ||
-      requireEnrollmentNmi(env, 'CAD') !== 'sandbox') {
+      paymentMode(env) !== 'sandbox') {
     throw new PaymentError('payments_unavailable', 503);
   }
   const recipients = sandboxRecipients(env);
@@ -37,7 +39,7 @@ async function verifiedActor(req, env, url, fetcher) {
   });
   if (!res.ok) throw new PaymentError('invalid_session', 401);
   const user = await res.json();
-  if (!uuidPattern.test(user.id ?? '') || !user.email_confirmed_at) {
+  if (!validUuid(user.id) || !user.email_confirmed_at) {
     throw new PaymentError('verified_sign_in_required', 403);
   }
   return user.id;
@@ -70,8 +72,34 @@ async function bill(claim, env, outcome, {fetcher, paymentToken}) {
   return result.status;
 }
 
+async function refundSubscription(body, identity, env, fetcher, {command, outcome}) {
+  const {contact_id, subscription_id, attempt_id} = body;
+  if (!validUuid(contact_id) || !validUuid(attempt_id)) throw new PaymentError('invalid_request');
+  const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+  const length = [...reason].length;
+  if (length < 3 || length > 240 || /\p{Cc}/u.test(reason)) throw new PaymentError('invalid_reversal_reason');
+
+  const input = {actor_id: identity, contact_id, subscription_id, attempt_id, reason};
+  const context = await command('staff_refund_context', input);
+  sandboxRecipient(env, context.payer_email);
+  const provider = nmiGateway(env, fetcher);
+  provider.assertReversalAvailable();
+  const attempt = await command('staff_refund_claim', input);
+  if (attempt.provider_mode !== 'sandbox' || attempt.currency !== 'CAD') {
+    throw new PaymentError('provider_response_uncertain', 503);
+  }
+  const result = await recordNmiOutcome(outcome, attempt, () => provider.refund({
+    reference: attempt.reference,
+    transactionId: attempt.original_transaction_id,
+    amountCents: attempt.amount_cents,
+    currency: attempt.currency,
+  }));
+  return {status: result.status, reason_category: result.status === 'failed' ? result.reversal_reason_category || 'declined' : null};
+}
+
 export async function runBillingSubscriptionCharge(env, {fetcher = fetch} = {}) {
   const {command, outcome} = billingEnvironment(env, fetcher);
+  requireEnrollmentNmi(env, 'CAD');
   await command('review_stale');
   const claim = await command('due_claim');
   if (!claim) return {processed: 0};
@@ -108,11 +136,15 @@ export async function handleBillingSubscriptions(req, env, {fetcher = fetch} = {
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new PaymentError('invalid_request');
 
     if (action.startsWith('staff_') && staffActions.has(action.slice(6))) {
+      const charges = staffChargeActions.has(action);
+      if (charges || action === 'staff_refund') requireEnrollmentNmi(env, 'CAD');
       const actor = await verifiedActor(req, env, url, fetcher);
       const {membership_id, billing_plan_id, subscription_id} = body;
       const assign = action === 'staff_assign';
-      if (assign ? !uuidPattern.test(membership_id ?? '') || !uuidPattern.test(billing_plan_id ?? '')
-        : !uuidPattern.test(subscription_id ?? '')) throw new PaymentError('invalid_request');
+      if (assign ? !validUuid(membership_id) || !validUuid(billing_plan_id) : !validUuid(subscription_id)) {
+        throw new PaymentError('invalid_request');
+      }
+      if (action === 'staff_refund') return json(await refundSubscription(body, actor, env, fetcher, {command, outcome}));
 
       const token = assign || action === 'staff_link' ? newToken() : null;
       const input = {actor_id: actor, ...(assign ? {membership_id, billing_plan_id} : {subscription_id})};
@@ -127,7 +159,7 @@ export async function handleBillingSubscriptions(req, env, {fetcher = fetch} = {
         Object.assign(input, {amount_cents, received_at, method_note: method_note.trim()});
       }
       const result = await command(action, input);
-      if (action === 'staff_retry' || action === 'staff_charge_due') {
+      if (charges) {
         return json({status: await bill(result, env, outcome, {fetcher})});
       }
       return json({subscription: result, ...(token && {url: origin + '/pay/subscription/#' + token})});
@@ -135,6 +167,7 @@ export async function handleBillingSubscriptions(req, env, {fetcher = fetch} = {
     if (!publicActions.has(action)) throw new PaymentError('invalid_request');
     const input = {token_hash: tokenHash(body.token)};
     if (action === 'summary') return json(await command('summary', input));
+    requireEnrollmentNmi(env, 'CAD');
     if (action === 'checkout') {
       const context = await command('checkout', input);
       sandboxRecipient(env, context.payer_email);

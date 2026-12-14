@@ -8,7 +8,7 @@ const dedicatedPrefix = 'RVA_BILLING_NMI_SANDBOX_';
 
 export function billingPreviewEnvironment(
   request: Request, context: NetlifyPreviewContext, runtime: Environment,
-  {statusOnly = false, allowUnboundSandbox = false} = {},
+  {allowUnboundSandbox = false} = {},
 ) {
   if (runtime.get('RVA_BILLING_PREVIEW_REVIEW_ID') !== scope.review) {
     throw Error('Billing preview requires its approved review binding');
@@ -26,14 +26,16 @@ export function billingPreviewEnvironment(
     throw Error('Billing preview requires specific test recipients');
   }
   const sandboxRecipients = recipients.join(',');
-  const env = previewPaymentEnvironment(scope, request, context, dedicatedRuntime, {allowDisabled: statusOnly});
+  const env = previewPaymentEnvironment(scope, request, context, dedicatedRuntime);
   const dedicated = runtime.get(dedicatedPrefix + 'APPROVED') === 'true' &&
     sandboxFields.every(field => Boolean(runtime.get(dedicatedPrefix + field)?.trim()));
-  if (!dedicated && !statusOnly && !allowUnboundSandbox) throw Error('Billing preview NMI sandbox is unavailable');
+  if (!dedicated && !allowUnboundSandbox) throw Error('Billing preview NMI sandbox is unavailable');
 
   return {
     get(name: string) {
       if (name.startsWith('RVA_NMI_LIVE_')) return undefined;
+      if (name === 'RESEND_API_KEY') return runtime.get('RVA_BILLING_PREVIEW_RESEND_API_KEY')?.trim();
+      if (name === 'REVITALIZED_EMAIL_FROM') return runtime.get('RVA_BILLING_PREVIEW_RESEND_FROM')?.trim();
       if (name.startsWith(adapterPrefix)) {
         const field = name.slice(adapterPrefix.length);
         return dedicated && sandboxFields.includes(field) ? runtime.get(dedicatedPrefix + field)?.trim() : undefined;

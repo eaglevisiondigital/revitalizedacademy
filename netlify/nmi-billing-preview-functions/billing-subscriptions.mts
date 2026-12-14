@@ -4,7 +4,7 @@ import {sandboxNmiEvidence} from './_shared/sandbox-transport.mts';
 
 export default async function(request: Request, context: NetlifyPreviewContext) {
   try {
-    const env = billingPreviewEnvironment(request, context, Netlify.env);
+    const env = billingPreviewEnvironment(request, context, Netlify.env, {allowUnboundSandbox: true});
     const proof = sandboxNmiEvidence();
     const response = await handleBillingSubscriptions(request, env, {fetcher: proof.fetcher});
     await proof.verify();

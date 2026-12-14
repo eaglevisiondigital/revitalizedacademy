@@ -115,15 +115,4 @@ revoke all on function public.staff_membership_billing_summary(uuid), public.sta
 grant execute on function public.staff_membership_billing_summary(uuid), public.staff_enrollment_billing_summary(uuid)
   to authenticated;
 
--- The Function matches the verified caller to its server-only David account binding first.
-create function public.billing_provider_owner_is_active(p_actor uuid)
-returns boolean language sql stable security definer set search_path = '' as $$
-  select exists (
-    select 1 from public.staff_access
-    where user_id = p_actor and role = 'owner' and status = 'active'
-  );
-$$;
-revoke all on function public.billing_provider_owner_is_active(uuid) from public, anon, authenticated, service_role;
-grant execute on function public.billing_provider_owner_is_active(uuid) to service_role;
-
 commit;

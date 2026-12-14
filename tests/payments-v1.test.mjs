@@ -9,7 +9,6 @@ import {recordNmiOutcome} from '../netlify/functions/_shared/nmi-outcomes.mjs';
 import {runNmiEnrollmentRenewal} from '../netlify/functions/_shared/nmi-enrollment-renewals.mjs';
 import {gateway as paymentGateway,gatewayName,requireEnrollmentNmi} from '../netlify/functions/_shared/payment-gateway.mjs';
 import {paymentEnvironment,paymentMode} from '../netlify/functions/_shared/payment-rpc.mjs';
-import {billingProviderStatus} from '../netlify/functions/_shared/billing-provider-status.mjs';
 const origin='https://beta.revitalizedacademy.com',values={RVA_PAYMENTS_ORIGIN:origin,RVA_PAYMENTS_SUPABASE_URL:'https://bvooallokgfktssadsrv.supabase.co',RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:'local-service-fixture',RVA_PAYMENTS_SUPABASE_ANON_KEY:'local-public-fixture',RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENTS_SANDBOX_RECIPIENTS:'local@example.invalid',RVA_PAYMENTS_ENABLED:'true',RVA_CA_ANET_SANDBOX_API_LOGIN_ID:'local-login-fixture',RVA_CA_ANET_SANDBOX_TRANSACTION_KEY:'local-key-fixture',RVA_CA_ANET_SANDBOX_SIGNATURE_KEY:'ab'.repeat(64)},env={get:k=>values[k]};
 const json=j=>new Response(JSON.stringify(j),{status:200,headers:{'Content-Type':'application/json'}});
 const req=(action,body={},headers={})=>new Request(origin+'/api/payments/'+action,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
@@ -37,41 +36,6 @@ function nmiStub(...replies) {
   };
   return {calls, fetcher};
 }
-
-test('only the designated active owner sees verified sandbox connection status', async () => {
-  const ownerId = '20261214-0000-0000-0000-000000000001';
-  const otherId = '20261214-0000-0000-0000-000000000002';
-  const config = {
-    RVA_NMI_PROVIDER_OWNER_USER_ID: ownerId,
-    RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'local-sandbox-fixture',
-  };
-  let identity = otherId;
-  let active = true;
-  let checks = 0;
-  let xml = '<?xml version="1.0"?><nm_response></nm_response>';
-  const transport = async (url, options) => {
-    if (url.endsWith('/auth/v1/user')) return json({id: identity, email_confirmed_at: '2026-12-01'});
-    if (url.endsWith('/billing_provider_owner_is_active')) return json(active);
-    assert.equal(url, 'https://sandbox.nmi.com/api/query.php');
-    assert.equal(options.body.get('result_limit'), '1');
-    checks++;
-    return new Response(xml);
-  };
-  const request = () => req('portal-billing-provider-status', {}, {Authorization:'Bearer local-owner-jwt'});
-  const handler = billingProviderStatus(nmiEnv(config), transport);
-  assert.equal((await handler.handle(request())).status, 404);
-  identity = ownerId;
-  active = false;
-  assert.equal((await handler.handle(request())).status, 404);
-  assert.equal(checks, 0);
-  active = true;
-  assert.deepEqual(await (await handler.handle(request())).json(), {status: 'test'});
-  xml = '<nm_response><error_response>Invalid security key</error_response></nm_response>';
-  assert.deepEqual(await (await handler.handle(request())).json(), {status: 'error'});
-  const unbound = billingProviderStatus(nmiEnv({...config, RVA_NMI_SANDBOX_API_KEY: ''}), transport);
-  assert.deepEqual(await (await unbound.handle(request())).json(), {status: 'not_connected'});
-  assert.equal(checks, 2);
-});
 
 const nmiSale = {reference: 'rva-order-1', amountCents: 8900, currency: 'CAD', paymentToken: 'checkout-fixture-token'};
 const nmiApproval = (type, id, extra = {}) => ({type, transactionid: id, response: '1', response_code: '100', ...extra});

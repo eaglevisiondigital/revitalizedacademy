@@ -128,6 +128,8 @@ test('NMI billing runtime exposes only dedicated test recipients and accepts the
     RVA_NMI_SANDBOX_API_KEY: 'older-preview-fixture',
     RVA_NMI_SANDBOX_USD_PROCESSOR_ID: 'older-preview-processor',
     RVA_NMI_LIVE_API_KEY: 'not-a-real-secret',
+    RESEND_API_KEY: 'other-context-key',
+    REVITALIZED_EMAIL_FROM: 'other-context@example.invalid',
     RVA_BILLING_NMI_SANDBOX_APPROVED: 'true',
     RVA_BILLING_NMI_SANDBOX_API_KEY: 'dedicated-api-fixture',
     RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: 'dedicated-tokenization-fixture',
@@ -146,6 +148,8 @@ test('NMI billing runtime exposes only dedicated test recipients and accepts the
     assert.equal(env.get('RVA_PAYMENTS_SUPABASE_ANON_KEY'), dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY);
     assert.equal(env.get('RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY'), dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY);
     assert.equal(env.get('RVA_NMI_LIVE_API_KEY'), undefined);
+    assert.equal(env.get('RESEND_API_KEY'), undefined);
+    assert.equal(env.get('REVITALIZED_EMAIL_FROM'), undefined);
     assert.equal(env.get('RVA_NMI_SANDBOX_USD_PROCESSOR_ID'), undefined);
     assert.equal(env.get('RVA_NMI_SANDBOX_API_KEY'), values.RVA_BILLING_NMI_SANDBOX_API_KEY);
     assert.equal(env.get('RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY'), values.RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY);
@@ -168,19 +172,23 @@ test('NMI billing runtime exposes only dedicated test recipients and accepts the
 
   const disabled = bindings({...values, RVA_PAYMENTS_ENABLED: 'false'});
   assert.throws(() => billingPreviewEnvironment(new Request(alias), context, disabled));
-  const statusEnv = billingPreviewEnvironment(new Request(alias), context, disabled, {statusOnly: true});
-  assert.equal(statusEnv.get('RVA_PAYMENTS_ENABLED'), 'false');
-  assert.throws(() => billingPreviewEnvironment(new Request(alias), published, disabled, {statusOnly: true}));
+  assert.throws(() => billingPreviewEnvironment(new Request(alias), context, disabled, {allowUnboundSandbox: true}));
   const unbound = bindings({...values, RVA_BILLING_NMI_SANDBOX_APPROVED: ''});
-  const unboundStatus = billingPreviewEnvironment(new Request(alias), context, unbound, {statusOnly: true});
-  assert.equal(unboundStatus.get('RVA_NMI_SANDBOX_API_KEY'), undefined);
+  const unboundEnv = billingPreviewEnvironment(new Request(alias), context, unbound, {allowUnboundSandbox: true});
+  assert.equal(unboundEnv.get('RVA_NMI_SANDBOX_API_KEY'), undefined);
+  const email = billingPreviewEnvironment(new Request(alias), context, bindings({
+    ...values,
+    RVA_BILLING_PREVIEW_RESEND_API_KEY: 'preview-only-key',
+    RVA_BILLING_PREVIEW_RESEND_FROM: 'preview@example.invalid',
+  }));
+  assert.equal(email.get('RESEND_API_KEY'), 'preview-only-key');
+  assert.equal(email.get('REVITALIZED_EMAIL_FROM'), 'preview@example.invalid');
 });
 
-test('unbound preview accepts authorized invoice bookkeeping and David status without claiming payments or email', async t => {
+test('unbound preview accepts authorized invoice bookkeeping and plan assignment without contacting the gateway', async t => {
   const {default: payments} = await import('../netlify/nmi-billing-preview-functions/payments.mts');
   const {default: subscriptions} = await import('../netlify/nmi-billing-preview-functions/billing-subscriptions.mts');
   const {default: webhook} = await import('../netlify/nmi-billing-preview-functions/nmi-payment-webhook.mts');
-  const {default: providerStatus} = await import('../netlify/nmi-billing-preview-functions/portal-billing-provider-status.mts');
   const context = {site: {id: scope.siteId}, deploy: {context: 'deploy-preview', id: deployId, published: false}};
   const david = '11111111-1111-4111-8111-111111111111';
   const coach = '22222222-2222-4222-8222-222222222222';
@@ -192,7 +200,6 @@ test('unbound preview accepts authorized invoice bookkeeping and David status wi
     RVA_PAYMENTS_MODE: 'sandbox',
     RVA_PAYMENTS_ENABLED: 'true',
     RVA_PAYMENT_GATEWAY: 'nmi',
-    RVA_NMI_PROVIDER_OWNER_USER_ID: david,
     RVA_NMI_SANDBOX_API_KEY: 'older-preview-fixture',
   };
   const prior = globalThis.Netlify;
@@ -205,14 +212,19 @@ test('unbound preview accepts authorized invoice bookkeeping and David status wi
     assert.ok(url.startsWith(supabaseUrl + '/'));
     if (url.endsWith('/auth/v1/user')) {
       assert.equal(options.headers.apikey, dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY);
-      return Response.json({id: options.headers.Authorization === 'Bearer david' ? david : coach, email_confirmed_at: '2026-12-14'});
+      const authorization = new Headers(options.headers).get('authorization');
+      return Response.json({id: authorization === 'Bearer david' ? david : coach, email_confirmed_at: '2026-12-14'});
     }
     assert.equal(options.headers.apikey, dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY);
     assert.equal(options.headers.Authorization, undefined);
     const body = JSON.parse(options.body);
-    if (url.endsWith('/billing_provider_owner_is_active')) {
-      assert.deepEqual(body, {p_actor: david});
-      return Response.json(true);
+    if (url.endsWith('/nmi_billing_subscription_command')) {
+      assert.equal(body.p_action, 'staff_assign');
+      assert.equal(body.p_data.provider_mode, 'sandbox');
+      assert.deepEqual(body.p_data.sandbox_recipients, [recipient]);
+      assert.match(body.p_data.token_hash, /^[0-9a-f]{64}$/);
+      if (body.p_data.actor_id !== david) return Response.json({message: 'permission_denied'}, {status: 403});
+      return Response.json({status: 'pending_setup'});
     }
     assert.ok(url.endsWith('/payment_invoice_command'));
     assert.ok(['global_list', 'external'].includes(body.p_action));
@@ -234,19 +246,122 @@ test('unbound preview accepts authorized invoice bookkeeping and David status wi
   assert.equal(external.status, 200);
   assert.deepEqual(await external.json(), {status: 'partially_paid'});
 
-  const statusPath = '/.netlify/functions/portal-billing-provider-status';
-  const status = await providerStatus(request(statusPath), context);
-  assert.equal(status.status, 200);
-  assert.deepEqual(await status.json(), {status: 'not_connected'});
-  assert.equal((await providerStatus(request(statusPath, {}, 'coach'), context)).status, 404);
+  const assign = '/api/billing-subscriptions/staff-assign';
+  const plan = {membership_id: '33333333-3333-4333-8333-333333333333', billing_plan_id: '44444444-4444-4444-8444-444444444444'};
+  const assigned = await subscriptions(request(assign, plan), context);
+  assert.equal(assigned.status, 200);
+  const link = await assigned.json();
+  assert.equal(link.subscription.status, 'pending_setup');
+  assert.match(link.url, /^https:\/\/deploy-preview-336--revitalizedacademy\.netlify\.app\/pay\/subscription\/#[-\w]{43}$/);
+  assert.equal((await subscriptions(request(assign, plan, 'coach'), context)).status, 403);
 
   const priorCalls = calls.length;
   for (const [handler, path] of [
     [payments, '/api/payments/staff-invoice-send'], [payments, '/api/payments/complete'],
     [payments, '/api/payments/staff-nmi-reverse'], [subscriptions, '/api/billing-subscriptions/staff-charge-due'],
+    [subscriptions, '/api/billing-subscriptions/staff-refund'],
     [webhook, '/api/payments/nmi-webhook'],
   ]) assert.equal((await handler(request(path), context)).status, 503);
   assert.equal(calls.length, priorCalls);
+});
+
+test('subscription checkout and staff refund route the original full charge through sandbox NMI and record both outcomes', async t => {
+  const {default: subscriptions} = await import('../netlify/nmi-billing-preview-functions/billing-subscriptions.mts');
+  const context = {site: {id: scope.siteId}, deploy: {context: 'deploy-preview', id: deployId, published: false}};
+  const actor = '11111111-1111-4111-8111-111111111111';
+  const contact = '22222222-2222-4222-8222-222222222222';
+  const subscription = '33333333-3333-4333-8333-333333333333';
+  const attemptId = '44444444-4444-4444-8444-444444444444';
+  const amount = 8900;
+  const runtime = {
+    ...dedicatedDatabase,
+    RVA_BILLING_PREVIEW_REVIEW_ID: review,
+    RVA_BILLING_PREVIEW_RECIPIENTS: recipient,
+    RVA_PAYMENTS_PREVIEW_ORIGINS: alias,
+    RVA_PAYMENTS_MODE: 'sandbox',
+    RVA_PAYMENTS_ENABLED: 'true',
+    RVA_PAYMENT_GATEWAY: 'nmi',
+    RVA_BILLING_NMI_SANDBOX_APPROVED: 'true',
+    RVA_BILLING_NMI_SANDBOX_API_KEY: 'fixture-api-key',
+    RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: 'fixture-tokenization-key',
+    RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'fixture-webhook-key',
+    RVA_BILLING_NMI_SANDBOX_CAD_PROCESSOR_ID: 'fixture-processor',
+  };
+  const prior = globalThis.Netlify;
+  globalThis.Netlify = {env: {get: name => runtime[name]}};
+  t.after(() => { globalThis.Netlify = prior; });
+  t.mock.method(console, 'info', () => {});
+
+  const recorded = [];
+  const transactions = [];
+  const claim = {amount_cents: amount, currency: 'CAD', provider_mode: 'sandbox'};
+  let refundClaims = 0;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === supabaseUrl + '/auth/v1/user') {
+      return Response.json({id: actor, email_confirmed_at: '2026-12-14'});
+    }
+    if (url === supabaseUrl + '/rest/v1/rpc/nmi_billing_subscription_command') {
+      const {p_action: action, p_data: data} = JSON.parse(options.body);
+      assert.equal(data.provider_mode, 'sandbox');
+      if (action === 'token_claim') {
+        assert.equal(data.recurring_consent, true);
+        assert.equal(data.consent_cents, amount);
+        return Response.json({attempt: {...claim, reference: 'subscription-sale'}, payer_email: recipient, region: 'ON'});
+      }
+      if (action === 'summary') return Response.json({status: 'active'});
+      assert.ok(['staff_refund_context', 'staff_refund_claim'].includes(action));
+      assert.equal(data.actor_id, actor);
+      assert.equal(data.subscription_id, subscription);
+      assert.equal(data.attempt_id, attemptId);
+      assert.equal(data.reason, 'Requested refund');
+      if (data.contact_id !== contact) return Response.json({message: 'permission_denied'}, {status: 403});
+      if (action === 'staff_refund_context') return Response.json({payer_email: recipient});
+      refundClaims++;
+      return Response.json({...claim, reference: 'subscription-refund', original_transaction_id: '12345'});
+    }
+    if (url === supabaseUrl + '/rest/v1/rpc/nmi_payment_command') {
+      const body = JSON.parse(options.body);
+      assert.equal(body.p_action, 'outcome');
+      recorded.push(body.p_data);
+      return Response.json({status: 'succeeded'});
+    }
+    if (url === 'https://sandbox.nmi.com/api/query.php') {
+      const id = options.body.get('transaction_id');
+      return new Response(`<nm_response><transaction_id>${id}</transaction_id><currency>CAD</currency></nm_response>`);
+    }
+    assert.equal(url, 'https://sandbox.nmi.com/api/transact.php');
+    const type = options.body.get('type');
+    assert.ok(['sale', 'refund'].includes(type));
+    assert.equal(options.body.get('amount'), '89.00');
+    if (type === 'refund') assert.equal(options.body.get('transactionid'), '12345');
+    transactions.push(type);
+    const id = type === 'sale' ? '12345' : '67890';
+    return new Response(`response=1&response_code=100&type=${type}&transactionid=${id}`);
+  });
+
+  const request = (action, body, authorization) => new Request(alias + '/api/billing-subscriptions/' + action, {
+    method: 'POST', headers: {origin: alias, ...(authorization && {authorization})}, body: JSON.stringify(body),
+  });
+  const sale = await subscriptions(request('complete', {
+    token: 't'.repeat(43), payment_token: 'fixture-payment-token', recurring_consent: true,
+    consent_cents: amount, consent_interval_months: 1,
+  }), context);
+  assert.equal(sale.status, 200);
+  assert.equal((await sale.json()).payment_outcome, 'succeeded');
+
+  const input = {contact_id: contact, subscription_id: subscription, attempt_id: attemptId, reason: 'Requested refund', amount_cents: 1};
+  assert.equal((await subscriptions(request('staff-refund', input), context)).status, 401);
+  const wrongContact = {...input, contact_id: '55555555-5555-4555-8555-555555555555'};
+  assert.equal((await subscriptions(request('staff-refund', wrongContact, 'Bearer fixture'), context)).status, 403);
+  assert.equal(refundClaims, 0);
+  const refund = await subscriptions(request('staff-refund', input, 'Bearer fixture'), context);
+  assert.equal(refund.status, 200);
+  assert.deepEqual(await refund.json(), {status: 'succeeded', reason_category: null});
+  assert.equal(refundClaims, 1);
+  assert.deepEqual(transactions, ['sale', 'refund']);
+  assert.deepEqual(recorded.map(({status, amount_cents, provider_transaction_id}) => [status, amount_cents, provider_transaction_id]), [
+    ['paid', amount, '12345'], ['refunded', amount, '67890'],
+  ]);
 });
 
 test('preview transport denies destinations outside the sandbox and verifies NMI outcomes on the sandbox query endpoint', async t => {
