@@ -115,6 +115,24 @@ export async function handleInvoiceAction(action, body, {
     return invoiceCommand('create', {...actor, contact_id: uuid(body.contact_id), nonce: uuid(body.nonce), ...draftFields(body)});
   }
 
+  if (action === 'staff-invoice-one-off') {
+    if ((body.contact_id == null) === (body.payer == null)) invalid();
+    const input = {
+      ...actor, nonce: uuid(body.nonce),
+      line_items: [{description: text(body.description, 500, true), amount_cents: invoiceAmount(body.amount_cents)}],
+    };
+    if (body.payer != null) {
+      const email = text(body.payer.email, 254, true).toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) invalid();
+      sandboxRecipient(env, email);
+      input.payer = {
+        first_name: text(body.payer.first_name, 100, true),
+        last_name: text(body.payer.last_name, 100, true), email,
+      };
+    } else input.contact_id = uuid(body.contact_id);
+    return invoiceCommand('one_off', input);
+  }
+
   const input = {...actor, invoice_id: uuid(body.invoice_id)};
   if (action === 'staff-invoice-edit') return invoiceCommand('edit', {...input, ...draftFields(body)});
   if (action === 'staff-invoice-external') return invoiceCommand('external', {
@@ -124,14 +142,14 @@ export async function handleInvoiceAction(action, body, {
   if (action === 'staff-invoice-void') return invoiceCommand('void', {...input, reason: text(body.reason, 1000, true)});
   if (action === 'staff-invoice-reconcile') return invoiceCommand('reconcile', input);
   if (action === 'staff-invoice-mark-paid') return invoiceCommand('mark_paid', input);
-  if (action !== 'staff-invoice-send') invalid();
+  const staffCheckout = action === 'staff-invoice-checkout';
+  if (!staffCheckout && action !== 'staff-invoice-send') invalid();
 
-  const delivery = await invoiceCommand('delivery_context', input);
+  const delivery = await invoiceCommand(staffCheckout ? 'checkout_context' : 'delivery_context', input);
   if (delivery.invoice) return delivery.invoice;
   const mode = billingInvoiceTestMode(env);
   sandboxRecipient(env, delivery.payer_email);
   nmiProviderFactory(env, fetcher).cardForm('CAD');
-  const bindings = emailBindings(env);
   const signingKey = env.get('RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY');
   if (!signingKey) throw new PaymentError('invoice_email_unavailable', 503);
 
@@ -139,6 +157,19 @@ export async function handleInvoiceAction(action, body, {
   const alias = env.get('DEPLOY_PRIME_URL');
   const token = createHmac('sha256', signingKey)
     .update('rva-payment-invoice-link-v1\0' + alias + '\0' + input.invoice_id).digest('base64url');
+  if (staffCheckout) {
+    // Only a scoped, verified staff session can exchange this second reference.
+    const reference = createHmac('sha256', signingKey)
+      .update('rva-staff-checkout-v1\0' + alias + '\0' + input.invoice_id).digest('base64url');
+    const issued = await invoiceCommand('checkout', {
+      ...input, provider_mode: mode, token_hash: tokenHash(token), checkout_hash: tokenHash(reference),
+      payer_email: delivery.payer_email,
+    });
+    if (issued?.id !== input.invoice_id) throw new PaymentError('invoice_locked', 409);
+    return {url: env.get('RVA_PAYMENTS_ORIGIN') + '/pay/' + reference + '?staff_checkout=1'};
+  }
+
+  const bindings = emailBindings(env);
   const job = await invoiceCommand('claim_send', {
     ...input, provider_mode: mode, token_hash: tokenHash(token), payer_email: delivery.payer_email,
   });

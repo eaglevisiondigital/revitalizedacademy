@@ -71,8 +71,11 @@ test('NMI billing preview publishes both checkout entry points with no private r
     assert.equal(fs.existsSync(path.join(output, 'supabase')), false);
     const portal = fs.readFileSync(path.join(output, 'portal/index.html'), 'utf8');
     assert.match(portal, /src="portal-client-foundation\.js\?v=20261214"/);
-    assert.match(portal, /src="portal-client-billing\.js\?v=20261214-r3"/);
-    assert.match(portal, /href="portal-billing\.css\?v=20261214-r3"/);
+    assert.match(portal, /src="portal-client-billing\.js\?v=20261214-r4"/);
+    assert.match(portal, /href="portal-billing\.css\?v=20261214-r4"/);
+    for (const name of ['portal-invoices.js', 'portal-overrides.js', 'portal-payment-requests.css', 'portal-billing.js']) {
+      assert.ok(portal.includes(name + '?v=20261214-r4'), name);
+    }
     const runtime = fs.readFileSync(path.join(output, 'runtime-config.js'), 'utf8');
     assert.ok(runtime.includes(supabaseUrl));
     assert.ok(runtime.includes(dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY));

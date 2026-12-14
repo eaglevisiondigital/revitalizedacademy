@@ -14,6 +14,7 @@ function fixture(t, {finance = true, refundReview = false} = {}) {
   const document = window.document;
   const el = id => document.getElementById(id);
   const data = {finance, plans: [], subscriptions: [], requests: [], reads: []};
+  data.memberships = [{id: 'membership', program_code: 'test', status: 'active'}];
   const staffSession = {userId: 'test-staff', epoch: 0};
   const db = {
     auth: {getSession: async () => ({data: {session: {user: {id: 'test-staff'}, access_token: 'test-token'}}})},
@@ -29,8 +30,10 @@ function fixture(t, {finance = true, refundReview = false} = {}) {
       let method = null;
       const result = () => {
         if (name === 'program_catalog') return {data: [{program_code: 'test', name: 'Test program', active: true}]};
-        if (name === 'client_access') return {data: {membership_id: 'membership'}};
-        if (name === 'client_memberships') return {data: {id: 'membership', program_code: 'test'}};
+        if (name === 'client_memberships') {
+          assert.ok(filters.primary_contact_id);
+          return {data: data.memberships};
+        }
         assert.equal(name, 'billing_plans');
         if (method === 'insert') {
           assert.equal(write.currency, 'CAD');
@@ -80,6 +83,9 @@ function fixture(t, {finance = true, refundReview = false} = {}) {
   window.fetch = async (path, init) => {
     assert.equal(init.headers.Authorization, 'Bearer test-token');
     data.requests.push({path, body: init.body && JSON.parse(init.body)});
+    if (path === '/api/billing-subscriptions/staff-charge-due') {
+      return {ok: true, json: async () => ({status: 'succeeded'})};
+    }
     if (path === '/api/billing-subscriptions/staff-refund') {
       const {subscription_id, contact_id, attempt_id, reason} = JSON.parse(init.body);
       const subscription = data.subscriptions.find(row => row.subscription_id === subscription_id && row.contact_id === contact_id);
@@ -138,11 +144,24 @@ test('a CAD plan appears in Subscriptions and Manage Billing without any provide
   const assignment = data.requests.at(-1);
   assert.deepEqual(assignment.body, {membership_id: 'membership', billing_plan_id: 'plan'});
   assert.equal(el('client-billing-actions').querySelector('input').value, setupLink);
+  const checkout = el('client-billing-actions').querySelector('a');
+  assert.equal(checkout.href, setupLink);
+  assert.equal(checkout.rel, 'noopener noreferrer');
+  assert.equal(checkout.target, '_blank');
   assert.match(el('client-billing-summary').textContent, /Not scheduled/);
   assert.match(el('billing-operations-list').textContent, /TEST Client/);
   assert.match(el('client-billing-subscription-status').textContent, /Pending payment setup/);
 
   const subscription = data.subscriptions[0];
+  checkout.addEventListener('click', event => event.preventDefault());
+  checkout.click();
+  Object.assign(subscription, {status: 'active', can_link: false, next_charge_at: '2026-12-15'});
+  document.defaultView.dispatchEvent(new document.defaultView.Event('focus'));
+  await tick();
+  assert.match(el('client-billing-form-status').textContent, /paid invoice/);
+  assert.equal(el('client-billing-actions').querySelector('input'), null);
+  assert.equal(el('client-billing-subscription-status').textContent, 'Active');
+
   Object.assign(subscription, {
     status: 'past_due', can_retry: true, next_charge_at: '2026-12-15', last_failure_at: '2026-12-12',
     failure_category: 'payment_declined',
@@ -155,6 +174,38 @@ test('a CAD plan appears in Subscriptions and Manage Billing without any provide
   assert.match(el('client-billing-summary').textContent, /CAD.*79/);
   assert.match(el('billing-operations-list').textContent, /Card declined/);
   assert.match(el('client-billing-failure').textContent, /Card declined.*2026-12-12/);
+});
+
+test('a second membership is independently selectable and a due charge needs explicit confirmation', async t => {
+  const {data, document, el, event} = fixture(t);
+  data.memberships.unshift({id: 'no-plan', program_code: 'another-program', status: 'active'});
+  addPaidSubscription(data);
+  Object.assign(data.subscriptions[0], {can_external: true, can_pause: true, next_charge_at: '2026-01-01'});
+  data.subscriptions[0].payments.push({method: 'external', amount_cents: 7900, method_note: 'Cash',
+    occurred_at: '2026-01-01', can_refund: false});
+  event('ra:contact-opened', {contactId: 'contact'});
+  await tick();
+  const select = el('client-billing-section').querySelector('select');
+  assert.equal(select.value, 'no-plan');
+  select.value = 'membership';
+  select.dispatchEvent(new document.defaultView.Event('change'));
+  el('client-billing-manage').click();
+  const charge = [...el('client-billing-actions').querySelectorAll('button')].find(button => /Charge .*now/.test(button.textContent));
+  const history = el('client-billing-actions').querySelector('.client-billing-history');
+  assert.match(history.textContent, /External payment.*Cash/);
+  assert.equal(history.querySelectorAll('button').length, 1);
+  document.defaultView.confirm = () => false;
+  charge.click();
+  assert.deepEqual(data.requests, []);
+  document.defaultView.confirm = () => true;
+  charge.click();
+  charge.click();
+  await tick();
+  assert.deepEqual(data.requests, [{path: '/api/billing-subscriptions/staff-charge-due', body: {subscription_id: 'subscription'}}]);
+  assert.equal(select.value, 'membership');
+  event('ra:staff-access-reset');
+  assert.equal(select.isConnected, false);
+  assert.equal(select.options.length, 0);
 });
 
 function addPaidSubscription(data) {
@@ -170,7 +221,9 @@ function addPaidSubscription(data) {
 }
 
 test('finance staff records a full refund from the scoped charge and sees both audit entries', async t => {
-  const {data, el, event, submit} = fixture(t);
+  const {data, el, event, submit, document} = fixture(t);
+  let refreshes = 0;
+  document.addEventListener('ra:billing-subscription-saved', () => refreshes++);
   addPaidSubscription(data);
   event('ra:contact-opened', {contactId: 'different-contact'});
   await tick();
@@ -200,6 +253,7 @@ test('finance staff records a full refund from the scoped charge and sees both a
     body: {contact_id: 'contact', subscription_id: 'subscription', attempt_id: 'paid-attempt', reason: 'Preview acceptance <test>'},
   }]);
   assert.equal(el(form.id), null);
+  assert.equal(refreshes, 1);
   assert.match(el('client-billing-form-status').textContent, /Full refund recorded/);
   assert.match(history().textContent, /Charge.*CAD.*79.*Refund.*Refunded.*CAD.*79.*2026-12-14.*Test staff/);
   assert.match(history().textContent, /Preview acceptance <test>/);
@@ -240,4 +294,50 @@ test('a coach cannot trigger billing loads by opening the client record or dispa
   assert.deepEqual(data.requests, []);
   assert.ok(el('billing-operations-panel').classList.contains('hidden'));
   assert.ok(el('client-billing-section').classList.contains('hidden'));
+});
+
+test('the client approves the displayed schedule before opening sandbox-only hosted fields', async t => {
+  const {window} = new JSDOM(readFileSync('pay/subscription/index.html', 'utf8'), {runScripts: 'outside-only', url: setupLink});
+  t.after(() => window.close());
+  const el = id => window.document.getElementById('subscription-payment-' + id);
+  const initial = {billing_plan_name: 'Monthly plan', amount_cents: 7900, interval_count: 1,
+    status: 'pending', can_pay: true};
+  let mode = 'live', complete, card, closed = false;
+  window.RVANmiCard = {
+    mount(container, config, actions) {
+      card = actions;
+      return () => { closed = true; };
+    },
+  };
+  window.fetch = async (path, init) => {
+    const data = JSON.parse(init.body);
+    assert.equal(data.token, new URL(setupLink).hash.slice(1));
+    switch (path) {
+      case '/api/billing-subscriptions/summary': return Response.json(initial);
+      case '/api/billing-subscriptions/checkout': return Response.json({mode});
+      case '/api/billing-subscriptions/complete':
+        complete = data;
+        return Response.json({...initial, can_pay: false, status: 'active', next_charge_at: '2027-01-01'});
+      default: assert.fail(path);
+    }
+  };
+  window.eval(readFileSync('pay/subscription/checkout.js', 'utf8'));
+  await tick();
+  assert.equal(window.location.hash, '');
+  assert.match(el('consent-text').textContent, /79.00 CAD today and automatically each month/);
+  assert.equal(el('start').disabled, true);
+  el('consent').click();
+  el('start').click();
+  await tick();
+  assert.equal(card, undefined);
+  assert.match(el('status').textContent, /unavailable/);
+  mode = 'sandbox';
+  el('start').click();
+  await tick();
+  await card.onToken('synthetic-checkout-token');
+  assert.deepEqual(complete, {token: new URL(setupLink).hash.slice(1), payment_token: 'synthetic-checkout-token',
+    recurring_consent: true, consent_cents: 7900, consent_interval_months: 1});
+  assert.equal(closed, true);
+  assert.match(el('status').textContent, /payment was received/);
+  assert.equal(el('start').hidden, true);
 });

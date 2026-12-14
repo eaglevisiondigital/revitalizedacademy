@@ -28,6 +28,10 @@
   }
 
   function showOnly(view) {
+    if (view !== "rm-dashboard") {
+      el("rm-billing-card")?.classList.add("hidden");
+      for (const id of ["rm-billing-summary", "rm-invoices", "rm-payment-history"]) el(id)?.replaceChildren();
+    }
     ["rm-auth","rm-dashboard","rm-denied"].forEach((id) => el(id).classList.add("hidden"));
     el(view).classList.remove("hidden");
   }
@@ -617,8 +621,16 @@
 
   function renderBilling(row,invoices=[],payments=[]){
     const card=el("rm-billing-card");
-    if(!row){card.classList.add("hidden");return;}
+    if(!row && !payments.length && !invoices.length){card.classList.add("hidden");return;}
     card.classList.remove("hidden");
+    if(!row){
+      el("rm-billing-status-chip").textContent="Payment history";
+      el("rm-billing-summary").replaceChildren();
+      el("rm-billing-alert").classList.add("hidden");
+      renderInvoices(invoices);
+      renderPaymentHistory(payments);
+      return;
+    }
     el("rm-billing-status-chip").textContent=title(row.status);
     const target=el("rm-billing-summary");
     target.replaceChildren();
@@ -693,9 +705,9 @@
       const item=document.createElement("div");item.className="rm186-record";
       const copy=document.createElement("div");
       const heading=document.createElement("strong");
-      heading.textContent=title(row.event_type||"payment")+" · "+moneyFromCents(row.amount_cents,row.currency);
+      heading.textContent=[row.description,title(row.event_type||"payment"),moneyFromCents(row.amount_cents,row.currency)].filter(Boolean).join(" · ");
       const meta=document.createElement("span");
-      meta.textContent=[title(row.status),row.provider?title(row.provider):null,row.occurred_at?formatDate(row.occurred_at,true):null].filter(Boolean).join(" · ");
+      meta.textContent=[title(row.status),row.occurred_at?formatDate(row.occurred_at,true):null].filter(Boolean).join(" · ");
       copy.append(heading,meta);item.append(copy);target.append(item);
     });
   }
@@ -3013,7 +3025,8 @@
       companionTypesResult,
       companionRequestsResult,
       healthPermissionsResult,
-      healthSnapshotResult
+      healthSnapshotResult,
+      paymentActivity
     ] = await Promise.all([
       client.from("my_app_bootstrap_v2").select("*").single(),
       client.from("my_member_dashboard").select("*").maybeSingle(),
@@ -3043,7 +3056,9 @@
       client.from("my_companion_question_types").select("*").order("sort_order"),
       client.from("my_companion_requests").select("*").limit(20),
       client.from("my_health_metric_permissions").select("*").order("provider_name").order("display_order"),
-      client.from("my_health_data_snapshot").select("*").order("label")
+      client.from("my_health_data_snapshot").select("*").order("label"),
+      client.from("my_payment_history").select("event_type,amount_cents,currency,status,occurred_at,description")
+        .order("occurred_at",{ascending:false}).limit(10)
     ]);
 
     const failed=[
@@ -3082,7 +3097,9 @@
     const coachingSessionsResult=packedList(boot.coaching_sessions);
     const courseProgressResult=packedList(boot.course_progress);
     const invoicesResult=packedList(boot.invoices);
-    const paymentHistoryResult=packedList(boot.payment_history);
+    // The existing bootstrap predates invoice descriptions. Keep its list
+    // available during rollout if the expanded, self-scoped view is absent.
+    const paymentHistoryResult=packedList(paymentActivity.data ?? boot.payment_history);
     const journeyStatusResult=packed(boot.journey_status);
     const familyHubSummaryResult=packed(boot.family_hub);
     const companionSummaryResult=packed(boot.companion_summary);

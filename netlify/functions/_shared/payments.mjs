@@ -105,8 +105,17 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=nmiProvider}={}
     if(!body||typeof body!=='object'||Array.isArray(body))throw new PaymentError('invalid_request');
     const action=new URL(req.url).pathname.split('/').at(-1);
     if(body.enrollment_payment_option!==undefined&&!['begin','complete'].includes(action))throw new PaymentError('invalid_request');
-    const identity=await verifiedPaymentActor(env,req,fetcher,action.startsWith('staff-')||action==='cancel-recurring');
-    const input={token_hash:body.token?tokenHash(body.token):null,...identity};delete input.jwt;
+    const staffCheckout=body.staff_checkout===true;
+    if(staffCheckout && !['summary','refresh','begin','complete'].includes(action))throw new PaymentError('invalid_request');
+    const identity=await verifiedPaymentActor(env,req,fetcher,staffCheckout||action.startsWith('staff-')||action==='cancel-recurring');
+    let input={token_hash:body.token?tokenHash(body.token):null,...identity};delete input.jwt;
+    if(staffCheckout){
+     billingInvoiceTestMode(env);
+     const access=await invoiceCommand('staff_checkout_access',{actor_id:identity.actor_id,checkout_hash:input.token_hash});
+     if(!/^[a-f0-9]{64}$/.test(access?.token_hash||''))throw new PaymentError('link_unavailable',403);
+     // Keep the staff identity separate from the payer. Never return the private token.
+     input={token_hash:access.token_hash};
+    }
     if(action==='summary')return response(await summaryFor(input));
     if(action==='cancel-recurring')return response(await nmiEnrollment('cancel',{
      ...input,activation_id:body.activation_id,provider_mode:environmentMode,

@@ -726,3 +726,154 @@ test('NMI USD renewal declines recover with a verified new card, unknowns stop r
   assert.equal(await val('select count(*)::int from private.nmi_payment_ledger where payment_request_id=$1 and signed_amount_cents=8900',
     [fixture.requestId]), 3);
 });
+
+async function enablePayerCreation() {
+  await q("insert into public.staff_permission_catalog(permission_key,label,category) values('crm.manage','Manage clients','CRM') on conflict do nothing");
+  await q(`insert into public.staff_role_permission_defaults(role,permission_key,allowed)
+    values('owner','crm.manage',true),('coach','crm.manage',true)
+    on conflict(role,permission_key) do update set allowed=true`);
+}
+
+const singleItem = {description: 'One-off consult', amount_cents: 2950};
+
+test('one-off creation is atomic, contact-scoped and idempotent for named and existing payers', async () => {
+  await q('alter table public.payment_records enable trigger a_production_payment_record_hold');
+  const payer = {first_name:'New',last_name:'Payer',email:'new-payer@example.invalid'};
+  const input = {nonce:randomUUID(), payer, line_items:[singleItem]};
+  await assert.rejects(invoice('one_off', input, coach), /invoice_not_available/);
+  await enablePayerCreation();
+  await assert.rejects(invoice('one_off', input, inactive), /invoice_not_available/);
+  await assert.rejects(invoice('one_off', {...input, contact_id:contact}), /invalid_invoice/);
+  await assert.rejects(invoice('one_off', {...input, line_items:[{...singleItem,amount_cents:0}]}), /invalid_invoice/);
+  const count = () => val('select count(*)::int from public.contacts where lower(email)=$1',[payer.email]);
+  assert.equal(await count(), 0);
+  const draft = await invoice('one_off',input,coach);
+  assert.equal(draft.kind,'one_off');
+  assert.equal(draft.status,'draft');
+  assert.equal(draft.client_name,'New Payer');
+  assert.equal(draft.can_checkout,true);
+  assert.equal(draft.can_send,true);
+  assert.equal((await invoice('one_off',input,coach)).id,draft.id);
+  assert.equal(await count(),1);
+  assert.equal(await val('select assigned_to from public.contacts where id=$1',[draft.contact_id]),coach);
+  assert.equal(await val('select count(*)::int from public.client_memberships where primary_contact_id=$1',[draft.contact_id]),0);
+  await assert.rejects(invoice('one_off',{...input,nonce:randomUUID()}),/invoice_payer_unavailable/);
+  await assert.rejects(invoice('one_off',{...input,payer:{...payer,last_name:'Different'}},coach),/invalid_invoice/);
+  await assert.rejects(invoice('one_off',{...input,line_items:[{...singleItem,amount_cents:10}]},coach),/invalid_invoice/);
+  const existing = {nonce:randomUUID(),contact_id:other,line_items:[singleItem]};
+  await assert.rejects(invoice('one_off',existing,coach),/invoice_not_available/);
+  const another = await invoice('one_off',existing);
+  assert.equal(another.contact_id,other);
+  assert.equal((await invoice('one_off',existing)).id,another.id);
+  await assert.rejects(invoice('checkout_context',{invoice_id:another.id},coach),/invoice_not_available/);
+  await assert.rejects(invoice('checkout_context',{invoice_id:(await invoiceDraft()).id}),/invoice_not_available/);
+  const {sent} = await sendInvoice(another.id);
+  assert.equal(sent.delivery_method,'email');
+  assert.equal(sent.can_checkout,false);
+  await assert.rejects(invoice('checkout_context',{invoice_id:another.id}),/invoice_locked/);
+  await assert.rejects(actor(owner,"select private.payment_invoice_command('one_off','{}')",[], 'service_role'),/permission denied/);
+});
+
+test('staff checkout rechecks scope, keeps the payer token private and records exactly one charge and refund', async () => {
+  await q('alter table public.payment_records enable trigger a_production_payment_record_hold');
+  await enablePayerCreation();
+  const {paymentApp} = await import('../../netlify/functions/_shared/payments.mjs');
+  const scope = require('../../config/nmi-billing-preview.json');
+  const origin = 'https://deploy-preview-' + scope.review + '--' + scope.host;
+  const project = 'https://' + scope.projectRef + '.supabase.co';
+  const payer = {first_name:'Checkout',last_name:'Client',email:'local-checkout@example.invalid'};
+  const runtime = {
+    CONTEXT:'deploy-preview', SITE_ID:scope.siteId, DEPLOY_PRIME_URL:origin, RVA_PAYMENTS_SUPABASE_URL:project,
+    RVA_PAYMENTS_ORIGIN:origin, RVA_PAYMENTS_PREVIEW_ORIGIN:origin, RVA_BILLING_PREVIEW_REVIEW_ID:scope.review,
+    RVA_PAYMENTS_MODE:'sandbox', RVA_PAYMENTS_ENABLED:'true', RVA_PAYMENT_GATEWAY:'nmi',
+    RVA_PAYMENTS_SUPABASE_ANON_KEY:'anon-fixture', RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:'service-fixture',
+    RVA_PAYMENTS_SANDBOX_RECIPIENTS:payer.email, RVA_NMI_SANDBOX_API_KEY:'transaction-fixture',
+    RVA_NMI_SANDBOX_TOKENIZATION_KEY:'tokenize-fixture', RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY:'webhook-fixture',
+    RVA_NMI_SANDBOX_CAD_PROCESSOR_ID:'processor-fixture',
+  };
+  const transactions = [];
+  const app = paymentApp({get:key=>runtime[key]}, {fetcher:async (url,options) => {
+    if (url===project+'/auth/v1/user') {
+      const id = new Headers(options.headers).get('authorization')==='Bearer staff' ? owner : coach;
+      return Response.json({id,email:'staff@example.invalid',email_confirmed_at:'2026-01-01'});
+    }
+    if (url.startsWith(project+'/rest/v1/rpc/')) {
+      const name=url.split('/').at(-1);
+      assert(['payment_invoice_command','payment_service_command','nmi_checkout_command','nmi_payment_command'].includes(name));
+      const {p_action,p_data}=JSON.parse(options.body);
+      try {
+        const result=await actor(null,'select public.'+name+'($1,$2) r',[p_action,p_data],'service_role');
+        return Response.json(result.rows[0].r);
+      } catch (err) {
+        return Response.json({message:err.message},{status:err.code==='42501'?403:409});
+      }
+    }
+    assert.equal(url,'https://sandbox.nmi.com/api/transact.php');
+    const form=options.body;
+    transactions.push(form);
+    return new Response(new URLSearchParams({type:form.get('type'),response:'1',response_code:'100',
+      transactionid:String(7000+transactions.length),amount:form.get('amount'),currency:'CAD'}));
+  }});
+  async function run(action,data,who='staff',expected=200) {
+    const res=await app.handle(new Request(origin+'/api/payments/'+action,{method:'POST',
+      headers:{origin,...(who&&{Authorization:'Bearer '+who})},body:JSON.stringify(data)}));
+    const result=await res.json();
+    assert.equal(res.status,expected,action+' '+(result?.error||''));
+    return result;
+  }
+  const body = {payer,nonce:randomUUID(),...singleItem};
+  await run('staff-invoice-one-off',body,null,401);
+  await run('staff-invoice-one-off',{...body,contact_id:contact},'staff',400);
+  await run('staff-invoice-one-off',{...body,payer:{...payer,email:'other@example.invalid'}},'staff',403);
+  const draft=await run('staff-invoice-one-off',body);
+  const issue={invoice_id:draft.id};
+  const {url}=await run('staff-invoice-checkout',issue);
+  assert.equal((await run('staff-invoice-checkout',issue)).url,url);
+  assert.equal(new URL(url).origin,origin);
+  assert.equal(new URL(url).search,'?staff_checkout=1');
+  const token=new URL(url).pathname.split('/').at(-1);
+  const access={token,staff_checkout:true};
+  await run('summary',access,null,401);
+  await run('summary',access,'scoped',403);
+  await run('summary',{token},null,409);
+  const summary=await run('refresh',access);
+  assert.equal(summary.invoice.line_items[0].description,singleItem.description);
+  assert(!JSON.stringify(summary).includes('token_hash'));
+  const consent={...access,consent:true,invoice_amount_cents:singleItem.amount_cents};
+  const form=await run('begin',consent);
+  assert.equal(form.invoice_amount_cents,2950);
+  const pay={...consent,payment_token:'synthetic-card-token'};
+  await run('complete',pay,'scoped',403);
+  await run('complete',{...pay,invoice_amount_cents:1},'staff',409);
+  assert.equal(transactions.length,0);
+  const paid=await run('complete',pay);
+  assert.equal(paid.payment_outcome,'succeeded');
+  assert.equal(paid.paid_cents,2950);
+  await run('complete',pay,'staff',409);
+  await run('staff-invoice-checkout',issue,'staff',409);
+  assert.equal(transactions.length,1);
+  assert.equal(transactions[0].get('amount'),'29.50');
+  assert.equal(transactions[0].get('customer_vault'),null);
+  const list=()=>run('staff-invoice-list',{contact_id:draft.contact_id});
+  const [receipt]=await list();
+  assert.equal(receipt.status,'paid');
+  assert.equal(receipt.delivery_method,'checkout');
+  assert.equal(receipt.description,singleItem.description);
+  assert.equal(receipt.payments[0].method,'card');
+  assert.deepEqual((await run('staff-invoice-global-list',{status:'paid'})).invoices,[receipt]);
+  const reverse={attempt_id:receipt.attempt_id,purpose:'refund',reason:'Synthetic checkout correction'};
+  assert.equal((await run('staff-nmi-reverse',reverse)).status,'succeeded');
+  assert.equal(transactions.length,2);
+  assert.equal(transactions[1].get('transactionid'),'7001');
+  const [refunded]=await list();
+  assert.equal(refunded.status,'refunded');
+  assert.equal(refunded.reversals[0].issued_by,owner);
+  assert.equal(refunded.reversals[0].reason,reverse.reason);
+  await q("insert into public.client_access(contact_id,user_id,status) values($1,$2,'active')",[draft.contact_id,member]);
+  const history = userId => actor(userId,'select * from public.my_payment_history order by event_type');
+  const entries = (await history(member)).rows;
+  assert.deepEqual(entries.map(row => row.event_type),['payment_succeeded','refund']);
+  assert(entries.every(row => row.description===singleItem.description && row.amount_cents===2950 && row.provider===null));
+  assert(!JSON.stringify(entries).includes(reverse.reason));
+  assert.equal((await history(coach)).rowCount,0);
+});

@@ -20,7 +20,7 @@ const safeErrors = new Set([
   'billing_external_amount_invalid', 'billing_subscription_not_due',
   'invoice_not_available', 'invoice_delivery_in_progress', 'invoice_delivery_review', 'invoice_ledger_unmatched',
   'invoice_reconcile_required', 'invoice_market_unavailable', 'invoice_not_sent', 'reversal_not_available', 'invalid_reversal_reason',
-  'invalid_invoice', 'invoice_locked', 'invoice_amount_changed',
+  'invalid_invoice', 'invoice_payer_unavailable', 'invoice_locked', 'invoice_amount_changed',
   'coaching_market_unavailable', 'coaching_quebec_unavailable', 'coaching_province_required',
   'coaching_province_mismatch', 'coaching_email_required', 'coaching_membership_exists',
   'enrollment_region_unavailable', 'enrollment_payment_request_exists',

@@ -19,11 +19,12 @@
     const special = {
       waiting_client: "Waiting on Client",
       waiting_revit: "Waiting on ReVitalized",
-      interac_etransfer: "Interac e-Transfer",
+      interac_etransfer: "e-Transfer",
       ach_bank_transfer: "ACH / Bank Transfer",
       wire_transfer: "Wire Transfer",
       external_card: "External Card",
-      integrated_processor: "Integrated Processor",
+      integrated_processor: "Historical payment",
+      paypal: "External payment",
       complimentary_waived: "Complimentary / Waived",
       not_sent: "Not Sent"
     };
@@ -278,7 +279,7 @@
         item.append(p);
       }
 
-      if (row.status === "recorded" && capabilities["finance.reverse_payment"]) {
+      if (row.status === "recorded" && row.payment_method !== "integrated_processor" && capabilities["finance.reverse_payment"]) {
         const actions = document.createElement("div");
         actions.className = "override-history-actions";
         const reverse = document.createElement("button");
@@ -364,8 +365,8 @@
         : "manual_staff";
     el("override-reason").value = "";
     el("override-notes").value = "";
-    el("override-payment-provider").value = "";
     el("override-payment-method").value = "external_card";
+    el("override-record-payment").textContent = "Record external payment";
     el("override-agreement-method").value = "manual_owner_admin";
     el("override-access-method").value = "manual_owner_admin";
 
@@ -483,7 +484,9 @@
   async function recordPayment(event) {
     event.preventDefault();
     const journey = getJourney();
-    if (!journey?.journey_id) return;
+    const submit = el("override-record-payment");
+    if (!journey?.journey_id || submit.disabled || selectedStep?.step_key !== "payment_agreement" ||
+        !portal.hasPermission?.("finance.manage") || !capabilities["finance.record_payment"]) return;
 
     const reason = el("override-reason").value.trim();
     if (!reason) {
@@ -502,6 +505,7 @@
       return;
     }
 
+    submit.disabled = true;
     status("override-payment-status", method === "complimentary_waived" ? "Recording waiver..." : "Recording external payment...");
 
     try {
@@ -513,7 +517,6 @@
         payment_method: method,
         received_at: toIso(el("override-payment-date").value),
         reference_number: el("override-payment-reference").value.trim(),
-        provider: el("override-payment-provider").value.trim(),
         reason,
         notes: el("override-notes").value.trim()
       });
@@ -522,18 +525,20 @@
         "override-payment-status",
         method === "complimentary_waived"
           ? "Payment requirement waived and audit record created."
-          : "Payment recorded and audit record created.",
+          : "External payment recorded and audited. No card was charged.",
         "success"
       );
       await refreshAfterOverride();
     } catch (error) {
       status("override-payment-status", error.message, "error");
+    } finally {
+      submit.disabled = !capabilities["finance.record_payment"];
     }
   }
 
   async function reversePayment(row) {
     const reason = window.prompt(
-      "Why are you reversing or correcting this payment record? This will remain in the audit trail."
+      "Why are you correcting this external payment record? This updates the audit trail without returning money."
     );
     if (!reason?.trim()) return;
 
@@ -544,7 +549,7 @@
         reason: reason.trim(),
         notes: "Reversed from the ReVitalized staff portal."
       });
-      status("override-payment-status", "Payment record reversed. Original history was preserved.", "success");
+      status("override-payment-status", "External payment record reversed. No money was returned.", "success");
       await refreshAfterOverride();
     } catch (error) {
       status("override-payment-status", error.message, "error");
@@ -665,6 +670,7 @@
 
   el("override-payment-method").addEventListener("change", () => {
     const waived = el("override-payment-method").value === "complimentary_waived";
+    el("override-record-payment").textContent = waived ? "Record waiver" : "Record external payment";
     el("override-payment-amount").disabled = waived || !capabilities["finance.record_payment"];
     if (waived) el("override-payment-amount").value = "0.00";
   });

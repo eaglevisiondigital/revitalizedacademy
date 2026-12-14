@@ -15,6 +15,9 @@
   let plans = [];
   let dialogVersion = 0;
   let pendingAction = false;
+  let checkoutOpened = false;
+  const membershipSelector = document.createElement("select");
+  membershipSelector.setAttribute("aria-label", "Membership to bill");
 
   const refundLabels = {
     processing: "Processing",
@@ -37,6 +40,7 @@
 
   function closeModal() {
     dialogVersion++;
+    checkoutOpened = false;
     el("client-billing-modal").classList.add("hidden");
     el("client-billing-modal").setAttribute("aria-hidden", "true");
     el("client-billing-actions").replaceChildren();
@@ -51,6 +55,9 @@
     tasks.cancel();
     closeModal();
     membership = null;
+    membershipSelector.remove();
+    membershipSelector.replaceChildren();
+    membershipSelector.onchange = null;
     subscription = null;
     plans = [];
     el("client-billing-section").classList.add("hidden");
@@ -59,6 +66,9 @@
     el("client-billing-failure").textContent = "";
     el("client-billing-status").textContent = "";
     el("client-billing-plan").replaceChildren();
+    el("client-billing-subscription-status").textContent = "Not assigned";
+    el("client-billing-start").textContent = "Not scheduled";
+    el("client-billing-next-charge").textContent = "Not scheduled";
   }
 
   function render() {
@@ -92,33 +102,62 @@
     }
     const task = tasks.begin();
     if (!id || !task) return;
-    const [accessResult, plansResult, subscriptions] = await Promise.all([
-      client.from("client_access").select("membership_id").eq("contact_id", id).maybeSingle(),
+    const [memberships, plansResult, subscriptions] = await Promise.all([
+      client.from("client_memberships").select("id,program_code,status,created_at,commitment_ends_at")
+        .eq("primary_contact_id", id).order("created_at", { ascending: false }),
       client.from("billing_plans")
         .select("id,program_code,name,billing_interval,interval_count,amount_cents,currency")
         .eq("active", true).eq("currency", "CAD").in("billing_interval", ["monthly", "custom"]).order("name"),
       client.rpc("staff_billing_subscription_list", { p_contact: id }),
     ]);
     if (!tasks.current(task) || !canManage() || id !== contactId) return;
-    if (accessResult.error || plansResult.error || subscriptions.error) {
+    if (memberships.error || plansResult.error || subscriptions.error) {
+      clear();
       el("client-billing-section").classList.remove("hidden");
       el("client-billing-manage").disabled = true;
       portal.showStatus(el("client-billing-status"), "Client billing could not be loaded.", "error");
       return;
     }
 
-    const membershipId = accessResult.data?.membership_id;
-    if (!membershipId) return;
-    const result = await client.from("client_memberships").select("id,program_code,commitment_ends_at")
-      .eq("id", membershipId).maybeSingle();
-    if (!tasks.current(task) || !canManage() || id !== contactId) return;
-    if (result.error || !result.data) return;
-
-    membership = result.data;
-    plans = (plansResult.data || []).filter(plan => !plan.program_code || plan.program_code === membership.program_code);
-    subscription = (subscriptions.data || []).find(row => row.membership_id === membershipId && row.contact_id === id) || null;
+    // Staff can assign billing before a client account has been linked. Only
+    // primary memberships may be billed from this contact's record.
+    const byMembership = new Map((subscriptions.data || []).filter(row => row.contact_id === id)
+      .map(row => [row.membership_id, row]));
+    const choices = (memberships.data || []).filter(row =>
+      !["completed", "cancelled"].includes(row.status) || byMembership.has(row.id));
+    if (!choices.length) {
+      clear();
+      return;
+    }
+    const selectMembership = row => {
+      membership = row;
+      plans = (plansResult.data || []).filter(plan => !plan.program_code || plan.program_code === membership.program_code);
+      subscription = byMembership.get(row.id) || null;
+      render();
+    };
+    const selected = choices.find(row => row.id === membership?.id) ||
+      choices.find(row => !["completed", "cancelled"].includes(row.status)) || choices[0];
+    membershipSelector.remove();
+    membershipSelector.replaceChildren();
+    membershipSelector.onchange = null;
+    if (choices.length > 1) {
+      for (const row of choices) {
+        const name = [portal.titleCase(row.program_code.replaceAll("-", " ")), portal.titleCase(row.status),
+          date(row.created_at), byMembership.get(row.id)?.billing_plan_name].filter(Boolean).join(" · ");
+        membershipSelector.append(new Option(name, row.id));
+      }
+      membershipSelector.value = selected.id;
+      membershipSelector.onchange = () => {
+        if (id !== contactId || !tasks.current(task) || !canManage()) return;
+        const choice = choices.find(row => row.id === membershipSelector.value);
+        if (!choice) return;
+        closeModal();
+        selectMembership(choice);
+      };
+      el("client-billing-summary").before(membershipSelector);
+    }
     portal.showStatus(el("client-billing-status"), "");
-    render();
+    selectMembership(selected);
     return true;
   }
 
@@ -204,7 +243,9 @@
     for (const payment of payments) {
       const charge = document.createElement("li");
       const summary = document.createElement("strong");
-      summary.textContent = "Charge · " + paymentAmount(payment.amount_cents) + " · " + date(payment.occurred_at, "Date unavailable");
+      summary.textContent = [payment.method === "external" ? "External payment" : "Charge",
+        paymentAmount(payment.amount_cents), date(payment.occurred_at, "Date unavailable"),
+        payment.method_note].filter(Boolean).join(" · ");
       charge.append(summary);
       if (payment.can_refund) {
         const refund = actionButton("Refund", () => openRefundForm(payment, refund));
@@ -259,6 +300,13 @@
     };
 
     if (subscription.can_link) actions.append(actionButton("Get payment setup link", () => act("link")));
+    if (subscription.status === "active" && subscription.can_pause && subscription.can_external &&
+        Date.parse(subscription.next_charge_at) <= Date.now()) {
+      const amount = paymentAmount(subscription.amount_cents);
+      actions.append(actionButton("Charge " + amount + " now", () => {
+        if (window.confirm("Charge the saved card " + amount + " for this billing period?")) void act("charge-due");
+      }));
+    }
     if (subscription.can_pause) actions.append(actionButton("Pause", () => act("pause")));
     if (subscription.can_resume) actions.append(actionButton("Resume", () => act("resume")));
     if (subscription.can_retry) {
@@ -279,7 +327,7 @@
 
   function fillModal() {
     const select = el("client-billing-plan");
-    const assignable = !subscription || subscription.can_assign;
+    const assignable = !["completed", "cancelled"].includes(membership.status) && (!subscription || subscription.can_assign);
     select.replaceChildren(new Option("Select approved billing plan", ""));
     for (const plan of plans) select.append(new Option(plan.name + " · " + terms(plan), plan.id));
     if (subscription?.billing_plan_id && !plans.some(plan => plan.id === subscription.billing_plan_id)) {
@@ -339,15 +387,38 @@
         input.focus();
       }
     });
-    group.append(label, copy);
+    const checkout = document.createElement("a");
+    checkout.href = link.href;
+    checkout.target = "_blank";
+    checkout.rel = "noopener noreferrer";
+    checkout.className = "primary-button compact";
+    checkout.textContent = "Open checkout";
+    checkout.addEventListener("click", () => { checkoutOpened = true; });
+    group.append(label, copy, checkout);
     actions.append(group);
   }
+
+  window.addEventListener("focus", async () => {
+    if (!checkoutOpened || pendingAction || !contactId || !canManage()) return;
+    checkoutOpened = false;
+    const at = dialogVersion;
+    const refreshed = await load(contactId).catch(() => false);
+    if (!refreshed || at !== dialogVersion || !canManage()) return;
+    if (!subscription?.can_link) {
+      fillModal();
+      status(subscription?.status === "active" ? "Payment received. The paid invoice is on the client record."
+        : "Check the subscription and payment history for the latest status.");
+    }
+    document.dispatchEvent(new CustomEvent("ra:billing-subscription-saved"));
+  });
 
   async function act(action, fields = {}) {
     const session = portal.captureStaffSession();
     if (!session || !canManage() || !membership || pendingAction) return;
     const at = dialogVersion;
     const id = contactId;
+    const charge = action === "retry" || action === "charge-due";
+    const unconfirmed = "Charge status could not be confirmed. Check payment history before taking further action.";
     const current = () => at === dialogVersion && portal.isStaffSessionCurrent(session) && id === contactId && canManage();
     const refreshRefund = async (blockRetry) => {
       if (!current()) return false;
@@ -363,6 +434,7 @@
       } else {
         el("client-billing-actions").replaceChildren();
       }
+      document.dispatchEvent(new CustomEvent("ra:billing-subscription-saved"));
       return true;
     };
     const body = action === "assign" ? { membership_id: membership.id, ...fields }
@@ -408,7 +480,7 @@
           payment_declined: "The charge was declined.",
           subscription_pending: "Complete payment setup before changing this subscription.",
         };
-        const fallback = action === "refund" ? "Refund status could not be confirmed. Check payment history before taking further action."
+        const fallback = charge ? unconfirmed : action === "refund" ? "Refund status could not be confirmed. Check payment history before taking further action."
           : "The subscription action could not be completed. Refresh and try again.";
         if (at === dialogVersion) status(errors[result.error] || fallback, "error");
         return;
@@ -427,9 +499,10 @@
       }
       if (result.url) {
         showSetupLink(result.url);
-        status("Share the secure setup link so the client can approve automatic payments.", "success");
-      } else if (action === "retry" && subscription?.status === "past_due") {
-        status(failure(subscription) || "The automatic charge is still past due.", "error");
+        status("Open checkout with the client or share the link. The client must approve automatic payments.", "success");
+      } else if (charge) {
+        if (result.status === "succeeded") status("Payment received. The paid invoice is on the client record.", "success");
+        else status(failure(subscription) || "Check payment history before trying another charge.", "error");
       } else {
         status(action === "external" ? "External payment recorded." : "Subscription updated.", "success");
       }
@@ -439,7 +512,7 @@
           status("Refund status could not be confirmed. Check payment history before taking further action.", "error");
         }
       } else if (current()) {
-        status("The subscription action could not be completed. Refresh and try again.", "error");
+        status(charge ? unconfirmed : "The subscription action could not be completed. Refresh and try again.", "error");
       }
     } finally {
       pendingAction = false;

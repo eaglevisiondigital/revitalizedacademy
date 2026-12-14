@@ -1,5 +1,6 @@
 (()=>{'use strict';
  const $=id=>document.getElementById(id),path=location.pathname.split('/').filter(Boolean),token=path[1];
+ const staffCheckout=new URLSearchParams(location.search).get('staff_checkout')==='1';
  const client=window.supabase?.createClient(window.RVA_PUBLIC_CONFIG.supabaseUrl,window.RVA_PUBLIC_CONFIG.supabaseKey);
  const money=(n,currency)=>'$'+(Number(n)/100).toFixed(2)+' '+currency;
  const nmiRequest=r=>['CA_NMI','US_NMI'].includes(r?.merchant_route);
@@ -22,8 +23,10 @@
  function closeCard(){cardRun++;disposeCard?.();disposeCard=undefined;$('payment-card-entry').hidden=true;}
  async function api(action,data={}){
   const session=client?(await client.auth.getSession()).data.session:null;
-  const res=await fetch('/api/payments/'+action,{method:'POST',headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session.access_token}:{})},body:JSON.stringify({token,...data}),cache:'no-store'});
-  const j=await res.json();if(!res.ok)throw Error(messages[j.error]||'We could not complete this step. Please contact ReVitalized Academy before retrying a payment.');return j;
+  const res=await fetch('/api/payments/'+action,{method:'POST',headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session.access_token}:{})},body:JSON.stringify({token,...data,...(staffCheckout?{staff_checkout:true}:{})}),cache:'no-store'});
+  const j=await res.json();
+  if(staffCheckout&&['sign_in_required','invalid_session'].includes(j.error))throw Error('Sign in to the staff portal and reopen this checkout.');
+  if(!res.ok)throw Error(messages[j.error]||'We could not complete this step. Please contact ReVitalized Academy before retrying a payment.');return j;
  }
  function enrollmentOptions(request){
   if(!monthlyEnrollment(request)||request.currency!=='CAD'||request.merchant_route!=='CA_NMI')return;
@@ -40,6 +43,7 @@
   $('payment-consent-text').textContent=enabled||r.invoice?
     'I authorize the payment due now of '+price(due?.amount_cents??r.monthly_amount_cents)+'.':
     'I authorize the displayed payment and, where applicable, the recurring or installment schedule using my securely stored payment method.';
+  if(staffCheckout&&r.invoice)$('payment-consent-text').textContent='I have the payer’s authorization to collect '+price(due?.amount_cents??0)+' now.';
   if(!enabled)return;
   const months=r.minimum_commitment_months,total=r.minimum_contract_amount_cents;
   if(months>1&&total>0){

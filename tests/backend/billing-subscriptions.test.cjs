@@ -43,6 +43,11 @@ function staff(action, subscription_id, data = {}) {
 function list(actor = owner) {
   return scoped('authenticated', actor, 'select public.staff_billing_subscription_list($1)', [contact]);
 }
+function invoice(action = 'list', data = {}) {
+  return scoped('service_role', null, 'select public.payment_invoice_command($1,$2)', [
+    action, {actor_id: owner, contact_id: contact, ...data},
+  ]);
+}
 function apply(attempt, status, fields) {
   return scoped('service_role', null, 'select public.nmi_payment_command($1,$2)', ['outcome', {
     reference: attempt.reference, provider_mode: attempt.provider_mode,
@@ -70,6 +75,28 @@ async function start() {
   const subscription = await assign();
   const {attempt} = await initialClaim(subscription);
   await apply(attempt, 'paid', {provider_transaction_id: '501', vault_id: 'billing-test-vault'});
+  await apply(attempt, 'paid', {provider_transaction_id: '501', vault_id: 'billing-test-vault'});
+  const receipts = await invoice();
+  assert.equal(receipts.length, 1);
+  const [receipt] = receipts;
+  assert.equal(receipt.kind, 'subscription');
+  assert.equal(receipt.contact_id, contact);
+  assert.equal(receipt.status, 'paid');
+  assert.equal(receipt.ledger_paid_cents, 4900);
+  assert.ok(receipt.paid_at);
+  assert.deepEqual(receipt.line_items, [{description: 'Test months', amount_cents: 4900}]);
+  assert.equal(receipt.payments[0].method, 'card');
+  assert.deepEqual((await invoice('global_list', {status: 'paid'})).invoices, receipts);
+  assert.equal((await invoice('global_list', {status: 'refunded'})).invoices.length, 0);
+  await assert.rejects(invoice('list', {actor_id: coach}), /invoice_not_available/);
+  assert.doesNotMatch(JSON.stringify(receipts), /provider|vault|token_hash|transaction_id/);
+  for (const flag of ['can_edit','can_external','can_send','can_checkout','can_void']) assert.equal(receipt[flag], false);
+  const invoice_id = receipt.id;
+  await assert.rejects(invoice('delivery_context', {invoice_id}), /invoice_locked/);
+  await assert.rejects(invoice('edit', {invoice_id, line_items: receipt.line_items, due_date: receipt.due_date}), /invoice_locked/);
+  await assert.rejects(invoice('external', {invoice_id, amount_cents: 4900, nonce: randomUUID(),
+    received_date: receipt.due_date, method_note: 'Test'}), /invoice_locked/);
+  await assert.rejects(invoice('void', {invoice_id, reason: 'Test'}), /invoice_locked/);
   return subscription;
 }
 
@@ -152,6 +179,9 @@ test('staff can refund the full sandbox charge once and read the audit trail for
   assert.equal(attemptToRefund.provider_mode, 'sandbox');
   await assert.rejects(refund('claim'), /payment_processing/);
   assert.equal((await list())[0].payments[0].can_refund, false);
+  const [pending] = await invoice();
+  assert.equal(pending.status, 'paid');
+  assert.equal(pending.reversals[0].status, 'processing');
   await apply(attemptToRefund, 'refunded', {provider_transaction_id: '502'});
   await apply(attemptToRefund, 'refunded', {provider_transaction_id: '502'});
   await assert.rejects(refund('claim'), /payment_processing/);
@@ -178,6 +208,69 @@ test('staff can refund the full sandbox charge once and read the audit trail for
     {payment_succeeded: 4900, refund: 4900});
   assert.equal(await value("select count(*) from private.nmi_billing_history where subscription_id=$1 and action='refund'",
     [subscription.subscription_id]), '1');
+  const [refunded] = await invoice();
+  assert.equal(refunded.id, pending.id);
+  assert.equal(refunded.status, 'refunded');
+  assert.equal(refunded.ledger_paid_cents, 0);
+  assert.equal(refunded.payments.length, 1);
+  assert.equal(refunded.reversals.length, 1);
+  assert.equal(refunded.reversals[0].status, 'succeeded');
+  assert.equal(refunded.reversals[0].reason, details.reason);
+  assert.equal(refunded.reversals[0].issued_by, owner);
+  assert.deepEqual((await invoice('global_list', {status: 'refunded'})).invoices, [refunded]);
+  assert.equal((await invoice('global_list', {status: 'paid'})).invoices.length, 0);
+});
+
+test('a delayed webhook creates one paid invoice, never one for a pending or uncertain sale', async () => {
+  const subscription = await assign();
+  const {attempt} = await initialClaim(subscription);
+  assert.deepEqual(await invoice(), []);
+  await apply(attempt, 'review');
+  assert.deepEqual(await invoice(), []);
+  const webhook = () => scoped('service_role', null, 'select public.nmi_payment_command($1,$2)', ['webhook', {
+    reference: attempt.reference, provider_mode: 'sandbox', operation: 'sale', status: 'paid',
+    amount_cents: 4900, currency: 'CAD', provider_transaction_id: '503', event_id: 'test-sale',
+  }]);
+  assert.equal((await webhook()).matched, true);
+  assert.equal((await webhook()).matched, true);
+  assert.equal((await invoice())[0].status, 'paid');
+  assert.equal((await list())[0].failure_category, 'payment_method_pending_verification');
+  await apply(attempt, 'paid', {provider_transaction_id: '503', vault_id: 'billing-test-vault'});
+  assert.equal((await invoice()).length, 1);
+  assert.equal((await list())[0].status, 'active');
+});
+
+test('a rejected refund keeps the invoice paid, and preserves the reason when retried', async () => {
+  const {subscription_id} = await start();
+  const {attempt_id} = (await list())[0].payments[0];
+  const claim = reason => staff('refund_claim', subscription_id, {contact_id: contact, attempt_id, reason});
+  await apply(await claim('Before settlement'), 'failed', {failure_code: 'nmi_300', reason_category: 'not_settled'});
+  const [paid] = await invoice();
+  assert.equal(paid.status, 'paid');
+  assert.equal(paid.ledger_paid_cents, 4900);
+  assert.equal(paid.reversals[0].reason_category, 'not_settled');
+  assert.equal((await list())[0].payments[0].can_refund, true);
+  await apply(await claim('After settlement'), 'refunded', {provider_transaction_id: '509'});
+  const [reversed] = await invoice();
+  assert.equal(reversed.status, 'refunded');
+  assert.deepEqual(reversed.reversals.map(entry => entry.reason).sort(), ['After settlement', 'Before settlement']);
+});
+
+test('an initial external receipt stays distinct in private, client and member history without an online charge', async () => {
+  const {subscription_id} = await assign();
+  const member = randomUUID();
+  await db.query("insert into auth.users(id,email,email_confirmed_at) values ($1,'member-self@example.invalid',now())", [member]);
+  await db.query("insert into public.client_access(contact_id,membership_id,user_id,status) values ($1,$2,$3,'active')",
+    [contact, membership, member]);
+  await staff('external', subscription_id, {amount_cents: 4900, received_at: await value('select now()'), method_note: 'Cash receipt'});
+  assert.equal(await value("select count(*) from private.nmi_payment_attempts where contact_id=$1", [contact]), '0');
+  assert.equal((await list())[0].payments[0].method, 'external');
+  const [paid] = await invoice();
+  assert.equal(paid.status, 'paid');
+  assert.equal(paid.payments[0].method, 'external');
+  const events = actor => scoped('authenticated', actor, 'select array_agg(event_type) from public.my_payment_history');
+  assert.deepEqual(await events(member), ['external_payment']);
+  assert.equal(await events(coach), null);
 });
 
 test('scheduled billing submits once and exposes failed, retried, external and cancelled states', async () => {
@@ -190,6 +283,7 @@ test('scheduled billing submits once and exposes failed, retried, external and c
   assert.equal(attempt.amount_cents, 4900);
   assert.equal(await command('due_claim'), null);
   await apply(attempt, 'failed', {failure_code: 'nmi_202'});
+  assert.equal((await invoice()).length, 1);
   const [failed] = await list();
   assert.equal(failed.status, 'past_due');
   assert.equal(failed.failure_category, 'insufficient_funds');
@@ -213,6 +307,16 @@ test('scheduled billing submits once and exposes failed, retried, external and c
   assert.equal((await list())[0].status, 'cancelled');
   assert.equal((await list())[0].next_charge_at, null);
   assert.equal(await value("select count(*) from private.nmi_billing_history where action='external_payment'"), '1');
+  const receipts = await invoice();
+  assert.equal(receipts.length, 3);
+  const manual = receipts.find(row => row.payments[0].method === 'external');
+  assert.equal(manual.status, 'paid');
+  assert.equal(manual.payments[0].method_note, 'Square');
+  assert.equal(manual.attempt_id, null);
+  const entry = (await list())[0].payments.find(row => row.method === 'external');
+  assert.equal(entry.can_refund, false);
+  assert.equal(entry.amount_cents, 4900);
+  assert.equal(entry.method_note, 'Square');
   assert.equal(await value(`select count(*) from private.nmi_payment_ledger l
     join private.nmi_payment_attempts a on a.id=l.attempt_id where a.billing_subscription_id=$1`, [subscription_id]), '3');
 });
@@ -229,10 +333,8 @@ test('only finance managers can use staff billing APIs and no path claims a live
   }), /billing_subscription_unavailable/);
 });
 
-test('preview worker accepts only its own credential and sends CAD stored-card payments to the NMI sandbox host', async () => {
+async function preview() {
   const {handleBillingSubscriptions} = await import('../../netlify/functions/_shared/billing-subscriptions.mjs');
-  const {subscription_id} = await start();
-  await advanceFixture(subscription_id);
   const origin = 'https://deploy-preview-336--revitalizedacademy.netlify.app';
   const {projectRef, review} = require('../../config/nmi-billing-preview.json');
   const project = 'https://' + projectRef + '.supabase.co';
@@ -247,6 +349,7 @@ test('preview worker accepts only its own credential and sends CAD stored-card p
     RVA_BILLING_PREVIEW_REVIEW_ID: review,
     RVA_PAYMENTS_MODE: 'sandbox',
     RVA_PAYMENTS_ENABLED: 'true',
+    RVA_PAYMENTS_SUPABASE_ANON_KEY: 'anon-fixture',
     RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY: 'service-fixture',
     RVA_PAYMENTS_SANDBOX_RECIPIENTS: email,
     RVA_PAYMENT_GATEWAY: 'nmi',
@@ -258,23 +361,82 @@ test('preview worker accepts only its own credential and sends CAD stored-card p
   }));
   const nmiCalls = [];
   const fetcher = async (url, options) => {
+    if (url === project + '/auth/v1/user') {
+      assert.equal(options.headers.authorization, 'Bearer test-staff');
+      return Response.json({id: owner, email_confirmed_at: '2026-01-01'});
+    }
     if (url.startsWith(project + '/rest/v1/rpc/')) {
       const name = url.split('/').at(-1);
       assert.ok(['nmi_payment_command','nmi_billing_subscription_command'].includes(name));
       const {p_action,p_data} = JSON.parse(options.body);
-      return Response.json(await scoped('service_role', null, 'select public.' + name + '($1,$2)', [p_action,p_data]));
+      try {
+        return Response.json(await scoped('service_role', null, 'select public.' + name + '($1,$2)', [p_action,p_data]));
+      } catch (error) {
+        return Response.json({message: error.message}, {status: error.code === '42501' ? 403 : 409});
+      }
     }
     assert.equal(url, 'https://sandbox.nmi.com/api/transact.php');
     const form = options.body;
     nmiCalls.push(form);
     return new Response(new URLSearchParams({
-      response: '1', response_code: '100', type: 'sale', transactionid: '504',
+      response: '1', response_code: '100', type: form.get('type'), transactionid: String(503 + nmiCalls.length),
+      ...(form.get('customer_vault') === 'add_customer' && {customer_vault_id: 'test-vault'}),
       orderid: form.get('orderid'), amount: form.get('amount'), currency: 'CAD',
     }).toString());
   };
-  const run = token => handleBillingSubscriptions(new Request(origin+'/api/billing-subscriptions/run-due', {
-    method:'POST', headers:{Authorization:'Bearer ' + token},
-  }), bindings, {fetcher});
+  const run = (action, body, token = action.startsWith('staff-') ? 'test-staff' : null) =>
+    handleBillingSubscriptions(new Request(origin+'/api/billing-subscriptions/' + action, {
+      method:'POST', headers:{origin, ...(token && {Authorization:'Bearer ' + token})}, body:JSON.stringify(body),
+    }), bindings, {fetcher});
+  return {run, workerToken, nmiCalls};
+}
+
+test('the preview handler assigns, charges and refunds with the real invoice and audit RPCs', async () => {
+  const {run, nmiCalls} = await preview();
+  const assignment = await run('staff-assign', {membership_id: membership, billing_plan_id: plan});
+  assert.equal(assignment.status, 200);
+  const {subscription, url} = await assignment.json();
+  const token = new URL(url).hash.slice(1);
+  assert.equal((await (await run('summary', {token})).json()).can_pay, true);
+  assert.equal((await (await run('checkout', {token})).json()).mode, 'sandbox');
+  const input = {token, payment_token: 'test-card-token', consent_cents: 4900, consent_interval_months: 2};
+  assert.equal((await run('complete', input)).status, 400);
+  assert.equal(nmiCalls.length, 0);
+  input.recurring_consent = true;
+  const paid = await (await run('complete', input)).json();
+  assert.equal(paid.status, 'active');
+  assert.equal(paid.payment_outcome, 'succeeded');
+  assert.equal(paid.can_pay, false);
+  assert.equal((await run('complete', input)).status, 409);
+  assert.equal(nmiCalls.length, 1);
+  assert.equal(nmiCalls[0].get('payment_token'), input.payment_token);
+  assert.equal(nmiCalls[0].get('amount'), '49.00');
+  assert.equal(nmiCalls[0].get('currency'), 'CAD');
+  const [issued] = await invoice();
+  assert.equal(issued.status, 'paid');
+  const [record] = await list();
+  assert.equal(record.subscription_id, subscription.subscription_id);
+  const refund = {subscription_id: record.subscription_id, contact_id: contact,
+    attempt_id: record.payments[0].attempt_id, reason: 'Synthetic payment test'};
+  assert.equal((await (await run('staff-refund', refund)).json()).status, 'succeeded');
+  assert.equal((await run('staff-refund', refund)).status, 409);
+  assert.equal(nmiCalls.length, 2);
+  assert.equal(nmiCalls[1].get('type'), 'refund');
+  assert.equal(nmiCalls[1].get('transactionid'), '504');
+  assert.equal(nmiCalls[1].get('amount'), '49.00');
+  const [reversed] = await invoice();
+  assert.equal(reversed.id, issued.id);
+  assert.equal(reversed.status, 'refunded');
+  assert.equal((await list())[0].payments[0].refunds[0].status, 'succeeded');
+  assert.deepEqual(await value(`select array_agg(action order by action) from private.nmi_billing_history
+    where subscription_id=$1`, [record.subscription_id]), ['payment_succeeded','plan_assigned','recurring_consent','refund']);
+});
+
+test('preview worker accepts only its own credential and sends CAD stored-card payments to the NMI sandbox host', async () => {
+  const {subscription_id} = await start();
+  await advanceFixture(subscription_id);
+  const {run: request, nmiCalls, workerToken} = await preview();
+  const run = token => request('run-due', {}, token);
   assert.equal((await run('wrong-credential')).status, 403);
   assert.equal(nmiCalls.length, 0);
   assert.deepEqual(await (await run(workerToken)).json(), {processed:1,status:'succeeded'});

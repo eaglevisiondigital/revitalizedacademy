@@ -683,7 +683,16 @@
             </form>
             <p id="lifecycle-status" role="status" aria-live="polite"></p></section>
             <section id="payment-requests-section" class="contact-section hidden"><h3>Payment Requests</h3><div id="payment-requests-list"></div><button id="payment-request-create" type="button" class="primary-button">Create Payment Request</button><p id="payment-requests-status" class="form-status" aria-live="polite"></p></section>
-            <section id="invoices-section" class="contact-section hidden"><h3>Invoices</h3><div id="invoices-list"></div><div class="payment-request-actions"><button id="invoice-create" type="button" class="primary-button">Create invoice</button><button id="invoice-refresh" type="button" class="secondary-button">Refresh invoices</button></div><p id="invoices-status" class="form-status" role="status" aria-live="polite"></p></section>
+            <section id="invoices-section" class="contact-section hidden">
+              <h3>Invoices &amp; payments</h3>
+              <div class="payment-request-actions">
+                <button id="invoice-create" type="button" class="primary-button">Create invoice</button>
+                <button id="invoice-one-off" type="button" class="secondary-button">New one-off payment</button>
+                <button id="invoice-refresh" type="button" class="secondary-button">Refresh invoices</button>
+              </div>
+              <p id="invoices-status" class="form-status" role="status" aria-live="polite"></p>
+              <div id="invoices-list"></div>
+            </section>
             <section id="coaching-membership-section" class="contact-section hidden">
               <h3>Monthly Coaching Membership</h3>
               <div id="coaching-membership-list"></div>
@@ -1734,7 +1743,8 @@
             </div>
 
             <form id="override-payment-form" class="override-subform">
-              <div class="override-subhead"><strong>Record payment received</strong><span>Owner/Admin</span></div>
+              <div class="override-subhead"><strong>Record external payment or waiver</strong><span>Owner/Admin</span></div>
+              <p>Only record money already received outside the platform. This does not charge a card. For an invoice or assigned plan, use Record external payment on that item. For enrollment deposits and installments, go to Program &amp; Next Steps.</p>
               <div class="override-grid">
                 <label><span>Amount</span><input id="override-payment-amount" type="number" min="0" step="0.01"></label>
                 <label><span>Currency</span>
@@ -1743,22 +1753,19 @@
                 <label><span>Payment method</span>
                   <select id="override-payment-method">
                     <option value="external_card">External credit/debit card</option>
-                    <option value="interac_etransfer">Interac e-Transfer</option>
+                    <option value="interac_etransfer">e-Transfer</option>
                     <option value="ach_bank_transfer">ACH / bank transfer</option>
                     <option value="wire_transfer">Wire transfer</option>
-                    <option value="paypal">PayPal</option>
                     <option value="cash">Cash</option>
                     <option value="check">Check</option>
-                    <option value="integrated_processor">Integrated processor</option>
                     <option value="other">Other</option>
                     <option value="complimentary_waived">Complimentary / waived</option>
                   </select>
                 </label>
                 <label><span>Date received</span><input id="override-payment-date" type="datetime-local"></label>
                 <label><span>Reference / confirmation</span><input id="override-payment-reference" type="text" maxlength="300"></label>
-                <label><span>External payment source</span><input id="override-payment-provider" type="text" maxlength="200" placeholder="Bank or receipt source"></label>
               </div>
-              <button id="override-record-payment" class="primary-button" type="submit">Record Payment</button>
+              <button id="override-record-payment" class="primary-button" type="submit">Record external payment</button>
               <p id="override-payment-status" class="form-status" aria-live="polite"></p>
             </form>
 
@@ -2879,8 +2886,11 @@
 
         <section id="global-invoices-panel" class="panel hidden" aria-labelledby="global-invoices-title">
           <div class="panel-heading">
-            <h2 id="global-invoices-title">Invoices</h2>
-            <button id="global-invoice-create" class="primary-button compact" type="button">Create invoice</button>
+            <h2 id="global-invoices-title">Invoices &amp; payments</h2>
+            <div class="payment-request-actions">
+              <button id="global-invoice-create" class="primary-button compact" type="button">Create invoice</button>
+              <button id="global-invoice-one-off" class="secondary-button compact" type="button">New one-off payment</button>
+            </div>
           </div>
           <form id="global-invoice-filters" class="invoice-filters">
             <label><span id="global-invoice-status-label">Status</span>
@@ -2904,15 +2914,15 @@
             <button class="secondary-button compact" type="submit">Apply filters</button>
             <p class="form-status invoice-search-status" data-client-search-status role="status"></p>
           </form>
+          <p id="global-invoices-status" class="form-status" role="status" aria-live="polite"></p>
           <div class="invoice-table-wrap" role="region" aria-label="Invoice list" tabindex="0">
             <table class="invoice-table">
               <thead>
-                <tr><th scope="col">Invoice</th><th scope="col">Client</th><th scope="col">Status</th><th scope="col">Total</th><th scope="col">Paid</th><th scope="col">Due date</th><th scope="col">Actions</th></tr>
+                <tr><th scope="col">Description</th><th scope="col">Client</th><th scope="col">Status</th><th scope="col">Total</th><th scope="col">Paid</th><th scope="col">Due date</th><th scope="col">Actions</th></tr>
               </thead>
               <tbody id="global-invoices-list"></tbody>
             </table>
           </div>
-          <p id="global-invoices-status" class="form-status" role="status" aria-live="polite"></p>
           <div class="payment-request-actions">
             <button id="global-invoice-prev" class="secondary-button compact" type="button" disabled>Previous page</button>
             <button id="global-invoice-next" class="secondary-button compact" type="button" disabled>Next page</button>
@@ -2941,9 +2951,34 @@
               <h2 id="billing-operations-title">Membership Subscriptions</h2>
               <p class="panel-note">Recurring billing, payment status and upcoming charges.</p>
             </div>
-            <button id="billing-new-plan" class="secondary-button compact" type="button">New Billing Plan</button>
+            <div class="billing-operations-actions">
+              <a href="#invoices">Invoices &amp; payments</a>
+              <button id="billing-new-plan" class="secondary-button compact" type="button">New Billing Plan</button>
+            </div>
           </div>
           <div id="billing-operations-metrics" class="billing-operations-metrics"></div>
+          <details id="billing-members">
+            <summary>Members by plan</summary>
+            <p class="panel-note">Includes pending, active and paused memberships. Each row shows the assigned billing plan or, if none is assigned, the enrollment payment status.</p>
+            <div class="billing-members-filters">
+              <label>Program or plan
+                <select id="billing-members-plan"><option value="">All programs and plans</option></select>
+              </label>
+              <label>Billing state
+                <select id="billing-members-state">
+                  <option value="">All states</option>
+                  <option value="current">Current</option>
+                  <option value="past_due">Past due</option>
+                  <option value="unpaid">Unpaid</option>
+                  <option value="no_billing_set">No billing set</option>
+                </select>
+              </label>
+              <button id="billing-members-refresh" type="button" class="secondary-button compact">Refresh</button>
+            </div>
+            <p class="panel-note" role="status" id="billing-members-status"></p>
+            <div id="billing-members-list" class="billing-operations-list"></div>
+            <button id="billing-members-more" type="button" class="secondary-button compact" hidden>Show more members</button>
+          </details>
           <div id="billing-operations-list" class="billing-operations-list">
             <div class="empty-state">Loading subscription activity...</div>
           </div>

@@ -42,10 +42,11 @@ function build(env=process.env,output=path.join(root,'dist')){
    let text=fs.readFileSync(source,'utf8')
     .replace(environmentScripts, '')
     .replace(/<head([^>]*)>/i,'<head$1>\n<script src="/runtime-config.js"></script>\n<script src="/js/environment.js"></script>\n');
+   if(billing&&file==='pay/index.html')text=text.replace('/pay/payment.js?v=billing-invoice-1','/pay/payment.js?v=20261214-r4');
    if(billing&&file==='portal/index.html'){
     text=text.replace('src="portal-client-foundation.js?v=114"', 'src="portal-client-foundation.js?v=20261214"')
-      .replace('src="portal-client-billing.js?v=20261214"', 'src="portal-client-billing.js?v=20261214-r3"')
-      .replace('href="portal-billing.css?v=20261214"', 'href="portal-billing.css?v=20261214-r3"');
+      .replace(/(portal-(?:(?:client-)?billing|invoices|overrides|payment-requests)\.(?:js|css)\?v=)[^"]+/g,
+        (_, prefix) => prefix + '20261214-r4');
    }
    fs.writeFileSync(target,text);
   }else fs.copyFileSync(source,target);

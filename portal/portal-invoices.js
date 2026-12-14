@@ -9,6 +9,7 @@
   const list = el('invoices-list');
   const status = el('invoices-status');
   const globalList = el('global-invoices-list');
+  const columns = [...globalPanel.querySelectorAll('thead th')].map(column => column.textContent);
   const globalStatus = el('global-invoices-status');
   const filters = el('global-invoice-filters');
   const pageSize = 30;
@@ -20,10 +21,13 @@
     partially_paid: 'Partially paid', overdue: 'Overdue', refunded: 'Refunded', voided: 'Void',
   };
   const errors = {
+    invoice_payer_unavailable: 'Check the payer details. If the email is already on file, select the existing client.',
+    invoice_not_available: 'Check your access to this client and their billing email.',
+    invalid_invoice: 'Check the payment details and try again.',
     invoice_market_unavailable: 'This invoice requires a Canadian contact with a valid billing email.',
     invoice_delivery_in_progress: 'Invoice delivery is in progress. Refresh in a moment.',
     invoice_delivery_review: 'Invoice delivery requires review before another send.',
-    invoice_email_unavailable: 'Invoice delivery could not be confirmed. Retry Send invoice.',
+    invoice_email_unavailable: 'Invoice delivery could not be confirmed. Retry delivery on this invoice.',
     invoice_ledger_unmatched: 'The ledger does not contain a matching payment for this invoice.',
     invoice_reconcile_required: 'Reconcile this invoice against the ledger before marking it paid.',
     invoice_not_sent: 'Send this invoice before reconciling it.',
@@ -56,6 +60,7 @@
     .format(new Date(value)) : '—';
   const localDay = () => new Date().toLocaleDateString('sv-SE');
   const manage = () => Boolean(portal.hasPermission?.('finance.manage'));
+  const canCreatePayer = () => manage() && portal.hasPermission?.('crm.manage');
   const onGlobalPage = () => document.body.dataset.raWorkspace === 'invoices';
 
   let contact = null;
@@ -89,7 +94,7 @@
     });
     const data = await result.json();
     if (!sessionCurrent(staff)) throw Error('Sign in again to continue.');
-    if (!result.ok) throw Error(errors[data.error] || 'The invoice action is unavailable.');
+    if (!result.ok) throw Object.assign(Error(errors[data.error] || 'The invoice action is unavailable.'), {code: data.error});
     return data;
   }
 
@@ -132,9 +137,8 @@
       message.textContent = '';
     }
     search.addEventListener('input', () => {
-      const selected = select.value && select.selectedOptions[0];
-      select.replaceChildren(new Option(emptyLabel, ''), ...(selected ? [selected] : []));
-      if (selected) select.value = selected.value;
+      // A new search must not leave the old payer silently selected.
+      select.replaceChildren(new Option(emptyLabel, ''));
       message.textContent = '';
       clearTimeout(timer);
       const run = ++request;
@@ -177,6 +181,31 @@
 
   const globalClient = clientPicker(filters, 'All clients');
 
+  const clientFields =
+    '<label>Find a client<input type="search" name="client_search" maxlength="150" autocomplete="off" placeholder="Name or email"></label>' +
+    '<label><span id="invoice-dialog-client">Client</span><select name="client_id" aria-labelledby="invoice-dialog-client" required><option value="">Select a client</option></select></label>' +
+    '<p class="form-status invoice-search-status" data-client-search-status role="status"></p>';
+
+  function bindClient(form, invoice) {
+    if (!form.elements.client_id) {
+      const name = invoice?.client_name || personName(contact || {});
+      form.querySelector('[data-client]').textContent = 'Client · ' + name;
+      return;
+    }
+    clientPicker(form, 'Select a client');
+    const selected = filters.elements.client_id.selectedOptions[0];
+    if (selected?.value && selected.value === currentFilters.contact_id) {
+      form.elements.client_id.add(new Option(selected.text, selected.value, true, true));
+    }
+  }
+
+  function clearFilters() {
+    page = 0;
+    currentFilters = {};
+    globalClient.reset();
+    filters.reset();
+  }
+
   function closeDialog() {
     if (dialog?.open) dialog.close();
     dialog?.remove();
@@ -189,7 +218,7 @@
     const element = document.createElement('dialog');
     dialog = element;
     dialogScope = scope;
-    element.className = 'payment-request-dialog';
+    element.className = 'payment-request-dialog invoice-dialog';
     element.setAttribute('aria-labelledby', 'invoice-dialog-title');
     element.innerHTML = '<form><h2 id="invoice-dialog-title"></h2>' + fields +
       '<p data-status class="form-status" role="status"></p><div class="payment-request-actions">' +
@@ -212,7 +241,8 @@
         const success = await submit(form);
         if (dialog !== element || !manage()) return;
         closeDialog();
-        refresh(scope, success);
+        if (success?.checkout) showCheckout(scope, success);
+        else refresh(scope, success);
       } catch (error) {
         if (dialog === element) message.textContent = error.message;
       } finally {
@@ -226,17 +256,12 @@
   }
 
   function openEditor(scope, invoice) {
-    const targetId = invoice?.contact_id || (scope === 'record' ? contact?.id : currentFilters.contact_id);
+    const targetId = invoice?.contact_id || (scope === 'record' ? contact?.id : null);
     if (scope === 'record' && !targetId) return;
     const nonce = crypto.randomUUID();
-    const needsClient = !targetId && !invoice;
-    const clientFields = needsClient
-      ? '<label>Find a client<input type="search" name="client_search" maxlength="150" autocomplete="off" placeholder="Name or email"></label>' +
-        '<label><span id="invoice-dialog-client">Client</span><select name="client_id" aria-labelledby="invoice-dialog-client" required><option value="">Select a client</option></select></label>' +
-        '<p class="form-status" data-client-search-status role="status"></p>'
-      : '';
     const form = openForm(invoice ? 'Edit invoice draft' : 'Create invoice', scope,
-      clientFields + '<fieldset class="invoice-items"><legend>Line items</legend><div data-items></div>' +
+      (targetId ? '<strong data-client></strong>' : clientFields) +
+      '<fieldset class="invoice-items"><legend>Line items</legend><div data-items></div>' +
       '<button type="button" data-add-item>Add line item</button></fieldset>' +
       '<p class="invoice-form-total">Total <output data-total>CAD 0.00</output></p>' +
       '<label>Due date<input type="date" name="due_date" required></label>' +
@@ -256,10 +281,11 @@
           return 'Invoice draft saved.';
         }
         await api('staff-invoice-create', {contact_id: targetId || form.elements.client_id.value, nonce, ...details});
+        if (scope === 'global' && form.isConnected) clearFilters();
         return 'Invoice draft created.';
       });
     if (!form) return;
-    if (needsClient) clientPicker(form, 'Select a client');
+    bindClient(form, invoice);
     const items = form.querySelector('[data-items]');
     const total = form.querySelector('[data-total]');
     const add = form.querySelector('[data-add-item]');
@@ -296,6 +322,106 @@
     form.elements.note.value = invoice?.note || '';
   }
 
+  function checkoutDetails(invoice, result) {
+    // Only the platform's own staff checkout may receive the payer's card.
+    const url = new URL(result.url, window.location.origin);
+    if (url.origin !== window.location.origin || url.username || url.password || url.hash ||
+        !/^\/pay\/[A-Za-z0-9_-]{43}$/.test(url.pathname) || url.search !== '?staff_checkout=1') {
+      throw Error(errors.payments_unavailable);
+    }
+    return {invoice, checkout: url.href};
+  }
+
+  function showCheckout(scope, {invoice, checkout}) {
+    const form = openForm('Card checkout', scope,
+      '<strong data-summary></strong><p>Confirm the payer and amount. With the payer’s authorization, enter a test card in the secure checkout.</p>' +
+      '<a class="invoice-checkout" target="_blank" rel="noopener noreferrer">Open secure checkout</a>' +
+      '<p>Checkout opens in a new tab. Return here to refresh the payment status.</p>',
+      'Refresh status', async () => '');
+    if (!form) return;
+    const due = invoice.total_cents - Number(invoice.ledger_paid_cents || 0);
+    form.querySelector('[data-summary]').textContent =
+      [invoice.client_name, invoice.description, money(due, invoice.currency)].filter(Boolean).join(' · ');
+    form.querySelector('a').href = checkout;
+    form.querySelector('[data-close]').textContent = 'Close';
+    refresh(scope);
+  }
+
+  function deliveryMessage(invoice, result) {
+    if (result.delivery_method === 'checkout') return 'Checkout is ready. No email sent.';
+    if (result.status === 'sending') return 'Delivery is pending.';
+    return invoice.kind === 'one_off' ? 'Payment link sent.' : 'Invoice sent.';
+  }
+
+  function openOneOff(scope) {
+    const recordId = scope === 'record' ? contact?.id : null;
+    if (!manage() || (scope === 'record' && !recordId)) return;
+    const nonce = crypto.randomUUID();
+    const choosePayer = !recordId && canCreatePayer();
+    const payerFields = choosePayer
+      ? '<label>Payer<select name="payer_type"><option value="client">Existing client</option><option value="new">New payer</option></select></label>' +
+        '<fieldset class="invoice-payer" data-new-payer hidden disabled><legend>New Canadian client</legend>' +
+        '<div class="payment-request-row"><label>First name<input name="first_name" maxlength="100" required></label>' +
+        '<label>Last name<input name="last_name" maxlength="100" required></label></div>' +
+        '<label>Email address<input name="email" type="email" maxlength="254" required></label>' +
+        '<p>Creates a client record without enrollment.</p></fieldset>'
+      : '';
+    const form = openForm('New one-off payment', scope,
+      payerFields + (recordId ? '<strong data-client></strong>' :
+        '<fieldset class="invoice-payer" data-existing-payer><legend>Existing client</legend>' + clientFields + '</fieldset>') +
+      '<label>Description<input name="description" maxlength="500" required></label>' +
+      '<div class="payment-request-row"><label>Amount (CAD)<input name="amount" type="text" inputmode="decimal" maxlength="12" required></label>' +
+      '<label>Collect payment<select name="collection"><option value="email">Email a payment link</option>' +
+      '<option value="checkout">Enter card at checkout</option></select></label></div>' +
+      '<p>Canada only. Saves a one-off invoice for payment at checkout.</p>',
+      'Send payment link', async form => {
+        const fields = form.elements;
+        const description = fields.description.value.trim();
+        const amount = inputAmount(fields.amount.value);
+        if (!description || !amount) throw Error('Enter a description and a positive CAD amount with up to two decimal places.');
+        const request = {nonce, description, amount_cents: amount};
+        if (fields.payer_type?.value === 'new') {
+          if (!canCreatePayer()) throw Error(errors.invoice_not_available);
+          request.payer = {
+            first_name: fields.first_name.value.trim(), last_name: fields.last_name.value.trim(), email: fields.email.value.trim(),
+          };
+          if (!request.payer.first_name || !request.payer.last_name || !fields.email.checkValidity()) {
+            throw Error('Enter the payer’s name and email.');
+          }
+        } else {
+          request.contact_id = recordId || fields.client_id.value;
+          if (!request.contact_id) throw Error('Choose a client.');
+        }
+        const card = fields.collection.value === 'checkout';
+        const invoice = await api('staff-invoice-one-off', request);
+        if (!form.isConnected) return;
+        if (scope === 'global') clearFilters();
+        // The draft is durable. If delivery fails, retry collection on this same invoice.
+        const body = {invoice_id: invoice.id};
+        try {
+          if (card) return checkoutDetails(invoice, await api('staff-invoice-checkout', body));
+          return deliveryMessage(invoice, await api('staff-invoice-send', body));
+        } catch (error) {
+          return 'One-off invoice saved. ' + error.message + ' Check the invoice before retrying.';
+        }
+      });
+    if (!form) return;
+    bindClient(form);
+    if (choosePayer) {
+      form.elements.payer_type.addEventListener('change', () => {
+        const create = form.elements.payer_type.value === 'new';
+        const existing = form.querySelector('[data-existing-payer]');
+        const payer = form.querySelector('[data-new-payer]');
+        existing.hidden = existing.disabled = create;
+        payer.hidden = payer.disabled = !create;
+      });
+    }
+    form.elements.collection.addEventListener('change', () => {
+      form.querySelector('[type=submit]').textContent =
+        form.elements.collection.value === 'checkout' ? 'Prepare checkout' : 'Send payment link';
+    });
+  }
+
   function reversalNotice(entry) {
     const action = entry.purpose === 'refund' ? 'Refund' : entry.purpose === 'void' ? 'Void' : 'Reversal';
     if (entry.status === 'failed') {
@@ -304,26 +430,40 @@
     }
     if (entry.status === 'review') return action + ' requires review. Contact the payments administrator if you need help.';
     if (entry.status === 'processing') return action + ' processing.';
-    return action + ' recorded.';
+    if (entry.status === 'succeeded') return action + ' recorded.';
+    return action + ' status is unknown. Check the invoice before trying again.';
   }
 
   function openReversal(scope, invoice, purpose) {
     const refund = purpose === 'refund';
     const title = refund ? 'Refund invoice payment' : 'Void invoice payment';
-    openForm(title, scope,
-      '<label>Reason<textarea name="reason" minlength="3" maxlength="240" required></textarea></label>',
+    const form = openForm(title, scope,
+      '<strong data-summary></strong><label>Reason<textarea name="reason" minlength="3" maxlength="240" required></textarea></label>',
       refund ? 'Issue full refund' : 'Void invoice payment', async form => {
         const reason = form.elements.reason.value.trim();
         if (reason.length < 3) throw Error(errors.invalid_reversal_reason);
-        const result = await api('staff-nmi-reverse', {attempt_id: invoice.attempt_id, purpose, reason});
-        return reversalNotice({purpose, ...result});
+        try {
+          const result = await api('staff-nmi-reverse', {attempt_id: invoice.attempt_id, purpose, reason});
+          return reversalNotice({purpose, ...result});
+        } catch (error) {
+          const uncertain = ['provider_response_uncertain', 'database_unavailable', 'request_unavailable'].includes(error.code);
+          if (!uncertain && !(error instanceof TypeError || error instanceof SyntaxError)) throw error;
+          // The card transaction may already have been reversed. Reload its audit trail before allowing another action.
+          return reversalNotice({purpose, status: 'review'});
+        }
       });
+    if (!form) return;
+    const cards = invoice.payments?.filter(payment => payment.method === 'card');
+    const amount = cards?.length === 1 ? money(cards[0].amount_cents, invoice.currency) : '';
+    form.querySelector('[data-summary]').textContent =
+      [invoice.client_name, invoice.description, amount].filter(Boolean).join(' · ');
   }
 
   function openExternal(scope, invoice) {
     const nonce = crypto.randomUUID();
     const balance = invoice.total_cents - Number(invoice.ledger_paid_cents || 0);
     const form = openForm('Record external payment', scope,
+      '<p>Record money already received outside the platform. This does not charge a card.</p>' +
       '<p data-balance></p><label>Amount (CAD)<input name="amount" type="text" inputmode="decimal" maxlength="12" required></label>' +
       '<label>Date received<input name="received" type="date" required></label>' +
       '<label>Method note<input name="method" maxlength="250" required placeholder="e.g. e-transfer"></label>',
@@ -366,21 +506,23 @@
 
   function apiButton(label, scope, action, invoice, success) {
     return button(label, async event => {
-      if (!manage()) return;
       const pressed = event.currentTarget;
+      if (!manage() || !pressed.isConnected || pressed.disabled) return;
       const recordId = contact?.id;
-      pressed.disabled = true;
+      const controls = pressed.parentElement.querySelectorAll('button:enabled');
+      for (const control of controls) control.disabled = true;
       try {
         const result = await api(action, {invoice_id: invoice.id});
-        if (scope === 'record' && recordId !== contact?.id) return;
-        const message = action === 'staff-invoice-send' && result.status === 'sending' ? 'Invoice delivery is pending.' : success;
+        if (!pressed.isConnected || (scope === 'record' ? recordId !== contact?.id : !onGlobalPage())) return;
+        if (action === 'staff-invoice-checkout') return showCheckout(scope, checkoutDetails(invoice, result));
+        const message = action === 'staff-invoice-send' ? deliveryMessage(invoice, result) : success;
         refresh(scope, message);
       } catch (error) {
         if (manage() && (scope === 'global' ? onGlobalPage() : recordId === contact?.id)) {
           (scope === 'global' ? globalStatus : status).textContent = error.message;
         }
       } finally {
-        pressed.disabled = false;
+        for (const control of controls) control.disabled = false;
       }
     });
   }
@@ -390,7 +532,10 @@
     if (!manage()) return actions;
     if (invoice.can_edit) actions.append(button('Edit draft', () => openEditor(scope, invoice)));
     if (invoice.can_send ?? (!invoice.sent_at && ['draft', 'sending'].includes(invoice.status))) {
-      actions.append(apiButton('Send invoice', scope, 'staff-invoice-send', invoice, 'Invoice sent.'));
+      actions.append(apiButton(invoice.kind === 'one_off' ? 'Send payment link' : 'Send invoice', scope, 'staff-invoice-send', invoice));
+    }
+    if (invoice.can_checkout) {
+      actions.append(apiButton('Prepare checkout', scope, 'staff-invoice-checkout', invoice));
     }
     if (invoice.can_external) actions.append(button('Record external payment', () => openExternal(scope, invoice)));
     if (invoice.can_void) actions.append(button('Void invoice', () => openVoid(scope, invoice)));
@@ -410,15 +555,38 @@
     return actions;
   }
 
+  function invoiceState(invoice) {
+    if (invoice.delivery_method === 'checkout' && invoice.status === 'sent') return 'Awaiting payment';
+    return labels[invoice.status] || 'Unknown status';
+  }
+
+  function paymentLabel(payment) {
+    if (payment.method === 'external') return 'External payment';
+    return payment.method === 'card' ? 'Card payment' : 'Payment';
+  }
+
+  function paymentHistory(invoice) {
+    const history = node('ul');
+    for (const payment of invoice.payments) {
+      const when = payment.method === 'external'
+        ? dateOnly(payment.received_date || payment.received_at?.slice(0, 10))
+        : dateTime(payment.received_at);
+      history.append(node('li', [paymentLabel(payment), money(payment.amount_cents, invoice.currency), when, payment.method_note]
+        .filter(Boolean).join(' · ')));
+    }
+    return history;
+  }
+
   function renderRecord(invoice) {
     const card = node('article', undefined, 'payment-request-summary');
     card.id = 'invoice-record-' + invoice.id;
     card.tabIndex = -1;
-    const description = (invoice.provider_mode === 'sandbox' ? 'Sandbox · ' : '') + invoice.description;
-    const state = invoice.status === 'sent' ? 'Sent · Awaiting payment' : labels[invoice.status] || 'Unknown status';
+    const description = (invoice.kind === 'one_off' ? 'One-off payment · ' : '') + invoice.description;
+    const emailed = invoice.sent_at && invoice.delivery_method !== 'checkout';
+    const state = emailed && invoice.status === 'sent' ? 'Sent · Awaiting payment' : invoiceState(invoice);
     card.append(node('strong', description), node('p', money(invoice.total_cents, invoice.currency) + ' · ' + state));
     if (invoice.due_date) card.append(node('p', 'Due ' + dateOnly(invoice.due_date)));
-    if (invoice.sent_at) card.append(node('p', 'Sent ' + dateTime(invoice.sent_at) + (invoice.recipient ? ' to ' + invoice.recipient : '')));
+    if (emailed) card.append(node('p', 'Sent ' + dateTime(invoice.sent_at) + (invoice.recipient ? ' to ' + invoice.recipient : '')));
     if (invoice.sent_at || invoice.ledger_paid_cents) {
       card.append(node('p', 'Ledger balance ' + money(invoice.ledger_paid_cents || 0, invoice.currency)));
     }
@@ -435,15 +603,10 @@
       card.append(node('p', 'Voided ' + dateTime(invoice.voided_at) + actor + ' · ' + invoice.void_reason));
     }
     if (invoice.payments?.length) {
-      const history = node('ul');
-      for (const payment of invoice.payments) {
-        const method = payment.method === 'external' ? 'External payment' : 'Card payment';
-        const when = payment.method === 'external'
-          ? dateOnly(payment.received_date || payment.received_at?.slice(0, 10))
-          : dateTime(payment.received_at);
-        history.append(node('li', [method, money(payment.amount_cents, invoice.currency), when, payment.method_note].filter(Boolean).join(' · ')));
+      card.append(node('strong', 'Payments'), paymentHistory(invoice));
+      if (invoice.kind === 'subscription' && invoice.status === 'paid' && invoice.payments.some(p => p.method === 'card')) {
+        card.append(node('p', 'To refund a plan charge, open Manage Billing on this client record.'));
       }
-      card.append(node('strong', 'Payments'), history);
     }
     if (invoice.reversals?.length) {
       const history = node('ul');
@@ -484,9 +647,18 @@
     person.append(client);
     const actions = node('td');
     actions.append(invoiceActions(invoice, 'global'));
-    row.append(node('td', invoice.description), person, node('td', labels[invoice.status] || 'Unknown status'),
+    const description = node('td', invoice.description);
+    if (invoice.kind === 'one_off') description.append(node('small', 'One-off payment', 'invoice-payment-methods'));
+    if (invoice.payments?.length) {
+      const details = node('details', undefined, 'invoice-payment-methods');
+      const methods = [...new Set(invoice.payments.map(paymentLabel))];
+      details.append(node('summary', methods.join(' · ')), paymentHistory(invoice));
+      description.append(details);
+    }
+    row.append(description, person, node('td', invoiceState(invoice)),
       node('td', money(invoice.total_cents, invoice.currency)), node('td', money(invoice.ledger_paid_cents || 0, invoice.currency)),
       node('td', dateOnly(invoice.due_date)), actions);
+    columns.forEach((label, index) => { row.cells[index].dataset.label = label; });
     return row;
   }
 
@@ -500,6 +672,7 @@
       return;
     }
     section.classList.remove('hidden');
+    if (message) list.replaceChildren();
     status.textContent = 'Loading invoices…';
     try {
       const rows = await api('staff-invoice-list', {contact_id: id});
@@ -511,7 +684,10 @@
         pendingRecordInvoice = null;
       }
     } catch (error) {
-      if (recordVersion === run && manage()) status.textContent = error.message;
+      if (recordVersion === run && manage()) {
+        list.replaceChildren();
+        status.textContent = [message, error.message].filter(Boolean).join(' ');
+      }
     }
   }
 
@@ -519,6 +695,7 @@
     const run = ++globalVersion;
     if (!onGlobalPage() || !manage()) return;
     globalPanel.classList.remove('hidden');
+    if (message) globalList.replaceChildren();
     el('global-invoice-prev').disabled = true;
     el('global-invoice-next').disabled = true;
     globalStatus.textContent = 'Loading invoices…';
@@ -533,7 +710,7 @@
     } catch (error) {
       if (globalVersion === run && manage() && onGlobalPage()) {
         globalList.replaceChildren();
-        globalStatus.textContent = error.message;
+        globalStatus.textContent = [message, error.message].filter(Boolean).join(' ');
         el('global-invoice-prev').disabled = page === 0;
       }
     }
@@ -550,11 +727,8 @@
 
   function resetGlobal() {
     globalVersion++;
-    page = 0;
-    currentFilters = {};
+    clearFilters();
     if (dialogScope === 'global') closeDialog();
-    globalClient.reset();
-    filters.reset();
     globalPanel.classList.add('hidden');
     globalList.replaceChildren();
     globalStatus.textContent = '';
@@ -567,8 +741,10 @@
   }
 
   el('invoice-create').addEventListener('click', () => openEditor('record'));
+  el('invoice-one-off').addEventListener('click', () => openOneOff('record'));
   el('invoice-refresh').addEventListener('click', () => loadRecord());
   el('global-invoice-create').addEventListener('click', () => openEditor('global'));
+  el('global-invoice-one-off').addEventListener('click', () => openOneOff('global'));
   el('global-invoice-prev').addEventListener('click', () => { if (page > 0) { page--; void loadGlobal(); } });
   el('global-invoice-next').addEventListener('click', () => { page++; void loadGlobal(); });
   filters.addEventListener('submit', event => {
@@ -590,6 +766,10 @@
     if (contact) void loadRecord();
   });
   document.addEventListener('ra:contact-closed', resetRecord);
+  document.addEventListener('ra:billing-subscription-saved', () => {
+    if (contact) void loadRecord();
+    if (onGlobalPage()) void loadGlobal();
+  });
   document.addEventListener('ra:permissions-loaded', () => {
     if (!manage()) {
       closeDialog();

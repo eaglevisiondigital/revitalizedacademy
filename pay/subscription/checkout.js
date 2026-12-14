@@ -2,6 +2,8 @@
   'use strict';
 
   const token = window.location.hash.slice(1);
+  // Keep the setup credential out of the page URL when loading hosted fields.
+  if (token) window.history.replaceState(null, '', window.location.pathname);
   const el = id => document.getElementById('subscription-payment-' + id);
   const status = el('status');
   const details = el('details');
@@ -9,6 +11,10 @@
   const consent = el('consent');
   const start = el('start');
   const refresh = el('refresh');
+  if (!token) {
+    status.textContent = 'Reopen your original payment setup link to view your payment status.';
+    return;
+  }
   let summary;
   let closeCard;
   let busy = false;
@@ -42,12 +48,14 @@
     details.hidden = false;
     el('plan').textContent = data.billing_plan_name;
     el('terms').textContent = amount + ' CAD ' + cadence + '.';
-    el('consent-text').textContent = 'I authorize ReVitalized Academy to charge ' + amount +
+    el('consent-text').textContent = 'I authorize ReVitalized Academy to securely store my payment method and charge ' + amount +
       ' CAD today and automatically ' + cadence + ' until I cancel.';
     approval.hidden = !data.can_pay;
     start.hidden = !data.can_pay;
     start.disabled = busy || !data.can_pay || !consent.checked;
-    if (data.status === 'active') {
+    if (data.failure_category === 'payment_method_pending_verification') {
+      status.textContent = 'Payment received. Automatic payments are still being checked. Please do not pay again.';
+    } else if (data.status === 'active') {
       status.textContent = 'Your payment was received and automatic payments are active. Next charge ' + date(data.next_charge_at) + '.';
     } else if (data.failure_category === 'payment_declined' || data.failure_category === 'insufficient_funds' ||
                data.failure_category === 'payment_method_unavailable') {
@@ -90,6 +98,7 @@
     const accepted = summary;
     try {
       const config = await request('checkout');
+      if (config.mode !== 'sandbox') throw new Error('Secure card entry is unavailable for this payment.');
       if (!consent.checked) return;
       closeCard = await window.RVANmiCard.mount(el('card'), config, {
         buttonLabel: 'Pay ' + money(accepted.amount_cents) + ' CAD',
@@ -100,7 +109,7 @@
           try {
             const data = await request('complete', {payment_token: paymentToken, recurring_consent: true,
               consent_cents: accepted.amount_cents, consent_interval_months: accepted.interval_count});
-            if (!data.can_pay) closeCard?.();
+            closeCard?.();
             busy = false;
             render(data);
           } catch (error) {

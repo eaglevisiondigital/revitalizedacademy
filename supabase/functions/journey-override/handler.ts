@@ -432,15 +432,18 @@ export async function handleRequest(req: Request) {
 
       const paymentMethod = String(body.payment_method || "");
       const methods = new Set([
-        "integrated_processor","external_card","interac_etransfer","ach_bank_transfer",
-        "wire_transfer","paypal","cash","check","complimentary_waived","other"
+        "external_card","interac_etransfer","ach_bank_transfer",
+        "wire_transfer","cash","check","complimentary_waived","other"
       ]);
       if (!methods.has(paymentMethod)) return json(origin, { error: "Choose a valid payment method." }, 400);
 
-      const amountCents = Math.max(0, Math.round(Number(body.amount_cents || 0)));
+      const amountCents = Number(body.amount_cents);
+      if (paymentMethod !== "complimentary_waived" &&
+          (!Number.isSafeInteger(amountCents) || amountCents < 1 || amountCents > 2_000_000_000)) {
+        return json(origin, { error: "Enter the amount already received." }, 400);
+      }
       const currency = String(body.currency || "USD").toUpperCase() === "CAD" ? "CAD" : "USD";
       const reference = cleanText(body.reference_number, 300) || null;
-      const provider = cleanText(body.provider, 200) || null;
       const receivedAt = body.received_at ? new Date(body.received_at).toISOString() : new Date().toISOString();
       const waived = paymentMethod === "complimentary_waived";
 
@@ -584,7 +587,6 @@ export async function handleRequest(req: Request) {
           amount_cents: waived ? 0 : amountCents,
           currency,
           payment_method: paymentMethod,
-          provider,
           reference_number: reference,
           received_at: receivedAt,
           recorded_by: user.id,
@@ -678,6 +680,11 @@ export async function handleRequest(req: Request) {
         .maybeSingle();
       if (paymentError) throw paymentError;
       if (!payment) return json(origin, { error: "Payment record not found." }, 404);
+      if (!payment.contact_id) return json(origin, { error: "Payment contact required." }, 409);
+      await requirePermission("finance.reverse_payment", payment.contact_id);
+      if (payment.payment_request_id || payment.provider_transaction_id || payment.payment_method === "integrated_processor") {
+        return json(origin, { error: "Use the original payment’s refund or void action." }, 409);
+      }
       if (payment.status !== "recorded") return json(origin, { error: "This payment record is already reversed or voided." }, 409);
 
       const now = new Date().toISOString();
@@ -690,10 +697,10 @@ export async function handleRequest(req: Request) {
           reversal_reason: reason
         })
         .eq("id", payment.id)
+        .eq("status", "recorded")
         .select("*")
         .single();
       if (reverseError) throw reverseError;
-      await requirePermission("finance.reverse_payment", payment.contact_id);
 
       let activation = null;
       if (payment.activation_id) {

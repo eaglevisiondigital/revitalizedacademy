@@ -5,9 +5,19 @@
   if (!portal) return;
   const client = portal.authClient;
   const tasks = portal.createAuthenticatedTaskGuard();
+  const memberTasks = portal.createAuthenticatedTaskGuard();
   const el = (id) => document.getElementById(id);
   const canManage = () => portal.hasPermission?.("finance.manage");
 
+  const roster = el("billing-members");
+  const planFilter = el("billing-members-plan");
+  const stateFilter = el("billing-members-state");
+  const memberList = el("billing-members-list");
+  const memberStatus = el("billing-members-status");
+  const showMore = el("billing-members-more");
+  const pageSize = 25;
+  let members = [];
+  let shown = 0;
   let plans = [];
   let programs = [];
   let editing = null;
@@ -92,6 +102,110 @@
     portal.showStatus(el("billing-plan-status"), "");
   }
 
+  function openClientButton(row) {
+    const open = document.createElement("button");
+    open.type = "button";
+    open.textContent = "Open Client";
+    open.setAttribute("aria-label", "Open client " + (row.client_name || row.email || "record"));
+    open.addEventListener("click", () => {
+      if (canManage() && portal.captureStaffSession()) portal.openContact(row.contact_id);
+    });
+    return open;
+  }
+
+  const memberFilters = [
+    ["Programs", "program_code", "program_name"],
+    ["Enrollment plans", "enrollment_plan_code", "enrollment_plan_name"],
+    ["Billing plans", "billing_plan_id", "billing_plan_name"],
+  ];
+  const billingDetail = {
+    refunded: "Payment refunded", voided: "Payment voided", paused: "Subscription paused",
+    processing: "Payment in progress or under review", awaiting_payment: "Awaiting payment",
+    external: "External payment", external_schedule: "External installments",
+    subscription: "Subscription", enrollment: "Enrollment", cancelled: "Automatic payments stopped",
+  };
+
+  function updatePlanFilter() {
+    const selected = planFilter.value;
+    planFilter.replaceChildren(new Option("All programs and plans", ""));
+    for (const [label, key, name] of memberFilters) {
+      const choices = new Map();
+      for (const row of members) {
+        if (row[key]) choices.set(key + ":" + row[key], row[name] || portal.titleCase(row[key]));
+      }
+      if (!choices.size) continue;
+      const group = document.createElement("optgroup");
+      group.label = label;
+      for (const [id, title] of [...choices].sort((a, b) => a[1].localeCompare(b[1]))) {
+        group.append(new Option(title, id));
+      }
+      planFilter.append(group);
+    }
+    planFilter.value = selected;
+    if (planFilter.selectedIndex < 0) planFilter.selectedIndex = 0;
+  }
+
+  function renderMembers(append = false) {
+    if (!canManage() || !roster.open) return;
+    if (!append) {
+      shown = 0;
+      memberList.replaceChildren();
+    }
+    const matches = members.filter(row =>
+      (!planFilter.value || memberFilters.some(([, key]) => planFilter.value === key + ":" + row[key])) &&
+      (!stateFilter.value || stateFilter.value === row.billing_state)
+    );
+    for (const row of matches.slice(shown, shown + pageSize)) {
+      const item = document.createElement("article");
+      item.className = "billing-member";
+      const status = details(portal.titleCase(row.billing_state), billingDetail[row.billing_detail]);
+      status.classList.toggle("past-due", row.billing_state === "past_due");
+      const plan = row.billing_plan_name || row.enrollment_plan_name;
+      const program = [row.program_name || row.program_code, row.billing_plan_name && row.enrollment_plan_name]
+        .filter(Boolean).join(" · ");
+      const open = openClientButton(row);
+      open.className = "secondary-button compact";
+      item.append(details(row.client_name || "Client", row.email), details(plan || "No plan assigned", program), status, open);
+      memberList.append(item);
+      shown++;
+    }
+    showMore.hidden = shown >= matches.length;
+    memberStatus.textContent = matches.length ? "Showing " + shown + " of " + matches.length + " memberships."
+      : members.length ? "No memberships match these filters." : "No memberships to show.";
+  }
+
+  function clearMembers() {
+    memberTasks.cancel();
+    members = [];
+    memberList.replaceChildren();
+    memberStatus.textContent = "";
+    showMore.hidden = true;
+    updatePlanFilter();
+    stateFilter.value = "";
+  }
+
+  async function loadMembers() {
+    if (!roster.open || !canManage()) return clearMembers();
+    const task = memberTasks.begin();
+    if (!task) return;
+    memberList.replaceChildren();
+    members = [];
+    showMore.hidden = true;
+    memberStatus.textContent = "Loading memberships…";
+    try {
+      const {data, error} = await client.rpc("staff_billing_members_by_plan");
+      if (!memberTasks.current(task) || !roster.open || !canManage()) return;
+      if (error || !Array.isArray(data)) throw Error();
+      members = data;
+      updatePlanFilter();
+      renderMembers();
+    } catch {
+      if (!memberTasks.current(task) || !canManage()) return;
+      clearMembers();
+      memberStatus.textContent = "Memberships could not be loaded. Refresh to try again.";
+    }
+  }
+
   function renderSubscriptions(subscriptions) {
     const now = Date.now();
     const nextWeek = now + 7 * 86400000;
@@ -132,11 +246,7 @@
       );
       const actions = document.createElement("div");
       actions.className = "billing-subscription-actions";
-      const open = document.createElement("button");
-      open.type = "button";
-      open.textContent = "Open Client";
-      open.addEventListener("click", () => portal.openContact(row.contact_id));
-      actions.append(open);
+      actions.append(openClientButton(row));
       item.append(person, plan, state, charge, actions);
       return item;
     });
@@ -175,6 +285,8 @@
 
   function clear() {
     tasks.cancel();
+    roster.open = false;
+    clearMembers();
     plans = [];
     programs = [];
     closeModal();
@@ -193,6 +305,7 @@
     const task = tasks.begin();
     if (!task) return;
     el("billing-operations-panel").classList.remove("hidden");
+    if (roster.open) loadMembers();
 
     const [subsResult, plansResult, programsResult] = await Promise.all([
       client.rpc("staff_billing_subscription_list"),
@@ -335,10 +448,19 @@
   }
 
   el("billing-new-plan").addEventListener("click", () => openPlanModal());
+  roster.addEventListener("toggle", loadMembers);
+  for (const filter of [planFilter, stateFilter]) filter.addEventListener("change", () => renderMembers());
+  showMore.addEventListener("click", () => renderMembers(true));
+  el("billing-members-refresh").addEventListener("click", loadMembers);
+  document.addEventListener("ra:workspace-changed", event => {
+    if (event.detail?.workspace === "billing" && roster.open) loadMembers();
+  });
   el("billing-plan-interval").addEventListener("change", toggleInterval);
   el("billing-plan-form").addEventListener("submit", savePlan);
   document.querySelectorAll("[data-billing-plan-close]").forEach(node => node.addEventListener("click", closeModal));
   document.addEventListener("ra:permissions-loaded", load);
   document.addEventListener("ra:billing-subscription-saved", load);
-  document.addEventListener("ra:staff-access-reset", clear);
+  for (const event of ["ra:staff-access-reset", "ra:permissions-reset", "ra:identity-reset"]) {
+    document.addEventListener(event, clear);
+  }
 })();
