@@ -20,14 +20,23 @@ test('onboarding uses the full period price, distinct from the minimum commitmen
     url: 'https://fixture.invalid/member/onboarding/', runScripts: 'outside-only',
   });
   t.after(() => window.close());
+  // The signed HHL test record's card projection has no interval or plan
+  // identifier. The checkout flow also has a legacy 89 × 3 monthly option.
+  const quarterly = 'CAD 267.00 / 3 months · CA$89.00/month equivalent';
   const cases = [
-    ...tiers.map(([amount_cents, commitment_months, label]) => [{amount_cents, commitment_months}, 'CAD ' + label]),
-    [{amount_cents: 8900, commitment_months: 3}, 'CAD 89.00/month'],
-    [{amount_cents: 26700, currency: 'USD'}, 'USD 267.00 per 3 months'],
-    [{amount_cents: 26700, billing_interval_months: 1}, 'CAD 267.00 per 3 months'],
-    [{amount_cents: 94800, billing_choice: 'one_time'}, 'CAD 948.00 pay in full for 12 months'],
-    [{amount_cents: 26700, program_code: 'other'}, 'CAD 267.00'],
-    [{amount_cents: 54000, billing_interval_months: 4}, 'CAD 540.00 per 4 months'],
+    [{amount_cents: 9900, commitment_months: 1}, 'CAD 99.00 / month', 'monthly'],
+    [{amount_cents: 10000}, 'CAD 100.00 / month', 'monthly'],
+    [{amount_cents: 26700, commitment_months: 3}, quarterly, 'quarterly'],
+    [{amount_cents: 26700, billing_interval_months: 1}, quarterly, 'quarterly'],
+    [{amount_cents: 26700, billing_interval_months: '3'}, quarterly, 'quarterly'],
+    [{amount_cents: 47400}, 'CAD 474.00 / 6 months · CA$79.00/month equivalent', '6-month'],
+    [{amount_cents: 82800}, 'CAD 828.00 / 12 months · CA$69.00/month equivalent', 'annual'],
+    [{amount_cents: 94800, billing_choice: 'one_time'}, 'CAD 948.00 / 12 months · CA$79.00/month equivalent. One payment, no automatic renewal.', null],
+    [{amount_cents: 8900, commitment_months: 3}, 'CAD 89.00 / month', 'monthly'],
+    [{amount_cents: 26700, currency: 'USD'}, 'USD 267.00 / 3 months · US$89.00/month equivalent', 'quarterly'],
+    [{amount_cents: 26700, program_code: 'other'}, 'CAD 267.00', ''],
+    [{amount_cents: 26700, billing_choice: 'one_time', coverage_months: 3}, 'CAD 267.00 pay in full for 3 months', null],
+    [{amount_cents: 54000, billing_interval_months: 4}, 'CAD 540.00 / 4 months · CA$135.00/month equivalent', '4-month'],
   ];
   const enrollments = cases.map(([terms]) => ({
     program_code: 'holistic-foundations', program_name: 'Test enrollment', currency: 'CAD',
@@ -44,8 +53,12 @@ test('onboarding uses the full period price, distinct from the minimum commitmen
   const cards = window.document.querySelectorAll('#enrollments article');
   assert.equal(cards.length, cases.length);
   cards.forEach((card, i) => {
-    assert.equal(card.querySelector('p').textContent, cases[i][1]);
-    assert.doesNotMatch(card.textContent, /monthly billing terms/i);
+    assert.equal(card.querySelector('p').textContent.replace(/\u00a0/g, ' '), cases[i][1]);
+    const cadence = cases[i][2];
+    if (cadence === null) assert.doesNotMatch(card.textContent, /checkout link|billing terms/i);
+    else assert.equal(card.lastElementChild.textContent,
+      'Your checkout link shows the first payment and ' + (cadence ? cadence + ' ' : '') + 'billing terms.');
+    if (cadence !== 'monthly') assert.doesNotMatch(card.textContent, /monthly billing terms|267\.00\s*\/\s*month/i);
     assert.match(card.textContent, /Payment Required/);
   });
 });

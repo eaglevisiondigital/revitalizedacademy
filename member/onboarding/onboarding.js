@@ -126,24 +126,40 @@
     });
   }
   // The legacy context calls every recurring Foundations tier "monthly".
-  // A minimum commitment is not a billing interval (e.g. 3 × 89 vs 1 × 267).
-  // Display only, scoped to the verified market tiers. Never derive a charge here.
+  // A three-month commitment can be billed as 3 × 89 or 1 × 267. Never
+  // use the minimum commitment alone to choose a payment period.
   const foundationsPeriods=new Map([[8900,1],[9900,1],[10000,1],[26700,3],[47400,6],[82800,12]]);
-  function enrollmentPrice({program_code,currency,amount_cents,billing_choice,billing_interval_months,coverage_months}){
+  function billingMonths({program_code,currency,amount_cents,billing_interval_months}){
+    const interval=Number(billing_interval_months);
+    if(Number.isSafeInteger(interval)&&interval>1)return interval;
+    if(program_code==='holistic-foundations'){
+      if(currency==='CAD'||currency==='USD')return foundationsPeriods.get(amount_cents)??(interval===1?1:null);
+      if(currency==='GBP'&&[8900,10000].includes(amount_cents))return 1;
+    }
+    return interval===1?1:null;
+  }
+  function enrollmentPrice(enrollment){
+    const {program_code,currency,amount_cents,billing_choice,coverage_months}=enrollment;
     const price=currency+' '+(amount_cents/100).toFixed(2);
     const foundations=program_code==='holistic-foundations';
-    if(billing_choice==='one_time'){
-      const months=coverage_months??(foundations&&amount_cents===94800?12:null);
-      return price+' pay in full'+(Number.isSafeInteger(months)&&months>0?' for '+months+(months===1?' month':' months'):'');
+    const established=foundations&&billing_choice==='one_time'&&amount_cents===94800&&['CAD','USD'].includes(currency);
+    if(billing_choice==='one_time'&&!established){
+      return price+' pay in full'+(Number.isSafeInteger(coverage_months)&&coverage_months>0?' for '+coverage_months+(coverage_months===1?' month':' months'):'');
     }
-    if(billing_choice!=='monthly')return price;
-    let months=billing_interval_months;
-    if(foundations&&(months==null||months===1)){
-      if(currency==='CAD'||currency==='USD')months=foundationsPeriods.get(amount_cents)??months;
-      else if(currency==='GBP'&&[8900,10000].includes(amount_cents))months=1;
-    }
-    if(months===1)return price+'/month';
-    return Number.isSafeInteger(months)&&months>1?price+' per '+months+' months':price;
+    if(!established&&billing_choice!=='monthly')return price;
+    const months=established?12:billingMonths(enrollment);
+    if(!months)return price;
+    if(months===1)return price+' / month';
+    const total=price+' / '+months+' months';
+    // Only the stored charge is payable. The equivalent rate is display-only.
+    if(!foundations||!['CAD','USD'].includes(currency)||amount_cents%months!==0)return total;
+    const rate=(currency==='CAD'?'CA$':'US$')+(amount_cents/months/100).toFixed(2);
+    return total+' · '+rate+'/month\u00a0equivalent'+(established?'. One payment, no automatic renewal.':'');
+  }
+  function checkoutTerms(enrollment){
+    const months=billingMonths(enrollment);
+    const cadence={1:'monthly',3:'quarterly',6:'6-month',12:'annual'}[months]||(months?months+'-month':'');
+    return 'Your checkout link shows the first payment and '+(cadence?cadence+' ':'')+'billing terms.';
   }
   function renderEnrollment(enrollment, fullAccess, packages){
     const card=node('article');
@@ -173,7 +189,7 @@
     }else{
       card.append(node('h3','Payment Required'),
         node('p','Awaiting Payment. Use the private payment link from ReVitalized Academy, then refresh your status here.'));
-      if(enrollment.billing_choice==='monthly')card.append(node('p','Your checkout link shows the first payment and billing terms.'));
+      if(enrollment.billing_choice==='monthly')card.append(node('p',checkoutTerms(enrollment)));
     }
     return card;
   }
