@@ -1,0 +1,522 @@
+<!--
+  Bunny Stream playback for this library is domain-locked to revitalizedacademy.com
+  domains with CDN token authentication on, so the embeds only play when this page
+  is served from the RVA domain; they will not play from a local file.
+-->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>ReVitalized Academy — How-To Videos</title>
+    <style>
+      :root {
+        --emerald: #073D27;
+        --emerald-mid: #0B4D31;
+        --emerald-deep: #052C1C;
+        --cream: #F7F3E9;
+        --card: #FCFBF5;
+        --gold: #C9A24B;
+        --gold-bright: #DFC078;
+        --ink: #22302A;
+        --muted: #6B756E;
+        --line: #E3DCC8;
+        --serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif;
+      }
+
+      * { box-sizing: border-box; }
+
+      html { scroll-behavior: smooth; }
+
+      body {
+        margin: 0;
+        background-color: var(--cream);
+        background-image: radial-gradient(rgba(7, 61, 39, 0.05) 1px, transparent 1.4px);
+        background-size: 22px 22px;
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+        font-size: 16px;
+        line-height: 1.55;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+
+      /* ---------- Header ---------- */
+      .site-header {
+        position: relative;
+        overflow: hidden;
+        background:
+          radial-gradient(ellipse 65% 55% at 50% -12%, rgba(201, 162, 75, 0.28), rgba(201, 162, 75, 0) 62%),
+          radial-gradient(ellipse 42% 60% at 88% 112%, rgba(201, 162, 75, 0.12), rgba(201, 162, 75, 0) 65%),
+          radial-gradient(ellipse 42% 60% at 10% 112%, rgba(201, 162, 75, 0.10), rgba(201, 162, 75, 0) 65%),
+          linear-gradient(165deg, var(--emerald-mid) 0%, var(--emerald) 46%, var(--emerald-deep) 100%);
+        color: #F7F3E9;
+        text-align: center;
+        padding: 3.6rem 1.25rem 3rem;
+        border-bottom: 3px solid var(--gold);
+        box-shadow: inset 0 -14px 28px -18px rgba(0, 0, 0, 0.55);
+      }
+      .site-header::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(rgba(247, 243, 233, 0.07) 1px, transparent 1.4px);
+        background-size: 26px 26px;
+        pointer-events: none;
+      }
+      .site-header > * { position: relative; }
+      .kicker {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.9rem;
+        margin: 0 0 0.85rem;
+        color: var(--gold-bright);
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.26em;
+        text-transform: uppercase;
+      }
+      .kicker::before,
+      .kicker::after {
+        content: "";
+        width: 44px;
+        height: 1px;
+        background: linear-gradient(90deg, rgba(201, 162, 75, 0), var(--gold));
+      }
+      .kicker::after {
+        background: linear-gradient(90deg, var(--gold), rgba(201, 162, 75, 0));
+      }
+      .site-header h1 {
+        margin: 0 0 0.85rem;
+        font-family: var(--serif);
+        font-size: clamp(2.35rem, 6vw, 3.4rem);
+        font-weight: 700;
+        letter-spacing: 0.005em;
+        line-height: 1.12;
+        text-shadow: 0 2px 18px rgba(0, 0, 0, 0.35);
+      }
+      .intro {
+        margin: 0 auto;
+        max-width: 620px;
+        color: #E3DCC4;
+        font-size: 1.04rem;
+        line-height: 1.65;
+      }
+      .gold-rule {
+        position: relative;
+        width: 190px;
+        height: 2px;
+        margin: 1.9rem auto 0;
+        background: linear-gradient(90deg, rgba(201, 162, 75, 0), var(--gold) 22%, var(--gold-bright) 50%, var(--gold) 78%, rgba(201, 162, 75, 0));
+        border: 0;
+        overflow: visible;
+      }
+      .gold-rule::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 9px;
+        height: 9px;
+        background: var(--gold-bright);
+        border: 1px solid rgba(5, 44, 28, 0.35);
+        transform: translate(-50%, -50%) rotate(45deg);
+      }
+
+      /* ---------- Sticky nav ---------- */
+      .category-nav {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        background: linear-gradient(180deg, var(--emerald-deep) 0%, #042416 100%);
+        border-bottom: 1px solid rgba(201, 162, 75, 0.4);
+        box-shadow: 0 4px 16px rgba(5, 44, 28, 0.4);
+      }
+      .category-nav ul {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0.2rem 0.4rem;
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 0.5rem 1rem;
+        list-style: none;
+      }
+      .category-nav a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
+        padding: 0.35rem 0.75rem;
+        color: #EDE8D8;
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-decoration: none;
+        border-radius: 999px;
+        white-space: nowrap;
+        transition: color 0.2s ease, background-color 0.2s ease;
+      }
+      .category-nav a:hover {
+        color: var(--emerald-deep);
+        background: var(--gold-bright);
+      }
+      .category-nav a:focus-visible {
+        color: var(--gold-bright);
+        background: rgba(201, 162, 75, 0.14);
+        outline: 2px solid var(--gold);
+        outline-offset: 2px;
+      }
+
+      /* ---------- Main ---------- */
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 0.5rem 1.25rem 3.5rem;
+      }
+      section {
+        scroll-margin-top: 76px;
+        padding-top: 2.6rem;
+      }
+      section + section {
+        margin-top: 0.6rem;
+        border-top: 1px solid var(--line);
+      }
+      section h2 {
+        position: relative;
+        display: inline-block;
+        margin: 0 0 0.45rem;
+        padding-left: 1.15rem;
+        padding-bottom: 0.4rem;
+        color: var(--emerald);
+        font-family: var(--serif);
+        font-size: 1.7rem;
+        font-weight: 700;
+        line-height: 1.25;
+        border-bottom: 3px solid var(--gold);
+      }
+      section h2::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.52em;
+        width: 8px;
+        height: 8px;
+        background: var(--gold);
+        transform: rotate(45deg);
+      }
+      .category-note {
+        margin: 0.4rem 0 1.5rem;
+        color: var(--muted);
+        font-size: 0.98rem;
+      }
+
+      /* ---------- Video cards ---------- */
+      .card-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+        gap: 1.6rem;
+      }
+      .video-card {
+        position: relative;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 2px 6px rgba(7, 61, 39, 0.06), 0 14px 30px -14px rgba(7, 61, 39, 0.22);
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+      }
+      .video-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        z-index: 2;
+        background: linear-gradient(90deg, var(--gold) 0%, var(--gold-bright) 50%, var(--gold) 100%);
+      }
+      @media (hover: hover) {
+        .video-card:hover {
+          transform: translateY(-4px);
+          box-shadow: 0 4px 10px rgba(7, 61, 39, 0.08), 0 22px 40px -16px rgba(7, 61, 39, 0.32);
+        }
+      }
+      .player {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        background: var(--emerald-deep);
+        border-bottom: 3px solid var(--gold);
+      }
+      .player iframe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      .card-body { padding: 1.2rem 1.3rem 1.35rem; }
+      .card-body h3 {
+        margin: 0 0 0.45rem;
+        color: var(--emerald);
+        font-family: var(--serif);
+        font-size: 1.28rem;
+        font-weight: 700;
+        line-height: 1.3;
+      }
+      .card-body p {
+        margin: 0 0 0.95rem;
+        color: var(--ink);
+        font-size: 0.95rem;
+      }
+      .meta {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      .meta .badge {
+        background: var(--emerald);
+        color: #F1E9D2;
+        padding: 0.22rem 0.65rem;
+        border-radius: 999px;
+        border: 1px solid rgba(201, 162, 75, 0.55);
+        font-size: 0.68rem;
+        letter-spacing: 0.16em;
+      }
+      .meta .dot { color: var(--gold); }
+
+      /* ---------- Coming soon ---------- */
+      .coming-soon {
+        position: relative;
+        border: 2px dashed var(--gold);
+        border-radius: 14px;
+        background: linear-gradient(160deg, rgba(201, 162, 75, 0.13) 0%, rgba(201, 162, 75, 0.04) 70%);
+        padding: 2.3rem 1.5rem 2.1rem;
+        text-align: center;
+        box-shadow: inset 0 0 0 1px rgba(252, 251, 245, 0.65), 0 10px 24px -16px rgba(7, 61, 39, 0.25);
+      }
+      .coming-soon::before {
+        content: "";
+        position: absolute;
+        top: -7px;
+        left: 50%;
+        width: 11px;
+        height: 11px;
+        background: var(--cream);
+        border: 2px solid var(--gold);
+        transform: translateX(-50%) rotate(45deg);
+      }
+      .coming-soon .tag {
+        display: inline-block;
+        margin-bottom: 0.6rem;
+        padding: 0.28rem 0.85rem;
+        color: var(--emerald);
+        background: rgba(201, 162, 75, 0.16);
+        border: 1px solid rgba(201, 162, 75, 0.6);
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+      }
+      .coming-soon p {
+        margin: 0 auto;
+        max-width: 480px;
+        color: var(--muted);
+        font-size: 0.97rem;
+      }
+
+      /* ---------- Footer ---------- */
+      footer {
+        background: linear-gradient(165deg, var(--emerald-mid) 0%, var(--emerald) 55%, var(--emerald-deep) 100%);
+        color: #D9D2BC;
+        text-align: center;
+        padding: 1.6rem 1.25rem;
+        font-size: 0.85rem;
+        letter-spacing: 0.06em;
+        border-top: 3px solid var(--gold);
+      }
+      footer p { margin: 0; }
+
+      @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        .video-card,
+        .category-nav a { transition: none; }
+        .video-card:hover { transform: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <p class="kicker">ReVitalized Academy</p>
+      <h1>How-To Videos</h1>
+      <p class="intro">Short walkthroughs of the everyday tasks in your academy portal. Pick a category, press play, and follow along.</p>
+      <hr class="gold-rule" />
+    </header>
+
+    <nav class="category-nav" aria-label="Video categories">
+      <ul>
+        <li><a href="#work-desk">Work Desk</a></li>
+        <li><a href="#scheduling">Scheduling</a></li>
+        <li><a href="#challenges">Challenges</a></li>
+        <li><a href="#members-reports">Members &amp; Reports</a></li>
+        <li><a href="#tours">Tours</a></li>
+        <li><a href="#payments">Payments</a></li>
+        <li><a href="#client-basics">Client Basics</a></li>
+      </ul>
+    </nav>
+
+    <main>
+      <section id="work-desk">
+        <h2>Work Desk</h2>
+        <p class="category-note">Your daily follow-up queue on the Dashboard and Coaching screens. Staff tutorials.</p>
+        <div class="card-grid">
+          <article class="video-card">
+            <div class="player">
+              <iframe src="https://iframe.mediadelivery.net/embed/838059/fe20bba7-9fe8-4fd0-892f-389474ea4bd4" title="The Coach Work Desk" loading="lazy" allowfullscreen></iframe>
+            </div>
+            <div class="card-body">
+              <h3>The Coach Work Desk</h3>
+              <p>How the Coach Work Desk keeps every follow-up in one place, so nothing slips through the cracks.</p>
+              <p class="meta"><span class="badge">Staff</span><span class="dot" aria-hidden="true">•</span>1:45</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="scheduling">
+        <h2>Scheduling</h2>
+        <p class="category-note">The Team Calendar and booking sessions from a client's record. Staff tutorials.</p>
+        <div class="card-grid">
+          <article class="video-card">
+            <div class="player">
+              <iframe src="https://iframe.mediadelivery.net/embed/838059/3ef67cbc-8caf-4a21-a52f-aaf8938998c9" title="Scheduling a Coaching Session" loading="lazy" allowfullscreen></iframe>
+            </div>
+            <div class="card-body">
+              <h3>Scheduling a Coaching Session</h3>
+              <p>How to schedule a coaching session with a client, and where to see the whole team's schedule.</p>
+              <p class="meta"><span class="badge">Staff</span><span class="dot" aria-hidden="true">•</span>1:12</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="challenges">
+        <h2>Challenges</h2>
+        <p class="category-note">Community challenges in Programs, inside the Content Library. Staff tutorials.</p>
+        <div class="card-grid">
+          <article class="video-card">
+            <div class="player">
+              <iframe src="https://iframe.mediadelivery.net/embed/838059/5002bfaa-392b-4cb1-82a6-22c3840ddfc6" title="Creating a Community Challenge" loading="lazy" allowfullscreen></iframe>
+            </div>
+            <div class="card-body">
+              <h3>Creating a Community Challenge</h3>
+              <p>Where challenges live in the Content Library, and how to create one and save it as a draft.</p>
+              <p class="meta"><span class="badge">Staff</span><span class="dot" aria-hidden="true">•</span>1:10</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="members-reports">
+        <h2>Members &amp; Reports</h2>
+        <p class="category-note">Reports, the People Directory, and the member record. Staff tutorials.</p>
+        <div class="card-grid">
+          <article class="video-card">
+            <div class="player">
+              <iframe src="https://iframe.mediadelivery.net/embed/838059/d68cbf74-820b-4b07-9a6b-833ed33d7cf1" title="Checking Members and Activity" loading="lazy" allowfullscreen></iframe>
+            </div>
+            <div class="card-body">
+              <h3>Checking Members and Activity</h3>
+              <p>How to check up on your members and their activity: Reports for the big picture, the Directory for the list, the record for the detail.</p>
+              <p class="meta"><span class="badge">Staff</span><span class="dot" aria-hidden="true">•</span>1:10</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="tours">
+        <h2>Tours</h2>
+        <p class="category-note">Guided tours of each dashboard.</p>
+        <div class="card-grid">
+          <article class="video-card">
+            <div class="player">
+              <iframe src="https://iframe.mediadelivery.net/embed/838059/586eb8a9-a478-45d8-ac8b-4d56b34c4bb7" title="The Work Desk Tour" loading="lazy" allowfullscreen></iframe>
+            </div>
+            <div class="card-body">
+              <h3>The Work Desk Tour</h3>
+              <p>A guided tour of the Work Desk: your daily follow-up queue and where every task lives.</p>
+              <p class="meta"><span class="badge">Staff</span><span class="dot" aria-hidden="true">•</span>2:21</p>
+            </div>
+          </article>
+          <article class="video-card">
+            <div class="player">
+              <iframe src="https://iframe.mediadelivery.net/embed/838059/794597cf-172e-40b3-8913-1d379dae1ca5" title="The People Directory Tour" loading="lazy" allowfullscreen></iframe>
+            </div>
+            <div class="card-body">
+              <h3>The People Directory Tour</h3>
+              <p>A guided tour of the People Directory: finding members, opening records, and seeing the detail.</p>
+              <p class="meta"><span class="badge">Staff</span><span class="dot" aria-hidden="true">•</span>1:45</p>
+            </div>
+          </article>
+          <article class="video-card">
+            <div class="player">
+              <iframe src="https://iframe.mediadelivery.net/embed/838059/47cd8d66-4ea4-4b95-9105-a5b7560a0add" title="The Reports Tour" loading="lazy" allowfullscreen></iframe>
+            </div>
+            <div class="card-body">
+              <h3>The Reports Tour</h3>
+              <p>A guided tour of Reports: the big picture on members, activity, and progress.</p>
+              <p class="meta"><span class="badge">Staff</span><span class="dot" aria-hidden="true">•</span>1:45</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="payments">
+        <h2>Payments</h2>
+        <p class="category-note">Billing clients, payment links, and recording payments.</p>
+        <div class="card-grid">
+          <article class="video-card">
+            <div class="player">
+              <iframe src="https://iframe.mediadelivery.net/embed/838059/050c1c0b-dcda-4b4b-8a24-65c1fb3afc3a" title="Changing a Client's Plan and Payment Options" loading="lazy" allowfullscreen></iframe>
+            </div>
+            <div class="card-body">
+              <h3>Changing a Client's Plan and Payment Options</h3>
+              <p>How to change a client's plan, update their payment options, and keep billing accurate.</p>
+              <p class="meta"><span class="badge">Staff</span><span class="dot" aria-hidden="true">•</span>2:10</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="client-basics">
+        <h2>Client Basics</h2>
+        <p class="category-note">Getting-started videos for academy members.</p>
+        <div class="card-grid">
+          <article class="video-card">
+            <div class="player">
+              <iframe src="https://iframe.mediadelivery.net/embed/838059/500b88a1-95d5-4ed8-b5dd-f77ec6b8698c" title="Correcting an Enrollment or Agreement" loading="lazy" allowfullscreen></iframe>
+            </div>
+            <div class="card-body">
+              <h3>Correcting an Enrollment or Agreement</h3>
+              <p>How to correct a client's enrollment or agreement and issue a replacement when details need to change.</p>
+              <p class="meta"><span class="badge">Staff</span><span class="dot" aria-hidden="true">•</span>2:08</p>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>ReVitalized Academy — Staff &amp; Client Training Library</p>
+    </footer>
+  </body>
+</html>
