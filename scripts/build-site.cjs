@@ -39,9 +39,12 @@ function build(env=process.env,output=path.join(root,'dist')){
   const target=path.join(output,file);fs.mkdirSync(path.dirname(target),{recursive:true});
   if(file.endsWith('.html')){
    const environmentScripts = /<script src="\/(?:runtime-config|js\/environment)\.js"><\/script>\s*/g;
-   const text=fs.readFileSync(source,'utf8')
+   let text=fs.readFileSync(source,'utf8')
     .replace(environmentScripts, '')
     .replace(/<head([^>]*)>/i,'<head$1>\n<script src="/runtime-config.js"></script>\n<script src="/js/environment.js"></script>\n');
+   if(billing&&file==='portal/index.html'){
+    text=text.replace('src="portal-client-foundation.js?v=114"', 'src="portal-client-foundation.js?v=20261214"');
+   }
    fs.writeFileSync(target,text);
   }else fs.copyFileSync(source,target);
  }

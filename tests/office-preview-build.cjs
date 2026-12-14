@@ -222,8 +222,10 @@ async function exercisePreview(t, source) {
         ['dashboard', 'Dashboard'], ['people', 'People'], ['journey', 'Journey'], ['coaching', 'Coaching'],
         ['calendar', 'Calendar'], ['messages', 'Messages'], ['programs', 'Programs'],
         ['content-library', 'Content Library'], ['community', 'Community'],
-        ['billing', 'Billing & Agreements'], ['team', 'Team'], ['reports', 'Reports'],
+        ['billing', 'Billing & Agreements'], ['invoices', 'Invoices'], ['team', 'Team'], ['reports', 'Reports'],
       ]);
+      const invoices = main.find(button => button.dataset.workspace === 'invoices');
+      assert.ok(invoices.closest('.ra-nav-group').classList.contains('hidden'));
       assert.deepEqual([...nav.querySelectorAll('.ra-subnav button')].map(button => [button.dataset.workspace, label(button), button.dataset.target]), [
         ['people', 'Directory', '.contacts-panel'], ['people', 'Vitality Assessments', '#vitality-assessments-panel'],
         ['people', 'Referrals', '#referral-admin-panel'], ['people', 'Family Requests', '#family-requests-panel'],
