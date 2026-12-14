@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 
-module.exports=async({login,shot,base})=>{
+module.exports=async({login,shot,base,retry})=>{
   const owner="68141214-0000-4000-8000-000000000001";
   const coach=owner; // The TEST Owner is also the assigned coach.
   const leadStamp=Date.now().toString().slice(-7);
@@ -71,6 +71,15 @@ module.exports=async({login,shot,base})=>{
     return row;
   };
 
+  if(retry){
+    await nav("team");
+    await page.locator(".ra-sidebar-footer button.ra-nav-item").first().click();
+    await page.locator("#calendar-zoom-settings summary").click();
+    await page.locator('#calendar-zoom-settings[open][aria-busy="false"]').waitFor();
+    assert.equal(await el("calendar-zoom-url").inputValue(),url);
+    await capture("19-coach-settings","Account & Settings → Recurring Zoom links → My recurring Zoom link. Reopened settings and verified the saved coach URL.",el("calendar-zoom-form"));
+    return;
+  }
   await capacity("0");
   await selectDate();
   await slot("10").click();

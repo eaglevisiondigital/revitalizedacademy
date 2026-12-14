@@ -15,7 +15,7 @@ const coachRow=async(page,base,name)=>{
   await center(box);
   return box;
 };
-module.exports=async({login,shot,base})=>{
+module.exports=async({login,shot,base,retry})=>{
   const page=await login('member');
   await home(page,base);
   const who='Member · Rowan Testgarden → Member Home';
@@ -25,7 +25,7 @@ module.exports=async({login,shot,base})=>{
   await center(card);
   await shot(page,'18-profile',who+' → Complete your profile. The next unanswered detail, profile editor and coaching plan share one card.');
   const cta=page.locator('#score-guidance button');
-  if(await cta.count()) {
+  if(!retry && await cta.count()) {
     const title=await cta.innerText();
     const item=title.replace(/^Add /,'');
     await cta.click();
@@ -60,6 +60,7 @@ module.exports=async({login,shot,base})=>{
   assert.equal(await page.locator('[name=health3]').count(),0);
   await center(select);
   await shot(page,'25-missing',who+' → Continue to Basic Info → Go to profile page → Health Diagnostic 2. The answered symptoms question 3 is omitted.');
+  if(retry)return;
   const staff=await login('owner');
   const box=await coachRow(staff,base,'Rowan Testgarden');
   if(await box.locator('form:visible').count()){

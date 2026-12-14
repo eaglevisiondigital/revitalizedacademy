@@ -15,6 +15,7 @@ function harness(t,module,query,storage){
   t.after(()=>window.close());
   const $=selector=>window.document.querySelector(selector);
   const client={
+    rpc:(rpc,args)=>Promise.resolve(query({rpc,args})),
     from(table){
       const options={table,filters:{}};
       const methods={
@@ -122,18 +123,23 @@ test('Upload keeps workspace visibility valid while private Storage is pending, 
 
 test('Work Desk creates stand-alone, staff and client tasks and keeps completion history separate',async t=>{
   const tasks=[];
-  const {$,window,emit}=harness(t,'work-desk',({table,insert,filters,update})=>{
+  const {$,window,emit}=harness(t,'work-desk',({table,rpc,args,filters})=>{
     if(table==='work_desk_clients')return {data:[{id:contact,first_name:'Rowan'}]};
     if(table==='admin_work_desk')return {data:tasks.filter(t=>t.status===filters.status)};
-    if(table==='follow_up_tasks'){
-      if(insert){
-        const task={...insert,status:'open',task_id:String(tasks.length+1)};
-        tasks.push(task);
-        return {data:{id:task.task_id}};
-      }
-      const task=tasks.find(t=>t.task_id===filters.id);
-      Object.assign(task,update,{completed_by_name:'Review Coach',completed_at:'2026-12-14 10:15'});
-      return {data:{id:task.task_id}};
+    if(rpc==='create_work_desk_task'){
+      const {p_title:title,p_type:type,p_recipient:id,p_priority}=args;
+      assert.equal(p_priority,'normal');
+      assert.equal(args.p_due_at,null);
+      assert.equal(id===null,type==='general');
+      const task={title,task_type:type==='client'?'desk_client':'desk',contact_id:type==='client'?id:null,
+        assigned_to:type==='staff'?id:null,status:'open',task_id:String(tasks.length+1)};
+      tasks.push(task);
+      return {data:task.task_id};
+    }
+    if(rpc==='finish_work_desk_task'){
+      const task=tasks.find(t=>t.task_id===args.p_task);
+      Object.assign(task,{status:'completed',completed_by_name:'Review Coach',completed_at:'2026-12-14 10:15'});
+      return {data:true};
     }
     throw Error(table);
   });

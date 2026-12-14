@@ -20,9 +20,11 @@ The existing queue stores stand-alone and staff work as `desk` and client assign
 
 Verify all three assignments with Create Task in Coaching → Work Desk. Reload and inspect Team Work. Complete a task, reload and check the staff name and time in Task History.
 
+Task creation and completion check staff session, CRM permissions and recipient eligibility on the server. Direct table writes are unnecessary for these actions. The task audit record and verified upload receipt each commit with the related write.
+
 ## Dependencies and tests
 
-Apply `20261214173519_coaching_work_desk.sql` and `20261214173822_coach_file_delivery.sql` before shipping the portal changes. The old September database baseline alone lacks the released Client Files and Coach Messages APIs. The target environment must already have the private client-documents bucket and workspace policies, `my_client_files`, `get_my_client_file_access`, the scoped `my_client_coach_conversations` view and the corresponding authorized messaging functions. Migrated clients also require `get_my_client_migration_access`, `get_my_client_migration_messages` and `send_my_client_migration_message`. The preview’s read-only client file capability covers migrated clients. It does not enable member uploads.
+Apply `20261214173519_coaching_work_desk.sql`, `20261214173822_coach_file_delivery.sql`, `20261214181400_work_desk_commands.sql` and `20261214181500_staff_file_receipt.sql` before shipping the portal changes. The old September database baseline alone lacks the released Client Files and Coach Messages APIs. The target environment must already have the private client-documents bucket and workspace policies, `my_client_files`, `get_my_client_file_access`, the scoped `my_client_coach_conversations` view and the corresponding authorized messaging functions. Migrated clients also require `get_my_client_migration_access`, `get_my_client_migration_messages` and `send_my_client_migration_message`. The preview’s read-only client file capability covers migrated clients. It does not enable member uploads.
 
 - `node --test tests/coaching-review.cjs` exercises both paged transcripts, guarded upload rollback, assignments and history.
 - `node --test tests/post-logout-module-guards.cjs tests/staff-session-runtime.cjs` checks session boundaries.

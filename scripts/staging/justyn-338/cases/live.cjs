@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-module.exports=async({base, login,shot})=>{
+module.exports=async({base, login,shot,retry})=>{
  const staff=await login('owner');
  await staff.setViewportSize({width:1410,height:960});
  const url=base+'/portal/health-hope-live';
@@ -41,6 +41,13 @@ module.exports=async({base, login,shot})=>{
  await rowan.waitFor();
  assert.equal(await guests.count(),1);
  await shot(staff,'15-filter','Owner → Health & Hope Live → Registered Guests → Event and date → check-in session → only Rowan Testgarden.');
+ if(retry){
+   await nav('verified-attendance');
+   await lookup();
+   await rowan.getByText(/1 session attended/).waitFor();
+   await shot(staff,'03-attendance','Owner → Health & Hope Live → Verified Attendance → search Rowan Testgarden → 1 attended, email link check-in.');
+   return;
+ }
  await nav('event-operations');
  await guestEvent.getByRole('button',{name:'Edit session'}).click();
  const form=staff.locator('#hhl-session-form');

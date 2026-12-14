@@ -145,7 +145,7 @@
       const actions = document.createElement("div");
       actions.className = "work-actions";
 
-      if (!history && canManage() && row.task_type!=="desk_client" && row.assigned_to !== currentUserId()) {
+      if (!history && row.contact_id && canManage() && row.task_type!=="desk_client" && row.assigned_to !== currentUserId()) {
         const take = document.createElement("button");
         take.type = "button";
         take.className = "take";
@@ -259,24 +259,19 @@
     const due=el("work-new-due").value;
     if(!title)return status("Enter a task title.","error");
     if(type!=="general"&&!target)return status("Choose a recipient.","error");
-    const task={
-      title, task_type:type==="client"?"desk_client":"desk",
-      contact_id:type==="client"?target:null,
-      assigned_to:type==="staff"?target:null,
-      created_by:session.userId,priority:el("work-new-priority").value,
-      due_at:due?new Date(due).toISOString():null
-    };
+    const assigned=type==="staff"?target:null;
     submit.disabled=true;
-    const {data,error}=await client.from("follow_up_tasks").insert(task).select("id").single();
+    const {data,error}=await client.rpc("create_work_desk_task",{
+      p_title:title,p_type:type,p_recipient:type==="general"?null:target,
+      p_priority:el("work-new-priority").value,p_due_at:due?new Date(due).toISOString():null
+    });
     if(!portal.isStaffSessionCurrent(session))return;
     submit.disabled=false;
-    if(error)return status("Task could not be saved. "+error.message,"error");
-    if(task.contact_id)await portal.logActivity(task.contact_id,"task_created","Client task created",title,{task_id:data.id});
-    if(!portal.isStaffSessionCurrent(session))return;
+    if(error||!data)return status("Task could not be saved. "+(error?.message||"Refresh the work desk before retrying."),"error");
     toggleCreate(false);
     el("work-category-filter").value="";
     el("work-due-filter").value="";
-    mode=task.assigned_to===session.userId?"mine":"team";
+    mode=assigned===session.userId?"mine":"team";
     rows=[];
     updateTabs();
     status("Task created. "+title,"success");
@@ -339,8 +334,10 @@
   async function completeWork(row) {
     const session=portal.captureStaffSession();
     if(!portal.isStaffSessionCurrent(session)||!canManage())return;
-    const {data,error}=await client.from("follow_up_tasks")
-      .update({status:"completed"}).eq("id",row.task_id).eq("status","open").select("id").maybeSingle();
+    const desk=["desk","desk_client"].includes(row.task_type);
+    const {data,error}=desk
+      ? await client.rpc("finish_work_desk_task",{p_task:row.task_id})
+      : await client.from("follow_up_tasks").update({status:"completed"}).eq("id",row.task_id).eq("status","open").select("id").maybeSingle();
     if(!portal.isStaffSessionCurrent(session))return;
     if(error||!data){
       status(error?"Could not complete this task. "+error.message:"This task is no longer open.","error");
@@ -348,7 +345,7 @@
       return;
     }
     status("Completed. "+row.title+" · View in Task History.","success");
-    if(row.contact_id)await portal.logActivity(
+    if(!desk && row.contact_id)await portal.logActivity(
       row.contact_id,
       "task_completed",
       "Task completed",

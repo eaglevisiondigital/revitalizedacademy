@@ -139,6 +139,11 @@ async function main(){
           if(state.events.length>50)state.events.shift();
           if(debug)console.log("[diagnostic]",role,JSON.stringify(entry));
         };
+        page.on("crash",()=>record({error:"Chromium renderer stopped",url:safeUrl(page.url())}));
+        if(lane==="nutrition")page.on("response",r=>{
+          const endpoint=requestPath(r.url());
+          if(endpoint?.includes("/rpc/"))record({endpoint,status:r.status()});
+        });
         page.on("pageerror",error=>record({error:clean(error.message,230)}));
         page.on("requestfailed",req=>{
           const endpoint=requestPath(req.url());
@@ -220,6 +225,8 @@ async function main(){
           page.locator("#contacts-body .people-directory-name:visible").filter({hasNotText:/Testgarden|synthetic|fixture|\bQA\b/i}),
           page.locator("#contacts-body .people-directory-name small:visible")
         ]:[];
+        mask.push(page.getByText(/test-justyn-[a-z0-9]+-[a-f0-9]{18}@example\.invalid/i),
+          page.locator("#account-email-input:visible"));
         const bytes=await page.screenshot({type:"png",fullPage:false,timeout:15000,mask,maskColor:"#365749"});
         const row={
           runId,lane,item:parseInt(name,10),name,file,role:state.role,base,

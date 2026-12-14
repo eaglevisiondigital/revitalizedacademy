@@ -271,7 +271,6 @@
       return;
     }
     if(portal.isStaffSessionCurrent(target.session)){
-      await portal.logActivity(target.contactId,"document_uploaded","Client document uploaded",title,{document_id:id,category});
       if(activeContact?.id===target.contactId){
         await load(target.contactId);
         if(documents.some(row=>row.id===id))setStatus("client-documents-status",

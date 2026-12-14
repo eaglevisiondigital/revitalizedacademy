@@ -44,9 +44,19 @@ BEGIN
     INSERT INTO public.follow_up_tasks(task_type,title) VALUES('general','Contact task with no contact');
     RAISE EXCEPTION 'Legacy task lost its contact constraint';
   EXCEPTION WHEN check_violation OR insufficient_privilege THEN NULL; END;
-  INSERT INTO public.follow_up_tasks(task_type,title) VALUES('desk','General work') RETURNING id INTO general_id;
-  INSERT INTO public.follow_up_tasks(task_type,title,assigned_to) VALUES('desk','For staff',auth.uid());
-  INSERT INTO public.follow_up_tasks(task_type,title,contact_id) VALUES('desk_client','For client',member_id);
+  general_id:=public.create_work_desk_task('General work','general',NULL,'normal',NULL);
+  PERFORM public.create_work_desk_task('For staff','staff',auth.uid(),'high',NULL);
+  PERFORM public.create_work_desk_task('For client','client',member_id,'normal',NULL);
+  BEGIN
+    PERFORM public.create_work_desk_task('Not in scope','client',unassigned,'normal',NULL);
+    RAISE EXCEPTION 'Cross-client RPC accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('request.jwt.claim.sub','68141214-0000-4000-8000-000000000005',true);
+  BEGIN
+    PERFORM public.finish_work_desk_task(general_id);
+    RAISE EXCEPTION 'View-only user completed a task';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('request.jwt.claim.sub','68141214-0000-4000-8000-000000000002',true);
   BEGIN
     INSERT INTO public.follow_up_tasks(task_type,title,contact_id) VALUES('desk_client','Not in scope',unassigned);
     RAISE EXCEPTION 'Cross-client task accepted';
@@ -58,6 +68,8 @@ BEGIN
     IF SQLERRM <> 'Choose an active staff member.' THEN RAISE; END IF;
   END;
   IF (SELECT count(*) FROM public.admin_work_desk WHERE task_type IN ('desk','desk_client'))<>3 THEN RAISE EXCEPTION 'Missing work'; END IF;
+  IF NOT public.finish_work_desk_task(general_id) THEN RAISE EXCEPTION 'Cannot complete task'; END IF;
+  IF public.finish_work_desk_task(general_id) THEN RAISE EXCEPTION 'Completed task twice'; END IF;
   UPDATE public.follow_up_tasks SET status='completed',completed_at='2000-01-01',completed_by='68141214-0000-4000-8000-000000000001'
     WHERE id=general_id;
   IF NOT EXISTS (SELECT 1 FROM public.admin_work_desk WHERE task_id=general_id AND completed_by=auth.uid()
