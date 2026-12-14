@@ -201,7 +201,7 @@ input:not([type=checkbox]) {
   border-radius: 9px;
   font-weight: 400;
 }
-button, #agreements summary {
+button, #agreements summary, #enrollments .pay-now {
   cursor: pointer;
   padding: 11px 17px;
   min-height: 44px;
@@ -213,6 +213,29 @@ button, #agreements summary {
   font-weight: 700;
   white-space: normal;
 }
+#agreements .agreement-action, #enrollments .pay-now {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  margin-top: .35rem;
+  min-height: 48px;
+  text-align: center;
+  text-decoration: none;
+}
+.agreement-action::after, .pay-now::after {
+  content: "";
+  width: .5em;
+  height: .5em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  flex: none;
+}
+.agreement-action::after { transform: translateY(-.12em) rotate(45deg); }
+.agreement-action[aria-expanded="true"]::after { transform: translateY(.12em) rotate(225deg); }
+#agreements .agreement-action:hover, #enrollments .pay-now:hover { background: var(--rva-title); }
+#agreements form { scroll-margin-bottom: 1.5rem; }
 button:disabled { opacity: .65; cursor: wait; }
 button.secondary, #sign-in { color: var(--rva-action); background: transparent; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -275,5 +298,5 @@ footer p { margin-top: 6px; }
 @media (max-width: 640px) {
   .actions button { flex-grow: 1; }
   #open-recovery, #account-email { width: 100%; }
-  #agreements button, #agreements summary { width: 100%; text-align: center; }
+  #agreements button, #agreements summary, #enrollments .pay-now { width: 100%; text-align: center; }
 }

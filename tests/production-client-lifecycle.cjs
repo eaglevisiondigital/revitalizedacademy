@@ -50,13 +50,19 @@ async function member(options={}){
 }
 
 function openAgreement(article){
- const details=article.querySelector('details'),summary=details.querySelector('summary');
- assert.equal(details.open,false);
- assert.equal(summary.textContent,'Review and Sign');
- summary.click();
- assert.equal(details.open,true);
- const form=details.querySelector('form');
- assert.ok(form);
+ const review=article.querySelector('button.agreement-action');
+ assert.equal(review.textContent,'Review and Sign Agreement');
+ assert.equal(review.type,'button');
+ const panel=article.ownerDocument.getElementById(review.getAttribute('aria-controls'));
+ assert.equal(panel.hidden,true);
+ assert.equal(review.getAttribute('aria-expanded'),'false');
+ review.click();
+ assert.equal(panel.hidden,false);
+ assert.equal(review.getAttribute('aria-expanded'),'true');
+ const form=panel.querySelector('form');
+ assert.equal(article.ownerDocument.activeElement,form.querySelector('input[autocomplete=name]'));
+ assert.equal(form.querySelector('[type=checkbox]').checked,false);
+ assert.equal(form.querySelector('[type=submit]').textContent,'Sign Agreement');
  return form;
 }
 
@@ -425,7 +431,7 @@ test('ordinary login puts pending terms before billing and history even while op
     const first=doc.querySelector('#account-panel article');
     assert.equal(first.parentElement.id,'agreements');
     assert.match(first.textContent,/TEST current terms/);
-    assert.equal(first.querySelector('summary'),doc.activeElement);
+    assert.equal(first.querySelector('.agreement-action'),doc.activeElement);
     const form=openAgreement(first);
     assert.equal(first.querySelector('.agreement-copy').textContent,pendingAgreement.content_text);
     assert.equal(first.querySelector('b'),null);
@@ -586,8 +592,85 @@ test('catalog-only assignment has no checkout or full-payment request before ext
     doc.getElementById('refresh').click();
     await tick();
     openAgreement(doc.querySelector('#agreements article'));
-    assert.ok(doc.querySelector('#agreements details[open] form'));
+    assert.ok(doc.querySelector('#agreements .agreement-action[aria-expanded=true] + div:not([hidden]) form'));
     assert.doesNotMatch(card.textContent,/pay in full|payment link|payment required|checkout/i);
     assert.equal(card.querySelector('a'),null);
+  }finally{f.close();}
+});
+
+test('only the outstanding enrollment gets its own checkout action and logout removes it',async()=>{
+  const path='/pay/'+'p'.repeat(43);
+  const first={activation_id:'first',program_name:'First',amount_cents:26700,currency:'CAD',
+    billing_choice:'monthly',program_code:'holistic-foundations',payment_satisfied:false,payment_status:'pending'};
+  const second={...first,program_name:'Second',activation_id:'second',payment_url:'https://revitalizedacademy.com'+path};
+  const f=await member({user:verifiedClient,context:()=>({enrollments:[first,second],agreements:[]})});
+  try{
+    const doc=f.w.document;
+    const [one,two]=doc.querySelectorAll('#enrollments article');
+    assert.equal(one.querySelector('a'),null);
+    assert.match(one.textContent,/Awaiting Payment.*ReVitalized Academy will send you a payment link/);
+    assert.doesNotMatch(one.textContent,/Your checkout link|Use the private payment link|Pay Now/);
+    const pay=two.querySelector('a.pay-now');
+    assert.equal(pay.textContent,'Pay Now');
+    assert.equal(pay.href,second.payment_url);
+    assert.equal(pay.referrerPolicy,'no-referrer');
+    assert.match(two.textContent,/quarterly billing terms/);
+    assert.doesNotMatch(two.textContent,/will send you|Use the private payment link/);
+    assert.equal(f.calls.some(([name])=>/payment|checkout/.test(name)),false);
+    second.payment_satisfied=true;
+    doc.getElementById('refresh').click();await tick();
+    assert.equal(doc.querySelector('.pay-now'),null);
+    second.payment_satisfied=false;second.payment_url=null;second.checkout_url=path;
+    doc.getElementById('refresh').click();await tick();
+    assert.equal(doc.querySelector('.pay-now').getAttribute('href'),path);
+    doc.getElementById('sign-out').click();await tick();
+    assert.equal(doc.querySelector('.pay-now'),null);
+    assert(!doc.body.innerHTML.includes(path));
+  }finally{f.close();}
+});
+
+test('no checkout for invalid links, statements, ineligible states or nonpositive amounts',async()=>{
+  const valid='/pay/'+'p'.repeat(43);
+  const cases=[
+    ...['','https://foreign.invalid'+valid,'https://revitalizedacademy.com.evil.invalid'+valid,'//other.invalid'+valid,
+      'javascript:alert(1)','/member/#payment/id',valid+'#ref',valid+'?a=1','/pay/id',
+      '/pay/../'+valid.slice(1),'https://someone@revitalizedacademy.com'+valid].map(payment_url=>({payment_url})),
+    {payment_link_expires_at:'2000-01-01T00:00:00Z'},{payment_link_expires_at:'invalid'},{activation_id:null},
+    {payment_status:'paid'},{payment_status:'voided'},{payment_status:'waived'},{payment_status:'processing'},
+    {payment_status:'cancelled'},{access_status:'suspended'},{payment_satisfied:true},{amount_cents:0},
+    {amount_cents:-1},{catalog_only:true}
+  ];
+  const enrollments=cases.map((row,i)=>({program_name:'Plan',activation_id:'a'+i,amount_cents:9900,currency:'CAD',
+    billing_choice:'monthly',payment_status:'pending',payment_url:valid,payment_satisfied:false,...row}));
+  const f=await member({user:verifiedClient,context:()=>({enrollments,agreements:[]})});
+  try{
+    const cards=f.w.document.querySelectorAll('#enrollments article');
+    assert.equal(cards.length,cases.length);
+    for(const card of cards){
+      assert.equal(card.querySelector('a'),null);
+      assert.doesNotMatch(card.textContent,/Pay Now|Your checkout link|Use the private payment link/);
+    }
+  }finally{f.close();}
+});
+
+test('agreement button opens just its own review, preserves the form, and leaves signed agreements unchanged',async()=>{
+  const other={...pendingAgreement,client_agreement_id:'other',signer_role:'secondary_client'};
+  const signed={...pendingAgreement,client_agreement_id:'signed',status:'signed',already_signed:true};
+  const f=await member({user:verifiedClient,context:()=>({agreements:[signed,pendingAgreement,other]})});
+  try{
+    const doc=f.w.document;
+    const [first,second,history]=doc.querySelectorAll('#agreements article');
+    const form=openAgreement(second);
+    assert.equal(first.querySelector('.agreement-action').getAttribute('aria-expanded'),'false');
+    assert.equal(second.querySelector('.agreement-copy').textContent,other.content_text);
+    assert.equal(history.querySelector('p').textContent,'Agreement Signed');
+    assert.equal(history.querySelector('summary').textContent,'Review Full Agreement');
+    assert.equal(history.querySelector('button,form'),null);
+    const toggle=second.querySelector('.agreement-action');
+    form.querySelector('input').value='Test Adult';
+    toggle.click();assert(form.parentElement.hidden);
+    toggle.click();assert(!form.parentElement.hidden);
+    assert.equal(form.querySelector('input').value,'Test Adult');
+    assert.equal(f.calls.some(([name])=>name==='sign_client_agreement_atomic'),false);
   }finally{f.close();}
 });
