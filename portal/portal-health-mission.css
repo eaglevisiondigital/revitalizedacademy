@@ -1,0 +1,33 @@
+.staff-health-mission[hidden], .staff-health-mission button[hidden] { display: none; }
+.staff-health-mission summary { cursor: pointer; color: var(--green-800, #154734); font-weight: 740; }
+.staff-health-mission details[open] summary { margin-bottom: .85rem; }
+.staff-health-mission form { gap: .8rem; grid-template-columns: minmax(0, 1fr); }
+.staff-health-mission form > label { max-width: 15rem; }
+.staff-health-mission-stages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: .7rem;
+  align-items: start;
+}
+.staff-health-mission fieldset { display: grid; gap: .48rem; min-width: 0; margin: 0; padding: .7rem .75rem; border: 1px solid #dce5dc; border-radius: .54rem; }
+.staff-health-mission legend { padding-inline: .28rem; color: var(--green-800, #154734); font-weight: 720; }
+.staff-health-mission small { color: #53665a; font-size: .76rem; }
+.staff-health-mission :disabled { cursor: not-allowed; }
+.staff-health-mission .coaching-form label { min-width: 0; }
+.staff-health-mission .coaching-form label > span { font-size: .75rem; }
+.staff-health-mission .coaching-form textarea {
+  field-sizing: content;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: calc(3em + 20px);
+  max-height: none;
+  resize: none;
+  font-family: inherit;
+  font-size: .875rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .staff-health-mission .coaching-form textarea { font-size: 1rem; }
+}

@@ -940,6 +940,10 @@
   let courseBuilderCourse=null;
   let courseBuilderModules=[];
   let courseBuilderLessons=[];
+  let courseModuleEdit=null;
+  const courseModuleFields="id,course_id,title,description,module_order,active";
+  let courseLessonEdit=null;
+  const courseLessonEditFields="id,module_id,title,description,content_html,status,updated_at";
 
   function ensureCourseBuilder(){
     if(courseBuilderModal)return courseBuilderModal;
@@ -952,7 +956,32 @@
         '<button class="course-builder-close" type="button" aria-label="Close">×</button>'+
         '<p class="eyebrow">COURSE BUILDER</p>'+
         '<h2 id="course-builder-title">Build Course</h2>'+
-        '<p class="course-builder-intro">Organize modules and lessons, then publish lessons when they are ready for members.</p>'+
+        '<p class="course-builder-intro">Edit a module or lesson here. Members see saved changes to published content when they open the course.</p>'+
+        '<form id="course-module-editor" class="course-builder-create" aria-labelledby="course-module-editor-title" hidden>'+
+          '<div><strong id="course-module-editor-title">Edit module</strong><span>Saving keeps the same lessons and publication settings.</span></div>'+
+          '<div class="course-builder-inline">'+
+            '<label><span>Module title</span><input name="moduleTitle" type="text" maxlength="120" required></label>'+
+            '<label><span>Order</span><input name="moduleOrder" type="number" min="1" max="2147483647" step="1" required></label>'+
+          '</div>'+
+          '<label><span>Description</span><textarea name="moduleDescription" rows="3"></textarea></label>'+
+          '<div class="course-builder-module-actions">'+
+            '<button class="primary" type="submit">Save module</button>'+
+            '<button type="button" data-close-module-editor>Cancel</button>'+
+          '</div>'+
+          '<p class="form-status" role="status"></p>'+
+        '</form>'+
+        '<form id="course-lesson-editor" class="course-builder-create" aria-labelledby="course-lesson-editor-title" hidden>'+
+          '<div><strong id="course-lesson-editor-title">Edit lesson</strong><span id="course-lesson-editor-context"></span></div>'+
+          '<label><span>Lesson title</span><input name="lessonTitle" type="text" required></label>'+
+          '<label><span>Description</span><textarea name="lessonDescription" rows="2"></textarea></label>'+
+          '<label><span>Lesson content</span><textarea name="lessonContent" rows="10" aria-describedby="course-lesson-content-help"></textarea></label>'+
+          '<p id="course-lesson-content-help" class="course-builder-intro"></p>'+
+          '<div class="course-builder-lesson-actions">'+
+            '<button class="primary" type="submit">Save lesson</button>'+
+            '<button type="button" data-close-lesson-editor>Close lesson editor</button>'+
+          '</div>'+
+          '<p class="form-status" role="status"></p>'+
+        '</form>'+
         '<div id="course-builder-list" class="course-builder-list"></div>'+
         '<div class="course-builder-create-grid">'+
           '<section class="course-builder-create">'+
@@ -983,6 +1012,10 @@
     courseBuilderModal.querySelector(".course-builder-close")?.addEventListener("click",closeCourseBuilder);
     courseBuilderModal.querySelector("#course-builder-add-module")?.addEventListener("click",addCourseModule);
     courseBuilderModal.querySelector("#course-builder-add-lesson")?.addEventListener("click",addCourseLesson);
+    courseBuilderModal.querySelector("#course-module-editor").addEventListener("submit",saveCourseModule);
+    courseBuilderModal.querySelector("[data-close-module-editor]").addEventListener("click",()=>closeCourseModuleEditor(true));
+    courseBuilderModal.querySelector("#course-lesson-editor").addEventListener("submit",saveCourseLesson);
+    courseBuilderModal.querySelector("[data-close-lesson-editor]").addEventListener("click",()=>closeCourseLessonEditor(true));
     return courseBuilderModal;
   }
 
@@ -990,35 +1023,234 @@
     if(!courseBuilderModal)return;
     courseBuilderModal.classList.add("hidden");
     courseBuilderModal.setAttribute("aria-hidden","true");
+    closeCourseModuleEditor();
+    closeCourseLessonEditor();
+    courseBuilderModal.querySelector("#course-builder-list").replaceChildren();
+    courseBuilderModal.querySelector("#course-builder-lesson-module").replaceChildren();
+    courseBuilderModal.querySelector("#course-builder-status").textContent="";
     courseBuilderCourse=null;
     courseBuilderModules=[];
     courseBuilderLessons=[];
   }
 
-  async function loadCourseBuilderData(){
-    if(!courseBuilderCourse)return;
-    const [modules,lessons]=await Promise.all([
-      client.from("learning_modules")
-        .select("id,course_id,module_key,title,description,module_order,active,metadata")
-        .eq("course_id",courseBuilderCourse.id)
-        .order("module_order"),
-      client.from("learning_lessons")
-        .select("id,module_id,lesson_key,title,description,lesson_order,lesson_type,media_url,duration_seconds,requires_completion,status,published_at")
-        .in("module_id",courseBuilderModules.length?courseBuilderModules.map(m=>m.id):["00000000-0000-0000-0000-000000000000"])
-        .order("lesson_order")
-    ]);
-    if(modules.error){throw modules.error;}
-    courseBuilderModules=modules.data||[];
+  function closeCourseModuleEditor(restoreFocus=false){
+    const opener=courseModuleEdit?.opener;
+    courseModuleEdit=null;
+    const form=courseBuilderModal?.querySelector("#course-module-editor");
+    if(!form)return;
+    form.hidden=true;
+    form.reset();
+    for(const control of form.elements)control.disabled=false;
+    form.querySelector(".form-status").textContent="";
+    if(restoreFocus&&opener?.isConnected)opener.focus();
+  }
 
-    let lessonResult={data:[],error:null};
-    if(courseBuilderModules.length){
-      lessonResult=await client.from("learning_lessons")
-        .select("id,module_id,lesson_key,title,description,lesson_order,lesson_type,media_url,duration_seconds,requires_completion,status,published_at")
-        .in("module_id",courseBuilderModules.map(m=>m.id))
-        .order("lesson_order");
+  function openCourseModuleEditor(row,opener){
+    const session=portal.captureStaffSession();
+    if(!courseBuilderCourse||!canManagePrograms()||!portal.isStaffSessionCurrent(session)||
+       courseModuleEdit?.saving||courseLessonEdit?.saving||!opener.isConnected)return;
+    closeCourseLessonEditor();
+    closeCourseModuleEditor();
+    courseModuleEdit={course:courseBuilderCourse,row,opener,session,saving:false};
+    const form=courseBuilderModal.querySelector("#course-module-editor");
+    form.elements.moduleTitle.value=row.title;
+    form.elements.moduleDescription.value=row.description||"";
+    form.elements.moduleOrder.value=row.module_order;
+    form.hidden=false;
+    form.elements.moduleTitle.focus();
+    form.scrollIntoView?.({block:"nearest"});
+  }
+
+  async function saveCourseModule(event){
+    event.preventDefault();
+    const state=courseModuleEdit;
+    const current=()=>courseModuleEdit===state&&courseBuilderCourse===state.course&&
+      portal.isStaffSessionCurrent(state.session)&&canManagePrograms();
+    if(!state||state.saving||!current())return;
+    const form=event.currentTarget;
+    const status=form.querySelector(".form-status");
+    const row=state.row;
+    const title=form.elements.moduleTitle.value.trim();
+    const description=form.elements.moduleDescription.value.trim()||null;
+    const order=form.elements.moduleOrder.valueAsNumber;
+    if(!title||title.length>120){
+      portal.showStatus(status,"Enter a module title of up to 120 characters.","error");
+      form.elements.moduleTitle.focus();
+      return;
     }
-    if(lessonResult.error)throw lessonResult.error;
-    courseBuilderLessons=lessonResult.data||[];
+    if(!Number.isInteger(order)||order<1||order>2147483647){
+      portal.showStatus(status,"Enter a positive whole number for the order.","error");
+      form.elements.moduleOrder.focus();
+      return;
+    }
+    const duplicate="Another module uses this order. Choose an unused number.";
+    if(courseBuilderModules.some(other=>other.id!==row.id&&other.module_order===order)){
+      portal.showStatus(status,duplicate,"error");
+      form.elements.moduleOrder.focus();
+      return;
+    }
+    if(title===row.title&&description===row.description&&order===row.module_order){
+      portal.showStatus(status,"No changes to save.");
+      return;
+    }
+    state.saving=true;
+    for(const control of form.elements)control.disabled=true;
+    portal.showStatus(status,"Saving module…");
+    try{
+      // Modules have no revision timestamp. Match the original editable values
+      // so concurrent changes, including a cleared description, cannot be lost.
+      let query=client.from("learning_modules").update({title,description,module_order:order})
+        .eq("id",row.id).eq("course_id",state.course.id)
+        .eq("title",row.title).eq("module_order",row.module_order);
+      query=row.description===null?query.is("description",null):query.eq("description",row.description);
+      const {data,error}=await query.select(courseModuleFields).maybeSingle();
+      if(!current())return;
+      if(error){
+        portal.showStatus(status,error.code==="23505"?duplicate:"Could not save the module. Check your access and try again.","error");
+        return;
+      }
+      if(!data){
+        portal.showStatus(status,"This module changed or is no longer available. Reopen the course before saving again.","error");
+        return;
+      }
+      state.row=data;
+      form.elements.moduleTitle.value=data.title;
+      form.elements.moduleDescription.value=data.description||"";
+      form.elements.moduleOrder.value=data.module_order;
+      courseBuilderModules=courseBuilderModules.map(module=>module.id===data.id?data:module)
+        .sort((a,b)=>a.module_order-b.module_order);
+      renderCourseBuilder();
+      portal.showStatus(status,"Module saved. Lesson publication settings are unchanged.","success");
+    }catch{
+      if(current())portal.showStatus(status,"Could not confirm the save. Reopen the course to check the module.","error");
+    }finally{
+      if(current()){
+        state.saving=false;
+        for(const control of form.elements)control.disabled=false;
+        form.querySelector('[type="submit"]').focus();
+      }
+    }
+  }
+
+  function closeCourseLessonEditor(restoreFocus=false){
+    const opener=courseLessonEdit?.opener;
+    courseLessonEdit=null;
+    const form=courseBuilderModal?.querySelector("#course-lesson-editor");
+    if(!form)return;
+    form.hidden=true;
+    form.reset();
+    form.querySelector(".form-status").textContent="";
+    if(restoreFocus&&opener?.isConnected)opener.focus();
+  }
+
+  function setLessonEditorEnabled(form,enabled){
+    form.elements.lessonTitle.disabled=!enabled;
+    form.elements.lessonDescription.disabled=!enabled;
+    form.elements.lessonContent.disabled=!enabled;
+    form.querySelector('[type="submit"]').disabled=!enabled;
+  }
+
+  async function openCourseLessonEditor(module,lesson,opener){
+    if(!courseBuilderCourse||!canManagePrograms()||courseLessonEdit?.saving||courseModuleEdit?.saving)return;
+    closeCourseModuleEditor();
+    closeCourseLessonEditor();
+    const state={course:courseBuilderCourse,actor:portal.currentUserId(),row:null,opener,saving:false};
+    courseLessonEdit=state;
+    const form=courseBuilderModal.querySelector("#course-lesson-editor");
+    const status=form.querySelector(".form-status");
+    form.querySelector("#course-lesson-editor-context").textContent=state.course.title+" · "+module.title;
+    form.querySelector("#course-lesson-content-help").textContent="";
+    form.hidden=false;
+    setLessonEditorEnabled(form,false);
+    portal.showStatus(status,"Loading lesson…");
+    form.querySelector("[data-close-lesson-editor]").focus();
+    try{
+      const {data,error}=await client.from("learning_lessons").select(courseLessonEditFields)
+        .eq("id",lesson.id).eq("module_id",module.id).maybeSingle();
+      if(!currentCourseLessonEdit(state))return;
+      if(error||!data){portal.showStatus(status,"Could not open this lesson. Reopen the course and try again.","error");return;}
+      fillCourseLessonEditor(form,state,data);
+      setLessonEditorEnabled(form,true);
+      status.textContent="";
+      form.elements.lessonTitle.focus();
+    }catch{
+      if(currentCourseLessonEdit(state))portal.showStatus(status,"Could not open this lesson. Try again.","error");
+    }
+  }
+
+  function currentCourseLessonEdit(state){
+    return courseLessonEdit===state&&courseBuilderCourse===state.course&&portal.currentUserId()===state.actor&&canManagePrograms();
+  }
+
+  function serializeLessonParagraphs(text){
+    const container=document.createElement("div");
+    for(const paragraph of text.trim().split(/\n\s*\n/)){
+      const element=document.createElement("p");
+      paragraph.split("\n").forEach((line,index)=>{
+        if(index)element.append(document.createElement("br"));
+        element.append(document.createTextNode(line));
+      });
+      container.append(element);
+    }
+    return container.innerHTML;
+  }
+
+  function fillCourseLessonEditor(form,state,row){
+    const body=row.content_html||"";
+    let editorBody=body;
+    state.html=/<(?:[a-z!][^>]*|\/[a-z][^>]*)>/i.test(body);
+    if(body.startsWith("<p>")&&body.endsWith("</p>")){
+      const template=document.createElement("template");
+      template.innerHTML=body.replace(/<\/p><p>/g,"\n\n").replace(/<br>/g,"\n").slice(3,-4);
+      const plain=template.content.textContent;
+      if(serializeLessonParagraphs(plain)===body){state.html=false;editorBody=plain;}
+    }
+    state.row=row;
+    form.elements.lessonTitle.value=row.title;
+    form.elements.lessonDescription.value=row.description||"";
+    form.elements.lessonContent.value=editorBody;
+    state.original={title:form.elements.lessonTitle.value,description:form.elements.lessonDescription.value,content:form.elements.lessonContent.value};
+    form.querySelector("#course-lesson-content-help").textContent=state.html
+      ? "This lesson uses HTML formatting. Keep its tags around the text you edit."
+      : "Enter lesson text. A blank line starts a new paragraph.";
+  }
+
+  async function saveCourseLesson(event){
+    event.preventDefault();
+    const state=courseLessonEdit;
+    if(!state?.row||state.saving||!currentCourseLessonEdit(state))return;
+    const form=event.currentTarget;
+    const status=form.querySelector(".form-status");
+    const row=state.row;
+    const title=form.elements.lessonTitle.value.trim();
+    if(!title){portal.showStatus(status,"Add a lesson title.","error");form.elements.lessonTitle.focus();return;}
+    const description=form.elements.lessonDescription.value;
+    const content=form.elements.lessonContent.value;
+    const changes={};
+    if(form.elements.lessonTitle.value!==state.original.title&&title!==row.title)changes.title=title;
+    if(description!==state.original.description)changes.description=description.trim()?description:null;
+    if(content!==state.original.content)changes.content_html=content.trim()?(state.html?content:serializeLessonParagraphs(content)):null;
+    if(!Object.keys(changes).length){portal.showStatus(status,"No changes to save.");return;}
+
+    state.saving=true;
+    setLessonEditorEnabled(form,false);
+    portal.showStatus(status,"Saving lesson…");
+    try{
+      changes.updated_at=new Date(Math.max(Date.now(),(Date.parse(row.updated_at)||0)+1)).toISOString();
+      let query=client.from("learning_lessons").update(changes).eq("id",row.id).eq("module_id",row.module_id);
+      query=row.updated_at?query.eq("updated_at",row.updated_at):query.is("updated_at",null);
+      const {data,error}=await query.select(courseLessonEditFields).maybeSingle();
+      if(!currentCourseLessonEdit(state))return;
+      if(error){portal.showStatus(status,"Could not save this lesson. Check your access and try again.","error");return;}
+      if(!data){portal.showStatus(status,"This lesson changed or is no longer available. Close and reopen it before saving again.","error");return;}
+      fillCourseLessonEditor(form,state,data);
+      portal.showStatus(status,data.status==="published"?"Lesson saved. It is still published.":"Lesson saved. Its publication status is unchanged.","success");
+      await refreshCourseBuilder();
+    }catch{
+      if(currentCourseLessonEdit(state))portal.showStatus(status,"Could not confirm the save. Reopen the lesson to check its content.","error");
+    }finally{
+      if(currentCourseLessonEdit(state)){state.saving=false;setLessonEditorEnabled(form,true);}
+    }
   }
 
   function renderCourseBuilder(){
@@ -1048,6 +1280,11 @@
       copy.append(title,desc);
 
       const actions=document.createElement("div");actions.className="course-builder-module-actions";
+      const editModule=document.createElement("button");
+      editModule.type="button";editModule.className="primary";editModule.textContent="Edit Module";
+      editModule.setAttribute("aria-label","Edit module: "+module.title);
+      editModule.addEventListener("click",()=>openCourseModuleEditor(module,editModule));
+      if(courseModuleEdit?.row.id===module.id)courseModuleEdit.opener=editModule;
       const toggle=document.createElement("button");toggle.type="button";toggle.textContent=module.active?"Deactivate":"Activate";
       toggle.addEventListener("click",async()=>{
         toggle.disabled=true;
@@ -1055,7 +1292,7 @@
         if(error){window.alert(error.message);toggle.disabled=false;return;}
         await refreshCourseBuilder();
       });
-      actions.append(toggle);
+      actions.append(editModule,toggle);
       head.append(copy,actions);
 
       const lessonList=document.createElement("div");lessonList.className="course-builder-lessons";
@@ -1077,6 +1314,10 @@
 
           const status=document.createElement("span");status.className="course-builder-status "+lesson.status;status.textContent=portal.titleCase(lesson.status);
           const lessonActions=document.createElement("div");lessonActions.className="course-builder-lesson-actions";
+          const edit=document.createElement("button");edit.type="button";edit.className="primary";edit.textContent="Edit Lesson";
+          edit.setAttribute("aria-label","Edit lesson: "+lesson.title);
+          edit.addEventListener("click",()=>openCourseLessonEditor(module,lesson,edit));
+          if(courseLessonEdit?.row?.id===lesson.id)courseLessonEdit.opener=edit;
           const next=lesson.status==="published"?"draft":"published";
           const stateBtn=document.createElement("button");stateBtn.type="button";stateBtn.className=next==="published"?"primary":"";stateBtn.textContent=next==="published"?"Publish":"Move To Draft";
           stateBtn.addEventListener("click",async()=>{
@@ -1087,7 +1328,7 @@
             if(error){window.alert(error.message);stateBtn.disabled=false;return;}
             await refreshCourseBuilder();
           });
-          lessonActions.append(stateBtn);
+          lessonActions.append(edit,stateBtn);
           row.append(lessonCopy,status,lessonActions);
           lessonList.append(row);
         });
@@ -1103,15 +1344,18 @@
     }
 
     const orderInput=courseBuilderModal.querySelector("#course-builder-module-order");
-    if(orderInput)orderInput.value=String(courseBuilderModules.length+1);
+    if(orderInput)orderInput.value=String((courseBuilderModules.at(-1)?.module_order||0)+1);
   }
 
   async function refreshCourseBuilder(){
+    const course=courseBuilderCourse;
+    if(!course)return;
     try{
       const modules=await client.from("learning_modules")
-        .select("id,course_id,module_key,title,description,module_order,active,metadata")
-        .eq("course_id",courseBuilderCourse.id)
+        .select(courseModuleFields)
+        .eq("course_id",course.id)
         .order("module_order");
+      if(courseBuilderCourse!==course)return;
       if(modules.error)throw modules.error;
       courseBuilderModules=modules.data||[];
       let lessons={data:[],error:null};
@@ -1121,10 +1365,12 @@
           .in("module_id",courseBuilderModules.map(m=>m.id))
           .order("lesson_order");
       }
+      if(courseBuilderCourse!==course)return;
       if(lessons.error)throw lessons.error;
       courseBuilderLessons=lessons.data||[];
       renderCourseBuilder();
     }catch(error){
+      if(courseBuilderCourse!==course)return;
       const status=courseBuilderModal?.querySelector("#course-builder-status");
       if(status)portal.showStatus(status,error.message||String(error),"error");
     }
@@ -1132,7 +1378,9 @@
 
   async function openCourseBuilder(course){
     if(!canManagePrograms())return;
-    courseBuilderCourse=course;
+    closeCourseModuleEditor();
+    closeCourseLessonEditor();
+    courseBuilderCourse={...course};
     ensureCourseBuilder();
     courseBuilderModal.classList.remove("hidden");
     courseBuilderModal.setAttribute("aria-hidden","false");
@@ -1665,7 +1913,8 @@
   document.getElementById("program-content-cancel")?.addEventListener("click",closeContentModal);
   document.querySelectorAll("[data-program-content-close]").forEach(node=>node.addEventListener("click",closeContentModal));
   document.addEventListener("ra:dashboard-loaded",()=>{syncContentManagementAccess();loadContent();});
-  document.addEventListener("ra:permissions-loaded",()=>{syncContentManagementAccess();loadContent();});
+  document.addEventListener("ra:permissions-loaded",()=>{if(!canManagePrograms())closeCourseBuilder();syncContentManagementAccess();loadContent();});
+  document.addEventListener("ra:staff-access-reset",closeCourseBuilder);
 
   document.addEventListener("ra:staff-access-reset",()=>{contentReadEpoch++;nutritionMethodologies=[];fitnessMethodologies=[];nutritionNutrients=[];closeContentModal();contentCache={};contentList?.replaceChildren();contentSummary?.replaceChildren();});
   window.RA_PROGRAM_CONTENT={reload:loadContent,render:renderContent};

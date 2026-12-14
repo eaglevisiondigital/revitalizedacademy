@@ -37,40 +37,45 @@
     el('health-score').textContent = score === null ? '' : String(Math.round(score));
     el('health-caption').classList.remove('stat-empty');
     el('health-caption').textContent = score === null ? '' : measured ? label || 'Recorded score' : 'Starting score';
-    if (score !== null) {
-      if (start !== null && start <= 100) guide.append(span('score-credit', source + ' · Started at ' + start));
-      return;
-    }
+    if (start !== null && start <= 100) guide.append(span('score-credit', source + ' · Started at ' + start));
     if (loading || profile === undefined) {
-      guide.textContent = 'Checking your Roadmap…';
+      if (score === null) guide.textContent = 'Checking your Roadmap…';
       return;
     }
-    function link(prompt, action, href) {
+    function link(action, href) {
       const button = document.createElement('a');
       button.href = href;
       button.textContent = action;
-      guide.append(span('', prompt), button);
+      guide.append(button);
+      return button;
     }
     if (!profile) {
-      link('We couldn’t check your starting score.', 'Check your Roadmap', '/member/roadmap/');
-    } else if (profile.roadmap_state !== 'completed') {
-      const resume = profile.roadmap_state === 'in_progress';
-      link(resume ? 'Your Vitality Roadmap is unfinished. Choose Resume Existing to continue.'
-        : 'Complete your Vitality Roadmap to get a starting score.',
-        resume ? 'Resume Roadmap' : 'Start Roadmap', '/consult.html');
-    } else {
+      guide.append(span('', 'We couldn’t check your answers.'));
+      link('Check your Roadmap', '/member/roadmap/');
+      return;
+    }
+
+    // A current or starting score is independent of the answer history.
+    // Pending and skipped inputs are both unanswered. Photos are uploads.
+    const missing = Object.keys(profile.items).filter(key =>
+      !key.startsWith('progress_') && ['pending', 'skipped'].includes(profile.items[key]));
+    if (profile.roadmap_missing || profile.next_section || missing.length) {
+      const destination = profile.roadmap_missing || profile.next_section
+        ? '/member/intake/?health-score' : '/member/app/?health-score#member-intake';
+      const cta = link('Answer the questions needed for your Health Score', destination);
+      cta.dataset.healthQuestions = '';
       const metrics = { age:'age', height:'height', weight:'weight', blood_pressure:'blood pressure', resting_pulse:'resting pulse' };
-      const key = Object.keys(metrics).find(name => profile.items[name] === 'pending');
-      if (!key) {
-        link('Your Roadmap is complete. Your coach can set a starting score while you wait for the results.',
-          'Message your coach', '/member/messages/');
-      } else {
+      const key = missing.find(name => metrics[name]);
+      if (!profile.roadmap_missing && key && score === null) {
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = 'Add ' + metrics[key];
         button.addEventListener('click', () => intake.select(key));
-        guide.append(span('', 'Your Roadmap is complete. While you wait for your score, add your missing ' + metrics[key] + '.'), button);
+        guide.append(button);
       }
+    } else if (score === null) {
+      guide.append(span('', 'Your answers are saved. Your coach can set a starting score while you wait for results.'));
+      link('Message your coach', '/member/messages/');
     }
   }
 

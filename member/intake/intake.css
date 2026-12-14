@@ -188,3 +188,31 @@ main:has(> header > a[href="/member/app/"]) progress { accent-color: var(--rva-a
 
 #coaching-plan { scroll-margin-top: 1rem; }
 #profile [role=status]:empty { display: none; }
+
+form[data-roadmap] fieldset {
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 1.5rem 0;
+}
+form[data-roadmap] legend { font-weight: 650; padding: 0; }
+form[data-roadmap] p { margin: .4rem 0 .8rem; }
+form[data-roadmap] label {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  min-height: 2.75rem;
+  padding: .5rem .75rem;
+  margin: .4rem 0;
+  font-weight: 500;
+  border: 1px solid #ccdbcf;
+  border-radius: .65rem;
+  cursor: pointer;
+}
+form[data-roadmap] label:has(input:checked) { background: #e1f1e5; border-color: var(--rva-action); }
+form[data-roadmap] input { flex: none; width: 1.15rem; height: 1.15rem; padding: 0; margin: 0; accent-color: var(--rva-action); }
+form[data-roadmap] :is(select, textarea) { margin-bottom: .4rem; }
+form[data-roadmap] [role=alert] { padding: 1rem; border-left: 4px solid #983416; background: #ffece6; }
+form[data-roadmap] [hidden] { display: none; }
+#profile form h2 { scroll-margin-top: 3rem; }
+#profile > article a { display: inline-block; padding-block: .5rem; }

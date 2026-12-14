@@ -119,7 +119,7 @@
     }
 
     async function readState() {
-      const summary = await rpc('review_member_profile', { op: 'summary' });
+      const summary = await rpc('member_health_questions', { op: 'summary' });
       if (!summary?.items) throw new Error('Missing profile');
       const values = summary.items;
       summary.items = Object.fromEntries(items.filter(item => states.has(values[item.key])).map(item => [item.key, values[item.key]]));
@@ -154,7 +154,8 @@
     async function load(userId) {
       if (scope?.userId !== userId) {
         reset();
-        scope = { userId, requests: new Map(), revision: 0 };
+        scope = { userId, requests: new Map(), revision: 0,
+          guided: new URLSearchParams(location.search).has('health-score') };
       }
       const current = scope;
       if (current.busy) return;
@@ -165,7 +166,7 @@
         if (JSON.stringify(server) === JSON.stringify(current.summary)) return;
         current.summary = server;
         current.items = server.items;
-        render(current);
+        render(current, current.guided);
       } catch (error) {
         if (scope !== current || current.revision !== revision || current.items) return;
         paintError(current);
@@ -287,16 +288,16 @@
         });
         step.append(form);
       }
-      if (!current.summary.standalone && current.items[item.key] === 'pending') {
+      if (!current.guided && !current.summary.standalone && current.items[item.key] === 'pending') {
         actions.append(control('Skip for now', () => void skip(current, item)));
       } else if (current.selected) actions.append(control('Cancel', () => { current.selected = undefined; render(current, true); }));
       if (focus) title.focus();
     }
 
     function render(current, focus = false) {
-      const missing = items.filter(item => ['pending','skipped'].includes(current.items[item.key]));
+      const missing = items.filter(item => (!current.guided || !item.photo) && ['pending','skipped'].includes(current.items[item.key]));
       const active = missing.find(item => item.key === current.selected)
-        || missing.find(item => current.items[item.key] === 'pending');
+        || missing.find(item => current.guided || current.items[item.key] === 'pending');
       const remaining = missing.filter(item => item !== active);
       const summary = current.summary;
       card.hidden = false;
@@ -306,7 +307,8 @@
       status.textContent = '';
       step.replaceChildren();
       list.replaceChildren();
-      heading.textContent = active || !summary.profile_complete ? 'Complete your profile' : 'Your profile';
+      heading.textContent = current.guided ? (active ? 'Health Score questions' : 'Your answers are saved')
+        : active || !summary.profile_complete ? 'Complete your profile' : 'Your profile';
       editor.textContent = summary.profile_complete ? 'Update answers'
         : summary.next_section ? 'Continue to ' + summary.next_section : 'Finish your profile';
       if (active) {
@@ -317,6 +319,11 @@
         }
       } else {
         if (missing.length) step.append(el('p', 'You can add skipped details any time.'));
+        if (current.guided) {
+          const home = el('a', 'Return to Member Home', 'intake-link intake-primary');
+          home.href = '/member/app/';
+          step.append(home);
+        }
         if (focus) heading.focus();
       }
       for (const item of remaining) {

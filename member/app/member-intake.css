@@ -96,3 +96,6 @@
 }
 #score-guidance .score-credit { color: #073D27; font-weight: 660; }
 #dashboard-overview.score-unavailable .score { align-content: center; padding: .85rem; gap: .55rem; }
+#score-guidance [data-health-questions] { min-height: 2.75rem; text-wrap: balance; line-height: 1.4; }
+#score-guidance [data-health-questions]:hover { text-decoration: underline; }
+#score-guidance [data-health-questions] + button { background: transparent; color: var(--forest); text-decoration: underline; }

@@ -53,6 +53,8 @@
 .health-mission .mission-milestone small { font-size: .66rem; }
 .health-mission .mission-target { display: grid; gap: .33rem; padding-top: .43rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .health-mission .mission-target > p { color: var(--ink); font-size: .87rem; font-weight: 630; }
+.health-mission .mission-target > p,
+.health-mission .mission-habit > span:nth-child(2) { white-space: pre-wrap; overflow-wrap: anywhere; }
 .health-mission .mission-habits { padding: 0; list-style: none; }
 .health-mission .mission-habits li { border-top: 1px solid var(--line); }
 .health-mission .mission-habit {

@@ -21,11 +21,14 @@ test('Member Home has one profile block. The score guide focuses the next missin
   run(w, 'member/app/member-intake.js');
   run(w, 'member/app/dashboard-view.js');
   const state = { items:{age:'completed',height:'pending',weight:'pending',goals:'completed'},
-    linked:true, roadmap_state:'completed', next_section:'Basic Info', standalone:true };
+    linked:true, roadmap_missing:false, roadmap_state:'completed', next_section:'Basic Info', standalone:true };
   const client = {
     async rpc(name,args) {
+      if (args.op === 'summary') {
+        assert.equal(name, 'member_health_questions');
+        return {data:structuredClone(state)};
+      }
       assert.equal(name, 'review_member_profile');
-      if (args.op === 'summary') return {data:structuredClone(state)};
       assert.equal(args.op,'measurement');
       assert.equal(args.payload.metric,'height');
       assert.equal(args.payload.value,172);
@@ -67,25 +70,41 @@ test('Score guidance distinguishes unfinished steps, a true zero, coach source, 
   const w = dom('member/app/index.html');
   run(w,'member/app/dashboard-view.js');
   const doc=w.document;
-  const state = {items:{age:'pending'},roadmap_state:'in_progress'};
+  const state = {items:{age:'pending'},roadmap_state:'in_progress',roadmap_missing:true};
   const paint = data=>w.RVAClientDashboardView.renderScore(doc,data,false,{summary:()=>state});
   const guide=doc.querySelector('#score-guidance');
   paint({});
-  assert.match(guide.textContent,/Resume Roadmap/);
-  assert.equal(guide.querySelector('a').pathname,'/consult.html');
+  assert.match(guide.textContent,/Answer the questions needed for your Health Score/);
+  assert.equal(guide.querySelector('a').pathname,'/member/intake/');
+  assert.equal(guide.querySelector('a').search,'?health-score');
   state.roadmap_state='not_started';
   paint({});
-  assert.match(guide.textContent,/Start Roadmap/);
+  assert.ok(guide.querySelector('[data-health-questions]'));
   state.score_source='coach'; state.starting_score=0;
   paint({});
   assert.equal(doc.querySelector('#health-score').textContent,'0');
   assert.match(guide.textContent,/Coach-assigned/);
+  assert.ok(guide.querySelector('[data-health-questions]'));
   state.score_source='roadmap'; state.starting_score=78;
   paint({});
   assert.equal(doc.querySelector('#health-score').textContent,'78');
   assert.doesNotMatch(guide.textContent,/Coach-assigned/);
   paint({health_score:82});
   assert.equal(doc.querySelector('#health-score').textContent,'82');
+  assert.match(guide.textContent,/Vitality Roadmap.*78/);
+  assert.ok(guide.querySelector('[data-health-questions]'));
+  state.roadmap_state='completed'; state.items={}; state.profile_complete=true;
+  paint({});
+  assert.ok(guide.querySelector('[data-health-questions]')); // partial historical Roadmap
+  state.roadmap_missing=false; state.next_section='Health Diagnostic';
+  paint({});
+  assert.ok(guide.querySelector('[data-health-questions]')); // stale completion marker
+  state.next_section=null; state.items={wearable:'skipped',progress_before:'pending'};
+  paint({});
+  assert.equal(guide.querySelector('[data-health-questions]').pathname,'/member/app/');
+  state.items.wearable='completed';
+  paint({});
+  assert.equal(guide.querySelector('[data-health-questions]'), null);
   assert.match(guide.textContent,/Vitality Roadmap.*78/);
   w.close();
 });
