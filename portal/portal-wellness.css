@@ -105,3 +105,12 @@
   .client-nutrition-target-fields,.client-nutrition-trends-summary{grid-template-columns:1fr}
   .client-nutrition-trend-row{grid-template-columns:1fr}
 }
+
+#client-starting-score { background: #FCFBF5; color: #073D27; font-family: "Noto Sans", sans-serif; }
+#client-starting-score[hidden], #client-starting-score [hidden] { display: none !important; }
+#client-starting-score .contact-section-heading { gap: .7rem; flex-wrap: wrap; }
+#client-starting-score :is(h3, input, button) { font-family: inherit; }
+#client-starting-score output { color: #073D27; background: #E5F0E8; font-size: .8rem; white-space: normal; }
+#client-starting-score label span, #client-starting-score small { font-size: .82rem; color: #31463a; }
+#client-starting-score input { max-width: 9rem; background: #FCFBF5; font-size: 1rem; }
+#client-starting-score button { background: #0B5136; color: #FCFBF5; }

@@ -1,0 +1,132 @@
+(() => {
+  'use strict';
+  function numeric(value) {
+    if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+    return Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
+  }
+
+  function localDate() {
+    const now = new Date();
+    const pad = value => String(value).padStart(2, '0');
+    return [now.getFullYear(), pad(now.getMonth() + 1), pad(now.getDate())].join('-');
+  }
+
+  function span(className, text) {
+    const node = document.createElement('span');
+    if (className) node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  function renderScore(root, data, loading, intake) {
+    const el = id => root.getElementById(id);
+    const profile = intake?.summary();
+    const current = numeric(data?.health_score);
+    const start = numeric(profile?.starting_score);
+    const measured = current !== null && current <= 100;
+    const score = measured ? current : start !== null && start <= 100 ? start : null;
+    const source = profile?.score_source === 'coach' ? 'Coach-assigned' : 'Vitality Roadmap';
+    const label = typeof data?.health_score_caption === 'string' ? data.health_score_caption.trim() : '';
+    const guide = el('score-guidance');
+    guide.replaceChildren();
+    el('dashboard-overview').classList.toggle('score-unavailable', score === null);
+    const ring = el('score-ring');
+    ring.hidden = score === null;
+    ring.style.setProperty('--score-end', ((score ?? 0) * 2.7) + 'deg');
+    el('health-score').hidden = score === null;
+    el('health-score').textContent = score === null ? '' : String(Math.round(score));
+    el('health-caption').classList.remove('stat-empty');
+    el('health-caption').textContent = score === null ? '' : measured ? label || 'Recorded score' : 'Starting score';
+    if (score !== null) {
+      if (start !== null && start <= 100) guide.append(span('score-credit', source + ' · Started at ' + start));
+      return;
+    }
+    if (loading || profile === undefined) {
+      guide.textContent = 'Checking your Roadmap…';
+      return;
+    }
+    function link(prompt, action, href) {
+      const button = document.createElement('a');
+      button.href = href;
+      button.textContent = action;
+      guide.append(span('', prompt), button);
+    }
+    if (!profile) {
+      link('We couldn’t check your starting score.', 'Check your Roadmap', '/member/roadmap/');
+    } else if (profile.roadmap_state !== 'completed') {
+      const resume = profile.roadmap_state === 'in_progress';
+      link(resume ? 'Your Vitality Roadmap is unfinished. Choose Resume Existing to continue.'
+        : 'Complete your Vitality Roadmap to get a starting score.',
+        resume ? 'Resume Roadmap' : 'Start Roadmap', '/consult.html');
+    } else {
+      const metrics = { age:'age', height:'height', weight:'weight', blood_pressure:'blood pressure', resting_pulse:'resting pulse' };
+      const key = Object.keys(metrics).find(name => profile.items[name] === 'pending');
+      if (!key) {
+        link('Your Roadmap is complete. Your coach can set a starting score while you wait for the results.',
+          'Message your coach', '/member/messages/');
+      } else {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'Add ' + metrics[key];
+        button.addEventListener('click', () => intake.select(key));
+        guide.append(span('', 'Your Roadmap is complete. While you wait for your score, add your missing ' + metrics[key] + '.'), button);
+      }
+    }
+  }
+
+  function render(root, data, loading = false, intake) {
+    const el = id => root.getElementById(id);
+    const firstName = typeof data?.first_name === 'string' ? data.first_name.trim() : '';
+    const hour = new Date().getHours();
+    const greeting = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening';
+    el('greeting-line').textContent = firstName ? 'Good ' + greeting + ',' : 'Welcome back!';
+    const name = el('member-name');
+    name.replaceChildren();
+    if (firstName) {
+      const wave = span('greeting-wave', '👋');
+      wave.setAttribute('aria-hidden', 'true');
+      name.append(document.createTextNode(firstName + '!'), wave);
+    }
+    renderScore(root, data, loading, intake);
+
+    const streak = numeric(data?.streak);
+    const hasStreak = Number.isInteger(streak);
+    el('streak-value').hidden = !hasStreak;
+    el('streak-value').textContent = hasStreak ? streak : '';
+    el('streak-unit').classList.toggle('stat-empty', !hasStreak);
+    el('streak-unit').textContent = hasStreak ? (streak === 1 ? 'day' : 'days')
+      : (loading ? 'Loading…' : 'Unavailable');
+    const level = typeof data?.dashboard_level === 'string' ? data.dashboard_level.trim() : '';
+    const levelValue = el('level-value');
+    levelValue.textContent = level;
+    levelValue.hidden = !level;
+    levelValue.title = level ? 'One level per day with a completed habit' : '';
+    el('level-status').hidden = Boolean(level);
+    el('level-status').textContent = loading ? 'Loading…' : 'Unavailable';
+
+    const habits = Array.isArray(data?.habits) ? data.habits.filter(habit =>
+      typeof habit?.id === 'string' && habit.id.trim() && typeof habit.name === 'string' && habit.name.trim()) : [];
+    const count = habits.filter(habit => habit?.completed === true).length;
+    const progress = el('journey-progress');
+    progress.hidden = !habits.length;
+    progress.textContent = habits.length ? Math.round(count * 100 / habits.length) + '% Complete' : '';
+    progress.title = habits.length ? count + ' of ' + habits.length + ' complete' : '';
+    el('journey-empty').hidden = habits.length > 0;
+    el('journey-empty').textContent = loading ? 'Loading today’s journey…' : data ? 'No habits are due today.' : 'Journey details are unavailable.';
+    const rows = habits.map(habit => {
+      const row = document.createElement('li');
+      const complete = habit?.completed === true;
+      row.classList.toggle('complete', complete);
+      const mark = span('check', '✓');
+      mark.setAttribute('aria-hidden', 'true');
+      const label = span('habit-name', habit.name.trim());
+      const end = span('result', complete ? '✓' : '');
+      end.setAttribute('aria-hidden', 'true');
+      row.append(mark, label, end, span('visually-hidden', complete ? 'Complete' : 'Due'));
+      return row;
+    });
+    el('journey-habits').replaceChildren(...rows);
+  }
+
+  window.RVAClientDashboardView = Object.freeze({ render, renderScore, numeric, localDate });
+})();

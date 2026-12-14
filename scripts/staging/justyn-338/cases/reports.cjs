@@ -1,0 +1,77 @@
+const assert=require("node:assert/strict");
+module.exports=async({login,shot,base})=>{
+  const page=await login("owner");
+  const find=sel=>page.locator(sel);
+  const capture=async(name,path,locator)=>{
+    await locator.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+    await shot(page,name,"Owner → "+path);
+  };
+  await page.goto(base+"/portal/#reports");
+  const cards=find("#executive-pulse-metrics");
+  const panel=find("#executive-reconciliation");
+  const checkins=find("#executive-checkins");
+  const details=find("#executive-detail");
+  await panel.waitFor({timeout:30000});
+  const memberCard=cards.getByRole("button",{name:/Active Members/i});
+  const total=Number(await memberCard.locator("strong").innerText());
+  const groups=await panel.locator("[data-count]").evaluateAll(chips=>chips.map(c=>({name:c.textContent,code:c.dataset.program,count:Number(c.dataset.count)})));
+  assert.equal(groups.reduce((sum,g)=>sum+g.count,0),total);
+  assert.ok(total>0);
+  const path="Reports → Executive Pulse";
+  await capture("08-reconcile",path+" → Active members by plan. "+total+" active memberships match the sum of the plan counts.",panel.locator("h3"));
+  const disabled=panel.locator(".report-list li").filter({hasText:/Disabled plan/}).first();
+  const flagged=(await disabled.count())?disabled:panel.locator(".report-list li").filter({hasText:"Testgarden"}).first();
+  if(await flagged.count())await capture("08-records",path+" → Disabled plans and possible test records. The listed names remain included.",flagged);
+  await memberCard.click();
+  await details.getByRole("heading",{name:/Active members/}).waitFor();
+  assert.equal(await details.locator("li").count(),total);
+  const row=details.locator("li").filter({hasText:"Rowan Testgarden"}).first();
+  await row.waitFor();
+  const code=await row.getAttribute("data-program");
+  const plan=groups.find(g=>g.code===code);
+  assert.ok(plan);
+  await capture("14-members",path+" → Active Members. Opened the "+total+" active memberships and found Rowan Testgarden.",row);
+  await cards.getByRole("button",{name:/Stalled Journeys/i}).click();
+  await details.getByRole("heading",{name:/Stalled journeys/i}).waitFor();
+  const stalled=Number(await cards.getByRole("button",{name:/Stalled Journeys/i}).locator("strong").innerText());
+  assert.equal(await details.locator("li").count(),Math.max(stalled,1));
+  await capture("14-stalled",path+" → Stalled Journeys. Opened "+stalled+" overdue journeys.",details);
+  await capture("14-overview",path+" → Member check-ins. Active members are grouped by the last seven days and pending reviews include earlier submissions.",checkins);
+  for(const [label,id,heading] of [["Checked in","checked","Checked in"],["No check-in","missing","No check-in"],["Unreviewed","unreviewed","Unreviewed check-ins"]]){
+    const button=checkins.getByRole("button",{name:new RegExp("^"+label)});
+    const count=Number((await button.textContent()).split("·").at(-1));
+    await button.click();
+    await details.getByRole("heading",{name:new RegExp("^"+heading)}).waitFor();
+    assert.equal(await details.locator("li").count(),Math.max(count,1));
+    await capture("14-"+id,path+" → Member check-ins → "+label+". Opened "+count+" entries.",details);
+  }
+  await panel.locator("[data-count]").nth(groups.indexOf(plan)).click();
+  await details.locator("li").filter({hasText:"Rowan Testgarden"}).first().waitFor();
+  assert.equal(await details.locator("li").count(),plan.count);
+  await capture("08-plan",path+" → Active members by plan → "+plan.name+". All "+plan.count+" membership records listed.",details);
+  await details.getByRole("button",{name:"Open in People"}).click();
+  const directory=find("#people-program-filter");
+  const rows=find("#contacts-body .people-directory-name strong");
+  await rows.filter({hasText:"Rowan Testgarden"}).first().waitFor({timeout:20000});
+  assert.equal(await directory.inputValue(),"plan:"+plan.code);
+  await directory.selectOption("");
+  await find("#people-result-count").filter({hasText:/total/}).waitFor();
+  await directory.selectOption("plan:"+plan.code);
+  await rows.filter({hasText:"Rowan Testgarden"}).first().waitFor({timeout:20000});
+  const selected=await directory.locator("option:checked").textContent();
+  await capture("13-filter","Reports → "+plan.name+" → Open in People → People Directory → Plan or course → All plans and courses → "+selected+". Filtered results include Rowan Testgarden.",directory);
+  const courses=directory.locator('option[value^="course:"]');
+  if(await courses.count()){
+    const option=courses.first();
+    const title=await option.textContent();
+    const code=await option.getAttribute("value");
+    await directory.selectOption(code);
+    await find("#people-result-count").filter({hasText:/total/}).waitFor({timeout:20000});
+    await capture("13-course","People Directory → Plan or course → Courses → "+title+". "+(await find("#people-result-count").textContent())+".",directory);
+    await directory.selectOption("plan:"+plan.code);
+    await rows.filter({hasText:"Rowan Testgarden"}).first().waitFor({timeout:20000});
+  }
+  await find("#people-search-input").fill("Rowan Testgarden");
+  await page.waitForFunction(()=>document.querySelectorAll("#contacts-body .people-directory-name strong").length===1);
+  await capture("13-search","People Directory → Plan or course → "+selected+" → Search → Rowan Testgarden. One matching result.",directory);
+};

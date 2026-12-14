@@ -413,3 +413,61 @@
     padding-inline: 6px;
   }
 }
+
+@font-face {
+  font-family: "Noto Sans";
+  src: url("/assets/fonts/noto-sans/noto-sans-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.hhl-staff-page,
+.hhl-staff-page :is(.office-sidebar, .office-topbar) {
+  font-family: "Noto Sans", sans-serif;
+}
+
+.hhl-staff-page {
+  --ink: #073D27;
+  --green: #0B5136;
+  --gold: var(--green);
+  --muted: #436253;
+  --cream: #F7F3E9;
+}
+.hhl-staff-page :is(.office-shell, .office-sidebar, .mobile-bottom-nav) {
+  background: linear-gradient(156deg, #073D27, #0B5136) fixed;
+}
+.hhl-staff-page .office-sidebar {border-inline-end: 1px solid #fcfbf527}
+.hhl-staff-page .office-topbar,
+.hhl-staff-page .hhl-form-card,
+.hhl-staff-page .hhl-staff details {background: #F7F3E9}
+.hhl-staff-page :is(.panel, .hhl-staff-card, .page-hero) {background: #FCFBF5}
+.hhl-staff-page .page-hero {border: none; box-shadow: 0 3px 0 #C9A24B}
+.hhl-staff-page #hhl-staff-status {color: #FCFBF5; font-size: 14px}
+.hhl-staff-page :is(button,a,select,input):focus-visible {outline-color: #0B5136}
+.hhl-staff-page .office-sidebar :focus-visible {outline-color: #C9A24B}
+.hhl-staff-page .button.primary {background: #0B5136}
+.hhl-staff-page :is(.badge.gold, .hhl-session-next, .hhl-session-held) {background: #e3eee2; color: #073D27}
+.hhl-staff .hhl-session-calendar span {background: #073D27; color: #FCFBF5}
+.hhl-staff .hhl-session-calendar strong {line-height: 1.2}
+.hhl-staff .panel p {font-size: 13px}
+.hhl-staff .button {font-size: 13px; min-height: 40px}
+.hhl-staff .hhl-registered {min-width: 46px; font-size: 17px; text-decoration: underline; text-underline-offset: 3px}
+.hhl-staff .hhl-session-stats dd {display: grid; place-items: center; min-height: 40px}
+.hhl-wide {grid-column: 1 / -1}
+#hhl-staff-people {display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px}
+#hhl-staff-people .hhl-staff-card {background: #F7F3E9}
+#hhl-history-panel {scroll-margin-block-start: 90px}
+#hhl-history-panel:focus {outline: 2px solid #0B5136}
+#hhl-history-panel small {color: var(--muted)}
+#hhl-classes .list-row {gap: 12px; flex-wrap: wrap; overflow-wrap: anywhere}
+#hhl-participation-summary {font-weight: 700}
+#hhl-people-more {margin-top: 12px}
+#hhl-event-filter {max-width: 100%; text-overflow: ellipsis}
+.hhl-staff-page #hhl-people-search {max-width: 100%}
+.hhl-staff-page #hhl-people-search input {min-width: 0}
+@media (max-width: 600px) {
+  .hhl-staff-page #hhl-people-search > * {flex-basis: 100%}
+  .hhl-staff-page .panel-heading {flex-wrap: wrap}
+  .hhl-staff .hhl-session-stats {grid-column: 1 / -1; justify-content: space-evenly}
+  .hhl-staff .hhl-session-actions {grid-column: 1 / -1}
+}

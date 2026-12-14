@@ -12,6 +12,10 @@
   const masterSummary = el('hhl-master-summary'), nextSummary = el('hhl-next-summary');
   const nextDate = el('hhl-next-session-date'), masterMore = el('hhl-master-more');
   const shownRegistrants = new Set();
+  const eventFilter = el('hhl-event-filter'), moreGuests = el('hhl-people-more');
+  let historyOpener, searchRequest = 0, guestOffset = 0, searchCriteria = {};
+  const speaker = row => [row.guest_name && 'With ' + row.guest_name, row.guest_topic].filter(Boolean).join(' · ');
+  const eventLabel = row => ['Health & Hope Live', when(row.starts_at), speaker(row)].filter(Boolean).join(' · ');
   let activePage = 'event-operations';
   let headerEpoch = -1, headerRequest = 0, signingOut = false;
   let overviewGeneration=0;
@@ -34,7 +38,9 @@
     const verified = activePage === 'verified-attendance';
     people.dataset.verifiedOnly = String(verified);
     peopleEmpty.hidden = Boolean(people.querySelector(verified ? '[data-hhl-attended="true"]' : '.hhl-staff-card'));
-    peopleEmpty.textContent = verified ? 'No verified attendance for the matching participants.' : 'No matching registered guests.';
+    peopleEmpty.textContent = verified
+      ? moreGuests.hidden ? 'No attendance recorded for the matching guests.' : 'No attendance in this set of guests. Load more or search by name.'
+      : 'No matching registered guests.';
   }
 
   function showPage(page, {navigate = false, focus = false} = {}) {
@@ -117,6 +123,14 @@
     switcher?.close();
     switcher?.update({staffRole: null, advocate: false, healthHope: false});
     for (const id of ['hhl-staff-sessions','hhl-staff-people','hhl-staff-history','hhl-private-join','hhl-reviews','hhl-privacy-queue','hhl-meeting-setup','hhl-acceptance-case']) el(id).replaceChildren();
+    ++searchRequest;
+    historyOpener = null;
+    searchCriteria = {};
+    eventFilter.replaceChildren(new Option('All events and dates',''));
+    el('hhl-classes').replaceChildren();
+    el('hhl-history-title').textContent = 'Session history';
+    el('hhl-participation-summary').textContent = '';
+    el('hhl-class-form').reset();
     el('hhl-acceptance-panel').hidden=true;
     el('hhl-private-join').hidden = true; el('hhl-history-panel').hidden = true;
     el('hhl-session-form').reset(); el('hhl-settings-form').reset();el('hhl-weekly-form').reset();el('hhl-people-search').reset();
@@ -209,6 +223,7 @@
       link.dataset.hhlReviewLink = '';
     }
     actions.append(link);
+    if (person.contact_id) actions.append(historyButton(person));
     row.append(identity, node('td', advocate), node('td', registration), actions);
     return row;
   }
@@ -235,7 +250,7 @@
         : 'No registered guests are available.';
       if (!append) {
         nextDate.hidden = !data.next_session;
-        nextDate.textContent = data.next_session ? when(data.next_session.starts_at) : '';
+        nextDate.textContent = data.next_session ? eventLabel(data.next_session) : '';
         nextRows.replaceChildren(...data.next_people.map(person => registrantRow(person, true)));
         nextRows.closest('.table-wrap').hidden = !data.next_people.length;
         nextSummary.textContent = !data.next_session ? 'No upcoming published session is scheduled.'
@@ -273,7 +288,7 @@
     const verifiedLabel=node('label','I verified this person attended this session '),verified=node('input','');verified.type='checkbox';verified.required=true;verifiedLabel.prepend(verified);
     const reasonLabel=node('label','Brief evidence reference; no health details'),reason=node('input','');reason.required=true;reason.minLength=5;reason.maxLength=500;reasonLabel.append(reason);
     const save=node('button','Save verified manual attendance');save.type='submit';form.append(source,timeLabel,uuidLabel,verifiedLabel,reasonLabel,save);section.append(form);const requestId=crypto.randomUUID(),generation=historyGeneration;
-    form.onsubmit=async event=>{event.preventDefault();if(busy||!allowed||!form.reportValidity())return;busy=true;save.disabled=true;const captured=epoch;try{await api('manual-attendance',{request_id:requestId,registration_id:row.registration_id,expected_attended_at:row.attended_at,eastern_observed_at:time.value,instance_uuid:instance.value||null,evidence_source:source.value,identity_verified:verified.checked,reason:reason.value});if(captured===epoch&&generation===historyGeneration&&contact===person.contact_id)await history(person);}catch(error){if(captured===epoch)notice.textContent=error.message;}finally{busy=false;save.disabled=false;}};
+    form.onsubmit=async event=>{event.preventDefault();if(busy||!allowed||!form.reportValidity())return;busy=true;save.disabled=true;const captured=epoch;try{await api('manual-attendance',{request_id:requestId,registration_id:row.registration_id,expected_attended_at:row.attendance_method === 'email_link' ? null : row.attended_at,eastern_observed_at:time.value,instance_uuid:instance.value||null,evidence_source:source.value,identity_verified:verified.checked,reason:reason.value});if(captured===epoch&&generation===historyGeneration&&contact===person.contact_id)await history(person);}catch(error){if(captured===epoch)notice.textContent=error.message;}finally{busy=false;save.disabled=false;}};
     return section;
   }
   function acceptanceForm(scope,sessions) {
@@ -299,28 +314,67 @@
       }catch(error){if(captured===epoch)notice.textContent=error.message;}finally{busy=false;save.disabled=false;}
     };return section;
   }
-  function closeHistory() {
+  function closeHistory(restoreFocus = false) {
     historyGeneration++;
     contact = null;
     el('hhl-history-panel').hidden = true;
     el('hhl-staff-history').replaceChildren();
     el('hhl-private-join').replaceChildren();
     el('hhl-private-join').hidden = true;
+    if (restoreFocus) historyOpener?.focus();
+    historyOpener = null;
+  }
+  function historyButton(person) {
+    const opener = button('View session history', () => {
+      if (!['registered-guests', 'verified-attendance'].includes(activePage)) {
+        showPage('registered-guests', {navigate:true});
+      }
+      historyOpener = opener;
+      return history(person);
+    });
+    opener.setAttribute('aria-controls', 'hhl-history-panel');
+    return opener;
   }
   async function history(person) {
-    const captured = epoch, generation = ++historyGeneration; contact = person.contact_id;
-    el('hhl-private-join').replaceChildren(); el('hhl-private-join').hidden = true; el('hhl-staff-history').replaceChildren(); el('hhl-history-panel').hidden = false;
-    const rows = await api('history', {contact_id: person.contact_id});
-    if (captured !== epoch || generation !== historyGeneration || contact !== person.contact_id) return;
+    const captured = epoch, generation = ++historyGeneration;
+    contact = person.contact_id;
+    const panel = el('hhl-history-panel'), list = el('hhl-staff-history');
+    el('hhl-private-join').replaceChildren();
+    el('hhl-private-join').hidden = true;
+    el('hhl-history-title').textContent = person.name + ' · Session history';
+    list.textContent = 'Loading registrations…';
+    panel.hidden = false;
+    panel.focus({preventScroll:true});
+    panel.scrollIntoView?.({block:'start'});
+    const current = () => captured === epoch && generation === historyGeneration && contact === person.contact_id;
+    let rows;
+    try {
+      const result = await api('history', {contact_id: person.contact_id});
+      rows = Array.isArray(result) ? result : result?.registrations;
+      if (!Array.isArray(rows)) throw Error('Invalid history');
+    } catch {
+      if (current()) list.replaceChildren(node('p','We couldn’t load this history.'), button('Try again', () => history(person)));
+      return;
+    }
+    if (!current()) return;
+    list.replaceChildren();
+    if (!rows.length) list.textContent = 'No retained registrations for this guest.';
     for (const row of rows) {
-      const card = node('article', ''); card.className = 'hhl-staff-card'; card.append(node('p', 'Registration reference: ' + row.registration_id),node('h3', when(row.starts_at)), node('p', row.status + ' · ' + (row.attendance_status || 'unreviewed') + ' · Registered: ' + when(row.registered_at) + ' · Attended: ' + (row.attended_at ? when(row.attended_at) : 'Not credited')));
+      const card = node('article', '');
+      card.className = 'hhl-staff-card';
+      card.append(node('h3', eventLabel(row)), node('p', 'Registered ' + when(row.registered_at) + ' · ' + row.status));
+      const method = row.attendance_method === 'email_link' ? 'Email link check-in'
+        : row.attendance_method === 'manual' ? 'Host-verified attendance' : 'Zoom attendance';
+      card.append(node('p', row.attended_at ? method + ' · ' + when(row.attended_at)
+        : row.attendance_status === 'no_show' ? 'Reviewed no-show' : 'No attendance recorded'));
+      card.append(node('small', 'Registration reference ' + row.registration_id));
       if (row.attendance_method === 'manual') card.append(node('p', 'Attendance recorded manually from verified evidence.'));
       if (!management.hidden && row.can_review_no_show) {
         card.append(manualAttendanceForm(row,person));
         const target=row.attendance_status==='no_show'?'unreviewed':'no_show';
-        card.append(node('p','Confirm attendance evidence before recording a no-show. Unmatched participants must be resolved first.'),reviewForm(target==='no_show'?'Record reviewed no-show':'Clear no-show for review','attendance-status',{registration_id:row.registration_id,attendance_status:target,expected_status:row.attendance_status},()=>history(person)));
+        card.append(node('p','Confirm attendance evidence before recording a no-show. Unmatched participants must be resolved first.'),reviewForm(target==='no_show'?'Record reviewed no-show':'Clear no-show for review','attendance-status',{registration_id:row.registration_id,attendance_status:target,expected_status:row.review_status || row.attendance_status},()=>history(person)));
       }
-      if (row.status === 'confirmed' && !row.can_review_no_show) card.append(button('Show private joining info', async () => {
+      if (row.status === 'confirmed' && Date.parse(row.starts_at) + 30 * 60000 > Date.now()) card.append(button('Show private joining info', async () => {
         el('hhl-private-join').replaceChildren(); el('hhl-private-join').hidden = true;
         const info = await api('join-info', {registration_id:row.registration_id});
         if (captured !== epoch || generation !== historyGeneration || contact !== person.contact_id) return;
@@ -333,10 +387,91 @@
       el('hhl-staff-history').append(card);
     }
   }
+  function renderClasses(classes) {
+    const list = el('hhl-classes');
+    const form = el('hhl-class-form');
+    list.replaceChildren();
+    for (const item of classes) {
+      const row = node('div', '');
+      row.className = 'list-row';
+      const copy = node('div', '');
+      copy.append(node('strong', item.title),
+        node('p', [item.status, when(item.starts_at), item.minutes + ' min', item.repeat === 'weekly' ? 'Weekly' : 'Once',
+          item.until_date && 'through ' + item.until_date].filter(Boolean).join(' · ')));
+      row.append(copy, button('Edit class', () => {
+        for (const key of ['id','title','minutes','repeat','until_date','status','revision','description']) {
+          form.elements[key].value = item[key] ?? '';
+        }
+        form.elements.eastern_start.value = easternInput(item.starts_at);
+        form.elements.until_date.disabled = item.repeat !== 'weekly';
+        form.elements.title.focus();
+      }));
+      list.append(row);
+    }
+  }
+
+  function renderGuests(data, append = false) {
+    if (!append) {
+      people.replaceChildren();
+      guestOffset = 0;
+    }
+    for (const person of data.people) {
+      const card = node('article', '');
+      card.className = 'hhl-staff-card';
+      card.append(node('h3', person.name), node('p', person.email));
+      const attended = Number(person.attended);
+      const tally = (n, action) => n + (n === 1 ? ' session ' : ' sessions ') + action;
+      card.append(node('p', tally(person.registered, 'registered') + ' · ' + tally(attended, 'attended')));
+      if (person.link_checkins) card.append(node('p', 'Email link check-ins · ' + person.link_checkins));
+      if (person.registration_status) card.append(node('p', 'Registration · ' + person.registration_status));
+      if (person.relationship_stage) card.append(node('p', 'CRM relationship · ' +
+        (person.active_client ? 'Active Client (approved onboarding)' : stageLabel(person.relationship_stage))));
+      card.append(historyButton(person));
+      card.dataset.hhlAttended = String(attended > 0);
+      if (data.can_manage && person.can_progress && ['registered_guest','engaged_guest'].includes(person.relationship_stage)) {
+        const next = person.relationship_stage === 'registered_guest' ? 'engaged_guest' : 'prospective_client';
+        card.append(node('p', next === 'engaged_guest'
+          ? 'Record a deliberate staff review of engagement. Attendance alone does not advance the relationship.'
+          : 'Record an expression of client interest or a deliberate staff qualification decision. Enrollment and access remain separate.'),
+          reviewForm('Mark ' + stageLabel(next), 'guest-stage', {contact_id:person.contact_id,stage:next,expected_stage:person.relationship_stage}, load));
+      }
+      if (data.can_manage) card.append(privacyForm(person));
+      people.append(card);
+    }
+    guestOffset += data.people.length;
+    moreGuests.hidden = !data.has_more;
+    el('hhl-participation-summary').textContent = searchCriteria.session_id
+      ? eventFilter.selectedOptions[0].textContent + ' · ' + guestOffset + ' shown' : '';
+    updatePeopleView();
+  }
+  async function searchGuests(append = false) {
+    const request = ++searchRequest;
+    if (!append) {
+      closeHistory();
+      searchCriteria = {query:el('hhl-people-query').value.trim(), session_id:eventFilter.value || null};
+      people.replaceChildren();
+      peopleEmpty.hidden = moreGuests.hidden = true;
+    }
+    const summary = el('hhl-participation-summary');
+    summary.textContent = 'Loading guests…';
+    moreGuests.disabled = true;
+    try {
+      const data = await api('guests', {...searchCriteria, offset:append ? guestOffset : 0});
+      if (request === searchRequest) renderGuests(data, append);
+    } catch {
+      if (request === searchRequest) summary.textContent = 'Guests could not load. Try searching again.';
+    } finally {
+      if (request === searchRequest) moreGuests.disabled = false;
+    }
+  }
+
   async function load() {
     const captured = epoch, requestGeneration=++overviewGeneration; notice.textContent = 'Loading event history…'; historyGeneration++;contact=null;el('hhl-staff-sessions').replaceChildren();el('hhl-staff-people').replaceChildren();el('hhl-staff-history').replaceChildren();el('hhl-private-join').replaceChildren();el('hhl-private-join').hidden=true;el('hhl-history-panel').hidden=true;
     resetRegistrants();
-    const data = await api('overview',{query:el('hhl-people-query').value.trim()}); if (captured !== epoch || requestGeneration!==overviewGeneration) return;
+    ++searchRequest;
+    moreGuests.disabled = false;
+    searchCriteria = {query:el('hhl-people-query').value.trim(), session_id:eventFilter.value || null};
+    const data = await api('overview', searchCriteria); if (captured !== epoch || requestGeneration!==overviewGeneration) return;
     allowed = true; workspace.hidden=false; management.hidden=!data.can_manage; notice.textContent='Event history loaded.'; el('hhl-sign-in').hidden=true;
     setNavigation(true, data.can_manage);
     showDashboardHeader();
@@ -357,6 +492,10 @@
     // Presentation order only: retain the received objects and all existing actions.
     const rank=status=>status==='published'?0:status==='draft'?1:2;
     const sessions=[...data.sessions].sort((a,b)=>rank(a.status)-rank(b.status)||Date.parse(a.starts_at)-Date.parse(b.starts_at));
+    renderClasses(data.classes || []);
+    eventFilter.replaceChildren(new Option('All events and dates', ''));
+    for (const item of sessions) eventFilter.add(new Option(eventLabel(item), item.id));
+    if (sessions.some(item => item.id === searchCriteria.session_id)) eventFilter.value = searchCriteria.session_id;
     const nextSession=sessions.find(row=>row.status==='published'&&Date.parse(row.starts_at)>Date.now());
     const displayedSessions=nextSession?[nextSession,...sessions.filter(row=>row!==nextSession)]:sessions;
     let previousGroup=null;
@@ -369,11 +508,28 @@
       if(session===nextSession){const next=node('span','Next Scheduled');next.className='hhl-session-next';badges.append(next);}
       if(session.join_mode==='zoom'&&!session.zoom_ready){const held=node('span','Joining Held');held.className='hhl-session-badge hhl-session-held';badges.append(held);}
       const joining=node('p',session.join_mode==='zoom'?(session.zoom_ready?'Zoom validated':'Zoom validation pending'):'Staff-managed joining link');joining.className='hhl-session-joining';copy.append(badges,node('h3',when(session.starts_at)),joining);
-      const stats=node('dl','');stats.className='hhl-session-stats';for(const[label,value]of [['Registered',session.registered],['Attended',session.attended]]){const metric=node('div','');metric.append(node('dt',label),node('dd',value));stats.append(metric);}
+      if (speaker(session)) copy.append(node('p',speaker(session)));
+      if (session.public_note) copy.append(node('p', session.public_note));
+      const stats = node('dl', '');
+      stats.className = 'hhl-session-stats';
+      const count = button(String(session.registered), () => {
+        eventFilter.value = session.id;
+        el('hhl-people-query').value = '';
+        showPage('registered-guests', {navigate:true, focus:true});
+        return searchGuests();
+      });
+      count.className = 'button hhl-registered';
+      count.setAttribute('aria-label', session.registered + ' registered for ' + eventLabel(session));
+      for (const [label, value] of [['Registered',count],['Attended',String(session.attended)]]) {
+        const metric = node('div', ''), amount = node('dd', '');
+        amount.append(value);
+        metric.append(node('dt', label), amount);
+        stats.append(metric);
+      }
       const actions=node('div','');actions.className='hhl-session-actions';card.append(calendar,copy,stats,actions);
       if (data.can_manage) {
         actions.append(button('Edit session', () => {
-          const form=el('hhl-session-form');form.reset();for(const key of ['id','revision','regular_date','status','join_mode','zoom_meeting_id','zoom_occurrence_id','public_note'])form.elements[key].value=session[key]??'';
+          const form=el('hhl-session-form');form.reset();for(const key of ['id','revision','regular_date','status','join_mode','zoom_meeting_id','zoom_occurrence_id','public_note','guest_name','guest_topic'])form.elements[key].value=session[key]??'';
           form.elements.eastern_start.value=easternInput(session.starts_at);form.elements.eastern_close.value=session.closes_at===session.starts_at?'':easternInput(session.closes_at);form.elements.regular_date.readOnly=true;
           showPage('scheduling', {navigate: true, focus: true});
           form.elements.eastern_start.focus();
@@ -383,16 +539,7 @@
       el('hhl-staff-sessions').append(card);
     }
     if(!data.sessions.length)el('hhl-staff-sessions').append(node('p','No event sessions have been configured.'));
-    for(const person of data.people){
-      const card=node('article','');card.className='hhl-staff-card';card.append(node('h3',person.name),node('p',person.email),node('p','Event classification: Registered Guest'),node('p','CRM relationship: '+(person.active_client?'Active Client (approved onboarding)':stageLabel(person.relationship_stage))),node('p',`${person.registered} sessions registered · ${person.attended} sessions attended`),button('View session history',()=>history(person)));
-      card.dataset.hhlAttended = String(Number(person.attended) > 0);
-      if(data.can_manage && person.can_progress && ['registered_guest','engaged_guest'].includes(person.relationship_stage)){
-        const next=person.relationship_stage==='registered_guest'?'engaged_guest':'prospective_client';
-        card.append(node('p',next==='engaged_guest'?'Record a deliberate staff review of engagement. Attendance alone does not advance the relationship.':'Record an expression of client interest or a deliberate staff qualification decision. Enrollment and access remain separate.'),reviewForm('Mark '+stageLabel(next),'guest-stage',{contact_id:person.contact_id,stage:next,expected_stage:person.relationship_stage},load));
-      }
-      if(data.can_manage)card.append(privacyForm(person));
-      el('hhl-staff-people').append(card);
-    }
+    renderGuests(data);
     const route = window.location.hash;
     showPage(route === '#hhl-staff-main' ? activePage : route.slice(1));
   }
@@ -434,15 +581,30 @@
     }
     window.location.replace('/portal/');
   });
-  function submit(form,action,build){form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!allowed||!form.reportValidity())return;busy=true;const captured=epoch,submit=form.querySelector('[type=submit]');submit.disabled=true;try{await api(action,build(form));if(captured!==epoch)return;form.reset();await load();}catch(error){if(captured===epoch)notice.textContent=error.message;}finally{busy=false;submit.disabled=false;}});}
+  function submit(form,action,build){form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!allowed||!form.reportValidity())return;busy=true;const captured=epoch,submit=form.querySelector('[type=submit]');submit.disabled=true;try{await api(action,build(form));if(captured!==epoch)return;form.reset();await load();
+      if(captured === epoch && action==='session-save') showPage('event-operations',{navigate:true,focus:true});
+      if(captured === epoch && action==='class-save') el('hhl-classes').scrollIntoView?.({block:'center'});}catch(error){if(captured===epoch)notice.textContent=error.message;}finally{busy=false;submit.disabled=false;}});}
+  const classForm = el('hhl-class-form');
+  classForm.elements.repeat.onchange = () => {
+    classForm.elements.until_date.disabled = classForm.elements.repeat.value !== 'weekly';
+  };
+  classForm.onreset = () => {
+    classForm.elements.id.defaultValue = '';
+    classForm.elements.revision.defaultValue = '';
+    classForm.elements.until_date.disabled = true;
+  };
+  submit(classForm,'class-save',form=>Object.fromEntries(new FormData(form)));
   submit(el('hhl-weekly-form'),'prepare-weekly',form=>Object.fromEntries(new FormData(form)));
   submit(el('hhl-session-form'),'session-save',form=>Object.fromEntries(Array.from(new FormData(form),([k,v])=>[k,v===''?null:v])));
   submit(el('hhl-settings-form'),'settings',form=>({reason:form.elements.reason.value,registration_enabled:form.elements.registration_enabled.checked,zoom_enabled:form.elements.zoom_enabled.checked,notifications_enabled:form.elements.notifications_enabled.checked}));
   el('hhl-session-form').addEventListener('reset',()=>{el('hhl-session-form').elements.regular_date.readOnly=false;el('hhl-session-form').elements.id.defaultValue='';el('hhl-session-form').elements.revision.defaultValue='';});
-  el('hhl-people-search').addEventListener('submit',event=>{event.preventDefault();const captured=epoch;load().catch(error=>{if(captured===epoch)notice.textContent=error.message;});});
+  el('hhl-people-search').addEventListener('submit', event => { event.preventDefault(); void searchGuests(); });
+  eventFilter.onchange = () => searchGuests();
+  moreGuests.onclick = () => searchGuests(true);
   el('hhl-staff-refresh').onclick=()=>{const captured=epoch;load().catch(error=>{if(captured===epoch)notice.textContent=error.message;});};
   masterMore.onclick = () => loadRegistrants(true);
-  el('hhl-history-close').onclick=closeHistory;
+  el('hhl-history-close').onclick = () => closeHistory(true);
+  el('hhl-history-panel').onkeydown = event => { if (event.key === 'Escape') closeHistory(true); };
   el('hhl-privacy-refresh').onclick=async()=>{
     const captured=epoch;el('hhl-privacy-queue').replaceChildren();
     try{const data=await api('privacy-overview');if(captured!==epoch)return;const target=el('hhl-privacy-queue');target.append(node('p','Retention worker: '+(data.retention.enabled?'enabled':'held')+' · Provider policy: '+(data.retention.provider_ready?'verified':'pending')+' · Last heartbeat: '+(data.retention.healthy_at?when(data.retention.healthy_at):'not recorded')));

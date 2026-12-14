@@ -425,6 +425,7 @@
       el("appointment-location").value = appointment?.location_url || "";
       populateStaffSelect(el("appointment-assignee"), appointment?.assigned_to || summary?.assigned_to || "");
 
+      portal.scheduling?.prepare("appointment", contact.id, appointment?.location_url || "", appointment?.id);
       const requested = Array.isArray(appointment?.requested_availability)
         ? appointment.requested_availability.filter(Boolean).join(" · ")
         : "";
@@ -482,6 +483,13 @@
       return;
     }
 
+    let meeting;
+    try {
+      meeting = portal.scheduling.location("appointment");
+    } catch (error) {
+      setOperationalStatus("appointment-status-message", error.message, "error");
+      return;
+    }
     const payload = {
       contact_id: contact.id,
       journey_id: summary.journey_id,
@@ -494,7 +502,7 @@
       scheduled_end: end,
       time_zone: el("appointment-time-zone").value.trim() || null,
       format: el("appointment-format").value || null,
-      location_url: el("appointment-location").value.trim() || null,
+      location_url: meeting,
       requested_availability: appointment?.requested_availability || [],
       client_notes: appointment?.client_notes || null,
       assigned_to: assignedTo,

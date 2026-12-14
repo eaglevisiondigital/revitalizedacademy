@@ -1,0 +1,163 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {JSDOM} from 'jsdom';
+import {createHealthHopeApp, emailForJob} from '../netlify/functions/_shared/health-hope-live.mjs';
+
+const origin = 'http://127.0.0.1:3080';
+const database = 'http://127.0.0.1:54321';
+const lease = {id:'1fe75442-4666-4924-a23f-d618afe5ed0f',lease:'d28a37cc-2170-48da-ba64-3c26cb74dc63'};
+const token = lease.id + '.' + 'e'.repeat(64);
+const instant = '2027-01-08T00:00:00Z';
+const join_url = 'https://zoom.us/j/000000000';
+function app(fetcher) {
+  const env = new Map(Object.entries({
+    RVA_HHL_MODE:'test', RVA_HHL_ORIGIN:origin, RVA_HHL_SUPABASE_URL:database,
+    RVA_HHL_SUPABASE_ANON_KEY:'public-fixture', RVA_HHL_SUPABASE_SERVICE_ROLE_KEY:'service-fixture',
+    RVA_HHL_NOTIFICATIONS_ENABLED:'true', RVA_HHL_WORKER_ENABLED:'true',
+    RVA_HHL_EMAIL_FROM:'ReVitalized Academy <example@auth.revitalizedacademy.com>',
+    RVA_HHL_EMAIL_REPLY_TO:'test@example.invalid', RVA_HHL_RESEND_API_KEY:'test-only', RVA_HHL_RESEND_WEBHOOK_SECRET:'test-only',
+  }));
+  return createHealthHopeApp(env,{fetcher,context:{site:{id:'local-review'}}});
+}
+function post(path, body, options = {}) {
+  return new Request(origin + '/api/health-hope-live/' + path, {
+    method:'POST', headers:{origin, 'Content-Type':'application/json', ...options}, body:JSON.stringify(body),
+  });
+}
+
+test('worker ties private check-in to the claimed job and keeps the Zoom link out of the email', async () => {
+  const calls = [];
+  let claimed = false;
+  const result = await app(async (url, init) => {
+    const input = JSON.parse(init.body);
+    calls.push({url,input});
+    if (url.endsWith('/hhl_email_invitation')) return Response.json({token, guest_name:'Sam', guest_topic:'Daily walks'});
+    if (url === 'https://api.resend.com/emails') return Response.json({id:'captured'});
+    if (input.p_action === 'claim') {
+      if (claimed) return Response.json(null);
+      claimed = true;
+      return Response.json(lease);
+    }
+    if (input.p_action === 'job') return Response.json({id:lease.id,kind:'confirmation',email:'guest@example.invalid',
+      starts_at:instant, expires_at:new Date(Date.now() + 3600000), first_attempt_at:new Date(),join_url});
+    return Response.json({});
+  }).worker();
+  assert.equal(result.processed,1);
+  assert.deepEqual(calls[2], {url:database + '/rest/v1/rpc/hhl_email_invitation',input:{p_job_id:lease.id,p_lease:lease.lease}});
+  const {text} = calls[3].input;
+  assert.ok(text.includes(origin + '/api/health-hope-live/join#' + token));
+  assert.match(text,/With Sam · Daily walks/);
+  assert.ok(!text.includes(join_url));
+  assert.equal(calls[4].input.p_data.state,'done');
+  assert.throws(() => emailForJob({kind:'reminder', starts_at:instant,join_url},origin,{}), /invitation_unavailable/);
+  assert.doesNotMatch(emailForJob({kind:'cancellation', starts_at:instant},origin).text,/\/join#/);
+});
+
+test('mail scanner GET, cross-origin and malformed requests cannot record check-ins', async () => {
+  let calls = 0;
+  const api = app(async () => { calls++; return Response.json({join_url}); });
+  const page = await api.handle(new Request(origin + '/api/health-hope-live/join'));
+  assert.equal(page.status,200);
+  assert.match(page.headers.get('Content-Security-Policy'),/script-src 'sha256-/);
+  assert.match(await page.text(),/Check in and join Zoom/);
+  assert.equal((await api.handle(post('join',{token},{origin:'https://example.invalid'}))).status,403);
+  assert.equal((await api.handle(post('join',{token:'malformed'}))).status,400);
+  assert.equal(calls,0);
+  assert.deepEqual(await (await api.handle(post('join',{token}))).json(),{join_url});
+  assert.equal(calls,1);
+  const refused = app(async () => Response.json({join_url:'https://zoom.us.example.invalid/j/123'}));
+  assert.equal((await refused.handle(post('join',{token}))).status,409);
+});
+
+test('event operations use the current staff token and cannot elevate denied users', async () => {
+  const calls = [];
+  const api = app(async (url, init) => {
+    calls.push({url, key:init.headers.apikey, auth:init.headers.Authorization, body:JSON.parse(init.body)});
+    return Response.json({code:'42501'},{status:403});
+  });
+  const body = {action:'guests',data:{session_id:lease.id}};
+  assert.equal((await api.handle(post('staff',body))).status,401);
+  assert.equal((await api.handle(post('staff',body,{Authorization:'Bearer staff-token'}))).status,403);
+  assert.deepEqual(calls,[{url:database+'/rest/v1/rpc/hhl_event_operations',key:'public-fixture',auth:'Bearer staff-token',
+    body:{p_action:body.action,p_data:body.data}}]);
+});
+
+function page(t,path) {
+  const read = name => readFileSync(new URL('../'+name,import.meta.url),'utf8');
+  const dom = new JSDOM(read(path+'.html'),{url:origin+'/'+path,runScripts:'outside-only'});
+  t.after(() => dom.window.close());
+  const w = dom.window;
+  w.scrollTo = () => {};
+  w.RVA_ENV = w.RVA_PUBLIC_CONFIG = {supabaseUrl:database,supabaseKey:'fixture'};
+  return {w,read,doc:w.document};
+}
+const rendered = () => new Promise(resolve => setImmediate(resolve));
+
+test('registered count filters guests, history retries visibly, Escape restores focus and clears private content',async t => {
+  const {w,read,doc} = page(t,'portal/health-hope-live');
+  const actor = {user:{id:'owner'},access_token:'owner-token'};
+  w.supabase = {createClient:() => ({auth:{getSession:async()=>({data:{session:actor}}),onAuthStateChange:() => {}}})};
+  const guest = {name:'Alex',email:'alex@example.invalid',contact_id:lease.id,registered:1,attended:1,link_checkins:1};
+  const session = {id:lease.lease,status:'published',starts_at:instant,registered:1,attended:1,guest_name:'Avery'};
+  const calls = [];
+  let retry = false;
+  w.fetch = async (_,init) => {
+    const {action,data} = JSON.parse(init.body);
+    calls.push({action,data});
+    if (action === 'overview') return Response.json({can_manage:false,sessions:[session],settings:{},people:[guest]});
+    if (action === 'guests') return Response.json({people:[guest]});
+    if (!retry) { retry = true; return Response.json({error:'offline'},{status:503}); }
+    return Response.json([{...session,status:'confirmed',registration_id:lease.id,registered_at:instant,
+      attendance_method:'email_link',attended_at:instant}]);
+  };
+  w.eval(read('portal/health-hope-live.js'));
+  await rendered();
+  doc.querySelector('.hhl-registered').click();
+  await rendered();
+  assert.equal(w.location.hash,'#registered-guests');
+  assert.equal(calls.at(-1).data.session_id,session.id);
+  const button = doc.querySelector('#hhl-staff-people article button');
+  button.click();
+  await rendered();
+  const panel = doc.querySelector('#hhl-history-panel');
+  assert.equal(panel.hidden,false);
+  assert.equal(doc.activeElement,panel);
+  assert.match(panel.textContent,/Try again/);
+  doc.querySelector('#hhl-staff-history button').click();
+  await rendered();
+  assert.equal(calls.at(-1).data.contact_id,guest.contact_id);
+  assert.match(panel.textContent,/Avery/);
+  assert.match(panel.textContent,/Email link check-in/);
+  panel.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape'}));
+  assert.equal(panel.hidden,true);
+  assert.equal(doc.activeElement,button);
+  assert.equal(doc.querySelector('#hhl-staff-history').textContent,'');
+});
+
+test('Events gates schedule access, filters classes and clears when the member signs out',async t => {
+  const {w,read,doc} = page(t,'member/events/index');
+  let onAuth;
+  const schedule = [
+    {kind:'class',title:'Monday',starts_at:'2027-01-05T00:00:00Z',minutes:60,weekly:true},
+    {kind:'health_hope',title:'Health & Hope Live',starts_at:instant,minutes:30,guest_name:'Avery'},
+  ];
+  const calls = [];
+  w.supabase = {createClient:() => ({
+    auth:{getUser:async()=>({data:{user:{id:lease.id}}}),onAuthStateChange:fn=>{onAuth=fn;}},
+    rpc:async name=>{calls.push(name);return {data:name==='member_paid_access_allowed' ? true : schedule};},
+  })};
+  w.eval(read('member/events/events.js'));
+  await rendered();
+  assert.deepEqual(calls,['member_paid_access_allowed','my_member_events']);
+  const list = doc.querySelector('#events');
+  assert.equal(list.querySelectorAll('article').length,2);
+  assert.match(list.textContent,/Avery/);
+  doc.querySelector('[data-kind="class"]').click();
+  assert.equal(list.querySelectorAll('article').length,1);
+  assert.match(list.textContent,/Weekly/);
+  assert.match(list.textContent,/7:00.*8:00.*PM ET/);
+  onAuth('SIGNED_OUT');
+  assert.equal(list.textContent,'');
+  assert.equal(doc.querySelector('#schedule').hidden,true);
+});

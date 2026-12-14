@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#073D27">
+  <title>Meal Plans | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/member/nutrition/diary.css?v=4">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="/member/navigation/member-dock.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/recipe-photography.js?v=1"></script>
+  <script defer src="/member/nutrition/diary.js?v=10"></script>
+  <script defer src="/member/nutrition/nutrition.js?v=4"></script>
+  <link rel="stylesheet" href="/member/nutrition/meal-plans.css?v=5">
+  <link rel="stylesheet" href="/member/navigation/member-dock.css">
+  <link rel="stylesheet" href="/css/review-standard.css?v=338">
+</head>
+<body class="rvan-page rvan-meal-page">
+  <header class="rvan-masthead">
+    <div class="rvan-shell">
+      <a href="/member/app/" aria-label="Back to Member Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></a>
+      <h1>Meal Plans</h1>
+      <button type="button" id="nutrition-open-search" aria-label="Search foods" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg></button>
+    </div>
+  </header>
+  <main class="rvan-shell rvan-main">
+    <p id="nutrition-access-status" role="status">Checking your account access…</p>
+    <a id="nutrition-sign-in" href="/member/" hidden>Go to member sign-in</a>
+    <button type="button" id="nutrition-access-retry" hidden>Try again</button>
+    <div id="nutrition-feature" hidden></div>
+    <button type="button" id="nutrition-sign-out" hidden>Sign out</button>
+  </main>
+  <nav class="rvan-member-dock" id="nutrition-dock" aria-label="Member navigation" hidden data-rva-dock="more"></nav>
+</body>
+</html>

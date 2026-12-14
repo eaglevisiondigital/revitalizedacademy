@@ -757,6 +757,7 @@
   const contentSources={
     "nutrition-methodology":{table:"nutrition_methodologies",label:"Nutrition Methodology",select:"id,name,version,status,philosophy",order:"name",nameField:"name",descriptionField:false},
     "fitness-methodology":{table:"fitness_methodologies",label:"Fitness Methodology",select:"id,name,version,status,philosophy",order:"name",nameField:"name",descriptionField:false},
+    habits:{table:"standard_habits",label:"Habits",select:"id,title,frequency,target_per_period,unit,instructions",order:"title",descriptionField:false},
     courses:{table:"learning_courses",label:"Courses",select:"id,title,description,status,estimated_minutes,version",order:"title"},
     challenges:{table:"wellness_challenges",label:"Challenges",select:"id,title,description,status,scope,starts_on,ends_on",order:"title"},
     "meal-plans":{table:"meal_plan_templates",label:"Meal Plans",select:"id,title,description,status,days_count",order:"title"},
@@ -777,6 +778,7 @@
   const slugify=(value)=>String(value||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,100);
 
   const contentDetail=(key,row)=>{
+    if(key==="habits")return [row.target_per_period,row.unit,row.frequency].filter(Boolean).join(" ");
     if(key==="courses")return [row.version?"Version "+row.version:null,row.estimated_minutes?row.estimated_minutes+" min":null].filter(Boolean).join(" · ")||"Course Content";
     if(key==="challenges")return [row.scope?portal.titleCase(row.scope):null,row.starts_on&&row.ends_on?row.starts_on+" to "+row.ends_on:null].filter(Boolean).join(" · ")||"Wellness Challenge";
     if(key==="meal-plans")return row.days_count?row.days_count+" day plan":"Meal Plan Template";
@@ -825,8 +827,21 @@
   function renderDynamicFields(){
     if(!dynamicFields||!contentType)return;
     const type=contentType.value;
-    contentDescription?.closest("label")?.classList.toggle("hidden",["recipes","foods","exercises","nutrition-methodology","fitness-methodology"].includes(type));
-    if(type==="nutrition-methodology"||type==="fitness-methodology"){
+    const habit = type==="habits";
+    contentDescription?.closest("label")?.classList.toggle("hidden",habit||["recipes","foods","exercises","nutrition-methodology","fitness-methodology"].includes(type));
+    if(!contentEdit)contentForm.querySelector('[type="submit"]').textContent=habit?"Save habit":"Save Draft";
+    contentModal.querySelector(".program-content-intro").textContent=habit
+      ? "Save a reusable habit, then choose who should receive it. You can tailor each assignment in Manage Coaching."
+      : "Create a draft for the member and coach experience. You can publish it when it is ready.";
+    if(habit){
+      dynamicFields.innerHTML = `
+        <label><span>Frequency</span><select id="content-habit-frequency" required>
+          <option value="daily">Daily</option><option value="weekly">Weekly</option>
+        </select></label>
+        <label><span>Target per period</span><input type="number" id="content-habit-target" step="0.1" min="0.1" max="100000" required></label>
+        <label><span>Unit</span><input id="content-habit-unit" maxlength="60"></label>
+        <label class="wide"><span>Member instructions</span><textarea rows="3" maxlength="3000" id="content-habit-instructions" required></textarea></label>`;
+    }else if(type==="nutrition-methodology"||type==="fitness-methodology"){
       dynamicFields.innerHTML='<label><span>Version</span><input id="content-version" type="text" value="1.0" maxlength="30" required></label><label class="wide"><span>Philosophy / reusable guidance</span><textarea id="content-philosophy" rows="8" maxlength="20000"></textarea></label>';
     }else if(type==="courses"){
       dynamicFields.innerHTML='<label><span>Estimated minutes</span><input id="content-estimated-minutes" type="number" min="0" step="1"></label><label><span>Version</span><input id="content-version" type="text" value="1.0" maxlength="30"></label>';
@@ -1189,6 +1204,126 @@
     await refreshCourseBuilder();
   }
 
+  const habitAssign = document.getElementById("habit-assign");
+  const habitScope = document.getElementById("habit-assign-scope");
+  const habitTarget = document.getElementById("habit-assign-target");
+  const habitRoster = document.getElementById("habit-assign-roster");
+  const habitStatus = document.getElementById("habit-assign-status");
+  const habitSubmit = document.getElementById("habit-assign-submit");
+  const canAssignHabit = () => canManagePrograms() && portal.hasPermission("coaching.manage") && portal.hasPermission("coaching.view");
+  let assignment = null;
+
+  function clearAssignment() {
+    assignment = null;
+    habitTarget?.replaceChildren();
+    if (habitAssign) {
+      document.getElementById("habit-assign-heading").textContent = "Assign habit";
+      document.getElementById("habit-assign-detail").textContent = "";
+    }
+    if (habitRoster) habitRoster.textContent = "";
+    if (habitStatus) habitStatus.textContent = "";
+    if (habitAssign?.open) habitAssign.close();
+  }
+
+  function currentAssignment(request) {
+    return request && request === assignment && request.actor === portal.currentUserId() && canAssignHabit();
+  }
+
+  function previewRecipients() {
+    if (!currentAssignment(assignment) || assignment.saving) return;
+    const selected = assignment.groups.get(habitTarget.value);
+    assignment.ids = selected ? [...selected.members.keys()] : [];
+    const count = assignment.ids.length;
+    habitSubmit.disabled = !count;
+    habitSubmit.textContent = count ? "Assign to " + count + (count === 1 ? " member" : " members") : "Assign habit";
+    habitRoster.textContent = selected ? [...selected.members.values()].join(", ") : "";
+    habitStatus.textContent = "";
+  }
+
+  function showHabitTargets() {
+    if (!currentAssignment(assignment) || assignment.saving) return;
+    const mode = habitScope.value;
+    const groupField = {member:"contact_id", program:"program_code", plan:"plan_code", phase:"phase_id"}[mode];
+    const labelField = {member:"member_name", program:"program_name", plan:"plan_name", phase:"phase_name"}[mode];
+    const groups = new Map();
+    for (const target of assignment.targets) {
+      const key = target[groupField];
+      if (!key) continue;
+      const label = target[labelField] || key;
+      if (!groups.has(key)) groups.set(key, { label, members:new Map() });
+      groups.get(key).members.set(target.contact_id, target.member_name);
+    }
+    assignment.groups = groups;
+    document.getElementById("habit-assign-label").textContent = habitScope.selectedOptions[0].textContent;
+    habitTarget.replaceChildren(new Option("Choose a " + habitScope.selectedOptions[0].textContent.toLowerCase(), ""));
+    const labels = new Set();
+    const duplicate = new Set();
+    for (const {label} of groups.values()) {
+      if (labels.has(label)) duplicate.add(label);
+      labels.add(label);
+    }
+    for (const [key, group] of groups) {
+      const suffix = duplicate.has(group.label) ? " · " + key.slice(-6) : "";
+      const count = mode === "member" ? "" : " (" + group.members.size + ")";
+      habitTarget.add(new Option(group.label + suffix + count, key));
+    }
+    habitTarget.disabled = !groups.size;
+    previewRecipients();
+    if (!groups.size) habitStatus.textContent = "No matching active members in your coaching scope.";
+  }
+
+  async function assignHabit(row) {
+    if (!canAssignHabit() || !portal.currentUserId()) return;
+    const request = assignment = {actor:portal.currentUserId(), row, targets:[], ids:[], groups:new Map()};
+    document.getElementById("habit-assign-heading").textContent = "Assign " + row.title;
+    document.getElementById("habit-assign-detail").textContent = contentDetail("habits", row) + " · " + row.instructions;
+    habitTarget.replaceChildren();
+    habitScope.value = "member";
+    habitSubmit.disabled = habitScope.disabled = habitTarget.disabled = true;
+    habitStatus.textContent = "Loading eligible members…";
+    habitAssign.showModal();
+    try {
+      const { data, error } = await client.rpc("habit_assignment_targets");
+      if (!currentAssignment(request)) return;
+      if (error || !Array.isArray(data)) throw new Error();
+      request.targets = data;
+      habitScope.disabled = false;
+      showHabitTargets();
+    } catch {
+      if (currentAssignment(request)) habitStatus.textContent = "Unable to load members. Close and try again.";
+    }
+  }
+
+  document.getElementById("habit-assign-form")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const request = assignment;
+    if (!currentAssignment(request) || request.saving || !request.ids.length || habitSubmit.disabled) return;
+    request.saving = habitSubmit.disabled = habitScope.disabled = habitTarget.disabled = true;
+    habitStatus.textContent = "Assigning habit…";
+    try {
+      const { data, error } = await client.rpc("assign_habit_template", {
+        p_template_id:request.row.id, p_scope:habitScope.value,
+        p_target:habitTarget.value, p_expected:request.ids
+      });
+      if (!currentAssignment(request)) return;
+      if (error || !Number.isInteger(data)) throw error || new Error("Unable to confirm the assignment.");
+      const existing = request.ids.length - data;
+      habitStatus.textContent = "Assigned to " + data + (data === 1 ? " member." : " members.") +
+        (existing ? " Already assigned or paused for " + existing + "." : "");
+    } catch (error) {
+      if (currentAssignment(request)) habitStatus.textContent = error.message || "Close and try again.";
+    } finally {
+      if (currentAssignment(request)) request.saving = habitScope.disabled = habitTarget.disabled = false;
+    }
+  });
+  habitScope?.addEventListener("change", showHabitTargets);
+  habitTarget?.addEventListener("change", previewRecipients);
+  document.getElementById("habit-assign-close")?.addEventListener("click", clearAssignment);
+  habitAssign?.addEventListener("cancel", clearAssignment);
+  document.addEventListener("ra:staff-access-reset", clearAssignment);
+  document.addEventListener("ra:permissions-refresh", clearAssignment);
+  document.addEventListener("ra:staff-access-refreshing", clearAssignment);
+
   function renderContent(){
     if(!contentList)return;
     window.RA_FOOD_DATABASE?.tools(activeContent);
@@ -1200,7 +1335,8 @@
     if(!rows.length){
       const empty=document.createElement("div");
       empty.className="program-content-empty";
-      empty.textContent="No "+contentSources[activeContent].label.toLowerCase()+" yet. Use New Content to create the first draft.";
+      empty.textContent=activeContent==="habits"?"No standard habits yet. Choose New Content to add one."
+        :"No "+contentSources[activeContent].label.toLowerCase()+" yet. Use New Content to create the first draft.";
       contentList.append(empty);
       return;
     }
@@ -1218,10 +1354,10 @@
       }
       const text=document.createElement("div");text.className="program-content-copy-text";
       const name=document.createElement("strong");name.textContent=row.title||row.name||"Untitled";
-      const desc=document.createElement("span");desc.textContent=row.description||contentDetail(activeContent,row);
+      const desc=document.createElement("span");desc.textContent=activeContent==="habits"?row.instructions:row.description||contentDetail(activeContent,row);
       text.append(name,desc);copy.append(text);
       const detail=document.createElement("span");detail.textContent=contentDetail(activeContent,row);
-      const rowState=activeContent==="foods"?(row.active?"active":"inactive"):String(row.status||"draft").toLowerCase();
+      const rowState=activeContent==="habits"?"active":activeContent==="foods"?(row.active?"active":"inactive"):String(row.status||"draft").toLowerCase();
       const status=document.createElement("span");status.className="program-content-status "+rowState;status.textContent=portal.titleCase(rowState);
       const actions=document.createElement("div");actions.className="program-content-row-actions";
       if(activeContent==="foods")window.RA_FOOD_DATABASE?.decorate(row,text,actions);
@@ -1246,7 +1382,16 @@
         buildRecipe.addEventListener("click",()=>window.RA_RECIPE_BUILDER?.open(row));
         actions.append(buildRecipe);
       }
-      if(activeContent==="foods"){
+      if(activeContent==="habits"){
+        if(canAssignHabit()){
+          const assign=document.createElement("button");
+          assign.type="button";
+          assign.className="publish";
+          assign.textContent="Assign habit";
+          assign.addEventListener("click",()=>assignHabit(row));
+          actions.append(assign);
+        }
+      }else if(activeContent==="foods"){
         const toggle=document.createElement("button");
         toggle.type="button";
         toggle.className=row.active?"archive":"publish";
@@ -1348,7 +1493,15 @@
     if(source.createdBy!==false)common.created_by=portal.currentUserId();
     let payload={...common};
 
-    if(key==="nutrition-methodology"||key==="fitness-methodology"){
+    if(key==="habits"){
+      if(!canAssignHabit())return portal.showStatus(formStatus,"Coaching permission is required.","error");
+      delete payload.status;
+      payload.frequency=document.getElementById("content-habit-frequency").value;
+      payload.target_per_period=contentNumber("content-habit-target");
+      payload.unit=document.getElementById("content-habit-unit").value.trim()||null;
+      payload.instructions=document.getElementById("content-habit-instructions").value.trim();
+      if(!payload.instructions)return portal.showStatus(formStatus,"Enter member instructions.","error");
+    }else if(key==="nutrition-methodology"||key==="fitness-methodology"){
       payload.methodology_key=contentEdit?.methodology_key||slugify(title);
       payload.version=document.getElementById("content-version")?.value.trim()||"1.0";
       payload.philosophy=document.getElementById("content-philosophy")?.value.trim()||null;
@@ -1467,7 +1620,7 @@
       if(key==="foods"&&contentEdit.provider==='usda_fdc')for(const field of ['name','brand','barcode','nutrition','serving_size','serving_unit','grams_per_serving','data_source','source_record_id','source_verified'])delete payload[field];
     }
     contentBusy=true;
-    portal.showStatus(formStatus,contentEdit?"Saving changes...":"Saving draft...");
+    portal.showStatus(formStatus,key==="habits"?"Saving habit…":contentEdit?"Saving changes...":"Saving draft...");
     try{
       let query=contentEdit?client.from(source.table).update(payload).eq("id",contentEdit.id).eq("updated_at",contentEdit.updated_at):client.from(source.table).insert(payload);
       const {data,error}=await query.select("id");
