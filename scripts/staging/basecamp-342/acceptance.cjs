@@ -15,8 +15,12 @@ function guard(env) {
   assert(env.DEPLOY_PRIME_URL===base);
   const spec = JSON.parse(env.RVA342_ACCEPTANCE);
   assert(/^[a-f0-9]{40}$/.test(spec.sha) && spec.sha===env.COMMIT_REF);
-  assert(spec.cases.length && spec.cases.every(c=>cases.includes(c) && /^[\w.-]+$/.test(spec.links[c])));
-  for (const role of ['member','owner']) assert(typeof spec[role]==='string' && /^[a-f0-9]{32,128}$/.test(spec[role]));
+  assert(Array.isArray(spec.cases) && spec.cases.length && spec.cases.length===new Set(spec.cases).size);
+  assert(spec.cases.every(c=>cases.includes(c) && typeof spec.links[c]==='string' && /^[\w.-]+$/.test(spec.links[c])));
+  for (const role of ['member','owner']) {
+    const needsLogin=spec.cases.some(c=>c==='modules'||(role==='owner'?c==='mission':c!=='mission'));
+    if (needsLogin) assert(typeof spec[role]==='string' && /^[a-f0-9]{32,128}$/.test(spec[role]));
+  }
   return spec;
 }
 async function run(env) {

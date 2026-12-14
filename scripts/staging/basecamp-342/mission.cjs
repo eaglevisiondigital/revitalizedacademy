@@ -15,7 +15,7 @@ module.exports = async ({login, shot, base}) => {
   const save = panel.getByRole('button',{name:'Save Health Mission',exact:true});
   const startsOn = '2030-01-10';
   const viewport = owner.viewportSize();
-  await owner.setViewportSize({width:1460,height:1200});
+  await owner.setViewportSize({width:1460,height:2280});
 
   const assertTest = async () => {
     assert.equal(new URL(owner.url()).origin,base);
@@ -53,13 +53,14 @@ module.exports = async ({login, shot, base}) => {
     assert.equal(await fields.count(),20);
     return data;
   };
-  const capture = async (label,description,position) => {
+  const capture = async (label,description) => {
     await assertTest();
-    const anchor = position === 'top' ? panel.locator('summary') : status;
-    await anchor.evaluate((e,position)=>e.scrollIntoView({block:position === 'top'?'start':'end',behavior:'instant'}), position);
-    // Mask only contact information behind the dialog. Leave mission UI untouched.
-    const mask = owner.locator('.people-directory-name > span:visible,#staff-email:visible,#contact-email:visible,#contact-phone:visible,input[type=email]:visible');
-    await shot(owner, '03-'+label, path+' → '+description, {mask:[mask]});
+    await panel.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    assert(await panel.evaluate(el=>{
+      const box=el.getBoundingClientRect(), dialog=el.closest('.coaching-dialog').getBoundingClientRect();
+      return box.top>=dialog.top && box.bottom<=dialog.bottom && box.height<=innerHeight;
+    }), 'Entire Mission should be visible');
+    await shot(owner,'03-'+label,path+' → '+description,{mission:true});
   };
   const copy = cue => ['establish a routine','make the routine easier to repeat','adapt the routine to busy days','review the full forty days'].map((goal,i) => ({
     day: (i+1)*10,
@@ -87,7 +88,7 @@ module.exports = async ({login, shot, base}) => {
   if (rerun) for(let i=0;i<20;i++) await fields.nth(i).fill('');
   await start.fill(startsOn);
   const baseline = await fields.evaluateAll(nodes=>nodes.map(n=>n.clientHeight));
-  await capture('before','Before entering the new text. All four targets and sixteen habits start with two lines.','top');
+  await capture('before','Before entering the new text. All four targets and sixteen habits start with two lines.');
   for(let i=0;i<entries.length;i++) {
     assert(entries[i].length > (i%5===0?240:100));
     await fields.nth(i).fill(entries[i]);
@@ -105,14 +106,14 @@ module.exports = async ({login, shot, base}) => {
   };
   const expanded = await measure();
   const summary = 'All 20 fields expanded with no internal scrolling. Day 10 target ('+entries[0].length+' characters) grew from '+baseline[0]+' to '+expanded[0]+' px. First habit ('+entries[1].length+' characters) grew from '+baseline[1]+' to '+expanded[1]+' px.';
-  await capture('expanded','Enter multiline targets and habits. '+summary,'top');
+  await capture('expanded','Enter multiline targets and habits. '+summary);
   await assertTest();
   const [write] = await Promise.all([rpc('set_client_health_mission'),save.click()]);
   assert(write.ok(),'TEST mission save failed: HTTP '+write.status());
   assert.deepEqual(stored(await write.json()),next);
   await status.filter({hasText:'Health Mission saved.'}).waitFor();
   await measure();
-  await capture('saved','Save Health Mission. The returned Day 30 and 40 text and saved confirmation are visible.','bottom');
+  await capture('saved','Save Health Mission. All four days and the saved confirmation are visible.');
   await owner.locator('.coaching-close').click();
   await owner.locator('#contact-close').click();
   await owner.reload({waitUntil:'domcontentloaded'});
@@ -121,8 +122,7 @@ module.exports = async ({login, shot, base}) => {
   const after = await open();
   assert.deepEqual(stored(after),next);
   const reopened = await measure();
-  await capture('reopened','Close both dialogs, reload the portal, search again and reopen. Day 10 and Day 20 retained the exact text, including line breaks.','top');
-  await capture('reopened-final','Day 30 and Day 40 after reload. A fresh TEST read and all 20 displayed values matched exactly without clipping.','bottom');
+  await capture('reopened','Close both dialogs, reload the portal, search again and reopen. All 20 fields match the original text, including line breaks, with no clipping.');
   if(viewport) await owner.setViewportSize(viewport);
   return {targetCharacters:entries.filter((_,i)=>i%5===0).map(t=>t.length),
     habitCharacters:entries.filter((_,i)=>i%5!==0).map(t=>t.length),baseline,expanded,reopened,

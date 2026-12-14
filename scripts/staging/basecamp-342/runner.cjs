@@ -81,8 +81,12 @@ async function main(){
     assert.equal(await page.locator('#login-form:visible,input[type=password]:visible').count(),0);
     const mask=[page.getByText(/test-justyn-[a-z0-9]+-[a-f0-9]{18}@example\.invalid/i),
       page.locator('.people-directory-name > span:visible,#staff-email:visible,#contact-email:visible,#contact-phone:visible,input[type=email]:visible'),
-      ...(options.mask||[])];
-    const bytes=await page.screenshot({type:'png',mask,maskColor:'#365749',timeout:15000});
+    ];
+    // A directory row behind the modal can overlap a field in a masked
+    // viewport capture. Capture only the complete Mission panel instead.
+    const bytes=options.mission
+      ? await page.locator('#client-health-mission').screenshot({type:'png',timeout:15000})
+      : await page.screenshot({type:'png',mask,maskColor:'#365749',timeout:15000});
     assert(bytes.length<1600000);
     result.shots.push({name,role:user.role,time:now(),route:url.pathname+url.search+url.hash,
       description,viewport:page.viewportSize(),sha256:createHash('sha256').update(bytes).digest('hex'),png:bytes.toString('base64')});
