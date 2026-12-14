@@ -15,7 +15,11 @@ function build(env=process.env,output=path.join(root,'dist')){
  const proofRoot=path.join(__dirname,'staging/enrollment-329');
  // Pinned MK4 entry point from b085581. Keep the shared release allowlist untouched.
  const intake=corrections ? ['index.html','intake.css','intake.js','questions.js'].map(name=>'member/intake/'+name) : [];
- const files=[...require('../config/public-files.json'),...(enrollmentPayments?enrollmentCheckoutFiles:[]),...intake];
+ const staffHelp=preview?.name==='staff-help';
+ const publicFiles=require('../config/public-files.json');
+ const files=staffHelp
+  ? publicFiles.filter(file=>file==='portal/index.html'||(/^(assets|css|data|js|portal)\//.test(file)&&!file.endsWith('.html')))
+  : [...publicFiles,...(enrollmentPayments?enrollmentCheckoutFiles:[]),...intake];
  // Resolve and validate before touching the output; never publish the repository root.
  if(path.resolve(output)===root)throw Error('Cannot publish repository root');
  fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(output,{recursive:true});
@@ -40,9 +44,17 @@ function build(env=process.env,output=path.join(root,'dist')){
   const checkoutSource = enrollmentPayments ? ' https://secure.nmi.com' : '';
   const policy = `connect-src 'self' ${c.supabaseUrl} ${corrections?'':'wss://'+c.projectRef+'.supabase.co'}${checkoutSource}; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'`;
   fs.writeFileSync(path.join(output,'_headers'), `/*\n  Content-Security-Policy: ${policy}\n  X-Robots-Tag: noindex, nofollow, noarchive\n`);
+  if(staffHelp){
+   fs.writeFileSync(path.join(output,'_redirects'), [
+    '/ /portal/ 302',
+    '/index.html /portal/ 302',
+    '/login /portal/ 302',
+    '/help-center /portal/#help 302',
+   ].join('\n')+'\n');
+  }
   const receipt=(preview?.name ?? 'habit')+'-preview-build.json';
   fs.writeFileSync(path.join(output,receipt),JSON.stringify({commit:env.COMMIT_REF,projectRef:c.projectRef})+'\n');
-  return {files:files.length+3,environment:c.environment};
+  return {files:files.length+(staffHelp?4:3),environment:c.environment};
  }
  return {files:files.length+1,environment:c.environment};
 }

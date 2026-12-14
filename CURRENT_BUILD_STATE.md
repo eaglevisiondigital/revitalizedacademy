@@ -1,3 +1,11 @@
+## RELEASE CANDIDATE — Staff Help Center — 2026-12-09
+
+The staff portal source adds Help at `/portal/#help`. Search ranks titles, keywords, and article text. The topic index groups 25 articles across nine areas, with explicit availability notes where steps depend on a gate or the workflow is absent. Active staff can read the library. Active Owners and Admins with completed onboarding and effective `staff.manage` can create and edit articles. The API validates each session, and the article store rejects stale edits.
+
+This package uses the isolated Netlify Deploy Preview with preview-specific storage and Supabase Auth. The locked production build remains on its existing release assets. The production release uses the locked #335 artifact with a four-file portal overlay and the production Help function. Keep the preview redirects and TEST store confined to the preview. The article editor saves live content through a staff session.
+
+The Help preview root, `/index.html`, and `/login` redirect to `/portal/`. The `/help-center` shortcut opens `/portal/#help`. The preview continues to package only the staff portal HTML and its supporting assets.
+
 ## REVIEW ONLY — Enrollment corrections, agreement login and external installments — 2026-12-12
 
 On the #327 baseline, the picker could save its first program, an issued contract could freeze unsigned terms, and a verified account could sign in while the invitation claim hid the agreement. New enrollments now require an explicit program and plan. Authorized corrections keep the activation, audit the change and withdraw superseded terms. The first adult signature freezes those terms. Processing or posted gateway transactions, accepted waivers and protected access still prevent unsafe changes.

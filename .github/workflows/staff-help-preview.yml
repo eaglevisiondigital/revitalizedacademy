@@ -1,0 +1,106 @@
+name: Staff Help hosted preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: staff-help-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  preview-routes:
+    if: >-
+      github.event.pull_request.number == 303 &&
+      github.event.pull_request.head.ref == 'codex/rva-staff-help-center' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Smoke-test the isolated Netlify preview
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { appendFileSync } from 'node:fs';
+          import { setTimeout } from 'node:timers/promises';
+
+          const origin = 'https://deploy-preview-303--revitalizedacademy.netlify.app';
+          const expectedCommit = process.env.EXPECTED_COMMIT;
+          const isolatedProject = 'ferlxtisjxdvkjkgkqiy';
+          const results = [];
+
+          function request(path, options = {}) {
+            return fetch(new URL(path, origin), {
+              redirect: 'manual',
+              signal: AbortSignal.timeout(8_000),
+              ...options,
+            });
+          }
+
+          async function checkReceipt() {
+            const receipt = await request('/staff-help-preview-build.json', {
+              cache: 'no-store',
+              headers: { 'Cache-Control': 'no-cache' },
+            });
+            assert.equal(receipt.status, 200, 'Preview build receipt is unavailable');
+            const build = await receipt.json();
+            assert.equal(build.commit, expectedCommit, 'Preview is still serving a different commit');
+            assert.equal(build.projectRef, isolatedProject, 'Preview must use the isolated project');
+          }
+
+          async function waitForPreview() {
+            const deadline = Date.now() + 240_000;
+            let lastError;
+            while (Date.now() < deadline) {
+              try {
+                await checkReceipt();
+                return;
+              } catch (error) {
+                lastError = error;
+                await setTimeout(5_000);
+              }
+            }
+            throw lastError;
+          }
+
+          async function checkRedirect(path, expectedDestination) {
+            const response = await request(path);
+            assert.ok([301, 302].includes(response.status), `${path} returned ${response.status}`);
+            const location = response.headers.get('location');
+            assert.ok(location, `${path} requires a Location header`);
+            assert.equal(new URL(location, origin).href, new URL(expectedDestination, origin).href, path);
+            return `GET ${path} → ${response.status} ${expectedDestination}`;
+          }
+
+          assert.match(expectedCommit, /^[0-9a-f]{40}$/);
+          await waitForPreview();
+          results.push(...await Promise.all([
+            checkRedirect('/', '/portal/'),
+            checkRedirect('/index.html', '/portal/'),
+            checkRedirect('/login', '/portal/'),
+            checkRedirect('/help-center', '/portal/#help'),
+          ]));
+
+          const portal = await request('/', { redirect: 'follow' });
+          assert.equal(portal.url, origin + '/portal/');
+          assert.equal(portal.status, 200);
+          const html = await portal.text();
+          assert.match(html, /id="login-form"/);
+          assert.match(html, /portal-staff-help\.js/);
+          results.push('GET /portal/ → 200 with staff sign-in and Help script');
+
+          const api = await request('/api/staff-help');
+          assert.equal(api.status, 401);
+          assert.equal((await api.json()).error, 'auth_required');
+          results.push('GET /api/staff-help → 401 without a staff session');
+
+          const summary = [`Preview receipt matched ${expectedCommit} and the isolated project.`, ...results];
+          for (const line of summary) console.log(line);
+          console.log(`::notice title=Staff Help preview passed::${results.join(' · ')}`);
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary.map(line => '- ' + line).join('\n') + '\n');
+          JS
