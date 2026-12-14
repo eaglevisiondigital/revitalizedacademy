@@ -5,6 +5,7 @@ const assert=require('node:assert/strict');
 module.exports=async function walkHealth(page, shot, options={}) {
   const base=new URL(page.url()).origin;
   assert.match(base,/^https:\/\/(?:deploy-preview-[0-9]+|[0-9a-f]{24})--revitalizedacademy\.netlify\.app$/);
+  await page.goto(base+'/member/app/',{waitUntil:'domcontentloaded'});
   const heading='#score-guidance [data-health-questions]';
   const center=locator=>locator.evaluate(el=>el.scrollIntoView({block:'center'}));
   const snap=async(name,route,locator)=>{
@@ -76,6 +77,7 @@ module.exports=async function walkHealth(page, shot, options={}) {
   await page.locator('#health-answers-complete a').click();
   await page.locator('#member-intake:visible').waitFor({timeout:20000});
   await page.locator('.rva-dashboard-splash').waitFor({state:'hidden',timeout:5000}).catch(()=>{});
+  await page.locator('#score-guidance .score-credit').waitFor();
   assert.equal(await page.locator(heading).count(),0);
   assert.equal(await page.locator('#health-score').textContent(),initial);
   await snap('after','Return to Member Home → no remaining questions button. Existing score state is unchanged.','#dashboard-overview');

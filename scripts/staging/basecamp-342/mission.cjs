@@ -73,6 +73,9 @@ module.exports = async ({login, shot, base}) => {
   }));
   const values = rows => rows.flatMap(m => [m.target, ...m.habits]);
   const stored = data => data.milestones.map(m=>({day:m.day,target:m.target,habits:m.habits.map(h=>h.title)}));
+  await owner.goto(base+'/portal/',{waitUntil:'domcontentloaded'});
+  await owner.locator('#portal-view:not(.hidden) #staff-role').waitFor();
+  await owner.locator('.rva-dashboard-splash:visible').first().waitFor({state:'hidden',timeout:5500});
   const before = await open();
   const previous = stored(before);
   const rerun = previous.length > 0;

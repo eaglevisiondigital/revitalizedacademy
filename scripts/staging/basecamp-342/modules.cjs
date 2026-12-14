@@ -39,6 +39,9 @@ module.exports = async ({login, shot, base}) => {
   await form.getByRole('button',{name:'Save module'}).click();
   await form.locator('[role=status]').filter({hasText:'Module saved'}).waitFor();
   await shot(owner,'01-saved',prefix+' → Save module. Updated title, description and order with the same published lesson.');
+  await owner.locator('.course-builder-close').click();
+  await owner.reload({waitUntil:'domcontentloaded'});
+  await owner.locator('#portal-view:not(.hidden) #staff-role').waitFor();
   await openBuilder();
   assert.equal(await moduleCard.locator('.course-builder-module-head strong').innerText(),order+'. '+title);
   assert.equal(await moduleCard.locator('.course-builder-module-head span').innerText(),description);
