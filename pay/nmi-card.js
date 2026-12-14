@@ -3,21 +3,26 @@
 
   const unavailable = 'Secure card entry is unavailable. Please try again.';
   const tokenizationFailed = 'Check your card details and try again.';
+  const collectSources = {
+    live: 'https://secure.nmi.com/token/Collect.js',
+    sandbox: 'https://sandbox.nmi.com/token/Collect.js',
+  };
   const cardFields = {
     ccnumber: {title: 'Card number', placeholder: 'Card number'},
     ccexp: {title: 'Expiration date', placeholder: 'MM / YY'},
     cvv: {title: 'Security code', placeholder: 'Security code', display: 'required'},
   };
-  let scriptPromise, scriptKey, closeActive, mountNumber = 0;
+  let scriptPromise, scriptKey, scriptSource, closeActive, mountNumber = 0;
 
-  function loadCollect(key) {
-    if (scriptPromise && scriptKey !== key) throw new Error(unavailable);
+  function loadCollect(key, source) {
+    if (scriptPromise && (scriptKey !== key || scriptSource !== source)) throw new Error(unavailable);
     if (scriptPromise) return scriptPromise;
 
     scriptKey = key;
+    scriptSource = source;
     scriptPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = 'https://secure.nmi.com/token/Collect.js';
+      script.src = source;
       script.dataset.tokenizationKey = key;
       const timer = setTimeout(fail, 12000);
       function fail() {
@@ -33,14 +38,16 @@
       }, {once: true});
       document.head.append(script);
     }).catch(error => {
-      scriptKey = scriptPromise = undefined;
+      scriptKey = scriptSource = scriptPromise = undefined;
       throw error;
     });
     return scriptPromise;
   }
 
   async function mount(container, config, {onToken, onError, buttonLabel = 'Pay securely'}) {
-    if (!container || config?.gateway !== 'nmi' || !['live', 'sandbox'].includes(config.mode) ||
+    const sandboxOnly = window.RVA_ENV?.paymentMode === 'synthetic';
+    if (!container || config?.gateway !== 'nmi' || !Object.hasOwn(collectSources, config.mode) ||
+        (sandboxOnly && config.mode !== 'sandbox') ||
         typeof config.tokenizationKey !== 'string' || !config.tokenizationKey || typeof onToken !== 'function') {
       throw new Error(unavailable);
     }
@@ -87,7 +94,7 @@
     closeActive = cleanup;
 
     try {
-      const collect = await loadCollect(config.tokenizationKey);
+      const collect = await loadCollect(config.tokenizationKey, collectSources[config.mode]);
       if (closed) return cleanup;
 
       setupTimer = setTimeout(() => fail(unavailable), 12000);

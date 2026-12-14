@@ -4,6 +4,12 @@ begin;
 revoke execute on function public.staff_create_payment_request(uuid,jsonb,text,uuid)
   from public, anon, authenticated, service_role;
 
+-- Preserve the legacy helper signature while requiring Manage Financial for reads too.
+create or replace function private.can_manage_payment_contact(p_contact uuid, p_write boolean)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select private.staff_action_allowed((select auth.uid()), 'finance.manage', p_contact);
+$$;
+
 -- The public portal never reads or writes gateway references directly.
 revoke all on public.membership_subscriptions, public.billing_events, public.billing_invoices
   from public, anon, authenticated;

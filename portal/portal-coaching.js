@@ -181,7 +181,7 @@
       notesResult,
       capacityResult
     ] = await Promise.all([
-      client.from("client_memberships").select("*").eq("id", nextAccess.membership_id).maybeSingle(),
+      client.from("client_memberships").select("id,status,assigned_coach_id").eq("id", nextAccess.membership_id).maybeSingle(),
       client.from("admin_client_coaching_summary").select("*").eq("contact_id", contactId).maybeSingle(),
       client.from("client_goals").select("*").eq("contact_id", contactId).order("priority").order("created_at", { ascending: false }),
       client.from("client_habits").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }),

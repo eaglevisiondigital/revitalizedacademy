@@ -10,6 +10,7 @@
   let contact = null;
   let access = null;
   let membership = null;
+  let billing = null;
   let household = null;
   let members = [];
   let entitlements = [];
@@ -72,9 +73,11 @@
     el("client-household-summary").textContent = household
       ? title(household.household_type) + " · " + title(household.status)
       : "Not prepared";
-    el("client-billing-summary").textContent =
-      (membership.billing_choice ? title(membership.billing_choice) + " · " : "") +
-      money(membership.amount_cents, membership.currency);
+    const showBilling = Boolean(portal.hasPermission?.("finance.manage") && billing);
+    el("client-foundation-billing").classList.toggle("hidden", !showBilling);
+    el("client-foundation-billing-summary").textContent = showBilling
+      ? (billing.billing_choice ? title(billing.billing_choice) + " · " : "") + money(billing.amount_cents, billing.currency)
+      : "";
     el("client-assigned-coach").textContent = staffName(membership.assigned_coach_id);
 
     const activation = el("client-copy-activation");
@@ -128,6 +131,7 @@
 
     access = accessResult.data || null;
     membership = null;
+    billing = null;
     household = null;
     members = [];
     entitlements = [];
@@ -143,7 +147,7 @@
 
     queries.push(
       access.membership_id
-        ? client.from("client_memberships").select("*").eq("id", access.membership_id).maybeSingle()
+        ? client.from("client_memberships").select("id,program_code,status,commitment_ends_at,assigned_coach_id,activation_id").eq("id", access.membership_id).maybeSingle()
         : Promise.resolve({ data: null, error: null })
     );
 
@@ -196,6 +200,7 @@
     }
 
     renderPanel();
+    void loadBilling();
     document.dispatchEvent(new CustomEvent("ra:client-foundation-loaded", {
       detail: {
         contactId,
@@ -204,6 +209,18 @@
         activeEntitlements: entitlements.length
       }
     }));
+  }
+
+  async function loadBilling() {
+    billing = null;
+    el("client-foundation-billing").classList.add("hidden");
+    el("client-foundation-billing-summary").textContent = "";
+    if (!membership?.id || !portal.hasPermission?.("finance.manage")) return;
+    const version = foundationVersion;
+    const { data, error } = await client.rpc("staff_membership_billing_summary", { p_membership_id: membership.id });
+    if (version !== foundationVersion || error || !portal.hasPermission?.("finance.manage")) return;
+    billing = data;
+    renderPanel();
   }
 
   async function copyActivationLink() {
@@ -452,18 +469,22 @@
       console.error("Client foundation load failed", error);
     });
   });
+  document.addEventListener("ra:permissions-loaded", () => void loadBilling());
 
   document.addEventListener("ra:contact-closed", () => {
     foundationVersion++;
     contact = null;
     access = null;
     membership = null;
+    billing = null;
     household = null;
     members = [];
     entitlements = [];
     program = null;
     currentJourneyId = null;
     el("client-foundation-section").classList.add("hidden");
+    el("client-foundation-billing").classList.add("hidden");
+    el("client-foundation-billing-summary").textContent = "";
     closeHousehold();
   });
 

@@ -57,7 +57,7 @@
     }
 
     const [membershipResult,enrollmentResult,assignmentResult,courseResult,resourceResult]=await Promise.all([
-      client.from("client_memberships").select("*").eq("id",access.membership_id).maybeSingle(),
+      client.from("client_memberships").select("id").eq("id",access.membership_id).maybeSingle(),
       client.from("admin_client_learning_detail").select("*").eq("contact_id",contactId).order("course_title"),
       client.from("client_resource_assignments").select("*,resource_library:resource_id(title,description,resource_type,category,status)").eq("contact_id",contactId).order("assigned_at",{ascending:false}),
       client.from("learning_courses").select("id,title,description,status,estimated_minutes").eq("status","published").order("title"),

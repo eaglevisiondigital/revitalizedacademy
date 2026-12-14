@@ -1,4 +1,4 @@
-import {createHash, randomBytes, createHmac, timingSafeEqual} from 'node:crypto';
+import {createHash, randomBytes} from 'node:crypto';
 
 export class PaymentError extends Error {
   constructor(code, status=400) { super(code); this.code=code; this.status=status; }
@@ -23,9 +23,8 @@ export function equalSplit(total,count) {
 }
 export function validatePlan(spec,now=new Date()) {
   if (!['webinar','program_plan','coaching','custom'].includes(spec.product)) throw new PaymentError('invalid_product');
-  const approvedRoute=(spec.country==='CA'&&spec.currency==='CAD'&&spec.route==='CA_AUTHORIZE_NET')||
-    (spec.country==='US'&&spec.currency==='USD'&&spec.route==='US_AUTHORIZE_NET')||
-    (spec.country==='GB'&&spec.currency==='GBP'&&spec.route==='GB_PAYMENT_PROVIDER_PENDING');
+  const approvedRoute=(spec.country==='CA'&&spec.currency==='CAD'&&spec.route==='CA_NMI')||
+    (spec.country==='US'&&spec.currency==='USD'&&spec.route==='US_NMI');
   if (!approvedRoute) throw new PaymentError('country_route_unavailable');
   if(spec.product==='program_plan'&&!/^holistic_foundations_(monthly_flex|3_month|annual_established)$/.test(spec.plan_code||''))throw new PaymentError('invalid_plan');
   const preset={webinar:5000}[spec.product];
@@ -45,25 +44,4 @@ export function validatePlan(spec,now=new Date()) {
   if(sum!==total)throw new PaymentError('unbalanced_plan');
   if(spec.expires_at&&(Date.parse(spec.expires_at)<=now.getTime()||!Number.isFinite(Date.parse(spec.expires_at))))throw new PaymentError('invalid_expiration');
   return {...spec,total_cents:total,mode};
-}
-export function verifySignature(raw,signature,key) {
-  if(!/^[0-9a-f]{128}$/i.test(key||'')||!/^sha512=[0-9a-f]{128}$/i.test(signature||''))return false;
-  const actual=Buffer.from(signature.slice(7),'hex');
-  const expected=createHmac('sha512',Buffer.from(key,'hex')).update(raw).digest();
-  return actual.length===expected.length&&timingSafeEqual(actual,expected);
-}
-export function nextMonth(value) {
-  const d=new Date(value),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+1);
-  const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.toISOString();
-}
-// Only these provider fields may cross into persistence. Never persist raw responses.
-export function transactionMetadata(tx,mode) {
-  if(!/^\d+$/.test(String(tx.transId||'')))throw new PaymentError('invalid_provider_transaction',502);
-  const states={authorizedPendingCapture:'authorized',capturedPendingSettlement:'paid',settledSuccessfully:'settled',declined:'failed',expired:'failed',voided:'voided',refundPendingSettlement:'refunded',refundSettledSuccessfully:'refunded',FDSPendingReview:'pending',FDSAuthorizedPendingReview:'pending'};
-  const status=states[tx.transactionStatus]; if(!status)throw new PaymentError('provider_state_requires_review',409);
-  const card=tx.payment?.creditCard; const masked=card?.cardNumber||'';
-  if(masked&&!/^(?:X|\*)+\d{4}$/i.test(masked))throw new PaymentError('unexpected_card_data',502);
-  return {provider_transaction_id:String(tx.transId),reference:tx.order?.invoiceNumber||null,subscription_id:tx.subscription?.id?String(tx.subscription.id):null,pay_number:tx.subscription?.payNum?Number(tx.subscription.payNum):null,
-    amount_cents:cents(Number(tx.settleAmount)>0?tx.settleAmount:tx.authAmount),status,provider_mode:mode,merchant_route:'CA_AUTHORIZE_NET',currency:'CAD',provider_currency:tx.currencyCode||null,
-    original_transaction_id:tx.refTransId?String(tx.refTransId):null,last_four:masked?masked.slice(-4):null,card_brand:card?.cardType?.slice(0,30)||null,occurred_at:tx.submitTimeUTC||new Date().toISOString()};
 }

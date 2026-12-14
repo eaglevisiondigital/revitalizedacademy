@@ -231,7 +231,7 @@ test('latest refund writes the reversal and pauses renewal for review', async ()
   const {membership, claim} = await start();
   assert.equal((await staff('list'))[0].reversible_attempt_id, claim.attempt.id);
   const reversed = await payments('reversal_claim', {
-    attempt_id: claim.attempt.id, purpose: 'refund', actor_id: owner,
+    attempt_id: claim.attempt.id, purpose: 'refund', actor_id: owner, reason: 'Synthetic coaching refund',
   });
   await outcome({attempt: reversed}, 'refunded', {provider_transaction_id: '106'});
   assert.equal((await summary(membership)).status, 'review');

@@ -1,80 +1,160 @@
 import {createHmac} from 'node:crypto';
 import {decimal, PaymentError, tokenHash} from './payment-domain.mjs';
-import {gateway} from './payment-gateway.mjs';
+import {requireEnrollmentNmi} from './payment-gateway.mjs';
+import {paymentRpc, sandboxRecipient, sandboxRecipients} from './payment-rpc.mjs';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const maxInvoiceCents = 2_000_000_000;
+const statuses = new Set(['draft', 'sending', 'sent', 'paid', 'partially_paid', 'overdue', 'voided', 'refunded',
+  'awaiting_payment', 'payment_review', 'payment_failed']);
+
+function invalid() {
+  throw new PaymentError('invalid_invoice');
+}
+
 function uuid(value) {
-  if (typeof value !== 'string' || !uuidPattern.test(value)) throw new PaymentError('invalid_invoice');
+  if (typeof value !== 'string' || !uuidPattern.test(value)) invalid();
   return value.toLowerCase();
 }
 
+function text(value, limit, required = false) {
+  if (value == null && !required) return null;
+  if (typeof value !== 'string' || value.length > limit || (required && !value.trim())) invalid();
+  return value.trim() || null;
+}
+
+function invoiceDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) invalid();
+  const date = new Date(value + 'T00:00:00Z');
+  if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== value || date.getUTCFullYear() === 0) invalid();
+  return value;
+}
+
+function invoiceAmount(value) {
+  if (!Number.isInteger(value) || value < 1 || value > maxInvoiceCents) invalid();
+  return value;
+}
+
+function draftFields(body) {
+  const legacy = body.line_items === undefined;
+  const inputLines = legacy ? [{description: body.description, amount_cents: body.total_cents}] : body.line_items;
+  if (!Array.isArray(inputLines) || inputLines.length < 1 || inputLines.length > 30) invalid();
+  const lineItems = inputLines.map(line => ({description: text(line?.description, 500, true), amount_cents: invoiceAmount(line?.amount_cents)}));
+  invoiceAmount(lineItems.reduce((total, line) => total + line.amount_cents, 0));
+  return {line_items: lineItems, due_date: invoiceDate(body.due_date ?? (legacy ? new Date().toISOString().slice(0, 10) : null)), note: text(body.note, 1000)};
+}
+
+function requireBillingPreview(env) {
+  if (env.get('CONTEXT') !== 'deploy-preview' || env.get('RVA_PAYMENTS_MODE') !== 'sandbox') {
+    throw new PaymentError('payments_unavailable', 503);
+  }
+}
+
+export function billingInvoiceTestMode(env) {
+  requireBillingPreview(env);
+  return requireEnrollmentNmi(env, 'CAD');
+}
+
+function emailBindings(env) {
+  const key = env.get('RESEND_API_KEY');
+  const from = env.get('REVITALIZED_EMAIL_FROM');
+  if (!key || !from) throw new PaymentError('invoice_email_unavailable', 503);
+  return {key, from};
+}
+
+async function sendBillingEmail(fetcher, bindings, id, email, subject, text) {
+  const result = await fetcher('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + bindings.key,
+      'Content-Type': 'application/json',
+      'Idempotency-Key': id,
+    },
+    body: JSON.stringify({from: bindings.from, to: [email], subject, text}),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!result.ok) throw new PaymentError('invoice_email_unavailable', 503);
+}
+
+export async function dispatchInvoiceReceipts(env, fetcher) {
+  if (env.get('CONTEXT') !== 'deploy-preview' || env.get('RVA_PAYMENTS_MODE') !== 'sandbox' ||
+      !env.get('RESEND_API_KEY') || !env.get('REVITALIZED_EMAIL_FROM')) return {processed: 0};
+  billingInvoiceTestMode(env);
+  const recipients = sandboxRecipients(env);
+  if (!recipients.length) return {processed: 0};
+  const rpc = paymentRpc(env, fetcher);
+  const call = (p_action, p_data) => rpc('payment_invoice_command', {p_action, p_data});
+  const job = await call('receipt_claim', {recipients});
+  if (!job) return {processed: 0};
+  let delivered = false;
+  try {
+    sandboxRecipient(env, job.payer_email);
+    const body = ['ReVitalized Academy', '', 'Payment received: ' + decimal(job.amount_cents) + ' CAD', job.description].join('\n');
+    await sendBillingEmail(fetcher, emailBindings(env), 'rva-billing-receipt-' + job.id, job.payer_email,
+      'Your ReVitalized Academy payment receipt', body);
+    delivered = true;
+  } finally {
+    await call('receipt_done', {id: job.id, claim: job.claim, delivered});
+  }
+  return {processed: 1};
+}
+
 export async function handleInvoiceAction(action, body, {
-  env, fetcher, origin, configured, sandboxRecipient, identity, invoiceCommand, gatewayName,
+  env, fetcher, identity, invoiceCommand, nmiProviderFactory,
 }) {
   const actor = {actor_id: identity.actor_id};
   if (action === 'staff-invoice-list') return invoiceCommand('list', {...actor, contact_id: uuid(body.contact_id)});
+  if (action === 'staff-invoice-global-list') {
+    const {status, contact_id, offset = 0, limit = 50} = body;
+    if (status && !statuses.has(status) || !Number.isInteger(offset) || offset < 0 || offset > 9999999 ||
+        !Number.isInteger(limit) || limit < 1 || limit > 100) invalid();
+    return invoiceCommand('global_list', {...actor, status: status || null, contact_id: contact_id ? uuid(contact_id) : null, offset, limit});
+  }
+  requireBillingPreview(env);
   if (action === 'staff-invoice-create') {
-    const {description, total_cents} = body;
-    if (typeof description !== 'string' || !description.trim() || description.length > 500 ||
-        !Number.isInteger(total_cents) || total_cents < 1 || total_cents > 2_000_000_000) {
-      throw new PaymentError('invalid_invoice');
-    }
-    return invoiceCommand('create', {
-      ...actor, contact_id: uuid(body.contact_id), nonce: uuid(body.nonce), description: description.trim(), total_cents,
-    });
+    return invoiceCommand('create', {...actor, contact_id: uuid(body.contact_id), nonce: uuid(body.nonce), ...draftFields(body)});
   }
 
   const input = {...actor, invoice_id: uuid(body.invoice_id)};
+  if (action === 'staff-invoice-edit') return invoiceCommand('edit', {...input, ...draftFields(body)});
+  if (action === 'staff-invoice-external') return invoiceCommand('external', {
+    ...input, nonce: uuid(body.nonce), amount_cents: invoiceAmount(body.amount_cents),
+    received_date: invoiceDate(body.received_date), method_note: text(body.method_note, 250, true),
+  });
+  if (action === 'staff-invoice-void') return invoiceCommand('void', {...input, reason: text(body.reason, 1000, true)});
   if (action === 'staff-invoice-reconcile') return invoiceCommand('reconcile', input);
   if (action === 'staff-invoice-mark-paid') return invoiceCommand('mark_paid', input);
-  if (action !== 'staff-invoice-send') throw new PaymentError('invalid_invoice');
+  if (action !== 'staff-invoice-send') invalid();
 
   const delivery = await invoiceCommand('delivery_context', input);
   if (delivery.invoice) return delivery.invoice;
-  const selected = delivery.gateway || gatewayName;
-  await configured(selected);
-  sandboxRecipient(delivery.payer_email);
-  if (selected === 'authorize_net' && delivery.currency !== 'CAD') {
-    throw new PaymentError('invoice_market_unavailable');
-  }
-  const provider = gateway(env, fetcher, selected);
-  // The NMI card form check validates credentials and the currency route without submitting a transaction.
-  if (selected === 'nmi') provider.cardForm(delivery.currency);
-  const key = env.get('RESEND_API_KEY');
-  const from = env.get('REVITALIZED_EMAIL_FROM');
+  const mode = billingInvoiceTestMode(env);
+  sandboxRecipient(env, delivery.payer_email);
+  nmiProviderFactory(env, fetcher).cardForm('CAD');
+  const bindings = emailBindings(env);
   const signingKey = env.get('RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY');
-  if (!key || !from || !signingKey) throw new PaymentError('invoice_email_unavailable', 503);
+  if (!signingKey) throw new PaymentError('invoice_email_unavailable', 503);
 
-  // The same link can be reconstructed for a delivery retry. Only its hash is stored.
+  // The alias keeps delivery retries byte-identical across the alias and immutable preview URL.
+  const alias = env.get('DEPLOY_PRIME_URL');
   const token = createHmac('sha256', signingKey)
-    .update('rva-payment-invoice-link-v1\0' + origin + '\0' + input.invoice_id)
-    .digest('base64url');
+    .update('rva-payment-invoice-link-v1\0' + alias + '\0' + input.invoice_id).digest('base64url');
   const job = await invoiceCommand('claim_send', {
-    ...input, gateway: selected, provider_mode: env.get('RVA_PAYMENTS_MODE'),
-    token_hash: tokenHash(token), payer_email: delivery.payer_email,
+    ...input, provider_mode: mode, token_hash: tokenHash(token), payer_email: delivery.payer_email,
   });
   if (job.invoice) return job.invoice;
 
   try {
-    const text = [
-      'ReVitalized Academy',
-      '',
-      job.description,
-      'Amount due: ' + decimal(job.total_cents) + ' ' + job.currency,
-      '',
-      'Pay your invoice at ' + origin + '/pay/' + token,
+    const content = [
+      'ReVitalized Academy', '',
+      ...job.line_items.map(line => line.description + ' — ' + decimal(line.amount_cents) + ' CAD'),
+      '', 'Amount due: ' + decimal(job.amount_due_cents) + ' CAD',
+      ...(job.due_date ? ['Due by ' + job.due_date] : []),
+      ...(job.note ? ['', job.note] : []),
+      '', 'Pay your invoice at ' + alias + '/pay/' + token,
     ].join('\n');
-    const result = await fetcher('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer ' + key,
-        'Content-Type': 'application/json',
-        'Idempotency-Key': 'rva-invoice-' + input.invoice_id,
-      },
-      body: JSON.stringify({from, to: [job.payer_email], subject: 'Your ReVitalized Academy invoice', text}),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!result.ok) throw new PaymentError('invoice_email_unavailable', 503);
+    await sendBillingEmail(fetcher, bindings, 'rva-invoice-' + input.invoice_id, job.payer_email,
+      'Your ReVitalized Academy invoice', content);
   } catch {
     await invoiceCommand('release_send', {...input, claim_id: job.claim_id});
     throw new PaymentError('invoice_email_unavailable', 503);

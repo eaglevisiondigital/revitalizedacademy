@@ -1,3 +1,11 @@
+## REVIEW ONLY — NMI billing management — 2026-12-14
+
+The billing candidate adds a reusable CAD plan library, global invoices with draft editing and delivery, hosted invoice payment, receipts, external payment recording and recurring plan management. Assigned subscriptions retain their accepted amount and interval after catalog edits. Refund and void actions record the issuer, time, amount, reason and outcome. Existing enrollment payment and agreement gates retain their own records and workflows.
+
+NMI is the sole online payment gateway. Manage Financial and contact scope protect staff billing. The provider status is read-only and requires the exact approved active owner ID in the server runtime. Other accounts cannot read provider IDs or call the retired provider-configurable subscription and payment commands.
+
+Unpublished Deploy Preview #336 and its isolated Supabase project are the acceptance target. Gateway calls, hosted card fields and status checks are restricted to the NMI sandbox. The preview fails closed for gateway activity without David's dedicated sandbox approval and credential bindings. Those bindings are absent at this review. Hosted acceptance requires the exact preview host grant, a dedicated NMI sandbox and separately recorded email, payment, subscription, authorization and reversal evidence. Production publication and live merchant configuration remain outside this review.
+
 ## RELEASE CANDIDATE — Staff Help Center — 2026-12-09
 
 The staff portal source adds Help at `/portal/#help`. Search ranks titles, keywords, and article text. The topic index groups 25 articles across nine areas, with explicit availability notes where steps depend on a gate or the workflow is absent. Active staff can read the library. Active Owners and Admins with completed onboarding and effective `staff.manage` can create and edit articles. The API validates each session, and the article store rejects stale edits.

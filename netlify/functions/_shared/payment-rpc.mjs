@@ -14,8 +14,11 @@ const safeErrors = new Set([
   'webinar_unavailable', 'webinar_full', 'payment_processing', 'nothing_due', 'consent_required',
   'verified_sign_in_required', 'payments_unavailable', 'unbalanced_plan', 'existing_request_requires_recovery',
   'subscription_managed',
+  'billing_plan_unavailable', 'billing_subscription_unavailable', 'billing_enrollment_autopay_exists',
+  'billing_external_amount_invalid', 'billing_subscription_not_due',
   'invoice_not_available', 'invoice_delivery_in_progress', 'invoice_delivery_review', 'invoice_ledger_unmatched',
-  'invoice_reconcile_required', 'invoice_market_unavailable', 'invoice_not_sent', 'reversal_not_available',
+  'invoice_reconcile_required', 'invoice_market_unavailable', 'invoice_not_sent', 'reversal_not_available', 'invalid_reversal_reason',
+  'invalid_invoice', 'invoice_locked', 'invoice_amount_changed',
   'coaching_market_unavailable', 'coaching_quebec_unavailable', 'coaching_province_required',
   'coaching_province_mismatch', 'coaching_email_required', 'coaching_membership_exists',
   'enrollment_region_unavailable', 'enrollment_payment_request_exists',
@@ -49,6 +52,26 @@ export function paymentMode(env) {
     throw new PaymentError('payments_unavailable', 503);
   }
   return mode;
+}
+
+export async function verifiedPaymentActor(env, request, fetcher = fetch, required = false) {
+  const authorization = request.headers.get('authorization');
+  if (!authorization) {
+    if (required) throw new PaymentError('sign_in_required', 401);
+    return {};
+  }
+  if (!/^Bearer \S+$/.test(authorization)) throw new PaymentError('invalid_session', 401);
+  const {url} = paymentEnvironment(env);
+  const apikey = env.get('RVA_PAYMENTS_SUPABASE_ANON_KEY');
+  if (!apikey) throw new PaymentError('database_not_configured', 503);
+  const response = await fetcher(url + '/auth/v1/user', {
+    headers: {apikey, Authorization: authorization},
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new PaymentError('invalid_session', 401);
+  const user = await response.json();
+  if (!user.id || !user.email_confirmed_at) throw new PaymentError('verified_sign_in_required', 403);
+  return {jwt: authorization.slice(7), actor_id: user.id, actor_email: user.email};
 }
 
 export function sandboxRecipient(env, email) {

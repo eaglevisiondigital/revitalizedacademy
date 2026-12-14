@@ -44,7 +44,7 @@
   <link rel="stylesheet" href="portal-family-requests.css?v=159">
   <link rel="stylesheet" href="portal-team-calendar.css?v=135">
   <link rel="stylesheet" href="portal-documents.css?v=136">
-  <link rel="stylesheet" href="portal-billing.css?v=137">
+  <link rel="stylesheet" href="portal-billing.css?v=20261214">
   <link rel="stylesheet" href="portal-agreements.css?v=144">
   <link rel="stylesheet" href="portal-coach-capacity.css?v=140">
   <link rel="stylesheet" href="portal-staff-onboarding.css?v=144">
@@ -52,7 +52,7 @@
   <link rel="stylesheet" href="portal-polish.css?v=advocate-shell">
   <link rel="stylesheet" href="portal-staff-help.css?v=1">
 <link rel="stylesheet" href="portal-client-lifecycle.css?v=101">
-<link rel="stylesheet" href="portal-payment-requests.css?v=102">
+<link rel="stylesheet" href="portal-payment-requests.css?v=103">
   <link rel="stylesheet" href="/css/vitality-roadmap-workspace.css?v=100">
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
   <link rel="stylesheet" href="/portal/affiliate-office/shell.css">
@@ -374,7 +374,7 @@
                 <div><span>Membership</span><strong id="client-membership-status">—</strong></div>
                 <div><span>Access</span><strong id="client-access-status">—</strong></div>
                 <div><span>Household</span><strong id="client-household-summary">—</strong></div>
-                <div><span>Billing</span><strong id="client-billing-summary">—</strong></div>
+                <div id="client-foundation-billing" class="hidden"><span>Billing</span><strong id="client-foundation-billing-summary">—</strong></div>
                 <div><span>Assigned coach</span><strong id="client-assigned-coach">—</strong></div>
               </div>
 
@@ -715,6 +715,7 @@
                 <span id="client-billing-chip" class="status-badge">Not Set</span>
               </div>
               <div id="client-billing-summary" class="client-billing-summary"></div>
+              <p id="client-billing-failure" class="form-status error" role="status"></p>
               <div class="client-billing-actions">
                 <button id="client-billing-manage" class="primary-button compact-action" type="button">Manage Billing</button>
               </div>
@@ -1755,7 +1756,7 @@
                 </label>
                 <label><span>Date received</span><input id="override-payment-date" type="datetime-local"></label>
                 <label><span>Reference / confirmation</span><input id="override-payment-reference" type="text" maxlength="300"></label>
-                <label><span>Provider / source</span><input id="override-payment-provider" type="text" maxlength="200" placeholder="Interac, Stripe, bank, etc."></label>
+                <label><span>External payment source</span><input id="override-payment-provider" type="text" maxlength="200" placeholder="Bank or receipt source"></label>
               </div>
               <button id="override-record-payment" class="primary-button" type="submit">Record Payment</button>
               <p id="override-payment-status" class="form-status" aria-live="polite"></p>
@@ -2414,25 +2415,22 @@
         <div class="people-modal-backdrop" data-billing-plan-close></div>
         <section class="people-dialog" role="dialog" aria-modal="true" aria-labelledby="billing-plan-modal-title">
           <button class="people-close" type="button" data-billing-plan-close aria-label="Close billing plan">×</button>
-          <p class="eyebrow">BILLING PLAN</p>
           <h2 id="billing-plan-modal-title">Create membership billing plan</h2>
-          <p class="people-intro">Create the billing structure only after ReVitalized approves the price, interval and commitment.</p>
+          <p id="billing-plan-edit-note" class="people-intro" hidden>Price and interval changes apply to future subscriptions. Current subscriptions keep their enrolled terms.</p>
           <form id="billing-plan-form" class="people-form">
             <div class="people-grid">
-              <label><span>Plan key</span><input id="billing-plan-key" type="text" maxlength="160" required></label>
               <label><span>Name</span><input id="billing-plan-name" type="text" maxlength="240" required></label>
               <label><span>Program</span><select id="billing-plan-program"><option value="">Any / not tied to one program</option></select></label>
-              <label><span>Interval</span><select id="billing-plan-interval"><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="one_time">One-time</option><option value="custom">Custom</option></select></label>
-              <label><span>Interval count</span><input id="billing-plan-interval-count" type="number" min="1" step="1" value="1"></label>
-              <label><span>Amount</span><input id="billing-plan-amount" type="number" min="0" step="0.01" required></label>
-              <label><span>Currency</span><select id="billing-plan-currency"><option value="USD">USD</option><option value="CAD">CAD</option></select></label>
-              <label><span>Commitment months</span><input id="billing-plan-commitment" type="number" min="1" step="1"></label>
+              <label id="billing-plan-cadence-field"><span>Billing interval</span><select id="billing-plan-interval"><option value="monthly">Monthly</option><option value="custom">Every few months</option></select></label>
+              <label id="billing-plan-interval-field" hidden><span>Months between charges</span><input id="billing-plan-interval-count" type="number" min="2" max="120" step="1" value="2"></label>
+              <label id="billing-plan-amount-field"><span>Amount (CAD)</span><input id="billing-plan-amount" type="number" min="0.01" max="20000000" step="0.01" required></label>
+              <label><span>Status</span><select id="billing-plan-active"><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
               <label><span>Grace days</span><input id="billing-plan-grace" type="number" min="0" step="1" value="3"></label>
               <label class="people-wide"><span>Description</span><textarea id="billing-plan-description" rows="3" maxlength="3000"></textarea></label>
             </div>
             <div class="people-form-actions">
               <button class="secondary-button" type="button" data-billing-plan-close>Cancel</button>
-              <button class="primary-button" type="submit">Create Billing Plan</button>
+              <button id="billing-plan-submit" class="primary-button" type="submit">Create Billing Plan</button>
             </div>
             <p id="billing-plan-status" class="form-status" aria-live="polite"></p>
           </form>
@@ -2444,41 +2442,29 @@
         <div class="people-modal-backdrop" data-client-billing-close></div>
         <section class="people-dialog" role="dialog" aria-modal="true" aria-labelledby="client-billing-modal-title">
           <button class="people-close" type="button" data-client-billing-close aria-label="Close billing manager">×</button>
-          <p class="eyebrow">MEMBERSHIP BILLING</p>
           <h2 id="client-billing-modal-title">Manage client subscription</h2>
           <form id="client-billing-form" class="people-form">
             <div class="people-grid">
               <label class="people-wide"><span>Billing plan</span><select id="client-billing-plan"></select></label>
-              <label><span>Provider</span>
-                <select id="client-billing-provider">
-                  <option value="">Not connected yet</option>
-                  <option value="authorize_net">Authorize.Net</option>
-                  <option value="stripe">Stripe</option>
-                  <option value="paypal">PayPal</option>
-                  <option value="manual">Manual / External</option>
-                </select>
-              </label>
-              <label><span>Status</span>
-                <select id="client-billing-subscription-status">
-                  <option value="pending">Pending</option>
-                  <option value="trialing">Trialing</option>
-                  <option value="active">Active</option>
-                  <option value="past_due">Past Due</option>
-                  <option value="paused">Paused</option>
-                  <option value="cancelled">Cancelled</option>
-                  <option value="completed">Completed</option>
-                </select>
-              </label>
-              <label><span>Provider customer ID</span><input id="client-billing-customer-id" type="text" maxlength="300"></label>
-              <label><span>Provider subscription ID</span><input id="client-billing-subscription-id" type="text" maxlength="300"></label>
-              <label><span>Starts</span><input id="client-billing-start" type="datetime-local"></label>
-              <label><span>Next charge</span><input id="client-billing-next-charge" type="datetime-local"></label>
+              <label><span>Status</span><output id="client-billing-subscription-status">Not assigned</output></label>
+              <label><span>Starts</span><output id="client-billing-start">Not scheduled</output></label>
+              <label><span>Next charge</span><output id="client-billing-next-charge">Not scheduled</output></label>
             </div>
+            <div id="client-billing-actions" class="client-billing-actions"></div>
             <div class="people-form-actions">
-              <button class="secondary-button" type="button" data-client-billing-close>Cancel</button>
-              <button class="primary-button" type="submit">Save Subscription</button>
+              <button class="secondary-button" type="button" data-client-billing-close>Close</button>
+              <button id="client-billing-submit" class="primary-button" type="submit">Assign Billing Plan</button>
             </div>
             <p id="client-billing-form-status" class="form-status" aria-live="polite"></p>
+          </form>
+          <form id="client-billing-external-form" class="people-form client-billing-external" hidden>
+            <h3>Record an external payment</h3>
+            <div class="people-grid">
+              <label><span>Amount (CAD)</span><input name="amount" type="number" min="0.01" step="0.01" required></label>
+              <label><span>Received on</span><input name="date" type="date" required></label>
+              <label class="people-wide"><span>Method and note</span><input name="note" type="text" minlength="2" maxlength="240" required></label>
+            </div>
+            <div class="people-form-actions"><button class="primary-button" type="submit">Record Payment</button></div>
           </form>
         </section>
       </div>
@@ -2891,6 +2877,48 @@
 
 
 
+        <section id="global-invoices-panel" class="panel hidden" aria-labelledby="global-invoices-title">
+          <div class="panel-heading">
+            <h2 id="global-invoices-title">Invoices</h2>
+            <button id="global-invoice-create" class="primary-button compact" type="button">Create invoice</button>
+          </div>
+          <form id="global-invoice-filters" class="invoice-filters">
+            <label><span id="global-invoice-status-label">Status</span>
+              <select id="global-invoice-status-filter" name="status" aria-labelledby="global-invoice-status-label">
+                <option value="">All statuses</option>
+                <option value="draft">Draft</option>
+                <option value="sending">Delivery pending</option>
+                <option value="sent">Sent</option>
+                <option value="awaiting_payment">Awaiting payment</option>
+                <option value="paid">Paid</option>
+                <option value="partially_paid">Partially paid</option>
+                <option value="overdue">Overdue</option>
+                <option value="voided">Void</option>
+                <option value="refunded">Refunded</option>
+                <option value="payment_failed">Payment failed</option>
+                <option value="payment_review">Payment requires review</option>
+              </select>
+            </label>
+            <label>Find a client<input type="search" name="client_search" maxlength="150" autocomplete="off" placeholder="Name or email"></label>
+            <label><span id="global-invoice-client-label">Client</span><select name="client_id" aria-labelledby="global-invoice-client-label"><option value="">All clients</option></select></label>
+            <button class="secondary-button compact" type="submit">Apply filters</button>
+            <p class="form-status invoice-search-status" data-client-search-status role="status"></p>
+          </form>
+          <div class="invoice-table-wrap" role="region" aria-label="Invoice list" tabindex="0">
+            <table class="invoice-table">
+              <thead>
+                <tr><th scope="col">Invoice</th><th scope="col">Client</th><th scope="col">Status</th><th scope="col">Total</th><th scope="col">Paid</th><th scope="col">Due date</th><th scope="col">Actions</th></tr>
+              </thead>
+              <tbody id="global-invoices-list"></tbody>
+            </table>
+          </div>
+          <p id="global-invoices-status" class="form-status" role="status" aria-live="polite"></p>
+          <div class="payment-request-actions">
+            <button id="global-invoice-prev" class="secondary-button compact" type="button" disabled>Previous page</button>
+            <button id="global-invoice-next" class="secondary-button compact" type="button" disabled>Next page</button>
+          </div>
+        </section>
+
         <section id="agreement-library-panel" class="panel agreement-library-panel hidden" aria-labelledby="agreement-library-title">
           <div class="panel-heading agreement-library-heading">
             <div>
@@ -2911,13 +2939,17 @@
             <div>
               <p class="section-kicker">BILLING OPERATIONS</p>
               <h2 id="billing-operations-title">Membership Subscriptions</h2>
-              <p class="panel-note">Provider-neutral recurring billing, commitments, payment status and next charges.</p>
+              <p class="panel-note">Recurring billing, payment status and upcoming charges.</p>
             </div>
             <button id="billing-new-plan" class="secondary-button compact" type="button">New Billing Plan</button>
           </div>
           <div id="billing-operations-metrics" class="billing-operations-metrics"></div>
           <div id="billing-operations-list" class="billing-operations-list">
             <div class="empty-state">Loading subscription activity...</div>
+          </div>
+          <h3 class="billing-plan-heading">Billing Plans</h3>
+          <div id="billing-plan-list" class="billing-operations-list">
+            <div class="empty-state">Loading billing plans...</div>
           </div>
         </section>
 
@@ -3312,14 +3344,14 @@
   <script defer src="portal-messaging.js?v=107"></script>
   <script defer src="portal-journey.js?v=119"></script>
   <script defer src="portal-pipeline.js?v=167"></script>
-  <script defer src="portal-action-center.js?v=131"></script>
+  <script defer src="portal-action-center.js?v=20261214"></script>
   <script defer src="portal-work-desk.js?v=161"></script>
-  <script defer src="portal-client-foundation.js?v=114"></script>
-  <script defer src="portal-coaching.js?v=118"></script>
-  <script defer src="portal-wellness.js?v=119"></script>
+  <script defer src="portal-client-foundation.js?v=20261214"></script>
+  <script defer src="portal-coaching.js?v=20261214"></script>
+  <script defer src="portal-wellness.js?v=20261214"></script>
   <script defer src="portal-nutrition-review.js?v=103"></script>
-  <script defer src="portal-overrides.js?v=118"></script>
-  <script defer src="portal-learning.js?v=119"></script>
+  <script defer src="portal-overrides.js?v=20261214"></script>
+  <script defer src="portal-learning.js?v=20261214"></script>
   <script defer src="portal-member-messaging.js?v=167"></script>
   <script defer src="portal-companion.js?v=124"></script>
   <script defer src="portal-health-integrations.js?v=123"></script>
@@ -3341,17 +3373,17 @@
   <script defer src="portal-family-requests.js?v=167"></script>
   <script defer src="portal-team-calendar.js?v=166"></script>
   <script defer src="portal-documents.js?v=136"></script>
-  <script defer src="portal-billing.js?v=137"></script>
-  <script defer src="portal-client-billing.js?v=138"></script>
+  <script defer src="portal-billing.js?v=20261214"></script>
+  <script defer src="portal-client-billing.js?v=20261214"></script>
   <script defer src="portal-agreements.js?v=148"></script>
   <script defer src="portal-client-lifecycle.js?v=106"></script>
-  <script defer src="portal-coaching-membership.js?v=101"></script>
+  <script defer src="portal-coaching-membership.js?v=102"></script>
   <script defer src="portal-payment-requests.js?v=104"></script>
-  <script defer src="portal-invoices.js"></script>
+  <script defer src="portal-invoices.js?v=2"></script>
   <script defer src="portal-coach-capacity.js?v=140"></script>
   <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202-146"></script>
   <script defer src="portal-staff-help.js?v=1"></script>
-  <script defer src="portal-shell.js?v=staff-help-1"></script>
+  <script defer src="portal-shell.js?v=staff-invoices-2"></script>
   <script defer src="portal-recipe-builder.js?v=104"></script>
   <script defer src="portal-recipe-ingestion.js?v=1"></script>
   <script defer src="portal-content-composition.js?v=102"></script>

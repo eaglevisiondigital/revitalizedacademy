@@ -1,5 +1,6 @@
 const {resolve}=require('../../js/environment.js');
 const enrollmentPaymentPreview = require('../../config/enrollment-payment-preview.json');
+const nmiBillingPreview = require('../../config/nmi-billing-preview.json');
 const previewSites = new Map([
  ['071b252e-a922-4846-a784-8dca1edad377', 'revitalizedacademy-staging.netlify.app'],
  ['ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', 'revitalizedacademy.netlify.app'],
@@ -14,6 +15,7 @@ const portalPreviews = [
  { review: '303', branch: 'codex/rva-staff-help-center', name: 'staff-help' },
  { review: '329', branch: 'codex/enrollment-terms-agreement-20261212', name: 'enrollment-corrections' },
  enrollmentPaymentPreview,
+ nmiBillingPreview,
 ];
 
 function isHabitPreview(env) {
@@ -42,6 +44,9 @@ function previewOrigin(env) {
 
 function isolatedPreviewOrigins(env) {
  const preview = portalPreview(env);
+ if (preview === nmiBillingPreview && env.RVA_BILLING_PREVIEW_REVIEW_ID !== preview.review) {
+  throw Error('The NMI billing preview requires its approved review binding');
+ }
  if (preview &&
      (env.SITE_ID !== (preview.siteId ?? linkedSiteId) || env.REVIEW_ID !== preview.review || !hasPreviewRef(env, preview))) {
   throw Error(`The ${preview.name} preview requires its approved Netlify site, branch and pull request`);

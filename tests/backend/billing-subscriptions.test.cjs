@@ -1,0 +1,236 @@
+const assert = require('node:assert/strict');
+const {createHash, randomUUID} = require('node:crypto');
+const {after, afterEach, before, beforeEach, test} = require('node:test');
+const {Client} = require('pg');
+
+if (!/^rva_gate_\d+_\d+$/.test(process.env.RVA_TEST_DATABASE || '') ||
+    process.env.PGHOST !== '127.0.0.1' || process.env.PGDATABASE !== process.env.RVA_TEST_DATABASE) {
+  throw new Error('Isolated local database required');
+}
+
+const db = new Client();
+const email = 'billing-member@example.invalid';
+const planKey = 'billing-subscription-test';
+const fixture = {provider_mode: 'sandbox', sandbox_recipients: [email]};
+let owner, coach, contact, membership, plan;
+
+async function value(sql, values) {
+  return Object.values((await db.query(sql, values)).rows[0])[0];
+}
+async function scoped(role, actor, sql, args) {
+  await db.query('savepoint billing_rpc');
+  try {
+    await db.query('set local role ' + role);
+    await db.query("select set_config('request.jwt.claim.sub',$1,true)", [actor || '']);
+    const result = await value(sql, args);
+    await db.query('reset role');
+    await db.query('release savepoint billing_rpc');
+    return result;
+  } catch (error) {
+    await db.query('rollback to savepoint billing_rpc');
+    await db.query('release savepoint billing_rpc');
+    throw error;
+  }
+}
+function command(action, data = {}) {
+  return scoped('service_role', null, 'select public.nmi_billing_subscription_command($1,$2)', [
+    action, {...fixture, ...data},
+  ]);
+}
+function staff(action, subscription_id, data = {}) {
+  return command('staff_' + action, {actor_id: owner, subscription_id, ...data});
+}
+function list(actor = owner) {
+  return scoped('authenticated', actor, 'select public.staff_billing_subscription_list($1)', [contact]);
+}
+function apply(attempt, status, fields) {
+  return scoped('service_role', null, 'select public.nmi_payment_command($1,$2)', ['outcome', {
+    reference: attempt.reference, provider_mode: attempt.provider_mode,
+    currency: attempt.currency, amount_cents: attempt.amount_cents, status, ...fields,
+  }]);
+}
+async function assign() {
+  const token_hash = createHash('sha256').update(randomUUID()).digest('hex');
+  const result = await staff('assign', undefined, {membership_id: membership, billing_plan_id: plan, token_hash});
+  return {...result, token_hash};
+}
+async function initialClaim(subscription, options = {}) {
+  return command('token_claim', {
+    token_hash: subscription.token_hash, recurring_consent: true,
+    consent_cents: 4900, consent_interval_months: 2, ...options,
+  });
+}
+async function advanceFixture(subscriptionId) {
+  await db.query("update private.nmi_billing_schedules set period_due_at=now()-interval '1 minute' where subscription_id=$1",
+    [subscriptionId]);
+  await db.query("update public.membership_subscriptions set next_charge_at=now()-interval '1 minute' where id=$1",
+    [subscriptionId]);
+}
+async function start() {
+  const subscription = await assign();
+  const {attempt} = await initialClaim(subscription);
+  await apply(attempt, 'paid', {provider_transaction_id: '501', vault_id: 'billing-test-vault'});
+  return subscription;
+}
+
+before(() => db.connect());
+after(() => db.end());
+beforeEach(async () => {
+  await db.query('begin');
+  owner = randomUUID();
+  coach = randomUUID();
+  await db.query('insert into auth.users(id,email,email_confirmed_at) values ($1,$2,now()),($3,$4,now())',
+    [owner, 'billing-owner@example.invalid', coach, 'billing-coach@example.invalid']);
+  await db.query(`insert into public.staff_access(user_id,role,status,onboarding_status,contact_scope)
+    values ($1,'owner','active','complete','all'),($2,'coach','active','complete','all')`, [owner, coach]);
+  await db.query("update public.staff_access set onboarding_status='complete' where user_id in ($1,$2)", [owner, coach]);
+  for (const permission of ['finance.view', 'finance.manage', 'crm.view']) {
+    await db.query("insert into public.staff_permission_catalog(permission_key,label,category) values($1,$1,'Finance') on conflict do nothing",
+      [permission]);
+    await db.query(`insert into public.staff_role_permission_defaults(role,permission_key,allowed)
+      values ('owner',$1,true),('coach',$1,false) on conflict(role,permission_key) do update set allowed=excluded.allowed`, [permission]);
+  }
+  await db.query("update private.payment_configuration set enabled=true,provider_mode='sandbox'");
+  contact = await value("insert into public.contacts(first_name,email,country,state) values ('Test Billing',$1,'Canada','Ontario') returning id",
+    [email]);
+  membership = await value(`insert into public.client_memberships(primary_contact_id,program_code,currency)
+    values ($1,'holistic-foundations','CAD') returning id`, [contact]);
+  plan = await value(`insert into public.billing_plans(plan_key,name,program_code,amount_cents,billing_interval,interval_count)
+    values($1,'Test months','holistic-foundations',4900,'custom',2) returning id`, [planKey]);
+});
+afterEach(() => db.query('rollback'));
+
+test('assignment freezes visible plan terms and validates exact recurring consent', async () => {
+  const subscription = await assign();
+  assert.equal(subscription.currency, 'CAD');
+  assert.equal(subscription.status, 'pending');
+  await db.query("update public.billing_plans set amount_cents=9900,interval_count=4,active=false where id=$1", [plan]);
+  const [frozen] = await list();
+  assert.equal(frozen.amount_cents, 4900);
+  assert.equal(frozen.interval_count, 2);
+  assert.equal(frozen.billing_plan_id, plan);
+  assert.equal(frozen.can_link, true);
+  assert.equal(frozen.next_charge_at, null);
+  for (const forbidden of ['provider', 'provider_customer_id', 'provider_subscription_id', 'vault_id', 'initial_transaction_id']) {
+    assert.equal(Object.hasOwn(frozen, forbidden), false, forbidden + ' is private');
+  }
+  await assert.rejects(initialClaim(subscription, {consent_interval_months: 4}), /consent_required/);
+  const {attempt} = await initialClaim(subscription);
+  assert.equal(attempt.amount_cents, 4900);
+  await assert.rejects(initialClaim(subscription), /payment_processing/);
+  await apply(attempt, 'paid', {provider_transaction_id: '501', vault_id: 'billing-test-vault'});
+  const [active] = await list();
+  assert.equal(active.status, 'active');
+  assert.equal(active.can_link, false);
+  assert.equal(active.can_assign, false);
+  assert.equal(await value(`select next_charge_at=started_at+interval '2 months'
+    from public.membership_subscriptions where id=$1`, [subscription.subscription_id]), true);
+});
+
+test('scheduled billing submits once and exposes failed, retried, external and cancelled states', async () => {
+  const {subscription_id} = await start();
+  assert.equal(await command('due_claim'), null);
+  await advanceFixture(subscription_id);
+  const {attempt, vault_id, initial_transaction_id} = await command('due_claim');
+  assert.equal(vault_id, 'billing-test-vault');
+  assert.equal(initial_transaction_id, '501');
+  assert.equal(attempt.amount_cents, 4900);
+  assert.equal(await command('due_claim'), null);
+  await apply(attempt, 'failed', {failure_code: 'nmi_202'});
+  const [failed] = await list();
+  assert.equal(failed.status, 'past_due');
+  assert.equal(failed.failure_category, 'insufficient_funds');
+  assert.equal(failed.can_retry, true);
+  assert.ok(failed.last_failure_at);
+  const retry = await staff('retry', subscription_id);
+  assert.equal(retry.attempt.membership_cycle, attempt.membership_cycle);
+  await apply(retry.attempt, 'paid', {provider_transaction_id: '502'});
+  await staff('pause', subscription_id);
+  assert.equal((await list())[0].status, 'paused');
+  await staff('resume', subscription_id);
+  await advanceFixture(subscription_id);
+  const receipt = await value("select to_char(now(), 'YYYY-MM-DD HH24:MI:SS') || 'Z'");
+  await assert.rejects(staff('external', subscription_id, {amount_cents: 4899, received_at: receipt, method_note: 'Square'}),
+    /billing_external_amount_invalid/);
+  const external = await staff('external', subscription_id, {amount_cents: 4900, received_at: receipt, method_note: 'Square'});
+  assert.ok(external.next_charge_at);
+  await assert.rejects(staff('external', subscription_id, {amount_cents: 4900, received_at: receipt, method_note: 'Square'}),
+    /billing_subscription_not_due/);
+  await staff('cancel', subscription_id);
+  assert.equal((await list())[0].status, 'cancelled');
+  assert.equal((await list())[0].next_charge_at, null);
+  assert.equal(await value("select count(*) from private.nmi_billing_history where action='external_payment'"), '1');
+  assert.equal(await value(`select count(*) from private.nmi_payment_ledger l
+    join private.nmi_payment_attempts a on a.id=l.attempt_id where a.billing_subscription_id=$1`, [subscription_id]), '3');
+});
+
+test('only finance managers can use staff billing APIs and no path claims a live transaction', async () => {
+  await assert.rejects(list(coach), /Financial management permission required/);
+  await assert.rejects(command('staff_assign', {actor_id: coach, membership_id: membership, billing_plan_id: plan}),
+    /Financial management permission required/);
+  await assert.rejects(scoped('authenticated', owner, 'select public.nmi_billing_subscription_command($1,$2)',
+    ['staff_assign', fixture]), /permission denied/);
+  await assert.rejects(command('due_claim', {provider_mode: 'live'}), /payments_unavailable/);
+  await assert.rejects(staff('assign', undefined, {
+    sandbox_recipients: [], membership_id: membership, billing_plan_id: plan, token_hash: 'a'.repeat(64),
+  }), /billing_subscription_unavailable/);
+});
+
+test('preview worker accepts only its own credential and sends CAD stored-card payments to the NMI sandbox host', async () => {
+  const {handleBillingSubscriptions} = await import('../../netlify/functions/_shared/billing-subscriptions.mjs');
+  const {subscription_id} = await start();
+  await advanceFixture(subscription_id);
+  const origin = 'https://deploy-preview-336--revitalizedacademy.netlify.app';
+  const project = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
+  const workerToken = 'worker-credential-for-isolated-fixture';
+  const bindings = new Map(Object.entries({
+    CONTEXT: 'deploy-preview',
+    SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+    DEPLOY_PRIME_URL: origin,
+    RVA_PAYMENTS_SUPABASE_URL: project,
+    RVA_PAYMENTS_ORIGIN: origin,
+    RVA_PAYMENTS_PREVIEW_ORIGIN: origin,
+    RVA_PAYMENTS_MODE: 'sandbox',
+    RVA_PAYMENTS_ENABLED: 'true',
+    RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY: 'service-fixture',
+    RVA_PAYMENTS_SANDBOX_RECIPIENTS: email,
+    RVA_PAYMENT_GATEWAY: 'nmi',
+    RVA_NMI_SANDBOX_API_KEY: 'transaction-fixture',
+    RVA_NMI_SANDBOX_TOKENIZATION_KEY: 'tokenize-fixture',
+    RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'webhook-fixture',
+    RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'elavonemv',
+    RVA_BILLING_PREVIEW_WORKER_TOKEN: workerToken,
+  }));
+  const nmiCalls = [];
+  const fetcher = async (url, options) => {
+    if (url.startsWith(project + '/rest/v1/rpc/')) {
+      const name = url.split('/').at(-1);
+      assert.ok(['nmi_payment_command','nmi_billing_subscription_command'].includes(name));
+      const {p_action,p_data} = JSON.parse(options.body);
+      return Response.json(await scoped('service_role', null, 'select public.' + name + '($1,$2)', [p_action,p_data]));
+    }
+    assert.equal(url, 'https://sandbox.nmi.com/api/transact.php');
+    const form = options.body;
+    nmiCalls.push(form);
+    return new Response(new URLSearchParams({
+      response: '1', response_code: '100', type: 'sale', transactionid: '504',
+      orderid: form.get('orderid'), amount: form.get('amount'), currency: 'CAD',
+    }).toString());
+  };
+  const run = token => handleBillingSubscriptions(new Request(origin+'/api/billing-subscriptions/run-due', {
+    method:'POST', headers:{Authorization:'Bearer ' + token},
+  }), bindings, {fetcher});
+  assert.equal((await run('wrong-credential')).status, 403);
+  assert.equal(nmiCalls.length, 0);
+  assert.deepEqual(await (await run(workerToken)).json(), {processed:1,status:'succeeded'});
+  assert.deepEqual(await (await run(workerToken)).json(), {processed:0});
+  assert.equal(nmiCalls.length, 1);
+  const form = nmiCalls[0];
+  assert.equal(form.get('currency'), 'CAD');
+  assert.equal(form.get('processor_id'), 'elavonemv');
+  assert.equal(form.get('customer_vault_id'), 'billing-test-vault');
+  assert.equal(form.get('initial_transaction_id'), '501');
+  assert.equal(form.get('payment_token'), null);
+  assert.equal(form.get('ccnumber'), null);
+  assert.equal((await list())[0].status, 'active');
+});

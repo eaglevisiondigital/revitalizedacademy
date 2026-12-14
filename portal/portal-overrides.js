@@ -82,20 +82,22 @@
   async function loadFinancialData() {
     const journey = getJourney();
     if (!journey?.journey_id) return;
+    const financial = portal.hasPermission?.("finance.manage");
 
     const [activationResult, paymentResult, programResult] = await Promise.all([
-      client
+      financial ? client.rpc("staff_enrollment_billing_summary", { p_journey_id: journey.journey_id }) : client
         .from("journey_enrollment_activations")
-        .select("*")
+        .select("id,program_code,agreement_status,access_status")
         .eq("journey_id", journey.journey_id)
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
-      client
+      financial ? client
         .from("payment_records")
-        .select("*")
+        .select("id,amount_cents,currency,transaction_type,payment_method,reference_number,received_at,status,notes")
         .eq("journey_id", journey.journey_id)
-        .order("received_at", { ascending: false }),
+        .order("received_at", { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
       client
         .from("program_catalog")
         .select("program_code,name,active")
@@ -196,8 +198,13 @@
   function renderFinancial() {
     const paymentStep = selectedStep?.step_key === "payment_agreement";
     const accessStep = selectedStep?.step_key === "backend_activation";
+    const financial = Boolean(portal.hasPermission?.("finance.manage"));
+    const agreement = Boolean(capabilities["agreement.override"]);
 
-    el("override-financial-panel").classList.toggle("hidden", !paymentStep);
+    el("override-financial-panel").classList.toggle("hidden", !paymentStep || (!financial && !agreement));
+    el("override-payment-form").classList.toggle("hidden", !financial);
+    el("override-payment-history-wrap").classList.toggle("hidden", !financial);
+    el("override-current-payment").parentElement.classList.toggle("hidden", !financial);
     el("override-access-panel").classList.toggle("hidden", !accessStep);
 
     if (paymentStep) {
@@ -206,7 +213,7 @@
       el("override-current-access").textContent = title(activation?.access_status || "pending");
 
       el("override-payment-amount").value =
-        activation?.amount_cents !== null && activation?.amount_cents !== undefined
+        financial && activation?.amount_cents !== null && activation?.amount_cents !== undefined
           ? (Number(activation.amount_cents) / 100).toFixed(2)
           : "";
       el("override-payment-currency").value = activation?.currency || "USD";
@@ -236,7 +243,7 @@
     if (!paymentRecords.length) {
       const empty = document.createElement("div");
       empty.className = "override-history-item";
-      empty.innerHTML = "<strong>No manual payment records yet.</strong><span>Integrated gateway records will also appear here as that provider is connected.</span>";
+      empty.textContent = "No payment records yet.";
       list.append(empty);
       return;
     }
