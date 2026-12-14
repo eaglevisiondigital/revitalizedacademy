@@ -1,3 +1,11 @@
+## REVIEW ONLY — Justyn system review · December 14, 2026
+
+[PR #338](https://github.com/eaglevisiondigital/revitalizedacademy/pull/338) contains the three requested batches and two Program Library concepts. The [hosted TEST evidence](docs/engineering/justyn-review/README.md) covers all 28 items across serial signed-in walkthroughs. Each item records its preview route, actor, action sequence and screenshots. The [receipt index](docs/engineering/justyn-review/proof/receipts.json) pins the actual capture commits. The design options do not change the live Program Library.
+
+The branch-specific Netlify builder packages the staff, advocate, member and guest pages for this review. Missing member assets were recovered from Netlify snapshot `6b201cd4ca32d2a4538c57fa`. The production build and release process remain separate. Do not publish this preview directory. Before any authorized release, reconcile the current locked asset baseline with the proposed assets, confirm the six December 14 forward migrations and the three service-specific migrations against their respective schemas, and exercise the paid member and approved advocate roles provisioned by DT. Never ship the TEST office, private mailbox or migration fixture adapters as production services.
+
+The preview records an explicit email link check-in. It does not infer Zoom attendance. TEST credentials used by the one-time browser check were removed from the branch-scoped build environment. The synthetic data remains in TEST for grading. No production migration, merge or deploy was performed.
+
 ## RELEASE CANDIDATE — Staff Help Center — 2026-12-09
 
 The staff portal source adds Help at `/portal/#help`. Search ranks titles, keywords, and article text. The topic index groups 25 articles across nine areas, with explicit availability notes where steps depend on a gate or the workflow is absent. Active staff can read the library. Active Owners and Admins with completed onboarding and effective `staff.manage` can create and edit articles. The API validates each session, and the article store rejects stale edits.
