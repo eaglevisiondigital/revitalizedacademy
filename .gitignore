@@ -27,3 +27,4 @@ dist/
 .staging-private/
 
 /netlify/justyn-preview-functions/_shared/binding.mjs
+/.staging-private-338-*/

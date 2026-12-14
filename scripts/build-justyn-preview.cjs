@@ -22,7 +22,16 @@ function build(env=process.env,out=path.join(root,'dist')) {
     'portal/health-hope-live.css','portal/health-hope-live.js','portal/portal-dashboard-switcher.js','portal/portal-dashboard-switcher.css',
     'portal/affiliate-office/referral-qr.mjs','member/recipe-photography.js','member/share-graphics/health-hope-live-real-photo.png',
     'assets/images/justyn-elle-professional-approved-102.png','portal/manifest.webmanifest','assets/social-share/website.png','assets/social-share/vitality-roadmap.png']) files.add(file);
-  if(path.resolve(out)===root || fs.existsSync(out)) throw Error('Build into a new directory');
+  if (path.resolve(out)===root) throw Error('Build into a new directory');
+  // Some Netlify checkouts retain the prior generated publish folder.
+  // Only replace a previous TEST build under this project's default dist path.
+  if(fs.existsSync(out)){
+    const marker=path.join(out,'justyn-preview-build.json');
+    if(out!==path.join(root,'dist')||fs.realpathSync(out)!==out||
+        !fs.lstatSync(marker).isFile()||JSON.parse(fs.readFileSync(marker,'utf8')).projectRef!==c.projectRef)
+      throw Error('Build into a new directory');
+    fs.renameSync(out,fs.mkdtempSync(path.join(root,'.staging-private-338-'))+'/previous');
+  }
   function write(file,data) {
     const dest=path.join(out,file);
     fs.mkdirSync(path.dirname(dest),{recursive:true});
@@ -40,7 +49,10 @@ function build(env=process.env,out=path.join(root,'dist')) {
       .replace(/<img src="https:\/\/img\.youtube\.com[^>]+>/g,'');
     // The release archive includes unrelated owner-only Roadmap utilities that
     // are absent from main. Omit missing optional scripts in this preview.
-    if(file==='portal/index.html') data=data.replace(/<(?:script [^>]*src|link [^>]*href)="([^"?]+)(?:\?[^"]*)?"[^>]*>(?:<\/script>)?/g,(tag,url)=>{
+    if(file==='portal/index.html') data=data
+      .replace('portal-programs.js?v=182','portal-programs.js?v=review-20261214')
+      .replace('portal-people-directory.js?v=146','portal-people-directory.js?v=review-20261214')
+      .replace(/<(?:script [^>]*src|link [^>]*href)="([^"?]+)(?:\?[^"]*)?"[^>]*>(?:<\/script>)?/g,(tag,url)=>{
       const asset=path.posix.resolve('/portal',url).slice(1);
       return files.has(asset)||['runtime-config.js','js/supabase.min.js'].includes(asset)?tag:'';
     });
