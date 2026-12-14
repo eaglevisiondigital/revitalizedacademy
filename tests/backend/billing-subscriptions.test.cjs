@@ -127,6 +127,59 @@ test('assignment freezes visible plan terms and validates exact recurring consen
     from public.membership_subscriptions where id=$1`, [subscription.subscription_id]), true);
 });
 
+test('staff can refund the full sandbox charge once and read the audit trail for that subscription', async () => {
+  const subscription = await assign();
+  const {attempt} = await initialClaim(subscription);
+  const details = {contact_id: contact, attempt_id: attempt.id, reason: 'Test charge refund'};
+  const refund = (action, options = {}) => staff('refund_' + action, subscription.subscription_id, {...details, ...options});
+  await assert.rejects(refund('claim'), /reversal_not_available/);
+  await apply(attempt, 'paid', {provider_transaction_id: '501', vault_id: 'billing-test-vault'});
+  await db.query("update public.staff_access set display_name='Test Finance Owner' where user_id=$1", [owner]);
+
+  assert.deepEqual(await refund('context'), {payer_email: email, currency: 'CAD'});
+  await assert.rejects(refund('claim', {actor_id: coach}), /Financial management permission required/);
+  await assert.rejects(refund('claim', {contact_id: randomUUID()}), /reversal_not_available/);
+  await assert.rejects(refund('claim', {subscription_id: randomUUID()}), /reversal_not_available/);
+  await assert.rejects(refund('claim', {provider_mode: 'live'}), /payments_unavailable/);
+  await assert.rejects(refund('claim', {reason: '  '}), /invalid_reversal_reason/);
+  assert.equal((await list())[0].payments[0].can_refund, true);
+
+  const attemptToRefund = await refund('claim', {amount_cents: 1});
+  assert.equal(attemptToRefund.purpose, 'refund');
+  assert.equal(attemptToRefund.amount_cents, 4900);
+  assert.equal(attemptToRefund.original_transaction_id, '501');
+  assert.equal(attemptToRefund.billing_subscription_id, subscription.subscription_id);
+  assert.equal(attemptToRefund.provider_mode, 'sandbox');
+  await assert.rejects(refund('claim'), /payment_processing/);
+  assert.equal((await list())[0].payments[0].can_refund, false);
+  await apply(attemptToRefund, 'refunded', {provider_transaction_id: '502'});
+  await apply(attemptToRefund, 'refunded', {provider_transaction_id: '502'});
+  await assert.rejects(refund('claim'), /payment_processing/);
+
+  const [active] = await list();
+  const [charge] = active.payments;
+  assert.equal(active.status, 'active');
+  assert.equal(charge.attempt_id, attempt.id);
+  assert.equal(charge.amount_cents, 4900);
+  assert.equal(charge.can_refund, false);
+  assert.ok(charge.occurred_at);
+  assert.equal(charge.refunds.length, 1);
+  assert.deepEqual(charge.refunds[0], {
+    status: 'succeeded', amount_cents: 4900, issued_by_name: 'Test Finance Owner',
+    issued_at: charge.refunds[0].issued_at, reason: details.reason, reason_category: null,
+  });
+  assert.ok(charge.refunds[0].issued_at);
+  assert.equal(Object.hasOwn(charge, 'provider_transaction_id'), false);
+  assert.equal(Object.hasOwn(charge.refunds[0], 'provider_transaction_id'), false);
+  assert.equal(await value('select sum(signed_amount_cents) from private.nmi_payment_ledger where attempt_id in ($1,$2)',
+    [attempt.id, attemptToRefund.id]), '0');
+  assert.deepEqual(await value(`select jsonb_object_agg(action,amount_cents) from private.nmi_billing_history
+    where subscription_id=$1 and action in ('payment_succeeded','refund')`, [subscription.subscription_id]),
+    {payment_succeeded: 4900, refund: 4900});
+  assert.equal(await value("select count(*) from private.nmi_billing_history where subscription_id=$1 and action='refund'",
+    [subscription.subscription_id]), '1');
+});
+
 test('scheduled billing submits once and exposes failed, retried, external and cancelled states', async () => {
   const {subscription_id} = await start();
   assert.equal(await command('due_claim'), null);
@@ -181,7 +234,8 @@ test('preview worker accepts only its own credential and sends CAD stored-card p
   const {subscription_id} = await start();
   await advanceFixture(subscription_id);
   const origin = 'https://deploy-preview-336--revitalizedacademy.netlify.app';
-  const project = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
+  const {projectRef, review} = require('../../config/nmi-billing-preview.json');
+  const project = 'https://' + projectRef + '.supabase.co';
   const workerToken = 'worker-credential-for-isolated-fixture';
   const bindings = new Map(Object.entries({
     CONTEXT: 'deploy-preview',
@@ -190,6 +244,7 @@ test('preview worker accepts only its own credential and sends CAD stored-card p
     RVA_PAYMENTS_SUPABASE_URL: project,
     RVA_PAYMENTS_ORIGIN: origin,
     RVA_PAYMENTS_PREVIEW_ORIGIN: origin,
+    RVA_BILLING_PREVIEW_REVIEW_ID: review,
     RVA_PAYMENTS_MODE: 'sandbox',
     RVA_PAYMENTS_ENABLED: 'true',
     RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY: 'service-fixture',

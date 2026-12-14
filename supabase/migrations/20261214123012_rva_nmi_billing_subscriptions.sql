@@ -83,11 +83,11 @@ create or replace view public.my_payment_history with (security_invoker=false, s
   where ca.user_id=(select auth.uid()) and be.event_type in ('payment_succeeded','payment_failed','refund','manual_adjustment')
   union all
   select h.id,case when h.action='external_payment' then 'payment_succeeded' else h.action end,null::text,
-    h.amount_cents,'CAD',case when h.action='payment_failed' then 'failed' else 'paid' end,h.occurred_at
+    h.amount_cents,'CAD',case h.action when 'payment_failed' then 'failed' when 'refund' then 'refunded' else 'paid' end,h.occurred_at
   from public.client_access ca
   join public.membership_subscriptions s on s.contact_id=ca.contact_id
   join private.nmi_billing_history h on h.subscription_id=s.id
-  where ca.user_id=(select auth.uid()) and h.action in ('external_payment','payment_succeeded','payment_failed')
+  where ca.user_id=(select auth.uid()) and h.action in ('external_payment','payment_succeeded','payment_failed','refund')
   order by occurred_at desc;
 
 -- The existing NMI webhook and ledger also handle these attempts. Coaching and enrollment retain their own foreign keys.
@@ -103,10 +103,43 @@ alter table private.nmi_payment_attempts
     purpose not in ('membership_start','membership_renewal') or membership_id is not null or billing_subscription_id is not null),
   add constraint nmi_attempt_billing_preview check (
     billing_subscription_id is null or (provider_mode='sandbox' and currency='CAD'
-      and purpose in ('membership_start','membership_renewal')));
+      and purpose in ('membership_start','membership_renewal','refund')));
 create unique index nmi_active_billing_subscription_attempt
   on private.nmi_payment_attempts(billing_subscription_id,membership_cycle)
-  where billing_subscription_id is not null and status in ('processing','review','succeeded');
+  where billing_subscription_id is not null and original_attempt_id is null and status in ('processing','review','succeeded');
+create index nmi_billing_subscription_payment_history
+  on private.nmi_payment_attempts(billing_subscription_id,original_attempt_id)
+  where billing_subscription_id is not null;
+
+-- Keep refunds in the original subscription's ledger while retaining the shared reversal claim and its lock.
+create function private.link_nmi_billing_refund() returns trigger
+language plpgsql set search_path='' as $$
+begin
+  select a.billing_subscription_id into new.billing_subscription_id
+  from private.nmi_payment_attempts a where a.id=new.original_attempt_id;
+  return new;
+end;
+$$;
+create trigger link_nmi_billing_refund before insert on private.nmi_payment_attempts
+  for each row when (new.original_attempt_id is not null) execute function private.link_nmi_billing_refund();
+
+create function private.billing_subscription_payments(p_subscription uuid)
+returns jsonb language sql stable set search_path='' as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'attempt_id',a.id,'amount_cents',a.amount_cents,'occurred_at',a.occurred_at,
+    'can_refund',not reversals.blocks_refund,'refunds',reversals.history
+  ) order by a.occurred_at desc,a.id desc),'[]'::jsonb)
+  from private.nmi_payment_attempts a
+  cross join lateral (
+    select coalesce(bool_or(r.status in ('processing','review','succeeded')),false) blocks_refund,
+      coalesce(jsonb_agg(jsonb_build_object(
+        'status',r.status,'amount_cents',r.amount_cents,'issued_by_name',r.reversal_actor_name,
+        'issued_at',r.created_at,'reason',r.reversal_reason,'reason_category',r.reversal_reason_category
+      ) order by r.created_at desc,r.id desc),'[]'::jsonb) history
+    from private.nmi_payment_attempts r where r.billing_subscription_id=a.billing_subscription_id and r.original_attempt_id=a.id
+  ) reversals
+  where a.billing_subscription_id=p_subscription and a.original_attempt_id is null and a.status='succeeded';
+$$;
 
 create function public.staff_billing_subscription_list(p_contact uuid default null)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
@@ -125,6 +158,8 @@ begin
         case when n.subscription_id is not null then 'CAD' else p.currency end currency,
         s.status,s.started_at,s.next_charge_at,s.commitment_ends_at,s.failed_payment_count,s.last_failure_at,
         n.failure_category,s.last_payment_at,s.last_payment_amount_cents,n.subscription_id is not null managed,
+        case when p_contact is not null and n.subscription_id is not null
+          then private.billing_subscription_payments(n.subscription_id) else '[]'::jsonb end payments,
         n.current_attempt_id is null and n.vault_id is not null and s.status='past_due' can_retry,
         n.current_attempt_id is null and n.vault_id is null and s.status in ('pending','past_due') can_link,
         n.current_attempt_id is null and (s.status='cancelled' or
@@ -226,6 +261,14 @@ declare n private.nmi_billing_schedules;
   s public.membership_subscriptions;
   category text;
 begin
+  if new.original_attempt_id is not null then
+    if new.status='succeeded' then
+      insert into private.nmi_billing_history(subscription_id,cycle,action,occurred_at,amount_cents,attempt_id)
+        values(new.billing_subscription_id,new.membership_cycle,'refund',new.occurred_at,new.amount_cents,new.id)
+        on conflict do nothing;
+    end if;
+    return new;
+  end if;
   select * into strict n from private.nmi_billing_schedules where subscription_id=new.billing_subscription_id for update;
   if n.current_attempt_id is distinct from new.id or n.cycle<>new.membership_cycle then return new; end if;
   select * into strict s from public.membership_subscriptions where id=n.subscription_id for update;
@@ -294,6 +337,22 @@ begin
 
   if p_action like 'staff_%' and not private.staff_has_permission(actor,'finance.manage') then
     raise exception 'Financial management permission required' using errcode='42501';
+  end if;
+
+  if p_action in ('staff_refund_context','staff_refund_claim') then
+    select a0.* into a
+    from private.nmi_payment_attempts a0
+    join private.nmi_billing_schedules schedule on schedule.subscription_id=a0.billing_subscription_id
+    where a0.id=(p_data->>'attempt_id')::uuid and a0.billing_subscription_id=target_id
+      and a0.contact_id=(p_data->>'contact_id')::uuid and a0.status='succeeded' and a0.original_attempt_id is null
+      and (p_data->'sandbox_recipients') ? schedule.payer_email
+      and private.staff_action_allowed(actor,'finance.manage',a0.contact_id);
+    if a.id is null then raise exception 'reversal_not_available' using errcode='42501'; end if;
+    return public.nmi_payment_command(
+      case p_action when 'staff_refund_context' then 'reversal_context' else 'reversal_claim' end,
+      jsonb_build_object('actor_id',actor,'attempt_id',a.id,'purpose','refund','provider_mode','sandbox',
+        'reason',p_data->'reason')
+    );
   end if;
 
   if p_action='review_stale' then
@@ -482,7 +541,8 @@ begin
 end;
 $$;
 
-revoke all on function private.guard_staff_billing_plan(),private.nmi_billing_outcome(),
+revoke all on function private.guard_staff_billing_plan(),private.nmi_billing_outcome(),private.link_nmi_billing_refund(),
+  private.billing_subscription_payments(uuid),
   private.billing_enrollment_has_autopay(uuid),private.guard_enrollment_renewal_overlap(),
   private.billing_subscription_summary(public.membership_subscriptions,private.nmi_billing_schedules),
   private.billing_subscription_paid(public.membership_subscriptions,private.nmi_billing_schedules,timestamptz)
