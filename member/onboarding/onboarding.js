@@ -31,8 +31,20 @@
   }
   function renderAgreement(a){
     const card=node('article');card.append(node('h3',a.name+' · '+a.template_version),node('p',a.status==='signed'?'Agreement Signed':a.status==='waived'?'Signature requirement waived':a.accepted_signatures+' of '+a.required_client_signatures+' adult signatures recorded'));
-    const details=node('details'),summary=node('summary',needsSignature(a)?'Review and Sign':'Review Full Agreement'),copy=node('div',a.content_text);copy.className='agreement-copy';copy.tabIndex=0;details.append(summary,copy);card.append(details);
-    if(needsSignature(a)){
+    const copy=node('div',a.content_text);
+    copy.className='agreement-copy';copy.tabIndex=0;
+    if(!needsSignature(a)){
+      const details=node('details');
+      details.append(node('summary','Review Full Agreement'),copy);
+      card.append(details);
+    }else{
+      const review=node('button','Review and Sign Agreement'),panel=node('div');
+      review.type='button';review.className='agreement-action';
+      panel.id='agreement-review-'+a.client_agreement_id;
+      panel.hidden=true;
+      review.setAttribute('aria-controls',panel.id);
+      review.setAttribute('aria-expanded','false');
+      card.append(review,panel);
       const form=node('form'),label=node('label','Your full legal name'),name=node('input');name.required=true;name.minLength=2;name.maxLength=240;name.autocomplete='name';label.append(name);
       const acceptance=node('label'),check=node('input');check.type='checkbox';check.required=true;acceptance.className='acceptance';acceptance.append(check,document.createTextNode('I am an adult, have reviewed this agreement, accept its terms, and am signing for myself.'));
       const submit=node('button','Sign Agreement');submit.type='submit';form.append(label,acceptance,submit);
@@ -55,7 +67,15 @@
           }
         });
       });
-      details.append(form);
+      panel.append(copy,form);
+      review.addEventListener('click',()=>{
+        panel.hidden=!panel.hidden;
+        review.setAttribute('aria-expanded',String(!panel.hidden));
+        if(!panel.hidden){
+          name.focus({preventScroll:true});
+          form.scrollIntoView?.({block:'nearest'});
+        }
+      });
     }
     return card;
   }
@@ -70,7 +90,7 @@
       status(message);
     }
     for(const a of [...pending,...agreements.filter(a=>!needsSignature(a))])list.append(renderAgreement(a));
-    if(pending.length)list.querySelector('summary').focus({preventScroll:true});
+    if(pending.length)list.querySelector('.agreement-action').focus({preventScroll:true});
     if(!agreements.length)list.append(node('p','No issued agreements are available for this account.'));
   }
   function showExternalPayment(card,enrollment){
@@ -161,6 +181,33 @@
     const cadence={1:'monthly',3:'quarterly',6:'6-month',12:'annual'}[months]||(months?months+'-month':'');
     return 'Your checkout link shows the first payment and '+(cadence?cadence+' ':'')+'billing terms.';
   }
+  // Only use a checkout supplied on this authenticated enrollment. Never
+  // construct one from a request ID, a statement link or a URL parameter.
+  function enrollmentCheckout(enrollment){
+    if(!enrollment.activation_id||enrollment.payment_satisfied===true||
+       !Number.isSafeInteger(enrollment.amount_cents)||enrollment.amount_cents<=0||
+       !['pending','unpaid','failed','past_due','partially_paid'].includes(enrollment.payment_status)||
+       ['suspended','inactive'].includes(enrollment.access_status))return null;
+    const value=enrollment.payment_url||enrollment.checkout_url;
+    const expires=enrollment.payment_link_expires_at??enrollment.checkout_expires_at;
+    if(typeof value!=='string'||(expires!=null&&!(Date.parse(expires)>Date.now())))return null;
+    const origin=window.RVA_ENV.appOrigin;
+    const path=origin&&value.startsWith(origin+'/')?value.slice(origin.length):value;
+    if(!/^\/pay\/[A-Za-z0-9_-]{43}$/.test(path))return null;
+    return value;
+  }
+  function showPaymentAction(card,enrollment){
+    const href=enrollmentCheckout(enrollment);
+    card.append(node('h3','Payment Required'));
+    if(!href){
+      card.append(node('p','Awaiting Payment. ReVitalized Academy will send you a payment link.'));
+      return;
+    }
+    const pay=node('a','Pay Now');
+    pay.className='pay-now';pay.href=href;pay.referrerPolicy='no-referrer';
+    card.append(node('p','Awaiting Payment. After you pay, refresh your status here.'),pay);
+    if(enrollment.billing_choice==='monthly')card.append(node('p',checkoutTerms(enrollment)));
+  }
   function renderEnrollment(enrollment, fullAccess, packages){
     const card=node('article');
     card.append(node('h2',enrollment.program_name));
@@ -187,9 +234,7 @@
       card.append(node('h3',enrollment.payment_status==='waived'?'Payment Requirement Satisfied':'Payment Confirmed'),
         node('p','Review the agreement status to complete enrollment.'));
     }else{
-      card.append(node('h3','Payment Required'),
-        node('p','Awaiting Payment. Use the private payment link from ReVitalized Academy, then refresh your status here.'));
-      if(enrollment.billing_choice==='monthly')card.append(node('p',checkoutTerms(enrollment)));
+      showPaymentAction(card,enrollment);
     }
     return card;
   }

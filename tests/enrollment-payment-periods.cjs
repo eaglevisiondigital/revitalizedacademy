@@ -40,6 +40,7 @@ test('onboarding uses the full period price, distinct from the minimum commitmen
   ];
   const enrollments = cases.map(([terms]) => ({
     program_code: 'holistic-foundations', program_name: 'Test enrollment', currency: 'CAD',
+    activation_id: 'test-enrollment', payment_url: '/pay/' + 'p'.repeat(43), payment_status: 'pending',
     billing_choice: 'monthly', payment_satisfied: false, requirements_complete: false, ...terms,
   }));
   const user = {id: 'test', email: 'member@example.invalid', email_confirmed_at: '2026-01-01'};

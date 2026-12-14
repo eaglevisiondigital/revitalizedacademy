@@ -37,7 +37,7 @@ function applyEnrollmentPricing(file, locked) {
   } else {
     splice('  function renderEnrollment(', 'enrollment, fullAccess,', '  // The legacy context calls');
     splice('    }else if(enrollment.amount_cents!=null', '\n    }', '    }else if(Number.isSafeInteger(enrollment.amount_cents)');
-    splice("      if(enrollment.billing_choice==='monthly')card.append(", '\n');
+    splice("      card.append(node('h3','Payment Required'),", '\n    }', '      showPaymentAction(card,enrollment);');
   }
   if (file.endsWith('.js')) new Script(locked, {filename:file});
   return locked;
