@@ -233,6 +233,7 @@
   "portal/portal-coaching-membership.js",
   "portal/portal-coaching.css",
   "portal/portal-coaching.js",
+  "portal/portal-intake.js",
   "portal/portal-community.css",
   "portal/portal-community.js",
   "portal/portal-companion.css",

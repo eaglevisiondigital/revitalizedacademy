@@ -48,12 +48,12 @@ function drawer(t) {
     [optionsRpc]: () => ({data: options}),
     [previewRpc]: ({p_country}) => ({data: {...options, country_required: true, market_code: p_country}}),
     [stateRpc]: () => ({data: record}),
-    [saveRpc]: ({p_plan_code}) => {
-      const plan = options.plans.find(p => p.plan_code === p_plan_code);
+    [saveRpc]: ({p_plan_code, p_price_id}) => {
+      const plan = options.plans.find(p => p.plan_code === p_plan_code && p.price_id === p_price_id);
       Object.assign(record, {
         enrollment_created: true, activation_id: 'TEST activation', enrollment_plan: structuredClone(plan),
         program_code: plan.program_code, program_name: programs.find(p => p.program_code === plan.program_code).name,
-        plan_code: plan.catalog_only ? null : plan.plan_code, billing_cadence: plan.billing_cadence,
+        plan_code: plan.catalog_only ? null : plan.plan_code, plan_price_id: plan.price_id, billing_cadence: plan.billing_cadence,
         billing_interval_months: plan.billing_interval_months,
         commitment_months: plan.minimum_commitment_months, amount_cents: plan.amount_cents, currency: 'CAD',
         market_code: 'CA', agreement_mapping_ready: !plan.catalog_only, agreement_status: 'not_sent'
@@ -614,6 +614,26 @@ test('Fixed total and deposit yield a read-only schedule and no enrollment check
   assert.equal(payments.length, 0);
 });
 
+test('The full receipt persists on the record with zero remaining and no further billing actions', async t => {
+  const {el, open, record, replies, calls, select, summary, payments} = intensive(t);
+  const plan = {...paidPlan(), deposit_cents: 900000, paid_cents: 900000, frequency: null,
+    installment_count: 0, first_due_date: null, schedule: []};
+  replies[previewDeposit] = () => ({data: plan});
+  replies[saveDeposit] = () => ({data: Object.assign(record, {external_payment: plan})});
+  await open();
+  el('record-external').click();
+  select('deposit', '9000');
+  await tick();
+  el('save-external').click();
+  await tick();
+  assert.equal(calls(saveDeposit).length, 1);
+  assert.match(summary().Billing, /Paid in full externally\. No platform charges or recurring billing\./);
+  assert.match(summary().Payment, /9,000\.00 received.*0\.00 remaining.*9,000\.00 total/);
+  assert.equal(el('receipt-form').hidden, true);
+  assert.equal(el('request-payment').disabled, true);
+  assert.equal(payments.length, 0);
+});
+
 test('Two phases allow a custom threshold, nine months for a six-month program and retry-safe receipts after signing', async t => {
   const f = intensive(t), {el, open, record, replies, calls, select, summary} = f;
   const plan = {...paidPlan(), deposit_cents: 0, paid_cents: 0, threshold_cents: 270000, threshold_met: false,
@@ -694,6 +714,7 @@ test('Full payment skips both phases, and stale, malformed or unauthorized previ
   await tick();
   assert.equal(el('installments').hidden, true);
   assert.equal(el('deposit-installments').hidden, true);
+  assert.match(el('external-total').textContent, /Paid in full externally.*0\.00 due\. No platform charges or recurring billing\./);
   assert.equal(el('save-external').disabled, false);
   assert.equal(calls(previewDeposit).at(-1).p_first_due_date, null);
   denied.add('finance.manage');
@@ -756,4 +777,29 @@ test('Action Center opens only the same client’s enrollment picker and never w
   el('activation-save').click();
   assert.match(el('activation-status-message').textContent,/record changed/);
   assert.equal(clicks,1);
+});
+
+test('same-code prices preserve the selected interval across save and reopen and reject mismatched confirmation', async t => {
+  const {open, options, el, select, calls, replies} = drawer(t);
+  const standard = options.plans.find(plan => plan.plan_code === monthly);
+  standard.price_id = 'TEST monthly';
+  options.plans.unshift({...standard, price_id: 'TEST quarterly', amount_cents: 26700, billing_interval_months: 3});
+  await open();
+  el('choose-program').click();
+  select('program', hf);
+  for (const price of ['TEST monthly', 'TEST quarterly']) {
+    select('plan', price);
+    assert.equal(el('plan-detail').textContent.includes('every 3 months'), price === 'TEST quarterly');
+    el('enrollment-form').requestSubmit();
+    await tick();
+    await tick();
+    assert.deepEqual(calls(saveRpc).at(-1), {name: saveRpc, p_contact_id: 'TEST client', p_plan_code: monthly, p_price_id: price});
+    el('choose-program').click();
+    assert.equal(el('plan').value, price);
+  }
+  replies[saveRpc] = () => ({data: {enrollment_created: true, plan_code: monthly, plan_price_id: 'TEST quarterly'}});
+  select('plan', 'TEST monthly');
+  el('enrollment-form').requestSubmit();
+  await tick();
+  assert.match(el('status').textContent, /not confirmed/);
 });

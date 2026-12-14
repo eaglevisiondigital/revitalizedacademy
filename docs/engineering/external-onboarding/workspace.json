@@ -1,0 +1,6 @@
+{
+  "route": "/member/app/",
+  "member_paid_access_allowed": true,
+  "workspace_visible": true,
+  "status": 200
+}

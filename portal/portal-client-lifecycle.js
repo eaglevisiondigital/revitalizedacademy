@@ -58,8 +58,13 @@
     if(!code)return [];
     return (pickerOptions()?.plans||[]).filter(plan=>(plan.program_code||state?.program_code)===code);
   }
+  // One plan code can have several approved billing intervals.
+  function planKey(plan){return plan.price_id||plan.plan_code;}
+  function savedPlanKey(){
+    return state?.plan_price_id||state?.enrollment_plan?.price_id||state?.plan_code||state?.enrollment_plan?.plan_code;
+  }
   function selectedPlan(){
-    return programPlans().find(plan=>plan.plan_code===el('lifecycle-plan').value);
+    return programPlans().find(plan=>planKey(plan)===el('lifecycle-plan').value);
   }
   function appendProgramDetails(target,code,source=options){
     const program=source?.programs?.find(row=>row.program_code===code);
@@ -129,11 +134,11 @@
     else box.append(node('p','Save the enrollment, then prepare the required agreement.'));
   }
   function renderPlans(){
-    const select=el('lifecycle-plan'),current=state?.plan_code||state?.enrollment_plan?.plan_code;
+    const select=el('lifecycle-plan'),current=savedPlanKey();
     const plans=programPlans();
     select.replaceChildren(new Option('Choose an approved plan',''));
     for(const plan of plans){
-      const option=new Option(planText(plan),plan.plan_code);
+      const option=new Option(planText(plan),planKey(plan));
       option.disabled=plan.eligibility?.eligible===false;
       select.add(option);
     }
@@ -184,6 +189,10 @@
     }
     if(state.ready_for_access===true){
       // Readiness alone doesn't establish that this journey and membership are active.
+      // A direct staff assignment can be signed without a public enrollment form.
+      // Keep the separate workflow check for the completion banner.
+      if(enrollmentStatus==='not_started'&&state.external_payment&&state.agreement_status==='signed')
+        return 'Agreement signed. No completed enrollment form is on file. Review the journey before confirming access.';
       if(enrollmentStatus==='not_started')return 'Enrollment not started. Review the journey and membership before confirming access.';
       if(enrollmentStatus!=='completed')return 'Review the enrollment journey before confirming access.';
       if(state.activation_id && state.activation_status==='active' && state.account_claimed===true &&
@@ -208,7 +217,7 @@
     if(!state||!contact)return;
     el('client-lifecycle-section').hidden=false;
     const agreementState=state.agreement_publication_status==='held'?'Publication held — legal review pending':state.agreement_status?.replaceAll('_',' ')||'Not prepared';
-    const saved=state.enrollment_plan||options.plans?.find(plan=>plan.plan_code===state.plan_code);
+    const saved=state.enrollment_plan||options.plans?.find(plan=>planKey(plan)===savedPlanKey());
     const billing=saved?.catalog_only?catalogPrice(saved):state.amount_cents!=null?approvedPrice(state,true):'Not selected';
     const payment=saved?.catalog_only?'Not configured':state.payment_satisfied===true?(state.payment_status==='waived'?'Waived':'Confirmed'):state.enrollment_created?'Awaiting payment':'Not prepared';
     const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:state.program_name||'Not selected',Plan:saved?.display_name||state.plan_code||'Not selected',Market:state.market_code?`${state.market_code} / ${state.currency}`:options.market_code||'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:payment,Membership:state.membership_status||'Not prepared',Access:state.member_access||'Not prepared'};
@@ -216,7 +225,7 @@
     if(external){
       const format=cents=>money(cents,external.currency);
       values.Billing=external.threshold_met?'Phase 2 · Remaining balance':'Phase 1 · Deposit';
-      if(external.paid_cents===external.total_cents)values.Billing='Paid in full externally';
+      if(external.paid_cents===external.total_cents)values.Billing='Paid in full externally. No platform charges or recurring billing.';
       values.Payment=`${format(external.paid_cents)} received · ${format(external.total_cents-external.paid_cents)} remaining · ${format(external.total_cents)} total`;
       values['Deposit threshold']=depositProgress(external);
       if(external.installment_count)values['Remainder plan']=installmentSummary(external);
@@ -388,15 +397,18 @@
     button.disabled=true;
     el('lifecycle-plan').disabled=el('lifecycle-program').disabled=true;
     try{
-      const data=await rpc('save_production_client_plan_intent',{p_contact_id:id,p_plan_code:plan.plan_code});
+      const args={p_contact_id:id,p_plan_code:plan.plan_code};
+      if(plan.price_id)args.p_price_id=plan.price_id;
+      const data=await rpc('save_production_client_plan_intent',args);
       if(!valid(run,id,user))return;
-      if(data?.enrollment_created!==true||(data.plan_code||data.enrollment_plan?.plan_code)!==plan.plan_code)
+      if(data?.enrollment_created!==true||(data.plan_code||data.enrollment_plan?.plan_code)!==plan.plan_code||
+          (plan.price_id&&data.plan_price_id!==plan.price_id))
         throw new Error('The selected plan was not confirmed. Reopen the record and check the enrollment.');
       state=data;render();
       el('lifecycle-enrollment-form').hidden=true;
       document.dispatchEvent(new CustomEvent('ra:lifecycle-enrollment-saved',{detail:{contactId:id}}));
       await portal.openContact(id);
-      if(contact?.id===id&&portal.currentUserId()===user)status('lifecycle-status','Enrollment plan saved.');
+      if(contact?.id===id&&portal.currentUserId()===user&&event.target.hidden)status('lifecycle-status','Enrollment plan saved.');
     }catch(error){
       if(valid(run,id,user)){
         status('lifecycle-status',error.message);
@@ -500,7 +512,9 @@
       if(externalPreview!==request||!valid(run,id,user))return;
       if(!matchesTerms(payment,terms))throw new Error('Payment terms changed. Reopen the record before recording payment.');
       const balance=money(payment.total_cents-payment.deposit_cents,payment.currency);
-      status('lifecycle-external-total',[depositProgress(payment),installmentSummary(payment),balance+' remaining'].filter(Boolean).join(' · '));
+      status('lifecycle-external-total',payment.total_cents===payment.deposit_cents?
+        `Paid in full externally. ${balance} due. No platform charges or recurring billing.`:
+        [depositProgress(payment),installmentSummary(payment),balance+' remaining'].filter(Boolean).join(' · '));
       renderSchedule(el('lifecycle-external-schedule'),payment);
       request.terms=terms;
       submit.disabled=false;
@@ -513,7 +527,7 @@
   el('lifecycle-record-external').addEventListener('click',()=>{
     if(!canRecordExternal())return;
     const form=el('lifecycle-enrollment-form');
-    if(!form.hidden&&selectedPlan()?.plan_code!==(state.plan_code||state.enrollment_plan?.plan_code)){
+    if(!form.hidden&&el('lifecycle-plan').value!==savedPlanKey()){
       status('lifecycle-status','Save the selected enrollment before recording a deposit.');
       return;
     }

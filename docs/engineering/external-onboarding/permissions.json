@@ -1,0 +1,72 @@
+{
+  "function": "public.staff_intake_status(uuid)",
+  "environment": "Disposable PostgreSQL 17 database with the completed TEST intake and MK4 installed",
+  "method": "SQL role checks with test identity claims. Assignment and permission changes rolled back. Verified unchanged intake revision, completion, assignment and staff state afterward.",
+  "captured_at": "2026-12-13T02:05:27.752Z",
+  "tests": [
+    {
+      "actor": "Owner",
+      "access": "allowed",
+      "fields": [
+        "completed",
+        "revision"
+      ],
+      "revision": 39,
+      "completed": true,
+      "result": "PASS"
+    },
+    {
+      "actor": "Assigned secondary coach",
+      "access": "allowed",
+      "fields": [
+        "completed",
+        "revision"
+      ],
+      "revision": 39,
+      "completed": true,
+      "result": "PASS"
+    },
+    {
+      "actor": "Member requesting own staff status",
+      "access": "denied",
+      "sqlstate": "42501",
+      "result": "PASS"
+    },
+    {
+      "actor": "Coach without active assignment",
+      "access": "denied",
+      "sqlstate": "42501",
+      "result": "PASS"
+    },
+    {
+      "actor": "Assigned coach without private health permission",
+      "access": "denied",
+      "sqlstate": "42501",
+      "result": "PASS"
+    },
+    {
+      "actor": "Inactive assigned coach",
+      "access": "denied",
+      "sqlstate": "42501",
+      "result": "PASS"
+    },
+    {
+      "actor": "Owner with null target",
+      "access": "denied",
+      "sqlstate": "42501",
+      "result": "PASS"
+    },
+    {
+      "actor": "Anonymous",
+      "access": "denied",
+      "sqlstate": "42501",
+      "result": "PASS"
+    },
+    {
+      "actor": "Service role",
+      "access": "denied",
+      "sqlstate": "42501",
+      "result": "PASS"
+    }
+  ]
+}

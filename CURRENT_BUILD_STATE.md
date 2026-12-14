@@ -1,3 +1,11 @@
+## REVIEW ONLY — Externally paid agreements and onboarding — 2026-12-13
+
+The branch builds on PR #329 at `ee33c9f`. Staff can select an exact price when offers share a plan code. A full external receipt at setup preserves the purchase history and sets contract charges and balance due to zero. The invitation defaults off. The portal distinguishes assignment, uncertain email acceptance and provider acceptance. The separate program-update queue no longer duplicates enrollment invitation email. Authorized staff can check intake status on the person record and open that contact's existing MK4 intake.
+
+Four forward migrations cover [paid-in-full terms](supabase/migrations/20261213014503_paid_in_full_agreement_terms.sql), [intake status](supabase/migrations/20261213014735_staff_intake_status.sql), [price selection](supabase/migrations/20261213015435_exact_enrollment_price.sql) and [invitation delivery](supabase/migrations/20261213020345_enrollment_invitation_delivery.sql). MK4 is a separate prerequisite. No production migration, deployment, merge or client change occurred.
+
+[Signed-in TEST report and screenshots](docs/engineering/external-onboarding/README.md) cover the five steps, eligibility, scope checks and release limitations. Authentication ran on Supabase preview. The site and application database ran in an isolated cloud workspace. Fully hosted acceptance remains open. The production delivery endpoint passed its configuration check. Shared preview returned 503. No outbound email or processor activity was tested. Repeat the five steps on a dedicated hosted preview with the compatible template and matching release assets before release.
+
 ## REVIEW ONLY — Enrollment corrections, agreement login and external installments — 2026-12-12
 
 On the #327 baseline, the picker could save its first program, an issued contract could freeze unsigned terms, and a verified account could sign in while the invitation claim hid the agreement. New enrollments now require an explicit program and plan. Authorized corrections keep the activation, audit the change and withdraw superseded terms. The first adult signature freezes those terms. Processing or posted gateway transactions, accepted waivers and protected access still prevent unsafe changes.

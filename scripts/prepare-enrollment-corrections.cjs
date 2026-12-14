@@ -9,7 +9,10 @@ const { createHash } = require('node:crypto');
 const { applyMemberAgreementEdits } = require('./enrollment-member-edits.cjs');
 const root = path.resolve(__dirname, '..');
 const sha = data => createHash('sha256').update(data).digest('hex');
+const overlayIntakeLink = require('./overlay-intake-link.cjs');
 const inputs = {
+  "member/intake/index.html": "9922ff7c24af51198051c874dc6b4410f0e036723f3c30e46eca4580576967bb",
+  "member/intake/intake.js": "c3fcd5ffdab2dcba50374854c0a4b19936e0c45c5fa6d0aaa2afce73f31c6f60",
   "enroll.html": "2ba5d058dddfa7b69492c10a69599ac5c05839abbbe5ddbc7367c197a9189964",
   "js/enrollment88-family.js": "2c6f02b793c4ab10ed67f3bb568dee397faad1db7e5dbd466d1d5a537c3fedb1",
   "member/index.html": "e42af4d0729941a670f9ac032b9e82114620138840e5d67a8ae6e793e1c8067d",
@@ -102,6 +105,14 @@ function prepare(dir, output) {
   for (const name of [page, picker, 'enroll.html', 'plans.html']) files[name] = programNames(files[name]);
   for (const name of [programs, agreements, lifecycle, actions]) files[page] = version(files[page], path.basename(name), files[name]);
   files['enroll.html'] = version(files['enroll.html'], picker, files[picker]);
+  const intake = 'member/intake/intake.js', drawer = 'portal/portal-intake.js';
+  if (fs.existsSync(path.join(dir, drawer))) throw Error('Review existing intake script');
+  files[drawer] = read(root, drawer);
+  files[page] = version(overlayIntakeLink(page, files[page]), '/' + drawer, files[drawer]);
+  files[intake] = overlayIntakeLink(intake, files[intake]);
+  const intakeEntry = 'member/intake/index.html';
+  files[intakeEntry] = replace(files[intakeEntry], 'src="/' + intake + '"',
+    'src="/' + intake + '?v=' + sha(files[intake]).slice(0, 16) + '"');
   files[member] = applyMemberAgreementEdits(files[member]);
   for (const name of ['member/index.html', 'member/onboarding/index.html']) {
     files[name] = version(files[name], '/' + member, files[member]);

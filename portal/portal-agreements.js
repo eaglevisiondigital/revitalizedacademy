@@ -15,6 +15,7 @@
   let modalEpoch=0;
   let prefillEpoch=0;
   let preparedTemplate=null;
+  let assignedModal=null;
   let assignmentBusy=false;
   const current=(epoch,contactId,user)=>epoch===agreementEpoch&&contactId===activeContact?.id&&user===portal.currentUserId();
 
@@ -83,13 +84,21 @@
         const appendix=["Program: "+intent.program_name];
         if(price)appendix.push("Total: "+currencyText(moneyInput(price),currency));
         if(payment){
-          el("contract-good-faith-deposit").value=moneyInput(payment.threshold_cents);
-          if(payment.frequency==="monthly"&&payment.schedule.length){
+          const paid=fullyPaidAtSetup(payment);
+          el("contract-good-faith-deposit").value=moneyInput(paid?0:payment.threshold_cents);
+          if(paid){
+            el("contract-monthly-fee").value=moneyInput(0);
+            el("contract-adjusted-monthly-payment").value=moneyInput(0);
+          }else if(payment.frequency==="monthly"&&payment.schedule.length){
             el("contract-monthly-fee").value=moneyInput(payment.schedule[0].amount_cents);
             el("contract-adjusted-monthly-payment").value=moneyInput(payment.schedule[0].amount_cents);
           }
-          appendix.push("Deposit required to start: "+currencyText(moneyInput(payment.threshold_cents),currency));
+          appendix.push((paid?"Deposit threshold (met): ":"Deposit required to start: ")+currencyText(moneyInput(payment.threshold_cents),currency));
           appendix.push("Received at setup: "+currencyText(moneyInput(payment.deposit_cents),currency));
+          if(paid){
+            const balance=currency+(currency==="GBP"?" £0.00":" $0.00");
+            appendix.push("Paid in full externally. Balance due: "+balance+". No platform charges or recurring billing.");
+          }
           for(const [label,rows] of [["Deposit",payment.deposit_schedule],["Remainder",payment.schedule]]){
             for(const row of rows)appendix.push(label+" · "+row.due_date+" · "+currencyText(moneyInput(row.amount_cents),currency));
           }
@@ -331,6 +340,7 @@
 
   async function loadClientAgreements(contactId){
     const run=agreementEpoch,user=portal.currentUserId();
+    portal.showStatus(el("client-agreements-status"),"");
     if(!(portal.hasPermission?.("finance.view")??false)){
       el("client-agreements-section").classList.add("hidden");
       return;
@@ -431,6 +441,8 @@
 
     subscriptionsCurrencyCache=enrollment.data?.currency||"USD";
     if(enrollment.error){portal.showStatus(el("client-agreements-status"),"Enrollment could not be loaded.","error");return;}
+    if(fullyPaidAtSetup(enrollment.data?.external_payment))el("client-agreement-send-now").checked=false;
+    el("client-agreement-assign-form").querySelector('[type="submit"]').disabled=false;
     if(!available.length)portal.showStatus(el("client-agreement-assign-status"),
       enrollment.data?.signing_blocker||"No published agreement matches the saved program and plan.","error");
     el("client-agreement-assign-modal").classList.remove("hidden");
@@ -439,7 +451,7 @@
 
   async function assignAgreement(event){
     event.preventDefault();
-    if(assignmentBusy||!activeContact)return;
+    if(assignmentBusy||!activeContact||assignedModal===modalEpoch)return;
     const run=agreementEpoch,id=activeContact.id,user=portal.currentUserId(),modal=modalEpoch;
     const templateId=el("client-agreement-template-select").value,sendNow=el("client-agreement-send-now").checked;
     if(!templateId){portal.showStatus(el("client-agreement-assign-status"),"Choose an agreement.","error");return;}
@@ -455,51 +467,72 @@
       const args={p_contact_id:id,p_agreement_template_id:templateId,p_send:sendNow};
       if(template?.document_type==="client_contract")args.p_merge_values=contractMergeValues();
       const result=await client.rpc(template.document_type==="client_contract"?"assign_enrollment_agreement":"issue_client_agreement",args);
-      if(!current(run,id,user)||modal!==modalEpoch)return;
+      if(!current(run,id,user))return;
       if(result.error)throw result.error;
-      try{
-        if(sendNow&&result.data){
-          const delivery=await client.functions.invoke("client-lifecycle-delivery",{body:{client_agreement_id:result.data}});
-          if(delivery.error||!delivery.data?.ok)throw Error("Agreement assigned. Email delivery failed. Check the client record before retrying.");
-        }
-      }finally{
-        if(current(run,id,user)){
-          document.dispatchEvent(new CustomEvent("ra:lifecycle-agreement-updated"));
-          await loadClientAgreements(id);
-        }
-      }
-      if(!current(run,id,user)||modal!==modalEpoch)return;
-      portal.showStatus(el("client-agreement-assign-status"),sendNow?"Agreement assigned. Check email status in Program & Next Steps.":"Agreement assigned without email.","success");
+      // The assignment committed. A delivery problem must never invite a
+      // second assignment or conceal the new signing state on the record.
+      assignedModal=modal;
+      const notice=await refreshDelivery(run,id,user,result.data,sendNow);
+      if(!notice||modal!==modalEpoch)return;
+      portal.showStatus(el("client-agreement-assign-status"),notice.text,notice.type);
+      if(notice.type==="error")return;
       await portal.loadDashboard();
       window.setTimeout(()=>{if(current(run,id,user)&&modal===modalEpoch)closeClientModal();},500);
     }catch(error){if(current(run,id,user)&&modal===modalEpoch)portal.showStatus(el("client-agreement-assign-status"),error.message,"error");}
-    finally{assignmentBusy=false;if(submit)submit.disabled=false;}
+    finally{assignmentBusy=false;if(submit)submit.disabled=assignedModal===modalEpoch;}
+  }
+
+  function fullyPaidAtSetup(payment){
+    return Number.isSafeInteger(payment?.total_cents)&&payment.total_cents>0&&payment.deposit_cents===payment.total_cents;
+  }
+
+  async function deliveryNotice(agreementId,sendNow){
+    const signIn="Verified members with linked accounts can sign at /member/.";
+    if(!sendNow)return {text:"Agreement assigned without an invitation email. "+signIn,type:"success"};
+    const check="Check Program & Next Steps before retrying. "+signIn;
+    let delivery;
+    try{
+      if(agreementId)delivery=await client.functions.invoke("client-lifecycle-delivery",{body:{client_agreement_id:agreementId}});
+    }catch(error){
+      delivery={error};
+    }
+    if(delivery?.error){
+      const status=delivery.error.context?.status??delivery.error.status;
+      const detail=Number.isInteger(status)?" (HTTP "+status+")":"";
+      return {text:"Agreement assigned. Email delivery failed or could not be confirmed"+detail+". "+check,type:"error"};
+    }
+    if(delivery?.data?.ok!==true||delivery.data.provider_accepted!==true){
+      return {text:"Agreement assigned. Email acceptance is unconfirmed. "+check,type:"error"};
+    }
+    return {text:"Agreement assigned. The provider accepted the email. Inbox delivery is unconfirmed.",type:"success"};
+  }
+
+  async function refreshDelivery(run,id,user,agreementId,sendNow){
+    const notice=await deliveryNotice(agreementId,sendNow);
+    if(!current(run,id,user))return;
+    document.dispatchEvent(new CustomEvent("ra:lifecycle-agreement-updated"));
+    await loadClientAgreements(id);
+    if(!current(run,id,user))return;
+    portal.showStatus(el("client-agreements-status"),notice.text,notice.type);
+    return notice;
   }
 
   async function sendAgreement(row){
-    if(!activeContact||row.contact_id&&row.contact_id!==activeContact.id)return;
+    if(assignmentBusy||!activeContact||row.contact_id&&row.contact_id!==activeContact.id)return;
     const run=agreementEpoch,id=activeContact.id,user=portal.currentUserId();
     const template=templates.find(t=>t.id===row.agreement_template_id);
-    const result=(row.document_type||template?.document_type)==="client_contract"
-      ?await client.rpc("assign_enrollment_agreement",{
-          p_contact_id:id,
-          p_agreement_template_id:row.agreement_template_id,
-          p_merge_values:row.merge_values||{},
-          p_send:true
-        })
-      :await client.rpc("issue_client_agreement",{
-          p_contact_id:id,
-          p_agreement_template_id:row.agreement_template_id,
-          p_send:true
-        });
-    if(!current(run,id,user))return;
-    const {error}=result;
-    if(error){window.alert(error.message);return;}
-    const delivery=await client.functions.invoke("client-lifecycle-delivery",{body:{client_agreement_id:result.data}});
-    if(!current(run,id,user))return;
-    if(delivery.error||!delivery.data?.ok){window.alert("Agreement queued; delivery was not accepted. Review the enrollment email status.");}
-    document.dispatchEvent(new CustomEvent("ra:lifecycle-agreement-updated"));
-    await loadClientAgreements(id);
+    const contract=(row.document_type||template?.document_type)==="client_contract";
+    const args={p_contact_id:id,p_agreement_template_id:row.agreement_template_id,p_send:true};
+    if(contract)args.p_merge_values=row.merge_values||{};
+    assignmentBusy=true;
+    try{
+      const result=await client.rpc(contract?"assign_enrollment_agreement":"issue_client_agreement",args);
+      if(!current(run,id,user))return;
+      if(result.error)throw result.error;
+      await refreshDelivery(run,id,user,result.data,true);
+    }catch(error){
+      if(current(run,id,user))portal.showStatus(el("client-agreements-status"),error.message,"error");
+    }finally{assignmentBusy=false;}
   }
 
   async function waiveAgreement(row){

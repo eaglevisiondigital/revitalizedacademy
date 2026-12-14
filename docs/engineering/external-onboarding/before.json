@@ -1,0 +1,74 @@
+{
+  "intake": {
+    "revision": null,
+    "completed_at": null,
+    "direct_answers": 0,
+    "no_direct_duplicates": null
+  },
+  "roadmap": {
+    "id": "646a93e1-c1e6-4b59-9c26-d9871e4d583d",
+    "self": true,
+    "status": "completed",
+    "pathway": "Adult",
+    "verified": true,
+    "workflow": "completed"
+  },
+  "agreement": {
+    "id": null,
+    "state": null,
+    "terms": null,
+    "template": null,
+    "signed_at": null,
+    "approved_at": null,
+    "deposit_due": null,
+    "monthly_fee": null,
+    "hash_verified": null,
+    "rendered_sha256": null,
+    "matching_acceptances": 0,
+    "approved_by_test_owner": null,
+    "adjusted_monthly_payment": null
+  },
+  "member_id": "d719762d-36d8-4f99-b8ce-648ea623a721",
+  "contact_id": "625541b0-03c4-41f7-b60b-736aa42654b4",
+  "enrollment": {
+    "id": null,
+    "plan": null,
+    "method": null,
+    "status": null,
+    "payment": null,
+    "program": null,
+    "price_id": null,
+    "monthly_cents": null,
+    "gates_complete": null,
+    "agreement_status": null,
+    "commitment_months": null
+  },
+  "membership": {
+    "id": null,
+    "state": null,
+    "access": null,
+    "activated_at": null,
+    "verified_account": null,
+    "active_entitlements": 0
+  },
+  "captured_at": "2026-12-13T02:04:18.787537+00:00",
+  "delivery_jobs": 0,
+  "assigned_coach": true,
+  "external_receipt": {
+    "at": null,
+    "currency": null,
+    "due_cents": null,
+    "total_cents": null,
+    "received_cents": null,
+    "future_installments": null,
+    "recorded_by_test_owner": null
+  },
+  "payment_requests": 0,
+  "notification_summary": {
+    "other_email_jobs": [],
+    "in_app_agreement_ready": 0,
+    "generic_agreement_ready_emails": 0
+  },
+  "provider_transactions": 0,
+  "platform_payment_records": 0
+}

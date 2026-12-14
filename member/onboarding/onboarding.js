@@ -76,6 +76,9 @@
     card.append(node('h3',paid===total?'Paid in full externally':depositMet?'Deposit paid externally':'Deposit in progress'),
       node('p',money(paid)+' paid externally. Total '+money(total)+'.'),
       node('p','Deposit progress · '+money(Math.min(paid,target))+' of '+money(target)));
+    if(depositMet&&paid===total&&total>0){
+      card.append(node('p',money(0)+' due. No platform charges or recurring billing.'));
+    }
     if(!depositMet){
       card.append(node('p','Access opens once your agreement is signed and the full deposit has been recorded.'));
     }
