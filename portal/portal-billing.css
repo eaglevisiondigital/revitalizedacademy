@@ -27,7 +27,14 @@
 .client-billing-summary span{display:block;font-size:8px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:#7d8a83}.client-billing-summary strong{display:block;margin-top:4px;font-size:11px;color:#30463a}
 .client-billing-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .client-billing-actions:empty,#client-billing-failure:empty{display:none}
-.client-billing-connection{margin:10px 0;color:#30463a;font-weight:600}
+.client-billing-history{flex:1 1 100%;margin-top:8px;padding-top:12px;border-top:1px solid #e4ebe7}
+.client-billing-history h3{margin:0 0 8px;color:#30463a}
+.client-billing-history ul{margin:0;padding:0;list-style:none}
+.client-billing-history>ul{display:grid;gap:8px}
+.client-billing-history>ul>li{padding:10px;border:1px solid #e4ebe7;border-radius:8px;background:#fbfcfb}
+.client-billing-history strong{display:inline-block;margin-right:10px;color:#30463a}
+.client-billing-history li ul{display:grid;gap:6px;margin-top:6px}
+.client-billing-history li p{margin:2px 0 0;overflow-wrap:anywhere}
 .client-billing-setup-link{display:flex;gap:8px;flex:1 1 100%;align-items:end}
 .client-billing-setup-link label{flex:1;min-width:0}
 .client-billing-setup-link input{width:100%}

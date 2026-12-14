@@ -16,6 +16,13 @@
   let dialogVersion = 0;
   let pendingAction = false;
 
+  const refundLabels = {
+    processing: "Processing",
+    review: "Needs review",
+    failed: "Declined",
+    succeeded: "Refunded",
+  };
+
   function date(value, missing = "Not scheduled") {
     return value ? portal.formatDate(value, true) : missing;
   }
@@ -24,12 +31,16 @@
     portal.showStatus(el("client-billing-form-status"), message, type);
   }
 
+  function closeRefundForm() {
+    el("client-billing-refund-form")?.remove();
+  }
+
   function closeModal() {
     dialogVersion++;
     el("client-billing-modal").classList.add("hidden");
     el("client-billing-modal").setAttribute("aria-hidden", "true");
     el("client-billing-actions").replaceChildren();
-    el("client-billing-connection")?.remove();
+    closeRefundForm();
     const external = el("client-billing-external-form");
     external.hidden = true;
     external.reset();
@@ -105,9 +116,10 @@
 
     membership = result.data;
     plans = (plansResult.data || []).filter(plan => !plan.program_code || plan.program_code === membership.program_code);
-    subscription = (subscriptions.data || []).find(row => row.membership_id === membershipId) || null;
+    subscription = (subscriptions.data || []).find(row => row.membership_id === membershipId && row.contact_id === id) || null;
     portal.showStatus(el("client-billing-status"), "");
     render();
+    return true;
   }
 
   async function sessionToken(session) {
@@ -116,34 +128,6 @@
       throw Error("Please sign in again.");
     }
     return data.session.access_token;
-  }
-
-  async function showConnection(session, at) {
-    const labels = {
-      test: "Connected — test mode",
-      live: "Connected — live",
-      not_connected: "Not connected",
-      error: "Connection error",
-    };
-    try {
-      const token = await sessionToken(session);
-      const response = await fetch("/.netlify/functions/portal-billing-provider-status", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + token },
-        cache: "no-store",
-      });
-      if (!response.ok) return;
-      const result = await response.json();
-      if (at !== dialogVersion || !portal.isStaffSessionCurrent(session) || !canManage() ||
-          !Object.hasOwn(labels, result.status)) return;
-      const connection = document.createElement("p");
-      connection.id = "client-billing-connection";
-      connection.className = "client-billing-connection";
-      connection.textContent = "NMI · " + labels[result.status];
-      el("client-billing-actions").before(connection);
-    } catch {
-      // Keep the connection surface absent when the server has not authorized it.
-    }
   }
 
   function actionButton(label, action) {
@@ -155,10 +139,113 @@
     return button;
   }
 
+  function paymentAmount(cents) {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: subscription.currency,
+      currencyDisplay: "code",
+    }).format(cents / 100);
+  }
+
+  function openRefundForm(payment, trigger) {
+    if (pendingAction || !canManage() || !contactId || !subscription?.payments?.includes(payment) || !payment.can_refund) return;
+    closeRefundForm();
+    status("");
+
+    const form = document.createElement("form");
+    form.id = "client-billing-refund-form";
+    form.className = "people-form client-billing-external";
+    const heading = document.createElement("h3");
+    heading.textContent = "Refund " + paymentAmount(payment.amount_cents);
+    const label = document.createElement("label");
+    label.textContent = "Refund reason";
+    const reason = document.createElement("textarea");
+    reason.required = true;
+    reason.minLength = 3;
+    reason.maxLength = 240;
+    label.append(reason);
+    const controls = document.createElement("div");
+    controls.className = "people-form-actions";
+    const cancel = actionButton("Cancel refund", () => {
+      closeRefundForm();
+      trigger.focus();
+    });
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.className = "primary-button";
+    submit.textContent = "Issue full refund";
+    controls.append(cancel, submit);
+    form.append(heading, label, controls);
+    el("client-billing-external-form").before(form);
+    reason.focus();
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const value = reason.value.trim();
+      if (value.length < 3 || value.length > 240) {
+        status("Enter a refund reason between 3 and 240 characters.", "error");
+        reason.focus();
+        return;
+      }
+      if (pendingAction || el(form.id) !== form || !subscription?.payments?.includes(payment)) return;
+      submit.disabled = true;
+      void act("refund", { contact_id: contactId, attempt_id: payment.attempt_id, reason: value })
+        .finally(() => { submit.disabled = false; });
+    });
+  }
+
+  function renderPaymentHistory(actions) {
+    const payments = subscription?.payments || [];
+    if (!payments.length) return;
+    const history = document.createElement("section");
+    history.className = "client-billing-history";
+    const heading = document.createElement("h3");
+    heading.textContent = "Payment history";
+    const charges = document.createElement("ul");
+    for (const payment of payments) {
+      const charge = document.createElement("li");
+      const summary = document.createElement("strong");
+      summary.textContent = "Charge · " + paymentAmount(payment.amount_cents) + " · " + date(payment.occurred_at, "Date unavailable");
+      charge.append(summary);
+      if (payment.can_refund) {
+        const refund = actionButton("Refund", () => openRefundForm(payment, refund));
+        refund.setAttribute("aria-label", "Refund charge of " + paymentAmount(payment.amount_cents) +
+          " from " + date(payment.occurred_at, "an unavailable date"));
+        charge.append(refund);
+      }
+      if (payment.refunds?.length) {
+        const refunds = document.createElement("ul");
+        for (const refund of payment.refunds) {
+          const item = document.createElement("li");
+          const details = [
+            "Refund",
+            refundLabels[refund.status] || "Status unavailable",
+            paymentAmount(refund.amount_cents),
+            date(refund.issued_at, "Date unavailable"),
+            refund.issued_by_name,
+          ];
+          item.textContent = details.filter(Boolean).join(" · ");
+          if (refund.reason) {
+            const note = document.createElement("p");
+            note.textContent = "Reason: " + refund.reason;
+            item.append(note);
+          }
+          refunds.append(item);
+        }
+        charge.append(refunds);
+      }
+      charges.append(charge);
+    }
+    history.append(heading, charges);
+    actions.append(history);
+  }
+
   function renderActions() {
     const actions = el("client-billing-actions");
     actions.replaceChildren();
-    if (!subscription?.managed) return;
+    if (!subscription?.managed) {
+      renderPaymentHistory(actions);
+      return;
+    }
     const recordExternal = () => {
       const form = el("client-billing-external-form");
       form.hidden = !form.hidden;
@@ -187,6 +274,7 @@
         if (window.confirm("Cancel future charges and keep the subscription history?")) void act("cancel");
       }));
     }
+    renderPaymentHistory(actions);
   }
 
   function fillModal() {
@@ -213,15 +301,13 @@
     const session = portal.captureStaffSession();
     if (!membership || !canManage() || !session) return;
 
-    const at = ++dialogVersion;
+    dialogVersion++;
     fillModal();
-    el("client-billing-connection")?.remove();
     status(!plans.length && !subscription ? "No active billing plans are available for this program." : "");
     el("client-billing-modal").classList.remove("hidden");
     el("client-billing-modal").setAttribute("aria-hidden", "false");
     el("client-billing-modal-title").setAttribute("tabindex", "-1");
     el("client-billing-modal-title").focus();
-    void showConnection(session, at);
   }
 
   function showSetupLink(value) {
@@ -262,13 +348,32 @@
     if (!session || !canManage() || !membership || pendingAction) return;
     const at = dialogVersion;
     const id = contactId;
+    const current = () => at === dialogVersion && portal.isStaffSessionCurrent(session) && id === contactId && canManage();
+    const refreshRefund = async (blockRetry) => {
+      if (!current()) return false;
+      closeRefundForm();
+      const refreshed = await load(id).catch(() => false);
+      if (!current()) return false;
+      if (refreshed) {
+        if (blockRetry && subscription?.payments) {
+          subscription = { ...subscription, payments: subscription.payments.map(payment =>
+            payment.attempt_id === fields.attempt_id ? { ...payment, can_refund: false } : payment) };
+        }
+        fillModal();
+      } else {
+        el("client-billing-actions").replaceChildren();
+      }
+      return true;
+    };
     const body = action === "assign" ? { membership_id: membership.id, ...fields }
       : { subscription_id: subscription?.subscription_id, ...fields };
     pendingAction = true;
     el("client-billing-form").setAttribute("aria-busy", "true");
-    status(action === "link" ? "Creating a secure payment setup link…" : "Updating subscription…");
+    const progress = { link: "Creating a secure payment setup link…", refund: "Issuing full refund…" };
+    status(progress[action] || "Updating subscription…");
     try {
       const token = await sessionToken(session);
+      if (!current()) return;
       const response = await fetch("/api/billing-subscriptions/staff-" + action, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
@@ -277,6 +382,19 @@
       });
       const result = await response.json();
       if (!portal.isStaffSessionCurrent(session) || !canManage() || id !== contactId) return;
+      if (action === "refund") {
+        if (!(await refreshRefund(response.status === 503 || result.status === "review"))) return;
+        if (response.ok) {
+          const outcomes = {
+            succeeded: "Full refund recorded.",
+            failed: "The refund was declined. Check payment history for the outcome.",
+            review: "The refund needs review. Check payment history before taking further action.",
+          };
+          status(outcomes[result.status] || "Check payment history for the refund outcome.",
+            result.status === "succeeded" ? "success" : "error");
+          return;
+        }
+      }
       if (!response.ok) {
         const errors = {
           payments_unavailable: "Billing is unavailable in this environment.",
@@ -290,7 +408,9 @@
           payment_declined: "The charge was declined.",
           subscription_pending: "Complete payment setup before changing this subscription.",
         };
-        if (at === dialogVersion) status(errors[result.error] || "The subscription action could not be completed. Refresh and try again.", "error");
+        const fallback = action === "refund" ? "Refund status could not be confirmed. Check payment history before taking further action."
+          : "The subscription action could not be completed. Refresh and try again.";
+        if (at === dialogVersion) status(errors[result.error] || fallback, "error");
         return;
       }
 
@@ -314,7 +434,11 @@
         status(action === "external" ? "External payment recorded." : "Subscription updated.", "success");
       }
     } catch {
-      if (at === dialogVersion && portal.isStaffSessionCurrent(session) && canManage()) {
+      if (action === "refund") {
+        if (await refreshRefund(true)) {
+          status("Refund status could not be confirmed. Check payment history before taking further action.", "error");
+        }
+      } else if (current()) {
         status("The subscription action could not be completed. Refresh and try again.", "error");
       }
     } finally {
