@@ -398,9 +398,9 @@ $$;
 
 -- Reuse the enrollment checkout contract. For invoices, hold the same request lock used by
 -- external payment and void before checking the customer's quoted remaining balance.
-alter function public.nmi_checkout_command(text,jsonb) set schema private;
-alter function private.nmi_checkout_command(text,jsonb) rename to nmi_checkout_command_core;
-revoke all on function private.nmi_checkout_command_core(text,jsonb) from public, anon, authenticated, service_role;
+alter function public.nmi_checkout_command(text,jsonb) rename to rva_billing_nmi_checkout_core;
+alter function public.rva_billing_nmi_checkout_core(text,jsonb) set schema private;
+revoke all on function private.rva_billing_nmi_checkout_core(text,jsonb) from public, anon, authenticated, service_role;
 
 create function public.nmi_checkout_command(p_action text, p_data jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -412,12 +412,12 @@ declare
 begin
   select * into r from private.payment_requests where token_hash = p_data->>'token_hash' and product = 'custom' for update;
   select * into v from private.payment_invoices where payment_request_id = r.id;
-  if v.id is null then return private.nmi_checkout_command_core(p_action, p_data); end if;
+  if v.id is null then return private.rva_billing_nmi_checkout_core(p_action, p_data); end if;
   if v.sent_at is null or v.voided_at is not null or r.merchant_route is distinct from 'CA_NMI'
     or r.provider_mode is distinct from 'sandbox' then raise exception 'link_unavailable'; end if;
   select amount_cents into amount from private.payment_installments where request_id = r.id and number = 1;
   if amount is distinct from (p_data->>'invoice_amount_cents')::integer then raise exception 'invoice_amount_changed'; end if;
-  checkout := private.nmi_checkout_command_core(p_action, p_data);
+  checkout := private.rva_billing_nmi_checkout_core(p_action, p_data);
   return checkout || jsonb_build_object('invoice_expected_amount', amount);
 end;
 $$;
