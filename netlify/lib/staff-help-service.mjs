@@ -4,7 +4,7 @@ const categories = new Set([
   "Payments and Billing", "Clients", "Courses and Content", "Nutrition and Recipes",
   "Workouts and Exercises", "Scheduling", "Messaging and Files", "Advocates and Staff", "Settings",
 ]);
-const seedDate = "2026-12-09T00:00:00.000Z";
+const seedDate = "2026-12-14T00:00:00.000Z";
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const userIdPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const articleFields = new Set(["slug", "title", "category", "steps", "keywords", "availability", "note", "version"]);
@@ -181,6 +181,10 @@ export function createStaffHelpHandler({ seeds, resolveBinding, openStore, fetch
       const current = existing?.data ?? seed;
       if (editing && !current) return json({ error: "article_not_found" }, 404);
       if (editing && current.version !== input.version) return json({ error: "article_conflict" }, 409);
+      // Never allow an existing article to fall back to an unconditional write.
+      if (existing && (typeof existing.etag !== "string" || !existing.etag.trim())) {
+        return json({ error: "service_unavailable" }, 503);
+      }
 
       const article = { ...values, lastUpdated: clock().toISOString(), version: randomUUID() };
       const condition = existing ? { onlyIfMatch: existing.etag } : { onlyIfNew: true };

@@ -324,13 +324,13 @@
       "default_commitment_months": null
     },
     {
-      "name": "6-Month Intensive",
+      "name": "6-Month Wellness Intensive",
       "program_code": "total-wellness-6",
       "program_type": "coaching",
       "default_commitment_months": 6
     },
     {
-      "name": "12-Month Intensive",
+      "name": "12-Month Total Wellness Intensive",
       "program_code": "total-wellness-12",
       "program_type": "coaching",
       "default_commitment_months": 12

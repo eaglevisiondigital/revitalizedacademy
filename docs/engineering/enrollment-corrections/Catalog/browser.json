@@ -1,0 +1,26 @@
+{
+  "staff login": {
+    "email": "test-owner@example.invalid",
+    "status": 200,
+    "url": "http://127.0.0.1:3099/portal/#dashboard"
+  },
+  "program edit": {
+    "http": 200,
+    "name": "TEST Program",
+    "description": "TEST coaching package with weekly progress reviews.",
+    "included": [
+      "Welcome session",
+      "Weekly progress review",
+      "Closing checklist"
+    ],
+    "price": 14925,
+    "currency": "CAD"
+  },
+  "program editor reopened": {
+    "currencyLabel": "One-time price (CAD)",
+    "currencyDisabled": true,
+    "description": "TEST coaching package with weekly progress reviews.",
+    "included": "Welcome session\nWeekly progress review\nClosing checklist",
+    "price": "149.25"
+  }
+}

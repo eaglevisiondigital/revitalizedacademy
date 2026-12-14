@@ -23,13 +23,13 @@ const approvedPrograms = [
   },
   {
     code: 'total-wellness-6',
-    label: '6-Month Intensive',
+    label: '6-Month Wellness Intensive',
     value: 'Total Wellness Intensive — 6 Month',
     terms: ['Personalized investment']
   },
   {
     code: 'total-wellness-12',
-    label: '12-Month Intensive',
+    label: '12-Month Total Wellness Intensive',
     value: 'Total Wellness Intensive — 12 Month',
     terms: ['Personalized investment']
   }

@@ -1,10 +1,28 @@
-## DRAFT CANDIDATE — Staff Help Center — 2026-12-09
+## RELEASE CANDIDATE — Staff Help Center — 2026-12-09
 
 The staff portal source adds Help at `/portal/#help`. Search ranks titles, keywords, and article text. The topic index groups 25 articles across nine areas, with explicit availability notes where steps depend on a gate or the workflow is absent. Active staff can read the library. Active Owners and Admins with completed onboarding and effective `staff.manage` can create and edit articles. The API validates each session, and the article store rejects stale edits.
 
-This package uses the isolated Netlify Deploy Preview with preview-specific storage and Supabase Auth. The locked production build remains on its existing release assets. Any future production release requires an approved staff portal overlay and the Help function.
+This package uses the isolated Netlify Deploy Preview with preview-specific storage and Supabase Auth. The locked production build remains on its existing release assets. The production release uses the locked #335 artifact with a four-file portal overlay and the production Help function. Keep the preview redirects and TEST store confined to the preview. The article editor saves live content through a staff session.
 
 The Help preview root, `/index.html`, and `/login` redirect to `/portal/`. The `/help-center` shortcut opens `/portal/#help`. The preview continues to package only the staff portal HTML and its supporting assets.
+
+## REVIEW ONLY — Enrollment corrections, agreement login and external installments — 2026-12-12
+
+On the #327 baseline, the picker could save its first program, an issued contract could freeze unsigned terms, and a verified account could sign in while the invitation claim hid the agreement. New enrollments now require an explicit program and plan. Authorized corrections keep the activation, audit the change and withdraw superseded terms. The first adult signature freezes those terms. Processing or posted gateway transactions, accepted waivers and protected access still prevent unsafe changes.
+
+In the Signature Center, eligible pending agreements open first. Staff see assignment, publication and account blockers separately from email delivery. A fixed-price external schedule can split the required deposit and the remaining balance at independent frequencies. Staff record actual receipts. Signing activates a funded enrollment. When a member signs earlier, the receipt that reaches the threshold activates access automatically. Both paths retain the existing account, signature and membership checks. There is no card charge or billing provider change.
+
+The forward migration is `20261212233938_enrollment_terms_and_agreement.sql`. The [signed-in TEST report](docs/engineering/enrollment-corrections/README.md) covers the original failure, before-and-after evidence, external schedules and #327 controls. [Integration notes](docs/engineering/enrollment-corrections/integration.md) cover the isolated 11-file overlay, legal and pricing prerequisites and test limits. No production data, program names, settings or deployments changed.
+
+PR #329 now packages a preview-only [isolated enrollment test](scripts/staging/enrollment-329/README.md) with the MK4 profile route. The application database is a separate set of schemas on the TEST branch. Existing shared enrollments, production migrations, production program names and the member shell are outside the preview setup. The loopback report above documents earlier tests. Use the hosted check receipts for the merge decision.
+
+## RELEASE CANDIDATE — Staff program assignment and record consistency — 2026-12-12
+
+The Staff Portal now previews plans for a missing country without a write, saves a country only on explicit confirmation, filters plans by active program and lets authorized staff save and reopen a pending enrollment. Market-priced products retain their existing eligibility, payment and agreement rules. For a program without those products, the catalog supplies an assignment-only option. Saving keeps the terms on the activation and membership. It cannot overwrite issued terms or rebind protected access.
+
+Owners inherit Manage Programs. Other roles default to denied and use the existing permission overrides. Audited catalog edits cover name, type, status, duration, billing, description and ordered inclusions. The enrollment drawer, assigned member view and public offerings read the saved copy. Edits preserve approved payment rates and saved enrollments. People search matches all name tokens. The active enrollment banner requires the same completed workflow and active entitlements displayed on the client record.
+
+The local forward migrations are `20261212192159_staff_manage_programs.sql` and `20261212192209_program_enrollment_choices.sql`. The release builder overlays twelve checked assets and one additional public script on locked Netlify deployment `6b1caeb7dbc033ccddb7f46e`. The database retains the installed market selection and enrollment checks. [Signed-in TEST evidence and limitations](docs/engineering/program-assignment-test/README.md) cover A–E.
 
 ## LIVE WITH PAYMENTS DISABLED — Enrollment payments republish — 2026-12-08
 

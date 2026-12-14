@@ -142,16 +142,16 @@
     time.dateTime = article.lastUpdated;
     updated.append(time);
     content.append(node("p", article.category, "section-kicker"), heading(article.title), updated);
+    if (article.steps.length) {
+      const list = node("ol");
+      for (const step of article.steps) list.append(node("li", step));
+      content.append(list);
+    }
     if (article.note || article.availability === "unavailable") {
       const notice = node("div", "", "staff-help-note");
       if (article.availability === "unavailable") notice.append(node("strong", "Not available in the staff portal"));
       if (article.note) notice.append(node("p", article.note));
       content.append(notice);
-    }
-    if (article.steps.length) {
-      const list = node("ol");
-      for (const step of article.steps) list.append(node("li", step));
-      content.append(list);
     }
     if (canEdit) {
       const edit = node("button", "Edit article", "secondary-button compact");
@@ -273,8 +273,7 @@
 
   function setSaving(saving) {
     busy = saving;
-    editor.querySelector('button[type="submit"]').disabled = saving;
-    get("cancel").disabled = saving;
+    for (const field of editor.elements) field.disabled = saving;
   }
 
   function lines(input) {

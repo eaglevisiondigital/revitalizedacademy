@@ -1,0 +1,95 @@
+{
+  "staff login": {
+    "email": "test-owner@example.invalid",
+    "status": 200,
+    "url": "http://127.0.0.1:3098/portal/#dashboard"
+  },
+  "people": [
+    "\t\nTaylor Franklin\ntest-franklin@example.invalid\n\tLead\tNot Started\tNot Started\tUnassigned\t—\tDec 12, 6:40 PM\tNew\tDec 12, 6:40 PM"
+  ],
+  "staff first": {
+    "state": "Recipient\ntest-franklin@example.invalid\nAccount\nSetup not complete\nEnrollment\nNot started\nProgram\nNot selected\nPlan\nNot selected\nMarket\nCA\nBilling\nNot selected\nAgreement\nNot prepared\nInvitation\nNot sent\nPayment\nNot prepared\nMembership\nNot prepared\nAccess\nNot prepared",
+    "next": "Enrollment not started. Choose a program and plan.",
+    "status": ""
+  },
+  "initial picker": {
+    "program": "holistic-foundations",
+    "plan": "",
+    "saveDisabled": true
+  },
+  "options first": [
+    [
+      "Choose an approved plan",
+      "",
+      false
+    ],
+    [
+      "Holistic Foundations Monthly Flex · $100.00/month",
+      "holistic_foundations_monthly_flex",
+      false
+    ],
+    [
+      "Holistic Foundations 3-Month Commitment · $89.00/month",
+      "holistic_foundations_3_month",
+      false
+    ],
+    [
+      "Established Member Annual · $948.00/year",
+      "holistic_foundations_annual_established",
+      true
+    ]
+  ],
+  "save first": {
+    "http": 200,
+    "activation_id": "d53eca3c-508f-4a6c-bb51-be83f9d3e209",
+    "program_code": "holistic-foundations",
+    "program_name": "Holistic Foundations",
+    "plan_code": "holistic_foundations_3_month",
+    "agreement_status": "not_sent",
+    "payment_status": "pending",
+    "membership_status": "pending",
+    "member_access": "onboarding",
+    "agreement_mapping_ready": true
+  },
+  "saved first": {
+    "state": "Recipient\ntest-franklin@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\nHolistic Foundations\nPlan\nHolistic Foundations 3-Month Commitment\nMarket\nCA / CAD\nBilling\n$89.00/month · 3-month minimum\nAgreement\nnot_sent\nInvitation\nNot sent\nPayment\nAwaiting payment\nMembership\npending\nAccess\nonboarding",
+    "next": "The enrollment payment link requires a signed or waived agreement.",
+    "status": "Enrollment plan saved."
+  },
+  "agreement choices foundations": [
+    "Select published agreement",
+    "TEST Foundations agreement · vTEST 1.0"
+  ],
+  "agreement foundations": {
+    "http": 200,
+    "id": "9f6f2e09-c50e-4e2f-884e-320d07a6ef86"
+  },
+  "delivery blocked foundations": "Agreement prepared; email delivery failed. Review delivery status before retrying.",
+  "staff issued foundations": {
+    "state": "Recipient\ntest-franklin@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\nHolistic Foundations\nPlan\nHolistic Foundations 3-Month Commitment\nMarket\nCA / CAD\nBilling\n$89.00/month · 3-month minimum\nAgreement\nsent\nInvitation\nqueued\nPayment\nAwaiting payment\nMembership\npending\nAccess\nonboarding",
+    "next": "The enrollment payment link requires a signed or waived agreement.",
+    "status": ""
+  },
+  "options switch": [
+    [
+      "Choose an approved plan",
+      "",
+      false
+    ],
+    [
+      "6-Month Wellness Intensive — One time · $9,000.00",
+      "catalog:total-wellness-6:one_time",
+      false
+    ]
+  ],
+  "save switch": {
+    "http": 400,
+    "message": "Issued or active enrollment terms are locked"
+  },
+  "member login": {
+    "email": "test-franklin@example.invalid",
+    "status": 200,
+    "url": "http://127.0.0.1:3098/member/"
+  },
+  "baseline login view": "Enrollment & Signature Center\n\nAccount status loaded.\n\ntest-franklin@example.invalid\nRefresh Status\nSign Out\nOpen your enrollment invitation\n\nReopen the original private invitation after verifying your email. If you need a new invitation, contact ReVitalized Academy.\n\nRequired Agreements\n\nNo issued agreements are available. Reopen your original invitation or contact ReVitalized Academy.\n\nNeed help?\n\nFor an invitation, agreement or account access, contact ReVitalized Academy."
+}

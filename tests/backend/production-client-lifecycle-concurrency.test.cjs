@@ -13,7 +13,7 @@ async function race(db,actor,sql,args,role='authenticated'){
   assert.equal(overlap,8,'all workers must overlap at the server barrier');await db.query('select pg_advisory_unlock($1)',[gate]);const results=await Promise.all(operations);return {pids,overlap,results};
  }finally{await db.query('select pg_advisory_unlock_all()');await Promise.allSettled(workers.map(c=>c.end()));}
 }
-test('true overlap: one contact, one enrollment, one immutable signature, one dispatch lease',async()=>{
+test('true overlap: one contact, one enrollment, one immutable signature, one dispatch lease, one external receipt',async()=>{
  const db=new Client();await db.connect();try{
  const meta=require(baselineMetadata);for(const row of meta.permission_catalog){const keys=Object.keys(row);await db.query('insert into staff_permission_catalog('+keys.join(',')+') values('+keys.map((_,i)=>'$'+(i+1)).join(',')+') on conflict do nothing',Object.values(row));}for(const row of meta.permission_defaults)await db.query('insert into staff_role_permission_defaults(role,permission_key,allowed) values($1,$2,$3) on conflict do nothing',[row.role,row.permission_key,row.allowed]);
  const owner=randomUUID();await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[owner,owner+'@example.invalid']);await db.query("insert into staff_access(user_id,role,status,onboarding_status,contact_scope) values($1,'owner','active','complete','all')",[owner]);await db.query("update staff_access set onboarding_status='complete' where user_id=$1",[owner]);
@@ -26,6 +26,26 @@ test('true overlap: one contact, one enrollment, one immutable signature, one di
  const signatures=await race(db,client,'select public.sign_client_agreement_atomic($1,$2,$3) id',[agreement,JSON.stringify([{signer_role:'primary_client',signer_name:'Local Adult'}]),rendered]);assert.ok(signatures.results.every(r=>r.id===signatures.results[0].id));assert.equal(Number((await db.query('select count(*) n from agreement_acceptances where client_agreement_id=$1',[agreement])).rows[0].n),1);
  const dispatch=await race(db,null,'select public.claim_production_agreement_delivery($1,$2) job',[owner,agreement],'service_role');assert.equal(dispatch.results.filter(r=>r.job!==null).length,1);
  assert.equal(Number((await db.query('select count(*) n from payment_records')).rows[0].n),0);
- console.log(JSON.stringify({groups:4,workers:8,overlap:8,distinctBackendPids:creation.pids.length,contact:1,enrollment:1,signature:1,deliveryLease:1}));
+
+ // Two browsers can retry the same external receipt while the first response
+ // is still in flight. Only one receipt may count toward the deposit gate.
+ const second = (await db.query(`INSERT INTO contacts(first_name,last_name,email,country)
+   VALUES('Deposit','Fixture',$1,'CA') RETURNING id`,[randomUUID()+'@example.invalid'])).rows[0].id;
+ await db.query(`INSERT INTO program_catalog(program_code,name,program_type,default_commitment_months,pricing)
+   VALUES('total-wellness-6','6-Month Wellness Intensive','coaching',6,'{"one_time_cents":900000,"currency":"CAD"}')`);
+ const plan='catalog:total-wellness-6:one_time';
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[owner]);
+ const activation=(await db.query("SELECT public.save_production_client_plan_intent($1,$2)->>'activation_id' AS id",
+   [second,plan])).rows[0].id;
+ await db.query(`SELECT public.record_external_enrollment_deposit(
+   $1,$2,$3,100000,'monthly',5,'2027-02-01',NULL,'weekly',2,'2027-01-01')`,[second,activation,plan]);
+ const payments=await race(db,owner,'SELECT public.record_external_enrollment_receipt($1,$2,100000,$3) AS state',
+   [second,activation,randomUUID()]);
+ assert.ok(payments.results.every(({state})=>state.external_payment.paid_cents===200000 &&
+   state.external_payment.threshold_met===false && state.payment_status==='pending'));
+ assert.equal((await db.query('SELECT count(*)::int AS n FROM private.external_enrollment_receipts WHERE activation_id=$1',
+   [activation])).rows[0].n,1);
+ console.log(JSON.stringify({groups:5,workers:8,overlap:8,distinctBackendPids:creation.pids.length,
+   contact:1,enrollment:1,signature:1,deliveryLease:1,receipt:1}));
  }finally{await db.end();}
 });

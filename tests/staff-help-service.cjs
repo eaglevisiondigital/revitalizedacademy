@@ -22,7 +22,7 @@ async function fixture(options = {}) {
     async setJSON(key, data, condition) {
       const existing = entries.get(key);
       if (condition.onlyIfNew ? Boolean(existing) : existing?.etag !== condition.onlyIfMatch) return {modified: false};
-      entries.set(key, {data, etag: data.version});
+      entries.set(key, {data, etag: options.missingEtag ? undefined : data.version});
       return {modified: true};
     },
   };
@@ -36,7 +36,7 @@ async function fixture(options = {}) {
       calls.push("blob");
       return store;
     },
-    clock: () => new Date("2026-12-09T20:00:00.000Z"),
+    clock: () => new Date("2026-12-14T20:00:00.000Z"),
     fetcher: async (target, init) => {
       assert.equal(target.origin, "https://preview.example.invalid");
       assert.equal(init.headers.Authorization, "Bearer signed-in-test-token");
@@ -100,7 +100,7 @@ test("editors can add and update articles and a subsequent list reads saved valu
   const {request} = await fixture();
   const {body: before} = await request();
   assert.equal(before.canEdit, true);
-  assert.equal(before.articles[0].lastUpdated.slice(0, 10), "2026-12-09");
+  assert.equal(before.articles[0].lastUpdated.slice(0, 10), "2026-12-14");
 
   const created = await request("POST", {...seed, slug: undefined, title: "Take a payment"});
   assert.equal(created.status, 201);
@@ -110,11 +110,19 @@ test("editors can add and update articles and a subsequent list reads saved valu
 
   const edited = await request("PATCH", {...seed, version: before.articles[0].version, steps: ["Review the transaction ID."]});
   assert.equal(edited.status, 200);
-  assert.equal(edited.body.article.lastUpdated, "2026-12-09T20:00:00.000Z");
+  assert.equal(edited.body.article.lastUpdated, "2026-12-14T20:00:00.000Z");
   assert.notEqual(edited.body.article.version, before.articles[0].version);
   const {body: after} = await request();
   assert.deepEqual(after.articles.find(article => article.slug === seed.slug), edited.body.article);
   assert.deepEqual(after.articles.find(article => article.slug === "take-a-payment"), created.body.article);
+});
+
+test("an existing article with no storage ETag cannot be overwritten", async () => {
+  const {request} = await fixture({missingEtag: true});
+  const {body: {article}} = await request("POST", {...seed, slug: "stored"});
+  const result = await request("PATCH", {...seed, slug: article.slug, version: article.version, title: "Changed"});
+  assert.equal(result.status, 503);
+  assert.deepEqual((await request()).body.articles.find(a => a.slug === article.slug), article);
 });
 
 test("concurrent edits and concurrent article creation do not overwrite an accepted write", async () => {

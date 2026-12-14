@@ -120,8 +120,12 @@ test("permitted staff can edit and add articles with literal text and the curren
   app.el("article-title").value = "New article";
   app.el("steps").value = "Read a distinctive reconciliation instruction.";
   app.el("keywords").value = "uniquekeyword";
+  app.el("note").value = "Financial access required.";
   app.submit("editor");
+  assert.equal(app.el("steps").disabled, true);
   await app.waitFor(() => app.el("view").querySelector("article h3")?.textContent === "New article");
+  assert.equal(app.el("steps").disabled, false);
+  assert.equal(app.el("view").querySelector("article ol + .staff-help-note").textContent, "Financial access required.");
   assert.equal(app.requests.at(-1).method, "POST");
   assert.equal(app.el("status").textContent, "Article saved.");
   for (const query of ["uniquekeyword", "distinctive reconciliation instruction"]) {

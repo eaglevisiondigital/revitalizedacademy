@@ -5,15 +5,15 @@
     "category": "Clients",
     "availability": "available",
     "keywords": ["onboarding", "enrollment", "new member", "Holistic Foundations", "program plan", "agreement", "invitation", "member access"],
-    "note": "An Owner or Admin with finance management permission can save the plan. Agreements require a published, approved mapping for the plan. Production payment processing is disabled. Full member access depends on the verified account, required agreement, and payment checks.",
+    "note": "An Owner or Administrator with financial access can save the enrollment. Check the client’s verified account, agreement and payment requirements before expecting access.",
     "steps": [
-      "Open People, then Directory. Open the client’s contact. If they’re new, use Add Client first.",
-      "In Program & Next Steps, select Start Enrollment / Choose Program. Choose the eligible Holistic Foundations plan, review its terms, then select Save Enrollment.",
-      "Read the next step shown in Program & Next Steps. If agreement publication is held or the plan has no approved agreement mapping, stop at the saved plan.",
-      "If Prepare / Send Agreement is enabled, select it and choose the Published agreement. Complete any required contract details, review the Send to member now checkbox, and select Assign Agreement.",
-      "Review Account and Agreement in Program & Next Steps. If invited, the client signs in with the invited email or creates and verifies their own account, then reopens the original invitation and completes the required signature.",
-      "When the agreement is signed or waived and checkout is enabled, select Create Enrollment Payment Link. Review the approved enrollment plan, select Create Secure Payment Link, and copy the private link displayed for the intended payer.",
-      "Review Payment, Membership, and Access in Program & Next Steps after payment is verified."
+      "Open People, then Directory. Search for the client before using Add Client. If two records match, stop and ask an administrator to review them.",
+      "Open Program & Next Steps and choose Start Enrollment / Choose Program. Check the country, program, plan if applicable, currency and fixed total. Select Save Enrollment.",
+      "If signed terms need correction, stop here and use Replace signed agreement. That action assigns the replacement. For an unsigned enrollment paid outside the platform, use Set Up External Payments when available and verify the receipt, deposit threshold and installment schedule.",
+      "Check for an approved, published contract matching the program and price. If the portal reports a blocker, resolve it before continuing.",
+      "Select Prepare / Send Agreement. Review the published agreement and required details. Email member now controls the email. Select Assign Agreement to present it at member sign-in.",
+      "Have the client sign in with their own verified account, review the agreement and sign it. Check the account, agreement, payment and access status in Program & Next Steps.",
+      "If View member payment link is offered and zero is due today, choose Create member statement link. Check whether future installments remain. If a balance is due, use the available enrollment checkout or recorded payment procedure. Never collect the same payment twice."
     ]
   },
   {

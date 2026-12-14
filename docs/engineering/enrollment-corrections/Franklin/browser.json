@@ -1,0 +1,228 @@
+{
+  "staff login": {
+    "email": "test-owner@example.invalid",
+    "status": 200,
+    "url": "http://127.0.0.1:3099/portal/#dashboard"
+  },
+  "people": [
+    "\t\nTaylor Franklin\ntest-franklin@example.invalid\n\tLead\tNot Started\tNot Started\tUnassigned\tDec 12, 6:41 PM\tDec 12, 6:41 PM\tNew\tDec 12, 6:40 PM"
+  ],
+  "staff first": {
+    "state": "Recipient\ntest-franklin@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\nHolistic Foundations\nPlan\nHolistic Foundations 3-Month Commitment\nMarket\nCA / CAD\nBilling\n$89.00/month · 3-month minimum\nAgreement\nsent\nInvitation\nqueued\nPayment\nAwaiting payment\nMembership\npending\nAccess\nonboarding",
+    "next": "The account is waiting for the client to open their private enrollment invitation.",
+    "status": ""
+  },
+  "options switch": [
+    [
+      "Choose an approved plan",
+      "",
+      false
+    ],
+    [
+      "6-Month Wellness Intensive — One time · $9,000.00",
+      "catalog:total-wellness-6:one_time",
+      false
+    ]
+  ],
+  "save switch": {
+    "http": 200,
+    "activation_id": "d53eca3c-508f-4a6c-bb51-be83f9d3e209",
+    "program_code": "total-wellness-6",
+    "program_name": "6-Month Wellness Intensive",
+    "plan_code": null,
+    "agreement_status": "not_sent",
+    "payment_status": "pending",
+    "membership_status": "pending",
+    "member_access": "onboarding",
+    "agreement_mapping_ready": true,
+    "signing_blocker": "An agreement has not been assigned. Select Prepare Agreement and assign the current contract.",
+    "last_correction": {
+      "actor": "TEST Owner",
+      "to_plan": "6-Month Wellness Intensive — One time",
+      "from_plan": "Holistic Foundations 3-Month Commitment",
+      "changed_at": "2026-12-12T23:57:10.923455+00:00",
+      "to_program": "6-Month Wellness Intensive",
+      "from_program": "Holistic Foundations",
+      "activation_id": "d53eca3c-508f-4a6c-bb51-be83f9d3e209"
+    },
+    "fixed_total_cents": 900000,
+    "terms_locked": false
+  },
+  "saved switch": {
+    "state": "Recipient\ntest-franklin@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\n6-Month Wellness Intensive\nPlan\n6-Month Wellness Intensive — One time\nMarket\nCA / CAD\nBilling\n$9,000.00\nAgreement\nnot sent\nInvitation\nNot sent\nPayment\nNot configured\nMembership\npending\nAccess\nonboarding\nLast correction\nTEST Owner changed Holistic Foundations (Holistic Foundations 3-Month Commitment) to 6-Month Wellness Intensive (6-Month Wellness Intensive — One time) on 2026-12-12, 6:57:10 p.m.\nProgram description\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile",
+    "next": "An agreement has not been assigned. Select Prepare Agreement and assign the current contract.",
+    "status": "Enrollment plan saved."
+  },
+  "threshold default": "3000.00",
+  "preview": {
+    "currency": "CAD",
+    "schedule": [
+      {
+        "due_date": "2027-01-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-02-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-03-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-04-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-05-01",
+        "amount_cents": 120000
+      }
+    ],
+    "frequency": "monthly",
+    "paid_cents": 300000,
+    "total_cents": 900000,
+    "deposit_cents": 300000,
+    "threshold_met": true,
+    "first_due_date": "2027-01-01",
+    "threshold_cents": 300000,
+    "deposit_schedule": [],
+    "deposit_frequency": null,
+    "installment_cents": 120000,
+    "installment_count": 5,
+    "deposit_first_due_date": null,
+    "deposit_installment_cents": 0,
+    "deposit_installment_count": 0
+  },
+  "auto calculation": {
+    "http": 200,
+    "summary": "$3,000.00 threshold reached. · 5 monthly × $1,200.00 starting 2027-01-01 · $6,000.00 remaining",
+    "schedule": [
+      "Remainder · 2027-01-01 · $1,200.00",
+      "Remainder · 2027-02-01 · $1,200.00",
+      "Remainder · 2027-03-01 · $1,200.00",
+      "Remainder · 2027-04-01 · $1,200.00",
+      "Remainder · 2027-05-01 · $1,200.00"
+    ],
+    "expected": [
+      {
+        "due_date": "2027-01-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-02-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-03-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-04-01",
+        "amount_cents": 120000
+      },
+      {
+        "due_date": "2027-05-01",
+        "amount_cents": 120000
+      }
+    ]
+  },
+  "payment": {
+    "http": 200,
+    "activation": "d53eca3c-508f-4a6c-bb51-be83f9d3e209",
+    "payment": {
+      "currency": "CAD",
+      "schedule": [
+        {
+          "due_date": "2027-01-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-02-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-03-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-04-01",
+          "amount_cents": 120000
+        },
+        {
+          "due_date": "2027-05-01",
+          "amount_cents": 120000
+        }
+      ],
+      "frequency": "monthly",
+      "paid_cents": 300000,
+      "total_cents": 900000,
+      "deposit_cents": 300000,
+      "threshold_met": true,
+      "first_due_date": "2027-01-01",
+      "threshold_cents": 300000,
+      "deposit_schedule": [],
+      "deposit_frequency": null,
+      "installment_cents": 120000,
+      "installment_count": 5,
+      "deposit_first_due_date": null,
+      "deposit_installment_cents": 0,
+      "deposit_installment_count": 0
+    },
+    "satisfied": true,
+    "access": "onboarding"
+  },
+  "staff external": {
+    "state": "Recipient\ntest-franklin@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\n6-Month Wellness Intensive\nPlan\n6-Month Wellness Intensive — One time\nMarket\nCA / CAD\nBilling\nPhase 2 · Remaining balance\nAgreement\nnot sent\nInvitation\nNot sent\nPayment\n$3,000.00 received · $6,000.00 remaining · $9,000.00 total\nMembership\npending\nAccess\nonboarding\nDeposit threshold\n$3,000.00 threshold reached.\nRemainder plan\n5 monthly × $1,200.00 starting 2027-01-01\nExternal payment schedule\nView installments\nLast correction\nTEST Owner changed Holistic Foundations (Holistic Foundations 3-Month Commitment) to 6-Month Wellness Intensive (6-Month Wellness Intensive — One time) on 2026-12-12, 6:57:10 p.m.\nProgram description\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile",
+    "next": "An agreement has not been assigned. Select Prepare Agreement and assign the current contract.",
+    "status": ""
+  },
+  "agreement choices intensive": [
+    "Select published agreement",
+    "TEST Intensive agreement · vTEST 1.0"
+  ],
+  "send intensive": false,
+  "agreement intensive": {
+    "http": 200,
+    "id": "211ce7b9-8bc7-41c5-854b-3e1f0ce53dad"
+  },
+  "staff issued intensive": {
+    "state": "Recipient\ntest-franklin@example.invalid\nAccount\nVerified account linked\nEnrollment\nSaved\nProgram\n6-Month Wellness Intensive\nPlan\n6-Month Wellness Intensive — One time\nMarket\nCA / CAD\nBilling\nPhase 2 · Remaining balance\nAgreement\nsent\nInvitation\nNot sent\nPayment\n$3,000.00 received · $6,000.00 remaining · $9,000.00 total\nMembership\npending\nAccess\nonboarding\nDeposit threshold\n$3,000.00 threshold reached.\nRemainder plan\n5 monthly × $1,200.00 starting 2027-01-01\nExternal payment schedule\nView installments\nLast correction\nTEST Owner changed Holistic Foundations (Holistic Foundations 3-Month Commitment) to 6-Month Wellness Intensive (6-Month Wellness Intensive — One time) on 2026-12-12, 6:57:10 p.m.\nProgram description\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile",
+    "next": "The member can review and sign the agreement at login.",
+    "status": ""
+  },
+  "member login": {
+    "email": "test-franklin@example.invalid",
+    "status": 200,
+    "url": "http://127.0.0.1:3099/member/"
+  },
+  "first screen": {
+    "text": "Enrollment & Signature Center\n\nReview and sign your agreement to continue.\n\ntest-franklin@example.invalid\nRefresh Status\nSign Out\nRequired Agreements\nTEST Intensive agreement · TEST 1.0\n\n0 of 1 adult signatures recorded\n\nReview Full Agreement\nTEST ONLY. Taylor Franklin agrees to 6-Month Wellness Intensive.\nStartup deposit threshold: CAD 3000.00.\nPayment terms: CAD 1200.00 (see schedule).\nTerm: 6 months.\n6-Month Wellness Intensive · Total CAD 9000.00\nDeposit required to start: CAD 3000.00\nPaid externally at setup: CAD 3000.00\nBalance (5 monthly installments)\n2027-01-01 · CAD 1200.00\n2027-02-01 · CAD 1200.00\n2027-03-01 · CAD 1200.00\n2027-04-01 · CAD 1200.00\n2027-05-01 · CAD 1200.00\nYour full legal name\nI am an adult, have reviewed this agreement, accept its terms, and am signing for myself.\nSign Agreement\n6-Month Wellness Intensive\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile\nDeposit paid externally\n\nCAD 3,000.00 paid externally. Total CAD 9,000.00.\n\nDeposit progress · CAD 3,000.00 of CAD 3,000.00\n\nBalance schedule · 5 × CAD 1,200.00 monthly starting 2027-01-01\nNeed help?\n\nFor an invitation, agreement or account access, contact ReVitalized Academy.",
+    "firstArticle": "TEST Intensive agreement · TEST 1.0\n\n0 of 1 adult signatures recorded\n\nReview Full Agreement\nTEST ONLY. Taylor Franklin agrees to 6-Month Wellness Intensive.\nStartup deposit threshold: CAD 3000.00.\nPayment terms: CAD 1200.00 (see schedule).\nTerm: 6 months.\n6-Month Wellness Intensive · Total CAD 9000.00\nDeposit required to start: CAD 3000.00\nPaid externally at setup: CAD 3000.00\nBalance (5 monthly installments)\n2027-01-01 · CAD 1200.00\n2027-02-01 · CAD 1200.00\n2027-03-01 · CAD 1200.00\n2027-04-01 · CAD 1200.00\n2027-05-01 · CAD 1200.00\nYour full legal name\nI am an adult, have reviewed this agreement, accept its terms, and am signing for myself.\nSign Agreement",
+    "signY": 1006.9375,
+    "paymentLinks": 0
+  },
+  "member schedule": [
+    "2027-01-01 · CAD 1,200.00",
+    "2027-02-01 · CAD 1,200.00",
+    "2027-03-01 · CAD 1,200.00",
+    "2027-04-01 · CAD 1,200.00",
+    "2027-05-01 · CAD 1,200.00"
+  ],
+  "signature": {
+    "http": 200,
+    "acceptance": "9d1df4b4-6c48-4760-91f7-1bfd569b07e7"
+  },
+  "activation": "test-franklin@example.invalid\nRefresh Status\nSign Out\nComplete your profile\n\nUpdate your answers or download your coaching plan.\n\n6-Month Wellness Intensive\nDeposit paid externally\n\nCAD 3,000.00 paid externally. Total CAD 9,000.00.\n\nDeposit progress · CAD 3,000.00 of CAD 3,000.00\n\nBalance schedule · 5 × CAD 1,200.00 monthly starting 2027-01-01\nEnrollment Complete\nOpen Member Dashboard\nRequired Agreements\nTEST Intensive agreement · TEST 1.0\n\nAgreement Signed\n\nReview Full Agreement",
+  "intake": {
+    "http": 200,
+    "url": "http://127.0.0.1:3099/member/intake/",
+    "heading": "Complete your profile",
+    "fields": 6,
+    "progress": "Page 1 of 40"
+  },
+  "staff signed": {
+    "state": "Recipient\ntest-franklin@example.invalid\nAccount\nVerified account linked\nEnrollment\nSaved\nProgram\n6-Month Wellness Intensive\nPlan\n6-Month Wellness Intensive — One time\nMarket\nCA / CAD\nBilling\nPhase 2 · Remaining balance\nAgreement\nsigned\nInvitation\nNot sent\nPayment\n$3,000.00 received · $6,000.00 remaining · $9,000.00 total\nMembership\nactive\nAccess\nactive\nDeposit threshold\n$3,000.00 threshold reached.\nRemainder plan\n5 monthly × $1,200.00 starting 2027-01-01\nTerms\nLocked\nExternal payment schedule\nView installments\nLast correction\nTEST Owner changed Holistic Foundations (Holistic Foundations 3-Month Commitment) to 6-Month Wellness Intensive (6-Month Wellness Intensive — One time) on 2026-12-12, 6:57:10 p.m.\nProgram description\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile",
+    "next": "Enrollment not started. Review the journey and membership before confirming access.",
+    "status": ""
+  }
+}

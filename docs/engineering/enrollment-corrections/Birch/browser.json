@@ -1,0 +1,236 @@
+{
+  "staff login": {
+    "email": "test-owner@example.invalid",
+    "status": 200,
+    "url": "http://127.0.0.1:3099/portal/#dashboard"
+  },
+  "people": [
+    "\t\nTaylor Birch\ntest-birch@example.invalid\n\tLead\tNot Started\tNot Started\tUnassigned\t—\tDec 12, 6:56 PM\tNew\tDec 12, 6:56 PM"
+  ],
+  "staff first": {
+    "state": "Recipient\ntest-birch@example.invalid\nAccount\nSetup not complete\nEnrollment\nNot started\nProgram\nNot selected\nPlan\nNot selected\nMarket\nCA\nBilling\nNot selected\nAgreement\nNot prepared\nInvitation\nNot sent\nPayment\nNot prepared\nMembership\nNot prepared\nAccess\nNot prepared",
+    "next": "Enrollment not started. Choose a program and plan.",
+    "status": ""
+  },
+  "options switch": [
+    [
+      "Choose an approved plan",
+      "",
+      false
+    ],
+    [
+      "6-Month Wellness Intensive — One time · $9,000.00",
+      "catalog:total-wellness-6:one_time",
+      false
+    ]
+  ],
+  "save switch": {
+    "http": 200,
+    "activation_id": "7566433f-9aea-4e31-818b-c694af583bec",
+    "program_code": "total-wellness-6",
+    "program_name": "6-Month Wellness Intensive",
+    "plan_code": null,
+    "agreement_status": "not_sent",
+    "payment_status": "pending",
+    "membership_status": "pending",
+    "member_access": "onboarding",
+    "agreement_mapping_ready": true,
+    "signing_blocker": "An agreement has not been assigned. Select Prepare Agreement and assign the current contract.",
+    "last_correction": null,
+    "fixed_total_cents": 900000,
+    "terms_locked": false
+  },
+  "saved switch": {
+    "state": "Recipient\ntest-birch@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\n6-Month Wellness Intensive\nPlan\n6-Month Wellness Intensive — One time\nMarket\nCA / CAD\nBilling\n$9,000.00\nAgreement\nnot sent\nInvitation\nNot sent\nPayment\nNot configured\nMembership\npending\nAccess\nonboarding\nProgram description\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile",
+    "next": "An agreement has not been assigned. Select Prepare Agreement and assign the current contract.",
+    "status": "Enrollment plan saved."
+  },
+  "threshold default": "3000.00",
+  "preview": {
+    "currency": "CAD",
+    "schedule": [
+      {
+        "due_date": "2027-01-01",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-01-15",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-01-29",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-02-12",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-02-26",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-03-12",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-03-26",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-04-09",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-04-23",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-05-07",
+        "amount_cents": 45000
+      }
+    ],
+    "frequency": "biweekly",
+    "paid_cents": 450000,
+    "total_cents": 900000,
+    "deposit_cents": 450000,
+    "threshold_met": true,
+    "first_due_date": "2027-01-01",
+    "threshold_cents": 300000,
+    "deposit_schedule": [],
+    "deposit_frequency": null,
+    "installment_cents": 45000,
+    "installment_count": 10,
+    "deposit_first_due_date": null,
+    "deposit_installment_cents": 0,
+    "deposit_installment_count": 0
+  },
+  "auto calculation": {
+    "http": 200,
+    "summary": "$3,000.00 threshold reached. · 10 bi-weekly × $450.00 starting 2027-01-01 · $4,500.00 remaining",
+    "schedule": [
+      "Remainder · 2027-01-01 · $450.00",
+      "Remainder · 2027-01-15 · $450.00",
+      "Remainder · 2027-01-29 · $450.00",
+      "Remainder · 2027-02-12 · $450.00",
+      "Remainder · 2027-02-26 · $450.00",
+      "Remainder · 2027-03-12 · $450.00",
+      "Remainder · 2027-03-26 · $450.00",
+      "Remainder · 2027-04-09 · $450.00",
+      "Remainder · 2027-04-23 · $450.00",
+      "Remainder · 2027-05-07 · $450.00"
+    ],
+    "expected": [
+      {
+        "due_date": "2027-01-01",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-01-15",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-01-29",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-02-12",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-02-26",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-03-12",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-03-26",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-04-09",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-04-23",
+        "amount_cents": 45000
+      },
+      {
+        "due_date": "2027-05-07",
+        "amount_cents": 45000
+      }
+    ]
+  },
+  "payment": {
+    "http": 200,
+    "activation": "7566433f-9aea-4e31-818b-c694af583bec",
+    "payment": {
+      "currency": "CAD",
+      "schedule": [
+        {
+          "due_date": "2027-01-01",
+          "amount_cents": 45000
+        },
+        {
+          "due_date": "2027-01-15",
+          "amount_cents": 45000
+        },
+        {
+          "due_date": "2027-01-29",
+          "amount_cents": 45000
+        },
+        {
+          "due_date": "2027-02-12",
+          "amount_cents": 45000
+        },
+        {
+          "due_date": "2027-02-26",
+          "amount_cents": 45000
+        },
+        {
+          "due_date": "2027-03-12",
+          "amount_cents": 45000
+        },
+        {
+          "due_date": "2027-03-26",
+          "amount_cents": 45000
+        },
+        {
+          "due_date": "2027-04-09",
+          "amount_cents": 45000
+        },
+        {
+          "due_date": "2027-04-23",
+          "amount_cents": 45000
+        },
+        {
+          "due_date": "2027-05-07",
+          "amount_cents": 45000
+        }
+      ],
+      "frequency": "biweekly",
+      "paid_cents": 450000,
+      "total_cents": 900000,
+      "deposit_cents": 450000,
+      "threshold_met": true,
+      "first_due_date": "2027-01-01",
+      "threshold_cents": 300000,
+      "deposit_schedule": [],
+      "deposit_frequency": null,
+      "installment_cents": 45000,
+      "installment_count": 10,
+      "deposit_first_due_date": null,
+      "deposit_installment_cents": 0,
+      "deposit_installment_count": 0
+    },
+    "satisfied": true,
+    "access": "onboarding"
+  },
+  "staff external": {
+    "state": "Recipient\ntest-birch@example.invalid\nAccount\nSetup not complete\nEnrollment\nSaved\nProgram\n6-Month Wellness Intensive\nPlan\n6-Month Wellness Intensive — One time\nMarket\nCA / CAD\nBilling\nPhase 2 · Remaining balance\nAgreement\nnot sent\nInvitation\nNot sent\nPayment\n$4,500.00 received · $4,500.00 remaining · $9,000.00 total\nMembership\npending\nAccess\nonboarding\nDeposit threshold\n$3,000.00 threshold reached.\nRemainder plan\n10 bi-weekly × $450.00 starting 2027-01-01\nExternal payment schedule\nView installments\nProgram description\n\nTEST six-month coaching plan.\n\nWhat's included\nCoaching sessions\nIntake profile",
+    "next": "An agreement has not been assigned. Select Prepare Agreement and assign the current contract.",
+    "status": ""
+  }
+}
