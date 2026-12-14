@@ -9,7 +9,10 @@ module.exports = async ({login, shot, base, retry}) => {
   await o('[data-program-content="habits"]').click();
   await o('#program-content-summary').getByText('Habits',{exact:true}).waitFor();
   const entry = o('#program-content-list article').filter({hasText:title});
-  if (!await entry.count()) {
+  // The summary appears before the library request completes. On a return
+  // visit, wait for the existing row so the walkthrough never resubmits it.
+  if (retry) await entry.waitFor();
+  if (!retry && !await entry.count()) {
     await o('#program-content-new').click();
     await o('#program-content-title-input').fill(title);
     await o('#content-habit-frequency').selectOption('weekly');
