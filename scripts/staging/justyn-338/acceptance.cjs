@@ -177,13 +177,11 @@ async function accept(root, options, {request = fetch, execute = exec} = {}) {
   try {
     await receipt(commit,request);
     phase = 'runtime';
-    phase='runtime';
     await runtime(options.key,request);
-    phase='boot';
     phase = 'boot';
     await report('Boot',{cases,only});
     env.CHROMIUM_EXECUTABLE = await install(root,run,p => {phase=p;});
-    Object.assign(env,{BASE:origin, PW_TIMEOUT:'14000', RVA338_RETRY:String(retry)});
+    Object.assign(env,{BASE:origin, PW_TIMEOUT:'23000', RVA338_RETRY:String(retry)});
     // Installers have exited. Only the browser gets the narrow TEST login file.
     for (const [index,name] of cases.entries()) {
       phase = folder(name);

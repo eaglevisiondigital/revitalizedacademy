@@ -47,8 +47,6 @@ export default async function hhlPreview(request, context) {
   }
   if (request.method === 'GET' && action === 'join') return joinPage();
   if (request.method === 'GET' && action === 'test-mail') return mailbox();
-  if (request.method !== 'POST' || request.headers.get('origin') !== origin ||
-      !/^application\/json(;|$)/i.test(request.headers.get('content-type') || '')) return reply({error:'invalid_request'},400);
   const authorization = request.headers.get('authorization') || '';
   const send = async (name, data, anonymous=false) => {
     const response = await fetch(project+'/rest/v1/rpc/'+name, {
@@ -59,6 +57,16 @@ export default async function hhlPreview(request, context) {
     return response.json();
   };
   try {
+    if (request.method === 'GET' && action === 'sessions') {
+      const data = await send('hhl_test_public_sessions', {}, true);
+      const sessions = data.sessions
+        .filter(row => row.status === 'published' && /^68141214-0000-4000-8000-00000000006[12]$/.test(row.id))
+        .map(({id, starts_at, closes_at, status, public_note, guest_name, guest_topic}) =>
+          ({id, starts_at, closes_at, status, public_note, guest_name, guest_topic}));
+      return reply({sessions, timezone:'America/New_York'});
+    }
+    if (request.method !== 'POST' || request.headers.get('origin') !== origin ||
+        !/^application\/json(;|$)/i.test(request.headers.get('content-type') || '')) return reply({error:'invalid_request'},400);
     const raw = await request.text();
     if (raw.length > 16000) return reply({error:'invalid_request'},413);
     const body = JSON.parse(raw);

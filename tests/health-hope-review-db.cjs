@@ -31,6 +31,8 @@ create table private.hhl_registrations(id uuid primary key, session_id uuid,cont
 create view private.hhl_live_registrations as select * from private.hhl_registrations;
 create view private.hhl_deliverable_registrations as select * from private.hhl_live_registrations where not privacy_hold;
 create table private.hhl_jobs(id uuid primary key, kind text, registration_id uuid, state text, revision int,lease uuid,leased_at timestamptz);
+create function public.hhl_service_command(text,jsonb) returns jsonb language sql as $$
+ select jsonb_build_object('sessions',jsonb_agg(jsonb_build_object('id',id,'starts_at',starts_at,'status',status))) from private.hhl_sessions where status='published'$$;
 create function public.hhl_staff_command(text,jsonb) returns jsonb language sql as $$
  select case when $1='session-save' then jsonb_build_object('session_id',$2->>'id')
   when $1='history' then (select jsonb_agg(jsonb_build_object('registration_id',id)) from private.hhl_registrations)
@@ -48,6 +50,11 @@ async function run() {
   await db.exec(readFileSync(join(__dirname,'../supabase/environment-migrations/hhl-preview/20261214173518_hhl_guest_sessions.sql'),'utf8'));
   await role(1);
   await staff('session-save',{id:id(5),guest_name:'Taylor',guest_topic:'A daily walk'});
+  const offered = await first('public.hhl_public_sessions()');
+  assert.equal(offered.sessions.length,1);
+  assert.equal(offered.sessions[0].guest_name,'Taylor');
+  assert.equal(offered.sessions[0].guest_topic,'A daily walk');
+  assert.doesNotMatch(JSON.stringify(offered),/zoom\.us|example\.invalid|checked_in/);
   assert.equal(await first('public.hhl_email_invitation($1,$2)',[id(9),id(11)]),null);
   const invite = await first('public.hhl_email_invitation($1,$2)',[id(9),id(10)]);
   assert.equal(invite.guest_name,'Taylor');

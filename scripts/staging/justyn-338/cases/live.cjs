@@ -92,4 +92,12 @@ module.exports=async({base, login,shot})=>{
  await history();
  await staff.locator('#hhl-history-panel').getByText(/Email link check-in/).first().waitFor();
  await shot(staff,'03-history','Owner → Verified Attendance → Rowan Testgarden → View session history → dated email link check-in.');
+ await staff.goto(base+'/health-hope-live');
+ await staff.locator('#hhl-session').selectOption('68141214-0000-4000-8000-000000000062');
+ const speaker=staff.locator('#hhl-availability');
+ await speaker.filter({hasText:'Avery Testgarden'}).waitFor();
+ assert.match(await speaker.innerText(), /How I made time for a daily walk/);
+ assert.ok(await staff.locator('#hhl-registration-form [type=submit]').isDisabled());
+ await speaker.evaluate(el=>el.scrollIntoView({block:'center'}));
+ await shot(staff,'16-public','Owner → public Health & Hope Live page → Choose your session → Dec 24 → same speaker and topic. Registration disabled for this preview.');
 };

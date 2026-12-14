@@ -17,6 +17,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
     }
   }
   for (const file of ['assets/fonts/noto-sans/noto-sans-latin-wght-normal.woff2','assets/fonts/noto-sans/ofl.txt',
+    'health-hope-live.html','js/health-hope-live.js','css/health-hope-live.css','assets/images/justyn-elle-approved-untouched.png',
     'css/review-standard.css','css/dashboard-splash.css','portal/portal-starting-score.js','portal/health-hope-live.html',
     'portal/health-hope-live.css','portal/health-hope-live.js','portal/portal-dashboard-switcher.js','portal/portal-dashboard-switcher.css',
     'portal/affiliate-office/referral-qr.mjs','member/recipe-photography.js','member/share-graphics/health-hope-live-real-photo.png',
@@ -29,11 +30,14 @@ function build(env=process.env,out=path.join(root,'dist')) {
   }
   for(const file of files){
     const src=path.join(root,file);
-    if(!/^(assets|css|js|member|portal)\//.test(file)||file.includes('..')||fs.realpathSync(src)!==src) throw Error('Unsafe preview path');
+    if((file!=='health-hope-live.html'&&!/^(assets|css|js|member|portal)\//.test(file))||file.includes('..')||fs.realpathSync(src)!==src) throw Error('Unsafe preview path');
     let data=fs.readFileSync(src);
     if(file.endsWith('.html')) data=data.toString()
       .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.57\.4\/dist\/umd\/supabase(?:\.min)?\.js/g,'/js/supabase.min.js')
       .replace(/<script [^>]*src="https:\/\/cdn\.jsdelivr\.net\/npm\/tus-js-client[^"]+"><\/script>/g,'');
+    if(file==='health-hope-live.html') data=data
+      .replace('data-hhl-registration="enabled"', 'data-hhl-registration="preview"')
+      .replace(/<img src="https:\/\/img\.youtube\.com[^>]+>/g,'');
     // The release archive includes unrelated owner-only Roadmap utilities that
     // are absent from main. Omit missing optional scripts in this preview.
     if(file==='portal/index.html') data=data.replace(/<(?:script [^>]*src|link [^>]*href)="([^"?]+)(?:\?[^"]*)?"[^>]*>(?:<\/script>)?/g,(tag,url)=>{

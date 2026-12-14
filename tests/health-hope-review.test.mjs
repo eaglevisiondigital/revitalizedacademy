@@ -12,7 +12,7 @@ const instant = '2027-01-08T00:00:00Z';
 const join_url = 'https://zoom.us/j/000000000';
 function app(fetcher) {
   const env = new Map(Object.entries({
-    RVA_HHL_MODE:'test', RVA_HHL_ORIGIN:origin, RVA_HHL_SUPABASE_URL:database,
+    RVA_HHL_REGISTRATION_ENABLED:'true', RVA_HHL_MODE:'test', RVA_HHL_ORIGIN:origin, RVA_HHL_SUPABASE_URL:database,
     RVA_HHL_SUPABASE_ANON_KEY:'public-fixture', RVA_HHL_SUPABASE_SERVICE_ROLE_KEY:'service-fixture',
     RVA_HHL_NOTIFICATIONS_ENABLED:'true', RVA_HHL_WORKER_ENABLED:'true',
     RVA_HHL_EMAIL_FROM:'ReVitalized Academy <example@auth.revitalizedacademy.com>',
@@ -160,4 +160,58 @@ test('Events gates schedule access, filters classes and clears when the member s
   onAuth('SIGNED_OUT');
   assert.equal(list.textContent,'');
   assert.equal(doc.querySelector('#schedule').hidden,true);
+});
+
+test('public schedule reads the gated session projection and displays speaker copy as text', async t => {
+  const {w,doc,read} = page(t,'health-hope-live');
+  const next = new Date(Date.now()+86400000*10).toISOString();
+  const future = new Date(Date.now()+86400000*17).toISOString();
+  const sessions = [
+    {id:'first', status:'published',starts_at:next,closes_at:next,guest_name:'Sam',guest_topic:'Walking <daily>'},
+    {id:'second', status:'published',starts_at:future,closes_at:future,guest_name:'Avery',guest_topic:'Another story'},
+    {id:'draft', status:'draft',starts_at:next,closes_at:next,guest_name:'Hidden'},
+  ];
+  const calls = [];
+  const api = app(async (url,init) => {
+    calls.push({url,input:JSON.parse(init.body)});
+    return Response.json({sessions,timezone:'America/New_York'});
+  });
+  w.fetch = url => api.handle(new Request(origin+url));
+  assert.match(doc.querySelector('script[defer]').src,/\/js\/health-hope-live\.js/);
+  w.eval(read('js/health-hope-live.js'));
+  await rendered();
+  assert.deepEqual(calls,[{url:database+'/rest/v1/rpc/hhl_public_sessions',input:{}}]);
+  const guest = doc.querySelector('[data-hhl-speaker]');
+  assert.equal(guest.hidden,false);
+  assert.equal(guest.textContent,'With Sam · Walking <daily>');
+  assert.equal(guest.children.length,0);
+  const select = doc.querySelector('#hhl-session');
+  assert.equal(select.options.length,3);
+  select.value='second';
+  select.dispatchEvent(new w.Event('change'));
+  assert.equal(doc.querySelector('#hhl-availability').textContent,'With Avery · Another story');
+  assert.equal(doc.querySelector('#hhl-registration-form [type=submit]').disabled,false);
+  assert.doesNotMatch(doc.body.textContent,/With Hidden/);
+});
+
+test('public review schedule allows selection and blocks registration', async t => {
+  const {w,doc,read} = page(t,'health-hope-live');
+  doc.body.dataset.hhlRegistration='preview';
+  const future = new Date(Date.now()+86400000*14).toISOString();
+  const sessions = [{id:'fixture',status:'published',starts_at:future,closes_at:future,guest_name:'Avery',guest_topic:'Walking'}];
+  const calls=[];
+  w.fetch = async url => { calls.push(url); return Response.json({sessions}); };
+  w.eval(read('js/health-hope-live.js'));
+  await rendered();
+  const form = doc.querySelector('#hhl-registration-form');
+  assert.equal(form.querySelector('fieldset').disabled,true);
+  assert.equal(form.querySelector('[type=submit]').disabled,true);
+  const select = doc.querySelector('#hhl-session');
+  assert.equal(select.disabled,false);
+  select.value='fixture';
+  select.dispatchEvent(new w.Event('change'));
+  assert.match(doc.querySelector('#hhl-availability').textContent,/With Avery · Walking/);
+  form.dispatchEvent(new w.Event('submit',{cancelable:true}));
+  await rendered();
+  assert.deepEqual(calls,['/api/health-hope-live/sessions']);
 });

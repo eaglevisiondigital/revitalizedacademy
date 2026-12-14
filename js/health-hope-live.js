@@ -34,7 +34,16 @@
     const availability = doc.getElementById('hhl-availability'), clock = doc.querySelector('[data-hhl-countdown]');
     // Website publication is independent of participant collection. An enabled
     // client mode is a separate release gate; server/database gates still apply.
-    if (doc.body.dataset.hhlRegistration !== 'enabled') {
+    const preview = doc.body.dataset.hhlRegistration === 'preview';
+    if (preview) {
+      // The review build is a schedule only. Never collect or submit guest details.
+      const fields = form.querySelector('.hhl-request-fields');
+      fields.disabled = fields.hidden = true;
+      form.querySelector('.hhl-form-eyebrow').textContent = 'Schedule preview';
+      form.querySelector('h3').textContent = 'Upcoming sessions';
+      for (const link of doc.querySelectorAll('a[href="#register"]')) link.textContent = 'View sessions';
+    }
+    if (!preview && doc.body.dataset.hhlRegistration !== 'enabled') {
       for (const field of form.elements) field.disabled = true;
       availability.textContent = 'Registration is currently unavailable. Please check back for confirmed session details.';
       doc.querySelector('[data-hhl-next]').textContent = 'Session details are being confirmed.';
@@ -54,14 +63,21 @@
         option.textContent = [label(session), 'Your time: ' + local, speaker(session)].filter(Boolean).join(' · '); select.append(option);
       }
       if (open.some(row => row.id === selected)) select.value = selected;
-      select.disabled = !open.length || sending; submit.disabled = !open.length || sending;
+      select.disabled = !open.length || sending; submit.disabled = preview || !open.length || sending;
       availability.textContent = open.length ? 'Choose the session you’d like to attend.' : 'The next session is being confirmed. Please check back soon.';
       const selectedSpeaker = speaker(open.find(row => row.id === select.value) || {});
       if (selectedSpeaker) availability.textContent = selectedSpeaker;
+      if (preview) availability.textContent += ' Registration is disabled in this preview.';
       const next = open[0]; clock.hidden = !next;
       if (next) for (const [key, value] of Object.entries(countdown(next))) doc.querySelector('[data-hhl-' + key + ']').textContent = String(value).padStart(2, '0');
       doc.querySelector('[data-hhl-next]').textContent = next ? label(next) : 'The next session is being confirmed.';
-      doc.querySelector('[data-hhl-schedule-note]').textContent = next ? '30 minutes · Free · Live on Zoom' + (speaker(next) ? ' · ' + speaker(next) : '') + (next.public_note ? ' · ' + String(next.public_note) : '') : 'Thursdays at 6:30 PM Eastern · America/New_York';
+      const guest = doc.querySelector('[data-hhl-speaker]');
+      const featured = next && speaker(next);
+      if (guest) {
+        guest.textContent = featured || '';
+        guest.hidden = !featured;
+      }
+      doc.querySelector('[data-hhl-schedule-note]').textContent = next ? '30 minutes · Free · Live on Zoom' + (!guest && featured ? ' · ' + featured : '') + (next.public_note ? ' · ' + String(next.public_note) : '') : 'Thursdays at 6:30 PM Eastern · America/New_York';
     }
     async function refresh() {
       if (checking || disposed) return;
@@ -87,7 +103,7 @@
     const poll = setInterval(refresh, 30000);
     select.addEventListener('change', render);
     form.addEventListener('submit', async event => {
-      event.preventDefault(); if (sending || !form.reportValidity()) return;
+      event.preventDefault(); if (preview || sending || !form.reportValidity()) return;
       const selected = available(sessions).find(row => row.id === select.value);
       if (!selected) { setStatus('This session is no longer available. Please choose another.'); await refresh(); return; }
       const payload = {session_id: selected.id, first_name: form.elements.first_name.value.trim(), last_name: form.elements.last_name.value.trim(), email: form.elements.email.value.trim(), event_notifications: form.elements.event_notifications.checked, marketing_requested: form.elements.marketing_requested.checked, company_website: form.elements.company_website.value, source: 'health_hope_live_website'};

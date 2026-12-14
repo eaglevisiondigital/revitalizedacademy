@@ -59,6 +59,8 @@ module.exports = async ({login,shot,base,only}) => {
     await document.waitFor();
     await center(document);
     await download(owner,document.getByRole('button',{name:/Download/}));
+    await owner.locator('#client-documents-status').filter({hasText:'Downloaded '+fileName}).waitFor();
+    await center(document);
     await shot(owner,'05-coach-download',path+' → Upload → Upload Securely → close and reopen record → Secure client files → Download '+fileName+'. All '+file.length+' bytes matched the original.');
     member = await login('member');
     await visitMember(member,'files');

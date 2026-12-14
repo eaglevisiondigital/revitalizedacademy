@@ -120,8 +120,17 @@ async function main(){
         });
         ctx.setDefaultTimeout(timeout);
         ctx.setDefaultNavigationTimeout(Math.max(timeout,35000));
-        // Keep optional Netlify reviewer controls out of screenshots. No app or API requests are modified.
-        await ctx.route(/^https:\/\/(?:[\w-]+\.)*netlify\.live\//,route=>route.abort());
+        // Suppress only the injected Netlify review client and unrelated origins.
+        // Preserve the application, its functions and the TEST backend unchanged.
+        await ctx.route("**/*",route=>{
+          const request=route.request(), url=new URL(request.url());
+          if(url.origin===base){
+            if(request.resourceType()==="script"&&url.pathname.startsWith("/.netlify/")&&
+              !url.pathname.startsWith("/.netlify/functions/"))return route.abort();
+            return route.continue();
+          }
+          return url.origin===project||["blob:","data:"].includes(url.protocol)?route.continue():route.abort();
+        });
         const page=await ctx.newPage();
         const state={role,entry,stage:"open",events:[],authenticated:false,signedIn:false};
         pages.set(page,state);
@@ -205,7 +214,13 @@ async function main(){
         await page.waitForTimeout(260);
         if(await page.locator('#login-form:visible,input[type=password]:visible').count())throw Error("Screenshot stopped on a credential form.");
         const file=name+".png";
-        const bytes=await page.screenshot({type:"png",fullPage:false,timeout:15000});
+        // Mask unrelated directory identities in review artifacts only.
+        const mask=lane==="reports"?[
+          page.locator(".report-list .report-name:visible").filter({hasNotText:/Testgarden|synthetic|fixture|\bQA\b/i}),
+          page.locator("#contacts-body .people-directory-name:visible").filter({hasNotText:/Testgarden|synthetic|fixture|\bQA\b/i}),
+          page.locator("#contacts-body .people-directory-name small:visible")
+        ]:[];
+        const bytes=await page.screenshot({type:"png",fullPage:false,timeout:15000,mask,maskColor:"#365749"});
         const row={
           runId,lane,item:parseInt(name,10),name,file,role:state.role,base,
           entry:base+state.entry,url:safeUrl(page.url()),path:clean(description,1500),

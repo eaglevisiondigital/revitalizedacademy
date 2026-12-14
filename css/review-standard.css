@@ -11,3 +11,6 @@ body .affiliate-live .page-hero,body .affiliate-live .page-hero h1,body .affilia
 body .affiliate-live .page-hero{background:var(--ra-review-field)}
 body .affiliate-live .page-hero .eyebrow,body .portal-view .office-sidebar .nav-caption{color:#C9A24B}
 body .portal-view .panel :is(.section-kicker,.eyebrow){color:#0B5136}
+body .portal-view.ra-shell-ready .portal-intro h1,
+body .portal-view.ra-shell-ready .portal-intro>div>p:not(.eyebrow){color:#FCFBF5;font-family:"Noto Sans",sans-serif}
+body[data-ra-workspace] .portal-view.ra-shell-ready .portal-intro .eyebrow{color:#C9A24B}
