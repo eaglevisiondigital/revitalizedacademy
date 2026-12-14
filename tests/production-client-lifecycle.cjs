@@ -4,12 +4,86 @@ async function member(options={}){
  const dom=new JSDOM(read('member/onboarding/index.html'),{url:'https://revitalizedacademy.com/member/onboarding/'+(options.hash||''),runScripts:'outside-only'}),w=dom.window;
  let user=options.user||null,callback;const calls=[];const contexts={a:{email:'a@example.invalid',enrollments:[{program_name:'Private A Program',amount_cents:8900,currency:'CAD',billing_choice:'monthly'}],agreements:[{client_agreement_id:'agreement-a',name:'Private A Agreement',template_version:'approved',content_text:'Private A terms',content_hash:'immutable-hash',status:'sent',accepted_signatures:0,required_client_signatures:1,signer_role:'primary_client',already_signed:false}]},b:{email:'b@example.invalid',enrollments:[],agreements:[]}};
  w.RVA_ENV={appOrigin:'https://revitalizedacademy.com',supabaseUrl:'https://voalfpxiyznnqfcqcymd.supabase.co',supabaseKey:'public-fixture'};
- w.supabase={createClient:()=>({auth:{getUser:async()=>({data:{user}}),onAuthStateChange:fn=>{callback=fn;},signInWithPassword:async args=>{calls.push(['signIn',args.email]);user={id:'a',email:args.email,email_confirmed_at:'now'};return {data:{user},error:null};},signUp:async args=>{calls.push(['signup',args.email,args.options.emailRedirectTo]);return {data:{session:null},error:null};},signOut:async()=>{user=null;callback('SIGNED_OUT',null);return {error:null};}},rpc:async(name,args)=>{calls.push([name,args]);if(options.reject===name)return {error:new Error('PRIVATE-CLAIM-ERROR')};if(name==='my_program_packages'&&options.packages)return {data:await options.packages(),error:null};if(name==='my_onboarding_context'){if(options.context) return {data:await options.context(user),error:null};return {data:contexts[user.id],error:null};}return {data:true,error:null};},functions:{invoke:async(name,args)=>{calls.push([name,args]);return {data:{ok:true},error:null};}}})};
- w.eval(read('member/onboarding/onboarding.js'));await tick();return {dom,w,calls,setUser(next){user=next;callback('SIGNED_IN',{user});},close:()=>dom.window.close()};
+ const navigation=[],authReads=[];
+ const location={
+   get hash(){return w.location.hash;},
+   get pathname(){return w.location.pathname;},
+   replace(url){navigation.push(url);}
+ };
+ w.supabase={createClient:()=>({
+   auth:{
+     getUser:async()=>{authReads.push(user?.id);return {data:{user}};},
+     onAuthStateChange:fn=>{callback=fn;},
+     signInWithPassword:async args=>{
+       calls.push(['signIn',args.email]);
+       user={id:'a',email:args.email,email_confirmed_at:'now'};
+       return {data:{user},error:null};
+     },
+     signUp:async args=>{calls.push(['signup',args]);return {data:{session:null},error:null};},
+     verifyOtp:async args=>{
+       calls.push(['verifyOtp',{...args},w.location.hash]);
+       if(options.otpFailure)return options.otpFailure;
+       user=options.confirmedUser;
+       const session={user};
+       callback('SIGNED_IN',session);
+       return {data:{session,user},error:null};
+     },
+     signOut:async()=>{user=null;callback('SIGNED_OUT',null);return {error:null};}
+   },
+   rpc:async(name,args)=>{
+     calls.push([name,args]);
+     if(options.reject===name)return {error:new Error('PRIVATE-CLAIM-ERROR')};
+     if(name==='my_program_packages'&&options.packages)return {data:await options.packages(),error:null};
+     if(name==='my_onboarding_context'){
+       if(options.context)return {data:await options.context(user),error:null};
+       return {data:contexts[user.id],error:null};
+     }
+     return {data:true,error:null};
+   },
+   functions:{invoke:async(name,args)=>{calls.push([name,args]);return {data:{ok:true},error:null};}}
+ })};
+ // Keep jsdom's real URL/history for fragment removal. Capture cross-page
+ // replacements separately because jsdom does not implement navigation.
+ w.Function('location',read('member/onboarding/onboarding.js'))(location);
+ await tick();
+ return {dom,w,calls,navigation,authReads,setUser(next){user=next;callback('SIGNED_IN',{user});},close:()=>dom.window.close()};
 }
-test('new-account action displays dedicated confirmation, clears password, preserves production-only redirect',async()=>{const f=await member();try{f.w.document.getElementById('email').value='New@Example.invalid';f.w.document.getElementById('password').value='local-passphrase';f.w.document.getElementById('create-account').click();await tick();assert.equal(f.w.document.getElementById('signup-confirmation').hidden,false);assert.equal(f.w.document.getElementById('auth-panel').hidden,true);assert.equal(f.w.document.getElementById('password').value,'');assert.deepEqual(f.calls.find(c=>c[0]==='signup'),['signup','new@example.invalid','https://revitalizedacademy.com/member/onboarding/']);}finally{f.close();}});
+
+function openAgreement(article){
+ const details=article.querySelector('details'),summary=details.querySelector('summary');
+ assert.equal(details.open,false);
+ assert.equal(summary.textContent,'Review and Sign');
+ summary.click();
+ assert.equal(details.open,true);
+ const form=details.querySelector('form');
+ assert.ok(form);
+ return form;
+}
+
+test('new account uses only the invitation signup function without a client redirect and clears the password',async()=>{
+ const token='a'.repeat(64);
+ const f=await member({hash:'#enroll='+token});
+ try{
+   const doc=f.w.document;
+   assert.equal(f.w.location.hash,'');
+   doc.getElementById('email').value='New@Example.invalid';
+   doc.getElementById('password').value='local-passphrase';
+   doc.getElementById('create-account').click();
+   await tick();
+   assert.deepEqual(structuredClone(f.calls),[['member-enrollment-signup',{body:{
+     email:'new@example.invalid',password:'local-passphrase',enroll:token,invite:null
+   }}]]);
+   assert.equal(doc.getElementById('signup-confirmation').hidden,false);
+   assert.equal(doc.getElementById('signup-email').textContent,'new@example.invalid');
+   assert.equal(doc.getElementById('auth-panel').hidden,true);
+   assert.equal(doc.getElementById('password').value,'');
+   assert.doesNotMatch(doc.body.textContent,/reopen|local-passphrase|aaaaaaaaaa/i);
+   assert.equal(f.w.location.href,'https://revitalizedacademy.com/member/onboarding/');
+   assert.deepEqual(f.navigation,[]);
+ }finally{f.close();}
+});
 test('reset request displays acknowledgement panel; client cannot enumerate accounts',async()=>{const f=await member();try{f.w.document.getElementById('open-recovery').click();f.w.document.getElementById('recovery-email').value='a@example.invalid';f.w.document.getElementById('recovery-form').dispatchEvent(new f.w.Event('submit',{cancelable:true}));await tick();assert.equal(f.w.document.getElementById('recovery-confirmation').hidden,false);assert.equal(f.w.document.getElementById('recovery-panel').hidden,true);assert.match(f.w.document.getElementById('recovery-confirmation').textContent,/If that email/);}finally{f.close();}});
-test('authenticated account signs only the current agreement hash and still requires payment',async()=>{const f=await member({user:{id:'a',email:'a@example.invalid',email_confirmed_at:'now'}});try{assert.match(f.w.document.getElementById('enrollments').textContent,/Payment Required/);assert.match(f.w.document.getElementById('enrollments').textContent,/Awaiting Payment/);assert.equal(f.w.document.querySelector('a[href*="payment"]'),null);const form=f.w.document.querySelector('#agreements form');form.querySelector('input[type=text],input:not([type])').value='Local Adult';form.querySelector('[type=checkbox]').checked=true;form.dispatchEvent(new f.w.Event('submit',{cancelable:true}));await tick();const sign=f.calls.find(c=>c[0]==='sign_client_agreement_atomic');assert.equal(sign[1].p_expected_content_hash,'immutable-hash');assert.equal(sign[1].p_signatures.length,1);assert.equal(sign[1].p_signatures[0].signer_role,'primary_client');assert.equal(f.calls.some(c=>/payment|activate/.test(c[0])),false);}finally{f.close();}});
+test('authenticated account signs only the current agreement hash and still requires payment',async()=>{const f=await member({user:{id:'a',email:'a@example.invalid',email_confirmed_at:'now'}});try{assert.match(f.w.document.getElementById('enrollments').textContent,/Payment Required/);assert.match(f.w.document.getElementById('enrollments').textContent,/Awaiting Payment/);assert.equal(f.w.document.querySelector('a[href*="payment"]'),null);const form=openAgreement(f.w.document.querySelector('#agreements article'));form.querySelector('input[type=text],input:not([type])').value='Local Adult';form.querySelector('[type=checkbox]').checked=true;form.dispatchEvent(new f.w.Event('submit',{cancelable:true}));await tick();const sign=f.calls.find(c=>c[0]==='sign_client_agreement_atomic');assert.equal(sign[1].p_expected_content_hash,'immutable-hash');assert.equal(sign[1].p_signatures.length,1);assert.equal(sign[1].p_signatures[0].signer_role,'primary_client');assert.equal(f.calls.some(c=>/payment|activate/.test(c[0])),false);}finally{f.close();}});
 test('member refresh renders enrollment and dashboard access from the server gates', async () => {
  const enrollment={program_name:'Holistic Foundations',amount_cents:8900,currency:'CAD',billing_choice:'monthly',
   payment_status:'paid',payment_satisfied:false,requirements_complete:false};
@@ -28,15 +102,17 @@ test('member refresh renders enrollment and dashboard access from the server gat
   await refresh();
   assert.match(enrollments.textContent,/Enrollment Complete/);
   assert.equal(enrollments.querySelector('a'),null);
+  assert.deepEqual(f.navigation,[]);
   context.full_access=true;
   await refresh();
-  assert.equal(enrollments.querySelector('a').getAttribute('href'),'/member/');
+  assert.deepEqual(f.navigation,['/member/app/']);
   enrollment.payment_satisfied=false;
   enrollment.requirements_complete=false;
   context.full_access=false;
   await refresh();
   assert.match(enrollments.textContent,/Awaiting Payment/);
   assert.equal(enrollments.querySelector('a'),null);
+  assert.deepEqual(f.navigation,['/member/app/']);
  }finally{f.close();}
 });
 test('normal logout immediately removes all private DOM and passwords',async()=>{const f=await member({user:{id:'a',email:'a@example.invalid',email_confirmed_at:'now'}});try{f.w.document.getElementById('sign-out').click();assert.equal(f.w.document.getElementById('agreements').textContent,'');assert.equal(f.w.document.getElementById('enrollments').textContent,'');await tick();assert.equal(f.w.document.getElementById('auth-panel').hidden,false);}finally{f.close();}});
@@ -250,7 +326,87 @@ const pendingAgreement={
   status:'sent',accepted_signatures:0,required_client_signatures:1,signer_role:'primary_client',
   content_text:'Terms <b>as signed</b>',content_hash:'displayed-hash',already_signed:false
 };
-test('ordinary login puts expanded pending terms before billing and history even while optional program copy is stalled',async()=>{
+test('signup confirmation exchanges the stripped token once, displays the confirmed account and signs directly into home',async()=>{
+  const hash='f'.repeat(64),prior={id:'b',email:'prior@example.invalid',email_confirmed_at:'now'};
+  const context={full_access:false,agreements:[pendingAgreement],enrollments:[]};
+  const f=await member({
+    hash:'#confirm='+hash,user:prior,confirmedUser:verifiedClient,
+    context:user=>user.id===verifiedClient.id?context:{full_access:true,agreements:[]}
+  });
+  try{
+    const doc=f.w.document;
+    assert.equal(f.w.location.hash,'');
+    assert.deepEqual(f.calls,[['verifyOtp',{token_hash:hash,type:'signup'},''],['my_onboarding_context',undefined]]);
+    assert.deepEqual(f.authReads,[verifiedClient.id]);
+    assert.deepEqual(f.navigation,[]);
+    assert.equal(doc.getElementById('auth-panel').hidden,true);
+    assert.equal(doc.getElementById('account-panel').hidden,false);
+    assert.equal(doc.getElementById('account-email').textContent,verifiedClient.email);
+    assert.equal(doc.getElementById('agreements').previousElementSibling.textContent,'Required Agreements');
+    assert.doesNotMatch(doc.body.textContent,/prior@example|reopen|fffffffffff/i);
+    const article=doc.querySelector('#agreements article');
+    const form=openAgreement(article);
+    assert.equal(article.querySelector('.agreement-copy').textContent,pendingAgreement.content_text);
+    assert.equal(article.querySelector('b'),null);
+    form.querySelector('input').value='Test Adult';
+    form.querySelector('[type=checkbox]').checked=true;
+    context.agreements=[{...pendingAgreement,status:'signed',already_signed:true}];
+    context.full_access=true;
+    form.querySelector('button').click();
+    await tick();
+    assert.deepEqual(f.calls.map(([name])=>name),[
+      'verifyOtp','my_onboarding_context','sign_client_agreement_atomic','my_onboarding_context'
+    ]);
+    assert.equal(f.calls[2][1].p_expected_content_hash,pendingAgreement.content_hash);
+    assert.deepEqual(f.navigation,['/member/app/']);
+  }finally{f.close();}
+});
+
+test('invalid, sessionless or unconfirmed OTP never loads the previously signed-in account',async()=>{
+  for(const otpFailure of [
+    {error:new Error('PRIVATE-OTP-ERROR'),data:{}},
+    {error:null,data:{session:null,user:verifiedClient}},
+    {error:null,data:{session:{},user:{...verifiedClient,email_confirmed_at:null}}}
+  ]){
+    const hash='e'.repeat(64),f=await member({hash:'#confirm='+hash,user:verifiedClient,otpFailure});
+    try{
+      const doc=f.w.document;
+      assert.equal(f.w.location.hash,'');
+      assert.deepEqual(f.calls,[['verifyOtp',{token_hash:hash,type:'signup'},'']]);
+      assert.deepEqual(f.authReads,[]);
+      assert.deepEqual(f.navigation,[]);
+      assert.equal(doc.getElementById('auth-panel').hidden,false);
+      assert.equal(doc.getElementById('account-panel').hidden,true);
+      assert.equal(doc.getElementById('account-email').textContent,'');
+      assert.equal(doc.getElementById('agreements').textContent,'');
+      assert.match(doc.getElementById('status').textContent,/invalid or expired/i);
+      assert.doesNotMatch(doc.body.textContent,/PRIVATE-OTP-ERROR|Private A|a@example|eeeeeeeeee/);
+    }finally{f.close();}
+  }
+});
+
+test('plain onboarding visits use member login or home while pending signatures still take precedence',async()=>{
+  const anonymous=await member();
+  try{
+    assert.equal(anonymous.w.location.pathname,'/member/');
+    assert.equal(anonymous.w.document.querySelector('main h1').textContent,'Member Sign In');
+    assert.equal(anonymous.w.document.getElementById('auth-panel').hidden,false);
+  }finally{anonymous.close();}
+  const context={full_access:true,agreements:[{...pendingAgreement,status:'signed',already_signed:true}]};
+  const active=await member({user:verifiedClient,context:()=>context});
+  try{
+    assert.deepEqual(active.navigation,['/member/app/']);
+    assert.equal(active.w.document.getElementById('account-panel').hidden,true);
+  }finally{active.close();}
+  context.agreements.push({...pendingAgreement,client_agreement_id:'next',signer_role:'secondary_client'});
+  const pending=await member({user:verifiedClient,context:()=>context});
+  try{
+    assert.deepEqual(pending.navigation,[]);
+    openAgreement(pending.w.document.querySelector('#agreements article'));
+  }finally{pending.close();}
+});
+
+test('ordinary login puts pending terms before billing and history even while optional program copy is stalled',async()=>{
   const context={
     enrollments:[{program_code:'test',program_name:'TEST Program'}],
     agreements:[
@@ -269,13 +425,12 @@ test('ordinary login puts expanded pending terms before billing and history even
     const first=doc.querySelector('#account-panel article');
     assert.equal(first.parentElement.id,'agreements');
     assert.match(first.textContent,/TEST current terms/);
-    assert.equal(first.querySelector('details').open,true);
     assert.equal(first.querySelector('summary'),doc.activeElement);
+    const form=openAgreement(first);
     assert.equal(first.querySelector('.agreement-copy').textContent,pendingAgreement.content_text);
     assert.equal(first.querySelector('b'),null);
     assert.equal(doc.querySelectorAll('#agreements form').length,1);
     assert.equal(f.calls.some(([name])=>name==='claim_onboarding_enrollment'),false);
-    const form=first.querySelector('form');
     form.querySelector('input').value='Test Adult';
     form.querySelector('[type=checkbox]').checked=true;
     form.querySelector('button').click();
@@ -305,7 +460,7 @@ test('a stale link does not hide an independently authorized assignment or creat
     assert.equal(f.w.location.hash,'');
     assert.doesNotMatch(doc.body.textContent,/PRIVATE-CLAIM-ERROR/);
     assert.equal(doc.querySelectorAll('#agreements form').length,1);
-    const form=doc.querySelector('#agreements article:first-child form');
+    const form=openAgreement(doc.querySelector('#agreements article:first-child'));
     form.querySelector('input').value='Test Co-signer';
     form.querySelector('[type=checkbox]').checked=true;
     form.querySelector('button').click();
@@ -316,7 +471,7 @@ test('a stale link does not hide an independently authorized assignment or creat
     assert.equal(doc.querySelector('a[href="/member/intake/"]'),null);
   }finally{f.close();}
 });
-test('external deposit and schedule never request checkout, and only a refreshed active context opens intake',async()=>{
+test('explicit payment statements retain the external schedule without checkout and only show intake after activation',async()=>{
   const schedule=Array.from({length:5},(_,i)=>({amount_cents:120000,due_date:'2027-0'+(i+1)+'-15'}));
   const enrollment={program_name:'6-Month Wellness Intensive',currency:'CAD',amount_cents:900000,
     payment_satisfied:true,requirements_complete:false,external_payment:{
@@ -325,7 +480,7 @@ test('external deposit and schedule never request checkout, and only a refreshed
       frequency:'monthly',first_due_date:'2027-01-15',installment_cents:120000,schedule
     }};
   const context={enrollments:[enrollment],agreements:[pendingAgreement],full_access:false};
-  const f=await member({context:()=>context,user:verifiedClient});
+  const f=await member({hash:'#payment',context:()=>context,user:verifiedClient});
   try{
     const doc=f.w.document,card=doc.getElementById('enrollments');
     const refresh=async()=>{doc.getElementById('refresh').click();await tick();};
@@ -343,7 +498,9 @@ test('external deposit and schedule never request checkout, and only a refreshed
     assert.equal(card.querySelector('a'),null);
     context.full_access=true;
     await refresh();
+    assert.deepEqual(f.navigation,[]);
     assert.equal(doc.querySelector('#account-panel article').parentElement,card);
+    assert.ok(card.querySelector('a[href="/member/app/"]'));
     assert.ok(card.querySelector('a[href="/member/intake/"]'));
     noCheckout();
     Object.assign(enrollment.external_payment,{installment_count:0,deposit_cents:900000,paid_cents:900000,
@@ -362,7 +519,7 @@ test('external deposit and schedule never request checkout, and only a refreshed
   }finally{f.close();}
 });
 
-test('signing at zero deposit leaves intake closed until the threshold is reached and preserves both schedules',async()=>{
+test('signing at zero deposit keeps both schedules and opens member home only at the threshold',async()=>{
   const plan={
     currency:'CAD',total_cents:900000,deposit_cents:0,paid_cents:0,threshold_cents:300000,threshold_met:false,
     deposit_frequency:'weekly',deposit_schedule:[
@@ -377,7 +534,7 @@ test('signing at zero deposit leaves intake closed until the threshold is reache
   const context={enrollments:[enrollment],agreements:[pendingAgreement],full_access:false};
   const f=await member({context:()=>context,user:verifiedClient});
   try{
-    const doc=f.w.document,card=doc.getElementById('enrollments'),form=doc.querySelector('#agreements form');
+    const doc=f.w.document,card=doc.getElementById('enrollments'),form=openAgreement(doc.querySelector('#agreements article'));
     const schedules=()=>Array.from(card.querySelectorAll('details'),row=>row.textContent);
     const original=schedules();
     assert.match(original[0],/Deposit schedule · 2 × .*1,500\.00 weekly/);
@@ -398,13 +555,20 @@ test('signing at zero deposit leaves intake closed until the threshold is reache
     assert.match(card.textContent,/Deposit progress .*1,500\.00 of .*3,000\.00/);
     assert.equal(card.querySelector('a'),null);
     assert.deepEqual(schedules(),original);
+    assert.deepEqual(f.navigation,[]);
     plan.paid_cents=300000;
     plan.threshold_met=enrollment.payment_satisfied=enrollment.requirements_complete=context.full_access=true;
     doc.getElementById('refresh').click();
     await tick();
-    assert.ok(card.querySelector('a[href="/member/intake/"]'));
-    assert.deepEqual(schedules(),original);
-    assert.doesNotMatch(card.textContent,/Payment Required|pay in full|checkout|payment link/);
+    assert.deepEqual(f.navigation,['/member/app/']);
+    const statement=await member({hash:'#payment',context:()=>context,user:verifiedClient});
+    try{
+      const updated=statement.w.document.getElementById('enrollments');
+      assert.deepEqual(statement.navigation,[]);
+      assert.ok(updated.querySelector('a[href="/member/intake/"]'));
+      assert.deepEqual(Array.from(updated.querySelectorAll('details'),row=>row.textContent),original);
+      assert.doesNotMatch(updated.textContent,/Payment Required|pay in full|checkout|payment link/);
+    }finally{statement.close();}
   }finally{f.close();}
 });
 
@@ -421,8 +585,8 @@ test('catalog-only assignment has no checkout or full-payment request before ext
     context.agreements=[pendingAgreement];
     doc.getElementById('refresh').click();
     await tick();
-    assert.ok(doc.querySelector('#agreements details[open]'));
-    assert.ok(doc.querySelector('#agreements form'));
+    openAgreement(doc.querySelector('#agreements article'));
+    assert.ok(doc.querySelector('#agreements details[open] form'));
     assert.doesNotMatch(card.textContent,/pay in full|payment link|payment required|checkout/i);
     assert.equal(card.querySelector('a'),null);
   }finally{f.close();}

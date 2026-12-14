@@ -1,1 +1,279 @@
-:root{font-family:Arial,sans-serif;color:#173d2e;background:#f3f7f4;font-size:16px}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;padding:24px}main{max-width:920px;margin:auto;min-width:0}.brand{width:min(330px,90%);height:auto}h1{font-family:Georgia,serif;font-size:clamp(30px,5vw,44px)}h2{font-size:24px}p{line-height:1.6;overflow-wrap:anywhere}section,article,footer{border:1px solid #d7e2db;border-radius:18px;background:#fff;padding:24px;margin:20px 0;min-width:0}label{display:grid;gap:8px;margin:16px 0;min-width:0}input:not([type=checkbox]){width:100%;height:48px;border:1px solid #a8beb0;border-radius:8px;padding:10px;font:inherit;min-width:0}button{padding:12px 18px;min-height:44px;border:1px solid #1d6045;border-radius:8px;background:#1d6045;color:white;font:inherit;font-weight:bold;cursor:pointer;max-width:100%;white-space:normal}button:disabled{opacity:.6;cursor:wait}.secondary{background:white;color:#1d6045}.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center;overflow-wrap:anywhere}.agreement-copy{white-space:pre-wrap;overflow-wrap:anywhere;max-height:60vh;overflow:auto;padding:14px;border:1px solid #d7e2db;border-radius:8px;margin:14px 0}summary{cursor:pointer;font-weight:bold;padding:12px 0}.acceptance{display:flex;align-items:flex-start;gap:10px}.error{color:#9f2f28}#status{min-height:24px;font-weight:bold}a{color:#1d6045}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #c29c54;outline-offset:3px}@media(max-width:520px){body{padding:12px}section,article,footer{padding:16px}.actions button{flex-grow:1}}
+/* Noto Sans, Fontsource Variable 5.3.1, SIL OFL 1.1.
+   The browser fetches only the ranges needed for the current page. */
+/* noto-sans-cyrillic-ext-wght-normal */
+@font-face {
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 900;
+  src: url(/assets/fonts/noto-sans/noto-sans-cyrillic-ext-wght-normal.woff2) format("woff2");
+  unicode-range: U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F;
+}
+
+/* noto-sans-cyrillic-wght-normal */
+@font-face {
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 900;
+  src: url(/assets/fonts/noto-sans/noto-sans-cyrillic-wght-normal.woff2) format("woff2");
+  unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
+}
+
+/* noto-sans-devanagari-wght-normal */
+@font-face {
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 900;
+  src: url(/assets/fonts/noto-sans/noto-sans-devanagari-wght-normal.woff2) format("woff2");
+  unicode-range: U+0900-097F,U+1CD0-1CF9,U+200C-200D,U+20A8,U+20B9,U+20F0,U+25CC,U+A830-A839,U+A8E0-A8FF,U+11B00-11B09;
+}
+
+/* noto-sans-greek-ext-wght-normal */
+@font-face {
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 900;
+  src: url(/assets/fonts/noto-sans/noto-sans-greek-ext-wght-normal.woff2) format("woff2");
+  unicode-range: U+1F00-1FFF;
+}
+
+/* noto-sans-greek-wght-normal */
+@font-face {
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 900;
+  src: url(/assets/fonts/noto-sans/noto-sans-greek-wght-normal.woff2) format("woff2");
+  unicode-range: U+0370-0377,U+037A-037F,U+0384-038A,U+038C,U+038E-03A1,U+03A3-03FF;
+}
+
+/* noto-sans-vietnamese-wght-normal */
+@font-face {
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 900;
+  src: url(/assets/fonts/noto-sans/noto-sans-vietnamese-wght-normal.woff2) format("woff2");
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+
+/* noto-sans-latin-ext-wght-normal */
+@font-face {
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 900;
+  src: url(/assets/fonts/noto-sans/noto-sans-latin-ext-wght-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+/* noto-sans-latin-wght-normal */
+@font-face {
+  font-family: "Noto Sans";
+  font-style: normal;
+  font-display: block;
+  font-weight: 100 900;
+  src: url(/assets/fonts/noto-sans/noto-sans-latin-wght-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+/* Match the member Home field. Keep the gold circles behind the opaque header and cards. */
+:root {
+  --rva-font: "Noto Sans", sans-serif;
+  --rva-emerald: #073D27;
+  --rva-cream: #F7F3E9;
+  --rva-rule: rgba(18,59,38,.20);
+  --rva-paper: #FCFBF5;
+  --rva-edge: rgba(255,255,255,.25);
+  --rva-shadow: 0 2px 4px rgba(0,0,0,.18), 0 12px 26px rgba(0,0,0,.22);
+  --rva-ink: #16281D;
+  --rva-title: #123B26;
+  --rva-divider: #E7E1D2;
+  --rva-action: #0B5A37;
+  --rva-text: #F2F7F1;
+  --rva-sub: #D7EDDD;
+  --rva-link: #A9E8C3;
+  --rva-gold: 201,162,75; /* #C9A24B */
+  --rva-arc: radial-gradient(circle at calc(50% + 50vw + 26px) calc(100% + 27px),
+    transparent 119.25px, rgba(var(--rva-gold),.22) 119.75px 120.25px, transparent 120.75px);
+  background: var(--rva-emerald);
+  color: var(--rva-text);
+  font-family: var(--rva-font);
+}
+
+/* Keep the field behind the document, including when the page scrolls. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at right 33px top 150px,
+      transparent 71.25px, rgba(var(--rva-gold),.20) 71.75px 72.25px, transparent 72.75px 85.25px,
+      rgba(var(--rva-gold),.34) 85.75px 86.25px, transparent 86.75px),
+    radial-gradient(circle at left 14px bottom 140px,
+      transparent 55.25px, rgba(var(--rva-gold),.28) 55.75px 56.25px, transparent 56.75px),
+    var(--rva-arc),
+    linear-gradient(180deg, #0B5136, var(--rva-emerald));
+  /* Stop the top ring just inside fractional device pixels at the header edge. */
+  background-size: calc(100% - 1px) 100%, auto, auto, auto;
+  background-repeat: no-repeat;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+header {
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  background: var(--rva-cream);
+  border-bottom: 1px solid var(--rva-rule);
+}
+@media (min-height: 520px) {
+  :root { scroll-padding-top: 84px; }
+  header { position: sticky; top: 0; z-index: 1; }
+}
+.brand { display: block; width: clamp(128px, 33vw, 172px); height: auto; }
+main {
+  width: min(100% - 34px, 40rem);
+  margin-inline: auto;
+  padding-block: clamp(24px, 4vw, 42px) 32px;
+}
+main:has(#account-panel:not([hidden])) { width: min(100% - 34px, 52rem); }
+h1, h2, h3 { line-height: 1.2; margin: 0; text-wrap: balance; }
+h1 { color: white; font-size: clamp(1.55rem, 5vw, 2.1rem); font-weight: 740; letter-spacing: -.035em; }
+h2 { font-size: clamp(1.2rem, 4vw, 1.45rem); letter-spacing: -.02em; }
+h3 { font-size: 1.125rem; }
+p { margin: .65rem 0; }
+p:last-child { margin-bottom: 0; }
+#status { min-height: 1.5em; color: var(--rva-sub); }
+/* The confirmation card repeats the live status as its heading. */
+#status:not(.error):has(~ #signup-confirmation:not([hidden])) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#status.error { color: #ffded8; font-weight: 700; }
+a { font-weight: 650; text-underline-offset: .18em; color: var(--rva-link); }
+:focus-visible { outline: 3px solid var(--rva-action); outline-offset: 3px; }
+main > :focus-visible, footer a:focus-visible, #account-panel > .actions :focus-visible {
+  outline-color: var(--rva-link);
+}
+section:not(#account-panel), article {
+  background: var(--rva-paper);
+  border: 1px solid var(--rva-edge);
+  box-shadow: var(--rva-shadow);
+  border-radius: 18px;
+  color: var(--rva-ink);
+  margin-block: 18px;
+  padding: clamp(18px, 4vw, 30px);
+}
+:is(article, section:not(#account-panel)) :is(h2, h3) { color: var(--rva-title); }
+article a, summary { color: var(--rva-action); }
+article h3:not(:first-child) { margin-top: 1.25rem; }
+label {
+  display: grid;
+  gap: 6px;
+  margin-block: 18px;
+  min-width: 0;
+  font-weight: 650;
+}
+input, button { font: inherit; }
+input:not([type=checkbox]) {
+  min-width: 0;
+  width: 100%;
+  padding: 10px 12px;
+  min-height: 48px;
+  background: white;
+  color: var(--rva-ink);
+  border: 1px solid #81988a;
+  border-radius: 9px;
+  font-weight: 400;
+}
+button, #agreements summary {
+  cursor: pointer;
+  padding: 11px 17px;
+  min-height: 44px;
+  max-width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--rva-action);
+  background: var(--rva-action);
+  color: white;
+  font-weight: 700;
+  white-space: normal;
+}
+button:disabled { opacity: .65; cursor: wait; }
+button.secondary, #sign-in { color: var(--rva-action); background: transparent; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+#open-recovery { border: 0; text-decoration: underline; text-underline-offset: .18em; }
+#login-form + p {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rva-divider);
+  font-size: .925rem;
+}
+#recovery-back { margin-top: 12px; }
+#account-panel > .actions {
+  padding-block: 6px 20px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid rgba(255,255,255,.20);
+}
+#account-email { margin-right: auto; }
+#account-panel > .actions button {
+  padding: 8px 14px;
+  font-size: .9rem;
+  border-color: var(--rva-link);
+  background: transparent;
+}
+#account-panel > h2 { color: white; }
+summary { font-weight: 700; cursor: pointer; padding: 10px 0; }
+#agreements summary { width: fit-content; }
+#agreements details { margin-top: 16px; }
+#agreements details[open] > summary {
+  color: var(--rva-action);
+  background: transparent;
+}
+.agreement-copy {
+  white-space: pre-wrap;
+  line-height: 1.65;
+  max-height: 55vh;
+  overflow: auto;
+  padding: clamp(12px, 3vw, 22px);
+  border: 1px solid var(--rva-divider);
+  border-radius: 10px;
+  margin-top: 16px;
+  background: white;
+}
+.acceptance {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.acceptance input {
+  accent-color: var(--rva-action);
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+}
+footer { margin-top: 28px; font-size: .925rem; }
+footer h2 { font-size: 1.1rem; }
+footer p { margin-top: 6px; }
+@media (max-width: 640px) {
+  .actions button { flex-grow: 1; }
+  #open-recovery, #account-email { width: 100%; }
+  #agreements button, #agreements summary { width: 100%; text-align: center; }
+}
