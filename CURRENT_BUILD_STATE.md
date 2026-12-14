@@ -1,3 +1,9 @@
+## Review only — PR 336 preview database, Round 6 — 2026-12-14
+
+The [preview bridge and verification order](supabase/environment-migrations/billing-preview-336/README.md) target only `rva-nmi-billing-preview-336` (`nqijwrtgnivvkocwqkmh`). Read-only checks before and after the interrupted bridge submission found the same 66 migration records through `20261015134741`, no payment tables and the same active agreement fingerprint. No hosted migration is recorded. The three original forward files remain unchanged.
+
+Local PostgreSQL verification used an isolated October staging fixture and an active agreement mapping. The authenticated deposit and receipt RPCs produced three audit entries, deduplicated a retry and rolled back all synthetic records. The roster showed all four billing states. The preview-only roster correction reads verified NMI enrollment balances without changing the staging access gate. Local results provide no hosted transaction or role-view evidence.
+
 ## Review only — NMI billing, Round 4 — 2026-12-14
 
 Draft PR #336 targets an unpublished Deploy Preview. The payment functions and hosted fields use the NMI sandbox. No production release, hosted migration, credentials change or live transaction is part of this round. The provider configuration is server-side. The portal and member payment activity omit payment provider controls and names.
@@ -12,7 +18,7 @@ Draft PR #336 targets an unpublished Deploy Preview. The payment functions and h
 - `20261214172838_rva_billing_members_by_plan.sql` adds the finance-scoped roster.
 - `20261214172845_billing_subscription_invoices.sql` ties paid cycles to invoices and projects refunds and external receipts into payment history.
 
-**Hosted acceptance remains blocked.** The preview catalog lacks `private.payment_requests`, `private.payment_invoices`, `private.nmi_payment_attempts` and `public.staff_billing_subscription_list(uuid)`. Reconcile the dedicated branch schema and migration history before provisioning. Use approved sandbox payment configuration and eligible synthetic contacts, memberships and enrollment pricing. No hosted payment or refund evidence exists for this round. Local browser, HTTP and PostgreSQL tests use synthetic data and simulated external responses.
+**Hosted acceptance remains blocked.** The preview catalog lacks `private.payment_requests`, `private.payment_invoices`, `private.nmi_billing_history`, `private.nmi_payment_attempts`, `private.nmi_payment_ledger` and `public.staff_billing_subscription_list(uuid)`. Refunds use the NMI attempts and ledger tables. There is no `private.refund_requests` dependency. Reconcile the dedicated branch schema and migration history before provisioning. Use approved sandbox payment configuration and eligible synthetic contacts, memberships and enrollment pricing. No hosted payment or refund evidence exists for this round. Local browser, HTTP and PostgreSQL tests use synthetic data and simulated external responses.
 
 - Invoice and plan commands need `RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY`. The roster reads `staff_billing_members_by_plan()` with an authorized staff session.
 - Online collection and reversal also need `RVA_BILLING_NMI_SANDBOX_APPROVED`, `RVA_BILLING_NMI_SANDBOX_API_KEY`, `RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY`, `RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY` and `RVA_BILLING_NMI_SANDBOX_CAD_PROCESSOR_ID`.
