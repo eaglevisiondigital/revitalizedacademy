@@ -41,7 +41,10 @@ for(const secondary of [false,true])Deno.test('branded confirmation preserves th
       assert(body.html.includes(origin+'/member/onboarding/#confirm='+token));
       assert(!body.html.includes('outside.invalid'));
       assert.equal(body.text.includes('&invite='+enroll),secondary);
-      assert(!body.text.includes('enroll=')&&!body.text.includes(password));
+      assert.equal(body.text.includes('&enroll='+enroll),!secondary);
+      assert(!body.text.includes(password));
+      const target=new URL(body.text.split('\n')[3]);
+      assert.equal(target.search,'');assert(!target.pathname.includes(enroll));
       message=body.html;
     },
   });

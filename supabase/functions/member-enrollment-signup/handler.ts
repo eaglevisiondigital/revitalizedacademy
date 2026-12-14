@@ -7,11 +7,12 @@ type Dependencies = {
   mail(email: string, content: Mail): Promise<void>;
 };
 
-export function confirmation(origin: string, hash: string, secondary: string | null): Mail {
-  // Fragments stay out of HTTP requests. Only a second adult needs the separate,
-  // single-recipient credential to redeem their independent signing slot.
+export function confirmation(origin: string, hash: string, invitation: string, secondary: boolean): Mail {
+  // The existing claim RPC requires both the verified recipient and the
+  // invitation. Preserve the role across browsers without a query string.
+  // The account page strips the fragment before exchanging the OTP.
   const url = origin + '/member/onboarding/#confirm=' + encodeURIComponent(hash) +
-    (secondary ? '&invite=' + encodeURIComponent(secondary) : '');
+    (secondary ? '&invite=' : '&enroll=') + encodeURIComponent(invitation);
   const subject = 'Confirm your ReVitalized Academy account';
   const message = 'Confirm your email to sign in and review your required agreements.';
   const notice = 'If you didn’t create this account, you can ignore this email.';
@@ -63,7 +64,7 @@ export function createHandler(deps: Dependencies) {
       // mismatched recipient. Never return identity details or credentials.
       if (!await deps.reserve(email, tokenHash, Boolean(invite))) return reply(200);
       const hash = await deps.generate(email, password);
-      if (hash) await deps.mail(email, confirmation(appOrigin, hash, invite));
+      if (hash) await deps.mail(email, confirmation(appOrigin, hash, token, Boolean(invite)));
       return reply(200);
     } catch {
       // Provider messages can contain email addresses or one-time credentials.

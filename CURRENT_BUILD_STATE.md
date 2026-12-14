@@ -1,6 +1,6 @@
 ## RELEASE CANDIDATE — Member enrollment Round 1 — 2026-12-14
 
-The [fresh-client report and screenshots](docs/engineering/member-flow-round1/README.md) cover invitation signup, verified email matching, signing, routing, both dashboard reveals and plan labels. The pinned nine-file overlay preserves the locked production release. The forward migration is `20261214160858_member_enrollment_confirmation.sql`. Signup and invitation delivery use separate Supabase functions. No legal template or payment processing change is included.
+The [fresh-client report and screenshots](docs/engineering/member-flow-round1/README.md) cover invitation signup, verified email matching, signing, routing, both dashboard reveals and plan labels. The pinned nine-file overlay preserves the locked production release. The signed-in member redeems the invitation automatically through the existing verified-email claim. Signup and invitation delivery use separate Supabase functions. No database migration is needed. No legal template or payment processing change is included.
 
 ## RELEASE CANDIDATE — Staff Help Center — 2026-12-09
 

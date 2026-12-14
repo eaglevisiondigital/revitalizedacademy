@@ -330,13 +330,13 @@ test('signup confirmation exchanges the stripped token once, displays the confir
   const hash='f'.repeat(64),prior={id:'b',email:'prior@example.invalid',email_confirmed_at:'now'};
   const context={full_access:false,agreements:[pendingAgreement],enrollments:[]};
   const f=await member({
-    hash:'#confirm='+hash,user:prior,confirmedUser:verifiedClient,
+    hash:'#confirm='+hash+'&enroll='+'a'.repeat(64),user:prior,confirmedUser:verifiedClient,
     context:user=>user.id===verifiedClient.id?context:{full_access:true,agreements:[]}
   });
   try{
     const doc=f.w.document;
     assert.equal(f.w.location.hash,'');
-    assert.deepEqual(f.calls,[['verifyOtp',{token_hash:hash,type:'signup'},''],['my_onboarding_context',undefined]]);
+    assert.deepEqual(structuredClone(f.calls),[['verifyOtp',{token_hash:hash,type:'signup'},''],['claim_onboarding_enrollment',{p_token:'a'.repeat(64)}],['my_onboarding_context',undefined]]);
     assert.deepEqual(f.authReads,[verifiedClient.id]);
     assert.deepEqual(f.navigation,[]);
     assert.equal(doc.getElementById('auth-panel').hidden,true);
@@ -355,9 +355,9 @@ test('signup confirmation exchanges the stripped token once, displays the confir
     form.querySelector('button').click();
     await tick();
     assert.deepEqual(f.calls.map(([name])=>name),[
-      'verifyOtp','my_onboarding_context','sign_client_agreement_atomic','my_onboarding_context'
+      'verifyOtp','claim_onboarding_enrollment','my_onboarding_context','sign_client_agreement_atomic','my_onboarding_context'
     ]);
-    assert.equal(f.calls[2][1].p_expected_content_hash,pendingAgreement.content_hash);
+    assert.equal(f.calls[3][1].p_expected_content_hash,pendingAgreement.content_hash);
     assert.deepEqual(f.navigation,['/member/app/']);
   }finally{f.close();}
 });
@@ -368,11 +368,11 @@ test('invalid, sessionless or unconfirmed OTP never loads the previously signed-
     {error:null,data:{session:null,user:verifiedClient}},
     {error:null,data:{session:{},user:{...verifiedClient,email_confirmed_at:null}}}
   ]){
-    const hash='e'.repeat(64),f=await member({hash:'#confirm='+hash,user:verifiedClient,otpFailure});
+    const hash='e'.repeat(64),f=await member({hash:'#confirm='+hash+'&enroll='+'b'.repeat(64),user:verifiedClient,otpFailure});
     try{
       const doc=f.w.document;
       assert.equal(f.w.location.hash,'');
-      assert.deepEqual(f.calls,[['verifyOtp',{token_hash:hash,type:'signup'},'']]);
+      assert.deepEqual(structuredClone(f.calls),[['verifyOtp',{token_hash:hash,type:'signup'},'']]);
       assert.deepEqual(f.authReads,[]);
       assert.deepEqual(f.navigation,[]);
       assert.equal(doc.getElementById('auth-panel').hidden,false);

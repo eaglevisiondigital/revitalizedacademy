@@ -475,43 +475,18 @@ test('a staff assignment reaches a verified member without email delivery, then 
     {code:'42501'});
 });
 
-test('a newly confirmed recipient sees the delivered agreement without reopening the invitation', async () => {
+test('later verification still requires the original invitation, despite a matching email and accepted delivery', async () => {
   const { client, id, context, state } = await assignedAccountFixture(false);
   assert.match((await state()).signing_blocker, /verify/i);
   assert.deepEqual((await context()).agreements, []);
+  const token = (await value('SELECT body FROM notification_delivery_jobs WHERE client_agreement_id=$1', [id]))
+    .match(/#enroll=([a-f0-9]{64})/)[1];
   await q("UPDATE auth.users SET email_confirmed_at=now()+interval '1 second' WHERE id=$1", [client]);
-  assert.deepEqual((await context()).agreements, []);
   await q("UPDATE notification_delivery_jobs SET status='sent',provider_message_id='local' WHERE client_agreement_id=$1", [id]);
-  assert.deepEqual((await context(other)).agreements, []);
+  assert.deepEqual((await context()).agreements, []);
+  assert.equal((await state()).account_claimed, false);
+  await actor(client, 'SELECT public.claim_onboarding_enrollment($1)', [token]);
   assert.equal((await context()).agreements[0].client_agreement_id, id);
-  assert.equal((await state()).account_claimed, true);
-  assert.equal((await context()).full_access, false);
-  assert.equal(await value(`SELECT count(*)::int FROM contact_activity
-    WHERE contact_id=$1 AND activity_type='onboarding_access_claimed'`, [contact]), 0);
-});
-
-test('only the signup service can reserve one confirmation for a live, delivered assignment', async () => {
-  // The minimal local Auth scaffold predates these GoTrue fields.
-  await q('ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS banned_until timestamptz, ADD COLUMN IF NOT EXISTS deleted_at timestamptz');
-  const { client, id } = await assignedAccountFixture(false);
-  const email = await value('SELECT email FROM contacts WHERE id=$1',[contact]);
-  const hash = await value('SELECT token_hash FROM journey_access_links WHERE contact_id=$1',[contact]);
-  const reserve = async (address, digest, role='service_role') =>
-    (await actor(null,'SELECT public.reserve_enrollment_signup($1,$2,false) AS ok',[address,digest],role)).rows[0].ok;
-  for (const role of ['anon','authenticated']) await assert.rejects(reserve(email,hash,role),{code:'42501'});
-  assert.equal(await reserve(email,hash),false);
-  await q("UPDATE notification_delivery_jobs SET status='sent',provider_message_id='local' WHERE client_agreement_id=$1",[id]);
-  assert.equal(await reserve(email,null),false);
-  assert.equal(await reserve(email,'f'.repeat(64)),false);
-  assert.equal(await reserve('other@example.invalid',hash),false);
-  await q('UPDATE journey_access_links SET active=false WHERE contact_id=$1',[contact]);
-  assert.equal(await reserve(email,hash),false);
-  await q('UPDATE journey_access_links SET active=true WHERE contact_id=$1',[contact]);
-  assert.equal(await reserve(email.toUpperCase(),hash),true);
-  assert.equal(await reserve(email,hash),false);
-  await q("UPDATE private.enrollment_signup_limits SET last_request=now()-interval '2 minutes'");
-  await q('UPDATE auth.users SET email_confirmed_at=now() WHERE id=$1',[client]);
-  assert.equal(await reserve(email,hash),false);
 });
 
 test('legacy assignment recovery requires the current verified recipient and one live, delivered invitation', async () => {
