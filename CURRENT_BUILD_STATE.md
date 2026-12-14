@@ -4,7 +4,9 @@ The billing candidate adds a reusable CAD plan library, global invoices with dra
 
 NMI is the sole online payment gateway. Manage Financial and contact scope protect staff billing. The provider status is read-only and requires the exact approved active owner ID in the server runtime. Other accounts cannot read provider IDs or call the retired provider-configurable subscription and payment commands.
 
-Unpublished Deploy Preview #336 and its isolated Supabase project are the acceptance target. Gateway calls, hosted card fields and status checks are restricted to the NMI sandbox. The preview fails closed for gateway activity without David's dedicated sandbox approval and credential bindings. Those bindings are absent at this review. Hosted acceptance requires the exact preview host grant, a dedicated NMI sandbox and separately recorded email, payment, subscription, authorization and reversal evidence. Production publication and live merchant configuration remain outside this review.
+The source for unpublished Deploy Preview #336 targets the dedicated RVA Staging branch `nqijwrtgnivvkocwqkmh`, created without source data. Supabase reports the branch bootstrap failed. Read-back confirmed no payment request, invoice or NMI attempt tables. The forward billing SQL awaits base schema reconciliation and review in that branch. Reversal and invoice SQL had previously applied to the earlier preview branch before its target was put on hold.
+
+Gateway calls, hosted card fields and status checks are restricted to the NMI sandbox. The preview fails closed for gateway activity without David's dedicated sandbox approval and credential bindings. Those bindings are absent at this review. Hosted acceptance also depends on the exact preview host grant and requires separate email, payment, subscription, authorization and reversal evidence. Production publication and live merchant configuration remain outside this review.
 
 ## RELEASE CANDIDATE — Staff Help Center — 2026-12-09
 

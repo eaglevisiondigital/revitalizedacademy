@@ -13,12 +13,20 @@ export function billingPreviewEnvironment(
   if (runtime.get('RVA_BILLING_PREVIEW_REVIEW_ID') !== scope.review) {
     throw Error('Billing preview requires its approved review binding');
   }
+  const database = new Map([
+    ['RVA_PAYMENTS_SUPABASE_URL', runtime.get('RVA_BILLING_PREVIEW_SUPABASE_URL')],
+    ['RVA_PAYMENTS_SUPABASE_ANON_KEY', runtime.get('RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY')?.trim()],
+    ['RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY', runtime.get('RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY')?.trim()],
+  ]);
+  if ([...database.values()].some(value => !value)) throw Error('Billing preview requires its dedicated database bindings');
+  const dedicatedRuntime = {get: (name: string) => database.has(name) ? database.get(name) : runtime.get(name)};
+
   const recipients = runtime.get('RVA_BILLING_PREVIEW_RECIPIENTS')?.split(',').map(email => email.trim()) ?? [];
   if (!recipients.length || recipients.some(email => !/^[^@\s*]+@[^@\s*]+$/.test(email))) {
     throw Error('Billing preview requires specific test recipients');
   }
   const sandboxRecipients = recipients.join(',');
-  const env = previewPaymentEnvironment(scope, request, context, runtime, {allowDisabled: statusOnly});
+  const env = previewPaymentEnvironment(scope, request, context, dedicatedRuntime, {allowDisabled: statusOnly});
   const dedicated = runtime.get(dedicatedPrefix + 'APPROVED') === 'true' &&
     sandboxFields.every(field => Boolean(runtime.get(dedicatedPrefix + field)?.trim()));
   if (!dedicated && !statusOnly && !allowUnboundSandbox) throw Error('Billing preview NMI sandbox is unavailable');

@@ -14,7 +14,13 @@ const deployId = 'f'.repeat(24);
 const alias = `https://deploy-preview-${review}--${scope.host}`;
 const immutable = `https://${deployId}--${scope.host}`;
 const supabaseUrl = `https://${scope.projectRef}.supabase.co`;
+const previousSupabaseUrl = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
 const recipient = 'rva-billing-preview-proof@example.invalid';
+const dedicatedDatabase = {
+  RVA_BILLING_PREVIEW_SUPABASE_URL: supabaseUrl,
+  RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY: 'sb_publishable_dedicated_fixture',
+  RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_dedicated_fixture',
+};
 
 const buildEnvironment = {
   NETLIFY: 'true',
@@ -26,7 +32,8 @@ const buildEnvironment = {
   DEPLOY_PRIME_URL: alias,
   DEPLOY_URL: immutable,
   RVA_BILLING_PREVIEW_REVIEW_ID: review,
-  RVA_R12_PREVIEW_PUBLISHABLE_KEY: 'sb_publishable_local_fixture',
+  ...dedicatedDatabase,
+  RVA_R12_PREVIEW_PUBLISHABLE_KEY: 'sb_publishable_previous_preview',
 };
 
 test('NMI billing builds use an explicit review, approved refs and an isolated public binding', () => {
@@ -35,6 +42,7 @@ test('NMI billing builds use an explicit review, approved refs and an isolated p
     const settings = config(env);
     assert.equal(portalPreview(env).name, 'nmi-billing');
     assert.equal(settings.supabaseUrl, supabaseUrl);
+    assert.equal(settings.supabaseKey, dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY);
     assert.equal(settings.paymentMode, 'synthetic');
     assert.deepEqual(settings.allowedOrigins, [alias, immutable]);
     assert.doesNotThrow(() => deploymentGuard(settings, env));
@@ -44,6 +52,9 @@ test('NMI billing builds use an explicit review, approved refs and an isolated p
     {CONTEXT: 'production'}, {SITE_ID: 'other-site'}, {REVIEW_ID: otherReview},
     {RVA_BILLING_PREVIEW_REVIEW_ID: ''}, {RVA_BILLING_PREVIEW_REVIEW_ID: '*'},
     {DEPLOY_PRIME_URL: 'https://revitalizedacademy.com'}, {DEPLOY_URL: alias},
+    {RVA_BILLING_PREVIEW_SUPABASE_URL: previousSupabaseUrl},
+    {RVA_BILLING_PREVIEW_SUPABASE_URL: ''}, {RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY: ''},
+    {RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY: dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY},
   ]) assert.throws(() => config({...buildEnvironment, ...mismatch}));
 });
 
@@ -58,7 +69,12 @@ test('NMI billing preview publishes both checkout entry points with no private r
     }
     assert.equal(fs.existsSync(path.join(output, 'netlify')), false);
     assert.equal(fs.existsSync(path.join(output, 'supabase')), false);
-    assert.doesNotMatch(fs.readFileSync(path.join(output, 'runtime-config.js'), 'utf8'), new RegExp(secret));
+    const runtime = fs.readFileSync(path.join(output, 'runtime-config.js'), 'utf8');
+    assert.ok(runtime.includes(supabaseUrl));
+    assert.ok(runtime.includes(dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY));
+    for (const excluded of [secret, previousSupabaseUrl, dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY]) {
+      assert.equal(runtime.includes(excluded), false);
+    }
     const headers = fs.readFileSync(path.join(output, '_headers'), 'utf8');
     assert.match(headers, /connect-src[^;]+https:\/\/sandbox\.nmi\.com/);
     assert.match(headers, /script-src[^;]+https:\/\/sandbox\.nmi\.com/);
@@ -94,12 +110,16 @@ test('test checkout loads the sandbox hosted fields and refuses a live form', as
 
 test('NMI billing runtime exposes only dedicated test recipients and accepts the exact unpublished preview', async () => {
   const {billingPreviewEnvironment} = await import('../netlify/nmi-billing-preview-functions/_shared/environment.mts');
+  const {paymentEnvironment} = await import('../netlify/functions/_shared/payment-rpc.mjs');
   const context = {site: {id: scope.siteId}, deploy: {context: 'deploy-preview', id: deployId, published: false}};
   const values = {
     RVA_BILLING_PREVIEW_REVIEW_ID: review,
     RVA_BILLING_PREVIEW_RECIPIENTS: recipient,
     RVA_PAYMENTS_PREVIEW_ORIGINS: alias,
-    RVA_PAYMENTS_SUPABASE_URL: supabaseUrl,
+    ...dedicatedDatabase,
+    RVA_PAYMENTS_SUPABASE_URL: previousSupabaseUrl,
+    RVA_PAYMENTS_SUPABASE_ANON_KEY: 'sb_publishable_previous_preview',
+    RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_previous_preview',
     RVA_PAYMENTS_MODE: 'sandbox',
     RVA_PAYMENTS_ENABLED: 'true',
     RVA_PAYMENT_GATEWAY: 'nmi',
@@ -122,6 +142,9 @@ test('NMI billing runtime exposes only dedicated test recipients and accepts the
     assert.equal(env.get('RVA_PAYMENTS_PROOF_RECIPIENTS'), recipient);
     assert.equal(env.get('RVA_PAYMENTS_MODE'), 'sandbox');
     assert.equal(env.get('RVA_PAYMENTS_ORIGIN'), origin);
+    assert.deepEqual(paymentEnvironment(env), {origin, url: supabaseUrl});
+    assert.equal(env.get('RVA_PAYMENTS_SUPABASE_ANON_KEY'), dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY);
+    assert.equal(env.get('RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY'), dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY);
     assert.equal(env.get('RVA_NMI_LIVE_API_KEY'), undefined);
     assert.equal(env.get('RVA_NMI_SANDBOX_USD_PROCESSOR_ID'), undefined);
     assert.equal(env.get('RVA_NMI_SANDBOX_API_KEY'), values.RVA_BILLING_NMI_SANDBOX_API_KEY);
@@ -132,6 +155,8 @@ test('NMI billing runtime exposes only dedicated test recipients and accepts the
     {RVA_BILLING_PREVIEW_REVIEW_ID: otherReview}, {RVA_BILLING_PREVIEW_RECIPIENTS: ''},
     {RVA_BILLING_PREVIEW_RECIPIENTS: '*@example.invalid'}, {RVA_PAYMENTS_MODE: 'live'},
     {RVA_PAYMENT_GATEWAY: 'authorize_net'}, {RVA_PAYMENTS_PREVIEW_ORIGINS: immutable},
+    {RVA_BILLING_PREVIEW_SUPABASE_URL: previousSupabaseUrl}, {RVA_BILLING_PREVIEW_SUPABASE_URL: ''},
+    {RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY: ''}, {RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY: ''},
     {RVA_BILLING_NMI_SANDBOX_APPROVED: ''}, {RVA_BILLING_NMI_SANDBOX_API_KEY: ''},
     {RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: ''}, {RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: ''},
     {RVA_BILLING_NMI_SANDBOX_CAD_PROCESSOR_ID: ''},
@@ -163,9 +188,7 @@ test('unbound preview accepts authorized invoice bookkeeping and David status wi
     RVA_BILLING_PREVIEW_REVIEW_ID: review,
     RVA_BILLING_PREVIEW_RECIPIENTS: recipient,
     RVA_PAYMENTS_PREVIEW_ORIGINS: alias,
-    RVA_PAYMENTS_SUPABASE_URL: supabaseUrl,
-    RVA_PAYMENTS_SUPABASE_ANON_KEY: 'local-anon',
-    RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY: 'local-service',
+    ...dedicatedDatabase,
     RVA_PAYMENTS_MODE: 'sandbox',
     RVA_PAYMENTS_ENABLED: 'true',
     RVA_PAYMENT_GATEWAY: 'nmi',
@@ -181,8 +204,11 @@ test('unbound preview accepts authorized invoice bookkeeping and David status wi
     calls.push(url);
     assert.ok(url.startsWith(supabaseUrl + '/'));
     if (url.endsWith('/auth/v1/user')) {
+      assert.equal(options.headers.apikey, dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY);
       return Response.json({id: options.headers.Authorization === 'Bearer david' ? david : coach, email_confirmed_at: '2026-12-14'});
     }
+    assert.equal(options.headers.apikey, dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY);
+    assert.equal(options.headers.Authorization, undefined);
     const body = JSON.parse(options.body);
     if (url.endsWith('/billing_provider_owner_is_active')) {
       assert.deepEqual(body, {p_actor: david});
@@ -235,6 +261,7 @@ test('preview transport denies destinations outside the sandbox and verifies NMI
   for (const blocked of [
     'https://secure.nmi.com/api/transact.php', 'https://revitalizedacademy.com',
     'https://voalfpxiyznnqfcqcymd.supabase.co/rest/v1', 'https://sandbox.nmi.com.example.invalid',
+    previousSupabaseUrl + '/rest/v1',
   ]) await assert.rejects(guarded(blocked));
   assert.deepEqual(calls, []);
 

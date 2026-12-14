@@ -69,10 +69,15 @@ function config(env=process.env){
  const isolatedPreview=portalPreview(env);
  if (isHabitPreview(env) || isolatedPreview) {
   const [appOrigin, immutableOrigin] = isolatedPreviewOrigins(env);
+  const billing = isolatedPreview === nmiBillingPreview;
+  const supabaseUrl = 'https://' + (isolatedPreview?.projectRef ?? isolatedPreviewProject) + '.supabase.co';
+  if (billing && env.RVA_BILLING_PREVIEW_SUPABASE_URL !== supabaseUrl) {
+   throw Error('The NMI billing preview requires its dedicated Supabase URL');
+  }
   return resolve({
    environment:'staging',
-   supabaseUrl:'https://' + (isolatedPreview?.projectRef ?? isolatedPreviewProject) + '.supabase.co',
-   supabaseKey:env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
+   supabaseUrl,
+   supabaseKey:billing ? env.RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY : env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
    appOrigin,
    paymentMode:'synthetic',
    fallbackOrigins:[immutableOrigin],

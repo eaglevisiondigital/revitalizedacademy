@@ -1,4 +1,5 @@
 import {PaymentError} from './payment-domain.mjs';
+import billingPreview from '../../../config/nmi-billing-preview.json' with {type: 'json'};
 
 const projectByOrigin = new Map([
   ['https://revitalizedacademy.com', 'voalfpxiyznnqfcqcymd'],
@@ -7,6 +8,7 @@ const projectByOrigin = new Map([
 ]);
 const previewSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
 const previewProject = 'ferlxtisjxdvkjkgkqiy';
+const billingPreviewAlias = `https://deploy-preview-${billingPreview.review}--${billingPreview.host}`;
 const previewAlias = /^https:\/\/deploy-preview-[1-9][0-9]*--revitalizedacademy\.netlify\.app$/;
 const immutablePreview = /^https:\/\/[0-9a-f]{24}--revitalizedacademy\.netlify\.app$/;
 const safeErrors = new Set([
@@ -36,7 +38,11 @@ export function paymentEnvironment(env) {
     const approved = origin === env.get('RVA_PAYMENTS_PREVIEW_ORIGIN') &&
       env.get('SITE_ID') === previewSiteId && previewAlias.test(alias) &&
       (origin === alias || (origin === immutable && immutablePreview.test(immutable)));
-    project = approved ? previewProject : undefined;
+    if (approved && alias === billingPreviewAlias) {
+      project = env.get('RVA_BILLING_PREVIEW_REVIEW_ID') === billingPreview.review ? billingPreview.projectRef : undefined;
+    } else {
+      project = approved ? previewProject : undefined;
+    }
   } else if (context === 'branch-deploy') {
     project = undefined;
   }
@@ -92,10 +98,12 @@ export function paymentRpc(env, fetcher = fetch) {
   return async (name, data, jwt) => {
     const key = jwt ? env.get('RVA_PAYMENTS_SUPABASE_ANON_KEY') : env.get('RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY');
     if (!key) throw new PaymentError('database_not_configured', 503);
+    const headers = {apikey: key, 'Content-Type': 'application/json'};
+    if (jwt || !key.startsWith('sb_secret_')) headers.Authorization = `Bearer ${jwt || key}`;
     let res;
     try {
       res = await fetcher(`${url}/rest/v1/rpc/${name}`, {
-        method: 'POST', headers: {apikey: key, Authorization: `Bearer ${jwt || key}`, 'Content-Type': 'application/json'},
+        method: 'POST', headers,
         body: JSON.stringify(data), signal: AbortSignal.timeout(10000),
       });
     } catch {
