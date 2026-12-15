@@ -1,3 +1,9 @@
+## REVIEW ONLY — Justyn Basecamp Round 2 · December 14, 2026
+
+[Draft PR #343](https://github.com/eaglevisiondigital/revitalizedacademy/pull/343) extends #342 on #338. All five [signed-in hosted TEST checks](docs/engineering/justyn-round2/README.md) passed. Coaching confirms the saved appointment and ends a stalled request after 15 seconds. Authorized staff can edit published challenges, members can add and correct progress, and all six Quick Actions sit above Follow-Up and Tasks. Team Work supports weekly recurrence and attributed assignment and reassignment.
+
+Two forward migrations and one synthetic member adapter were applied only to TEST. Keep the adapter and build runner out of production. The preview used synthetic staff and member access. See the linked report for the initial task timeout, test coverage and release prerequisites. The stack is unmerged and awaiting David’s release decision. No production publish.
+
 ## REVIEW ONLY — Justyn Basecamp fixes and Health Score questions · December 14, 2026
 
 [Draft PR #342](https://github.com/eaglevisiondigital/revitalizedacademy/pull/342) extends #338. Staff can edit published course modules and save multiline 40 Day Health Mission targets and habits. Members can read restored recipe directions and follow the Health Score button through outstanding adult Roadmap and intake questions. Item 26 supplies the guided profile path and item 27 retains the existing starting score. New calculation remains disabled pending Justyn’s V4 verification and testing.

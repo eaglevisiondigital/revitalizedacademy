@@ -39,6 +39,7 @@
     ['/member/program-library/','Program Library','book'],
     ['/member/progress/','Progress','progress'],
     ['/member/habits/','Habit Tracker','check'],
+    ['/member/challenges/','Challenges','progress'],
     ['/member/roadmap/','Vitality Roadmap','heart'],
     ['/member/messages/','Coach Messages','message'],
     ['/member/files/','Client Files','file'],

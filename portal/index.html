@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="portal-messaging.css?v=105">
   <link rel="stylesheet" href="portal-journey.css?v=118">
   <link rel="stylesheet" href="portal-action-center.css?v=109">
-  <link rel="stylesheet" href="portal-work-desk.css?v=review-20261214">
+  <link rel="stylesheet" href="portal-work-desk.css?v=round2-20261214">
   <link rel="stylesheet" href="portal-client-foundation.css?v=113">
   <link rel="stylesheet" href="portal-coaching.css?v=115">
   <link rel="stylesheet" href="portal-health-mission.css?v=2">
@@ -3193,9 +3193,6 @@
             <label id="work-new-target-field" hidden><span id="work-target-label">Person</span>
               <select id="work-new-target" disabled required></select>
             </label>
-            <label>Due date and time (optional)
-              <input id="work-new-due" type="datetime-local">
-            </label>
             <label>Priority
               <select id="work-new-priority">
                 <option value="low">Low</option><option value="normal" selected>Normal</option>
@@ -3203,11 +3200,44 @@
               </select>
             </label>
             <p id="work-new-hint" class="work-title"></p>
+            <label>Repeat
+              <select id="work-new-repeat">
+                <option value="once">Does not repeat</option>
+                <option value="weekly">Weekly</option>
+              </select>
+            </label>
+            <label id="work-weekday-field" hidden>Repeat on
+              <select id="work-new-weekday" disabled>
+                <option value="1">Monday</option><option value="2">Tuesday</option>
+                <option value="3">Wednesday</option><option value="4">Thursday</option>
+                <option value="5">Friday</option><option value="6">Saturday</option>
+                <option value="0">Sunday</option>
+              </select>
+            </label>
+            <label><span id="work-due-label">Due date and time (optional)</span>
+              <input id="work-new-due" type="datetime-local" aria-describedby="work-repeat-hint">
+            </label>
+            <p id="work-repeat-hint" class="work-title" role="status" hidden></p>
             <div class="work-create-buttons">
               <button class="primary-button compact" id="work-save" type="submit">Save Task</button>
               <button class="secondary-button compact" id="work-cancel" type="button">Cancel</button>
             </div>
           </form>
+          <dialog id="work-assign-dialog" aria-labelledby="work-assign-heading" aria-describedby="work-assign-task work-assign-hint">
+            <form id="work-assign-form" class="work-create-form">
+              <h2 class="work-title" id="work-assign-heading">Assign task</h2>
+              <strong id="work-assign-task" class="work-title"></strong>
+              <p id="work-assign-hint" class="work-title"></p>
+              <label class="work-title">Team member
+                <select id="work-assignee" required></select>
+              </label>
+              <p id="work-assign-status" role="status" class="work-title form-status"></p>
+              <div class="work-create-buttons">
+                <button class="primary-button compact" id="work-assign-save" type="submit">Assign task</button>
+                <button class="secondary-button compact" id="work-assign-cancel" type="button">Cancel</button>
+              </div>
+            </form>
+          </dialog>
           <p id="work-status" role="status" class="form-status"></p>
           <div id="work-desk-stats" class="work-desk-stats"></div>
 
@@ -3469,9 +3499,9 @@
   <script defer src="portal-journey.js?v=119"></script>
   <script defer src="portal-pipeline.js?v=167"></script>
   <script defer src="portal-action-center.js?v=20261214-scheduling"></script>
-  <script defer src="portal-work-desk.js?v=review-20261214"></script>
+  <script defer src="portal-work-desk.js?v=round2-20261214"></script>
   <script defer src="portal-client-foundation.js?v=114"></script>
-  <script defer src="portal-coaching.js?v=20261214-scheduling"></script>
+  <script defer src="portal-coaching.js?v=round2-20261214"></script>
   <script defer src="portal-health-mission.js?v=2"></script>
   <script defer src="portal-wellness.js?v=119"></script>
   <script defer src="portal-starting-score.js?v=1"></script>
@@ -3481,7 +3511,7 @@
   <script defer src="portal-member-messaging.js?v=review-20261214"></script>
   <script defer src="portal-companion.js?v=124"></script>
   <script defer src="portal-health-integrations.js?v=123"></script>
-  <script defer src="portal-challenges.js?v=124"></script>
+  <script defer src="portal-challenges.js?v=round2-20261214"></script>
   <script defer src="portal-executive.js?v=167-review-20261214"></script>
   <script defer src="portal-community.js?v=167"></script>
   <script defer src="portal-refuel.js?v=167"></script>
@@ -3509,7 +3539,7 @@
   <script defer src="portal-coach-capacity.js?v=20261214-scheduling"></script>
   <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202-146"></script>
   <script defer src="portal-staff-help.js?v=1"></script>
-  <script defer src="portal-shell.js?v=staff-help-1"></script>
+  <script defer src="portal-shell.js?v=round2-20261214"></script>
   <script defer src="portal-recipe-builder.js?v=104"></script>
   <script defer src="portal-recipe-ingestion.js?v=1"></script>
   <script defer src="portal-content-composition.js?v=102"></script>

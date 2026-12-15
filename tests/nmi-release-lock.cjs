@@ -23,7 +23,7 @@ function scan(base, files) {
 }
 
 test('reviewed static assets and executable payment code exclude other gateways and selection controls', () => {
-  const overlay = [...release.review_338, ...release.program_library, ...release.nmi_only, ...release.copy_corrections, ...release.review_342];
+  const overlay = [...release.review_338, ...release.program_library, ...release.nmi_only, ...release.copy_corrections, ...release.review_342, ...release.review_343];
   scan(root, overlay);
   for (const directory of ['netlify', 'supabase/functions']) {
     const base = path.join(root, directory);

@@ -29,6 +29,13 @@
     "portal/portal-health-mission.css",
     "portal/portal-health-mission.js"
   ],
+  "review_343": [
+    "member/challenges/page.mjs",
+    "member/community/challenges.css",
+    "member/community/challenges.mjs",
+    "portal/portal-challenges.js",
+    "portal/portal-shell.js"
+  ],
   "review_338": [
     "assets/fonts/noto-sans/noto-sans-cyrillic-ext-wght-normal.woff2",
     "assets/fonts/noto-sans/noto-sans-cyrillic-wght-normal.woff2",

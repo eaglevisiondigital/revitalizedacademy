@@ -21,6 +21,7 @@
   let metricCatalog = [];
   let checkinFieldMap = new Map();
   let sessions = [];
+  let pendingSession = null;
   let notes = [];
   let coachCapacity = [];
   let contactVersion = 0;
@@ -938,6 +939,36 @@
     await refreshAll();
   }
 
+  // A request can stall before fetch (e.g. while obtaining a session token).
+  // Bound the whole operation as well as cancelling an in-flight HTTP request.
+  async function saveSession(row, retry) {
+    const controller = new AbortController();
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = window.setTimeout(() => {
+        controller.abort();
+        reject(new Error("Booking confirmation timed out"));
+      }, 15000);
+    });
+    const request = async () => {
+      const result = await client.from("coaching_sessions").insert(row)
+        .select().abortSignal(controller.signal).single();
+      // A lost response may have committed. Only reconcile this exact request,
+      // under the signed-in user's normal row-level read policy.
+      if (retry && result.error?.code === "23505") {
+        return client.from("coaching_sessions").select("*")
+          .eq("id", row.id).eq("contact_id", row.contact_id).eq("created_by", row.created_by)
+          .abortSignal(controller.signal).single();
+      }
+      return result;
+    };
+    try {
+      return await Promise.race([request(), timeout]);
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
   async function scheduleSession(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -968,9 +999,7 @@
       ? Math.max(...sessions.map((row) => Number(row.session_number || 0))) + 1
       : 1;
 
-    button.disabled = true;
-    setStatus("coaching-session-status", "Scheduling session...");
-    const { error } = await client.from("coaching_sessions").insert({
+    const fields = {
       contact_id: contact.id,
       membership_id: membership.id,
       coach_user_id: coachId,
@@ -982,20 +1011,46 @@
       location_url: meeting,
       client_agenda: el("coaching-session-agenda").value.trim() || null,
       created_by: portal.currentUserId()
-    });
-
-    if (!current()) return;
-    button.disabled = false;
-    if (error) {
-      setStatus("coaching-session-status", error.message, "error");
-      return;
+    };
+    const key = JSON.stringify(fields);
+    const retry = pendingSession?.key === key;
+    if (!retry) pendingSession = { key, id: crypto.randomUUID() };
+    const id = pendingSession.id;
+    button.disabled = true;
+    setStatus("coaching-session-status", "Scheduling session...");
+    let saved = false;
+    try {
+      const { data, error } = await saveSession({ ...fields, id }, retry);
+      if (!current() || !portal.hasPermission("coaching.view")) return;
+      if (error?.code && error.code !== "23505") {
+        const message = error.code === "23P01" ? "This coach already has a booking at that time."
+          : error.code === "42501" ? "You do not have permission to schedule this session."
+          : error.message?.startsWith("Over capacity.") ? error.message
+          : "Session could not be scheduled. Check the booking details and try again.";
+        setStatus("coaching-session-status", message, "error");
+        return;
+      }
+      if (error || data?.id !== id) throw new Error("No session confirmation");
+      saved = true;
+      pendingSession = null;
+      sessions = [data, ...sessions.filter(row => row.id !== id)].slice(0, 15);
+      form.reset();
+      populateCoachSelect(el("coaching-session-coach"), membership.assigned_coach_id || portal.currentUserId() || "");
+      portal.scheduling.prepare("coaching", contact.id);
+      renderSessions();
+      setStatus("coaching-session-status", "Coaching session scheduled. View it on the Team Calendar.", "success");
+      // Dashboard refresh is independent of the confirmed write.
+      void portal.loadDashboard().catch(() => {});
+    } catch {
+      if (current()) setStatus("coaching-session-status", saved
+        ? "Session saved. Refresh the Team Calendar to see it."
+        : "Could not confirm this booking. Check the Team Calendar or retry with the same details.", saved ? "success" : "error");
+    } finally {
+      if (current()) {
+        button.disabled = false;
+        if (!portal.hasPermission("coaching.view")) setStatus("coaching-session-status", "");
+      }
     }
-
-    form.reset();
-    populateCoachSelect(el("coaching-session-coach"), membership.assigned_coach_id || portal.currentUserId() || "");
-    el("coaching-session-format").value = "Zoom / video";
-    setStatus("coaching-session-status", "Coaching session scheduled and prep added to the coach Work Desk.", "success");
-    await refreshAll();
   }
 
   async function updateSession(id, statusValue) {
@@ -1057,6 +1112,7 @@
     metricCatalog = [];
     checkinFieldMap = new Map();
     sessions = [];
+    pendingSession = null;
     notes = [];
     coachCapacity = [];
     el("coaching-session-form").reset();

@@ -39,7 +39,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
     'portal/portal-overrides.js', 'portal/portal-payment-requests.js',
   ]);
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
@@ -127,6 +127,12 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   }
   assert.match(output('portal/portal-programs.js'), /function saveCourseLesson/);
   assert.match(output('portal/portal-programs.js'), /standard_habits/);
+  assert.match(output('portal/portal-programs.js'), /syncChallengeFields/);
+  assert.match(output('portal/portal-coaching.js'), /async function saveSession/);
+  assert.match(output('portal/index.html'), /id="work-assign-dialog"/);
+  assert.match(output('portal/index.html'), /id="work-new-repeat"/);
+  assert.match(output('portal/portal-shell.js'), /insertAdjacentElement\("beforebegin",quick\)/);
+  assert.match(output('member/challenges/page.mjs'), /member_challenges/);
   assert.match(output('portal/portal-programs.js'), /function openCourseModuleEditor/);
   assert.match(output('portal/portal-programs.css'), /course-builder-module-actions/);
   assert.match(output('portal/index.html'), /portal-health-mission\.js\?v=2/);

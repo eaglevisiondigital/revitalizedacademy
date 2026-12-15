@@ -56,7 +56,7 @@ function shell(source, locked) {
   for (const file of ['portal-health-mission.js', 'portal-health-mission.css', 'id="client-health-mission-form"']) {
     if (result.split(file).length !== 2) throw Error('Check Mission asset: ' + file);
   }
-  result = replace(result, 'portal-programs.js?v=182', 'portal-programs.js?v=342');
+  result = replace(result, 'portal-programs.js?v=182', 'portal-programs.js?v=343');
   result = replace(result, 'portal-programs.css?v=review-20261214', 'portal-programs.css?v=342');
   return replace(result, 'portal-people-directory.js?v=146', 'portal-people-directory.js?v=review-20261214');
 }

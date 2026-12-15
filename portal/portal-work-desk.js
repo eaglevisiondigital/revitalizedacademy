@@ -11,8 +11,34 @@
   let mode = "mine";
   let rows = [];
   const choices = portal.createAuthenticatedTaskGuard();
-  const canManage = () => portal.hasPermission?.("crm.manage") === true;
+  const assignments = portal.createAuthenticatedTaskGuard();
+  const canManage = () => portal.hasPermission?.("crm.view") === true && portal.hasPermission("crm.manage") === true;
   const status = (message,type="") => portal.showStatus(el("work-status"),message,type);
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const weekdays = Object.fromEntries(Array.from(el("work-new-weekday").options, day => [day.value, day.textContent]));
+
+  // The assignment dialog blocks navigation while a handoff is pending.
+  // Bound both the auth wait and the HTTP request. Never replay a timed-out write.
+  async function deskCommand(command, args) {
+    const controller = new AbortController();
+    let timer;
+    const timeout = new Promise((_, reject) => {
+      timer = window.setTimeout(() => {
+        controller.abort();
+        reject(new Error("Task confirmation timed out"));
+      }, 15000);
+    });
+    try {
+      const request = client.rpc(command, args);
+      return await Promise.race([request.abortSignal?.(controller.signal) ?? request, timeout]);
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  function weeklyLabel(row) {
+    return "Weekly on " + weekdays[row.recurrence_weekday] + " · " + row.recurrence_timezone;
+  }
 
   function currentUserId() {
     return portal.currentUserId();
@@ -31,7 +57,7 @@
   }
 
   function workRows() {
-    if (mode === "history") return rows.filter(row=>row.status==="completed");
+    if (mode === "history") return rows;
     let filtered = rows.filter(row=>row.status==="open");
 
     if (mode === "mine") {
@@ -72,6 +98,42 @@
     );
   }
 
+  function action(label, className, onClick) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.textContent = label;
+    button.addEventListener("click", onClick);
+    return button;
+  }
+
+  function renderAssignment(row) {
+    const item = document.createElement("article");
+    item.className = "work-item work-assignment";
+    const detail = (className, title, note) => {
+      const field = document.createElement("div");
+      field.className = className;
+      const heading = document.createElement("strong");
+      heading.textContent = title;
+      const description = document.createElement("span");
+      description.textContent = note;
+      field.append(heading, description);
+      item.append(field);
+    };
+    detail("work-person", row.previous_name ? "Reassignment" : "Assignment",
+      row.previous_name ? "Previously " + row.previous_name : "");
+    detail("work-task", row.title, "Assigned by " + row.assigned_by_name);
+    detail("work-task", "Assigned to " + row.assigned_name, "");
+    detail("work-due", portal.formatDate(row.assigned_at, true), "");
+    if (row.contact_id) {
+      const actions = document.createElement("div");
+      actions.className = "work-actions";
+      actions.append(action("Open Contact", "", () => portal.openContact(row.contact_id)));
+      item.append(actions);
+    }
+    return item;
+  }
+
   function render() {
     const history=mode==="history";
     el("work-desk-stats").hidden=history;
@@ -90,12 +152,16 @@
       empty.className = "empty-state";
       empty.textContent = mode === "mine"
         ? "Nothing is currently assigned to you in this view."
-        : history ? "No completed tasks yet." : "No open work matches these filters.";
+        : history ? "No assignments or completions yet." : "No open work matches these filters.";
       list.append(empty);
       return;
     }
 
     filtered.forEach((row) => {
+      if (history && row.assigned_at) {
+        list.append(renderAssignment(row));
+        return;
+      }
       const item = document.createElement("article");
       item.className = "work-item" + (row.overdue ? " overdue" : "");
 
@@ -122,6 +188,12 @@
       const taskMeta = document.createElement("span");
       taskMeta.textContent = row.journey_step_name || row.journey_name || (row.task_type==="desk_client" ? "Client task" : row.task_type==="desk" ? "Team task" : "General follow-up");
       task.append(taskStrong, taskMeta);
+      if (row.recurrence_weekday != null) {
+        const repeat = document.createElement("span");
+        repeat.className = "work-repeat";
+        repeat.textContent = weeklyLabel(row);
+        task.append(repeat);
+      }
 
       const meta = document.createElement("div");
       meta.className = "work-meta";
@@ -145,28 +217,20 @@
       const actions = document.createElement("div");
       actions.className = "work-actions";
 
-      if (!history && row.contact_id && canManage() && row.task_type!=="desk_client" && row.assigned_to !== currentUserId()) {
-        const take = document.createElement("button");
-        take.type = "button";
-        take.className = "take";
-        take.textContent = "Take It";
-        take.addEventListener("click", () => takeWork(row));
-        actions.append(take);
+      if (!history && canManage() && row.task_type !== "desk_client") {
+        if (row.assigned_to !== currentUserId()) {
+          actions.append(action("Take It", "take", event => assignWork(row, currentUserId(), event.currentTarget)));
+        }
+        actions.append(action("Assign", "assign", () => openAssignment(row)));
       }
 
-      const open = document.createElement("button");
-      open.type = "button";
-      open.textContent = "Open Contact";
-      open.addEventListener("click", () => portal.openContact(row.contact_id));
-
-      const complete = document.createElement("button");
-      complete.type = "button";
-      complete.className = "primary";
-      complete.textContent = "Complete";
-      complete.addEventListener("click", () => completeWork(row));
-
-      if(row.contact_id)actions.append(open);
-      if(!history&&canManage())actions.append(complete);
+      if (row.contact_id) actions.append(action("Open Contact", "", () => portal.openContact(row.contact_id)));
+      if (!history && canManage()) {
+        actions.append(action("Complete", "primary", event => completeWork(row, event.currentTarget)));
+        if (row.recurrence_weekday != null) {
+          actions.append(action("Stop repeating", "stop-repeat", event => stopRepeating(row, event.currentTarget)));
+        }
+      }
       item.append(person, task, meta, due, actions);
       list.append(item);
     });
@@ -191,14 +255,18 @@
     if (!rows.length)list.innerHTML='<div class="empty-state">Loading work queue…</div>';
     try{
       const history=mode==="history";
-      const result=await allPages(()=>{
+      const work=allPages(()=>{
         let query=client.from("admin_work_desk").select("*").eq("status",history?"completed":"open");
         if(history)query=query.order("completed_at",{ascending:false,nullsFirst:false});
         else query=query.order("overdue",{ascending:false}).order("due_at",{ascending:true,nullsFirst:false});
         return query.order("created_at",{ascending:false}).order("task_id");
       },current);
+      const historyEvents = history ? allPages(() => client.from("admin_work_desk_assignments").select("*")
+        .order("assigned_at", {ascending:false}).order("id", {ascending:false}), current) : [];
+      const [tasks, events] = await Promise.all([work, historyEvents]);
       if(!current())return;
-      rows=result;
+      const eventTime = row => Date.parse(row.assigned_at || row.completed_at) || 0;
+      rows = history ? tasks.concat(events).sort((a,b) => eventTime(b) - eventTime(a)) : tasks;
       render();
     }catch(error){
       if(!current())return;
@@ -212,7 +280,8 @@
     el("work-create").setAttribute("aria-expanded",String(show));
     form.hidden=!show;
     form.reset();
-    el("work-save").disabled=false;
+    updateRecurrence();
+    el("work-save").disabled=el("work-create").disabled=el("work-cancel").disabled=false;
     void loadChoices();
     if(show)el("work-new-title").focus();
   }
@@ -248,6 +317,40 @@
     }
   }
 
+  // The date is a lower bound. Use calendar days in the same browser zone
+  // that the server will use for future occurrences, including across DST.
+  function updateRecurrence() {
+    const weekly = el("work-new-repeat").value === "weekly";
+    const day = el("work-new-weekday");
+    const due = el("work-new-due");
+    const hint = el("work-repeat-hint");
+    el("work-weekday-field").hidden = day.disabled = hint.hidden = !weekly;
+    el("work-due-label").textContent = weekly ? "Start on or after · Due time" : "Due date and time (optional)";
+    due.required = weekly;
+    due.setCustomValidity("");
+    hint.textContent = "";
+    const first = due.value ? new Date(due.value) : null;
+    if (first && !Number.isFinite(first.getTime())) {
+      due.setCustomValidity("Choose a valid date and time.");
+      return null;
+    }
+    if (!weekly) return {p_due_at:first?.toISOString() || null};
+
+    const weekday = Number(day.value);
+    hint.textContent = "Choose a start date and time. The first task will be due on a " + weekdays[weekday] + ".";
+    if (!first) return null;
+    first.setDate(first.getDate() + (weekday - first.getDay() + 7) % 7);
+    const [hour, minute] = due.value.split("T")[1].split(":").map(Number);
+    if (!timeZone || first.getDay() !== weekday || first.getHours() !== hour || first.getMinutes() !== minute) {
+      hint.textContent = "This time is unavailable in your time zone. Choose a different time.";
+      due.setCustomValidity(hint.textContent);
+      return null;
+    }
+    hint.textContent = "First due " + weekdays[weekday] + ", " + portal.formatDate(first.toISOString(), true) +
+      " (" + timeZone + "). Completing a task creates the next weekly task.";
+    return {p_due_at:first.toISOString(), p_weekday:weekday, p_timezone:timeZone};
+  }
+
   async function createTask(event){
     event.preventDefault();
     const session=portal.captureStaffSession();
@@ -256,18 +359,25 @@
     const type=el("work-new-type").value;
     const target=el("work-new-target").value;
     const title=el("work-new-title").value.trim();
-    const due=el("work-new-due").value;
+    const schedule=updateRecurrence();
     if(!title)return status("Enter a task title.","error");
     if(type!=="general"&&!target)return status("Choose a recipient.","error");
+    if(!schedule)return el("work-new-due").reportValidity();
     const assigned=type==="staff"?target:null;
-    submit.disabled=true;
-    const {data,error}=await client.rpc("create_work_desk_task",{
-      p_title:title,p_type:type,p_recipient:type==="general"?null:target,
-      p_priority:el("work-new-priority").value,p_due_at:due?new Date(due).toISOString():null
-    });
-    if(!portal.isStaffSessionCurrent(session))return;
-    submit.disabled=false;
-    if(error||!data)return status("Task could not be saved. "+(error?.message||"Refresh the work desk before retrying."),"error");
+    submit.disabled=el("work-create").disabled=el("work-cancel").disabled=true;
+    try {
+      const {data,error}=await deskCommand(schedule.p_weekday == null ? "create_work_desk_task" : "create_weekly_work_desk_task",{
+        p_title:title,p_type:type,p_recipient:type==="general"?null:target,
+        p_priority:el("work-new-priority").value,...schedule
+      });
+      if (!portal.isStaffSessionCurrent(session) || !canManage()) return;
+      if(error||!data)return status("Task could not be saved. "+(error?.message||"Refresh the work desk before retrying."),"error");
+    } catch {
+      if (portal.isStaffSessionCurrent(session)) status("Could not confirm the save. Refresh Team Work before retrying.", "error");
+      return;
+    } finally {
+      if (portal.isStaffSessionCurrent(session)) submit.disabled=el("work-create").disabled=el("work-cancel").disabled=false;
+    }
     toggleCreate(false);
     el("work-category-filter").value="";
     el("work-due-filter").value="";
@@ -278,82 +388,145 @@
     await load();
   }
 
-  async function syncOwnership(row, userId) {
-    const updates = [
-      client.from("follow_up_tasks").update({ assigned_to: userId }).eq("id", row.task_id)
-    ];
+  const dialog = el("work-assign-dialog");
+  const assignee = el("work-assignee");
+  const assignSave = el("work-assign-save");
+  const assignCancel = el("work-assign-cancel");
+  const assignStatus = (message, type="") => portal.showStatus(el("work-assign-status"),message,type);
+  let selectedTask = null;
 
-    if (row.journey_step_id) {
-      updates.push(
-        client.from("contact_journey_steps")
-          .update({ assigned_to: userId, updated_at: new Date().toISOString() })
-          .eq("id", row.journey_step_id)
-      );
-    }
-
-    if (row.journey_id) {
-      updates.push(
-        client.from("contact_journeys")
-          .update({ assigned_to: userId, updated_at: new Date().toISOString() })
-          .eq("id", row.journey_id)
-      );
-    }
-
-    if(row.contact_id)updates.push(
-      client.from("contacts")
-        .update({ assigned_to: userId, updated_at: new Date().toISOString() })
-        .eq("id", row.contact_id)
-    );
-
-    const results = await Promise.all(updates);
-    const failed = results.find((result) => result.error);
-    if (failed?.error) throw failed.error;
+  function closeAssignment() {
+    assignments.cancel();
+    if (dialog.open) dialog.close();
+    selectedTask = null;
+    assignee.replaceChildren();
+    assignStatus("");
+    el("work-assign-task").textContent = "";
+    el("work-assign-hint").textContent = "";
   }
 
-  async function takeWork(row) {
-    const userId = currentUserId();
-    if (!userId) return;
-
+  async function openAssignment(row) {
+    const request = assignments.begin();
+    if (!request || !canManage()) return;
+    const current = () => assignments.current(request) && canManage() && dialog.open;
+    selectedTask = row;
+    assignCancel.disabled = false;
+    assignSave.disabled = assignee.disabled = true;
+    assignee.replaceChildren(new Option("Choose a team member", ""));
+    el("work-assign-task").textContent = row.title;
+    el("work-assign-hint").textContent = (row.assigned_name ? "Currently assigned to " + row.assigned_name + "." : "Currently unassigned.") +
+      (row.recurrence_weekday != null ? " This also assigns future occurrences." : "") +
+      (row.contact_id ? " Contact ownership will stay the same." : "");
+    assignStatus("Loading team members…");
+    dialog.showModal();
     try {
-      await syncOwnership(row, userId);
-      if(row.contact_id)await portal.logActivity(
-        row.contact_id,
-        "work_assigned",
-        "Work assigned",
-        row.title,
-        { task_id: row.task_id, assigned_to: userId, journey_id: row.journey_id || null }
-      );
-      mode = "mine";
-      updateTabs();
-      await Promise.all([load(), portal.loadDashboard()]);
-    } catch (error) {
-      window.alert("Could not assign this work: " + (error.message || error));
+      const {data,error} = await deskCommand("work_desk_assignees", {p_task:row.task_id});
+      if (!current()) return;
+      if (error) throw error;
+      for (const staff of data) {
+        if (staff.user_id === row.assigned_to || staff.user_id === currentUserId()) continue;
+        const option = new Option(staff.display_name + " · " + portal.titleCase(staff.role), staff.user_id);
+        option.dataset.name = staff.display_name;
+        assignee.append(option);
+      }
+      if (assignee.options.length === 1) return assignStatus("No other team members have access to this task.");
+      assignStatus("");
+      assignSave.disabled = assignee.disabled = false;
+      assignee.focus();
+    } catch {
+      if (current()) assignStatus("Could not load team members. Close and try again.", "error");
     }
   }
 
-  async function completeWork(row) {
-    const session=portal.captureStaffSession();
-    if(!portal.isStaffSessionCurrent(session)||!canManage())return;
-    const desk=["desk","desk_client"].includes(row.task_type);
-    const {data,error}=desk
-      ? await client.rpc("finish_work_desk_task",{p_task:row.task_id})
-      : await client.from("follow_up_tasks").update({status:"completed"}).eq("id",row.task_id).eq("status","open").select("id").maybeSingle();
-    if(!portal.isStaffSessionCurrent(session))return;
-    if(error||!data){
-      status(error?"Could not complete this task. "+error.message:"This task is no longer open.","error");
-      await load();
+  async function assignWork(row, userId, button) {
+    const session = portal.captureStaffSession();
+    if (!portal.isStaffSessionCurrent(session) || !canManage() || !row || !userId || button.disabled) return;
+    const taking = button !== assignSave;
+    const notify = taking ? status : assignStatus;
+    const name = taking ? portal.staffDirectory().find(staff => staff.user_id === userId)?.display_name || "you"
+      : assignee.selectedOptions[0].dataset.name;
+    button.disabled = true;
+    if (!taking) assignCancel.disabled = assignee.disabled = true;
+    notify("Assigning task…");
+    let result;
+    try {
+      result = await deskCommand("assign_work_desk_task", {
+        p_task:row.task_id, p_assignee:userId, p_expected_assignee:row.assigned_to ?? null
+      });
+    } catch {
+      if (portal.isStaffSessionCurrent(session)) notify("Could not confirm assignment. Refresh Team Work before retrying.", "error");
       return;
+    } finally {
+      if (portal.isStaffSessionCurrent(session)) {
+        button.disabled = false;
+        if (!taking) assignCancel.disabled = assignee.disabled = false;
+      }
     }
-    status("Completed. "+row.title+" · View in Task History.","success");
-    if(!desk && row.contact_id)await portal.logActivity(
-      row.contact_id,
-      "task_completed",
-      "Task completed",
-      row.title,
-      { task_id: row.task_id, journey_id: row.journey_id || null }
-    );
-
+    if (!portal.isStaffSessionCurrent(session) || !canManage()) return;
+    if (result.error) return notify("Could not assign the task. " + result.error.message, "error");
+    if (!taking) closeAssignment();
+    if (result.data !== true) {
+      status("This task has changed. Check the updated list and try again.", "error");
+      return load();
+    }
+    if (mode !== "history") {
+      const updated = rows.find(item => item.task_id === row.task_id);
+      if (updated) Object.assign(updated, {assigned_to:userId, assigned_name:name});
+      mode = taking ? "mine" : "team";
+      updateTabs();
+    }
+    status("Assigned to " + name + ". " + row.title + " · View in Task History.", "success");
     await Promise.all([load(), portal.loadDashboard()]);
+  }
+
+  async function stopRepeating(row, button) {
+    const session = portal.captureStaffSession();
+    if (!portal.isStaffSessionCurrent(session) || !canManage() || button.disabled) return;
+    if (!window.confirm("Stop repeating “" + row.title + "”? This occurrence will stay open.")) return;
+    button.disabled = true;
+    try {
+      const {data,error} = await deskCommand("stop_work_desk_recurrence", {p_task:row.task_id});
+      if (!portal.isStaffSessionCurrent(session)) return;
+      if (error) return status("Could not stop repeating. " + error.message, "error");
+      if (data) status("Repeating stopped. This occurrence is still open.", "success");
+      else status("This task has changed. Check the updated list.", "error");
+      await load();
+    } catch {
+      if (portal.isStaffSessionCurrent(session)) status("Could not confirm the change. Refresh Team Work.", "error");
+    } finally {
+      if (portal.isStaffSessionCurrent(session)) button.disabled = false;
+    }
+  }
+
+  async function completeWork(row, button) {
+    const session=portal.captureStaffSession();
+    if(!portal.isStaffSessionCurrent(session)||!canManage()||button.disabled)return;
+    const desk=["desk","desk_client"].includes(row.task_type);
+    button.disabled = true;
+    try {
+      const {data,error}=desk
+        ? await deskCommand("finish_work_desk_task",{p_task:row.task_id})
+        : await client.from("follow_up_tasks").update({status:"completed"}).eq("id",row.task_id).eq("status","open").select("id").maybeSingle();
+      if(!portal.isStaffSessionCurrent(session))return;
+      if(error||!data){
+        status(error?"Could not complete this task. "+error.message:"This task is no longer open.","error");
+        await load();
+        return;
+      }
+      status("Completed. "+row.title+" · View in Task History.","success");
+      if(!desk && row.contact_id)await portal.logActivity(
+        row.contact_id,
+        "task_completed",
+        "Task completed",
+        row.title,
+        { task_id: row.task_id, journey_id: row.journey_id || null }
+      );
+      await Promise.all([load(), portal.loadDashboard()]);
+    } catch {
+      if (portal.isStaffSessionCurrent(session)) status("Could not confirm completion. Refresh Team Work before retrying.", "error");
+    } finally {
+      if (portal.isStaffSessionCurrent(session)) button.disabled = false;
+    }
   }
 
   function updateTabs() {
@@ -380,13 +553,26 @@
   });
   el("work-cancel").addEventListener("click",()=>{toggleCreate(false);status("");el("work-create").focus();});
   el("work-new-type").addEventListener("change",loadChoices);
+  el("work-new-repeat").addEventListener("change",updateRecurrence);
+  el("work-new-weekday").addEventListener("change",updateRecurrence);
+  el("work-new-due").addEventListener("input",updateRecurrence);
   el("work-create-form").addEventListener("submit",createTask);
+
+  el("work-assign-form").addEventListener("submit", event => {
+    event.preventDefault();
+    void assignWork(selectedTask, assignee.value, assignSave);
+  });
+  assignCancel.addEventListener("click", closeAssignment);
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    if (!assignCancel.disabled) closeAssignment();
+  });
 
   el("work-category-filter").addEventListener("change", render);
   el("work-due-filter").addEventListener("change", render);
   el("work-refresh").addEventListener("click", load);
 
-  document.addEventListener("ra:staff-access-reset",()=>{queueTasks.cancel();choices.cancel();window.clearTimeout(startupTimer);rows=[];toggleCreate(false);status("");el("work-desk-list").replaceChildren();el("work-desk-stats").replaceChildren();});
+  document.addEventListener("ra:staff-access-reset",()=>{queueTasks.cancel();choices.cancel();closeAssignment();window.clearTimeout(startupTimer);rows=[];toggleCreate(false);status("");el("work-desk-list").replaceChildren();el("work-desk-stats").replaceChildren();});
   document.addEventListener("ra:dashboard-loaded", load);
   document.addEventListener("ra:permissions-loaded", load);
 

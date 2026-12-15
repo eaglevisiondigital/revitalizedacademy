@@ -120,4 +120,130 @@ BEGIN
   UPDATE public.follow_up_tasks SET status='completed' WHERE task_type='desk' AND status='open';
   IF FOUND THEN RAISE EXCEPTION 'Staff without CRM manage completed a team task'; END IF;
 END $$;
+
+-- Round 2. Use the same real roles, contact scope, activity triggers and
+-- access checks as the one-time Work Desk cases above.
+SELECT set_config('request.jwt.claim.sub','68141214-0000-4000-8000-000000000001',true);
+DO $$
+DECLARE
+  owner_id uuid := auth.uid();
+  coach uuid := '68141214-0000-4000-8000-000000000002';
+  member uuid := '68141214-0000-4000-8000-000000000003';
+  restricted uuid := '68141214-0000-4000-8000-000000000005';
+  contact uuid := current_setting('review.member_id')::uuid;
+  other_contact uuid := current_setting('review.unassigned')::uuid;
+  first_task uuid;
+  successor uuid;
+  contact_task uuid;
+  other_task uuid;
+  client_task uuid;
+  contact_owner uuid;
+BEGIN
+  IF has_function_privilege('anon','public.assign_work_desk_task(uuid,uuid,uuid)','EXECUTE')
+    OR has_function_privilege('anon','public.create_weekly_work_desk_task(text,text,uuid,text,timestamptz,integer,text)','EXECUTE')
+    OR has_table_privilege('authenticated','private.work_desk_assignments','INSERT')
+    OR has_table_privilege('authenticated','private.work_desk_weeks','UPDATE')
+    THEN RAISE EXCEPTION 'Public commands or private data grants are too broad'; END IF;
+  BEGIN
+    PERFORM public.create_weekly_work_desk_task('Wrong weekday','general',NULL,'normal','2099-03-03 15:00Z',1,'America/Chicago');
+    RAISE EXCEPTION 'Mismatched weekday accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN
+    PERFORM public.create_weekly_work_desk_task('Bad zone','general',NULL,'normal','2099-03-03 15:00Z',2,'Not/AZone');
+    RAISE EXCEPTION 'Invalid zone accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN
+    PERFORM public.create_weekly_work_desk_task('No date','general',NULL,'normal',NULL,2,'UTC');
+    RAISE EXCEPTION 'Missing weekly due date accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+
+  first_task := public.create_weekly_work_desk_task('Weekly coaching','general',NULL,'high','2099-03-03 15:00Z',2,'America/Chicago');
+  IF NOT EXISTS (SELECT FROM public.work_desk_assignees(first_task) WHERE user_id=coach)
+    OR EXISTS (SELECT FROM public.work_desk_assignees(first_task) WHERE user_id=member)
+    THEN RAISE EXCEPTION 'Unusable staff picker'; END IF;
+  BEGIN
+    PERFORM public.assign_work_desk_task(first_task,member,NULL);
+    RAISE EXCEPTION 'Client accepted as a staff assignee';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF NOT public.assign_work_desk_task(first_task,coach,NULL) THEN RAISE EXCEPTION 'Initial handoff failed'; END IF;
+  IF NOT EXISTS (SELECT FROM public.admin_work_desk WHERE task_id=first_task AND assigned_name='Review Coach')
+    THEN RAISE EXCEPTION 'New assignee not visible'; END IF;
+  IF public.assign_work_desk_task(first_task,owner_id,NULL) THEN RAISE EXCEPTION 'Stale handoff accepted'; END IF;
+  PERFORM set_config('request.jwt.claim.sub',coach::text,true);
+  IF NOT public.assign_work_desk_task(first_task,owner_id,coach) THEN RAISE EXCEPTION 'Reassignment failed'; END IF;
+  IF (SELECT count(*) FROM public.admin_work_desk_assignments WHERE task_id=first_task)<>2
+    OR NOT EXISTS (SELECT FROM public.admin_work_desk_assignments WHERE task_id=first_task AND previous_name='Review Coach'
+      AND assigned_by_name='Review Coach' AND assigned_name='Owner' AND assigned_at IS NOT NULL)
+    THEN RAISE EXCEPTION 'Attribution did not survive reassignment'; END IF;
+
+  IF NOT public.finish_work_desk_task(first_task) THEN RAISE EXCEPTION 'Completion failed'; END IF;
+  IF public.finish_work_desk_task(first_task) OR public.assign_work_desk_task(first_task,coach,owner_id)
+    THEN RAISE EXCEPTION 'Repeated completion or closed reassignment accepted'; END IF;
+  SELECT task_id INTO STRICT successor FROM public.admin_work_desk
+    WHERE title='Weekly coaching' AND status='open' AND recurrence_weekday=2 AND recurrence_timezone='America/Chicago'
+      AND priority='high' AND due_at='2099-03-10 14:00Z' AND assigned_to=owner_id;
+  IF NOT EXISTS (SELECT FROM public.admin_work_desk WHERE task_id=first_task AND completed_by=coach)
+    OR EXISTS (SELECT FROM public.admin_work_desk_assignments WHERE task_id=successor)
+    THEN RAISE EXCEPTION 'Completion misattributed as a handoff'; END IF;
+  IF NOT public.stop_work_desk_recurrence(successor) THEN RAISE EXCEPTION 'Stop failed'; END IF;
+  IF public.stop_work_desk_recurrence(successor)
+    OR NOT EXISTS (SELECT FROM public.admin_work_desk WHERE task_id=successor AND status='open' AND recurrence_weekday IS NULL)
+    THEN RAISE EXCEPTION 'Stop did not preserve a one-time task'; END IF;
+  PERFORM public.finish_work_desk_task(successor);
+  IF (SELECT count(*) FROM public.admin_work_desk WHERE title='Weekly coaching')<>2
+    THEN RAISE EXCEPTION 'Duplicate or stopped successor'; END IF;
+
+  first_task := public.create_weekly_work_desk_task('Late task','staff',owner_id,'normal','2000-01-02 13:00Z',0,'UTC');
+  PERFORM public.finish_work_desk_task(first_task);
+  SELECT task_id INTO STRICT successor FROM public.admin_work_desk WHERE title='Late task' AND status='open'
+    AND due_at>statement_timestamp() AND due_at<=statement_timestamp()+interval '7 days'
+    AND extract(dow FROM due_at AT TIME ZONE 'UTC')=0 AND (due_at AT TIME ZONE 'UTC')::time='13:00';
+  client_task := public.create_weekly_work_desk_task('Client goal','client',contact,'normal','2099-03-03 09:00Z',2,'UTC');
+  IF public.assign_work_desk_task(client_task,owner_id,NULL) OR EXISTS (SELECT FROM public.work_desk_assignees(client_task))
+    THEN RAISE EXCEPTION 'Client work cannot be reassigned to staff'; END IF;
+  PERFORM public.finish_work_desk_task(client_task);
+  IF NOT EXISTS (SELECT FROM public.admin_work_desk WHERE title='Client goal' AND task_type='desk_client'
+    AND status='open' AND contact_id=contact AND assigned_to IS NULL AND due_at='2099-03-10 09:00Z')
+    THEN RAISE EXCEPTION 'Client recurrence lost recipient'; END IF;
+
+  PERFORM set_config('request.jwt.claim.sub',owner_id::text,true);
+  SELECT assigned_to INTO contact_owner FROM public.contacts WHERE id=contact;
+  INSERT INTO public.follow_up_tasks(contact_id,title) VALUES(contact,'Check in') RETURNING id INTO contact_task;
+  INSERT INTO public.follow_up_tasks(contact_id,title) VALUES(other_contact,'Outside scope') RETURNING id INTO other_task;
+  IF NOT public.assign_work_desk_task(contact_task,coach,NULL) THEN RAISE EXCEPTION 'Scoped handoff failed'; END IF;
+  IF (SELECT assigned_to FROM public.contacts WHERE id=contact) IS DISTINCT FROM contact_owner
+    OR NOT EXISTS (SELECT FROM public.contact_activity WHERE contact_id=contact AND activity_type='work_assigned'
+      AND actor_user_id=owner_id AND metadata->>'task_id'=contact_task::text)
+    THEN RAISE EXCEPTION 'Assign affected contact ownership or omitted activity'; END IF;
+  IF EXISTS (SELECT FROM public.work_desk_assignees(other_task) WHERE user_id=coach)
+    THEN RAISE EXCEPTION 'Out-of-scope coach appeared in picker'; END IF;
+  BEGIN
+    PERFORM public.assign_work_desk_task(other_task,coach,NULL);
+    RAISE EXCEPTION 'Assignment expanded contact scope';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM public.assign_work_desk_task(other_task,owner_id,NULL);
+  PERFORM set_config('request.jwt.claim.sub',coach::text,true);
+  IF EXISTS (SELECT FROM public.admin_work_desk_assignments WHERE task_id=other_task)
+    OR EXISTS (SELECT FROM public.work_desk_assignees(other_task))
+    OR public.assign_work_desk_task(other_task,restricted,owner_id)
+    THEN RAISE EXCEPTION 'Cross-scope history, picker or reassignment'; END IF;
+
+  PERFORM set_config('request.jwt.claim.sub',restricted::text,true);
+  BEGIN
+    PERFORM public.create_weekly_work_desk_task('Denied','general',NULL,'normal','2099-03-03 09:00Z',2,'UTC');
+    RAISE EXCEPTION 'View-only user created a series';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM public.assign_work_desk_task(successor,coach,owner_id);
+    RAISE EXCEPTION 'View-only user reassigned work';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM public.stop_work_desk_recurrence(successor);
+    RAISE EXCEPTION 'View-only user stopped a series';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('request.jwt.claim.sub',member::text,true);
+  IF EXISTS (SELECT FROM public.admin_work_desk_assignments) OR EXISTS (SELECT FROM public.work_desk_assignees(successor))
+    OR EXISTS (SELECT FROM private.work_desk_weeks) THEN RAISE EXCEPTION 'Member read private staff data'; END IF;
+END $$;
+SET CONSTRAINTS ALL IMMEDIATE;
 ROLLBACK;

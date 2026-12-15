@@ -15,3 +15,8 @@ body .portal-view .panel :is(.section-kicker,.eyebrow){color:#0B5136}
 body .portal-view.ra-shell-ready .portal-intro h1,
 body .portal-view.ra-shell-ready .portal-intro>div>p:not(.eyebrow){color:#FCFBF5;font-family:"Noto Sans",sans-serif}
 body[data-ra-workspace] .portal-view.ra-shell-ready .portal-intro .eyebrow{color:#C9A24B}
+/* The metrics heading sits directly on the emerald field, outside the cards. */
+body .portal-view [aria-labelledby="metrics-title"] .section-heading :is(.section-kicker,h2){color:var(--ra-review-card)}
+@media (max-width:900px){
+  body .portal-view .office-topbar .office-heading small{color:var(--ra-review-ink)}
+}

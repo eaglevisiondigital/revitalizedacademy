@@ -1,0 +1,79 @@
+{
+  "base": "https://6b2091ed96f0f7c2f90e7868--revitalizedacademy.netlify.app",
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "commit": "c70c96926c85ed01bba3f83bee625a1248620f80",
+  "name": "booking",
+  "start": "2026-12-15T01:04:05.797Z",
+  "shots": [
+    {
+      "name": "01-before",
+      "role": "owner",
+      "time": "2026-12-15T01:04:12.292Z",
+      "route": "/portal/#dashboard",
+      "description": "Owner and assigned coach Alex Testgarden → Rowan Testgarden → Schedule Coaching Session. December 15, 2–2:30 PM Central, Zoom, custom link and agenda. No limits.",
+      "viewport": {
+        "width": 1480,
+        "height": 1060
+      },
+      "sha256": "2fc6aa8a74fd188e4c1c5f37f764b70acd3b71bf1ad0576f2a60410417c1bbf1"
+    },
+    {
+      "name": "01-saved",
+      "role": "owner",
+      "time": "2026-12-15T01:04:13.463Z",
+      "route": "/portal/#dashboard",
+      "description": "Schedule Coaching Session → confirmed in 748 ms. The saved agenda and booking appear in the session list.",
+      "viewport": {
+        "width": 1480,
+        "height": 1060
+      },
+      "sha256": "dd7cb45b408ecb997868674d3a5a7d4db5296bc2dbd22139946758feb6767693"
+    },
+    {
+      "name": "01-reloaded",
+      "role": "owner",
+      "time": "2026-12-15T01:04:16.761Z",
+      "route": "/portal/#dashboard",
+      "description": "Reload the client record and open Coaching Sessions. Exactly one matching appointment persists.",
+      "viewport": {
+        "width": 1480,
+        "height": 1060
+      },
+      "sha256": "4b38eb7ef4326ec49c505ebc4d78f99c6b5cf98e0cda880cc3b573914afc54b2"
+    },
+    {
+      "name": "01-calendar",
+      "role": "owner",
+      "time": "2026-12-15T01:04:22.532Z",
+      "route": "/portal/#calendar",
+      "description": "Reload Team Calendar → December 15 → Refresh. Exactly one scheduled Zoom session with Rowan, 2–2:30 PM Central, and the saved link.",
+      "viewport": {
+        "width": 1480,
+        "height": 1060
+      },
+      "sha256": "d18edd591cb74c0ce4dc76c050b38aff81653c69fbb68a07c59f9df71a845ec9"
+    }
+  ],
+  "state": "pass",
+  "checks": {
+    "writeStatus": 201,
+    "elapsedMs": 748,
+    "clientMatches": 1,
+    "calendarMatches": 1,
+    "date": "2026-12-15",
+    "start": "14:00",
+    "end": "14:30",
+    "zone": "America/Chicago"
+  },
+  "end": "2026-12-15T01:04:22.625Z",
+  "logins": [
+    {
+      "role": "owner",
+      "entry": "/portal/",
+      "home": "/portal/",
+      "time": "2026-12-15T01:04:06.895Z",
+      "authStatus": 200,
+      "identityMatched": true
+    }
+  ]
+}
