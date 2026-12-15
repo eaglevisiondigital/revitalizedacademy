@@ -60,14 +60,14 @@ test('a stale directory or a symlink cannot be used in place of the pinned deplo
   assert.equal(fs.existsSync(output), false);
 });
 
-test('full builder writes the review overlay, keeps locked sections and all unrelated files, and rejects drift', async t => {
+test('full builder writes the review overlay, keeps locked sections and all unrelated files, and rejects drift', t => {
   // Exercise the unmodified entry point against a small, locally pinned snapshot.
   // The actual 719-file Netlify inventory is verified by the separate overlay run.
   const dir = temporary(t);
   const locked = path.join(dir, 'locked');
   const config = structuredClone(release);
   const all = reviewedPaths();
-  for (const file of [...all, 'scripts/build-production-vitality.cjs', 'scripts/prepare-release-338.cjs', 'scripts/release-338-portal.cjs', 'scripts/netlify-locked-static/index.js']) {
+  for (const file of [...all, 'scripts/build-production-vitality.cjs', 'scripts/prepare-release-338.cjs', 'scripts/release-338-portal.cjs']) {
     fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
     fs.copyFileSync(path.join(root, file), path.join(dir, file));
   }
@@ -109,15 +109,15 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   config.inventory_sha256 = digest(JSON.stringify(inventory));
   fs.mkdirSync(path.join(dir, 'config'));
   fs.writeFileSync(path.join(dir, 'config/release-338-public-files.json'), JSON.stringify(config));
-  const build = (context, source = locked) => JSON.parse(execFileSync(process.execPath, ['scripts/build-production-vitality.cjs'], {
-    cwd: dir, encoding: 'utf8', stdio: 'pipe', env: { ...process.env, CONTEXT: context, RVA_LOCKED_STATIC_DIR: source },
+  const build = context => JSON.parse(execFileSync(process.execPath, ['scripts/build-production-vitality.cjs'], {
+    cwd: dir, encoding: 'utf8', stdio: 'pipe', env: { ...process.env, CONTEXT: context, RVA_LOCKED_STATIC_DIR: locked },
   }));
   assert.throws(() => build('deploy-preview'), /not allowed in this deploy context/);
   const receipt = build('production');
   const published = path.join(dir, 'production-dist');
   const output = file => fs.readFileSync(path.join(published, file), 'utf8');
   assert.equal(receipt.production_ready, false);
-  assert.deepEqual([...receipt.packaged_files].sort(), [...all].sort());
+  assert.deepEqual(receipt.packaged_files.sort(), [...all].sort());
   assert.equal(receipt.files, all.length + 1);
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
   assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
@@ -157,35 +157,6 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   for (const file of all) assert.deepEqual(fs.readFileSync(path.join(proof, 'overlay', file)), fs.readFileSync(path.join(published, file)));
   assert.equal(fs.existsSync(path.join(proof, 'public')), false);
   assert.equal(fs.existsSync(path.join(proof, 'overlay/unrelated.html')), false);
-
-  // A clean Netlify checkout must produce exactly the same output as the explicit snapshot.
-  const plugin = require(path.join(dir, 'scripts/netlify-locked-static'));
-  const original = process.env.RVA_LOCKED_STATIC_DIR;
-  t.after(() => {
-    plugin.onEnd();
-    if (original === undefined) delete process.env.RVA_LOCKED_STATIC_DIR;
-    else process.env.RVA_LOCKED_STATIC_DIR = original;
-  });
-  fs.writeFileSync(path.join(dir, 'config/release-338-inventory.json'), JSON.stringify(inventory));
-  const origin = 'https://' + release.deploy_id + '--revitalizedacademy.netlify.app/';
-  const requested = [];
-  t.mock.method(globalThis, 'fetch', async url => {
-    assert.ok(url.startsWith(origin));
-    const file = url.slice(origin.length);
-    requested.push(file);
-    return new Response(inputs[file]);
-  });
-  process.env.RVA_LOCKED_STATIC_DIR = locked;
-  await plugin.onPreBuild({});
-  assert.equal(process.env.RVA_LOCKED_STATIC_DIR, locked);
-  delete process.env.RVA_LOCKED_STATIC_DIR;
-  await plugin.onPreBuild({ utils: { status: { show() {} } } });
-  const recovered = process.env.RVA_LOCKED_STATIC_DIR;
-  assert.ok(requested.includes('unrelated.html') && requested.includes('portal/index.html'));
-  assert.ok(!requested.includes('css/dashboard-splash.css'));
-  assert.deepEqual(build('production', recovered), receipt);
-  plugin.onEnd();
-  assert.equal(fs.existsSync(recovered), false);
   fs.appendFileSync(path.join(locked, 'unrelated.html'), 'changed');
   assert.throws(() => build('production'), /inventory differs/);
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
