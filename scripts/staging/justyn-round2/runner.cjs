@@ -113,7 +113,7 @@ async function main(){
       result.end=now();
       result.logins=[...identities.values()];
       console.log(name,result.state);
-      const url=project+'/storage/v1/object/upload/sign/basecamp-1214-private/'+spec.sha+'/'+name+'.json?token='+spec.links[name];
+      const url=project+'/storage/v1/object/upload/sign/justyn-343-private/'+spec.sha+'/'+name+'.json?token='+spec.links[name];
       const body=JSON.stringify(result);
       const uploaded=await fetch(url,{method:'PUT',headers:{apikey:c.supabaseKey,'Content-Type':'application/json'},body,redirect:'error',signal:AbortSignal.timeout(45000)}).catch(()=>null);
       console.log(name,uploaded?.ok?'uploaded':'upload-error');
