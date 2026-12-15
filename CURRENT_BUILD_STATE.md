@@ -98,6 +98,10 @@ The staff workspace adds Master Registrants and Next Session Registrants. The li
 
 The read-only RPC migration `20261204014249_hhl_staff_registrants.sql` was applied to the isolated Supabase preview branch. The branch has browser fixture coverage. Hosted staff sign-in and advocate-link registration acceptance are pending.
 
+## LOCAL PREVIEW — Learn articles — 2026-12-15
+
+Content Library → Articles supports draft, publish, edit and archive for authorized learning staff. Full members can open Learn → Articles and revisit individual links. Course-only trials retain their existing course access. The forward migration `20261215171241_learn_articles.sql` ran only on disposable local PostgreSQL. [RVA Founder F4 local preview and verification](docs/engineering/founder-f4/README.md) covers both layouts, authorization and the complete author-to-reader flow. No hosted deployment or publication.
+
 ## DRAFT CANDIDATE — Staff portal Content Library — 2026-12-03
 
 The staff portal source exposes Content Library at `/portal/#content-library`. The original `/portal/#programs` bookmark still displays the library, and `#program-content-panel` resolves to the new workspace. Manage Knowledge opens the existing Coach Companion knowledge manager from the library under the existing `companion.manage` permission. Hosted preview acceptance is pending.

@@ -394,3 +394,35 @@
   border-top: 1px solid var(--client-line);
 }
 .rva-course-lesson-row span { flex: none; font-size: .85rem; }
+
+/* Learn shares the existing two choices with course-only trial accounts. */
+.rva-course-switcher { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.rva-course-switcher button { padding-inline: .25rem; }
+.rva-article-feed {
+  max-width: 46rem;
+  margin: .5rem auto 0;
+  padding: clamp(1rem, 4vw, 2rem);
+  overflow-wrap: anywhere;
+}
+.rva-article-feed h2 { margin: 0; font-size: clamp(1.35rem, 4vw, 1.8rem); line-height: 1.2; letter-spacing: -.035em; }
+.rva-article-feed > h2 { padding-bottom: .85rem; }
+.rva-article-feed a { color: var(--rva-action, #155c3c); font-weight: 700; text-underline-offset: .25em; }
+.rva-article-feed time { display: block; color: var(--rva-muted,#526d56); font-size: .8rem; font-weight: 580; }
+.rva-article-card { position: relative; padding: 1rem 2rem 1rem 0; border-top: 1px solid var(--rva-divider,#d5dfd8); }
+.rva-article-card h3 { margin: .25rem 0 0; line-height: 1.35; font-size: clamp(1.05rem, 3vw, 1.26rem); letter-spacing: -.02em; }
+.rva-article-card p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin: .45rem 0 0;
+  font-size: .95rem;
+}
+.rva-article-card a { text-decoration: none; }
+.rva-article-card a:hover { text-decoration: underline; }
+.rva-article-card a::after { content: ""; position: absolute; inset: 0; }
+.rva-article-card svg { position: absolute; inset: 50% 0 auto auto; transform: translateY(-50%); pointer-events: none; color: var(--rva-action,#155c3c); }
+.rva-article-story { padding-top: 1.35rem; }
+.rva-article-story time { margin-bottom: .5rem; }
+.rva-article-summary { font-size: 1.05rem; color: var(--rva-muted,#526d56); }
+.rva-article-text { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--rva-divider,#d5dfd8); white-space: pre-wrap; line-height: 1.8; }
