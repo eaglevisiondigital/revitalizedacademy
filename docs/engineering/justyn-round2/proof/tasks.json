@@ -1,0 +1,130 @@
+{
+  "base": "https://6b20931efdb2d331521365d7--revitalizedacademy.netlify.app",
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "commit": "e7403c0a67dafd6b30d938164df8d54a738a20bb",
+  "name": "tasks",
+  "start": "2026-12-15T01:09:11.033Z",
+  "shots": [
+    {
+      "name": "04-create",
+      "role": "owner",
+      "time": "2026-12-15T01:09:29.638Z",
+      "route": "/portal/#coaching",
+      "description": "Owner → Coaching → Coach Work Desk → Create Task → Weekly → Tuesday at 9 AM Central.",
+      "viewport": {
+        "width": 1480,
+        "height": 666
+      },
+      "sha256": "1fe29abc796b4d28efdaa0597ccd4d39f022cd8386dae881fb6bf726035008a0"
+    },
+    {
+      "name": "04-first",
+      "role": "owner",
+      "time": "2026-12-15T01:09:30.406Z",
+      "route": "/portal/#coaching",
+      "description": "Owner → Coaching → Coach Work Desk → Team Work → Tuesday check-in · TEST 952106. First due 2026-12-15.",
+      "viewport": {
+        "width": 1480,
+        "height": 667
+      },
+      "sha256": "f1be319aa2ad417ae06d2ed84b85d3edb31f05c4d4e3d24872244441388f5087"
+    },
+    {
+      "name": "04-next",
+      "role": "owner",
+      "time": "2026-12-15T01:09:49.684Z",
+      "route": "/portal/#coaching",
+      "description": "Owner → Coaching → Coach Work Desk → Complete the first occurrence → reload Team Work. One open occurrence is due 2026-12-22 at the same time. Take It and Assign appear together.",
+      "viewport": {
+        "width": 1480,
+        "height": 803
+      },
+      "sha256": "799b211088c15acb92626e551a081c76bca95bb1fbd0d9149ec7cf80434747a8"
+    },
+    {
+      "name": "05-assigned-choice",
+      "role": "owner",
+      "time": "2026-12-15T01:09:50.190Z",
+      "route": "/portal/#coaching",
+      "description": "Owner → Coaching → Coach Work Desk → Team Work → Assign → Fictional Preview Owner.",
+      "viewport": {
+        "width": 1480,
+        "height": 1060
+      },
+      "sha256": "7f96645184f4b93c4af7f97fb19b3b45d0fadf3dd349639be7592aef983b1333"
+    },
+    {
+      "name": "05-assigned",
+      "role": "owner",
+      "time": "2026-12-15T01:09:50.736Z",
+      "route": "/portal/#coaching",
+      "description": "Owner → Coaching → Coach Work Desk → Assign task. The open occurrence now shows Fictional Preview Owner without a reload.",
+      "viewport": {
+        "width": 1480,
+        "height": 821
+      },
+      "sha256": "ac3f22c6574ad5a24a57e8053b3ffe86c9bb3fb39c172f1d42baee939fe46a97"
+    },
+    {
+      "name": "05-reassigned-choice",
+      "role": "owner",
+      "time": "2026-12-15T01:09:51.856Z",
+      "route": "/portal/#coaching",
+      "description": "Owner → Coaching → Coach Work Desk → Team Work → Assign → Synthetic RVA Preview 301 Owner.",
+      "viewport": {
+        "width": 1480,
+        "height": 1060
+      },
+      "sha256": "04552a612025dff0990e76dee6dad4f028307f1b239ea74468cc7295a6c12eee"
+    },
+    {
+      "name": "05-reassigned",
+      "role": "owner",
+      "time": "2026-12-15T01:09:52.517Z",
+      "route": "/portal/#coaching",
+      "description": "Owner → Coaching → Coach Work Desk → Assign task. The open occurrence now shows Synthetic RVA Preview 301 Owner without a reload.",
+      "viewport": {
+        "width": 1480,
+        "height": 821
+      },
+      "sha256": "7ef233b1c3be59b2141c98e207dea6e5475946191f7cf5bcf206b44b3f2f90be"
+    },
+    {
+      "name": "05-history",
+      "role": "owner",
+      "time": "2026-12-15T01:10:11.314Z",
+      "route": "/portal/#coaching",
+      "description": "Owner → Coaching → Coach Work Desk → Reload → Team Work → Task History. Both assignment events and the completion credit Alex Testgarden.",
+      "viewport": {
+        "width": 1480,
+        "height": 539
+      },
+      "sha256": "8345531bc513f1b7ca984a9968a17799427d01aa750abfd8668ee41c21907961"
+    }
+  ],
+  "state": "pass",
+  "checks": {
+    "title": "Tuesday check-in · TEST 952106",
+    "firstVisibleMs": 375,
+    "firstDue": "2026-12-15",
+    "nextDue": "2026-12-22",
+    "localTime": "09:00",
+    "zone": "America/Chicago",
+    "openAfterReload": 1,
+    "assignedBy": "Alex Testgarden",
+    "assignedTo": "Fictional Preview Owner",
+    "reassignedTo": "Synthetic RVA Preview 301 Owner",
+    "historyEvents": 3
+  },
+  "end": "2026-12-15T01:10:11.458Z",
+  "logins": [
+    {
+      "role": "owner",
+      "entry": "/portal/",
+      "home": "/portal/",
+      "time": "2026-12-15T01:09:12.106Z",
+      "authStatus": 200,
+      "identityMatched": true
+    }
+  ]
+}

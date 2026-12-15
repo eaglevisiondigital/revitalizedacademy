@@ -1,0 +1,136 @@
+{
+  "base": "https://6b2091ed96f0f7c2f90e7868--revitalizedacademy.netlify.app",
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "commit": "c70c96926c85ed01bba3f83bee625a1248620f80",
+  "name": "challenges",
+  "start": "2026-12-15T01:04:22.887Z",
+  "shots": [
+    {
+      "name": "02-before",
+      "role": "owner",
+      "time": "2026-12-15T01:04:27.231Z",
+      "route": "/portal/#content-library",
+      "description": "Owner → Content Library → Challenges → Create and publish “Walking challenge · TEST 662902” in TEST, then open Edit. The original goal is 5,000 steps.",
+      "viewport": {
+        "width": 1480,
+        "height": 1060
+      },
+      "sha256": "3dca81924678953092abe5cddc3e982df96187a4f47dbe91f891d34f4169b303"
+    },
+    {
+      "name": "02-edit",
+      "role": "owner",
+      "time": "2026-12-15T01:04:27.666Z",
+      "route": "/portal/#content-library",
+      "description": "Owner → Content Library → Challenges → Change title, start, end, target and goal type. Set a custom 10,000-step goal.",
+      "viewport": {
+        "width": 1480,
+        "height": 1060
+      },
+      "sha256": "f6ce1ece56de53b93c3f996400f24adffa62cc3fe26529eecf9dccfeb7ca585f"
+    },
+    {
+      "name": "02-reopened",
+      "role": "owner",
+      "time": "2026-12-15T01:04:29.150Z",
+      "route": "/portal/#content-library",
+      "description": "Owner → Content Library → Challenges → Reload → reopen the published challenge. All five edited fields match.",
+      "viewport": {
+        "width": 1480,
+        "height": 1060
+      },
+      "sha256": "655332ea2767be6c275ea96ec922bb23a01df292dbf11bb08476cc471410882d"
+    },
+    {
+      "name": "02-detail",
+      "role": "member",
+      "time": "2026-12-15T01:04:53.396Z",
+      "route": "/member/challenges/?enrollment=[private]",
+      "description": "Rowan Testgarden → Challenges → 10k Steps Challenge · TEST 662902 → Challenge Detail. The active enrollment starts at zero with progress entry available.",
+      "viewport": {
+        "width": 430,
+        "height": 1000
+      },
+      "sha256": "bb7a7ba502f6276a546d984ae38e99695d145df00307ca742d9b92924e94c3ef"
+    },
+    {
+      "name": "02-added",
+      "role": "member",
+      "time": "2026-12-15T01:04:53.914Z",
+      "route": "/member/challenges/?enrollment=[private]",
+      "description": "Rowan Testgarden → Challenges → 10k Steps Challenge · TEST 662902 → Challenge Detail. Add 2,500 steps for 25% completion.",
+      "viewport": {
+        "width": 430,
+        "height": 1000
+      },
+      "sha256": "b05f436db4157defb4ba1d92f049041e51ea6235384d4ca63082db66688ad7f4"
+    },
+    {
+      "name": "02-updated",
+      "role": "member",
+      "time": "2026-12-15T01:04:54.411Z",
+      "route": "/member/challenges/?enrollment=[private]",
+      "description": "Rowan Testgarden → Challenges → 10k Steps Challenge · TEST 662902 → Challenge Detail. Correct the same day to 4,000 steps for 40% completion.",
+      "viewport": {
+        "width": 430,
+        "height": 1000
+      },
+      "sha256": "1de0a0f533b9f5ff88345d70e9c522205f0da69610eb49fdc7ba9efaa11093c4"
+    },
+    {
+      "name": "02-refreshed",
+      "role": "member",
+      "time": "2026-12-15T01:04:55.096Z",
+      "route": "/member/challenges/?enrollment=[private]",
+      "description": "Rowan Testgarden → Challenges → 10k Steps Challenge · TEST 662902 → Challenge Detail. Reload. The corrected 4,000 steps and 40% persist, with no duplicate entry.",
+      "viewport": {
+        "width": 430,
+        "height": 1000
+      },
+      "sha256": "845a40e03453487d894d413fe9093a5c5d2bdfebf51d55b810a21a616c4dd0be"
+    }
+  ],
+  "state": "pass",
+  "checks": {
+    "before": {
+      "title": "Walking challenge · TEST 662902",
+      "type": "metric",
+      "goal": 5000,
+      "start": "2026-12-12",
+      "end": "2026-12-19"
+    },
+    "after": {
+      "title": "10k Steps Challenge · TEST 662902",
+      "type": "custom",
+      "goal": 10000,
+      "start": "2026-12-14",
+      "end": "2026-12-21"
+    },
+    "remainedPublished": true,
+    "values": [
+      0,
+      2500,
+      4000
+    ],
+    "percentAfterReload": 40
+  },
+  "end": "2026-12-15T01:04:55.209Z",
+  "logins": [
+    {
+      "role": "owner",
+      "entry": "/portal/",
+      "home": "/portal/",
+      "time": "2026-12-15T01:04:06.895Z",
+      "authStatus": 200,
+      "identityMatched": true
+    },
+    {
+      "role": "member",
+      "entry": "/member/",
+      "home": "/member/app/",
+      "time": "2026-12-15T01:04:51.001Z",
+      "authStatus": 200,
+      "identityMatched": true
+    }
+  ]
+}
