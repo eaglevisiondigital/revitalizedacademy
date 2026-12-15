@@ -52,6 +52,8 @@
 
   if (!nativeSizing) {
     details.addEventListener('toggle', fitAll);
+    // Web fonts can change line wrapping without changing the grid width.
+    document.fonts?.addEventListener('loadingdone', fitAll);
     if (window.ResizeObserver) {
       let width;
       new ResizeObserver(([entry]) => {

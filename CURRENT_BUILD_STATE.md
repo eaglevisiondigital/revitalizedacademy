@@ -26,6 +26,10 @@ The nine first-time migrations for calendar, HHL guest sessions, work desk, habi
 
 The locked build recovers 719 files from 6b204c30f8c569726acac12c and emits 725. The 84 review paths, three Program Library paths and 11 NMI paths are joined by one intake copy correction. The source for both deployed nutrition functions and their dependencies comes from 7951680640370583b2a17dc271d5a9683d3ad778. Member Home keeps its transparent background over the gold rings and falls back to member_intake_state only for a missing profile RPC. The pre-merge output inventory SHA-256 is 53eaabcf1882146058583e0f912f4fbff514f09949b9f545e19ac1af10fbac81. Hosted acceptance is separate.
 
+## REVIEW ONLY — Founder F6 · 40 Day Health Mission · December 15, 2026
+
+The coaching editor now remeasures multiline targets and habits when a web font finishes loading in browsers without native field sizing. [Local Chromium evidence](docs/engineering/founder-f6/README.md) covers growth, saving, reopening and resizing all 20 fields at 390 and 1440 px with a synthetic client. Four editor tests passed. No deployment or database changes.
+
 ## Draft #338 · NMI-only correction
 
 The [payment review and build evidence](docs/engineering/release-338-nmi-lock.md) supersedes the payment and static output details below for this draft. Staff billing omits gateway controls and identifiers. Checkout accepts only NMI. The full local build verified 719 locked inputs, all 84 review assets, all three Program Library assets and 11 payment replacements. It produced 725 files. Production remains on the locked deployment. No merge, migration, payment or deploy was performed.
