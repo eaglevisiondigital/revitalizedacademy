@@ -44,6 +44,10 @@ The branch-specific Netlify builder packages the staff, advocate, member and gue
 
 The preview records an explicit email link check-in. It does not infer Zoom attendance. TEST credentials used by the one-time browser check were removed from the branch-scoped build environment. The synthetic data remains in TEST for grading. No production migration, merge or deploy was performed.
 
+## REVIEW ONLY — Client wins and testimonials · December 15, 2026
+
+[Founder F3 local proof](docs/engineering/founder-f3/README.md) covers a separate Community wins feed and group composer, manager moderation, and independent PostgreSQL permission checks. The candidate needs the community wins migration and updated member and portal assets. All preview data was synthetic. No hosted migration or release ran.
+
 ## RELEASE CANDIDATE — Staff Help Center — 2026-12-09
 
 The staff portal source adds Help at `/portal/#help`. Search ranks titles, keywords, and article text. The topic index groups 25 articles across nine areas, with explicit availability notes where steps depend on a gate or the workflow is absent. Active staff can read the library. Active Owners and Admins with completed onboarding and effective `staff.manage` can create and edit articles. The API validates each session, and the article store rejects stale edits.

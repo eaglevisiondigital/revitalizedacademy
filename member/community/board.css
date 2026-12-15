@@ -246,3 +246,16 @@
 .community-group-count { color: #4d6256; font-size: .78rem; }
 .community-group-header a { display: inline-flex; align-items: center; min-height: 44px; }
 .community-group-header h2 { margin-top: .1rem; }
+
+.community-wins-title { margin: .25rem .15rem; color: #fffdf6; font-size: 1.15rem; line-height: 1.3; }
+.community-post .community-result-kind {
+  display: inline-block;
+  margin: 0 0 .7rem;
+  padding: .18rem .65rem;
+  border-radius: 999px;
+  background: #e5f1e7;
+  color: #155438;
+  font-size: .8rem;
+  font-weight: 720;
+}
+.community-entry-form small { color: #435d50; line-height: 1.4; }

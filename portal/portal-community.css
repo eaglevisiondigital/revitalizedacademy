@@ -19,3 +19,8 @@
 .community-admin-check{display:flex!important;align-items:center;gap:8px}.community-admin-check input{width:16px;height:16px}.community-admin-check span{font-size:10px!important}
 @media(max-width:900px){.community-admin-item{grid-template-columns:1fr 1fr}.community-admin-actions{justify-content:flex-start}.community-admin-metrics{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:620px){.community-admin-item{grid-template-columns:1fr}.community-admin-metrics{grid-template-columns:1fr 1fr}.community-admin-modal{padding:7px}.community-admin-dialog{padding:22px 13px}}
+
+#community-sections button { min-height: 44px; }
+#community-admin-feed .community-admin-copy { min-width: 0; overflow-wrap: anywhere; }
+#community-admin-feed .community-admin-copy span { color: #425c50; font-size: 13px; white-space: pre-wrap; }
+#community-admin-feed .community-admin-actions button { min-height: 40px; font-size: 12px; }

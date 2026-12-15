@@ -1,5 +1,5 @@
 import { element, notice } from '../walkthrough-display/page.mjs';
-import { bindPostActions } from './actions.mjs?v=1';
+import { bindPostActions } from './actions.mjs?v=2';
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const inAllFields = (query, ...fields) => !query || fields.some(value =>
@@ -115,7 +115,10 @@ function renderPost(row, details, linkForChallenge, action) {
   }
 
   const card = element('article', '', 'walk-card community-post');
-  if (row.pinned) card.append(element('p', 'Pinned post', 'community-post-label'));
+  if (row.post_type === 'win' || row.post_type === 'testimonial') {
+    const label = row.post_type === 'win' ? 'Client win' : 'Testimonial';
+    card.append(element('p', (row.pinned ? 'Pinned · ' : '') + label, 'community-result-kind'));
+  } else if (row.pinned) card.append(element('p', 'Pinned post', 'community-post-label'));
   const author = element('header', '', 'community-author');
   const byline = element('div');
   if (row.author_name) {
@@ -150,7 +153,7 @@ function renderPost(row, details, linkForChallenge, action) {
 }
 
 export function renderFeed(target, rows, details, query, linkForChallenge, emptyMessage, action) {
-  const visible = rows.filter(row => inAllFields(query, row.title, row.body, row.author_name, row.space_name));
+  const visible = rows.filter(row => inAllFields(query, row.title, row.body, row.author_name, row.space_name, row.post_type));
   target.replaceChildren(...(visible.length
     ? visible.map(row => renderPost(row, details.get(row.post_id), linkForChallenge, action))
     : [query ? notice('No matching posts', 'Try another search.') : notice('No posts yet', emptyMessage)]));
