@@ -36,10 +36,11 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
     'journey/index.html', 'journey/journey107.js', 'js/environment.js',
     'member/billing.js', 'member/member110.js', 'pay/index.html', 'pay/payment.js',
     'portal/portal-billing.js', 'portal/portal-client-billing.js',
+    'portal/portal-coaching-membership.js', 'portal/portal-invoices.js',
     'portal/portal-overrides.js', 'portal/portal-payment-requests.js',
   ]);
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5);
+  assert.equal(new Set(paths).size, 84 + 3 + 13 + 1 + 12 + 5);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
@@ -80,7 +81,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace('/css/review-standard.css?v=338', '/portal/portal-coach-workspace.css?v=1')
       .replace('<section id="client-starting-score"', '<section id="coach-record-actions"')
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
-      .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
+      .replace('portal-coaching-membership.js?v=payments-20261215', 'portal-coaching-membership.js?v=101')
+      .replace('portal-payment-requests.js?v=payments-20261215', 'portal-payment-requests.js?v=locked')
       .replace('src="portal-health-mission.js?v=2', 'src="/portal/portal-health-mission.js?v=1')
       .replace('portal.js?v=69bbafd9e1dcd7fb', 'portal.js?v=locked'),
     'portal/portal-programs.js': read('portal/portal-programs.js').replace('let courseBuilderModal=null;', 'let courseBuilderModal=null; function saveCourseLesson(){}'),
@@ -122,9 +124,14 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
   assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
   assert.match(output('portal/index.html'), /id="client-starting-score"/);
-  for (const module of ['portal-billing', 'portal-overrides', 'portal-client-billing', 'portal-payment-requests']) {
+  for (const module of ['portal-billing', 'portal-overrides']) {
     assert.ok(output('portal/index.html').includes(module + '.js?v=nmi-20261214'));
   }
+  for (const module of ['portal-client-billing', 'portal-payment-requests', 'portal-coaching-membership', 'portal-invoices']) {
+    assert.ok(output('portal/index.html').includes(module + '.js?v=payments-20261215'));
+    assert.equal(output('portal/' + module + '.js'), read('portal/' + module + '.js'));
+  }
+  assert.equal(output('portal/index.html').split('id="client-billing-summary"').length, 2);
   assert.match(output('portal/portal-programs.js'), /function saveCourseLesson/);
   assert.match(output('portal/portal-programs.js'), /standard_habits/);
   assert.match(output('portal/portal-programs.js'), /syncChallengeFields/);

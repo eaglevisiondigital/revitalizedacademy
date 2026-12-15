@@ -450,7 +450,7 @@ test('NMI $89 CAD consent creates one anchored subscription and continues beyond
   await nmiLedgerCommand('outcome', {...sale, vault_id: 'test-vault-ca'});
   assert.equal((await fixture.summary()).recurring_state, 'active');
   assert.equal(await val(`
-    select r.next_subscription_due_at=b.billing_anchor_at+interval '1 month'
+    select (r.next_subscription_due_at at time zone 'UTC')=(b.billing_anchor_at at time zone 'UTC')+interval '1 month'
     from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
     where r.id=$1
   `, [fixture.requestId]), true);
@@ -516,7 +516,7 @@ test('CAD prepayment charges $267 once and does not draw from the vault until th
   await nmiLedgerCommand('outcome', paid);
   assert.deepEqual((await fixture.summary()).schedule.map(item => item.amount_cents), [26700, 8900]);
   assert.equal(await val(`
-    select r.next_subscription_due_at=b.billing_anchor_at+interval '3 months'
+    select (r.next_subscription_due_at at time zone 'UTC')=(b.billing_anchor_at at time zone 'UTC')+interval '3 months'
     from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
     where r.id=$1
   `, [fixture.requestId]), true);
@@ -542,7 +542,7 @@ test('CAD prepayment charges $267 once and does not draw from the vault until th
   assert.equal('enrollment_payment_option' in retry, false);
   await nmiLedgerCommand('outcome', nmiOutcome(retry.attempt, 'paid', '20202', {vault_id: 'test-prepaid-renewal-vault'}));
   assert.equal(await val(`
-    select r.next_subscription_due_at=b.billing_anchor_at+interval '4 months'
+    select (r.next_subscription_due_at at time zone 'UTC')=(b.billing_anchor_at at time zone 'UTC')+interval '4 months'
     from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
     where r.id=$1
   `, [fixture.requestId]), true);
@@ -629,4 +629,24 @@ test('NMI USD renewal declines recover with a verified new card, unknowns stop r
   assert.equal((await fixture.summary()).minimum_contract_amount_cents, 26700);
   assert.equal(await val('select count(*)::int from private.nmi_payment_ledger where payment_request_id=$1 and signed_amount_cents=8900',
     [fixture.requestId]), 3);
+});
+
+test('Manage Billing leaves signed enrollment terms untouched and refuses unauthorized or mismatched saves', async () => {
+  const {enrollment} = await recurringEnrollmentFixture();
+  const original = async () => val('select to_jsonb(m) from public.client_memberships m where activation_id=$1',[enrollment.activation_id]);
+  const before = await original();
+  const plan = await val(`insert into public.billing_plans(plan_key,name,program_code,billing_interval,amount_cents,currency,commitment_months)
+    values($1,'Signed terms',$2,$3,$4,$5,$6) returning id`,[randomUUID(),before.program_code,before.billing_choice,before.amount_cents,before.currency,before.commitment_months]);
+  const save = (user,extra=null) => actor(user,`select public.create_membership_subscription(
+    p_membership_id=>$1,p_billing_plan_id=>$2,p_status=>'pending',p_provider=>$3) id`,[before.id,plan,extra]);
+  await assert.rejects(save(member),/permission required/);
+  await assert.rejects(save(owner,'override'),/Unsupported subscription fields/);
+  await q('update public.billing_plans set amount_cents=amount_cents+1 where id=$1',[plan]);
+  await assert.rejects(save(owner),/matching the saved enrollment/);
+  assert.equal(await val('select count(*)::int from public.membership_subscriptions where membership_id=$1',[before.id]),0);
+  await q('update public.billing_plans set amount_cents=amount_cents-1 where id=$1',[plan]);
+  assert.ok((await save(owner)).rows[0].id);
+  assert.deepEqual(await original(),before);
+  await assert.rejects(actor(owner,'update public.client_memberships set amount_cents=1 where id=$1',[before.id]),/Start Enrollment/);
+  assert.deepEqual(await original(),before);
 });

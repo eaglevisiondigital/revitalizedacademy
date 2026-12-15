@@ -226,7 +226,7 @@ test('sandbox invoice and coaching lifecycle writes exactly one ledger outcome p
       ['membership_renewal', 'succeeded', 'CAD', 8900, '1003'],
       ['refund', 'succeeded', 'CAD', -12500, '1004'],
     ]);
-    t.diagnostic(`Sandbox receipts (mocked): ${rows.map(row => `${row.purpose} ${row.provider_transaction_id} ${row.signed_amount_cents} ${row.currency} cents`).join(', ')}. One email and one persisted signed webhook.`);
+    t.diagnostic(`Sandbox receipts (mocked): ${rows.map(row => `${row.purpose} ${row.signed_amount_cents} ${row.currency} cents`).join(', ')}. One email and one persisted signed webhook.`);
   } finally {
     await db.query('rollback');
     await db.end();

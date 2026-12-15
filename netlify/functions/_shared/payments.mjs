@@ -104,6 +104,17 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
     }
     if(action==='staff-nmi-reverse')return response(await reverseNmi(body,identity));
     if(action==='staff-list')return response(await rpc('staff_list_payment_requests',{p_contact:body.contact_id},identity.jwt));
+    if(action==='staff-checkout-safety'){
+     // Reuse the contact-scoped authorization check. No link, payment or email is created.
+     await rpc('staff_list_payment_requests',{p_contact:body.contact_id},identity.jwt);
+     if(env.get('RVA_PAYMENT_GATEWAY')!=='nmi')throw new PaymentError('payments_unavailable',503);
+     const mode=requireEnrollmentNmi(env,body.currency);
+     const configuration=await command('configuration');
+     if(configuration?.enabled!==true||configuration.provider_mode!==mode){
+      throw new PaymentError('payments_unavailable',503);
+     }
+     return response({checkout:mode==='sandbox'?'test':'live'});
+    }
     if(action==='staff-create'){
      if(env.get('RVA_PAYMENT_GATEWAY')!=='nmi')throw new PaymentError('provider_not_configured',503);
      if(Object.hasOwn(body,'recover_request_id')){
@@ -161,7 +172,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
      const r=job.request,key=env.get('RESEND_API_KEY'),from=env.get('REVITALIZED_EMAIL_FROM');if(!key||!from)throw Error();
      sandboxRecipient(r.payer_email);
      const amount=(job.amount_cents/100).toFixed(2)+' '+r.currency;
-     const text='ReVitalized Academy\n\nPayment received: '+amount+'\n'+r.description+'\nTransaction: '+job.transaction_id+
+     const text='ReVitalized Academy\n\nPayment received: '+amount+'\n'+r.description+
       (r.product==='webinar'?'\nYour webinar registration is confirmed.':'\nYour payment is recorded. Enrollment/account access follows the separate enrollment process.');
      const res=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'rva-payment-receipt-'+job.id},body:JSON.stringify({from,to:[r.payer_email],subject:'Your ReVitalized Academy payment receipt',text}),signal:AbortSignal.timeout(10000)});
      if(!res.ok)throw Error();await command('receipt_done',{id:job.id});processed++;

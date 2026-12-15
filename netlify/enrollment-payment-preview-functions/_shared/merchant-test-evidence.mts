@@ -19,19 +19,12 @@ export function merchantTestEvidence(recipients: string | undefined, transport =
       const reply = new URLSearchParams(await response.clone().text());
       const orderId = body.get('orderid') ?? '';
       const securityKey = body.get('security_key') ?? '';
-      const paymentToken = body.get('payment_token') ?? '';
       const transactionId = reply.get('transactionid') ?? '';
-      let responseText = reply.get('responsetext');
-      for (const secret of [securityKey, paymentToken]) {
-        if (secret && responseText) responseText = responseText.replaceAll(secret, '[redacted]');
-      }
-      console.info('NMI merchant test sale', JSON.stringify({
-        orderId, transactionId: /^\d{1,40}$/.test(transactionId) ? transactionId : null,
-        httpStatus: response.status, responseCode: reply.get('response_code'), responseText,
-        processorId: body.get('processor_id'), currency: body.get('currency'), testMode: body.get('test_mode'),
-      }));
-      if (response.ok && reply.get('response') === '1' && reply.get('response_code') === '100' &&
-          reply.get('type') === 'sale' && /^[0-9]*[1-9][0-9]*$/.test(transactionId) && transactionId.length <= 40) {
+      // Keep matching references in memory only. Raw response text can contain identifiers.
+      const approved = response.ok && reply.get('response') === '1' && reply.get('response_code') === '100' &&
+        reply.get('type') === 'sale' && /^[0-9]*[1-9][0-9]*$/.test(transactionId) && transactionId.length <= 40;
+      console.info('NMI merchant test sale', JSON.stringify({httpStatus: response.status, approved}));
+      if (approved) {
         sale = {transactionId, orderId, securityKey};
       }
     } catch {
@@ -53,14 +46,9 @@ export function merchantTestEvidence(recipients: string | undefined, transport =
       });
       const xml = await response.text();
       const confirmed = response.ok && field(xml, 'transaction_id') === transactionId && field(xml, 'order_id') === orderId;
-      console.info('NMI merchant test query', JSON.stringify({
-        transactionId, orderId, httpStatus: response.status, confirmed,
-        processorId: confirmed ? field(xml, 'processor_id') : null,
-        currency: confirmed ? field(xml, 'currency') : null,
-        queryError: field(xml, 'error_response')?.replaceAll(securityKey, '[redacted]') ?? null,
-      }));
+      console.info('NMI merchant test query', JSON.stringify({httpStatus: response.status, confirmed}));
     } catch {
-      console.info('NMI merchant test query unavailable', JSON.stringify({transactionId, orderId}));
+      console.info('NMI merchant test query unavailable');
     }
   }
 

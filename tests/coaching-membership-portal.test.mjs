@@ -125,3 +125,67 @@ test('payer checkout sends a token, enforces province selection, and supports ve
   await waitFor(() => assert.match(el('coaching-status').textContent, /cancelled/));
   assert.deepEqual(requests, ['status', 'checkout', 'charge', 'cancel']);
 });
+
+test('missing province explains checkout hold, saves only the verified state and requires a separate checkout click', async t => {
+  const {window} = new JSDOM(asset('portal/index.html'), {url:origin+'/portal/',runScripts:'outside-only'});
+  t.after(()=>window.close());
+  const {document}=window;
+  const section=document.getElementById('coaching-membership-section');
+  const create=document.getElementById('coaching-membership-create');
+  const contact={id:'canadian',country:'Canada',state:null};
+  const writes=[];
+  let canEdit=false;
+  const open=()=>document.dispatchEvent(new window.CustomEvent('ra:contact-opened',{detail:{contact}}));
+  window.RA_PORTAL={
+    currentUserId:()=> 'editor',hasPermission:key=>key!=='crm.manage'||canEdit,
+    openContact:async id=>{assert.equal(id,contact.id);contact.state='ON';open();},
+    authClient:{
+      auth:{getSession:async()=>({data:{session:{access_token:'fixture'}}})},
+      from:table=>{
+        assert.equal(table,'contacts');
+        return {
+          update(values){writes.push(structuredClone(values));return this;},
+          eq(key,value){assert.equal(value,contact[key]);return this;},
+          is(key,value){assert.equal(key,'state');assert.equal(value,null);return this;},
+          select(fields){assert.equal(fields,'id,state');return this;},
+          maybeSingle:async()=>({data:{id:contact.id,state:'ON'}}),
+        };
+      },
+    },
+  };
+  window.fetch=async url=>{
+    if(url.endsWith('/staff-list'))return Response.json([]);
+    writes.push(url);
+    return Response.json({url:origin+'/pay/coaching/index.html#'+privateToken});
+  };
+  window.eval(asset('portal/portal-coaching-membership.js'));
+  open();
+  await waitFor(()=>assert.match(section.textContent,/Ask a staff member/));
+  assert.equal(create.disabled,true);
+  assert.equal(section.querySelector('select'),null);
+  canEdit=true;
+  open();
+  await waitFor(()=>assert.ok(section.querySelector('select')));
+  const select=section.querySelector('select');
+  const save=[...section.querySelectorAll('button')].find(b=>b.textContent==='Save province');
+  assert.equal(select.value,'');
+  assert.equal(save.disabled,true);
+  select.value='QC';
+  select.dispatchEvent(new window.Event('change'));
+  assert.match(section.textContent,/unavailable in Québec/);
+  assert.equal(create.disabled,true);
+  select.value='ON';
+  select.dispatchEvent(new window.Event('change'));
+  save.click();
+  await waitFor(()=>assert.equal(create.disabled,false));
+  assert.deepEqual(writes,[{state:'ON'}]);
+  assert.equal(section.querySelector('select'),null);
+  create.click();
+  await waitFor(()=>assert.equal(section.querySelector('a')?.hash,'#'+privateToken));
+  assert.deepEqual(writes,[{state:'ON'},'/api/payments/coaching/staff-create']);
+  contact.state='Québec';
+  open();
+  await waitFor(()=>assert.match(section.textContent,/unavailable in Québec/));
+  assert.equal(create.disabled,true);
+  assert.equal(section.querySelector('select'),null);
+});

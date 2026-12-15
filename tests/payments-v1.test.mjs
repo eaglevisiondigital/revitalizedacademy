@@ -687,3 +687,58 @@ test('NMI sale, decline, refund, void and uncertain responses all enter one outc
   assert.equal(writes, 2);
   assert.equal(charges, 1);
 });
+
+test('checkout safety is read only, staff scoped, and requires matching enabled server and ledger modes', async () => {
+  const actions = [];
+  const auth = {Authorization:'Bearer local-staff-jwt'};
+  const body = {contact_id:'client',currency:'CAD'};
+  let configuration={enabled:true,provider_mode:'sandbox',unrelated:'never returned'};
+  let allowed=true;
+  const app=paymentApp(nmiEnv({RVA_PAYMENT_GATEWAY:'nmi',RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY:'fixture'}),{
+    fetcher:async (url,options)=>{
+      if(url.endsWith('/auth/v1/user'))return json({id:'staff',email_confirmed_at:'2026-01-01'});
+      if(url.endsWith('/staff_list_payment_requests')){
+        assert.equal(options.headers.Authorization,auth.Authorization);
+        assert.deepEqual(JSON.parse(options.body),{p_contact:body.contact_id});
+        actions.push('read');
+        return allowed?json([]):Response.json({},{status:403});
+      }
+      assert(url.endsWith('/payment_service_command'));
+      actions.push(JSON.parse(options.body).p_action);
+      return json(configuration);
+    },
+  });
+  const send=()=>app.handle(req('staff-checkout-safety',body,auth));
+  assert.equal((await app.handle(req('staff-checkout-safety',body))).status,401);
+  assert.deepEqual(await (await send()).json(),{checkout:'test'});
+  configuration={enabled:true,provider_mode:'live'};
+  assert.equal((await send()).status,503);
+  configuration={enabled:false,provider_mode:'sandbox'};
+  assert.equal((await send()).status,503);
+  allowed=false;
+  assert.equal((await send()).status,403);
+  assert.deepEqual(actions,['read','configuration','read','configuration','read','configuration','read']);
+});
+
+test('customer receipt contains the amount and description but omits transaction references', async () => {
+  const messages=[];
+  const app=paymentApp(nmiEnv({RESEND_API_KEY:'fixture',REVITALIZED_EMAIL_FROM:'sender@example.invalid'}),{
+    fetcher:async (url,{body})=>{
+      if(url.endsWith('/emails')){
+        messages.push(JSON.parse(body).text);
+        return json({});
+      }
+      const {p_action}=JSON.parse(body);
+      if(p_action==='configuration')return json({enabled:true,provider_mode:'sandbox'});
+      if(p_action==='receipts_claim')return json([{
+        id:'test-receipt',amount_cents:1500,transaction_id:'private-fixture',
+        request:{product:'program_plan',currency:'CAD',payer_email:'local@example.invalid',description:'Local plan'},
+      }]);
+      assert.equal(p_action,'receipt_done');
+      return json({});
+    },
+  });
+  assert.deepEqual(await app.worker(),{processed:1});
+  assert.match(messages[0],/15\.00 CAD\nLocal plan/);
+  assert.doesNotMatch(messages[0],/transaction|private-fixture/i);
+});

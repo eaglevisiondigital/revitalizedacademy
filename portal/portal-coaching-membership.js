@@ -30,6 +30,64 @@
   let generation = 0;
   let requestNumber = 0;
   let busy = false;
+  const provinces = new Map([
+    ['AB', 'Alberta'], ['BC', 'British Columbia'], ['MB', 'Manitoba'], ['NB', 'New Brunswick'],
+    ['NL', 'Newfoundland and Labrador'], ['NS', 'Nova Scotia'], ['NT', 'Northwest Territories'],
+    ['NU', 'Nunavut'], ['ON', 'Ontario'], ['PE', 'Prince Edward Island'], ['QC', 'Québec'],
+    ['SK', 'Saskatchewan'], ['YT', 'Yukon'],
+  ]);
+  const normalize = value => String(value ?? '').normalize('NFD').toUpperCase().replace(/[^A-Z]/g, '');
+  const missingProvince = row => ['CA', 'CANADA'].includes(normalize(row?.country)) && !row?.state?.trim();
+  const isQuebec = row => ['CA', 'CANADA'].includes(normalize(row?.country)) &&
+    ['QC', 'CAQC', 'PQ', 'QUEBEC'].includes(normalize(row?.state));
+  const canSaveProvince = () => portal.hasPermission?.('crm.manage') && portal.hasPermission?.('finance.manage');
+  const provinceEditor = document.createElement('div');
+  create.setAttribute('aria-describedby', status.id);
+  status.after(provinceEditor);
+
+  function offerProvinceCorrection() {
+    status.textContent = 'A Canadian billing province or territory is required before checkout. ' +
+      (canSaveProvince() ? 'Save the verified billing address below. Québec is unavailable for checkout.' : 'Ask a staff member with contact and billing permissions to add it.');
+    if (!canSaveProvince()) return;
+    const row = contact;
+    const version = generation;
+    const user = portal.currentUserId?.();
+    const label = document.createElement('label');
+    label.textContent = 'Billing province or territory';
+    const select = document.createElement('select');
+    select.add(new Option('Choose the verified province or territory', ''));
+    for (const [code, name] of provinces) select.add(new Option(name, code));
+    label.append(select);
+    const save = control('Save province', async () => {
+      const region = select.value;
+      const current = () => generation === version && contact === row && save.isConnected &&
+        user && portal.currentUserId?.() === user && canSaveProvince();
+      if (busy || !current() || !missingProvince(row) || !provinces.has(region)) return;
+      busy = select.disabled = save.disabled = true;
+      status.textContent = 'Saving billing province…';
+      try {
+        // RLS enforces CRM scope. Never replace another editor's address or assign a default.
+        const query = portal.authClient.from('contacts').update({state: region}).eq('id', row.id).eq('country', row.country);
+        const unchanged = row.state == null ? query.is('state', null) : query.eq('state', row.state);
+        const {data, error} = await unchanged.select('id,state').maybeSingle();
+        if (!current()) return;
+        if (error || data?.id !== row.id || data?.state !== region) throw Error();
+        status.textContent = 'Province saved. Reopening the record for review.';
+        await portal.openContact(row.id);
+      } catch {
+        if (current()) status.textContent = 'Could not verify the province. Reopen the contact and check the saved address before trying again.';
+      } finally {
+        if (current()) busy = select.disabled = save.disabled = false;
+      }
+    });
+    save.disabled = true;
+    select.onchange = () => {
+      save.disabled = !provinces.has(select.value);
+      status.textContent = select.value === 'QC' ? errors.coaching_quebec_unavailable :
+        'Saving updates the contact address only. Checkout is a separate action.';
+    };
+    provinceEditor.replaceChildren(label, save);
+  }
 
   async function api(action, data) {
     const {data: {session}} = await portal.authClient.auth.getSession();
@@ -49,6 +107,7 @@
     generation++;
     contact = null;
     busy = false;
+    provinceEditor.replaceChildren();
     section.classList.add('hidden');
     list.replaceChildren();
     linkBox.replaceChildren();
@@ -116,6 +175,7 @@
   }
 
   async function load() {
+    provinceEditor.replaceChildren();
     const id = contact?.id;
     const version = generation;
     const request = ++requestNumber;
@@ -131,7 +191,9 @@
       if (version !== generation || request !== requestNumber) return;
       render(rows);
       status.textContent = rows.length ? '' : 'No coaching membership yet.';
-      create.disabled = false;
+      create.disabled = missingProvince(contact) || isQuebec(contact);
+      if (!create.hidden && missingProvince(contact)) offerProvinceCorrection();
+      if (!create.hidden && isQuebec(contact)) status.textContent = errors.coaching_quebec_unavailable;
     } catch (error) {
       if (version === generation && request === requestNumber) status.textContent = error.message;
     }
@@ -139,6 +201,7 @@
 
   async function mutate(action, data) {
     if (busy || !contact || !portal.hasPermission?.('finance.manage')) return;
+    if (action === 'staff-create' && (create.disabled || create.hidden || missingProvince(contact) || isQuebec(contact))) return;
     busy = true;
     const version = generation;
     create.disabled = true;
@@ -166,7 +229,7 @@
     } catch (error) {
       if (version === generation) status.textContent = error.message;
     } finally {
-      if (version === generation) { busy = false; create.disabled = false; }
+      if (version === generation) { busy = false; create.disabled = missingProvince(contact) || isQuebec(contact); }
     }
   }
 

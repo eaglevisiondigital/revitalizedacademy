@@ -56,6 +56,8 @@ function shell(source, locked) {
   for (const file of ['portal-health-mission.js', 'portal-health-mission.css', 'id="client-health-mission-form"']) {
     if (result.split(file).length !== 2) throw Error('Check Mission asset: ' + file);
   }
+  // The preserved agreement section includes the old coaching billing script tag.
+  result = result.replace('portal-coaching-membership.js?v=101', 'portal-coaching-membership.js?v=payments-20261215');
   result = replace(result, 'portal-programs.js?v=182', 'portal-programs.js?v=343');
   result = replace(result, 'portal-programs.css?v=review-20261214', 'portal-programs.css?v=342');
   return replace(result, 'portal-people-directory.js?v=146', 'portal-people-directory.js?v=review-20261214');

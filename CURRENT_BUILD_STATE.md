@@ -1,3 +1,7 @@
+## Payment acceptance · December 15, 2026 · Review only
+
+[Payment findings, tests and review steps](docs/engineering/payment-acceptance-20261215.md) cover the staff checkout warning, empty billing plans, subscription display, province correction and reversal wording. Forward migration `20261215131232_preserve_enrollment_during_subscription_save.sql` lets the internal subscription editor preserve protected enrollment terms. It has been applied only in disposable local tests. This branch creates no approved plans and performs no hosted writes. Managed card collection and the complete reversal audit remain separate review items in #336. No hosted proof or release.
+
 ## Portal login contrast · December 15, 2026 · Review only
 
 The staff sign-in screen keeps the approved dark logo on a cream background and uses light footer text on emerald. [Desktop and mobile comparisons, contrast measurements and related screens](docs/engineering/portal-login-contrast/README.md) cover the local check against release #343. Only the shared stylesheet changes in the site build. No artwork, authentication, payment or database changes. No deployment.

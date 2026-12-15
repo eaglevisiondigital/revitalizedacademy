@@ -64,6 +64,7 @@ function reviewedPaths() {
     'journey/index.html', 'journey/journey107.js', 'js/environment.js',
     'member/billing.js', 'member/member110.js', 'pay/index.html', 'pay/payment.js',
     'portal/portal-billing.js', 'portal/portal-client-billing.js',
+    'portal/portal-coaching-membership.js', 'portal/portal-invoices.js',
     'portal/portal-overrides.js', 'portal/portal-payment-requests.js',
   ]);
   if (nmi.length !== approved.size || nmi.some(file => !approved.delete(file) || paths.includes(file))) {
