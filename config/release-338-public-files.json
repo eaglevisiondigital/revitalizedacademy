@@ -1,7 +1,7 @@
 {
   "deploy_id": "6b204c30f8c569726acac12c",
   "static_files": 719,
-  "inventory_sha256": "1a26f1c35bb3ff0562ff2ccf99c9ee59673fe228256614bcaf884b9aef1c1994",
+  "inventory_sha256": "e5670dab766c35096730e107fe81a236834c6eaf034d672596de142cecef3b86",
   "preserve": {
     "portal/index.html": "d3b59821d4ed691d594e336d59118c6509dfafccd1808915ec28e02ea1fc1209",
     "portal/portal-action-center.js": "9617a45578849372cb9ca9596761f399969ca4966e857d32ad4b46e37a289ef0",
