@@ -1,3 +1,7 @@
+## Staff portal sign-in header · December 15, 2026 · Review only
+
+The shared staff sign-in screen now uses the full-width cream header and centered dark logo from Member Sign In. The staff card remains 460px wide at 1440px and 350px at 390px. [Side-by-side screenshots, contrast readings and staff entry checks](docs/engineering/portal-login-header/README.md) cover the local change against `7404378`. Member pages, artwork, authentication and database code are unchanged. No deployment.
+
 ## Portal login contrast · December 15, 2026 · Review only
 
 The staff sign-in screen keeps the approved dark logo on a cream background and uses light footer text on emerald. [Desktop and mobile comparisons, contrast measurements and related screens](docs/engineering/portal-login-contrast/README.md) cover the local check against release #343. Only the shared stylesheet changes in the site build. No artwork, authentication, payment or database changes. No deployment.
