@@ -759,7 +759,7 @@
     "fitness-methodology":{table:"fitness_methodologies",label:"Fitness Methodology",select:"id,name,version,status,philosophy",order:"name",nameField:"name",descriptionField:false},
     habits:{table:"standard_habits",label:"Habits",select:"id,title,frequency,target_per_period,unit,instructions",order:"title",descriptionField:false},
     courses:{table:"learning_courses",label:"Courses",select:"id,title,description,status,estimated_minutes,version",order:"title"},
-    challenges:{table:"wellness_challenges",label:"Challenges",select:"id,title,description,status,scope,starts_on,ends_on",order:"title"},
+    challenges:{table:"wellness_challenges",label:"Challenges",select:"id,title,description,status,scope,starts_on,ends_on,created_by",order:"title"},
     "meal-plans":{table:"meal_plan_templates",label:"Meal Plans",select:"id,title,description,status,days_count",order:"title"},
     recipes:{table:"recipes",label:"Recipes",select:"id,methodology_id,title,status,meal_type,servings,prep_minutes,cook_minutes,image_url,image_alt,nutrition,nutrition_calculated_at,nutrition_calculation_meta",order:"title",descriptionField:false},
     foods:{table:"food_catalog",label:"Foods & Ingredients",select:"id,methodology_id,name,category,guidance_status,serving_guidance,image_url,image_alt,nutrition,active,provider,fdc_id,source_data_type,source_version,revitalized_approved",order:"name",nameField:"name",createdBy:false},
@@ -1643,6 +1643,10 @@
       if(activeContent==="exercises")window.RA_EXERCISE_LIBRARY?.decorate(row,text,actions);
       if(["challenges","meal-plans","recipes","foods","fitness","workouts","exercises","nutrition-methodology","fitness-methodology"].includes(activeContent)&&canManagePrograms()&&(activeContent!=="exercises"||window.RA_EXERCISE_LIBRARY?.canManage(row))){
         const key=activeContent;
+        if(key==="challenges"){
+          const progress=window.RA_CHALLENGES?.progressButton(row);
+          if(progress)actions.append(progress);
+        }
         const edit=document.createElement("button");edit.type="button";edit.className="edit";edit.textContent="Edit";
         edit.addEventListener("click",()=>editContent(key,row));actions.append(edit);
         if(["meal-plans","workouts","fitness"].includes(key)){
@@ -1918,6 +1922,7 @@
       }
     }catch(error){if(epoch===contentEpoch)portal.showStatus(formStatus,error.message,"error");return;}
     finally{if(epoch===contentEpoch)contentBusy=false;}
+    if(key==="challenges")document.dispatchEvent(new CustomEvent("ra:challenge-saved"));
     activeContent=key;
     closeContentModal();
     await loadContent();
@@ -1944,7 +1949,7 @@
   document.addEventListener("ra:staff-access-reset",closeCourseBuilder);
 
   document.addEventListener("ra:staff-access-reset",()=>{contentReadEpoch++;nutritionMethodologies=[];fitnessMethodologies=[];nutritionNutrients=[];closeContentModal();contentCache={};contentList?.replaceChildren();contentSummary?.replaceChildren();});
-  window.RA_PROGRAM_CONTENT={reload:loadContent,render:renderContent};
+  window.RA_PROGRAM_CONTENT={reload:loadContent,render:renderContent,editChallenge:row=>editContent("challenges",row)};
   load();
   loadProgramAccess();
   loadContent();

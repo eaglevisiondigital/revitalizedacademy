@@ -98,6 +98,10 @@ The staff workspace adds Master Registrants and Next Session Registrants. The li
 
 The read-only RPC migration `20261204014249_hhl_staff_registrants.sql` was applied to the isolated Supabase preview branch. The branch has browser fixture coverage. Hosted staff sign-in and advocate-link registration acceptance are pending.
 
+## Challenge creator progress · December 15, 2026 · Local review
+
+[Founder B4 comparison and tests](docs/engineering/founder-b4/README.md) cover creator-only daily entries, post-creation edits in both staff contexts and corrections through local PostgREST. Migration `20261215170243` keeps creator entries private and separate from enrolled client progress. No remote migration or release.
+
 ## DRAFT CANDIDATE — Staff portal Content Library — 2026-12-03
 
 The staff portal source exposes Content Library at `/portal/#content-library`. The original `/portal/#programs` bookmark still displays the library, and `#program-content-panel` resolves to the new workspace. Manage Knowledge opens the existing Coach Companion knowledge manager from the library under the existing `companion.manage` permission. Hosted preview acceptance is pending.
