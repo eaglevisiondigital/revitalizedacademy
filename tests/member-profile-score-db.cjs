@@ -15,6 +15,8 @@ await db.exec(`
 create role authenticated; create role anon; create role service_role;
 create schema private;create schema auth;
 grant usage on schema private,auth to authenticated;
+create table auth.users(id uuid primary key);
+insert into auth.users values('${id(2)}');
 create function auth.uid() returns uuid language sql as $$select current_setting('app.actor')::uuid$$;
 create table contacts(id uuid primary key,first_name text,last_name text,email text);
 create table client_access(contact_id uuid,user_id uuid,status text,membership_id uuid,needs_onboarding_claim boolean);
@@ -31,7 +33,6 @@ completed_at timestamptz,updated_at timestamptz default now(),snapshot jsonb,ide
 create table workflow_records(id uuid primary key,contact_id uuid,user_id uuid,workflow_type text,status text,current_step text,completion_percent int,started_at timestamptz,completed_at timestamptz);
 create table contact_journeys(id uuid, contact_id uuid);
 create table vitality_reports(id uuid primary key,contact_id uuid,workflow_id uuid,journey_id uuid,status text,approved_by uuid,approved_at timestamptz,sent_at timestamptz,created_at timestamptz default now());
-create table private.vitality_roadmap_versions(report_id uuid,contact_id uuid,source_workflow_id uuid,version int,state text,scoring_version text,approved_snapshot jsonb,approved_by uuid,approved_at timestamptz,released_at timestamptz);
 insert into contacts values('${id(13)}','Test','A','a@example.invalid'),('${id(14)}','Test','B','b@example.invalid');
 insert into client_access values('${id(13)}','${id(3)}','active','${id(23)}',false),('${id(14)}','${id(4)}','active','${id(24)}',false);
 insert into client_memberships select membership_id,membership_id,'active',contact_id from client_access;
@@ -43,7 +44,9 @@ const helpers=sql('scoped_habit_tracking');
 await db.exec(helpers.slice(helpers.indexOf('CREATE FUNCTION'),helpers.indexOf('CREATE FUNCTION private.habit_membership_matches')));
 const vitality=sql('vitality_assessment_staff_review');
 await db.exec(vitality.slice(vitality.indexOf('create or replace function private.vitality_snapshot_values'),vitality.indexOf('create or replace function private.vitality_snapshot_first_text')));
-// Supply the deployed MK4 and issued-score contracts outside the older baseline.
+// Keep the MK4 fixture but install the actual version store and issued-result
+// reader before the profile migration.
+await db.exec(sql('restore_hhl_registrants_and_roadmap_results'));
 await db.exec(`
 create table private.mk4_profiles(contact_id uuid primary key,answers jsonb,revision int,completed_at timestamptz);
 create function private.mk4_intake(op text,target uuid,payload jsonb) returns jsonb language plpgsql set search_path='' as $$
@@ -65,12 +68,7 @@ begin
   return jsonb_build_object('revision',coalesce(p.revision,0),'answers',coalesce(p.answers,'{}'),'completed',p.completed_at,
     'source',d.id,'roadmap',coalesce(f,'{}'),'carried',jsonb_strip_nulls(jsonb_build_object('health3',f#>>'{most_concerning_symptoms,0}')));
 end $$;
-create function private.client_roadmap_issued_results(report uuid,cid uuid,workflow uuid) returns jsonb language sql as $$
-  select approved_snapshot from private.vitality_roadmap_versions
-  where contact_id=cid and report_id=report and source_workflow_id=workflow and state='released'
-    and released_at<=statement_timestamp() order by version desc limit 1
-$$;
-revoke all on function private.mk4_intake(text,uuid,jsonb),private.client_roadmap_issued_results(uuid,uuid,uuid) from public;
+revoke all on function private.mk4_intake(text,uuid,jsonb) from public;
 insert into workflow_records(id,contact_id,user_id,workflow_type,status,completed_at)
 select ('68141214-0000-4000-8000-00000000003'||right(contact_id::text,1))::uuid,
  contact_id,user_id,'vitality_assessment','completed',now()-interval '1 day' from client_access;
@@ -82,14 +80,26 @@ select contact_id,id,'completed',now(),now(),'{"pathway":"Adult","fields":{
  }}'::jsonb from workflow_records;
 insert into vitality_reports(id,contact_id,workflow_id,status,approved_at,sent_at)
 values('${id(44)}','${id(14)}','${id(34)}','sent',now(),now());
-insert into private.vitality_roadmap_versions(report_id,contact_id,source_workflow_id,version,state,approved_snapshot,released_at)
-values('${id(44)}','${id(14)}','${id(34)}',1,'released','{"score":78}',now());
+insert into private.vitality_roadmap_versions(report_id,contact_id,source_workflow_id,version,state,approved_snapshot,
+  scoring_version,approved_by,approved_at,released_at) values
+ ('${id(44)}','${id(14)}','${id(34)}',1,'released','{"score":78,"internal":"private"}','test','${id(2)}',now(),now()),
+ ('${id(44)}','${id(14)}','${id(34)}',2,'released','{"score":90}','test','${id(2)}',now(),now()+interval '1 day'),
+ ('${id(44)}','${id(14)}','${id(34)}',3,'draft','{"score":95}',null,null,null,null);
 `);
+const issued = async (contact, workflow) => (await db.query(
+  'select private.client_roadmap_issued_results($1,$2,$3) as result',[id(44),id(contact),id(workflow)]
+)).rows[0].result;
+assert.deepEqual(await issued(14,34), {score:78});
+assert.equal(await issued(13,34), null);
+assert.equal(await issued(14,33), null);
+await assert.rejects(db.exec("update private.vitality_roadmap_versions set state='draft' where version=1"),{code:'55000'});
 await db.exec(read('supabase/environment-migrations/member-profile/20261214173540_member_profile_starting_score.sql'));
 const healthSql=read('supabase/environment-migrations/member-profile/20261214201050_member_health_questions.sql');
 await db.exec(healthSql);
 await db.exec('set role authenticated');
 await actor(3);
+await assert.rejects(issued(14,34), {code:'42501'});
+await assert.rejects(db.query('select * from private.vitality_roadmap_versions'), {code:'42501'});
 const m=await call('summary');
 assert.equal(m.starting_score,null);
 assert.equal(m.items.height,'pending');
@@ -138,7 +148,13 @@ assert.equal(body.carried.height,'175 cm');
 assert.equal(body.carried.weight,'70 kg');
 assert.equal((await call('summary')).items.age,'pending');
 await assert.rejects(call('measurement',null,{metric:'height',value:160}));
-await db.exec(`reset role;update vitality_reports set workflow_id='${id(33)}',contact_id='${id(13)}';update private.vitality_roadmap_versions set contact_id='${id(13)}',source_workflow_id='${id(33)}';set role authenticated`);
+await db.exec(`reset role;
+  insert into vitality_reports(id,contact_id,workflow_id,status,approved_at,sent_at)
+    values('${id(43)}','${id(13)}','${id(33)}','sent',now(),now());
+  insert into private.vitality_roadmap_versions(report_id,contact_id,source_workflow_id,version,state,approved_snapshot,
+    scoring_version,approved_by,approved_at,released_at)
+    values('${id(43)}','${id(13)}','${id(33)}',1,'released','{"score":78}','test','${id(2)}',now(),now());
+  set role authenticated`);
 await actor(3);assert.equal((await call('summary')).starting_score,78);
 await actor(2);assert.equal((await call('score',13)).can_assign,false);await assert.rejects(call('assign',13,{score:95}));
 await assert.rejects(db.query('select * from private.coach_starting_scores'));

@@ -69,7 +69,7 @@ test('staff enrollment payment opens the exact signed activation in secure link 
  try{
   w.eval(read('portal/portal-client-lifecycle.js'));
   w.eval(read('portal/portal-payment-requests.js'));
-  document.dispatchEvent(new w.CustomEvent('ra:contact-opened',{detail:{contact:{id:'contact-a'}}}));
+  document.dispatchEvent(new w.CustomEvent('ra:contact-opened',{detail:{contact:{id:'contact-a',state:'ON'}}}));
   await tick();
   const button=document.getElementById('lifecycle-request-payment');
   assert.equal(button.disabled,true);
@@ -97,6 +97,7 @@ test('staff enrollment payment opens the exact signed activation in secure link 
   assert.equal(writes[0].contact_id,'contact-a');
   assert.equal(writes[0].activation_id,'enrollment-a');
   assert.equal(writes[0].total_cents,8900);
+  for(const name of ['provider','gateway','merchant_route','route'])assert(!Object.hasOwn(writes[0],name));
   assert.match(dialog.querySelector('a').getAttribute('href'),/^\/pay\//);
  }finally{dom.window.close();}
 });

@@ -10,8 +10,8 @@ const previewProject = 'ferlxtisjxdvkjkgkqiy';
 const previewAlias = /^https:\/\/deploy-preview-[1-9][0-9]*--revitalizedacademy\.netlify\.app$/;
 const immutablePreview = /^https:\/\/[0-9a-f]{24}--revitalizedacademy\.netlify\.app$/;
 const safeErrors = new Set([
-  'link_unavailable', 'country_route_unavailable', 'plan_not_available', 'webinar_unconfigured',
-  'webinar_unavailable', 'webinar_full', 'payment_processing', 'nothing_due', 'consent_required',
+  'link_unavailable', 'country_route_unavailable', 'plan_not_available', 'enrollment_link_recovery_unavailable',
+  'payment_processing', 'nothing_due', 'consent_required',
   'verified_sign_in_required', 'payments_unavailable', 'unbalanced_plan', 'existing_request_requires_recovery',
   'subscription_managed',
   'invoice_not_available', 'invoice_delivery_in_progress', 'invoice_delivery_review', 'invoice_ledger_unmatched',
@@ -83,6 +83,8 @@ export function paymentRpc(env, fetcher = fetch) {
       const status = res.status === 401 || res.status === 403 ? 403 : res.status >= 500 ? 503 : 409;
       throw new PaymentError(safeErrors.has(problem.message) ? problem.message : 'request_not_available', status);
     }
+    // PostgREST returns no body for a successful void RPC.
+    if (name === 'staff_recover_enrollment_payment_link' && res.status === 204) return null;
     return res.json();
   };
 }

@@ -4,6 +4,22 @@
 
 All four [signed-in TEST walkthroughs](docs/engineering/justyn-basecamp/README.md) passed. [Integration notes](docs/engineering/justyn-basecamp/integration.md) list three TEST migrations and release prerequisites. Before release, review [25 ingredient-count differences](docs/engineering/justyn-basecamp/recipe-review.md) among the 48 recoverable methods. No production changes or merge.
 
+## #338 production preparation · 2026-12-15
+
+The nine first-time migrations for calendar, HHL guest sessions, work desk, habits, member profile, nutrition, file delivery, desk commands and file receipts are recorded on production from 20261215042107 through 20261215042144. The earlier restoration remains recorded once at 20261215030246. Read-only verification found both authenticated home RPCs, the non-null staff upload flag with default false, and both file triggers.
+
+The locked build recovers 719 files from 6b204c30f8c569726acac12c and emits 725. The 84 review paths, three Program Library paths and 11 NMI paths are joined by one intake copy correction. The source for both deployed nutrition functions and their dependencies comes from 7951680640370583b2a17dc271d5a9683d3ad778. Member Home keeps its transparent background over the gold rings and falls back to member_intake_state only for a missing profile RPC. The pre-merge output inventory SHA-256 is 53eaabcf1882146058583e0f912f4fbff514f09949b9f545e19ac1af10fbac81. Hosted acceptance is separate.
+
+## Draft #338 · NMI-only correction
+
+The [payment review and build evidence](docs/engineering/release-338-nmi-lock.md) supersedes the payment and static output details below for this draft. Staff billing omits gateway controls and identifiers. Checkout accepts only NMI. The full local build verified 719 locked inputs, all 84 review assets, all three Program Library assets and 11 payment replacements. It produced 725 files. Production remains on the locked deployment. No merge, migration, payment or deploy was performed.
+
+## Release remediation for #338 · TEST only · 2026-12-15
+
+Based on #338 at `8359afb`. The [prerequisite migration](supabase/migrations/20261215015537_restore_hhl_registrants_and_roadmap_results.sql) restores the scoped staff registrant API and issued Roadmap reader with their missing private dependencies. It must precede the separate HHL guest and profile starting-score environment scripts in any later authorized release. The new private version store starts empty. No scoring, publishing or data backfill is included. The [locked build listing](docs/engineering/release-338-assets.md) covers all 84 review assets plus three member Program Library files.
+
+The [hosted TEST walkthrough](docs/engineering/release-338-library/README.md) confirmed the resume action, browse filters and lesson destination on the captured build. The [read-only prerequisite report](docs/engineering/release-338-prerequisites.md) records the catalog results and source hashes. The member route now implements Option B using the existing authenticated course and workout APIs. Continue appears first for an unfinished course or started plan. Browse by type and search follow. The scoped Netlify review uses the same two migrated TEST members as #338 and a read-only lesson destination for TEST's older course API. The release package retains the deployed lesson player and member access check. No merge, live migration or production publication is part of this review.
+
 ## REVIEW ONLY — Justyn system review · December 14, 2026
 
 [PR #338](https://github.com/eaglevisiondigital/revitalizedacademy/pull/338) contains the three requested batches and two Program Library concepts. The [hosted TEST evidence](docs/engineering/justyn-review/README.md) covers all 28 items across serial signed-in walkthroughs. Each item records its preview route, actor, action sequence and screenshots. The [receipt index](docs/engineering/justyn-review/proof/receipts.json) pins the actual capture commits. The design options do not change the live Program Library.

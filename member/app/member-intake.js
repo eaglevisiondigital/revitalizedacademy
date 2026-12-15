@@ -119,7 +119,19 @@
     }
 
     async function readState() {
-      const summary = await rpc('member_health_questions', { op: 'summary' });
+      let summary;
+      try {
+        summary = await rpc('member_health_questions', { op: 'summary' });
+      } catch (error) {
+        // Only a missing function in the schema cache permits a narrower read.
+        if (error?.code !== 'PGRST202') throw error;
+        try {
+          summary = await rpc('review_member_profile', { op: 'summary' });
+        } catch (profileError) {
+          if (profileError?.code !== 'PGRST202') throw profileError;
+          summary = { items: await rpc('member_intake_state'), intakeOnly: true };
+        }
+      }
       if (!summary?.items) throw new Error('Missing profile');
       const values = summary.items;
       summary.items = Object.fromEntries(items.filter(item => states.has(values[item.key])).map(item => [item.key, values[item.key]]));
@@ -346,7 +358,8 @@
       step.querySelector('input,select,a')?.focus();
     }
 
-    return { load, reset, select, summary: () => scope?.summary };
+    // The intake-only response has no verified Roadmap status or starting score.
+    return { load, reset, select, summary: () => scope?.summary?.intakeOnly ? null : scope?.summary };
   }
 
   window.RVAMemberIntake = Object.freeze({ connect });
