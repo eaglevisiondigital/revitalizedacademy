@@ -26,12 +26,13 @@ async function user(role, status='active', scope='all'){
   }
   return id;
 }
-async function report(uid=owner,from=day,through=day,role='authenticated'){
+async function report(uid=owner,from=day,through=day,role='authenticated',action='read'){
   await q('savepoint actor');
   try{
     await q('set local role '+role);
     await q("select set_config('request.jwt.claim.sub',$1,true)", [uid]);
-    return await first('select public.owner_billing_report($1,$2)',[from,through]);
+    if(action==='roster')return await first('select public.owner_billing_roster()');
+    return await first('select public.owner_billing_report($1,$2,$3)',[from,through,action==='export']);
   }finally{
     await q('rollback to actor');
     await q('release actor');
@@ -88,7 +89,7 @@ test('all-contact owner only, including explicit permission denials and direct t
     await q('delete from public.staff_permission_overrides where user_id=$1',[owner]);
   }
   assert.equal(await first("select has_table_privilege('authenticated','private.nmi_payment_ledger','select')"),false);
-  assert.equal(await first("select has_function_privilege('anon','private.owner_billing_report(date,date)','execute')"),false);
+  assert.equal(await first("select has_function_privilege('anon','private.owner_billing_report(date,date,boolean)','execute')"),false);
 });
 
 test('rejects empty, unbounded, reversed and oversized dates',async()=>{
@@ -98,7 +99,8 @@ test('rejects empty, unbounded, reversed and oversized dates',async()=>{
   assert.deepEqual((await report(owner,'2024-01-01','2024-12-31')).rows,[]);
 });
 
-test('UTC window, immutable source categories, currencies, reversals and exclusions reconcile',async()=>{
+test('UTC window, lead source, currencies, reversals and exclusions reconcile',async()=>{
+  await q("update public.contacts set referral_source='Facebook' where id=$1",[contact]);
   const refund=await sale({amount:600,source:'Facebook',at:'2026-11-01T23:59:59Z'});
   await refund('refund','succeeded',day+'T00:00:00Z');
   const cancel=await sale({amount:1250,source:'Facebook'});
@@ -115,15 +117,15 @@ test('UTC window, immutable source categories, currencies, reversals and exclusi
   assert.equal(result.under_review,1);
   assert.equal(result.failed_reversals,1);
   assert.deepEqual(rows.filter(row=>row.kind==='total'),[
-    {kind:'total',label:'Online payments',currency:'CAD',incoming:2129,refunds:600,voids:1250,net:279},
-    {kind:'total',label:'Online payments',currency:'USD',incoming:250,refunds:0,voids:0,net:250},
+    {kind:'total',label:'Period total',clients:1,currency:'CAD',incoming:2129,refunds:600,voids:1250,net:279},
+    {kind:'total',label:'Period total',clients:1,currency:'USD',incoming:250,refunds:0,voids:0,net:250},
   ]);
-  assert.equal(rows.find(row=>row.label==='Unrecorded').net,250);
-  assert.equal(rows.find(row=>row.label==='Unclassified').net,879);
+  assert.equal(result.ledger.length,8);
+  assert.deepEqual(result.ledger.map(row=>row.event).sort(),['Charge','Charge','Charge','Charge','Charge','Refund','Refund','Void']);
   assert.equal(rows.find(row=>row.label==='Invoice').net,879);
-  assert.equal(rows.find(row=>row.label==='Facebook').net,-600);
+  assert.equal(rows.find(row=>row.label==='Facebook'&&row.currency==='CAD').net,279);
   for(const total of rows.filter(row=>row.kind==='total')){
-    for(const kind of ['source','channel']){
+    for(const kind of ['source','category','day','plan','book']){
       for(const field of ['incoming','refunds','voids','net']){
         assert.equal(rows.filter(r=>r.kind===kind&&r.currency===total.currency).reduce((n,r)=>n+r[field],0),total[field]);
       }
@@ -141,7 +143,61 @@ test('historical manual receipts exclude waivers, withdrawals and processor mirr
       ('payment','recorded',1000,'integrated_processor'),('waiver','recorded',0,'complimentary_waived')
     ) v(kind,status,cents,method)`,[contact,owner]);
   await q('alter table public.payment_records enable trigger a_production_payment_record_hold');
-  assert.deepEqual((await report()).rows,[
-    {kind:'manual',label:'Manual receipts',currency:'CAD',incoming:560,refunds:80,voids:0,net:480}
+  const data=await report();
+  assert.equal(data.ledger.length,3);
+  assert.equal(data.rows.find(row=>row.kind==='day').label,day+' · Manual receipts');
+  assert.equal(data.ledger.find(row=>row.status==='reversed').net,0);
+  assert.deepEqual(data.rows.filter(row=>row.kind==='book'),[
+    {kind:'book',label:'Manual receipts',clients:1,currency:'CAD',incoming:560,refunds:80,voids:0,net:480}
   ]);
+});
+
+test('export requires an explicit people.export grant in addition to owner billing access',async()=>{
+  await q("insert into public.staff_permission_catalog(permission_key,label,category) values('people.export','Export','Finance') on conflict do nothing");
+  await q("insert into public.staff_permission_overrides(user_id,permission_key,allowed,updated_by) values($1,'people.export',false,$1)",[owner]);
+  const csv = () => report(owner,day,day,'authenticated','export');
+  await sale({amount:900});
+  await assert.rejects(csv(),{code:'42501'});
+  const visible=await report();
+  assert.equal(visible.ledger[0].source,'Unrecorded');
+  await q("update public.staff_permission_overrides set allowed=true where user_id=$1 and permission_key='people.export'",[owner]);
+  assert.deepEqual(await csv(),visible);
+  await assert.rejects(report(await user('admin'),day,day,'authenticated','export'),{code:'42501'});
+});
+
+test('roster preserves active, pending and paused plan states without arbitrary matches or exported names',async()=>{
+  const roster=uid=>report(uid,day,day,'authenticated','roster');
+  const member=await first(`insert into public.client_memberships(primary_contact_id,program_code,status,plan_code)
+    values($1,'holistic-foundations','active','holistic_foundations_3_month') returning id`,[contact]);
+  await q(`insert into public.membership_subscriptions(membership_id,contact_id,status)
+    values($1,$2,'past_due')`,[member,contact]);
+  const data=await roster(owner);
+  assert.equal(data.length,1);
+  assert.equal(data[0].name,'Synthetic');
+  assert.match(data[0].plan,/3-Month/);
+  assert.equal(data[0].payment,null);
+  assert.deepEqual(data[0].subscriptions,[{name:null,status:'past_due'}]);
+  assert.doesNotMatch(JSON.stringify(data),/@|_id|provider|merchant|reference|token/i);
+  assert.doesNotMatch(JSON.stringify(await report()),/Synthetic/);
+  for(const role of ['admin','coach',null])await assert.rejects(roster(await user(role)),{code:'42501'});
+  for(const status of ['paused','pending','completed']){
+    await q('update public.client_memberships set status=$2 where id=$1',[member,status]);
+    const rows=await roster(owner);
+    if(status==='completed')assert.equal(rows.length,0);
+    else assert.equal(rows[0].membership,status);
+  }
+});
+
+test('plan totals use the purchased plan, members are distinct and event dates stay separate',async()=>{
+  await sale({amount:250});
+  await sale({amount:600,at:'2026-11-03T00:00:00Z'});
+  await q(`update private.payment_requests set product='program_plan',plan_code='holistic_foundations_3_month',
+    plan_price_id=(select id from public.program_plan_prices where plan_code='holistic_foundations_3_month' and market_code='CA'),
+    market_code='CA' where contact_id=$1`,[contact]);
+  const {rows}=await report(owner,day,'2026-11-03');
+  const plan=rows.find(row=>row.kind==='plan');
+  assert.match(plan.label,/3-Month/);
+  assert.equal(plan.clients,1);
+  assert.equal(plan.net,850);
+  assert.deepEqual(rows.filter(row=>row.kind==='day').map(r=>[r.label,r.net]),[[day+' · Online payments',250],['2026-11-03 · Online payments',600]]);
 });

@@ -60,7 +60,7 @@ The client coaching form now checks the exact saved session if a write response 
 
 ## Owner billing report · December 15, 2026 · Review only
 
-The [owner billing report](docs/engineering/owner-billing-report.md) adds a permission-checked aggregate read and a dated Reports panel. Online and manual ledger totals stay separate by currency. Online payments also break down by billing channel and recorded referral source. Settlement batches, tax and advocate revenue lack authoritative inputs. The forward migration and report have only been tested locally. Hosted TEST and genuine owner acceptance remain outstanding. No remote migration or deployment.
+The [owner billing report](docs/engineering/owner-billing-report.md) adds an on-demand member roster, dated ledger with permission-checked CSV, tax preparation summary and breakdowns by currency, income category, purchased plan, lead source and UTC day. Batch reconciliation and advocate revenue lack authoritative inputs. The forward migration and report have only been tested locally. Hosted TEST and genuine owner acceptance remain outstanding. No remote migration or deployment.
 
 ## REVIEW ONLY — Justyn Basecamp Round 2 · December 14, 2026
 

@@ -171,12 +171,23 @@ function billingOwner(rpc){
 }
 
 function billingData(){
-  const sums={currency:'CAD',incoming:4000,refunds:500,voids:125,net:3375};
+  const sums={currency:'CAD',incoming:4000,refunds:500,voids:125,net:3375,clients:1};
+  const manual={currency:'USD',incoming:120,refunds:0,voids:0,net:120,clients:1};
+  const entry={at:'2026-11-11T12:00:00.000000Z',book:'Online payments',category:'Webinar',
+    currency:'CAD',status:'succeeded',plan:'No linked plan',source:'Facebook'};
   return {data:{rows:[
-    {...sums,kind:'total',label:'Online payments'},
-    {...sums,kind:'channel',label:'Webinar'},
+    {...sums,kind:'total',label:'Period total'},
+    {...manual,kind:'total',label:'Period total'},
+    {...sums,kind:'category',label:'Webinar'},
     {...sums,kind:'source',label:'Facebook'},
-    {...sums,kind:'manual',label:'Manual receipts',incoming:120,refunds:0,voids:0,net:120,currency:'USD'}
+    {...sums,kind:'plan',label:'No linked plan'},
+    {...sums,kind:'day',label:'2026-11-11'},
+    {...manual,kind:'book',label:'Manual receipts'}
+  ],ledger:[
+    {...entry,event:'Charge',amount:4000,net:4000},
+    {...entry,event:'Refund',amount:500,net:-500},
+    {...entry,event:'Void',amount:125,net:-125},
+    {...entry,book:'Manual receipts',currency:'USD',category:'Manual receipt',event:'Receipt',amount:120,net:120,status:'recorded'},
   ],under_review:1,failed_reversals:2}};
 }
 
@@ -192,19 +203,19 @@ test('Owner requests a dated report, reads separated totals and sees reconciliat
   el('executive-billing-through').value='2026-11-30';
   el('executive-billing-form').requestSubmit();
   await tick();
-  assert.deepEqual(calls,[['owner_billing_report',{p_from:'2026-11-01',p_through:'2026-11-30'}]]);
+  assert.deepEqual(calls,[['owner_billing_report',{p_from:'2026-11-01',p_through:'2026-11-30',p_export:false}]]);
   const result=el('executive-billing-results');
-  assert.equal(result.querySelectorAll('.executive-program').length,4);
+  assert.equal(result.querySelectorAll('.executive-program').length,7);
   assert.match(result.textContent,/1 under review and 2 failed reversal attempts/);
   assert.match(result.textContent,/CAD\s*40\.00.*CAD\s*5\.00.*CAD\s*1\.25.*CAD\s*33\.75/);
   assert.match(result.textContent,/Manual receipts.*USD\s*1\.20/);
-  assert.match(result.textContent,/billing channelWebinar/);
-  assert.match(result.textContent,/referral sourceFacebook/);
-  assert.match(el('executive-billing').textContent,/Batch totals need settlement data/);
+  assert.match(result.textContent,/income categoryWebinar/);
+  assert.match(result.textContent,/lead sourceFacebook/);
+  assert.match(el('executive-billing').textContent,/Daily totals need settlement data/);
   el('executive-billing-through').value='2025-11-30';
   el('executive-billing-through').dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.equal(result.textContent,'');
-  d.querySelector('#executive-billing button').click();
+  d.querySelector('#executive-billing-form button').click();
   assert.match(el('executive-billing-status').textContent,/start date/);
   assert.equal(calls.length,1);
 });
@@ -264,7 +275,7 @@ test('Billing clears stale data on date changes, access loss and late responses'
 test('Billing errors, inconsistent amounts and empty periods remain distinct',async t=>{
   const invalid=billingData();
   invalid.data.rows[0].net=0;
-  const replies=[{error:{message:'sensitive detail'}},invalid,{data:{rows:[],under_review:0,failed_reversals:0}}];
+  const replies=[{error:{message:'sensitive detail'}},invalid,{data:{rows:[],ledger:[],under_review:0,failed_reversals:0}}];
   const {el}=await fixture(t,billingOwner(async()=>replies.shift()));
   for(const expected of [/unavailable/,/unavailable/,/No successful/]){
     el('executive-billing-form').requestSubmit();
@@ -273,4 +284,81 @@ test('Billing errors, inconsistent amounts and empty periods remain distinct',as
     assert.equal(el('executive-billing-results').textContent,'');
     assert.doesNotMatch(el('executive-billing').textContent,/sensitive detail/);
   }
+});
+
+test('Named roster is on demand, separate from history, and cleared on close or lost permission',async t=>{
+  const pending=[];
+  const {el,send,portal}=await fixture(t,billingOwner(name=>{
+    assert.equal(name,'owner_billing_roster');
+    return new Promise(resolve=>pending.push(resolve));
+  }));
+  const data=[{name:'Private Member',program:'Foundations',plan:'Monthly',membership:'active',payment:'paid',
+    subscriptions:[{status:'past_due',name:'Schedule'}]}];
+  const button=el('executive-roster-button'),panel=el('executive-roster');
+  assert.equal(pending.length,0);
+  button.click();
+  pending.shift()({data});
+  await tick();
+  assert.match(panel.textContent,/Foundations · Monthly \(1\).*Private Member.*paid.*past_due/);
+  assert.equal(el('executive-billing-results').textContent,'');
+  button.click();
+  assert.equal(panel.textContent,'');
+  button.click();
+  portal.denied.add('crm.view');
+  send('ra:permissions-loaded');
+  pending.shift()({data});
+  await tick();
+  assert.equal(panel.textContent,'');
+  assert.equal(panel.hidden,true);
+});
+
+test('CSV refreshes server authorization, includes each event and quotes spreadsheet formulas',async t=>{
+  const calls=[];
+  const {w,el,portal}=await fixture(t,billingOwner(async(name,args)=>{
+    calls.push(args.p_export);
+    const report=billingData();
+    report.data.ledger[0].plan='=1,"example"';
+    return report;
+  }));
+  let csv,downloads=0;
+  w.Blob=class{constructor(parts){csv=parts[0];}};
+  w.URL.createObjectURL=()=> 'blob:fixture';
+  w.URL.revokeObjectURL=()=>{};
+  w.HTMLAnchorElement.prototype.click=()=>downloads++;
+  const run=el('executive-billing-form');
+  const button=el('executive-billing-export');
+  portal.denied.add('people.export');
+  run.requestSubmit();
+  await tick();
+  assert.equal(button.hidden,true);
+  button.click();
+  assert.equal(downloads,0);
+  portal.denied.clear();
+  run.requestSubmit();
+  await tick();
+  assert.equal(button.hidden,false);
+  button.click();
+  await tick();
+  assert.deepEqual(calls,[false,false,true]);
+  assert.equal(downloads,1);
+  assert.equal(csv.split('\r\n').length,5);
+  assert.match(csv,/"'=1,""example"""/);
+  assert.match(csv,/"Refund".*"-500"/);
+  assert.match(csv,/"Void".*"-125"/);
+  assert.doesNotMatch(csv,/Private Member|@|provider|merchant|transaction_id/i);
+});
+
+test('Revoking export during refresh prevents a late file download',async t=>{
+  let release;
+  const {w,el,portal}=await fixture(t,billingOwner(async(name,args)=>args.p_export?
+    new Promise(resolve=>{release=resolve;}):billingData()));
+  let saved=false;
+  w.URL.createObjectURL=()=>{saved=true;};
+  el('executive-billing-form').requestSubmit();
+  await tick();
+  el('executive-billing-export').click();
+  portal.denied.add('people.export');
+  release(billingData());
+  await tick();
+  assert.equal(saved,false);
 });
