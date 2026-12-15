@@ -1,8 +1,8 @@
 'use strict';
 
 // The older checked-in public-file manifest predates the locked manual deploy.
-// Build from the verified private snapshot to preserve current Founder,
-// referral and site assets when applying the reviewed static overlays.
+// Use the verified snapshot when supplied, otherwise reconstruct the same
+// public inputs from the pinned inventory before replacing the output.
 const fs = require('node:fs');
 const path = require('node:path');
 const { prepare, preparePublic } = require('./prepare-release-338.cjs');

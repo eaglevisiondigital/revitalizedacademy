@@ -26,6 +26,8 @@ async function restore({ source, baseline, paths }) {
   const cached = new Map();
   const reviewed = new Set(paths);
   const base = process.env.NETLIFY ? origin(web.deploy_id) : 'https://revitalizedacademy.com';
+  const reuse = !process.env.NETLIFY &&
+    digest(fs.readFileSync(require.resolve('./release-338-portal.cjs'))) === web.reconciler_sha256;
   fs.mkdirSync(source, { mode: 0o700 });
   async function copy([file, { size, hash }]) {
     if (reviewed.has(file) && !Object.hasOwn(release.preserve, file)) return;
@@ -39,7 +41,7 @@ async function restore({ source, baseline, paths }) {
       // Local builds can reuse #343 only for an exact input/output hash pair.
       // Edited modules must pass the original preserve and reconciliation checks.
       const pin = web.reconciled[file];
-      if (!process.env.NETLIFY && bytes && pin && digest(bytes) === pin.source) {
+      if (reuse && bytes && pin && digest(bytes) === pin.source) {
         const result = await download(base, file);
         if (digest(result) === pin.output) {
           cached.set(file, result);

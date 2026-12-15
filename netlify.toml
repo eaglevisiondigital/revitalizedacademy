@@ -13,10 +13,6 @@
 [context.deploy-preview.functions]
   directory = "scripts/staging/library-preview/empty"
 
-# Temporary proof for this draft, removed once the hosted and local hashes agree.
-[[context.deploy-preview.plugins]]
-  package = "./scripts/netlify-locked-static"
-
 [context."codex/rva-habit-tracking-20261202"]
   command = "npm run build"
   publish = "dist"
