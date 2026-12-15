@@ -4,6 +4,15 @@
   command = "node scripts/prepare-repdb.cjs && node scripts/build-production-vitality.cjs"
   publish = "production-dist"
 
+# Ordinary PRs use the isolated staging manifest and no production functions.
+[context.deploy-preview]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context.deploy-preview.functions]
+  directory = "scripts/staging/library-preview/empty"
+
 [context."codex/rva-habit-tracking-20261202"]
   command = "npm run build"
   publish = "dist"

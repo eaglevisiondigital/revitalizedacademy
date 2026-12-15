@@ -1,3 +1,9 @@
+## Netlify build repair · December 15, 2026 · PR only
+
+The production command can now run in a clean checkout without a private `RVA_LOCKED_STATIC_DIR`. It checks the original 719-entry inventory, leaves Netlify's generated TOML out of the public tree and packages 726 files. The [local and hosted builds](https://app.netlify.com/projects/revitalizedacademy/deploys/6b21517420b2305bdcee2321) produced the same SHA-256 inventory, `346edbb813a15feecb2e7b9063483e2d1393ce10da664a192a65f15ee706f73c`. Only the isolated staging tree was deployed to preview.
+
+Keep the immutable deploys in `config/release-338-public-files.json` and `config/release-343-web.json` available. Hosted builds use those deploys. Local builds can reuse published files only when their hashes match. The [full snapshot procedure](docs/engineering/release-338-assets.md#reproduce) remains available. Release approval and production deployment are separate.
+
 ## Portal login contrast · December 15, 2026 · Review only
 
 The staff sign-in screen keeps the approved dark logo on a cream background and uses light footer text on emerald. [Desktop and mobile comparisons, contrast measurements and related screens](docs/engineering/portal-login-contrast/README.md) cover the local check against release #343. Only the shared stylesheet changes in the site build. No artwork, authentication, payment or database changes. No deployment.
