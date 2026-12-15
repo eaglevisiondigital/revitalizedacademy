@@ -32,6 +32,17 @@ function build(env, output) {
     'member/app/client-home.css', 'member/navigation/member-dock.css', 'member/navigation/member-dock.js',
     ...require('../../../config/release-338-public-files.json').program_library,
   ];
+  // Netlify can keep the previous publish directory on repeat builds.
+  // Move only this preview's own output aside. Never mix old and new assets.
+  if (fs.existsSync(output)) {
+    const marker = path.join(output, 'library-build.json');
+    assert(path.basename(output) === 'dist' && fs.realpathSync(output) === output);
+    assert(fs.lstatSync(marker).isFile());
+    const previous = JSON.parse(fs.readFileSync(marker, 'utf8'));
+    assert(previous.project === project && /^[a-f0-9]{40}$/.test(previous.commit));
+    const backup = fs.mkdtempSync(path.join(path.dirname(output), '.staging-private-338-'));
+    fs.renameSync(output, path.join(backup, 'previous'));
+  }
   fs.mkdirSync(output);
   function write(file, bytes) {
     const dest = path.join(output, file);

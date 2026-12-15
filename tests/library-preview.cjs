@@ -33,5 +33,11 @@ test('TEST preserves library source except for the scoped migrated-member gate',
   assert.equal(JSON.parse(read('library-build.json')).commit, env.COMMIT_REF);
   assert(!fs.existsSync(path.join(dir, 'pay')));
   assert(!fs.existsSync(path.join(dir, 'netlify')));
+  fs.writeFileSync(path.join(dir, 'stale.js'), 'old');
+  build({ ...env, COMMIT_REF: 'c'.repeat(40) }, dir);
+  assert.equal(JSON.parse(read('library-build.json')).commit, 'c'.repeat(40));
+  assert(!fs.existsSync(path.join(dir, 'stale.js')));
+  fs.writeFileSync(path.join(dir, 'library-build.json'), JSON.stringify({ project: 'other', commit: env.COMMIT_REF }));
   assert.throws(() => build(env, dir));
+  assert.equal(JSON.parse(read('library-build.json')).project, 'other');
 });
