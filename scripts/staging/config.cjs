@@ -43,13 +43,23 @@ function previewOrigin(env) {
  return origin;
 }
 
+// A manual draft pinned to the stacked branch has no GitHub review alias.
+// Its sole origin must be this build's immutable Netlify URL.
+function roundTwoDraft(env) {
+ return env.NETLIFY === 'true' && env.CONTEXT === 'deploy-preview' && !env.REVIEW_ID &&
+   env.SITE_ID === linkedSiteId && (env.HEAD || env.BRANCH) === 'codex/justyn-round2-20261214' &&
+   /^[a-f0-9]{24}$/.test(env.DEPLOY_ID || '') &&
+   env.DEPLOY_URL === 'https://' + env.DEPLOY_ID + '--revitalizedacademy.netlify.app';
+}
+
 function isolatedPreviewOrigins(env) {
  const preview = portalPreview(env);
- if (preview &&
+ const draft = roundTwoDraft(env);
+ if (preview && !draft &&
      (env.SITE_ID !== (preview.siteId ?? linkedSiteId) || env.REVIEW_ID !== preview.review || !hasPreviewRef(env, preview))) {
   throw Error(`The ${preview.name} preview requires its approved Netlify site, branch and pull request`);
  }
- const alias = previewOrigin(env);
+ const alias = draft ? env.DEPLOY_URL : previewOrigin(env);
  if (!alias || !env.DEPLOY_URL || !/^[0-9a-f]{40}$/.test(env.COMMIT_REF || '')) {
   throw Error('Isolated staff builds require an unpublished Netlify Deploy Preview with a commit and immutable URL');
  }
@@ -73,7 +83,7 @@ function config(env=process.env){
    supabaseKey:env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
    appOrigin,
    paymentMode:'synthetic',
-   fallbackOrigins:[immutableOrigin],
+   fallbackOrigins:appOrigin===immutableOrigin?[]:[immutableOrigin],
   });
  }
  const preview = previewOrigin(env);
@@ -90,7 +100,7 @@ function deploymentGuard(c,env=process.env){
   const [alias, immutableOrigin] = isolatedPreviewOrigins(env);
   if (c.environment !== 'staging' || c.projectRef !== (isolatedPreview?.projectRef ?? isolatedPreviewProject) ||
       c.appOrigin !== alias || c.paymentMode !== 'synthetic' ||
-      c.fallbackOrigins.length !== 1 || c.fallbackOrigins[0] !== immutableOrigin) {
+      (alias === immutableOrigin ? c.fallbackOrigins.length !== 0 : c.fallbackOrigins.length !== 1 || c.fallbackOrigins[0] !== immutableOrigin)) {
    throw Error('Staff preview requires the isolated Supabase project and synthetic payments');
   }
   return;
@@ -108,4 +118,4 @@ function deploymentGuard(c,env=process.env){
  if(env.BRANCH!==(c.environment==='staging'?'codex/staging':'main'))throw Error('Netlify branch does not match environment');
  if(c.environment==='local')throw Error('Local builds cannot deploy to Netlify');
 }
-module.exports={config,deploymentGuard,isHabitPreview,portalPreview};
+module.exports={roundTwoDraft,config,deploymentGuard,isHabitPreview,portalPreview};

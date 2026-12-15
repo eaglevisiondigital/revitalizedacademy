@@ -35,3 +35,17 @@ test('The hosted walkthrough requires the intended branch, exact commit and allo
     assert.throws(()=>guard({...receipt,RVA343_ACCEPTANCE:JSON.stringify({...spec,...patch})}));
   }
 });
+
+test('A stacked draft accepts only its own immutable URL, project and branch',()=>{
+  const draft={...receipt,REVIEW_ID:undefined,DEPLOY_ID:'a'.repeat(24),DEPLOY_PRIME_URL:env.DEPLOY_URL};
+  const c=config(draft);
+  assert.equal(c.appOrigin,draft.DEPLOY_URL);
+  assert.deepEqual(c.allowedOrigins,[draft.DEPLOY_URL]);
+  deploymentGuard(c,draft);
+  assert.deepEqual(guard(draft),spec);
+  for (const patch of [{DEPLOY_ID:'b'.repeat(24)},{DEPLOY_URL:'https://revitalizedacademy.com'},
+    {HEAD:'main'},{SITE_ID:'wrong'},{CONTEXT:'production'},{REVIEW_ID:'342'}]) {
+    assert.throws(()=>guard({...draft,...patch}));
+    assert.throws(()=>config({...draft,...patch}));
+  }
+});

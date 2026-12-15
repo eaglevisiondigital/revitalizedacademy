@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs');
 const path=require('node:path');
-const {config, deploymentGuard,portalPreview}=require('./staging/config.cjs');
+const {config, deploymentGuard,portalPreview,roundTwoDraft}=require('./staging/config.cjs');
 const root=path.resolve(__dirname,'..');
 function build(env=process.env,out=path.join(root,'dist')) {
   const review = portalPreview(env);
@@ -9,7 +9,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
   if (!bundle && review?.name!=='justyn') throw Error('Requires the isolated Justyn preview');
   const c=config(env);
   deploymentGuard(c,env);
-  if (c.appOrigin!=='https://deploy-preview-'+review.review+'--revitalizedacademy.netlify.app'||
+  if (c.appOrigin!==(roundTwoDraft(env)?env.DEPLOY_URL:'https://deploy-preview-'+review.review+'--revitalizedacademy.netlify.app')||
       c.supabaseUrl!=='https://ferlxtisjxdvkjkgkqiy.supabase.co'||c.paymentMode!=='synthetic') throw Error('TEST only');
   const files=new Set(require('../config/public-files.json').filter(file=>
     /^(?:portal\/(?:[^/]+\.(?:css|js)|index\.html|manifest\.webmanifest|affiliate-office\/.*\.(css|mjs))|member\/(?:index\.html|onboarding\/onboarding\.(?:css|js))|(?:js|css)\/[^/]+\.(?:css|js)|assets\/images\/revitalized-[\w-]+\.png)$/.test(file)));
