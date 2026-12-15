@@ -1,0 +1,133 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { execFileSync, spawnSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { test } = require('node:test');
+const { prepare, reviewedPaths } = require('../scripts/prepare-release-338.cjs');
+const release = require('../config/release-338-public-files.json');
+const root = path.resolve(__dirname, '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const digest = (data, algorithm = 'sha256') => createHash(algorithm).update(data).digest('hex');
+
+function temporary(t) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'release-338-'));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  return folder;
+}
+
+test('the allowlist covers the original 84 changed static assets, with Option B counted separately', () => {
+  const paths = reviewedPaths();
+  const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
+  const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
+  // CI checks out full history. An exported tree can use the independent path digest.
+  if (spawnSync('git', ['cat-file', '-e', head], { cwd: root }).status === 0) {
+    const expected = execFileSync('git', ['diff', '--name-only', main, head, '--',
+      'assets', 'css', 'health-hope-live.html', 'js', 'member', 'portal'], { cwd: root, encoding: 'utf8' });
+    assert.deepEqual(release.review_338, expected.trim().split('\n'));
+  }
+  assert.equal(digest(release.review_338.join('\n')), 'd2c15093def5d6bf2cea787c768fe8c9eef1ef0f48d5bbca732612cf857c8953');
+  const prior = new Set(require('../config/locked-deploy-6b12a2469d7be62c85611dff.json').files.map(f => f.path));
+  assert.equal(release.review_338.filter(file => !prior.has(file)).length, 58);
+  assert.deepEqual(release.program_library, ['client-program-library.css', 'index.html', 'route.js'].map(x => 'member/program-library/' + x));
+  assert.deepEqual(Object.keys(release.preserve).sort(), [...require('../scripts/release-338-portal.cjs').keys()].sort());
+  for (const file of paths) assert.ok(fs.lstatSync(path.join(root, file)).isFile(), file);
+});
+
+test('a stale directory or a symlink cannot be used in place of the pinned deploy', t => {
+  const parent = temporary(t);
+  const source = path.join(parent, 'stale');
+  const output = path.join(parent, 'out');
+  fs.mkdirSync(source);
+  fs.writeFileSync(path.join(source, 'index.html'), 'stale');
+  assert.throws(() => prepare({ source, output }), /inventory differs/);
+  fs.symlinkSync(path.join(source, 'index.html'), path.join(source, 'link.html'));
+  assert.throws(() => prepare({ source, output }), /Unsafe static asset/);
+  assert.equal(fs.existsSync(output), false);
+});
+
+test('full builder writes the review overlay, keeps locked sections and all unrelated files, and rejects drift', t => {
+  // Exercise the unmodified entry point against a small, locally pinned snapshot.
+  // The actual 719-file Netlify inventory is verified by the separate overlay run.
+  const dir = temporary(t);
+  const locked = path.join(dir, 'locked');
+  const config = structuredClone(release);
+  const all = reviewedPaths();
+  for (const file of [...all, 'scripts/build-production-vitality.cjs', 'scripts/prepare-release-338.cjs', 'scripts/release-338-portal.cjs']) {
+    fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
+    fs.copyFileSync(path.join(root, file), path.join(dir, file));
+  }
+  const inputs = {
+    'unrelated.html': 'unrelated locked bytes',
+    'css/dashboard-splash.css': read('css/dashboard-splash.css'),
+    'portal/index.html': read('portal/index.html')
+      .replace('/css/review-standard.css?v=338', '/portal/portal-coach-workspace.css?v=1')
+      .replace('<section id="client-starting-score"', '<section id="coach-record-actions"')
+      .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
+      .replace('src="portal-wellness.js?', 'src="/portal/portal-health-mission.js?v=1"></script>\n  <script defer src="portal-wellness.js?')
+      .replace('portal.js?v=69bbafd9e1dcd7fb', 'portal.js?v=locked'),
+    'portal/portal-programs.js': read('portal/portal-programs.js').replace('let courseBuilderModal=null;', 'let courseBuilderModal=null; function saveCourseLesson(){}'),
+    'portal/portal-programs.css': '.course-builder-lesson-actions{display:flex}\n',
+    'portal/portal-action-center.js': read('portal/portal-action-center.js'),
+    'portal/portal-people-directory.js': `  // Existing CRM relation
+  async function exportCsv(){
+    const snapshot=Object.freeze({...currentConfiguration()});
+    await client.rpc("log_people_export",snapshot);
+  }
+  function closeImport(){}`,
+    'portal/portal-coaching.js': read('portal/portal-coaching.js')
+      .replace('let access = null;', 'let loadedContactId = null; let loadRevision = 0; let access = null;')
+      .replace('!portal.hasPermission("coaching.view")) return;', 'contact.id !== loadedContactId) return;'),
+    'portal/portal-documents.js': '/* previous */',
+    'portal/portal-member-messaging.js': '/* previous */',
+  };
+  const inventory = Object.keys(inputs).sort().map(file => {
+    const bytes = Buffer.from(inputs[file]);
+    fs.mkdirSync(path.dirname(path.join(locked, file)), { recursive: true });
+    fs.writeFileSync(path.join(locked, file), bytes);
+    if (config.preserve[file]) config.preserve[file] = digest(bytes);
+    return [file, bytes.length, digest(bytes, 'sha1')];
+  });
+  config.static_files = inventory.length;
+  config.inventory_sha256 = digest(JSON.stringify(inventory));
+  fs.mkdirSync(path.join(dir, 'config'));
+  fs.writeFileSync(path.join(dir, 'config/release-338-public-files.json'), JSON.stringify(config));
+  const build = context => JSON.parse(execFileSync(process.execPath, ['scripts/build-production-vitality.cjs'], {
+    cwd: dir, encoding: 'utf8', stdio: 'pipe', env: { ...process.env, CONTEXT: context, RVA_LOCKED_STATIC_DIR: locked },
+  }));
+  assert.throws(() => build('deploy-preview'), /not allowed in this deploy context/);
+  const receipt = build('production');
+  const published = path.join(dir, 'production-dist');
+  const output = file => fs.readFileSync(path.join(published, file), 'utf8');
+  assert.equal(receipt.production_ready, false);
+  assert.deepEqual(receipt.packaged_files.sort(), [...all].sort());
+  assert.equal(receipt.files, all.length + 1);
+  assert.equal(output('unrelated.html'), inputs['unrelated.html']);
+  assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
+  assert.match(output('portal/index.html'), /id="client-starting-score"/);
+  assert.match(output('portal/portal-programs.js'), /function saveCourseLesson/);
+  assert.match(output('portal/portal-programs.js'), /standard_habits/);
+  assert.match(output('portal/portal-people-directory.js'), /log_people_export/);
+  assert.match(output('portal/portal-people-directory.js'), /filterByPlan/);
+  for (const file of all) {
+    if (!config.preserve[file]) assert.deepEqual(fs.readFileSync(path.join(published, file)), fs.readFileSync(path.join(root, file)), file);
+    if (/\.(?:m?js|html)$/.test(file)) assert.doesNotMatch(output(file), /justyn_test_|review_sync_my_|hhl_test_|deploy-preview-\d+--/);
+  }
+  // Metadata mode must write the same 87 files while omitting every
+  // unrelated asset. Test the CLI against the very same fixture inventory.
+  const manifest = path.join(dir, 'files.json');
+  const proof = path.join(dir, 'proof');
+  fs.writeFileSync(manifest, JSON.stringify(inventory.map(([name, size, sha]) => ({ path: '/' + name, size, sha }))));
+  const overlay = JSON.parse(execFileSync(process.execPath, ['scripts/prepare-release-338.cjs', '--overlay', locked, manifest, proof], {
+    cwd: dir, encoding: 'utf8', stdio: 'pipe',
+  }));
+  assert.deepEqual(overlay.map(entry => entry.path), all);
+  for (const file of all) assert.deepEqual(fs.readFileSync(path.join(proof, 'overlay', file)), fs.readFileSync(path.join(published, file)));
+  assert.equal(fs.existsSync(path.join(proof, 'public')), false);
+  assert.equal(fs.existsSync(path.join(proof, 'overlay/unrelated.html')), false);
+  fs.appendFileSync(path.join(locked, 'unrelated.html'), 'changed');
+  assert.throws(() => build('production'), /inventory differs/);
+  assert.equal(output('unrelated.html'), inputs['unrelated.html']);
+});

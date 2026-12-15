@@ -368,3 +368,46 @@
 
 [context."refs/pull/338/head".functions]
   directory = "netlify/justyn-preview-functions"
+
+# Isolated member library TEST review. No server functions.
+[context."codex/rva-release-remediation-20261214"]
+  command = "node scripts/staging/library-preview/build.cjs"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-release-remediation-20261214".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-release-remediation-20261214".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."codex/rva-release-remediation-20261214".plugins]]
+  package = "./scripts/staging/library-preview"
+
+[context."pull/344/head"]
+  command = "node scripts/staging/library-preview/build.cjs"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/344/head".environment]
+  NODE_VERSION = "24"
+
+[context."pull/344/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."pull/344/head".plugins]]
+  package = "./scripts/staging/library-preview"
+
+[context."refs/pull/344/head"]
+  command = "node scripts/staging/library-preview/build.cjs"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/344/head".environment]
+  NODE_VERSION = "24"
+
+[context."refs/pull/344/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."refs/pull/344/head".plugins]]
+  package = "./scripts/staging/library-preview"
