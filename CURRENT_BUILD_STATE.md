@@ -20,6 +20,10 @@ Two forward migrations and one synthetic member adapter were applied only to TES
 
 All four [signed-in TEST walkthroughs](docs/engineering/justyn-basecamp/README.md) passed. [Integration notes](docs/engineering/justyn-basecamp/integration.md) list three TEST migrations and release prerequisites. Before release, review [25 ingredient-count differences](docs/engineering/justyn-basecamp/recipe-review.md) among the 48 recoverable methods. No production changes or merge.
 
+## Founder B5 · Recipe instructions · December 15, 2026
+
+The staff recipe builder now displays saved instructions. Both mobile member views can jump directly to the method. [Local preview and regression checks](docs/engineering/founder-b5/README.md) use a synthetic copy of Raw Tomato Soup and the existing #342 migration in an isolated database. Source recovery and ingredient reconciliation remain editorial work. No hosted data changes or deployment.
+
 ## #338 production preparation · 2026-12-15
 
 The nine first-time migrations for calendar, HHL guest sessions, work desk, habits, member profile, nutrition, file delivery, desk commands and file receipts are recorded on production from 20261215042107 through 20261215042144. The earlier restoration remains recorded once at 20261215030246. Read-only verification found both authenticated home RPCs, the non-null staff upload flag with default false, and both file triggers.
