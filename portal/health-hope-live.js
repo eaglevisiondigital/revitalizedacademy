@@ -630,7 +630,11 @@
     classFields.id.defaultValue = '';
     classFields.revision.defaultValue = '';
     classFields.zoom_url.setCustomValidity('');
-    queueMicrotask(updateSchedule);
+    classFields.until_date.min = '';
+    classFields.until_date.disabled = true;
+    el('hhl-days').disabled = el('hhl-days').hidden = true;
+    el('hhl-repeat-hint').hidden = true;
+    dayBoxes.forEach(box=>box.setCustomValidity(''));
   };
   submit(classForm,'class-save',form=>{
     const data = new FormData(form);
