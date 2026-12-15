@@ -61,8 +61,12 @@
       status.textContent = 'You’re registered for this class.';
       if (item.has_zoom && item.can_join !== false) meetingButton(panel,item,status);
     }
+    if (item.can_join === false) {
+      status.textContent = 'View only. Registration and joining are unavailable for this class.';
+      return;
+    }
     if (item.registered === true) return confirmed();
-    if (item.can_join === false || !item.id || Date.parse(item.starts_at) <= Date.now()) {
+    if (!item.id || Date.parse(item.starts_at) <= Date.now()) {
       status.textContent = 'Registration is closed for this class.';
       return;
     }

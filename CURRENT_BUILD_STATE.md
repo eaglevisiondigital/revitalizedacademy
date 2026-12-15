@@ -102,6 +102,10 @@ The forward migration is `20261212233938_enrollment_terms_and_agreement.sql`. Th
 
 PR #329 now packages a preview-only [isolated enrollment test](scripts/staging/enrollment-329/README.md) with the MK4 profile route. The application database is a separate set of schemas on the TEST branch. Existing shared enrollments, production migrations, production program names and the member shell are outside the preview setup. The loopback report above documents earlier tests. Use the hosted check receipts for the merge decision.
 
+## Founder F2 · Class access · Local preview
+
+[Class types and access checks](docs/engineering/founder-f2/README.md) cover member visibility, registration and Zoom access with explicit child and guardian eligibility. HHL migration 20261215171551 follows F1. Tested locally with synthetic households. No hosted changes.
+
 ## RELEASE CANDIDATE — Staff program assignment and record consistency — 2026-12-12
 
 The Staff Portal now previews plans for a missing country without a write, saves a country only on explicit confirmation, filters plans by active program and lets authorized staff save and reopen a pending enrollment. Market-priced products retain their existing eligibility, payment and agreement rules. For a program without those products, the catalog supplies an assignment-only option. Saving keeps the terms on the activation and membership. It cannot overwrite issued terms or rebind protected access.
