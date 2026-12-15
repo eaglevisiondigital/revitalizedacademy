@@ -1,3 +1,9 @@
+## Release remediation for #338 · TEST only · 2026-12-15
+
+Based on #338 at `8359afb`. The [prerequisite migration](supabase/migrations/20261215015537_restore_hhl_registrants_and_roadmap_results.sql) restores the scoped staff registrant API and issued Roadmap reader with their missing private dependencies. It must precede the separate HHL guest and profile starting-score environment scripts in any later authorized release. The new private version store starts empty. No scoring, publishing or data backfill is included. The [locked build listing](docs/engineering/release-338-assets.md) covers all 84 review assets plus three member Program Library files.
+
+The live route source now implements Option B using the existing authenticated course and workout APIs. Continue appears first for an unfinished course or started plan. Browse by type and search follow. The scoped Netlify review uses the same two migrated TEST members as #338 and a read-only lesson destination for TEST's older course API. The release package retains the deployed lesson player and member access check. No merge, live migration or production publication is part of this review.
+
 ## REVIEW ONLY — Justyn system review · December 14, 2026
 
 [PR #338](https://github.com/eaglevisiondigital/revitalizedacademy/pull/338) contains the three requested batches and two Program Library concepts. The [hosted TEST evidence](docs/engineering/justyn-review/README.md) covers all 28 items across serial signed-in walkthroughs. Each item records its preview route, actor, action sequence and screenshots. The [receipt index](docs/engineering/justyn-review/proof/receipts.json) pins the actual capture commits. The design options do not change the live Program Library.
