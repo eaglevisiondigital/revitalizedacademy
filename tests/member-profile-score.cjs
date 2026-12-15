@@ -81,7 +81,7 @@ test('Member Home has one profile block. The score guide focuses the next missin
   run(w, 'member/app/member-intake.js');
   run(w, 'member/app/dashboard-view.js');
   const state = { items:{age:'completed',height:'pending',weight:'pending',goals:'completed'},
-    linked:true, roadmap_missing:false, roadmap_state:'completed', next_section:'Basic Info', standalone:true };
+    linked:true, roadmap_missing:false, roadmap_state:'in_progress', next_section:'Basic Info', standalone:true };
   const client = {
     async rpc(name,args) {
       if (args.op === 'summary') {
@@ -145,27 +145,38 @@ test('Score guidance distinguishes unfinished steps, a true zero, coach source, 
   assert.equal(doc.querySelector('#health-score').textContent,'0');
   assert.match(guide.textContent,/Coach-assigned/);
   assert.ok(guide.querySelector('[data-health-questions]'));
-  state.score_source='roadmap'; state.starting_score=78;
+  state.roadmap_state='completed'; state.score_source='roadmap'; state.starting_score=78;
   paint({});
   assert.equal(doc.querySelector('#health-score').textContent,'78');
   assert.doesNotMatch(guide.textContent,/Coach-assigned/);
   paint({health_score:82});
   assert.equal(doc.querySelector('#health-score').textContent,'82');
   assert.match(guide.textContent,/Vitality Roadmap.*78/);
-  assert.ok(guide.querySelector('[data-health-questions]'));
-  state.roadmap_state='completed'; state.items={}; state.profile_complete=true;
-  paint({});
-  assert.ok(guide.querySelector('[data-health-questions]')); // partial historical Roadmap
-  state.roadmap_missing=false; state.next_section='Health Diagnostic';
-  paint({});
-  assert.ok(guide.querySelector('[data-health-questions]')); // stale completion marker
-  state.next_section=null; state.items={wearable:'skipped',progress_before:'pending'};
-  paint({});
-  assert.equal(guide.querySelector('[data-health-questions]').pathname,'/member/app/');
-  state.items.wearable='completed';
-  paint({});
   assert.equal(guide.querySelector('[data-health-questions]'), null);
-  assert.match(guide.textContent,/Vitality Roadmap.*78/);
+  assert.equal(guide.querySelector('a').pathname,'/member/roadmap/');
+  // Current catalog coverage, pending intake and optional skipped fields
+  // are separate from a completed, released assessment.
+  for (const changes of [
+    {items:{},profile_complete:true,roadmap_missing:true},
+    {roadmap_missing:false,next_section:'Health Diagnostic'},
+    {next_section:null,items:{wearable:'skipped',progress_before:'pending'}}
+  ]) {
+    Object.assign(state,changes);
+    paint({});
+    assert.equal(doc.querySelector('#health-score').textContent,'78');
+    assert.equal(guide.querySelector('[data-health-questions]'),null);
+    assert.match(guide.textContent,/Vitality Roadmap.*78/);
+  }
+  state.starting_score=0;
+  paint({});
+  assert.equal(doc.querySelector('#health-score').textContent,'0');
+  assert.equal(guide.querySelector('[data-health-questions]'),null);
+  state.starting_score=null; state.score_source=null; state.roadmap_missing=true;
+  paint({});
+  assert.equal(doc.querySelector('#health-score').hidden,true);
+  assert.match(guide.textContent,/Roadmap is complete/);
+  assert.equal(guide.querySelector('a').pathname,'/member/messages/');
+  assert.equal(guide.querySelector('[data-health-questions]'),null);
   w.close();
 });
 
@@ -227,4 +238,68 @@ test('Coach controls use the selected record and clear private results on close.
   assert(section.hidden);
   assert.equal(section.querySelector('output').textContent,'');
   w.close();
+});
+
+test('Roadmap renders only a verified starting score, including zero, never completion percent', t => {
+  const w = dom('member/roadmap/index.html');
+  t.after(() => w.close());
+  run(w,'member/roadmap/client-roadmap.js');
+  const panel = w.document.querySelector('#client-section-content');
+  const snapshot = {assessment:{status:'completed',completion_percent:100}};
+  const profile = {roadmap_state:'completed',score_source:'coach',starting_score:0};
+  const paint = () => w.RVAClientRoadmap.render(panel,snapshot,profile);
+  paint();
+  assert.equal(panel.querySelector('.roadmap-score strong').textContent,'0');
+  assert.match(panel.querySelector('.roadmap-score').textContent,/Coach-assigned/);
+  for (const invalid of [null, undefined, -1, 101, '78', false, Infinity]) {
+    profile.starting_score = invalid;
+    paint();
+    assert.equal(panel.querySelector('.roadmap-score'),null);
+    assert.match(panel.textContent,/isn’t available yet/);
+  }
+  profile.starting_score=78;
+  profile.roadmap_state='in_progress';
+  paint();
+  assert.equal(panel.querySelector('.roadmap-score'),null);
+  snapshot.assessment.status='in_progress';
+  profile.roadmap_state='completed';
+  paint();
+  assert.equal(panel.querySelector('.roadmap-score'),null);
+});
+
+test('Roadmap keeps its overview on score read failure and ignores results after sign-out', async t => {
+  for (const failure of [false,true]) {
+    const w=dom('member/roadmap/index.html');
+    t.after(() => w.close());
+    const panel=w.document.querySelector('#client-section-content');
+    let authEvent, finish;
+    const calls=[];
+    w.RVA_ENV={};
+    w.supabase={createClient:()=>({
+      auth:{onAuthStateChange(cb){authEvent=cb;},getUser:async()=>({data:{user:{id:'member'}}})},
+      rpc:async(name,args)=>{
+        calls.push([name,args]);
+        if(name==='member_paid_access_allowed') return {data:true};
+        if(name==='get_my_client_roadmap') return {data:{assessment:{status:'completed',completion_percent:100}}};
+        return new Promise(resolve=>{finish=resolve;});
+      }
+    })};
+    run(w,'member/roadmap/client-roadmap.js');
+    run(w,'member/roadmap/route.js');
+    await tick();
+    assert.equal(calls[2][0],'review_member_profile');
+    assert.equal(calls[2][1].op,'summary');
+    assert.equal(calls[2][1].target,undefined);
+    assert.match(panel.textContent,/Completed/);
+    if(failure) finish({error:{code:'42501'}});
+    else {
+      authEvent('SIGNED_OUT');
+      finish({data:{roadmap_state:'completed',starting_score:78,score_source:'roadmap'}});
+    }
+    await tick();
+    assert.equal(panel.querySelector('.roadmap-score'),null);
+    if(failure) assert.match(panel.textContent,/Completed/);
+    else assert.equal(panel.textContent,'');
+    assert.equal(calls.length,3);
+  }
 });

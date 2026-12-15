@@ -14,6 +14,10 @@ The staff sign-in screen keeps the approved dark logo on a cream background and 
 
 Two forward migrations and one synthetic member adapter were applied only to TEST. Keep the adapter and build runner out of production. The preview used synthetic staff and member access. See the linked report for the initial task timeout, test coverage and release prerequisites. The stack is unmerged and awaiting David’s release decision. No production publish.
 
+## B1 · Completed Vitality Roadmaps · December 15, 2026 · Review only
+
+[Local browser and database proof](docs/engineering/founder-b1/README.md) covers a completed synthetic Roadmap with released score 78 and gaps in the current question catalog. Home and saved Health Score links respect verified completion. The Roadmap now displays the authorized starting score. Profile editing stays separate. No scoring, migration or data changes. Hosted verification remains outstanding.
+
 ## REVIEW ONLY — Justyn Basecamp fixes and Health Score questions · December 14, 2026
 
 [Draft PR #342](https://github.com/eaglevisiondigital/revitalizedacademy/pull/342) extends #338. Staff can edit published course modules and save multiline 40 Day Health Mission targets and habits. Members can read restored recipe directions and follow the Health Score button through outstanding adult Roadmap and intake questions. Item 26 supplies the guided profile path and item 27 retains the existing starting score. New calculation remains disabled pending Justyn’s V4 verification and testing.

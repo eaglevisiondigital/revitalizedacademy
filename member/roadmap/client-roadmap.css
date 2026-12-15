@@ -131,6 +131,21 @@
 .roadmap-progress progress::-webkit-progress-value { background: var(--roadmap-green); border-radius: 1rem; }
 .roadmap-progress progress::-moz-progress-bar { background: var(--roadmap-green); border-radius: 1rem; }
 
+.roadmap-score {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: .8rem;
+  margin-top: 1rem;
+  padding: .8rem;
+  border-radius: .75rem;
+  background: var(--roadmap-pale);
+  color: var(--roadmap-forest);
+}
+.roadmap-score strong { grid-row: span 2; font-size: 1.8rem; line-height: 1; }
+.roadmap-score span { font-weight: 650; font-size: .9rem; }
+.roadmap-score small { color: var(--roadmap-muted); }
+
 .roadmap-dates {
   display: flex;
   flex-wrap: wrap;
