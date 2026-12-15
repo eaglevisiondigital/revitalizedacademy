@@ -1097,3 +1097,7 @@ Both:
 The member Goal and Habit forms now retain request UUIDs through failed retries, generate a new UUID when the payload changes, disable submit while active, and clear retry state on success/modal close.
 
 The original legacy goal/habit RPCs remain present for compatibility.
+
+## December 15, 2026 • Acceptance review
+
+[Acceptance report and test evidence](docs/engineering/acceptance-20261215/README.md) covers the feature register, December 14 actions, payment checks and role-specific gaps. Hosted TEST and genuine independent role acceptance remain open. This is a documentation change only. No production release, data repair or approval is recorded.
