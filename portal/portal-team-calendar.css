@@ -104,3 +104,11 @@
 #account-modal .account-dialog:has(#calendar-zoom-settings[open]){
   max-height:calc(100dvh - 44px);overflow-y:auto;overscroll-behavior:contain;background:#FCFBF5
 }
+
+/* The workspace switcher already checks Health & Hope access. Its destination
+   separately checks management rights before showing either scheduling form. */
+#team-calendar-panel .calendar-events-guide {display:none}
+#portal-view:has(#staff-dashboard-switcher [data-dashboard="health-hope-live"]) .calendar-events-guide {
+  display:block; margin-top:8px
+}
+.calendar-events-guide a {color:#0B5136; font-weight:700; text-decoration:underline; text-underline-offset:3px}

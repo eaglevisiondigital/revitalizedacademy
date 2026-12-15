@@ -53,8 +53,13 @@
     }
     let sessions = [], sending = false, requestKey = null, payloadKey = null, requestGeneration = 0, disposed = false, checking = false;
     const setStatus = text => {status.textContent = text;};
-    function render() {
-      const open = available(sessions), selected = select.value;
+    // A member card can request a session, but the public schedule determines
+    // which dates are open. Never silently substitute a different occurrence.
+    let requestedSession = new URL(doc.URL).searchParams.get('session');
+    let selectionClosed = false;
+    function render(loaded = true) {
+      const open = available(sessions), selected = select.value || (loaded && requestedSession);
+      if (loaded) requestedSession = null;
       select.replaceChildren();
       const placeholder = doc.createElement('option'); placeholder.value = ''; placeholder.textContent = open.length ? 'Choose a Thursday' : 'No sessions currently available'; select.append(placeholder);
       for (const session of open) {
@@ -62,11 +67,16 @@
         const local = new Intl.DateTimeFormat(undefined, {weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'}).format(new Date(session.starts_at));
         option.textContent = [label(session), 'Your time: ' + local, speaker(session)].filter(Boolean).join(' · '); select.append(option);
       }
-      if (open.some(row => row.id === selected)) select.value = selected;
+      if (open.some(row => row.id === selected)) {
+        select.value = selected;
+        selectionClosed = false;
+      } else if (selected && loaded) selectionClosed = true;
       select.disabled = !open.length || sending; submit.disabled = preview || !open.length || sending;
       availability.textContent = open.length ? 'Choose the session you’d like to attend.' : 'The next session is being confirmed. Please check back soon.';
       const selectedSpeaker = speaker(open.find(row => row.id === select.value) || {});
       if (selectedSpeaker) availability.textContent = selectedSpeaker;
+      if (selectionClosed) availability.textContent = 'Registration for the selected session is unavailable. ' +
+        (open.length ? 'Choose another session below.' : 'Please check back for new dates.');
       if (preview) availability.textContent += ' Registration is disabled in this preview.';
       const next = open[0]; clock.hidden = !next;
       if (next) for (const [key, value] of Object.entries(countdown(next))) doc.querySelector('[data-hhl-' + key + ']').textContent = String(value).padStart(2, '0');
@@ -90,7 +100,7 @@
         sessions = Array.isArray(data.sessions) ? data.sessions : []; render();
       } catch {
         if (disposed || generation !== requestGeneration) return;
-        sessions = []; render(); availability.textContent = 'Session availability is temporarily unavailable. Please try again shortly.';
+        sessions = []; render(false); availability.textContent = 'Session availability is temporarily unavailable. Please try again shortly.';
       } finally { checking = false; }
     }
     const timer = setInterval(() => {
@@ -101,7 +111,7 @@
       clock.hidden = false;
     }, 1000);
     const poll = setInterval(refresh, 30000);
-    select.addEventListener('change', render);
+    select.addEventListener('change', () => { selectionClosed = false; render(); });
     form.addEventListener('submit', async event => {
       event.preventDefault(); if (preview || sending || !form.reportValidity()) return;
       const selected = available(sessions).find(row => row.id === select.value);
