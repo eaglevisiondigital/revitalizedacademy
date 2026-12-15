@@ -60,6 +60,10 @@ The branch-specific Netlify builder packages the staff, advocate, member and gue
 
 The preview records an explicit email link check-in. It does not infer Zoom attendance. TEST credentials used by the one-time browser check were removed from the branch-scoped build environment. The synthetic data remains in TEST for grading. No production migration, merge or deploy was performed.
 
+## Founder F7 · Course module editing · December 15, 2026
+
+Staff Help now explains how to edit an existing module and opens Courses for learning managers. The #342 editor keeps the intended destination of a draft lesson when modules move. [Local proof](docs/engineering/founder-f7/README.md) covers creation, saving and reopening. The local migration `20261215171936_active_course_module_authors.sql` requires active content author access for module writes. No hosted changes or deployment.
+
 ## RELEASE CANDIDATE — Staff Help Center — 2026-12-09
 
 The staff portal source adds Help at `/portal/#help`. Search ranks titles, keywords, and article text. The topic index groups 25 articles across nine areas, with explicit availability notes where steps depend on a gate or the workflow is absent. Active staff can read the library. Active Owners and Admins with completed onboarding and effective `staff.manage` can create and edit articles. The API validates each session, and the article store rejects stale edits.
