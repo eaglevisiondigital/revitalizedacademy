@@ -7,7 +7,6 @@
   const el=(id)=>document.getElementById(id);
 
   let subscriptions=[];
-  let plans=[];
   let programs=[];
 
   function stat(label,value,warn=false){
@@ -99,20 +98,18 @@
     el("billing-operations-panel").classList.remove("hidden");
     el("billing-new-plan").disabled=!(portal.hasPermission?.("finance.manage")??false);
 
-    const [subsResult,plansResult,programsResult]=await Promise.all([
-      client.from("admin_billing_overview").select("*").order("next_charge_at",{ascending:true,nullsFirst:false}),
-      client.from("billing_plans").select("*").order("name"),
+    const [subsResult,programsResult]=await Promise.all([
+      client.from("admin_billing_overview").select("contact_id,client_name,email,program_name,billing_plan_name,billing_interval,amount_cents,currency,status,next_charge_at,failed_payment_count").order("next_charge_at",{ascending:true,nullsFirst:false}),
       client.from("program_catalog").select("program_code,name,active").eq("active",true).order("name")
     ]);
 
-    const failed=[subsResult,plansResult,programsResult].find(r=>r.error);
+    const failed=[subsResult,programsResult].find(r=>r.error);
     if(failed?.error){
       el("billing-operations-list").innerHTML='<div class="empty-state">Billing operations could not be loaded. '+failed.error.message+'</div>';
       return;
     }
 
     subscriptions=subsResult.data||[];
-    plans=plansResult.data||[];
     programs=programsResult.data||[];
     render();
   }

@@ -1,6 +1,7 @@
 import {createHmac} from 'node:crypto';
 import {decimal, PaymentError, tokenHash} from './payment-domain.mjs';
 import {gateway} from './payment-gateway.mjs';
+import {paymentMode} from './payment-rpc.mjs';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function uuid(value) {
@@ -9,7 +10,7 @@ function uuid(value) {
 }
 
 export async function handleInvoiceAction(action, body, {
-  env, fetcher, origin, configured, sandboxRecipient, identity, invoiceCommand, gatewayName,
+  env, fetcher, origin, sandboxRecipient, identity, invoiceCommand,
 }) {
   const actor = {actor_id: identity.actor_id};
   if (action === 'staff-invoice-list') return invoiceCommand('list', {...actor, contact_id: uuid(body.contact_id)});
@@ -31,15 +32,13 @@ export async function handleInvoiceAction(action, body, {
 
   const delivery = await invoiceCommand('delivery_context', input);
   if (delivery.invoice) return delivery.invoice;
-  const selected = delivery.gateway || gatewayName;
-  await configured(selected);
-  sandboxRecipient(delivery.payer_email);
-  if (selected === 'authorize_net' && delivery.currency !== 'CAD') {
+  // An unsent invoice has no route yet. Never reroute an already-issued link.
+  if (delivery.gateway != null && delivery.gateway !== 'nmi') {
     throw new PaymentError('invoice_market_unavailable');
   }
-  const provider = gateway(env, fetcher, selected);
-  // The NMI card form check validates credentials and the currency route without submitting a transaction.
-  if (selected === 'nmi') provider.cardForm(delivery.currency);
+  const mode = paymentMode(env);
+  sandboxRecipient(delivery.payer_email);
+  gateway(env, fetcher).cardForm(delivery.currency);
   const key = env.get('RESEND_API_KEY');
   const from = env.get('REVITALIZED_EMAIL_FROM');
   const signingKey = env.get('RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY');
@@ -50,7 +49,7 @@ export async function handleInvoiceAction(action, body, {
     .update('rva-payment-invoice-link-v1\0' + origin + '\0' + input.invoice_id)
     .digest('base64url');
   const job = await invoiceCommand('claim_send', {
-    ...input, gateway: selected, provider_mode: env.get('RVA_PAYMENTS_MODE'),
+    ...input, gateway: 'nmi', provider_mode: mode,
     token_hash: tokenHash(token), payer_email: delivery.payer_email,
   });
   if (job.invoice) return job.invoice;

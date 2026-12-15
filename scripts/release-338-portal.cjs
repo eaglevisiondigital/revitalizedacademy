@@ -39,7 +39,7 @@ function shell(source, locked) {
     ['src="portal.js?', 'src="portal-pipeline.js?'],
     ['src="portal-client-foundation.js?', 'src="portal-coaching.js?'],
     ['src="portal-health-integrations.js?', 'src="portal-challenges.js?'],
-    ['src="portal-agreements.js?', 'src="portal-invoices.js"'],
+    ['src="portal-agreements.js?', 'src="portal-payment-requests.js?'],
     ['src="/portal/v3-founder-review/founder.js?', '</body>'],
   ]);
   const style = section(source, '  <link rel="stylesheet" href="/css/review-standard', '</head>');
@@ -126,6 +126,13 @@ function messaging(source) {
 }
 
 module.exports = new Map([
+  // Use the same runtime configuration and checkout validator on the locked
+  // Journey page as on the other pages. Keep the existing environment checks.
+  ['journey/index.html', (_source, locked) => replace(locked, '  <script src="journey107.js?v=112" defer></script>',
+    '  <script src="/runtime-config.js"></script>\n  <script src="/js/environment.js?v=nmi-20261214"></script>\n  <script src="journey107.js?v=nmi-20261214" defer></script>')],
+  ['js/environment.js', (source, locked) => preserve(locked, source, [
+    ['  function paymentUrl(', '  if (typeof module'],
+  ])],
   ['portal/index.html', shell],
   ['portal/portal-programs.js', programs],
   ['portal/portal-programs.css', (source, locked) => {

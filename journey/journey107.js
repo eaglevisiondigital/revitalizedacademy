@@ -93,8 +93,9 @@
       if (action.agreement_url && action.agreement_status !== "signed") {
         area.append(actionLink(action.agreement_url, "Review & Sign Agreement", true));
       }
-      if (window.RVA_PAYMENT_URL(action.payment_url) && action.payment_status !== "paid") {
-        area.append(actionLink(action.payment_url, "Complete Payment", true));
+      const checkout = window.RVA_PAYMENT_URL(action.payment_url);
+      if (checkout && action.payment_status !== "paid") {
+        area.append(actionLink(checkout, "Complete Payment", true));
       }
       return;
     }

@@ -1,5 +1,7 @@
 # Release remediation · locked asset package
 
+This is the historical receipt for `b49db53`. See the [NMI-only correction](release-338-nmi-lock.md) for the current allowlist, changed files and output digest.
+
 **84 of 84 #338 assets were written and verified.** The package includes 54 replacements, 24 byte-identical files and 6 additions relative to the [current locked deploy](https://app.netlify.com/projects/revitalizedacademy/deploys/6b204c30f8c569726acac12c). Three Program Library replacements are counted separately.
 
 ## Why 58 paths were absent

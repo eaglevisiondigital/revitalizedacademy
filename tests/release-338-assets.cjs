@@ -32,6 +32,13 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   const prior = new Set(require('../config/locked-deploy-6b12a2469d7be62c85611dff.json').files.map(f => f.path));
   assert.equal(release.review_338.filter(file => !prior.has(file)).length, 58);
   assert.deepEqual(release.program_library, ['client-program-library.css', 'index.html', 'route.js'].map(x => 'member/program-library/' + x));
+  assert.deepEqual(release.nmi_only, [
+    'journey/index.html', 'journey/journey107.js', 'js/environment.js',
+    'member/billing.js', 'member/member110.js', 'pay/index.html', 'pay/payment.js',
+    'portal/portal-billing.js', 'portal/portal-client-billing.js',
+    'portal/portal-overrides.js', 'portal/portal-payment-requests.js',
+  ]);
+  assert.equal(new Set(paths).size, 84 + 3 + 11);
   assert.deepEqual(Object.keys(release.preserve).sort(), [...require('../scripts/release-338-portal.cjs').keys()].sort());
   for (const file of paths) assert.ok(fs.lstatSync(path.join(root, file)).isFile(), file);
 });
@@ -61,11 +68,14 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   }
   const inputs = {
     'unrelated.html': 'unrelated locked bytes',
+    'journey/index.html': read('journey/index.html'),
+    'js/environment.js': read('js/environment.js'),
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
     'portal/index.html': read('portal/index.html')
       .replace('/css/review-standard.css?v=338', '/portal/portal-coach-workspace.css?v=1')
       .replace('<section id="client-starting-score"', '<section id="coach-record-actions"')
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
+      .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
       .replace('src="portal-wellness.js?', 'src="/portal/portal-health-mission.js?v=1"></script>\n  <script defer src="portal-wellness.js?')
       .replace('portal.js?v=69bbafd9e1dcd7fb', 'portal.js?v=locked'),
     'portal/portal-programs.js': read('portal/portal-programs.js').replace('let courseBuilderModal=null;', 'let courseBuilderModal=null; function saveCourseLesson(){}'),
@@ -107,6 +117,9 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
   assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
   assert.match(output('portal/index.html'), /id="client-starting-score"/);
+  for (const module of ['portal-billing', 'portal-overrides', 'portal-client-billing', 'portal-payment-requests']) {
+    assert.ok(output('portal/index.html').includes(module + '.js?v=nmi-20261214'));
+  }
   assert.match(output('portal/portal-programs.js'), /function saveCourseLesson/);
   assert.match(output('portal/portal-programs.js'), /standard_habits/);
   assert.match(output('portal/portal-people-directory.js'), /log_people_export/);
@@ -115,7 +128,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     if (!config.preserve[file]) assert.deepEqual(fs.readFileSync(path.join(published, file)), fs.readFileSync(path.join(root, file)), file);
     if (/\.(?:m?js|html)$/.test(file)) assert.doesNotMatch(output(file), /justyn_test_|review_sync_my_|hhl_test_|deploy-preview-\d+--/);
   }
-  // Metadata mode must write the same 87 files while omitting every
+  // Metadata mode must write the same 98 files while omitting every
   // unrelated asset. Test the CLI against the very same fixture inventory.
   const manifest = path.join(dir, 'files.json');
   const proof = path.join(dir, 'proof');

@@ -7,6 +7,14 @@ const OWNER_ADMIN = new Set(["owner","admin"]);
 const COACH_STEP_TYPES = new Set(["form","assessment","content","scheduling","coach_action","onboarding","system"]);
 const SUPPORT_STEP_TYPES = new Set(["content","scheduling","system"]);
 
+// These rows are returned to the portal. Keep gateway identifiers server-side.
+const ACTIVATION_FIELDS = "id,contact_id,journey_id,journey_step_id,program_code,program_name,commitment_months,amount_cents,currency,payment_status,agreement_status,access_status,agreement_signed_at,agreement_completion_method,access_completion_method";
+const RECEIPT_ACTIVATION_FIELDS = `${ACTIVATION_FIELDS},created_by,last_manual_override_at,payment_completion_method,payment_reference,paid_at`;
+const RECEIPT_FIELDS = "id,transaction_type,status,amount_cents,currency,payment_method,reference_number,received_at,reversed_at";
+const MANUAL_RECEIPT_KEYS = new Set([
+  "action","journey_id","payment_method","amount_cents","currency","reference_number","received_at","reason","notes"
+]);
+
 function cors(origin: string | null) {
   const safe = origin && allowedOrigins.has(origin) ? origin : edgeEnvironment().appOrigin;
   return {
@@ -275,7 +283,7 @@ export async function handleRequest(req: Request) {
 
       let { data: activation, error: activationError } = await admin
         .from("journey_enrollment_activations")
-        .select("*")
+        .select(ACTIVATION_FIELDS)
         .eq("journey_id", journey.id)
         .order("created_at", { ascending: false })
         .limit(1)
@@ -306,7 +314,7 @@ export async function handleRequest(req: Request) {
             last_manual_override_by: user.id,
             created_by: user.id
           })
-          .select("*")
+          .select(ACTIVATION_FIELDS)
           .single();
         if (error) throw error;
         activation = created;
@@ -322,7 +330,7 @@ export async function handleRequest(req: Request) {
             updated_at: new Date().toISOString()
           })
           .eq("id", activation.id)
-          .select("*")
+          .select(ACTIVATION_FIELDS)
           .single();
         if (error) throw error;
         activation = updated;
@@ -427,20 +435,22 @@ export async function handleRequest(req: Request) {
     if (action === "record_payment") {
       await requirePermission("finance.record_payment");
 
+      if (Object.keys(body).some(key => !MANUAL_RECEIPT_KEYS.has(key))) {
+        return json(origin, { error: "Invalid manual payment fields." }, 400);
+      }
       const journeyId = String(body.journey_id || "");
       if (!validUuid(journeyId)) return json(origin, { error: "Invalid journey." }, 400);
 
       const paymentMethod = String(body.payment_method || "");
       const methods = new Set([
-        "integrated_processor","external_card","interac_etransfer","ach_bank_transfer",
-        "wire_transfer","paypal","cash","check","complimentary_waived","other"
+        "external_card","interac_etransfer","ach_bank_transfer",
+        "wire_transfer","cash","check","complimentary_waived","other"
       ]);
       if (!methods.has(paymentMethod)) return json(origin, { error: "Choose a valid payment method." }, 400);
 
       const amountCents = Math.max(0, Math.round(Number(body.amount_cents || 0)));
       const currency = String(body.currency || "USD").toUpperCase() === "CAD" ? "CAD" : "USD";
       const reference = cleanText(body.reference_number, 300) || null;
-      const provider = cleanText(body.provider, 200) || null;
       const receivedAt = body.received_at ? new Date(body.received_at).toISOString() : new Date().toISOString();
       const waived = paymentMethod === "complimentary_waived";
 
@@ -461,7 +471,7 @@ export async function handleRequest(req: Request) {
 
       let { data: activation, error: activationError } = await admin
         .from("journey_enrollment_activations")
-        .select("*")
+        .select(RECEIPT_ACTIVATION_FIELDS)
         .eq("journey_id", journey.id)
         .order("created_at", { ascending: false })
         .limit(1)
@@ -518,7 +528,7 @@ export async function handleRequest(req: Request) {
             last_manual_override_by: user.id,
             created_by: user.id
           })
-          .select("*")
+          .select(RECEIPT_ACTIVATION_FIELDS)
           .single();
         if (error) throw error;
         activation = created;
@@ -544,7 +554,7 @@ export async function handleRequest(req: Request) {
             updated_at: new Date().toISOString()
           })
           .eq("id", activation.id)
-          .select("*")
+          .select(RECEIPT_ACTIVATION_FIELDS)
           .single();
         if (error) throw error;
 
@@ -584,14 +594,13 @@ export async function handleRequest(req: Request) {
           amount_cents: waived ? 0 : amountCents,
           currency,
           payment_method: paymentMethod,
-          provider,
           reference_number: reference,
           received_at: receivedAt,
           recorded_by: user.id,
           notes,
           metadata: { reason }
         })
-        .select("*")
+        .select(RECEIPT_FIELDS)
         .single();
       if (paymentError) throw paymentError;
 
@@ -673,11 +682,13 @@ export async function handleRequest(req: Request) {
 
       const { data: payment, error: paymentError } = await admin
         .from("payment_records")
-        .select("*")
+        .select("id,contact_id,activation_id,journey_id,status,payment_method")
         .eq("id", paymentId)
         .maybeSingle();
       if (paymentError) throw paymentError;
       if (!payment) return json(origin, { error: "Payment record not found." }, 404);
+      await requirePermission("finance.reverse_payment", payment.contact_id);
+      if (payment.payment_method === "integrated_processor") return json(origin, { error: "Only manual receipts may be corrected here." }, 409);
       if (payment.status !== "recorded") return json(origin, { error: "This payment record is already reversed or voided." }, 409);
 
       const now = new Date().toISOString();
@@ -690,10 +701,9 @@ export async function handleRequest(req: Request) {
           reversal_reason: reason
         })
         .eq("id", payment.id)
-        .select("*")
+        .select(RECEIPT_FIELDS)
         .single();
       if (reverseError) throw reverseError;
-      await requirePermission("finance.reverse_payment", payment.contact_id);
 
       let activation = null;
       if (payment.activation_id) {
@@ -718,7 +728,7 @@ export async function handleRequest(req: Request) {
               updated_at: now
             })
             .eq("id", payment.activation_id)
-            .select("*")
+            .select(ACTIVATION_FIELDS)
             .single();
           if (error) throw error;
           activation = updatedActivation;
@@ -784,7 +794,7 @@ export async function handleRequest(req: Request) {
 
       const { data: activation, error } = await admin
         .from("journey_enrollment_activations")
-        .select("*")
+        .select(ACTIVATION_FIELDS)
         .eq("id", activationId)
         .single();
       if (error) throw error;
@@ -816,7 +826,7 @@ export async function handleRequest(req: Request) {
           updated_at: now
         })
         .eq("id", activation.id)
-        .select("*")
+        .select(ACTIVATION_FIELDS)
         .single();
       if (updateError) throw updateError;
 
@@ -886,7 +896,7 @@ export async function handleRequest(req: Request) {
 
       const { data: activation, error } = await admin
         .from("journey_enrollment_activations")
-        .select("*")
+        .select(ACTIVATION_FIELDS)
         .eq("id", activationId)
         .single();
       if (error) throw error;
@@ -909,7 +919,7 @@ export async function handleRequest(req: Request) {
           updated_at: now
         })
         .eq("id", activation.id)
-        .select("*")
+        .select(ACTIVATION_FIELDS)
         .single();
       if (updateError) throw updateError;
 

@@ -57,7 +57,19 @@ function reviewedPaths() {
       throw Error('Unapproved release path: ' + file);
     }
   }
-  return paths;
+  // These exact replacements are outside the original review. Do not relax
+  // the exclusion of other billing, checkout, invoice or payment files.
+  const nmi = release.nmi_only;
+  const approved = new Set([
+    'journey/index.html', 'journey/journey107.js', 'js/environment.js',
+    'member/billing.js', 'member/member110.js', 'pay/index.html', 'pay/payment.js',
+    'portal/portal-billing.js', 'portal/portal-client-billing.js',
+    'portal/portal-overrides.js', 'portal/portal-payment-requests.js',
+  ]);
+  if (nmi.length !== approved.size || nmi.some(file => !approved.delete(file) || paths.includes(file))) {
+    throw Error('Incomplete or unapproved NMI replacement');
+  }
+  return [...paths, ...nmi];
 }
 
 function overlayAsset(file, source, before) {
@@ -68,15 +80,15 @@ function overlayAsset(file, source, before) {
   if (!reconcile.has(file)) return bytes;
   const locked = regularFile(source, file);
   if (!before || sha(locked) !== release.preserve[file] || sha(locked, 'sha1') !== before.hash) {
-    throw Error('Review changed locked portal module: ' + file);
+    throw Error('Review changed locked module: ' + file);
   }
   const text = reconcile.get(file)(bytes.toString('utf8'), locked.toString('utf8'));
   if (file.endsWith('.js')) new Script(text, { filename: file });
   return Buffer.from(text);
 }
 
-// Overlay-only proof consumes the pinned Netlify files listing plus the eight
-// raw locked portal inputs. It cannot produce a publish directory. The regular
+// Overlay-only proof consumes the pinned Netlify files listing plus the ten
+// raw locked inputs. It cannot produce a publish directory. The regular
 // production builder always supplies a full verified directory, never metadata.
 function prepare({ source, output, inventoryFile }) {
   source = path.resolve(source);

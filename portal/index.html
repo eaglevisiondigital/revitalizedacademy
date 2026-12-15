@@ -1791,17 +1791,14 @@
                     <option value="interac_etransfer">Interac e-Transfer</option>
                     <option value="ach_bank_transfer">ACH / bank transfer</option>
                     <option value="wire_transfer">Wire transfer</option>
-                    <option value="paypal">PayPal</option>
                     <option value="cash">Cash</option>
                     <option value="check">Check</option>
-                    <option value="integrated_processor">Integrated processor</option>
                     <option value="other">Other</option>
                     <option value="complimentary_waived">Complimentary / waived</option>
                   </select>
                 </label>
                 <label><span>Date received</span><input id="override-payment-date" type="datetime-local"></label>
                 <label><span>Reference / confirmation</span><input id="override-payment-reference" type="text" maxlength="300"></label>
-                <label><span>Provider / source</span><input id="override-payment-provider" type="text" maxlength="200" placeholder="Interac, Stripe, bank, etc."></label>
               </div>
               <button id="override-record-payment" class="primary-button" type="submit">Record Payment</button>
               <p id="override-payment-status" class="form-status" aria-live="polite"></p>
@@ -2495,15 +2492,6 @@
           <form id="client-billing-form" class="people-form">
             <div class="people-grid">
               <label class="people-wide"><span>Billing plan</span><select id="client-billing-plan"></select></label>
-              <label><span>Provider</span>
-                <select id="client-billing-provider">
-                  <option value="">Not connected yet</option>
-                  <option value="authorize_net">Authorize.Net</option>
-                  <option value="stripe">Stripe</option>
-                  <option value="paypal">PayPal</option>
-                  <option value="manual">Manual / External</option>
-                </select>
-              </label>
               <label><span>Status</span>
                 <select id="client-billing-subscription-status">
                   <option value="pending">Pending</option>
@@ -2515,8 +2503,6 @@
                   <option value="completed">Completed</option>
                 </select>
               </label>
-              <label><span>Provider customer ID</span><input id="client-billing-customer-id" type="text" maxlength="300"></label>
-              <label><span>Provider subscription ID</span><input id="client-billing-subscription-id" type="text" maxlength="300"></label>
               <label><span>Starts</span><input id="client-billing-start" type="datetime-local"></label>
               <label><span>Next charge</span><input id="client-billing-next-charge" type="datetime-local"></label>
             </div>
@@ -3475,7 +3461,7 @@
   <script defer src="portal-wellness.js?v=119"></script>
   <script defer src="portal-starting-score.js?v=1"></script>
   <script defer src="portal-nutrition-review.js?v=103"></script>
-  <script defer src="portal-overrides.js?v=118"></script>
+  <script defer src="portal-overrides.js?v=nmi-20261214"></script>
   <script defer src="portal-learning.js?v=119"></script>
   <script defer src="portal-member-messaging.js?v=review-20261214"></script>
   <script defer src="portal-companion.js?v=124"></script>
@@ -3498,12 +3484,12 @@
   <script defer src="portal-family-requests.js?v=167"></script>
   <script defer src="portal-team-calendar.js?v=20261214-scheduling"></script>
   <script defer src="portal-documents.js?v=review-20261214"></script>
-  <script defer src="portal-billing.js?v=137"></script>
-  <script defer src="portal-client-billing.js?v=138"></script>
+  <script defer src="portal-billing.js?v=nmi-20261214"></script>
+  <script defer src="portal-client-billing.js?v=nmi-20261214"></script>
   <script defer src="portal-agreements.js?v=148"></script>
   <script defer src="portal-client-lifecycle.js?v=106"></script>
   <script defer src="portal-coaching-membership.js?v=101"></script>
-  <script defer src="portal-payment-requests.js?v=104"></script>
+  <script defer src="portal-payment-requests.js?v=nmi-20261214"></script>
   <script defer src="portal-invoices.js"></script>
   <script defer src="portal-coach-capacity.js?v=20261214-scheduling"></script>
   <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202-146"></script>

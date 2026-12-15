@@ -10,7 +10,9 @@
     "portal/portal-member-messaging.js": "9f746999a04cbd597b279b1ff65cb61ae49a443187e74c79a4e2d16978196e8a",
     "portal/portal-people-directory.js": "771ff136578e857302fbdeb18c28c9fc26e48f55ec302e01103f12633ceef7a0",
     "portal/portal-programs.css": "98a2f37e2c3aa7ef643bea735d946cc274f90509e552860d6dfb2a1af5cd095d",
-    "portal/portal-programs.js": "788def25815e754d380106f15d60e67c114629fe0062d2d3d9bbdc1d4a64f6a2"
+    "portal/portal-programs.js": "788def25815e754d380106f15d60e67c114629fe0062d2d3d9bbdc1d4a64f6a2",
+    "journey/index.html": "804fb812d8530b5adb7c2fa3c3dfe0e29a4cb2156bec336e02cae3417a065871",
+    "js/environment.js": "b87d45e9ae09946e218ac3856aad0d0d0de692e87518e4ed07a5119b1c2d9b25"
   },
   "review_338": [
     "assets/fonts/noto-sans/noto-sans-cyrillic-ext-wght-normal.woff2",
@@ -102,5 +104,18 @@
     "member/program-library/client-program-library.css",
     "member/program-library/index.html",
     "member/program-library/route.js"
+  ],
+  "nmi_only": [
+    "journey/index.html",
+    "journey/journey107.js",
+    "js/environment.js",
+    "member/billing.js",
+    "member/member110.js",
+    "pay/index.html",
+    "pay/payment.js",
+    "portal/portal-billing.js",
+    "portal/portal-client-billing.js",
+    "portal/portal-overrides.js",
+    "portal/portal-payment-requests.js"
   ]
 }
