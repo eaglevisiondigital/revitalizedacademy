@@ -231,6 +231,63 @@ test('Weekly Work Desk creation previews the chosen local weekday, rolls to the 
   assert.ok($('.work-item button.primary'));
 });
 
+test('Weekly check-in is a staff reminder with an explicit due time and no member delivery',async t=>{
+  const writes=[];
+  const {$,window,emit}=harness(t,'work-desk',({table,rpc,args})=>{
+    if(table)return {data:[]};
+    writes.push({rpc,args});
+    return {data:'weekly-task'};
+  });
+  emit('ra:dashboard-loaded');await settle();
+  $('#work-check-in').click();
+  assert.equal($('#work-create-form').hidden,false);
+  assert.equal($('#work-check-in').hidden,true);
+  assert.equal($('#work-new-title').value,'Weekly client check-in');
+  assert.equal($('#work-new-type').value,'staff');
+  assert.equal($('#work-new-target').value,coach);
+  assert.equal($('#work-new-repeat').value,'weekly');
+  assert.match($('#work-new-hint').textContent,/Team Work/);
+  $('#work-save').click();
+  assert.deepEqual(writes,[]);
+  $('#work-new-weekday').value='2';
+  $('#work-new-due').value='2035-03-12T09:00';
+  $('#work-new-due').dispatchEvent(new window.Event('input'));
+  assert.match($('#work-repeat-hint').textContent,/First due Tuesday/);
+  $('#work-save').click();await settle();
+  assert.equal(writes.length,1);
+  const [{rpc,args}]=writes;
+  assert.equal(rpc,'create_weekly_work_desk_task');
+  assert.equal(args.p_type,'staff');
+  assert.equal(args.p_recipient,coach);
+  assert.equal(args.p_due_at,new Date('2035-03-13T09:00').toISOString());
+  assert.equal($('#work-tab-mine').getAttribute('aria-selected'),'true');
+  $('#work-create').click();
+  assert.equal($('#work-new-type').value,'general');
+  assert.equal($('#work-new-repeat').value,'once');
+});
+
+test('Check-in shortcut respects permissions, missing staff directory entries and unsaved work',async t=>{
+  const {$,window,emit}=harness(t,'work-desk',()=>({data:[]}));
+  window.RA_PORTAL.hasPermission=key=>key==='crm.view';
+  emit('ra:permissions-loaded');await settle();
+  assert.equal($('#work-check-in').hidden,true);
+  $('#work-check-in').click();
+  assert.equal($('#work-create-form').hidden,true);
+  window.RA_PORTAL.hasPermission=()=>true;
+  window.RA_PORTAL.staffDirectory=()=>[];
+  emit('ra:permissions-loaded');await settle();
+  $('#work-check-in').click();
+  assert.equal($('#work-new-target').value,'');
+  assert.equal($('#work-new-target').required,true);
+  $('#work-new-title').value='Unsaved reminder';
+  emit('ra:dashboard-loaded');await settle();
+  assert.equal($('#work-check-in').hidden,true);
+  $('#work-check-in').click();
+  assert.equal($('#work-new-title').value,'Unsaved reminder');
+  $('#work-cancel').click();
+  assert.equal($('#work-check-in').hidden,false);
+});
+
 function assignmentHarness(t,query) {
   const app=harness(t,'work-desk',query);
   const dialog=app.$('#work-assign-dialog');

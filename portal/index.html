@@ -3178,7 +3178,10 @@
             </div>
           </div>
 
-          <button id="work-create" class="primary-button compact" type="button" aria-controls="work-create-form" aria-expanded="false" hidden>Create Task</button>
+          <div class="work-create-buttons">
+            <button id="work-create" class="primary-button compact" type="button" aria-controls="work-create-form" aria-expanded="false" hidden>Create Task</button>
+            <button id="work-check-in" class="secondary-button compact" type="button" aria-controls="work-create-form" hidden>Weekly check-in</button>
+          </div>
           <form id="work-create-form" class="work-create-form" hidden>
             <label class="work-title">Task
               <input id="work-new-title" type="text" maxlength="240" required placeholder="What needs doing?">
