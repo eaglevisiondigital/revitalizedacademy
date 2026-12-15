@@ -30,6 +30,37 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','68141214-0000-4000-8000-000000000001',true),
        set_config('request.jwt.claim.role','authenticated',true);
 
+-- The People → Coaching Session form inserts directly rather than calling the calendar RPC.
+select set_config('request.jwt.claim.sub','68141214-0000-4000-8000-000000000002',true);
+do $$
+declare
+  person uuid := current_setting('calendar.member_id')::uuid;
+  membership uuid;
+  saved uuid;
+  slot timestamptz := '2026-12-15 14:00-06';
+  link text := 'https://zoom.us/j/00000000000';
+begin
+  if exists(select from public.staff_capacity_settings where user_id=auth.uid()) then
+    raise exception 'Test fixture must omit capacity settings';
+  end if;
+  select membership_id into strict membership from public.client_access where contact_id=person;
+  insert into public.coaching_sessions(id,contact_id,membership_id,coach_user_id,session_number,
+    status,scheduled_start,scheduled_end,format,location_url,client_agenda,created_by)
+  values(gen_random_uuid(),person,membership,auth.uid(),1,'scheduled',slot,slot+interval '30 minutes',
+    'Zoom / video',link,'TEST coaching session',auth.uid()) returning id into strict saved;
+  if not exists(select from public.admin_team_calendar where item_id=saved and staff_user_id=auth.uid()
+    and item_type='coaching_session' and scheduled_start=slot and scheduled_end=slot+interval '30 minutes'
+    and location_url=link and client_notes='TEST coaching session') then
+    raise exception 'Direct booking did not reach the Team Calendar';
+  end if;
+  if not exists(select from public.admin_work_desk where task_type='coaching' and assigned_to=auth.uid()
+    and contact_id=person and title='Prepare for coaching session') then
+    raise exception 'Direct booking did not create a Work Desk prep task';
+  end if;
+end;
+$$;
+select set_config('request.jwt.claim.sub','68141214-0000-4000-8000-000000000001',true);
+
 insert into public.staff_capacity_settings(user_id,max_active_clients,max_sessions_per_day,max_sessions_per_week,time_zone)
 values(auth.uid(),1,1,1,'America/Toronto'),('68141214-0000-4000-8000-000000000002',1,1,1,'America/Toronto');
 insert into public.staff_zoom_links(scope,label,location_url) values

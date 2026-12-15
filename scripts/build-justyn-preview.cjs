@@ -17,6 +17,10 @@ function build(env=process.env,out=path.join(root,'dist')) {
     for (const asset of ['disclaimer.html','member/member-recipes.js','member/member-recipes.css']) files.add(asset);
   }
   const extraFolders=bundle ? ['courses','recipes'] : [];
+  if (review.review === '343') {
+    extraFolders.push('challenges','community','walkthrough-display');
+    files.add('member/walkthrough-display/art/back.png');
+  }
   for (const folder of [...extraFolders,'app','intake','events','habits','navigation','nutrition','files','messages','profile-photo','roadmap']) {
     for(const file of fs.readdirSync(path.join(root,'member',folder),{recursive:true})) {
       if(/^[\w./-]+\.(?:css|html|m?js)$/.test(file))files.add('member/'+folder+'/'+file);
@@ -66,7 +70,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
     if(file==='portal/affiliate-office/affiliate-api-transport.mjs')data=data.toString().replace("PRODUCTION_ORIGIN = 'https://revitalizedacademy.com'",'PRODUCTION_ORIGIN = '+JSON.stringify(c.appOrigin));
     // These two migrated TEST members have no paid activation. Resolve only the
     // listed membership-specific reads and habit writes against their scoped RPCs.
-    if(['member/app/client-shell.js','member/courses/catalog.js','member/habits/habits.js','member/events/events.js'].includes(file))data=data.toString()
+    if(['member/walkthrough-display/page.mjs','member/app/client-shell.js','member/courses/catalog.js','member/habits/habits.js','member/events/events.js'].includes(file))data=data.toString()
       .replaceAll("'member_paid_access_allowed'","'justyn_test_member_access'")
       .replaceAll("'get_my_client_dashboard'","'justyn_test_member_dashboard'")
       .replaceAll("'sync_my_habit_checkin'","'review_sync_my_habit_checkin'")
