@@ -166,15 +166,12 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     if (original === undefined) delete process.env.RVA_LOCKED_STATIC_DIR;
     else process.env.RVA_LOCKED_STATIC_DIR = original;
   });
-  const api = 'https://api.netlify.com/api/v1/deploys/' + release.deploy_id + '/files';
+  fs.writeFileSync(path.join(dir, 'config/release-338-inventory.json'), JSON.stringify(inventory));
+  const origin = 'https://' + release.deploy_id + '--revitalizedacademy.netlify.app/';
   const requested = [];
-  t.mock.method(globalThis, 'fetch', async (url, options) => {
-    assert.equal(options.redirect, 'error');
-    assert.equal(options.headers.Authorization, 'Bearer test-only');
-    if (url === api) return new Response(fs.readFileSync(manifest));
-    assert.ok(url.startsWith(api + '/'));
-    assert.equal(options.headers['Content-Type'], 'application/vnd.bitballoon.v1.raw');
-    const file = url.slice(api.length + 1);
+  t.mock.method(globalThis, 'fetch', async url => {
+    assert.ok(url.startsWith(origin));
+    const file = url.slice(origin.length);
     requested.push(file);
     return new Response(inputs[file]);
   });
@@ -182,7 +179,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   await plugin.onPreBuild({});
   assert.equal(process.env.RVA_LOCKED_STATIC_DIR, locked);
   delete process.env.RVA_LOCKED_STATIC_DIR;
-  await plugin.onPreBuild({ constants: { NETLIFY_API_TOKEN: 'test-only' }, utils: { status: { show() {} } } });
+  await plugin.onPreBuild({ utils: { status: { show() {} } } });
   const recovered = process.env.RVA_LOCKED_STATIC_DIR;
   assert.ok(requested.includes('unrelated.html') && requested.includes('portal/index.html'));
   assert.ok(!requested.includes('css/dashboard-splash.css'));
