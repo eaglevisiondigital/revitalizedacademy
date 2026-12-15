@@ -1,5 +1,20 @@
 [
   {
+    "slug": "edit-a-course-module",
+    "title": "Edit a course module",
+    "category": "Courses and Content",
+    "steps": [
+      "Open Content Library and select Courses.",
+      "Find your course and select Build Course.",
+      "Select Edit Module next to the module you want to change.",
+      "Change its title, description or order. Use a positive whole number that is free in this course.",
+      "Select Save module. Check the confirmation and the new position in the list."
+    ],
+    "keywords": ["edit module", "change module", "rename module", "move module", "reorder modules", "course builder"],
+    "availability": "available",
+    "note": "You need permission to manage learning content. Lessons stay attached and keep their publication status."
+  },
+  {
     "slug": "create-publish-course-lesson",
     "title": "Create and publish a course lesson",
     "category": "Courses and Content",

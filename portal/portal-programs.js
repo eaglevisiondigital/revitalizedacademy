@@ -1284,6 +1284,7 @@
 
     heading.textContent=courseBuilderCourse.title;
     list.replaceChildren();
+    const lessonTarget=moduleSelect.value;
     moduleSelect.replaceChildren();
 
     courseBuilderModules.forEach(module=>{
@@ -1360,6 +1361,9 @@
       list.append(card);
     });
 
+    // Editing a module can reorder the options while a lesson is being drafted.
+    // Keep the intended module by ID. A removed target must be selected again.
+    if(lessonTarget)moduleSelect.value=lessonTarget;
     if(!courseBuilderModules.length){
       const empty=document.createElement("div");empty.className="course-builder-empty large";empty.textContent="No modules yet. Add the first module below.";list.append(empty);
       const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Add a module first";moduleSelect.append(placeholder);
@@ -1942,6 +1946,7 @@
   document.addEventListener("ra:dashboard-loaded",()=>{syncContentManagementAccess();loadContent();});
   document.addEventListener("ra:permissions-loaded",()=>{if(!canManagePrograms())closeCourseBuilder();syncContentManagementAccess();loadContent();});
   document.addEventListener("ra:staff-access-reset",closeCourseBuilder);
+  document.addEventListener("ra:staff-access-unavailable",closeCourseBuilder);
 
   document.addEventListener("ra:staff-access-reset",()=>{contentReadEpoch++;nutritionMethodologies=[];fitnessMethodologies=[];nutritionNutrients=[];closeContentModal();contentCache={};contentList?.replaceChildren();contentSummary?.replaceChildren();});
   window.RA_PROGRAM_CONTENT={reload:loadContent,render:renderContent};
