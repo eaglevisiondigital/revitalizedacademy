@@ -940,33 +940,46 @@
   }
 
   // A request can stall before fetch (e.g. while obtaining a session token).
-  // Bound the whole operation as well as cancelling an in-flight HTTP request.
-  async function saveSession(row, retry) {
+  // Bound the entire operation as well as cancelling an in-flight HTTP request.
+  async function bookingRequest(ms, send) {
     const controller = new AbortController();
     let timer;
     const timeout = new Promise((_, reject) => {
       timer = window.setTimeout(() => {
         controller.abort();
         reject(new Error("Booking confirmation timed out"));
-      }, 15000);
+      }, ms);
     });
-    const request = async () => {
-      const result = await client.from("coaching_sessions").insert(row)
-        .select().abortSignal(controller.signal).single();
-      // A lost response may have committed. Only reconcile this exact request,
-      // under the signed-in user's normal row-level read policy.
-      if (retry && result.error?.code === "23505") {
-        return client.from("coaching_sessions").select("*")
-          .eq("id", row.id).eq("contact_id", row.contact_id).eq("created_by", row.created_by)
-          .abortSignal(controller.signal).single();
-      }
-      return result;
-    };
     try {
-      return await Promise.race([request(), timeout]);
+      return await Promise.race([send(controller.signal), timeout]);
     } finally {
       window.clearTimeout(timer);
     }
+  }
+
+  async function saveSession(row, retry, current) {
+    // A write may commit even if its HTTP response never arrives. Reserve the
+    // last 3s of the 15s deadline for one read, never a second insert.
+    const result = await bookingRequest(12000, signal =>
+      client.from("coaching_sessions").insert(row).select().abortSignal(signal).single()
+    ).catch(() => null);
+    if (result?.data?.id === row.id && !result.error) return result;
+    if (result?.error?.code && !(retry && result.error.code === "23505")) return result;
+    if (!current() || !portal.hasPermission("coaching.view")) return {};
+
+    setStatus("coaching-session-status", "Checking whether this session was saved…");
+    const { data, error } = await bookingRequest(3000, signal =>
+      client.from("coaching_sessions").select("*")
+        .eq("id", row.id).eq("contact_id", row.contact_id).eq("created_by", row.created_by)
+        .abortSignal(signal).maybeSingle()
+    );
+    if (error || data?.id !== row.id || data.status !== "scheduled" ||
+        data.contact_id !== row.contact_id || data.created_by !== row.created_by ||
+        data.coach_user_id !== row.coach_user_id ||
+        Date.parse(data.scheduled_start) !== Date.parse(row.scheduled_start)) {
+      throw new Error("No matching session confirmation");
+    }
+    return { data };
   }
 
   async function scheduleSession(event) {
@@ -1020,7 +1033,7 @@
     setStatus("coaching-session-status", "Scheduling session...");
     let saved = false;
     try {
-      const { data, error } = await saveSession({ ...fields, id }, retry);
+      const { data, error } = await saveSession({ ...fields, id }, retry, current);
       if (!current() || !portal.hasPermission("coaching.view")) return;
       if (error?.code && error.code !== "23505") {
         const message = error.code === "23P01" ? "This coach already has a booking at that time."
