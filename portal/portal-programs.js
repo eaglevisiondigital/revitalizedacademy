@@ -846,7 +846,10 @@
     }else if(type==="courses"){
       dynamicFields.innerHTML='<label><span>Estimated minutes</span><input id="content-estimated-minutes" type="number" min="0" step="1"></label><label><span>Version</span><input id="content-version" type="text" value="1.0" maxlength="30"></label>';
     }else if(type==="challenges"){
-      dynamicFields.innerHTML='<label><span>Scope</span><select id="content-scope"><option value="individual">Individual</option><option value="household">Household</option><option value="both">Individual + Household</option></select></label><label><span>Goal type</span><select id="content-goal-type"><option value="custom">Custom</option><option value="metric">Metric</option></select></label><label><span>Starts on</span><input id="content-starts-on" type="date" required></label><label><span>Ends on</span><input id="content-ends-on" type="date" required></label><label><span>Target metric key</span><input id="content-target-key" type="text" maxlength="80" placeholder="steps, water_oz, workouts..."></label><label><span>Target value</span><input id="content-target-value" type="number" min="0" step="0.01"></label><label><span>Unit</span><input id="content-unit" type="text" maxlength="40"></label><label><span>Points available</span><input id="content-points" type="number" min="0" step="1" value="100"></label>';
+      dynamicFields.innerHTML='<label><span>Scope</span><select id="content-scope"><option value="individual">Individual</option><option value="household">Household</option><option value="both">Individual + Household</option></select></label><label><span>Goal type</span><select id="content-goal-type"><option value="custom">Custom</option><option value="metric">Metric</option></select></label><label><span>Starts on</span><input id="content-starts-on" type="date" required></label><label><span>Ends on</span><input id="content-ends-on" type="date" required></label><label><span>Target metric key</span><input id="content-target-key" type="text" maxlength="80" placeholder="steps, water_oz, workouts..."></label><label><span>Target value</span><input id="content-target-value" type="number" min="0.01" step="0.01" required></label><label><span>Unit</span><input id="content-unit" type="text" maxlength="40"></label><label><span>Points available</span><input id="content-points" type="number" min="0" step="1" value="100"></label>';
+      const typeSelect=document.getElementById("content-goal-type");
+      typeSelect.addEventListener("change",syncChallengeFields);
+      syncChallengeFields();
     }else if(type==="meal-plans"){
       dynamicFields.innerHTML='<label class="wide"><span>Nutrition methodology</span><select id="content-methodology" required>'+methodologyOptions(nutritionMethodologies)+'</select></label><label><span>Days in plan</span><input id="content-days" type="number" min="1" max="90" step="1" value="7"></label>';
     }else if(type==="recipes"){
@@ -863,6 +866,13 @@
       dynamicFields.innerHTML='<label><span>Resource type</span><select id="content-resource-type"><option value="pdf">PDF</option><option value="video">Video</option><option value="audio">Audio</option><option value="worksheet">Worksheet</option><option value="link">Link</option><option value="guide">Guide</option><option value="other">Other</option></select></label><label><span>Category</span><input id="content-resource-category" type="text" maxlength="80" placeholder="Getting Started, Nutrition, Coaching..."></label><label class="wide"><span>Resource URL</span><input id="content-resource-url" type="url" maxlength="1000" placeholder="https://..." required></label>';
     }
     if(type==="exercises")window.RA_EXERCISE_LIBRARY?.fields(dynamicFields);
+  }
+
+  function syncChallengeFields(){
+    const metric=document.getElementById("content-goal-type").value==="metric";
+    const key=document.getElementById("content-target-key");
+    key.required=metric;
+    key.closest("label").classList.toggle("hidden",!metric);
   }
 
   function openContentModal(){
@@ -896,6 +906,11 @@
     if(!canManagePrograms())return;
     activeContent=key;openContentModal();
     const epoch=contentEpoch;
+    if(key==="challenges"){
+      contentBusy=true;
+      contentType.disabled=true;
+      portal.showStatus(formStatus,"Opening challenge…");
+    }
     const {data,error}=await client.from(contentSources[key].table).select("*").eq("id",row.id).single();
     if(epoch!==contentEpoch)return;
     if(error){portal.showStatus(formStatus,error.message,"error");return;}
@@ -903,7 +918,7 @@
     document.getElementById("program-content-modal-title").textContent="Edit "+(data.title||data.name||"content");
     contentTitle.value=data.title||data.name||"";contentDescription.value=data.description||"";
     contentForm.querySelector('[type="submit"]').textContent="Save Changes";
-    const aliases={methodology:"methodology_id",days:"days_count",prep:"prep_minutes",cook:"cook_minutes",duration:"duration_minutes",primary_muscle:"primary_muscle_group",secondary_muscles:"secondary_muscle_groups",restrictions:"restriction_notes",grams_serving:"grams_per_serving"};
+    const aliases={points:"points_available",methodology:"methodology_id",days:"days_count",prep:"prep_minutes",cook:"cook_minutes",duration:"duration_minutes",primary_muscle:"primary_muscle_group",secondary_muscles:"secondary_muscle_groups",restrictions:"restriction_notes",grams_serving:"grams_per_serving"};
     dynamicFields.querySelectorAll("input,select,textarea").forEach(input=>{
       const field=input.id.replace(/^content-/,"").replaceAll("-","_");
       const value=input.dataset.nutrientKey?data.nutrition?.[input.dataset.nutrientKey]:data[aliases[field]||field];
@@ -912,6 +927,13 @@
       else input.value=Array.isArray(value)?value.join(", "):value??"";
       if(key==="foods"&&data.provider==='usda_fdc'&&(input.dataset.nutrientKey||["content-brand","content-barcode","content-serving-size","content-serving-unit","content-grams-serving","content-data-source","content-source-record-id","content-source-verified"].includes(input.id)))input.disabled=true;
     });
+    if(key==="challenges"){
+      contentBusy=false;
+      document.getElementById("content-scope").disabled=true;
+      contentModal.querySelector(".program-content-intro").textContent="Changes apply to everyone enrolled. Dates and goal type determine which entries count. Existing entries are kept.";
+      syncChallengeFields();
+      portal.showStatus(formStatus,"");
+    }
     if(key==="exercises"){dynamicFields.querySelector(".exercise-local-fields")?.remove();window.RA_EXERCISE_LIBRARY?.fields(dynamicFields,data);}
     // Composition remains bound to its original methodology.
     const methodology=document.getElementById("content-methodology");if(methodology)methodology.disabled=true;
@@ -1619,7 +1641,7 @@
       const actions=document.createElement("div");actions.className="program-content-row-actions";
       if(activeContent==="foods")window.RA_FOOD_DATABASE?.decorate(row,text,actions);
       if(activeContent==="exercises")window.RA_EXERCISE_LIBRARY?.decorate(row,text,actions);
-      if(["meal-plans","recipes","foods","fitness","workouts","exercises","nutrition-methodology","fitness-methodology"].includes(activeContent)&&canManagePrograms()&&(activeContent!=="exercises"||window.RA_EXERCISE_LIBRARY?.canManage(row))){
+      if(["challenges","meal-plans","recipes","foods","fitness","workouts","exercises","nutrition-methodology","fitness-methodology"].includes(activeContent)&&canManagePrograms()&&(activeContent!=="exercises"||window.RA_EXERCISE_LIBRARY?.canManage(row))){
         const key=activeContent;
         const edit=document.createElement("button");edit.type="button";edit.className="edit";edit.textContent="Edit";
         edit.addEventListener("click",()=>editContent(key,row));actions.append(edit);
@@ -1769,19 +1791,24 @@
       const minutes=document.getElementById("content-estimated-minutes")?.value;
       payload.estimated_minutes=minutes?Number(minutes):null;
     }else if(key==="challenges"){
-      payload.challenge_key=slugify(title);
-      payload.scope=document.getElementById("content-scope")?.value||"individual";
+      if(!contentEdit){
+        payload.challenge_key=slugify(title)||crypto.randomUUID();
+        payload.scope=document.getElementById("content-scope")?.value||"individual";
+        payload.aggregation="sum";
+      }
       payload.goal_type=document.getElementById("content-goal-type")?.value||"custom";
       payload.starts_on=document.getElementById("content-starts-on")?.value||null;
       payload.ends_on=document.getElementById("content-ends-on")?.value||null;
-      payload.target_key=document.getElementById("content-target-key")?.value.trim()||null;
+      payload.target_key=payload.goal_type==="metric"?document.getElementById("content-target-key")?.value.trim():null;
       const target=document.getElementById("content-target-value")?.value;
       payload.target_value=target?Number(target):null;
       payload.unit=document.getElementById("content-unit")?.value.trim()||null;
       payload.points_available=Number(document.getElementById("content-points")?.value||100);
-      payload.aggregation="sum";
-      if(!payload.starts_on||!payload.ends_on){
-        portal.showStatus(formStatus,"Choose a start and end date.","error");return;
+      if(!payload.starts_on||!payload.ends_on||payload.ends_on<payload.starts_on){
+        portal.showStatus(formStatus,"Enter a start date and an end date on or after it.","error");return;
+      }
+      if(!Number.isFinite(payload.target_value)||payload.target_value<=0){
+        portal.showStatus(formStatus,"Enter a positive goal.","error");return;
       }
       if(payload.goal_type==="metric"&&!payload.target_key){
         portal.showStatus(formStatus,"Metric challenges need a target metric key.","error");return;

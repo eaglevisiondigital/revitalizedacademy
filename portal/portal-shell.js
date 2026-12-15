@@ -196,7 +196,7 @@
     b.addEventListener("click",()=>{setWorkspace(workspace); if(action) setTimeout(action,50);});
     quickGrid.append(b);
   });
-  if (dashboardGrid) dashboardGrid.insertAdjacentElement("afterend",quick);
+  if (dashboardGrid) dashboardGrid.insertAdjacentElement("beforebegin",quick);
 
   function allWorkspaceElements(){
     const set=new Set();

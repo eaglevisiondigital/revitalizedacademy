@@ -7,6 +7,7 @@
   const client=portal.authClient;
   const el=(id)=>document.getElementById(id);
 
+  let loadEpoch=0;
   let contact=null;
   let access=null;
   let summary=null;
@@ -33,6 +34,7 @@
   }
 
   async function loadChallenges(contactId,contactRecord=contact){
+    const epoch=++loadEpoch;
     contact=contactRecord||contact;
     if(!contactId)return;
 
@@ -43,7 +45,7 @@
       client.from("progress_metric_catalog").select("metric_key,label,unit,active").eq("active",true).order("display_order")
     ]);
 
-    // Supabase cannot use subqueries in PostgREST filters. Re-run enrollment query explicitly if needed.
+    if(epoch!==loadEpoch)return;
     if(accessResult.error)throw accessResult.error;
     access=accessResult.data||null;
     if(summaryResult.error)throw summaryResult.error;
@@ -64,10 +66,12 @@
     }
 
     const {data:enrollmentData,error:enrollmentError}=await enrollmentQuery.order("enrolled_at",{ascending:false});
+    if(epoch!==loadEpoch)return;
     if(enrollmentError)throw enrollmentError;
     enrollments=enrollmentData||[];
 
     renderSummary();
+    return true;
   }
 
   function renderSummary(){
@@ -232,17 +236,19 @@
   }
 
   async function refreshAll(){
-    await loadChallenges(contact.id,contact);
+    if(!contact||!await loadChallenges(contact.id,contact))return;
     renderModal();
     await portal.loadDashboard();
   }
 
   async function enroll(challengeId,scope){
-    const {data,error}=await client.rpc("enroll_client_in_challenge",{
+    const epoch=loadEpoch;
+    const {error}=await client.rpc("enroll_managed_challenge",{
       p_challenge_id:challengeId,
       p_contact_id:contact.id,
       p_scope:scope
     });
+    if(epoch!==loadEpoch)return;
     if(error){
       window.alert("Challenge enrollment failed: "+error.message);
       return;
@@ -252,6 +258,8 @@
 
   async function createChallenge(event){
     event.preventDefault();
+    const epoch=loadEpoch;
+    const form=event.currentTarget;
 
     const key=el("challenge-key").value.trim();
     const titleValue=el("challenge-title-input").value.trim();
@@ -281,28 +289,36 @@
       published_at:new Date().toISOString()
     });
 
+    if(epoch!==loadEpoch)return;
     if(error){
       setStatus("challenge-create-status",error.message,"error");
       return;
     }
 
-    event.currentTarget.reset();
+    form.reset();
     el("challenge-points-input").value="100";
     setStatus("challenge-create-status","Challenge published.","success");
     await refreshAll();
   }
 
   document.addEventListener("ra:contact-opened",(event)=>{
+    if(contact?.id!==event.detail.contactId)clearContact();
     loadChallenges(event.detail.contactId,event.detail.contact).catch((error)=>{
       console.error("Challenges failed",error);
     });
   });
 
-  document.addEventListener("ra:contact-closed",()=>{
+  function clearContact(){
+    loadEpoch++;
     contact=null;access=null;summary=null;challenges=[];enrollments=[];metrics=[];
     el("client-challenges-section").classList.add("hidden");
     closeModal();
-  });
+    el("challenge-create-form").reset();
+    el("challenges-current-list").replaceChildren();
+    el("challenges-available-list").replaceChildren();
+  }
+  document.addEventListener("ra:contact-closed",clearContact);
+  document.addEventListener("ra:staff-access-reset",clearContact);
 
   el("client-manage-challenges").addEventListener("click",openModal);
   el("challenge-create-form").addEventListener("submit",createChallenge);

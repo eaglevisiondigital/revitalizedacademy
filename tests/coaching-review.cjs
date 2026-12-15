@@ -124,6 +124,7 @@ test('Upload keeps workspace visibility valid while private Storage is pending, 
 test('Work Desk creates stand-alone, staff and client tasks and keeps completion history separate',async t=>{
   const tasks=[];
   const {$,window,emit}=harness(t,'work-desk',({table,rpc,args,filters})=>{
+    if(table==='admin_work_desk_assignments')return {data:[]};
     if(table==='work_desk_clients')return {data:[{id:contact,first_name:'Rowan'}]};
     if(table==='admin_work_desk')return {data:tasks.filter(t=>t.status===filters.status)};
     if(rpc==='create_work_desk_task'){
@@ -162,6 +163,184 @@ test('Work Desk creates stand-alone, staff and client tasks and keeps completion
   assert.match($('#work-desk-list').textContent,/Completed by Review Coach/);
   assert.match($('#work-desk-list').textContent,/2026-12-14 10:15/);
   assert.equal($('.work-actions .primary'),null);
+});
+
+test('Dashboard keeps all six Quick Actions immediately before Follow-Up and Tasks', t=>{
+  const dom=new JSDOM(html,{url:'https://example.invalid/portal/',runScripts:'outside-only'});
+  const {window}=dom;
+  t.after(()=>window.close());
+  window.scrollTo=()=>{};
+  window.eval(read('portal/portal-shell.js'));
+  const quick=window.document.querySelector('.ra-dashboard-quick-actions');
+  assert.equal(quick.nextElementSibling,window.document.querySelector('.dashboard-grid'));
+  assert.ok(quick.nextElementSibling.querySelector('#followup-list'));
+  assert.ok(quick.nextElementSibling.querySelector('#task-list'));
+  assert.deepEqual(Array.from(quick.querySelectorAll('button'), button=>button.textContent),
+    ['Add Person','People Directory','Journey Pipeline','Team Calendar','Messages','Billing & Agreements']);
+  quick.querySelectorAll('button')[3].click();
+  assert.equal(window.document.body.dataset.raWorkspace,'calendar');
+  assert.ok(quick.classList.contains('ra-workspace-hidden'));
+});
+
+test('Weekly Work Desk creation previews the chosen local weekday, rolls to the next occurrence on completion and can stop', async t=>{
+  const writes=[];
+  const tasks=[];
+  const {$,window,emit}=harness(t,'work-desk',({table,rpc,args})=>{
+    if(table==='admin_work_desk')return {data:tasks};
+    writes.push({rpc,args});
+    if(rpc==='create_weekly_work_desk_task'){
+      tasks.push({task_id:'t1',title:args.p_title,status:'open',task_type:'desk',
+        recurrence_weekday:args.p_weekday,recurrence_timezone:args.p_timezone,due_at:args.p_due_at});
+      return {data:'t1'};
+    }
+    if(rpc==='finish_work_desk_task')tasks[0]={...tasks[0],task_id:'t2',due_at:new Date('2026-12-27T14:30').toISOString()};
+    if(rpc==='stop_work_desk_recurrence')tasks[0].recurrence_weekday=null;
+    return {data:true};
+  });
+  emit('ra:dashboard-loaded');await settle();
+  $('#work-create').click();
+  $('#work-new-title').value='Client check-in';
+  $('#work-new-repeat').value='weekly';
+  $('#work-new-repeat').dispatchEvent(new window.Event('change'));
+  assert.equal($('#work-new-due').required,true);
+  $('#work-save').click();
+  assert.deepEqual(writes,[]);
+  $('#work-new-weekday').value='0';
+  $('#work-new-due').value='2026-12-17T14:30';
+  $('#work-new-due').dispatchEvent(new window.Event('input'));
+  const first=new Date('2026-12-20T14:30').toISOString();
+  assert.ok($('#work-repeat-hint').textContent.includes('First due Sunday, '+first));
+  $('#work-save').click();await settle();
+  assert.equal(writes[0].rpc,'create_weekly_work_desk_task');
+  assert.equal(writes[0].args.p_weekday,0);
+  assert.equal(writes[0].args.p_timezone,Intl.DateTimeFormat().resolvedOptions().timeZone);
+  assert.equal(writes[0].args.p_due_at,first);
+  assert.equal($('#work-new-due').required,false);
+  assert.equal($('#work-tab-team').getAttribute('aria-selected'),'true');
+  assert.match($('.work-repeat').textContent,/Weekly on Sunday/);
+  $('.work-item button.primary').click();await settle();
+  assert.equal(writes[1].args.p_task,'t1');
+  assert.equal($('.work-due strong').textContent,new Date('2026-12-27T14:30').toISOString());
+  window.confirm=()=>false;
+  $('.stop-repeat').click();
+  assert.equal(writes.length,2);
+  window.confirm=()=>true;
+  $('.stop-repeat').click();await settle();
+  assert.equal(writes[2].args.p_task,'t2');
+  assert.equal($('.work-repeat'),null);
+  assert.ok($('.work-item button.primary'));
+});
+
+function assignmentHarness(t,query) {
+  const app=harness(t,'work-desk',query);
+  const dialog=app.$('#work-assign-dialog');
+  dialog.showModal=()=>{dialog.open=true;};
+  dialog.close=()=>{dialog.open=false;};
+  return app;
+}
+
+test('Assign and Take It use a guarded task write and show actor, recipient and prior owner in Task History',async t=>{
+  const task={task_id:'t1',status:'open',contact_id:contact,task_type:'follow_up',title:'Follow up',assigned_to:null};
+  const members=[{user_id:coach,display_name:'Review Coach',role:'coach'},
+    {user_id:'a',display_name:'Coach A',role:'coach'},{user_id:'b',display_name:'Coach B',role:'coach'}];
+  const writes=[];
+  const {$,window}=assignmentHarness(t,({table,rpc,args,filters})=>{
+    if(table==='admin_work_desk')return {data:filters.status==='open'?[{...task}]:[
+      {task_id:'t0',status:'completed',title:'Earlier task',completed_at:'2026-12-14T14:05:00Z',completed_by_name:'Review Coach'}
+    ]};
+    if(table==='admin_work_desk_assignments')return {data:[{title:'Follow up',assigned_at:'2026-12-14T14:30:00Z',
+      previous_name:'Coach A',assigned_by_name:'Review Coach',assigned_name:'Coach B'}]};
+    if(rpc==='work_desk_assignees')return {data:members};
+    if(rpc==='assign_work_desk_task'){
+      writes.push({...args});
+      task.assigned_to=args.p_assignee;
+      task.assigned_name=members.find(person=>person.user_id===task.assigned_to).display_name;
+      return {data:true};
+    }
+    throw Error(table||rpc);
+  });
+  $('#work-tab-team').click();await settle();
+  assert.equal($('.take').nextElementSibling,$('.assign'));
+  for(const id of ['a','b']){
+    $('.assign').click();await settle();
+    assert.equal($('#work-assign-dialog').open,true);
+    const options=Array.from($('#work-assignee').options,option=>option.value);
+    assert.ok(!options.includes(coach));
+    if(id==='b')assert.ok(!options.includes('a'));
+    $('#work-assignee').value=id;
+    $('#work-assign-save').click();await settle();
+    assert.equal($('#work-assign-dialog').open,false);
+    assert.ok($('.work-meta').textContent.includes('Assigned to Coach '+id.toUpperCase()));
+  }
+  $('.take').click();await settle();
+  assert.equal($('#work-tab-mine').getAttribute('aria-selected'),'true');
+  assert.equal($('.take'),null);
+  assert.ok($('.assign'));
+  assert.deepEqual(writes,[
+    {p_task:'t1',p_assignee:'a',p_expected_assignee:null},
+    {p_task:'t1',p_assignee:'b',p_expected_assignee:'a'},
+    {p_task:'t1',p_assignee:coach,p_expected_assignee:'b'}
+  ]);
+  $('#work-tab-history').click();await settle();
+  assert.equal($('.work-item'),$('.work-assignment'));
+  assert.match($('.work-assignment').textContent,/Previously Coach A.*Assigned by Review Coach.*Assigned to Coach B/);
+  assert.match($('#work-desk-list').textContent,/Completed by Review Coach/);
+  assert.equal($('.assign'),null);
+  window.RA_PORTAL.hasPermission=key=>key==='crm.view';
+  $('#work-tab-team').click();await settle();
+  assert.equal($('.assign'),null);
+  assert.equal($('#work-create').hidden,true);
+});
+
+test('Stale assignments fail closed, client tasks cannot be reassigned, and sign-out discards delayed choices',async t=>{
+  let release;
+  const {$,emit}=assignmentHarness(t,({table,rpc})=>{
+    if(table==='admin_work_desk')return {data:[
+      {task_id:'1',task_type:'desk',status:'open',title:'Internal'},
+      {task_id:'2',task_type:'desk_client',status:'open',title:'For client',contact_id:contact}
+    ]};
+    if(rpc==='assign_work_desk_task')return {data:false};
+    if(rpc==='work_desk_assignees')return new Promise(resolve=>{release=resolve;});
+    throw Error(table||rpc);
+  });
+  $('#work-tab-team').click();await settle();
+  assert.equal($('.work-item:last-child .assign'),null);
+  assert.equal($('.work-item:last-child .take'),null);
+  $('.take').click();await settle();
+  assert.match($('#work-status').textContent,/task has changed/);
+  assert.match($('.work-meta').textContent,/Unassigned/);
+  $('.assign').click();
+  assert.equal($('#work-assign-save').disabled,true);
+  emit('ra:staff-access-reset');
+  release({data:[{user_id:'a',display_name:'Coach A',role:'coach'}]});await settle();
+  assert.equal($('#work-assign-dialog').open,false);
+  assert.equal($('#work-assignee').options.length,0);
+  assert.equal($('#work-assign-task').textContent,'');
+});
+
+test('An unconfirmed task assignment unlocks the dialog without retrying or claiming success',async t=>{
+  let timeout;
+  let writes=0;
+  const {$,window}=assignmentHarness(t,({table,rpc})=>{
+    if(table==='admin_work_desk')return {data:[{task_id:'1',task_type:'desk',status:'open',title:'Follow up'}]};
+    if(rpc==='work_desk_assignees')return {data:[{user_id:'a',display_name:'Coach A',role:'coach'}]};
+    if(rpc==='assign_work_desk_task'){writes++;return new Promise(()=>{});}
+    throw Error(table||rpc);
+  });
+  $('#work-tab-team').click();await settle();
+  $('.assign').click();await settle();
+  $('#work-assignee').value='a';
+  const schedule=window.setTimeout;
+  window.setTimeout=(callback,ms)=>ms===15000?(timeout=callback,1):schedule(callback,ms);
+  $('#work-assign-save').click();
+  assert.equal($('#work-assign-save').disabled,true);
+  timeout();await settle();
+  assert.equal(writes,1);
+  assert.match($('#work-assign-status').textContent,/Could not confirm assignment/);
+  assert.equal($('#work-assign-cancel').disabled,false);
+  $('#work-assign-cancel').click();
+  assert.equal($('#work-assign-dialog').open,false);
+  assert.match($('.work-meta').textContent,/Unassigned/);
 });
 
 test('Migrated clients use the existing scoped RPCs for the whole conversation and their own idempotent replies',async t=>{
