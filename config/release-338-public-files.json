@@ -15,6 +15,7 @@
     "js/environment.js": "b87d45e9ae09946e218ac3856aad0d0d0de692e87518e4ed07a5119b1c2d9b25"
   },
   "copy_corrections": ["js/health-profile91-data-2.js"],
+  "community_like": ["member/community/board.css"],
   "review_342": [
     "member/courses/catalog.css",
     "member/courses/catalog.js",
