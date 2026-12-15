@@ -66,6 +66,7 @@ async function run() {
   assert.deepEqual(await present(), [true,true,true]);
   console.log('Isolated PostgreSQL, absent before and present after migration:', signatures.join(', '));
   await db.exec(readFileSync(join(__dirname,'../supabase/environment-migrations/hhl-preview/20261214173518_hhl_guest_sessions.sql'),'utf8'));
+  await db.exec(readFileSync(join(__dirname,'../supabase/environment-migrations/hhl-preview/20261215170240_hhl_member_class_registration.sql'),'utf8'));
   await role(1);
   await staff('session-save',{id:id(5),guest_name:'Taylor',guest_topic:'A daily walk'});
   await db.exec('set role authenticated');
@@ -129,8 +130,34 @@ async function run() {
   assert.ok(classes.every(e => /Monday.*7 PM/.test(eastern.format(new Date(e.starts_at)))));
   assert.ok(classes.every(e => e.weekly && e.minutes===60));
   assert.doesNotMatch(JSON.stringify(schedule),/zoom\.us|example\.invalid|checked_in/);
+  const firstClass = classes.find(row => Date.parse(row.starts_at)>Date.now());
+  assert.ok(classes.every(row=>row.registered===false));
+  const register = (row=firstClass) => first('public.register_my_group_class($1,$2)',[row.id,row.starts_at]);
+  await assert.rejects(register({...firstClass,starts_at:new Date(Date.parse(firstClass.starts_at)+60000).toISOString()}), {code:'22023'});
+  await assert.rejects(register(schedule.find(row=>row.kind==='health_hope')), {code:'22023'});
+  await assert.rejects(register({...firstClass,starts_at:'2020-03-01T09:00Z'}), {code:'22023'});
+  assert.equal(await register(),true);
+  assert.equal(await register(),true);
+  assert.deepEqual((await first('public.my_member_events()')).filter(row=>row.registered),[{...firstClass,registered:true}]);
+  await assert.rejects(first('(select count(*) from private.hhl_class_registrations)'),{code:'42501'});
+  await db.exec('reset role');
+  assert.equal(await first('(select count(*)::int from private.hhl_class_registrations)'),1);
+  await db.exec(`insert into auth.users values('${id(12)}');
+    create or replace function private.full_member_access() returns boolean language sql as $$
+    select auth.uid() in ('${id(2)}','${id(12)}')$$;`);
+  await role(12);
+  await db.exec('set role authenticated');
+  assert.ok((await first('public.my_member_events()')).every(row=>!row.registered));
+  await role(1);
+  await assert.rejects(register(), {code:'42501'});
+  await role(2);
+  await db.exec('reset role; set role anon');
+  await assert.rejects(register(), {code:'42501'});
+  await db.exec("reset role; update private.hhl_group_classes set status='cancelled'; set role authenticated");
+  await assert.rejects(register(), {code:'22023'});
   await db.exec("reset role; delete from private.hhl_registrations");
   assert.equal(await first('(select count(*)::int from private.hhl_email_checkins)'),0);
   console.log('HHL attendance, permissions, guest and schedule assertions passed.');
 }
-run().catch(error=>{console.error(error.message,error.where,error.stack);process.exitCode=1;}).finally(()=>db.close());
+module.exports = {db,id,first,role,staff,setup};
+if (require.main === module) run().catch(error=>{console.error(error.message,error.where,error.stack);process.exitCode=1;}).finally(()=>db.close());

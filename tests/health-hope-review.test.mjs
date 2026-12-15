@@ -215,3 +215,98 @@ test('public review schedule allows selection and blocks registration', async t 
   await rendered();
   assert.deepEqual(calls,['/api/health-hope-live/sessions']);
 });
+
+test('event cards distinguish live registration, protected classes, duplicates and stale sessions', async t => {
+  const {w,doc,read} = page(t,'member/events/index');
+  const future = new Date(Date.now()+7*86400000).toISOString();
+  const original = {id:lease.id,kind:'class',title:'Rev Up <Monday>',starts_at:future,minutes:60,weekly:true};
+  const schedule = [
+    {id:lease.lease,kind:'health_hope',title:'Health & Hope Live',starts_at:future,minutes:30},
+    {...original, description:'A <script>literal</script> description'},
+    {...original,id:'restricted',can_join:false},
+    {...original,id:'registered',registered:true},
+    {...original,id:'started',starts_at:new Date(Date.now()-60000).toISOString()}
+  ];
+  let onAuth, complete;
+  const writes=[];
+  w.supabase = {createClient:() => ({
+    auth:{getUser:async()=>({data:{user:{id:lease.id}}}),onAuthStateChange:fn=>{onAuth=fn;}},
+    rpc(name,args) {
+      if (name==='member_paid_access_allowed') return {data:true};
+      if (name==='my_member_events') return {data:schedule};
+      writes.push({name,...args});
+      return {abortSignal:()=>new Promise(resolve=>{complete=resolve;})};
+    }
+  })};
+  w.eval(read('member/events/events.js'));
+  await rendered();
+  const [live,group,restricted,registered,started]=doc.querySelectorAll('#events article');
+  live.querySelector('summary').click();
+  assert.ok(live.querySelector('details').open);
+  assert.equal(live.querySelector('a').getAttribute('href'),'/health-hope-live?session='+lease.lease+'#hhl-registration-form');
+  assert.equal(group.querySelector('script'),null);
+  assert.match(group.textContent,/<script>literal/);
+  for (const card of [restricted,registered,started]) assert.equal(card.querySelector('.register'),null);
+  assert.match(registered.querySelector('.type').textContent,/Registered/);
+  group.querySelector('summary').click();
+  const button = group.querySelector('button');
+  button.click(); button.click();
+  assert.deepEqual(writes,[{name:'register_my_group_class',p_class_id:original.id,p_starts_at:future}]);
+  complete({error:{code:'offline'}});
+  await rendered();
+  assert.equal(button.disabled,false);
+  assert.match(group.textContent,/try again/);
+  button.click();
+  doc.querySelector('[data-kind="health_hope"]').click();
+  complete({data:true});
+  await rendered();
+  doc.querySelector('[data-kind="class"]').click();
+  assert.match(doc.querySelector('#events .type').textContent,/Registered/);
+  assert.equal(group.querySelector('button'),null);
+  onAuth('SIGNED_OUT');
+  assert.equal(doc.querySelector('#events').textContent,'');
+  button.click();
+  assert.equal(writes.length,2);
+});
+
+test('only an open session can be selected by a member link and manual selection persists', async t => {
+  const future = new Date(Date.now()+7*86400000).toISOString();
+  const sessions = ['first','second','closed'].map(id=>({id,starts_at:future,status:'published',
+    closes_at:id==='closed'?'2020-01-01T10:00Z':future}));
+  for (const target of ['second','closed','missing']) {
+    const {w,doc,read} = page(t,'health-hope-live');
+    w.history.replaceState(null,'','?session='+target+'#hhl-registration-form');
+    w.fetch=async()=>Response.json({sessions});
+    let refresh;
+    w.setInterval=(fn,delay)=>{if(delay===30000)refresh=fn;};
+    w.eval(read('js/health-hope-live.js'));
+    await rendered();
+    const select = doc.querySelector('#hhl-session');
+    assert.equal(select.value,target==='second'?target:'');
+    if (target!=='second') assert.match(doc.querySelector('#hhl-availability').textContent,/unavailable/);
+    select.value='first';
+    select.dispatchEvent(new w.Event('change'));
+    await refresh();
+    assert.equal(select.value,'first');
+    await refresh();
+    assert.equal(select.value,'first');
+  }
+});
+
+test('only event managers get a direct shortcut to schedule sessions and group classes', async t => {
+  for (const can_manage of [false,true]) {
+    const {w,doc,read} = page(t,'portal/health-hope-live');
+    const actor = {user:{id:'owner'},access_token:'owner-token'};
+    w.supabase = {createClient:() => ({auth:{getSession:async()=>({data:{session:actor}}),onAuthStateChange:()=>{}}})};
+    w.fetch = async () => Response.json({can_manage,sessions:[],settings:{},classes:[],people:[],review_count:0});
+    w.eval(read('portal/health-hope-live.js'));
+    await rendered();
+    const shortcut = doc.querySelector('.hhl-workspace-actions [data-hhl-page="scheduling"]');
+    assert.equal(shortcut.hidden,!can_manage);
+    shortcut.click();
+    for (const id of ['hhl-session-form','hhl-class-form']) {
+      assert.equal(doc.getElementById(id).closest('[data-hhl-view]').hidden,!can_manage);
+    }
+    if (can_manage) assert.equal(w.location.hash,'#scheduling');
+  }
+});
