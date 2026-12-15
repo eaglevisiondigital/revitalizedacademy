@@ -977,3 +977,18 @@
 #habit-assign .form-status { font-size: .875rem; }
 #habit-assign-submit:disabled { cursor: default; opacity: .58; }
 #content-habit-instructions { font: inherit; }
+
+/* Staff creator's own challenge entry. Keep client totals out of this dialog. */
+dialog.challenge-owner{width:min(460px,calc(100% - 32px));margin:auto;color:#234833}
+dialog.challenge-owner::backdrop{background:rgba(8,31,23,.5)}
+.challenge-owner h2{font-size:28px;overflow-wrap:anywhere}
+.challenge-owner [hidden]{display:none}
+.challenge-owner .challenge-owner-score{margin:20px 0;padding:16px;background:#edf5ef;border-radius:14px;font-size:15px;overflow-wrap:anywhere}
+.challenge-owner progress{display:block;accent-color:#154734;width:100%;height:14px;margin-top:8px}
+.challenge-owner .program-content-form input{font-size:16px}
+.challenge-owner .program-content-form label span{font-size:14px}
+.challenge-owner small{font-size:13px;line-height:1.45;color:#466055}
+.challenge-owner button[type=submit]{width:100%;min-height:44px}
+.challenge-owner [role=status]{font-weight:700;color:#154734}
+.challenge-owner input:focus-visible{outline:2px solid #154734;outline-offset:2px}
+#challenges-available-list .challenges-actions-row button{font-size:11px;min-height:40px}

@@ -159,3 +159,60 @@ test('contact publish keeps the submitted form across the write and clears on st
   doc.dispatchEvent(new window.CustomEvent('ra:staff-access-reset'));
   assert.equal(doc.getElementById('challenges-available-list').textContent,'');
 });
+
+test('challenge creator can edit from the contact drawer or log private progress without selecting a client',async t=>{
+  const { window } = new JSDOM(read('portal/index.html'),{runScripts:'outside-only'});
+  t.after(()=>window.close());
+  const {state} = installBetaFixture(window);
+  const d = window.document;
+  window.HTMLDialogElement.prototype.showModal = function(){this.open=true;};
+  window.HTMLDialogElement.prototype.close = function(){this.open=false;};
+  state.tables.wellness_challenges = [{...original}, {...original,id:'peer',created_by:'staff-b',title:'Peer challenge'}];
+  state.tables.challenge_enrollments = [{id:'enrolled',challenge_id:original.id,contact_id:'contact-a',status:'active'}];
+  for (const file of ['portal-challenges.js','portal-programs.js']) window.eval(read('portal/'+file));
+  d.dispatchEvent(new window.CustomEvent('ra:contact-opened',{detail:{contactId:'contact-a',contact:{id:'contact-a'}}}));
+  await tick();
+  d.getElementById('client-manage-challenges').click();
+  const available = d.getElementById('challenges-available-list');
+  const mine = () => [...available.querySelectorAll('button')].filter(b=>b.textContent==='My progress');
+  assert.equal(mine().length,1);
+  const edit = [...available.querySelectorAll('button')].find(b=>b.textContent==='Edit challenge');
+  edit.click();
+  await tick();
+  const title = d.getElementById('program-content-title-input');
+  assert.equal(title.value,original.title);
+  title.value = 'Walk with us';
+  d.getElementById('program-content-form').requestSubmit();
+  await tick();
+  assert.match(available.textContent,/Walk with us/);
+  const status = () => d.querySelector('.challenge-owner [role=status]');
+  const data = {title:'Walk with us',entry:null,day:'2026-12-15',definition:'rev1',revision:null,
+    target:5000,total:0,can_record:true,aggregation:'sum',unit:'steps'};
+  const calls = [];
+  state.overrides.challenge_owner_progress = args=>{
+    calls.push({...args});
+    return args.p_value == null ? {data} : {error:{code:'40001'}};
+  };
+  mine()[0].click();
+  await tick();
+  const form = d.querySelector('.challenge-owner form');
+  form.elements.amount.value='1250';
+  form.requestSubmit();
+  form.requestSubmit();
+  await tick();
+  assert.deepEqual(calls,[{p_challenge:original.id},
+    {p_challenge:original.id,p_value:1250,p_day:data.day,p_definition:'rev1',p_revision:null}]);
+  assert.match(status().textContent,/Reopen My progress/);
+  assert.equal(form.querySelector('button').disabled,true);
+  assert.equal(state.calls.filter(c=>c.table==='challenge_enrollments' && c.op!=='select').length,0);
+  d.querySelector('.challenge-owner .program-content-close').click();
+  let finish;
+  state.overrides.challenge_owner_progress = () => new Promise(resolve=>{finish=resolve;});
+  mine()[0].click();
+  d.dispatchEvent(new window.CustomEvent('ra:staff-access-reset'));
+  finish({data});
+  await tick();
+  assert.equal(d.querySelector('.challenge-owner'),null);
+  state.rights.delete('learning.manage');
+  assert.equal(window.RA_CHALLENGES.progressButton(original),null);
+});
