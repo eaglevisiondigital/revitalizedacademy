@@ -3,6 +3,11 @@
   const portal=window.RA_PORTAL;
   if(!portal)return;
   const client=portal.authClient;
+  const directoryTasks=portal.createAuthenticatedTaskGuard();
+  const filterTasks=portal.createAuthenticatedTaskGuard();
+  const savedViewTasks=portal.createAuthenticatedTaskGuard();
+  const exportTasks=portal.createAuthenticatedTaskGuard();
+  const programTasks=portal.createAuthenticatedTaskGuard();
   const el=(id)=>document.getElementById(id);
 
   let mode="recent";
@@ -64,7 +69,7 @@
 
       const stage=document.createElement("td"); stage.append(portal.makeBadge?portal.makeBadge(row.lifecycle_stage):document.createTextNode(portal.titleCase(row.lifecycle_stage||"")));
       const assess=document.createElement("td"); assess.textContent=portal.titleCase(row.vitality_status||"not_started");
-      const enroll=document.createElement("td"); enroll.textContent=portal.titleCase(row.enrollment_status||"not_started");
+      const enroll=document.createElement("td"); enroll.textContent=row.enrollment_status==null?"No workflow record":portal.titleCase(row.enrollment_status);
       const assigned=document.createElement("td"); assigned.textContent=row.assigned_name||"Unassigned";
       const enrolled=document.createElement("td"); enrolled.textContent=dateText(row.enrolled_at);
       const activity=document.createElement("td"); activity.textContent=dateText(row.last_activity_at);
@@ -94,6 +99,92 @@
     return q.order(col,{ascending:asc,nullsFirst:false});
   }
 
+  const planFilter=el("people-program-filter");
+  const canRead=()=>Boolean(portal.captureStaffSession()&&portal.hasPermission?.("crm.view"));
+
+  // Page eligibility rows before applying directory sort/search and pagination.
+  // Keep even a large membership cohort out of a single PostgREST URL.
+  async function pages(query,current){
+    const rows=[];
+    while(current()){
+      const result=await query().range(rows.length,rows.length+249);
+      if(result.error||!Array.isArray(result.data))throw result.error||new Error("Incomplete directory response");
+      rows.push(...result.data);
+      if(!result.data.length||(result.count!=null?rows.length>=result.count:result.data.length<250))break;
+    }
+    return rows;
+  }
+  async function filterByPlan(directory,value,start,end,task){
+    const current=()=>directoryTasks.current(task)&&canRead();
+    const course=value.startsWith("course:");
+    const field=course?"contact_id":"primary_contact_id";
+    try{
+      const eligible=await pages(()=>{
+        if(course)return client.from("client_course_enrollments").select("id,contact_id",{count:"exact"})
+          .eq("course_id",value.slice(7)).in("status",["active","completed"]).order("id");
+        let request=client.from("client_memberships").select("id,primary_contact_id",{count:"exact"}).eq("status","active");
+        if(value!=="members")request=request.eq("program_code",value.slice(5));
+        return request.order("id");
+      },current);
+      const ids=new Set(eligible.map(r=>r[field]));
+      if(!current()||!ids.size)return {data:[],count:0};
+      if(ids.size<=80)return await directory.in("id",[...ids]).range(start,end);
+      // Large cohorts use only IDs for the sorted intersection. Load private
+      // contact details only for this page, with directory RLS applied again.
+      const ordered=directory.select("id");
+      const candidates=await pages(()=>ordered,current);
+      const matches=candidates.filter(r=>ids.has(r.id));
+      const selected=matches.slice(start,end+1).map(r=>r.id);
+      const byId=new Map();
+      for(let i=0;i<selected.length&&current();i+=80){
+        const batch=await client.from("admin_people_directory").select("*").in("id",selected.slice(i,i+80));
+        if(batch.error)throw batch.error;
+        for(const row of batch.data||[])byId.set(row.id,row);
+      }
+      return {data:selected.map(id=>byId.get(id)).filter(Boolean),count:matches.length};
+    }catch(error){return {error};}
+  }
+  function selectPlan(value,label){
+    if(value&&![...planFilter.options].some(o=>o.value===value)){
+      const option=new Option(label||"Saved plan or course",value);
+      planFilter.append(option);
+    }
+    planFilter.value=value||"";
+    selectedIds.clear();
+    updateBulkBar();
+  }
+  async function populatePlanFilters(){
+    const task=programTasks.begin();
+    const current=()=>programTasks.current(task)&&canRead();
+    if(!current())return;
+    const groups=await Promise.allSettled([
+      pages(()=>client.from("program_catalog").select("program_code,name,active",{count:"exact"}).order("program_code"),current),
+      pages(()=>client.from("learning_courses").select("id,title",{count:"exact"}).order("id"),current)
+    ]);
+    if(!current())return;
+    const selected=planFilter.value;
+    const previous=planFilter.selectedOptions[0]?.textContent;
+    planFilter.replaceChildren(new Option("All plans and courses",""),new Option("All active members","members"));
+    const choices=[["Plans · active memberships","plan:",p=>p.program_code,p=>p.name+(p.active?"":" · Disabled")],
+      ["Courses · active or completed","course:",c=>c.id,c=>c.title]];
+    choices.forEach(([label,prefix,key,name],index)=>{
+      const group=document.createElement("optgroup");
+      group.label=label;
+      const rows=groups[index].value;
+      if(rows){
+        for(const item of rows.sort((a,b)=>name(a).localeCompare(name(b)))){
+          group.append(new Option(name(item),prefix+key(item)));
+        }
+      }else{
+        group.disabled=true;
+        group.append(new Option("Could not load options",""));
+      }
+      planFilter.append(group);
+    });
+    if(selected&&![...planFilter.options].some(o=>o.value===selected))planFilter.append(new Option(previous,selected));
+    planFilter.value=selected;
+  }
+
   function searchFilter(search){
     // Quote PostgREST logic values separately from escaping ILIKE wildcards.
     const pattern=value=>JSON.stringify("%"+value.replace(/[\\%_*]/g,"\\$&")+"%");
@@ -112,6 +203,8 @@
   async function load(){
     const version=++loadVersion;
     const search=el("people-search-input").value.trim();
+    const task=directoryTasks.begin();
+    if(!task||!canRead())return;
     let q=client.from("admin_people_directory").select("*",{count:"exact"});
 
     if(search)q=q.or(searchFilter(search));
@@ -145,11 +238,13 @@
 
     q=applySort(q);
 
-    if(mode==="recent"){
-      q=q.range(0,24);
-    }else{
-      q=q.range(page*pageSize,page*pageSize+pageSize-1);
-    }
+    const start=mode==="recent"?0:page*pageSize;
+    const end=mode==="recent"?24:start+pageSize-1;
+    if(planFilter.value){
+      el("contacts-body").replaceChildren();
+      el("people-result-count").textContent="Filtering people…";
+      q=filterByPlan(q.order("id"),planFilter.value,start,end,task);
+    }else q=q.range(start,end);
 
     const {data,error,count}=await q;
     if(version!==loadVersion||search!==el("people-search-input").value.trim())return;
@@ -157,6 +252,7 @@
       el("people-result-count").textContent="People could not be loaded.";
       return;
     }
+    if(!directoryTasks.current(task)||!canRead())return;
     total=count||0;
     render(data||[]);
     updateBulkBar();
@@ -167,19 +263,28 @@
   }
 
   async function populateFilters(){
+    const task=filterTasks.begin();
+    if(!task||portal.hasPermission?.("crm.view")!==true)return;
     const staff=portal.staffDirectory();
     const assigned=el("people-assigned-filter");
+    const previousAssigned=assigned.value;
+    assigned.replaceChildren(...Array.from(assigned.options).slice(0,2).map(o=>o.cloneNode(true)));
     staff.forEach((row)=>{
       const o=document.createElement("option");
       o.value=row.user_id;o.textContent=row.display_name;
       assigned.append(o);
     });
 
+    assigned.value=previousAssigned;
     const {data}=await client.from("admin_people_directory").select("first_source").not("first_source","is",null).limit(1000);
+    if(!filterTasks.current(task)||portal.hasPermission?.("crm.view")!==true)return;
     const source=el("people-source-filter");
+    const previousSource=source.value;
+    source.replaceChildren(source.options[0].cloneNode(true));
     [...new Set((data||[]).map(r=>r.first_source).filter(Boolean))].sort().forEach((v)=>{
       const o=document.createElement("option");o.value=v;o.textContent=portal.titleCase(v);source.append(o);
     });
+    source.value=previousSource;
   }
 
 
@@ -235,11 +340,20 @@
   }
 
   async function exportCsv(){
+    // The existing export RPC does not implement a plan/course predicate.
+    if(planFilter.value){
+      window.alert("CSV export cannot apply the plan or course filter. No file was created.");
+      return;
+    }
     if(!(portal.hasPermission?.("people.export")??false)){
       window.alert("You do not have permission to export the People database.");
       return;
     }
-    const {data,error}=await client.rpc("export_people",{p_filters:currentConfiguration()});
+    const task=exportTasks.begin();
+    if(!task||!canRead())return;
+    const {program,...filters}=currentConfiguration();
+    const {data,error}=await client.rpc("export_people",{p_filters:filters});
+    if(!exportTasks.current(task)||!canRead()||!portal.hasPermission("people.export"))return;
     if(error){window.alert("Export was blocked: "+error.message);return;}
 
     const headers=["First Name","Last Name","Email","Phone","Stage","Assessment","Enrollment","Assigned","Source","Created","Enrolled","Last Activity","Follow-Up"];
@@ -403,6 +517,7 @@
   }
 
   function applyDataPermissions(){
+    if(!portal.captureStaffSession())return;
     const canExport=portal.hasPermission?.("people.export")??false;
     const canImport=portal.hasPermission?.("people.import")??false;
     el("people-export").classList.toggle("hidden",!canExport);
@@ -416,6 +531,7 @@
       search:el("people-search-input").value.trim(),
       sort:el("people-sort").value,
       type:el("people-type-filter").value,
+      program:planFilter.value,
       stage:el("people-stage-filter").value,
       assigned:el("people-assigned-filter").value,
       source:el("people-source-filter").value,
@@ -430,6 +546,7 @@
     el("people-search-input").value=config.search||"";
     el("people-sort").value=config.sort||"recent";
     el("people-type-filter").value=config.type||"";
+    selectPlan(config.program);
     el("people-stage-filter").value=config.stage||"";
     el("people-assigned-filter").value=config.assigned||"";
     el("people-source-filter").value=config.source||"";
@@ -442,10 +559,14 @@
   }
 
   async function loadSavedViews(){
+    const task=savedViewTasks.begin();
+    if(!task||portal.hasPermission?.("crm.view")!==true)return;
     const {data,error}=await client.from("people_saved_views").select("*").order("name");
+    if(!savedViewTasks.current(task)||portal.hasPermission?.("crm.view")!==true)return;
     if(error)return;
     savedViews=data||[];
     const select=el("people-saved-view");
+    const previousView=select.value;
     select.innerHTML='<option value="">Choose saved view...</option>';
     savedViews.forEach((row)=>{
       const option=document.createElement("option");
@@ -453,6 +574,7 @@
       option.textContent=row.name+(row.shared?" · Shared":"");
       select.append(option);
     });
+    select.value=previousView;
     el("people-delete-view").disabled=!select.value;
   }
 
@@ -533,6 +655,7 @@
     el("people-search-input").value="";
     el("people-sort").value="recent";
     el("people-type-filter").value="";
+    selectPlan("");
     el("people-stage-filter").value="";
     el("people-assigned-filter").value="";
     el("people-source-filter").value="";
@@ -543,11 +666,41 @@
     page=0;load();
   });
 
-  document.addEventListener("ra:dashboard-loaded",load);
-
-  applyDataPermissions();
-  populateFilters().then(async()=>{
-    await loadSavedViews();
-    await load();
+  planFilter.addEventListener("change",()=>{
+    selectPlan(planFilter.value);
+    setMode("all");
   });
+  document.addEventListener("ra:directory-plan",event=>{
+    if(!canRead())return;
+    const {value,label}=event.detail||{};
+    if(typeof value!=="string"||!(value==="members"||value.startsWith("plan:")))return;
+    selectPlan(value,label);
+    applyConfiguration({program:value,mode:"all"});
+  });
+  function clearDirectory(){
+    loadVersion++;
+    [directoryTasks,filterTasks,savedViewTasks,programTasks,exportTasks].forEach(tasks=>tasks.cancel());
+    clearTimeout(timer);
+    currentRows=[];
+    selectedIds.clear();
+    savedViews=[];
+    planFilter.replaceChildren();
+    el("contacts-body").replaceChildren();
+    el("people-saved-view").replaceChildren();
+    el("people-result-count").textContent="";
+    updateBulkBar();
+    closeImport();
+  }
+  function initialize(){
+    if(!canRead())return;
+    populatePlanFilters();
+    populateFilters();
+    loadSavedViews();
+    load();
+  }
+  document.addEventListener("ra:staff-access-reset",clearDirectory);
+  document.addEventListener("ra:permissions-loaded",()=>canRead()?initialize():clearDirectory());
+  document.addEventListener("ra:dashboard-loaded",initialize);
+  applyDataPermissions();
+  initialize();
 })();

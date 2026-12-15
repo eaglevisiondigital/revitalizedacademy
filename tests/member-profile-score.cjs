@@ -1,0 +1,211 @@
+// DOM coverage for the authenticated profile, guidance and score projections.
+// Run with node --test tests/member-profile-score.cjs
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { JSDOM } = require('jsdom');
+
+function dom(file) {
+  const window = new JSDOM(fs.readFileSync(file, 'utf8'), {
+    url: 'https://example.invalid/', runScripts: 'outside-only'
+  }).window;
+  window.HTMLElement.prototype.scrollIntoView = () => {};
+  return window;
+}
+const run = (w, file) => w.eval(fs.readFileSync(file, 'utf8'));
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+test('A missing profile RPC keeps the member intake form and verified saves without guessing Roadmap status', async t => {
+  const w = dom('member/app/index.html');
+  t.after(() => w.close());
+  run(w, 'member/app/member-intake.js');
+  run(w, 'member/app/dashboard-view.js');
+  const doc = w.document;
+  const calls = [];
+  let height = 'pending';
+  const intake = w.RVAMemberIntake.connect({ async rpc(name, args) {
+    calls.push(name);
+    if (name === 'review_member_profile') return { error: { code: 'PGRST202' } };
+    if (name === 'member_intake_state') return { data: { height, weight: 'pending' } };
+    assert.equal(name, 'save_my_intake_body_measurements');
+    assert.equal(args.p_height_cm, 172);
+    height = 'completed';
+    return { data: true };
+  } }, { onSummary: () => w.RVAClientDashboardView.renderScore(doc, {}, false, intake) });
+  await intake.load('member');
+  assert.equal(doc.querySelector('#member-intake-status').textContent, '');
+  assert.equal(doc.querySelector('#score-guidance a').pathname, '/member/roadmap/');
+  doc.querySelector('[name=height]').value = '172';
+  doc.querySelector('#member-intake button[type=submit]').click();
+  await tick();
+  assert.deepEqual(calls, ['review_member_profile', 'member_intake_state',
+    'save_my_intake_body_measurements', 'review_member_profile', 'member_intake_state']);
+  assert.equal(doc.querySelector('#member-intake-status').textContent, 'Height saved.');
+  assert.ok(doc.querySelector('[name=weight]'));
+});
+
+test('Profile access denials never use the legacy intake fallback', async t => {
+  const w = dom('member/app/index.html');
+  t.after(() => w.close());
+  run(w, 'member/app/member-intake.js');
+  const calls = [];
+  const intake = w.RVAMemberIntake.connect({ async rpc(name) {
+    calls.push(name);
+    return { error: { code: '42501' } };
+  } });
+  await intake.load('member');
+  assert.deepEqual(calls, ['review_member_profile']);
+  assert.equal(w.document.querySelector('#member-intake form'), null);
+  assert.equal(w.document.querySelector('#member-intake-step button').textContent, 'Try again');
+});
+
+test('The shared review stylesheet leaves the member home background transparent over the gold rings', t => {
+  const w = dom('member/app/index.html');
+  t.after(() => w.close());
+  const doc = w.document;
+  const style = doc.createElement('style');
+  style.textContent = fs.readFileSync('css/review-standard.css', 'utf8');
+  doc.head.append(style);
+  const home = doc.getElementById('client-workspace');
+  for (const rule of style.sheet.cssRules) {
+    if (rule.selectorText && home.matches(rule.selectorText)) {
+      assert.ok(!rule.style.background && !rule.style.backgroundImage && !rule.style.backgroundColor);
+    }
+  }
+  assert.equal(home.querySelector('.masthead img').getAttribute('src'), '/assets/images/revitalized-logo-dark-approved-v69.png');
+});
+
+test('Member Home has one profile block. The score guide focuses the next missing measurement and updates after save.', async () => {
+  const w = dom('member/app/index.html');
+  const doc = w.document;
+  run(w, 'member/app/member-intake.js');
+  run(w, 'member/app/dashboard-view.js');
+  const state = { items:{age:'completed',height:'pending',weight:'pending',goals:'completed'},
+    linked:true, roadmap_state:'completed', next_section:'Basic Info', standalone:true };
+  const client = {
+    async rpc(name,args) {
+      assert.equal(name, 'review_member_profile');
+      if (args.op === 'summary') return {data:structuredClone(state)};
+      assert.equal(args.op,'measurement');
+      assert.equal(args.payload.metric,'height');
+      assert.equal(args.payload.value,172);
+      state.items.height='completed';
+      return {data:true};
+    }
+  };
+  const intake = w.RVAMemberIntake.connect(client, {
+    onSummary: () => w.RVAClientDashboardView.renderScore(doc, {}, false, intake)
+  });
+  await intake.load('member');
+  assert.equal(doc.querySelectorAll('a[href="/member/intake/"]').length,1);
+  assert.equal(doc.querySelectorAll('.member-intake').length,1);
+  assert.doesNotMatch(doc.querySelector('#member-intake').textContent, /All profile details|Age|Goals/);
+  assert.match(doc.querySelector('#member-intake').textContent, /Continue to Basic Info/);
+  doc.querySelector('#score-guidance button').click();
+  const input = doc.querySelector('[name=height]');
+  assert.equal(doc.activeElement,input);
+  input.value='172';
+  doc.querySelector('#member-intake button[type=submit]').click();
+  await tick();
+  assert.equal(doc.querySelector('[name=height]'),null);
+  assert(doc.querySelector('[name=weight]'));
+  assert.equal(doc.querySelector('#member-intake-details').hidden,true);
+  assert.equal(doc.querySelector('#score-guidance button').textContent,'Add weight');
+  state.items.weight='completed';
+  state.profile_complete=true;
+  state.next_section=null;
+  await intake.load('member');
+  assert.equal(doc.querySelector('#profile-editor').textContent,'Update answers');
+  assert.equal(doc.querySelector('#score-guidance a').pathname,'/member/messages/');
+  assert.equal(doc.querySelector('#member-intake form'),null);
+  intake.reset();
+  assert.equal(doc.querySelector('#member-intake').hidden,true);
+  w.close();
+});
+
+test('Score guidance distinguishes unfinished steps, a true zero, coach source, released Roadmap and current score.', () => {
+  const w = dom('member/app/index.html');
+  run(w,'member/app/dashboard-view.js');
+  const doc=w.document;
+  const state = {items:{age:'pending'},roadmap_state:'in_progress'};
+  const paint = data=>w.RVAClientDashboardView.renderScore(doc,data,false,{summary:()=>state});
+  const guide=doc.querySelector('#score-guidance');
+  paint({});
+  assert.match(guide.textContent,/Resume Roadmap/);
+  assert.equal(guide.querySelector('a').pathname,'/consult.html');
+  state.roadmap_state='not_started';
+  paint({});
+  assert.match(guide.textContent,/Start Roadmap/);
+  state.score_source='coach'; state.starting_score=0;
+  paint({});
+  assert.equal(doc.querySelector('#health-score').textContent,'0');
+  assert.match(guide.textContent,/Coach-assigned/);
+  state.score_source='roadmap'; state.starting_score=78;
+  paint({});
+  assert.equal(doc.querySelector('#health-score').textContent,'78');
+  assert.doesNotMatch(guide.textContent,/Coach-assigned/);
+  paint({health_score:82});
+  assert.equal(doc.querySelector('#health-score').textContent,'82');
+  assert.match(guide.textContent,/Vitality Roadmap.*78/);
+  w.close();
+});
+
+test('Enrolled members skip prospect, answered, and matched questions. Their Roadmap answers remain readable.',async () => {
+  const w = dom('member/intake/index.html');
+  const doc=w.document;
+  const data={answers:{basic1:'Known birthday'},carried:{lead1:'Member',health3:'Roadmap symptom',height:'172 cm',discovery10:'Energy, Sleep, Mobility'},source:'test',revision:2};
+  const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>({data:[]})};
+  w.RVA_ENV={};
+  w.supabase={createClient:()=>({
+    auth:{onAuthStateChange(){},getUser:async()=>({data:{user:{id:'member'}}})},
+    rpc:async(name,args)=>{assert.equal(name,'review_member_profile');assert.equal(args.op,'read');return {data};},
+    from:()=>q
+  })};
+  run(w,'member/intake/questions.js');
+  run(w,'member/intake/intake.js');
+  await tick();
+  assert.match(doc.body.textContent,/Roadmap symptom/);
+  assert.doesNotMatch(doc.body.textContent,/New Lead/);
+  assert.equal(doc.querySelector('form [name]').name,'basic2');
+  const picker=doc.querySelector('select[aria-label="Go to profile page"]');
+  const names=[];
+  for(let i=0;i<picker.length;i++) {
+    const dropdown=doc.querySelector('form select');
+    dropdown.value=String(i);
+    dropdown.dispatchEvent(new w.Event('change'));
+    names.push(...[...doc.querySelectorAll('form [name]')].map(n=>n.name));
+  }
+  for(const key of ['lead1','lead4','basic1','height','health3','discovery10']) assert(!names.includes(key));
+  assert.equal(new Set(names).size,209);
+  assert(names.includes('weight'));
+  assert(names.includes('health133'));
+  w.close();
+});
+
+test('Coach controls use the selected record and clear private results on close.',async () => {
+  const w=dom('portal/index.html');
+  const doc=w.document;
+  let assigned;
+  w.RA_PORTAL={hasPermission:()=>true,authClient:{
+    rpc:async (name,{op,target,payload})=>{
+      assert.equal(name,'review_member_profile');
+      assert.equal(target,'contact');
+      if(op==='assign') assigned=payload.score;
+      return {data:{can_assign:true,score_source:assigned?'coach':null,starting_score:assigned}};
+    }
+  }};
+  run(w,'portal/portal-starting-score.js');
+  const section=doc.querySelector('#client-starting-score');
+  doc.dispatchEvent(new w.CustomEvent('ra:contact-opened',{detail:{contactId:'contact'}}));
+  await tick();
+  assert(!section.hidden);
+  section.querySelector('input').value='76';
+  section.querySelector('button').click();
+  await tick();
+  assert.equal(assigned,76);
+  assert.match(section.querySelector('output').textContent,/76.*Coach-assigned/);
+  doc.dispatchEvent(new w.CustomEvent('ra:contact-closed'));
+  assert(section.hidden);
+  assert.equal(section.querySelector('output').textContent,'');
+  w.close();
+});

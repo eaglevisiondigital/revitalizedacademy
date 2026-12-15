@@ -10,6 +10,11 @@ async function directory(t){
   const el=id=>window.document.getElementById(id);
   const requests=[];
   window.RA_PORTAL={
+    captureStaffSession:()=>({userId:"tester"}),hasPermission:permission=>permission==="crm.view",
+    createAuthenticatedTaskGuard:()=>{
+      let epoch=0;
+      return {begin:()=>++epoch,current:task=>task===epoch,cancel:()=>epoch++};
+    },
     staffDirectory:()=>[],titleCase:text=>text,personName:row=>row.first_name+" "+row.last_name,
     authClient:{from(table){
       const request={table};
@@ -19,6 +24,7 @@ async function directory(t){
         or(filter){request.filter=filter;return this;},
         eq(field,value){request[field]=value;return this;},
         range(start,end){
+          if(table!=="admin_people_directory")return {data:[],count:0};
           return new Promise(resolve=>requests.push({...request,start,end,resolve}));
         }
       };

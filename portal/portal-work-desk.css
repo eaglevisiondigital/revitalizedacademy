@@ -59,3 +59,31 @@
 .work-actions button.primary:hover{background:#103b2a;border-color:#103b2a}
 .work-actions button.gold:hover{background:#9d783b;border-color:#9d783b}
 .work-tab:focus-visible,.work-actions button:focus-visible{outline:2px solid #5f9f79;outline-offset:2px}
+
+.work-desk-panel [hidden] { display:none!important; }
+.work-desk-panel { background:#fcfbf5; font-family:"Noto Sans",sans-serif; }
+.work-desk-panel .work-item,.work-desk-panel .work-stat { background:#fcfbf5; }
+.work-stat strong { font-family:inherit; font-weight:700; }
+.work-create-form {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));
+  align-items:end; gap:1rem; margin-block:.75rem; padding:1rem; border:1px solid #cedbd3;
+  border-radius:1rem; background:#f7f3e9; color:#073d27;
+}
+.work-create-form label { display:grid; min-width:0; gap:.35rem; font-weight:650; font-size:.86rem; }
+.work-create-form :is(input,select) {
+  min-height:2.8rem; width:100%; min-width:0; padding:.4rem .65rem; box-sizing:border-box;
+  border:1px solid #a8b9ad; border-radius:.55rem; background:#fcfbf5; color:inherit; font:400 .95rem/1.4 "Noto Sans",sans-serif;
+}
+.work-create-buttons { display:flex; flex-wrap:wrap; gap:.6rem; }
+.work-title,.work-create-buttons { grid-column:1/-1; margin:0; }
+.work-desk-panel .work-item { grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,1fr); overflow-wrap:anywhere; }
+.work-desk-panel :is(.work-person,.work-task,.work-due) strong { font-size:.88rem; }
+.work-desk-panel :is(.work-person,.work-task,.work-meta,.work-due) span { font-size:.78rem; color:#425b4e; }
+.work-desk-panel :is(.work-actions button,.work-tab,.work-desk-toolbar select) { font-size:.8rem; }
+.work-desk-panel :is(.work-actions button.primary,.work-tab.active,#work-create,#work-save) { background:#0b5136; color:#fcfbf5; }
+#work-status:empty { display:none; }
+@media(max-width:1120px){.work-desk-panel .work-item{grid-template-columns:1fr 1fr;}}
+@media(max-width:620px){.work-desk-panel .work-item{grid-template-columns:1fr;}}
+.work-desk-panel :is(h2,button,input,select) { font-family:"Noto Sans",sans-serif; }
+.work-desk-panel :is(.work-stat span,.work-desk-toolbar label span) { color:#415847; font-size:.74rem; }
+.work-desk-panel :is(.work-stat.today strong,.work-unassigned) { color:#073d27; background:#f7f3e9; }

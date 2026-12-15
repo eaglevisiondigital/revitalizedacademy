@@ -9,3 +9,20 @@
 .client-document-visible{display:flex!important;align-items:center;gap:8px}.client-document-visible input{width:16px!important;height:16px!important}.client-document-visible span{font-size:10px!important}
 @media(max-width:760px){.client-document-item{grid-template-columns:1fr 1fr}.client-document-actions-row{justify-content:flex-start}}
 @media(max-width:520px){.client-document-item{grid-template-columns:1fr}}
+
+[data-coach-action="upload"][hidden],#coach-files-upload[hidden] { display:none!important; }
+.client-documents-section,#client-document-modal .people-dialog { background:#fcfbf5; font-family:"Noto Sans",sans-serif; }
+.client-document-item { grid-template-columns:minmax(0,1fr) auto auto; background:#f7f3e9; }
+.client-document-copy { overflow-wrap:anywhere; }
+.client-document-copy strong { font-size:.9rem; }
+.client-document-copy span,.client-document-state,.client-document-actions-row button { font-size:.76rem; color:#375244; }
+.client-document-actions-row { grid-column:1/-1; justify-content:start; }
+.client-document-actions-row button { min-height:2.5rem; }
+.client-document-actions-row button:first-child { background:#0b5136; color:#fcfbf5; }
+.client-documents-actions { flex-wrap:wrap; }
+@media(max-width:620px) { .client-document-item { grid-template-columns:auto 1fr; } .client-document-copy { grid-column:1/-1; } }
+#client-document-modal :is(h2,input,select,textarea,button) { font-family:"Noto Sans",sans-serif; }
+#client-document-modal h2 { font-size:clamp(1.3rem,2vw,1.75rem); font-weight:700; color:#073d27; }
+#client-document-form :is(input,select,textarea) { min-width:0; font-size:.94rem; background:#fcfbf5; }
+#client-document-form label span { font-size:.86rem!important; color:#274637; }
+#client-document-modal .primary-button { background:#0b5136; color:#fcfbf5; }

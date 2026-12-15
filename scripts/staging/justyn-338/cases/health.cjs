@@ -1,0 +1,95 @@
+const assert=require('node:assert/strict');
+const center=locator=>locator.evaluate(el=>el.scrollIntoView({block:'center'}));
+const home=async(page,base)=>{
+  if(!page.url().startsWith(base+'/member/app/')) await page.goto(base+'/member/app/');
+  await page.locator('#profile-source:visible').waitFor({timeout:25000});
+  await page.locator('#score-guidance button, #score-guidance .score-credit, #score-guidance a').first().waitFor({timeout:20000});
+  await page.waitForFunction(()=>{const splash=document.querySelector('.rva-dashboard-splash');return !splash||getComputedStyle(splash).visibility==='hidden'||Number(getComputedStyle(splash).opacity)<0.1;},{},{timeout:6000}).catch(()=>{});
+};
+const coachRow=async(page,base,name)=>{
+  await page.goto(base+'/portal/#people');
+  await page.locator('#people-search-input').fill(name);
+  await page.locator('#contacts-body .people-directory-name strong').filter({hasText:name}).first().click();
+  const box=page.locator('#client-starting-score');
+  await box.waitFor({timeout:18000});
+  await center(box);
+  return box;
+};
+module.exports=async({login,shot,base,retry})=>{
+  const page=await login('member');
+  await home(page,base);
+  const who='Member · Rowan Testgarden → Member Home';
+  const card=page.locator('#member-intake');
+  assert.equal(await card.count(),1);
+  assert.equal(await page.getByRole('heading',{name:'Complete your profile'}).count(),1);
+  await center(card);
+  await shot(page,'18-profile',who+' → Complete your profile. The next unanswered detail, profile editor and coaching plan share one card.');
+  const cta=page.locator('#score-guidance button');
+  if(!retry && await cta.count()) {
+    const title=await cta.innerText();
+    const item=title.replace(/^Add /,'');
+    await cta.click();
+    const field=card.locator('input:focus');
+    assert.equal(await field.getAttribute('name'),item);
+    const value=item==='height'?'172':'73';
+    await field.fill(value);
+    await shot(page,'26-guidance',who+' → Health Score → '+title+' → focused the matching profile field → entered '+value+'.');
+    await card.getByRole('button',{name:'Save',exact:true}).click();
+    await card.locator('[role=status]').filter({hasText:/saved/i}).waitFor({timeout:16000});
+    await page.reload();
+    await home(page,base);
+    assert.equal(await card.locator('input[name="'+item+'"]').count(),0);
+    await center(card);
+    await shot(page,'18-next',who+' → '+title+' → Save → reload. The completed field dropped away.');
+    if(item==='height') assert(await card.locator('input[name=weight]').isVisible());
+  }
+  await card.locator('#profile-editor').click();
+  await page.locator('#profile form [name=basic1]').waitFor();
+  assert.equal(await page.locator('#profile input[name^=lead],#profile textarea[name^=lead],#profile [name=height]').count(),0);
+  assert.doesNotMatch(await page.locator('#profile').textContent(),/New Lead/);
+  const carried=page.locator('summary').filter({hasText:'answers from your Vitality Roadmap'});
+  await carried.click();
+  assert.match(await page.locator('#profile').textContent(),/Afternoon tiredness/);
+  await center(carried);
+  await shot(page,'25-roadmap',who+' → Complete your profile → Continue to Basic Info → answers from your Vitality Roadmap. Saved height and the prospect section are absent.');
+  const select=page.locator('select[aria-label="Go to profile page"]');
+  const opt=await select.locator('option').evaluateAll(options=>options.find(x=>x.textContent.includes('Health Diagnostic')&&x.textContent.includes('· 2 –'))?.value);
+  assert.ok(opt);
+  await select.selectOption(opt);
+  await page.locator('[name=health2]').waitFor();
+  assert.equal(await page.locator('[name=health3]').count(),0);
+  await center(select);
+  await shot(page,'25-missing',who+' → Continue to Basic Info → Go to profile page → Health Diagnostic 2. The answered symptoms question 3 is omitted.');
+  if(retry)return;
+  const staff=await login('owner');
+  const box=await coachRow(staff,base,'Rowan Testgarden');
+  if(await box.locator('form:visible').count()){
+    await box.locator('input').fill('66');
+    await box.getByRole('button',{name:'Assign starting score'}).click();
+    await box.locator('[role=status]').filter({hasText:'Starting score saved'}).waitFor({timeout:18000});
+    await center(box);
+    await shot(staff,'27-assigned','Owner (assigned coach) → People → search Rowan Testgarden → client record → Starting score → 66 → Assign starting score.');
+    await page.goto(base+'/member/app/');
+    await home(page,base);
+    await page.locator('#score-guidance').filter({hasText:/Coach-assigned.*66/}).waitFor();
+    await center(page.locator('#dashboard-overview'));
+    await shot(page,'27-coach',who+' → Health Score. Coach-assigned starting score 66 persisted.');
+  }
+  const second=await login('member2');
+  await home(second,base);
+  await second.locator('#score-guidance').filter({hasText:/Vitality Roadmap.*78/}).waitFor();
+  await center(second.locator('#dashboard-overview'));
+  await shot(second,'27-roadmap','Member · Morgan Testgarden → Member Home → Health Score. Existing released TEST Roadmap supplies the starting score of 78.');
+};
+module.exports.afterRelease=async({login,shot,base})=>{
+  const page=await login('member');
+  await home(page,base);
+  await page.locator('#score-guidance').filter({hasText:/Vitality Roadmap.*81/}).waitFor();
+  await center(page.locator('#dashboard-overview'));
+  await shot(page,'27-replaced','Member · Rowan Testgarden → Member Home → Health Score after a synthetic Roadmap release. The issued score of 81 automatically replaced the coach-assigned 66.');
+  const staff=await login('owner');
+  const box=await coachRow(staff,base,'Rowan Testgarden');
+  assert.match(await box.locator('output').innerText(),/81.*Vitality Roadmap/i);
+  assert.equal(await box.locator('form:visible').count(),0);
+  await shot(staff,'27-protected','Owner (assigned coach) → People → search Rowan Testgarden → client record → Starting score. Issued result is read-only.');
+};

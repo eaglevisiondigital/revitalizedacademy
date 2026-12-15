@@ -8,10 +8,11 @@
   <script src="/runtime-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js" defer></script>
   <script src="/portal/portal-dashboard-switcher.js" defer></script>
-  <script src="/portal/health-hope-live.js?v=9" defer></script>
+  <script src="/portal/health-hope-live.js?v=10" defer></script>
   <link rel="stylesheet" href="/portal/affiliate-office/office.css">
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
-  <link rel="stylesheet" href="/portal/health-hope-live.css?v=6">
+  <link rel="stylesheet" href="/portal/health-hope-live.css?v=7">
+  <link rel="stylesheet" href="/css/review-standard.css?v=338">
 </head>
 <body class="hhl-staff-page">
   <a class="hhl-skip skip-link" href="#hhl-staff-main">Skip to event workspace</a>
@@ -160,6 +161,8 @@
               </label>
               <label>Zoom occurrence ID<input name="zoom_occurrence_id" maxlength="100">
               </label>
+              <label>Guest speaker name<input name="guest_name" maxlength="100" autocomplete="off"></label>
+              <label>Guest story or topic<input name="guest_topic" maxlength="300" autocomplete="off"></label>
               <label>Public schedule note<input name="public_note" maxlength="200">
               </label>
               <label>Reason for this change<input name="reason" minlength="5" maxlength="500" required>
@@ -167,7 +170,27 @@
               <button class="hhl-button button primary" type="submit">Save session</button>
               <button class="button" type="reset">Clear form</button>
             </form>
+            <p>Guest details appear on the public schedule and in member Events. Only enter information approved for sharing.</p>
             <p>New sessions begin in draft. Zoom sessions must pass validation before publication. Changes create a new revision and replace pending notifications.</p>
+          </section>
+
+          <section class="panel" data-hhl-view="scheduling" aria-labelledby="hhl-classes-title" hidden>
+            <h2 id="hhl-classes-title">Group classes</h2>
+            <p>Published classes appear in member Events. Weekly classes stay at the same Eastern time when clocks change.</p>
+            <div id="hhl-classes"></div>
+            <form id="hhl-class-form" class="hhl-form-card">
+              <input type="hidden" name="id">
+              <input type="hidden" name="revision">
+              <label>Class name<input name="title" maxlength="120" required></label>
+              <label>First class (Eastern)<input name="eastern_start" type="datetime-local" required></label>
+              <label>Duration in minutes<input name="minutes" type="number" min="5" max="480" required value="60"></label>
+              <label>Repeat<select name="repeat"><option value="once">Once</option><option value="weekly">Every week</option></select></label>
+              <label>Last date (optional)<input type="date" name="until_date" disabled></label>
+              <label>Visibility<select name="status"><option value="draft">Draft</option><option value="published">Published</option><option value="cancelled">Canceled</option></select></label>
+              <label class="hhl-wide">Description for members<input name="description" maxlength="300"></label>
+              <button class="button primary" type="submit">Save class</button>
+              <button class="button" type="reset">Clear class</button>
+            </form>
           </section>
 
           <section class="panel" data-hhl-view="release-controls" aria-labelledby="hhl-release-title" hidden>
@@ -224,21 +247,27 @@
         <section class="panel hhl-participation-section" data-hhl-view="registered-guests verified-attendance" aria-labelledby="hhl-participation-title" hidden>
           <h2 id="hhl-participation-title">Participation History</h2>
           <p class="hhl-staff-boundary">Registrants are Registered Guests. Registration and attendance never enroll someone as a client or grant client access. Relationship progression requires a deliberate authorized action.</p>
-          <p>Registration counts represent separate sessions. Attendance is credited only from a matched Zoom identity or a documented staff review. Up to 100 matching people are shown. Search by name, email or contact reference to find older history.</p>
+          <p>Each session counts once. An email link check-in means the guest chose to join from their private email link. Zoom and host-verified attendance are labeled separately.</p>
           <form id="hhl-people-search" class="hhl-review-form">
+            <label for="hhl-event-filter">Event and date</label>
+            <select id="hhl-event-filter" name="session_id"><option value="">All events and dates</option></select>
             <label for="hhl-people-query">Find a participant</label>
             <input id="hhl-people-query" name="query" maxlength="160" autocomplete="off" placeholder="Name, email or contact reference">
             <button type="submit" class="button primary">Search history</button>
           </form>
+
+          <p id="hhl-participation-summary" aria-live="polite"></p>
+          <section id="hhl-history-panel" tabindex="-1" aria-labelledby="hhl-history-title" hidden>
+            <div class="panel-heading">
+              <h2 id="hhl-history-title">Session history</h2>
+              <button id="hhl-history-close" class="button" type="button">Close history</button>
+            </div>
+            <div id="hhl-staff-history" aria-live="polite"></div>
+            <div id="hhl-private-join" hidden></div>
+          </section>
           <div id="hhl-staff-people"></div>
           <p id="hhl-people-empty" class="empty-state" hidden></p>
-
-          <section id="hhl-history-panel" hidden>
-            <h2>Selected person’s event history</h2>
-            <div id="hhl-staff-history"></div>
-            <div id="hhl-private-join" hidden></div>
-            <button id="hhl-history-close" class="button" type="button">Close history</button>
-          </section>
+          <button type="button" id="hhl-people-more" class="button" hidden>Load more guests</button>
         </section>
       </section>
     </main>

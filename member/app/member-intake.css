@@ -1,0 +1,98 @@
+.member-intake {
+  display: grid;
+  gap: .45rem;
+  margin-bottom: .9rem;
+  padding: .82rem .9rem;
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  background: var(--card);
+  box-shadow: 0 3px 6px #3a2d1912;
+}
+
+.member-intake h2, .member-intake h3, .member-intake p { margin: 0; }
+.member-intake h2 { font-size: .94rem; font-weight: 720; letter-spacing: -.02em; }
+.member-intake h3 { font-size: .96rem; }
+.member-intake p { color: var(--muted); font-size: .82rem; }
+#member-intake-step:empty, .member-intake-status:empty { display: none; }
+#member-intake-step { display: grid; gap: .37rem; }
+.member-intake-status { overflow-wrap: anywhere; }
+.member-intake form { display: grid; gap: .55rem; }
+.member-intake .intake-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .55rem; }
+.member-intake .intake-fields > label { display: grid; gap: .2rem; align-content: start; min-width: 0; font-size: .85rem; font-weight: 630; }
+.member-intake .intake-fields .intake-wide { grid-column: 1 / -1; }
+.member-intake :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.65rem;
+  padding: .42rem .55rem;
+  border: 1px solid #9db0a1;
+  border-radius: .45rem;
+  background: #fffdf9;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 450;
+}
+.member-intake textarea { min-height: 4.1rem; resize: vertical; }
+.member-intake .intake-actions { display: flex; flex-wrap: wrap; gap: .38rem; align-items: center; }
+.member-intake :is(button, .intake-link) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: .38rem .65rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  background: transparent;
+  color: var(--forest);
+  font-size: .82rem;
+  font-weight: 670;
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+}
+.member-intake .intake-primary { border-color: var(--forest); background: var(--forest); color: #fffdf9; }
+.member-intake :is(button, .intake-link):hover { text-decoration: underline; text-underline-offset: .17em; }
+.member-intake button:disabled { cursor: wait; opacity: .56; }
+.member-intake summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  min-height: 2.75rem;
+  border-top: 1px solid var(--line);
+  color: var(--forest);
+  font-size: .84rem;
+  font-weight: 670;
+  cursor: pointer;
+  list-style: none;
+}
+.member-intake summary::-webkit-details-marker { display: none; }
+.member-intake summary::after {
+  content: '';
+  width: .45rem;
+  height: .45rem;
+  margin-inline-end: .2rem;
+  border: solid currentColor;
+  border-width: 0 .1rem .1rem 0;
+  transform: rotate(45deg);
+}
+.member-intake details[open] summary::after { transform: rotate(225deg); }
+.member-intake ul { margin: 0; padding: 0; list-style: none; }
+.member-intake li { display: flex; align-items: center; justify-content: space-between; gap: .45rem; min-height: 2.75rem; border-top: 1px solid var(--line); font-size: .82rem; }
+.member-intake li span { display: block; color: var(--muted); font-size: .76rem; }
+
+#member-intake-title { font-size: 1.08rem; }
+#member-intake #profile-source, #member-intake .member-intake-status { color: #365846; }
+#member-intake-step h3 { font-weight: 630; }
+.profile-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; border-top: 1px solid var(--line); padding-top: .3rem; }
+.profile-links a { display: inline-flex; align-items: center; min-height: 2.3rem; font-size: .85rem; font-weight: 660; text-underline-offset: .2em; }
+#score-guidance { display: grid; place-items: center; gap: .6rem; font-size: .82rem; color: #365846; text-wrap: pretty; }
+#score-guidance:empty { display: none; }
+#score-guidance :is(a, button) {
+  border: 0; border-radius: .55rem; background: #0B5136; color: #FCFBF5;
+  padding: .65rem .8rem; font: inherit; font-weight: 680; cursor: pointer; text-decoration: none;
+}
+#score-guidance .score-credit { color: #073D27; font-weight: 660; }
+#dashboard-overview.score-unavailable .score { align-content: center; padding: .85rem; gap: .55rem; }

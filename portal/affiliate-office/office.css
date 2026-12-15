@@ -55,3 +55,16 @@ figure.trend-chart{height:auto;min-height:180px}figure.trend-chart svg{height:au
   .affiliate-live .affiliate-list>li{flex-wrap:wrap}
   .affiliate-live .office-topbar .topbar-actions>.button{padding:6px;min-height:36px}
 }
+
+/* Signed-in advocate links and approved graphics */
+.affiliate-destinations {align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem}
+.affiliate-destinations .panel{min-width:0;background:#FCFBF5}
+.affiliate-destinations .affiliate-qr,.affiliate-share-image{display:grid;justify-items:center;gap:.9rem;padding-block:1rem}
+.affiliate-destinations .affiliate-qr img,.affiliate-share-image img{display:block;width:min(100%,230px);height:auto;border-radius:.6rem}
+.affiliate-destinations .affiliate-qr img{image-rendering:pixelated}
+.affiliate-share-image{border-top:1px solid #d8e3dc}
+.affiliate-contact-sections{display:grid;gap:1.4rem}
+.affiliate-contact-sections .panel{min-width:0;background:#FCFBF5}
+.affiliate-contact-sections [data-affiliate-form="create-contact"]{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));align-items:end}
+.affiliate-contact-sections .field{min-width:0}
+.affiliate-contact-sections [data-affiliate-form="create-contact"] button{justify-self:start}

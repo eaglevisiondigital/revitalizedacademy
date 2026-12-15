@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#073D27">
+  <title>Habit Tracker | ReVitalized Academy</title>
+  <link rel="icon" href="/assets/images/revitalized-icon-approved.png">
+  <link rel="stylesheet" href="/member/habits/habits.css?v=review-20261214">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="/member/navigation/member-dock.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/habits/habits.js?v=review-20261214"></script>
+  <link rel="stylesheet" href="/member/navigation/member-dock.css">
+  <link rel="stylesheet" href="/css/review-standard.css?v=338">
+</head>
+<body>
+  <header class="habit-header">
+    <a href="/member/app/" class="habit-back" aria-label="Back to Member Home">‹</a>
+    <h1>Habit Tracker</h1>
+  </header>
+  <main>
+    <section id="habit-access" class="habit-panel" aria-label="Member access">
+      <p id="habit-access-status" role="status">Checking your account access…</p>
+      <a href="/member/">Back to your account</a>
+    </section>
+    <div id="habit-workspace" hidden>
+      <section class="habit-panel" aria-labelledby="habit-today-title">
+        <div class="habit-section-heading">
+          <div>
+            <h2 id="habit-today-title">Today’s Habits</h2>
+            <time id="habit-date"></time>
+          </div>
+          <button type="button" id="habit-add" class="habit-primary">Add Habit</button>
+        </div>
+        <p id="habit-momentum" role="status" hidden></p>
+        <div id="habit-completion" class="habit-completion" hidden>
+          <p id="habit-completion-label"></p>
+          <progress id="habit-completion-progress" max="100" value="0" aria-labelledby="habit-completion-label"></progress>
+        </div>
+        <ul id="habit-list" class="habit-list"></ul>
+        <p id="habit-status" class="habit-status" role="status" aria-live="polite"></p>
+        <button type="button" id="habit-retry" class="habit-secondary" hidden>Retry habits</button>
+      </section>
+      <section class="habit-panel" aria-labelledby="habit-history-title">
+        <h2 id="habit-history-title">Last 7 Days</h2>
+        <p class="habit-status">Complete a habit here or in your Health Mission to earn one level for the day. Consecutive days build your streak.</p>
+        <ul id="habit-history" class="habit-history"></ul>
+        <p id="habit-history-status" class="habit-status" role="status"></p>
+      </section>
+    </div>
+  </main>
+  <dialog id="habit-editor" aria-labelledby="habit-editor-title">
+    <form id="habit-form">
+      <h2 id="habit-editor-title">Add a daily habit</h2>
+      <label for="habit-name">Habit name</label>
+      <input type="text" id="habit-name" required maxlength="100" autocomplete="off">
+      <p id="habit-editor-status" class="habit-status" role="status"></p>
+      <div class="habit-editor-actions">
+        <button type="button" id="habit-cancel" class="habit-secondary">Cancel</button>
+        <button type="submit" id="habit-submit" class="habit-primary">Save Habit</button>
+      </div>
+    </form>
+  </dialog>
+<nav data-rva-dock="more" aria-label="Member navigation"></nav>
+</body>
+</html>

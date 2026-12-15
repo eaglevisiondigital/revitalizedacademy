@@ -1,0 +1,22 @@
+button.avatar {
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.member-profile-age {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+  margin: 0 0 .85rem;
+  padding: .6rem .72rem;
+  border: 1px solid var(--line);
+  border-radius: .58rem;
+  color: var(--ink);
+  font-size: .85rem;
+}
+.member-profile-age dd {
+  margin: 0;
+  color: var(--forest);
+  font-weight: 650;
+}

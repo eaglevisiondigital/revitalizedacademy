@@ -1,15 +1,14 @@
 import {createHash, createHmac, timingSafeEqual} from 'node:crypto';
 import {HEALTH_HOPE_MEETING} from './health-hope-live-meeting.mjs';
 import {acceptanceScope} from './health-hope-live-acceptance.mjs';
+import {isJoinToken, joinPage} from './hhl-email-join.mjs';
 import {touchHash} from './affiliate-referral-cookie.mjs';
 
-export class EventError extends Error {
-  constructor(code, status = 503, retryable = false) {super(code); this.code = code; this.status = status; this.retryable = retryable;}
-}
+import {EventError, validJoinUrl, emailForJob} from './hhl-mail.mjs';
+export {EventError, validJoinUrl, emailForJob};
 const hash = text => createHash('sha256').update(text).digest('hex');
 const enabled = (env, key) => env.get(key) === 'true';
 const json = (body, status = 200) => new Response(JSON.stringify(body), {status, headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex'}});
-export const validJoinUrl = value => typeof value === 'string' && value.length <= 2048 && /^https:\/\/([a-z0-9-]+\.)?zoom\.us\/j\/[0-9]+(?:\?[^\s]*)?$/.test(value);
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
 export async function readBody(request, limit = 16000) {
   if (!/^application\/json(?:;|$)/i.test(request.headers.get('content-type') || '')) throw new EventError('json_required', 415);
@@ -103,14 +102,6 @@ export function zoomClient(env, fetcher = fetch) {
     }
   };
 }
-export function emailForJob(job) {
-  const when = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'}).format(new Date(job.starts_at));
-  if (job.kind !== 'cancellation' && !validJoinUrl(job.join_url)) throw new EventError('joining_info_requires_review');
-  const subject = job.kind === 'cancellation' ? 'Health & Hope Live — session canceled' : job.kind === 'update' ? 'Health & Hope Live — your session has changed' : job.kind === 'reminder' ? 'Your Health & Hope Live session starts soon' : 'Your Health & Hope Live registration is confirmed';
-  const joining = job.join_mode === 'manual' ? `Zoom joining link for this session:\n${job.join_url}\n\nThis is a shared recurring Zoom link. Your website registration is for the session above. Please do not share the joining information.` : `Your private joining link:\n${job.join_url}\n\nPlease keep this joining information private.`;
-  const text = job.kind === 'cancellation' ? `ReVitalized Academy\n\nYour Health & Hope Live session scheduled for ${when} has been canceled.\n\nYou can choose another free session at https://revitalizedacademy.com/health-hope-live.\n\nJustyn & Elle Oliver` : `ReVitalized Academy\n\nHealth & Hope Live\n${when}\n30 minutes · Free · Zoom\n\n${joining}\n\nJustyn & Elle Oliver`;
-  return {subject, text};
-}
 export function createHealthHopeApp(env, {fetcher = fetch, context = {}, now = () => Date.now()} = {}) {
   const origin = env.get('RVA_HHL_ORIGIN'), database = env.get('RVA_HHL_SUPABASE_URL');
   let deadline = Infinity;
@@ -143,7 +134,18 @@ export function createHealthHopeApp(env, {fetcher = fetch, context = {}, now = (
         const action = new URL(request.url).pathname.split('/').at(-1);
         if (request.method === 'GET' && action === 'sessions') {
           if (!enabled(env, 'RVA_HHL_REGISTRATION_ENABLED')) return json({sessions: [], timezone: 'America/New_York'});
-          return json(await service('sessions'));
+          return json(await rpc('hhl_public_sessions',{}));
+        }
+        if (action === 'join') {
+          configured();
+          if (request.method === 'GET') return joinPage();
+          if (request.method !== 'POST') return json({error:'method_not_allowed'},405);
+          if (request.headers.get('origin') !== origin) return json({error:'request_not_allowed'},403);
+          const {body} = await readBody(request,512);
+          if (!isJoinToken(body.token)) return json({error:'invalid_link'},400);
+          const result = await rpc('hhl_email_join',{p_token:body.token});
+          if (!validJoinUrl(result?.join_url)) return json({error:'join_unavailable'},409);
+          return json({join_url:result.join_url});
         }
         if (request.method !== 'POST') return json({error: 'method_not_allowed'}, 405);
         const {raw, body} = await readBody(request, ['zoom-webhook','email-webhook'].includes(action) ? 64000 : 16000);
@@ -218,9 +220,6 @@ export function createHealthHopeApp(env, {fetcher = fetch, context = {}, now = (
           if (!/^Bearer [A-Za-z0-9_.-]+$/.test(authorization)) throw new EventError('sign_in_required', 401);
           const jwt = authorization.slice(7);
           if (typeof body.action !== 'string' || !body.data || Array.isArray(body.data) || typeof body.data !== 'object') throw new EventError('invalid_request', 400);
-          if (body.action === 'registrants') {
-            return json(await rpc('hhl_staff_registrants', {p_data: body.data}, jwt));
-          }
           if (body.action === 'zoom-validate') {
             if (!enabled(env, 'RVA_HHL_ZOOM_ENABLED')) throw new EventError('zoom_held');
             // Only existing complete Owner/Admin CRM authority may inspect Zoom.
@@ -231,7 +230,7 @@ export function createHealthHopeApp(env, {fetcher = fetch, context = {}, now = (
             const input = {session_id: session.id, meeting_id: session.zoom_meeting_id, occurrence_id: session.zoom_occurrence_id, starts_at: session.starts_at};
             await zoom.validateSession(input); return json(await service('zoom-sync', input));
           }
-          const allowed = ['overview','history','join-info','settings','session-save','review-list','identity-resolve','bind-instance','attendance-resolve','attendance-status','manual-attendance','guest-stage','privacy-overview','privacy-open','privacy-export','privacy-delete','privacy-provider-manifest','privacy-provider-attest','withdraw-consent','prepare-weekly'];
+          const allowed = ['overview','history','registrants','guests','class-save','join-info','settings','session-save','review-list','identity-resolve','bind-instance','attendance-resolve','attendance-status','manual-attendance','guest-stage','privacy-overview','privacy-open','privacy-export','privacy-delete','privacy-provider-manifest','privacy-provider-attest','withdraw-consent','prepare-weekly'];
           if (!allowed.includes(body.action)) throw new EventError('invalid_request', 400);
           const data = {...body.data};
           const blankLink = data.manual_join_url == null || data.manual_join_url === '';
@@ -241,7 +240,9 @@ export function createHealthHopeApp(env, {fetcher = fetch, context = {}, now = (
             data.manual_join_url = HEALTH_HOPE_MEETING.join_url;
             if (body.action === 'session-save') data.zoom_meeting_id = HEALTH_HOPE_MEETING.meeting_id;
           }
-          const result = await staff(jwt, body.action, data);
+          const result = ['overview','history','guests','registrants','session-save','class-save'].includes(body.action)
+            ? await rpc('hhl_event_operations',{p_action:body.action,p_data:data},jwt)
+            : await staff(jwt,body.action,data);
           // Setup metadata follows successful current manager authorization.
           // Public/session/registration responses never gain the joining link.
           if (body.action === 'overview' && result.can_manage === true) {
@@ -294,7 +295,9 @@ export function createHealthHopeApp(env, {fetcher = fetch, context = {}, now = (
             if (!enabled(env, 'RVA_HHL_NOTIFICATIONS_ENABLED')) throw new EventError('notifications_held');
             if (Date.parse(job.first_attempt_at) <= now() - 23 * 3600000) throw new EventError('notification_retry_window_expired');
             const key = env.get('RVA_HHL_RESEND_API_KEY'), from = env.get('RVA_HHL_EMAIL_FROM'), replyTo=env.get('RVA_HHL_EMAIL_REPLY_TO'); if (!key || !eventSender(from,replyTo) || !env.get('RVA_HHL_RESEND_WEBHOOK_SECRET')) throw new EventError('notifications_not_configured');
-            const mail = emailForJob(job);
+            const invitation = job.kind === 'cancellation' ? null :
+              await rpc('hhl_email_invitation',{p_job_id:job.id,p_lease:lease.lease});
+            const mail = emailForJob(job, origin, invitation);
             if(acceptance&&!acceptanceScope(env,now()))throw new EventError('acceptance_window_expired');
             let response;
             try {response = await transport('https://api.resend.com/emails', {method: 'POST', headers: {Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', 'Idempotency-Key': 'hhl-' + job.id}, body: JSON.stringify({from, reply_to:replyTo, to: [job.email], tags:[{name:'event',value:'health_hope_live'},{name:'job_id',value:job.id}], ...mail}), signal: AbortSignal.timeout(10000), redirect: 'error'});}

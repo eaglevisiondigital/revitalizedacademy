@@ -70,7 +70,7 @@ function fixture(t, additionalLockedFiles = {}) {
   for (const directory of ['config', 'scripts', 'member/onboarding', 'portal/affiliate-office', 'pay/coaching', 'brand-guide', ...lockedDirectories.map(dir => 'locked/' + dir)]) {
     fs.mkdirSync(path.join(root, directory), { recursive: true });
   }
-  for (const script of ['build-production-vitality.cjs', 'prepare-office-static.cjs', 'advocate-workspace-label-edits.cjs', 'recover-locked-deploy.py']) {
+  for (const script of ['prepare-office-static.cjs', 'advocate-workspace-label-edits.cjs', 'recover-locked-deploy.py']) {
     fs.copyFileSync(path.join(__dirname, '../scripts', script), path.join(root, 'scripts', script));
   }
   fs.mkdirSync(path.join(root, 'assets/social-share'), { recursive: true });
@@ -207,7 +207,7 @@ test('prepare rejects a new shell asset if its path already exists in the locked
   assert.equal(fs.existsSync(output), false);
 });
 
-test('production preserves locked session guards and overlays only reviewed enrollment code', t => {
+test('historical enrollment overlay preserves locked session guards on its original snapshot', t => {
   const releaseId = '6b12a2469d7be62c85611dff';
   const directory = 'portal/portal-people-directory.js';
   const foundation = 'portal/portal-client-foundation.js';
@@ -265,13 +265,13 @@ test('production preserves locked session guards and overlays only reviewed enro
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'config', 'locked-deploy-' + deployId + '.json')));
   manifest.deploy_id = releaseId;
   fs.writeFileSync(path.join(root, 'config', 'locked-deploy-' + releaseId + '.json'), JSON.stringify(manifest));
-  const receipt = JSON.parse(execFileSync(process.execPath, ['scripts/build-production-vitality.cjs'], {
-    cwd: root, env: { ...process.env, CONTEXT: 'production', RVA_LOCKED_STATIC_DIR: locked }, encoding: 'utf8',
-  }));
-  const built = file => fs.readFileSync(path.join(root, 'production-dist', file), 'utf8');
+  const { prepare } = require(path.join(root, 'scripts/prepare-office-static.cjs'));
+  const output = path.join(root, 'enrollment-candidate');
+  const receipt = prepare({ source: locked, output, productionPaymentRelease: true });
+  const built = file => fs.readFileSync(path.join(output, 'public', file), 'utf8');
   assert.equal(receipt.baseline_deploy_id, releaseId);
-  assert.deepEqual(receipt.changed_files.sort(), [index, ...extraOverlays, ...paymentOverlays, ...Object.keys(lockedScripts)].sort());
-  assert.deepEqual(receipt.added_files, ['js/program-package.js']);
+  assert.deepEqual(receipt.changes.map(change => change.path).sort(), [index, ...extraOverlays, ...paymentOverlays, ...Object.keys(lockedScripts)].sort());
+  assert.deepEqual(receipt.added_files.map(change => change.path), ['js/program-package.js']);
   assert.match(built('js/program-package.js'), /public_program_packages/);
   assert.equal(built('index.html'), baseline['index.html']);
   assert.equal(built(journey), fs.readFileSync(path.join(root, journey), 'utf8'));

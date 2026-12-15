@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f5f2ec">
+  <title>Member Home | ReVitalized Academy</title>
+  <link rel="icon" href="/assets/images/revitalized-icon-approved.png">
+  <link rel="stylesheet" href="/member/app/client-home.css?v=review-20261214">
+  <link rel="stylesheet" href="/member/app/health-mission.css?v=1">
+  <link rel="stylesheet" href="/member/app/member-profile-age.css?v=1">
+  <link rel="stylesheet" href="/member/app/member-intake.css?v=review-20261214">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="/member/navigation/member-dock.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/profile-photo/profile-photo.js?v=1"></script>
+  <script defer src="/member/app/home-profile-photo.js?v=2"></script>
+  <script defer src="/member/app/member-intake.js?v=review-20261214"></script>
+  <script defer src="/member/app/health-mission.js?v=review-20261214"></script>
+  <script defer src="/member/app/dashboard-view.js?v=review-20261214"></script>
+  <script defer src="/member/app/client-shell.js?v=review-20261214"></script>
+  <link rel="stylesheet" href="/member/navigation/member-dock.css">
+  <link rel="stylesheet" href="/css/dashboard-splash.css?v=1">
+  <link rel="stylesheet" href="/css/review-standard.css?v=338">
+</head>
+<body>
+  <main class="access" id="client-wait">
+    <img src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
+    <h1>Member Home</h1>
+    <p id="client-status" role="status">Checking your account access…</p>
+    <a href="/member/">Back to your account</a>
+  </main>
+  <div class="member-home" id="client-workspace" hidden>
+      <div class="rva-dashboard-splash" aria-hidden="true">
+        <img src="/assets/images/revitalized-logo-light-approved.png" alt="" width="0" height="0">
+      </div>
+    <header class="masthead">
+      <a href="/member/app/" aria-label="ReVitalized Academy member home">
+        <img src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="">
+      </a>
+      <a class="bell" href="/member/account/#notifications" aria-label="Notifications">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9m-8 12a2 2 0 0 0 4 0"/></svg>
+        <span id="unread-indicator" hidden></span>
+      </a>
+    </header>
+    <main class="dashboard" aria-labelledby="dashboard-greeting">
+      <header class="greeting">
+        <div><h1 id="dashboard-greeting" tabindex="-1"><span id="greeting-line">Welcome back!</span><span id="member-name"></span></h1><p>You’ve got this!</p></div>
+        <span class="avatar" id="member-avatar" aria-hidden="true" hidden></span>
+        <button type="button" id="profile-photo-add" class="photo-add" aria-haspopup="dialog" hidden>Add your photo</button>
+      </header>
+      <section class="member-intake" id="member-intake" aria-labelledby="member-intake-title" hidden>
+        <h2 id="member-intake-title" tabindex="-1">Complete your profile</h2>
+        <p id="profile-source" hidden>We’ve included answers from your Vitality Roadmap.</p>
+        <div id="member-intake-step"></div>
+        <p class="member-intake-status" id="member-intake-status" role="status" aria-live="polite"></p>
+        <details id="member-intake-details" hidden>
+          <summary>Other missing details</summary>
+          <ul id="member-intake-items"></ul>
+        </details>
+        <div class="profile-links">
+          <a href="/member/intake/" id="profile-editor">Update answers</a>
+          <a href="/member/intake/#coaching-plan">Coaching plan</a>
+        </div>
+      </section>
+      <div class="overview score-unavailable" id="dashboard-overview">
+        <section class="score" aria-labelledby="score-title">
+          <h2 id="score-title">Health Score</h2>
+          <div class="score-ring" id="score-ring">
+            <strong id="health-score" hidden></strong>
+            <span id="health-caption" class="stat-empty">Loading…</span>
+          </div>
+          <div id="score-guidance" aria-live="polite"></div>
+        </section>
+        <div class="stats">
+          <section class="stat" aria-labelledby="streak-title">
+            <h2 id="streak-title">Streak</h2>
+            <strong id="streak-value" hidden></strong>
+            <span id="streak-unit" class="stat-empty">No streak yet</span>
+          </section>
+          <section class="stat level" aria-labelledby="level-title">
+            <h2 id="level-title">Level</h2>
+            <strong id="level-value" hidden></strong>
+            <span class="stat-empty" id="level-status">No level yet</span>
+          </section>
+        </div>
+      </div>
+      <section class="health-mission" id="health-mission" aria-labelledby="health-mission-title" hidden>
+        <h2 id="health-mission-title">40 Day Health Mission</h2>
+        <div id="health-mission-content"></div>
+        <p class="health-mission-message" id="health-mission-status" role="status" aria-live="polite"></p>
+      </section>
+      <section class="journey" id="dashboard-journey" aria-labelledby="journey-title">
+        <header><h2 id="journey-title">Today’s Journey</h2><span id="journey-progress" hidden></span></header>
+        <ul id="journey-habits"></ul>
+        <p id="journey-empty" role="status">No habits are due today.</p>
+      </section>
+    </main>
+    <nav class="dock rva-home-dock" aria-label="Member navigation">
+      <a href="/member/app/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>Home</a>
+      <a href="/member/community/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m0-15a3 3 0 0 1 0 6m5 9v-2a5 5 0 0 0-3-5"/></svg>Community</a>
+      <a href="/member/courses/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v15m0-15C9 3 5 3 2 4v14c4-1 7 0 10 3m0-15c3-3 7-3 10-2v14c-4-1-7 0-10 3"/></svg>Learn</a>
+      <a href="/member/ai-coach/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5H3v12h3v4l5-4h9v-5M17 2v8m-4-4h8M7 9h3m-3 4h6"/></svg>AI Advisor</a>
+      <button type="button" data-panel="more" title="More" aria-label="More" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h1m6 0h1m6 0h1M5 12h1m6 0h1m6 0h1M5 19h1m6 0h1m6 0h1"/></svg></button>
+    </nav>
+    <dialog id="home-panel" aria-labelledby="panel-title">
+      <header><h2 id="panel-title"></h2><form method="dialog"><button type="submit" aria-label="Close">×</button></form></header>
+      <div id="panel-content"></div>
+      <nav id="more-links" aria-label="More member pages" hidden>
+        <a href="/member/courses/?view=mine">My Courses</a>
+        <a href="/member/coaching/">Coaching</a>
+        <a href="/member/refuel/">Shop</a>
+        <a href="/member/nutrition/">Nutrition <span>Meal Plans</span></a>
+        <a href="/member/habits/">Habit Tracker</a>
+        <a href="/member/files/">Client Files</a>
+        <a href="/member/messages/">Coach Messages</a>
+        <a href="/member/progress/">Progress</a>
+        <a href="/member/recipes/">Recipes</a>
+        <a href="/member/account/">Billing &amp; Notifications</a>
+        <a href="/member/roadmap/">Vitality Roadmap</a>
+        <a href="/member/workouts/">Workouts</a>
+        <a href="/member/help/">Help Center</a>
+        <a href="/member/program-library/">Program Library</a>
+        <a href="/member/family/">Family Hub</a>
+        <a href="/member/ambassador/">Advocate Center</a>
+        <a href="/member/share-graphics/">Share Graphics</a>
+        <a href="/member/">Account</a>
+        <button type="button" id="client-sign-out">Sign out</button>
+      </nav>
+    </dialog>
+    <dialog id="profile-photo-dialog" class="photo-dialog" aria-labelledby="profile-photo-title" aria-describedby="profile-photo-description">
+      <h2 id="profile-photo-title">Add your profile photo</h2>
+      <p id="profile-photo-description">Choose a photo of yourself or take one now.</p>
+      <div id="profile-photo-choices" class="photo-actions">
+        <button type="button" id="profile-photo-upload" class="photo-primary" autofocus>Upload photo</button>
+        <button type="button" id="profile-photo-camera">Use camera</button>
+      </div>
+      <div id="profile-photo-preview" hidden>
+        <video id="profile-photo-video" aria-label="Camera preview" autoplay playsinline muted></video>
+        <div class="photo-actions">
+          <button type="button" id="profile-photo-take" class="photo-primary" disabled>Take photo</button>
+          <button type="button" id="profile-photo-camera-cancel">Cancel camera</button>
+        </div>
+      </div>
+      <p id="profile-photo-status" class="photo-status" role="status"></p>
+      <button type="button" id="profile-photo-skip" class="photo-skip">Skip for now</button>
+      <input type="file" id="profile-photo-file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>
+      <input type="file" id="profile-photo-native-camera" accept="image/*" capture="user" hidden>
+    </dialog>
+  </div>
+</body>
+</html>

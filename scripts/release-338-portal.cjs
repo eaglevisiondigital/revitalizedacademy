@@ -1,0 +1,156 @@
+'use strict';
+
+// The live portal has newer session guards, a course editor, audited People
+// exports and a coach workspace missing from the review checkout. Keep those
+// sections from the pinned deployment while packaging the #338 changes.
+function section(text, start, end) {
+  const a = text.indexOf(start), b = text.indexOf(end);
+  if (a < 0 || b <= a || a !== text.lastIndexOf(start) || b !== text.lastIndexOf(end)) {
+    throw Error('Review changed portal section: ' + start + ' … ' + end);
+  }
+  return text.slice(a, b);
+}
+
+function replace(text, before, after) {
+  const parts = text.split(before);
+  if (parts.length !== 2) throw Error('Expected a single portal marker: ' + before.slice(0, 65));
+  return parts.join(after);
+}
+
+function preserve(source, locked, markers) {
+  for (const [start, end, from = start, to = end] of markers) {
+    source = replace(source, section(source, start, end), section(locked, from, to));
+  }
+  return source;
+}
+
+function shell(source, locked) {
+  const page = preserve(source, locked, [
+    ['href="portal-coaching.css', 'href="portal-wellness.css'],
+    ['</style>\n  <link rel="stylesheet" href="/css/review-standard', '</head>', '</style>\n  <link rel="stylesheet" href="/portal/portal-coach-workspace'],
+    ['<section id="portal-view"', '<button class="menu-scrim"'],
+    ['<div id="contact-content"', '<section id="client-starting-score"', undefined, '<section id="client-wellness-section"'],
+    ['<h2 id="coaching-title"', '<div><span>COACH OWNERSHIP'],
+    ['<div id="coaching-habit-checkins"', '<div><span>CLIENT ACTION ITEMS'],
+    ['<div id="coaching-note-list"', '<div id="wellness-modal"'],
+    ['<h2 id="referral-program-title"', '<form id="referral-program-form"'],
+    ['REFERRALS &amp; AMBASSADORS', '<h2 id="referral-admin-title"', 'REFERRALS &amp; ADVOCATES'],
+    ['<select id="people-enrollment-filter"', '<button id="people-clear-filters"'],
+    ['src="portal.js?', 'src="portal-pipeline.js?'],
+    ['src="portal-client-foundation.js?', 'src="portal-coaching.js?'],
+    ['src="portal-health-integrations.js?', 'src="portal-challenges.js?'],
+    ['src="portal-agreements.js?', 'src="portal-payment-requests.js?'],
+    ['src="/portal/v3-founder-review/founder.js?', '</body>'],
+  ]);
+  const style = section(source, '  <link rel="stylesheet" href="/css/review-standard', '</head>');
+  const mission = section(locked, '  <script defer src="/portal/portal-health-mission.js?', '  <script defer src="portal-wellness.js?');
+  let result = replace(page, '</head>', style + '</head>');
+  result = replace(result, '  <script defer src="portal-wellness.js?', mission + '  <script defer src="portal-wellness.js?');
+  result = replace(result, 'portal-programs.js?v=182', 'portal-programs.js?v=review-20261214');
+  return replace(result, 'portal-people-directory.js?v=146', 'portal-people-directory.js?v=review-20261214');
+}
+
+function programs(source, locked) {
+  return preserve(source, locked, [
+    ['const client=portal.authClient;', 'const canEditCatalog='],
+    ['async function load(){', 'if(error){summary.replaceChildren();'],
+    ['async function loadProgramAccess(){', 'if(programs.error||entitlements.error'],
+    ['let courseBuilderModal=null;', 'async function addCourseModule()'],
+    ['if(activeContent==="courses"&&canManagePrograms())', 'build.addEventListener("click",()=>openCourseBuilder(row))'],
+    ['async function loadContent(){', 'nutritionMethodologies=nutritionResult.error?'],
+    ['document.addEventListener("ra:dashboard-loaded"', 'window.RA_PROGRAM_CONTENT='],
+  ]);
+}
+
+function people(source, locked) {
+  const audited = section(locked, '  // Existing CRM relation', '  function closeImport()');
+  const snapshot = replace(audited, '    const snapshot=Object.freeze({...currentConfiguration()});',
+    `    const {program,...filters}=currentConfiguration();
+    if(program){
+      window.alert("CSV export cannot apply the plan or course filter. No file was created.");
+      return;
+    }
+    const snapshot=Object.freeze(filters);`);
+  let text = replace(source, section(source, '  async function exportCsv(){', '  function closeImport()'), snapshot);
+  text = replace(text, '  const programTasks=', '  let exportBusy=false,exportAuditUncertain=false;\n  const programTasks=');
+  text = replace(text, 'portal.hasPermission?.("crm.view"));', 'portal.hasPermission?.("crm.view")===true);');
+  const guard = '    if(!directoryTasks.current(task)||!canRead())return;\n';
+  const error = '    if(error){\n      el("people-result-count")';
+  return replace(replace(text, guard, ''), error, guard + error);
+}
+
+function coaching(source, locked) {
+  let text = preserve(source, locked, [
+    ['let contact = null;', 'let access = null;', undefined, 'let loadRevision ='],
+    ['el("coaching-modal").setAttribute("aria-hidden", "true");', 'function populateCoachSelect('],
+    ['document.addEventListener("keydown",', '})();'],
+  ]);
+  text = replace(text, 'contact.id !== loadedContactId)', 'contact.id !== loadedContactId || !portal.hasPermission("coaching.view"))');
+  text = replace(text, '    if (scrollToSessions)', '    loadHabitCheckins();\n    if (scrollToSessions)');
+  text = replace(text, section(text, '    const actor = portal.currentUserId();', '    const accessResult = await client'),
+    `    const session = portal.captureStaffSession();
+    return () => contactVersion === version && portal.isStaffSessionCurrent(session);
+  }
+
+  async function loadCoaching(contactId) {
+    if (!contactId || contact?.id !== contactId) return false;
+    const request = ++coachingLoad;
+    const current = captureContact();
+    if (!current()) return false;
+    loadedContactId = null;
+
+`);
+  text = replace(text, '    if (!membership) closeModal();\n    renderSummary();',
+    `    if (!membership) closeModal();
+    else loadedContactId = contactId;
+    renderSummary();
+    if (membership) document.dispatchEvent(new CustomEvent("ra:coaching-data-ready", { detail: { contactId } }));`);
+  return replace(text, '    contact = null;\n    access = null;', '    contact = null;\n    loadedContactId = null;\n    access = null;');
+}
+
+// The deployed workspace already binds its Message and Upload shortcuts.
+function messaging(source) {
+  let text = replace(source, '    if(!contactId||activeContact?.id!==contactId||!canMessage())return false;',
+    `    const session=portal.captureStaffSession();
+    if(!contactId||activeContact?.id!==contactId||!canMessage()||!portal.isStaffSessionCurrent(session))return false;`);
+  text = replace(text, '    if(!contactConversation)await loadContactConversation(contactId);',
+    `    if(!contactConversation)await loadContactConversation(contactId);
+    if(!portal.isStaffSessionCurrent(session)||!canMessage())return false;`);
+  text = replace(text, '    await openConversation({...contactConversation,',
+    '    const id=contactConversation.conversation_id;\n    await openConversation({...contactConversation,');
+  text = replace(text, '    return true;\n  };\n\n  async function sendMessage',
+    '    return activeConversationId===id&&portal.isStaffSessionCurrent(session);\n  };\n\n  async function sendMessage');
+  return replace(text, '  shortcuts.forEach(button=>button.addEventListener("click",openClient));',
+    `  // The locked coach workspace dispatches Message from both shortcut groups.
+  if(!document.querySelector('script[src^="/portal/portal-coach-workspace.js"]'))shortcuts.forEach(button=>button.addEventListener("click",openClient));`);
+}
+
+module.exports = new Map([
+  // Use the same runtime configuration and checkout validator on the locked
+  // Journey page as on the other pages. Keep the existing environment checks.
+  ['journey/index.html', (_source, locked) => replace(locked, '  <script src="journey107.js?v=112" defer></script>',
+    '  <script src="/runtime-config.js"></script>\n  <script src="/js/environment.js?v=nmi-20261214"></script>\n  <script src="journey107.js?v=nmi-20261214" defer></script>')],
+  ['js/environment.js', (source, locked) => preserve(locked, source, [
+    ['  function paymentUrl(', '  if (typeof module'],
+  ])],
+  ['portal/index.html', shell],
+  ['portal/portal-programs.js', programs],
+  ['portal/portal-programs.css', (source, locked) => {
+    const parts = source.split('/* Scoped standard-habit assignment.');
+    if (parts.length !== 2) throw Error('Review changed habit styles');
+    return locked + '\n/* Scoped standard-habit assignment.' + parts[1];
+  }],
+  ['portal/portal-people-directory.js', people],
+  ['portal/portal-action-center.js', (source, locked) => preserve(source, locked, [
+    ['const financialAuthorized =', 'const appointmentPanel ='],
+  ])],
+  ['portal/portal-coaching.js', coaching],
+  ['portal/portal-member-messaging.js', messaging],
+  ['portal/portal-documents.js', source => replace(source,
+    '  uploads.forEach(button=>button.addEventListener("click",()=>portal.openCoachingUpload(activeContact?.id)));',
+    `  // The locked coach workspace handles its shortcuts. Client Files has a standalone button.
+  const workspace=document.querySelector('script[src^="/portal/portal-coach-workspace.js"]');
+  uploads.forEach(button=>{
+    if(!workspace||button.id==="coach-files-upload")button.addEventListener("click",()=>portal.openCoachingUpload(activeContact?.id));
+  });`)],
+]);

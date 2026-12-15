@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>Coach Messages | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/member/messages/messages.css?v=review-20261214">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="/member/navigation/member-dock.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/profile-photo/profile-photo.js?v=1"></script>
+  <script defer src="/member/messages/controls.js?v=5"></script>
+  <script defer src="/member/messages/messages.js?v=review-20261214"></script>
+  <link rel="stylesheet" href="/member/navigation/member-dock.css">
+  <link rel="stylesheet" href="/css/review-standard.css?v=338">
+</head>
+<body>
+  <header class="messages-header">
+    <div class="messages-header-inner">
+      <div class="messages-header-row">
+        <a id="messages-header-back" class="messages-header-back" href="/member/" aria-label="Back to Member Access">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+        </a>
+        <img class="messages-brand" src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
+        <button id="messages-notifications" class="messages-header-notifications" type="button" aria-label="Notifications" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14l-2-3V9a5 5 0 0 0-10 0v5zm5 3h4M12 4V2"/></svg>
+        </button>
+      </div>
+      <div class="messages-page-title">
+        <div>
+          <h1>Messages</h1>
+          <p>Stay connected with your coach.</p>
+        </div>
+        <button id="messages-member-profile" class="messages-member-profile" type="button" aria-label="Member account" hidden>
+          <span class="messages-account-label">Account</span>
+          <span class="message-avatar" aria-hidden="true" hidden></span>
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="messages-main">
+    <section id="messages-gate" class="messages-card" aria-label="Member access status">
+      <p id="messages-gate-status" role="status">Checking your member access…</p>
+      <div class="messages-gate-actions">
+        <a id="messages-sign-in" class="messages-button" href="/member/" hidden>Go to Member Access</a>
+        <button id="messages-retry" class="messages-button" type="button" hidden>Try Again</button>
+      </div>
+    </section>
+    <div id="messages-workspace" hidden>
+      <section class="messages-card messages-inbox" aria-labelledby="messages-inbox-title">
+        <div class="messages-card-header">
+          <h2 id="messages-inbox-title">Conversations</h2>
+          <span id="messages-count" class="message-unread" aria-live="polite"></span>
+        </div>
+        <p id="messages-list-status" class="messages-state" role="status"></p>
+        <ul id="messages-list" class="messages-list" aria-label="Coach conversations"></ul>
+        <section id="messages-work" aria-labelledby="messages-work-title" hidden>
+          <h2 id="messages-work-title">Tasks from your team</h2>
+          <ul id="messages-tasks"></ul>
+          <p role="status" id="messages-task-status"></p>
+        </section>
+      </section>
+      <section id="messages-thread" class="messages-card messages-thread" aria-labelledby="messages-thread-title" hidden>
+        <div class="messages-card-header messages-thread-header">
+          <button id="messages-close" class="messages-back" type="button">All Conversations</button>
+          <div class="messages-coach">
+            <div id="messages-coach-portrait" class="message-avatar" aria-hidden="true" hidden></div>
+            <div class="messages-coach-identity">
+              <h2 id="messages-thread-title" tabindex="-1"></h2>
+              <p id="messages-coach-status" hidden></p>
+            </div>
+            <div id="messages-coach-actions" class="messages-coach-actions" hidden>
+              <button id="messages-video" type="button" aria-label="Video appointment">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3"/></svg>
+              </button>
+              <button id="messages-phone" type="button" aria-label="Phone appointment">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h3l1.5 5-2.1 1.3a12 12 0 0 0 5.3 5.3l1.3-2.1L21 14v3a3 3 0 0 1-3.2 3 17.7 17.7 0 0 1-13.9-14A3 3 0 0 1 7 3Z"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <p id="messages-thread-status" class="messages-state" role="status"></p>
+        <div id="messages-transcript" class="messages-transcript" role="log" aria-label="Messages" tabindex="0"></div>
+        <form id="messages-form" class="messages-form" hidden>
+          <div class="messages-compose-actions">
+            <label class="messages-file" for="messages-file">
+              <span class="messages-visually-hidden">Attach a file up to 10 MB</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              <input id="messages-file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav">
+            </label>
+            <label class="messages-visually-hidden" for="messages-body">Message</label>
+            <textarea id="messages-body" rows="1" maxlength="8000" placeholder="Type a message…" required></textarea>
+            <button id="messages-send" class="messages-button" type="submit">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-8-6 18-4-7zm8 3 10-11"/></svg>
+              <span id="messages-send-label" class="messages-visually-hidden">Send Message</span>
+            </button>
+          </div>
+          <p id="messages-attachment-name"></p>
+          <p id="messages-send-status" role="status"></p>
+        </form>
+      </section>
+    </div>
+  </main>
+  <nav id="messages-dock" class="messages-dock" aria-label="Member navigation" hidden data-rva-dock="coaching"></nav>
+  <dialog id="messages-dialog" class="messages-dialog" aria-labelledby="messages-dialog-title">
+    <h2 id="messages-dialog-title" tabindex="-1"></h2>
+    <div id="messages-dialog-body"></div>
+    <div id="messages-account-actions" hidden>
+      <a href="/member/account/#billing">Billing</a>
+      <a href="/member/account/#notifications">Notifications</a>
+      <a href="/member/ambassador/">Advocate Center</a>
+      <a href="/member/help/">Help Center</a>
+      <a href="/member/">Member Access</a>
+      <button id="messages-sign-out" type="button" hidden>Sign Out</button>
+    </div>
+    <form method="dialog"><button class="messages-button" type="submit">Close</button></form>
+  </dialog>
+</body>
+</html>

@@ -76,7 +76,7 @@
 
     const [accessResult,plansResult]=await Promise.all([
       client.from("client_access").select("membership_id").eq("contact_id",contactId).maybeSingle(),
-      client.from("billing_plans").select("*").eq("active",true).order("name")
+      client.from("billing_plans").select("id,name,amount_cents,currency,billing_interval").eq("active",true).order("name")
     ]);
 
     if(accessResult.error||plansResult.error){
@@ -94,8 +94,8 @@
     }
 
     const [membershipResult,subscriptionResult]=await Promise.all([
-      client.from("client_memberships").select("*").eq("id",accessResult.data.membership_id).maybeSingle(),
-      client.from("membership_subscriptions").select("*").eq("membership_id",accessResult.data.membership_id).maybeSingle()
+      client.from("client_memberships").select("id,starts_at,commitment_ends_at").eq("id",accessResult.data.membership_id).maybeSingle(),
+      client.from("membership_subscriptions").select("billing_plan_id,status,started_at,next_charge_at,commitment_ends_at").eq("membership_id",accessResult.data.membership_id).maybeSingle()
     ]);
 
     if(membershipResult.error||subscriptionResult.error){
@@ -123,10 +123,7 @@
     });
 
     select.value=subscription?.billing_plan_id||"";
-    el("client-billing-provider").value=subscription?.provider||"";
     el("client-billing-subscription-status").value=subscription?.status||"pending";
-    el("client-billing-customer-id").value=subscription?.provider_customer_id||"";
-    el("client-billing-subscription-id").value=subscription?.provider_subscription_id||"";
     el("client-billing-start").value=localDateTime(subscription?.started_at||membership.starts_at);
     el("client-billing-next-charge").value=localDateTime(subscription?.next_charge_at);
     setStatus("client-billing-form-status","");
@@ -137,17 +134,15 @@
 
   async function save(event){
     event.preventDefault();
-    if(!membership)return;
+    if(!membership||!portal.hasPermission?.("finance.manage"))return;
     const planId=el("client-billing-plan").value;
     if(!planId){setStatus("client-billing-form-status","Choose an approved billing plan.","error");return;}
 
     setStatus("client-billing-form-status","Saving subscription...");
-    const {data,error}=await client.rpc("create_membership_subscription",{
+    // Save the internal plan only. Omitted gateway fields preserve existing links.
+    const {error}=await client.rpc("create_membership_subscription",{
       p_membership_id:membership.id,
       p_billing_plan_id:planId,
-      p_provider:el("client-billing-provider").value||null,
-      p_provider_customer_id:el("client-billing-customer-id").value.trim()||null,
-      p_provider_subscription_id:el("client-billing-subscription-id").value.trim()||null,
       p_status:el("client-billing-subscription-status").value,
       p_started_at:el("client-billing-start").value?new Date(el("client-billing-start").value).toISOString():null,
       p_next_charge_at:el("client-billing-next-charge").value?new Date(el("client-billing-next-charge").value).toISOString():null

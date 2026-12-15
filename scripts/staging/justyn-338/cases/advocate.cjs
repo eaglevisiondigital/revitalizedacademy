@@ -1,0 +1,50 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+module.exports=async({login,shot,base})=>{
+ const page=await login('advocate');
+ const root=page.locator('#advocate-workspace');
+ const tab=id=>root.locator('.office-nav [data-page="'+id+'"]').first().click();
+ const prefix='Synthetic TEST advocate → Advocate Office → ';
+ const center=loc=>loc.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ const download=async button=>{
+   const [file]=await Promise.all([page.waitForEvent('download'),button.click()]);
+   const bytes=fs.readFileSync(await file.path());
+   assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+   assert(bytes.length>500);
+   return file.suggestedFilename();
+ };
+ await tab('share-center');
+ const cards=root.locator('.affiliate-destinations .panel');
+ const codes=root.locator('.affiliate-qr img');
+ await codes.nth(2).waitFor();
+ assert.equal(await codes.count(),3);
+ const names=[];
+ for(let i=0;i<3;i++){
+   const card=cards.nth(i);
+   const url=await card.locator('input').inputValue();
+   assert.equal(url,base+'/r/RVA-0000000005?to='+['website','health-hope-live','vitality-roadmap'][i]);
+   await card.locator('.affiliate-share-image img').evaluate(img=>img.decode());
+   for(const action of ['download-qr','download-image'])names.push(await download(card.locator('[data-affiliate-action="'+action+'"]')));
+ }
+ assert.equal(new Set(names).size,6);
+ await center(codes.nth(1));
+ await shot(page,'01-qr',prefix+'Share Center → all three personal links → Download QR code for each. Verified the three TEST destinations and PNG downloads.');
+ await center(cards.nth(1).locator('.affiliate-share-image'));
+ await shot(page,'01-images',prefix+'Share Center → Download share image on each item. Saved '+names.filter(n=>n.includes('share')).join(', ')+'.');
+ await tab('qr-link-tools');
+ await codes.nth(2).waitFor();
+ assert.equal(await root.locator('.affiliate-share-image').count(),0);
+ for(let i=0;i<3;i++)await download(cards.nth(i).locator('[data-affiliate-action=download-qr]'));
+ await center(codes.nth(1));
+ await shot(page,'17-tools',prefix+'QR & Link Tools → view all three links without the Share Center art → download each QR code.');
+ await tab('referrals');
+ const form=root.locator('[data-affiliate-form=create-contact]');
+ await form.waitFor();
+ await root.locator('[data-affiliate-status]').filter({hasText:/^$/}).waitFor({state:'attached'});
+ for(const [field,value] of Object.entries({first_name:'Jamie',last_name:'Testgarden',email:'jamie338@example.invalid',phone:'202-555-0144'}))await form.locator('[name="'+field+'"]').fill(value);
+ assert.deepEqual(await root.locator('.affiliate-contact-sections h2').allTextContents(),['Add Contacts','My contacts']);
+ await center(form);
+ await shot(page,'09-add',prefix+'Referrals → Add Contacts above My contacts → fill First name, Last name, Email and Phone.');
+ await form.locator('[type=submit]').click();
+ await root.locator('.affiliate-list').getByText('Jamie Testgarden').waitFor();
+ await shot(page,'09-list',prefix+'Referrals → Add contact → Jamie Testgarden appears in My contacts.');
+};
