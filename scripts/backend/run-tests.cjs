@@ -105,6 +105,7 @@ async function main() {
 
     const tests = readdirSync(path.join(root, 'tests/backend'))
       .filter(file => file.endsWith('.test.cjs') && file !== syncTest).sort();
+    if (process.env.RVA_WORK_DESK_PROOF) tests.push('founder-work-browser.cjs');
     for (const file of tests) {
       // Some tests commit across sessions, so each file starts from the same fixture.
       const name = `rva_gate_${process.pid}_${sequence++}`;

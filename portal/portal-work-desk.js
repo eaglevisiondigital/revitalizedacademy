@@ -140,6 +140,7 @@
     el("work-category-filter").closest("label").hidden=history;
     el("work-due-filter").closest("label").hidden=history;
     el("work-create").hidden=!canManage();
+    el("work-check-in").hidden=!canManage() || !el("work-create-form").hidden;
     if(!history)renderStats();
 
     const list = el("work-desk-list");
@@ -221,7 +222,10 @@
         if (row.assigned_to !== currentUserId()) {
           actions.append(action("Take It", "take", event => assignWork(row, currentUserId(), event.currentTarget)));
         }
-        actions.append(action("Assign", "assign", () => openAssignment(row)));
+        const assign = action("Assign", "assign", () => openAssignment(row));
+        assign.setAttribute("aria-haspopup", "dialog");
+        assign.setAttribute("aria-controls", "work-assign-dialog");
+        actions.append(assign);
       }
 
       if (row.contact_id) actions.append(action("Open Contact", "", () => portal.openContact(row.contact_id)));
@@ -275,18 +279,27 @@
     }
   }
 
-  function toggleCreate(show) {
+  function toggleCreate(show, checkIn = false) {
+    if (show && !canManage()) return;
     const form=el("work-create-form");
     el("work-create").setAttribute("aria-expanded",String(show));
     form.hidden=!show;
+    el("work-check-in").hidden=show || !canManage();
     form.reset();
+    if (checkIn) {
+      // A coach's reminder belongs in My Work. "Client" sends work to the member.
+      el("work-new-title").value = "Weekly client check-in";
+      el("work-new-type").value = "staff";
+      el("work-new-repeat").value = "weekly";
+      el("work-new-weekday").value = String(new Date().getDay());
+    }
     updateRecurrence();
     el("work-save").disabled=el("work-create").disabled=el("work-cancel").disabled=false;
-    void loadChoices();
+    void loadChoices(checkIn ? currentUserId() : null);
     if(show)el("work-new-title").focus();
   }
 
-  async function loadChoices(){
+  async function loadChoices(selectedStaff){
     const task=choices.begin();
     const type=el("work-new-type").value;
     const field=el("work-new-target-field");
@@ -295,13 +308,16 @@
     target.disabled=field.hidden;
     target.replaceChildren();
     el("work-new-hint").textContent=type==="client"?"Clients with full member access can see and complete this task in Messages.":
-      type==="staff"?"This task appears in the selected team member’s My Work list.":"Anyone on your team can pick up this task in Team Work.";
+      type==="staff"?"This reminder appears in My Work for the assignee. Staff can also see it in Team Work. Keep private client details out of the title.":"Anyone on your team can pick up this task in Team Work.";
     if(field.hidden||!task)return;
     el("work-target-label").textContent=type==="client"?"Client":"Coach or staff member";
     target.append(new Option(type==="client"?"Choose a client":"Choose a team member",""));
     if(type==="staff"){
       for(const staff of portal.staffDirectory()){
         target.append(new Option((staff.display_name||"Staff")+" · "+portal.titleCase(staff.role),staff.user_id));
+      }
+      if (selectedStaff && [...target.options].some(option => option.value === selectedStaff)) {
+        target.value = selectedStaff;
       }
       return;
     }
@@ -552,7 +568,12 @@
     toggleCreate(el("work-create-form").hidden);
   });
   el("work-cancel").addEventListener("click",()=>{toggleCreate(false);status("");el("work-create").focus();});
-  el("work-new-type").addEventListener("change",loadChoices);
+  el("work-check-in").addEventListener("click",()=>{
+    if (!el("work-create-form").hidden || !canManage()) return;
+    status("");
+    toggleCreate(true, true);
+  });
+  el("work-new-type").addEventListener("change",()=>loadChoices());
   el("work-new-repeat").addEventListener("change",updateRecurrence);
   el("work-new-weekday").addEventListener("change",updateRecurrence);
   el("work-new-due").addEventListener("input",updateRecurrence);

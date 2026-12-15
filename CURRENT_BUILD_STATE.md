@@ -46,6 +46,10 @@ The locked build recovers 719 files from 6b204c30f8c569726acac12c and emits 725.
 
 The [payment review and build evidence](docs/engineering/release-338-nmi-lock.md) supersedes the payment and static output details below for this draft. Staff billing omits gateway controls and identifiers. Checkout accepts only NMI. The full local build verified 719 locked inputs, all 84 review assets, all three Program Library assets and 11 payment replacements. It produced 725 files. Production remains on the locked deployment. No merge, migration, payment or deploy was performed.
 
+## Founder F5 · Weekly check-ins · December 15, 2026
+
+The [Work Desk local preview](docs/engineering/founder-f5/README.md) adds a Weekly check-in shortcut for staff. Existing assignment and weekly recurrence carry the chosen teammate into the next occurrence. Client tasks stay separate. No schema changes, production access or deployment.
+
 ## Release remediation for #338 · TEST only · 2026-12-15
 
 Based on #338 at `8359afb`. The [prerequisite migration](supabase/migrations/20261215015537_restore_hhl_registrants_and_roadmap_results.sql) restores the scoped staff registrant API and issued Roadmap reader with their missing private dependencies. It must precede the separate HHL guest and profile starting-score environment scripts in any later authorized release. The new private version store starts empty. No scoring, publishing or data backfill is included. The [locked build listing](docs/engineering/release-338-assets.md) covers all 84 review assets plus three member Program Library files.
