@@ -8,7 +8,7 @@
 
   function loadEngine() {
     const script = document.createElement("script");
-    script.src = "js/health-profile91-engine.js?v=107";
+    script.src = "js/health-profile91-engine.js?v=founder-b2";
     script.defer = true;
     document.body.appendChild(script);
   }
@@ -72,21 +72,22 @@
     const saved = profile.saved_answers || {};
     const workflow = profile.workflow || {};
     const currentStep = String(workflow.current_step || "");
-    const sectionMatch = currentStep.match(/^section_(\d+)$/i);
-    const startIndex = sectionMatch ? Math.max(0, Number(sectionMatch[1]) - 1) : 0;
+    // Numeric steps came from the previous Discovery-first order. The engine
+    // resumes those drafts from their answers, not from a changed page number.
+    const resumeKey = currentStep.match(/^section_((?:basic|diagnostic|discovery)_\w+)$/)?.[1];
 
     window.RA_HEALTH_PROFILE_JOURNEY = {
       token,
       journeyUrl: "/journey/?token=" + encodeURIComponent(token),
       savedAnswers: saved,
-      startIndex,
+      resumeKey,
       completed: Boolean(profile.completed),
       canEdit: profile.can_edit !== false,
-      async saveProgress({ answers, sectionIndex, completionPercent }) {
+      async saveProgress({ answers, sectionKey, completionPercent }) {
         return postJson({
           mode: "save",
           answers,
-          current_step: "section_" + String(sectionIndex + 1),
+          current_step: "section_" + sectionKey,
           completion_percent: completionPercent
         });
       },

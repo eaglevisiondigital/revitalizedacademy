@@ -64,6 +64,10 @@ This package uses the isolated Netlify Deploy Preview with preview-specific stor
 
 The Help preview root, `/index.html`, and `/login` redirect to `/portal/`. The `/help-center` shortcut opens `/portal/#help`. The preview continues to package only the staff portal HTML and its supporting assets.
 
+## Enrollment order · December 15, 2026 · Local preview only
+
+[Founder B2](docs/engineering/founder-b2/README.md) restores a four-question Basic Info section and puts Health Diagnostic before Discovery Profile in member intake and secure Journey. Saved basic answers remain reviewable. The forward profile summary migration `20261215170248` ran only in disposable PGlite. See the linked checks and release prerequisites. No hosted changes.
+
 ## REVIEW ONLY — Enrollment corrections, agreement login and external installments — 2026-12-12
 
 On the #327 baseline, the picker could save its first program, an issued contract could freeze unsigned terms, and a verified account could sign in while the invitation claim hid the agreement. New enrollments now require an explicit program and plan. Authorized corrections keep the activation, audit the change and withdraw superseded terms. The first adult signature freezes those terms. Processing or posted gateway transactions, accepted waivers and protected access still prevent unsafe changes.
