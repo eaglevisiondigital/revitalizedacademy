@@ -494,3 +494,10 @@
 #hhl-days input {margin: 0; width: 16px; height: 16px}
 #hhl-repeat-hint {margin: 0; color: #073d27}
 #hhl-zoom-hint {font-weight: 400}
+
+#hhl-access {display: grid; gap: 12px; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px}
+#hhl-access legend {color: #073d27; font-weight: 700; font-size: 14px; padding: 0 5px}
+#hhl-access [hidden] {display: none}
+#hhl-access p {margin: 0; color: #073d27}
+#hhl-access select:disabled {opacity: 1; color: #41524a; background: #f1f2ed}
+#hhl-access label:has(input[type=checkbox]) {align-items: center}

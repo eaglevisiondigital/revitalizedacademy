@@ -8,10 +8,10 @@
   <script src="/runtime-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js" defer></script>
   <script src="/portal/portal-dashboard-switcher.js" defer></script>
-  <script src="/portal/health-hope-live.js?v=11" defer></script>
+  <script src="/portal/health-hope-live.js?v=12" defer></script>
   <link rel="stylesheet" href="/portal/affiliate-office/office.css">
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
-  <link rel="stylesheet" href="/portal/health-hope-live.css?v=8">
+  <link rel="stylesheet" href="/portal/health-hope-live.css?v=9">
   <link rel="stylesheet" href="/css/review-standard.css?v=338">
 </head>
 <body class="hhl-staff-page">
@@ -197,6 +197,25 @@
               <p class="hhl-wide" role="status" id="hhl-repeat-hint" hidden></p>
               <label>Last date (optional)<input type="date" name="until_date" disabled></label>
               <label>Visibility<select name="status"><option value="draft">Draft</option><option value="published">Published</option><option value="cancelled">Canceled</option></select></label>
+              <fieldset class="hhl-wide" id="hhl-access">
+                <legend>Class access</legend>
+                <label>Class type<select name="class_type_id">
+                  <option value="">General · all members</option>
+                  <option value="new">Create a class type…</option>
+                </select></label>
+                <label id="hhl-type-name" hidden>New class type<input name="class_type_name" maxlength="80" required disabled placeholder="Kids movement"></label>
+                <label id="hhl-type-edit" hidden><input type="checkbox" id="hhl-type-change">Change access for every class of this type</label>
+                <label>Who can see this class?<select id="hhl-type-view" disabled>
+                  <option value="members">All members</option>
+                  <option value="kids">Under 12s and their guardians</option>
+                </select></label>
+                <label>Who can register and join?<select id="hhl-type-join" disabled>
+                  <option value="members">All members</option>
+                  <option value="kids">Under 12s and their guardians</option>
+                  <option value="closed">No one · view only</option>
+                </select></label>
+                <p id="hhl-type-hint" hidden>Children must be under 12 on the class date. Only their recorded parent or guardian qualifies with them.</p>
+              </fieldset>
               <label class="hhl-wide">Zoom link for registered members (optional)
                 <input name="zoom_url" type="url" autocomplete="off" maxlength="2048" placeholder="https://zoom.us/j/…" aria-describedby="hhl-zoom-hint">
                 <span id="hhl-zoom-hint">Paste the Zoom invitation link for this class only. Members can open it after registration.</span>

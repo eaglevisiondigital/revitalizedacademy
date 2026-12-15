@@ -131,6 +131,7 @@
     el('hhl-history-title').textContent = 'Session history';
     el('hhl-participation-summary').textContent = '';
     el('hhl-class-form').reset();
+    loadClassTypes([]);
     el('hhl-acceptance-panel').hidden=true;
     el('hhl-private-join').hidden = true; el('hhl-history-panel').hidden = true;
     el('hhl-session-form').reset(); el('hhl-settings-form').reset();el('hhl-weekly-form').reset();el('hhl-people-search').reset();
@@ -396,7 +397,7 @@
       row.className = 'list-row';
       const copy = node('div', '');
       copy.append(node('strong', item.title),
-        node('p', [item.status, when(item.starts_at), item.minutes + ' min', classSummary(item), item.zoom_url && 'Zoom',
+        node('p', [item.status, classTypes.get(item.class_type_id)?.name, when(item.starts_at), item.minutes + ' min', classSummary(item), item.zoom_url && 'Zoom',
           item.until_date && 'through ' + item.until_date].filter(Boolean).join(' · ')));
       row.append(copy, button('Edit class', () => {
         for (const key of ['id','title','minutes','repeat','until_date','status','revision','description','zoom_url']) {
@@ -406,6 +407,7 @@
         for (const box of dayBoxes) box.checked = item.weekdays?.includes(Number(box.value)) ?? false;
         updateSchedule();
         classFields.zoom_url.oninput();
+        chooseType(item.class_type_id || '');
         form.elements.title.focus();
       }));
       list.append(row);
@@ -494,6 +496,9 @@
     // Presentation order only: retain the received objects and all existing actions.
     const rank=status=>status==='published'?0:status==='draft'?1:2;
     const sessions=[...data.sessions].sort((a,b)=>rank(a.status)-rank(b.status)||Date.parse(a.starts_at)-Date.parse(b.starts_at));
+    // A refresh must never silently change an edited restricted class to General.
+    classForm.reset();
+    loadClassTypes(data.class_types || []);
     renderClasses(data.classes || []);
     eventFilter.replaceChildren(new Option('All events and dates', ''));
     for (const item of sessions) eventFilter.add(new Option(eventLabel(item), item.id));
@@ -589,6 +594,43 @@
   const classForm = el('hhl-class-form');
   const dayBoxes = [...classForm.querySelectorAll('[name=weekdays]')];
   const classFields = classForm.elements;
+  const classTypes = new Map();
+  const typeSelect = classFields.class_type_id;
+  const typeChange = el('hhl-type-change');
+  const visibility = el('hhl-type-view');
+  const registration = el('hhl-type-join');
+  function loadClassTypes(types) {
+    classTypes.clear();
+    typeSelect.replaceChildren(new Option('General · all members',''));
+    for (const type of types) {
+      classTypes.set(type.id,type);
+      typeSelect.add(new Option(type.name,type.id));
+    }
+    typeSelect.add(new Option('Create a class type…','new'));
+    chooseType('');
+  }
+  function restrictJoin() {
+    registration.options[0].disabled = visibility.value==='kids';
+    if (registration.options[0].disabled && registration.value==='members') registration.value='kids';
+    el('hhl-type-hint').hidden = visibility.value!=='kids' && registration.value!=='kids';
+  }
+  function chooseType(key,editing=false) {
+    const type = classTypes.get(key);
+    const adding = key==='new';
+    typeSelect.value = key;
+    typeSelect.required = Boolean(key && !adding && !type);
+    classFields.class_type_name.value = '';
+    classFields.class_type_name.disabled = el('hhl-type-name').hidden = !adding;
+    el('hhl-type-edit').hidden = !type;
+    typeChange.checked = editing;
+    visibility.disabled = registration.disabled = !adding && !editing;
+    visibility.value = type?.visibility ?? (adding ? 'kids' : 'members');
+    registration.value = type?.registration ?? (adding ? 'kids' : 'members');
+    restrictJoin();
+  }
+  typeSelect.onchange = () => chooseType(typeSelect.value);
+  typeChange.onchange = () => chooseType(typeSelect.value,typeChange.checked);
+  visibility.onchange = registration.onchange = restrictJoin;
   const dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
   const ordinal = ['first','second','third','fourth','fifth'];
   function classSummary(item) {
@@ -627,6 +669,7 @@
     classFields.zoom_url.setCustomValidity(!value || valid ? '' : 'Use a Zoom meeting link starting with https:// and containing /j/ or /my/.');
   };
   classForm.onreset = () => {
+    chooseType('');
     classFields.id.defaultValue = '';
     classFields.revision.defaultValue = '';
     classFields.zoom_url.setCustomValidity('');
@@ -638,7 +681,15 @@
   };
   submit(classForm,'class-save',form=>{
     const data = new FormData(form);
-    return {...Object.fromEntries(data), weekdays:data.getAll('weekdays').map(Number)};
+    const payload = {...Object.fromEntries(data), weekdays:data.getAll('weekdays').map(Number)};
+    const adding = typeSelect.value==='new';
+    delete payload.class_type_name;
+    if (adding || typeChange.checked) {
+      if (adding) payload.class_type_id = '';
+      payload.type_rules = {visibility:visibility.value,registration:registration.value,
+        ...(adding ? {name:classFields.class_type_name.value.trim()} : {revision:classTypes.get(typeSelect.value).revision})};
+    }
+    return payload;
   });
   submit(el('hhl-weekly-form'),'prepare-weekly',form=>Object.fromEntries(new FormData(form)));
   submit(el('hhl-session-form'),'session-save',form=>Object.fromEntries(Array.from(new FormData(form),([k,v])=>[k,v===''?null:v])));
