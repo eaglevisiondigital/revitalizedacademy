@@ -1,3 +1,7 @@
+## Portal login contrast · December 15, 2026 · Review only
+
+The staff sign-in screen keeps the approved dark logo on a cream background and uses light footer text on emerald. [Desktop and mobile comparisons, contrast measurements and related screens](docs/engineering/portal-login-contrast/README.md) cover the local check against release #343. Only the shared stylesheet changes in the site build. No artwork, authentication, payment or database changes. No deployment.
+
 ## REVIEW ONLY — Justyn Basecamp Round 2 · December 14, 2026
 
 [Draft PR #343](https://github.com/eaglevisiondigital/revitalizedacademy/pull/343) extends #342 on #338. All five [signed-in hosted TEST checks](docs/engineering/justyn-round2/README.md) passed. Coaching confirms the saved appointment and ends a stalled request after 15 seconds. Authorized staff can edit published challenges, members can add and correct progress, and all six Quick Actions sit above Follow-Up and Tasks. Team Work supports weekly recurrence and attributed assignment and reassignment.

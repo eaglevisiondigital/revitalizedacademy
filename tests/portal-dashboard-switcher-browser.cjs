@@ -237,6 +237,12 @@ async function signOut(page) {
   assert.equal(await page.evaluate(() => localStorage.getItem('rva-dashboard-switcher-signouts')), '1');
   await page.reload();
   await page.locator('#login-card').waitFor();
+  const logo = page.locator('#auth-view .auth-brand img');
+  await logo.waitFor();
+  await logo.evaluate(image => image.decode());
+  assert.equal(await logo.getAttribute('src'), '../assets/images/revitalized-logo-dark-approved-v69.png');
+  assert.equal(await logo.evaluate(image => getComputedStyle(image.parentElement).backgroundColor), 'rgb(247, 243, 233)');
+  assert.equal(await page.locator('#auth-view .auth-footer').evaluate(el => getComputedStyle(el).color), 'rgb(252, 251, 245)');
 }
 
 async function run() {
