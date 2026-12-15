@@ -38,7 +38,12 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
     'portal/portal-billing.js', 'portal/portal-client-billing.js',
     'portal/portal-overrides.js', 'portal/portal-payment-requests.js',
   ]);
-  assert.equal(new Set(paths).size, 84 + 3 + 11);
+  assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1);
+  for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
+    assert.match(read(file), /Timing, energy, motivation/);
+    assert.doesNotMatch(read(file), /Time[i]ng/i);
+  }
   assert.deepEqual(Object.keys(release.preserve).sort(), [...require('../scripts/release-338-portal.cjs').keys()].sort());
   for (const file of paths) assert.ok(fs.lstatSync(path.join(root, file)).isFile(), file);
 });
@@ -128,7 +133,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     if (!config.preserve[file]) assert.deepEqual(fs.readFileSync(path.join(published, file)), fs.readFileSync(path.join(root, file)), file);
     if (/\.(?:m?js|html)$/.test(file)) assert.doesNotMatch(output(file), /justyn_test_|review_sync_my_|hhl_test_|deploy-preview-\d+--/);
   }
-  // Metadata mode must write the same 98 files while omitting every
+  // Metadata mode must write the same 99 files while omitting every
   // unrelated asset. Test the CLI against the very same fixture inventory.
   const manifest = path.join(dir, 'files.json');
   const proof = path.join(dir, 'proof');

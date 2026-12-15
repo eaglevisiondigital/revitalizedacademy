@@ -69,7 +69,11 @@ function reviewedPaths() {
   if (nmi.length !== approved.size || nmi.some(file => !approved.delete(file) || paths.includes(file))) {
     throw Error('Incomplete or unapproved NMI replacement');
   }
-  return [...paths, ...nmi];
+  const copy = release.copy_corrections;
+  if (copy.length !== 1 || copy[0] !== 'js/health-profile91-data-2.js' || paths.includes(copy[0])) {
+    throw Error('Unexpected intake copy correction');
+  }
+  return [...paths, ...nmi, ...copy];
 }
 
 function overlayAsset(file, source, before) {

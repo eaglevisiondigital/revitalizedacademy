@@ -14,6 +14,7 @@
     "journey/index.html": "804fb812d8530b5adb7c2fa3c3dfe0e29a4cb2156bec336e02cae3417a065871",
     "js/environment.js": "b87d45e9ae09946e218ac3856aad0d0d0de692e87518e4ed07a5119b1c2d9b25"
   },
+  "copy_corrections": ["js/health-profile91-data-2.js"],
   "review_338": [
     "assets/fonts/noto-sans/noto-sans-cyrillic-ext-wght-normal.woff2",
     "assets/fonts/noto-sans/noto-sans-cyrillic-wght-normal.woff2",
