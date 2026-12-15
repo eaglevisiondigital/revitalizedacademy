@@ -15,6 +15,20 @@
     "js/environment.js": "b87d45e9ae09946e218ac3856aad0d0d0de692e87518e4ed07a5119b1c2d9b25"
   },
   "copy_corrections": ["js/health-profile91-data-2.js"],
+  "review_342": [
+    "member/courses/catalog.css",
+    "member/courses/catalog.js",
+    "member/courses/index.html",
+    "member/intake/health-guide.js",
+    "member/intake/health-questions.js",
+    "member/member-recipes.css",
+    "member/member-recipes.js",
+    "member/recipes/detail/index.html",
+    "member/recipes/index.html",
+    "member/recipes/shell.css",
+    "portal/portal-health-mission.css",
+    "portal/portal-health-mission.js"
+  ],
   "review_338": [
     "assets/fonts/noto-sans/noto-sans-cyrillic-ext-wght-normal.woff2",
     "assets/fonts/noto-sans/noto-sans-cyrillic-wght-normal.woff2",

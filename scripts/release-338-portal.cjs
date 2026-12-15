@@ -43,10 +43,21 @@ function shell(source, locked) {
     ['src="/portal/v3-founder-review/founder.js?', '</body>'],
   ]);
   const style = section(source, '  <link rel="stylesheet" href="/css/review-standard', '</head>');
-  const mission = section(locked, '  <script defer src="/portal/portal-health-mission.js?', '  <script defer src="portal-wellness.js?');
   let result = replace(page, '</head>', style + '</head>');
-  result = replace(result, '  <script defer src="portal-wellness.js?', mission + '  <script defer src="portal-wellness.js?');
-  result = replace(result, 'portal-programs.js?v=182', 'portal-programs.js?v=review-20261214');
+  // Use the multiline editor inside the locked coach workspace.
+  function missionBlock(html) {
+    const start = html.indexOf('<section class="coaching-block staff-health-mission"');
+    const end = html.indexOf('</section>', start);
+    if (start < 0 || end < start) throw Error('Missing Mission editor');
+    return html.slice(start, end);
+  }
+  result = replace(result, missionBlock(result), missionBlock(source));
+  result = result.replace('/portal/portal-health-mission.css?v=1', '/portal/portal-health-mission.css?v=2');
+  for (const file of ['portal-health-mission.js', 'portal-health-mission.css', 'id="client-health-mission-form"']) {
+    if (result.split(file).length !== 2) throw Error('Check Mission asset: ' + file);
+  }
+  result = replace(result, 'portal-programs.js?v=182', 'portal-programs.js?v=342');
+  result = replace(result, 'portal-programs.css?v=review-20261214', 'portal-programs.css?v=342');
   return replace(result, 'portal-people-directory.js?v=146', 'portal-people-directory.js?v=review-20261214');
 }
 
@@ -55,7 +66,6 @@ function programs(source, locked) {
     ['const client=portal.authClient;', 'const canEditCatalog='],
     ['async function load(){', 'if(error){summary.replaceChildren();'],
     ['async function loadProgramAccess(){', 'if(programs.error||entitlements.error'],
-    ['let courseBuilderModal=null;', 'async function addCourseModule()'],
     ['if(activeContent==="courses"&&canManagePrograms())', 'build.addEventListener("click",()=>openCourseBuilder(row))'],
     ['async function loadContent(){', 'nutritionMethodologies=nutritionResult.error?'],
     ['document.addEventListener("ra:dashboard-loaded"', 'window.RA_PROGRAM_CONTENT='],
@@ -135,11 +145,8 @@ module.exports = new Map([
   ])],
   ['portal/index.html', shell],
   ['portal/portal-programs.js', programs],
-  ['portal/portal-programs.css', (source, locked) => {
-    const parts = source.split('/* Scoped standard-habit assignment.');
-    if (parts.length !== 2) throw Error('Review changed habit styles');
-    return locked + '\n/* Scoped standard-habit assignment.' + parts[1];
-  }],
+  // #342 includes the lesson styles and extends them to the module editor.
+  ['portal/portal-programs.css', source => source],
   ['portal/portal-people-directory.js', people],
   ['portal/portal-action-center.js', (source, locked) => preserve(source, locked, [
     ['const financialAuthorized =', 'const appointmentPanel ='],

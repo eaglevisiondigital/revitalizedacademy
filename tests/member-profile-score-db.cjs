@@ -29,7 +29,7 @@ create function private.active_staff_session() returns boolean language sql as $
 create function private.staff_can_access_contact(uuid,uuid) returns boolean language sql as $$select true$$;
 create function private.staff_has_permission(uuid,text) returns boolean language sql as $$select true$$;
 create table private.vitality_assessment_drafts(id uuid default gen_random_uuid(),contact_id uuid,workflow_id uuid,recipient text,status text,verified_at timestamptz,
-completed_at timestamptz,snapshot jsonb,identity jsonb);
+completed_at timestamptz,updated_at timestamptz default now(),snapshot jsonb,identity jsonb);
 create table workflow_records(id uuid primary key,contact_id uuid,user_id uuid,workflow_type text,status text,current_step text,completion_percent int,started_at timestamptz,completed_at timestamptz);
 create table contact_journeys(id uuid, contact_id uuid);
 create table vitality_reports(id uuid primary key,contact_id uuid,workflow_id uuid,journey_id uuid,status text,approved_by uuid,approved_at timestamptz,sent_at timestamptz,created_at timestamptz default now());
@@ -94,6 +94,8 @@ assert.equal(await issued(13,34), null);
 assert.equal(await issued(14,33), null);
 await assert.rejects(db.exec("update private.vitality_roadmap_versions set state='draft' where version=1"),{code:'55000'});
 await db.exec(read('supabase/environment-migrations/member-profile/20261214173540_member_profile_starting_score.sql'));
+const healthSql=read('supabase/environment-migrations/member-profile/20261214201050_member_health_questions.sql');
+await db.exec(healthSql);
 await db.exec('set role authenticated');
 await actor(3);
 await assert.rejects(issued(14,34), {code:'42501'});
@@ -157,8 +159,143 @@ await actor(3);assert.equal((await call('summary')).starting_score,78);
 await actor(2);assert.equal((await call('score',13)).can_assign,false);await assert.rejects(call('assign',13,{score:95}));
 await assert.rejects(db.query('select * from private.coach_starting_scores'));
 await assert.rejects(db.query('select private.member_starting_score($1,$2)',[id(13),id(3)]));
+await testHealthQuestions(healthSql);
 await db.exec(`reset role;update client_access set status='suspended';set role authenticated`);
-await actor(3);await assert.rejects(call('summary'));
-console.log('Member profile, coach and issued score checks passed.');
+await actor(3);await assert.rejects(call('summary'));await assert.rejects(health('read'));
+console.log('Member profile, guided Health Score inputs, coach and issued score checks passed.');
 await db.close();
 })().catch(e=>{console.error(e.message,e.where,e.detail,e.position,e.stack?.slice(0,1200));process.exit(1);});
+
+async function health(op, payload={}) {
+  const result = await db.query('select public.member_health_questions($1,$2) as result',[op, JSON.stringify(payload)]);
+  return result.rows[0].result;
+}
+
+async function testHealthQuestions(healthSql) {
+  // An assigned coach has no member route. Service and anonymous roles have no execute grant.
+  await assert.rejects(health('read'));
+  await db.exec('set role anon');
+  await assert.rejects(health('summary'));
+  await db.exec('set role service_role');
+  await assert.rejects(health('read'));
+  await db.exec('set role authenticated');
+  await actor(3);
+  await assert.rejects(db.query('select * from private.member_roadmap_supplements'));
+  await assert.rejects(health('read',{target:id(14)}));
+  await assert.rejects(health('assign',{score:100}));
+  const summary = await health('summary');
+  assert.equal(summary.roadmap_missing,true);
+  assert.equal(summary.roadmap,undefined);
+  assert.equal(summary.answers,undefined);
+  assert.equal(summary.starting_score,78);
+
+  await db.exec(`
+    reset role;
+    insert into workflow_records(id,contact_id,user_id,workflow_type,status)
+    values ('${id(35)}','${id(13)}','${id(3)}','vitality_assessment','in_progress');
+    insert into private.vitality_assessment_drafts(contact_id,workflow_id,status,verified_at,snapshot)
+    values ('${id(13)}','${id(35)}','draft',now(),'{"pathway":"Adult","section":2,"fields":{
+      "assessment_for":[{"type":"radio","value":"Myself","checked":true}],
+      "most_concerning_symptoms":[{"type":"textarea","value":"   "}],
+      "diagnosed_conditions":[{"type":"radio","value":"Yes","checked":false}],
+      "water_source":[{"type":"select-one","value":"Historical response"}],
+      "qol_sleep":[{"type":"range","value":5}],
+      "cognitive_attention":[{"type":"range","value":5}],
+      "training_sessions_weekly":[{"type":"select-one","value":0}],
+      "unknown_field":[{"type":"textarea","value":"Omit"}]
+    }}');
+    set role authenticated`);
+  let profile = await health('read');
+  assert.ok(profile.completed);
+  assert.deepEqual(profile.roadmap.most_concerning_symptoms,['Afternoon tiredness']);
+  assert.deepEqual(profile.roadmap.water_source,['Historical response']);
+  assert.deepEqual(profile.roadmap.qol_sleep,[5]);
+  assert.deepEqual(profile.roadmap.training_sessions_weekly,[0]);
+  for(const k of ['unknown_field','diagnosed_conditions','cognitive_attention']) assert.equal(profile.roadmap[k],undefined);
+
+  // A valid member session is not authority for unrelated, unverified or proxy drafts.
+  for (const predicate of [
+    "update private.vitality_assessment_drafts set verified_at=null",
+    `update private.vitality_assessment_drafts set snapshot=jsonb_set(snapshot,'{pathway}','"Child"')`,
+    `update private.vitality_assessment_drafts set snapshot=jsonb_set(snapshot,'{fields,assessment_for,0,value}','"My child"')`,
+    "update public.workflow_records set status='abandoned'",
+    `update public.workflow_records set user_id='${id(4)}'`,
+    `update public.workflow_records set contact_id='${id(14)}'`
+  ]) {
+    const key=predicate.includes('workflow_records')?'id':'workflow_id';
+    await db.exec(`begin; reset role; ${predicate} where ${key}='${id(35)}'; set role authenticated`);
+    assert.equal((await health('read')).roadmap.water_source,undefined);
+    await db.exec('rollback');
+  }
+
+  const patch = ({revision,source,roadmap_revision}, roadmap) =>
+    health('roadmap',{revision,source,roadmap_revision,roadmap});
+  const consent = {assessment_consent:['Yes, continue'],disclaimer_acknowledgment:['Acknowledged']};
+  await assert.rejects(patch(profile,{hydration_symptoms:['Dry mouth']}),{code:'22023'});
+  await assert.rejects(patch({...profile,source:id(99)},consent),{code:'40001'});
+  await assert.rejects(patch({...profile,revision:profile.revision+1},consent),{code:'40001'});
+  const previous = profile;
+  profile = await patch(profile,consent);
+  assert.equal(profile.roadmap_revision,1);
+  await assert.rejects(patch(previous,{hydration_symptoms:['Dry mouth']}),{code:'40001'});
+  await assert.rejects(patch(profile,{water_source:['Other']}),{code:'40001'});
+  for (const bad of [
+    {starting_score:['80']}, {health3:['x']}, {ninety_day_goal:'x'},
+    {ninety_day_goal:['  ']}, {ninety_day_goal:['x'.repeat(3001)]},
+    {cognitive_memory:['0']}, {cognitive_memory:['11']}, {cognitive_memory:[2]},
+    {hydration_symptoms:['Dry mouth','Dry mouth']},
+    {hydration_symptoms:['Dry mouth','None of these']},
+    {hydration_symptoms:['Incorrect']}, {hydration_dry_mouth_frequency:['Often']},
+    {hormone_pathway:['Male'],hormone_pregnancy_symptoms:['Nausea'],hormone_pregnancy_nausea_frequency:['Often']},
+    {regular_supplements:['No'],regular_supplements_details:['Invalid follow-up']}
+  ]) await assert.rejects(patch(profile,bad),{code:'22023'});
+
+  profile=await patch(profile,{
+    ninety_day_goal:['Keep moving'], hydration_symptoms:['Dry mouth'],
+    hydration_dry_mouth_frequency:['Sometimes'], hydration_dry_mouth_disruption:['Mild'],
+    hormone_pathway:['Pregnant'], hormone_pregnancy_symptoms:['Nausea'],
+    hormone_pregnancy_nausea_frequency:['Often'],hormone_pregnancy_nausea_disruption:['Mild'],
+    hormone_pregnancy_nausea_duration:['2–3 months'],pregnancy_trimester:['Prefer not to answer']
+  });
+  assert.equal(profile.roadmap_revision,2);
+  assert.deepEqual((await health('read')).roadmap,profile.roadmap);
+
+  // Fill every other applicable question, leaving a single nested gap.
+  const manifest=JSON.parse(healthSql.split('$catalog$')[1]);
+  const answers={};
+  for(const [key,field] of Object.entries(manifest)) {
+    if(key==='_symptomDetails'||profile.roadmap[key])continue;
+    if(field.when) {
+      const parent=profile.roadmap[field.when.key]||answers[field.when.key]||[];
+      if(!parent.some(value=>field.when.values.includes(value)))continue;
+    }
+    answers[key]=[field.symptom?'None of these':field.kind==='range'?'7':field.options?.[0]||'Sample answer'];
+  }
+  profile=await patch(profile,answers);
+  assert.equal((await health('summary')).roadmap_missing,true);
+  profile=await patch(profile,{hydration_dry_mouth_duration:['Less than 2 weeks']});
+  assert.equal(profile.roadmap_missing,false);
+  assert.equal((await health('summary')).roadmap_missing,false);
+  assert.equal((await call('summary')).starting_score,78);
+  assert.equal((await call('read')).revision,previous.revision);
+
+  // The other member's proxy assessment and our supplement are both excluded.
+  await actor(4);
+  let other=await health('read');
+  assert.deepEqual(other.roadmap,{});
+  await assert.rejects(patch(other,{assessment_for:['My spouse']}),{code:'22023'});
+  await assert.rejects(patch(other,{...consent,ninety_day_goal:['Test']}),{code:'22023'});
+  await call('save',null,{source:other.source,revision:other.revision,answers:{health3:'Intake symptoms'}});
+  other=await health('read');
+  assert.deepEqual(other.roadmap.most_concerning_symptoms,['Intake symptoms']);
+  assert.equal(other.roadmap_revision,0);
+  assert.equal((await health('summary')).starting_score,null);
+
+  await db.exec(`reset role;
+    create or replace function public.member_intake_state() returns jsonb language sql as $$select '{"goals":"skipped"}'::jsonb$$;
+    set role authenticated`);
+  other=await patch(other,{...consent,assessment_for:['Myself'],ninety_day_goal:['Balance']});
+  assert.equal(other.items.goals,'completed');
+  assert.equal((await health('summary')).items.goals,'completed');
+  assert.equal((await health('summary')).starting_score,null);
+}

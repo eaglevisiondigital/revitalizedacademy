@@ -47,8 +47,8 @@ function verifyInventory(files) {
 }
 
 function reviewedPaths() {
-  const paths = [...release.review_338, ...release.program_library];
-  if (release.review_338.length !== 84 || release.program_library.length !== 3 || new Set(paths).size !== paths.length) {
+  const paths = [...release.review_338, ...release.program_library, ...release.review_342];
+  if (release.review_338.length !== 84 || release.program_library.length !== 3 || release.review_342.length !== 12 || new Set(paths).size !== paths.length) {
     throw Error('Incomplete or duplicate release paths');
   }
   const publicFile = /^(?:assets\/fonts\/noto-sans\/[\w-]+\.(?:woff2|txt)|health-hope-live\.html|css\/[\w-]+\.css|js\/[\w-]+\.js|member\/(?:[\w-]+\/)*[\w-]+\.(?:html|js|css|png)|portal\/(?:affiliate-office\/)?[\w-]+\.(?:html|m?js|css))$/;

@@ -1,0 +1,139 @@
+{
+  "base": "https://deploy-preview-342--revitalizedacademy.netlify.app",
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "commit": "ec1cbf3f12253b6b69de6b6aa36ef10270b939d3",
+  "name": "recipes",
+  "start": "2026-12-14T20:28:47.095Z",
+  "shots": [
+    {
+      "name": "02-sauerkraut-dialog",
+      "role": "member",
+      "time": "2026-12-14T20:28:49.078Z",
+      "route": "/member/recipes/?recipe=68141214-0000-4000-8000-000000000102",
+      "description": "Member Home → More → Recipes → Search → Sauerkraut. All 503 characters of the saved method match the import snapshot. Ingredients and nutrition remain visible.",
+      "viewport": {
+        "width": 1180,
+        "height": 1060
+      },
+      "sha256": "9520de49529436f4f45df9a2659a54f740994599ab72352b3a70af5c9efefdc4"
+    },
+    {
+      "name": "02-sauerkraut-page",
+      "role": "member",
+      "time": "2026-12-14T20:28:49.804Z",
+      "route": "/member/recipes/detail/?recipe=68141214-0000-4000-8000-000000000102",
+      "description": "Standalone member page for Sauerkraut. All 503 characters of the saved method match the import snapshot. Ingredients and nutrition remain visible.",
+      "viewport": {
+        "width": 1180,
+        "height": 1060
+      },
+      "sha256": "dc59bc2235e16f0a35ccc70df8c6714dbcc7a14d02a66ea8d935b3fa86bc9bac"
+    },
+    {
+      "name": "02-raw-tomato-soup-dialog",
+      "role": "member",
+      "time": "2026-12-14T20:28:50.652Z",
+      "route": "/member/recipes/?recipe=68141214-0000-4000-8000-000000000101",
+      "description": "Member Home → More → Recipes → Search → Raw Tomato Soup. All 138 characters of the saved method match the import snapshot. Ingredients and nutrition remain visible.",
+      "viewport": {
+        "width": 1180,
+        "height": 1060
+      },
+      "sha256": "46fc78bab439498bb079c83eaa72c930eadd2a5c29716e34c976b6a4e53b91e5"
+    },
+    {
+      "name": "02-raw-tomato-soup-page",
+      "role": "member",
+      "time": "2026-12-14T20:28:51.253Z",
+      "route": "/member/recipes/detail/?recipe=68141214-0000-4000-8000-000000000101",
+      "description": "Standalone member page for Raw Tomato Soup. All 138 characters of the saved method match the import snapshot. Ingredients and nutrition remain visible.",
+      "viewport": {
+        "width": 1180,
+        "height": 1060
+      },
+      "sha256": "90e5218f411b5fd56b5adbff51dd44e6e510307a8b9dcd6ab533a3b13cff7df3"
+    },
+    {
+      "name": "02-veggie-broth-dialog",
+      "role": "member",
+      "time": "2026-12-14T20:28:52.004Z",
+      "route": "/member/recipes/?recipe=68141214-0000-4000-8000-000000000103",
+      "description": "Member Home → More → Recipes → Search → Veggie Broth. All 325 characters of the saved method match the import snapshot. Ingredients and nutrition remain visible.",
+      "viewport": {
+        "width": 1180,
+        "height": 1060
+      },
+      "sha256": "3abcef48978f7c4d14b6b7630126c9f60d30915e575f61bb8271d149e165859e"
+    },
+    {
+      "name": "02-veggie-broth-page",
+      "role": "member",
+      "time": "2026-12-14T20:28:52.605Z",
+      "route": "/member/recipes/detail/?recipe=68141214-0000-4000-8000-000000000103",
+      "description": "Standalone member page for Veggie Broth. All 325 characters of the saved method match the import snapshot. Ingredients and nutrition remain visible.",
+      "viewport": {
+        "width": 1180,
+        "height": 1060
+      },
+      "sha256": "310adf8c896d81d08e5c0b7d0406cd4a4eebdd2efa49f1c117bf4a6e4f349aeb"
+    }
+  ],
+  "state": "pass",
+  "checks": [
+    {
+      "title": "Sauerkraut",
+      "surface": "dialog",
+      "chars": 503,
+      "sha256": "b7f33837fe90a079db0185e19378e1f5efc123fe9b063e462d22998e3c0e5ee3"
+    },
+    {
+      "title": "Sauerkraut",
+      "surface": "page",
+      "chars": 503,
+      "sha256": "b7f33837fe90a079db0185e19378e1f5efc123fe9b063e462d22998e3c0e5ee3"
+    },
+    {
+      "title": "Raw Tomato Soup",
+      "surface": "dialog",
+      "chars": 138,
+      "sha256": "a96f9aaa88d920a2558e6e269a99c56d3d361ff5a99888a81c4fac7f5c7a46fb"
+    },
+    {
+      "title": "Raw Tomato Soup",
+      "surface": "page",
+      "chars": 138,
+      "sha256": "a96f9aaa88d920a2558e6e269a99c56d3d361ff5a99888a81c4fac7f5c7a46fb"
+    },
+    {
+      "title": "Veggie Broth",
+      "surface": "dialog",
+      "chars": 325,
+      "sha256": "6f6d58e5cbeeca5e64ec53a47b84810083d64cd9d3d5cb440ab2ed3ba0d1e074"
+    },
+    {
+      "title": "Veggie Broth",
+      "surface": "page",
+      "chars": 325,
+      "sha256": "6f6d58e5cbeeca5e64ec53a47b84810083d64cd9d3d5cb440ab2ed3ba0d1e074"
+    }
+  ],
+  "end": "2026-12-14T20:28:52.820Z",
+  "logins": [
+    {
+      "role": "owner",
+      "entry": "/portal/",
+      "home": "/portal/",
+      "time": "2026-12-14T20:28:37.030Z",
+      "authStatus": 200,
+      "identityMatched": true
+    },
+    {
+      "role": "member",
+      "entry": "/member/",
+      "home": "/member/app/",
+      "time": "2026-12-14T20:28:39.378Z",
+      "authStatus": 200,
+      "identityMatched": true
+    }
+  ]
+}

@@ -23,7 +23,7 @@ function scan(base, files) {
 }
 
 test('reviewed static assets and executable payment code exclude other gateways and selection controls', () => {
-  const overlay = [...release.review_338, ...release.program_library, ...release.nmi_only];
+  const overlay = [...release.review_338, ...release.program_library, ...release.nmi_only, ...release.copy_corrections, ...release.review_342];
   scan(root, overlay);
   for (const directory of ['netlify', 'supabase/functions']) {
     const base = path.join(root, directory);
@@ -31,7 +31,7 @@ test('reviewed static assets and executable payment code exclude other gateways 
   }
   if (built) {
     const files = fs.readdirSync(site, {recursive:true}).filter(f => fs.statSync(path.join(site,f)).isFile());
-    assert.equal(files.length,725);
+    assert.equal(files.length,727);
     for (const file of overlay) assert.ok(files.includes(file),file);
     scan(site,files);
   }

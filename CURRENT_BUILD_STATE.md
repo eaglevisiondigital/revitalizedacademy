@@ -1,3 +1,9 @@
+## REVIEW ONLY — Justyn Basecamp fixes and Health Score questions · December 14, 2026
+
+[Draft PR #342](https://github.com/eaglevisiondigital/revitalizedacademy/pull/342) extends #338. Staff can edit published course modules and save multiline 40 Day Health Mission targets and habits. Members can read restored recipe directions and follow the Health Score button through outstanding adult Roadmap and intake questions. Item 26 supplies the guided profile path and item 27 retains the existing starting score. New calculation remains disabled pending Justyn’s V4 verification and testing.
+
+All four [signed-in TEST walkthroughs](docs/engineering/justyn-basecamp/README.md) passed. [Integration notes](docs/engineering/justyn-basecamp/integration.md) list three TEST migrations and release prerequisites. Before release, review [25 ingredient-count differences](docs/engineering/justyn-basecamp/recipe-review.md) among the 48 recoverable methods. No production changes or merge.
+
 ## #338 production preparation · 2026-12-15
 
 The nine first-time migrations for calendar, HHL guest sessions, work desk, habits, member profile, nutrition, file delivery, desk commands and file receipts are recorded on production from 20261215042107 through 20261215042144. The earlier restoration remains recorded once at 20261215030246. Read-only verification found both authenticated home RPCs, the non-null staff upload flag with default false, and both file triggers.

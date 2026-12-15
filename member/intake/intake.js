@@ -2,7 +2,10 @@
   'use strict';
   const root = document.querySelector('#profile');
   const status = document.querySelector('[role=status]');
-  const coach = new URLSearchParams(location.search).has('coach');
+  const query = new URLSearchParams(location.search);
+  const coach = query.has('coach');
+  const guided = !coach && query.has('health-score');
+  if (guided) document.querySelector('h1').textContent = 'Health Score questions';
   const account = document.querySelector('header a');
   if (coach) {
     document.querySelector('h1').textContent = 'Client profiles';
@@ -38,7 +41,9 @@
   window.addEventListener('pagehide',clear);
   window.addEventListener('pageshow',event => { if(event.persisted) location.reload(); });
   async function rpc(op,target=null,payload={}) {
-    const {data,error} = await client.rpc('review_member_profile',{op,target,payload});
+    const {data,error} = guided && (op==='read' || op==='roadmap')
+      ? await client.rpc('member_health_questions',{op,payload})
+      : await client.rpc('review_member_profile',{op,target,payload});
     if (error) throw error;
     return data;
   }
@@ -153,7 +158,15 @@
       [catalog?.[k]?.label || k,v.join(', ')]));
   }
   function editor(box,record,editing=false) {
-    const form = node('form'), answers = {...record.answers};
+    const matches = guided ? window.RVAHealthGuide.matches(record) : {};
+    const form = node('form'), answers = {...record.answers, ...matches};
+    if (Object.keys(matches).length) {
+      const notice = node('article');
+      notice.append(node('h2','Matching Roadmap answers'),
+        node('p','Your next save will include these answers in your intake. You can edit them later in your profile.'));
+      for (const [id,value] of Object.entries(matches)) notice.append(node('p',reasons[id]+' — '+value));
+      box.append(notice);
+    }
     form.autocomplete = 'off';
     form.onsubmit = event=>event.preventDefault();
     const pages = [];
@@ -162,7 +175,8 @@
       for(let i=0;i<visible.length;i+=6) pages.push({title,items:visible.slice(i,i+6)});
     }
     if (!pages.length) {
-      if (!record.completed) box.append(button('Finish profile', async () => {
+      if (guided && record.completed && !Object.keys(matches).length) return complete(box, record);
+      if (guided || !record.completed) box.append(button('Finish profile', async () => {
         await rpc('finish',null,{answers,revision:record.revision,source:record.source});
         if (box.isConnected) await show(root,null);
       }));
@@ -236,20 +250,56 @@
           if(message.textContent==='Saving…') message.textContent='';
         }
       }
-      if (record.completed && index<pages.length-1) nav.append(button('Save updates',()=>save(true,true)));
+      if (!guided && record.completed && index<pages.length-1) nav.append(button('Save updates',()=>save(true,true)));
       if(index) nav.append(button('Back',()=>render(index-1)));
       nav.append(button('Save progress',()=>save(false)),button(index===pages.length-1?'Finish profile':'Save and continue',()=>save(true)));
       form.append(nav,message);
-      if (location.hash!=='#coaching-plan') heading.focus({preventScroll:true});
+      if (location.hash!=='#coaching-plan') {
+        heading.focus({preventScroll:true});
+        if (guided && index) form.scrollIntoView({block:'start'});
+      }
     }
     box.append(form);
     const first = pages.findIndex(page=>page.items.some(q=>!answers[q.id]));
     render(first<0?0:first);
   }
+  function complete(box,record) {
+    const extra = Object.entries(record.items).some(([key,state]) =>
+      !key.startsWith('progress_') && ['pending','skipped'].includes(state));
+    const card = node('article');
+    const link = node('a',extra ? 'Continue to your remaining details' : 'Return to Member Home');
+    link.href = extra ? '/member/app/?health-score#member-intake' : '/member/app/';
+    card.id = extra ? 'health-answers-next' : 'health-answers-complete';
+    status.textContent = 'Roadmap and intake answers saved.';
+    card.append(node('h2',extra ? 'A few more details' : 'All questions answered'),
+      node('p',extra ? 'Complete the remaining questions in your profile.' :
+        'Your answers are saved. Your score will update when a new result is available.'),link);
+    box.append(card);
+    root.scrollIntoView({block:'start'});
+  }
+  function guide(box,record) {
+    if (typeof record.roadmap_missing!=='boolean' || !record.roadmap || !record.items) {
+      throw Error('Incomplete question history');
+    }
+    box.replaceChildren();
+    if (record.roadmap_missing) {
+      status.textContent = 'First, answer your remaining Vitality Roadmap questions. Intake questions follow.';
+      window.RVAHealthGuide.page(box,record,{
+        node, button,
+        save: payload => rpc('roadmap',null,payload),
+        done: updated => { if (box.isConnected) guide(box,updated); }
+      });
+      return;
+    }
+    status.textContent = 'Your Roadmap answers are saved. Continue with your unanswered intake questions.';
+    editor(box,record);
+    root.scrollIntoView({block:'start'});
+  }
   async function show(box,target) {
     const run = ++epoch;
     const record = await rpc('read',target);
     if(run!==epoch || !box.isConnected) return;
+    if (guided) return guide(box,record);
     box.replaceChildren();
     status.textContent = record.completed?'Profile complete':record.revision?'Profile in progress':'Profile not started';
     plan(box,record,target).catch(()=>{ if(run===epoch) status.textContent='Plan unavailable. Reload to retry.'; });

@@ -4,14 +4,20 @@ const path=require('node:path');
 const {config, deploymentGuard,portalPreview}=require('./staging/config.cjs');
 const root=path.resolve(__dirname,'..');
 function build(env=process.env,out=path.join(root,'dist')) {
-  if (portalPreview(env)?.name!=='justyn') throw Error('Requires the isolated Justyn preview');
+  const review = portalPreview(env);
+  const bundle = review?.name === 'basecamp';
+  if (!bundle && review?.name!=='justyn') throw Error('Requires the isolated Justyn preview');
   const c=config(env);
   deploymentGuard(c,env);
-  if (c.appOrigin!=='https://deploy-preview-338--revitalizedacademy.netlify.app'||
+  if (c.appOrigin!=='https://deploy-preview-'+review.review+'--revitalizedacademy.netlify.app'||
       c.supabaseUrl!=='https://ferlxtisjxdvkjkgkqiy.supabase.co'||c.paymentMode!=='synthetic') throw Error('TEST only');
   const files=new Set(require('../config/public-files.json').filter(file=>
     /^(?:portal\/(?:[^/]+\.(?:css|js)|index\.html|manifest\.webmanifest|affiliate-office\/.*\.(css|mjs))|member\/(?:index\.html|onboarding\/onboarding\.(?:css|js))|(?:js|css)\/[^/]+\.(?:css|js)|assets\/images\/revitalized-[\w-]+\.png)$/.test(file)));
-  for (const folder of ['app','intake','events','habits','navigation','nutrition','files','messages','profile-photo','roadmap']) {
+  if (bundle) {
+    for (const asset of ['disclaimer.html','member/member-recipes.js','member/member-recipes.css']) files.add(asset);
+  }
+  const extraFolders=bundle ? ['courses','recipes'] : [];
+  for (const folder of [...extraFolders,'app','intake','events','habits','navigation','nutrition','files','messages','profile-photo','roadmap']) {
     for(const file of fs.readdirSync(path.join(root,'member',folder),{recursive:true})) {
       if(/^[\w./-]+\.(?:css|html|m?js)$/.test(file))files.add('member/'+folder+'/'+file);
     }
@@ -39,7 +45,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
   }
   for(const file of files){
     const src=path.join(root,file);
-    if((file!=='health-hope-live.html'&&!/^(assets|css|js|member|portal)\//.test(file))||file.includes('..')||fs.realpathSync(src)!==src) throw Error('Unsafe preview path');
+    if((file!=='health-hope-live.html'&&file!=='disclaimer.html'&&!/^(assets|css|js|member|portal)\//.test(file))||file.includes('..')||fs.realpathSync(src)!==src) throw Error('Unsafe preview path');
     let data=fs.readFileSync(src);
     if(file.endsWith('.html')) data=data.toString()
       .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.57\.4\/dist\/umd\/supabase(?:\.min)?\.js/g,'/js/supabase.min.js')
@@ -50,7 +56,8 @@ function build(env=process.env,out=path.join(root,'dist')) {
     // The release archive includes unrelated owner-only Roadmap utilities that
     // are absent from main. Omit missing optional scripts in this preview.
     if(file==='portal/index.html') data=data
-      .replace('portal-programs.js?v=182','portal-programs.js?v=review-20261214')
+      .replace('portal-programs.js?v=182',bundle?'portal-programs.js?v=basecamp-342':'portal-programs.js?v=review-20261214')
+      .replace('portal-programs.css?v=review-20261214',bundle?'portal-programs.css?v=basecamp-342':'portal-programs.css?v=review-20261214')
       .replace('portal-people-directory.js?v=146','portal-people-directory.js?v=review-20261214')
       .replace(/<(?:script [^>]*src|link [^>]*href)="([^"?]+)(?:\?[^"]*)?"[^>]*>(?:<\/script>)?/g,(tag,url)=>{
       const asset=path.posix.resolve('/portal',url).slice(1);
@@ -59,7 +66,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
     if(file==='portal/affiliate-office/affiliate-api-transport.mjs')data=data.toString().replace("PRODUCTION_ORIGIN = 'https://revitalizedacademy.com'",'PRODUCTION_ORIGIN = '+JSON.stringify(c.appOrigin));
     // These two migrated TEST members have no paid activation. Resolve only the
     // listed membership-specific reads and habit writes against their scoped RPCs.
-    if(['member/app/client-shell.js','member/habits/habits.js','member/events/events.js'].includes(file))data=data.toString()
+    if(['member/app/client-shell.js','member/courses/catalog.js','member/habits/habits.js','member/events/events.js'].includes(file))data=data.toString()
       .replaceAll("'member_paid_access_allowed'","'justyn_test_member_access'")
       .replaceAll("'get_my_client_dashboard'","'justyn_test_member_dashboard'")
       .replaceAll("'sync_my_habit_checkin'","'review_sync_my_habit_checkin'")

@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="portal-work-desk.css?v=review-20261214">
   <link rel="stylesheet" href="portal-client-foundation.css?v=113">
   <link rel="stylesheet" href="portal-coaching.css?v=115">
+  <link rel="stylesheet" href="portal-health-mission.css?v=2">
   <link rel="stylesheet" href="portal-wellness.css?v=120">
   <link rel="stylesheet" href="portal-overrides.css?v=118">
   <link rel="stylesheet" href="portal-learning.css?v=119">
@@ -1508,6 +1509,19 @@
               </section>
             </section>
           </div>
+
+          <section class="coaching-block staff-health-mission" id="client-health-mission" hidden>
+            <details id="client-health-mission-details">
+              <summary>40 Day Health Mission</summary>
+              <form class="coaching-form" id="client-health-mission-form">
+                <label><span>Start date</span><input id="client-health-mission-start" type="date" required></label>
+                <small>Enter up to 2,000 characters per target and 1,000 per habit. Use a new line for each step.</small>
+                <div class="staff-health-mission-stages" id="client-health-mission-stages"></div>
+                <button class="primary-button compact-action" type="submit">Save Health Mission</button>
+              </form>
+              <p class="form-status" role="status" aria-live="polite" id="client-health-mission-status"></p>
+            </details>
+          </section>
 
           <section class="coaching-block">
             <div class="coaching-block-head">
@@ -3458,6 +3472,7 @@
   <script defer src="portal-work-desk.js?v=review-20261214"></script>
   <script defer src="portal-client-foundation.js?v=114"></script>
   <script defer src="portal-coaching.js?v=20261214-scheduling"></script>
+  <script defer src="portal-health-mission.js?v=2"></script>
   <script defer src="portal-wellness.js?v=119"></script>
   <script defer src="portal-starting-score.js?v=1"></script>
   <script defer src="portal-nutrition-review.js?v=103"></script>

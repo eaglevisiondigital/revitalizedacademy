@@ -369,6 +369,45 @@
 [context."refs/pull/338/head".functions]
   directory = "netlify/justyn-preview-functions"
 
+[context."codex/rva-justyn-basecamp-20261214"]
+  command = "node scripts/build-justyn-preview.cjs"
+  publish = "dist"
+
+[context."codex/rva-justyn-basecamp-20261214".environment]
+  NODE_VERSION = "24"
+
+[[context."codex/rva-justyn-basecamp-20261214".plugins]]
+  package = "./scripts/staging/basecamp-342"
+
+[context."codex/rva-justyn-basecamp-20261214".functions]
+  directory = "netlify/justyn-preview-functions"
+
+[context."pull/342/head"]
+  command = "node scripts/build-justyn-preview.cjs"
+  publish = "dist"
+
+[context."pull/342/head".environment]
+  NODE_VERSION = "24"
+
+[[context."pull/342/head".plugins]]
+  package = "./scripts/staging/basecamp-342"
+
+[context."pull/342/head".functions]
+  directory = "netlify/justyn-preview-functions"
+
+[context."refs/pull/342/head"]
+  command = "node scripts/build-justyn-preview.cjs"
+  publish = "dist"
+
+[context."refs/pull/342/head".environment]
+  NODE_VERSION = "24"
+
+[[context."refs/pull/342/head".plugins]]
+  package = "./scripts/staging/basecamp-342"
+
+[context."refs/pull/342/head".functions]
+  directory = "netlify/justyn-preview-functions"
+
 # Isolated member library TEST review. No server functions.
 [context."codex/rva-release-remediation-20261214"]
   command = "node scripts/staging/library-preview/build.cjs"

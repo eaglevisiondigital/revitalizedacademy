@@ -248,6 +248,8 @@
   "portal/portal-family-requests.js",
   "portal/portal-health-integrations.css",
   "portal/portal-health-integrations.js",
+  "portal/portal-health-mission.css",
+  "portal/portal-health-mission.js",
   "portal/portal-invoices.js",
   "portal/portal-journey.css",
   "portal/portal-journey.js",
