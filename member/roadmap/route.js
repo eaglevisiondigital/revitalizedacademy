@@ -36,9 +36,19 @@
     return read('get_my_client_roadmap');
   }
 
-  function renderView(view) {
+  function renderView(view, isCurrent) {
     if (!view || typeof view !== 'object' || Array.isArray(view)) throw new Error('Roadmap unavailable');
     window.RVAClientRoadmap.render(content, view);
+    if (view.assessment?.status !== 'completed') return;
+    // Reuse the member projection that checks the report release, workflow
+    // and contact. A failed score read must not hide the original Roadmap.
+    read('review_member_profile', { op: 'summary' }).then(profile => {
+      if (isCurrent() && profile?.roadmap_state === 'completed') {
+        window.RVAClientRoadmap.render(content, view, profile);
+      }
+    }).catch(() => {
+      // The assessment and report remain readable without a verified score.
+    });
   }
 
   async function authorize() {

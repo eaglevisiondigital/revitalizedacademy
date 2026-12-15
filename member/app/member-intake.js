@@ -307,6 +307,9 @@
     }
 
     function render(current, focus = false) {
+      // An old ?health-score link must not turn a completed member's normal
+      // profile editor back into a score questionnaire.
+      if (current.summary.roadmap_state === 'completed') current.guided = false;
       const missing = items.filter(item => (!current.guided || !item.photo) && ['pending','skipped'].includes(current.items[item.key]));
       const active = missing.find(item => item.key === current.selected)
         || missing.find(item => current.guided || current.items[item.key] === 'pending');

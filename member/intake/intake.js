@@ -297,6 +297,16 @@
   }
   async function show(box,target) {
     const run = ++epoch;
+    if (guided) {
+      // A saved link can outlive its invitation. Check the workflow before
+      // requesting the full answer history, which omits completion status.
+      const summary = await rpc('summary');
+      if (run!==epoch || !box.isConnected) return;
+      if (summary.roadmap_state === 'completed') {
+        location.replace('/member/roadmap/');
+        return;
+      }
+    }
     const record = await rpc('read',target);
     if(run!==epoch || !box.isConnected) return;
     if (guided) return guide(box,record);

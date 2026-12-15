@@ -10,7 +10,7 @@ const sql=n=>read('supabase/migrations/'+readdirSync('supabase/migrations').find
 const id=n=>'68141214-0000-4000-8000-0000000000'+String(n).padStart(2,'0');
 const actor=i=>db.exec("set app.actor='"+id(i)+"'");
 const call=async(op,target=null,payload={})=>(await db.query('select public.review_member_profile($1,$2,$3) as result',[op,target&&id(target),JSON.stringify(payload)])).rows[0].result;
-(async()=>{
+async function memberProfileFixture() {
 await db.exec(`
 create role authenticated; create role anon; create role service_role;
 create schema private;create schema auth;
@@ -97,6 +97,12 @@ await db.exec(read('supabase/environment-migrations/member-profile/2026121417354
 const healthSql=read('supabase/environment-migrations/member-profile/20261214201050_member_health_questions.sql');
 await db.exec(healthSql);
 await db.exec('set role authenticated');
+return { db, actor, call, health, id, issued, healthSql };
+}
+
+module.exports = memberProfileFixture;
+if (require.main === module) (async()=>{
+const { issued, healthSql } = await memberProfileFixture();
 await actor(3);
 await assert.rejects(issued(14,34), {code:'42501'});
 await assert.rejects(db.query('select * from private.vitality_roadmap_versions'), {code:'42501'});
