@@ -254,12 +254,26 @@
     if (instructions) {
       const steps = instructions.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
       const numbering = /^(?:step\s+)?\d+[.)]\s+/i;
+      let method;
       if (steps.every(step => numbering.test(step))) {
-        const list = node("ol");
-        list.append(...steps.map(step => node("li", step.replace(numbering, ""))));
-        grid.append(section("Instructions", list));
+        method = node("ol");
+        method.append(...steps.map(step => node("li", step.replace(numbering, ""))));
       } else {
-        grid.append(section("Instructions", node("p", instructions, "rm-recipe-detail-description")));
+        method = node("p", instructions, "rm-recipe-detail-description");
+      }
+      const directions = section("Instructions", method);
+      grid.append(directions);
+      // In the one-column layout a long ingredient checklist can fill the whole screen.
+      if (ingredients.length) {
+        const jump = node("button", "Jump to instructions", "rm-recipe-instructions-jump");
+        jump.type = "button";
+        const heading = directions.querySelector("h3");
+        heading.tabIndex = -1;
+        jump.addEventListener("click", () => {
+          heading.focus({ preventScroll: true });
+          directions.scrollIntoView({ block: "start" });
+        });
+        detailContent.prepend(jump);
       }
     }
     if (grid.childElementCount) detailContent.append(grid);

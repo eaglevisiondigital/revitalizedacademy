@@ -57,8 +57,16 @@ test('Library dialog keeps plain-text instructions between ingredients and nutri
   assert.equal(body.querySelector('p').textContent, directions);
   assert.equal(body.querySelector('img'), null);
   assert.ok(body.querySelector('input[type=checkbox]'));
+  const jump = body.querySelector('.rm-recipe-instructions-jump');
+  const heading = body.querySelector('p').previousElementSibling;
+  let target;
+  heading.parentElement.scrollIntoView = function () { target = this; };
+  jump.click();
+  assert.equal(doc.activeElement, heading);
+  assert.equal(target, heading.parentElement);
   authEvent('SIGNED_OUT');
   assert.equal(body.textContent, '');
+  assert.equal(body.querySelector('.rm-recipe-instructions-jump'), null);
 });
 
 test('Standalone recipe renders every numbered step once', async t => {
@@ -72,6 +80,7 @@ test('No empty or invented instruction section', async t => {
   for (const value of [null, ' \n\t', {}]) {
     const { doc } = await open(t, value);
     assert.deepEqual([...doc.querySelectorAll('h3')].map(n => n.textContent), ['Ingredients', 'Nutrition']);
+    assert.equal(doc.querySelector('.rm-recipe-instructions-jump'), null);
   }
 });
 
@@ -79,4 +88,43 @@ test('Denied library access cannot fetch or render recipe details', async t => {
   const { doc } = await open(t, 'Do not show', { access: false });
   assert.equal(doc.querySelector('#rm-recipe-detail-content').textContent, '');
   assert.match(doc.querySelector('#recipes-access-status').textContent, /unavailable/);
+});
+
+test('Recipe builder reads the saved method as text and respects staff access resets', async t => {
+  const { window } = new JSDOM('', { runScripts: 'outside-only' });
+  t.after(() => window.close());
+  const { state, client } = require('./helpers/beta-core-fixture.cjs').installBetaFixture(window);
+  const { document } = window;
+  const row = state.tables.recipes[0];
+  row.instructions = 'Step one.\n<img src=x onerror=alert(1)>';
+  const from = client.from;
+  const projections = [];
+  client.from = table => {
+    const query = from(table);
+    if (table === 'recipes') query.select = columns => {
+      projections.push(columns.split(','));
+      return query;
+    };
+    return query;
+  };
+  window.eval(readFileSync('portal/portal-recipe-builder.js', 'utf8'));
+  const builder = window.RA_RECIPE_BUILDER;
+  state.rights.clear();
+  await builder.open({ id: row.id });
+  assert.equal(document.querySelector('.recipe-builder-modal'), null);
+  assert.equal(state.calls.length, 0);
+  state.rights.add('learning.manage');
+  await builder.open({ id: row.id });
+  assert.ok(projections[0].includes('instructions'));
+  const panel = document.querySelector('.recipe-builder-method');
+  assert.equal(panel.hidden, false);
+  assert.equal(panel.querySelector('p').textContent, row.instructions);
+  assert.equal(panel.querySelector('img'), null);
+  row.instructions = '  ';
+  await builder.refresh();
+  assert.ok(panel.hidden);
+  assert.equal(panel.querySelector('p').textContent, '');
+  assert.ok(state.calls.every(call => call.op === 'select'));
+  document.dispatchEvent(new window.Event('ra:staff-access-reset'));
+  assert.equal(document.querySelector('.recipe-builder-modal'), null);
 });

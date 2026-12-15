@@ -905,6 +905,8 @@
 .recipe-builder-calculation-state.incomplete{background:#fff8ec;border-color:#ead8b9}
 .recipe-builder-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);gap:12px}
 .recipe-builder-panel{padding:14px;border:1px solid #dfe8e2;border-radius:14px;background:#fff}
+.recipe-builder-method{margin-bottom:12px}
+.recipe-builder-method p{margin:0;white-space:pre-line;overflow-wrap:anywhere;color:#294538;font-size:14px;line-height:1.5}
 .recipe-builder-panel-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:11px}
 .recipe-builder-panel-head strong{display:block;color:#294538;font-size:12px}
 .recipe-builder-panel-head span{display:block;margin-top:2px;color:#7a8880;font-size:9px;line-height:1.45}
