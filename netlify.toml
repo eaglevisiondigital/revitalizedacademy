@@ -4,6 +4,22 @@
   command = "node scripts/prepare-repdb.cjs && node scripts/build-production-vitality.cjs"
   publish = "production-dist"
 
+[[context.production.plugins]]
+  package = "./scripts/netlify-locked-static"
+
+# Ordinary PRs use the isolated staging manifest and no production functions.
+[context.deploy-preview]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context.deploy-preview.functions]
+  directory = "scripts/staging/library-preview/empty"
+
+# Exercise the read-only input check on this PR before restricting it to production.
+[[context.deploy-preview.plugins]]
+  package = "./scripts/netlify-locked-static"
+
 [context."codex/rva-habit-tracking-20261202"]
   command = "npm run build"
   publish = "dist"
