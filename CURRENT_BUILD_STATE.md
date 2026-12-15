@@ -4,6 +4,10 @@ The production command can now run in a clean checkout without a private `RVA_LO
 
 Keep the immutable deploys in `config/release-338-public-files.json` and `config/release-343-web.json` available. Hosted builds use those deploys. Local builds can reuse published files only when their hashes match. The [full snapshot procedure](docs/engineering/release-338-assets.md#reproduce) remains available. Release approval and production deployment are separate.
 
+## REVIEW ONLY — Client wins and testimonials · December 15, 2026
+
+[Founder F3 local proof](docs/engineering/founder-f3/README.md) covers a separate Community wins feed and group composer, manager moderation, and independent PostgreSQL permission checks. The candidate needs the community wins migration and updated member and portal assets. All preview data was synthetic. No hosted migration or release ran.
+
 ## Portal login contrast · December 15, 2026 · Review only
 
 The staff sign-in screen keeps the approved dark logo on a cream background and uses light footer text on emerald. [Desktop and mobile comparisons, contrast measurements and related screens](docs/engineering/portal-login-contrast/README.md) cover the local check against release #343. Only the shared stylesheet changes in the site build. No artwork, authentication, payment or database changes. No deployment.
@@ -43,10 +47,6 @@ The [hosted TEST walkthrough](docs/engineering/release-338-library/README.md) co
 The branch-specific Netlify builder packages the staff, advocate, member and guest pages for this review. Missing member assets were recovered from Netlify snapshot `6b201cd4ca32d2a4538c57fa`. The production build and release process remain separate. Do not publish this preview directory. Before any authorized release, reconcile the current locked asset baseline with the proposed assets, confirm the six December 14 forward migrations and the three service-specific migrations against their respective schemas, and exercise the paid member and approved advocate roles provisioned by DT. Never ship the TEST office, private mailbox or migration fixture adapters as production services.
 
 The preview records an explicit email link check-in. It does not infer Zoom attendance. TEST credentials used by the one-time browser check were removed from the branch-scoped build environment. The synthetic data remains in TEST for grading. No production migration, merge or deploy was performed.
-
-## REVIEW ONLY — Client wins and testimonials · December 15, 2026
-
-[Founder F3 local proof](docs/engineering/founder-f3/README.md) covers a separate Community wins feed and group composer, manager moderation, and independent PostgreSQL permission checks. The candidate needs the community wins migration and updated member and portal assets. All preview data was synthetic. No hosted migration or release ran.
 
 ## RELEASE CANDIDATE — Staff Help Center — 2026-12-09
 
