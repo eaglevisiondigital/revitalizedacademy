@@ -140,10 +140,35 @@
     card.append(s,b);return card;
   }
 
+  let editor=null;
+  let libraryRequest=0;
+  const canManage=()=>Boolean(portal.currentUserId()&&portal.hasPermission?.("finance.view")&&
+    portal.hasPermission?.("finance.manage")&&["owner","admin"].includes(portal.currentStaffRole?.()));
+  const field=key=>el("agreement-template-"+key);
+  const editing=state=>state&&state===editor&&state.actor===portal.currentUserId()&&canManage();
+  const editorStatus=(message,type)=>portal.showStatus(field("status"),message,type);
+
   function closeTemplateModal(){
-    el("agreement-template-modal").classList.add("hidden");
-    el("agreement-template-modal").setAttribute("aria-hidden","true");
-    portal.showStatus(el("agreement-template-status"),"");
+    editor=null;
+    field("modal").classList.add("hidden");
+    field("modal").setAttribute("aria-hidden","true");
+    field("form").reset();
+    field("plan").replaceChildren();
+    el("agreement-attachment-note").textContent="";
+    editorStatus("");
+  }
+
+  function clearLibrary(){
+    libraryRequest++;
+    templates=[];programs=[];programRequirements=[];
+    el("agreement-library-panel").classList.add("hidden");
+    el("agreement-library-list").replaceChildren();
+    el("agreement-library-metrics").replaceChildren();
+    closeTemplateModal();
+  }
+
+  for(const event of ["ra:staff-access-reset","ra:identity-reset","ra:permissions-reset","ra:staff-access-unavailable"]){
+    document.addEventListener(event,clearLibrary);
   }
 
   function closeClientModal(){
@@ -157,20 +182,20 @@
     portal.showStatus(el("client-agreement-assign-status"),"");
   }
 
-  function renderLibrary(){
+  function renderLibrary(aggregateAgreements){
     const panel=el("agreement-library-panel");
     if(!(portal.hasPermission?.("finance.view")??false)){
       panel.classList.add("hidden");
       return;
     }
     panel.classList.remove("hidden");
-    el("agreement-new-template").disabled=!(portal.hasPermission?.("finance.manage")??false);
+    el("agreement-new-template").disabled=!canManage();
 
     const published=templates.filter(t=>t.status==="published").length;
     const draft=templates.filter(t=>t.status==="draft").length;
-    const signed=clientAgreements.filter(a=>a.status==="signed").length;
-    const pending=clientAgreements.filter(a=>["not_sent","sent","viewed"].includes(a.status)).length;
-    const declined=clientAgreements.filter(a=>a.status==="declined").length;
+    const signed=aggregateAgreements.filter(a=>a.status==="signed").length;
+    const pending=aggregateAgreements.filter(a=>["not_sent","sent","viewed"].includes(a.status)).length;
+    const declined=aggregateAgreements.filter(a=>a.status==="declined").length;
 
     el("agreement-library-metrics").replaceChildren(
       stat("Published",published),
@@ -202,7 +227,7 @@
         "v"+row.version,
         requirements.length?requirements.map(r=>{
           const program=programs.find(p=>p.program_code===r.program_code)?.name||r.program_code;
-          return [program,r.billing_choice?portal.titleCase(r.billing_choice):null,r.currency].filter(Boolean).join(" · ");
+          return [program,r.plan_code,r.billing_choice?portal.titleCase(r.billing_choice):null,r.currency].filter(Boolean).join(" · ");
         }).join(", "):"No program requirement"
       ].join(" · ");
       copy.append(name,meta);
@@ -211,11 +236,19 @@
       const status=document.createElement("div");status.className="agreement-template-state";status.textContent=portal.titleCase(row.status);
 
       const actions=document.createElement("div");actions.className="agreement-template-actions";
-      if(row.status==="draft"&&(portal.hasPermission?.("finance.manage")??false)){
-        const publish=document.createElement("button");
-        publish.type="button";publish.textContent="Publish";
-        publish.addEventListener("click",()=>publishDraft(row));
-        actions.append(publish);
+      if(canManage()&&["general","client_contract"].includes(row.document_type)&&row.status!=="retired"&&row.agreement_key!=="revitalized-academy-complimentary-client-contract"){
+        const action=(label,callback)=>{
+          const button=document.createElement("button");
+          button.type="button";button.textContent=label;
+          button.addEventListener("click",callback);
+          actions.append(button);
+        };
+        action("Edit as new version",()=>openTemplateModal(row));
+        if(row.document_type==="client_contract"){
+          action(row.status==="draft"?"Publish & attach":"Attach to plan",()=>openTemplateModal(row,true));
+        }else if(row.status==="draft"){
+          action("Publish",()=>publishDraft(row));
+        }
       }
 
       item.append(copy,version,status,actions);
@@ -224,8 +257,9 @@
   }
 
   async function loadLibrary(){
-    const user=portal.currentUserId(),run=agreementEpoch;
-    if(!(portal.hasPermission?.("finance.view")??false))return;
+    const user=portal.currentUserId(),run=++libraryRequest;
+    if(!user||!portal.hasPermission?.("finance.view"))return clearLibrary();
+    if(editor&&!editing(editor))closeTemplateModal();
 
     const [templatesResult,requirementsResult,programsResult,agreementsResult]=await Promise.all([
       client.from("agreement_templates").select("*").eq("audience","client").order("created_at",{ascending:false}),
@@ -234,9 +268,12 @@
       client.from("admin_client_agreements").select("id,status").limit(5000)
     ]);
 
-    if(user!==portal.currentUserId()||run!==agreementEpoch)return;
+    if(user!==portal.currentUserId()||run!==libraryRequest||!portal.hasPermission?.("finance.view"))return;
     const failed=[templatesResult,requirementsResult,programsResult,agreementsResult].find(r=>r.error);
     if(failed?.error){
+      clearLibrary();
+      el("agreement-library-panel").classList.remove("hidden");
+      el("agreement-new-template").disabled=true;
       el("agreement-library-list").textContent="Agreement library could not be loaded. Try again.";
       return;
     }
@@ -244,87 +281,108 @@
     templates=templatesResult.data||[];
     programRequirements=requirementsResult.data||[];
     programs=programsResult.data||[];
-    const aggregateAgreements=agreementsResult.data||[];
-
-    const published=templates.filter(t=>t.status==="published").length;
-    const draft=templates.filter(t=>t.status==="draft").length;
-    const signed=aggregateAgreements.filter(a=>a.status==="signed").length;
-    const pending=aggregateAgreements.filter(a=>["not_sent","sent","viewed"].includes(a.status)).length;
-    const declined=aggregateAgreements.filter(a=>a.status==="declined").length;
-
-    el("agreement-library-metrics").replaceChildren(
-      stat("Published",published),
-      stat("Drafts",draft),
-      stat("Signed",signed),
-      stat("Pending",pending),
-      stat("Declined",declined)
-    );
-
-    renderLibrary();
+    renderLibrary(agreementsResult.data||[]);
   }
 
-  function openTemplateModal(){
-    if(!(portal.hasPermission?.("finance.manage")??false))return;
-    el("agreement-template-form").reset();
-    el("agreement-template-version").value="1.0";
-    el("agreement-template-required").checked=true;
+  function showPlan(){
+    if(!editing(editor)||!editor.attach||editor.busy)return;
+    const option=editor.plans.find(item=>item.key===field("plan").value);
+    field("confirm").checked=false;
+    field("confirm").disabled=!option||!!option.blocker;
+    field("submit").disabled=field("confirm").disabled;
+    if(!option){el("agreement-attachment-note").textContent="";return;}
+    el("agreement-attachment-note").textContent=option.blocker||
+      (option?.replaces?"Supersedes "+option.replaces+" for this plan.":"The agreement will be required for this plan. No email will be sent.");
+  }
 
-    const select=el("agreement-template-program");
-    select.innerHTML='<option value="">Not tied to a program</option>';
-    programs.forEach((row)=>{
-      const o=document.createElement("option");o.value=row.program_code;o.textContent=row.name;select.append(o);
-    });
-
-    el("agreement-template-modal").classList.remove("hidden");
-    el("agreement-template-modal").setAttribute("aria-hidden","false");
+  async function openTemplateModal(row=null,attach=false){
+    if(!canManage()||editor?.busy)return;
+    closeTemplateModal();
+    const state=editor={actor:portal.currentUserId(),row,attach,plans:[],busy:false};
+    field("modal-title").textContent=attach?"Review agreement and plan":row?"Edit as new version":"Create versioned agreement";
+    for(const [key,value] of Object.entries({key:row?.agreement_key,version:row?(attach?row.version:""):"1.0",
+      name:row?.name,description:row?.description,content:row?.content_text})){
+      field(key).value=value||"";
+      field(key).readOnly=attach||(key==="key"&&!!row);
+    }
+    field("kind").value=row?.document_type||"client_contract";
+    field("kind").disabled=!!row;
+    field("guidance").classList.toggle("hidden",attach);
+    el("agreement-attachment").classList.toggle("hidden",!attach);
+    field("confirm").required=field("plan").required=attach;
+    field("confirm").disabled=field("plan").disabled=field("submit").disabled=attach;
+    field("submit").textContent=attach?(row.status==="draft"?"Publish & attach":"Attach to plan"):"Save draft";
+    field("modal").classList.remove("hidden");
+    field("modal").setAttribute("aria-hidden","false");
+    field(attach?"content":row?"version":"key").focus();
+    if(!attach)return;
+    editorStatus("Checking approved plans…");
+    try{
+      const result=await client.rpc("staff_agreement_plans",{p_template_id:row.id});
+      if(!editing(state))return;
+      if(result.error||!Array.isArray(result.data))throw Error();
+      state.plans=result.data;
+      field("plan").add(new Option("Choose a plan",""));
+      for(const item of state.plans)field("plan").add(new Option(item.label,item.key));
+      field("plan").disabled=!state.plans.length;
+      editorStatus(state.plans.length?"":"No active plan with a confirmed currency is available.");
+    }catch{
+      if(editing(state))editorStatus("Plan options could not be loaded. Reopen the library and try again.","error");
+    }
   }
 
   async function createTemplate(event){
     event.preventDefault();
-    const programCode=el("agreement-template-program").value;
-    if(programCode==="holistic-foundations"){
-      portal.showStatus(el("agreement-template-status"),"Holistic Foundations agreement publication is held pending legal approval. Use the controlled legal-release migration after approval.","error");
+    const state=editor;
+    if(!editing(state)||state.busy)return;
+    const row=state.row;
+    const plan=state.plans.find(item=>item.key===field("plan").value);
+    if(state.attach&&(!plan||plan.blocker||!field("confirm").checked)){
+      editorStatus("Choose an available plan and confirm the reviewed version.","error");
       return;
     }
-    portal.showStatus(el("agreement-template-status"),"Publishing agreement...");
-
-    const {data:template,error}=await client.from("agreement_templates").insert({
-      agreement_key:el("agreement-template-key").value.trim(),
-      name:el("agreement-template-name").value.trim(),
-      version:el("agreement-template-version").value.trim(),
-      description:el("agreement-template-description").value.trim()||null,
-      content_text:el("agreement-template-content").value,
-      content_hash:"pending",
-      status:"published",
-      requires_signature:true,
-      created_by:portal.currentUserId(),
-      published_by:portal.currentUserId(),
-      published_at:new Date().toISOString()
-    }).select("*").single();
-
-    if(error){portal.showStatus(el("agreement-template-status"),error.message,"error");return;}
-
-    if(programCode){
-      const {error:reqError}=await client.from("program_agreement_requirements").insert({
-        program_code:programCode,
-        agreement_template_id:template.id,
-        required:el("agreement-template-required").checked,
-        active:true
-      });
-      if(reqError){portal.showStatus(el("agreement-template-status"),"Agreement published, but program requirement failed: "+reqError.message,"error");return;}
+    const version=field("version").value.trim();
+    if(!state.attach&&row&&version===row.version){
+      editorStatus("Use a new version. The current agreement will stay unchanged.","error");return;
     }
-
-    portal.showStatus(el("agreement-template-status"),"Agreement published and version locked.","success");
-    await loadLibrary();
-    window.setTimeout(closeTemplateModal,550);
+    state.busy=true;
+    field("submit").disabled=true;
+    field("plan").disabled=true;
+    editorStatus(state.attach?"Saving plan requirement…":"Saving a new draft…");
+    try{
+      const result=state.attach
+        ?await client.rpc("staff_attach_agreement",{p_template_id:row.id,p_expected_hash:row.content_hash,
+            p_plan_key:plan.key,p_previous:plan.previous,p_expected_status:row.status})
+        :await client.rpc("staff_draft_agreement",{p_source:row?.id||null,p_expected_hash:row?.content_hash||null,
+            p_kind:field("kind").value,p_key:field("key").value.trim(),p_version:version,p_name:field("name").value.trim(),
+            p_description:field("description").value.trim(),p_content:field("content").value});
+      if(!editing(state))return;
+      if(result.error)throw result.error;
+      editorStatus(state.attach?"Agreement attached to the selected plan.":"Draft saved. Review the new version in the library.","success");
+      await loadLibrary();
+      if(editing(state))window.setTimeout(()=>{if(editing(state))closeTemplateModal();},850);
+    }catch(error){
+      if(!editing(state))return;
+      state.busy=false;
+      field("submit").disabled=false;
+      if(state.attach){field("plan").disabled=false;showPlan();}
+      const message=error.code==="23505"?"That version or attachment already exists. Refresh the library.":
+        ["22023","40001","42501"].includes(error.code)?error.message:
+        "Save could not be confirmed. Check the library before retrying.";
+      editorStatus(message,"error");
+    }
   }
 
+  field("plan").addEventListener("change",showPlan);
+  field("modal").addEventListener("keydown",event=>{if(event.key==="Escape")closeTemplateModal();});
+
   async function publishDraft(row){
+    if(!canManage()||row.document_type==="client_contract")return;
     const {error}=await client.from("agreement_templates").update({
       status:"published",
       published_by:portal.currentUserId(),
       published_at:new Date().toISOString()
-    }).eq("id",row.id);
+    }).eq("id",row.id).eq("status","draft").eq("document_type","general").eq("content_hash",row.content_hash);
     if(error){window.alert(error.message);return;}
     await loadLibrary();
   }
@@ -525,7 +583,7 @@
 
   document.addEventListener("ra:staff-access-reset",()=>{agreementEpoch++;activeContact=null;clientAgreements=[];el("client-agreements-list").replaceChildren();closeClientModal();});
   document.addEventListener("ra:lifecycle-enrollment-saved",()=>{if(activeContact)loadClientAgreements(activeContact.id);});
-  el("agreement-new-template").addEventListener("click",openTemplateModal);
+  el("agreement-new-template").addEventListener("click",()=>openTemplateModal());
   el("agreement-template-form").addEventListener("submit",createTemplate);
   el("client-agreement-assign").addEventListener("click",openClientAssign);
   el("client-agreement-template-select").addEventListener("change",prefillClientContract);
