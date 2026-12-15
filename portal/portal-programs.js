@@ -758,6 +758,7 @@
     "nutrition-methodology":{table:"nutrition_methodologies",label:"Nutrition Methodology",select:"id,name,version,status,philosophy",order:"name",nameField:"name",descriptionField:false},
     "fitness-methodology":{table:"fitness_methodologies",label:"Fitness Methodology",select:"id,name,version,status,philosophy",order:"name",nameField:"name",descriptionField:false},
     habits:{table:"standard_habits",label:"Habits",select:"id,title,frequency,target_per_period,unit,instructions",order:"title",descriptionField:false},
+    articles:{table:"learning_articles",label:"Articles",select:"id,title,description,status,published_at,updated_at",order:"title",createdBy:false},
     courses:{table:"learning_courses",label:"Courses",select:"id,title,description,status,estimated_minutes,version",order:"title"},
     challenges:{table:"wellness_challenges",label:"Challenges",select:"id,title,description,status,scope,starts_on,ends_on,created_by",order:"title"},
     "meal-plans":{table:"meal_plan_templates",label:"Meal Plans",select:"id,title,description,status,days_count",order:"title"},
@@ -778,6 +779,7 @@
   const slugify=(value)=>String(value||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,100);
 
   const contentDetail=(key,row)=>{
+    if(key==="articles")return row.published_at ? "Learn · "+new Date(row.published_at).toLocaleDateString() : "Learn article";
     if(key==="habits")return [row.target_per_period,row.unit,row.frequency].filter(Boolean).join(" ");
     if(key==="courses")return [row.version?"Version "+row.version:null,row.estimated_minutes?row.estimated_minutes+" min":null].filter(Boolean).join(" · ")||"Course Content";
     if(key==="challenges")return [row.scope?portal.titleCase(row.scope):null,row.starts_on&&row.ends_on?row.starts_on+" to "+row.ends_on:null].filter(Boolean).join(" · ")||"Wellness Challenge";
@@ -845,6 +847,9 @@
       dynamicFields.innerHTML='<label><span>Version</span><input id="content-version" type="text" value="1.0" maxlength="30" required></label><label class="wide"><span>Philosophy / reusable guidance</span><textarea id="content-philosophy" rows="8" maxlength="20000"></textarea></label>';
     }else if(type==="courses"){
       dynamicFields.innerHTML='<label><span>Estimated minutes</span><input id="content-estimated-minutes" type="number" min="0" step="1"></label><label><span>Version</span><input id="content-version" type="text" value="1.0" maxlength="30"></label>';
+    }else if(type==="articles"){
+      contentModal.querySelector(".program-content-intro").textContent="The description appears in Learn. Members can open the full article after you publish it.";
+      dynamicFields.innerHTML='<label class="wide"><span>Article text</span><textarea id="content-body" rows="10" maxlength="50000" required></textarea></label>';
     }else if(type==="challenges"){
       dynamicFields.innerHTML='<label><span>Scope</span><select id="content-scope"><option value="individual">Individual</option><option value="household">Household</option><option value="both">Individual + Household</option></select></label><label><span>Goal type</span><select id="content-goal-type"><option value="custom">Custom</option><option value="metric">Metric</option></select></label><label><span>Starts on</span><input id="content-starts-on" type="date" required></label><label><span>Ends on</span><input id="content-ends-on" type="date" required></label><label><span>Target metric key</span><input id="content-target-key" type="text" maxlength="80" placeholder="steps, water_oz, workouts..."></label><label><span>Target value</span><input id="content-target-value" type="number" min="0.01" step="0.01" required></label><label><span>Unit</span><input id="content-unit" type="text" maxlength="40"></label><label><span>Points available</span><input id="content-points" type="number" min="0" step="1" value="100"></label>';
       const typeSelect=document.getElementById("content-goal-type");
@@ -906,12 +911,18 @@
     if(!canManagePrograms())return;
     activeContent=key;openContentModal();
     const epoch=contentEpoch;
+    if(key==="articles"){
+      contentBusy=true;
+      contentType.disabled=true;
+      portal.showStatus(formStatus,"Opening article…");
+    }
     if(key==="challenges"){
       contentBusy=true;
       contentType.disabled=true;
       portal.showStatus(formStatus,"Opening challenge…");
     }
-    const {data,error}=await client.from(contentSources[key].table).select("*").eq("id",row.id).single();
+    const projection=key==="articles" ? contentSources[key].select+",body" : "*";
+    const {data,error}=await client.from(contentSources[key].table).select(projection).eq("id",row.id).single();
     if(epoch!==contentEpoch)return;
     if(error){portal.showStatus(formStatus,error.message,"error");return;}
     contentEdit=data;contentType.disabled=true;
@@ -927,6 +938,11 @@
       else input.value=Array.isArray(value)?value.join(", "):value??"";
       if(key==="foods"&&data.provider==='usda_fdc'&&(input.dataset.nutrientKey||["content-brand","content-barcode","content-serving-size","content-serving-unit","content-grams-serving","content-data-source","content-source-record-id","content-source-verified"].includes(input.id)))input.disabled=true;
     });
+    if(key==="articles"){
+      contentBusy=false;
+      if(data.status==="published")contentModal.querySelector(".program-content-intro").textContent="Saved changes appear immediately in Learn for all members with access.";
+      portal.showStatus(formStatus,"");
+    }
     if(key==="challenges"){
       contentBusy=false;
       document.getElementById("content-scope").disabled=true;
@@ -944,6 +960,14 @@
     if(!canManagePrograms())return;
     const epoch=contentEpoch;
     const source=contentSources[key];
+    if(key==="articles"){
+      const {data,error}=await client.from(source.table).update({status:nextStatus})
+        .eq("id",row.id).eq("updated_at",row.updated_at).select("id");
+      if(epoch!==contentEpoch)return;
+      if(error||!data?.length)window.alert("Could not change this article. Check your permissions and reopen the latest version.");
+      await loadContent();
+      return;
+    }
     let payload;
     if(key==="foods"){
       payload={active:nextStatus==="active",updated_at:new Date().toISOString()};
@@ -1615,6 +1639,14 @@
     const rows=(contentCache[activeContent]||[]).filter(row=>activeContent!=="foods"||!window.RA_FOOD_DATABASE||window.RA_FOOD_DATABASE.matches(row)).filter(row=>activeContent!=="exercises"||!window.RA_EXERCISE_LIBRARY||window.RA_EXERCISE_LIBRARY.matches(row));
     contentTabs.forEach(b=>b.classList.toggle("active",b.dataset.programContent===activeContent));
     contentList.replaceChildren();
+    if(activeContent==="articles"&&(!canManagePrograms()||contentCache.articles===null)){
+      const notice=document.createElement("div");
+      notice.className="program-content-empty";
+      notice.textContent=canManagePrograms()?"Articles could not be loaded. Reload the library to try again."
+        :"Learning management permission is required to manage articles.";
+      contentList.append(notice);
+      return;
+    }
     if(!rows.length){
       const empty=document.createElement("div");
       empty.className="program-content-empty";
@@ -1645,7 +1677,7 @@
       const actions=document.createElement("div");actions.className="program-content-row-actions";
       if(activeContent==="foods")window.RA_FOOD_DATABASE?.decorate(row,text,actions);
       if(activeContent==="exercises")window.RA_EXERCISE_LIBRARY?.decorate(row,text,actions);
-      if(["challenges","meal-plans","recipes","foods","fitness","workouts","exercises","nutrition-methodology","fitness-methodology"].includes(activeContent)&&canManagePrograms()&&(activeContent!=="exercises"||window.RA_EXERCISE_LIBRARY?.canManage(row))){
+      if(["articles","challenges","meal-plans","recipes","foods","fitness","workouts","exercises","nutrition-methodology","fitness-methodology"].includes(activeContent)&&canManagePrograms()&&(activeContent!=="exercises"||window.RA_EXERCISE_LIBRARY?.canManage(row))){
         const key=activeContent;
         if(key==="challenges"){
           const progress=window.RA_CHALLENGES?.progressButton(row);
@@ -1723,7 +1755,7 @@
     contentCache={};
     contentSummary.replaceChildren();
     contentResults.forEach(({key,data,error})=>{
-      contentCache[key]=error?[]:data;
+      contentCache[key]=error?(key==="articles"?null:[]):data;
       const stat=document.createElement("div");stat.className="program-content-stat";
       const l=document.createElement("span");l.textContent=contentSources[key].label;
       const v=document.createElement("strong");v.textContent=error?"—":String(data.length);
@@ -1798,6 +1830,9 @@
       payload.version=document.getElementById("content-version")?.value.trim()||"1.0";
       const minutes=document.getElementById("content-estimated-minutes")?.value;
       payload.estimated_minutes=minutes?Number(minutes):null;
+    }else if(key==="articles"){
+      payload.body=document.getElementById("content-body").value.trim();
+      if(!payload.body)return portal.showStatus(formStatus,"Enter article text before saving.","error");
     }else if(key==="challenges"){
       if(!contentEdit){
         payload.challenge_key=slugify(title)||crypto.randomUUID();
@@ -1905,7 +1940,7 @@
     const calculatedRecipe=key==="recipes"&&contentEdit?.nutrition_calculated_at;
     const recalculateEditedRecipe=calculatedRecipe&&Number(payload.servings)!==Number(contentEdit.servings);
     if(contentEdit){
-      payload.updated_at=new Date().toISOString();
+      if(key!=="articles")payload.updated_at=new Date().toISOString();
       if(calculatedRecipe)delete payload.nutrition;
       delete payload.status;delete payload.active;delete payload.created_by;delete payload.guidance_status;delete payload.tags;
       delete payload.methodology_id;

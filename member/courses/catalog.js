@@ -70,14 +70,94 @@
     return Boolean(course.last_lesson_id) || progressValue(course) > 0 || course.status === 'completed';
   }
 
-  function mount(container, client, isCurrent) {
+  function articleDate(iso) {
+    const time = element('time', new Date(iso).toLocaleDateString(undefined, { dateStyle: 'long' }));
+    time.dateTime = iso;
+    return time;
+  }
+
+  async function showArticles(panel, client, current, id, offset = 0) {
+    const size = 10;
+    const feed = '/member/courses/?view=articles';
+    const back = element('a', '← All articles');
+    back.href = feed;
+    const loading = element('p', id ? 'Opening article…' : 'Loading articles…');
+    loading.setAttribute('role', 'status');
+    panel.append(loading);
+    try {
+      if (id) {
+        if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) {
+          panel.replaceChildren(back, element('p','This article is unavailable.'));
+          return;
+        }
+        const article = await result(client.from('learning_articles')
+          .select('title,description,body,published_at').eq('status','published').eq('id',id).maybeSingle());
+        if (!current()) return;
+        if (!article) {
+          panel.replaceChildren(back, element('p','This article is unavailable.'));
+          return;
+        }
+        const story = element('article', null, 'rva-article-story');
+        story.append(articleDate(article.published_at), element('h2', article.title));
+        if (article.description) story.append(element('p', article.description, 'rva-article-summary'));
+        story.append(element('div', article.body, 'rva-article-text'));
+        panel.replaceChildren(back, story);
+        return;
+      }
+
+      const rows = await result(client.from('learning_articles')
+        .select('id,title,description,published_at').eq('status','published')
+        .order('published_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+size));
+      if (!current()) return;
+      loading.remove();
+      if (!offset && !rows.length) {
+        status(panel,'No articles have been published yet.');
+        return;
+      }
+      for (const article of rows.slice(0,size)) {
+        const card = element('article', null, 'rva-article-card');
+        const heading = element('h3');
+        const link = element('a', article.title);
+        link.href = feed+'&article='+encodeURIComponent(article.id);
+        heading.append(link);
+        card.append(articleDate(article.published_at), heading);
+        if (article.description) card.append(element('p', article.description));
+        card.append(chevron());
+        panel.append(card);
+      }
+      if (rows.length>size) {
+        const more = button('More articles', async () => {
+          more.remove();
+          const count = panel.querySelectorAll('h3 a').length;
+          await showArticles(panel, client, current, null, offset+size);
+          if (current()) (panel.querySelectorAll('h3 a')[count] || panel.querySelector('button'))?.focus();
+        });
+        panel.append(more);
+      }
+    } catch {
+      if (!current()) return;
+      loading.textContent = 'Articles could not be loaded.';
+      const again = button('Try again', () => {
+        loading.remove();
+        again.remove();
+        void showArticles(panel, client, current, id, offset);
+      });
+      panel.append(again);
+    }
+  }
+
+  function mount(container, client, isCurrent, fullAccess) {
     const region = element('div', null, 'rva-client-courses');
     const switcher = element('div', null, 'rva-course-switcher');
     switcher.setAttribute('role', 'group');
-    switcher.setAttribute('aria-label', 'Course view');
+    switcher.setAttribute('aria-label', 'Learn view');
     const library = button('Library', () => showView('library'));
     const myCourses = button('My Courses', () => showView('mine'));
     switcher.append(library, myCourses);
+    const articles = button('Articles', () => showView('articles'));
+    if (fullAccess) switcher.append(articles);
+    const reading = element('section', null, 'rva-article-feed rva-course-card');
+    reading.setAttribute('aria-label','Articles');
     const listing = element('div', null, 'rva-course-list');
     const dialog = element('dialog', null, 'rva-course-dialog');
     dialog.setAttribute('aria-labelledby', 'rva-client-course-title');
@@ -92,12 +172,15 @@
     const overview = element('div', null, 'rva-course-overview');
     header.append(title, button('Close course', () => dialog.close()), description, progress, progressLabel);
     dialog.append(header, overview);
-    region.append(switcher, listing, dialog);
+    region.append(switcher, listing, reading, dialog);
     container.replaceChildren(region);
 
     let courses = [];
     let thumbnails = new Map();
-    let view = new URLSearchParams(location.search).get('view') === 'mine' ? 'mine' : 'library';
+    const params = new URLSearchParams(location.search);
+    let view = params.get('view') === 'mine' ? 'mine' : 'library';
+    if (fullAccess && params.get('view')==='articles') view='articles';
+    let articleRun = 0;
     let listingReady = false;
     let request = 0;
     let detailRun = 0;
@@ -109,11 +192,26 @@
       courseButton?.focus();
     });
 
-    function showView(value) {
+    function showView(value, articleId = null) {
       view = value;
+      const run = ++articleRun;
+      reading.hidden = view!=='articles';
+      listing.hidden = view==='articles';
+      reading.replaceChildren();
+      articles.setAttribute('aria-pressed', String(!reading.hidden));
       library.setAttribute('aria-pressed', String(view === 'library'));
       myCourses.setAttribute('aria-pressed', String(view === 'mine'));
-      if (listingReady) renderListing();
+      if (fullAccess) {
+        const url = new URL(location.href);
+        url.searchParams.set('view',view);
+        if (!articleId) url.searchParams.delete('article');
+        history.replaceState(history.state,'',url);
+      }
+      if (view==='articles') {
+        if (!articleId) reading.append(element('h2','Latest articles'));
+        void showArticles(reading, client, () => isCurrent() && run===articleRun, articleId);
+      } else if (listingReady) renderListing();
+      else if (!request) void load();
     }
 
     function showProgress(value) {
@@ -266,8 +364,7 @@
       }
     }
 
-    showView(view);
-    void load();
+    showView(view, params.get('article'));
     return () => {
       if (dialog.open) dialog.close();
       region.remove();
@@ -343,7 +440,7 @@
       accessPanel.hidden = true;
       workspace.hidden = false;
       const activeMount = ++mountRun;
-      dispose = mount(byId('course-catalog'), client, () => mountRun === activeMount);
+      dispose = mount(byId('course-catalog'), client, () => mountRun === activeMount, fullAccess);
     } catch {
       if (run === validateRun) clear('Course access could not be checked. Reload the page to try again.');
     }

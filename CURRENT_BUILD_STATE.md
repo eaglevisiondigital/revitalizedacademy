@@ -138,6 +138,10 @@ The read-only RPC migration `20261204014249_hhl_staff_registrants.sql` was appli
 
 The staff portal source exposes Content Library at `/portal/#content-library`. The original `/portal/#programs` bookmark still displays the library, and `#program-content-panel` resolves to the new workspace. Manage Knowledge opens the existing Coach Companion knowledge manager from the library under the existing `companion.manage` permission. Hosted preview acceptance is pending.
 
+## LOCAL PREVIEW — Learn articles — 2026-12-15
+
+Content Library → Articles supports draft, publish, edit and archive for authorized learning staff. Full members can open Learn → Articles and revisit individual links. Course-only trials retain their existing course access. The forward migration `20261215171241_learn_articles.sql` ran only on disposable local PostgreSQL. [RVA Founder F4 local preview and verification](docs/engineering/founder-f4/README.md) covers both layouts, authorization and the complete author-to-reader flow. No hosted deployment or publication.
+
 ## RECONCILED / VALIDATED — Holistic Foundations Pricing v2 technical release — 2026-10-12
 
 The Pricing v2 candidate is reconciled onto exact accepted production source `83ad058c1514846a9978dc0132e7b94b060545a8` (Netlify deploy `6acd526473b23c9fbbbb5c6f`). The accepted session-restoration and post-logout files remain byte-identical. The catalog-driven lifecycle integration preserves the null-safe logout cleanup and advances only the changed lifecycle asset to `portal-client-lifecycle.js?v=103`.
