@@ -1,7 +1,7 @@
 import { element, notice, start, tabs } from '../walkthrough-display/page.mjs';
-import { renderFeed, renderGroups } from './feed-groups.mjs?v=2';
+import { renderFeed, renderGroups } from './feed-groups.mjs?v=3';
 import { loadChallengeCards, showChallengeCards } from './challenges.mjs';
-import { canPublish, ownLikes, postComposer } from './actions.mjs?v=1';
+import { canPublish, ownLikes, postComposer } from './actions.mjs?v=2';
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const feedColumns = 'post_id,space_id,title,body,pinned,created_at,author_user_id,author_name,space_name,post_type,reaction_count,comment_count';
@@ -9,7 +9,7 @@ const groupHref = id => '/member/community/?' + new URLSearchParams({ tab: 'grou
 const allGroupsHref = '/member/community/?tab=groups';
 
 function loadPosts(client, space) {
-  let request = client.from('my_community_feed').select(feedColumns);
+  let request = client.from('my_community_feed').select(feedColumns).neq('post_type', 'win').neq('post_type', 'testimonial');
   if (space) request = request.eq('space_id', space);
   return request.order('pinned', { ascending: false }).order('created_at', { ascending: false }).limit(24);
 }
@@ -120,6 +120,66 @@ start('community', async ({ client, body, tabsRoot, isCurrent }) => {
   let challengeCards;
   let groupsPending;
 
+  // Fetch this section separately. It has its own cursor, likes and composer
+  // so switching tabs can't submit a feed draft as a testimonial.
+  const winAction = { ...action, liked: new Set() };
+  const winComposer = postComposer(winAction, groups.filter(canPublish), () => loadWins(false), { wins: true });
+  let wins, winError = false, loadingWins = false, hasMore = false;
+  let winRequest = 0;
+  async function loadWins(append) {
+    const request = ++winRequest;
+    loadingWins = true;
+    winError = false;
+    const offset = append ? wins.rows.length : 0;
+    try {
+      const { data, error } = await client.from('my_community_wins').select(feedColumns)
+        .order('pinned', { ascending: false }).order('created_at', { ascending: false })
+        .order('post_id', { ascending: false }).range(offset, offset + 24);
+      if (error) throw error;
+      if (!isCurrent() || request !== winRequest) return;
+      const rows = [...new Map([...(append ? wins.rows : []), ...data.slice(0, 24)]
+        .map(row => [row.post_id, row])).values()];
+      const [media, likes] = await Promise.all([mediaForPosts(client, rows), ownLikes(client, userId, rows)]);
+      if (!isCurrent() || request !== winRequest) return;
+      winAction.liked = likes;
+      wins = { rows, media };
+      hasMore = data.length > 24;
+    } catch {
+      if (isCurrent() && request === winRequest) winError = true;
+    } finally {
+      if (isCurrent() && request === winRequest) {
+        loadingWins = false;
+        if (active === 3) update();
+      }
+    }
+  }
+
+  function showWins(query) {
+    if (winError) {
+      const card = notice('Wins unavailable', 'Try loading your wins and testimonials again.');
+      const retry = element('button', 'Retry', 'community-primary');
+      retry.onclick = () => { retry.disabled = true; void loadWins(false); };
+      card.append(retry);
+      body.replaceChildren(card);
+      return;
+    }
+    if (!wins) {
+      body.replaceChildren(element('p', 'Loading wins…'));
+      if (!loadingWins) void loadWins(false);
+      return;
+    }
+    renderFeed(body, wins.rows, wins.media.details, query, id => wins.media.links.get(id),
+      'Wins and testimonials shared with your groups will appear here.', winAction);
+    if (!query && winComposer) body.prepend(winComposer);
+    body.prepend(element('h2', 'Client wins & testimonials', 'community-wins-title'));
+    if (hasMore) {
+      const more = element('button', 'Load more', 'community-primary');
+      more.disabled = loadingWins;
+      more.onclick = () => { more.disabled = true; void loadWins(true); };
+      body.append(more);
+    }
+  }
+
   async function refreshPosts() {
     const posts = await loadPosts(client, group?.space_id);
     if (posts.error) throw posts.error;
@@ -141,6 +201,7 @@ start('community', async ({ client, body, tabsRoot, isCurrent }) => {
   function update() {
     if (!isCurrent()) return;
     const query = search.value.trim().toLocaleLowerCase();
+    if (active === 3) return showWins(query);
     if (active === 0) {
       if (!feed) {
         location.replace('/member/community/');
@@ -202,9 +263,9 @@ start('community', async ({ client, body, tabsRoot, isCurrent }) => {
   };
   search.oninput = update;
   const section = params.get('tab');
-  const requestedTab = section === 'groups' ? 1 : section === 'challenges' ? 2 : 0;
+  const requestedTab = section === 'groups' ? 1 : section === 'challenges' ? 2 : section === 'wins' ? 3 : 0;
   let initial = true;
-  tabs(['Feed', 'Groups', 'Challenges'], tabsRoot, selected => {
+  tabs(['Feed', 'Groups', 'Challenges', 'Wins'], tabsRoot, selected => {
     active = selected;
     search.value = '';
     if (initial && requestedTab) {
@@ -212,6 +273,12 @@ start('community', async ({ client, body, tabsRoot, isCurrent }) => {
       return;
     }
     initial = false;
+    if (!groupVisit) {
+      const url = new URL(location.href);
+      if (active) url.searchParams.set('tab', ['feed', 'groups', 'challenges', 'wins'][active]);
+      else url.searchParams.delete('tab');
+      history.replaceState(history.state, '', url);
+    }
     update();
     if (active === 1 && !groupVisit && !groupsPending) {
       groupsPending = enrichGroups(client, groups);

@@ -8,6 +8,10 @@ The production command can now run in a clean checkout without a private `RVA_LO
 
 Keep the immutable deploys in `config/release-338-public-files.json` and `config/release-343-web.json` available. Hosted builds use those deploys. Local builds can reuse published files only when their hashes match. The [full snapshot procedure](docs/engineering/release-338-assets.md#reproduce) remains available. Release approval and production deployment are separate.
 
+## REVIEW ONLY — Client wins and testimonials · December 15, 2026
+
+[Founder F3 local proof](docs/engineering/founder-f3/README.md) covers a separate Community wins feed and group composer, manager moderation, and independent PostgreSQL permission checks. The candidate needs the community wins migration and updated member and portal assets. All preview data was synthetic. No hosted migration or release ran.
+
 ## Portal login contrast · December 15, 2026 · Review only
 
 The staff sign-in screen keeps the approved dark logo on a cream background and uses light footer text on emerald. [Desktop and mobile comparisons, contrast measurements and related screens](docs/engineering/portal-login-contrast/README.md) cover the local check against release #343. Only the shared stylesheet changes in the site build. No artwork, authentication, payment or database changes. No deployment.
