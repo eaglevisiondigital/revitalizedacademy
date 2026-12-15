@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 
-module.exports = async ({login, shot, base}) => {
+module.exports = async ({login, shot}) => {
   const page = await login('owner');
   const title = 'Tuesday check-in · TEST '+String(Date.now()).slice(-6);
   const actor = 'Alex Testgarden';
@@ -42,12 +42,19 @@ module.exports = async ({login, shot, base}) => {
       await page.setViewportSize(viewport);
     }
   };
+  // Wait for dashboard reads to settle before starting the next action.
+  // Keep the portal's 15-second write deadline intact.
+  const settled = () => page.waitForLoadState('networkidle',{timeout:35000});
   const reload = async tab => {
+    await settled();
     await page.reload({waitUntil:'domcontentloaded'});
     await page.locator('#work-tab-'+tab).click();
+    await settled();
   };
-  await page.goto(base+'/portal/#coaching',{waitUntil:'domcontentloaded'});
-  await reload('team');
+  await settled();
+  await page.locator('button.ra-nav-item[data-workspace="coaching"]').first().click();
+  await page.locator('#work-tab-team').click();
+  await settled();
   assert.equal((await page.locator('#staff-name').textContent()).trim(),actor);
   await page.locator('#work-create').click();
   await page.locator('#work-new-title').fill(title);
@@ -57,8 +64,10 @@ module.exports = async ({login, shot, base}) => {
   await page.locator('#work-new-due').fill(iso(tuesday)+'T09:00');
   await page.locator('#work-repeat-hint').filter({hasText:'First due Tuesday'}).waitFor();
   await capture('04-create','Create Task → Weekly → Tuesday at 9 AM Central.',page.locator('#work-create-form'));
+  const started=Date.now();
   await page.locator('#work-save').click();
   await open(tuesday);
+  const firstVisibleMs=Date.now()-started;
   await page.locator('#work-category-filter').selectOption('Follow-Up');
   await capture('04-first','Team Work → '+title+'. First due '+iso(tuesday)+'.');
   await rows.getByRole('button',{name:'Complete',exact:true}).click();
@@ -69,6 +78,7 @@ module.exports = async ({login, shot, base}) => {
   await capture('04-next','Complete the first occurrence → reload Team Work. One open occurrence is due '+iso(next)+' at the same time. Take It and Assign appear together.');
 
   const assign = async (recipient, step) => {
+    await settled();
     await rows.locator('.assign').click();
     await page.locator('#work-assignee').selectOption(recipient.id);
     const choice = await page.locator('#work-assignee option:checked').textContent();
@@ -91,6 +101,6 @@ module.exports = async ({login, shot, base}) => {
   await rows.filter({hasText:'Completed by '+actor}).waitFor();
   assert.equal(await rows.count(),3);
   await capture('05-history','Reload → Team Work → Task History. Both assignment events and the completion credit '+actor+'.');
-  return {title,firstDue:iso(tuesday),nextDue:iso(next),localTime:'09:00',zone,openAfterReload:1,
+  return {title,firstVisibleMs,firstDue:iso(tuesday),nextDue:iso(next),localTime:'09:00',zone,openAfterReload:1,
     assignedBy:actor,assignedTo:first.name,reassignedTo:second.name,historyEvents:3};
 };
