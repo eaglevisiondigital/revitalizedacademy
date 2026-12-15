@@ -43,6 +43,7 @@
       "Close the builder. When the recipe is ready, select Publish on the recipe row."
     ],
     "keywords": ["create recipe", "build recipe", "recipe ingredients", "nutrition per serving", "calculate macros", "recalculate nutrition", "publish recipe"],
+    "note": "Imported recipes awaiting editorial review keep their saved nutrition values. Build Recipe shows missing methods and compares ingredient counts when an earlier list exists. Check the original directions and quantities before requesting approval. Recalculation stays disabled during review.",
     "availability": "available"
   },
   {
