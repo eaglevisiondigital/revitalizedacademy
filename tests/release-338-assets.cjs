@@ -39,7 +39,8 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
     'portal/portal-overrides.js', 'portal/portal-payment-requests.js',
   ]);
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5);
+  assert.ok(paths.includes('member/community/board.css'));
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
@@ -60,14 +61,15 @@ test('a stale directory or a symlink cannot be used in place of the pinned deplo
   assert.equal(fs.existsSync(output), false);
 });
 
-test('full builder writes the review overlay, keeps locked sections and all unrelated files, and rejects drift', t => {
+test('full builder writes the review overlay, keeps locked sections and all unrelated files, and rejects drift', async t => {
   // Exercise the unmodified entry point against a small, locally pinned snapshot.
   // The actual 719-file Netlify inventory is verified by the separate overlay run.
   const dir = temporary(t);
   const locked = path.join(dir, 'locked');
   const config = structuredClone(release);
   const all = reviewedPaths();
-  for (const file of [...all, 'scripts/build-production-vitality.cjs', 'scripts/prepare-release-338.cjs', 'scripts/release-338-portal.cjs']) {
+  for (const file of [...all, 'scripts/build-production-vitality.cjs', 'scripts/prepare-release-338.cjs',
+    'scripts/release-338-portal.cjs', 'scripts/restore-public-assets.cjs']) {
     fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
     fs.copyFileSync(path.join(root, file), path.join(dir, file));
   }
@@ -157,6 +159,45 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   for (const file of all) assert.deepEqual(fs.readFileSync(path.join(proof, 'overlay', file)), fs.readFileSync(path.join(published, file)));
   assert.equal(fs.existsSync(path.join(proof, 'public')), false);
   assert.equal(fs.existsSync(path.join(proof, 'overlay/unrelated.html')), false);
+
+  // A clean checkout must generate the same bytes as the full private snapshot.
+  const web = structuredClone(require('../config/release-343-web.json'));
+  const page = 'portal/index.html';
+  web.reconciled[page] = { source: digest(read(page)), output: digest(output(page)) };
+  fs.writeFileSync(path.join(dir, 'config/release-343-web.json'), JSON.stringify(web));
+  fs.writeFileSync(path.join(dir, 'config/release-338-inventory.json'), JSON.stringify(inventory));
+  const { preparePublic } = require(path.join(dir, 'scripts/prepare-release-338.cjs'));
+  const recover = name => preparePublic({ source: path.join(dir, name), output: path.join(dir, name + '-out') });
+  let broken = false;
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    requests.push(url);
+    const { hostname, pathname } = new URL(url);
+    const file = pathname.slice(1);
+    if (broken && file === 'unrelated.html') return new Response('wrong bytes');
+    if (hostname === 'revitalizedacademy.com' && file === page) return new Response(output(file));
+    return new Response(inputs[file]);
+  });
+  const previous = process.env.NETLIFY;
+  t.after(() => {
+    if (previous === undefined) delete process.env.NETLIFY;
+    else process.env.NETLIFY = previous;
+  });
+  delete process.env.NETLIFY;
+  await recover('local');
+  assert.ok(requests.includes('https://revitalizedacademy.com/' + page));
+  process.env.NETLIFY = 'true';
+  requests.length = 0;
+  await recover('netlify');
+  assert.ok(requests.includes('https://' + release.deploy_id + '--revitalizedacademy.netlify.app/' + page));
+  for (const name of ['local', 'netlify']) {
+    for (const file of [...all, 'unrelated.html']) {
+      assert.deepEqual(fs.readFileSync(path.join(dir, name + '-out/public', file)), fs.readFileSync(path.join(published, file)), file);
+    }
+  }
+  broken = true;
+  await assert.rejects(recover('bad'), /Locked asset mismatch: unrelated.html/);
+  assert.equal(fs.existsSync(path.join(dir, 'bad-out')), false);
   fs.appendFileSync(path.join(locked, 'unrelated.html'), 'changed');
   assert.throws(() => build('production'), /inventory differs/);
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
