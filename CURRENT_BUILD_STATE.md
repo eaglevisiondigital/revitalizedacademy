@@ -1,3 +1,7 @@
+## Member Community Like colors · December 15, 2026 · PR only
+
+Both hearts and the liked label use emerald `#073D27`. Contrast is 9.99:1 on the pale green `#D7EDDD` pill and 11.87:1 for the outline on cream. Only `member/community/board.css` changed in the 726-file local build. [Mobile and desktop screenshots](docs/engineering/community-like/) show the same synthetic post before and after. No pixels changed outside Like. No deployment.
+
 ## Netlify build repair · December 15, 2026 · PR only
 
 The production command can now run in a clean checkout without a private `RVA_LOCKED_STATIC_DIR`. It checks the original 719-entry inventory, leaves Netlify's generated TOML out of the public tree and packages 726 files. The [local and hosted builds](https://app.netlify.com/projects/revitalizedacademy/deploys/6b21517420b2305bdcee2321) produced the same SHA-256 inventory, `346edbb813a15feecb2e7b9063483e2d1393ce10da664a192a65f15ee706f73c`. Only the isolated staging tree was deployed to preview.
