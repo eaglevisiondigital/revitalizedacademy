@@ -1,0 +1,86 @@
+{
+  "preview": "RVA Founder B3 · local Chromium",
+  "comparison": "48d0a0d",
+  "candidate": "b58d8d2df2f6f0b3e87f5d0859a54b363c51d234",
+  "database": "PostgreSQL 17.12 via PostgREST 13.0.7 on loopback",
+  "fixture": "Assigned synthetic coach, active synthetic client",
+  "schedule": "2035-03-12 14:00–14:30 America/Chicago",
+  "runs": [
+    {
+      "width": 390,
+      "mode": "before",
+      "responseCode": 201,
+      "elapsedMs": 16310,
+      "inserts": 1,
+      "lookups": 0,
+      "sessions": 1,
+      "appointments": 1,
+      "prep": 1
+    },
+    {
+      "width": 390,
+      "mode": "after",
+      "responseCode": 201,
+      "elapsedMs": 15563,
+      "inserts": 1,
+      "lookups": 1,
+      "sessions": 1,
+      "appointments": 1,
+      "prep": 1
+    },
+    {
+      "width": 390,
+      "mode": "normal",
+      "responseCode": 201,
+      "elapsedMs": 1178,
+      "inserts": 1,
+      "lookups": 0,
+      "sessions": 1,
+      "appointments": 1,
+      "prep": 1
+    },
+    {
+      "width": 1440,
+      "mode": "before",
+      "responseCode": 201,
+      "elapsedMs": 17312,
+      "inserts": 1,
+      "lookups": 0,
+      "sessions": 1,
+      "appointments": 1,
+      "prep": 1
+    },
+    {
+      "width": 1440,
+      "mode": "after",
+      "responseCode": 201,
+      "elapsedMs": 15093,
+      "inserts": 1,
+      "lookups": 1,
+      "sessions": 1,
+      "appointments": 1,
+      "prep": 1
+    },
+    {
+      "width": 1440,
+      "mode": "normal",
+      "responseCode": 201,
+      "elapsedMs": 4772,
+      "inserts": 1,
+      "lookups": 0,
+      "sessions": 1,
+      "appointments": 1,
+      "prep": 1
+    }
+  ],
+  "sha256": {
+    "1440-after.png": "b73aaa06d56b2b5f6cfa22b050c27c8de82bb788bb42359229a09af85353714f",
+    "1440-before.png": "1570ca82c3ab01169760d2f6ea4006ccc0de14f3f915d0b1d689148845c5902b",
+    "1440-calendar.png": "a8d01ab4a248b86fd7b873c33c7c7d70c519e621be8e667661a4a3bd6bf4ee96",
+    "1440-normal.png": "a49b664d16a7d2c375fb7711c9f80c1dc8c755b158908aca8f0270ce9d56fa18",
+    "390-after.png": "d681a0fc7156940d9246993e6e9df833da46cfeca371ef2d7b6e69bb07d37d72",
+    "390-before.png": "d02d7af3f801cf399cdf54972fb502e895e7807333f601a82fe02c76e7cea0b6",
+    "390-calendar.png": "fde6091e782d0cafee203198c0080af894aaa8e10e5b24140abfced2e4c12cfe",
+    "390-normal.png": "d681a0fc7156940d9246993e6e9df833da46cfeca371ef2d7b6e69bb07d37d72"
+  }
+}
