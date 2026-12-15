@@ -1,5 +1,5 @@
 import {hash, newToken, PaymentError, tokenHash} from './payment-domain.mjs';
-import {gateway, gatewayName} from './payment-gateway.mjs';
+import {gateway, gatewayName, rejectGatewayOverrides} from './payment-gateway.mjs';
 import {validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
 import {paymentEnvironment, paymentMode, paymentRpc, sandboxRecipient} from './payment-rpc.mjs';
@@ -9,7 +9,7 @@ const json = (body, status = 200) => Response.json(body, {
   status, headers: {'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex'},
 });
 
-export function coachingMembershipApp(env, {fetcher = fetch, providerFactory = gateway} = {}) {
+export function coachingMembershipApp(env, {fetcher = fetch} = {}) {
   const {origin, url} = paymentEnvironment(env);
   const expectedMode = origin === 'https://revitalizedacademy.com' ? 'live' : 'sandbox';
   const rpc = paymentRpc(env, fetcher);
@@ -20,7 +20,7 @@ export function coachingMembershipApp(env, {fetcher = fetch, providerFactory = g
 
   function newMembershipAvailable() {
     paymentMode(env);
-    if (gatewayName(env) !== 'nmi') throw new PaymentError('payments_unavailable', 503);
+    gatewayName(env);
   }
 
   function authorization(request) {
@@ -76,6 +76,7 @@ export function coachingMembershipApp(env, {fetcher = fetch, providerFactory = g
         let body;
         try { body = JSON.parse(raw); } catch { throw new PaymentError('invalid_request'); }
         if (!body || typeof body !== 'object' || Array.isArray(body)) throw new PaymentError('invalid_request');
+        rejectGatewayOverrides(body);
         const action = new URL(request.url).pathname.split('/').at(-1);
 
         if (['staff-list', 'staff-create', 'staff-link', 'staff-cancel'].includes(action)) {
@@ -96,7 +97,7 @@ export function coachingMembershipApp(env, {fetcher = fetch, providerFactory = g
         if (action === 'cancel') return json(await command('cancel', {...input, actor_email: await payerEmail(request)}));
 
         paymentMode(env);
-        const provider = providerFactory(env, fetcher, 'nmi');
+        const provider = gateway(env, fetcher);
         const context = await command('checkout', input);
         sandboxRecipient(env, context.payer_email);
         const cardForm = provider.cardForm(context.currency);
@@ -122,7 +123,7 @@ export function coachingMembershipApp(env, {fetcher = fetch, providerFactory = g
       if (mode === 'sandbox' && (!recipients.length || recipients.some(value => value.includes('*')))) {
         return {processed: 0};
       }
-      const provider = providerFactory(env, fetcher, 'nmi');
+      const provider = gateway(env, fetcher);
       const claim = await command('due_claim', {sandbox_recipients: mode === 'sandbox' ? recipients : []});
       if (!claim) return {processed: 0};
       const outcome = await dispatchCharge(provider, claim);

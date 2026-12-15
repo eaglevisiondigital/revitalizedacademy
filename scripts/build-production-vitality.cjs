@@ -5,12 +5,12 @@
 // referral and site assets when applying the reviewed static overlays.
 const fs = require('node:fs');
 const path = require('node:path');
-const { prepare } = require('./prepare-office-static.cjs');
+const { prepare } = require('./prepare-release-338.cjs');
 const root = path.resolve(__dirname, '..');
 const output = path.join(root, 'production-dist');
 const source = process.env.RVA_LOCKED_STATIC_DIR;
 
-if (!source) throw Error('RVA_LOCKED_STATIC_DIR is required. Recover the pinned deploy with npm run recover:locked-static -- --manifest config/locked-deploy-6b12a2469d7be62c85611dff.json; the historical public-file manifest is not a safe recovery build input.');
+if (!source) throw Error('RVA_LOCKED_STATIC_DIR is required. Use the complete static snapshot pinned in config/release-338-public-files.json.');
 if (process.env.CONTEXT && process.env.CONTEXT !== 'production') throw Error('Production recovery output is not allowed in this deploy context. Use build:office-preview with explicit isolated bindings.');
 const sourcePath = path.resolve(source);
 if (sourcePath === output || sourcePath.startsWith(output + path.sep)) throw Error('The locked input must remain outside the generated production output');
@@ -22,9 +22,7 @@ try {
 const temporary = fs.mkdtempSync(path.join(root, '.office-static-build-'));
 try {
   const candidate = path.join(temporary, 'candidate');
-  const receipt = prepare({
-    source, output: candidate, productionPaymentRelease: true,
-  });
+  const receipt = prepare({ source, output: candidate });
   // Validation finishes before the previously generated output is replaced.
   fs.rmSync(output, { recursive: true, force: true });
   fs.renameSync(path.join(candidate, 'public'), output);
@@ -32,6 +30,7 @@ try {
   console.log(JSON.stringify({
     files: receipt.candidate_files,
     unchanged_files: receipt.unchanged_files,
+    packaged_files: receipt.packaged.map(entry => entry.path),
     changed_files: receipt.changes.map(entry => entry.path),
     added_files: receipt.added_files.map(entry => entry.path),
     environment: 'production',

@@ -15,6 +15,66 @@ function dom(file) {
 const run = (w, file) => w.eval(fs.readFileSync(file, 'utf8'));
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
+test('A missing profile RPC keeps the member intake form and verified saves without guessing Roadmap status', async t => {
+  const w = dom('member/app/index.html');
+  t.after(() => w.close());
+  run(w, 'member/app/member-intake.js');
+  run(w, 'member/app/dashboard-view.js');
+  const doc = w.document;
+  const calls = [];
+  let height = 'pending';
+  const intake = w.RVAMemberIntake.connect({ async rpc(name, args) {
+    calls.push(name);
+    if (['member_health_questions', 'review_member_profile'].includes(name)) return { error: { code: 'PGRST202' } };
+    if (name === 'member_intake_state') return { data: { height, weight: 'pending' } };
+    assert.equal(name, 'save_my_intake_body_measurements');
+    assert.equal(args.p_height_cm, 172);
+    height = 'completed';
+    return { data: true };
+  } }, { onSummary: () => w.RVAClientDashboardView.renderScore(doc, {}, false, intake) });
+  await intake.load('member');
+  assert.equal(doc.querySelector('#member-intake-status').textContent, '');
+  assert.equal(doc.querySelector('#score-guidance a').pathname, '/member/roadmap/');
+  doc.querySelector('[name=height]').value = '172';
+  doc.querySelector('#member-intake button[type=submit]').click();
+  await tick();
+  assert.deepEqual(calls, ['member_health_questions', 'review_member_profile', 'member_intake_state',
+    'save_my_intake_body_measurements', 'member_health_questions', 'review_member_profile', 'member_intake_state']);
+  assert.equal(doc.querySelector('#member-intake-status').textContent, 'Height saved.');
+  assert.ok(doc.querySelector('[name=weight]'));
+});
+
+test('Profile access denials never use the legacy intake fallback', async t => {
+  const w = dom('member/app/index.html');
+  t.after(() => w.close());
+  run(w, 'member/app/member-intake.js');
+  const calls = [];
+  const intake = w.RVAMemberIntake.connect({ async rpc(name) {
+    calls.push(name);
+    return { error: { code: '42501' } };
+  } });
+  await intake.load('member');
+  assert.deepEqual(calls, ['member_health_questions']);
+  assert.equal(w.document.querySelector('#member-intake form'), null);
+  assert.equal(w.document.querySelector('#member-intake-step button').textContent, 'Try again');
+});
+
+test('The shared review stylesheet leaves the member home background transparent over the gold rings', t => {
+  const w = dom('member/app/index.html');
+  t.after(() => w.close());
+  const doc = w.document;
+  const style = doc.createElement('style');
+  style.textContent = fs.readFileSync('css/review-standard.css', 'utf8');
+  doc.head.append(style);
+  const home = doc.getElementById('client-workspace');
+  for (const rule of style.sheet.cssRules) {
+    if (rule.selectorText && home.matches(rule.selectorText)) {
+      assert.ok(!rule.style.background && !rule.style.backgroundImage && !rule.style.backgroundColor);
+    }
+  }
+  assert.equal(home.querySelector('.masthead img').getAttribute('src'), '/assets/images/revitalized-logo-dark-approved-v69.png');
+});
+
 test('Member Home has one profile block. The score guide focuses the next missing measurement and updates after save.', async () => {
   const w = dom('member/app/index.html');
   const doc = w.document;

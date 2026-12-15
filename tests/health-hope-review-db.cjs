@@ -23,12 +23,20 @@ create function private.full_member_access() returns boolean language sql as $$s
 create function private.hhl_staff_allowed(boolean,uuid default null) returns boolean language sql as $$
  select auth.uid()='${id(1)}' and ($2 is null or $2='${id(3)}')$$;
 create table public.contacts(id uuid primary key, first_name text,last_name text,email text,lifecycle_stage text);
+create table public.staff_access(user_id uuid, contact_scope text);
+create table public.workflow_records(id uuid primary key);
+create table public.vitality_reports(id uuid primary key);
+create table private.hhl_requests(request_id uuid,registration_id uuid);
+create table private.affiliate_form_pins(id uuid,hhl_request_id uuid,source_surface text,created_at timestamptz,touch_id uuid);
+create table private.affiliate_touches(id uuid, referral_profile_id uuid);
+create table public.referral_profiles(id uuid,display_name text,referral_code text);
 create table public.client_access(contact_id uuid,status text);
 create table private.hhl_sessions(id uuid primary key, starts_at timestamptz, status text, public_note text,
  expired_at timestamptz, revision int, join_mode text, manual_join_url text);
 create table private.hhl_registrations(id uuid primary key, session_id uuid,contact_id uuid,registered_at timestamptz,
  state text, attended_at timestamptz, attendance_status text, privacy_hold boolean, zoom_join_url text);
-create view private.hhl_live_registrations as select * from private.hhl_registrations;
+create view private.hhl_live_registrations as
+ select *, null::text as first_name, null::text as last_name, null::text as email from private.hhl_registrations;
 create view private.hhl_deliverable_registrations as select * from private.hhl_live_registrations where not privacy_hold;
 create table private.hhl_jobs(id uuid primary key, kind text, registration_id uuid, state text, revision int,lease uuid,leased_at timestamptz);
 create function public.hhl_service_command(text,jsonb) returns jsonb language sql as $$
@@ -47,9 +55,27 @@ insert into private.hhl_jobs values ('${id(9)}','confirmation','${id(7)}','lease
 `;
 async function run() {
   await db.exec(setup);
+  const signatures = [
+    'public.hhl_staff_registrants(jsonb)',
+    'private.hhl_staff_registrants(jsonb)',
+    'private.client_roadmap_issued_results(uuid,uuid,uuid)',
+  ];
+  const present = () => first('array(select to_regprocedure(signature) is not null from unnest($1::text[]) as signature)', [signatures]);
+  assert.deepEqual(await present(), [false,false,false]);
+  await db.exec(readFileSync(join(__dirname,'../supabase/migrations/20261215015537_restore_hhl_registrants_and_roadmap_results.sql'),'utf8'));
+  assert.deepEqual(await present(), [true,true,true]);
+  console.log('Isolated PostgreSQL, absent before and present after migration:', signatures.join(', '));
   await db.exec(readFileSync(join(__dirname,'../supabase/environment-migrations/hhl-preview/20261214173518_hhl_guest_sessions.sql'),'utf8'));
   await role(1);
   await staff('session-save',{id:id(5),guest_name:'Taylor',guest_topic:'A daily walk'});
+  await db.exec('set role authenticated');
+  const registrants = await staff('registrants');
+  assert.deepEqual(registrants.people.map(p => p.contact_id), [id(3)]);
+  assert.deepEqual(registrants.next_people.map(p => p.contact_id), [id(3)]);
+  assert.equal(registrants.next_session.guest_name, 'Taylor');
+  assert.equal((await first('public.hhl_staff_registrants()')).total, 1);
+  await assert.rejects(staff('registrants', {offset:-1}), {code:'22023'});
+  await db.exec('reset role');
   const offered = await first('public.hhl_public_sessions()');
   assert.equal(offered.sessions.length,1);
   assert.equal(offered.sessions[0].guest_name,'Taylor');
@@ -90,6 +116,7 @@ async function run() {
   await assert.rejects(first('public.my_member_events()'),/insufficient_privilege/);
   await role(2);
   await db.exec('set role authenticated');
+  await assert.rejects(first('public.hhl_staff_registrants()'), {code:'42501'});
   await assert.rejects(staff('guests'),/insufficient_privilege/);
   await assert.rejects(checkIn(),/permission denied/);
   await assert.rejects(first('private.hhl_email_token($1)',[id(9)]),/permission denied/);

@@ -61,7 +61,7 @@ window.MK4 = {
     "Which areas of your life currently feel strongest, and which feel weakest?",
     "What healthy habits are you already doing consistently that you're proud of?",
     "What are 3-5 things you know would help you, but you struggle to maintain?",
-    "What are the most common speedbumps that make things harder or slower than they should be? Timeing, energy, motivation, pain, confusion, family responsibilities, work, finances, overwhelm, inconsistency, lack of support, etc.",
+    "What are the most common speedbumps that make things harder or slower than they should be? Timing, energy, motivation, pain, confusion, family responsibilities, work, finances, overwhelm, inconsistency, lack of support, etc.",
     "What are any roadblocks that seem to stop your progress?",
     "What have you already tried to improve your health?",
     "What worked well, even temporarily?",

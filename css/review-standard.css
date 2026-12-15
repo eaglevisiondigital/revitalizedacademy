@@ -3,7 +3,8 @@
 :root{--ra-review-card:#FCFBF5;--ra-review-paper:#F7F3E9;--ra-review-ink:#073D27;--ra-review-field:linear-gradient(145deg,#073D27,#0B5136)}
 html:root,body,body :is(button,input,select,textarea,.portal-page,.member-home,.panel,.office-shell){font-family:"Noto Sans",sans-serif}
 body{min-height:100vh;background:var(--ra-review-field) fixed;--paper:#F7F3E9;--card:#FCFBF5;--forest:#073D27;--green:#0B5136;--green-deep:#073D27;--cream:#F7F3E9}
-body .portal-view,body .affiliate-live,body .member-home{background:var(--ra-review-field) fixed}
+/* The transparent member home lets the emerald field and gold rings show through. */
+body .portal-view,body .affiliate-live{background:var(--ra-review-field) fixed}
 body .portal-view .office-topbar,body .affiliate-live .office-topbar,body .member-home .masthead{background:var(--ra-review-paper);color:var(--ra-review-ink)}
 body .portal-view .office-sidebar,body .affiliate-live .office-sidebar{background:var(--ra-review-ink)}
 body .portal-view .panel,body .portal-view .card,body .affiliate-live .panel,body .portal-view .executive-metric{background-color:var(--ra-review-card);color:var(--ra-review-ink)}
