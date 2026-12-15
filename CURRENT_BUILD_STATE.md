@@ -64,6 +64,10 @@ Based on #338 at `8359afb`. The [prerequisite migration](supabase/migrations/202
 
 The [hosted TEST walkthrough](docs/engineering/release-338-library/README.md) confirmed the resume action, browse filters and lesson destination on the captured build. The [read-only prerequisite report](docs/engineering/release-338-prerequisites.md) records the catalog results and source hashes. The member route now implements Option B using the existing authenticated course and workout APIs. Continue appears first for an unfinished course or started plan. Browse by type and search follow. The scoped Netlify review uses the same two migrated TEST members as #338 and a read-only lesson destination for TEST's older course API. The release package retains the deployed lesson player and member access check. No merge, live migration or production publication is part of this review.
 
+## Founder F1 · Group class schedule · Local preview
+
+The [review and evidence](docs/engineering/founder-f1/README.md) cover monthly dates, ordinal weekdays, multiple weekdays and registration-scoped Zoom links. HHL migration 20261215170727 follows B6. Applied locally only. No hosted release or external meeting.
+
 ## REVIEW ONLY — Justyn system review · December 14, 2026
 
 [PR #338](https://github.com/eaglevisiondigital/revitalizedacademy/pull/338) contains the three requested batches and two Program Library concepts. The [hosted TEST evidence](docs/engineering/justyn-review/README.md) covers all 28 items across serial signed-in walkthroughs. Each item records its preview route, actor, action sequence and screenshots. The [receipt index](docs/engineering/justyn-review/proof/receipts.json) pins the actual capture commits. The design options do not change the live Program Library.

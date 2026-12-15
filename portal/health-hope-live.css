@@ -471,3 +471,26 @@
   .hhl-staff .hhl-session-stats {grid-column: 1 / -1; justify-content: space-evenly}
   .hhl-staff .hhl-session-actions {grid-column: 1 / -1}
 }
+
+#hhl-days {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+#hhl-days div {display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px}
+#hhl-days label:has(input) {
+  align-items: center;
+  min-height: 40px;
+  padding: 7px 9px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+#hhl-days label:has(input:checked) {background: #e3eee2; border-color: #0b5136}
+#hhl-days input {margin: 0; width: 16px; height: 16px}
+#hhl-repeat-hint {margin: 0; color: #073d27}
+#hhl-zoom-hint {font-weight: 400}

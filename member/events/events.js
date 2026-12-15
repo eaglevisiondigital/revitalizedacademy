@@ -25,6 +25,33 @@
     return item;
   }
 
+  function meetingButton(panel, item, status) {
+    const join = node('button', 'Join on Zoom', 'register');
+    join.type = 'button';
+    panel.append(join);
+    const run = generation;
+    join.onclick = async () => {
+      if (join.disabled || run !== generation) return;
+      join.disabled = true;
+      try {
+        const {data,error} = await client.rpc('my_class_zoom', {
+          p_class_id:item.id, p_starts_at:item.starts_at
+        }).abortSignal(AbortSignal.timeout(15000));
+        if (run !== generation) return;
+        if (error || typeof data !== 'string' ||
+            !/^https:\/\/([a-zA-Z0-9-]+\.)*zoom\.(us|com)\/(j\/[0-9]{9,12}|my\/[a-zA-Z0-9._-]+)(\?[^\s#\\]*)?$/.test(data)) {
+          throw Error('Unavailable');
+        }
+        window.location.assign(data);
+      } catch {
+        if (run === generation) {
+          status.textContent = 'The meeting link is unavailable. Refresh Events and check your registration.';
+          join.disabled = false;
+        }
+      }
+    };
+  }
+
   function classRegistration(panel, item, type, label) {
     const status = node('p', '', 'registration-status');
     status.setAttribute('role', 'status');
@@ -32,6 +59,7 @@
     function confirmed() {
       type.textContent = label + ' · Registered';
       status.textContent = 'You’re registered for this class.';
+      if (item.has_zoom && item.can_join !== false) meetingButton(panel,item,status);
     }
     if (item.registered === true) return confirmed();
     if (item.can_join === false || !item.id || Date.parse(item.starts_at) <= Date.now()) {
@@ -72,7 +100,9 @@
     const stamp = node('time', '', 'date');
     stamp.dateTime = item.starts_at;
     stamp.append(parts.month, node('strong',parts.day), parts.weekday);
-    const label = (item.kind === 'class' ? 'Group class' : 'Live event') + (item.weekly ? ' · Weekly' : '');
+    const label = (item.kind === 'class' ? 'Group class' : 'Live event') +
+      (item.weekly ? ' · Weekly' : item.frequency === 'custom' ? ' · Selected weekdays' :
+        ['monthly','monthly_weekday'].includes(item.frequency) ? ' · Monthly' : '');
     const info = node('div'), type = node('p',label,'type');
     info.append(type, node('h2', item.title), node('p',clock.formatRange(start,end) + ' ET','time'));
     const speaker = [item.guest_name && 'With ' + item.guest_name, item.guest_topic].filter(Boolean).join(' · ');

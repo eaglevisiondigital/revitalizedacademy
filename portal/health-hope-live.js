@@ -396,14 +396,16 @@
       row.className = 'list-row';
       const copy = node('div', '');
       copy.append(node('strong', item.title),
-        node('p', [item.status, when(item.starts_at), item.minutes + ' min', item.repeat === 'weekly' ? 'Weekly' : 'Once',
+        node('p', [item.status, when(item.starts_at), item.minutes + ' min', classSummary(item), item.zoom_url && 'Zoom',
           item.until_date && 'through ' + item.until_date].filter(Boolean).join(' · ')));
       row.append(copy, button('Edit class', () => {
-        for (const key of ['id','title','minutes','repeat','until_date','status','revision','description']) {
+        for (const key of ['id','title','minutes','repeat','until_date','status','revision','description','zoom_url']) {
           form.elements[key].value = item[key] ?? '';
         }
         form.elements.eastern_start.value = easternInput(item.starts_at);
-        form.elements.until_date.disabled = item.repeat !== 'weekly';
+        for (const box of dayBoxes) box.checked = item.weekdays?.includes(Number(box.value)) ?? false;
+        updateSchedule();
+        classFields.zoom_url.oninput();
         form.elements.title.focus();
       }));
       list.append(row);
@@ -585,15 +587,59 @@
       if(captured === epoch && action==='session-save') showPage('event-operations',{navigate:true,focus:true});
       if(captured === epoch && action==='class-save') el('hhl-classes').scrollIntoView?.({block:'center'});}catch(error){if(captured===epoch)notice.textContent=error.message;}finally{busy=false;submit.disabled=false;}});}
   const classForm = el('hhl-class-form');
-  classForm.elements.repeat.onchange = () => {
-    classForm.elements.until_date.disabled = classForm.elements.repeat.value !== 'weekly';
+  const dayBoxes = [...classForm.querySelectorAll('[name=weekdays]')];
+  const classFields = classForm.elements;
+  const dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+  const ordinal = ['first','second','third','fourth','fifth'];
+  function classSummary(item) {
+    if (item.repeat === 'custom') return (item.weekdays || []).map(n => dayNames[n-1].slice(0,3)).join(', ');
+    if (item.repeat === 'monthly') return 'Monthly by date';
+    if (item.repeat === 'monthly_weekday') return 'Monthly by weekday';
+    return item.repeat === 'weekly' ? 'Weekly' : 'Once';
+  }
+  function updateSchedule() {
+    const mode = classFields.repeat.value, custom = mode === 'custom';
+    el('hhl-days').disabled = el('hhl-days').hidden = !custom;
+    classFields.until_date.disabled = mode === 'once';
+    const date = classFields.eastern_start.value.slice(0,10);
+    classFields.until_date.min = date;
+    const first = new Date(date+'T00:00:00Z');
+    const weekday = (first.getUTCDay()+6)%7;
+    let hint = '';
+    if (custom) {
+      if (date && !dayBoxes.some(box=>box.checked)) dayBoxes[weekday].checked = true;
+      hint = 'Select all meeting days, including the first class day.';
+    } else if (mode === 'monthly_weekday') {
+      const slot = date ? ordinal[Math.floor((first.getUTCDate()-1)/7)]+' '+dayNames[weekday] : 'weekday of the first class';
+      hint = 'Repeats on the '+slot+' of each month. To rotate classes, save a separate series for each week. Months without that weekday slot are skipped.';
+    } else if (mode === 'monthly') {
+      hint = 'Repeats on the same date each month. Months without that date are skipped.';
+    }
+    el('hhl-repeat-hint').textContent = hint;
+    el('hhl-repeat-hint').hidden = !hint;
+    dayBoxes.forEach((box,i) => box.setCustomValidity(custom && weekday===i && !box.checked ? 'Include the first class day.' : ''));
+  }
+  classFields.repeat.onchange = classFields.eastern_start.oninput = updateSchedule;
+  el('hhl-days').onchange = updateSchedule;
+  classFields.zoom_url.oninput = () => {
+    const value = classFields.zoom_url.value.trim();
+    const valid = /^https:\/\/([a-zA-Z0-9-]+\.)*zoom\.(us|com)\/(j\/[0-9]{9,12}|my\/[a-zA-Z0-9._-]+)(\?[^\s#\\]*)?$/.test(value);
+    classFields.zoom_url.setCustomValidity(!value || valid ? '' : 'Use a Zoom meeting link starting with https:// and containing /j/ or /my/.');
   };
   classForm.onreset = () => {
-    classForm.elements.id.defaultValue = '';
-    classForm.elements.revision.defaultValue = '';
-    classForm.elements.until_date.disabled = true;
+    classFields.id.defaultValue = '';
+    classFields.revision.defaultValue = '';
+    classFields.zoom_url.setCustomValidity('');
+    classFields.until_date.min = '';
+    classFields.until_date.disabled = true;
+    el('hhl-days').disabled = el('hhl-days').hidden = true;
+    el('hhl-repeat-hint').hidden = true;
+    dayBoxes.forEach(box=>box.setCustomValidity(''));
   };
-  submit(classForm,'class-save',form=>Object.fromEntries(new FormData(form)));
+  submit(classForm,'class-save',form=>{
+    const data = new FormData(form);
+    return {...Object.fromEntries(data), weekdays:data.getAll('weekdays').map(Number)};
+  });
   submit(el('hhl-weekly-form'),'prepare-weekly',form=>Object.fromEntries(new FormData(form)));
   submit(el('hhl-session-form'),'session-save',form=>Object.fromEntries(Array.from(new FormData(form),([k,v])=>[k,v===''?null:v])));
   submit(el('hhl-settings-form'),'settings',form=>({reason:form.elements.reason.value,registration_enabled:form.elements.registration_enabled.checked,zoom_enabled:form.elements.zoom_enabled.checked,notifications_enabled:form.elements.notifications_enabled.checked}));
