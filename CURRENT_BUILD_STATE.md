@@ -92,6 +92,12 @@ The payment-preview and NMI webhook Functions require the exact unpublished revi
 
 The CAD sandbox enrollment keeps $89 monthly as the default and offers an initial $267 payment from the same checkout. The prepaid choice uses an exact three-month first obligation and resumes $89 automatic charges three calendar months after the successful payment. The verified first-payment ledger and the existing signed-agreement gate still control access. The forward preview migration requires hosted verification.
 
+## Founder B6 · Event details and registration · December 15, 2026 · Local preview only
+
+Member Events now opens individual occurrences. Health & Hope Live carries the session into the existing registration form. Group class enrollment checks the signed-in member and the published occurrence, with repeat requests saving one row. Event managers can find both editors through Team Calendar or Health & Hope Live. [Review the local results and screenshots](docs/engineering/founder-b6/README.md).
+
+The HHL environment migration `20261215170240_hhl_member_class_registration.sql` requires the existing guest sessions schema. It ran only in the disposable test fixture. Hosted access, provider delivery and Zoom remain unverified. No remote migration or publication.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
