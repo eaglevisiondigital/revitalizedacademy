@@ -162,3 +162,115 @@ test('A restricted directory cannot reveal names through reports',async t=>{
   assert.doesNotMatch(el('executive-detail').textContent,/Rowan/);
   assert.equal(el('executive-detail').querySelector('.report-name'),null);
 });
+
+function billingOwner(rpc){
+  return portal=>{
+    portal.currentStaffRole=()=>'owner';
+    portal.authClient.rpc=rpc;
+  };
+}
+
+function billingData(){
+  const sums={currency:'CAD',incoming:4000,refunds:500,voids:125,net:3375};
+  return {data:{rows:[
+    {...sums,kind:'total',label:'Online payments'},
+    {...sums,kind:'channel',label:'Webinar'},
+    {...sums,kind:'source',label:'Facebook'},
+    {...sums,kind:'manual',label:'Manual receipts',incoming:120,refunds:0,voids:0,net:120,currency:'USD'}
+  ],under_review:1,failed_reversals:2}};
+}
+
+test('Owner requests a dated report, reads separated totals and sees reconciliation warnings',async t=>{
+  const calls=[];
+  const {d,el,w}=await fixture(t,billingOwner(async(name,args)=>{
+    calls.push([name,{...args}]);
+    return billingData();
+  }));
+  assert.equal(el('executive-billing').hidden,false);
+  assert.equal(calls.length,0);
+  el('executive-billing-from').value='2026-11-01';
+  el('executive-billing-through').value='2026-11-30';
+  el('executive-billing-form').requestSubmit();
+  await tick();
+  assert.deepEqual(calls,[['owner_billing_report',{p_from:'2026-11-01',p_through:'2026-11-30'}]]);
+  const result=el('executive-billing-results');
+  assert.equal(result.querySelectorAll('.executive-program').length,4);
+  assert.match(result.textContent,/1 under review and 2 failed reversal attempts/);
+  assert.match(result.textContent,/CAD\s*40\.00.*CAD\s*5\.00.*CAD\s*1\.25.*CAD\s*33\.75/);
+  assert.match(result.textContent,/Manual receipts.*USD\s*1\.20/);
+  assert.match(result.textContent,/billing channelWebinar/);
+  assert.match(result.textContent,/referral sourceFacebook/);
+  assert.match(el('executive-billing').textContent,/Batch totals need settlement data/);
+  el('executive-billing-through').value='2025-11-30';
+  el('executive-billing-through').dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.equal(result.textContent,'');
+  d.querySelector('#executive-billing button').click();
+  assert.match(el('executive-billing-status').textContent,/start date/);
+  assert.equal(calls.length,1);
+});
+
+test('Nonowners and owners missing financial permission cannot request billing data',async t=>{
+  let reads=0;
+  const {el,portal,send}=await fixture(t,billingOwner(async()=>{reads++;return billingData();}));
+  for(const role of ['coach','advocate','admin',null]){
+    portal.currentStaffRole=()=>role;
+    send('ra:permissions-loaded');
+    await tick();
+    assert.equal(el('executive-billing').hidden,true);
+    el('executive-billing-form').requestSubmit();
+    assert.equal(reads,0);
+  }
+  portal.currentStaffRole=()=>'owner';
+  portal.denied.add('finance.manage');
+  send('ra:permissions-loaded');
+  await tick();
+  assert.equal(el('executive-billing').hidden,true);
+  el('executive-billing-form').requestSubmit();
+  assert.equal(reads,0);
+});
+
+test('Billing clears stale data on date changes, access loss and late responses',async t=>{
+  const pending=[];
+  const {w,el,send,portal}=await fixture(t,billingOwner(()=>new Promise(resolve=>pending.push(resolve))));
+  const form=el('executive-billing-form');
+  const result=el('executive-billing-results');
+  form.requestSubmit();
+  el('executive-billing-from').dispatchEvent(new w.Event('input',{bubbles:true}));
+  form.requestSubmit();
+  pending.shift()(billingData());
+  await tick();
+  assert.equal(result.textContent,'');
+  pending.shift()(billingData());
+  await tick();
+  assert.match(result.textContent,/Facebook/);
+  form.requestSubmit();
+  assert.equal(result.textContent,'');
+  portal.denied.add('finance.view');
+  send('ra:permissions-loaded');
+  pending.shift()(billingData());
+  await tick();
+  assert.equal(result.textContent,'');
+  assert.equal(el('executive-billing').hidden,true);
+  portal.denied.clear();
+  send('ra:permissions-loaded');
+  form.requestSubmit();
+  send('ra:staff-access-reset');
+  pending.shift()(billingData());
+  await tick();
+  assert.equal(result.textContent,'');
+  assert.equal(el('executive-billing').hidden,true);
+});
+
+test('Billing errors, inconsistent amounts and empty periods remain distinct',async t=>{
+  const invalid=billingData();
+  invalid.data.rows[0].net=0;
+  const replies=[{error:{message:'sensitive detail'}},invalid,{data:{rows:[],under_review:0,failed_reversals:0}}];
+  const {el}=await fixture(t,billingOwner(async()=>replies.shift()));
+  for(const expected of [/unavailable/,/unavailable/,/No successful/]){
+    el('executive-billing-form').requestSubmit();
+    await tick();
+    assert.match(el('executive-billing-status').textContent,expected);
+    assert.equal(el('executive-billing-results').textContent,'');
+    assert.doesNotMatch(el('executive-billing').textContent,/sensitive detail/);
+  }
+});

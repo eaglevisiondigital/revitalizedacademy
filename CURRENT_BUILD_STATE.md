@@ -58,6 +58,10 @@ The staff sign-in screen keeps the approved dark logo on a cream background and 
 
 The client coaching form now checks the exact saved session if a write response is lost. A 12-second write deadline and 3-second scoped read preserve the overall timeout. The [RVA Founder B3 local preview](docs/engineering/founder-b3/README.md) covers the client record, Team Calendar and Work Desk preparation task with synthetic data. No schema changes, deployment or production writes.
 
+## Owner billing report · December 15, 2026 · Review only
+
+The [owner billing report](docs/engineering/owner-billing-report.md) adds a permission-checked aggregate read and a dated Reports panel. Online and manual ledger totals stay separate by currency. Online payments also break down by billing channel and recorded referral source. Settlement batches, tax and advocate revenue lack authoritative inputs. The forward migration and report have only been tested locally. Hosted TEST and genuine owner acceptance remain outstanding. No remote migration or deployment.
+
 ## REVIEW ONLY — Justyn Basecamp Round 2 · December 14, 2026
 
 [Draft PR #343](https://github.com/eaglevisiondigital/revitalizedacademy/pull/343) extends #342 on #338. All five [signed-in hosted TEST checks](docs/engineering/justyn-round2/README.md) passed. Coaching confirms the saved appointment and ends a stalled request after 15 seconds. Authorized staff can edit published challenges, members can add and correct progress, and all six Quick Actions sit above Follow-Up and Tasks. Team Work supports weekly recurrence and attributed assignment and reassignment.
