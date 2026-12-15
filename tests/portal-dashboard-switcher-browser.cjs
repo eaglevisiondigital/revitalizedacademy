@@ -237,12 +237,32 @@ async function signOut(page) {
   assert.equal(await page.evaluate(() => localStorage.getItem('rva-dashboard-switcher-signouts')), '1');
   await page.reload();
   await page.locator('#login-card').waitFor();
-  const logo = page.locator('#auth-view .auth-brand img');
+  const band = page.locator('#auth-view .auth-header');
+  const logo = band.locator('img');
   await logo.waitFor();
   await logo.evaluate(image => image.decode());
   assert.equal(await logo.getAttribute('src'), '../assets/images/revitalized-logo-dark-approved-v69.png');
-  assert.equal(await logo.evaluate(image => getComputedStyle(image.parentElement).backgroundColor), 'rgb(247, 243, 233)');
+  assert.equal(await band.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(247, 243, 233)');
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+  const header = await band.boundingBox();
+  const image = await logo.boundingBox();
+  assert.deepEqual([header.x, header.y, header.width], [0, 0, width]);
+  assert.equal(image.y, 10);
+  assert.equal(header.height, image.height + 21, '10px padding on each side and a 1px bottom rule');
+  assert(Math.abs(image.x + image.width / 2 - width / 2) < 1, 'logo is centered');
+  assert(Math.abs(image.width - Math.min(172, Math.max(128, width * 0.33))) < 1, 'member logo size');
+  const badge = page.locator('#auth-view .auth-brand span');
+  assert.equal(await badge.innerText(), 'STAFF PORTAL');
+  const pill = await badge.boundingBox();
+  const card = await page.locator('#login-card').boundingBox();
+  assert(pill.y >= header.height && pill.y + pill.height < card.y, 'badge stays between header and card');
+  assert.equal(card.width, Math.min(460, width - 40));
+  assert.equal(card.x, (width - card.width) / 2);
   assert.equal(await page.locator('#auth-view .auth-footer').evaluate(el => getComputedStyle(el).color), 'rgb(252, 251, 245)');
+  await page.locator('#forgot-password').click();
+  await page.locator('#login-status.error').waitFor();
+  assert.deepEqual(await band.boundingBox(), header, 'inline recovery keeps the header');
+  assert.equal((await page.locator('#login-card').boundingBox()).width, card.width);
 }
 
 async function run() {
