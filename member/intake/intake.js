@@ -22,15 +22,23 @@
     health3:'Most concerning symptoms', health93:'Bowel movement frequency',
     health67:'Current supplements', discovery10:'Health priorities'
   };
-  const sections = Object.entries(window.MK4).map(([title, items], i) => {
-    const prefix = ['lead','basic','discovery','health'][i];
-    return {title, questions:items.flatMap((text,index) => Array.isArray(text)
+  // Keep the MK4 source and existing answer keys independent of display order.
+  const section = (title,prefix,items) => ({
+    title, questions:items.flatMap((text,index) => Array.isArray(text)
       ? text.slice(1).map((label,j) => ({id:'rating'+(j+1),label:'1'+String.fromCharCode(97+j)+'. '+label}))
-      : [{id:prefix+(index+1),label:(index+1)+'. '+text}])};
+      : [{id:prefix+(index+1),label:(index+1)+'. '+text}])
   });
-  const instructions = Object.values(window.MK4)[3][0][0];
-  sections[1].questions.push({id:'height',label:'Height (include units)'},{id:'weight',label:'Weight (include units)'});
-  const enrolled = sections.slice(1);
+  const lead = section('New Lead','lead',window.MK4['New Lead']);
+  const basics = section('Basic Info','basic',window.MK4['Basic Info']);
+  const diagnostic = window.MK4['Part 2 - Health Diagnostic'];
+  const instructions = diagnostic[0][0];
+  const enrolled = [
+    basics,
+    {title:'Measurements',questions:[{id:'height',label:'Height (include units)'},{id:'weight',label:'Weight (include units)'}]},
+    section('Part 1 - Health Diagnostic','health',diagnostic),
+    section('Part 2 - Discovery Profile','discovery',window.MK4['Part 1 - Discovery Profile'])
+  ];
+  const missing = (record,q) => !record.carried[q.id] && !record.answers[q.id];
   const measurements = new Set(['height','weight']);
   let epoch = 0, user, client;
   function clear() {
@@ -147,7 +155,7 @@
       for(const [label,value] of rows) list.append(node('dt',label),node('dd',value));
       box.append(section);
     };
-    const previous = sections[0].questions.filter(q=>record.answers[q.id] || record.carried[q.id]);
+    const previous = lead.questions.filter(q=>record.answers[q.id] || record.carried[q.id]);
     if(previous.length) group('Earlier responses',previous.map(({id,label})=>[label,record.answers[id] || record.carried[id]]));
     for (const {title,questions} of enrolled) {
       group(title,questions.map(({id,label})=>[label,record.answers[id] ||
@@ -157,7 +165,21 @@
     if (record.source) group('Vitality Roadmap',Object.entries(record.roadmap).map(([k,v])=>
       [catalog?.[k]?.label || k,v.join(', ')]));
   }
+  // Saved answers still skip the queue, but the four Basic Info questions
+  // remain visible for review on a resumed or completed enrollment.
+  function basicSummary(box,record) {
+    const saved = basics.questions.filter(q=>!missing(record,q));
+    if(!saved.length) return;
+    const details = node('details'), list = node('dl');
+    details.append(node('summary','Basic Info · '+saved.length+' of '+basics.questions.length+' saved'),list);
+    for(const {id,label} of basics.questions) {
+      list.append(node('dt',label),node('dd',record.answers[id] || record.carried[id] || 'Unanswered'));
+    }
+    box.append(details);
+    return details;
+  }
   function editor(box,record,editing=false) {
+    if(guided) basicSummary(box,record);
     const matches = guided ? window.RVAHealthGuide.matches(record) : {};
     const form = node('form'), answers = {...record.answers, ...matches};
     if (Object.keys(matches).length) {
@@ -190,7 +212,8 @@
       pages.forEach((page,i)=>{
         const start = page.items[0].label.split('.')[0];
         const end = page.items.at(-1).label.split('.')[0];
-        jump.add(new Option(page.title+' · '+start+' – '+end,i));
+        const range = start===end ? start : start+' – '+end;
+        jump.add(new Option(page.title==='Measurements' ? page.title : page.title+' · '+range,i));
       });
       jump.value = String(index);
       jump.onchange = ()=>render(Number(jump.value));
@@ -203,7 +226,6 @@
       if (items[0].id.startsWith('rating')) form.append(node('p',instructions));
       form.append(node('p','Save before leaving. Enter N/A where a written question does not apply.'));
       for (const {id,label} of items) {
-        if(id==='height') form.append(node('h3','Additional measurements'));
         const row = node('label',label);
         const rating = id.startsWith('rating');
         const input = node(rating?'select':'textarea');
@@ -256,12 +278,12 @@
       form.append(nav,message);
       if (location.hash!=='#coaching-plan') {
         heading.focus({preventScroll:true});
-        if (guided && index) form.scrollIntoView({block:'start'});
+        if (index || editing) form.scrollIntoView({block:'start'});
       }
     }
     box.append(form);
     const first = pages.findIndex(page=>page.items.some(q=>!answers[q.id]));
-    render(first<0?0:first);
+    render(editing || first<0 ? 0 : first);
   }
   function complete(box,record) {
     const extra = Object.entries(record.items).some(([key,state]) =>
@@ -301,7 +323,8 @@
     if(run!==epoch || !box.isConnected) return;
     if (guided) return guide(box,record);
     box.replaceChildren();
-    status.textContent = record.completed?'Profile complete':record.revision?'Profile in progress':'Profile not started';
+    const completeProfile = record.completed && (coach || !enrolled.some(s=>s.questions.some(q=>missing(record,q))));
+    status.textContent = completeProfile?'Profile complete':record.revision?'Profile in progress':'Profile not started';
     plan(box,record,target).catch(()=>{ if(run===epoch) status.textContent='Plan unavailable. Reload to retry.'; });
     const skips = Object.keys(record.carried).filter(id=>!measurements.has(id));
     if(skips.length) {
@@ -320,17 +343,19 @@
       for(const id of known) body.append(node('p',(id==='height'?'Height':'Weight')+' — '+record.carried[id]));
       box.append(body);
     }
+    const savedBasics = basicSummary(box,record);
     const panel = node('div');
-    if(record.completed || Object.keys(record.answers).length) {
-      const edit = button(record.completed?'Update your profile':'Edit saved answers',()=>{
+    if(completeProfile || Object.keys(record.answers).length) {
+      const edit = button(completeProfile?'Update your profile':'Edit saved answers',()=>{
         panel.replaceChildren();
+        savedBasics?.remove();
         edit.remove();
         editor(panel,record,true);
       });
       box.append(edit);
     }
     box.append(panel);
-    if(!record.completed) editor(panel,record);
+    if(!completeProfile) editor(panel,record);
     if(location.hash==='#coaching-plan') box.querySelector('#coaching-plan')?.focus();
   }
   async function start() {
