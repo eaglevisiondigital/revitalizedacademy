@@ -82,14 +82,14 @@
     if (editor.open) editor.close();
   }
 
-  function renderHabits(items, day, focusId) {
-    const rows = items.filter(item => typeof item?.id === 'string' && typeof item.name === 'string' && item.name.trim());
+  function renderHabits(rows, day, focusId) {
     const complete = rows.filter(row => row.completed === true).length;
     el('habit-date').dateTime = day;
     el('habit-date').textContent = dateLabel.format(new Date(`${day}T12:00:00`));
     el('habit-completion').hidden = !rows.length;
     el('habit-completion-label').textContent = `${complete} of ${rows.length} complete`;
-    el('habit-completion-progress').value = rows.length ? Math.round(complete * 100 / rows.length) : 0;
+    el('habit-completion-progress').max = rows.length || 1;
+    el('habit-completion-progress').value = complete;
     const focused = [];
 
     list.replaceChildren(...rows.map(habit => {
@@ -176,7 +176,9 @@
     if (day !== localDay()) return loadDay();
     const momentum = el('habit-momentum');
     if (today.status !== 'fulfilled' || today.value.error || today.value.data?.date !== day ||
-        !Array.isArray(today.value.data.habits)) {
+        !Array.isArray(today.value.data.habits) || !today.value.data.habits.every(item =>
+          typeof item?.id === 'string' && item.id.trim() && typeof item.name === 'string' &&
+          item.name.trim() && typeof item.completed === 'boolean')) {
       momentum.hidden = true;
       list.replaceChildren();
       el('habit-completion').hidden = true;

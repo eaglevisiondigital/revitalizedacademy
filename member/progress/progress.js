@@ -70,13 +70,15 @@
   }
 
   function normalizeHabits(rows) {
-    return rows.map((row) => ({ date: dateStamp(row?.date), completed: row?.completed, total: row?.total }))
-      .filter((row) => Number.isFinite(row.date) && validCount(row.completed) && validCount(row.total) && row.total > 0 && row.completed <= row.total)
-      .sort((left, right) => left.date - right.date);
+    // Silently dropping a bad day changes the denominator for the whole period.
+    const history = rows.map(row => ({ date: dateStamp(row?.date), completed: row?.completed, total: row?.total }));
+    if (history.some(row => !Number.isFinite(row.date) || !validCount(row.completed) ||
+        !validCount(row.total) || row.completed > row.total)) return null;
+    return history.filter(row => row.total > 0).sort((left, right) => left.date - right.date);
   }
 
   function percentage(completed, total) {
-    return Math.round(completed * 100 / total);
+    return completed === total ? 100 : Math.min(99, Math.round(completed * 100 / total));
   }
 
   function withUnit(value, unit) {
@@ -895,7 +897,7 @@
       if (!isCurrent()) return;
       const metrics = results.some(result => result.status === 'fulfilled')
         ? results.flatMap(result => result.value || []).sort((left, right) => right.timestamp - left.timestamp) : null;
-      const data = summary.value?.data;
+      const data = summary.status === 'fulfilled' && !summary.value?.error ? summary.value?.data : null;
       const workout_count = workout.status === 'fulfilled' && !workout.value?.error ? workout.value?.data : null;
       const height_cm = body.status === 'fulfilled' && !body.value?.error ? body.value?.data?.height_cm : null;
       const additionalMeasurements = added.status === 'fulfilled' && !added.value?.error && Array.isArray(added.value?.data) ? added.value.data : null;

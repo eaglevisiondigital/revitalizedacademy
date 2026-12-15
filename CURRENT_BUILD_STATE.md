@@ -58,6 +58,10 @@ The staff sign-in screen keeps the approved dark logo on a cream background and 
 
 The client coaching form now checks the exact saved session if a write response is lost. A 12-second write deadline and 3-second scoped read preserve the overall timeout. The [RVA Founder B3 local preview](docs/engineering/founder-b3/README.md) covers the client record, Team Calendar and Work Desk preparation task with synthetic data. No schema changes, deployment or production writes.
 
+## Member Progress accuracy · December 15, 2026 · Review only
+
+[Progress evidence and assessment limits](docs/engineering/member-progress-accuracy.md) cover scheduled weekly habits, preserved prior targets, completion percentages and missing data. The member-app migration requires the matching Progress reader and habit library. Chromium and local PostgreSQL tests used synthetic inputs. The exact assessment Q11 and popup remain unidentified. No remote migration or deployment.
+
 ## REVIEW ONLY — Justyn Basecamp Round 2 · December 14, 2026
 
 [Draft PR #343](https://github.com/eaglevisiondigital/revitalizedacademy/pull/343) extends #342 on #338. All five [signed-in hosted TEST checks](docs/engineering/justyn-round2/README.md) passed. Coaching confirms the saved appointment and ends a stalled request after 15 seconds. Authorized staff can edit published challenges, members can add and correct progress, and all six Quick Actions sit above Follow-Up and Tasks. Team Work supports weekly recurrence and attributed assignment and reassignment.
