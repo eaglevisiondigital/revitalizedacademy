@@ -107,6 +107,7 @@
       row.append(mark, label);
       if (actionable) {
         row.type = 'button';
+        row.dataset.habitId = habit.id;
         row.setAttribute('aria-label', `Check in for ${habit.name}`);
         row.setAttribute('aria-disabled', String(savingHabits.has(habit.id)));
         row.append(node('span', 'habit-result', savingHabits.has(habit.id) ? 'Saving…' : ''));
@@ -233,8 +234,14 @@
     } catch {
       if (currentScope !== scope) return;
       savingHabits.delete(habit.id);
-      button.setAttribute('aria-disabled', 'false');
-      button.lastElementChild.textContent = '';
+      // Returning to this tab can redraw the list while the save is in flight.
+      // Clear the pending state only on the current row for this habit.
+      const current = Array.from(list.querySelectorAll('button[data-habit-id]'))
+        .find(row => row.dataset.habitId === habit.id);
+      if (current) {
+        current.setAttribute('aria-disabled', 'false');
+        current.querySelector('.habit-result').textContent = '';
+      }
       status.textContent = 'Couldn’t save your check-in. Try again.';
     }
   }
