@@ -1,6 +1,6 @@
 ## Personalized plans · December 16, 2026 · TEST review only
 
-[PR #382 and evidence](docs/engineering/personalized-plans/README.md) extend the existing workout assignments, completion receipts, meal plans, nutrition targets and diary. The two member-app migrations ran only on the isolated Supabase preview. The hosted database verified assignment, session and meal progress, permission checks and cross-client isolation under synthetic role claims. Netlify served all four routes. Actual signed-in browser acceptance and a positive all-client admin check remain open. No production publish or payment changes.
+[PR #382 and evidence](docs/engineering/personalized-plans/README.md) extend the existing workout assignments, completion receipts, meal plans, nutrition targets and diary. The two member-app migrations ran only on the isolated Supabase preview. The hosted database verified assignment, session and meal progress, permission checks and cross-client isolation under synthetic role claims. Netlify served all four routes. Owner and all-client admin checks passed in rollback-only transactions. Signed-in browser acceptance remains open. No production publish or payment changes.
 
 ## Member password recovery · December 15, 2026 · PR only
 

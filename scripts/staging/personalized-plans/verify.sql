@@ -23,6 +23,29 @@ BEGIN
 END
 $fixtures$;
 
+-- Optional rollback-only admin test. Only narrow an existing synthetic owner.
+DO $admin$
+DECLARE
+  fixture uuid := current_setting('rva.owner')::uuid;
+BEGIN
+  IF current_setting('rva.test_admin', true) IS DISTINCT FROM 'yes' THEN RETURN; END IF;
+  IF EXISTS (SELECT FROM public.staff_permission_overrides WHERE user_id=fixture)
+     OR EXISTS (
+       SELECT FROM public.staff_role_permission_defaults ad
+       WHERE ad.role='admin' AND ad.allowed AND NOT EXISTS (
+         SELECT FROM public.staff_role_permission_defaults ow
+         WHERE ow.role='owner' AND ow.allowed AND ow.permission_key=ad.permission_key
+       )
+     ) THEN RAISE EXCEPTION 'Expected a subset of the owner permissions'; END IF;
+  UPDATE public.staff_access SET role='admin'
+    WHERE user_id=fixture AND role='owner' AND status='active' AND contact_scope='all'
+      AND EXISTS (SELECT FROM auth.users WHERE id=fixture AND email LIKE '%@example.invalid');
+  IF NOT FOUND THEN RAISE EXCEPTION 'Expected synthetic all-client owner'; END IF;
+  IF NOT EXISTS (SELECT FROM public.staff_access WHERE user_id=fixture AND role='admin' AND contact_scope='all')
+    THEN RAISE EXCEPTION 'Expected transaction-local admin fixture'; END IF;
+END
+$admin$;
+
 SET LOCAL ROLE authenticated;
 DO $checks$
 DECLARE
@@ -155,5 +178,6 @@ BEGIN
   END LOOP;
 END
 $checks$;
-SELECT current_user AS tested_role, 'passed' AS plan_checks;
+SELECT current_user AS tested_role, 'passed' AS plan_checks,
+  CASE WHEN current_setting('rva.test_admin',true)='yes' THEN 'admin' ELSE 'owner' END AS all_client_role;
 ROLLBACK;

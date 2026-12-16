@@ -3,8 +3,8 @@
   "environment": "Supabase TEST, non-default branch ferlxtisjxdvkjkgkqiy",
   "surface": "PostgreSQL via Supabase. SET LOCAL ROLE authenticated with separate synthetic JWT claim values. No Auth session or browser involved in these operations.",
   "deployment": {
-    "id": "6b22ede72c7ce70a6c3cbbc7",
-    "commit": "ff8f41e7f799504c7a4f60eeb2afef2678033fce",
+    "id": "6b22ef3832a60ed31ae9920d",
+    "commit": "2e74f8c8d7f3cff3369be2d6d9a5a2414c27afd7",
     "context": "deploy-preview",
     "state": "ready",
     "review": 382,
@@ -246,5 +246,29 @@
     "stale editor rejected",
     "unknown recipe rolled back targets"
   ],
-  "redactions": "Synthetic IDs and image fields omitted."
+  "redactions": "Synthetic IDs and image fields omitted.",
+  "staffScope": {
+    "method": "Ran verify.sql twice. All-client admin used a transaction-local reduction of a synthetic owner role. Both checks ended in rollback.",
+    "runs": [
+      {
+        "tested_role": "authenticated",
+        "plan_checks": "passed",
+        "all_client_role": "owner"
+      },
+      {
+        "tested_role": "authenticated",
+        "plan_checks": "passed",
+        "all_client_role": "admin"
+      }
+    ],
+    "afterRollback": {
+      "restored_role": "owner",
+      "directory_role": "owner",
+      "contact_scope": "all",
+      "original_plan": 1,
+      "rolled_back_replacements": 0,
+      "completions": 1
+    },
+    "adminWithoutPeopleScope": "denied"
+  }
 }

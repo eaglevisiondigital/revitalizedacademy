@@ -14,7 +14,9 @@ The hosted regression runs in a single transaction. Begin with `BEGIN` and set t
 | `rva.other` | B’s coach, unassigned to A |
 | `rva.owner` | Active owner with People access to all clients |
 
-The preflight requires synthetic addresses. The assertions run under the authenticated database role. The test checks plan progress, access from a second account, direct writes, duplicate receipts, staff scope, invalid items and stale edits. It never resets passwords, sends email or changes the staff roster.
+The preflight requires synthetic addresses. The assertions run under the authenticated database role. The test checks plan progress, access from a second account, direct writes, duplicate receipts, staff scope, invalid items and stale edits. It never resets passwords, sends email or commits staff changes.
+
+To repeat the all-client admin case, run the full transaction a second time with `SET LOCAL rva.test_admin = 'yes'` after `BEGIN` and before the script. This temporarily narrows the synthetic owner to an admin. It requires all-client scope, no individual overrides and no extra admin grants. The script rolls the role and test writes back together. Afterward confirm the synthetic actor still has the owner role in both `staff_access` and `staff_directory`, and the original plan is still active.
 
 ## Signed-in browser check still pending
 
