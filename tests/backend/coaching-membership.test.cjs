@@ -231,7 +231,7 @@ test('latest refund writes the reversal and pauses renewal for review', async ()
   const {membership, claim} = await start();
   assert.equal((await staff('list'))[0].reversible_attempt_id, claim.attempt.id);
   const reversed = await payments('reversal_claim', {
-    attempt_id: claim.attempt.id, purpose: 'refund', actor_id: owner,
+    attempt_id: claim.attempt.id, purpose: 'refund', actor_id: owner, reason: 'Synthetic coaching refund',
   });
   await outcome({attempt: reversed}, 'refunded', {provider_transaction_id: '106'});
   assert.equal((await summary(membership)).status, 'review');
@@ -268,22 +268,4 @@ test('the missing-province save uses current contact permissions, never overwrit
   assert.deepEqual(await save(owner,'AB'),[]);
   assert.equal(await value('select state from public.contacts where id=$1',[contact]),'ON');
   assert.deepEqual(await staff('list'),[]);
-});
-
-test('membership billing records the approved plan and updated status on the same subscription without charging', async () => {
-  const membership = await value("insert into public.client_memberships(primary_contact_id,program_code,status,currency) values ($1,'holistic-foundations','active','CAD') returning id",[contact]);
-  const plan = await value("insert into public.billing_plans(plan_key,name,billing_interval,amount_cents,currency) values ($1,'Synthetic plan','monthly',1200,'CAD') returning id",[randomUUID()]);
-  const save = async status => {
-    await q("select set_config('request.jwt.claim.sub',$1,true)", [owner]);
-    await q('set local role authenticated');
-    const id = await value('select public.create_membership_subscription(p_membership_id=>$1,p_billing_plan_id=>$2,p_status=>$3,p_started_at=>null,p_next_charge_at=>null)', [membership,plan,status]);
-    await q('reset role');
-    return id;
-  };
-  const id = await save('pending');
-  assert.equal(await save('paused'),id);
-  assert.deepEqual((await q('select billing_plan_id,status from public.membership_subscriptions where contact_id=$1 and membership_id=$2',[contact,membership])).rows,
-    [{billing_plan_id:plan,status:'paused'}]);
-  assert.equal(await value('select count(*)::int from public.billing_events where subscription_id=$1',[id]),2);
-  assert.equal(await value('select count(*)::int from private.nmi_payment_attempts where contact_id=$1',[contact]),0);
 });

@@ -13,6 +13,12 @@
 .team-calendar-list{display:grid;gap:8px}
 .team-calendar-item{display:grid;grid-template-columns:115px minmax(170px,1.1fr) minmax(160px,1fr) 120px minmax(180px,1.3fr);gap:10px;align-items:center;padding:11px 12px;border:1px solid #e4ebe7;border-radius:11px;background:#fbfcfb}
 .team-calendar-item.conflict{border-color:#ebcdb6;background:#fffaf4}
+.team-calendar-item{cursor:pointer}
+.team-calendar-person button{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:inherit;cursor:pointer}
+.team-calendar-person button:focus-visible{outline:2px solid #0B5136;outline-offset:2px}
+.calendar-booking :is(h3,dd){overflow-wrap:anywhere}
+.calendar-booking dt{font-weight:650}
+.calendar-booking dd{margin:0}
 .team-calendar-time strong{display:block;font-size:11px;color:#30463a}.team-calendar-time span{display:block;margin-top:2px;font-size:8px;color:#7d8a83}
 .team-calendar-person strong,.team-calendar-staff strong{display:block;font-size:11px;color:#30463a}.team-calendar-person span,.team-calendar-staff span{display:block;margin-top:2px;font-size:8px;color:#7d8a83}
 .team-calendar-state{font-size:8px;font-weight:900;text-transform:uppercase;color:#607067}
@@ -104,3 +110,11 @@
 #account-modal .account-dialog:has(#calendar-zoom-settings[open]){
   max-height:calc(100dvh - 44px);overflow-y:auto;overscroll-behavior:contain;background:#FCFBF5
 }
+
+/* The workspace switcher already checks Health & Hope access. Its destination
+   separately checks management rights before showing either scheduling form. */
+#team-calendar-panel .calendar-events-guide {display:none}
+#portal-view:has(#staff-dashboard-switcher [data-dashboard="health-hope-live"]) .calendar-events-guide {
+  display:block; margin-top:8px
+}
+.calendar-events-guide a {color:#0B5136; font-weight:700; text-decoration:underline; text-underline-offset:3px}

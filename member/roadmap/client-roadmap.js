@@ -75,7 +75,7 @@
     return element(document, 'p', 'roadmap-empty', text);
   }
 
-  function assessmentCard(document, assessment) {
+  function assessmentCard(document, assessment, profile) {
     const card = element(document, 'section', 'roadmap-card');
     card.append(heading(document, 'h2', 'Vitality Assessment', assessment?.status));
     if (!assessment) {
@@ -85,6 +85,19 @@
     const meter = progress(document, assessment.completion_percent, 'Assessment completion');
     if (meter) card.append(meter);
     appendDates(document, card, [['Started', assessment.started_at], ['Completed', assessment.completed_at]]);
+    if (assessment.status === 'completed' && profile?.roadmap_state === 'completed') {
+      const score = profile.starting_score;
+      if (Number.isFinite(score) && score >= 0 && score <= 100) {
+        const source = profile.score_source === 'coach' ? 'Coach-assigned' : 'Vitality Roadmap';
+        const result = element(document, 'div', 'roadmap-score');
+        result.append(element(document, 'strong', '', String(score)),
+          element(document, 'span', '', 'Starting Health Score'),
+          element(document, 'small', '', source));
+        card.append(result);
+      } else {
+        card.append(empty(document, 'Your starting Health Score isn’t available yet.'));
+      }
+    }
     return card;
   }
 
@@ -135,7 +148,7 @@
     return card;
   }
 
-  function render(target, snapshot = {}) {
+  function render(target, snapshot = {}, profile) {
     const document = target.ownerDocument;
     const roadmap = element(document, 'div', 'rva-client-roadmap');
     const header = element(document, 'header', 'roadmap-header');
@@ -145,7 +158,7 @@
 
     const body = element(document, 'div', 'roadmap-body');
     const overview = element(document, 'div', 'roadmap-overview');
-    overview.append(assessmentCard(document, snapshot?.assessment), reportCard(document, snapshot?.report));
+    overview.append(assessmentCard(document, snapshot?.assessment, profile), reportCard(document, snapshot?.report));
 
     const journeys = element(document, 'section', 'roadmap-journeys');
     journeys.append(element(document, 'h2', '', 'Journey steps'));

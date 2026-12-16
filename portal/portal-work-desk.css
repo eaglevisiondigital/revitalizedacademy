@@ -81,11 +81,11 @@
 .work-desk-panel :is(.work-person,.work-task,.work-meta,.work-due) span { font-size:.78rem; color:#425b4e; }
 .work-desk-panel :is(.work-actions button,.work-tab,.work-desk-toolbar select) { font-size:.8rem; }
 .work-desk-panel :is(.work-actions button.primary,.work-tab.active,#work-create,#work-save) { background:#0b5136; color:#fcfbf5; }
-#work-status:empty,#work-assign-status:empty { display:none; }
-#work-assign-dialog { width:min(28rem,calc(100% - 2rem)); border:none; border-radius:1rem; padding:0; color:#073d27; background:#f7f3e9; }
-#work-assign-dialog::backdrop { background:rgba(6,35,25,.48); }
-#work-assign-form { margin:0; padding:1.4rem; overflow-wrap:anywhere; }
-#work-assign-hint,#work-repeat-hint { font-size:.88rem; line-height:1.5; color:#425b4e; }
+#work-status:empty,#work-assign-status:empty,#work-detail-status:empty { display:none; }
+:is(#work-assign-dialog,#work-detail-dialog) { width:min(28rem,calc(100% - 2rem)); border:none; border-radius:1rem; padding:0; color:#073d27; background:#f7f3e9; }
+:is(#work-assign-dialog,#work-detail-dialog)::backdrop { background:rgba(6,35,25,.48); }
+#work-assign-form,#work-detail-form { margin:0; padding:1.4rem; overflow-wrap:anywhere; }
+#work-assign-hint,#work-repeat-hint,#work-detail-repeat { font-size:.88rem; line-height:1.5; color:#425b4e; }
 .work-desk-panel .work-task .work-repeat { color:#0b5136; font-weight:700; margin-top:.35rem; }
 .work-actions .assign { border-color:#0b5136; }
 .work-actions .stop-repeat { background:transparent; border-color:transparent; text-decoration:underline; }
@@ -95,3 +95,12 @@
 .work-desk-panel :is(h2,button,input,select) { font-family:"Noto Sans",sans-serif; }
 .work-desk-panel :is(.work-stat span,.work-desk-toolbar label span) { color:#415847; font-size:.74rem; }
 .work-desk-panel :is(.work-stat.today strong,.work-unassigned) { color:#073d27; background:#f7f3e9; }
+
+.work-desk-panel .work-item:not(.work-assignment) { cursor:pointer; }
+.work-desk-panel .work-task button.work-open {
+  display:block; margin:0; padding:0; border:none; background:none; color:inherit;
+  font:inherit; text-align:inherit; overflow-wrap:anywhere; cursor:pointer;
+}
+.work-open:focus-visible { outline:2px solid #5f9f79; outline-offset:2px; }
+#work-detail-notes { white-space:pre-wrap; }
+#work-detail-contact { max-width:100%; white-space:normal; overflow-wrap:anywhere; }

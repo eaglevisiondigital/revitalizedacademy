@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Membership Payment | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/pay/payment.css">
+  <script defer src="/pay/nmi-card.js"></script>
+  <script defer src="/pay/subscription/checkout.js"></script>
+</head>
+<body>
+  <main class="payment-page">
+    <a href="/" aria-label="ReVitalized Academy home">
+      <img class="payment-logo" src="/assets/images/revitalized-logo-dark-approved.png" alt="ReVitalized Academy">
+    </a>
+    <h1>Membership Payment</h1>
+    <p>Test checkout. Use a test card only.</p>
+    <p id="subscription-payment-status" role="status" aria-live="polite">Loading your payment details…</p>
+    <section id="subscription-payment-details" hidden>
+      <h2 id="subscription-payment-plan"></h2>
+      <p id="subscription-payment-terms"></p>
+      <label id="subscription-payment-approval">
+        <input id="subscription-payment-consent" type="checkbox">
+        <span id="subscription-payment-consent-text"></span>
+      </label>
+      <div class="payment-actions">
+        <button id="subscription-payment-start" type="button" disabled>Continue to Secure Card Entry</button>
+        <button id="subscription-payment-refresh" type="button">Check Payment Status</button>
+      </div>
+      <div id="subscription-payment-card"></div>
+    </section>
+  </main>
+</body>
+</html>

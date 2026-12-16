@@ -4,6 +4,15 @@
   command = "node scripts/prepare-repdb.cjs && node scripts/build-production-vitality.cjs"
   publish = "production-dist"
 
+# Ordinary PRs use the isolated staging manifest and no production functions.
+[context.deploy-preview]
+  command = "npm run build"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context.deploy-preview.functions]
+  directory = "scripts/staging/library-preview/empty"
+
 [context."codex/rva-habit-tracking-20261202"]
   command = "npm run build"
   publish = "dist"
@@ -108,6 +117,39 @@
 
 [context."refs/pull/300/head".functions]
   directory = "netlify/enrollment-payment-preview-functions"
+
+[context."codex/rva-nmi-billing-20261214"]
+  command = "node scripts/build-nmi-billing-preview.cjs"
+  publish = "dist"
+  edge_functions = "netlify/nmi-billing-preview-functions/edge"
+
+[context."codex/rva-nmi-billing-20261214".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-nmi-billing-20261214".functions]
+  directory = "netlify/nmi-billing-preview-functions"
+
+[context."pull/336/head"]
+  command = "node scripts/build-nmi-billing-preview.cjs"
+  publish = "dist"
+  edge_functions = "netlify/nmi-billing-preview-functions/edge"
+
+[context."pull/336/head".environment]
+  NODE_VERSION = "24"
+
+[context."pull/336/head".functions]
+  directory = "netlify/nmi-billing-preview-functions"
+
+[context."refs/pull/336/head"]
+  command = "node scripts/build-nmi-billing-preview.cjs"
+  publish = "dist"
+  edge_functions = "netlify/nmi-billing-preview-functions/edge"
+
+[context."refs/pull/336/head".environment]
+  NODE_VERSION = "24"
+
+[context."refs/pull/336/head".functions]
+  directory = "netlify/nmi-billing-preview-functions"
 
 # PR 329 uses the isolated static build. Leave the production build and
 # payment functions out of both the branch and synthetic PR checkout refs.

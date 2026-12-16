@@ -39,6 +39,7 @@ function start(record, errors, failure) {
           } else assert.equal(op,'read');
         } else {
           assert.equal(name,'review_member_profile');
+          if (op==='summary') return {data:{roadmap_state:'in_progress'}};
           assert.ok(['save','finish'].includes(op));
           assert.equal(target,null);
           assert.equal(payload.revision,record.revision);

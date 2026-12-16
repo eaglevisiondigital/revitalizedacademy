@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
+const { JSDOM } = require('jsdom');
 const { prepare, reviewedPaths } = require('../scripts/prepare-release-338.cjs');
 const release = require('../config/release-338-public-files.json');
 const root = path.resolve(__dirname, '..');
@@ -19,7 +20,16 @@ function temporary(t) {
 }
 
 test('the allowlist covers the original 84 changed static assets, with Option B counted separately', () => {
-  const paths = reviewedPaths();
+  const nutrition = [
+    ...release.meal_capture, ...(release.nutrition_logging || []), ...(release.advisor_nutrition || []),
+  ];
+  const all = reviewedPaths();
+  for (const file of nutrition) {
+    assert.ok(all.includes(file));
+    assert.ok(fs.lstatSync(path.join(root, file)).isFile(), file);
+  }
+  assert.equal(all.length, new Set(all).size);
+  const paths = all.filter(file => !nutrition.includes(file));
   const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
   const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
   // CI checks out full history. An exported tree can use the independent path digest.
@@ -40,13 +50,25 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
     'portal/portal-overrides.js', 'portal/portal-payment-requests.js',
   ]);
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
-  assert.equal(new Set(paths).size, 84 + 3 + 13 + 1 + 12 + 5);
+  assert.ok(paths.includes('member/community/board.css'));
+  assert.equal(new Set(paths).size, 84 + 3 + 13 + 1 + 12 + 5 + 1 + 5);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
   }
   assert.deepEqual(Object.keys(release.preserve).sort(), [...require('../scripts/release-338-portal.cjs').keys()].sort());
   for (const file of paths) assert.ok(fs.lstatSync(path.join(root, file)).isFile(), file);
+});
+
+test('the release replaces the locked Community readers, composer and manager together', () => {
+  const paths = new Set(reviewedPaths());
+  for (const file of [
+    'member/community/index.html', 'member/community/page.mjs',
+    'member/community/feed-groups.mjs', 'member/community/actions.mjs',
+    'portal/portal-community.js',
+  ]) assert.ok(paths.has(file), file);
+  // Keep the published feed typography, button sizes and colors.
+  assert.equal(paths.has('portal/portal-community.css'), false);
 });
 
 test('a stale directory or a symlink cannot be used in place of the pinned deploy', t => {
@@ -61,14 +83,15 @@ test('a stale directory or a symlink cannot be used in place of the pinned deplo
   assert.equal(fs.existsSync(output), false);
 });
 
-test('full builder writes the review overlay, keeps locked sections and all unrelated files, and rejects drift', t => {
+test('full builder writes the review overlay, keeps locked sections and all unrelated files, and rejects drift', async t => {
   // Exercise the unmodified entry point against a small, locally pinned snapshot.
   // The actual 719-file Netlify inventory is verified by the separate overlay run.
   const dir = temporary(t);
   const locked = path.join(dir, 'locked');
   const config = structuredClone(release);
   const all = reviewedPaths();
-  for (const file of [...all, 'scripts/build-production-vitality.cjs', 'scripts/prepare-release-338.cjs', 'scripts/release-338-portal.cjs']) {
+  for (const file of [...all, 'scripts/build-production-vitality.cjs', 'scripts/prepare-release-338.cjs',
+    'scripts/release-338-portal.cjs', 'scripts/restore-public-assets.cjs']) {
     fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
     fs.copyFileSync(path.join(root, file), path.join(dir, file));
   }
@@ -123,6 +146,35 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(receipt.files, all.length + 1);
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
   assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
+  assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
+  assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2"/);
+  assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
+  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
+  assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=13"/);
+  await t.test('the packaged Wins control switches in both directions for a manager', async () => {
+    const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
+    try {
+      const query = { data: [] };
+      for (const method of ['select', 'eq', 'order', 'maybeSingle', 'in', 'neq', 'limit']) query[method] = () => query;
+      window.RA_PORTAL = {
+        authClient: { from: () => query },
+        captureStaffSession: () => true,
+        hasPermission: key => key === 'community.manage',
+        createAuthenticatedTaskGuard: () => ({ begin: () => 1, current: () => true }),
+      };
+      window.eval(output('portal/portal-community.js'));
+      const [feed, wins] = window.document.querySelectorAll('#community-sections button');
+      for (const [active, other, empty] of [[wins, feed, /No wins/], [feed, wins, /No community posts/]]) {
+        active.click();
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(active.getAttribute('aria-pressed'), 'true');
+        assert.equal(other.getAttribute('aria-pressed'), 'false');
+        assert.match(window.document.querySelector('#community-admin-feed .empty-state').textContent, empty);
+      }
+    } finally {
+      window.close();
+    }
+  });
   assert.match(output('portal/index.html'), /id="client-starting-score"/);
   for (const module of ['portal-billing', 'portal-overrides']) {
     assert.ok(output('portal/index.html').includes(module + '.js?v=nmi-20261214'));
@@ -164,6 +216,45 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   for (const file of all) assert.deepEqual(fs.readFileSync(path.join(proof, 'overlay', file)), fs.readFileSync(path.join(published, file)));
   assert.equal(fs.existsSync(path.join(proof, 'public')), false);
   assert.equal(fs.existsSync(path.join(proof, 'overlay/unrelated.html')), false);
+
+  // A clean checkout must generate the same bytes as the full private snapshot.
+  const web = structuredClone(require('../config/release-343-web.json'));
+  const page = 'portal/index.html';
+  web.reconciled[page] = { source: digest(read(page)), output: digest(output(page)) };
+  fs.writeFileSync(path.join(dir, 'config/release-343-web.json'), JSON.stringify(web));
+  fs.writeFileSync(path.join(dir, 'config/release-338-inventory.json'), JSON.stringify(inventory));
+  const { preparePublic } = require(path.join(dir, 'scripts/prepare-release-338.cjs'));
+  const recover = name => preparePublic({ source: path.join(dir, name), output: path.join(dir, name + '-out') });
+  let broken = false;
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async url => {
+    requests.push(url);
+    const { hostname, pathname } = new URL(url);
+    const file = pathname.slice(1);
+    if (broken && file === 'unrelated.html') return new Response('wrong bytes');
+    if (hostname === 'revitalizedacademy.com' && file === page) return new Response(output(file));
+    return new Response(inputs[file]);
+  });
+  const previous = process.env.NETLIFY;
+  t.after(() => {
+    if (previous === undefined) delete process.env.NETLIFY;
+    else process.env.NETLIFY = previous;
+  });
+  delete process.env.NETLIFY;
+  await recover('local');
+  assert.ok(requests.includes('https://revitalizedacademy.com/' + page));
+  process.env.NETLIFY = 'true';
+  requests.length = 0;
+  await recover('netlify');
+  assert.ok(requests.includes('https://' + release.deploy_id + '--revitalizedacademy.netlify.app/' + page));
+  for (const name of ['local', 'netlify']) {
+    for (const file of [...all, 'unrelated.html']) {
+      assert.deepEqual(fs.readFileSync(path.join(dir, name + '-out/public', file)), fs.readFileSync(path.join(published, file)), file);
+    }
+  }
+  broken = true;
+  await assert.rejects(recover('bad'), /Locked asset mismatch: unrelated.html/);
+  assert.equal(fs.existsSync(path.join(dir, 'bad-out')), false);
   fs.appendFileSync(path.join(locked, 'unrelated.html'), 'changed');
   assert.throws(() => build('production'), /inventory differs/);
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);

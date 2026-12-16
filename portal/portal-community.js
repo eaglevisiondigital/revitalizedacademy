@@ -7,6 +7,23 @@
   const el=(id)=>document.getElementById(id);
   let spaces=[];
   let posts=[];
+  let wins=false;
+  let pageSize=30;
+  const sections=document.querySelectorAll("#community-sections button");
+  function selectSection(next){
+    if(!portal.captureStaffSession() || (next && !portal.hasPermission?.("community.manage")))return;
+    wins=next;
+    pageSize=30;
+    sections.forEach(button=>{
+      const active=button.hasAttribute("data-wins")===wins;
+      button.classList.toggle("active",active);
+      button.setAttribute("aria-pressed",String(active));
+    });
+    posts=[];
+    el("community-admin-feed").textContent="Loading posts…";
+    void load();
+  }
+  sections.forEach(button=>button.addEventListener("click",()=>selectSection(button.hasAttribute("data-wins"))));
   let startupTimer=null;
   let closeTimer=null;
 
@@ -40,10 +57,13 @@
     if(!list)return;
     list.replaceChildren();
     if(!posts.length){
-      list.innerHTML='<div class="empty-state">No community posts yet.</div>';
+      const empty=document.createElement("div");
+      empty.className="empty-state";
+      empty.textContent=wins?'No wins or testimonials yet.':'No community posts yet.';
+      list.append(empty);
       return;
     }
-    posts.slice(0,30).forEach((row)=>{
+    posts.slice(0,pageSize).forEach((row)=>{
       const item=document.createElement("article");
       item.className="community-admin-item"+(row.status!=="published"?" hidden-post":"");
 
@@ -55,8 +75,9 @@
 
       const copy=document.createElement("div");
       copy.className="community-admin-copy";
-      const heading=document.createElement("strong");heading.textContent=row.title||row.body.slice(0,90);
-      const preview=document.createElement("span");preview.textContent=row.body.slice(0,180)+(row.body.length>180?"…":"");
+      if(wins)copy.style.overflowWrap="anywhere";
+      const heading=document.createElement("strong");heading.textContent=row.title||(wins?portal.titleCase(row.post_type):row.body.slice(0,90));
+      const preview=document.createElement("span");preview.textContent=wins?row.body:row.body.slice(0,180)+(row.body.length>180?"…":"");
       copy.append(heading,preview);
 
       const state=document.createElement("div");
@@ -76,22 +97,32 @@
       mod.textContent=row.status==="published"?"Hide":"Restore";
       mod.addEventListener("click",()=>moderate(row,row.status==="published"?"hide_post":"restore_post"));
 
-      actions.append(pin,mod);
+      if(!wins||row.status!=="removed")actions.append(pin,mod);
       item.append(person,copy,state,actions);
       list.append(item);
     });
+    if(wins && posts.length>pageSize){
+      const more=document.createElement("button");
+      more.type="button";
+      more.className="secondary-button compact";
+      more.textContent="Load more";
+      more.onclick=()=>{more.disabled=true;pageSize+=30;void load();};
+      list.append(more);
+    }
   }
   async function load(){
     const task=tasks.begin();
     if(!task)return;
+    let query=client.from("admin_community_feed").select("*");
+    query=wins?query.in("post_type",["win","testimonial"]):query.neq("post_type","win").neq("post_type","testimonial");
     const [spacesResult,postsResult,metricsResult]=await Promise.all([
       client.from("admin_community_spaces").select("*").eq("status","active").order("name"),
-      client.from("admin_community_feed").select("*").order("pinned",{ascending:false}).order("created_at",{ascending:false}).limit(50),
+      query.order("pinned",{ascending:false}).order("created_at",{ascending:false}).order("post_id",{ascending:false}).limit(pageSize+1),
       client.from("admin_community_metrics").select("*").maybeSingle()
     ]);
     if(!tasks.current(task))return;
     const failed=[spacesResult,postsResult,metricsResult].find((r)=>r.error);
-    if(failed?.error){console.error("Community manager failed",failed.error);return;}
+    if(failed?.error){el("community-admin-feed").textContent="Posts unavailable. Select this section to try again.";return;}
     spaces=spacesResult.data||[];
     posts=postsResult.data||[];
     renderMetrics(metricsResult.data||{});
@@ -114,6 +145,7 @@
   }
   async function publish(event){
     event.preventDefault();
+    const form=event.currentTarget;
     const task=tasks.begin();
     if(!task)return;
     const body=el("community-admin-body").value.trim();
@@ -130,7 +162,7 @@
     });
     if(!tasks.current(task))return;
     if(error){portal.showStatus(el("community-admin-status"),error.message,"error");return;}
-    event.currentTarget.reset();
+    form.reset();
     portal.showStatus(el("community-admin-status"),"Announcement published.","success");
     await load();
     if(portal.captureStaffSession())closeTimer=window.setTimeout(()=>{
@@ -152,7 +184,7 @@
     if(!reason?.trim())return;
     const task=tasks.begin();
     if(!task)return;
-    const {error}=await client.rpc("moderate_community_post",{p_post_id:row.post_id,p_action:action,p_reason:reason.trim()});
+    const {error}=await client.rpc(wins?"moderate_community_win":"moderate_community_post",{p_post_id:row.post_id,p_action:action,p_reason:reason.trim()});
     if(!tasks.current(task))return;
     if(error){window.alert(error.message);return;}
     await load();
@@ -162,6 +194,14 @@
     tasks.cancel();
     spaces=[];
     posts=[];
+    wins=false;
+    pageSize=30;
+    sections.forEach(button=>{
+      const active=!button.hasAttribute("data-wins");
+      button.classList.toggle("active",active);
+      button.setAttribute("aria-pressed",String(active));
+    });
+    el("community-admin-feed")?.replaceChildren();
     if(startupTimer!==null)window.clearTimeout(startupTimer);
     startupTimer=null;
     if(closeTimer!==null)window.clearTimeout(closeTimer);

@@ -11,6 +11,7 @@ test("calendar capacity, atomic leads, meeting link ownership and contact scope"
   const db=new Client();
   await db.connect();
   try{
+    await db.query(readFileSync(path.join(__dirname,"team-calendar-fixture.sql"),"utf8"));
     await db.query(readFileSync(path.join(__dirname,"team-calendar.sql"),"utf8"));
   }finally{
     await db.end();

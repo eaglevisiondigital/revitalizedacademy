@@ -187,3 +187,24 @@ test('an order collision remains editable and late saves cannot restore a closed
   assert.equal(find('#course-builder-list').childElementCount, 0);
   assert.doesNotMatch(form.textContent, /Module saved/);
 });
+
+test('reordering modules preserves the draft lesson target and revocation clears the editor', async t => {
+  const { w, d, fields, state, form, find } = await builder(t);
+  const destination = find('#course-builder-lesson-module');
+  assert.equal(destination.value, 'first');
+  find('#course-builder-lesson-title').value = 'Draft in progress';
+  fields.moduleOrder.value = '3';
+  form.requestSubmit();
+  await tick();
+  assert.equal(destination.options[0].value, 'second');
+  assert.equal(destination.value, 'first');
+  find('#course-builder-add-lesson').click();
+  await tick();
+  const lesson = state.tables.learning_lessons.find(item => item.title === 'Draft in progress');
+  assert.equal(lesson.module_id, 'first');
+  assert.equal(lesson.status, 'draft');
+  d.dispatchEvent(new w.CustomEvent('ra:staff-access-unavailable'));
+  assert.equal(form.hidden, true);
+  assert.equal(fields.moduleTitle.value, '');
+  assert.equal(find('#course-builder-list').childElementCount, 0);
+});

@@ -131,6 +131,7 @@
     el('hhl-history-title').textContent = 'Session history';
     el('hhl-participation-summary').textContent = '';
     el('hhl-class-form').reset();
+    loadClassTypes([]);
     el('hhl-acceptance-panel').hidden=true;
     el('hhl-private-join').hidden = true; el('hhl-history-panel').hidden = true;
     el('hhl-session-form').reset(); el('hhl-settings-form').reset();el('hhl-weekly-form').reset();el('hhl-people-search').reset();
@@ -396,14 +397,17 @@
       row.className = 'list-row';
       const copy = node('div', '');
       copy.append(node('strong', item.title),
-        node('p', [item.status, when(item.starts_at), item.minutes + ' min', item.repeat === 'weekly' ? 'Weekly' : 'Once',
+        node('p', [item.status, classTypes.get(item.class_type_id)?.name, when(item.starts_at), item.minutes + ' min', classSummary(item), item.zoom_url && 'Zoom',
           item.until_date && 'through ' + item.until_date].filter(Boolean).join(' · ')));
       row.append(copy, button('Edit class', () => {
-        for (const key of ['id','title','minutes','repeat','until_date','status','revision','description']) {
+        for (const key of ['id','title','minutes','repeat','until_date','status','revision','description','zoom_url']) {
           form.elements[key].value = item[key] ?? '';
         }
         form.elements.eastern_start.value = easternInput(item.starts_at);
-        form.elements.until_date.disabled = item.repeat !== 'weekly';
+        for (const box of dayBoxes) box.checked = item.weekdays?.includes(Number(box.value)) ?? false;
+        updateSchedule();
+        classFields.zoom_url.oninput();
+        chooseType(item.class_type_id || '');
         form.elements.title.focus();
       }));
       list.append(row);
@@ -465,6 +469,23 @@
     }
   }
 
+  function showSessionDetails(card, session, status, joining) {
+    const dialog = node('dialog',''), content = node('div','');
+    dialog.className = 'office-dialog';
+    dialog.setAttribute('aria-label',eventLabel(session));
+    content.className = 'dialog-inner';
+    content.append(node('h3',eventLabel(session)), node('p',status + ' · ' + joining));
+    if (session.public_note) content.append(node('p',session.public_note));
+    if (session.closes_at) content.append(node('p','Registration closes ' + when(session.closes_at)));
+    content.append(node('p',session.registered + ' registered · ' + session.attended + ' attended'),
+      button('Close', () => dialog.close()));
+    dialog.append(content);
+    dialog.addEventListener('close', () => dialog.remove());
+    // Clear the read-only view with its source card on refresh or sign-out.
+    card.append(dialog);
+    dialog.showModal();
+  }
+
   async function load() {
     const captured = epoch, requestGeneration=++overviewGeneration; notice.textContent = 'Loading event history…'; historyGeneration++;contact=null;el('hhl-staff-sessions').replaceChildren();el('hhl-staff-people').replaceChildren();el('hhl-staff-history').replaceChildren();el('hhl-private-join').replaceChildren();el('hhl-private-join').hidden=true;el('hhl-history-panel').hidden=true;
     resetRegistrants();
@@ -492,6 +513,9 @@
     // Presentation order only: retain the received objects and all existing actions.
     const rank=status=>status==='published'?0:status==='draft'?1:2;
     const sessions=[...data.sessions].sort((a,b)=>rank(a.status)-rank(b.status)||Date.parse(a.starts_at)-Date.parse(b.starts_at));
+    // A refresh must never silently change an edited restricted class to General.
+    classForm.reset();
+    loadClassTypes(data.class_types || []);
     renderClasses(data.classes || []);
     eventFilter.replaceChildren(new Option('All events and dates', ''));
     for (const item of sessions) eventFilter.add(new Option(eventLabel(item), item.id));
@@ -507,7 +531,12 @@
       const copy=node('div',''),badges=node('div',''),badge=node('span',({published:'Published',draft:'Draft',cancelled:'Canceled'})[session.status]||session.status);copy.className='hhl-session-copy';badges.className='hhl-session-badges';badge.className='hhl-session-badge';badges.append(badge);
       if(session===nextSession){const next=node('span','Next Scheduled');next.className='hhl-session-next';badges.append(next);}
       if(session.join_mode==='zoom'&&!session.zoom_ready){const held=node('span','Joining Held');held.className='hhl-session-badge hhl-session-held';badges.append(held);}
-      const joining=node('p',session.join_mode==='zoom'?(session.zoom_ready?'Zoom validated':'Zoom validation pending'):'Staff-managed joining link');joining.className='hhl-session-joining';copy.append(badges,node('h3',when(session.starts_at)),joining);
+      const heading=node('h3',''), open=node('button',when(session.starts_at));
+      open.className='hhl-session-open';
+      open.type='button';
+      if(!data.can_manage)open.setAttribute('aria-haspopup','dialog');
+      heading.append(open);
+      const joining=node('p',session.join_mode==='zoom'?(session.zoom_ready?'Zoom validated':'Zoom validation pending'):'Staff-managed joining link');joining.className='hhl-session-joining';copy.append(badges,heading,joining);
       if (speaker(session)) copy.append(node('p',speaker(session)));
       if (session.public_note) copy.append(node('p', session.public_note));
       const stats = node('dl', '');
@@ -527,13 +556,27 @@
         stats.append(metric);
       }
       const actions=node('div','');actions.className='hhl-session-actions';card.append(calendar,copy,stats,actions);
+      const openSession = () => {
+        if (!allowed || !card.isConnected) return;
+        if (!data.can_manage) return showSessionDetails(card,session,badge.textContent,joining.textContent);
+        const form=el('hhl-session-form');
+        form.reset();
+        for(const key of ['id','revision','regular_date','status','join_mode','zoom_meeting_id','zoom_occurrence_id','public_note','guest_name','guest_topic'])
+          form.elements[key].value=session[key]??'';
+        form.elements.eastern_start.value=easternInput(session.starts_at);
+        form.elements.eastern_close.value=!session.closes_at || session.closes_at===session.starts_at?'':easternInput(session.closes_at);
+        form.elements.regular_date.readOnly=true;
+        showPage('scheduling', {navigate: true, focus: true});
+        form.elements.eastern_start.focus();
+      };
+      open.addEventListener('click',openSession);
+      card.addEventListener('click',event => {
+        if (event.target.closest('button,a,dialog')) return;
+        open.focus({preventScroll:true});
+        openSession();
+      });
       if (data.can_manage) {
-        actions.append(button('Edit session', () => {
-          const form=el('hhl-session-form');form.reset();for(const key of ['id','revision','regular_date','status','join_mode','zoom_meeting_id','zoom_occurrence_id','public_note','guest_name','guest_topic'])form.elements[key].value=session[key]??'';
-          form.elements.eastern_start.value=easternInput(session.starts_at);form.elements.eastern_close.value=session.closes_at===session.starts_at?'':easternInput(session.closes_at);form.elements.regular_date.readOnly=true;
-          showPage('scheduling', {navigate: true, focus: true});
-          form.elements.eastern_start.focus();
-        }));
+        actions.append(button('Edit session',openSession));
         if (session.join_mode==='zoom') actions.append(button('Validate Zoom occurrence',async()=>{await api('zoom-validate',{session_id:session.id});await load();}));
       }
       el('hhl-staff-sessions').append(card);
@@ -585,15 +628,105 @@
       if(captured === epoch && action==='session-save') showPage('event-operations',{navigate:true,focus:true});
       if(captured === epoch && action==='class-save') el('hhl-classes').scrollIntoView?.({block:'center'});}catch(error){if(captured===epoch)notice.textContent=error.message;}finally{busy=false;submit.disabled=false;}});}
   const classForm = el('hhl-class-form');
-  classForm.elements.repeat.onchange = () => {
-    classForm.elements.until_date.disabled = classForm.elements.repeat.value !== 'weekly';
+  const dayBoxes = [...classForm.querySelectorAll('[name=weekdays]')];
+  const classFields = classForm.elements;
+  const classTypes = new Map();
+  const typeSelect = classFields.class_type_id;
+  const typeChange = el('hhl-type-change');
+  const visibility = el('hhl-type-view');
+  const registration = el('hhl-type-join');
+  function loadClassTypes(types) {
+    classTypes.clear();
+    typeSelect.replaceChildren(new Option('General · all members',''));
+    for (const type of types) {
+      classTypes.set(type.id,type);
+      typeSelect.add(new Option(type.name,type.id));
+    }
+    typeSelect.add(new Option('Create a class type…','new'));
+    chooseType('');
+  }
+  function restrictJoin() {
+    registration.options[0].disabled = visibility.value==='kids';
+    if (registration.options[0].disabled && registration.value==='members') registration.value='kids';
+    el('hhl-type-hint').hidden = visibility.value!=='kids' && registration.value!=='kids';
+  }
+  function chooseType(key,editing=false) {
+    const type = classTypes.get(key);
+    const adding = key==='new';
+    typeSelect.value = key;
+    typeSelect.required = Boolean(key && !adding && !type);
+    classFields.class_type_name.value = '';
+    classFields.class_type_name.disabled = el('hhl-type-name').hidden = !adding;
+    el('hhl-type-edit').hidden = !type;
+    typeChange.checked = editing;
+    visibility.disabled = registration.disabled = !adding && !editing;
+    visibility.value = type?.visibility ?? (adding ? 'kids' : 'members');
+    registration.value = type?.registration ?? (adding ? 'kids' : 'members');
+    restrictJoin();
+  }
+  typeSelect.onchange = () => chooseType(typeSelect.value);
+  typeChange.onchange = () => chooseType(typeSelect.value,typeChange.checked);
+  visibility.onchange = registration.onchange = restrictJoin;
+  const dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+  const ordinal = ['first','second','third','fourth','fifth'];
+  function classSummary(item) {
+    if (item.repeat === 'custom') return (item.weekdays || []).map(n => dayNames[n-1].slice(0,3)).join(', ');
+    if (item.repeat === 'monthly') return 'Monthly by date';
+    if (item.repeat === 'monthly_weekday') return 'Monthly by weekday';
+    return item.repeat === 'weekly' ? 'Weekly' : 'Once';
+  }
+  function updateSchedule() {
+    const mode = classFields.repeat.value, custom = mode === 'custom';
+    el('hhl-days').disabled = el('hhl-days').hidden = !custom;
+    classFields.until_date.disabled = mode === 'once';
+    const date = classFields.eastern_start.value.slice(0,10);
+    classFields.until_date.min = date;
+    const first = new Date(date+'T00:00:00Z');
+    const weekday = (first.getUTCDay()+6)%7;
+    let hint = '';
+    if (custom) {
+      if (date && !dayBoxes.some(box=>box.checked)) dayBoxes[weekday].checked = true;
+      hint = 'Select all meeting days, including the first class day.';
+    } else if (mode === 'monthly_weekday') {
+      const slot = date ? ordinal[Math.floor((first.getUTCDate()-1)/7)]+' '+dayNames[weekday] : 'weekday of the first class';
+      hint = 'Repeats on the '+slot+' of each month. To rotate classes, save a separate series for each week. Months without that weekday slot are skipped.';
+    } else if (mode === 'monthly') {
+      hint = 'Repeats on the same date each month. Months without that date are skipped.';
+    }
+    el('hhl-repeat-hint').textContent = hint;
+    el('hhl-repeat-hint').hidden = !hint;
+    dayBoxes.forEach((box,i) => box.setCustomValidity(custom && weekday===i && !box.checked ? 'Include the first class day.' : ''));
+  }
+  classFields.repeat.onchange = classFields.eastern_start.oninput = updateSchedule;
+  el('hhl-days').onchange = updateSchedule;
+  classFields.zoom_url.oninput = () => {
+    const value = classFields.zoom_url.value.trim();
+    const valid = /^https:\/\/([a-zA-Z0-9-]+\.)*zoom\.(us|com)\/(j\/[0-9]{9,12}|my\/[a-zA-Z0-9._-]+)(\?[^\s#\\]*)?$/.test(value);
+    classFields.zoom_url.setCustomValidity(!value || valid ? '' : 'Use a Zoom meeting link starting with https:// and containing /j/ or /my/.');
   };
   classForm.onreset = () => {
-    classForm.elements.id.defaultValue = '';
-    classForm.elements.revision.defaultValue = '';
-    classForm.elements.until_date.disabled = true;
+    chooseType('');
+    classFields.id.defaultValue = '';
+    classFields.revision.defaultValue = '';
+    classFields.zoom_url.setCustomValidity('');
+    classFields.until_date.min = '';
+    classFields.until_date.disabled = true;
+    el('hhl-days').disabled = el('hhl-days').hidden = true;
+    el('hhl-repeat-hint').hidden = true;
+    dayBoxes.forEach(box=>box.setCustomValidity(''));
   };
-  submit(classForm,'class-save',form=>Object.fromEntries(new FormData(form)));
+  submit(classForm,'class-save',form=>{
+    const data = new FormData(form);
+    const payload = {...Object.fromEntries(data), weekdays:data.getAll('weekdays').map(Number)};
+    const adding = typeSelect.value==='new';
+    delete payload.class_type_name;
+    if (adding || typeChange.checked) {
+      if (adding) payload.class_type_id = '';
+      payload.type_rules = {visibility:visibility.value,registration:registration.value,
+        ...(adding ? {name:classFields.class_type_name.value.trim()} : {revision:classTypes.get(typeSelect.value).revision})};
+    }
+    return payload;
+  });
   submit(el('hhl-weekly-form'),'prepare-weekly',form=>Object.fromEntries(new FormData(form)));
   submit(el('hhl-session-form'),'session-save',form=>Object.fromEntries(Array.from(new FormData(form),([k,v])=>[k,v===''?null:v])));
   submit(el('hhl-settings-form'),'settings',form=>({reason:form.elements.reason.value,registration_enabled:form.elements.registration_enabled.checked,zoom_enabled:form.elements.zoom_enabled.checked,notifications_enabled:form.elements.notifications_enabled.checked}));

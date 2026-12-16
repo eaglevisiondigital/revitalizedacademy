@@ -55,7 +55,18 @@
       return;
     }
 
-    // A current or starting score is independent of the answer history.
+    // roadmap_missing describes gaps in today's question catalog. A verified
+    // completion still stands, even when newer fields or intake items are blank.
+    if (profile.roadmap_state === 'completed') {
+      if (score === null) {
+        guide.append(span('', 'Your Roadmap is complete. Your Health Score isn’t available yet.'));
+        link('Message your coach', '/member/messages/');
+      } else {
+        link('View your Roadmap', '/member/roadmap/');
+      }
+      return;
+    }
+
     // Pending and skipped inputs are both unanswered. Photos are uploads.
     const missing = Object.keys(profile.items).filter(key =>
       !key.startsWith('progress_') && ['pending', 'skipped'].includes(profile.items[key]));

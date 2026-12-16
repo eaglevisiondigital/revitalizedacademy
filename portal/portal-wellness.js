@@ -100,7 +100,7 @@
       mealTemplateResult,
       fitnessProgramResult
     ] = await Promise.all([
-      client.from("client_memberships").select("*").eq("id", access.membership_id).maybeSingle(),
+      client.from("client_memberships").select("id").eq("id", access.membership_id).maybeSingle(),
       client.from("client_meal_plans").select("*").eq("contact_id", contactId).eq("status","active").order("starts_on",{ascending:false}).limit(1).maybeSingle(),
       client.from("client_fitness_plans").select("*").eq("contact_id", contactId).eq("status","active").order("starts_on",{ascending:false}).limit(1).maybeSingle(),
       client.from("meal_plan_templates").select("id,title,days_count,status,phase_id").eq("status","published").order("title"),

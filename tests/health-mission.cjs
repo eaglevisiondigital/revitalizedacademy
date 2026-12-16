@@ -13,6 +13,7 @@ function editor(t, rpc) {
   const { window } = new JSDOM(read('portal/index.html'), { runScripts: 'outside-only' });
   t.after(() => window.close());
   const document = window.document;
+  Object.defineProperty(document, 'fonts', { value: new window.EventTarget() });
   const panel = document.getElementById('client-health-mission');
   const details = panel.querySelector('details');
   const form = panel.querySelector('form');
@@ -119,4 +120,31 @@ test('fallback sizing grows and shrinks, and stale saves cannot repopulate the d
   assert.equal(panel.hidden, true);
   assert.equal(fields().length, 0);
   assert.equal(panel.querySelector('[role=status]').textContent, '');
+});
+
+test('late fonts remeasure all visible fallback fields without changing the mission or reopening a closed record', async t => {
+  const { open, panel, fields, fill, fire } = editor(t, async () => ({ data: empty }));
+  await open();
+  const doc = panel.ownerDocument;
+  const inputs = fields();
+  let lines = 3;
+  for (const input of inputs) {
+    Object.defineProperties(input, {
+      clientWidth: { value: 258 }, clientHeight: { value: 60 }, offsetHeight: { value: 62 },
+      scrollHeight: { get: () => lines * 20 }
+    });
+    fill(input, 'Keep a journal. Write down what helped.');
+  }
+  const notify = () => doc.fonts.dispatchEvent(new doc.defaultView.Event('loadingdone'));
+  assert.ok(inputs.every(input => input.style.height === '62px'));
+  lines = 4;
+  notify();
+  assert.equal(inputs.length, 20);
+  assert.ok(inputs.every(input => input.style.height === '82px'));
+  assert.ok(inputs.every(input => input.value === 'Keep a journal. Write down what helped.'));
+  fire('ra:contact-closed');
+  lines = 5;
+  notify();
+  assert.ok(inputs.every(input => input.style.height === '82px'));
+  assert.equal(fields().length, 0);
 });

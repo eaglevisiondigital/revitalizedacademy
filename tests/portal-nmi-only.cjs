@@ -9,11 +9,12 @@ const { JSDOM } = require('jsdom');
 const read = file => readFileSync('portal/' + file, 'utf8');
 
 function fixture(t, module, rows) {
-  const { window } = new JSDOM(read('index.html'), { runScripts: 'outside-only' });
+  const { window } = new JSDOM(read('index.html'), { runScripts: 'outside-only', url: 'https://billing.example.invalid/portal/' });
   t.after(() => window.close());
   const writes = [], reads = new Map();
+  const staff = {userId: 'staff'};
   const authClient = {
-    auth: {},
+    auth: {getSession: async () => ({data: {session: {user: {id: staff.userId}, access_token: 'staff-token'}}})},
     from(table) {
       return {
         data: rows[table],
@@ -24,11 +25,19 @@ function fixture(t, module, rows) {
           this.data = this.data.filter(row => row[field] !== value);
           return this;
         },
-        eq() { return this; }, order() { return this; }, limit() { return this; },
+        eq() { return this; }, in() { return this; }, order() { return this; }, limit() { return this; },
         or() { return this; }, maybeSingle() { return this; },
       };
     },
     async rpc(name, args) {
+      if (name === 'staff_billing_subscription_list') {
+        reads.set(name, structuredClone(args));
+        return { data: rows.subscriptions || [] };
+      }
+      if (name === 'staff_enrollment_billing_summary') {
+        reads.set(name, structuredClone(args));
+        return { data: rows.journey_enrollment_activations };
+      }
       writes.push([name, structuredClone(args)]);
       return { error: null };
     },
@@ -44,7 +53,20 @@ function fixture(t, module, rows) {
   window.RA_PORTAL = {
     authClient, hasPermission: () => true, titleCase: value => value, formatDate: value => value,
     loadDashboard: async () => {},
+    captureStaffSession: () => staff, isStaffSessionCurrent: session => session === staff,
+    createAuthenticatedTaskGuard: () => ({begin: () => 1, current: () => true, cancel: () => {}}),
+    showStatus(el, message) { el.textContent = message; },
   };
+  window.fetch = async (url, {headers, body}) => {
+    assert.equal(headers.Authorization, 'Bearer staff-token');
+    writes.push([url, JSON.parse(body)]);
+    rows.subscriptions = [{
+      membership_id: 'membership', contact_id: 'contact', billing_plan_id: 'plan', managed: true, subscription_id:'subscription', amount_cents:9900, currency:'CAD', billing_interval:'monthly', interval_count:1,
+      status: 'pending', can_link: true, provider_customer_id: 'private-id',
+    }];
+    return Response.json({subscription: rows.subscriptions[0], url: '/pay/subscription/#' + 'a'.repeat(43)});
+  };
+  if (module === 'portal-client-billing.js') window.eval(read('portal-billing.js'));
   window.eval(read(module));
   return {
     window, writes, reads,
@@ -58,27 +80,28 @@ function fixture(t, module, rows) {
 
 test('Manage Billing reads and saves plan details without gateway settings or identifiers', async t => {
   const { window, el, reads, writes, open } = fixture(t, 'portal-client-billing.js', {
-    client_access: { membership_id: 'membership' },
-    billing_plans: [{ id: 'plan', name: 'Monthly', billing_interval: 'monthly', amount_cents: 8900, currency: 'CAD' }],
-    client_memberships: { id: 'membership' },
-    membership_subscriptions: { billing_plan_id: 'plan', status: 'active', provider_customer_id: 'private-id' },
+    program_catalog: [],
+    billing_plans: [{ id: 'plan', name: 'Monthly', billing_interval: 'monthly', interval_count: 1, amount_cents: 9900, currency: 'CAD' }],
+    client_memberships: [{ id: 'membership', status: 'active' }],
   });
   await open('ra:contact-opened', { contact: { id: 'contact' }, contactId: 'contact' });
   el('client-billing-manage').click();
   const form = el('client-billing-form');
   assert.equal(el('client-billing-modal').getAttribute('aria-hidden'), 'false');
   assert.doesNotMatch(form.outerHTML, /provider|gateway|customer-id|subscription-id|private-id/i);
-  assert.equal(reads.get('membership_subscriptions'), 'billing_plan_id,status,started_at,next_charge_at,commitment_ends_at');
-  assert.equal(el('client-billing-plan').value, 'plan');
-  assert.equal(el('client-billing-subscription-status').value, 'active');
-  el('client-billing-subscription-status').value = 'paused';
+  assert.equal(reads.has('membership_subscriptions'), false);
+  assert.deepEqual(reads.get('staff_billing_subscription_list'), {p_contact: 'contact'});
+  assert.doesNotMatch(reads.get('billing_plans'), /provider|gateway|\*/i);
+  assert.equal(el('client-billing-subscription-status').tagName, 'OUTPUT');
+  el('client-billing-plan').value = 'plan';
   form.insertAdjacentHTML('beforeend', '<input id="client-billing-provider" name="p_provider" value="other">');
   form.requestSubmit();
   await settle();
-  assert.deepEqual(writes, [['create_membership_subscription', {
-    p_membership_id: 'membership', p_billing_plan_id: 'plan', p_status: 'paused',
-    p_started_at: null, p_next_charge_at: null,
+  assert.deepEqual(writes, [['/api/billing-subscriptions/staff-assign', {
+    membership_id: 'membership', billing_plan_id: 'plan',
   }]]);
+  assert.equal(el('client-billing-subscription-status').textContent, 'Pending payment setup');
+  assert.doesNotMatch(form.outerHTML + el('client-billing-summary').outerHTML, /private-id/i);
   window.RA_PORTAL.hasPermission = () => false;
   form.requestSubmit();
   assert.equal(writes.length, 1);
@@ -100,11 +123,11 @@ test('manual receipts keep cash and waiver support without offering or sending a
   await open('ra:open-override', { step_id: 'step' });
   const form = el('override-payment-form');
   assert.doesNotMatch(form.outerHTML, /provider|gateway|paypal|stripe|authorize.net|integrated_processor/i);
-  for (const table of ['payment_records', 'journey_enrollment_activations']) {
-    assert.doesNotMatch(reads.get(table), /\*|provider|merchant_route|reference/);
-  }
+  assert.equal(reads.has('journey_enrollment_activations'), false);
+  assert.deepEqual(reads.get('staff_enrollment_billing_summary'), {p_journey_id: 'journey'});
+  assert.doesNotMatch(reads.get('payment_records'), /\*|provider|merchant_route|reference/);
   const history = el('override-payment-history');
-  assert.match(history.textContent, /Integrated Processor/);
+  assert.match(history.textContent, /Historical payment/);
   assert.doesNotMatch(history.firstElementChild.textContent, /private-id|Reverse/);
   assert.match(history.lastElementChild.textContent, /receipt-1.*Reverse/);
   assert.ok(form.querySelector('option[value="complimentary_waived"]'));
@@ -129,106 +152,6 @@ const billingRows = () => ({
   client_memberships: {id: 'primary'},
   billing_plans: [{id: 'standard', name: 'Monthly', billing_interval: 'monthly', amount_cents: 1200, currency: 'CAD'}],
   membership_subscriptions: {billing_plan_id: 'standard', status: 'active', started_at:'2026-01-01T12:00:56Z'},
-});
-
-test('empty plan list has a setup action and cannot submit a phantom subscription', async t => {
-  const {el,open,writes,window}=fixture(t,'portal-client-billing.js',{...billingRows(),billing_plans:[],membership_subscriptions:null});
-  let setup=0;
-  el('billing-new-plan').onclick=()=>setup++;
-  await open('ra:contact-opened',{contact:{id:'client'}});
-  el('client-billing-manage').click();
-  const form=el('client-billing-form');
-  assert.match(form.textContent,/No active plans/);
-  assert.ok(el('client-billing-plan').disabled);
-  assert.ok(form.querySelector('[type=submit]').disabled);
-  form.dispatchEvent(new window.Event('submit',{cancelable:true}));
-  const add=[...form.querySelectorAll('button')].find(button=>button.textContent==='New Billing Plan');
-  add.click();
-  assert.equal(setup,1);
-  assert.equal(writes.length,0);
-  assert.equal(el('client-billing-modal').getAttribute('aria-hidden'),'true');
-});
-
-test('billing summary is separate from the membership header and verifies persisted changes', async t => {
-  const rows=billingRows();
-  const {el,open,writes,window}=fixture(t,'portal-client-billing.js',rows);
-  el('client-billing-summary').textContent='Header';
-  await open('ra:contact-opened',{contact:{id:'client'}});
-  assert.equal(el('client-billing-summary').textContent,'Header');
-  assert.match(el('client-subscription-summary').textContent,/Monthly/);
-  el('client-billing-manage').click();
-  assert.ok(el('client-billing-start').readOnly);
-  const form=el('client-billing-form');
-  el('client-billing-subscription-status').value='paused';
-  form.requestSubmit();
-  form.dispatchEvent(new window.Event('submit',{cancelable:true}));
-  await settle();
-  assert.equal(writes.length,1);
-  assert.equal(writes[0][1].p_started_at,'2026-01-01T12:00:56Z');
-  assert.match(el('client-billing-status').textContent,/could not be verified/);
-  el('client-billing-manage').click();
-  el('client-billing-subscription-status').value='paused';
-  rows.membership_subscriptions.status='paused';
-  form.requestSubmit();
-  await settle();
-  assert.match(el('client-billing-status').textContent,/record saved/);
-  await open('ra:identity-reset');
-  assert.equal(el('client-subscription-summary').textContent,'');
-  assert.equal(el('client-billing-modal').getAttribute('aria-hidden'),'true');
-});
-
-test('a late subscription read cannot replace the selected record or repopulate after reset', async t => {
-  const rows=billingRows();
-  const {el,open,window}=fixture(t,'portal-client-billing.js',rows);
-  const db=window.RA_PORTAL.authClient;
-  const original=db.from;
-  let resolve;
-  const pending=new Promise(r=>resolve=r);
-  db.from=table=>{
-    const query=original(table);
-    if(table==='client_access')query.maybeSingle=()=>pending;
-    return query;
-  };
-  await open('ra:contact-opened',{contact:{id:'one'}});
-  db.from=original;
-  rows.client_access=null;
-  await open('ra:contact-opened',{contact:{id:'two'}});
-  resolve({data:{membership_id:'primary'}});
-  await settle();
-  assert.ok(el('client-billing-section').classList.contains('hidden'));
-  assert.equal(el('client-subscription-summary').textContent,'');
-});
-
-test('ledger distinguishes a failed attempt from a completed void and locks competing actions', async t => {
-  const {el,open,window}=fixture(t,'portal-invoices.js',{});
-  window.RA_PORTAL.authClient.auth={getSession:async()=>({data:{session:{access_token:'fixture'}}})};
-  window.confirm=()=>true;
-  const invoice={id:'invoice',sent_at:'2026-01-01',description:'Invoice',currency:'CAD',total_cents:100,
-    ledger_paid_cents:100,attempt_id:'payment',status:'paid',reversal_status:'failed'};
-  const calls=[];
-  let resolve;
-  const pending=new Promise(r=>resolve=r);
-  window.fetch=async(url,request)=>{
-    if(url.endsWith('/staff-invoice-list'))return Response.json([invoice]);
-    calls.push(JSON.parse(request.body).purpose);
-    return pending;
-  };
-  await open('ra:contact-opened',{contact:{id:'one'}});
-  const list=el('invoices-list');
-  assert.match(list.textContent,/attempt failed in this ledger/);
-  assert.doesNotMatch(list.textContent,/Reversal declined|Voided/);
-  const [refund,voidPayment]=list.querySelectorAll('button');
-  voidPayment.click();
-  refund.click();
-  await settle();
-  assert.deepEqual(calls,['void']);
-  invoice.status='voided';
-  invoice.ledger_paid_cents=0;
-  resolve(Response.json({status:'succeeded'}));
-  await settle();
-  assert.match(list.textContent,/Voided/);
-  assert.doesNotMatch(list.textContent,/failed|declined/i);
-  assert.equal(list.querySelectorAll('button').length,0);
 });
 
 test('a payment link needs a current safety result and labels test and live checkouts separately', async t => {

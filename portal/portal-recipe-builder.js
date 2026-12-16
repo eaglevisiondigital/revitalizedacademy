@@ -41,6 +41,10 @@
           '<label><span>Recipe servings</span><div class="recipe-builder-inline"><input id="recipe-builder-servings" type="number" min="0.1" step="0.1"><button id="recipe-builder-save-servings" class="secondary-button compact" type="button">Save</button></div></label>'+
           '<div id="recipe-builder-calculation-state" class="recipe-builder-calculation-state"></div>'+
         '</section>'+
+        '<section class="recipe-builder-panel recipe-builder-method" aria-labelledby="recipe-builder-method-title" hidden>'+
+          '<div class="recipe-builder-panel-head"><strong id="recipe-builder-method-title">Instructions</strong></div>'+
+          '<p id="recipe-builder-instructions"></p>'+
+        '</section>'+
         '<div class="recipe-builder-layout">'+
           '<section class="recipe-builder-panel">'+
             '<div class="recipe-builder-panel-head"><div><strong>Ingredients</strong><span>Each linked food contributes its full nutrient profile.</span></div></div>'+
@@ -107,7 +111,7 @@
         .eq("active",true)
         .order("sort_order"),
       client.from("recipes")
-        .select("id,methodology_id,title,servings,nutrition,nutrition_calculated_at,nutrition_calculation_meta")
+        .select("id,methodology_id,title,servings,instructions,nutrition,nutrition_calculated_at,nutrition_calculation_meta")
         .eq("id",activeRecipe.id)
         .single()
     ]);
@@ -265,6 +269,9 @@
     ensureModal();
     modal.querySelector("#recipe-builder-title").textContent=activeRecipe?.title||"Build Recipe";
     modal.querySelector("#recipe-builder-servings").value=activeRecipe?.servings??"";
+    const instructions=typeof activeRecipe.instructions==="string"?activeRecipe.instructions.trim():"";
+    modal.querySelector("#recipe-builder-instructions").textContent=instructions;
+    modal.querySelector(".recipe-builder-method").hidden=!instructions;
     renderFoodOptions();
     renderIngredients();
     renderCalculation();

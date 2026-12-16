@@ -20,6 +20,7 @@
       "content-library":'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="8" y="4" width="5" height="16" rx="1"/><path d="m14 5 4.8-1.2L23 19l-4.8 1.2L14 5Z"/></svg>',
       community:'<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M2.5 20c.4-4.2 2.4-6.5 5.5-6.5s5.1 2.3 5.5 6.5"/><path d="M14.5 14.5c3.7-.3 6 1.5 6.5 5.5"/></svg>',
       billing:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg>',
+      invoices:'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6m-6 4h6m-6 4h3"/></svg>',
       team:'<svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.2 8.2-8 10-4.8-1.8-8-5-8-10V6l8-3Z"/><path d="M9 11h6M12 8v6"/></svg>',
       reports:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
       help:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.3 2.3 0 1 1 3.8 1.8c-1 .7-1.6 1.3-1.6 2.5M12 16.5h.01"/></svg>',
@@ -39,15 +40,27 @@
     {key:"content-library",label:"Content Library",subs:[]},
     {key:"community",label:"Community",subs:[["Announcements",".community-admin-panel"]]},
     {key:"billing",label:"Billing & Agreements",subs:[["Billing","#billing-operations-panel"],["Agreements","#agreement-library-panel"]]},
+    {key:"invoices",label:"Invoices",subs:[]},
     {key:"team",label:"Team",subs:[["Permissions","#staff-access-panel"],["Workload","#team-workload-panel"]]},
     {key:"reports",label:"Reports",subs:[["Executive Pulse",".executive-pulse-panel"]]},
     ...(helpPanel?[{key:"help",label:"Help",subs:[]}]:[])
   ];
 
   const navEl = aside.querySelector("nav.office-nav");
+  const financialNav = new Map();
+  const guardedWorkspaces = {
+    billing: permissions => permissions("finance.view") || permissions("finance.manage"),
+    invoices: permissions => permissions("finance.manage"),
+  };
+  let permissionsLoaded = false;
+  let pendingRoute = null;
   nav.forEach((item) => {
     const group = document.createElement("div");
     group.className = "ra-nav-group";
+    if (Object.hasOwn(guardedWorkspaces, item.key)) {
+      group.classList.add("hidden");
+      financialNav.set(item.key, [group]);
+    }
     const button = document.createElement("button");
     button.type = "button";
     button.className = "office-nav-item ra-nav-item";
@@ -142,6 +155,7 @@
     "content-library":["REUSABLE CONTENT","Content Library","Manage content for the ReVitalized member and coach experience."],
     community:["COMMUNITY","Community","Announcements, spaces and member engagement across ReVitalized."],
     billing:["FINANCE & AGREEMENTS","Billing & Agreements","Membership billing, payments, agreements and signature workflows."],
+    invoices:["FINANCE","Invoices",""],
     team:["TEAM OPERATIONS","Team","Staff access, permissions, workload, onboarding and coach operations."],
     reports:["EXECUTIVE VIEW","Reports & Analytics","Growth, engagement, conversion and platform health for ReVitalized leadership."],
     help:["STAFF SUPPORT","Help","Find step-by-step instructions for working in the staff portal."]
@@ -162,6 +176,7 @@
     "content-library":[contentLibraryPanel],
     community:[content.querySelector(".community-admin-panel")],
     billing:[document.getElementById("billing-operations-panel"),document.getElementById("agreement-library-panel")],
+    invoices:[document.getElementById("global-invoices-panel")],
     team:[document.getElementById("staff-access-panel"),document.getElementById("team-workload-panel")],
     reports:[content.querySelector(".executive-pulse-panel")],
     ...(helpPanel?{help:[helpPanel]}:{})
@@ -192,6 +207,10 @@
   const qIcons={add:icon("people"),people:icon("people"),journey:icon("journey"),calendar:icon("calendar"),messages:icon("messages"),billing:icon("billing")};
   qa.forEach(([label,workspace,iName,action],idx)=>{
     const b=document.createElement("button"); b.type="button"; b.className="ra-quick-action"+(idx===0?" gold":"");
+    if (financialNav.has(workspace)) {
+      b.classList.add("hidden");
+      financialNav.get(workspace).push(b);
+    }
     b.innerHTML='<span class="ra-quick-action-icon">'+qIcons[iName]+'</span><span>'+label+'</span>';
     b.addEventListener("click",()=>{setWorkspace(workspace); if(action) setTimeout(action,50);});
     quickGrid.append(b);
@@ -205,7 +224,19 @@
     return [...set];
   }
 
+  function financialWorkspaceAllowed(key) {
+    return !Object.hasOwn(guardedWorkspaces, key) ||
+      Boolean(permissionsLoaded && guardedWorkspaces[key](permission => window.RA_PORTAL?.hasPermission?.(permission)));
+  }
+
   function setWorkspace(key,target,hash=key){
+    pendingRoute = null;
+    if (!financialWorkspaceAllowed(key)) {
+      if (!permissionsLoaded) pendingRoute = [key, target, hash];
+      else hash = "dashboard";
+      key = "dashboard";
+      target = null;
+    }
     if(!Object.hasOwn(workspaceMap,key)) key="dashboard";
     document.body.dataset.raWorkspace=key;
     const [eye,title,desc]=headings[key];
@@ -264,6 +295,21 @@
     else if(fallback)setWorkspace(fallback);
   }
   window.addEventListener("hashchange",()=>openHashWorkspace());
+  document.addEventListener("ra:permissions-loaded", () => {
+    permissionsLoaded = true;
+    for (const [key, nodes] of financialNav) {
+      for (const node of nodes) node.classList.toggle("hidden", !financialWorkspaceAllowed(key));
+    }
+    if (pendingRoute) setWorkspace(...pendingRoute);
+    else if (!financialWorkspaceAllowed(document.body.dataset.raWorkspace)) setWorkspace("dashboard");
+  });
+  for (const event of ["ra:staff-access-reset", "ra:permissions-reset", "ra:identity-reset"]) {
+    document.addEventListener(event, () => {
+      permissionsLoaded = false;
+      for (const nodes of financialNav.values()) for (const node of nodes) node.classList.add("hidden");
+      if (Object.hasOwn(guardedWorkspaces, document.body.dataset.raWorkspace)) setWorkspace("dashboard");
+    });
+  }
   openHashWorkspace("dashboard");
 
   // Keep hidden-by-permission panels hidden without breaking workspace state.

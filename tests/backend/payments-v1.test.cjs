@@ -7,7 +7,8 @@ async function actor(uid,sql,args=[],role='authenticated'){await q('savepoint ac
 const service=(action,data={})=>actor(null,'select public.payment_service_command($1,$2) result',[action,data],'service_role').then(r=>r.rows[0].result);
 const spec=(extra={})=>({product:'coaching',description:'Approved Local Coaching',plan:'one_time',country:'CA',currency:'CAD',merchant_route:'CA_AUTHORIZE_NET',total_cents:400000,schedule:[{amount_cents:400000,due_at:new Date().toISOString()}],...extra});
 const programSpec=(code='holistic_foundations_3_month',amount=8900,mode='monthly',extra={})=>spec({product:'program_plan',plan_code:code,description:'Browser value is not authoritative',plan:mode,total_cents:amount,schedule:[{amount_cents:amount,due_at:new Date().toISOString()}],...extra});
-async function create(u=owner,c=contact,data=spec()){const hash=digest();const id=(await actor(u,'select public.staff_create_payment_request($1,$2,$3,$4) id',[c,data,hash,randomUUID()])).rows[0].id;return{id,hash};}
+// Exercise the retired checkout logic against synthetic historical rows without reopening its RPC grant.
+async function create(u=owner,c=contact,data=spec()){const hash=digest();const id=(await actor(u,'select public.staff_create_payment_request($1,$2,$3,$4) id',[c,data,hash,randomUUID()],'postgres')).rows[0].id;return{id,hash};}
 async function activateProgramPlan(code='holistic_foundations_3_month'){await q("update public.payment_merchant_routes set configuration_state='live_ready',payment_enabled=true where route_key='CA_AUTHORIZE_NET'");await q("update public.program_plan_prices set checkout_state='live_ready' where market_code='CA'");return actor(owner,'select public.save_production_client_plan_intent($1,$2)',[contact,code]);}
 const begin=r=>service('begin',{token_hash:r.hash,consent_version:'payments-v1'});
 const transaction=(ctx,extra={})=>({provider_transaction_id:'1234567',reference:ctx.attempt.reference,amount_cents:ctx.installment.amount_cents,status:'paid',provider_mode:'sandbox',merchant_route:'CA_AUTHORIZE_NET',currency:'CAD',last_four:'1111',card_brand:'Visa',occurred_at:new Date().toISOString(),...extra});
@@ -26,9 +27,21 @@ before(()=>db.connect());after(()=>db.end());beforeEach(async()=>{
  event=await val("insert into public.webinar_events(slug,title,starts_at,capacity) values($1,'Local Webinar',now()+interval '1 day',50) returning id",[randomUUID()]);
  await q("update private.payment_configuration set enabled=true,provider_mode='sandbox',canadian_currency_verified=true,webinar_event_id=$1",[event]);
 });afterEach(()=>q('rollback'));
-test('Owner/Admin and authorized assigned Coach create; member/inactive/pending/out-of-scope denied',async()=>{for(const u of [owner,admin,coach])assert((await create(u)).id);for(const u of [member,inactive,pending])await assert.rejects(create(u),/Not authorized/);await assert.rejects(create(coach,other),/Not authorized/);});
+test('retired request construction retains scope in historical fixtures while the portal RPC is closed',async()=>{
+ const sql='select public.staff_create_payment_request($1,$2,$3,$4)';
+ for(const role of ['anon','authenticated','service_role'])await assert.rejects(actor(owner,sql,[contact,spec(),digest(),randomUUID()],role),/permission denied/);
+ for(const u of [owner,admin,coach])assert((await create(u)).id);
+ for(const u of [member,inactive,pending])await assert.rejects(create(u),/Not authorized/);
+ await assert.rejects(create(coach,other),/Not authorized/);
+});
 test('explicit financial deny override defeats Owner default',async()=>{await q("insert into public.staff_permission_overrides(user_id,permission_key,allowed,updated_by) values($1,'finance.manage',false,$1)",[owner]);await assert.rejects(create(),/Not authorized/);});
-test('staff list requires finance.view and contact scope; member cannot inspect billing',async()=>{await create();assert.equal((await actor(coach,'select public.staff_list_payment_requests($1) r',[contact])).rows[0].r.length,1);for(const[u,c]of[[member,contact],[coach,other],[inactive,contact]])await assert.rejects(actor(u,'select public.staff_list_payment_requests($1)',[c]),/Not authorized/);});
+test('staff list requires Manage Financial and contact scope; a financial viewer cannot inspect billing',async()=>{
+ await create();
+ assert.equal((await actor(coach,'select public.staff_list_payment_requests($1) r',[contact])).rows[0].r.length,1);
+ for(const[u,c]of[[member,contact],[coach,other],[inactive,contact]])await assert.rejects(actor(u,'select public.staff_list_payment_requests($1)',[c]),/Not authorized/);
+ await q("insert into public.staff_permission_overrides(user_id,permission_key,allowed,updated_by) values($1,'finance.manage',false,$2)",[coach,owner]);
+ await assert.rejects(actor(coach,'select public.staff_list_payment_requests($1)',[contact]),/Not authorized/);
+});
 test('public service and private tables deny direct anonymous/authenticated access',async()=>{for(const role of ['anon','authenticated']){await assert.rejects(actor(member,"select public.payment_service_command('configuration','{}')",[],role),/permission denied/);for(const table of ['payment_requests','payment_attempts','payment_configuration','payment_provider_transactions','payment_webhook_inbox','payment_receipt_outbox'])await assert.rejects(actor(member,'select * from private.'+table,[],role),/permission denied/);}});
 test('valid token returns sanitized request; invalid/expired/other-client tokens denied',async()=>{const r=await create();const summary=await service('summary',{token_hash:r.hash});assert(!JSON.stringify(summary).includes(contact));assert(!('payer_email'in summary));assert.equal(summary.contract_total_cents,400000);await assert.rejects(service('summary',{token_hash:digest()}),/link_unavailable/);await assert.rejects(service('summary',{token_hash:r.hash,actor_id:member,actor_email:'other@example.invalid'}),/link_unavailable/);await q("update private.payment_requests set expires_at=now()-interval '1 second' where id=$1",[r.id]);await assert.rejects(begin(r),/link_unavailable/);});
 test('fixed plans require 2–4 positive integer installments and exact total',async()=>{for(const count of [2,3,4]){const values=Array.from({length:count},(_,i)=>({amount_cents:Math.floor(400000/count)+(i<400000%count?1:0),due_at:new Date(Date.now()+i*86400000).toISOString()}));assert((await create(owner,contact,spec({plan:'installments',schedule:values}))).id);}for(const schedule of [[{amount_cents:399999,due_at:new Date().toISOString()}],[{amount_cents:0,due_at:new Date().toISOString()}]])await assert.rejects(create(owner,contact,spec({schedule})),/unbalanced_plan|invalid_amount/);});
@@ -85,9 +98,13 @@ test('the NMI trigger posts every outcome once and projects the reconciled balan
     await nmiLedgerCommand('outcome', paid);
     await nmiLedgerCommand('outcome', paid);
     assert.equal((await service('summary', {token_hash: request.hash})).paid_cents, 400000);
-    const reversal = await nmiLedgerCommand('reversal_claim', {actor_id: owner, attempt_id: sale.id, purpose, provider_mode: 'sandbox'});
+    const reversalInput = {actor_id: owner, attempt_id: sale.id, purpose, provider_mode: 'sandbox'};
+    const reason = 'Test client requested a reversal';
+    await assert.rejects(nmiLedgerCommand('reversal_claim', reversalInput), /invalid_reversal_reason/);
+    await assert.rejects(nmiLedgerCommand('reversal_claim', {...reversalInput, reason, actor_id: member}), /reversal_not_available/);
+    const reversal = await nmiLedgerCommand('reversal_claim', {...reversalInput, reason});
     assert.equal(reversal.original_transaction_id, saleId);
-    await assert.rejects(nmiLedgerCommand('reversal_claim', {actor_id: owner, attempt_id: sale.id, purpose, provider_mode: 'sandbox'}), /payment_processing/);
+    await assert.rejects(nmiLedgerCommand('reversal_claim', {...reversalInput, reason}), /payment_processing/);
     const reversed = nmiOutcome(reversal, purpose === 'refund' ? 'refunded' : 'voided', purpose === 'void' ? saleId : '991');
     await nmiLedgerCommand('outcome', reversed);
     await nmiLedgerCommand('outcome', reversed);
@@ -101,7 +118,36 @@ test('the NMI trigger posts every outcome once and projects the reconciled balan
     const summary = await service('summary', {token_hash: request.hash});
     assert.equal(summary.paid_cents, 0);
     assert.equal(summary.status, reversed.status);
+    const [audit] = await val('select private.invoice_reversal_history($1)', [request.id]);
+    assert.equal(audit.issued_by, owner);
+    assert.equal(audit.status, 'succeeded');
+    assert.equal(audit.amount_cents, 400000);
+    assert.equal(audit.reason, reason);
+    assert.equal(audit.purpose, purpose);
+    assert(Number.isFinite(Date.parse(audit.issued_at)));
+    assert(!('provider_transaction_id' in audit));
   }
+});
+
+test('a declined reversal keeps the invoice paid and records a safe reason for staff', async () => {
+  const request = await create();
+  const sale = await nmiClaim(request);
+  await nmiLedgerCommand('outcome', nmiOutcome(sale, 'paid', '9821'));
+  const reason = 'Synthetic client requested a refund';
+  const reversal = await nmiLedgerCommand('reversal_claim', {
+    actor_id: owner, attempt_id: sale.id, purpose: 'refund', reason, provider_mode: 'sandbox',
+  });
+  const result = await nmiLedgerCommand('outcome', nmiOutcome(reversal, 'failed', null, {
+    failure_code: 'nmi_300', reason_category: 'not_settled',
+  }));
+  assert.equal(result.reversal_reason_category, 'not_settled');
+  assert.equal((await service('summary', {token_hash: request.hash})).paid_cents, 400000);
+  assert.equal(await val('select private.invoice_reversal_attempt_id($1)', [request.id]), sale.id);
+  const [audit] = await val('select private.invoice_reversal_history($1)', [request.id]);
+  assert.equal(audit.reason_category, 'not_settled');
+  assert.equal(audit.reason, reason);
+  assert(!('failure_code' in audit));
+  await assert.rejects(nmiLedgerCommand('outcome', nmiOutcome(reversal, 'failed', null), 'authenticated'), /permission denied/);
 });
 
 test('NMI inbox deduplicates deliveries, keeps unknowns non-posting, and blocks stale or mismatched results', async () => {
@@ -127,12 +173,13 @@ const nmiCheckout = (action, input) =>
   actor(null, 'select public.nmi_checkout_command($1,$2) result', [action, input], 'service_role')
     .then(result => result.rows[0].result);
 const invoiceDraft = (extra = {}, staff = owner) => invoice('create', {
-  contact_id: contact, nonce: randomUUID(), description: 'Local invoice', total_cents: 12345, ...extra,
+  contact_id: contact, nonce: randomUUID(), line_items: [{description: 'Local invoice', amount_cents: 10000},
+    {description: 'Second line', amount_cents: 2345}], due_date: '2099-01-01', ...extra,
 }, staff);
 async function claimInvoiceSend(id, extra = {}) {
   const context = await invoice('delivery_context', {invoice_id: id});
   return invoice('claim_send', {
-    invoice_id: id, token_hash: digest(), provider_mode: 'sandbox', gateway: 'nmi',
+    invoice_id: id, token_hash: digest(), provider_mode: 'sandbox',
     payer_email: context.payer_email, ...extra,
   });
 }
@@ -144,18 +191,18 @@ async function sendInvoice(id, extra = {}) {
 }
 
 test('invoice creation is scoped, binds currency to the contact, and replays the same draft once', async () => {
-  const input = {nonce: randomUUID(), total_cents: 8900};
+  const input = {nonce: randomUUID(), line_items: [{description: 'Completed service', amount_cents: 8900}]};
   const draft = await invoiceDraft(input, coach);
   assert.equal(draft.status, 'draft');
   assert.equal(draft.currency, 'CAD');
   assert.equal(draft.total_cents, 8900);
   assert.equal((await invoiceDraft(input, coach)).id, draft.id);
-  await assert.rejects(invoiceDraft({...input, total_cents: 8901}, coach), /invalid_invoice/);
+  await assert.rejects(invoiceDraft({...input, line_items: [{description: 'Changed', amount_cents: 8901}]}, coach), /invalid_invoice/);
   await assert.rejects(invoiceDraft({contact_id: other}, coach), /invoice_not_available/);
   await assert.rejects(invoice('list', {contact_id: contact}, member), /invoice_not_available/);
   await assert.rejects(actor(owner, "select public.payment_invoice_command('list','{}')"), /permission denied/);
   await q("update public.contacts set country='United States' where id=$1",[other]);
-  assert.equal((await invoiceDraft({contact_id: other, currency: 'CAD'})).currency, 'USD');
+  await assert.rejects(invoiceDraft({contact_id: other, currency: 'CAD'}), /invoice_market_unavailable/);
   assert.equal(Number(await val('select count(*) from private.payment_requests where contact_id in ($1,$2)', [contact, other])), 0);
 });
 
@@ -174,6 +221,10 @@ test('invoice delivery has one claim, retries with the same link, and records se
   assert.notEqual(retry.claim_id, job.claim_id);
   const sent = await invoice('sent', {invoice_id: id, claim_id: retry.claim_id});
   assert.equal(sent.status, 'sent');
+  assert(Number.isFinite(Date.parse(sent.sent_at)));
+  assert.equal(sent.recipient, job.payer_email);
+  assert.equal(sent.line_items.length, 2);
+  await assert.rejects(invoice('edit', {invoice_id: id, line_items: sent.line_items, due_date: sent.due_date}), /invoice_locked/);
   assert.equal((await invoice('delivery_context', {invoice_id: id})).invoice.id, sent.id);
   assert.equal((await list())[0].id, sent.id);
   const paymentRequests = await actor(owner, 'select public.staff_list_payment_requests($1) result', [contact]);
@@ -181,11 +232,13 @@ test('invoice delivery has one claim, retries with the same link, and records se
   assert.equal(Number(await val('select count(*) from private.payment_requests where token_hash=$1', [token_hash])), 1);
 });
 
-test('invoice payment reconciles only a matching successful ledger entry, then marks paid idempotently', async () => {
+test('verified invoice payment auto-marks paid and enqueues one receipt only', async () => {
   const {id} = await invoiceDraft();
   const {token_hash} = await sendInvoice(id);
   const listed = async () => (await invoice('list', {contact_id: contact}))[0];
-  const claim = () => nmiCheckout('claim', {token_hash, provider_mode: 'sandbox', consent_version: 'payments-v1'});
+  const claim = (amount = 12345) => nmiCheckout('claim', {token_hash, provider_mode: 'sandbox', consent_version: 'payments-v1', invoice_amount_cents: amount});
+  await assert.rejects(claim(12344), /invoice_amount_changed/);
+  assert.equal((await invoice('public_details', {token_hash})).line_items.length, 2);
   const declined = await claim();
   const outcome = (checkout, status, provider_transaction_id) => nmiLedgerCommand('outcome', {
     reference: checkout.attempt.reference, amount_cents: checkout.amount_cents, currency: 'CAD',
@@ -198,18 +251,29 @@ test('invoice payment reconciles only a matching successful ledger entry, then m
   const approved = await claim();
   await outcome(approved, 'paid', '1002');
   const received = await listed();
-  assert.equal(received.status, 'payment_received');
+  assert.equal(received.status, 'paid');
+  assert.equal(received.payments[0].method, 'card');
   assert.equal(received.ledger_paid_cents, 12345);
   assert.equal(received.attempt_id, approved.attempt.id);
   await assert.rejects(invoice('mark_paid', {invoice_id: id}), /invoice_reconcile_required/);
-  assert.equal((await invoice('reconcile', {invoice_id: id})).status, 'reconciled');
+  assert.equal((await invoice('reconcile', {invoice_id: id})).status, 'paid');
   const paid = await invoice('mark_paid', {invoice_id: id});
   assert.equal(paid.status, 'paid');
   assert.equal((await invoice('mark_paid', {invoice_id: id})).paid_at, paid.paid_at);
   assert.equal((await service('summary', {token_hash})).paid_cents, 12345);
 
+  await outcome(approved, 'paid', '1002');
+  assert.equal(await val('select count(*)::int from private.payment_receipt_outbox'), 1);
+  assert.equal(await invoice('receipt_claim', {recipients: ['wrong@example.invalid']}), null);
+  const recipients = [received.recipient];
+  const receipt = await invoice('receipt_claim', {recipients});
+  assert.equal(receipt.amount_cents, 12345);
+  assert.equal(await invoice('receipt_claim', {recipients}), null);
+  await invoice('receipt_done', {id: receipt.id, claim: receipt.claim, delivered: true});
+  assert.equal(await val('select count(*)::int from private.payment_receipt_outbox where sent_at is not null'), 1);
+
   const reverse = await nmiLedgerCommand('reversal_claim', {
-    actor_id: owner, attempt_id: approved.attempt.id, purpose: 'refund', provider_mode: 'sandbox',
+    actor_id: owner, attempt_id: approved.attempt.id, purpose: 'refund', provider_mode: 'sandbox', reason: 'Synthetic test refund',
   });
   await nmiLedgerCommand('outcome', {
     reference: reverse.reference, amount_cents: reverse.amount_cents, currency: 'CAD', provider_mode: 'sandbox',
@@ -220,17 +284,49 @@ test('invoice payment reconciles only a matching successful ledger entry, then m
   await assert.rejects(invoice('mark_paid', {invoice_id: id}), /invoice_ledger_unmatched/);
 });
 
-test('Authorize.Net invoices keep the legacy CAD payment and reconciliation path', async () => {
-  const {id} = await invoiceDraft();
-  const {sent, token_hash} = await sendInvoice(id, {gateway: 'authorize_net'});
-  assert.equal(sent.merchant_route, 'CA_AUTHORIZE_NET');
-  const context = await begin({hash: token_hash});
-  await service('reconcile', transaction(context));
-  const reconciled = await invoice('reconcile', {invoice_id: id});
-  assert.equal(reconciled.status, 'reconciled');
-  assert.equal(reconciled.ledger_paid_cents, 12345);
-  assert.equal(reconciled.attempt_id, null);
-  assert.equal((await invoice('mark_paid', {invoice_id: id})).status, 'paid');
+test('global and per-record invoice actions enforce finance scope, and external payment posts exactly once', async () => {
+  await q("alter table public.payment_records enable trigger a_production_payment_record_hold");
+  const draft = await invoiceDraft();
+  const edited = await invoice('edit', {invoice_id: draft.id, due_date: '2099-09-01', note: 'Test note',
+    line_items: [{description: 'Test revised line', amount_cents: 6000}, {description: 'Test additional line', amount_cents: 4000}]});
+  assert.equal(edited.total_cents, 10000);
+  const nonce = randomUUID();
+  const external = {invoice_id: draft.id, amount_cents: 2200, received_date: '2026-01-01', method_note: 'Test e-transfer', nonce};
+  const partial = await invoice('external', external);
+  assert.equal(partial.status, 'partially_paid');
+  assert.equal(partial.ledger_paid_cents, 2200);
+  assert.equal(partial.payments[0].method_note, 'Test e-transfer');
+  assert.equal((await invoice('external', external)).ledger_paid_cents, 2200);
+  assert.equal(await val('select count(*)::int from private.payment_invoice_external_payments'), 1);
+  await assert.rejects(invoice('external', {...external, amount_cents: 2201}), /invalid_invoice/);
+  await assert.rejects(invoice('external', {...external, nonce: randomUUID(), amount_cents: 7801}), /invoice_amount_changed/);
+
+  const {token_hash} = await sendInvoice(draft.id);
+  assert.equal((await invoice('public_details', {token_hash})).external_paid_cents, 2200);
+  const checkout = await nmiCheckout('context', {token_hash, provider_mode: 'sandbox',
+    consent_version: 'payments-v1', invoice_amount_cents: 7800});
+  assert.equal(checkout.amount_cents, 7800);
+  const full = await invoice('external', {...external, nonce: randomUUID(), amount_cents: 7800});
+  assert.equal(full.status, 'paid');
+  assert.equal(full.ledger_paid_cents, 10000);
+  await assert.rejects(nmiCheckout('claim', {token_hash, provider_mode: 'sandbox',
+    consent_version: 'payments-v1', invoice_amount_cents: 7800}), /nothing_due/);
+  assert.equal(await val('select count(*)::int from public.payment_records'), 0);
+
+  const voidable = await invoiceDraft({contact_id: other});
+  const voided = await invoice('void', {invoice_id: voidable.id, reason: 'Test draft void'});
+  assert.equal(voided.status, 'voided');
+  assert.equal(voided.void_reason, 'Test draft void');
+  assert.equal(voided.voided_by, owner);
+  const global = await invoice('global_list', {limit: 1});
+  assert.equal(global.invoices.length, 1);
+  assert(global.has_more);
+  assert.equal((await invoice('global_list', {status: 'paid'})).invoices[0].id, full.id);
+  assert.equal((await invoice('global_list', {contact_id: other})).invoices[0].id, voidable.id);
+  await q("insert into public.staff_permission_overrides(user_id,permission_key,allowed,updated_by) values($1,'finance.manage',false,$2)", [coach, owner]);
+  await assert.rejects(invoice('global_list', {}, coach), /invoice_not_available/);
+  await assert.rejects(invoice('list', {contact_id: contact}, coach), /invoice_not_available/);
+  await assert.rejects(invoice('external', external, coach), /invoice_not_available/);
 });
 
 test('abandoned NMI claims move to review without retry and can later reconcile', async () => {
@@ -345,7 +441,7 @@ test('enrollment requires an exact verified first payment and a real signature f
   assert.equal(onboarding.enrollments[0].net_paid_cents, amount);
 
   const reversal = await nmiLedgerCommand('reversal_claim', {
-    actor_id: owner, attempt_id: checkout.attempt.id, purpose: 'refund', provider_mode: 'sandbox',
+    actor_id: owner, attempt_id: checkout.attempt.id, purpose: 'refund', provider_mode: 'sandbox', reason: 'Synthetic enrollment refund',
   });
   await nmiLedgerCommand('outcome', nmiOutcome(reversal, 'refunded', '10002'));
   assert.deepEqual(await nmiLedgerCommand('webhook', {...webhook, event_id: randomUUID()}), {matched: true});
@@ -450,7 +546,7 @@ test('NMI $89 CAD consent creates one anchored subscription and continues beyond
   await nmiLedgerCommand('outcome', {...sale, vault_id: 'test-vault-ca'});
   assert.equal((await fixture.summary()).recurring_state, 'active');
   assert.equal(await val(`
-    select (r.next_subscription_due_at at time zone 'UTC')=(b.billing_anchor_at at time zone 'UTC')+interval '1 month'
+    select r.next_subscription_due_at=b.billing_anchor_at+interval '1 month'
     from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
     where r.id=$1
   `, [fixture.requestId]), true);
@@ -516,7 +612,7 @@ test('CAD prepayment charges $267 once and does not draw from the vault until th
   await nmiLedgerCommand('outcome', paid);
   assert.deepEqual((await fixture.summary()).schedule.map(item => item.amount_cents), [26700, 8900]);
   assert.equal(await val(`
-    select (r.next_subscription_due_at at time zone 'UTC')=(b.billing_anchor_at at time zone 'UTC')+interval '3 months'
+    select r.next_subscription_due_at=b.billing_anchor_at+interval '3 months'
     from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
     where r.id=$1
   `, [fixture.requestId]), true);
@@ -542,13 +638,13 @@ test('CAD prepayment charges $267 once and does not draw from the vault until th
   assert.equal('enrollment_payment_option' in retry, false);
   await nmiLedgerCommand('outcome', nmiOutcome(retry.attempt, 'paid', '20202', {vault_id: 'test-prepaid-renewal-vault'}));
   assert.equal(await val(`
-    select (r.next_subscription_due_at at time zone 'UTC')=(b.billing_anchor_at at time zone 'UTC')+interval '4 months'
+    select r.next_subscription_due_at=b.billing_anchor_at+interval '4 months'
     from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
     where r.id=$1
   `, [fixture.requestId]), true);
 
   const reversal = await nmiLedgerCommand('reversal_claim', {
-    actor_id: owner, attempt_id: claim.attempt.id, purpose: 'refund', provider_mode: 'sandbox',
+    actor_id: owner, attempt_id: claim.attempt.id, purpose: 'refund', provider_mode: 'sandbox', reason: 'Synthetic prepayment refund',
   });
   await nmiLedgerCommand('outcome', nmiOutcome(reversal, 'refunded', '20203'));
   assert.equal((await actor(fixture.payer, 'select public.member_paid_access_allowed() result')).rows[0].result, false);
@@ -631,22 +727,153 @@ test('NMI USD renewal declines recover with a verified new card, unknowns stop r
     [fixture.requestId]), 3);
 });
 
-test('Manage Billing leaves signed enrollment terms untouched and refuses unauthorized or mismatched saves', async () => {
-  const {enrollment} = await recurringEnrollmentFixture();
-  const original = async () => val('select to_jsonb(m) from public.client_memberships m where activation_id=$1',[enrollment.activation_id]);
-  const before = await original();
-  const plan = await val(`insert into public.billing_plans(plan_key,name,program_code,billing_interval,amount_cents,currency,commitment_months)
-    values($1,'Signed terms',$2,$3,$4,$5,$6) returning id`,[randomUUID(),before.program_code,before.billing_choice,before.amount_cents,before.currency,before.commitment_months]);
-  const save = (user,extra=null) => actor(user,`select public.create_membership_subscription(
-    p_membership_id=>$1,p_billing_plan_id=>$2,p_status=>'pending',p_provider=>$3) id`,[before.id,plan,extra]);
-  await assert.rejects(save(member),/permission required/);
-  await assert.rejects(save(owner,'override'),/Unsupported subscription fields/);
-  await q('update public.billing_plans set amount_cents=amount_cents+1 where id=$1',[plan]);
-  await assert.rejects(save(owner),/matching the saved enrollment/);
-  assert.equal(await val('select count(*)::int from public.membership_subscriptions where membership_id=$1',[before.id]),0);
-  await q('update public.billing_plans set amount_cents=amount_cents-1 where id=$1',[plan]);
-  assert.ok((await save(owner)).rows[0].id);
-  assert.deepEqual(await original(),before);
-  await assert.rejects(actor(owner,'update public.client_memberships set amount_cents=1 where id=$1',[before.id]),/Start Enrollment/);
-  assert.deepEqual(await original(),before);
+async function enablePayerCreation() {
+  await q("insert into public.staff_permission_catalog(permission_key,label,category) values('crm.manage','Manage clients','CRM') on conflict do nothing");
+  await q(`insert into public.staff_role_permission_defaults(role,permission_key,allowed)
+    values('owner','crm.manage',true),('coach','crm.manage',true)
+    on conflict(role,permission_key) do update set allowed=true`);
+}
+
+const singleItem = {description: 'One-off consult', amount_cents: 2950};
+
+test('one-off creation is atomic, contact-scoped and idempotent for named and existing payers', async () => {
+  await q('alter table public.payment_records enable trigger a_production_payment_record_hold');
+  const payer = {first_name:'New',last_name:'Payer',email:'new-payer@example.invalid'};
+  const input = {nonce:randomUUID(), payer, line_items:[singleItem]};
+  await assert.rejects(invoice('one_off', input, coach), /invoice_not_available/);
+  await enablePayerCreation();
+  await assert.rejects(invoice('one_off', input, inactive), /invoice_not_available/);
+  await assert.rejects(invoice('one_off', {...input, contact_id:contact}), /invalid_invoice/);
+  await assert.rejects(invoice('one_off', {...input, line_items:[{...singleItem,amount_cents:0}]}), /invalid_invoice/);
+  const count = () => val('select count(*)::int from public.contacts where lower(email)=$1',[payer.email]);
+  assert.equal(await count(), 0);
+  const draft = await invoice('one_off',input,coach);
+  assert.equal(draft.kind,'one_off');
+  assert.equal(draft.status,'draft');
+  assert.equal(draft.client_name,'New Payer');
+  assert.equal(draft.can_checkout,true);
+  assert.equal(draft.can_send,true);
+  assert.equal((await invoice('one_off',input,coach)).id,draft.id);
+  assert.equal(await count(),1);
+  assert.equal(await val('select assigned_to from public.contacts where id=$1',[draft.contact_id]),coach);
+  assert.equal(await val('select count(*)::int from public.client_memberships where primary_contact_id=$1',[draft.contact_id]),0);
+  await assert.rejects(invoice('one_off',{...input,nonce:randomUUID()}),/invoice_payer_unavailable/);
+  await assert.rejects(invoice('one_off',{...input,payer:{...payer,last_name:'Different'}},coach),/invalid_invoice/);
+  await assert.rejects(invoice('one_off',{...input,line_items:[{...singleItem,amount_cents:10}]},coach),/invalid_invoice/);
+  const existing = {nonce:randomUUID(),contact_id:other,line_items:[singleItem]};
+  await assert.rejects(invoice('one_off',existing,coach),/invoice_not_available/);
+  const another = await invoice('one_off',existing);
+  assert.equal(another.contact_id,other);
+  assert.equal((await invoice('one_off',existing)).id,another.id);
+  await assert.rejects(invoice('checkout_context',{invoice_id:another.id},coach),/invoice_not_available/);
+  await assert.rejects(invoice('checkout_context',{invoice_id:(await invoiceDraft()).id}),/invoice_not_available/);
+  const {sent} = await sendInvoice(another.id);
+  assert.equal(sent.delivery_method,'email');
+  assert.equal(sent.can_checkout,false);
+  await assert.rejects(invoice('checkout_context',{invoice_id:another.id}),/invoice_locked/);
+  await assert.rejects(actor(owner,"select private.payment_invoice_command('one_off','{}')",[], 'service_role'),/permission denied/);
+});
+
+test('staff checkout rechecks scope, keeps the payer token private and records exactly one charge and refund', async () => {
+  await q('alter table public.payment_records enable trigger a_production_payment_record_hold');
+  await enablePayerCreation();
+  const {paymentApp} = await import('../../netlify/functions/_shared/payments.mjs');
+  const scope = require('../../config/nmi-billing-preview.json');
+  const origin = 'https://deploy-preview-' + scope.review + '--' + scope.host;
+  const project = 'https://' + scope.projectRef + '.supabase.co';
+  const payer = {first_name:'Checkout',last_name:'Client',email:'local-checkout@example.invalid'};
+  const runtime = {
+    CONTEXT:'deploy-preview', SITE_ID:scope.siteId, DEPLOY_PRIME_URL:origin, RVA_PAYMENTS_SUPABASE_URL:project,
+    RVA_PAYMENTS_ORIGIN:origin, RVA_PAYMENTS_PREVIEW_ORIGIN:origin, RVA_BILLING_PREVIEW_REVIEW_ID:scope.review,
+    RVA_PAYMENTS_MODE:'sandbox', RVA_PAYMENTS_ENABLED:'true', RVA_PAYMENT_GATEWAY:'nmi',
+    RVA_PAYMENTS_SUPABASE_ANON_KEY:'anon-fixture', RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:'service-fixture',
+    RVA_PAYMENTS_SANDBOX_RECIPIENTS:payer.email, RVA_NMI_SANDBOX_API_KEY:'transaction-fixture',
+    RVA_NMI_SANDBOX_TOKENIZATION_KEY:'tokenize-fixture', RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY:'webhook-fixture',
+    RVA_NMI_SANDBOX_CAD_PROCESSOR_ID:'processor-fixture',
+  };
+  const transactions = [];
+  const app = paymentApp({get:key=>runtime[key]}, {fetcher:async (url,options) => {
+    if (url===project+'/auth/v1/user') {
+      const id = new Headers(options.headers).get('authorization')==='Bearer staff' ? owner : coach;
+      return Response.json({id,email:'staff@example.invalid',email_confirmed_at:'2026-01-01'});
+    }
+    if (url.startsWith(project+'/rest/v1/rpc/')) {
+      const name=url.split('/').at(-1);
+      assert(['payment_invoice_command','payment_service_command','nmi_checkout_command','nmi_payment_command'].includes(name));
+      const {p_action,p_data}=JSON.parse(options.body);
+      try {
+        const result=await actor(null,'select public.'+name+'($1,$2) r',[p_action,p_data],'service_role');
+        return Response.json(result.rows[0].r);
+      } catch (err) {
+        return Response.json({message:err.message},{status:err.code==='42501'?403:409});
+      }
+    }
+    assert.equal(url,'https://sandbox.nmi.com/api/transact.php');
+    const form=options.body;
+    transactions.push(form);
+    return new Response(new URLSearchParams({type:form.get('type'),response:'1',response_code:'100',
+      transactionid:String(7000+transactions.length),amount:form.get('amount'),currency:'CAD'}));
+  }});
+  async function run(action,data,who='staff',expected=200) {
+    const res=await app.handle(new Request(origin+'/api/payments/'+action,{method:'POST',
+      headers:{origin,...(who&&{Authorization:'Bearer '+who})},body:JSON.stringify(data)}));
+    const result=await res.json();
+    assert.equal(res.status,expected,action+' '+(result?.error||''));
+    return result;
+  }
+  const body = {payer,nonce:randomUUID(),...singleItem};
+  await run('staff-invoice-one-off',body,null,401);
+  await run('staff-invoice-one-off',{...body,contact_id:contact},'staff',400);
+  await run('staff-invoice-one-off',{...body,payer:{...payer,email:'other@example.invalid'}},'staff',403);
+  const draft=await run('staff-invoice-one-off',body);
+  const issue={invoice_id:draft.id};
+  const {url}=await run('staff-invoice-checkout',issue);
+  assert.equal((await run('staff-invoice-checkout',issue)).url,url);
+  assert.equal(new URL(url).origin,origin);
+  assert.equal(new URL(url).search,'?staff_checkout=1');
+  const token=new URL(url).pathname.split('/').at(-1);
+  const access={token,staff_checkout:true};
+  await run('summary',access,null,401);
+  await run('summary',access,'scoped',403);
+  await run('summary',{token},null,409);
+  const summary=await run('refresh',access);
+  assert.equal(summary.invoice.line_items[0].description,singleItem.description);
+  assert(!JSON.stringify(summary).includes('token_hash'));
+  const consent={...access,consent:true,invoice_amount_cents:singleItem.amount_cents};
+  const form=await run('begin',consent);
+  assert.equal(form.invoice_amount_cents,2950);
+  const pay={...consent,payment_token:'synthetic-card-token'};
+  await run('complete',pay,'scoped',403);
+  await run('complete',{...pay,invoice_amount_cents:1},'staff',409);
+  assert.equal(transactions.length,0);
+  const paid=await run('complete',pay);
+  assert.equal(paid.payment_outcome,'succeeded');
+  assert.equal(paid.paid_cents,2950);
+  await run('complete',pay,'staff',409);
+  await run('staff-invoice-checkout',issue,'staff',409);
+  assert.equal(transactions.length,1);
+  assert.equal(transactions[0].get('amount'),'29.50');
+  assert.equal(transactions[0].get('customer_vault'),null);
+  const list=()=>run('staff-invoice-list',{contact_id:draft.contact_id});
+  const [receipt]=await list();
+  assert.equal(receipt.status,'paid');
+  assert.equal(receipt.delivery_method,'checkout');
+  assert.equal(receipt.description,singleItem.description);
+  assert.equal(receipt.payments[0].method,'card');
+  assert.deepEqual((await run('staff-invoice-global-list',{status:'paid'})).invoices,[receipt]);
+  const reverse={attempt_id:receipt.attempt_id,purpose:'refund',reason:'Synthetic checkout correction'};
+  assert.equal((await run('staff-nmi-reverse',reverse)).status,'succeeded');
+  assert.equal(transactions.length,2);
+  assert.equal(transactions[1].get('transactionid'),'7001');
+  const [refunded]=await list();
+  assert.equal(refunded.status,'refunded');
+  assert.equal(refunded.reversals[0].issued_by,owner);
+  assert.equal(refunded.reversals[0].reason,reverse.reason);
+  await q("insert into public.client_access(contact_id,user_id,status) values($1,$2,'active')",[draft.contact_id,member]);
+  const history = userId => actor(userId,'select * from public.my_payment_history order by event_type');
+  const entries = (await history(member)).rows;
+  assert.deepEqual(entries.map(row => row.event_type),['payment_succeeded','refund']);
+  assert(entries.every(row => row.description===singleItem.description && row.amount_cents===2950 && row.provider===null));
+  assert(!JSON.stringify(entries).includes(reverse.reason));
+  assert.equal((await history(coach)).rowCount,0);
 });

@@ -1,7 +1,7 @@
 {
   "deploy_id": "6b204c30f8c569726acac12c",
   "static_files": 719,
-  "inventory_sha256": "1a26f1c35bb3ff0562ff2ccf99c9ee59673fe228256614bcaf884b9aef1c1994",
+  "inventory_sha256": "e5670dab766c35096730e107fe81a236834c6eaf034d672596de142cecef3b86",
   "preserve": {
     "portal/index.html": "d3b59821d4ed691d594e336d59118c6509dfafccd1808915ec28e02ea1fc1209",
     "portal/portal-action-center.js": "9617a45578849372cb9ca9596761f399969ca4966e857d32ad4b46e37a289ef0",
@@ -15,6 +15,14 @@
     "js/environment.js": "b87d45e9ae09946e218ac3856aad0d0d0de692e87518e4ed07a5119b1c2d9b25"
   },
   "copy_corrections": ["js/health-profile91-data-2.js"],
+  "community_like": ["member/community/board.css"],
+  "community_wins": [
+    "member/community/actions.mjs",
+    "member/community/feed-groups.mjs",
+    "member/community/index.html",
+    "member/community/page.mjs",
+    "portal/portal-community.js"
+  ],
   "review_342": [
     "member/courses/catalog.css",
     "member/courses/catalog.js",
@@ -122,6 +130,7 @@
     "portal/portal-work-desk.css",
     "portal/portal-work-desk.js"
   ],
+  "meal_capture": ["member/client-meal-photo.js"],
   "program_library": [
     "member/program-library/client-program-library.css",
     "member/program-library/index.html",

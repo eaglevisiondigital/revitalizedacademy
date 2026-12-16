@@ -19,15 +19,24 @@
     const special = {
       waiting_client: "Waiting on Client",
       waiting_revit: "Waiting on ReVitalized",
-      interac_etransfer: "Interac e-Transfer",
+      interac_etransfer: "e-Transfer",
       ach_bank_transfer: "ACH / Bank Transfer",
       wire_transfer: "Wire Transfer",
       external_card: "External Card",
-      integrated_processor: "Integrated Processor",
+      integrated_processor: "Historical payment",
       complimentary_waived: "Complimentary / Waived",
       not_sent: "Not Sent"
     };
     return special[value] || portal.titleCase(value || "");
+  }
+
+  // Display only methods defined in this portal. Legacy provider names are private.
+  function methodLabel(value) {
+    if (value === "integrated_processor") return title(value);
+    for (const id of ["override-payment-method", "override-agreement-method", "override-access-method", "override-method"]) {
+      if (Array.from(el(id).options).some(option => option.value === value)) return title(value);
+    }
+    return "External payment";
   }
 
   function status(id, message, type = "") {
@@ -82,26 +91,29 @@
   async function loadFinancialData() {
     const journey = getJourney();
     if (!journey?.journey_id) return;
+    const financial = portal.hasPermission?.("finance.manage");
 
     const [activationResult, paymentResult, referenceResult, programResult] = await Promise.all([
-      client
+      financial ? client.rpc("staff_enrollment_billing_summary", { p_journey_id: journey.journey_id }) : client
         .from("journey_enrollment_activations")
-        .select("id,program_code,payment_status,agreement_status,access_status,amount_cents,currency")
+        .select("id,program_code,agreement_status,access_status")
         .eq("journey_id", journey.journey_id)
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
-      client
+      financial ? client
         .from("payment_records")
         .select("id,status,amount_cents,currency,transaction_type,payment_method,received_at,notes")
         .eq("journey_id", journey.journey_id)
-        .order("received_at", { ascending: false }),
+        .order("received_at", { ascending: false })
+        : { data: [] },
       // Integrated records may store a gateway transaction ID as their reference.
-      client
+      financial ? client
         .from("payment_records")
         .select("id,reference_number")
         .eq("journey_id", journey.journey_id)
-        .neq("payment_method", "integrated_processor"),
+        .neq("payment_method", "integrated_processor")
+        : { data: [] },
       client
         .from("program_catalog")
         .select("program_code,name,active")
@@ -204,8 +216,13 @@
   function renderFinancial() {
     const paymentStep = selectedStep?.step_key === "payment_agreement";
     const accessStep = selectedStep?.step_key === "backend_activation";
+    const financial = Boolean(portal.hasPermission?.("finance.manage"));
+    const agreement = Boolean(capabilities["agreement.override"]);
 
-    el("override-financial-panel").classList.toggle("hidden", !paymentStep);
+    el("override-financial-panel").classList.toggle("hidden", !paymentStep || (!financial && !agreement));
+    el("override-payment-form").classList.toggle("hidden", !financial);
+    el("override-payment-history-wrap").classList.toggle("hidden", !financial);
+    el("override-current-payment").parentElement.classList.toggle("hidden", !financial);
     el("override-access-panel").classList.toggle("hidden", !accessStep);
 
     if (paymentStep) {
@@ -214,7 +231,7 @@
       el("override-current-access").textContent = title(activation?.access_status || "pending");
 
       el("override-payment-amount").value =
-        activation?.amount_cents !== null && activation?.amount_cents !== undefined
+        financial && activation?.amount_cents !== null && activation?.amount_cents !== undefined
           ? (Number(activation.amount_cents) / 100).toFixed(2)
           : "";
       el("override-payment-currency").value = activation?.currency || "USD";
@@ -244,7 +261,7 @@
     if (!paymentRecords.length) {
       const empty = document.createElement("div");
       empty.className = "override-history-item";
-      empty.innerHTML = "<strong>No payment records yet.</strong>";
+      empty.textContent = "No payment records yet.";
       list.append(empty);
       return;
     }
@@ -266,7 +283,7 @@
 
       const meta = document.createElement("span");
       meta.textContent = [
-        title(row.payment_method),
+        methodLabel(row.payment_method),
         manual && row.reference_number ? "Ref " + row.reference_number : "",
         portal.formatDate(row.received_at, true),
         title(row.status)
@@ -274,7 +291,7 @@
 
       item.append(heading, meta);
 
-      if (row.notes) {
+      if (manual && row.notes) {
         const p = document.createElement("p");
         p.textContent = row.notes;
         item.append(p);
@@ -318,7 +335,7 @@
       meta.textContent = [
         row.actor_name,
         title(row.actor_role),
-        row.completion_method ? title(row.completion_method) : "",
+        row.completion_method ? methodLabel(row.completion_method) : "",
         portal.formatDate(row.created_at, true)
       ].filter(Boolean).join(" · ");
 
@@ -367,6 +384,7 @@
     el("override-reason").value = "";
     el("override-notes").value = "";
     el("override-payment-method").value = "external_card";
+    el("override-record-payment").textContent = "Record external payment";
     el("override-agreement-method").value = "manual_owner_admin";
     el("override-access-method").value = "manual_owner_admin";
 
@@ -484,7 +502,9 @@
   async function recordPayment(event) {
     event.preventDefault();
     const journey = getJourney();
-    if (!journey?.journey_id) return;
+    const submit = el("override-record-payment");
+    if (!journey?.journey_id || submit.disabled || selectedStep?.step_key !== "payment_agreement" ||
+        !portal.hasPermission?.("finance.manage") || !capabilities["finance.record_payment"]) return;
 
     const reason = el("override-reason").value.trim();
     if (!reason) {
@@ -503,6 +523,7 @@
       return;
     }
 
+    submit.disabled = true;
     status("override-payment-status", method === "complimentary_waived" ? "Recording waiver..." : "Recording external payment...");
 
     try {
@@ -522,18 +543,20 @@
         "override-payment-status",
         method === "complimentary_waived"
           ? "Payment requirement waived and audit record created."
-          : "Payment recorded and audit record created.",
+          : "External payment recorded and audited. No card was charged.",
         "success"
       );
       await refreshAfterOverride();
     } catch (error) {
       status("override-payment-status", error.message, "error");
+    } finally {
+      submit.disabled = !capabilities["finance.record_payment"];
     }
   }
 
   async function reversePayment(row) {
     const reason = window.prompt(
-      "Why are you reversing or correcting this payment record? This will remain in the audit trail."
+      "Why are you correcting this external payment record? This updates the audit trail without returning money."
     );
     if (!reason?.trim()) return;
 
@@ -544,7 +567,7 @@
         reason: reason.trim(),
         notes: "Reversed from the ReVitalized staff portal."
       });
-      status("override-payment-status", "Payment record reversed. Original history was preserved.", "success");
+      status("override-payment-status", "External payment record reversed. No money was returned.", "success");
       await refreshAfterOverride();
     } catch (error) {
       status("override-payment-status", error.message, "error");
@@ -665,6 +688,7 @@
 
   el("override-payment-method").addEventListener("change", () => {
     const waived = el("override-payment-method").value === "complimentary_waived";
+    el("override-record-payment").textContent = waived ? "Record waiver" : "Record external payment";
     el("override-payment-amount").disabled = waived || !capabilities["finance.record_payment"];
     if (waived) el("override-payment-amount").value = "0.00";
   });

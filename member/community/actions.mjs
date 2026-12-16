@@ -51,18 +51,24 @@ async function saveUnique(client, table, entry, authorId) {
   if (receipt.error || receipt.data?.id !== entry.id) throw new Error('Saved record could not be confirmed');
 }
 
-export function postComposer(action, allowed, refresh) {
+export function postComposer(action, allowed, refresh, { wins = false } = {}) {
   if (!action.userId || !allowed.length) return null;
   const section = element('section', '', 'walk-card community-composer');
   const composer = element('details');
-  const summary = element('summary', 'Create a post');
+  const summary = element('summary', wins ? 'Share a win or testimonial' : 'Create a post');
   const form = element('form', '', 'community-entry-form');
   const select = element('select');
   select.required = true;
   if (allowed.length > 1) select.append(new Option('Select a group', ''));
   for (const row of allowed) select.append(new Option(row.name, row.space_id));
   const body = textarea(postLimit, 3);
-  const publish = submit('Publish post');
+  const kind = element('select');
+  if (wins) {
+    kind.append(new Option('Client win', 'win'), new Option('Testimonial', 'testimonial'));
+    form.append(labeledInput('Post type', kind),
+      element('small', 'Share your own experience with the selected group. Community managers can also see your post.'));
+  }
+  const publish = submit(wins ? 'Share with group' : 'Publish post');
   const status = statusLine();
   let pending = false;
   let attempt;
@@ -78,16 +84,18 @@ export function postComposer(action, allowed, refresh) {
       status.textContent = 'Choose a group and write your post.';
       return;
     }
-    if (attempt?.text !== text || attempt?.spaceId !== spaceId) {
-      attempt = { id: crypto.randomUUID(), text, spaceId };
+    const type = wins ? kind.value : 'discussion';
+    if (wins && !['win', 'testimonial'].includes(type)) return;
+    if (attempt?.text !== text || attempt?.spaceId !== spaceId || attempt?.type !== type) {
+      attempt = { id: crypto.randomUUID(), text, spaceId, type };
     }
     pending = true;
-    publish.disabled = select.disabled = body.disabled = true;
+    publish.disabled = kind.disabled = select.disabled = body.disabled = true;
     status.textContent = 'Publishing…';
     try {
       await saveUnique(action.client, 'community_posts', {
         id: attempt.id, space_id: spaceId, author_user_id: action.userId,
-        author_contact_id: action.contactId, post_type: 'discussion', body: text, status: 'published',
+        author_contact_id: action.contactId, post_type: type, body: text, status: 'published',
       }, action.userId);
       if (!action.isCurrent()) return;
       attempt = undefined;
@@ -99,7 +107,7 @@ export function postComposer(action, allowed, refresh) {
       if (action.isCurrent()) status.textContent = 'Your post could not be confirmed. Try again.';
     } finally {
       pending = false;
-      publish.disabled = select.disabled = body.disabled = false;
+      publish.disabled = kind.disabled = select.disabled = body.disabled = false;
     }
   });
   return section;

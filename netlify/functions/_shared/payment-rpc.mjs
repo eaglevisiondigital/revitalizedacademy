@@ -1,4 +1,5 @@
 import {PaymentError} from './payment-domain.mjs';
+import billingPreview from '../../../config/nmi-billing-preview.json' with {type: 'json'};
 
 const projectByOrigin = new Map([
   ['https://revitalizedacademy.com', 'voalfpxiyznnqfcqcymd'],
@@ -7,6 +8,7 @@ const projectByOrigin = new Map([
 ]);
 const previewSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
 const previewProject = 'ferlxtisjxdvkjkgkqiy';
+const billingPreviewAlias = `https://deploy-preview-${billingPreview.review}--${billingPreview.host}`;
 const previewAlias = /^https:\/\/deploy-preview-[1-9][0-9]*--revitalizedacademy\.netlify\.app$/;
 const immutablePreview = /^https:\/\/[0-9a-f]{24}--revitalizedacademy\.netlify\.app$/;
 const safeErrors = new Set([
@@ -14,8 +16,11 @@ const safeErrors = new Set([
   'payment_processing', 'nothing_due', 'consent_required',
   'verified_sign_in_required', 'payments_unavailable', 'unbalanced_plan', 'existing_request_requires_recovery',
   'subscription_managed',
+  'billing_plan_unavailable', 'billing_subscription_unavailable', 'billing_enrollment_autopay_exists',
+  'billing_external_amount_invalid', 'billing_subscription_not_due',
   'invoice_not_available', 'invoice_delivery_in_progress', 'invoice_delivery_review', 'invoice_ledger_unmatched',
-  'invoice_reconcile_required', 'invoice_market_unavailable', 'invoice_not_sent', 'reversal_not_available',
+  'invoice_reconcile_required', 'invoice_market_unavailable', 'invoice_not_sent', 'reversal_not_available', 'invalid_reversal_reason',
+  'invalid_invoice', 'invoice_payer_unavailable', 'invoice_locked', 'invoice_amount_changed',
   'coaching_market_unavailable', 'coaching_quebec_unavailable', 'coaching_province_required',
   'coaching_province_mismatch', 'coaching_email_required', 'coaching_membership_exists',
   'enrollment_region_unavailable', 'enrollment_payment_request_exists',
@@ -33,7 +38,11 @@ export function paymentEnvironment(env) {
     const approved = origin === env.get('RVA_PAYMENTS_PREVIEW_ORIGIN') &&
       env.get('SITE_ID') === previewSiteId && previewAlias.test(alias) &&
       (origin === alias || (origin === immutable && immutablePreview.test(immutable)));
-    project = approved ? previewProject : undefined;
+    if (approved && alias === billingPreviewAlias) {
+      project = env.get('RVA_BILLING_PREVIEW_REVIEW_ID') === billingPreview.review ? billingPreview.projectRef : undefined;
+    } else {
+      project = approved ? previewProject : undefined;
+    }
   } else if (context === 'branch-deploy') {
     project = undefined;
   }
@@ -49,6 +58,26 @@ export function paymentMode(env) {
     throw new PaymentError('payments_unavailable', 503);
   }
   return mode;
+}
+
+export async function verifiedPaymentActor(env, request, fetcher = fetch, required = false) {
+  const authorization = request.headers.get('authorization');
+  if (!authorization) {
+    if (required) throw new PaymentError('sign_in_required', 401);
+    return {};
+  }
+  if (!/^Bearer \S+$/.test(authorization)) throw new PaymentError('invalid_session', 401);
+  const {url} = paymentEnvironment(env);
+  const apikey = env.get('RVA_PAYMENTS_SUPABASE_ANON_KEY');
+  if (!apikey) throw new PaymentError('database_not_configured', 503);
+  const response = await fetcher(url + '/auth/v1/user', {
+    headers: {apikey, Authorization: authorization},
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!response.ok) throw new PaymentError('invalid_session', 401);
+  const user = await response.json();
+  if (!user.id || !user.email_confirmed_at) throw new PaymentError('verified_sign_in_required', 403);
+  return {jwt: authorization.slice(7), actor_id: user.id, actor_email: user.email};
 }
 
 export function sandboxRecipient(env, email) {
@@ -69,10 +98,12 @@ export function paymentRpc(env, fetcher = fetch) {
   return async (name, data, jwt) => {
     const key = jwt ? env.get('RVA_PAYMENTS_SUPABASE_ANON_KEY') : env.get('RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY');
     if (!key) throw new PaymentError('database_not_configured', 503);
+    const headers = {apikey: key, 'Content-Type': 'application/json'};
+    if (jwt || !key.startsWith('sb_secret_')) headers.Authorization = `Bearer ${jwt || key}`;
     let res;
     try {
       res = await fetcher(`${url}/rest/v1/rpc/${name}`, {
-        method: 'POST', headers: {apikey: key, Authorization: `Bearer ${jwt || key}`, 'Content-Type': 'application/json'},
+        method: 'POST', headers,
         body: JSON.stringify(data), signal: AbortSignal.timeout(10000),
       });
     } catch {
