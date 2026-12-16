@@ -2,6 +2,10 @@
 
 Both hearts and the liked label use emerald `#073D27`. Contrast is 9.99:1 on the pale green `#D7EDDD` pill and 11.87:1 for the outline on cream. Only `member/community/board.css` changed in the 726-file local build. [Mobile and desktop screenshots](docs/engineering/community-like/) show the same synthetic post before and after. No pixels changed outside Like. No deployment.
 
+## Meal capture · December 15, 2026 · PR only
+
+[Review and diary proof](docs/engineering/nutrition/capture.md) extends the restored CL-12 endpoint to recorded speech, matched per-food profiles and explicit AI estimates. Local mocked photo and voice entries persisted across reload and a lost response. Real hosted analysis requires owner configuration of `OPENAI_API_KEY` and publication.
+
 ## Member diary and coach review · December 15, 2026 · PR only
 
 [Logging evidence](docs/engineering/nutrition/logging.md) covers ranked search, gram and household portions, a private label and recipe library, favorites, recents, copy, water, coach review and assigned goals. Three Track 3 environment migrations await review. Local synthetic mobile and desktop walkthroughs passed. No hosted changes.
