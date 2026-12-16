@@ -61,6 +61,10 @@ The client coaching form now checks the exact saved session if a write response 
 ## Owner billing report · December 15, 2026 · Review only
 
 The [owner billing report](docs/engineering/owner-billing-report.md) adds an on-demand member roster, dated ledger with permission-checked CSV, tax preparation summary and breakdowns by currency, income category, purchased plan, lead source and UTC day. Batch reconciliation and advocate revenue lack authoritative inputs. The forward migration and report have only been tested locally. Hosted TEST and genuine owner acceptance remain outstanding. No remote migration or deployment.
+## Habit check-in recovery · December 16, 2026 · PR only
+
+A failed save could leave the replacement habit button showing “Saving…” after a tab switch. The tracker now resets the visible row and reuses the original request key for a retry. The [check-in tests](tests/member-habit-checkin.cjs) exercise the standalone tracker and Member Home. The previous tests paired the old member110 dashboard with the current enrollment page and failed before exercising a check-in. Local simulated receipts verify the zero-to-one display, history, retries and sign-out. A production member check-in remains unverified. No scoring, migration, or live data change.
+
 ## Member Progress accuracy · December 15, 2026 · Review only
 
 [Progress evidence and assessment limits](docs/engineering/member-progress-accuracy.md) cover scheduled weekly habits, preserved prior targets, completion percentages and missing data. The member-app migration requires the matching Progress reader and habit library. Chromium and local PostgreSQL tests used synthetic inputs. The exact assessment Q11 and popup remain unidentified. No remote migration or deployment.
