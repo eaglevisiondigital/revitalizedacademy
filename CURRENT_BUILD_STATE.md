@@ -61,6 +61,9 @@ The client coaching form now checks the exact saved session if a write response 
 ## Member Progress accuracy · December 15, 2026 · Review only
 
 [Progress evidence and assessment limits](docs/engineering/member-progress-accuracy.md) cover scheduled weekly habits, preserved prior targets, completion percentages and missing data. The member-app migration requires the matching Progress reader and habit library. Chromium and local PostgreSQL tests used synthetic inputs. The exact assessment Q11 and popup remain unidentified. No remote migration or deployment.
+## Agreement Library · December 15, 2026 · Review only
+
+The [editor and release notes](docs/engineering/agreement-library/README.md) describe draft creation, revision by new version, and transactional attachment to an exact eligible plan under the existing publication gate. In-use and special terms require separate review. Forward migration `20261215130454_staff_agreement_library.sql` and the two-file overlay remain unapplied. Evidence is local and synthetic. Hosted TEST and genuine staff use are outstanding.
 
 ## REVIEW ONLY — Justyn Basecamp Round 2 · December 14, 2026
 
@@ -71,6 +74,10 @@ Two forward migrations and one synthetic member adapter were applied only to TES
 ## B1 · Completed Vitality Roadmaps · December 15, 2026 · Review only
 
 [Local browser and database proof](docs/engineering/founder-b1/README.md) covers a completed synthetic Roadmap with released score 78 and gaps in the current question catalog. Home and saved Health Score links respect verified completion. The Roadmap now displays the authorized starting score. Profile editing stays separate. No scoring, migration or data changes. Hosted verification remains outstanding.
+
+## Review only · Imported recipe calculation hold · December 15, 2026
+
+Staff see the [editorial review state](docs/engineering/imported-recipe-review.md) on imported recipes. The candidate prevents manual and automatic recalculation for those imports. The database guard rolls back calls from older clients as well. The migration is local only. Recipe file import remains unavailable in the reviewed production snapshot. No recipe data changed and no method text was added.
 
 ## REVIEW ONLY — Justyn Basecamp fixes and Health Score questions · December 14, 2026
 
@@ -121,6 +128,12 @@ The preview records an explicit email link check-in. It does not infer Zoom atte
 ## Founder F7 · Course module editing · December 15, 2026
 
 Staff Help now explains how to edit an existing module and opens Courses for learning managers. The #342 editor keeps the intended destination of a draft lesson when modules move. [Local proof](docs/engineering/founder-f7/README.md) covers creation, saving and reopening. The local migration `20261215171936_active_course_module_authors.sql` requires active content author access for module writes. No hosted changes or deployment.
+
+## Review only · Staff invitation scope · December 15, 2026
+
+The current staff invitation form displayed People data scope but omitted it from the request. A Coach invitation with No People Access selected could therefore default to Assigned People Only. The candidate submits the selected scope, rejects an empty selection and leaves the separate Advocate invitation unchanged. The Invite a staff member help seed now describes this step. Existing access records are unchanged.
+
+Run `node --test tests/staff-help-*.cjs tests/staff-email-reconciliation.cjs`. Local Chromium with an intercepted invitation confirmed the missing field before the change and the selected value afterward. No invitation was delivered. Hosted TEST and a signed-in check of the saved scope are outstanding. For a locked release candidate, `node scripts/prepare-staff-scope.cjs INPUT_TREE NEW_OVERLAY` creates two files for review against the supplied public tree. Stage them together and rebuild the staff help function with the updated seed. The overlay is incomplete by itself. Saved help edits take precedence over seeds. No release was performed.
 
 ## RELEASE CANDIDATE — Staff Help Center — 2026-12-09
 
@@ -1203,3 +1216,9 @@ Both:
 The member Goal and Habit forms now retain request UUIDs through failed retries, generate a new UUID when the payload changes, disable submit while active, and clear retry state on success/modal close.
 
 The original legacy goal/habit RPCs remain present for compatibility.
+
+## Account and coaching guidance · December 15 · PR only
+
+Both account entry pages explain when to check the confirmation email and link directly to the public Academy support mailbox. The same guidance appears for every request, including released, invited trials that qualify for a reset before confirming their email. The existing help route returned HTTP 404. A guarded overlay preserves the locked markup and changes the coaching permission error to avoid attributing every SQL permission denial to an incorrect client assignment. Changes do not confirm an address, send mail, grant access or change any enrollment. Test a new confirmed trial, a pending trial and an assigned coach on isolated hosted TEST before release.
+
+Run `node scripts/prepare-access-guidance.cjs INPUT OUTPUT` against the reviewed member and portal tree. Use a new sibling output directory. Run `RVA_ACCESS_INPUT=INPUT RVA_ACCESS_OUTPUT=OUTPUT node --test tests/access-guidance.cjs` for the six overlay checks. An updated account shell or program module requires a fresh review before an overlay can be prepared.

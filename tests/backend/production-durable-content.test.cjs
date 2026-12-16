@@ -130,3 +130,31 @@ test('only a learning manager can edit a course module, with lessons and publica
     join learning_lessons l on m.id=l.module_id where l.id=$1 and m.id=$2`, [lessonId, moduleId]);
   assert.deepEqual(result.rows, [{ title: 'Morning', description: 'Set a goal.', module_order: 1, status: 'published' }]);
 });
+
+test('import review holds the whole calculation and preserves editorial access', async () => {
+  const recipe = await insertRecipe();
+  const food = await insertFood();
+  await q("insert into public.recipe_ingredients(recipe_id,food_id,ingredient,weight_grams) values($1,$2,'Fixture',50)", [recipe, food]);
+  const meta = {cronometer_import: {source_id: "1", previous_record: {ingredients: []}}};
+  await q("update public.recipes set nutrition_calculation_meta=$2,nutrition=$3 where id=$1",
+    [recipe, meta, {energy_kcal: 400}]);
+  const snapshot = async () => (await q(`
+    select r.nutrition, r.nutrition_calculation_meta, r.nutrition_calculated_at,
+           i.calculation_basis, i.nutrition_multiplier, i.nutrition_snapshot
+    from public.recipes r join public.recipe_ingredients i on i.recipe_id=r.id where r.id=$1
+  `, [recipe])).rows;
+  const before = await snapshot();
+  for (const id of [owner, admin, coach]) {
+    await assert.rejects(actor(id, "select public.recalculate_recipe_nutrition($1)", [recipe]),
+      {code: "23514", message: /editorial review/});
+    assert.deepEqual(await snapshot(), before);
+  }
+  await assert.rejects(actor(member, "select public.recalculate_recipe_nutrition($1)", [recipe]), /Not authorized/);
+  for (const update of ["nutrition_calculation_meta='{}'", "nutrition_calculated_at=now()"]) {
+    await assert.rejects(actor(owner, 'update public.recipes set ' + update + ' where id=$1', [recipe]),
+      {code: "23514", message: /editorial review/});
+  }
+  await actor(owner, "update public.recipes set instructions='Fixture method' where id=$1", [recipe]);
+  assert.equal(await val("select instructions from public.recipes where id=$1", [recipe]), "Fixture method");
+  assert.deepEqual(await snapshot(), before);
+});

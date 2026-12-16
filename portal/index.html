@@ -2544,13 +2544,18 @@
               <label><span>Version</span><input id="agreement-template-version" type="text" maxlength="40" value="1.0" required></label>
               <label class="people-wide"><span>Name</span><input id="agreement-template-name" type="text" maxlength="240" required></label>
               <label class="people-wide"><span>Description</span><textarea id="agreement-template-description" rows="2" maxlength="2000"></textarea></label>
+              <label class="people-wide"><span>Agreement type</span><select id="agreement-template-kind"><option value="client_contract">Enrollment contract</option><option value="general">General agreement</option></select></label>
               <label class="people-wide"><span>Agreement text</span><textarea id="agreement-template-content" rows="14" required></textarea></label>
-              <label><span>Program</span><select id="agreement-template-program"><option value="">Not tied to a program</option></select></label>
-              <label class="client-document-visible"><input id="agreement-template-required" type="checkbox" checked><span>Required for this program</span></label>
+              <p id="agreement-template-guidance" class="people-wide panel-note">Every edit creates a new draft version. Existing copies and signatures stay unchanged. For enrollment, include {{client_name}}, {{program_name}} and {{appendix_a_plan_structure}} where the client, program and terms should appear. Save the draft, then review it before attaching it to a plan.</p>
+              <div id="agreement-attachment" class="people-wide hidden">
+                <label><span>Program, plan and currency</span><select id="agreement-template-plan"></select></label>
+                <p id="agreement-attachment-note" class="panel-note"></p>
+                <label class="client-document-visible"><input id="agreement-template-confirm" type="checkbox"><span>I reviewed this approved version and the selected plan.</span></label>
+              </div>
             </div>
             <div class="people-form-actions">
               <button class="secondary-button" type="button" data-agreement-template-close>Cancel</button>
-              <button class="primary-button" type="submit">Publish Agreement</button>
+              <button id="agreement-template-submit" class="primary-button" type="submit">Save draft</button>
             </div>
             <p id="agreement-template-status" class="form-status" aria-live="polite"></p>
           </form>
@@ -3544,7 +3549,7 @@
   <script defer src="portal-documents.js?v=review-20261214"></script>
   <script defer src="portal-billing.js?v=nmi-20261214"></script>
   <script defer src="portal-client-billing.js?v=nmi-20261214"></script>
-  <script defer src="portal-agreements.js?v=148"></script>
+  <script defer src="portal-agreements.js?v=library-20261215"></script>
   <script defer src="portal-client-lifecycle.js?v=106"></script>
   <script defer src="portal-coaching-membership.js?v=101"></script>
   <script defer src="portal-payment-requests.js?v=nmi-20261214"></script>

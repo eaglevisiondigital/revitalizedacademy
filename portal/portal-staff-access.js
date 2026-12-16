@@ -307,7 +307,12 @@
 
   async function inviteStaff(event){
     event.preventDefault();
-    if(inviteSubmitting||(advocateInvite&&!canInviteAdvocate()))return;
+    if(!myPermissions["staff.manage"]||inviteSubmitting||(advocateInvite&&!canInviteAdvocate()))return;
+    const contactScope=el("staff-invite-contact-scope").value;
+    if(!advocateInvite&&!["assigned","all","none"].includes(contactScope)){
+      setStatus("staff-invite-status","Choose a People data scope before inviting staff.","error");
+      return;
+    }
     const submitLabel=advocateInvite?"Send Advocate Invitation":"Send Staff Invitation";
     inviteSubmitting=true;
     const submitButton=el("staff-invite-form").querySelector('button[type="submit"]');
@@ -358,6 +363,7 @@
         email,
         phone,
         role,
+        contact_scope:contactScope,
         reason
       });
 
