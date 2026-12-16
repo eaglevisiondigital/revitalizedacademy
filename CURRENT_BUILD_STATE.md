@@ -1,3 +1,9 @@
+## Managed billing integration · PR #336
+
+Merge #336 before #350 using a merge commit so Git retains the shared history. This candidate keeps the managed subscription workflow, staff invoices, audit and private payer consent together. The old subscription editor remains inaccessible. The follow-up in #350 carries the checkout preflight, assignment protections, receipt changes and separately applied plan catalog.
+
+The isolated transport checks the transaction and operation together before reporting a gateway state. Evidence excludes raw responses, keys and transaction references. The local PostgreSQL and browser tests use synthetic data. No hosted payment, reversal, access change or production release is certified by these tests.
+
 ## Review only — PR 336 preview database, Round 6 — 2026-12-14
 
 The [preview bridge and verification order](supabase/environment-migrations/billing-preview-336/README.md) target only `rva-nmi-billing-preview-336` (`nqijwrtgnivvkocwqkmh`). Read-only checks before and after the interrupted bridge submission found the same 66 migration records through `20261015134741`, no payment tables and the same active agreement fingerprint. No hosted migration is recorded. The three original forward files remain unchanged.
