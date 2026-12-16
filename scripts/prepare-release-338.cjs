@@ -68,6 +68,7 @@ function reviewedPaths() {
     paths.push(...files);
   }
   addNutrition(release.meal_capture, ['member/client-meal-photo.js']);
+  addNutrition(release.recipe_builder, ['portal/portal-recipe-builder.js']);
   if (release.nutrition_logging) addNutrition(release.nutrition_logging, [
     'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
   ]);

@@ -135,6 +135,7 @@
   "advisor_nutrition": ["member/ai-coach/ai-coach.js"],
   "nutrition_logging": ["member/nutrition/personal-foods.js", "portal/portal-coach-meals.js", "portal/portal-nutrition-review.js"],
   "meal_capture": ["member/client-meal-photo.js"],
+  "recipe_builder": ["portal/portal-recipe-builder.js"],
   "program_library": [
     "member/program-library/client-program-library.css",
     "member/program-library/index.html",
