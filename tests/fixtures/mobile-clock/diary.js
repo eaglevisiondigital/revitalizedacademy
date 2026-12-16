@@ -1,0 +1,1365 @@
+(() => {
+  "use strict";
+
+  const meals = [["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"],
+    ["snack", "Snacks"], ["supplement", "Supplements"], ["water", "Water / Hydration"], ["other", "Other"]];
+  const mealSlots = new Set(meals.map(([slot]) => slot));
+
+  const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const fluidOunce = 29.5735295625;
+  const coreFields = new Set(["energy_kcal", "protein_g", "carbohydrate_g", "fat_g"]);
+
+  // Targets contain the active catalog, including nutrients with no goal or known intake.
+  // Include historical numeric keys as well and preserve very small measured values.
+  const activeTargets = day => (day.targets || []).map(t => t.source === "program_reference"
+    ? { ...t, target: null, minimum: null, maximum: null } : t);
+  function renderNutrients(container, day, portion = false) {
+    const catalog = new Map(activeTargets(day).map(t => [t.nutrient_key, t]));
+    for (const [key, value] of Object.entries(day.totals || {})) {
+      if (number(value) !== null && !catalog.has(key)) catalog.set(key, { nutrient_key: key, name: key });
+    }
+    const disclosure = node("details", undefined, "rvan-nutrients");
+    const heading = node("summary", `All nutrients (${catalog.size})`);
+    const search = node("input");
+    search.type = "search";
+    search.placeholder = "Find a nutrient or category";
+    search.setAttribute("aria-label", "Find a nutrient or category");
+    const count = node("p");
+    count.setAttribute("role", "status");
+    const list = node("div", undefined, "rvan-nutrient-list");
+    const entries = [...catalog.values()].sort((a,b) =>
+      (a.category || "").localeCompare(b.category || "") || a.name.localeCompare(b.name));
+    const render = () => {
+      const filter = search.value.trim().toLowerCase();
+      const visible = entries.filter(t => [t.name, t.category, t.nutrient_key].join(" ").toLowerCase().includes(filter));
+      const rows = [];
+      let category, measured = 0;
+      for (const target of visible) {
+        if (category !== target.category && target.category) {
+          category = target.category;
+          rows.push(node("h4", category.replaceAll("_", " ")));
+        }
+        const value = number(day.totals?.[target.nutrient_key]);
+        if (value !== null) measured++;
+        const row = node("div", undefined, "rvan-nutrient");
+        const amount = value === null ? "No data" :
+          `${value.toLocaleString(undefined, { maximumFractionDigits: 6 })} ${target.unit || ""}`.trim();
+        row.append(node("span", target.name), node(value === null ? "span" : "strong", amount));
+        if (!portion && number(target.target) !== null) {
+          row.append(node("span", `Target ${target.target} ${target.unit || ""}`));
+        }
+        rows.push(row);
+      }
+      count.textContent = visible.length ? `${measured} of ${visible.length} with recorded values` : "No matching nutrients.";
+      list.replaceChildren(...rows);
+    };
+    search.addEventListener("input", render);
+    render();
+    disclosure.append(heading, search, count, list);
+    container.replaceChildren(disclosure);
+  }
+
+  function mount({ root, client, userId, initialDate, isCurrent = () => true }) {
+    root.innerHTML = `
+      <section class="rvan-diary" data-nutrition="diary-card" aria-label="Nutrition diary" aria-busy="true">
+        <section class="rvan-assigned-plan" aria-label="Assigned Meal Plan">
+          <div class="rvan-week-tabs" aria-label="Meal plan week">
+            <button type="button" data-nutrition="this-week" aria-pressed="true">This Week</button>
+            <button type="button" data-nutrition="next-week" aria-pressed="false">Next Week</button>
+          </div>
+          <div class="rvan-plan-body">
+            <div class="rvan-week-days" aria-label="Meal plan days" data-nutrition="week-days"></div>
+            <div class="rvan-hydration">
+              <div class="rvan-heading">
+                <div><strong>Hydration</strong><span data-nutrition="water-total" aria-live="polite"></span></div>
+                <button type="button" data-nutrition="add-water" aria-expanded="false" aria-controls="water-form">+ Add water</button>
+              </div>
+              <form class="rvan-find-form" id="water-form" data-nutrition="water-form" hidden>
+                <label>Amount<input type="number" data-nutrition="water-amount" min="0.01" max="10000" step="any"
+                  inputmode="decimal" required></label>
+                <label>Unit<select data-nutrition="water-unit">
+                  <option value="ml">mL</option><option value="oz">US fl oz</option>
+                </select></label>
+                <button type="submit">Done</button>
+              </form>
+            </div>
+            <div data-nutrition="plan"></div>
+            <div class="rvan-saved">
+              <div class="rvan-heading">
+                <h3>My saved meals</h3>
+                <button type="button" data-nutrition="create-meal">+ Save a meal</button>
+              </div>
+              <div data-nutrition="saved-list"></div>
+            </div>
+            <button type="button" class="rvan-summary-cta" data-nutrition="summary-link">View Nutrition Summary</button>
+          </div>
+        </section>
+
+        <div class="rvan-status-line">
+          <p data-nutrition="diary-status" role="status"></p>
+          <button type="button" data-nutrition="retry" hidden>Refresh diary</button>
+        </div>
+
+        <section class="rvan-panel rvan-daily-summary" aria-labelledby="rvan-summary-title">
+          <div class="rvan-heading">
+            <h2 id="rvan-summary-title" tabindex="-1" data-nutrition="summary-title">Daily Nutrition</h2>
+            <div class="rvan-date-nav">
+              <button type="button" data-nutrition="prev" aria-label="Previous day">‹</button>
+              <input type="date" data-nutrition="date" aria-label="Diary date">
+              <button type="button" data-nutrition="next" aria-label="Next day">›</button>
+              <button type="button" data-nutrition="today">Today</button>
+            </div>
+          </div>
+          <div class="rvan-summary" data-nutrition="summary"></div>
+          <div data-nutrition="full-profile"></div>
+        </section>
+
+        <div class="rvan-diary-layout">
+          <section class="rvan-panel">
+            <h3>Food Diary</h3>
+            <div class="rvan-diary-list" data-nutrition="diary-list"></div>
+          </section>
+
+          <section class="rvan-panel rvan-add">
+            <h3>Add Food or Recipe</h3>
+            <section data-nutrition="meal-capture" aria-label="Photo and voice logging"></section>
+            <form class="rvan-find-form" data-nutrition="search-form" role="search" aria-label="Food database">
+              <label>Search foods
+                <input type="search" data-nutrition="search" placeholder="Food name or brand" maxlength="100" required>
+              </label>
+              <button type="submit">Search</button>
+            </form>
+            <div class="rvan-results" data-nutrition="results"></div>
+            <form class="rvan-find-form" data-nutrition="barcode-form">
+              <label>Barcode
+                <input type="text" data-nutrition="barcode" inputmode="numeric" autocomplete="off" maxlength="32" placeholder="UPC or EAN" required>
+              </label>
+              <button type="submit">Find barcode</button>
+              <button type="button" data-nutrition="scan" hidden aria-expanded="false" aria-controls="rvan-scanner">Scan barcode</button>
+            </form>
+            <span class="rvan-mode-chip" data-nutrition="barcode-mode">Type the UPC or EAN</span>
+            <div class="rvan-scanner rvan-scanner-idle" id="rvan-scanner" data-nutrition="scanner" aria-hidden="true" inert>
+              <div class="rvan-camera-frame" aria-label="Align a barcode inside the viewfinder">
+                <video data-nutrition="video" aria-label="Barcode camera preview" muted playsinline></video>
+              </div>
+              <button type="button" data-nutrition="scan-cancel">Cancel scan</button>
+            </div>
+            <p class="rvan-source-state" data-nutrition="find-status" role="status"></p>
+            <div class="rvan-voice-controls" data-nutrition="voice-controls" hidden>
+              <button type="button" data-nutrition="voice">Search by voice</button>
+              <span class="rvan-mode-chip" data-nutrition="voice-status" role="status" hidden></span>
+            </div>
+            <div data-nutrition="personal"></div>
+            <button type="button" class="rvan-manual" data-nutrition="manual" aria-pressed="false">Enter food manually</button>
+            <form class="rvan-log-form" data-nutrition="log-form">
+              <label class="rvan-wide" data-nutrition="source-label">Food or Recipe
+                <select data-nutrition="source" required></select>
+              </label>
+              <label class="rvan-wide" data-nutrition="manual-field" hidden>Food name
+                <input type="text" data-nutrition="manual-label" maxlength="120">
+              </label>
+              <fieldset class="rvan-wide rvan-manual-nutrients" data-nutrition="manual-nutrients" hidden>
+                <legend>Nutrition per serving</legend>
+                <label>Calories (kcal)<input type="number" data-manual-nutrient="energy_kcal" min="0" max="10000" step="any" inputmode="decimal" required></label>
+                <label>Protein (g)<input type="number" data-manual-nutrient="protein_g" min="0" max="1000" step="any" inputmode="decimal" required></label>
+                <label>Carbs (g)<input type="number" data-manual-nutrient="carbohydrate_g" min="0" max="1500" step="any" inputmode="decimal" required></label>
+                <label>Fat (g)<input type="number" data-manual-nutrient="fat_g" min="0" max="1000" step="any" inputmode="decimal" required></label>
+                <label>Fiber (g, optional)<input type="number" data-manual-nutrient="fiber_g" min="0" max="500" step="any" inputmode="decimal"></label>
+              </fieldset>
+              <p class="rvan-source-state rvan-wide" id="rvan-serving-basis" data-nutrition="source-state" aria-live="polite"></p>
+              <label>Meal
+                <select data-nutrition="slot">${meals.map(([slot, label]) => `<option value="${slot}">${label}</option>`).join("")}</select>
+              </label>
+              <label>Amount
+                <input type="number" data-nutrition="quantity" min="0.000001" step="any" value="1" aria-describedby="rvan-serving-basis" required>
+              </label>
+              <label>Unit<select data-nutrition="unit"><option value="1">Serving</option></select></label>
+              <div class="rvan-wide" data-nutrition="portion"></div>
+              <label class="rvan-wide">Note (optional)
+                <input type="text" data-nutrition="note" maxlength="240">
+              </label>
+              <label class="rvan-wide">When to use it
+                <select data-nutrition="mode">
+                  <option value="log">Add to this day</option>
+                  <option value="fixed">Save for any day</option>
+                  <option value="weekly">Repeat on selected weekdays</option>
+                </select>
+              </label>
+              <fieldset class="rvan-wide rvan-weekdays" data-nutrition="weekdays" hidden>
+                <legend>Repeat every week</legend>
+                ${weekdays.map((name,index) => `<label><input type="checkbox" value="${index}"><span>${name}</span></label>`).join("")}
+              </fieldset>
+              <p class="rvan-wide rvan-source-state" data-nutrition="repeat-hint" hidden>Save once, then choose when to log it. Saving a meal leaves your diary unchanged.</p>
+              <button type="submit" disabled>Add to Diary</button>
+            </form>
+          </section>
+        </div>
+
+        <section class="rvan-panel">
+          <h3>Daily Nutrient Targets</h3>
+          <div class="rvan-target-list" data-nutrition="targets"></div>
+        </section>
+        <section class="rvan-panel">
+          <h3>Seven-Day Diary</h3>
+          <div class="rvan-trends" data-nutrition="trends"></div>
+        </section>
+
+      </section>`;
+    const panel = root.firstElementChild;
+    const el = (name) => panel.querySelector(`[data-nutrition="${name}"]`);
+
+    let disposed = false, ready = false, writing = false, request = 0, findRequest = 0;
+    const active = () => !disposed && isCurrent();
+    let selectedDate = validDate(initialDate) ? initialDate : dateKey(), sources = new Map();
+    let followToday = selectedDate === dateKey();
+    let draft = false, rolloverPending = false;
+    let manual = false, camera, scanner, detector, recognition, listening = false;
+    let manualRequest, lookupNutrients, tracked = new Set();
+    const checkedDays = () => [...el("weekdays").querySelectorAll("input:checked")].map(field => Number(field.value));
+    const manualFields = [...el("manual-nutrients").querySelectorAll("input")];
+    const submitButton = el("log-form").querySelector('button[type="submit"]');
+    el("date").value = selectedDate;
+    const captureRoot = el("meal-capture");
+    const photo = window.RVAClientMealPhoto?.mount({
+      root: captureRoot, client, userId, meals,
+      available: () => active() && ready && !writing,
+      date: () => selectedDate, tracks: key => tracked.has(key),
+      beforeCapture() { findRequest++; stopVoice(); stopCamera(); },
+      save: saveProposals, reload: () => refresh(),
+    });
+    let dayTargets = [], selectedFood;
+    const personalRoot = el("personal");
+    const personal = window.RVAPersonalFoods?.mount({
+      root: personalRoot, rpc, mutate, available: () => active() && ready && !writing,
+      date: () => selectedDate, targets: () => dayTargets, search: remoteFoods, choose: chooseLookupResult, meals,
+    });
+
+    function status(message = "", error = false) {
+      el("diary-status").textContent = message;
+      el("diary-status").classList.toggle("rvan-error", error);
+    }
+    function lockControls() {
+      const disabled = !active() || !ready || writing;
+      panel.querySelectorAll(".rvan-add input,.rvan-add select,.rvan-add button,.rvan-hydration :is(input,select,button),.rvan-saved button")
+        .forEach((n) => { if (!personalRoot.contains(n) && !captureRoot.contains(n)) n.disabled = disabled; });
+      personalRoot.inert = disabled;
+      captureRoot.inert = disabled;
+      el("source").disabled = disabled || manual || !sources.size;
+      el("manual-label").disabled = disabled || !manual;
+      el("scan").disabled = disabled || !detector || Boolean(camera);
+      el("voice").disabled = disabled;
+      for (const field of manualFields) field.disabled = disabled || !manual;
+      submitButton.disabled = disabled || !el("log-form").checkValidity() ||
+        (el("mode").value === "weekly" && !checkedDays().length) || (manual
+        ? !el("manual-label").value.trim() : !sources.has(el("source").value));
+      ["prev", "next", "today", "date"].forEach((id) => { el(id).disabled = writing || !active(); });
+      ["this-week", "next-week"].forEach(id => { el(id).disabled = writing || !active(); });
+      el("week-days").querySelectorAll("button").forEach(button => { button.disabled = writing || !active(); });
+      el("summary-link").disabled = disabled;
+      el("diary-list").querySelectorAll("button").forEach((n) => { n.disabled = writing || !ready; });
+    }
+    function clear() {
+      draft = false;
+      ready = false;
+      photo?.clear();
+      personal?.clear();
+      dayTargets = [];
+      findRequest++;
+      stopCamera();
+      stopVoice();
+      sources = new Map();
+      ["summary", "diary-list", "targets", "trends", "full-profile", "source", "plan", "results", "water-total", "saved-list"]
+        .forEach(id => el(id).replaceChildren());
+      el("water-form").hidden = true;
+      el("add-water").setAttribute("aria-expanded", "false");
+      el("water-amount").value = "";
+      el("log-form").reset();
+      updateMode();
+      tracked.clear();
+      ["search", "barcode", "manual-label"].forEach((id) => { el(id).value = ""; });
+      setManual(false);
+      el("source-state").textContent = "";
+      el("find-status").textContent = "";
+      el("retry").hidden = true;
+      lockControls();
+    }
+    function targetDetail(t) {
+      return [["Minimum", t.minimum], ["Target", t.target], ["Maximum", t.maximum]]
+        .filter(([, v]) => number(v) !== null).map(([label, v]) => `${label}: ${format(v)} ${t.unit}`).join(" · ");
+    }
+    function progress(container, consumed, target) {
+      if (number(consumed) === null || number(target) === null || target <= 0) return;
+      const percentage = consumed / target * 100;
+      if (!Number.isFinite(percentage)) return;
+      container.append(node("small", `${format(percentage)}% of target`));
+      const bar = node("div", undefined, "rvan-target-bar");
+      bar.setAttribute("aria-hidden", "true");
+      const fill = node("i");
+      fill.style.width = `${Math.max(0, Math.min(100, percentage))}%`;
+      bar.append(fill);
+      container.append(bar);
+    }
+    function renderDay(day) {
+      const totals = day.totals || {}, targets = activeTargets(day);
+      dayTargets = targets;
+      const catalog = new Map(targets.map((t) => [t.nutrient_key, t]));
+      tracked = new Set(catalog.keys());
+      const water = number(totals.water_g);
+      el("water-total").textContent = water === null ? "No water logged" :
+        `${format(water)} mL · ${format(water / fluidOunce)} US fl oz`;
+      el("summary").replaceChildren(...core.map(([key, label, unit]) => {
+        const t = catalog.get(key), value = number(totals[key]);
+        const card = node("div", undefined, "rvan-summary-card");
+        card.append(node("span", label), node("strong", value === null ? "Not logged" : `${format(value)} ${t?.unit || unit}`));
+        if (t && targetDetail(t)) card.append(node("small", targetDetail(t)));
+        progress(card, value, t?.target);
+        return card;
+      }));
+      const groups = meals.flatMap(([slot, label]) => {
+        const matching = day.items.filter((item) => {
+          const meal = mealSlots.has(item.meal_slot) ? item.meal_slot : "other";
+          return meal === slot;
+        });
+        if (!matching.length) return [];
+        const group = node("section", undefined, "rvan-meal-group");
+        group.append(node("h4", label));
+        for (const item of matching) {
+          const row = node("article", undefined, "rvan-diary-item"), description = node("div");
+          description.append(node("strong", item.label || "Nutrition item"));
+          description.append(node("span", `${format(item.quantity)} × ${format(item.serving_quantity)} ${item.serving_unit || "serving"}`));
+          const known = core.filter(([key]) => number(item.nutrients?.[key]) !== null);
+          if (known.length) {
+            const nutrients = node("div", undefined, "rvan-diary-nutrients");
+            for (const [key, name, unit] of known) {
+              nutrients.append(node("span", `${format(item.nutrients[key])} ${unit} ${key === "energy_kcal" ? "" : name}`.trim()));
+            }
+            description.append(nutrients);
+          }
+          if (item.note) description.append(node("small", item.note));
+          row.append(description);
+          if (item.can_remove === true) {
+            const remove = node("button", "Remove");
+            remove.type = "button";
+            remove.setAttribute("aria-label", `Remove ${item.label || "nutrition item"}`);
+            remove.addEventListener("click", () => removeItem(item.id));
+            row.append(remove);
+          }
+          group.append(row);
+        }
+        return [group];
+      });
+      el("diary-list").replaceChildren(...(groups.length ? groups : [empty("No food logged")]));
+      const configured = targets.filter((t) => [t.minimum, t.target, t.maximum].some((v) => number(v) !== null));
+      el("targets").replaceChildren(...(configured.length ? configured.map((t) => {
+        const row = node("div", undefined, "rvan-target-row"), info = node("div");
+        info.append(node("strong", t.name), node("span", targetDetail(t)), node("span", `${t.source === "coach" ? "Coach override" : t.source === "program" ? "Assigned program" : t.source === "program_reference" ? "Program reference" : "Configured target"}`));
+        progress(info, totals[t.nutrient_key], t.target);
+        const value = number(totals[t.nutrient_key]);
+        row.append(info, node("b", value === null ? "Not logged" : `${format(value)} ${t.unit} logged`));
+        return row;
+      }) : [empty("Your program or coach has not configured daily nutrient targets yet.")]));
+      renderNutrients(el("full-profile"), day);
+    }
+
+    function updateMode() {
+      const mode = el("mode").value;
+      el("weekdays").hidden = mode !== "weekly";
+      el("repeat-hint").hidden = mode === "log";
+      submitButton.textContent = mode === "log" ? "Add to Diary" : "Save meal";
+      lockControls();
+    }
+
+    function renderSaved(templates) {
+      const target = el("saved-list");
+      const weekday = midday(selectedDate).getDay();
+      const other = node("details");
+      other.append(node("summary", "Other saved meals"));
+      let count = 0;
+      for (const meal of templates) {
+        const matches = meal.available && (!meal.weekdays.length || meal.weekdays.includes(weekday));
+        const row = node("article", undefined, "rvan-saved-item");
+        const name = node("strong", meal.label);
+        const when = meal.weekdays.length ? meal.weekdays.map(n=>weekdays[n]).join(", ") : "Any day";
+        const slot = meals.find(([key])=>key === meal.meal_slot)?.[1];
+        row.append(name, node("small", `${slot} · ${format(meal.quantity)} × serving · ${when}`));
+        if (meal.note) row.append(node("small", meal.note));
+        if (!meal.available) row.append(node("small", "This item is no longer available."));
+        if (matches) {
+          count++;
+          const log = node("button", "Add to diary");
+          log.type = "button";
+          log.addEventListener("click", () => mutate("log_my_meal_template", {
+            p_template_id: meal.id, p_log_date: selectedDate, p_request_id: crypto.randomUUID(),
+          }, "Saved meal added to your diary."));
+          row.append(log);
+        }
+        const remove = node("button", "Forget meal");
+        remove.type = "button";
+        remove.addEventListener("click", () => mutate("delete_my_meal_template", { p_template_id: meal.id }, "Saved meal removed. Your diary has not changed."));
+        row.append(remove);
+        (matches ? target : other).append(row);
+      }
+      if (!count) target.append(node("p", templates.length ? "No saved meals for this day." : "Keep favorites handy for any day or repeat them on weekdays you choose."));
+      if (other.children.length>1) target.append(other);
+    }
+
+    function toggleWater(show) {
+      el("water-form").hidden = !show;
+      el("add-water").setAttribute("aria-expanded", String(show));
+      if (show) el("water-amount").focus();
+    }
+    function addWater(ml) {
+      return mutate("log_my_client_nutrition_snapshot", {
+        p_request_id: crypto.randomUUID(), p_log_date: selectedDate, p_meal_slot: "water", p_label: "Water",
+        p_quantity: 1, p_basis: "water", p_nutrients: { water_g: ml }, p_note: null,
+      }, `${format(ml)} mL added to hydration.`);
+    }
+    function renderSources(data) {
+      sources = new Map();
+      const placeholder = node("option", "Choose a food or recipe");
+      placeholder.value = "";
+      el("source").replaceChildren(placeholder);
+      for (const [type, rows, label] of [["food", data.foods, "Foods & Ingredients"], ["recipe", data.recipes, "Recipes"]]) {
+        if (!Array.isArray(rows) || !rows.length) continue;
+        const group = node("optgroup"); group.label = label;
+        for (const row of rows) {
+          const key = `${type}:${row.id}`;
+          sources.set(key, { type, id: row.id, row });
+          const option = node("option", displayName(row));
+          option.value = key; group.append(option);
+        }
+        el("source").append(group);
+      }
+      sourceHint();
+    }
+    function sourceHint() {
+      const source = sources.get(el("source").value);
+      el("source-label").hidden = manual || !sources.size;
+      let hint = "";
+      if (!manual && source?.type === "recipe") hint = "Quantity 1 = one recipe serving.";
+      else if (!manual && source) {
+        hint = foodBasis(source.row);
+        const water = number(source.row.nutrition?.water_g);
+        if (water !== null) hint += ` · Water per serving: ${format(water)} g. Counts toward hydration.`;
+      }
+      el("source-state").textContent = hint;
+      setPortions(source?.row);
+    }
+    function setPortions(row) {
+      selectedFood = row;
+      const units = el("unit");
+      units.replaceChildren();
+      const add = (label, servings) => {
+        const option = node("option", label);
+        option.value = String(servings);
+        units.append(option);
+      };
+      add(row?.fdc_id ? "Serving (100 g)" : "Serving", 1);
+      const grams = number(row?.grams_per_serving) ?? (row?.fdc_id ? 100 :
+        row?.serving_unit === "g" ? number(row.serving_size) : null);
+      if (grams > 0) {
+        add("Grams", 1 / grams);
+        add("Ounces", 28.349523125 / grams);
+        for (const p of row.source_portions || []) {
+          if (!p.description || !(number(p.gram_weight) > 0 && number(p.amount) > 0)) continue;
+          const weight = p.gram_weight / p.amount;
+          add(`${p.description} (${format(weight)} g)`, weight / grams);
+        }
+      }
+      el("quantity").value = "1";
+      previewPortion();
+    }
+    const servings = () => Number((Number(el("quantity").value) * Number(el("unit").value)).toPrecision(12));
+    function profile() {
+      const nutrients = { ...lookupNutrients };
+      for (const field of manualFields) {
+        const key = field.dataset.manualNutrient;
+        if (field.value !== "" && field.validity.valid) nutrients[key] = field.valueAsNumber;
+        else delete nutrients[key];
+      }
+      return nutrients;
+    }
+    function previewPortion() {
+      const container = el("portion"), quantity = servings();
+      const values = manual ? profile() : selectedFood?.nutrition;
+      if (!values || !Object.keys(values).length || !(quantity > 0) || !Number.isFinite(quantity)) {
+        container.replaceChildren();
+        return;
+      }
+      const totals = {};
+      for (const [key, amount] of Object.entries(values)) {
+        if (number(amount) !== null) totals[key] = amount * quantity;
+      }
+      const open = container.querySelector("details")?.open || false;
+      renderNutrients(container, { targets: dayTargets, totals }, true);
+      container.querySelector("details").open = open;
+      container.prepend(node("p", [`${format(quantity)} serving(s)`, ...core
+        .filter(([key]) => number(totals[key]) !== null)
+        .map(([key, label, unit]) => `${label} ${format(totals[key])} ${unit}`)].join(" · ")));
+      lockControls();
+    }
+    function displayName(row) {
+      return `${row.brand ? `${row.brand} · ` : ""}${row.name || row.title}`;
+    }
+    function foodBasis(row) {
+      const weight = number(row.grams_per_serving);
+      const size = number(row.serving_size) ?? 1;
+      const unit = row.serving_unit || "serving";
+      const grams = weight !== null && (unit !== "g" || size !== weight) ? ` (${format(weight)} g)` : "";
+      return `Serving: ${format(size)} ${unit}${grams}`;
+    }
+    function setManual(value) {
+      lookupNutrients = undefined;
+      for (const field of manualFields) field.required = coreFields.has(field.dataset.manualNutrient);
+      if (manual !== value) manualRequest = undefined;
+      manual = value;
+      el("manual-nutrients").hidden = !value;
+      if (!value) for (const field of manualFields) field.value = "";
+      el("manual").setAttribute("aria-pressed", String(value));
+      el("source").required = !value;
+      el("manual-field").hidden = !value;
+      el("manual-label").required = value;
+      el("source").value = "";
+      updateMode();
+      sourceHint();
+    }
+    function selectFood(row) {
+      setManual(false);
+      const key = `food:${row.id}`;
+      if (!sources.has(key)) {
+        const option = node("option", displayName(row));
+        option.value = key;
+        el("source").append(option);
+      }
+      sources.set(key, { type: "food", id: row.id, row });
+      el("source").value = key;
+      sourceHint();
+    }
+    function showResults(rows) {
+      el("results").replaceChildren(...rows.map(row => {
+        const button = node("button");
+        button.type = "button";
+        button.append(node("strong", displayName(row)), node("small",
+          row.measuredWater ? "100 mL per serving · counts toward hydration" : foodBasis(row)));
+        if (row.fdc_id) button.append(node("small", providerBasis(row)));
+        button.addEventListener("click", () => {
+          chooseLookupResult(row);
+        });
+        return button;
+      }));
+    }
+    function startLookup(message) {
+      stopCamera();
+      setManual(false);
+      el("results").replaceChildren();
+      el("find-status").textContent = message;
+      return ++findRequest;
+    }
+    const currentLookup = token => token === findRequest && active() && ready && !writing;
+    const usableFood = row => typeof row?.id === "string" && typeof row.name === "string";
+    function providerBasis(row) {
+      const calories = number(row.nutrition?.energy_kcal);
+      const protein = number(row.nutrition?.protein_g);
+      const fat = number(row.nutrition?.fat_g);
+      const carbs = number(row.nutrition?.carbohydrate_g);
+      const nutrients = [[calories, "kcal"], [protein, "g protein"], [fat, "g fat"], [carbs, "g carbs"]]
+        .filter(([value]) => value !== null).map(([value, unit]) => `${format(value)} ${unit}`);
+      return `USDA FoodData Central #${row.fdc_id} · ${nutrients.length ? nutrients.join(" · ") + " per 100 g" : "Nutrient values unavailable"}`;
+    }
+    function chooseLookupResult(row) {
+      if (!active() || !ready || writing) return;
+      findRequest++;
+      stopCamera();
+      if (row.measuredWater || row.fdc_id || row.personal) {
+        setManual(true);
+        // A provider record uses a 100 g basis. Preserve the complete numeric
+        // profile when users review the editable macros, including measured water.
+        lookupNutrients = Object.fromEntries(Object.entries(row.nutrition || {})
+          .filter(([key,value]) => tracked.has(key) && number(value) !== null && value >= 0));
+        for (const field of manualFields) field.required = false;
+        el("manual-label").value = row.name.slice(0, el("manual-label").maxLength);
+        for (const field of manualFields) field.value = number(row.nutrition?.[field.dataset.manualNutrient]) ?? "";
+        manualRequest = undefined;
+        setPortions(row);
+        if (row.personal) {
+          el("find-status").textContent = `${row.name} selected. ${foodBasis(row)}.`;
+          el("source-state").textContent = "Nutrition per serving.";
+        } else if (row.measuredWater) {
+          el("slot").value = "water";
+          el("manual-nutrients").hidden = true;
+          el("find-status").textContent = "Plain water selected.";
+          el("source-state").textContent = "One serving is 100 mL of water. Enter 2.5 servings for a 250 mL glass.";
+        } else {
+          el("find-status").textContent = `${displayName(row)}. ${providerBasis(row)}. Nutrition per serving shown for 100 g.`;
+          if (number(lookupNutrients.water_g) !== null) el("source-state").textContent =
+            `Water per serving: ${format(lookupNutrients.water_g)} g. Counts toward hydration.`;
+        }
+        lockControls();
+      } else {
+        selectFood(row);
+        el("find-status").textContent = `${displayName(row)} selected.`;
+      }
+      el("quantity").focus();
+    }
+    async function providerLookup(action, query) {
+      const { data, error } = await client.auth.getSession();
+      const token = data?.session?.access_token;
+      if (error || !token) throw new Error("Sign-in required");
+      const response = await fetch("/.netlify/functions/member-food-lookup", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json",
+ },
+        body: JSON.stringify({ action, query }),
+      });
+      if (!response.ok) throw new Error("USDA FoodData Central unavailable");
+      const { foods } = await response.json();
+      if (!Array.isArray(foods) || !foods.every(row => usableFood(row) && Number.isSafeInteger(row.fdc_id))) {
+        throw new Error("Incomplete USDA FoodData Central results");
+      }
+      return foods;
+    }
+    async function rankedResults(query) {
+      const [provider, catalog] = await Promise.allSettled([
+        providerLookup("search", query), rpc("search_my_nutrition_foods", { p_query: query }),
+      ]);
+      const local = Array.isArray(catalog.value) ? catalog.value.filter(usableFood) : [];
+      const verified = row => row.source_verified === true ||
+        (row.source_verified == null && row.nutrition_available === true);
+      return { provider, rows: [...local.filter(verified), ...(provider.value || []), ...local.filter(row => !verified(row))] };
+    }
+    async function remoteFoods(query) {
+      const { rows, provider } = await rankedResults(query);
+      if (!rows.length && provider.status === "rejected") throw provider.reason;
+      return rows;
+    }
+    async function searchFoods(query) {
+      if (!active() || !ready || writing) return;
+      const token = startLookup("Searching foods…");
+      try {
+        const { provider, rows } = await rankedResults(query);
+        if (!currentLookup(token)) return;
+        rows.push(...(personal?.find(query) || []));
+        if (/^(?:plain |drinking |tap |bottled |mineral |spring )?water$/i.test(query)) {
+          rows.unshift({ name: "Plain water", measuredWater: true, nutrition: { water_g: 100 } });
+        }
+        if (!rows.length && provider.status === "rejected") throw provider.reason;
+        showResults(rows);
+        el("find-status").textContent = rows.length ? `${rows.length} ${rows.length === 1 ? "food found" : "foods found"}. Choose a result.`
+          : "No foods match. Try another search, check the barcode, or enter the food manually.";
+        if (provider.status === "rejected") el("find-status").textContent += " USDA FoodData Central is temporarily unavailable.";
+      } catch {
+        if (currentLookup(token)) el("find-status").textContent = "Food search is unavailable. Try again or enter the food manually.";
+      }
+    }
+    async function findBarcode(value) {
+      if (!active() || !ready || writing) return;
+      const code = value.trim().replace(/[\s-]/g, "");
+      const token = startLookup("Checking barcode…");
+      if (!/^(?:\d{8}|\d{12,14})$/.test(code)) {
+        el("find-status").textContent = "Barcode not recognized. Enter all the digits, search by name, or enter the food manually.";
+        return;
+      }
+      try {
+        const [provider, catalog] = await Promise.allSettled([
+          providerLookup("barcode", code), rpc("lookup_my_nutrition_barcode", { p_barcode: code }),
+        ]);
+        if (!currentLookup(token)) return;
+        const remote = provider.value?.[0];
+        const local = usableFood(catalog.value) ? catalog.value : null;
+        const row = (local?.source_verified && local) || remote || local || personal?.byBarcode(code);
+        if (!row && catalog.reason?.code === "22023") throw catalog.reason;
+        if (!row && catalog.status === "rejected") throw catalog.reason;
+        if (!row && provider.status === "rejected") throw provider.reason;
+        if (!row) {
+          el("find-status").textContent = "No matching food for this barcode. Search by name or enter the food manually.";
+          if (personal) {
+            const create = node("button", "Create custom food from label");
+            create.type = "button";
+            create.addEventListener("click", () => personal.unknownBarcode(code));
+            el("results").append(create);
+          }
+          return;
+        }
+        if (!usableFood(row)) throw new Error("Incomplete barcode result");
+        if (remote) showResults(local ? [row, row === remote ? local : remote] : [remote]);
+        chooseLookupResult(row);
+        if (local && remote) el("find-status").textContent += " Check the label before choosing between these matches.";
+        if (provider.status === "rejected") el("find-status").textContent += " USDA FoodData Central is temporarily unavailable.";
+      } catch (error) {
+        if (currentLookup(token)) el("find-status").textContent = error?.code === "22023"
+          ? "Barcode not recognized. Check the digits, search by name, or enter the food manually."
+          : "Barcode lookup is unavailable. Search by name or enter the food manually.";
+      }
+    }
+    function stopCamera() {
+      camera?.abort();
+      camera = undefined;
+      el("scanner").classList.add("rvan-scanner-idle");
+      el("scanner").setAttribute("aria-hidden", "true");
+      el("scanner").inert = true;
+      el("scan").setAttribute("aria-expanded", "false");
+      lockControls();
+    }
+    async function scan() {
+      if (!active() || !ready || writing || camera || !detector) return;
+      const token = startLookup("Opening camera");
+      const controller = new AbortController();
+      camera = controller;
+      lockControls();
+      try {
+        const code = await scanner.scanBarcode(el("video"), {
+          detector, signal: controller.signal,
+          onReady() {
+            if (!currentLookup(token) || controller.signal.aborted) return;
+            el("scanner").classList.remove("rvan-scanner-idle");
+            el("scanner").removeAttribute("aria-hidden");
+            el("scanner").inert = false;
+            el("scan").setAttribute("aria-expanded", "true");
+            el("find-status").textContent = "";
+            el("scan-cancel").focus();
+          },
+        });
+        if (!currentLookup(token) || controller.signal.aborted) return;
+        el("barcode").value = code;
+        void findBarcode(code);
+      } catch (error) {
+        if (currentLookup(token) && !controller.signal.aborted) {
+          el("find-status").textContent = "";
+          if (error.name !== "AbortError") {
+            detector = null;
+            el("scan").hidden = true;
+            el("barcode-mode").hidden = false;
+          }
+          el("barcode").focus();
+        }
+      } finally {
+        if (camera === controller) {
+          stopCamera();
+          if (currentLookup(token)) el("find-status").textContent = "";
+        }
+      }
+    }
+    function voiceStatus(message) {
+      const label = el("voice-status");
+      label.hidden = !message;
+      label.textContent = message;
+    }
+    function stopVoice() {
+      if (listening) {
+        listening = false;
+        recognition?.abort();
+      }
+      voiceStatus("");
+      el("voice").textContent = "Search by voice";
+    }
+    async function prepareInputModes() {
+      try {
+        scanner = await import("./member-barcode-scanner.js?v=2");
+        detector = await scanner.detectBarcodeCapability();
+        if (active() && detector) {
+          el("scan").hidden = false;
+          el("barcode-mode").hidden = true;
+          lockControls();
+        }
+      } catch { /* The typed barcode control is already visible. */ }
+    }
+    // Some browsers expose SpeechRecognition.available() without a working
+    // device service. Avoid that probe and open local capture only on demand.
+    const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const localVoice = window.isSecureContext && typeof Speech === "function" &&
+      Speech.prototype && "processLocally" in Speech.prototype;
+    function prepareVoice() {
+      if (!localVoice) return;
+      try {
+        const capture = new Speech();
+        capture.lang = "en-US";
+        capture.processLocally = true;
+        if (capture.processLocally !== true) return;
+        recognition = capture;
+        capture.onstart = () => { if (listening) voiceStatus("Listening…"); };
+        capture.onend = () => {
+          if (listening) { stopVoice(); voiceStatus("Try again or type a food name"); }
+        };
+        capture.onerror = ({ error }) => {
+          if (!listening) return;
+          stopVoice();
+          if (["not-allowed", "service-not-allowed", "audio-capture", "language-not-supported"].includes(error)) {
+            el("voice-controls").hidden = true;
+            el("search").focus();
+          } else voiceStatus("Try again or type a food name");
+        };
+        capture.onresult = (event) => {
+          if (!listening || !active()) return;
+          const query = event.results[0]?.[0]?.transcript.trim().slice(0, 100);
+          stopVoice();
+          if (query) {
+            el("search").value = query;
+            void searchFoods(query);
+          }
+        };
+        return capture;
+      } catch { /* The food search form remains available. */ }
+    }
+    function renderTrends(rows, endDate) {
+      const keys = core;
+      const byDate = new Map((Array.isArray(rows) ? rows : []).map((row) => [row.date, row.totals || {}]));
+      const cards = [];
+      for (let offset = 6; offset >= 0; offset--) {
+        const d = new Date(`${endDate}T12:00:00`); d.setDate(d.getDate() - offset);
+        const key = dateKey(d), values = byDate.get(key), card = node("article", undefined, "rvan-trend-day");
+        card.append(node("strong", d.toLocaleDateString(undefined, { month: "short", day: "numeric" })));
+        if (!values) card.append(node("span", "No entries"));
+        else for (const [nutrient, label, unit] of keys) card.append(node("span", `${label}: ${number(values[nutrient]) === null ? "Not logged" : `${format(values[nutrient])} ${unit}`}`));
+        cards.push(card);
+      }
+      el("trends").replaceChildren(...cards);
+    }
+    function weekStart(date) {
+      const start = new Date(`${date}T12:00:00`);
+      start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+      return start;
+    }
+    function relativeWeek(offset) {
+      const start = weekStart(dateKey());
+      start.setDate(start.getDate() + offset * 7);
+      return dateKey(start);
+    }
+    function renderWeek() {
+      const start = weekStart(selectedDate), first = dateKey(start);
+      const strip = el("week-days"), restoreFocus = strip.contains(document.activeElement);
+      el("this-week").setAttribute("aria-pressed", String(first === relativeWeek(0)));
+      el("next-week").setAttribute("aria-pressed", String(first === relativeWeek(1)));
+      const days = Array.from({ length: 7 }, (_, index) => {
+        const day = new Date(start);
+        day.setDate(start.getDate() + index);
+        const date = dateKey(day), button = node("button");
+        button.type = "button";
+        button.dataset.date = date;
+        button.setAttribute("aria-label", day.toLocaleDateString(undefined, { dateStyle: "full" }));
+        button.setAttribute("aria-pressed", String(date === selectedDate));
+        button.append(node("span", day.toLocaleDateString(undefined, { weekday: "short" })), node("strong", String(day.getDate())));
+        return button;
+      });
+      strip.replaceChildren(...days);
+      const selected = days.find(button => button.dataset.date === selectedDate);
+      strip.scrollLeft = selected.offsetLeft - (strip.clientWidth - selected.clientWidth) / 2;
+      if (restoreFocus) selected.focus({ preventScroll: true });
+    }
+    function renderPlanEmpty(target, hasPlan) {
+      const card = node("div", undefined, "rvan-plan-empty");
+      const copy = node("div");
+      const heading = hasPlan ? "No meals planned for this day" : "No meal plan assigned";
+      const detail = hasPlan ? "Choose another day to see scheduled meals."
+        : "Meals will appear here when your care team assigns a plan.";
+      copy.append(node("strong", heading), node("p", detail));
+      card.append(copy);
+      target.append(card);
+    }
+
+    function renderPlan(plan) {
+      const target = el("plan");
+      if (!plan) {
+        renderPlanEmpty(target, false);
+        return;
+      }
+      const planTitle = plan.title?.trim();
+      const weekLabel = panel.querySelector('.rvan-week-tabs [aria-pressed="true"]')?.textContent;
+      if (planTitle && planTitle.toLowerCase() !== weekLabel?.toLowerCase()) target.append(node("h3", planTitle, "rvan-plan-title"));
+      if (plan.notes) target.append(node("p", plan.notes, "rvan-plan-note"));
+      const items = Array.isArray(plan.items) ? plan.items : [];
+      if (!items.length) {
+        renderPlanEmpty(target, true);
+        return;
+      }
+      const list = node("ul", undefined, "rvan-plan-list");
+      for (const meal of items) {
+        const item = node("li"), description = node("div");
+        const label = meals.find(([slot]) => slot === meal.meal_slot)?.[1];
+        const title = meal.title || meal.recipe?.title || "Planned meal";
+        const energy = number(meal.recipe?.nutrition?.energy_kcal);
+        if (label) description.append(node("span", label, "rvan-plan-slot"));
+        description.append(node("strong", title, "rvan-plan-meal"));
+        if (energy !== null) description.append(node("small", `${format(energy)} kcal`));
+        if (meal.notes) description.append(node("p", meal.notes, "rvan-plan-note"));
+        item.append(description);
+        const photo = window.RVARecipePhotography?.createImage(meal.recipe, title, "rvan-plan-photo");
+        if (photo) item.append(photo);
+        list.append(item);
+      }
+      target.append(list);
+    }
+
+    async function rpc(name, params) {
+      const { data, error } = await client.rpc(name, params);
+      if (error) throw error;
+      return data;
+    }
+    async function refresh(savedMessage = "") {
+      if (!active()) return;
+      const token = ++request, date = selectedDate;
+      clear();
+      status("Loading nutrition diary…");
+      panel.setAttribute("aria-busy", "true");
+      try {
+        const [data, templates] = await Promise.all([
+          rpc("get_my_client_nutrition", { p_log_date: date, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+          rpc("get_my_meal_templates").catch(() => null),
+        ]);
+        if (token !== request || !active()) return;
+        if (data?.day?.date !== date || !Array.isArray(data.day.items) ||
+            !Array.isArray(data.day.targets) || !Array.isArray(data.sources?.foods) ||
+            !Array.isArray(data.sources.recipes) || !Array.isArray(data.trends)) {
+          throw new Error("Incomplete diary response");
+        }
+        renderDay(data.day);
+        renderSources(data.sources);
+        renderTrends(data.trends, date);
+        renderPlan(data.plan);
+        if (Array.isArray(templates)) renderSaved(templates);
+        else el("saved-list").textContent = "Saved meals could not be loaded. Refresh to try again.";
+        ready = true;
+        void personal?.refresh(data.day);
+        status(savedMessage);
+      } catch {
+        if (token !== request || !active()) return;
+        clear();
+        status(savedMessage
+          ? `${savedMessage} The diary could not be refreshed.`
+          : "Nutrition could not be loaded.", true);
+        el("retry").hidden = false;
+      } finally {
+        if (token === request && active()) {
+          panel.setAttribute("aria-busy", "false");
+          lockControls();
+        }
+      }
+    }
+
+    // Each confirmed snapshot has its own stable UUID. Retrying a lost
+    // response replays only unconfirmed rows with the same payload.
+    async function saveProposals(pending) {
+      if (!active() || !ready || writing) return;
+      let confirmed = false;
+      writing = true;
+      findRequest++;
+      stopCamera();
+      stopVoice();
+      lockControls();
+      try {
+        while (pending.length && active()) {
+          const row = pending[0];
+          const saved = await rpc("log_my_client_nutrition_snapshot", row);
+          if (!saved) throw new Error("Unconfirmed diary entry");
+          pending.shift();
+        }
+        if (!active()) return;
+        await refresh("Meal added to your diary.");
+        confirmed = true;
+        if (active()) (ready ? el("diary-list") : el("diary-status")).scrollIntoView({ block: "center" });
+      } finally {
+        writing = false;
+        if (active()) {
+          lockControls();
+          if (rolloverPending && confirmed && ready) rollover();
+        }
+      }
+    }
+
+    async function mutate(name, params, savedMessage) {
+      if (!active() || !ready || writing) return;
+      let confirmed = false;
+      writing = true;
+      findRequest++;
+      stopCamera();
+      stopVoice();
+      lockControls();
+      status("Saving diary…");
+      try {
+        const result = await rpc(name, params);
+        if (!active()) return;
+        if (result === false || result == null) throw new Error("Write not confirmed");
+        if (name === "log_my_client_nutrition_item" || name === "log_my_client_manual_nutrition") {
+          el("note").value = "";
+          el("quantity").value = "1";
+        }
+        await refresh(typeof savedMessage === "function" ? savedMessage(result) : savedMessage);
+        confirmed = true;
+        if (active() && ready && name === "save_my_meal_template") {
+          el("create-meal").focus();
+          el("saved-list").scrollIntoView({block:"center"});
+        }
+        return true;
+      } catch {
+        if (!active()) return;
+        if (name === "log_my_client_manual_nutrition" || name === "log_my_client_nutrition_snapshot") {
+          status("Save could not be confirmed. Retry the same action or refresh the diary to check.", true);
+        } else {
+          clear();
+          status("Refresh diary to confirm the change", true);
+          el("retry").hidden = false;
+        }
+      } finally {
+        if (active()) {
+          writing = false;
+          lockControls();
+          if (rolloverPending && confirmed && ready) rollover();
+        }
+      }
+    }
+    function removeItem(id) { return mutate("delete_my_client_nutrition_item", { p_item_id: id }, "Entry removed."); }
+    function navigate(date) {
+      if (!active() || writing || !validDate(date)) { el("date").value = selectedDate; return; }
+      selectedDate = date;
+      rolloverPending = false;
+      followToday = date === dateKey();
+      el("date").value = date;
+      renderWeek();
+      void refresh();
+    }
+    // A deliberately selected day stays selected. Never move a draft or a
+    // pending save across a date boundary, or discard the review of a meal.
+    panel.addEventListener("input", event => {
+      if (event.target !== el("date") && event.target.closest("form, [data-nutrition=personal]")) draft = true;
+    });
+    function rollover() {
+      if (!active() || !followToday) return;
+      rolloverPending = true;
+      if (writing) return;
+      if (draft || camera || listening || captureRoot.querySelector('[data-nutrition="dismiss"]:not([hidden])')) {
+        status("A new local day has started. This entry is still for " + dayLabel(selectedDate) + ". Choose Today to switch dates.");
+        return;
+      }
+      navigate(dateKey());
+    }
+    window.addEventListener("rva:local-day", rollover);
+    function shift(days) {
+      const d = new Date(`${selectedDate}T12:00:00`); d.setDate(d.getDate() + days); navigate(dateKey(d));
+    }
+    el("add-water").addEventListener("click", () => toggleWater(el("water-form").hidden));
+    el("water-unit").addEventListener("change", () => {
+      el("water-amount").max = el("water-unit").value === "ml" ? "10000" : String(10000 / fluidOunce);
+    });
+    el("water-form").addEventListener("submit", event => {
+      event.preventDefault();
+      const amount = el("water-amount").valueAsNumber;
+      const ml = Math.round(amount * (el("water-unit").value === "ml" ? 1 : fluidOunce) * 1e6) / 1e6;
+      if (Number.isFinite(ml) && ml >= 0.01 && ml <= 10000) void addWater(ml);
+    });
+    el("create-meal").addEventListener("click", () => {
+      el("mode").value = "fixed";
+      updateMode();
+      el("search").focus();
+      el("search-form").scrollIntoView({block:"start"});
+    });
+    el("mode").addEventListener("change", updateMode);
+    el("prev").addEventListener("click", () => shift(-1));
+    el("next").addEventListener("click", () => shift(1));
+    el("today").addEventListener("click", () => navigate(dateKey()));
+    el("date").addEventListener("change", () => navigate(el("date").value));
+    el("this-week").addEventListener("click", () => navigate(dateKey()));
+    el("next-week").addEventListener("click", () => navigate(relativeWeek(1)));
+    el("week-days").addEventListener("click", event => {
+      const day = event.target.closest("button[data-date]");
+      if (day) navigate(day.dataset.date);
+    });
+    el("summary-link").addEventListener("click", () => {
+      window.location.assign(`/member/nutrition/summary/?date=${selectedDate}`);
+    });
+    el("source").addEventListener("change", () => {
+      findRequest++;
+      stopCamera();
+      el("find-status").textContent = "";
+      sourceHint();
+    });
+    el("search-form").addEventListener("submit", event => {
+      event.preventDefault();
+      const query = el("search").value.trim();
+      if (query) void searchFoods(query);
+    });
+    el("barcode-form").addEventListener("submit", event => {
+      event.preventDefault();
+      void findBarcode(el("barcode").value);
+    });
+    for (const field of ["search", "barcode"]) {
+      el(field).addEventListener("input", () => {
+        findRequest++;
+        stopCamera();
+        el("results").replaceChildren();
+        el("find-status").textContent = "";
+      });
+    }
+    el("voice").addEventListener("click", () => {
+      if (!active() || !ready || writing) return;
+      if (listening) { stopVoice(); return; }
+      if (!recognition && !prepareVoice()) {
+        el("voice-controls").hidden = true;
+        el("search").focus();
+        return;
+      }
+      listening = true;
+      el("voice").textContent = "Cancel voice search";
+      voiceStatus("Opening microphone…");
+      try { recognition.start(); }
+      catch { stopVoice(); el("voice-controls").hidden = true; el("search").focus(); }
+    });
+    el("scan").addEventListener("click", () => void scan());
+    el("scan-cancel").addEventListener("click", () => {
+      findRequest++;
+      stopCamera();
+      el("find-status").textContent = "";
+      el("scan").focus();
+    });
+    el("manual").addEventListener("click", () => {
+      findRequest++;
+      stopCamera();
+      setManual(!manual);
+      el("results").replaceChildren();
+      el("find-status").textContent = "";
+      if (manual) el("manual-label").focus();
+    });
+    el("log-form").addEventListener("input", event => {
+      if (event.target.matches('[data-manual-nutrient],[data-nutrition="quantity"],[data-nutrition="unit"]')) previewPortion();
+      manualRequest = undefined;
+      lockControls();
+    });
+    el("retry").addEventListener("click", () => void refresh());
+    el("log-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!active() || !ready || writing) return;
+      const source = sources.get(el("source").value), quantity = servings();
+      const label = el("manual-label").value.trim();
+      if ((manual ? !label : !source) || !Number.isFinite(quantity) || quantity <= 0) {
+        status("Choose or name a food and enter a quantity greater than zero.", true);
+        return;
+      }
+      if (quantity < 0.01 || quantity > 100) {
+        status("Choose an amount between 0.01 and 100 servings.", true);
+        return;
+      }
+      const attribution = selectedFood?.fdc_id ? "USDA FDC #" + selectedFood.fdc_id :
+        selectedFood?.personal ? selectedFood.note : null;
+      const note = [attribution, el("note").value.trim()].filter(Boolean).join(" · ");
+      if (note.length > 240) {
+        status("Shorten the note to leave room for the food source.", true);
+        return;
+      }
+      const params = { p_log_date: selectedDate, p_meal_slot: el("slot").value,
+        p_source_type: manual ? "manual" : source.type, p_source_id: manual ? null : source.id,
+        p_quantity: quantity, p_note: note || null };
+      const nutrients = manual ? profile() : {};
+      if (manual) {
+        if (!Object.keys(nutrients).length) {
+          status("Enter a nutrient amount or choose a food with recorded values.", true);
+          return;
+        }
+      }
+      const mode = el("mode").value;
+      if (mode !== "log") {
+        const days = mode === "weekly" ? checkedDays() : [];
+        if (mode === "weekly" && !days.length) return;
+        void mutate("save_my_meal_template", {
+          p_meal_slot: params.p_meal_slot, p_source_type: lookupNutrients && !selectedFood?.personal ? "lookup" : params.p_source_type,
+          p_source_id: params.p_source_id, p_quantity: quantity, p_note: params.p_note,
+          p_weekdays: days, p_label: manual ? label : null, p_nutrients: manual ? nutrients : null,
+        }, "Meal saved. Choose it from My saved meals.");
+        return;
+      }
+      if (manual) {
+        manualRequest ??= crypto.randomUUID();
+        if (lookupNutrients) {
+          void mutate("log_my_client_nutrition_snapshot", {
+            p_request_id: manualRequest, p_log_date: selectedDate, p_meal_slot: params.p_meal_slot,
+            p_label: label, p_quantity: quantity, p_nutrients: nutrients, p_note: params.p_note,
+            p_basis: selectedFood?.personal ? "serving" : "100g",
+          }, "Entry added to your diary.");
+          return;
+        }
+        void mutate("log_my_client_manual_nutrition", {
+          p_request_id: manualRequest, p_log_date: selectedDate, p_meal_slot: el("slot").value,
+          p_label: label, p_quantity: quantity, p_nutrients: nutrients, p_note: params.p_note,
+        }, "Entry added to your diary.");
+        return;
+      }
+      void mutate("log_my_client_nutrition_item", params, "Entry added to your diary.");
+    });
+
+    renderWeek();
+    void prepareInputModes();
+    el("voice-controls").hidden = !localVoice;
+    void refresh();
+    return () => {
+      if (disposed) return;
+      disposed = true;
+      window.removeEventListener("rva:local-day", rollover);
+      photo?.clear();
+      personal?.clear();
+      stopCamera();
+      stopVoice();
+      panel.remove();
+    };
+  }
+
+  const core = [
+    ["energy_kcal", "Calories / Energy", "kcal"], ["protein_g", "Protein", "g"],
+    ["carbohydrate_g", "Carbohydrates", "g"], ["fat_g", "Fat", "g"],
+    ["fiber_g", "Fiber", "g"], ["water_g", "Water", "g"]
+  ];
+  const number = (value) => typeof value === "number" && Number.isFinite(value) ? value : null;
+  const format = (value) => number(value) === null ? "Not logged" : value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const dateKey = (date = new Date()) => {
+    const year = String(date.getFullYear()).padStart(4, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
+  const midday = (date) => new Date(`${date}T12:00:00`);
+  const validDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && dateKey(midday(value)) === value;
+  const selectedDay = (value) => validDate(value) ? value : dateKey();
+  const planPath = (date) => `/member/nutrition/?date=${date}`;
+  const node = (tag, text, className) => {
+    const element = document.createElement(tag);
+    if (text !== undefined) element.textContent = text;
+    if (className) element.className = className;
+    return element;
+  };
+  const empty = (text) => node("div", text, "rvan-empty");
+  const dayLabel = (date) => midday(date).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+
+  function renderSummaryPlan(container, plan) {
+    container.replaceChildren();
+    if (!plan) {
+      const state = node("div", undefined, "rvan-summary-empty");
+      state.append(node("h3", "No meal plan assigned"), node("p", "Meals will appear here when your care team assigns a plan."));
+      container.append(state);
+      return;
+    }
+    if (plan.title) container.append(node("h4", plan.title, "rvan-plan-title"));
+    if (plan.notes) container.append(node("p", plan.notes, "rvan-plan-note"));
+    const items = Array.isArray(plan.items) ? plan.items : [];
+    if (!items.length) {
+      container.append(empty("There are no meals scheduled for this day."));
+      return;
+    }
+    const sections = new Map();
+    for (const meal of items) {
+      const slot = mealSlots.has(meal.meal_slot) ? meal.meal_slot : "other";
+      if (sections.has(slot)) continue;
+      const section = node("section", undefined, "rvan-summary-meal");
+      const label = meals.find(([key]) => key === slot)?.[1];
+      const list = node("ul", undefined, "rvan-plan-list");
+      section.append(node("h3", label), list);
+      sections.set(slot, { section, list });
+    }
+    for (const meal of items) {
+      const slot = mealSlots.has(meal.meal_slot) ? meal.meal_slot : "other";
+      const item = node("li"), description = node("div"), recipe = meal.recipe;
+      const title = meal.title || meal.custom_title || recipe?.title || "Planned meal";
+      description.append(node("strong", title, "rvan-plan-meal"));
+      if (number(recipe?.nutrition?.energy_kcal) !== null) {
+        description.append(node("small", `${format(recipe.nutrition.energy_kcal)} kcal`));
+      }
+      if (meal.notes) description.append(node("p", meal.notes, "rvan-plan-note"));
+      item.append(description);
+      const photo = window.RVARecipePhotography?.createImage(recipe, title, "rvan-plan-photo");
+      if (photo) item.append(photo);
+      sections.get(slot).list.append(item);
+    }
+    for (const [slot] of meals) if (sections.has(slot)) container.append(sections.get(slot).section);
+  }
+
+  async function fetchNutrition(client, date) {
+    const { data, error } = await client.rpc("get_my_client_nutrition", { p_log_date: date, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+    if (error) throw error;
+    if (data?.day?.date !== date || !Object.hasOwn(data, "plan")) throw new Error("Incomplete nutrition response");
+    return data;
+  }
+
+  function mountSummary(options) {
+    let dispose = showSummary(options);
+    function rollover() {
+      if (options.isCurrent && !options.isCurrent()) return;
+      dispose();
+      const date = dateKey();
+      const back = document.getElementById("nutrition-back");
+      if (options.usesPageHeader && back) back.href = planPath(date);
+      dispose = showSummary({ ...options, initialDate: date });
+    }
+    if (selectedDay(options.initialDate) === dateKey()) window.addEventListener("rva:local-day", rollover);
+    return () => {
+      window.removeEventListener("rva:local-day", rollover);
+      dispose();
+    };
+  }
+
+  function showSummary({ root, client, initialDate, usesPageHeader, isCurrent = () => true }) {
+    const date = selectedDay(initialDate);
+    const panel = node("section", undefined, "rvan-diary rvan-summary-page");
+    const dayHeader = node("header", undefined, "rvan-summary-day");
+    const time = node("time", dayLabel(date));
+    time.dateTime = date;
+    dayHeader.append(time);
+    const status = node("p", "Loading meal plan…", "rvan-status-line");
+    status.setAttribute("role", "status");
+    const totals = node("div", undefined, "rvan-summary");
+    const planPanel = node("section", undefined, "rvan-panel");
+    planPanel.hidden = true;
+    panel.setAttribute("aria-busy", "true");
+    panel.setAttribute("aria-label", "Nutrition Summary");
+    if (!usesPageHeader) {
+      const back = node("a", "Back to Meal Plans", "rvan-back");
+      back.href = planPath(date);
+      panel.append(node("h1", "Nutrition Summary"), back);
+    }
+    const diary = node('a', 'Open Nutrition Diary', 'rvan-back');
+    diary.href = `/member/nutrition/?date=${date}#rvan-summary-title`;
+    const totalPanel = node("section", undefined, "rvan-panel rvan-summary-totals");
+    totalPanel.hidden = true;
+    totalPanel.append(node("h2", "Daily Nutrition"), totals);
+    panel.append(dayHeader, status, planPanel, totalPanel, diary);
+    root.replaceChildren(panel);
+    let disposed = false;
+    const active = () => !disposed && isCurrent();
+
+    (async () => {
+      try {
+        const { plan, day } = await fetchNutrition(client, date);
+        if (!active()) return;
+        const goals = new Map(activeTargets(day).map(target => [target.nutrient_key, target]));
+        totals.replaceChildren(...core.map(([key, label, unit]) => {
+          const target = goals.get(key);
+          const logged = number(day.totals?.[key]);
+          const card = node("article", undefined, "rvan-summary-card");
+          card.append(node("span", label), node("strong", logged === null ? "Not logged" : `${format(logged)} ${unit}`));
+          const goal = number(target?.target) ?? number(target?.minimum) ?? number(target?.maximum);
+          if (goal !== null) {
+            const qualifier = number(target?.target) !== null ? "Target" : number(target?.minimum) !== null ? "Minimum" : "Maximum";
+            card.append(node("small", `${qualifier}: ${format(goal)} ${unit}`));
+            const fill = node("div", undefined, "rvan-target-bar");
+            fill.setAttribute("aria-hidden", "true");
+            const bar = node("i");
+            bar.style.width = `${goal > 0 && logged !== null ? Math.min(100, logged / goal * 100) : 0}%`;
+            fill.append(bar);
+            card.append(fill);
+          }
+          return card;
+        }));
+        const profile = node("div");
+        renderNutrients(profile, day);
+        totalPanel.append(profile);
+        totalPanel.hidden = false;
+        status.hidden = true;
+        renderSummaryPlan(planPanel, plan);
+        planPanel.hidden = false;
+      } catch {
+        if (!active()) return;
+        status.textContent = "Nutrition summary could not be loaded. Reload the page to try again.";
+        status.classList.add("rvan-error");
+      } finally {
+        if (active()) panel.setAttribute("aria-busy", "false");
+      }
+    })();
+    return () => { disposed = true; panel.remove(); };
+  }
+
+  window.RVAClientNutrition = { mount, mountSummary };
+})();

@@ -60,6 +60,7 @@ function build(env,dist) {
     }
     put(file,bytes);
   }
+  require('./mobile-clock-demo.cjs')(put,files);
   require('./member-browser-sdk.cjs').bundle(put);
   put('js/supabase.min.js',fs.readFileSync(path.join(root,'node_modules/@supabase/supabase-js/dist/umd/supabase.js')));
   put('runtime-config.js','window.RVA_PUBLIC_CONFIG='+JSON.stringify(c)+';\n');
@@ -70,7 +71,7 @@ function build(env,dist) {
   Cache-Control: no-store
   Content-Security-Policy: default-src 'self'; connect-src 'self' ${c.supabaseUrl}; img-src 'self' data: blob: ${c.supabaseUrl}; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'; frame-ancestors 'none'
 `);
-  put('_redirects','/ /member/app/ 302\n/login /portal/ 302\n');
+  put('_redirects','/previews/local-day/ /previews/local-day/mission/ 302\n/ /member/app/ 302\n/login /portal/ 302\n');
   put('mobile-proof.json',JSON.stringify({base:'8eded8b',branch,project,commit:env.COMMIT_REF,hashes},null,2));
   return {publicFiles:Object.keys(hashes).length,environment:c.environment,project};
 }

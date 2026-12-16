@@ -189,8 +189,43 @@ async function run() {
     await wins.locator('#sample').tap();await wins.getByText('No new eligible posts.').waitFor();
     assert.equal(await wins.locator('#feed article').count(),2);assert.equal(await eligible.count(),0);assert.deepEqual(requests,[]);
     result.wins={eligible:2,skipped:2,eligibleOnReplay:0,requestsDuringImport:0};
+    const clock=await browser.newContext({...mobile,timezoneId:'America/Los_Angeles',deviceScaleFactor:1});
+    await clock.route('**/*',onlyStatic);
+    const timer=await clock.newPage();inspect(timer);timer.setDefaultTimeout(7000);
+    result.clock={zone:'America/Los_Angeles',network:[],features:{}};
+    timer.on('request',r=>{if(r.method()!=='GET'||['xhr','fetch'].includes(r.resourceType()))result.clock.network.push(r.method())});
+    for(const [key,feature,selector,before,after] of [
+      ['09','mission','#health-mission',/Day 10 of 40.*4 of 4 done today/s,/Day 11 of 40.*0 of 4 done today/s],
+      ['10','habits','#habit-completion-label',/1 of 1 complete/,/0 of 1 complete/],
+      ['11','diary','[data-nutrition=date]',/2026-12-15/,/2026-12-16/],
+      ['12','summary','.rvan-summary-day',/December 15/,/December 16/],
+    ]){
+      await timer.goto(origin+'/previews/local-day/'+feature+'/');
+      const current=timer.locator(selector);
+      await current.waitFor();
+      const read=async()=>feature==='diary'?current.inputValue():current.textContent();
+      const checkDate=async day=>{
+        assert.equal(await timer.evaluate(()=>window.RVALocalDay.current().zone),result.clock.zone);
+        assert.equal(await timer.evaluate(()=>window.RVALocalDay.current().date),day);
+      };
+      await checkDate('2026-12-15');
+      assert.match(await read(),before);
+      await snap(timer,key+'-'+feature+'-before');
+      await timer.locator('#clock-review button').tap();
+      await timer.locator('#clock-review output').filter({hasText:'Dec 16'}).waitFor();
+      await checkDate('2026-12-16');
+      assert.match(await read(),after);
+      if(feature==='habits')assert.equal(await timer.locator('#habit-history time[datetime="2026-12-15"] + meter').getAttribute('value'),'1');
+      if(feature==='mission')assert.equal(await timer.locator('#journey-progress').textContent(),'0% Complete');
+      await snap(timer,key+'-'+feature+'-after');
+      const calls=await timer.evaluate(()=>window.calls.map(([name,args])=>[name,args?.p_time_zone]).filter(([,z])=>z));
+      assert(calls.length>=2 && calls.every(([,z])=>z===result.clock.zone));
+      console.log(feature,'crossed local midnight, zoned reads',calls.length);
+      result.clock.features[feature]={advanced:true,reads:calls.length};
+    }
+    assert.deepEqual(result.clock.network,[]);
     await Promise.all(hashes);
-    for(const file of ['member/navigation/member-dock.js','member/navigation/member-dock.css','member/navigation/supabase-2.120.1.js','member/program-library/route.js','css/review-standard.css','previews/wins-import/import.mjs']){
+    for(const file of ['previews/local-day/local-day.js','previews/local-day/health-mission.js','previews/local-day/client-shell.js','previews/local-day/habits.js','previews/local-day/diary.js','previews/local-day/nutrition.js','member/navigation/member-dock.js','member/navigation/member-dock.css','member/navigation/supabase-2.120.1.js','member/program-library/route.js','css/review-standard.css','previews/wins-import/import.mjs']){
       assert.ok(result.assets[file],'Served '+file);assert.equal(result.assets[file],build.hashes[file],file);
     }
     assert.deepEqual(result.pageErrors,[]);
