@@ -223,6 +223,10 @@
     filter();
   }
 
+  window.addEventListener('rva:local-day', () => {
+    void authorize();
+  });
+
   async function authorize() {
     const run = ++revision;
     const isCurrent = () => run === revision;

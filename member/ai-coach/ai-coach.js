@@ -55,14 +55,15 @@
     context.replaceChildren();
   }
 
-  nutrition.addEventListener('toggle', async () => {
+  async function loadNutrition() {
     const token = ++contextRun;
     context.replaceChildren();
     const active = () => token === contextRun && nutrition.open && !nutrition.hidden && !workspace.hidden;
     if (!active()) return;
     context.textContent = 'Checking your diary…';
     try {
-      const { data, error } = await client.rpc('get_my_advisor_nutrition');
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const { data, error } = await client.rpc('get_my_advisor_nutrition', { p_time_zone: zone });
       if (!active()) return;
       if (error || !Array.isArray(data?.nutrients)) throw Error();
       context.replaceChildren();
@@ -71,7 +72,7 @@
         line.textContent = text;
         context.append(line);
       };
-      add(`${data.start_date} to ${data.end_date} · Central Time · ${data.logged_days} days logged`);
+      add(`${data.start_date} to ${data.end_date} · ${zone} · ${data.logged_days} days logged`);
       if (!data.nutrients.length) add('No current protein or water goals are assigned.');
       for (const row of data.nutrients) {
         const label = { protein_g: 'Protein', water_g: 'Water' }[row.nutrient_key];
@@ -91,7 +92,15 @@
     } catch {
       if (active()) context.textContent = 'Diary summary unavailable. Close and reopen to try again.';
     }
+  }
+  nutrition.addEventListener('toggle', loadNutrition);
+  window.addEventListener('rva:local-day', () => {
+    if (nutrition.open) void loadNutrition();
   });
+  // This page's HTML shell is supplied by the pinned release.
+  if (!window.RVALocalDay && document.currentScript?.src) {
+    void import('/member/navigation/local-day.js').catch(() => {});
+  }
 
   function clearWorkspace() {
     clearContext();

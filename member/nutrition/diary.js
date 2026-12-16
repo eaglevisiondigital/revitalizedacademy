@@ -211,6 +211,8 @@
     let disposed = false, ready = false, writing = false, request = 0, findRequest = 0;
     const active = () => !disposed && isCurrent();
     let selectedDate = validDate(initialDate) ? initialDate : dateKey(), sources = new Map();
+    let followToday = selectedDate === dateKey();
+    let draft = false, rolloverPending = false;
     let manual = false, camera, scanner, detector, recognition, listening = false;
     let manualRequest, lookupNutrients, tracked = new Set();
     const checkedDays = () => [...el("weekdays").querySelectorAll("input:checked")].map(field => Number(field.value));
@@ -257,6 +259,7 @@
       el("diary-list").querySelectorAll("button").forEach((n) => { n.disabled = writing || !ready; });
     }
     function clear() {
+      draft = false;
       ready = false;
       photo?.clear();
       personal?.clear();
@@ -899,7 +902,7 @@
       panel.setAttribute("aria-busy", "true");
       try {
         const [data, templates] = await Promise.all([
-          rpc("get_my_client_nutrition", { p_log_date: date }),
+          rpc("get_my_client_nutrition", { p_log_date: date, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
           rpc("get_my_meal_templates").catch(() => null),
         ]);
         if (token !== request || !active()) return;
@@ -936,6 +939,7 @@
     // response replays only unconfirmed rows with the same payload.
     async function saveProposals(pending) {
       if (!active() || !ready || writing) return;
+      let confirmed = false;
       writing = true;
       findRequest++;
       stopCamera();
@@ -950,15 +954,20 @@
         }
         if (!active()) return;
         await refresh("Meal added to your diary.");
+        confirmed = true;
         if (active()) (ready ? el("diary-list") : el("diary-status")).scrollIntoView({ block: "center" });
       } finally {
         writing = false;
-        if (active()) lockControls();
+        if (active()) {
+          lockControls();
+          if (rolloverPending && confirmed && ready) rollover();
+        }
       }
     }
 
     async function mutate(name, params, savedMessage) {
       if (!active() || !ready || writing) return;
+      let confirmed = false;
       writing = true;
       findRequest++;
       stopCamera();
@@ -974,6 +983,7 @@
           el("quantity").value = "1";
         }
         await refresh(typeof savedMessage === "function" ? savedMessage(result) : savedMessage);
+        confirmed = true;
         if (active() && ready && name === "save_my_meal_template") {
           el("create-meal").focus();
           el("saved-list").scrollIntoView({block:"center"});
@@ -992,6 +1002,7 @@
         if (active()) {
           writing = false;
           lockControls();
+          if (rolloverPending && confirmed && ready) rollover();
         }
       }
     }
@@ -999,10 +1010,28 @@
     function navigate(date) {
       if (!active() || writing || !validDate(date)) { el("date").value = selectedDate; return; }
       selectedDate = date;
+      rolloverPending = false;
+      followToday = date === dateKey();
       el("date").value = date;
       renderWeek();
       void refresh();
     }
+    // A deliberately selected day stays selected. Never move a draft or a
+    // pending save across a date boundary, or discard the review of a meal.
+    panel.addEventListener("input", event => {
+      if (event.target !== el("date") && event.target.closest("form, [data-nutrition=personal]")) draft = true;
+    });
+    function rollover() {
+      if (!active() || !followToday) return;
+      rolloverPending = true;
+      if (writing) return;
+      if (draft || camera || listening || captureRoot.querySelector('[data-nutrition="dismiss"]:not([hidden])')) {
+        status("A new local day has started. This entry is still for " + dayLabel(selectedDate) + ". Choose Today to switch dates.");
+        return;
+      }
+      navigate(dateKey());
+    }
+    window.addEventListener("rva:local-day", rollover);
     function shift(days) {
       const d = new Date(`${selectedDate}T12:00:00`); d.setDate(d.getDate() + days); navigate(dateKey(d));
     }
@@ -1161,6 +1190,7 @@
     return () => {
       if (disposed) return;
       disposed = true;
+      window.removeEventListener("rva:local-day", rollover);
       photo?.clear();
       personal?.clear();
       stopCamera();
@@ -1238,13 +1268,30 @@
   }
 
   async function fetchNutrition(client, date) {
-    const { data, error } = await client.rpc("get_my_client_nutrition", { p_log_date: date });
+    const { data, error } = await client.rpc("get_my_client_nutrition", { p_log_date: date, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     if (error) throw error;
     if (data?.day?.date !== date || !Object.hasOwn(data, "plan")) throw new Error("Incomplete nutrition response");
     return data;
   }
 
-  function mountSummary({ root, client, initialDate, usesPageHeader, isCurrent = () => true }) {
+  function mountSummary(options) {
+    let dispose = showSummary(options);
+    function rollover() {
+      if (options.isCurrent && !options.isCurrent()) return;
+      dispose();
+      const date = dateKey();
+      const back = document.getElementById("nutrition-back");
+      if (options.usesPageHeader && back) back.href = planPath(date);
+      dispose = showSummary({ ...options, initialDate: date });
+    }
+    if (selectedDay(options.initialDate) === dateKey()) window.addEventListener("rva:local-day", rollover);
+    return () => {
+      window.removeEventListener("rva:local-day", rollover);
+      dispose();
+    };
+  }
+
+  function showSummary({ root, client, initialDate, usesPageHeader, isCurrent = () => true }) {
     const date = selectedDay(initialDate);
     const panel = node("section", undefined, "rvan-diary rvan-summary-page");
     const dayHeader = node("header", undefined, "rvan-summary-day");

@@ -112,6 +112,7 @@
     const dialog = progressDialog;
     progressDialog = null;
     if (!dialog) return;
+    window.removeEventListener("rva:local-day", dialog.refreshDay);
     dialog.close();
     dialog.remove();
   }
@@ -168,16 +169,25 @@
     dialog.showModal();
 
     const format = new Intl.NumberFormat(undefined, {maximumFractionDigits: 2});
-    let snapshot, busy = false;
+    let snapshot, busy = false, rolloverPending = false;
+    dialog.refreshDay = () => {
+      if (progressDialog !== dialog) return;
+      if (!authorized()) return closeProgress();
+      if (busy) { rolloverPending = true; return; }
+      snapshot = null;
+      value.value = "";
+      void refresh(false);
+    };
+    window.addEventListener("rva:local-day", dialog.refreshDay);
     async function refresh(write) {
       if (busy || progressDialog !== dialog || !authorized()) return;
       busy = value.disabled = save.disabled = true;
       status.textContent = write ? "Saving…" : "Loading progress…";
       try {
-        const args = {p_challenge: row.id};
+        const args = {p_challenge: row.id, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone};
         if (write) Object.assign(args, {
           p_value: value.valueAsNumber, p_day: snapshot.day,
-          p_definition: snapshot.definition, p_revision: snapshot.revision,
+          p_definition: snapshot.definition, p_revision: snapshot.revision ?? null,
         });
         const {data, error} = await client.rpc("challenge_owner_progress", args);
         if (progressDialog !== dialog) return;
@@ -199,7 +209,7 @@
         bar.value = percent;
         score.hidden = false;
         form.hidden = !data.can_record;
-        form.querySelector("label span").textContent = "Your entry for " + data.day + " (UTC)" + unit;
+        form.querySelector("label span").textContent = "Your entry for " + data.day + " (local time)" + unit;
         form.querySelector("small").textContent = "Only you can see this entry. Saving again replaces today’s value." +
           (data.aggregation === "count" ? " Each day with an entry counts once." : "");
         value.value = data.entry ?? "";
@@ -213,7 +223,7 @@
           value.value = "";
           status.textContent = "Progress is unavailable for this account or challenge.";
         } else {
-          status.textContent = error?.code === "40001" ? "This challenge changed. Reopen My progress before saving." :
+          status.textContent = ["40001", "PT409"].includes(error?.code) ? "This challenge changed. Reopen My progress before saving." :
             "Could not confirm progress. Reopen My progress to check.";
         }
         // An unknown write result may have committed. Require a fresh read.
@@ -221,6 +231,10 @@
       } finally {
         busy = false;
         value.disabled = save.disabled = !snapshot?.can_record;
+        if (rolloverPending) {
+          rolloverPending = false;
+          dialog.refreshDay();
+        }
       }
     }
     form.onsubmit = event => {

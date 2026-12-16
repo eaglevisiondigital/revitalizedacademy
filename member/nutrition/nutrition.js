@@ -10,6 +10,9 @@
   const dock = document.getElementById("nutrition-dock");
   const environment = window.RVA_ENV;
   const initialDate = new URLSearchParams(location.search).get("date");
+  // If the initial link opened today's view, a back-forward restoration
+  // should show the new day. An explicit historical link stays pinned.
+  const liveDate = initialDate === window.RVALocalDay?.current().date;
   const isSummary = document.body.dataset.nutritionView === "summary";
   const mount = isSummary ? window.RVAClientNutrition?.mountSummary : window.RVAClientNutrition?.mount;
   if (isSummary && /^\d{4}-\d{2}-\d{2}$/.test(initialDate || "")) {
@@ -78,7 +81,9 @@
       clear("");
       const current = { userId, contactId };
       member = current;
-      dispose = mount({ root, client, userId, initialDate, usesPageHeader: isSummary, isCurrent: () => member === current });
+      const date = liveDate ? window.RVALocalDay.current().date : initialDate;
+      if (isSummary && liveDate) document.getElementById("nutrition-back").href = "/member/nutrition/?date=" + date;
+      dispose = mount({ root, client, userId, initialDate: date, usesPageHeader: isSummary, isCurrent: () => member === current });
       status.hidden = true;
       root.hidden = false;
       if (signOut) signOut.hidden = false;

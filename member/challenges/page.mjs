@@ -2,7 +2,38 @@ import { element, notice, start } from '../walkthrough-display/page.mjs';
 import { challengeCard, loadChallengeCards, loadChallengeDetail, showChallengeCards } from '../community/challenges.mjs';
 import { loadSampleChallenge, sampleChallengeDetail, sampleChallengeSlug } from '../community/sample-challenge.mjs';
 
+let renew;
+window.addEventListener('rva:local-day', () => renew?.());
+
 start('community', async ({ client, body, isCurrent }) => {
+  // A response for the previous local day must not restore an old form.
+  let revision = 0;
+  async function refresh() {
+    if (!isCurrent()) return;
+    const run = ++revision;
+    const active = () => run === revision && isCurrent();
+    body.replaceChildren(element('p', 'Loading…'));
+    try {
+      await load({ client, body, isCurrent: active });
+    } catch {
+      if (active()) body.replaceChildren(notice('Challenge unavailable', 'Reload the page to try again.'));
+    }
+  }
+  renew = () => {
+    if (!isCurrent()) { renew = undefined; return; }
+    // An open definition editor belongs to a staff member. Keep that
+    // editor intact, but retire yesterday's progress controls.
+    if (body.querySelector('.challenge-editor[open]')) {
+      body.querySelector('#challenge-progress-form')?.replaceChildren(
+        element('p', 'The local day changed. Finish editing, then reopen the challenge to log progress.'));
+      return;
+    }
+    void refresh();
+  };
+  await refresh();
+});
+
+async function load({ client, body, isCurrent }) {
   const selection = new URLSearchParams(window.location.search);
   if (selection.has('sample')) {
     const key = selection.getAll('sample');
@@ -23,7 +54,7 @@ start('community', async ({ client, body, isCurrent }) => {
   if (!isCurrent()) return;
   if (!row) body.replaceChildren(notice('Challenge unavailable', 'This challenge is unavailable for your account.'));
   else renderDetail({ client, body, isCurrent }, row);
-});
+}
 
 const dailyDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
 
@@ -31,7 +62,7 @@ function progressForm(row) {
   const form = element('form', '', 'walk-card challenge-form');
   form.id = 'challenge-progress-form';
   const title = element('h2', 'Your progress');
-  const label = element('label', 'Your entry for ' + dailyDate.format(new Date(row.day)) + ' (UTC)' +
+  const label = element('label', 'Your entry for ' + dailyDate.format(new Date(row.day)) + ' (local time)' +
     (row.unit ? ' · ' + row.unit : ''));
   const value = element('input');
   Object.assign(value, {
@@ -106,7 +137,7 @@ export function renderDetail(context, row, message = '') {
         renderDetail(context, next, success);
       } catch (error) {
         if (!current()) return;
-        status.textContent = error?.code === '40001'
+        status.textContent = ['40001', 'PT409'].includes(error?.code)
           ? 'The challenge changed. Reload before saving.'
           : error?.code === '42501' ? 'You can no longer save this challenge. Reload to check your access.'
           : 'Could not confirm the save. Reload to check your challenge.';
@@ -123,7 +154,8 @@ export function renderDetail(context, row, message = '') {
     bind(form, async fields => {
       const { data, error } = await client.rpc('member_challenges', {
         p_enrollment: row.enrollment_id, p_day: row.day, p_value: fields['challenge-progress-value'].valueAsNumber,
-        p_revision: row.revision, p_definition: row.definition, p_actor: row.actor,
+        p_revision: row.revision ?? null, p_definition: row.definition, p_actor: row.actor,
+        p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
       if (error) throw error;
       const next = data?.[0];

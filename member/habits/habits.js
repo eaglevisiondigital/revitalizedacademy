@@ -106,10 +106,11 @@
       if (habit.description) label.append(node('small', '', habit.description));
       row.append(mark, label);
       if (actionable) {
+        const attempt = `${habit.id}:${day}`;
         row.type = 'button';
         row.setAttribute('aria-label', `Check in for ${habit.name}`);
-        row.setAttribute('aria-disabled', String(savingHabits.has(habit.id)));
-        row.append(node('span', 'habit-result', savingHabits.has(habit.id) ? 'Saving…' : ''));
+        row.setAttribute('aria-disabled', String(savingHabits.has(attempt)));
+        row.append(node('span', 'habit-result', savingHabits.has(attempt) ? 'Saving…' : ''));
         row.addEventListener('click', () => void checkIn(habit, day, row));
       } else if (done) {
         const completeLabel = node('span', 'habit-sr', 'Checked in');
@@ -207,15 +208,15 @@
   }
 
   async function checkIn(habit, day, button) {
-    if (!identity || savingHabits.has(habit.id)) return;
+    const attempt = `${habit.id}:${day}`;
+    if (!identity || savingHabits.has(attempt)) return;
     if (day !== localDay()) {
       void loadDay();
       return;
     }
     const currentScope = scope;
-    const attempt = `${habit.id}:${day}`;
     if (!requestKeys.has(attempt)) requestKeys.set(attempt, crypto.randomUUID());
-    savingHabits.add(habit.id);
+    savingHabits.add(attempt);
     button.setAttribute('aria-disabled', 'true');
     button.lastElementChild.textContent = 'Saving…';
     try {
@@ -228,11 +229,13 @@
       if (currentScope !== scope) return;
       if (error || data?.status !== 'ok' || !data.record_id || data.checkin_date !== day) throw error || Error('Missing check-in receipt');
       requestKeys.delete(attempt);
-      savingHabits.delete(habit.id);
+      savingHabits.delete(attempt);
+      if (day !== localDay()) return;
       await loadDay(habit.id, true, 'Check-in saved.');
     } catch {
       if (currentScope !== scope) return;
-      savingHabits.delete(habit.id);
+      savingHabits.delete(attempt);
+      if (day !== localDay()) return;
       button.setAttribute('aria-disabled', 'false');
       button.lastElementChild.textContent = '';
       status.textContent = 'Couldn’t save your check-in. Try again.';
@@ -277,6 +280,14 @@
   cancel.addEventListener('click', () => editor.close());
   editor.addEventListener('cancel', event => { if (save.disabled) event.preventDefault(); });
   retry.addEventListener('click', () => void loadDay());
+  window.addEventListener('rva:local-day', () => {
+    if (!identity) return;
+    // Never leave yesterday's actionable buttons visible during a slow read.
+    list.replaceChildren();
+    el('habit-completion').hidden = el('habit-momentum').hidden = true;
+    el('habit-history').replaceChildren();
+    void loadDay();
+  });
   el('habit-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (!identity || save.disabled) return;
