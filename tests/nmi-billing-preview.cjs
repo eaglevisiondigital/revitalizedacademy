@@ -334,7 +334,8 @@ test('subscription checkout and staff refund route the original full charge thro
     }
     if (url === 'https://sandbox.nmi.com/api/query.php') {
       const id = options.body.get('transaction_id');
-      return new Response(`<nm_response><transaction_id>${id}</transaction_id><currency>CAD</currency></nm_response>`);
+      const sale = id === '12345';
+      return new Response(queryXml({id, operation: sale ? 'sale' : 'refund', order: 'subscription-sale'}));
     }
     assert.equal(url, 'https://sandbox.nmi.com/api/transact.php');
     const type = options.body.get('type');
@@ -371,13 +372,22 @@ test('subscription checkout and staff refund route the original full charge thro
   ]);
 });
 
+function queryXml({operation = 'refund', id = '1234', currency = 'CAD', order = 'local-order', success = '1',
+  amount = '89.00', condition = 'complete', extra = '', code = '100'} = {}) {
+  return `<nm_response><transaction><transaction_id>${id}</transaction_id><currency>${currency}</currency>
+    <order_id>${order}</order_id><condition>${condition}</condition><action><action_type>${operation}</action_type>
+    <amount>${amount}</amount><success>${success}</success><response_code>${code}</response_code></action>
+    ${extra}</transaction></nm_response>`;
+}
+
 test('preview transport denies destinations outside the sandbox and verifies NMI outcomes on the sandbox query endpoint', async t => {
   const {billingSandboxFetch, sandboxNmiEvidence} = await import('../netlify/nmi-billing-preview-functions/_shared/sandbox-transport.mts');
   const calls = [];
   const fakeTransport = async (url, options) => {
     calls.push({url, redirect: options.redirect});
     if (url.endsWith('/transact.php')) return new Response('response=1&response_code=100&type=refund&transactionid=1234');
-    return new Response('<nm_response><transaction_id>1234</transaction_id><currency>CAD</currency></nm_response>');
+    assert.equal(options.body.get('transaction_id'), '1234');
+    return new Response(queryXml({amount: '-89.00'}));
   };
   const guarded = billingSandboxFetch(fakeTransport);
   for (const blocked of [
@@ -391,7 +401,7 @@ test('preview transport denies destinations outside the sandbox and verifies NMI
   const proof = sandboxNmiEvidence(fakeTransport);
   await proof.fetcher('https://sandbox.nmi.com/api/transact.php', {
     method: 'POST',
-    body: new URLSearchParams({type: 'refund', security_key: 'sensitive-fixture'}),
+    body: new URLSearchParams({type: 'refund', amount: '89.00', transactionid: '9876', security_key: 'sensitive-fixture'}),
   });
   await proof.verify();
   assert.deepEqual(calls, [
@@ -400,7 +410,77 @@ test('preview transport denies destinations outside the sandbox and verifies NMI
   ]);
   const evidence = info.mock.calls.map(({arguments: [label, record]}) => [label, JSON.parse(record)]);
   assert.deepEqual(evidence, [
-    ['NMI sandbox outcome', {operation: 'refund', approved: true, status: 200, responseCode: '100', transactionId: '1234'}],
-    ['NMI sandbox query', {operation: 'refund', transactionId: '1234', status: 200, confirmed: true}],
+    ['NMI sandbox outcome', {operation: 'refund', approved: true}],
+    ['NMI sandbox query', {operation: 'refund', confirmed: true, condition: 'complete'}],
   ]);
+});
+
+test('only a single matching successful query action can confirm the sandbox state without disclosing references', async t => {
+  const {sandboxNmiEvidence} = await import('../netlify/nmi-billing-preview-functions/_shared/sandbox-transport.mts');
+  const info = t.mock.method(console, 'info', () => {});
+  for (const [operation, xml, expected] of [
+    ['sale', queryXml({operation: 'sale', condition: 'pendingsettlement'}), 'pendingsettlement'],
+    ['sale', queryXml({operation: 'sale', order: 'unrelated'}), null],
+    ['sale', queryXml({operation: 'sale', extra: '<action><action_type>refund</action_type><success>1</success></action>'}), null],
+    ['refund', queryXml({id: '4567'}), null],
+    ['refund', queryXml({currency: 'USD'}), null],
+    ['refund', queryXml({operation: 'sale'}), null],
+    ['refund', queryXml({success: '0'}), null],
+    ['refund', queryXml({code: '300'}), null],
+    ['refund', queryXml({condition: 'failed'}), null],
+    ['refund', queryXml({amount: '88.99'}), null],
+    ['refund', queryXml({extra: '<original_transaction_id>654321</original_transaction_id>'}), null],
+    ['refund', queryXml({extra: '<transaction_id>1234</transaction_id>'}), null],
+    ['refund', queryXml({extra: '<action><action_type>refund</action_type><success>1</success></action>'}), null],
+    ['refund', queryXml({extra: '<error_response>sensitive-fixture</error_response>'}), null],
+    ['refund', queryXml({extra: '</transaction><transaction><transaction_id>1234</transaction_id>'}), null],
+    ['refund', '<nm_response><transaction_id>1234</transaction_id><currency>CAD</currency></nm_response>', null],
+    ['refund', '<not-xml', null],
+    ['refund', null, null],
+    ['void', queryXml({operation: 'void', condition: 'complete'}), null],
+    ['void', queryXml({operation: 'void', condition: 'canceled'}), 'canceled'],
+  ]) {
+    const proof = sandboxNmiEvidence(async url => {
+      if (url.endsWith('/transact.php')) {
+        return new Response(`response=1&response_code=100&type=${operation}&transactionid=1234&responsetext=private-message`);
+      }
+      if (!xml) throw Error('sensitive-fixture');
+      return new Response(xml);
+    });
+    await proof.fetcher('https://sandbox.nmi.com/api/transact.php', {
+      method: 'POST',
+      body: new URLSearchParams({type: operation, security_key: 'sensitive-fixture',
+        ...(operation === 'sale' ? {orderid: 'local-order', currency: 'CAD'} : {transactionid: '9876'}),
+        ...(operation === 'void' ? {} : {amount: '89.00'})}),
+    });
+    await proof.verify();
+    await proof.verify();
+    const evidence = info.mock.calls.map(({arguments: [label, record]}) => [label, JSON.parse(record)]);
+    assert.deepEqual(evidence, [
+      ['NMI sandbox outcome', {operation, approved: true}],
+      ['NMI sandbox query', {operation, confirmed: expected !== null, condition: expected}],
+    ]);
+    info.mock.resetCalls();
+  }
+});
+
+test('failed or ambiguous sandbox responses are never queried or logged verbatim', async t => {
+  const {sandboxNmiEvidence} = await import('../netlify/nmi-billing-preview-functions/_shared/sandbox-transport.mts');
+  const info = t.mock.method(console, 'info', () => {});
+  for (const reply of ['response=2&response_code=200', 'response=1&response_code=100&transactionid=9876']) {
+    const calls = [];
+    const proof = sandboxNmiEvidence(async url => {
+      calls.push(url);
+      return new Response(reply + '&type=void&transactionid=1234&responsetext=private-message');
+    });
+    await proof.fetcher('https://sandbox.nmi.com/api/transact.php', {
+      method: 'POST', body: new URLSearchParams({type: 'void', security_key: 'sensitive-fixture', transactionid: '1234'}),
+    });
+    await proof.verify();
+    assert.equal(calls.length, 1);
+    assert.deepEqual(info.mock.calls.map(call => call.arguments), [
+      ['NMI sandbox outcome', JSON.stringify({operation: 'void', approved: false})],
+    ]);
+    info.mock.resetCalls();
+  }
 });
