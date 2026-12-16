@@ -67,7 +67,8 @@ function queryCondition(xml: string, expected: Approval) {
   const {operation, transactionId, order, original, amount} = expected;
   if (fields.get('transaction_id') !== transactionId || fields.get('currency') !== 'CAD' ||
       (operation === 'sale' && (!order || fields.get('order_id') !== order)) ||
-      (original && fields.has('original_transaction_id') && fields.get('original_transaction_id') !== original)) return null;
+      (operation !== 'sale' && (!original ||
+        (fields.has('original_transaction_id') ? fields.get('original_transaction_id') : transactionId) !== original))) return null;
   const matches = actions.filter(action => action.get('action_type') === operation);
   if (matches.length !== 1 || matches[0].get('success') !== '1' ||
       (matches[0].has('response_code') && matches[0].get('response_code') !== '100')) return null;

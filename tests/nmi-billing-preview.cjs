@@ -400,11 +400,11 @@ test('subscription checkout and staff refund route the original full charge thro
 });
 
 function queryXml({operation = 'refund', id = '1234', currency = 'CAD', order = 'local-order', success = '1',
-  amount = '89.00', condition = 'complete', extra = '', code = '100'} = {}) {
+  amount = '89.00', condition = 'complete', extra = '', code = '100', linked = operation === 'refund'} = {}) {
   return `<nm_response><transaction><transaction_id>${id}</transaction_id><currency>${currency}</currency>
     <order_id>${order}</order_id><condition>${condition}</condition><action><action_type>${operation}</action_type>
     <amount>${amount}</amount><success>${success}</success><response_code>${code}</response_code></action>
-    ${extra}</transaction></nm_response>`;
+    ${linked ? '<original_transaction_id>9876</original_transaction_id>' : ''}${extra}</transaction></nm_response>`;
 }
 
 test('preview transport denies destinations outside the sandbox and verifies NMI outcomes on the sandbox query endpoint', async t => {
@@ -456,7 +456,7 @@ test('only a single matching successful query action can confirm the sandbox sta
     ['refund', queryXml({code: '300'}), null],
     ['refund', queryXml({condition: 'failed'}), null],
     ['refund', queryXml({amount: '88.99'}), null],
-    ['refund', queryXml({extra: '<original_transaction_id>654321</original_transaction_id>'}), null],
+    ['refund', queryXml({linked: false, extra: '<original_transaction_id>654321</original_transaction_id>'}), null],
     ['refund', queryXml({extra: '<transaction_id>1234</transaction_id>'}), null],
     ['refund', queryXml({extra: '<action><action_type>refund</action_type><success>1</success></action>'}), null],
     ['refund', queryXml({extra: '<error_response>sensitive-fixture</error_response>'}), null],
@@ -465,7 +465,11 @@ test('only a single matching successful query action can confirm the sandbox sta
     ['refund', '<not-xml', null],
     ['refund', null, null],
     ['void', queryXml({operation: 'void', condition: 'complete'}), null],
-    ['void', queryXml({operation: 'void', condition: 'canceled'}), 'canceled'],
+    ['refund', queryXml({linked: false}), null],
+    ['refund', queryXml(), 'complete'],
+    ['void', queryXml({operation: 'void', condition: 'canceled'}), null],
+    ['void', queryXml({operation: 'void', condition: 'canceled', extra: '<original_transaction_id>9876</original_transaction_id>'}), 'canceled'],
+    ['void', queryXml({operation: 'void', condition: 'canceled', extra: '<original_transaction_id>1111</original_transaction_id>'}), null],
   ]) {
     const proof = sandboxNmiEvidence(async url => {
       if (url.endsWith('/transact.php')) {
