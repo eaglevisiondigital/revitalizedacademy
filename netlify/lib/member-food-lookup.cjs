@@ -2,6 +2,7 @@
 
 const { normalize, searchInput, summarizeSearch } = require("./fooddata.cjs");
 const { estimateMealPhoto, maxImageLength } = require("./meal-photo-estimate.cjs");
+const { referenceFoods } = require("./usda-reference.cjs");
 const { createFdcClient } = require("./usda-fdc.cjs");
 
 const contactUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -73,6 +74,10 @@ function createHandler({ env, project, mealPhoto = false, request = fetch }) {
         return json(200, await estimateMealPhoto({ value, fdc, env, request }));
       }
 
+      const stored = await referenceFoods(input.query, Boolean(barcode), {
+        env, request, bearer, supabaseUrl, signal: AbortSignal.timeout(3500),
+      });
+      if (stored.length) return json(200, { foods: stored });
       const signal = AbortSignal.timeout(9000);
       const search = await fdc("foods/search", input, signal);
       if (barcode && Array.isArray(search.foods)) {
@@ -95,11 +100,13 @@ function createHandler({ env, project, mealPhoto = false, request = fetch }) {
       const foods = ids.flatMap(fdcId => {
         const food = byId.get(fdcId);
         if (!food || (barcode && (typeof food.gtinUpc !== "string" || gtin(food.gtinUpc) !== barcode))) return [];
-        const { name, brand, nutrition } = normalize(food);
-        return [{ id: "usda:" + fdcId, fdc_id: fdcId, name, brand, nutrition, serving_size: 100, serving_unit: "g" }];
+        const { name, brand, nutrition, source_data_type, source_portions, barcode: code } = normalize(food);
+        return [{ id: "usda:" + fdcId, fdc_id: fdcId, name, brand, nutrition, source_data_type, source_portions,
+          barcode: code, grams_per_serving: 100, serving_size: 100, serving_unit: "g" }];
       });
       return json(200, { foods });
     } catch (error) {
+      if (error.status === 403) return json(403, { error: "nutrition_access_required" });
       if (mealPhoto) return json(error.photoCode ? error.status : [429, 503].includes(error.status) ? error.status : 502,
         { error: error.photoCode || "meal_photo_unavailable" });
       const status = [429, 503].includes(error.status) ? error.status : 502;
