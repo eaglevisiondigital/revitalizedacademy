@@ -1,6 +1,6 @@
 import lookup from "../lib/member-food-lookup.cjs";
-import production from "../../config/production.json";
-import staging from "../../config/staging-preview.json";
+import production from "../../config/production.json" with { type: "json" };
+import staging from "../../config/staging-preview.json" with { type: "json" };
 
 export const config = { rateLimit: { windowLimit: 30, windowSize: 60, aggregateBy: ["ip"] } };
 

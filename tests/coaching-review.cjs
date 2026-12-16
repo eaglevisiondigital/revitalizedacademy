@@ -456,3 +456,153 @@ test('Migrated clients use the existing scoped RPCs for the whole conversation a
   assert.equal($('#messages-transcript').textContent,'');
   assert.equal($('#messages-workspace').hidden,true);
 });
+
+function detailHarness(t,query) {
+  const app=assignmentHarness(t,query);
+  const dialog=app.$('#work-detail-dialog');
+  dialog.showModal=()=>{dialog.open=true;};
+  dialog.close=()=>{dialog.open=false;};
+  return {...app,dialog};
+}
+
+test('Task details edit a linked follow-up and read persisted changes and completion back from Team Work',async t=>{
+  const due=new Date('2035-03-13T09:00:09.123').toISOString();
+  const revised=new Date('2035-03-14T15:30').toISOString();
+  const task={task_id:'follow',task_type:'general',contact_id:contact,first_name:'Rowan',title:'Call <client>',
+    status:'open',assigned_to:coach,assigned_name:'Review Coach',due_at:due};
+  const writes=[],opened=[];
+  const {$,dialog,window}=detailHarness(t,({table,rpc,filters,args})=>{
+    if(table==='admin_work_desk')return {data:filters.status===task.status?[{...task}]:[]};
+    if(table==='admin_work_desk_assignments')return {data:[]};
+    if(table==='follow_up_tasks')return {data:filters.id===task.task_id?{instructions:'Read <b>carefully</b>'}:null};
+    if(rpc==='work_desk_assignees')return {data:[{user_id:'b',display_name:'Coach B',role:'coach'}]};
+    if(rpc==='save_work_desk_task'){
+      writes.push({...args});
+      Object.assign(task,{assigned_to:args.p_assignee,assigned_name:'Coach B',due_at:args.p_due_at});
+      if(args.p_complete)Object.assign(task,{status:'completed',completed_by_name:'Review Coach'});
+      return {data:true};
+    }
+    throw Error(table||rpc);
+  });
+  window.RA_PORTAL.openContact=id=>opened.push(id);
+  $('#work-tab-team').click();await settle();
+  $('.work-actions button:not(.assign)').click();
+  assert.deepEqual(opened,[contact]);
+  assert.equal(dialog.open,false);
+  $('.work-task .work-open').click();await settle();
+  assert.equal(dialog.open,true);
+  assert.equal($('#work-detail-title').textContent,task.title);
+  assert.equal($('#work-detail-notes').textContent,'Read <b>carefully</b>');
+  assert.equal($('#work-detail-notes b'),null);
+  assert.equal($('#work-detail-assignee').value,coach);
+  assert.equal($('#work-detail-due').value,'2035-03-13T09:00');
+  $('#work-detail-contact').click();
+  assert.deepEqual(opened,[contact,contact]);
+  assert.equal(dialog.open,false);
+  $('.work-item').click();await settle();
+  $('#work-detail-assignee').value='b';
+  $('#work-detail-due').value='2035-03-14T15:30';
+  $('#work-detail-save').click();
+  $('#work-detail-save').click();await settle();
+  assert.equal(dialog.open,false);
+  $('#work-refresh').click();await settle();
+  $('.work-due').click();await settle();
+  assert.equal($('#work-detail-assignee').value,'b');
+  assert.equal($('#work-detail-due').value,'2035-03-14T15:30');
+  $('#work-detail-complete').click();await settle();
+  assert.equal($('.work-item'),null);
+  assert.deepEqual(writes,[
+    {p_task:'follow',p_assignee:'b',p_due_at:revised,p_expected_due_at:due,p_expected_assignee:coach,p_complete:false},
+    {p_task:'follow',p_assignee:'b',p_due_at:revised,p_expected_due_at:revised,p_expected_assignee:'b',p_complete:true}
+  ]);
+  $('#work-tab-history').click();await settle();
+  $('.work-open').click();await settle();
+  assert.equal($('#work-detail-state').textContent,'completed');
+  assert.equal($('#work-detail-save').hidden,true);
+  assert.equal($('#work-detail-complete').hidden,true);
+  assert.equal($('#work-detail-due').disabled,true);
+});
+
+test('Task details respect client and view-only boundaries and discard late notes after sign-out',async t=>{
+  let release;
+  const calls=[];
+  const {$,dialog,window,emit}=detailHarness(t,({table,rpc,filters})=>{
+    if(table==='admin_work_desk')return {data:[
+      {task_id:'1',title:'Goal',task_type:'desk_client',contact_id:contact,status:'open'},
+      {task_id:'2',title:'Reminder',task_type:'desk',status:'open'}
+    ]};
+    if(table==='follow_up_tasks')return filters.id==='1'?{data:{instructions:null}}:
+      new Promise(resolve=>{release=resolve;});
+    calls.push(rpc);
+    return {data:[]};
+  });
+  $('#work-tab-team').click();await settle();
+  $('.work-open').click();await settle();
+  assert.equal($('#work-detail-assignee').disabled,true);
+  assert.equal($('#work-detail-assignee').textContent,'Client');
+  assert.equal($('#work-detail-due').disabled,false);
+  assert.equal($('#work-detail-notes').textContent,'No notes.');
+  $('#work-detail-close').click();
+  window.RA_PORTAL.hasPermission=key=>key==='crm.view';
+  $('.work-item:last-child').click();await settle();
+  assert.equal($('#work-detail-complete').hidden,true);
+  assert.equal($('#work-detail-save').hidden,true);
+  assert.equal($('#work-detail-contact').disabled,true);
+  emit('ra:staff-access-reset');
+  release({data:{instructions:'Private text'}});await settle();
+  assert.equal(dialog.open,false);
+  assert.equal($('#work-detail-title').textContent,'');
+  assert.equal($('#work-detail-notes').textContent,'');
+  assert.equal($('#work-detail-assignee').options.length,0);
+  assert.deepEqual(calls,[]);
+});
+
+test('Task details preserve an unchanged precise due time and reject stale saves without replay',async t=>{
+  const due='2035-11-04T01:30:14.123456-06:00';
+  const writes=[];
+  const {$,dialog}=detailHarness(t,({table,rpc,args})=>{
+    if(table==='admin_work_desk')return {data:[{task_id:'1',title:'Call',task_type:'desk',status:'open',due_at:due}]};
+    if(table==='follow_up_tasks')return {data:{instructions:null}};
+    if(rpc==='work_desk_assignees')return {data:[]};
+    writes.push({...args});
+    return {data:false};
+  });
+  $('#work-tab-team').click();await settle();
+  $('.work-open').click();await settle();
+  $('#work-detail-complete').click();await settle();
+  assert.equal(dialog.open,false);
+  assert.match($('#work-status').textContent,/task has changed/);
+  assert.deepEqual(writes,[{p_task:'1',p_assignee:null,p_due_at:due,p_expected_due_at:due,p_expected_assignee:null,p_complete:true}]);
+});
+
+test('Task details recover from timeouts and clear private content if staff access changes',async t=>{
+  let timeout;
+  let writes=0;
+  const {$,window,dialog,emit}=detailHarness(t,({table,rpc})=>{
+    if(table==='admin_work_desk')return {data:[{task_id:'1',title:'Call',task_type:'desk',status:'open'}]};
+    if(table==='follow_up_tasks')return {data:{instructions:'Private notes'}};
+    if(rpc==='work_desk_assignees')return {error:{message:'Unavailable'}};
+    if(rpc==='save_work_desk_task'){writes++;return new Promise(()=>{});}
+    throw Error(table||rpc);
+  });
+  $('#work-tab-team').click();await settle();
+  $('.work-open').click();await settle();
+  assert.match($('#work-detail-status').textContent,/Could not load team members/);
+  assert.equal($('#work-detail-assignee').disabled,true);
+  const schedule=window.setTimeout;
+  window.setTimeout=(callback,ms)=>ms===15000?(timeout=callback,1):schedule(callback,ms);
+  $('#work-detail-due').value='2035-03-14T15:30';
+  $('#work-detail-save').click();
+  dialog.dispatchEvent(new window.Event('cancel'));
+  assert.equal(dialog.open,true);
+  timeout();await settle();
+  assert.equal(writes,1);
+  assert.match($('#work-detail-status').textContent,/Could not confirm/);
+  assert.equal($('#work-detail-close').disabled,false);
+  assert.equal($('#work-detail-assignee').disabled,true);
+  window.RA_PORTAL.hasPermission=()=>false;
+  emit('ra:permissions-loaded');
+  assert.equal(dialog.open,false);
+  assert.equal($('#work-detail-notes').textContent,'');
+  assert.equal($('#work-desk-list').textContent,'');
+});
