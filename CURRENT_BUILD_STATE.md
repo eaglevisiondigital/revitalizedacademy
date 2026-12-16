@@ -2,6 +2,10 @@
 
 Both hearts and the liked label use emerald `#073D27`. Contrast is 9.99:1 on the pale green `#D7EDDD` pill and 11.87:1 for the outline on cream. Only `member/community/board.css` changed in the 726-file local build. [Mobile and desktop screenshots](docs/engineering/community-like/) show the same synthetic post before and after. No pixels changed outside Like. No deployment.
 
+## FoodData Central · December 15, 2026 · PR only
+
+[Local ingestion](docs/engineering/nutrition/usda-import.md) verified 395 Foundation, 7,793 SR Legacy and 1,896,246 Branded records. The inputs came from pinned mirrors. [Ten source checks](docs/engineering/nutrition/usda-sources.md) and authenticated lookup tests passed. The reference migration, official archive reconciliation and [hosted load](docs/engineering/nutrition/usda-load.md) await separate approval. No staff drafts or hosted records changed.
+
 ## CL-12 photo connection · December 15, 2026 · PR only
 
 [Restoration and proof](docs/engineering/nutrition/restore.md) port the existing Netlify OpenAI Responses and USDA estimator onto the current member diary, with visible missing configuration and permission checks. Mocked photo review and manual diary read-back passed. The owner must configure `OPENAI_API_KEY` in Netlify Functions, publish and verify a real meal. No database or hosted changes.
