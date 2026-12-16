@@ -146,6 +146,18 @@ test('only an authenticated, approved member can load the library', async t => {
   assert.equal(denied.find('#library-browse'), null);
 });
 
+test('a new local day refreshes the assigned workout date', async t => {
+  const { window, calls } = await openLibrary(t);
+  window.Date = class extends Date {
+    constructor(...args) { super(...(args.length ? args : [2026, 11, 16])); }
+  };
+  window.dispatchEvent(new window.CustomEvent('rva:local-day'));
+  await tick();
+  const workouts = calls.filter(([name]) => name === 'get_my_client_workouts');
+  assert.equal(workouts.length, 2);
+  assert.equal(workouts[1][1].p_date, '2026-12-16');
+});
+
 test('sign-out discards pending reads and clears rendered content', async t => {
   let finish;
   const pending = new Promise(resolve => { finish = resolve; });
@@ -199,16 +211,4 @@ test('shared member drawer keeps the staff return and chooses the correct sectio
       assert(doc.querySelector('#shell-menu #client-sign-out'));
     }
   }
-});
-
-test('a new local day refreshes the assigned workout date', async t => {
-  const { window, calls } = await openLibrary(t);
-  window.Date = class extends Date {
-    constructor(...args) { super(...(args.length ? args : [2026, 11, 16])); }
-  };
-  window.dispatchEvent(new window.CustomEvent('rva:local-day'));
-  await tick();
-  const workouts = calls.filter(([name]) => name === 'get_my_client_workouts');
-  assert.equal(workouts.length, 2);
-  assert.equal(workouts[1][1].p_date, '2026-12-16');
 });
