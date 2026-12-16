@@ -7,11 +7,12 @@ const html = readFileSync('portal/index.html','utf8');
 const source = readFileSync('portal/portal-coaching.js','utf8');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-async function fixture(t) {
+async function fixture(t, sessions=[]) {
   const {window:w} = new JSDOM(html,{runScripts:'outside-only'});
   t.after(()=>w.close());
   const el=id=>w.document.getElementById(id);
   const writes=[];
+  const updates=[];
   const deadlines = new Map();
   const reads=[];
   const schedule=w.setTimeout.bind(w);
@@ -20,13 +21,20 @@ async function fixture(t) {
     authClient:{
       from(table) {
         const filters={};
-        let insert,signal;
+        let insert,update,signal;
         return {
           select(){return this;}, maybeSingle(){return this;}, single(){return this;},
           limit(){return this;}, order(){return this;},
           eq(key,value){filters[key]=value;return this;},
+          is(key,value){assert.equal(value,null);filters[key]=null;return this;},
+          update(row){update=row;return this;},
           insert(row){insert=row;return this;}, abortSignal(value){signal=value;return this;},
           then(resolve,reject) {
+            if(update) {
+              assert.equal(table,'coaching_sessions');
+              updates.push({update,filters,signal,resolve,reject});
+              return;
+            }
             if (insert) {
               assert.equal(table,'coaching_sessions');
               writes.push({insert,signal,resolve,reject});
@@ -38,6 +46,7 @@ async function fixture(t) {
               reads.push({filters,signal,resolve,reject});
               return;
             }
+            if (table==='coaching_sessions') return resolve({data:sessions.filter(s=>s.contact_id===filters.contact_id)});
             resolve({data:[]});
           }
         };
@@ -68,8 +77,110 @@ async function fixture(t) {
     form.dispatchEvent(new w.Event('submit',{cancelable:true}));
     await settle();
   };
-  return {el,button,status,list,agenda,writes,submit,open,reads,expire(ms=12000){deadlines.get(ms)();}};
+  return {w,el,button,status,list,agenda,writes,updates,submit,open,reads,expire(ms=12000){deadlines.get(ms)();}};
 }
+
+const booked={
+  id:'one',contact_id:'client',coach_user_id:'coach',status:'scheduled',client_agenda:'Morning call',
+  scheduled_start:'2035-03-12T14:00:00Z',scheduled_end:'2035-03-12T14:30:00Z',updated_at:'2035-01-01T12:00:00Z'
+};
+function edit(f){
+  const buttons=Array.from(f.list.querySelectorAll('button')).filter(b=>b.textContent==='Reschedule');
+  assert.equal(buttons.length,1);
+  buttons[0].click();
+  const form=f.list.querySelector('form');
+  const {start,end}=form.elements;
+  const change=time=>{
+    start.value=time;
+    start.dispatchEvent(new f.w.Event('change'));
+  };
+  const save=async()=>{
+    form.dispatchEvent(new f.w.Event('submit',{cancelable:true}));
+    await settle();
+  };
+  return {form,start,end,change,save};
+}
+
+test('Reschedule updates one scheduled instance and preserves the note selection and separate booking draft',async t=>{
+  const f=await fixture(t,[booked,{...booked,id:'two',status:'completed'}]);
+  f.el('coaching-note-session').value='two';
+  const e=edit(f);
+  e.change('2035-03-15T16:00');
+  assert.equal(e.end.value,'2035-03-15T16:30');
+  await e.save();await e.save();
+  assert.equal(f.updates.length,1);
+  const {filters,update,resolve}=f.updates[0];
+  const {client_agenda,...expected}=booked;
+  assert.deepEqual(filters,expected);
+  assert.deepEqual(Object.keys(update).sort(),['scheduled_end','scheduled_start','updated_at']);
+  resolve({data:{...booked,...update}});await settle();
+  assert.match(f.list.textContent,/Session rescheduled/);
+  assert.equal(f.list.childElementCount,2);
+  assert.equal(f.el('coaching-note-session').value,'two');
+  assert.equal(f.agenda.value,'Review walking plan');
+  assert.equal(f.writes.length,0);
+});
+
+test('Unchanged and backwards times, dismissing the editor and losing coaching access never submit a booking',async t=>{
+  const f=await fixture(t,[booked]);
+  const e=edit(f);
+  await e.save();
+  assert.match(e.form.textContent,/different time/);
+  e.change('2035-03-15T16:00');
+  e.end.value='2035-03-15T15:00';
+  await e.save();
+  assert.match(e.form.textContent,/after the start/);
+  e.form.querySelector('[type=button]').click();
+  assert.equal(f.list.querySelector('form'),null);
+  const next=edit(f);
+  next.change('2035-03-15T16:00');
+  f.w.RA_PORTAL.hasPermission=key=>key!=='coaching.manage';
+  await next.save();
+  f.w.document.dispatchEvent(new f.w.Event('ra:permissions-loaded'));
+  assert.doesNotMatch(f.list.textContent,/Reschedule|Save new time/);
+  assert.equal(f.updates.length+f.writes.length,0);
+});
+
+test('Capacity, stale sessions and denied edits have no insert fallback or false success',async t=>{
+  const f=await fixture(t,[{...booked,scheduled_end:null}]);
+  const e=edit(f);
+  e.change('2035-03-15T16:00');
+  for(const [result,message] of [
+    [{error:{code:'P0001',message:'Over capacity. Weekly session limit reached.'}},/Weekly session limit/],
+    [{error:{code:'42501'}},/permission/],
+    [{data:null},/Reload/]
+  ]){
+    await e.save();
+    assert.equal(f.updates.at(-1).filters.scheduled_end,null);
+    assert.equal(f.updates.at(-1).update.scheduled_end,null);
+    f.updates.at(-1).resolve(result); await settle();
+    assert.match(e.form.textContent,message);
+    assert.doesNotMatch(f.list.textContent,/Session rescheduled/);
+  }
+  assert.equal(f.reads.length+f.writes.length,0);
+});
+
+test('A lost time change confirms only by exact session read, with no second write',async t=>{
+  const f=await fixture(t,[booked]);
+  const e=edit(f);
+  e.change('2035-03-15T16:00');
+  await e.save(); f.expire(); await settle();
+  assert(f.updates[0].signal.aborted);
+  assert.deepEqual(f.reads[0].filters,{id:'one',contact_id:'client'});
+  f.reads[0].resolve({data:{...booked,...f.updates[0].update}});await settle();
+  assert.match(f.list.textContent,/Session rescheduled/);
+  assert.equal(f.updates.length,1);
+  assert.equal(f.writes.length,0);
+});
+
+test('A late time change cannot display after the staff member opens a different client',async t=>{
+  const f=await fixture(t,[booked]);
+  const e=edit(f);
+  e.change('2035-03-15T16:00');
+  await e.save();await f.open('other');
+  f.updates[0].resolve({data:{...booked,...f.updates[0].update}});await settle();
+  assert.doesNotMatch(f.list.textContent,/Session rescheduled|Morning call/);
+});
 
 test('No capacity row allows a single Zoom booking and renders the confirmed row before dashboard reload',async t=>{
   const f=await fixture(t);
