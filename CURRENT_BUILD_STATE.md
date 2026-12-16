@@ -50,6 +50,10 @@ Keep the immutable deploys in `config/release-338-public-files.json` and `config
 
 [Founder F3 local proof](docs/engineering/founder-f3/README.md) covers a separate Community wins feed and group composer, manager moderation, and independent PostgreSQL permission checks. The candidate needs the community wins migration and updated member and portal assets. All preview data was synthetic. No hosted migration or release ran.
 
+## Mobile menus and My Program · December 16, 2026 · Review only
+
+[Local mobile evidence](docs/engineering/mobile-navigation-20261216/README.md) covers higher contrast for both menu controls, My Program in the fourth member dock slot and Learn under More. Routes and access checks stay unchanged. Hosted verification and DT grading are separate. No database, payment or production change.
+
 ## Portal login contrast · December 15, 2026 · Review only
 
 The staff sign-in screen keeps the approved dark logo on a cream background and uses light footer text on emerald. [Desktop and mobile comparisons, contrast measurements and related screens](docs/engineering/portal-login-contrast/README.md) cover the local check against release #343. Only the shared stylesheet changes in the site build. No artwork, authentication, payment or database changes. No deployment.
