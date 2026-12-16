@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="/runtime-config.js"></script>
+<script src="/js/environment.js"></script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#00221b">
+  <title>AI Advisor | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/member/ai-coach/ai-coach.css?v=2">
+  <script defer src="/member/navigation/member-dock.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/ai-coach/ai-coach.js?v=3"></script>
+  <link rel="stylesheet" href="/member/navigation/member-dock.css">
+</head>
+<body>
+  <div class="ai-coach-shell">
+    <header class="ai-coach-header">
+      <div class="ai-coach-toolbar">
+        <a class="ai-coach-back" href="/member/app/" aria-label="Back to member home">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+        </a>
+        <h1>AI Advisor</h1>
+        <button id="ai-coach-sign-out" class="ai-coach-sign-out" type="button" hidden>Sign Out</button>
+      </div>
+    </header>
+    <main>
+      <section id="ai-coach-gate" class="ai-coach-bubble" aria-label="Member access status">
+        <p id="ai-coach-gate-status" role="status">Checking your member access…</p>
+        <div class="ai-coach-gate-actions">
+          <a id="ai-coach-sign-in" href="/member/" hidden>Go to Member Access</a>
+          <button id="ai-coach-retry" type="button" hidden>Try Again</button>
+        </div>
+      </section>
+      <section id="ai-coach-workspace" class="ai-coach-workspace" aria-label="AI Advisor chat" hidden>
+        <div class="ai-coach-bubble" role="status">
+          <h2 id="ai-coach-status">AI Advisor isn’t available yet.</h2>
+          <p id="ai-coach-status-detail"></p>
+        </div>
+        <section id="ai-coach-history-panel" class="ai-coach-history-panel" aria-labelledby="ai-coach-history-title" hidden>
+          <h2 id="ai-coach-history-title">Your questions</h2>
+          <ol id="ai-coach-history" class="ai-coach-history"></ol>
+        </section>
+        <fieldset class="ai-coach-composer" aria-label="Chat composer" aria-describedby="ai-coach-status" disabled>
+          <label class="ai-coach-sr-only" for="ai-coach-question">Your question</label>
+          <input id="ai-coach-question" type="text" placeholder="Ask a question…" autocomplete="off" disabled>
+          <button id="ai-coach-send" type="button" aria-label="Send question" disabled>&#8593;</button>
+        </fieldset>
+      </section>
+      <noscript><p class="ai-coach-bubble">Enable JavaScript to open AI Advisor.</p></noscript>
+    </main>
+    <nav class="ai-coach-nav" aria-label="Member navigation" data-rva-dock="more"></nav>
+  </div>
+</body>
+</html>

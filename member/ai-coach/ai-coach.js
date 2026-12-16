@@ -35,42 +35,71 @@
   let userId;
   let authRun = 0;
 
-  // Member-requested facts only. Nothing is submitted to Companion, saved
-  // in history or sent to a generation provider.
-  const nutrition = document.createElement('details');
-  nutrition.className = 'ai-coach-bubble';
-  const heading = document.createElement('summary');
-  heading.textContent = 'My last seven days of nutrition';
-  const context = document.createElement('div');
-  context.setAttribute('aria-live', 'polite');
-  nutrition.append(heading, context);
-  historyPanel.before(nutrition);
-  nutrition.hidden = true;
-  let contextRun = 0;
+  // Requested facts only. Both RPCs recheck Advisor and member access. No
+  // facts are submitted to Companion, saved in history or sent to a model.
+  function disclosure({ title, rpc, loading, unavailable, render }) {
+    const panel = document.createElement('details');
+    panel.className = 'ai-coach-bubble';
+    panel.hidden = true;
+    const heading = document.createElement('summary');
+    heading.textContent = title;
+    const context = document.createElement('div');
+    context.setAttribute('aria-live', 'polite');
+    panel.append(heading, context);
+    historyPanel.before(panel);
+    let revision = 0;
 
-  function clearContext() {
-    contextRun++;
-    nutrition.open = false;
-    nutrition.hidden = true;
-    context.replaceChildren();
+    function add(text, tag = 'p') {
+      const line = document.createElement(tag);
+      line.textContent = text;
+      context.append(line);
+    }
+
+    function link(text, href) {
+      const action = document.createElement('a');
+      action.href = href;
+      action.textContent = text;
+      const actions = document.createElement('div');
+      actions.className = 'ai-coach-gate-actions';
+      actions.append(action);
+      context.append(actions);
+    }
+
+    panel.addEventListener('toggle', async () => {
+      const token = ++revision;
+      context.replaceChildren();
+      const active = () => token === revision && panel.open && !panel.hidden && !workspace.hidden;
+      if (!active()) return;
+      context.textContent = loading;
+      try {
+        const { data, error } = await client.rpc(rpc);
+        if (!active()) return;
+        if (error || !data) throw Error();
+        context.replaceChildren();
+        render(data, add, link);
+      } catch {
+        if (active()) context.textContent = unavailable;
+      }
+    });
+
+    return {
+      panel,
+      clear() {
+        revision++;
+        panel.open = false;
+        panel.hidden = true;
+        context.replaceChildren();
+      },
+    };
   }
 
-  nutrition.addEventListener('toggle', async () => {
-    const token = ++contextRun;
-    context.replaceChildren();
-    const active = () => token === contextRun && nutrition.open && !nutrition.hidden && !workspace.hidden;
-    if (!active()) return;
-    context.textContent = 'Checking your diary…';
-    try {
-      const { data, error } = await client.rpc('get_my_advisor_nutrition');
-      if (!active()) return;
-      if (error || !Array.isArray(data?.nutrients)) throw Error();
-      context.replaceChildren();
-      const add = text => {
-        const line = document.createElement('p');
-        line.textContent = text;
-        context.append(line);
-      };
+  const nutrition = disclosure({
+    title: 'My last seven days of nutrition',
+    rpc: 'get_my_advisor_nutrition',
+    loading: 'Checking your diary…',
+    unavailable: 'Diary summary unavailable. Close and reopen to try again.',
+    render(data, add, link) {
+      if (!Array.isArray(data.nutrients)) throw Error();
       add(`${data.start_date} to ${data.end_date} · Central Time · ${data.logged_days} days logged`);
       if (!data.nutrients.length) add('No current protein or water goals are assigned.');
       for (const row of data.nutrients) {
@@ -81,20 +110,49 @@
           ? `Below on ${row.below_days} of ${row.measured_days} measured days` : 'No complete readings'}`);
       }
       add('Only days with recorded amounts for each relevant entry are compared. Water includes food sources. The summary shows only your recorded intake.');
-      const link = document.createElement('a');
-      link.href = '/member/nutrition/';
-      link.textContent = 'Review my diary';
-      const actions = document.createElement('div');
-      actions.className = 'ai-coach-gate-actions';
-      actions.append(link);
-      context.append(actions);
-    } catch {
-      if (active()) context.textContent = 'Diary summary unavailable. Close and reopen to try again.';
-    }
+      link('Review my diary', '/member/nutrition/');
+    },
+  });
+
+  const plans = disclosure({
+    title: 'My workout and nutrition plans',
+    rpc: 'get_my_advisor_plans',
+    loading: 'Checking your assigned plans…',
+    unavailable: 'Plan summary unavailable. Close and reopen to try again.',
+    render(data, add, link) {
+      if (!Array.isArray(data.workouts) || !Object.hasOwn(data, 'nutrition')) throw Error();
+      if (!data.workouts.length && !data.nutrition) return add('No personalized plans to show here.');
+      for (const plan of data.workouts) {
+        if (!plan.title?.trim() || !/^\d{4}-\d\d-\d\d$/.test(plan.starts_on) ||
+            !Number.isInteger(plan.completed) || !Number.isInteger(plan.total) ||
+            plan.completed < 0 || plan.completed > plan.total) throw Error();
+        add(plan.title, 'h2');
+        add(`Start date ${plan.starts_on}`);
+        add(plan.total ? `${plan.completed} of ${plan.total} sessions completed` : 'No sessions available.');
+      }
+      if (data.workouts.length) link('Open my workouts', '/member/workouts/');
+      if (data.nutrition) {
+        const { title, notes, targets } = data.nutrition;
+        if (!title?.trim()) throw Error();
+        add(title, 'h2');
+        if (notes) add(notes);
+        const goals = [
+          ['energy_kcal', 'Energy', 'kcal'], ['protein_g', 'Protein', 'g'],
+          ['carbohydrate_g', 'Carbohydrates', 'g'], ['fat_g', 'Fat', 'g'],
+        ].filter(([key]) => Number.isFinite(targets?.[key]) &&
+          (key === 'energy_kcal' ? targets[key] > 0 : targets[key] >= 0));
+        if (goals.length) {
+          add('Daily targets set by your coach', 'h2');
+          add(goals.map(([key, name, unit]) => `${name} ${targets[key]} ${unit}`).join(' · '));
+        }
+        link('Open my nutrition plan', '/member/nutrition/');
+      }
+    },
   });
 
   function clearWorkspace() {
-    clearContext();
+    nutrition.clear();
+    plans.clear();
     workspace.hidden = true;
     historyPanel.hidden = true;
     history.replaceChildren();
@@ -142,7 +200,7 @@
         return;
       }
       renderHistory(data.history);
-      nutrition.hidden = data.status !== 'generation_unavailable';
+      nutrition.panel.hidden = plans.panel.hidden = data.status !== 'generation_unavailable';
       detail.textContent = statusDetails[data.status];
       gate.hidden = true;
       workspace.hidden = false;
