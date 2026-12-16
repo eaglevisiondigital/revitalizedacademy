@@ -1,11 +1,17 @@
-(()=>{
+(function createReview(meals){
   "use strict";
   const portal=window.RA_PORTAL;
   if(!portal?.authClient)return;
   const client=portal.authClient;
-  const el=(id)=>document.getElementById(id);
+  const reviewPanel=meals?.panel||document.getElementById("client-nutrition-review-panel");
+  if(!reviewPanel)return;
+  const el=(id)=>{
+    if(!meals)return document.getElementById(id);
+    if(id==="client-nutrition-review-panel")return reviewPanel;
+    return reviewPanel.querySelector("#"+id.replace("client-nutrition-","meal-nutrition-"));
+  };
 
-  let contactId=null;
+  let contactId=meals?.contactId||null;
   let open=false;
   let requestSequence=0;
   let permissionsRefreshing=false;
@@ -17,18 +23,19 @@
     const day=String(d.getDate()).padStart(2,"0");
     return y+"-"+m+"-"+day;
   };
-  let date=localDateIso();
+  let date=meals?.day.date||localDateIso();
   let data={items:[],totals:{}};
   let targetRows=[];
   let trendData={days:7,logged_days:0,series:[],averages:{}};
-  let trendDays=7;
+  let trendDays=meals?.trendDays||7;
 
   const title=(v)=>String(v||"").replaceAll("_"," ").replace(/\b\w/g,(m)=>m.toUpperCase());
   const fmt=(v,d=1)=>Number(v).toLocaleString(undefined,{maximumFractionDigits:d});
   const hasValue=(v)=>typeof v==="number"&&Number.isFinite(v);
-  const canReview=()=>Boolean(contactId&&!permissionsRefreshing&&portal.hasPermission?.("health.private.view"));
+  const canReview=()=>Boolean(contactId&&!permissionsRefreshing&&(!meals||meals.current())&&portal.hasPermission?.("health.private.view"));
 
   function currentContext(context,needsOverride=false){
+    if(meals&&!meals.current())return false;
     if(!canReview()){updateVisibility();return false;}
     const current=context&&context.sequence===requestSequence&&context.contact===contactId&&
       context.date===date&&context.days===trendDays&&open;
@@ -49,6 +56,113 @@
   function status(message,type=""){
     const node=el("client-nutrition-review-status");
     if(node)portal.showStatus(node,message,type);
+  }
+
+  function textNode(tag,text,className){
+    const node=document.createElement(tag);
+    node.textContent=text;
+    if(className)node.className=className;
+    return node;
+  }
+
+  function assigned(row){
+    return row.source!=="program_reference"&&[row.minimum,row.target,row.maximum].some(hasValue);
+  }
+
+  function sourceLabel(row){
+    if(row.source==="program_reference")return "General reference only · No assigned target";
+    if(!assigned(row))return row.source==="coach"?"Empty coach override · No assigned target":"No assigned target";
+    return ({coach:"Coach override",program:"Assigned program",member:"Member",system:"System"})[row.source]||
+      "Configured target";
+  }
+
+  function amount(value,row){
+    return hasValue(value)?(fmt(value,6)+" "+(row.unit||"")).trim():"No data";
+  }
+
+  function goalText(row){
+    if(!assigned(row))return sourceLabel(row);
+    return [hasValue(row.minimum)?"Min "+amount(row.minimum,row):null,
+      hasValue(row.target)?"Target "+amount(row.target,row):null,
+      hasValue(row.maximum)?"Max "+amount(row.maximum,row):null].filter(Boolean).join(" · ");
+  }
+
+  function inRange(value,row){
+    return (!hasValue(row.minimum)||value>=row.minimum)&&(!hasValue(row.maximum)||value<=row.maximum);
+  }
+
+  function dayComparison(row){
+    const value=data.totals?.[row.nutrient_key];
+    const detail=[amount(value,row)];
+    if(!hasValue(value))return detail[0];
+    // The server sums reported values. Missing values in other foods are
+    // not zero and a plain-water entry only contributes measured water.
+    if(data.items?.some(item=>item.meal_slot!=="water"&&!hasValue(item.nutrients?.[row.nutrient_key]))){
+      detail.push("Partial data");
+    }
+    if(assigned(row)){
+      if(hasValue(row.target)&&row.target>0)detail.push(fmt(value/row.target*100)+"% of target");
+      if(row.target===0)detail.push(value===0?"At target":"Above target");
+      if(hasValue(row.minimum)&&value<row.minimum)detail.push("Below minimum");
+      else if(hasValue(row.maximum)&&value>row.maximum)detail.push("Above maximum");
+      else if(hasValue(row.minimum)||hasValue(row.maximum))detail.push("Within range");
+    }
+    return detail.join(" · ");
+  }
+
+  function trendComparison(row){
+    if(!assigned(row))return "";
+    const values=trendData.series.map(point=>point.totals?.[row.nutrient_key]).filter(hasValue);
+    if(!values.length)return "No data in range";
+    const average=values.reduce((total,value)=>total+value,0)/values.length;
+    const detail=["Average "+amount(average,row),values.length+" of "+trendData.series.length+" logged days measured"];
+    if(hasValue(row.target)&&row.target>0)detail.push(fmt(average/row.target*100)+"% of current target");
+    if(hasValue(row.minimum)||hasValue(row.maximum)){
+      const count=values.filter(value=>inRange(value,row)).length;
+      detail.push(count+" of "+values.length+" within current range");
+    }
+    return detail.join(" · ");
+  }
+
+  function nutrientPanel(totals,daily){
+    const panel=document.createElement("details");
+    panel.className="client-nutrition-panel";
+    panel.append(textNode("summary",daily?"All nutrients · Daily totals":"All nutrients · This item"));
+    // Build the full catalog only for an expanded item.
+    panel.addEventListener("toggle",()=>{
+      if(!panel.open||panel.childElementCount>1||!currentContext(loadedContext))return;
+      const filter=document.createElement("input");
+      filter.type="search";
+      filter.placeholder="Search nutrients";
+      filter.setAttribute("aria-label","Search nutrients");
+      const list=document.createElement("div");
+      const renderRows=()=>{
+        const query=filter.value.trim().toLowerCase();
+        list.replaceChildren();
+        for(const row of targetRows){
+          if(![row.name,row.category,row.nutrient_key].join(" ").toLowerCase().includes(query))continue;
+          const line=textNode("div","","client-nutrition-review-row");
+          line.append(textNode("strong",row.name),textNode("span",daily?dayComparison(row):amount(totals[row.nutrient_key],row)));
+          if(daily)line.append(textNode("small",goalText(row)));
+          list.append(line);
+        }
+        if(!list.children.length)list.append(textNode("p","No matching nutrients."));
+      };
+      filter.addEventListener("input",renderRows);
+      panel.append(filter,list);
+      renderRows();
+    });
+    return panel;
+  }
+
+  function macroSplit(values){
+    // Standard 4/4/9 factors express the percentage of macro energy only.
+    // Never substitute this estimate for the source's reported calories.
+    const grams=[values.protein_g,values.carbohydrate_g,values.fat_g];
+    if(!grams.every(hasValue))return null;
+    const energy=grams.map((g,i)=>g*(i===2?9:4));
+    const total=energy.reduce((sum,n)=>sum+n,0);
+    return total>0?energy.map(n=>fmt(n/total*100)+"%").join(" / "):null;
   }
 
   function renderSummary(){
@@ -78,8 +192,19 @@
     if(!root)return;
     root.replaceChildren();
     const rows=Array.isArray(data?.items)?data.items:[];
+    const goals=Object.fromEntries(targetRows.filter(assigned).map(row=>[row.nutrient_key,row.target]));
+    const loggedSplit=macroSplit(data.totals||{}),goalSplit=macroSplit(goals);
+    if(loggedSplit||goalSplit){
+      const split=textNode("div","","client-nutrition-review-row");
+      split.append(textNode("strong","Protein / carbohydrate / fat"));
+      if(loggedSplit)split.append(textNode("span","Logged · "+loggedSplit));
+      if(goalSplit)split.append(textNode("span","Current targets · "+goalSplit));
+      split.append(textNode("small","Approximate share of macro energy at 4 / 4 / 9 kcal per gram."));
+      root.append(split);
+    }
+    if(targetRows.length)root.append(nutrientPanel(data.totals||{},true));
     if(!rows.length){
-      root.innerHTML='<div class="drawer-empty">No nutrition items were logged for this day.</div>';
+      root.append(textNode("div","No nutrition items were logged for this day.","drawer-empty"));
       return;
     }
 
@@ -109,6 +234,8 @@
         const meta=document.createElement("span");
         meta.textContent=[
           hasValue(row.quantity)?fmt(row.quantity,2)+" serving"+(row.quantity===1?"":"s"):null,
+          hasValue(row.quantity)&&hasValue(row.serving_quantity)&&row.serving_unit&&row.serving_unit!=="serving"
+            ?fmt(row.quantity*row.serving_quantity,6)+" "+row.serving_unit:null,
           hasValue(row.nutrients?.energy_kcal)?fmt(row.nutrients.energy_kcal,0)+" kcal":null,
           hasValue(row.nutrients?.protein_g)?fmt(row.nutrients.protein_g,1)+"g protein":null,
           row.source?title(row.source):null
@@ -119,6 +246,7 @@
           note.textContent=row.note;
           copy.append(note);
         }
+        if(targetRows.length)copy.append(nutrientPanel(row.nutrients||{},false));
         item.append(copy);section.append(item);
       });
 
@@ -132,33 +260,33 @@
     root.replaceChildren();
     const context=loadedContext;
     const canEdit=Boolean(currentContext(context)&&portal.hasPermission?.("plan.override"));
+    context.canEdit=canEdit;
     const access=el("client-nutrition-target-access");
     if(access)access.textContent=canEdit?"Coach Override Enabled":"Read Only";
 
     const rows=(Array.isArray(targetRows)?targetRows:[]).filter((row)=>
       row.default_visible||row.source||hasValue(row.minimum)||hasValue(row.target)||hasValue(row.maximum)
     );
-    if(!rows.length){
-      root.innerHTML='<div class="drawer-empty">No nutrition targets are configured for this client yet.</div>';
-      return;
-    }
+    if(!rows.length)root.append(textNode("div","No nutrition targets are configured for this client yet.","drawer-empty"));
 
-    rows.forEach((row)=>{
+    function targetEditor(row){
       const item=document.createElement("article");
       item.className="client-nutrition-target-row";
       const copy=document.createElement("div");
       const name=document.createElement("strong");name.textContent=row.name;
       const meta=document.createElement("span");
-      meta.textContent=[row.source==="coach"?"Coach Override":row.source==="program"?"Program Default":"No Override",row.unit].filter(Boolean).join(" · ");
-      copy.append(name,meta);
+      meta.textContent=[sourceLabel(row),row.unit].filter(Boolean).join(" · ");
+      copy.append(name,meta,textNode("span","Logged · "+dayComparison(row)));
+      if(assigned(row))copy.append(textNode("span",trendComparison(row)));
 
       const fields=document.createElement("div");fields.className="client-nutrition-target-fields";
       [["minimum","Min"],["target","Target"],["maximum","Max"]].forEach(([key,label])=>{
         const wrap=document.createElement("label");
         const s=document.createElement("span");s.textContent=label;
         const input=document.createElement("input");
-        input.type="number";input.min="0";input.step="0.01";
-        input.value=hasValue(row[key])?row[key]:"";
+        input.type="number";input.min="0";input.step="any";
+        input.setAttribute("aria-label",row.name+" "+label);
+        input.value=assigned(row)&&hasValue(row[key])?row[key]:"";
         input.dataset.targetKey=key;
         input.disabled=!canEdit;
         wrap.append(s,input);fields.append(wrap);
@@ -167,20 +295,40 @@
       const actions=document.createElement("div");actions.className="client-nutrition-target-actions";
       const save=document.createElement("button");save.type="button";save.className="primary-button compact-action";save.textContent="Save Override";save.disabled=!canEdit;
       save.addEventListener("click",()=>saveTarget(row,item,context));
-      const clear=document.createElement("button");clear.type="button";clear.className="secondary-button compact-action";clear.textContent="Use Program Default";clear.disabled=!canEdit||row.source!=="coach";
+      const clear=document.createElement("button");clear.type="button";clear.className="secondary-button compact-action";clear.textContent="Clear override";clear.disabled=!canEdit||row.source!=="coach";
       clear.addEventListener("click",()=>clearTarget(row,context));
       actions.append(save,clear);
-      item.append(copy,fields,actions);root.append(item);
+      item.append(copy,fields,actions);
+      return item;
+    }
+    for(const row of rows)root.append(targetEditor(row));
+    const additional=targetRows.filter(row=>!rows.includes(row));
+    if(!canEdit||!additional.length)return;
+    const picker=document.createElement("select");
+    picker.setAttribute("aria-label","Add nutrient target");
+    picker.append(new Option("Add nutrient target…",""));
+    for(const row of additional)picker.append(new Option(row.name+" · "+row.unit,row.nutrient_key));
+    const chosen=document.createElement("div");
+    picker.addEventListener("change",()=>{
+      if(!currentContext(context,true)||pendingMutation)return;
+      const row=additional.find(item=>item.nutrient_key===picker.value);
+      chosen.replaceChildren();
+      if(row)chosen.append(targetEditor(row));
     });
+    root.append(picker,chosen);
   }
 
   async function saveTarget(row,item,context){
     if(!currentContext(context,true)||pendingMutation)return;
     const inputs=[...item.querySelectorAll("input")];
-    if(inputs.some(input=>!input.checkValidity())){
-      status("Enter a non-negative number or leave the target blank.","error");
-      return;
-    }
+    const invalid=(message,input)=>{
+      status(message,"error");
+      input.setCustomValidity(message);
+      input.reportValidity();
+      input.setCustomValidity("");
+    };
+    const bad=inputs.find(input=>!input.checkValidity());
+    if(bad)return invalid("Enter a non-negative number or leave the target blank.",bad);
     const value=(key)=>{
       const raw=item.querySelector('[data-target-key="'+key+'"]')?.value;
       if(raw===undefined||raw==="")return null;
@@ -193,6 +341,9 @@
       p_target:value("target"),
       p_maximum:value("maximum")
     };
+    const numbers=[payload.p_minimum,payload.p_target,payload.p_maximum].filter(hasValue);
+    if(!numbers.length)return invalid("Enter a value or clear the override.",inputs[1]);
+    if(numbers.some((v,i)=>i&&v<numbers[i-1]))return invalid("Minimum, target and maximum must be in ascending order.",inputs[0]);
     await mutateTarget(context,()=>client.rpc("admin_set_client_nutrient_target",payload),
       "Saving nutrient target...","Coach target saved.");
   }
@@ -202,19 +353,20 @@
     await mutateTarget(context,()=>client.rpc("admin_clear_client_nutrient_target",{
       p_contact_id:context.contact,
       p_nutrient_key:row.nutrient_key
-    }),"Restoring program default...","Program default restored.");
+    }),"Clearing override…","Override cleared. Underlying settings restored.");
   }
 
   async function mutateTarget(context,request,loadingMessage,successMessage){
     if(!currentContext(context,true)||pendingMutation)return;
     pendingMutation=context;
-    el("client-nutrition-targets")?.querySelectorAll("input,button").forEach(node=>{node.disabled=true;});
+    el("client-nutrition-targets")?.querySelectorAll("input,button,select").forEach(node=>{node.disabled=true;});
     status(loadingMessage);
     try{
       const {error}=await request();
       if(!currentContext(context,true))return;
       if(error)throw error;
-      await load(successMessage);
+      if(meals)await meals.reload(successMessage);
+      else await load(successMessage);
     }catch(error){
       if(!currentContext(context,true))return;
       clearReview();
@@ -252,7 +404,15 @@
     }
     series.forEach((point)=>{
       const row=document.createElement("div");row.className="client-nutrition-trend-row";
-      const when=document.createElement("span");when.textContent=formatDateOnly(point.date);
+      const when=document.createElement("span");
+      const label=formatDateOnly(point.date);
+      if(label==="Date unavailable")when.textContent=label;
+      else{
+        const button=textNode("button",label,"secondary-button compact-action");
+        button.type="button";
+        button.addEventListener("click",()=>selectDate(point.date));
+        when.append(button);
+      }
       const totals=point.totals||{};
       const detail=document.createElement("strong");
       detail.textContent=[
@@ -260,12 +420,17 @@
         hasValue(totals.protein_g)?fmt(totals.protein_g,1)+"g protein":null,
         hasValue(totals.fiber_g)?fmt(totals.fiber_g,1)+"g fiber":null
       ].filter(Boolean).join(" · ")||"No numeric totals";
+      const comparisons=targetRows.filter(r=>assigned(r)&&hasValue(totals[r.nutrient_key])&&hasValue(r.target)&&r.target>0)
+        .map(r=>r.name+" "+fmt(totals[r.nutrient_key]/r.target*100)+"%");
+      if(comparisons.length)detail.append(textNode("span","Current targets · "+comparisons.join(" · ")));
       row.append(when,detail);root.append(row);
     });
   }
 
   function render(){
     if(el("client-nutrition-date"))el("client-nutrition-date").value=date;
+    reviewPanel.querySelector(".client-nutrition-subsection-head span").textContent=
+      "Current goals apply to all comparisons. Averages use only days with reported values. Partial totals can understate intake.";
     renderSummary();
     renderItems();
     renderTargets();
@@ -320,7 +485,7 @@
         return result;
       };
       const [dayResult,targetsResult,trendsResult]=await Promise.all([
-        read(()=>client.rpc("admin_get_client_nutrition_day",{p_contact_id:context.contact,p_log_date:context.date})),
+        meals?meals.day:read(()=>client.rpc("admin_get_client_nutrition_day",{p_contact_id:context.contact,p_log_date:context.date})),
         read(()=>client.rpc("admin_get_client_nutrition_targets",{p_contact_id:context.contact})),
         read(()=>client.rpc("admin_get_client_nutrition_trends",{p_contact_id:context.contact,p_days:context.days,p_end_date:context.date}))
       ]);
@@ -358,6 +523,7 @@
       if(el("client-nutrition-date"))el("client-nutrition-date").value=date;
       return;
     }
+    if(meals)return meals.selectDate(value);
     date=value;
     void load();
   }
@@ -367,6 +533,41 @@
     d.setDate(d.getDate()+days);
     selectDate(localDateIso(d));
   }
+
+  el("client-nutrition-review-toggle")?.addEventListener("click",toggle);
+  el("client-nutrition-prev")?.addEventListener("click",()=>shift(-1));
+  el("client-nutrition-next")?.addEventListener("click",()=>shift(1));
+  el("client-nutrition-today")?.addEventListener("click",()=>selectDate(localDateIso()));
+  el("client-nutrition-date")?.addEventListener("change",(event)=>selectDate(event.target.value));
+  const ranges=reviewPanel.querySelectorAll("[data-nutrition-days]");
+  for(const button of ranges){
+    button.classList.toggle("active",Number(button.dataset.nutritionDays)===trendDays);
+    button.addEventListener("click",()=>{
+      trendDays=Number(button.dataset.nutritionDays)||7;
+      meals?.setRange(trendDays);
+      ranges.forEach((b)=>b.classList.toggle("active",b===button));
+      void load();
+    });
+  }
+  if(meals){
+    void toggle();
+    return;
+  }
+
+  // Capture the empty drawer template before any private results arrive.
+  // Meals instances have independent request sequences and no global listeners.
+  const template=reviewPanel.cloneNode(true);
+  portal.mountMealReview=(host,context)=>{
+    if(!context.current())return;
+    closeReview();
+    const panel=template.cloneNode(true);
+    for(const node of [panel,...panel.querySelectorAll("[id]")]){
+      node.id=node.id.replace("client-nutrition-","meal-nutrition-");
+    }
+    panel.querySelector(".client-nutrition-review-toolbar")?.remove();
+    host.append(panel);
+    createReview({...context,panel});
+  };
 
   document.addEventListener("ra:contact-opened",(event)=>{
     contactId=event.detail?.contactId||null;
@@ -389,17 +590,10 @@
   document.addEventListener("ra:permissions-loaded",()=>{
     permissionsRefreshing=false;
     updateVisibility();
+    if(open&&loadedContext&&!pendingMutation&&loadedContext.canEdit!==Boolean(portal.hasPermission?.("plan.override")))renderTargets();
   });
 
-  el("client-nutrition-review-toggle")?.addEventListener("click",toggle);
-  el("client-nutrition-prev")?.addEventListener("click",()=>shift(-1));
-  el("client-nutrition-next")?.addEventListener("click",()=>shift(1));
-  el("client-nutrition-today")?.addEventListener("click",()=>selectDate(localDateIso()));
-  el("client-nutrition-date")?.addEventListener("change",(event)=>selectDate(event.target.value));
-  document.querySelectorAll("[data-nutrition-days]").forEach((button)=>button.addEventListener("click",()=>{
-    trendDays=Number(button.dataset.nutritionDays)||7;
-    document.querySelectorAll("[data-nutrition-days]").forEach((b)=>b.classList.toggle("active",b===button));
-    void load();
-  }));
+  document.addEventListener("ra:staff-access-reset",closeReview);
+  document.addEventListener("ra:staff-access-refreshing",closeReview);
   updateVisibility();
 })();

@@ -114,3 +114,21 @@
 #client-starting-score label span, #client-starting-score small { font-size: .82rem; color: #31463a; }
 #client-starting-score input { max-width: 9rem; background: #FCFBF5; font-size: 1rem; }
 #client-starting-score button { background: #0B5136; color: #FCFBF5; }
+
+/* The contact review also fits inside the narrower coaching Meals pane. */
+.client-nutrition-panel { min-width:0; overflow-wrap:anywhere; }
+.client-nutrition-panel summary { cursor:pointer; font-weight:650; }
+.client-nutrition-panel input,.client-nutrition-targets select {
+  width:100%; min-width:0; max-width:100%; padding:.45rem; border-radius:8px;
+  border:1px solid #cfdcd4; background:#fff; color:#314c3e; font:inherit;
+}
+.client-nutrition-panel > div { display:grid; gap:6px; margin-top:8px; }
+.client-nutrition-target-row,.client-nutrition-trends-summary > div { min-width:0; overflow-wrap:anywhere; }
+.client-nutrition-target-fields :is(label,input) { min-width:0; }
+.client-nutrition-trend-row button { white-space:normal; max-width:100%; }
+.client-nutrition-trend-row strong > span { display:block; }
+.coach-meal-workspace .client-nutrition-target-row,
+.coach-meal-workspace .client-nutrition-trend-row { grid-template-columns:minmax(0,1fr); }
+.coach-meal-workspace .client-nutrition-trends-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.coach-meal-workspace .client-nutrition-subsection-head { flex-wrap:wrap; }
+.coach-meal-workspace form[hidden] { display:none !important; }
