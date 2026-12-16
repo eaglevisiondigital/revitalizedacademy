@@ -226,6 +226,12 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.ok(all.includes('member/intake/health-guide.js') && all.includes('member/intake/health-questions.js'));
   assert.match(output('portal/portal-people-directory.js'), /log_people_export/);
   assert.match(output('portal/portal-people-directory.js'), /filterByPlan/);
+  assert.match(output('portal/portal-people-directory.js'), /client_coach_assignments/);
+  assert.match(output('portal/index.html'), /data-people-quick="coaching"/);
+  assert.ok(output('portal/index.html').includes('src="portal-people-directory.js?v=review-20261214"'));
+  assert.ok(output('member/app/index.html').includes('/portal/?view=my-coaching-clients#people'));
+  assert.match(output('member/navigation/member-dock.js'), /my-coaching-clients/);
+  assert.match(output('member/app/client-shell.js'), /my_staff_permissions_view/);
   for (const file of all) {
     if (!config.preserve[file]) assert.deepEqual(fs.readFileSync(path.join(published, file)), fs.readFileSync(path.join(root, file)), file);
     if (/\.(?:m?js|html)$/.test(file)) assert.doesNotMatch(output(file), /justyn_test_|review_sync_my_|hhl_test_|deploy-preview-\d+--/);

@@ -63,8 +63,8 @@ function samplePortal(){
     }};
 }
 
-async function fixture(t,setup){
-  const dom=new JSDOM(read('index.html'),{runScripts:'outside-only',url:'https://example.invalid/portal/#reports'});
+async function fixture(t,setup,url='https://example.invalid/portal/#reports'){
+  const dom=new JSDOM(read('index.html'),{runScripts:'outside-only',url});
   const w=dom.window;
   const d=w.document;
   t.after(()=>w.close());
@@ -361,4 +361,57 @@ test('Revoking export during refresh prevents a late file download',async t=>{
   release(billingData());
   await tick();
   assert.equal(saved,false);
+});
+
+test('The coach shortcut opens only my active assignments and intersects plan and course filters',async t=>{
+  const {d,w,el,change,portal,send}=await fixture(t,p=>{
+    p.data.admin_people_directory[0].assigned_to='different-owner';
+    p.data.admin_people_directory[1].assigned_to='owner';
+    p.data.client_coach_assignments=[
+      {id:'1',coach_user_id:'owner',contact_id:'r',status:'active'},
+      {id:'2',coach_user_id:'other',contact_id:'m',status:'active'},
+      {id:'3',coach_user_id:'owner',contact_id:'d',status:'inactive'}
+    ];
+  },'https://example.invalid/portal/?view=my-coaching-clients#people');
+  const rows=()=>[...d.querySelectorAll('#contacts-body strong')].map(e=>e.textContent);
+  const quick=d.querySelector('[data-people-quick="coaching"]');
+  assert.equal(w.location.hash,'#people');
+  assert.equal(w.location.search,'');
+  assert.equal(quick.hidden,false);
+  assert.equal(quick.classList.contains('active'),true);
+  assert.equal(el('people-coaching-guidance').hidden,false);
+  assert.deepEqual(rows(),['Rowan Testgarden']);
+  d.querySelector('#contacts-body tr').click();
+  assert.deepEqual(portal.opened,['r']);
+  assert.ok(el('people-export').classList.contains('hidden'));
+  let warning;
+  w.alert=message=>{warning=message;};
+  el('people-export').click();
+  assert.match(warning,/coaching filter/);
+  await change('course:course');
+  assert.deepEqual(rows(),[]);
+  await change('plan:foundations');
+  assert.deepEqual(rows(),['Rowan Testgarden']);
+  portal.denied.add('coaching.view');
+  send('ra:permissions-loaded');
+  await tick();
+  assert.equal(quick.hidden,true);
+  assert.equal(el('people-coaching-guidance').hidden,true);
+  assert.match(el('people-result-count').textContent,/Coaching access is unavailable/);
+  assert.deepEqual(rows(),[]);
+  el('people-clear-filters').click();
+  await tick();
+  assert.equal(rows().length,3);
+  assert.equal(el('people-export').classList.contains('hidden'),false);
+});
+
+test('Empty assignments show guidance and never fall back to all directory records',async t=>{
+  const {d,el}=await fixture(t);
+  d.querySelector('.people-row-select').click();
+  d.querySelector('[data-people-quick="coaching"]').click();
+  await tick();
+  assert.equal(el('people-selected-count').textContent,'0 selected');
+  assert.match(el('people-result-count').textContent,/My coaching clients · 0 total/);
+  assert.equal(el('people-coaching-guidance').hidden,false);
+  assert.equal(d.querySelector('#contacts-body strong'),null);
 });

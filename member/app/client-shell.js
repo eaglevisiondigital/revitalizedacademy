@@ -47,7 +47,31 @@
     }
   }
 
+  // This shortcut opens the staff portal. The portal rechecks access before
+  // loading any client records, including when someone follows a copied link.
+  const coachingClients = el('my-coaching-clients');
+  let coachLinkRead = 0;
+  async function checkCoachLink(run) {
+    const request = ++coachLinkRead;
+    if (!coachingClients) return;
+    coachingClients.hidden = true;
+    try {
+      const { data, error } = await client.rpc('get_my_staff_access');
+      const staff = Array.isArray(data) ? data[0] : data;
+      if (run !== authorization || request !== coachLinkRead || error || staff?.status !== 'active' || staff.role !== 'coach' ||
+          !['complete', 'waived'].includes(staff.onboarding_status)) return;
+      const permissions = await client.from('my_staff_permissions_view').select('permission_key,allowed')
+        .in('permission_key', ['crm.view', 'coaching.view']);
+      if (run !== authorization || request !== coachLinkRead || permissions.error) return;
+      coachingClients.hidden = !['crm.view', 'coaching.view'].every(key =>
+        permissions.data?.some(row => row.permission_key === key && row.allowed === true));
+    } catch {
+      // Staff navigation is optional. Member coaching stays available.
+    }
+  }
+
   function lock(message) {
+    if (coachingClients) coachingClients.hidden = true;
     identity = undefined;
     if (panel.open) panel.close();
     profilePhoto?.reset();
@@ -90,6 +114,7 @@
       void healthMission?.load(userId);
       void loadDashboard(run);
       void loadNotificationBadge(run);
+      if (panel.open && activePanel === 'more') void checkCoachLink(run);
     } catch {
       if (run === authorization) lock('Member access could not be checked. Reload the page to try again.');
     }
@@ -143,6 +168,7 @@
     if (workspace.hidden) return;
     activePanel = kind;
     renderPanel(kind);
+    if (kind === 'more') void checkCoachLink(authorization);
     if (!panel.open) panel.showModal();
   }
   panel.addEventListener('close', () => { activePanel = undefined; });
