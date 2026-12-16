@@ -359,3 +359,32 @@ test('only event managers get a direct shortcut to schedule sessions and group c
     if (can_manage) assert.equal(w.location.hash,'#scheduling');
   }
 });
+
+test('The sales page resolves the authorized occurrence and uses only its approved local destination', async t => {
+  const future = new Date(Date.now()+7*86400000).toISOString();
+  const item = {kind:'class',id:lease.id,title:'Movement',starts_at:future,minutes:60,
+    purchase_required:true,can_join:false,registered:true,sales_summary:'Movement <script>details</script>'};
+  const local = '/classes/fixture-only';
+  for (const [path,starts] of [[local,future],[local,'2000-01-01'],['//other.test',future],['/../x',future],[null,future]]) {
+    const {w,doc,read} = page(t,'member/events/index');
+    w.history.replaceState(null,'','/member/events/?'+new URLSearchParams({class:item.id,starts,buy_path:'/fake'}));
+    let auth;
+    w.supabase = {createClient:()=>({
+      auth:{getUser:async()=>({data:{user:{id:lease.id}}}),onAuthStateChange:fn=>{auth=fn;}},
+      rpc:async name=>({data:name==='member_paid_access_allowed' ? true : [{...item,buy_path:path}]}),
+    })};
+    w.eval(read('member/events/events.js'));
+    await rendered();
+    const panel=doc.querySelector('#events');
+    assert.equal(panel.querySelector('button,script'),null);
+    const buy=panel.querySelector('a.register');
+    if (starts!==future) assert.match(panel.textContent,/unavailable/);
+    else if (path===local) {
+      assert.equal(buy.getAttribute('href'),local);
+      assert.match(panel.textContent,/Buy this class/);
+    } else assert.match(panel.textContent,/link is not available/);
+    if (starts!==future || path!==local) assert.equal(buy,null);
+    auth('SIGNED_OUT');
+    assert.equal(panel.textContent,'');
+  }
+});

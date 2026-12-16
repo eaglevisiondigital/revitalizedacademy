@@ -397,7 +397,9 @@
       row.className = 'list-row';
       const copy = node('div', '');
       copy.append(node('strong', item.title),
-        node('p', [item.status, classTypes.get(item.class_type_id)?.name, when(item.starts_at), item.minutes + ' min', classSummary(item), item.zoom_url && 'Zoom',
+        node('p', [item.status, classTypes.get(item.class_type_id)?.name,
+          classTypes.get(item.class_type_id)?.purchase_required && 'Separate purchase',
+          when(item.starts_at), item.minutes + ' min', classSummary(item), item.zoom_url && 'Zoom',
           item.until_date && 'through ' + item.until_date].filter(Boolean).join(' · ')));
       row.append(copy, button('Edit class', () => {
         for (const key of ['id','title','minutes','repeat','until_date','status','revision','description','zoom_url']) {
@@ -515,6 +517,7 @@
     const sessions=[...data.sessions].sort((a,b)=>rank(a.status)-rank(b.status)||Date.parse(a.starts_at)-Date.parse(b.starts_at));
     // A refresh must never silently change an edited restricted class to General.
     classForm.reset();
+    purchaseSupported = data.class_purchase_supported === true;
     loadClassTypes(data.class_types || []);
     renderClasses(data.classes || []);
     eventFilter.replaceChildren(new Option('All events and dates', ''));
@@ -635,12 +638,21 @@
   const typeChange = el('hhl-type-change');
   const visibility = el('hhl-type-view');
   const registration = el('hhl-type-join');
+  const purchase = el('hhl-purchase-required');
+  let purchaseSupported = false;
+  function purchaseHint() {
+    const hint = el('hhl-purchase-hint');
+    hint.hidden = !purchaseSupported || !purchase.checked;
+    hint.textContent = hint.hidden ? '' : classTypes.get(typeSelect.value)?.sales_ready
+      ? 'Eligible members without access will see the class sales page.'
+      : 'Only members with verified access can register. Buying is unavailable until an owner approves the class link.';
+  }
   function loadClassTypes(types) {
     classTypes.clear();
     typeSelect.replaceChildren(new Option('General · all members',''));
     for (const type of types) {
       classTypes.set(type.id,type);
-      typeSelect.add(new Option(type.name,type.id));
+      typeSelect.add(new Option(type.name + (type.purchase_required ? ' · Paid' : ''),type.id));
     }
     typeSelect.add(new Option('Create a class type…','new'));
     chooseType('');
@@ -662,11 +674,16 @@
     visibility.disabled = registration.disabled = !adding && !editing;
     visibility.value = type?.visibility ?? (adding ? 'kids' : 'members');
     registration.value = type?.registration ?? (adding ? 'kids' : 'members');
+    el('hhl-class-purchase').hidden = !purchaseSupported || !key;
+    purchase.disabled = !purchaseSupported || registration.disabled;
+    purchase.checked = type?.purchase_required === true;
+    purchaseHint();
     restrictJoin();
   }
   typeSelect.onchange = () => chooseType(typeSelect.value);
   typeChange.onchange = () => chooseType(typeSelect.value,typeChange.checked);
   visibility.onchange = registration.onchange = restrictJoin;
+  purchase.onchange = purchaseHint;
   const dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
   const ordinal = ['first','second','third','fourth','fifth'];
   function classSummary(item) {
@@ -723,6 +740,7 @@
     if (adding || typeChange.checked) {
       if (adding) payload.class_type_id = '';
       payload.type_rules = {visibility:visibility.value,registration:registration.value,
+        ...(purchaseSupported ? {purchase_required:purchase.checked} : {}),
         ...(adding ? {name:classFields.class_type_name.value.trim()} : {revision:classTypes.get(typeSelect.value).revision})};
     }
     return payload;

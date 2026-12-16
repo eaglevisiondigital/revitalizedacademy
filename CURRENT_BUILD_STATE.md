@@ -162,6 +162,8 @@ PR #329 now packages a preview-only [isolated enrollment test](scripts/staging/e
 
 ## Founder F2 · Class access · Local preview
 
+**December 16 candidate.** [Separate purchases for group classes](docs/engineering/founder-f2/purchased-classes.md) adds an optional purchase requirement per class type. HHL migration `20261216105621_hhl_class_entitlements.sql` follows the family checks. Local Chromium and PostgreSQL verified sales, registration and Zoom access with synthetic grants. Hosted proof requires approved destinations and an authoritative source of class entitlements. This work made no hosted changes.
+
 [Class types and access checks](docs/engineering/founder-f2/README.md) cover member visibility, registration and Zoom access with explicit child and guardian eligibility. HHL migration 20261215171551 follows F1. Tested locally with synthetic households. No hosted changes.
 
 ## RELEASE CANDIDATE — Staff program assignment and record consistency — 2026-12-12

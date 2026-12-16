@@ -8,7 +8,7 @@
   <script src="/runtime-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js" defer></script>
   <script src="/portal/portal-dashboard-switcher.js" defer></script>
-  <script src="/portal/health-hope-live.js?v=13" defer></script>
+  <script src="/portal/health-hope-live.js?v=14" defer></script>
   <link rel="stylesheet" href="/portal/affiliate-office/office.css">
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
   <link rel="stylesheet" href="/portal/health-hope-live.css?v=10">
@@ -215,6 +215,8 @@
                   <option value="closed">No one · view only</option>
                 </select></label>
                 <p id="hhl-type-hint" hidden>Children must be under 12 on the class date. Only their recorded parent or guardian qualifies with them.</p>
+                <label id="hhl-class-purchase" hidden><input type="checkbox" id="hhl-purchase-required" disabled>Require a separate purchase for this class type</label>
+                <p id="hhl-purchase-hint" role="status" hidden></p>
               </fieldset>
               <label class="hhl-wide">Zoom link for registered members (optional)
                 <input name="zoom_url" type="url" autocomplete="off" maxlength="2048" placeholder="https://zoom.us/j/…" aria-describedby="hhl-zoom-hint">
