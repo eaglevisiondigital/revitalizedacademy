@@ -57,7 +57,10 @@
     if(!list)return;
     list.replaceChildren();
     if(!posts.length){
-      list.textContent=wins?'No wins or testimonials yet.':'No community posts yet.';
+      const empty=document.createElement("div");
+      empty.className="empty-state";
+      empty.textContent=wins?'No wins or testimonials yet.':'No community posts yet.';
+      list.append(empty);
       return;
     }
     posts.slice(0,pageSize).forEach((row)=>{
@@ -72,6 +75,7 @@
 
       const copy=document.createElement("div");
       copy.className="community-admin-copy";
+      if(wins)copy.style.overflowWrap="anywhere";
       const heading=document.createElement("strong");heading.textContent=row.title||(wins?portal.titleCase(row.post_type):row.body.slice(0,90));
       const preview=document.createElement("span");preview.textContent=wins?row.body:row.body.slice(0,180)+(row.body.length>180?"…":"");
       copy.append(heading,preview);

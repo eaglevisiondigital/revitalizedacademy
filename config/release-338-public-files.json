@@ -16,6 +16,13 @@
   },
   "copy_corrections": ["js/health-profile91-data-2.js"],
   "community_like": ["member/community/board.css"],
+  "community_wins": [
+    "member/community/actions.mjs",
+    "member/community/feed-groups.mjs",
+    "member/community/index.html",
+    "member/community/page.mjs",
+    "portal/portal-community.js"
+  ],
   "review_342": [
     "member/courses/catalog.css",
     "member/courses/catalog.js",

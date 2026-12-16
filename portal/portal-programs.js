@@ -1756,9 +1756,18 @@
     contentSummary.replaceChildren();
     contentResults.forEach(({key,data,error})=>{
       contentCache[key]=error?(key==="articles"?null:[]):data;
-      const stat=document.createElement("div");stat.className="program-content-stat";
+      const openLearn=key==="articles"&&canManagePrograms();
+      const stat=document.createElement(openLearn?"a":"div");stat.className="program-content-stat";
       const l=document.createElement("span");l.textContent=contentSources[key].label;
       const v=document.createElement("strong");v.textContent=error?"—":String(data.length);
+      if(openLearn){
+        stat.href="/member/courses/?view=articles";
+        stat.target="_blank";
+        stat.rel="noopener";
+        stat.style.textDecoration="none";
+        stat.title="Open Learn articles in a new tab (full membership required)";
+        stat.setAttribute("aria-label","Articles "+v.textContent+". "+stat.title);
+      }
       stat.append(l,v);contentSummary.append(stat);
     });
     renderContent();
