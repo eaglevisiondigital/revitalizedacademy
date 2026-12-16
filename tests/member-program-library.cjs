@@ -159,3 +159,51 @@ test('sign-out discards pending reads and clears rendered content', async t => {
   loaded.change('SIGNED_OUT');
   assert.deepEqual(loaded.titles(), []);
 });
+
+test('My Program occupies the former Learn slot before and after mounting, and Learn remains in More', t => {
+  const dock = fs.readFileSync('member/navigation/member-dock.js', 'utf8');
+  const { window } = new JSDOM(fs.readFileSync('member/app/index.html', 'utf8'), {
+    url: 'https://academy.example/member/app/', runScripts: 'outside-only',
+  });
+  t.after(() => window.close());
+  const home = window.document;
+  const check = () => {
+    const links = [...home.querySelectorAll('.rva-home-dock > a')];
+    assert.deepEqual(links.map(a => a.textContent), ['Home', 'Community', 'Events', 'My Program', 'AI Advisor']);
+    assert.equal(links[3].pathname, '/member/program-library/');
+    assert.equal(home.querySelector('#more-links a[href="/member/courses/"]').textContent, 'Learn');
+    assert.equal(home.querySelector('#more-links a[href="/member/program-library/"]'), null);
+    assert.equal(home.querySelector('[data-panel="more"]').getAttribute('aria-label'), 'More');
+  };
+  check();
+  window.eval(dock);
+  check();
+  const page = new JSDOM(html, {url: 'https://academy.example/member/program-library/', runScripts: 'outside-only'});
+  t.after(() => page.window.close());
+  page.window.eval(dock);
+  const doc = page.window.document;
+  assert.equal(doc.querySelector('nav [aria-current="page"]').textContent, 'My Program');
+  assert.equal(doc.querySelector('summary').hasAttribute('data-current'), false);
+  assert.equal(doc.querySelector('#library-view').content.querySelector('h1').textContent, 'My Program');
+  assert.doesNotMatch(html, /Program Library/);
+});
+
+test('Learn and My Courses share a path but only the selected destination is current', t => {
+  const page = new JSDOM(fs.readFileSync('member/courses/index.html', 'utf8'), {
+    url: 'https://academy.example/member/courses/', runScripts: 'outside-only',
+  });
+  const {document, history, Event} = page.window;
+  t.after(() => page.window.close());
+  page.window.eval(fs.readFileSync('member/navigation/member-dock.js', 'utf8'));
+  assert.equal(document.querySelector('#section-links [href="/member/program-library/"]').textContent, 'My Program');
+  const details = document.querySelector('.rva-dock-more');
+  assert.ok(details.querySelector('summary').hasAttribute('data-current'));
+  for (const [params, expected] of [['', 'Learn'], ['?view=mine', 'My Courses'],
+    ['?view=articles&article=123', 'Learn'], ['?view=library', 'Learn']]) {
+    history.replaceState(null, '', '/member/courses/' + params);
+    details.open = true;
+    details.dispatchEvent(new Event('toggle'));
+    assert.deepEqual([...document.querySelectorAll('nav a[aria-current="page"]')].map(a => a.textContent), [expected]);
+    details.open = false;
+  }
+});
