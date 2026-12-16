@@ -1,4 +1,5 @@
 -- Run only on the verified isolated TEST branch with one HHL TEST member.
+-- Submit the entire file in a single transaction (psql -1 -v ON_ERROR_STOP=1).
 -- All staff fixture, invoice and subscription writes roll back together.
 -- No account sign-in, card submission, message, checkout or payment outcome.
 do $proof$

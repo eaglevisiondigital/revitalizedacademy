@@ -35,6 +35,10 @@ Step Zero confirmed non-default TEST branch `nqijwrtgnivvkocwqkmh`, 66 historica
 | Refund and void | Local handler, ledger and browser regressions use synthetic responses. | Separate settled sale refund and eligible authorization void with matched gateway readbacks |
 | Receipts and wording | Redaction, scope and reversal precedence tests passed locally. | Review actual TEST output without private references |
 
+[Hosted TEST database results](managed-billing-review/hosted-check.json) include the actual scoped plan list, rollback results and the final read-only counts. The [local Chromium screenshot](managed-billing-review/local-plans.png) shows the six options loaded from the disposable database. The list was expanded for capture. The screenshot does not establish hosted login or checkout.
+
+The payment action can void an eligible unsettled sale. It cannot place a separate authorization-only hold. A sale void cannot serve as evidence of voiding such a hold. Both a refund and a payment void require a matched original transaction in the sandbox query before the response counts as confirmation.
+
 The preview contains one synthetic contact and one pending membership. The transient finance fixture, assignment and draft were rolled back. No payment attempt, message or gateway action was submitted. A test branch with no authorized staff login and missing dedicated runtime bindings cannot demonstrate hosted transactions. Do not use a production account or another test record as a fallback.
 
 ## Reproduce locally
