@@ -1,3 +1,7 @@
+## Team Work task details · December 15, 2026 · PR only
+
+[Local evidence and preview walkthrough](docs/engineering/team-work-details/README.md) cover opening a task, reassigning it, editing the due time and completing it across reloads. The Work Desk uses existing CRM permissions and scoped assignees. The proposed `20261216000038_save_work_desk_task.sql` command saves changes atomically after checking the original assignee and due time. No hosted migration, publication or production write. After owner release, repeat the linked follow-up and Task History check on the hosted portal.
+
 ## Member Community Like colors · December 15, 2026 · PR only
 
 Both hearts and the liked label use emerald `#073D27`. Contrast is 9.99:1 on the pale green `#D7EDDD` pill and 11.87:1 for the outline on cream. Only `member/community/board.css` changed in the 726-file local build. [Mobile and desktop screenshots](docs/engineering/community-like/) show the same synthetic post before and after. No pixels changed outside Like. No deployment.

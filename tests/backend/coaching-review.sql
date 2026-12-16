@@ -245,5 +245,89 @@ BEGIN
   IF EXISTS (SELECT FROM public.admin_work_desk_assignments) OR EXISTS (SELECT FROM public.work_desk_assignees(successor))
     OR EXISTS (SELECT FROM private.work_desk_weeks) THEN RAISE EXCEPTION 'Member read private staff data'; END IF;
 END $$;
+-- Team Work detail shares the same assignee, membership and scope checks.
+SELECT set_config('request.jwt.claim.sub','68141214-0000-4000-8000-000000000001',true);
+DO $$
+DECLARE
+  actor uuid := auth.uid();
+  coach uuid := '68141214-0000-4000-8000-000000000002';
+  member uuid := '68141214-0000-4000-8000-000000000003';
+  restricted uuid := '68141214-0000-4000-8000-000000000005';
+  person uuid := current_setting('review.member_id')::uuid;
+  other_person uuid := current_setting('review.unassigned')::uuid;
+  original_owner uuid;
+  task uuid;
+  outside uuid;
+  goal uuid;
+  series uuid;
+  due timestamptz := '2099-03-03 09:00Z';
+BEGIN
+  IF has_function_privilege('anon','public.save_work_desk_task(uuid,uuid,timestamptz,uuid,timestamptz,boolean)','EXECUTE')
+    OR has_function_privilege('anon','private.save_work_desk_task(uuid,uuid,timestamptz,uuid,timestamptz,boolean)','EXECUTE')
+    THEN RAISE EXCEPTION 'Anonymous task edit privilege'; END IF;
+  SELECT assigned_to INTO original_owner FROM public.contacts WHERE id=person;
+  INSERT INTO public.follow_up_tasks(contact_id,title,instructions) VALUES(person,'Reminder','Read this') RETURNING id INTO task;
+  INSERT INTO public.follow_up_tasks(contact_id,title) VALUES(other_person,'Other work') RETURNING id INTO outside;
+  BEGIN
+    PERFORM public.save_work_desk_task(task,NULL,NULL,member,due,true);
+    RAISE EXCEPTION 'Invalid assignee accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM public.save_work_desk_task(outside,NULL,NULL,coach,due,true);
+    RAISE EXCEPTION 'Task expanded contact scope';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM public.save_work_desk_task(task,NULL,NULL,coach,'infinity',false);
+    RAISE EXCEPTION 'Invalid due date accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+
+  IF NOT public.save_work_desk_task(task,NULL,NULL,coach,due,false)
+    THEN RAISE EXCEPTION 'Atomic handoff failed'; END IF;
+  IF NOT EXISTS (SELECT FROM public.admin_work_desk WHERE task_id=task AND assigned_to=coach AND due_at=due AND status='open')
+    OR NOT EXISTS (SELECT FROM public.admin_work_desk_assignments WHERE task_id=task AND assigned_name='Review Coach')
+    OR (SELECT assigned_to FROM public.contacts WHERE id=person) IS DISTINCT FROM original_owner
+    THEN RAISE EXCEPTION 'Task save lost changes, history, or contact ownership'; END IF;
+
+  IF public.save_work_desk_task(task,NULL,due,actor,due,true) OR public.save_work_desk_task(task,coach,NULL,actor,due,true)
+    THEN RAISE EXCEPTION 'Stale staff assignment or due date accepted'; END IF;
+  IF NOT public.save_work_desk_task(task,coach,due,coach,NULL,false)
+    THEN RAISE EXCEPTION 'Could not remove a one-time due date'; END IF;
+  PERFORM set_config('request.jwt.claim.sub',coach::text,true);
+  IF public.save_work_desk_task(outside,NULL,NULL,NULL,due,true)
+    THEN RAISE EXCEPTION 'Out-of-scope contact changed'; END IF;
+  IF NOT public.save_work_desk_task(task,coach,NULL,actor,due,true)
+    THEN RAISE EXCEPTION 'Could not save and complete'; END IF;
+  IF public.save_work_desk_task(task,actor,due,actor,NULL,false)
+    OR public.save_work_desk_task(task,actor,due,actor,due,true)
+    OR NOT EXISTS (SELECT FROM public.follow_up_tasks WHERE id=task AND status='completed' AND completed_by=coach
+      AND assigned_to=actor AND due_at=due AND instructions='Read this')
+    OR (SELECT count(*) FROM public.contact_activity WHERE metadata->>'task_id'=task::text
+      AND activity_type='task_completed' AND actor_user_id=coach) <> 1
+    THEN RAISE EXCEPTION 'Completion, attribution, notes or activity invalid'; END IF;
+
+  goal := public.create_work_desk_task('Client reminder','client',person,'normal',NULL);
+  IF public.save_work_desk_task(goal,NULL,NULL,coach,due,true)
+    THEN RAISE EXCEPTION 'Converted a client task'; END IF;
+  IF NOT public.save_work_desk_task(goal,NULL,NULL,NULL,due,false)
+    THEN RAISE EXCEPTION 'Client due date change failed'; END IF;
+  series := public.create_weekly_work_desk_task('Follow-up series','general',NULL,'normal',due,2,'UTC');
+  BEGIN
+    PERFORM public.save_work_desk_task(series,NULL,due,coach,NULL,true);
+    RAISE EXCEPTION 'Weekly task lost its due date';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  IF NOT public.save_work_desk_task(series,NULL,due,coach,due + interval '1 day',true)
+    THEN RAISE EXCEPTION 'Weekly task update failed'; END IF;
+  IF NOT EXISTS (SELECT FROM public.admin_work_desk WHERE title='Follow-up series' AND status='open'
+    AND assigned_to=coach AND due_at='2099-03-10 09:00Z' AND recurrence_weekday=2)
+    THEN RAISE EXCEPTION 'Weekly schedule changed'; END IF;
+
+  FOREACH actor IN ARRAY ARRAY[restricted,member] LOOP
+    PERFORM set_config('request.jwt.claim.sub',actor::text,true);
+    BEGIN
+      PERFORM public.save_work_desk_task(goal,NULL,due,NULL,NULL,true);
+      RAISE EXCEPTION 'View-only staff or member saved staff work';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  END LOOP;
+END $$;
 SET CONSTRAINTS ALL IMMEDIATE;
 ROLLBACK;
