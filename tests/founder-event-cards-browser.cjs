@@ -69,6 +69,8 @@ async function run() {
         if (url.origin==='https://cdn.jsdelivr.net' && path.includes('/@supabase/supabase-js@2.57.4/'))
           return route.fulfill({body:source('node_modules/@supabase/supabase-js/dist/umd/supabase.js'),contentType:'text/javascript'});
         if(url.origin!==origin) return route.abort();
+        if(path==='/'+require('../scripts/member-browser-sdk.cjs').asset)
+          return route.fulfill({body:source('node_modules/@rva/member-sdk/dist/umd/supabase.js'),contentType:'text/javascript'});
         if(path==='/runtime-config.js') return route.fulfill({body:'window.RVA_PUBLIC_CONFIG='+JSON.stringify(fixture),contentType:'text/javascript'});
         if(path==='/auth/v1/user') return route.fulfill({json:user});
         if(path==='/rest/v1/rpc/member_paid_access_allowed') return route.fulfill({json:true});

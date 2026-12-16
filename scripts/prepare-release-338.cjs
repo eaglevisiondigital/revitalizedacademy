@@ -7,6 +7,7 @@ const { Script } = require('node:vm');
 const release = require('../config/release-338-public-files.json');
 const reconcile = require('./release-338-portal.cjs');
 const root = path.resolve(__dirname, '..');
+const memberSdk = require('./member-browser-sdk.cjs');
 const sha = (bytes, algorithm = 'sha256') => createHash(algorithm).update(bytes).digest('hex');
 
 function regularFile(base, file) {
@@ -116,9 +117,9 @@ function overlayAsset(file, source, before) {
   return Buffer.from(text);
 }
 
-// Overlay-only proof consumes the pinned Netlify files listing plus the ten
-// raw locked inputs. It cannot produce a publish directory. The regular
-// production builder always supplies a full verified directory, never metadata.
+// Overlay-only proof consumes the pinned Netlify files listing plus the raw
+// inputs for reconciliation and signed-in member pages. It cannot publish.
+// The regular production builder supplies a full verified directory.
 function prepare({ source, output, inventoryFile }) {
   source = path.resolve(source);
   output = path.resolve(output);
@@ -138,6 +139,19 @@ function prepare({ source, output, inventoryFile }) {
 }
 
 function writeCandidate({ source, output, baseline, overlay, inventoryFile }) {
+  // Keep the verified, otherwise unchanged HTML for pages that exist only
+  // in the snapshot. Overlay-only runs must also supply these locked pages.
+  for (const file of memberSdk.pages) {
+    const before = baseline.get(file);
+    if (!before && !overlay.has(file)) continue;
+    const original = overlay.get(file) ?? regularFile(source, file);
+    if (!overlay.has(file) && (original.length !== before.size || sha(original, 'sha1') !== before.hash)) {
+      throw Error('Locked member page mismatch: ' + file);
+    }
+    const updated = memberSdk.updatePage(file, original);
+    if (updated !== original) overlay.set(file, updated);
+  }
+  memberSdk.bundle((file, bytes) => overlay.set(file, bytes));
   const receipt = {
     stage: inventoryFile ? 'overlay-only' : 'static-only-candidate',
     production_ready: false, function_bundles_included: false,
