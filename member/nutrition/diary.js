@@ -59,7 +59,7 @@
     container.replaceChildren(disclosure);
   }
 
-  function mount({ root, client, initialDate, isCurrent = () => true }) {
+  function mount({ root, client, userId, initialDate, isCurrent = () => true }) {
     root.innerHTML = `
       <section class="rvan-diary" data-nutrition="diary-card" aria-label="Nutrition diary" aria-busy="true">
         <section class="rvan-assigned-plan" aria-label="Assigned Meal Plan">
@@ -122,7 +122,7 @@
 
           <section class="rvan-panel rvan-add">
             <h3>Add Food or Recipe</h3>
-            <section data-nutrition="photo" aria-label="Meal photo" hidden></section>
+            <section data-nutrition="meal-capture" aria-label="Photo and voice logging"></section>
             <form class="rvan-find-form" data-nutrition="search-form" role="search" aria-label="Food database">
               <label>Search foods
                 <input type="search" data-nutrition="search" placeholder="Food name or brand" maxlength="100" required>
@@ -146,7 +146,7 @@
             </div>
             <p class="rvan-source-state" data-nutrition="find-status" role="status"></p>
             <div class="rvan-voice-controls" data-nutrition="voice-controls" hidden>
-              <button type="button" data-nutrition="voice">Log by voice</button>
+              <button type="button" data-nutrition="voice">Search by voice</button>
               <span class="rvan-mode-chip" data-nutrition="voice-status" role="status" hidden></span>
             </div>
             <div data-nutrition="personal"></div>
@@ -217,13 +217,14 @@
     const manualFields = [...el("manual-nutrients").querySelectorAll("input")];
     const submitButton = el("log-form").querySelector('button[type="submit"]');
     el("date").value = selectedDate;
+    const captureRoot = el("meal-capture");
     const photo = window.RVAClientMealPhoto?.mount({
-      root: el("photo"), client, meals, canUse: () => active() && ready && !writing,
-      onSave(params) {
-        return mutate("log_my_client_manual_nutrition", { ...params, p_log_date: selectedDate }, "Meal added to your diary.");
-      },
+      root: captureRoot, client, userId, meals,
+      available: () => active() && ready && !writing,
+      date: () => selectedDate, tracks: key => tracked.has(key),
+      beforeCapture() { findRequest++; stopVoice(); stopCamera(); },
+      save: saveProposals, reload: () => refresh(),
     });
-
     let dayTargets = [], selectedFood;
     const personalRoot = el("personal");
     const personal = window.RVAPersonalFoods?.mount({
@@ -238,9 +239,9 @@
     function lockControls() {
       const disabled = !active() || !ready || writing;
       panel.querySelectorAll(".rvan-add input,.rvan-add select,.rvan-add button,.rvan-hydration :is(input,select,button),.rvan-saved button")
-        .forEach((n) => { if (!personalRoot.contains(n)) n.disabled = disabled; });
+        .forEach((n) => { if (!personalRoot.contains(n) && !captureRoot.contains(n)) n.disabled = disabled; });
       personalRoot.inert = disabled;
-      photo?.lock();
+      captureRoot.inert = disabled;
       el("source").disabled = disabled || manual || !sources.size;
       el("manual-label").disabled = disabled || !manual;
       el("scan").disabled = disabled || !detector || Boolean(camera);
@@ -746,7 +747,7 @@
         recognition?.abort();
       }
       voiceStatus("");
-      el("voice").textContent = "Log by voice";
+      el("voice").textContent = "Search by voice";
     }
     async function prepareInputModes() {
       try {
@@ -928,6 +929,31 @@
           panel.setAttribute("aria-busy", "false");
           lockControls();
         }
+      }
+    }
+
+    // Each confirmed snapshot has its own stable UUID. Retrying a lost
+    // response replays only unconfirmed rows with the same payload.
+    async function saveProposals(pending) {
+      if (!active() || !ready || writing) return;
+      writing = true;
+      findRequest++;
+      stopCamera();
+      stopVoice();
+      lockControls();
+      try {
+        while (pending.length && active()) {
+          const row = pending[0];
+          const saved = await rpc("log_my_client_nutrition_snapshot", row);
+          if (!saved) throw new Error("Unconfirmed diary entry");
+          pending.shift();
+        }
+        if (!active()) return;
+        await refresh("Meal added to your diary.");
+        if (active()) (ready ? el("diary-list") : el("diary-status")).scrollIntoView({ block: "center" });
+      } finally {
+        writing = false;
+        if (active()) lockControls();
       }
     }
 
@@ -1135,7 +1161,7 @@
     return () => {
       if (disposed) return;
       disposed = true;
-      photo?.dispose();
+      photo?.clear();
       personal?.clear();
       stopCamera();
       stopVoice();

@@ -78,7 +78,7 @@
       clear("");
       const current = { userId, contactId };
       member = current;
-      dispose = mount({ root, client, initialDate, usesPageHeader: isSummary, isCurrent: () => member === current });
+      dispose = mount({ root, client, userId, initialDate, usesPageHeader: isSummary, isCurrent: () => member === current });
       status.hidden = true;
       root.hidden = false;
       if (signOut) signOut.hidden = false;

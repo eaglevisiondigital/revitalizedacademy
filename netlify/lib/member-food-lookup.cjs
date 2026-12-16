@@ -1,7 +1,7 @@
 "use strict";
 
 const { normalize, searchInput, summarizeSearch } = require("./fooddata.cjs");
-const { estimateMealPhoto, maxImageLength } = require("./meal-photo-estimate.cjs");
+const { estimateMealPhoto, readMeal } = require("./meal-photo-estimate.cjs");
 const { referenceFoods } = require("./usda-reference.cjs");
 const { createFdcClient } = require("./usda-fdc.cjs");
 
@@ -64,14 +64,11 @@ function createHandler({ env, project, mealPhoto = false, request = fetch }) {
       }
 
       if (mealPhoto) {
-        if (Number(req.headers.get("content-length")) > maxImageLength + 4096) return json(413, { error: "invalid_meal_photo" });
-        const raw = await req.text();
-        if (!raw) return json(422, { error: "meal_photo_input_required" });
-        if (raw.length > maxImageLength + 4096) return json(413, { error: "invalid_meal_photo" });
-        let value;
-        try { value = JSON.parse(raw); }
-        catch { return json(400, { error: "invalid_meal_photo" }); }
-        return json(200, await estimateMealPhoto({ value, fdc, env, request }));
+        const value = await readMeal(req);
+        return json(200, await estimateMealPhoto({
+          value, fdc, env, request, bearer, supabaseUrl, supabaseKey,
+          signal: AbortSignal.any([req.signal, AbortSignal.timeout(26000)]),
+        }));
       }
 
       const stored = await referenceFoods(input.query, Boolean(barcode), {
