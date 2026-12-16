@@ -1,0 +1,231 @@
+'use strict';
+// Isolated Chromium, PGlite and synthetic member. All requests are intercepted.
+// The member library, copy and snapshot writer run the unmodified migrations.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require(process.env.RVA_PLAYWRIGHT_PATH || 'playwright');
+const { nutritionDb } = require('./fixtures/nutrition-db.cjs');
+const { normalize } = require('../netlify/lib/fooddata.cjs');
+
+const root = path.resolve(__dirname, '..');
+const assets = process.env.RVA_MEAL_ASSET_ROOT || root;
+const evidence = process.env.RVA_MEAL_PROOF;
+const origin = 'https://nutrition.example.invalid';
+const member = '00000000-0000-4000-8000-000000000001';
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+const { foods } = require('./fixtures/usda-foods.json');
+const apple = normalize(foods.find(f => f.fdcId === 1750340));
+const banana = normalize(foods.find(f => f.fdcId === 173944));
+const apples = [{ ...apple, id: 'usda:1750340', serving_unit: 'g', serving_size: 100, grams_per_serving: 100 }];
+
+// Mirror the deployed day read shape over the actual persisted rows.
+async function day(db, date) {
+  const { rows: items } = await db.query(`
+    select id, custom_label as label, meal_slot, quantity::float, serving_quantity::float,
+           serving_unit, nutrient_snapshot as nutrients, note
+    from public.nutrition_diary_items where contact_id = auth.uid() and log_date = $1
+    order by meal_slot`, [date]);
+  const { rows: targets } = await db.query(`
+    select nutrient_key, name, category, unit from public.nutrition_nutrient_catalog
+    where active order by sort_order`);
+  const totals = {};
+  for (const item of items) {
+    for (const [key, value] of Object.entries(item.nutrients)) totals[key] = (totals[key] || 0) + value;
+  }
+  return { date, items, targets, totals };
+}
+
+async function rpc(db, name, args = {}) {
+  switch (name) {
+    case 'get_my_client_nutrition_contact': return member;
+    case 'get_my_client_nutrition':
+      return { day: await day(db, args.p_log_date), sources: { foods: [], recipes: [] }, trends: [] };
+    case 'lookup_my_nutrition_barcode': return null;
+    case 'search_my_nutrition_foods': return [];
+    case 'search_my_usda_foods': return /apple/i.test(args.p_query) ? apples : [];
+  }
+  const params = {
+    get_my_nutrition_library: [], get_my_meal_templates: [],
+    save_my_personal_food: ['p_request_id', 'p_food'],
+    save_my_meal_template: ['p_meal_slot', 'p_source_type', 'p_source_id', 'p_quantity', 'p_note',
+      'p_weekdays', 'p_label', 'p_nutrients'],
+    log_my_meal_template: ['p_template_id', 'p_log_date', 'p_request_id'],
+    copy_my_nutrition_day: ['p_request_id', 'p_from', 'p_to', 'p_meal_slot'],
+    log_my_client_nutrition_snapshot: ['p_request_id', 'p_log_date', 'p_meal_slot', 'p_label',
+      'p_quantity', 'p_nutrients', 'p_basis', 'p_note'],
+  };
+  assert.ok(Object.hasOwn(params, name), name);
+  const values = params[name].map(key => key === 'p_food' || key === 'p_nutrients' ? JSON.stringify(args[key]) : args[key]);
+  return db.transaction(async tx => {
+    await tx.exec('set local role authenticated');
+    const placeholders = values.map((_, i) => '$' + (i + 1)).join(',');
+    const { rows } = await tx.query(`select public.${name}(${placeholders}) as result`, values);
+    return rows[0].result;
+  });
+}
+
+async function open(browser, db, width) {
+  const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 1000 }, serviceWorkers: 'block' });
+  page.setDefaultTimeout(12000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.exposeFunction('fixtureRpc', async (name, args) => {
+    try { return await rpc(db, name, args); }
+    catch (error) { errors.push(error.message); throw error; }
+  });
+  await page.addInitScript(id => {
+    const user = { id };
+    window.RVA_ENV = { supabaseUrl: location.origin, supabaseKey: 'fixture' };
+    window.supabase = { createClient: () => ({
+      auth: {
+        getUser: async () => ({ data: { user } }), onAuthStateChange() {},
+        getSession: async () => ({ data: { session: { user, access_token: 'synthetic' } } }),
+      },
+      rpc: async (name, args) => ({ data: await window.fixtureRpc(name, args) }),
+    }) };
+  }, member);
+  await page.route('**/*', route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.hostname === 'cdn.jsdelivr.net' || ['/runtime-config.js', '/js/environment.js'].includes(url.pathname)) {
+      return route.fulfill({ contentType: 'application/javascript', body: '' });
+    }
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/.netlify/functions/member-food-lookup') {
+      return route.fulfill({ json: { foods: /apple/i.test(request.postDataJSON().query) ? apples : [] } });
+    }
+    if (url.pathname === '/.netlify/functions/meal-photo-analysis') return route.fulfill({ json: { available: false } });
+    const asset = url.pathname.replace(/\/$/, '/index.html');
+    if (!/^\/(member|assets|css)\/[\w/-]+\.(html|js|css|woff2|png)$/.test(asset)) return route.abort();
+    const file = path.join(assets, asset);
+    return fs.existsSync(file) ? route.fulfill({ path: file }) : route.abort();
+  });
+  await page.goto(origin + '/member/nutrition/?date=2026-12-15');
+  return { page, errors };
+}
+
+async function walkthrough(browser, db, width) {
+  const { page, errors } = await open(browser, db, width);
+  const field = name => page.locator(`[data-personal="${name}"]`);
+  const diary = name => page.locator(`[data-nutrition="${name}"]`);
+  const submit = form => form.locator('[type=submit]').click();
+  async function show(group) {
+    await field('library').locator(':scope > summary').click();
+    await field('lists').getByText(group).click();
+  }
+  async function check(node, name) {
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    if (evidence) {
+      await node.evaluate(n => n.scrollIntoView({ block: 'start', behavior: 'instant' }));
+      await node.screenshot({ path: path.join(evidence, name + '-' + width + '.png') });
+    }
+  }
+  try {
+    await field('new-food').waitFor();
+    await diary('barcode').fill('036000291452');
+    await submit(diary('barcode-form'));
+    await diary('results').getByText('Create custom food from label').click();
+    const label = field('label-form');
+    await label.waitFor();
+    assert.equal(await field('amounts').locator('input').count(), 102);
+    assert.equal(await field('amounts').locator('[name=taurine_g]').count(), 1);
+    assert.equal(await label.locator('[name=barcode]').inputValue(), '036000291452');
+    // Exercise an isolated GTIN miss using only recorded values from USDA 173944.
+    const { energy_kcal, protein_g, lactose_g } = banana.nutrition;
+    for (const [key, value] of Object.entries({ label: 'Banana', grams: 100,
+      description: 'USDA #173944', energy_kcal, protein_g, lactose_g })) {
+      await label.locator(`[name="${key}"]`).fill(String(value));
+    }
+    await field('amounts').evaluate(n => { n.scrollTop = 0; });
+    await check(label, 'label');
+    await submit(label);
+    await label.waitFor({ state: 'hidden' });
+    await field('new-recipe').waitFor();
+    await diary('barcode').fill('00036000291452');
+    await submit(diary('barcode-form'));
+    await diary('manual-label').waitFor();
+    assert.equal(await diary('manual-label').inputValue(), 'Banana');
+    await field('new-recipe').click();
+    const recipe = field('recipe-form');
+    await recipe.locator('[name=title]').fill('Fruit salad');
+    await recipe.locator('[name=yield]').fill('2');
+    for (const term of ['Banana', 'Apple']) {
+      await field('ingredient-search').locator('input').fill(term);
+      await submit(field('ingredient-search'));
+      await field('matches').locator('button').first().click();
+    }
+    const fruit = field('ingredients').locator('fieldset').last();
+    await fruit.locator('select').selectOption({ label: 'Grams' });
+    await fruit.locator('input').fill('150');
+    assert.match(await field('summary').innerText(), /88\.152295/);
+    assert.equal((await day(db, '2026-12-15')).items.length, 0);
+    await check(recipe, 'recipe');
+    await submit(recipe);
+    await recipe.waitFor({ state: 'hidden' });
+    await show(/^My foods and recipes/);
+    const bowl = field('lists').locator('article:visible').filter({ hasText: 'Fruit salad' });
+    await bowl.getByText('Quick add').click();
+    await diary('diary-list').getByText('Fruit salad').waitFor();
+    await page.reload();
+    await show(/^Recent \(/);
+    await field('lists').locator('article:visible').getByText('Favorite', { exact: true }).click();
+    await field('library').locator('details').filter({ hasText: 'Favorites (1)' }).waitFor({ state: 'attached' });
+    await show(/^Favorites \(/);
+    await field('slot').selectOption('lunch');
+    await field('lists').locator('article:visible').getByText('Quick add').click();
+    await diary('diary-list').getByText('Lunch').waitFor();
+
+    for (const [date, meal] of [['2026-12-16', 'breakfast'], ['2026-12-17', '']]) {
+      await diary('next').click();
+      await field('copy').click();
+      const copy = field('copy-form');
+      await copy.locator('[name=from]').fill('2026-12-15');
+      await copy.locator('[name=slot]').selectOption(meal);
+      await submit(copy);
+      await diary('diary-list').getByText('Fruit salad').first().waitFor();
+      const rows = (await day(db, date)).items;
+      assert.deepEqual(rows.map(row => row.meal_slot), meal ? ['breakfast'] : ['breakfast', 'lunch']);
+      assert.equal(rows[0].nutrients.energy_kcal, 88.152295);
+      assert.equal(rows[0].nutrients.protein_g, 0.656328);
+      assert.equal(rows[0].nutrients.lactose_g, 0);
+      assert.equal(rows[0].nutrients.water_g, undefined);
+    }
+    await check(diary('diary-list'), 'copied');
+    // A repeatable personal recipe must keep its serving basis, even with a known gram weight.
+    await show(/^My foods and recipes/);
+    await bowl.getByText('Adjust portion').click();
+    await diary('quantity').fill('1.5');
+    await diary('mode').selectOption('fixed');
+    await submit(diary('log-form'));
+    await diary('saved-list').getByText('Fruit salad').waitFor();
+    assert.equal((await day(db, '2026-12-17')).items.length, 2);
+    await diary('next').click();
+    await diary('saved-list').getByText('Add to diary').click();
+    await diary('diary-list').getByText('Fruit salad').waitFor();
+    const { items: [saved] } = await day(db, '2026-12-18');
+    assert.equal(saved.quantity, 1.5);
+    assert.equal(saved.serving_quantity, 1);
+    assert.equal(saved.serving_unit, 'serving');
+    assert.equal(saved.nutrients.protein_g, 0.984492);
+    assert.deepEqual(errors, []);
+    console.log(width, 'px · private label, recipe, quick add, recent, favorite, meal and day copy, repeatable template passed');
+  } catch (error) {
+    console.error(errors, await page.locator('body').innerText().then(text => text.slice(0, 1500)));
+    throw error;
+  } finally { await page.close(); }
+}
+
+test('the diary saves, retrieves and copies personal foods on mobile and desktop', async t => {
+  const db = await nutritionDb({ fullCatalog: true });
+  t.after(() => db.close());
+  await db.exec(read('supabase/environment-migrations/client-nutrition/20261216001540_member_personal_foods.sql'));
+  await db.exec(read('supabase/environment-migrations/client-nutrition/20261216002220_member_nutrition_taurine.sql'));
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium' });
+  t.after(() => browser.close());
+  for (const width of [390, 1440]) {
+    await db.exec('truncate nutrition_diary_items, private.member_personal_foods, private.member_nutrition_copies, private.member_saved_meals');
+    await walkthrough(browser, db, width);
+  }
+});

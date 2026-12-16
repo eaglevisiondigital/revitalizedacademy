@@ -224,3 +224,79 @@ test('Speech services without on-device support stay inactive and typed search s
   assert.equal(created,false);
   assert.equal(el('search').disabled,false);
 });
+
+test('USDA household, ounce and gram changes scale the full panel once and retain the FDC ID', async t => {
+  const { w, el, client } = await fixture(t);
+  const food = require('../netlify/lib/fooddata.cjs').normalize(require('./fixtures/usda-foods.json').foods[0]);
+  w.fetch = async () => ({ ok:true, json:async () => ({ foods:[{...food, id:'usda:'+food.fdc_id}] }) });
+  el('search').value = 'apple';
+  el('search-form').querySelector('button').click();
+  await tick();
+  el('results').querySelector('button').click();
+  const select = el('unit');
+  const update = (value, quantity) => {
+    select.selectedIndex = value;
+    el('quantity').value = quantity;
+    el('quantity').dispatchEvent(new w.Event('input', {bubbles:true}));
+  };
+  update(3, 1);
+  assert.equal(Number(select.value), food.source_portions[0].gram_weight / food.source_portions[0].amount / 100);
+  assert.equal(el('portion').querySelectorAll('.rvan-nutrient').length, targets.length);
+  assert.match(el('portion').textContent, /No data/);
+  update(2, 2);
+  assert.equal(Number(select.value), 28.349523125 / 100);
+  update(1, 150);
+  assert.match(el('portion').textContent, /1.5 serving/);
+  assert.match(el('portion').textContent, /87.3/);
+  el('note').value = 'At school';
+  el('log-form').querySelector('button').click();
+  await tick();
+  const { args } = client.calls.find(c => c.name === 'log_my_client_nutrition_snapshot');
+  assert.equal(args.p_quantity, 1.5);
+  assert.equal(args.p_basis, '100g');
+  assert.equal(args.p_note, 'USDA FDC #1750340 · At school');
+  assert.equal(client.diary[0].nutrients.fiber_g, 1.5 * food.nutrition.fiber_g);
+  assert.match(el('full-profile').textContent, /3.1125/);
+});
+
+test('a typed branded barcode uses the label serving and preserves missing protein on save', async t => {
+  const { w, el, client } = await fixture(t, client => {
+    const rpc = client.rpc;
+    client.rpc = (name, params) => name === 'lookup_my_nutrition_barcode' ? { data:null } : rpc(name, params);
+  });
+  w.fetch = async (_, { body }) => {
+    assert.deepEqual(JSON.parse(body), { action:'barcode', query:'00072940755050' });
+    return {ok:true,json:async()=>({foods:[{ id:'usda:750854', fdc_id:750854, name:'Italian diced tomatoes',
+      nutrition:{energy_kcal:33, sodium_mg:12}, source_portions:[{ amount:1,description:'Label serving',gram_weight:121 }] }]})};
+  };
+  el('barcode').value = '00072940755050';
+  el('barcode-form').querySelector('button').click();
+  await tick();
+  el('unit').selectedIndex = 3;
+  el('unit').dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.match(el('portion').textContent,/39.93/);
+  el('log-form').querySelector('button').click();
+  await tick();
+  assert.equal(client.diary[0].nutrients.energy_kcal,39.93);
+  assert.equal(client.diary[0].nutrients.sodium_mg,14.52);
+  assert.ok(!Object.hasOwn(client.diary[0].nutrients,'protein_g'));
+});
+
+test('only personalized or assigned goals contribute to adherence', async t => {
+  const { el } = await fixture(t, client => {
+    const rpc = client.rpc;
+    client.rpc = async (name, params) => {
+      const response = await rpc(name, params);
+      if (response.data?.day) Object.assign(response.data.day, {
+        totals:{energy_kcal:800,protein_g:40},targets:[
+          { nutrient_key:'energy_kcal',name:'Energy',source:'program_reference',target:2000,unit:'kcal' },
+          { nutrient_key:'protein_g',name:'Protein',source:'coach',target:80,unit:'g' },
+        ],
+      });
+      return response;
+    };
+  });
+  for (const id of ['targets','summary','full-profile']) assert.doesNotMatch(el(id).textContent,/2,?000|40%/);
+  assert.match(el('targets').textContent,/50% of target/);
+  assert.match(el('full-profile').textContent,/Target 80 g/);
+});
