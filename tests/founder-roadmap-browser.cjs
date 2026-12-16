@@ -25,6 +25,7 @@ function build(mode) {
     fs.mkdirSync(path.dirname(path.join(dist,file)),{recursive:true});
     fs.writeFileSync(path.join(dist,file),bytes);
   }
+  if (mode !== 'before') require('../scripts/member-browser-sdk.cjs').bundle((file, bytes) => fs.writeFileSync(path.join(dist,file),bytes));
   fs.writeFileSync(path.join(dist,'runtime-config.js'),'window.RVA_PUBLIC_CONFIG='+JSON.stringify({
     environment:'local', appOrigin:origin, supabaseUrl:origin, supabaseKey:'sb_publishable_fixture', paymentMode:'synthetic'
   }));

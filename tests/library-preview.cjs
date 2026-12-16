@@ -28,6 +28,10 @@ test('TEST preserves library source except for the scoped migrated-member gate',
   const read = file => fs.readFileSync(path.join(dir, file), 'utf8');
   const route = 'member/program-library/route.js';
   assert.equal(read(route), fs.readFileSync(route, 'utf8').replace("'member_paid_access_allowed'", "'justyn_test_member_access'"));
+  const sdk = require('../scripts/member-browser-sdk.cjs');
+  assert.ok(read('member/program-library/index.html').includes(sdk.tag));
+  assert.ok(read(sdk.asset).includes('2.120.1'));
+  assert.match(read(sdk.license), /Copyright .* Supabase/);
   assert.match(read('runtime-config.js'), new RegExp(project));
   assert.doesNotMatch(read('runtime-config.js'), /fixture-private|voalfpxiyznnqfcqcymd/);
   assert.equal(JSON.parse(read('library-build.json')).commit, env.COMMIT_REF);
