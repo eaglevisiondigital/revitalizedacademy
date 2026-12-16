@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Import client wins | ReVitalized Academy preview</title>
+  <link rel="stylesheet" href="./preview.css">
+  <script type="module" src="./preview.mjs"></script>
+</head>
+<body>
+  <header><div><strong>ReVitalized Academy</strong><span>Preview only</span></div></header>
+  <main>
+    <h1>Import client wins</h1>
+    <p>Review posts from a Mighty Networks export. The file stays in your tab and clears on reload. Nothing goes to the live community.</p>
+    <section aria-labelledby="source">
+      <h2 id="source">Choose posts</h2>
+      <p>Use the sample or a de-identified CSV of approved text. Up to 100 posts and 1 MB per batch.</p>
+      <div class="actions">
+        <button id="sample">Try sample posts</button>
+        <label class="choose">Choose CSV<input id="file" type="file" accept=".csv,text/csv"></label>
+        <button class="quiet" id="clear" hidden>Clear preview</button>
+      </div>
+      <details>
+        <summary>How to prepare your CSV</summary>
+        <p>Copy text from an authorized export into a UTF-8 file with these three columns. Use a stable post ID and set permission to <b>yes</b> only when the author has approved sharing with this audience. Leave out names, contact details, private health information, links and media.</p>
+        <pre>post_id,body,permission
+107,"I walked three miles today.",yes</pre>
+        <p>Quote bodies containing commas or new lines. Double any quotes inside them. If you do not have an export, authors can post directly in Community → Wins.</p>
+      </details>
+    </section>
+    <p role="status" id="status" tabindex="-1"></p>
+    <section id="review" aria-labelledby="heading" hidden>
+      <div class="heading"><h2 id="heading">Review posts</h2><b id="count"></b></div>
+      <p>These will appear as shared posts from the preview host in <strong>Saturday Walks</strong>, a sample group. Choose only posts approved for that audience and its community managers.</p>
+      <div id="rows"></div>
+      <div id="confirm">
+        <label><input type="checkbox" id="permission">I confirm permission for the selected posts and this group.</label>
+        <button id="import" disabled>Import into preview</button>
+      </div>
+    </section>
+    <section id="wins" aria-labelledby="destination" hidden>
+      <h2 id="destination">Community · Wins</h2>
+      <div id="feed"></div>
+    </section>
+  </main>
+</body>
+</html>

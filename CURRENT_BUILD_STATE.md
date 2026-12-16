@@ -46,6 +46,10 @@ Keep the immutable deploys in `config/release-338-public-files.json` and `config
 
 [Local evidence and preview walkthrough](docs/engineering/team-work-details/README.md) cover opening a task, reassigning it, editing the due time and completing it across reloads. The Work Desk uses existing CRM permissions and scoped assignees. The proposed `20261216000038_save_work_desk_task.sql` command saves changes atomically after checking the original assignee and due time. No hosted migration, publication or production write. After owner release, repeat the linked follow-up and Task History check on the hosted portal.
 
+## Community Wins import · December 16, 2026 · Preview only
+
+[Review approved exported post text](docs/engineering/wins-import/README.md) in an isolated browser preview. Two consented synthetic wins appeared in the sample group. Duplicate and unapproved rows were skipped. A disposable PostgreSQL test confirmed group visibility, author restrictions, replay safety and moderation. No Mighty Networks access, credentials, live import, migration or production assets. A real import would require verified reuse permission and a reviewed destination and posting identity.
+
 ## REVIEW ONLY — Client wins and testimonials · December 15, 2026
 
 [Founder F3 local proof](docs/engineering/founder-f3/README.md) covers a separate Community wins feed and group composer, manager moderation, and independent PostgreSQL permission checks. The candidate needs the community wins migration and updated member and portal assets. All preview data was synthetic. No hosted migration or release ran.
