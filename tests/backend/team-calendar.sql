@@ -9,6 +9,8 @@ declare
   person uuid := current_setting('calendar.member_id')::uuid;
   membership uuid;
   saved uuid;
+  prep uuid;
+  moved timestamptz := '2035-02-12 14:00-06';
   slot timestamptz := '2026-12-15 14:00-06';
   link text := 'https://zoom.us/j/00000000000';
 begin
@@ -29,6 +31,25 @@ begin
     and contact_id=person and title='Prepare for coaching session') then
     raise exception 'Direct booking did not create a Work Desk prep task';
   end if;
+  select id into strict prep from public.follow_up_tasks where contact_id=person and assigned_to=auth.uid()
+    and title='Prepare for coaching session';
+  update public.coaching_sessions set scheduled_start=moved, scheduled_end=moved+interval '30 minutes'
+    where id=saved and status='scheduled';
+  if (select count(*) from public.admin_team_calendar where contact_id=person)<>1
+     or not exists(select from public.admin_team_calendar where item_id=saved and scheduled_start=moved
+        and scheduled_end=moved+interval '30 minutes' and location_url=link and client_notes='TEST coaching session')
+     or (select count(*) from public.follow_up_tasks where contact_id=person and title='Prepare for coaching session')<>1
+     or not exists(select from public.follow_up_tasks where id=prep and due_at=moved-interval '24 hours') then
+    raise exception 'Rescheduling did not move the original meeting and its prep task together';
+  end if;
+  update public.follow_up_tasks set status='completed', completed_at=now() where id=prep;
+  update public.coaching_sessions set scheduled_start=moved+interval '2 days',
+    scheduled_end=moved+interval '2 days 30 minutes' where id=saved;
+  if exists(select from public.follow_up_tasks where contact_id=person and title='Prepare for coaching session'
+    and (status<>'completed' or id<>prep or due_at<>moved-interval '24 hours')) then
+    raise exception 'Reschedule changed a completed task or created a second prep task';
+  end if;
+  perform set_config('calendar.original_session',saved::text,true);
 end;
 $$;
 select set_config('request.jwt.claim.sub','68141214-0000-4000-8000-000000000001',true);
@@ -104,6 +125,16 @@ begin
   if not exists(select from public.coaching_sessions where id=booking and membership_id is not null) then
     raise exception 'Calendar coaching did not use the existing membership';
   end if;
+  -- Same week is allowed for the same session, but moving a second one
+  -- into this week must roll back under the existing capacity trigger.
+  update public.coaching_sessions set scheduled_start='2035-03-12 12:00-04',
+    scheduled_end='2035-03-12 13:00-04' where id=booking;
+  if not found then raise exception 'Assigned coach could not edit a calendar booking'; end if;
+  begin
+    update public.coaching_sessions set scheduled_start='2035-03-13 11:00-04',
+      scheduled_end='2035-03-13 11:30-04' where id=current_setting('calendar.original_session')::uuid;
+    raise exception 'Changing an existing session bypassed the weekly limit';
+  exception when others then if sqlerrm not like 'Over capacity. Weekly session limit reached%' then raise; end if; end;
   begin
     insert into public.coaching_sessions(contact_id,coach_user_id,status,scheduled_start)
     values(member_id,auth.uid(),'scheduled','2035-03-13 11:00-04');
@@ -115,6 +146,9 @@ $$;
 select set_config('request.jwt.claim.sub','68141214-0000-4000-8000-000000000003',true);
 do $$ begin
   if exists(select from public.staff_zoom_links) then raise exception 'Member saw saved links'; end if;
+  update public.coaching_sessions set scheduled_start='2035-05-20 10:00-04'
+    where id=current_setting('calendar.original_session')::uuid;
+  if found then raise exception 'Member rescheduled a session without staff permission'; end if;
   begin
     perform public.check_schedule_capacity('68141214-0000-4000-8000-000000000001',now(),null,null);
     raise exception 'Member saw capacity';
