@@ -21,7 +21,7 @@
    target.textContent='TEST · No live funds. Use only an approved test account.';
    return true;
   }
-  if(result?.checkout==='live'){
+  if(result?.checkout==='live'&&!window.RVA_PUBLIC_CONFIG?.managedBillingOnly){
    target.textContent='LIVE · Completing checkout can move real money. Do not use for testing.';
    return true;
   }

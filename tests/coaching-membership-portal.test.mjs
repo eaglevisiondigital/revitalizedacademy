@@ -40,8 +40,12 @@ test('staff coaching portal surfaces retry and replacement-card states', async t
     requestBodies.push(body);
     assert.equal(request.headers.Authorization, 'Bearer fixture-staff');
     if (path.endsWith('/staff-list')) return Response.json(memberships);
-    assert.equal(path, '/api/payments/coaching/staff-link');
     assert.equal(body.membership_id, 'membership-one');
+    if (path === '/api/payments/coaching/staff-cancel') {
+      memberships[0].status = 'cancelled';
+      return Response.json({status: 'cancelled'});
+    }
+    assert.equal(path, '/api/payments/coaching/staff-link');
     return Response.json({url: origin + '/pay/coaching/index.html#' + privateToken});
   };
   window.eval(asset('portal/portal-coaching-membership.js'));
@@ -60,6 +64,21 @@ test('staff coaching portal surfaces retry and replacement-card states', async t
   await waitFor(() => assert.equal(
     section.querySelector('#coaching-membership-link a')?.hash, '#' + privateToken,
   ));
+  assert.equal(section.querySelector('#coaching-membership-create').hidden, true);
+  const cancel = Array.from(section.querySelectorAll('button')).find(
+    button => button.textContent === 'Cancel membership',
+  );
+  cancel.click();
+  await waitFor(() => {
+    assert.match(section.textContent, /Cancelled/);
+    assert.equal(section.querySelector('#coaching-membership-link a'), null);
+    assert.equal(section.querySelector('#coaching-membership-create').hidden, true);
+  });
+  const total = requestBodies.length;
+  replace.click();
+  cancel.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(requestBodies.length, total);
   assert(requestBodies.every(body => body.contact_id === 'contact-one'));
   window.document.dispatchEvent(new window.Event('ra:permissions-reset'));
   assert(section.classList.contains('hidden'));
@@ -126,7 +145,7 @@ test('payer checkout sends a token, enforces province selection, and supports ve
   assert.deepEqual(requests, ['status', 'checkout', 'charge', 'cancel']);
 });
 
-test('missing province explains checkout hold, saves only the verified state and requires a separate checkout click', async t => {
+test('missing province explains checkout hold, saves only the verified state and requires a separate managed plan selection', async t => {
   const {window} = new JSDOM(asset('portal/index.html'), {url:origin+'/portal/',runScripts:'outside-only'});
   t.after(()=>window.close());
   const {document}=window;
@@ -156,7 +175,7 @@ test('missing province explains checkout hold, saves only the verified state and
   window.fetch=async url=>{
     if(url.endsWith('/staff-list'))return Response.json([]);
     writes.push(url);
-    return Response.json({url:origin+'/pay/coaching/index.html#'+privateToken});
+    throw Error('Unexpected payment request');
   };
   window.eval(asset('portal/portal-coaching-membership.js'));
   open();
@@ -181,11 +200,65 @@ test('missing province explains checkout hold, saves only the verified state and
   assert.deepEqual(writes,[{state:'ON'}]);
   assert.equal(section.querySelector('select'),null);
   create.click();
-  await waitFor(()=>assert.equal(section.querySelector('a')?.hash,'#'+privateToken));
-  assert.deepEqual(writes,[{state:'ON'},'/api/payments/coaching/staff-create']);
+  assert.match(section.textContent, /Verify the primary membership/);
+  let opens = 0;
+  document.getElementById('client-billing-section').classList.remove('hidden');
+  document.getElementById('client-billing-manage').onclick = () => {
+    opens++;
+    document.getElementById('client-billing-modal').setAttribute('aria-hidden', 'false');
+  };
+  create.click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(opens, 1);
+  assert.match(document.getElementById('client-billing-form-status').textContent, /Monthly Coaching Membership at CAD \$99/);
+  assert.deepEqual(writes,[{state:'ON'}]);
   contact.state='Québec';
   open();
   await waitFor(()=>assert.match(section.textContent,/unavailable in Québec/));
   assert.equal(create.disabled,true);
   assert.equal(section.querySelector('select'),null);
+});
+
+test('only the isolated managed preview omits legacy listing and never opens a separate checkout', async t => {
+  for (const [verified, environment, hostMatches] of [
+    [true, 'staging', true], [false, 'staging', true], [true, 'staging', false], [true, 'production', true],
+  ]) {
+    const {window} = new JSDOM(asset('portal/index.html'), {url: origin + '/portal/', runScripts: 'outside-only'});
+    t.after(() => window.close());
+    const {document} = window;
+    const el = id => document.getElementById(id);
+    const requests = [];
+    let opened = 0;
+    window.RVA_PUBLIC_CONFIG = {managedBillingOnly: verified};
+    window.RVA_ENV = {environment, paymentMode: 'synthetic', allowedOrigins: hostMatches ? [origin] : []};
+    window.RA_PORTAL = {
+      hasPermission: () => true,
+      authClient: {auth: {getSession: async () => ({data: {session: {access_token: 'fixture'}}})}},
+    };
+    window.fetch = async url => {
+      requests.push(url);
+      return Response.json({error: 'payments_unavailable'}, {status: 503});
+    };
+    el('client-billing-section').classList.remove('hidden');
+    el('client-billing-manage').onclick = () => { opened++; };
+    window.eval(asset('portal/portal-coaching-membership.js'));
+    document.dispatchEvent(new window.CustomEvent('ra:contact-opened', {
+      detail: {contact: {id: 'synthetic', country: 'CA', state: 'AB'}},
+    }));
+    await new Promise(resolve => setImmediate(resolve));
+    const create = el('coaching-membership-create');
+    create.click();
+    if (verified && environment === 'staging' && hostMatches) {
+      assert.equal(opened, 1);
+      assert.deepEqual(requests, []);
+      assert.match(el('coaching-membership-status').textContent, /Monthly Coaching Membership at CAD \$99/);
+      window.RA_PORTAL.hasPermission = key => key !== 'finance.view';
+      create.click();
+      assert.equal(opened, 1);
+    } else {
+      assert.equal(create.disabled, true);
+      assert.equal(opened, 0);
+      assert.deepEqual(requests, ['/api/payments/coaching/staff-list']);
+    }
+  }
 });

@@ -451,3 +451,52 @@ test('preview worker accepts only its own credential and sends CAD stored-card p
   assert.equal(form.get('ccnumber'), null);
   assert.equal((await list())[0].status, 'active');
 });
+
+test('managed save cannot bypass contact scope, either finance permission, or the private command boundary', async () => {
+  const request = {actor_id: coach, membership_id: membership, billing_plan_id: plan, token_hash: 'a'.repeat(64)};
+  await db.query(`insert into public.staff_permission_overrides(user_id,permission_key,allowed,updated_by)
+    values ($1,'finance.manage',true,$2),($1,'crm.view',true,$2)`, [coach, owner]);
+  await assert.rejects(command('staff_assign', request), {code: '42501'});
+  await db.query(`insert into public.staff_permission_overrides(user_id,permission_key,allowed,updated_by)
+    values ($1,'finance.view',true,$2)`, [coach, owner]);
+  await db.query("update public.staff_access set contact_scope='assigned' where user_id=$1", [coach]);
+  await assert.rejects(command('staff_assign', request), {code: '42501'});
+  await db.query('update public.contacts set assigned_to=$1 where id=$2', [coach, contact]);
+  await assert.rejects(command('staff_assign', {...request, amount_cents: 1}), /invalid_request/);
+  await assert.rejects(command('staff_assign', {...request, provider: 'override'}), /invalid_request/);
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    assert.equal(await value(`select has_function_privilege($1,
+      'public.create_membership_subscription(uuid,uuid,text,text,text,text,timestamptz,timestamptz)','execute')`, [role]), false);
+    assert.equal(await value(`select has_function_privilege($1,
+      'private.nmi_billing_subscription_command(text,jsonb)','execute')`, [role]), false);
+  }
+  assert.deepEqual(await list(), []);
+  assert.equal((await command('staff_assign', request)).status, 'pending');
+});
+
+test('Established Member Annual honors existing eligibility and the audited override', async () => {
+  await db.query(`update public.billing_plans set plan_key='rva_established_annual',amount_cents=94800,
+    interval_count=12,commitment_months=12 where id=$1`, [plan]);
+  await assert.rejects(assign(), /billing_plan_unavailable/);
+  await scoped('authenticated', owner, `select public.set_program_plan_eligibility_override(
+    $1,'holistic_foundations_annual_established',true,'Authorized synthetic test eligibility',null)`, [contact]);
+  assert.equal((await assign()).status, 'pending');
+});
+
+test('an open standalone coaching membership and managed coaching cannot collect twice in either order', async () => {
+  await db.query(`update public.billing_plans set plan_key='rva_coaching_monthly',amount_cents=9900,
+    billing_interval='monthly',interval_count=1,commitment_months=1 where id=$1`, [plan]);
+  // Exercise the overlap guard even for a privileged historical import.
+  const legacyFixture = () => scoped('postgres', owner, "select private.staff_coaching_membership('create',$1,$2)",
+    [contact, {...fixture, token_hash: 'b'.repeat(64)}]);
+  await db.query('savepoint standalone_first');
+  await legacyFixture();
+  await assert.rejects(assign(), /billing_enrollment_autopay_exists/);
+  await db.query('rollback to savepoint standalone_first');
+  await assign();
+  await assert.rejects(legacyFixture(), /billing_enrollment_autopay_exists/);
+  const other = await value(`insert into public.client_memberships(primary_contact_id,program_code,currency)
+    values ($1,'holistic-foundations','CAD') returning id`, [contact]);
+  await assert.rejects(staff('assign', undefined, {membership_id: other, billing_plan_id: plan, token_hash: 'c'.repeat(64)}),
+    /billing_enrollment_autopay_exists/);
+});

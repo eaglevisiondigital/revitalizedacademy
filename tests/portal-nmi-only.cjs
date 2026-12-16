@@ -18,11 +18,9 @@ function fixture(t, module, rows) {
     from(table) {
       return {
         data: rows[table],
-        select(fields) { if (!reads.has(table)) reads.set(table, fields); this.fields = fields; return this; },
-        neq(field, value) {
-          assert.equal(this.fields, 'id,reference_number');
-          assert.deepEqual([field, value], ['payment_method', 'integrated_processor']);
-          this.data = this.data.filter(row => row[field] !== value);
+        select(fields) {
+          if (table === 'payment_records') assert.doesNotMatch(fields, /reference_number|\*/);
+          if (!reads.has(table)) reads.set(table, fields);
           return this;
         },
         eq() { return this; }, in() { return this; }, order() { return this; }, limit() { return this; },
@@ -33,6 +31,10 @@ function fixture(t, module, rows) {
       if (name === 'staff_billing_subscription_list') {
         reads.set(name, structuredClone(args));
         return { data: rows.subscriptions || [] };
+      }
+      if (name === 'staff_manual_receipt_references') {
+        reads.set(name, structuredClone(args));
+        return { data: {manual: 'receipt-1'} };
       }
       if (name === 'staff_enrollment_billing_summary') {
         reads.set(name, structuredClone(args));
@@ -112,7 +114,7 @@ test('manual receipts keep cash and waiver support without offering or sending a
     journey_enrollment_activations: { id: 'activation', currency: 'CAD', amount_cents: 8900 },
     payment_records: [
       { id: 'gateway', status: 'recorded', payment_method: 'integrated_processor', reference_number: 'private-id' },
-      { id: 'manual', status: 'recorded', payment_method: 'cash', reference_number: 'receipt-1' },
+      { id: 'manual', status: 'recorded', payment_method: 'cash' },
     ],
     program_catalog: [], admin_manual_override_history: [],
   });
@@ -125,6 +127,7 @@ test('manual receipts keep cash and waiver support without offering or sending a
   assert.doesNotMatch(form.outerHTML, /provider|gateway|paypal|stripe|authorize.net|integrated_processor/i);
   assert.equal(reads.has('journey_enrollment_activations'), false);
   assert.deepEqual(reads.get('staff_enrollment_billing_summary'), {p_journey_id: 'journey'});
+  assert.deepEqual(reads.get('staff_manual_receipt_references'), {p_journey_id: 'journey'});
   assert.doesNotMatch(reads.get('payment_records'), /\*|provider|merchant_route|reference/);
   const history = el('override-payment-history');
   assert.match(history.textContent, /Historical payment/);

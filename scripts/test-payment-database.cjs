@@ -16,6 +16,8 @@ const database = `rva_gate_${process.pid}_${Date.now()}`;
 const fixtureFiles = ['tests/backend/platform.sql', 'supabase/baselines/2026-09-26/schema.sql'];
 const migrationsDir = path.join(root, 'supabase/migrations');
 const defaultTests = [
+  'tests/backend/approved-billing-plans.test.cjs',
+  'tests/backend/staff-receipt-references.test.cjs',
   'tests/backend/payments-v1.test.cjs',
   'tests/backend/coaching-membership.test.cjs',
   'tests/backend/nmi-sandbox.test.mjs',

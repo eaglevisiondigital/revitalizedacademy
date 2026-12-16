@@ -64,6 +64,7 @@ function fixture(t) {
       Object.assign(state.invoice, {status: 'sent', sent_at: '2026-12-14', delivery_method: 'checkout', can_send: false});
       return response({url: state.url});
     } else if (action === 'staff-nmi-reverse') {
+      if (state.reversal) return state.reversal;
       Object.assign(state.invoice, {attempt_id: null, reversals: [{purpose: 'refund', status: 'review', reason: body.reason, amount_cents: 2100}]});
       return {ok: false, json: async () => ({error: 'provider_response_uncertain'})};
     }
@@ -251,4 +252,39 @@ test('refund confirms only the card portion and refreshes an uncertain reversal 
   assert.equal(dialog(), null);
   assert.equal(el('invoices-list').querySelector('button'), null);
   assert.match(el('invoices-list').textContent, /Refund requires review.*Duplicate payment/);
+});
+
+test('failed reversal is not a confirmed decline, competing actions lock and final void wins over stale status', async t => {
+  const {el, dialog, event, state} = fixture(t);
+  state.invoice = {
+    id: 'invoice', contact_id: client.id, client_name: 'Test Client', kind: 'one_off', status: 'paid',
+    description: 'Supplies', currency: 'CAD', total_cents: 4200, ledger_paid_cents: 4200, attempt_id: 'sale',
+    payments: [{method: 'card', amount_cents: 4200, method_note: 'private-reference'}],
+    reversal_status: 'failed', reversal_reason_category: 'declined', can_reverse_void: true,
+  };
+  event('ra:contact-opened', {contact: client});
+  await tick();
+  const list = el('invoices-list');
+  assert.match(list.textContent, /attempt failed in this ledger/);
+  assert.doesNotMatch(list.textContent, /declined|private-reference/i);
+  const [refund, voidPayment] = list.querySelectorAll('button');
+  let finish;
+  state.reversal = new Promise(resolve => { finish = resolve; });
+  voidPayment.click();
+  dialog().elements.reason.value = 'Wrong service';
+  dialog().requestSubmit();
+  dialog().requestSubmit();
+  dialog().querySelector('[data-close]').click();
+  refund.click();
+  await tick();
+  assert.ok(dialog().querySelector('[type=submit]').disabled);
+  assert.deepEqual(state.writes, [{action: 'staff-nmi-reverse',
+    body: {attempt_id: 'sale', purpose: 'void', reason: 'Wrong service'}}]);
+  Object.assign(state.invoice, {status: 'voided', ledger_paid_cents: 0});
+  finish(Response.json({status: 'succeeded'}));
+  await tick();
+  assert.match(list.textContent, /Voided/);
+  assert.doesNotMatch(list.textContent, /declined|failed/i);
+  assert.equal(list.querySelector('button'), null);
+  assert.equal(dialog(), null);
 });

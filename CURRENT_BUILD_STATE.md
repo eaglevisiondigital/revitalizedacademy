@@ -1,3 +1,7 @@
+## Billing acceptance · PR #350
+
+[Acceptance status and schema order](docs/engineering/payment-acceptance-20261215.md) supersede the earlier editor and preview notes. Merge #336 first. #350 keeps the managed path, protects enrolled terms, verifies saved assignments, closes new standalone coaching creation and scopes receipt references. The [six-plan seed](scripts/billing/README.md) passed on disposable PostgreSQL and the isolated TEST database. The hosted rollback check verified an assignment and invoice draft. Browser checkout, delivery, refund and authorization void are still unproven. No production application or release.
+
 ## Managed billing integration · PR #336
 
 Merge #336 before #350 using a merge commit so Git retains the shared history. This candidate keeps the managed subscription workflow, staff invoices, audit and private payer consent together. The old subscription editor remains inaccessible. The follow-up in #350 carries the checkout preflight, assignment protections, receipt changes and separately applied plan catalog.

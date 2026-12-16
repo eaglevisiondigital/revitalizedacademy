@@ -163,3 +163,35 @@ test('external enrollment billing considers due installments even once the depos
   assert.equal((await row()).billing_state, 'current');
   assert.equal((await row()).billing_detail, 'external_schedule');
 });
+
+test('managed assignment checks each saved enrollment term, preserves both records, and never starts a payment', async () => {
+  const activation = await enroll();
+  const snapshot = () => value(`select jsonb_build_object('membership',to_jsonb(m),'activation',to_jsonb(a))
+    from public.client_memberships m join public.journey_enrollment_activations a on a.id=m.activation_id
+    where a.id=$1`, [activation]);
+  const before = await snapshot();
+  const membership_id = before.membership.id;
+  const billing_plan_id = await value(`insert into public.billing_plans
+    (plan_key,name,billing_interval,amount_cents,commitment_months)
+    values ($1,'Test monthly installment','monthly',8900,3) returning id`, [randomUUID()]);
+  const details = {membership_id, billing_plan_id, token_hash: token(), actor_id: owner,
+    provider_mode: 'sandbox', sandbox_recipients: [email]};
+  const save = () => asUser(null, "select public.nmi_billing_subscription_command('staff_assign',$1)", [details], 'service_role');
+
+  for (const [amount, cadence, count, term] of [
+    [8901, 'monthly', 1, 3], [8900, 'custom', 3, 3], [8900, 'monthly', 1, 6], [26700, 'custom', 3, 3],
+  ]) {
+    await query(`update public.billing_plans set amount_cents=$1,billing_interval=$2,interval_count=$3,
+      commitment_months=$4 where id=$5`, [amount, cadence, count, term, billing_plan_id]);
+    await assert.rejects(save(), /billing_plan_unavailable/);
+  }
+  await query(`update public.billing_plans set amount_cents=8900,billing_interval='monthly',interval_count=1
+    where id=$1`, [billing_plan_id]);
+  assert.equal((await save()).status, 'pending');
+  const assigned = await subscription('staff_assign', details);
+  assert.equal((await row()).billing_plan_id, billing_plan_id);
+  assert.deepEqual(await value(`select array_agg(action) from private.nmi_billing_history
+    where subscription_id=$1 and recorded_by=$2`, [assigned.subscription_id, owner]), ['plan_assigned']);
+  assert.equal(await value('select count(*)::int from private.nmi_payment_attempts where contact_id=$1', [contact]), 0);
+  assert.deepEqual(await snapshot(), before);
+});

@@ -8,7 +8,8 @@ const projectByOrigin = new Map([
 ]);
 const previewSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
 const previewProject = 'ferlxtisjxdvkjkgkqiy';
-const billingPreviewAlias = `https://deploy-preview-${billingPreview.review}--${billingPreview.host}`;
+const billingPreviewAliases = new Set([billingPreview.review, billingPreview.acceptance.review]
+  .map(review => `https://deploy-preview-${review}--${billingPreview.host}`));
 const previewAlias = /^https:\/\/deploy-preview-[1-9][0-9]*--revitalizedacademy\.netlify\.app$/;
 const immutablePreview = /^https:\/\/[0-9a-f]{24}--revitalizedacademy\.netlify\.app$/;
 const safeErrors = new Set([
@@ -38,7 +39,7 @@ export function paymentEnvironment(env) {
     const approved = origin === env.get('RVA_PAYMENTS_PREVIEW_ORIGIN') &&
       env.get('SITE_ID') === previewSiteId && previewAlias.test(alias) &&
       (origin === alias || (origin === immutable && immutablePreview.test(immutable)));
-    if (approved && alias === billingPreviewAlias) {
+    if (approved && billingPreviewAliases.has(alias)) {
       project = env.get('RVA_BILLING_PREVIEW_REVIEW_ID') === billingPreview.review ? billingPreview.projectRef : undefined;
     } else {
       project = approved ? previewProject : undefined;

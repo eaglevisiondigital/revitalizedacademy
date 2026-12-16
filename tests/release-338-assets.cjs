@@ -220,6 +220,9 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   // A clean checkout must generate the same bytes as the full private snapshot.
   const web = structuredClone(require('../config/release-343-web.json'));
   const page = 'portal/index.html';
+  // Bind only this synthetic fixture to its own reconciler. Real edits must
+  // continue to use the immutable release until the owner reviews a new pin.
+  web.reconciler_sha256 = digest(read('scripts/release-338-portal.cjs'));
   web.reconciled[page] = { source: digest(read(page)), output: digest(output(page)) };
   fs.writeFileSync(path.join(dir, 'config/release-343-web.json'), JSON.stringify(web));
   fs.writeFileSync(path.join(dir, 'config/release-338-inventory.json'), JSON.stringify(inventory));

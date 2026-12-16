@@ -52,7 +52,7 @@ function build(env=process.env,output=path.join(root,'dist')){
  }
  const runtime=corrections
   ? fs.readFileSync(path.join(proofRoot,'transport.js'),'utf8')+'('+JSON.stringify(c)+','+JSON.stringify(require('./staging/enrollment-329/allowlist.json'))+');'
-  : 'window.RVA_PUBLIC_CONFIG = '+JSON.stringify(c)+';';
+  : 'window.RVA_PUBLIC_CONFIG = '+JSON.stringify(billing ? {...c, managedBillingOnly:true} : c)+';';
  fs.writeFileSync(path.join(output,'runtime-config.js'),runtime+'\n');
  if(isHabitPreview(env)||preview){
   const checkoutSource = billing ? ' https://sandbox.nmi.com' : enrollmentPayments ? ' https://secure.nmi.com' : '';

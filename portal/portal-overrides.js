@@ -107,13 +107,8 @@
         .eq("journey_id", journey.journey_id)
         .order("received_at", { ascending: false })
         : { data: [] },
-      // Integrated records may store a gateway transaction ID as their reference.
-      financial ? client
-        .from("payment_records")
-        .select("id,reference_number")
-        .eq("journey_id", journey.journey_id)
-        .neq("payment_method", "integrated_processor")
-        : { data: [] },
+      financial ? client.rpc("staff_manual_receipt_references", { p_journey_id: journey.journey_id })
+        : { data: {} },
       client
         .from("program_catalog")
         .select("program_code,name,active")
@@ -127,8 +122,9 @@
     if (programResult.error) throw programResult.error;
 
     activation = activationResult.data || null;
-    const references = new Map((referenceResult.data || []).map(row => [row.id, row.reference_number]));
-    paymentRecords = (paymentResult.data || []).map(row => ({ ...row, reference_number: references.get(row.id) }));
+    paymentRecords = (paymentResult.data || []).map(row => ({
+      ...row, reference_number: referenceResult.data?.[row.id]
+    }));
     programs = programResult.data || [];
   }
 

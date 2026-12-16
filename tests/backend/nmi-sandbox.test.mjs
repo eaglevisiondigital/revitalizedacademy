@@ -192,7 +192,15 @@ test('sandbox invoice and coaching lifecycle writes exactly one ledger outcome p
     }
     assert.equal((await db.query('select count(*)::int as count from private.nmi_webhook_inbox')).rows[0].count, 1);
 
-    const onboarding = await membershipCall('staff-create', { contact_id: contact }, true);
+    const retired = await post(membership.handle, 'coaching/staff-create', {contact_id: contact}, {staff: true, status: 410});
+    assert.equal(retired.error, 'subscription_managed');
+    assert.equal((await membershipCall('staff-list', {contact_id: contact}, true)).length, 0);
+
+    // A synthetic preexisting agreement keeps its historical price and renewal cycle.
+    const {rows: [existing]} = await db.query(`insert into private.coaching_memberships
+      (contact_id,payer_email,token_hash,provider_mode,country,region,currency)
+      values($1,$2,repeat('a',64),'sandbox','CA','ON','CAD') returning id`, [contact, email]);
+    const onboarding = await membershipCall('staff-link', {contact_id: contact, membership_id: existing.id}, true);
     const membershipToken = new URL(onboarding.url).hash.slice(1);
     assert(membershipToken);
     const membershipForm = await membershipCall('checkout', { token: membershipToken });

@@ -675,7 +675,9 @@ export async function handleRequest(req: Request) {
         }
       });
 
-      return json(origin, { ok: true, payment_record: paymentRecord, activation });
+      // The audit retains prior payment references. Keep them out of the staff response.
+      const { payment_reference: _reference, ...safeActivation } = activation;
+      return json(origin, { ok: true, payment_record: paymentRecord, activation: safeActivation });
     }
 
     if (action === "reverse_payment") {

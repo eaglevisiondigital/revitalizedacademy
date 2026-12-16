@@ -1,6 +1,9 @@
 const {resolve}=require('../../js/environment.js');
 const enrollmentPaymentPreview = require('../../config/enrollment-payment-preview.json');
 const nmiBillingPreview = require('../../config/nmi-billing-preview.json');
+// #350 uses the same isolated public database as the #336 billing review.
+// Server credentials and allowed runtime origins are checked independently.
+const billingAcceptance = {...nmiBillingPreview, ...nmiBillingPreview.acceptance};
 const previewSites = new Map([
  ['071b252e-a922-4846-a784-8dca1edad377', 'revitalizedacademy-staging.netlify.app'],
  ['ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', 'revitalizedacademy.netlify.app'],
@@ -18,7 +21,7 @@ const portalPreviews = [
  { review: '303', branch: 'codex/rva-staff-help-center', name: 'staff-help' },
  { review: '329', branch: 'codex/enrollment-terms-agreement-20261212', name: 'enrollment-corrections' },
  enrollmentPaymentPreview,
- nmiBillingPreview,
+ nmiBillingPreview, billingAcceptance,
 ];
 
 function isHabitPreview(env) {
@@ -56,7 +59,7 @@ function roundTwoDraft(env) {
 
 function isolatedPreviewOrigins(env) {
  const preview = portalPreview(env);
- if (preview === nmiBillingPreview && env.RVA_BILLING_PREVIEW_REVIEW_ID !== preview.review) {
+ if (preview?.name === 'nmi-billing' && env.RVA_BILLING_PREVIEW_REVIEW_ID !== nmiBillingPreview.review) {
   throw Error('The NMI billing preview requires its approved review binding');
  }
  const draft = roundTwoDraft(env);
@@ -82,7 +85,7 @@ function config(env=process.env){
  const isolatedPreview=portalPreview(env);
  if (isHabitPreview(env) || isolatedPreview) {
   const [appOrigin, immutableOrigin] = isolatedPreviewOrigins(env);
-  const billing = isolatedPreview === nmiBillingPreview;
+  const billing = isolatedPreview?.name === 'nmi-billing';
   const supabaseUrl = 'https://' + (isolatedPreview?.projectRef ?? isolatedPreviewProject) + '.supabase.co';
   if (billing && env.RVA_BILLING_PREVIEW_SUPABASE_URL !== supabaseUrl) {
    throw Error('The NMI billing preview requires its dedicated Supabase URL');

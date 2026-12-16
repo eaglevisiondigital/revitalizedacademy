@@ -34,7 +34,6 @@
     already_refunded: 'The original payment was already refunded.',
     not_settled: 'The payment has not settled yet.',
     settled: 'The payment has settled. Use Refund instead.',
-    declined: 'The payment processor declined the reversal.',
   };
   let contact = null;
   let generation = 0;
@@ -47,11 +46,22 @@
     ['SK', 'Saskatchewan'], ['YT', 'Yukon'],
   ]);
   const normalize = value => String(value ?? '').normalize('NFD').toUpperCase().replace(/[^A-Z]/g, '');
-  const missingProvince = row => ['CA', 'CANADA'].includes(normalize(row?.country)) && !row?.state?.trim();
-  const isQuebec = row => ['CA', 'CANADA'].includes(normalize(row?.country)) &&
+  const canadian = row => ['CA', 'CANADA'].includes(normalize(row?.country));
+  const missingProvince = row => canadian(row) && !row?.state?.trim();
+  const isQuebec = row => canadian(row) &&
     ['QC', 'CAQC', 'PQ', 'QUEBEC'].includes(normalize(row?.state));
   const canSaveProvince = () => portal.hasPermission?.('crm.manage') && portal.hasPermission?.('finance.manage');
   const provinceEditor = document.createElement('div');
+  const manageButton = document.getElementById('client-billing-manage');
+  const planHint = 'Select Monthly Coaching Membership at CAD $99 per month in Manage Billing. Confirm the membership and price before assigning the plan.';
+  const canAssign = () => portal.hasPermission?.('finance.view') && portal.hasPermission?.('finance.manage');
+  // Only the isolated managed billing build omits the legacy coaching service.
+  // A failed list request elsewhere never proves the absence of a subscription.
+  const environment = window.RVA_ENV;
+  const managedOnly = window.RVA_PUBLIC_CONFIG?.managedBillingOnly === true &&
+    environment?.environment === 'staging' && environment.paymentMode === 'synthetic' &&
+    Array.isArray(environment.allowedOrigins) && environment.allowedOrigins.includes(location.origin);
+  create.textContent = 'Open Manage Billing';
   create.setAttribute('aria-describedby', status.id);
   status.after(provinceEditor);
 
@@ -130,13 +140,15 @@
     button.className = 'secondary-button compact-action';
     button.type = 'button';
     button.textContent = label;
-    button.addEventListener('click', onClick);
+    button.addEventListener('click', () => {
+      if (button.isConnected && !busy && portal.hasPermission?.('finance.manage')) onClick();
+    });
     return button;
   }
 
   function render(rows) {
     const manage = portal.hasPermission('finance.manage');
-    create.hidden = !manage || rows.some(row => row.status !== 'cancelled');
+    create.hidden = !canAssign() || rows.some(row => row.status !== 'cancelled');
     list.replaceChildren();
     for (const row of rows) {
       const card = document.createElement('article');
@@ -194,21 +206,37 @@
     const id = contact?.id;
     const version = generation;
     const request = ++requestNumber;
+    list.replaceChildren();
+    create.disabled = true;
     if (!id || !portal.hasPermission?.('finance.manage')) {
       section.classList.add('hidden');
+      linkBox.replaceChildren();
+      linkBox.hidden = true;
       return;
     }
     section.classList.remove('hidden');
-    create.disabled = true;
     status.textContent = 'Loading coaching membership…';
     try {
-      const rows = await api('staff-list', {contact_id: id});
-      if (version !== generation || request !== requestNumber) return;
-      render(rows);
-      status.textContent = rows.length ? '' : 'No coaching membership yet.';
-      create.disabled = missingProvince(contact) || isQuebec(contact);
-      if (!create.hidden && missingProvince(contact)) offerProvinceCorrection();
-      if (!create.hidden && isQuebec(contact)) status.textContent = errors.coaching_quebec_unavailable;
+      if (managedOnly) {
+        create.hidden = !canAssign();
+      } else {
+        const rows = await api('staff-list', {contact_id: id});
+        if (version !== generation || request !== requestNumber || !portal.hasPermission?.('finance.manage')) return;
+        if (!Array.isArray(rows)) throw Error('Coaching billing could not be verified.');
+        render(rows);
+      }
+      status.textContent = '';
+      if (create.hidden) return;
+      if (!canadian(contact)) {
+        status.textContent = 'New monthly coaching plans require an eligible Canadian membership billed in CAD.';
+      } else if (missingProvince(contact)) {
+        offerProvinceCorrection();
+      } else if (isQuebec(contact)) {
+        status.textContent = errors.coaching_quebec_unavailable;
+      } else {
+        create.disabled = false;
+        status.textContent = planHint;
+      }
     } catch (error) {
       if (version === generation && request === requestNumber) status.textContent = error.message;
     }
@@ -216,7 +244,6 @@
 
   async function mutate(action, data) {
     if (busy || !contact || !portal.hasPermission?.('finance.manage')) return;
-    if (action === 'staff-create' && (create.disabled || create.hidden || missingProvince(contact) || isQuebec(contact))) return;
     busy = true;
     const version = generation;
     create.disabled = true;
@@ -225,31 +252,50 @@
       const reply = await api(action, {contact_id: contact.id, ...data});
       if (version !== generation) return;
       await load();
-      if (version !== generation) return;
+      if (version !== generation || !portal.hasPermission?.('finance.manage')) return;
       linkBox.replaceChildren();
-      linkBox.hidden = !reply.url;
-      if (reply.url) {
+      linkBox.hidden = true;
+      if (action === 'staff-link' && reply.url) {
         const url = new URL(reply.url, location.origin);
-        if (url.origin !== location.origin || url.pathname !== '/pay/coaching/index.html' ||
+        if (url.origin !== location.origin || url.username || url.password || url.search || url.pathname !== '/pay/coaching/index.html' ||
             !/^#[A-Za-z0-9_-]{43}$/.test(url.hash)) throw new Error('The private membership link is unavailable.');
         const link = document.createElement('a');
         link.href = link.textContent = url.href;
         const caption = document.createElement('p');
         caption.textContent = 'Share this private link with the intended payer.';
         linkBox.append(caption, link);
+        linkBox.hidden = false;
       }
       if (action === 'staff-nmi-reverse') {
         status.textContent = reply.status === 'succeeded' ? 'Payment reversal recorded.' :
-          (reversalReasons[reply.reason_category] || 'Payment reversal requires review.') + ' Contact the payments administrator for help.';
+          (reply.status === 'failed' ? 'The reversal attempt failed in this ledger. ' : 'Payment reversal requires review. ') +
+          (reversalReasons[reply.reason_category] ? reversalReasons[reply.reason_category] + ' ' : '') +
+          'Confirm the outcome with Finance before retrying.';
       }
     } catch (error) {
       if (version === generation) status.textContent = error.message;
     } finally {
-      if (version === generation) { busy = false; create.disabled = missingProvince(contact) || isQuebec(contact); }
+      if (version === generation) busy = false;
     }
   }
 
-  create.addEventListener('click', () => mutate('staff-create', {}));
+  create.addEventListener('click', () => {
+    if (busy || create.hidden || create.disabled || !canAssign() || !canadian(contact) ||
+        missingProvince(contact) || isQuebec(contact)) return;
+    if (!manageButton || manageButton.disabled || document.getElementById('client-billing-section')?.classList.contains('hidden')) {
+      status.textContent = 'Verify the primary membership under Subscription & commitment before assigning a plan.';
+      return;
+    }
+    manageButton.click();
+    // Let Finance choose from the actual active plans. Never infer a plan from a
+    // formatted option label or overwrite the current subscription selection.
+    const modal = document.getElementById('client-billing-modal');
+    const select = document.getElementById('client-billing-plan');
+    if (modal?.getAttribute('aria-hidden') === 'false' && select && !select.disabled && !select.value) {
+      document.getElementById('client-billing-form-status').textContent =
+        planHint + ' The payer must approve automatic payments at checkout.';
+    }
+  });
   document.addEventListener('ra:contact-opened', event => {
     clear();
     contact = event.detail.contact;

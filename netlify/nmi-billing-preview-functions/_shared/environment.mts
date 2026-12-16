@@ -26,7 +26,13 @@ export function billingPreviewEnvironment(
     throw Error('Billing preview requires specific test recipients');
   }
   const sandboxRecipients = recipients.join(',');
-  const env = previewPaymentEnvironment(scope, request, context, dedicatedRuntime);
+  // An approval for one alias cannot authorize another. Immutable URLs
+  // must also be bound to an explicitly approved deployment alias.
+  const acceptanceAlias = `https://deploy-preview-${scope.acceptance.review}--${scope.host}`;
+  const requested = new URL(request.url).origin;
+  const activeScope = requested === acceptanceAlias || runtime.get('DEPLOY_PRIME_URL') === acceptanceAlias
+    ? {...scope, ...scope.acceptance} : scope;
+  const env = previewPaymentEnvironment(activeScope, request, context, dedicatedRuntime);
   const dedicated = runtime.get(dedicatedPrefix + 'APPROVED') === 'true' &&
     sandboxFields.every(field => Boolean(runtime.get(dedicatedPrefix + field)?.trim()));
   if (!dedicated && !allowUnboundSandbox) throw Error('Billing preview NMI sandbox is unavailable');

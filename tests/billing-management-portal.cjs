@@ -6,7 +6,7 @@ const {JSDOM} = require('jsdom');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const html = readFileSync('portal/index.html', 'utf8');
 const origin = 'https://billing-preview.example.test';
-const setupLink = origin + '/pay/subscription/#synthetic_test_setup_token';
+const setupLink = origin + '/pay/subscription/#' + 'x'.repeat(43);
 
 function fixture(t, {finance = true, refundReview = false} = {}) {
   const {window} = new JSDOM(html, {runScripts: 'outside-only', url: origin + '/portal/'});
@@ -65,7 +65,7 @@ function fixture(t, {finance = true, refundReview = false} = {}) {
   const sessionCurrent = session => session === staffSession;
   window.RA_PORTAL = {
     authClient: db,
-    hasPermission: key => key === 'finance.manage' && data.finance,
+    hasPermission: key => ['finance.manage', 'finance.view'].includes(key) && data.finance,
     captureStaffSession: () => staffSession,
     isStaffSessionCurrent: sessionCurrent,
     createAuthenticatedTaskGuard() {
@@ -105,7 +105,9 @@ function fixture(t, {finance = true, refundReview = false} = {}) {
       currency: 'CAD', billing_interval: 'monthly', interval_count: 1, managed: true, can_link: true,
       status: 'pending', client_name: 'TEST Client',
     }];
-    return {ok: true, json: async () => ({url: setupLink})};
+    const subscription = structuredClone(data.subscriptions[0]);
+    await data.hold;
+    return {ok: true, json: async () => ({subscription, url: data.setupLink || setupLink})};
   };
   for (const script of ['portal-billing.js', 'portal-client-billing.js']) {
     window.eval(readFileSync('portal/' + script, 'utf8'));
@@ -144,6 +146,7 @@ test('a CAD plan appears in Subscriptions and Manage Billing without any provide
   const assignment = data.requests.at(-1);
   assert.deepEqual(assignment.body, {membership_id: 'membership', billing_plan_id: 'plan'});
   assert.equal(el('client-billing-actions').querySelector('input').value, setupLink);
+  assert.match(el('client-billing-form-status').textContent, /Subscription saved.*No payment was taken/);
   const checkout = el('client-billing-actions').querySelector('a');
   assert.equal(checkout.href, setupLink);
   assert.equal(checkout.rel, 'noopener noreferrer');
@@ -340,4 +343,135 @@ test('the client approves the displayed schedule before opening sandbox-only hos
   assert.equal(closed, true);
   assert.match(el('status').textContent, /payment was received/);
   assert.equal(el('start').hidden, true);
+});
+
+test('empty active plan list disables assignment and offers finance staff plan setup', async t => {
+  const {data, el, event, submit} = fixture(t);
+  data.plans = [{id: 'retired', active: false}, {id: 'different', active: true, program_code: 'other'}];
+  event('ra:contact-opened', {contact: {id: 'contact'}});
+  await tick();
+  assert.match(el('client-billing-status').textContent, /No active billing plans/);
+  el('client-billing-manage').click();
+  assert.ok(el('client-billing-plan').disabled);
+  assert.ok(el('client-billing-submit').disabled);
+  assert.match(el('client-billing-plan').textContent, /No active billing plans/);
+  submit('client-billing-form');
+  assert.equal(data.requests.length, 0);
+  el('client-billing-actions').querySelector('button').click();
+  assert.equal(el('client-billing-modal').getAttribute('aria-hidden'), 'true');
+  assert.equal(el('billing-plan-modal').getAttribute('aria-hidden'), 'false');
+});
+
+async function startAssignment(t) {
+  const context = fixture(t);
+  const {data, el, event, submit} = context;
+  data.plans.push({id: 'plan', active: true, name: 'Preview CAD plan', amount_cents: 7900, currency: 'CAD',
+    billing_interval: 'monthly', interval_count: 1});
+  event('ra:contact-opened', {contactId: 'contact'});
+  await tick();
+  el('client-billing-manage').click();
+  el('client-billing-plan').value = 'plan';
+  let finish;
+  data.hold = new Promise(resolve => { finish = resolve; });
+  submit('client-billing-form');
+  submit('client-billing-form');
+  await tick();
+  assert.ok(el('client-billing-submit').disabled);
+  assert.equal(data.requests.length, 1);
+  assert.equal(el('client-billing-actions').querySelector('input'), null);
+  return {...context, finish};
+}
+
+test('assignment checks the saved plan snapshot before displaying confirmation or a private setup link', async t => {
+  const {data, el, finish} = await startAssignment(t);
+  data.subscriptions[0].amount_cents += 1;
+  finish();
+  await tick();
+  assert.match(el('client-billing-status').textContent, /could not be verified/);
+  assert.ok(el('client-billing-manage').disabled);
+  assert.equal(el('client-billing-actions').querySelector('input'), null);
+  assert.equal(el('client-billing-modal').getAttribute('aria-hidden'), 'true');
+});
+
+test('a verified assignment still rejects a setup URL containing an unexpected query string', async t => {
+  const {data, el, finish} = await startAssignment(t);
+  data.setupLink = setupLink.replace('#', '?untrusted=1#');
+  finish();
+  await tick();
+  assert.match(el('client-billing-form-status').textContent, /link unavailable/);
+  assert.equal(el('client-billing-actions').querySelector('a'), null);
+});
+
+test('reset during assignment prevents an old link or readback from repopulating billing', async t => {
+  const {data, el, event, finish} = await startAssignment(t);
+  const readCount = data.reads.length;
+  event('ra:identity-reset');
+  finish();
+  await tick();
+  assert.equal(data.reads.length, readCount);
+  assert.equal(el('client-billing-actions').textContent, '');
+  assert.equal(el('client-billing-summary').textContent, '');
+  assert.equal(el('client-billing-modal').getAttribute('aria-hidden'), 'true');
+});
+
+test('both finance permissions are required and a late read cannot overwrite another contact', async t => {
+  const {data, document, el, event} = fixture(t);
+  const portal = document.defaultView.RA_PORTAL;
+  portal.hasPermission = key => key === 'finance.manage';
+  event('ra:contact-opened', {contactId: 'one'});
+  await tick();
+  assert.equal(data.reads.length, 0);
+  portal.hasPermission = () => true;
+  let finish;
+  portal.authClient.rpc = async (_, body) => body.p_contact === 'one'
+    ? new Promise(resolve => { finish = resolve; }) : {data: []};
+  event('ra:contact-opened', {contactId: 'one'});
+  await tick();
+  data.memberships = [];
+  event('ra:contact-opened', {contactId: 'two'});
+  await tick();
+  finish({data: [{contact_id: 'one', membership_id: 'membership', billing_plan_name: 'Private'}]});
+  await tick();
+  assert.ok(el('client-billing-section').classList.contains('hidden'));
+  assert.equal(el('client-billing-summary').textContent, '');
+});
+
+test('an unsuccessful refund is an attempt, and card metadata stays out of the payment history', async t => {
+  const {data, el, event} = fixture(t);
+  addPaidSubscription(data);
+  Object.assign(data.subscriptions[0].payments[0], {method_note: 'private-reference',
+    refunds: [{status: 'failed', amount_cents: 7900, reason_category: 'declined'}]});
+  event('ra:contact-opened', {contactId: 'contact'});
+  await tick();
+  el('client-billing-manage').click();
+  const history = el('client-billing-actions').textContent;
+  assert.match(history, /attempt failed in this ledger/i);
+  assert.doesNotMatch(history, /declined|private-reference/i);
+});
+
+test('each preview action requires fresh scoped TEST evidence and explicit confirmation', async t => {
+  const {document, data} = fixture(t);
+  const win = document.defaultView;
+  const check = win.RA_PORTAL.confirmTestPayment;
+  const confirmations = [];
+  win.confirm = message => { confirmations.push(message); return true; };
+  let calls = 0;
+  for (const result of ['test', 'live', undefined, 'test']) {
+    win.fetch = async (url, options) => {
+      calls++;
+      assert.equal(url, '/api/payments/staff-checkout-safety');
+      assert.equal(options.headers.Authorization, 'Bearer test-token');
+      assert.deepEqual(JSON.parse(options.body), {contact_id:'contact', currency:'CAD'});
+      assert.equal(options.cache, 'no-store');
+      return Response.json(result ? {checkout:result} : {});
+    };
+    assert.equal(await check('contact', 'Refund', () => true), result === 'test');
+  }
+  assert.equal(calls, 4);
+  assert.equal(confirmations.length, 2);
+  assert.ok(confirmations.every(message => message.startsWith('TEST · No live funds.')));
+  assert.equal(await check('contact', 'Charge', () => false), false);
+  data.finance = false;
+  assert.equal(await check('contact', 'Void', () => true), false);
+  assert.equal(calls, 4);
 });

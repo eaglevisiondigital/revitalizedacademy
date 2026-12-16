@@ -21,9 +21,10 @@ async function rpc(role, fn, args) {
   await q('savepoint coaching_rpc');
   try {
     await q('set local role ' + role);
-    await q("select set_config('request.jwt.claim.sub',$1,true)", [role === 'authenticated' ? owner : '']);
+    await q("select set_config('request.jwt.claim.sub',$1,true)", [role === 'authenticated' || role === 'postgres' ? owner : '']);
     const placeholders = args.map((_, index) => '$' + (index + 1)).join(',');
-    const result = await value('select public.' + fn + '(' + placeholders + ')', args);
+    const schema = role === 'postgres' ? 'private' : 'public';
+    const result = await value('select ' + schema + '.' + fn + '(' + placeholders + ')', args);
     await q('reset role');
     await q('release savepoint coaching_rpc');
     return result;
@@ -44,9 +45,13 @@ const payments = (action, data = {}) => rpc('service_role', 'nmi_payment_command
   action, {...fixtures, ...data},
 ]);
 
-async function create() {
+// Reproduce pre-migration records using the original private function only
+// as the local fixture owner. All subsequent actions use the actual RPC roles.
+async function legacyFixture() {
   const token_hash = digest();
-  const membership = await staff('create', {token_hash, currency: 'EUR', amount_cents: 1});
+  const membership = await rpc('postgres', 'staff_coaching_membership', [
+    'create', contact, {...fixtures, token_hash, currency: 'EUR', amount_cents: 1},
+  ]);
   return {...membership, token_hash};
 }
 
@@ -65,7 +70,7 @@ const ledger = id => q(
 ).then(result => result.rows);
 
 async function start() {
-  const membership = await create();
+  const membership = await legacyFixture();
   const claim = await checkout(membership);
   await outcome(claim, 'paid', {provider_transaction_id: '101', vault_id: 'vault-start'});
   return {membership, claim};
@@ -87,15 +92,47 @@ beforeEach(async () => {
 });
 afterEach(() => q('rollback'));
 
-test('coaching pricing uses 8900 native cents and blocks Quebec in contact and checkout', async () => {
+test('staff cannot create new standalone records or invoke the retired command directly', async () => {
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    assert.equal(await value(`select has_function_privilege($1,
+      'private.staff_coaching_membership(text,uuid,jsonb)','execute')`, [role]), false);
+    assert.equal(await value(`select has_function_privilege($1,
+      'public.staff_coaching_membership(text,uuid,jsonb)','execute')`, [role]), role === 'authenticated');
+    await assert.rejects(rpc(role, 'staff_coaching_membership', [
+      'create', contact, {...fixtures, token_hash: digest()},
+    ]), {code: '42501'});
+  }
+  assert.deepEqual(await staff('list'), []);
+  assert.equal(await value('select count(*)::int from private.coaching_memberships where contact_id=$1', [contact]), 0);
+});
+
+test('staff can replace a historical link, retain its price, and cancel only within contact scope', async () => {
+  const previous = await legacyFixture();
+  const replacement = {membership_id: previous.id, token_hash: digest()};
+  await q("update public.staff_access set contact_scope='assigned' where user_id=$1", [owner]);
+  for (const action of ['list', 'link', 'cancel']) {
+    await assert.rejects(staff(action, replacement), {code: '42501'});
+  }
+  await q('update public.contacts set assigned_to=$1 where id=$2', [owner, contact]);
+  assert.equal((await staff('link', replacement)).id, previous.id);
+  await assert.rejects(summary(previous), /link_unavailable/);
+  assert.equal((await summary(replacement)).amount_cents, 8900);
+  assert.equal((await staff('cancel', replacement)).status, 'cancelled');
+  const records = await staff('list');
+  assert.equal(records.length, 1);
+  assert.equal(records[0].status, 'cancelled');
+  assert.deepEqual(await ledger(previous.id), []);
+});
+
+test('historical coaching pricing uses 8900 native cents and blocks Quebec in contact and checkout', async () => {
   for (const spelling of ['QC', 'Québec', 'CA-QC', 'PQ', 'Quebec']) {
     await q('update public.contacts set state=$1 where id=$2', [spelling, contact]);
-    await assert.rejects(create(), /coaching_quebec_unavailable/);
+    await assert.rejects(legacyFixture(), /coaching_quebec_unavailable/);
   }
   await q("update public.contacts set state='' where id=$1", [contact]);
-  await assert.rejects(create(), /coaching_province_required/);
+  await assert.rejects(legacyFixture(), /coaching_province_required/);
   await q("update public.contacts set state='Ontario' where id=$1", [contact]);
-  const canadian = await create();
+  const canadian = await legacyFixture();
   assert.equal(canadian.currency, 'CAD');
   assert.equal(canadian.amount_cents, 8900);
   await assert.rejects(checkout(canadian, {country: 'US'}), /coaching_market_unavailable/);
@@ -106,7 +143,7 @@ test('coaching pricing uses 8900 native cents and blocks Quebec in contact and c
   assert.equal((await checkout(canadian)).attempt.amount_cents, 8900);
 
   contact = await value("insert into public.contacts(first_name,email,country,state) values ('US Member','us@example.invalid','United States','IL') returning id");
-  const american = await create();
+  const american = await legacyFixture();
   assert.equal(american.currency, 'USD');
   assert.equal(american.amount_cents, 8900);
   assert.equal((await checkout(american)).attempt.currency, 'USD');
@@ -115,7 +152,7 @@ test('coaching pricing uses 8900 native cents and blocks Quebec in contact and c
 test('start and renewal share the ledger and remain exclusive across duplicate calls', async () => {
   const {membership, claim} = await start();
   assert.equal((await summary(membership)).status, 'active');
-  await assert.rejects(create(), /coaching_membership_exists/);
+  await assert.rejects(legacyFixture(), /coaching_membership_exists/);
   await assert.rejects(checkout(membership), /nothing_due/);
   await outcome(claim, 'paid', {provider_transaction_id: '101', vault_id: 'vault-start'});
 
@@ -136,7 +173,7 @@ test('start and renewal share the ledger and remain exclusive across duplicate c
 });
 
 test('declined first payment requires a new card and never schedules a vaulted retry', async () => {
-  const membership = await create();
+  const membership = await legacyFixture();
   await outcome(await checkout(membership), 'failed', {failure_code: 'nmi_200'});
   const afterDecline = await summary(membership);
   assert.equal(afterDecline.status, 'payment_method_required');
@@ -193,7 +230,7 @@ test('issuer stop-retry decline has no automatic retry', async () => {
 });
 
 test('review is durable and blocks another charge until the original attempt is resolved', async () => {
-  const membership = await create();
+  const membership = await legacyFixture();
   const claim = await checkout(membership);
   await outcome(claim, 'review');
   assert.equal((await summary(membership)).status, 'review');
@@ -218,13 +255,13 @@ test('cancellation requires a matching payer or finance staff and stops future r
   assert.equal(await lifecycle('due_claim'), null);
   assert.equal(await value('select vault_id from private.coaching_memberships where id=$1', [membership.id]), null);
   assert.equal((await lifecycle('cancel', {token_hash, actor_email: email})).status, 'cancelled');
-  const next = await create();
+  const next = await legacyFixture();
   const uncertain = await checkout(next);
   await outcome(uncertain, 'review');
   assert.equal((await staff('cancel', {membership_id: next.id})).status, 'cancelled');
-  await assert.rejects(create(), /payment_processing/);
+  await assert.rejects(legacyFixture(), /payment_processing/);
   await outcome(uncertain, 'failed');
-  assert.equal((await create()).status, 'pending');
+  assert.equal((await legacyFixture()).status, 'pending');
 });
 
 test('latest refund writes the reversal and pauses renewal for review', async () => {

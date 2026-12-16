@@ -100,6 +100,7 @@
       const config = await request('checkout');
       if (config.mode !== 'sandbox') throw new Error('Secure card entry is unavailable for this payment.');
       if (!consent.checked) return;
+      status.textContent = 'TEST · No live funds. Use a test card only.';
       closeCard = await window.RVANmiCard.mount(el('card'), config, {
         buttonLabel: 'Pay ' + money(accepted.amount_cents) + ' CAD',
         onToken: async paymentToken => {

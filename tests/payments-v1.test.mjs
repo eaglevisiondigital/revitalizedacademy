@@ -69,6 +69,9 @@ test('provider overrides and discontinued operations cannot reach the network', 
   const fetcher = async url => { calls.push(url); throw Error(); };
   const app = paymentApp(nmiEnv(), {fetcher});
   const memberships = coachingMembershipApp(nmiEnv(), {fetcher});
+  const retired = await memberships.handle(req('coaching/staff-create', {contact_id: 'fixture'}, {Authorization: 'Bearer fixture'}));
+  assert.equal(retired.status, 410);
+  assert.deepEqual(await retired.json(), {error: 'subscription_managed'});
   const {preview,alias} = billingPreviewFixture();
   for (const field of ['gateway','provider','merchant_route','provider_mode','route','p_provider','provider_customer_id','processor_id']) {
     const request = new Request(alias + '/api/billing-subscriptions/staff-assign', {

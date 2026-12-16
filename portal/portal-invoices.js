@@ -18,7 +18,7 @@
     draft: 'Draft', sending: 'Delivery pending', sent: 'Sent', awaiting_payment: 'Awaiting payment',
     payment_received: 'Payment received', payment_failed: 'Payment failed',
     payment_review: 'Payment requires review', reconciled: 'Reconciled', paid: 'Paid',
-    partially_paid: 'Partially paid', overdue: 'Overdue', refunded: 'Refunded', voided: 'Void',
+    partially_paid: 'Partially paid', overdue: 'Overdue', refunded: 'Refunded', voided: 'Voided',
   };
   const errors = {
     invoice_payer_unavailable: 'Check the payer details. If the email is already on file, select the existing client.',
@@ -50,7 +50,6 @@
     already_refunded: 'The payment has already been refunded.',
     not_settled: 'The payment has not settled yet. Try again after settlement or void it if still eligible.',
     settled: 'The payment has settled and can no longer be voided. Use Refund instead.',
-    declined: 'The payment processor declined this request.',
   };
   const money = (cents, currency = 'CAD') =>
     new Intl.NumberFormat(undefined, {style: 'currency', currency, currencyDisplay: 'code'}).format(cents / 100);
@@ -108,7 +107,9 @@
   function button(label, click) {
     const element = node('button', label, 'secondary-button compact');
     element.type = 'button';
-    element.addEventListener('click', click);
+    element.addEventListener('click', event => {
+      if (element.isConnected && !element.disabled && manage() && !dialog) click(event);
+    });
     return element;
   }
 
@@ -228,14 +229,18 @@
     const message = form.querySelector('[data-status]');
     const save = form.querySelector('[type=submit]');
     save.textContent = submitLabel;
-    form.querySelector('[data-close]').addEventListener('click', closeDialog);
-    element.addEventListener('cancel', closeDialog);
     let submitted = false;
+    const cancel = form.querySelector('[data-close]');
+    cancel.addEventListener('click', () => { if (!submitted) closeDialog(); });
+    element.addEventListener('cancel', event => {
+      if (submitted) event.preventDefault();
+      else closeDialog();
+    });
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (!manage() || submitted || dialog !== element) return;
       submitted = true;
-      save.disabled = true;
+      save.disabled = cancel.disabled = true;
       message.textContent = '';
       try {
         const success = await submit(form);
@@ -247,7 +252,7 @@
         if (dialog === element) message.textContent = error.message;
       } finally {
         submitted = false;
-        save.disabled = false;
+        save.disabled = cancel.disabled = false;
       }
     });
     document.body.append(element);
@@ -425,8 +430,9 @@
   function reversalNotice(entry) {
     const action = entry.purpose === 'refund' ? 'Refund' : entry.purpose === 'void' ? 'Void' : 'Reversal';
     if (entry.status === 'failed') {
-      const explanation = reversalReasons[entry.reason_category] || reversalReasons.declined;
-      return action + ' declined. ' + explanation + ' Contact the payments administrator if you need help.';
+      const explanation = reversalReasons[entry.reason_category];
+      return action + ' attempt failed in this ledger. ' + (explanation ? explanation + ' ' : '') +
+        'Contact the payments administrator to confirm the outcome before retrying.';
     }
     if (entry.status === 'review') return action + ' requires review. Contact the payments administrator if you need help.';
     if (entry.status === 'processing') return action + ' processing.';
@@ -442,6 +448,11 @@
       refund ? 'Issue full refund' : 'Void invoice payment', async form => {
         const reason = form.elements.reason.value.trim();
         if (reason.length < 3) throw Error(errors.invalid_reversal_reason);
+        const current = () => dialog?.contains(form) && manage() && contact?.id === invoice.contact_id;
+        if (window.RVA_PUBLIC_CONFIG?.managedBillingOnly &&
+            !(await portal.confirmTestPayment?.(invoice.contact_id, title, current))) {
+          throw Error('Stopped. A confirmed TEST checkout is required. No reversal was submitted.');
+        }
         try {
           const result = await api('staff-nmi-reverse', {attempt_id: invoice.attempt_id, purpose, reason});
           return reversalNotice({purpose, ...result});
@@ -546,7 +557,9 @@
     if (scope === 'record' && invoice.status === 'reconciled') {
       actions.append(apiButton('Mark paid', scope, 'staff-invoice-mark-paid', invoice, 'Invoice marked paid.'));
     }
-    if (scope === 'record' && invoice.attempt_id) {
+    if (scope === 'record' && invoice.attempt_id && !['voided', 'refunded'].includes(invoice.status) &&
+        (!invoice.reversal_status || invoice.reversal_status === 'failed') &&
+        !invoice.reversals?.some(entry => entry.status !== 'failed')) {
       actions.append(button('Refund', () => openReversal(scope, invoice, 'refund')));
       if (invoice.can_reverse_void) {
         actions.append(button('Void payment', () => openReversal(scope, invoice, 'void')));
@@ -571,7 +584,7 @@
       const when = payment.method === 'external'
         ? dateOnly(payment.received_date || payment.received_at?.slice(0, 10))
         : dateTime(payment.received_at);
-      history.append(node('li', [paymentLabel(payment), money(payment.amount_cents, invoice.currency), when, payment.method_note]
+      history.append(node('li', [paymentLabel(payment), money(payment.amount_cents, invoice.currency), when, payment.method === 'external' ? payment.method_note : null]
         .filter(Boolean).join(' · ')));
     }
     return history;
@@ -616,7 +629,7 @@
         history.append(node('li', reversalNotice(entry) + ' ' + details.filter(Boolean).join(' · ')));
       }
       card.append(node('strong', 'Payment reversals'), history);
-    } else if (['processing', 'review', 'failed'].includes(invoice.reversal_status)) {
+    } else if (!['voided', 'refunded'].includes(invoice.status) && ['processing', 'review', 'failed'].includes(invoice.reversal_status)) {
       card.append(node('p', reversalNotice({status: invoice.reversal_status, reason_category: invoice.reversal_reason_category})));
     }
     const actions = invoiceActions(invoice, 'record');
@@ -672,7 +685,7 @@
       return;
     }
     section.classList.remove('hidden');
-    if (message) list.replaceChildren();
+    list.replaceChildren();
     status.textContent = 'Loading invoices…';
     try {
       const rows = await api('staff-invoice-list', {contact_id: id});

@@ -58,6 +58,27 @@ test('NMI billing builds use an explicit review, approved refs and an isolated p
   ]) assert.throws(() => config({...buildEnvironment, ...mismatch}));
 });
 
+test('acceptance preview binds the exact review, branch, database and sandbox-only functions', async () => {
+  const {review, branch} = scope.acceptance;
+  const origin = `https://deploy-preview-${review}--${scope.host}`;
+  const base = {...buildEnvironment, REVIEW_ID:review, DEPLOY_PRIME_URL:origin};
+  const toml = fs.readFileSync('netlify.toml', 'utf8');
+  for (const ref of [branch, `pull/${review}/head`, `refs/pull/${review}/head`]) {
+    const env = {...base, HEAD:ref};
+    const settings = config(env);
+    assert.equal(settings.supabaseUrl, supabaseUrl);
+    assert.deepEqual(settings.allowedOrigins, [origin, immutable]);
+    deploymentGuard(settings,env);
+    const section = toml.split(`[context."${ref}"]`)[1].split('\n\n[context.')[0];
+    assert.match(section, /build-nmi-billing-preview/);
+    assert.ok(toml.includes(`[context."${ref}".functions]\n  directory = "netlify/nmi-billing-preview-functions"`));
+  }
+  assert.throws(() => config({...base,HEAD:scope.branch}));
+  assert.throws(() => config({...base,HEAD:branch,RVA_BILLING_PREVIEW_SUPABASE_URL:previousSupabaseUrl}));
+  const {config:routes} = await import('../netlify/nmi-billing-preview-functions/payments.mts');
+  assert.ok(routes.path.includes('/api/payments/staff-checkout-safety'));
+});
+
 test('NMI billing preview publishes both checkout entry points with no private runtime values', () => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'nmi-billing-preview-'));
   const output = path.join(parent, 'dist');
@@ -78,6 +99,7 @@ test('NMI billing preview publishes both checkout entry points with no private r
     }
     const runtime = fs.readFileSync(path.join(output, 'runtime-config.js'), 'utf8');
     assert.ok(runtime.includes(supabaseUrl));
+    assert.match(runtime, /"managedBillingOnly":true/);
     assert.ok(runtime.includes(dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY));
     for (const excluded of [secret, previousSupabaseUrl, dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY]) {
       assert.equal(runtime.includes(excluded), false);
@@ -145,6 +167,11 @@ test('NMI billing runtime exposes only dedicated test recipients and accepts the
   };
   const bindings = settings => ({get: name => settings[name]});
 
+  const acceptance = `https://deploy-preview-${scope.acceptance.review}--${scope.host}`;
+  assert.throws(() => billingPreviewEnvironment(new Request(acceptance), context, bindings(values)));
+  const acceptanceEnv = billingPreviewEnvironment(new Request(acceptance), context,
+    bindings({...values, RVA_PAYMENTS_PREVIEW_ORIGINS:acceptance}));
+  assert.deepEqual(paymentEnvironment(acceptanceEnv), {origin:acceptance,url:supabaseUrl});
   for (const origin of [alias, immutable]) {
     const env = billingPreviewEnvironment(new Request(origin), context, bindings(values));
     assert.equal(env.get('RVA_PAYMENTS_SANDBOX_RECIPIENTS'), recipient);

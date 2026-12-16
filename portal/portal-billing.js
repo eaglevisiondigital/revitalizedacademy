@@ -94,6 +94,26 @@
 
   portal.billingPresentation = { terms, failure };
 
+  // A fresh, authenticated server/database agreement is required for each
+  // staff-initiated preview charge or reversal. Never cache a prior result.
+  portal.confirmTestPayment = async (id, action, current) => {
+    const staff = portal.captureStaffSession();
+    const valid = () => current() && canManage() && portal.isStaffSessionCurrent(staff);
+    try {
+      const session = (await client.auth.getSession()).data.session;
+      if (!id || !staff || !valid() || session?.user?.id !== staff.userId) return false;
+      const response = await fetch("/api/payments/staff-checkout-safety", {
+        method: "POST", cache: "no-store", redirect: "error",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({contact_id:id, currency:"CAD"}),
+      });
+      if (!response.ok || (await response.json()).checkout !== "test" || !valid()) return false;
+      return window.confirm("TEST · No live funds. " + action + " for this test record?") && valid();
+    } catch {
+      return false;
+    }
+  };
+
   function closeModal() {
     modalVersion++;
     editing = null;
