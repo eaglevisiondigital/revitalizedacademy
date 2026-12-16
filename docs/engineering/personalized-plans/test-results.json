@@ -1,0 +1,250 @@
+{
+  "date": "2026-12-16",
+  "environment": "Supabase TEST, non-default branch ferlxtisjxdvkjkgkqiy",
+  "surface": "PostgreSQL via Supabase. SET LOCAL ROLE authenticated with separate synthetic JWT claim values. No Auth session or browser involved in these operations.",
+  "deployment": {
+    "id": "6b22ede72c7ce70a6c3cbbc7",
+    "commit": "ff8f41e7f799504c7a4f60eeb2afef2678033fce",
+    "context": "deploy-preview",
+    "state": "ready",
+    "review": 382,
+    "published": null,
+    "origin": "https://deploy-preview-382--revitalizedacademy.netlify.app"
+  },
+  "anonymous_access": {
+    "coachRead": false,
+    "coachSave": false,
+    "advisor": false
+  },
+  "coach": {
+    "publishedWorkouts": 5,
+    "publishedRecipes": 15,
+    "assigned": true,
+    "workoutAndMealSaved": true
+  },
+  "initial": {
+    "current_user": "authenticated",
+    "authorized": true,
+    "entitled": true,
+    "plans": [
+      {
+        "notes": "Two weeks. Follow the scheduled sessions in order.",
+        "title": "Strength and walking · TEST 382",
+        "starts_on": "2026-12-16",
+        "personalized": true
+      }
+    ],
+    "sessions": [
+      {
+        "day": 1,
+        "name": "Full Body Strength",
+        "notes": "Start with the demonstration.",
+        "status": "assigned",
+        "position": 1
+      },
+      {
+        "day": 8,
+        "name": "Wave 2 QA Walking Workout",
+        "notes": "Use the walking session from the library.",
+        "status": "assigned",
+        "position": 2
+      }
+    ],
+    "exercises": 1,
+    "progress": 0,
+    "meal": {
+      "items": [
+        {
+          "notes": "Review the serving before logging.",
+          "title": "Lemon Chicken Quinoa Bowl round311208",
+          "recipe": {
+            "title": "Lemon Chicken Quinoa Bowl round311208",
+            "nutrition": {
+              "fat_g": 12,
+              "protein_g": 34,
+              "energy_kcal": 420,
+              "carbohydrate_g": 44
+            }
+          },
+          "meal_slot": "lunch"
+        }
+      ],
+      "notes": "Three meals and one snack. Use the linked bowl for lunch.",
+      "title": "Lunch routine · TEST 382",
+      "starts_on": "2026-12-16",
+      "personalized": true
+    },
+    "goals": {
+      "fat_g": 70,
+      "protein_g": 140,
+      "energy_kcal": 2100,
+      "carbohydrate_g": 220
+    },
+    "totals": {},
+    "entries": 0,
+    "advisor": {
+      "workouts": [
+        {
+          "title": "Strength and walking · TEST 382",
+          "total": 2,
+          "completed": 0,
+          "starts_on": "2026-12-16"
+        }
+      ],
+      "nutrition": {
+        "notes": "Three meals and one snack. Use the linked bowl for lunch.",
+        "title": "Lunch routine · TEST 382",
+        "targets": {
+          "fat_g": 70,
+          "protein_g": 140,
+          "energy_kcal": 2100,
+          "carbohydrate_g": 220
+        }
+      }
+    }
+  },
+  "after": {
+    "current_user": "authenticated",
+    "authorized": true,
+    "entitled": true,
+    "plans": [
+      {
+        "notes": "Two weeks. Follow the scheduled sessions in order.",
+        "title": "Strength and walking · TEST 382",
+        "starts_on": "2026-12-16",
+        "personalized": true
+      }
+    ],
+    "sessions": [
+      {
+        "day": 1,
+        "name": "Full Body Strength",
+        "notes": "Start with the demonstration.",
+        "status": "completed",
+        "position": 1
+      },
+      {
+        "day": 8,
+        "name": "Wave 2 QA Walking Workout",
+        "notes": "Use the walking session from the library.",
+        "status": "assigned",
+        "position": 2
+      }
+    ],
+    "exercises": 1,
+    "progress": 1,
+    "meal": {
+      "items": [
+        {
+          "notes": "Review the serving before logging.",
+          "title": "Lemon Chicken Quinoa Bowl round311208",
+          "recipe": {
+            "title": "Lemon Chicken Quinoa Bowl round311208",
+            "nutrition": {
+              "fat_g": 12,
+              "protein_g": 34,
+              "energy_kcal": 420,
+              "carbohydrate_g": 44
+            }
+          },
+          "meal_slot": "lunch"
+        }
+      ],
+      "notes": "Three meals and one snack. Use the linked bowl for lunch.",
+      "title": "Lunch routine · TEST 382",
+      "starts_on": "2026-12-16",
+      "personalized": true
+    },
+    "goals": {
+      "fat_g": 70,
+      "protein_g": 140,
+      "energy_kcal": 2100,
+      "carbohydrate_g": 220
+    },
+    "totals": {
+      "fat_g": 12,
+      "protein_g": 34,
+      "energy_kcal": 420,
+      "carbohydrate_g": 44
+    },
+    "entries": 1,
+    "advisor": {
+      "workouts": [
+        {
+          "title": "Strength and walking · TEST 382",
+          "total": 2,
+          "completed": 1,
+          "starts_on": "2026-12-16"
+        }
+      ],
+      "nutrition": {
+        "notes": "Three meals and one snack. Use the linked bowl for lunch.",
+        "title": "Lunch routine · TEST 382",
+        "targets": {
+          "fat_g": 70,
+          "protein_g": 140,
+          "energy_kcal": 2100,
+          "carbohydrate_g": 220
+        }
+      }
+    }
+  },
+  "second": {
+    "current_user": "authenticated",
+    "authorized": true,
+    "entitled": true,
+    "plans": [],
+    "sessions": null,
+    "exercises": null,
+    "progress": 0,
+    "meal": null,
+    "goals": null,
+    "totals": {},
+    "entries": 0,
+    "advisor": {
+      "workouts": [],
+      "nutrition": null
+    }
+  },
+  "secondForeignRows": {
+    "fitness": 0,
+    "sessions": 0,
+    "receipts": 0,
+    "meals": 0,
+    "meal_items": 0,
+    "events": 0,
+    "no_detail": true,
+    "can_manage": false
+  },
+  "unassignedCoach": {
+    "fitness": 0,
+    "sessions": 0,
+    "receipts": 0,
+    "meals": 0,
+    "meal_items": 0,
+    "events": 0,
+    "no_detail": true,
+    "can_manage": false
+  },
+  "ownerRollback": {
+    "role": "authenticated",
+    "owner_manage": true,
+    "unchanged_protein": "140",
+    "previous_preserved": true
+  },
+  "afterCompletionRetry": {
+    "completions": 1,
+    "progress": 1,
+    "linked_meals": 1,
+    "verified": "2026-12-16 19:59:08.60001+00"
+  },
+  "negativeTests": [
+    "cross-contact completion rejected",
+    "receipt pairing own contact with another assignment rejected",
+    "member schedule and note changes blocked",
+    "unassigned coach read and write rejected",
+    "stale editor rejected",
+    "unknown recipe rolled back targets"
+  ],
+  "redactions": "Synthetic IDs and image fields omitted."
+}
