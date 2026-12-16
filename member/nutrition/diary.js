@@ -619,7 +619,8 @@
         providerLookup("search", query), rpc("search_my_nutrition_foods", { p_query: query }),
       ]);
       const local = Array.isArray(catalog.value) ? catalog.value.filter(usableFood) : [];
-      const verified = row => row.source_verified === true;
+      const verified = row => row.source_verified === true ||
+        (row.source_verified == null && row.nutrition_available === true);
       return { provider, rows: [...local.filter(verified), ...(provider.value || []), ...local.filter(row => !verified(row))] };
     }
     async function remoteFoods(query) {
