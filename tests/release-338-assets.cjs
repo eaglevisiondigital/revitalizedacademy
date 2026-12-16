@@ -228,7 +228,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/portal-people-directory.js'), /filterByPlan/);
   assert.match(output('portal/portal-people-directory.js'), /client_coach_assignments/);
   assert.match(output('portal/index.html'), /data-people-quick="coaching"/);
-  assert.ok(output('portal/index.html').includes('portal-people-directory.js?v=review-20261214&amp;coaching=20261216'));
+  assert.ok(output('portal/index.html').includes('src="portal-people-directory.js?v=review-20261214"'));
   assert.ok(output('member/app/index.html').includes('/portal/?view=my-coaching-clients#people'));
   assert.match(output('member/navigation/member-dock.js'), /my-coaching-clients/);
   assert.match(output('member/app/client-shell.js'), /my_staff_permissions_view/);
