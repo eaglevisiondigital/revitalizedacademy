@@ -154,22 +154,6 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
   assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
   assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=13"/);
-  await t.test('the packaged portal displays saved recipe instructions and keeps imported nutrition on hold', async t => {
-    const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
-    t.after(() => window.close());
-    const scripts = window.document.querySelectorAll('script[defer][src^="portal-recipe-builder.js?"]');
-    assert.equal(scripts.length, 1);
-    assert.equal(scripts[0].src, 'portal-recipe-builder.js?v=105');
-    const { state } = require('./helpers/beta-core-fixture.cjs').installBetaFixture(window);
-    const recipe = state.tables.recipes[0];
-    recipe.nutrition_calculation_meta = { cronometer_import: {} };
-    window.eval(output('portal/' + scripts[0].src.split('?')[0]));
-    await window.RA_RECIPE_BUILDER.open({ id: recipe.id });
-    assert.equal(window.document.querySelector('.recipe-builder-method').hidden, false);
-    assert.equal(window.document.querySelector('#recipe-builder-instructions').textContent, recipe.instructions.trim());
-    assert.equal(window.document.querySelector('#recipe-builder-recalculate').disabled, true);
-    assert.ok(state.calls.every(call => call.op === 'select'));
-  });
   await t.test('the locked contact drawer loads a single functional member recovery action', async t => {
     const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
     t.after(() => window.close());
@@ -222,6 +206,22 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     } finally {
       window.close();
     }
+  });
+  await t.test('the packaged portal displays saved recipe instructions and keeps imported nutrition on hold', async t => {
+    const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
+    t.after(() => window.close());
+    const scripts = window.document.querySelectorAll('script[defer][src^="portal-recipe-builder.js?"]');
+    assert.equal(scripts.length, 1);
+    assert.equal(scripts[0].src, 'portal-recipe-builder.js?v=105');
+    const { state } = require('./helpers/beta-core-fixture.cjs').installBetaFixture(window);
+    const recipe = state.tables.recipes[0];
+    recipe.nutrition_calculation_meta = { cronometer_import: {} };
+    window.eval(output('portal/' + scripts[0].src.split('?')[0]));
+    await window.RA_RECIPE_BUILDER.open({ id: recipe.id });
+    assert.equal(window.document.querySelector('.recipe-builder-method').hidden, false);
+    assert.equal(window.document.querySelector('#recipe-builder-instructions').textContent, recipe.instructions.trim());
+    assert.equal(window.document.querySelector('#recipe-builder-recalculate').disabled, true);
+    assert.ok(state.calls.every(call => call.op === 'select'));
   });
   assert.match(output('portal/index.html'), /id="client-starting-score"/);
   for (const module of ['portal-billing', 'portal-overrides', 'portal-client-billing', 'portal-payment-requests']) {
