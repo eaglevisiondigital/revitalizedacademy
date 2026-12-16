@@ -1,6 +1,7 @@
 "use strict";
 
 const { normalize, searchInput, summarizeSearch } = require("./fooddata.cjs");
+const { estimateMealPhoto, maxImageLength } = require("./meal-photo-estimate.cjs");
 const { createFdcClient } = require("./usda-fdc.cjs");
 
 const contactUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -41,22 +42,35 @@ function createHandler({ env, project, mealPhoto = false, request = fetch }) {
     try {
       const { supabaseUrl, supabaseKey, legacyAccess = false } = project(req, context);
       if (!supabaseUrl || !supabaseKey) return json(503, { error: "member_lookup_unavailable" });
-      const accessRpc = legacyAccess ? "get_my_client_migration_access" : "get_my_client_nutrition_contact";
-      const access = await request(supabaseUrl + "/rest/v1/rpc/" + accessRpc, {
-        method: "POST", body: "{}", signal: AbortSignal.timeout(5000),
+      // Analysis always requires nutrition access, including on the legacy site.
+      const migrationAccess = legacyAccess && !mealPhoto;
+      const accessSignal = AbortSignal.timeout(5000);
+      const accessRpc = name => request(supabaseUrl + "/rest/v1/rpc/" + name, {
+        method: "POST", body: "{}", signal: accessSignal, redirect: "error",
         headers: { apikey: supabaseKey, Authorization: bearer, "Content-Type": "application/json" },
       });
+      let access = await accessRpc(migrationAccess ? "get_my_client_migration_access" : "get_my_client_nutrition_contact");
+      // Match nutrition.js. Never retry an actual access denial on a different contract.
+      if (!migrationAccess && access.status === 404 && (await access.json())?.code === "PGRST202") {
+        access = await accessRpc("get_my_client_nutrition_access");
+      }
       if (access.status === 401 || access.status === 403) return json(403, { error: "nutrition_access_required" });
       if (!access.ok) return json(503, { error: "member_lookup_unavailable" });
       const membership = await access.json();
-      const contact = legacyAccess ? membership?.contact_id : membership;
+      const contact = typeof membership === "string" ? membership : membership?.contact_id;
       if (typeof contact !== "string" || !contactUuid.test(contact)) {
         return json(403, { error: "nutrition_access_required" });
       }
 
       if (mealPhoto) {
-        fdc.assertConfigured();
-        return json(422, { error: "provider_capability_unsupported", provider: "USDA FoodData Central" });
+        if (Number(req.headers.get("content-length")) > maxImageLength + 4096) return json(413, { error: "invalid_meal_photo" });
+        const raw = await req.text();
+        if (!raw) return json(422, { error: "meal_photo_input_required" });
+        if (raw.length > maxImageLength + 4096) return json(413, { error: "invalid_meal_photo" });
+        let value;
+        try { value = JSON.parse(raw); }
+        catch { return json(400, { error: "invalid_meal_photo" }); }
+        return json(200, await estimateMealPhoto({ value, fdc, env, request }));
       }
 
       const signal = AbortSignal.timeout(9000);
@@ -86,6 +100,8 @@ function createHandler({ env, project, mealPhoto = false, request = fetch }) {
       });
       return json(200, { foods });
     } catch (error) {
+      if (mealPhoto) return json(error.photoCode ? error.status : [429, 503].includes(error.status) ? error.status : 502,
+        { error: error.photoCode || "meal_photo_unavailable" });
       const status = [429, 503].includes(error.status) ? error.status : 502;
       return json(status, { error: "fooddata_central_unavailable" });
     }

@@ -123,6 +123,7 @@
     "portal/portal-work-desk.css",
     "portal/portal-work-desk.js"
   ],
+  "meal_capture": ["member/client-meal-photo.js"],
   "program_library": [
     "member/program-library/client-program-library.css",
     "member/program-library/index.html",

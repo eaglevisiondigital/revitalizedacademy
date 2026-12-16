@@ -50,7 +50,10 @@ function reviewedPaths() {
   if (release.community_like.length !== 1 || release.community_like[0] !== 'member/community/board.css') {
     throw Error('Unexpected Community Like replacement');
   }
-  const paths = [...release.review_338, ...release.program_library, ...release.review_342, ...release.review_343, ...release.community_like];
+  if (release.meal_capture.length !== 1 || release.meal_capture[0] !== 'member/client-meal-photo.js') {
+    throw Error('Unexpected meal capture asset');
+  }
+  const paths = [...release.review_338, ...release.program_library, ...release.review_342, ...release.review_343, ...release.community_like, ...release.meal_capture];
   if (release.review_338.length !== 84 || release.program_library.length !== 3 || release.review_342.length !== 12 || release.review_343.length !== 5 || new Set(paths).size !== paths.length) {
     throw Error('Incomplete or duplicate release paths');
   }
