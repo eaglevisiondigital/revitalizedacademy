@@ -56,7 +56,7 @@ function installCanvas(win) {
   };
 }
 
-async function office(t, page, {ref = code, wrongDestination = null} = {}) {
+async function office(t, page, {ref = code, wrongDestination = null, tasksReady} = {}) {
   const {window: win} = new JSDOM('<main id="office"></main>', {
     url: origin + '/portal/?workspace=affiliate#' + page, pretendToBeVisual: true,
   });
@@ -102,6 +102,9 @@ async function office(t, page, {ref = code, wrongDestination = null} = {}) {
         }
         case 'GET /api/affiliate-office/contacts':
           return reply({items: contacts, next_cursor: null});
+        case 'GET /api/affiliate-office/tasks':
+          await tasksReady;
+          return reply({items: [], next_cursor: null});
         case 'POST /api/affiliate-office/contacts':
           contacts.push({id: 'contact-2', ...body});
           return reply({id: 'contact-2'});
@@ -195,6 +198,41 @@ for (const kind of ['qr', 'image']) {
     assert.equal(host.textContent, '');
   });
 }
+
+test('the dashboard starts with Add Contacts and loading tasks keeps the draft intact', async t => {
+  const tasks = Promise.withResolvers();
+  const {doc, find, all, requests} = await office(t, '', {tasksReady: tasks.promise});
+  assert.equal(find('#page-title').textContent, 'Your Advocate Dashboard');
+  const form = find('#page-content > section:first-of-type [data-affiliate-form="create-contact"]');
+  assert.ok(form);
+  assert.equal(form.closest('section').querySelector('h2').textContent.trim(), 'Add Contacts');
+  assert.equal(all('[data-affiliate-form="create-contact"]').length, 1);
+  for (const section of ['nav[aria-label="Quick actions"]', '.affiliate-work-grid']) {
+    assert.ok(form.compareDocumentPosition(find('#page-content ' + section)) & form.DOCUMENT_POSITION_FOLLOWING);
+  }
+  const fields = {first_name: 'Alex', last_name: 'Testgarden', email: 'alex@example.invalid', phone: '5550101'};
+  assert.deepEqual([...form.querySelectorAll('input')].map(input => input.name), Object.keys(fields));
+  const first = form.elements.namedItem('first_name');
+  first.focus();
+  first.value = fields.first_name;
+  tasks.resolve();
+  await settle();
+  assert.equal(doc.activeElement, first);
+  assert.equal(first.value, fields.first_name);
+  assert.match(find('.affiliate-list').textContent, /Taylor Testgarden/);
+  form.requestSubmit();
+  await settle();
+  assert.ok(!form.checkValidity());
+  assert.ok(!requests.some(r => r.route.startsWith('POST ')));
+  for (const [key, value] of Object.entries(fields)) form.elements.namedItem(key).value = value;
+  form.requestSubmit();
+  await settle();
+  assert.deepEqual(requests.filter(r => r.route === 'POST /api/affiliate-office/contacts').map(r => r.body), [fields]);
+  assert.equal(find('[data-affiliate-status]').textContent, 'Saved.');
+  assert.equal(find('[data-affiliate-form="create-contact"] input').value, '');
+  assert.match(find('.affiliate-list').textContent, /Alex Testgarden/);
+  assert.match(find('[data-affiliate-form="create-task"] select[name="contact_id"]').textContent, /Alex Testgarden/);
+});
 
 test('Referrals puts all four Add Contacts fields before the existing list and shows saved contacts', async t => {
   const {find, all, requests} = await office(t, 'referrals');
