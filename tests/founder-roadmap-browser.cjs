@@ -19,6 +19,7 @@ assets.push('js/environment.js','portal/vitality-question-catalog.js',
   ...['revitalized-logo-dark-approved-v69','revitalized-logo-light-approved','revitalized-icon-approved'].map(name=>'assets/images/'+name+'.png'));
 
 function build(mode) {
+  if (mode === 'after') assets.push(...baseFiles.local_day.filter(file => file.startsWith('member/navigation/')));
   const dist = fs.mkdtempSync(path.join(os.tmpdir(),'rva-b1-dist-'));
   for (const file of assets) {
     const bytes = mode==='before' ? execFileSync('git',['show',baseline+':'+file]) : fs.readFileSync(file);

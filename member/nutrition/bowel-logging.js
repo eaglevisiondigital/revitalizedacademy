@@ -7,7 +7,7 @@
     "Watery, no solids",
   ];
 
-  function mount({ root, rpc, date, dateKey, navigate, active, available, setWriting }) {
+  function mount({ root, rpc, date, dateKey, navigate, active, available, setWriting, resumeDay }) {
     root.innerHTML = `
       <div class="rvan-heading">
         <strong>Bowel movements</strong>
@@ -150,7 +150,10 @@
       }
       if (!active()) return;
       if (params.p_date && params.p_date !== date()) navigate(params.p_date, message);
-      else void refresh(message);
+      else {
+        closeForm();
+        if (!resumeDay?.(message)) void refresh(message);
+      }
     }
 
     el("now").addEventListener("click", () => {
@@ -162,7 +165,7 @@
     el("details").addEventListener("click", () => openForm());
     el("cancel").addEventListener("click", () => {
       closeForm();
-      el("details").focus();
+      if (!resumeDay?.()) el("details").focus();
     });
     el("retry").addEventListener("click", () => { if (available()) void refresh(); });
     form.addEventListener("submit", event => {
@@ -173,7 +176,7 @@
         p_bristol_type: Number(el("type").value) || null, p_note: el("note").value.trim() || null,
       }, editingId ? "Entry updated." : "Entry saved.");
     });
-    return { clear, refresh };
+    return { clear, refresh, editing: () => !form.hidden };
   }
 
   window.RVABowelLogging = { mount };

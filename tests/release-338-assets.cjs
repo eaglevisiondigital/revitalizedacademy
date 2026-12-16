@@ -31,7 +31,9 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.equal(all.length, new Set(all).size);
   assert.deepEqual(release.member_progress, ['member/progress/progress.js']);
   assert.deepEqual(all.slice(-1), release.member_progress);
-  const paths = all.slice(0, -1).filter(file => !nutrition.includes(file));
+  assert.deepEqual(release.local_day, ['member/navigation/local-day.js', 'member/challenges/index.html']);
+  for (const file of release.local_day) assert.ok(all.includes(file));
+  const paths = all.slice(0, -1).filter(file => !nutrition.includes(file) && !release.local_day.includes(file));
   const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
   const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
   // CI checks out full history. An exported tree can use the independent path digest.
@@ -396,6 +398,10 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/index.html'), /id="work-new-repeat"/);
   assert.match(output('portal/portal-shell.js'), /insertAdjacentElement\("beforebegin",quick\)/);
   assert.match(output('member/challenges/page.mjs'), /member_challenges/);
+  for (const page of ['portal', 'member/app', 'member/nutrition', 'member/nutrition/summary', 'member/habits',
+    'member/challenges', 'member/community', 'member/program-library']) {
+    assert.equal(output(page + '/index.html').split('/member/navigation/local-day.js').length, 2, page);
+  }
   assert.match(output('portal/portal-programs.js'), /function openCourseModuleEditor/);
   assert.match(output('portal/portal-programs.css'), /course-builder-module-actions/);
   assert.match(output('portal/index.html'), /portal-health-mission\.js\?v=2/);

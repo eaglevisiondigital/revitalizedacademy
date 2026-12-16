@@ -200,3 +200,15 @@ test('shared member drawer keeps the staff return and chooses the correct sectio
     }
   }
 });
+
+test('a new local day refreshes the assigned workout date', async t => {
+  const { window, calls } = await openLibrary(t);
+  window.Date = class extends Date {
+    constructor(...args) { super(...(args.length ? args : [2026, 11, 16])); }
+  };
+  window.dispatchEvent(new window.CustomEvent('rva:local-day'));
+  await tick();
+  const workouts = calls.filter(([name]) => name === 'get_my_client_workouts');
+  assert.equal(workouts.length, 2);
+  assert.equal(workouts[1][1].p_date, '2026-12-16');
+});

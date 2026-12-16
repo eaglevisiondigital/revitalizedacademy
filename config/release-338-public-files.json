@@ -63,6 +63,7 @@
     "member/community/page.mjs",
     "portal/portal-community.js"
   ],
+  "local_day": ["member/navigation/local-day.js", "member/challenges/index.html"],
   "member_progress": ["member/progress/progress.js"],
   "member_workouts": [
     "member/workouts/index.html",

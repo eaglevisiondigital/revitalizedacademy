@@ -7,7 +7,9 @@ const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone
 const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 10 });
 
 function enrollments(client) {
-  return client.rpc('member_challenges');
+  return client.rpc('member_challenges', {
+    p_enrollment: null, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
 }
 
 function challengeSpaces(client) {
@@ -49,7 +51,9 @@ export async function loadChallengeDetail(client, selection) {
   if (keys.length !== 1 || values.length !== 1 || !uuid.test(values[0])) return null;
   const [id] = values;
   if (key === 'enrollment') {
-    const { data, error } = await client.rpc('member_challenges', { p_enrollment: id });
+    const { data, error } = await client.rpc('member_challenges', {
+      p_enrollment: id, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
     if (error) throw error;
     return data?.[0] ? fromEnrollment(data[0]) : null;
   }

@@ -52,22 +52,32 @@
     }
 
     async function load(userId) {
-      if (scope?.userId !== userId) {
+      if (!window.RVALocalDay) {
         reset();
-        scope = { userId, revision: 0 };
+        card.hidden = false;
+        status.textContent = 'Mission details couldn’t load. Refresh the page to try again.';
+        return;
+      }
+      // Invalidate yesterday's controls and replies even if the day changes
+      // during a write. A completion belongs to the day the user saw.
+      const { date, zone } = window.RVALocalDay.current();
+      if (scope?.userId !== userId || scope.date !== date || scope.zone !== zone) {
+        reset();
+        scope = { userId, date, zone, revision: 0 };
       }
       const current = scope;
       if (current.saving) return;
       const revision = ++current.revision;
       try {
-        const data = await rpc('get_my_health_mission');
+        const data = await rpc('get_my_health_mission', { p_time_zone: zone });
+        if (data && data.today !== date) throw Error('Mission date changed');
         if (scope !== current || revision !== current.revision || JSON.stringify(data) === JSON.stringify(current.data)) return;
         const moved = data?.today !== current.data?.today || data?.state !== current.data?.state;
         current.data = data;
         if (moved) current.selected = undefined;
         render(current);
-      } catch (error) {
-        if (scope !== current || revision !== current.revision || current.data !== undefined || error?.code === 'PGRST202') return;
+      } catch {
+        if (scope !== current || revision !== current.revision || current.data !== undefined) return;
         card.hidden = false;
         content.replaceChildren(element('p', 'Mission details couldn’t load.'),
           button('Try again', () => void load(userId), 'mission-retry'));
@@ -116,14 +126,18 @@
 
     async function checkIn(current, habit) {
       if (scope !== current || current.saving) return;
+      const { date, zone } = window.RVALocalDay.current();
+      if (current.data?.today !== date || zone !== current.zone) return load(current.userId);
       current.saving = true;
       const revision = ++current.revision;
       disable(card, true);
       status.textContent = 'Saving check-in…';
       try {
-        const updated = await rpc('set_my_health_mission_habit', { p_habit_id: habit.id, p_completed: habit.done_today !== true });
+        const updated = await rpc('set_my_health_mission_habit', {
+          p_habit_id: habit.id, p_completed: habit.done_today !== true, p_day: date, p_time_zone: zone,
+        });
         if (scope !== current || revision !== current.revision) return;
-        if (!updated) throw Error('Mission unavailable');
+        if (!updated || updated.today !== date) throw Error('Mission unavailable');
         current.data = updated;
         render(current);
         onSaved?.();
@@ -131,8 +145,11 @@
           .find(control => control.dataset.missionHabit === habit.id);
         replacement?.focus();
         status.textContent = habit.done_today === true ? 'Check-in undone.' : 'Check-in saved.';
-      } catch {
-        if (scope === current && revision === current.revision) status.textContent = 'Check-in couldn’t save. Refresh your mission and try again.';
+      } catch (error) {
+        if (scope !== current || revision !== current.revision) return;
+        status.textContent = error?.code === 'PT409'
+          ? 'The mission day changed. Refresh the page before checking in again.'
+          : 'Check-in couldn’t save. Refresh your mission and try again.';
       } finally {
         if (scope === current && revision === current.revision) {
           current.saving = false;

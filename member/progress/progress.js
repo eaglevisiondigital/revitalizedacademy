@@ -973,7 +973,16 @@
     }
   }
 
-  function mount({ root, client, contactId, isCurrent, usesPageHeader, initialPhotoView = false, photoIntake = false,
+  // The pinned release supplies this route's HTML. Optional loading keeps
+  // historical Progress usable if the clock asset cannot be fetched.
+  if (!window.RVALocalDay && document.currentScript?.src) {
+    void import('/member/navigation/local-day.js').catch(() => {});
+  }
+  let refreshProgress;
+  window.addEventListener('rva:local-day', () => refreshProgress?.());
+  window.addEventListener('pagehide', event => { if (!event.persisted) refreshProgress = undefined; });
+
+  function mount({ root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, initialPhotoView = false, photoIntake = false,
     program = false, initialDailyView = false },
     { measurementSaved = false, checkinSaved = false, initialTab = 0 } = {}) {
     const document = root.ownerDocument;
@@ -1003,7 +1012,18 @@
     });
     const checkin = client.rpc('get_my_weekly_progress_checkin', { p_time_zone: dates.p_time_zone });
     const readings = metricDefinitions.flatMap(({ keys }) => [reading('my_health_metric_latest', keys), reading('my_recent_progress', keys)]);
-    const pageOptions = { root, client, contactId, isCurrent, usesPageHeader, photoIntake, program };
+    const pageOptions = { root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, photoIntake, program };
+    const isCurrent = () => refreshProgress === refresh && sessionCurrent();
+    let draft = false;
+    function refresh() {
+      if (!isCurrent() || !root.isConnected) return;
+      // Let members finish an active check-in or photo upload. Measurement
+      // and check-in receipts already remount with the current calendar.
+      if (draft || root.querySelector('input[type=file]')?.files?.length) return;
+      const selected = [...root.querySelectorAll('[role=tab]')].findIndex(button => button.getAttribute('aria-selected') === 'true');
+      mount(pageOptions, { initialTab: selected < 0 ? initialTab : selected });
+    }
+    refreshProgress = refresh;
     async function recordMeasurement(metricKey, value, activeTab) {
       if (!isCurrent() || !measurementFields.has(metricKey)) return 'inactive';
       try {
@@ -1051,6 +1071,9 @@
         headingLevel: usesPageHeader ? 1 : 2, usesPageHeader, measurementSaved, recordMeasurement, submitCheckin, checkinSaved, initialTab,
         initialPhotoView, program, initialDailyView, loadPhotos: card => showPhotos(card, client, contactId, isCurrent),
         uploadPhoto: photoIntake ? (body, requestId) => sendIntakePhoto(client, isCurrent, body, requestId) : undefined
+      });
+      root.querySelector('.rva-progress')?.addEventListener('input', event => {
+        if (event.target.closest('form') && event.target.type !== 'file') draft = true;
       });
       if (measurementSaved) root.querySelector('.rva-progress-measurement [role="status"]')?.focus();
       if (checkinSaved) root.querySelector('[data-checkin-receipt]')?.focus();

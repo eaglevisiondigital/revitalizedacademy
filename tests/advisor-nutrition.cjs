@@ -31,13 +31,14 @@ test('Advisor shows requested diary facts only behind the existing gate and neve
             callback('INITIAL_SESSION',{user});
           },
         },
-        async rpc(name){
+        async rpc(name,args){
           calls.push(name);
           if(name==='get_my_ai_coach_chat')return {data:{
             available:false, status:knowledge?'generation_unavailable':'knowledge_unavailable',
             history:[{question:'Example question'}],
           }};
           if(name!=='get_my_advisor_nutrition')throw Error('unexpected call');
+          window.lastZone=args?.p_time_zone;
           if(window.hold)await new Promise(resolve=>{window.release=resolve;});
           return {data:{start_date:'2026-12-08',end_date:'2026-12-14',logged_days:6,nutrients:[
             {nutrient_key:'protein_g',goal:50,goal_type:'minimum',measured_days:3,below_days:1},
@@ -70,16 +71,19 @@ test('Advisor shows requested diary facts only behind the existing gate and neve
     assert.equal(await page.locator('#ai-coach-send').isDisabled(),true);
     assert.equal(await page.locator('#ai-coach-question').isDisabled(),true);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    assert.equal(await page.evaluate(()=>lastZone===Intl.DateTimeFormat().resolvedOptions().timeZone),true);
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent('rva:local-day')));
+    await details.getByText(/Below on 1 of 3/).waitFor();
     if(proof)await details.screenshot({path:path.join(proof,width+'-advisor.png')});
     await heading.click();
     await page.waitForFunction(()=>!document.querySelector('details').textContent.includes('Below on'));
-    await page.evaluate(()=>{window.hold=true;});
+    await page.evaluate(()=>{window.dispatchEvent(new CustomEvent('rva:local-day'));window.hold=true;});
     await heading.click();
     await page.waitForFunction(()=>Boolean(window.release));
     await page.evaluate(()=>{logout();release();});
     await workspace.waitFor({state:'hidden'});
     assert.doesNotMatch(await workspace.textContent(),/Below on|Example question/);
-    assert.deepEqual(await page.evaluate(()=>calls),['get_my_ai_coach_chat','get_my_ai_coach_chat','get_my_advisor_nutrition','get_my_advisor_nutrition']);
+    assert.deepEqual(await page.evaluate(()=>calls),['get_my_ai_coach_chat','get_my_ai_coach_chat','get_my_advisor_nutrition','get_my_advisor_nutrition','get_my_advisor_nutrition']);
     assert.deepEqual(errors,[]);
     await page.close();
   }
