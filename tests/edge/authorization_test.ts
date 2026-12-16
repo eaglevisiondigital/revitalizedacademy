@@ -74,7 +74,7 @@ Deno.test('onboarding claim forwards caller identity and never creates or change
 Deno.test('wrong onboarding recipient remains denied and cannot activate an account',async()=>{const {response,calls}=await run(memberAccount,{token:'a'.repeat(64)},{claimError:true});assert(response.status===403);assert(!calls.some(c=>c.method==='PATCH'||c.path.includes('/admin/users')));});
 
 Deno.test('recording a partial payment preserves the contracted amount and currency',async()=>{
- const {response,calls}=await run(override,{action:'record_payment',journey_id:own,payment_method:'cash',provider:'ignored',amount_cents:100,currency:'USD',reason:'Synthetic partial payment'},{paymentFixture:true});
+ const {response,calls}=await run(override,{action:'record_payment',journey_id:own,payment_method:'cash',amount_cents:100,currency:'USD',reason:'Synthetic partial payment'},{paymentFixture:true});
  assert(response.status===200,await response.text());
  const updates=calls.filter(c=>c.path.endsWith('/journey_enrollment_activations')&&c.method==='PATCH');assert(updates.length>0);
  assert(updates.every(c=>!Object.hasOwn(c.body||{},'amount_cents')&&!Object.hasOwn(c.body||{},'currency')),'Payment receipt must not reset contract price');
@@ -100,7 +100,7 @@ Deno.test('manual receipts cannot claim online processing or edit payments outsi
 
 Deno.test('manual receipts reject provider fields and gateway payment methods before writing', async () => {
  const receipt = {action:'record_payment', journey_id:own, payment_method:'cash', amount_cents:100, currency:'USD', reason:'Fixture'};
- for (const extra of [{provider:'nmi'}, {provider:null}, {provider_customer_id:'fixture'}, {gateway:'other'},
+ for (const extra of [{provider:'ignored'}, {provider:'nmi'}, {provider:null}, {provider_customer_id:'fixture'}, {gateway:'other'},
    {payment_method:'integrated_processor'}, {payment_method:'paypal'}]) {
    const {response, calls} = await run(override, {...receipt, ...extra}, {paymentFixture:true});
    assert(response.status === 400);
