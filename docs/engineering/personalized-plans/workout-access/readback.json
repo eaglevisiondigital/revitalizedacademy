@@ -1,0 +1,63 @@
+{
+  "site": "http://127.0.0.1:3098",
+  "hosted": false,
+  "backend": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "commit": "5e94679362d70f9183f3f069185355acf9507091",
+  "started": "2026-12-16T23:38:55.744Z",
+  "auth": [
+    {
+      "role": "coach",
+      "verifyHTTP": 200,
+      "distinctIdentityVerified": true
+    },
+    {
+      "role": "coach",
+      "verifyHTTP": 200,
+      "distinctIdentityVerified": true
+    }
+  ],
+  "readbackOnly": true,
+  "reopened": {
+    "workout": "Full Body Strength",
+    "date": "2026-12-16",
+    "sessions": 1
+  },
+  "scheduler": {
+    "status": 200,
+    "matches": 1
+  },
+  "denial": {
+    "coach_get_personalized_plans": {
+      "status": 403,
+      "code": "42501",
+      "noData": true
+    },
+    "coach_save_personalized_plan": {
+      "status": 403,
+      "code": "42501",
+      "noData": true
+    },
+    "get_coach_activity_programming": {
+      "status": 403,
+      "code": "42501",
+      "noData": true
+    },
+    "schedule_coach_client_workout": {
+      "status": 403,
+      "code": "42501",
+      "noData": true
+    }
+  },
+  "unchangedAfterDenial": true,
+  "noWorkoutOption": true,
+  "noPlanWrite": {
+    "status": 403,
+    "code": "42501",
+    "noData": true
+  },
+  "noPlanScheduler": {
+    "status": 400,
+    "code": "22023",
+    "message": "The client has no active workout access"
+  }
+}

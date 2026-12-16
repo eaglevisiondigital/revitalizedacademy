@@ -1,3 +1,7 @@
+## Coach workout access · December 16, 2026 · TEST only
+
+[Workout evidence and limitations](docs/engineering/personalized-plans/workout-access/README.md) cover the missing workout benefit on three private coaching templates and restored schedule RPCs. TEST ledger `20261216233521` is applied. Two coaches used hosted TEST Auth with the PR #382 frontend served locally. The assigned coach saved and reopened one session. The other coach received 42501 on both API paths. The affected customer was absent from TEST, the package mapping remains a preview assumption, and signed-in Netlify acceptance is outstanding. No production release.
+
 ## Personalized plans · December 16, 2026 · TEST review only
 
 [PR #382 and evidence](docs/engineering/personalized-plans/README.md) extend the existing workout assignments, completion receipts, meal plans, nutrition targets and diary. The two member-app migrations ran only on the isolated Supabase preview. The hosted database verified assignment, session and meal progress, permission checks and cross-client isolation under synthetic role claims. Netlify served all four routes. Owner and all-client admin checks passed in rollback-only transactions. Signed-in browser acceptance remains open. No production publish or payment changes.
