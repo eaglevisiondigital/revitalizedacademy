@@ -136,6 +136,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
   assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
+  assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2"/);
+  assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
   await t.test('the packaged Wins control switches in both directions for a manager', async () => {
     const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
     try {

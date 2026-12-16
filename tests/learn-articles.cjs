@@ -11,7 +11,7 @@ const article=i=>({id:'af220007-4000-4000-8000-'+String(i).padStart(12,'0'),titl
   status:'published',published_at:'2026-12-12T10:00:00Z'});
 
 async function learn(t,{trial=false,query='?view=articles',readArticles}={}) {
-  const w=new JSDOM(read('member/courses/index.html'),{url:route+query,runScripts:'outside-only'}).window;
+  const w=new JSDOM(read('member/courses/index.html'),{url:route+query,runScripts:'outside-only',pretendToBeVisual:true}).window;
   t.after(()=>w.close());
   const calls=[];
   let signOut;
@@ -42,6 +42,25 @@ test('Course-only trial cannot request the feed or a direct article',async t=>{
   assert.deepEqual(calls,[]);
 });
 
+test('Returning to an empty Learn tab shows the first publication without a reload',async t=>{
+  const rows=[];
+  const {doc,w,calls}=await learn(t,{readArticles:()=>({data:rows})});
+  const panel=doc.querySelector('.rva-article-feed');
+  assert.match(panel.textContent,/No articles have been published/);
+  rows.push(article(1));
+  doc.dispatchEvent(new w.Event('visibilitychange'));
+  await tick();
+  const link=panel.querySelector('.rva-article-card a');
+  assert.equal(link?.textContent,rows[0].title);
+  assert.equal(link.href,route+'?view=articles&article='+rows[0].id);
+  assert.equal(calls.length,2);
+  doc.querySelector('.rva-course-switcher button').click();
+  doc.dispatchEvent(new w.Event('visibilitychange'));
+  await tick();
+  assert.equal(calls.length,2);
+  assert.equal(panel.hidden,true);
+});
+
 test('Articles load independently of enrollment, paginate and preserve course switching',async t=>{
   const rows=Array.from({length:12},(_,i)=>article(i));
   const {calls,doc,w}=await learn(t,{readArticles:({range:[start,end]})=>({data:rows.slice(start,end+1)})});
@@ -55,6 +74,10 @@ test('Articles load independently of enrollment, paginate and preserve course sw
   assert.deepEqual(calls[1].range,[10,20]);
   assert.equal(doc.querySelectorAll('.rva-article-card').length,12);
   assert.equal(doc.activeElement.textContent,'Guide 10');
+  doc.dispatchEvent(new w.Event('visibilitychange'));
+  await tick();
+  assert.deepEqual(calls[2].range,[0,20]);
+  assert.equal(doc.querySelectorAll('.rva-article-card').length,12);
   doc.querySelector('.rva-course-switcher button').click();
   await tick();
   assert.equal(doc.querySelector('.rva-article-feed').childElementCount,0);
@@ -96,6 +119,10 @@ test('Article authoring rejects empty text and loses write access on permission 
   w.eval(read('portal/portal-programs.js'));
   await tick();
   const find=s=>w.document.querySelector(s);
+  const link=find('#program-content-summary a');
+  assert.equal(link.href,route+'?view=articles');
+  assert.equal(link.target,'_blank');
+  assert.match(link.getAttribute('aria-label'),/Articles 0.*new tab.*full membership required/);
   find('[data-program-content="articles"]').click();
   find('#program-content-new').click();
   find('#program-content-title-input').value='Demo';
@@ -105,8 +132,10 @@ test('Article authoring rejects empty text and loses write access on permission 
   assert.match(find('#program-content-form-status').textContent,/Enter article text/);
   find('#content-body').value='Draft text';
   state.rights.delete('learning.manage');
+  w.document.dispatchEvent(new w.CustomEvent('ra:permissions-loaded'));
   find('#program-content-form').requestSubmit();
   await tick();
+  assert.equal(find('#program-content-summary a'),null);
   assert.equal(state.calls.filter(call=>call.table==='learning_articles'&&call.op!=='select').length,0);
   w.document.dispatchEvent(new w.CustomEvent('ra:staff-access-reset'));
   assert.equal(find('#content-body').value,'');
