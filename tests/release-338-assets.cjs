@@ -19,7 +19,16 @@ function temporary(t) {
 }
 
 test('the allowlist covers the original 84 changed static assets, with Option B counted separately', () => {
-  const paths = reviewedPaths();
+  const nutrition = [
+    ...release.meal_capture, ...(release.nutrition_logging || []), ...(release.advisor_nutrition || []),
+  ];
+  const all = reviewedPaths();
+  for (const file of nutrition) {
+    assert.ok(all.includes(file));
+    assert.ok(fs.lstatSync(path.join(root, file)).isFile(), file);
+  }
+  assert.equal(all.length, new Set(all).size);
+  const paths = all.filter(file => !nutrition.includes(file));
   const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
   const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
   // CI checks out full history. An exported tree can use the independent path digest.
@@ -40,8 +49,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   ]);
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
   assert.ok(paths.includes('member/community/board.css'));
-  assert.ok(paths.includes('member/client-meal-photo.js'));
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 1);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
