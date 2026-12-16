@@ -52,8 +52,11 @@ function reviewedPaths() {
   }
   // The Wins controls in portal/index.html require both the manager and member modules.
   if (release.community_wins.length !== 5) throw Error('Incomplete Community Wins replacement');
+  if (release.member_recovery.length !== 1 || release.member_recovery[0] !== 'portal/portal-member-recovery.js') {
+    throw Error('Unexpected member recovery module');
+  }
   const paths = [...release.review_338, ...release.program_library, ...release.review_342, ...release.review_343,
-    ...release.community_like, ...release.community_wins];
+    ...release.community_like, ...release.community_wins, ...release.member_recovery];
   if (release.review_338.length !== 84 || release.program_library.length !== 3 || release.review_342.length !== 12 || release.review_343.length !== 5 || new Set(paths).size !== paths.length) {
     throw Error('Incomplete or duplicate release paths');
   }
