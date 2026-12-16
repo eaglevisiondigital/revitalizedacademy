@@ -1,0 +1,1277 @@
+[
+  {
+    "item": 1,
+    "role": "advocate",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/?workspace=affiliate",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/?workspace=affiliate#share-center",
+    "path": "Synthetic TEST advocate → Advocate Office → Share Center → all three personal links → Download QR code for each. Verified the three TEST destinations and PNG downloads.",
+    "file": "01-qr.png",
+    "time": "2026-12-14T18:02:35.108Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "eb6859efb06c7086780289341a02749caf2ef22d5fa24f95cfce34ebbffe73f5"
+  },
+  {
+    "item": 1,
+    "role": "advocate",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/?workspace=affiliate",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/?workspace=affiliate#share-center",
+    "path": "Synthetic TEST advocate → Advocate Office → Share Center → Download share image on each item. Saved rva-website-share.png, rva-health-hope-live-share.png, rva-vitality-roadmap-share.png.",
+    "file": "01-images.png",
+    "time": "2026-12-14T18:02:35.530Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "c499fbd300ff8733d1fc08b4b5ca6bbb94d0a5069e9dc939c42846f5f3f3a9db"
+  },
+  {
+    "item": 2,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/health-hope-live#registered-guests",
+    "path": "Owner → /portal/health-hope-live → Registered Guests → search Rowan Testgarden → View session history → both dated registrations.",
+    "file": "02-history.png",
+    "time": "2026-12-14T18:17:08.648Z",
+    "viewport": {
+      "width": 1410,
+      "height": 960
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "7332ca9be881e757c42f93eb1ab80e47eddbfdd90e6cfe4afecbf774a07f8809"
+  },
+  {
+    "item": 3,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/api/health-hope-live/test-mail",
+    "path": "Member as registered guest → /api/health-hope-live/test-mail → TEST registration email captured before external delivery.",
+    "file": "03-mail.png",
+    "time": "2026-12-14T18:11:25.898Z",
+    "viewport": {
+      "width": 430,
+      "height": 980
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "5513687b10400eb7d1222fd492b698c35484c3e374f613dbb180682733e73f51"
+  },
+  {
+    "item": 3,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/api/health-hope-live/join",
+    "path": "Registered member → private email joining link → Check in and join Zoom. Test preview records the click and stops before external Zoom.",
+    "file": "03-checkin.png",
+    "time": "2026-12-14T18:11:26.554Z",
+    "viewport": {
+      "width": 430,
+      "height": 980
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "244a191cae5753ce7ad6f7e63cbbe342d85eb90c7d90317dcc157e8a0da82661"
+  },
+  {
+    "item": 3,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/health-hope-live#verified-attendance",
+    "path": "Owner → Health & Hope Live → Verified Attendance → search Rowan Testgarden → 1 attended, email link check-in.",
+    "file": "03-attendance.png",
+    "time": "2026-12-14T18:17:11.668Z",
+    "viewport": {
+      "width": 1410,
+      "height": 960
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "e0425e7946ba93604e5c9ae92262b67d77e3f372f1071fe00a81da0185565d65"
+  },
+  {
+    "item": 3,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/health-hope-live#verified-attendance",
+    "path": "Owner → Verified Attendance → Rowan Testgarden → View session history → dated email link check-in.",
+    "file": "03-history.png",
+    "time": "2026-12-14T18:11:28.135Z",
+    "viewport": {
+      "width": 1410,
+      "height": 960
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "b0ddc067f4e939b5a40ccc42b6461b00ee4415924e420f076db7cf4435e1eb02"
+  },
+  {
+    "item": 4,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/app/",
+    "path": "Member Rowan Testgarden → Home → Streak 0, Level 0.",
+    "file": "04-before.png",
+    "time": "2026-12-14T18:12:49.872Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "d0fbbe7f0813f43daa3ab37a0fc1ba1f71ab01003beaf3b80da42d45782b3821"
+  },
+  {
+    "item": 4,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/habits/",
+    "path": "Member Rowan Testgarden → Home → More → Habit Tracker → TEST · Habit assignment 6814 → saved check-in.",
+    "file": "04-checkin.png",
+    "time": "2026-12-14T18:12:51.754Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "3953e5905cf32ff62198308095eae6d2a1293068b6530f62f26d638e1776d4fd"
+  },
+  {
+    "item": 4,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/app/",
+    "path": "Member Rowan Testgarden → Habit Tracker → Back to Member Home → Streak 1, Level 1.",
+    "file": "04-after.png",
+    "time": "2026-12-14T18:12:52.947Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "101a496ed7007a727d90d4dc5cae2e4d9dbc8865b83576a6a32d2c04c2ef987d"
+  },
+  {
+    "item": 5,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#people",
+    "path": "Owner (Rowan Testgarden’s assigned coach) → People → Directory → search Rowan Testgarden → Rowan Testgarden → Upload → title “Review plan 187773” → choose client-plan-187773.txt.",
+    "file": "05-upload.png",
+    "time": "2026-12-14T18:16:33.019Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "1c152dcda10c822724f8f0dc5a8b663cc0be4fa655e41a635cbdb686f5e442a3"
+  },
+  {
+    "item": 5,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#people",
+    "path": "Owner (Rowan Testgarden’s assigned coach) → People → Directory → search Rowan Testgarden → Rowan Testgarden → Upload → Upload Securely → close and reopen record → Secure client files → Download client-plan-187773.txt. All 80 bytes matched the original.",
+    "file": "05-coach-download.png",
+    "time": "2026-12-14T18:16:35.837Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "c11770809e9f0270de6ec85533f51c78464a87882ee4081930c314e552a08556"
+  },
+  {
+    "item": 5,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/files/",
+    "path": "Member (Rowan Testgarden) → Home → More → Client Files → Download client-plan-187773.txt. All 80 bytes matched the uploaded file.",
+    "file": "05-member-download.png",
+    "time": "2026-12-14T18:16:39.605Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "262c944b779640a932800cf82e0b2273fe257c52af97675327fa40e5db1e2713"
+  },
+  {
+    "item": 6,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#people",
+    "path": "Owner (Rowan Testgarden’s assigned coach) → People → Directory → search Rowan Testgarden → Rowan Testgarden → Message → enter “Your plan is ready in Client Files. Can you open it? 187773” → Send Message → sent message in transcript.",
+    "file": "06-sent.png",
+    "time": "2026-12-14T18:16:41.189Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "caab67482e19fcf752f0be59b5081387d6a977df0b2aa7b37c1959caf32456bd"
+  },
+  {
+    "item": 6,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/messages/",
+    "path": "Member (Rowan Testgarden) → Home → More → Coach Messages → open conversation → read coach message → reply “Yes, I downloaded my plan. Thank you! 187773” → Send Message → reload and reopen.",
+    "file": "06-reply.png",
+    "time": "2026-12-14T18:16:44.615Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "9619d46af96bbe5b400b404f11f6669c4cd4c8036ee1272a6c40d3d8b9f6e686"
+  },
+  {
+    "item": 6,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#people",
+    "path": "Owner (Rowan Testgarden’s assigned coach) → People → Directory → search Rowan Testgarden → Rowan Testgarden → Client Conversation → read both persisted messages on the record.",
+    "file": "06-history.png",
+    "time": "2026-12-14T18:16:46.158Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "8627ed77ae57b2ed68de6580be4df271d852b73485cc7f76095ab0867541be14"
+  },
+  {
+    "item": 7,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#team",
+    "path": "Owner (assigned coach) → Team → Alex Testgarden → Capacity → Max active clients, sessions per day and sessions per week all 0 → Save Capacity.",
+    "file": "07-team-limits.png",
+    "time": "2026-12-14T18:03:58.677Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "8a153c73a72a39c8ea5efb5590a4875169d0c2285e6fb665234be0fb6695c76a"
+  },
+  {
+    "item": 7,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#calendar",
+    "path": "Owner (assigned coach) → Calendar → Day → 2027-01-05 10:00 → New lead → Save appointment. The server rejected all three limits for Alex Testgarden.",
+    "file": "07-blocked.png",
+    "time": "2026-12-14T18:04:03.368Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "140ec6f79a8234311eb20c1e31c582e3fdcc24db76ff7c67cec1e0c96aa89655"
+  },
+  {
+    "item": 8,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#reports",
+    "path": "Owner → Reports → Executive Pulse → Active members by plan. 36 active memberships match the sum of the plan counts.",
+    "file": "08-reconcile.png",
+    "time": "2026-12-14T18:20:50.239Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "196664c3947d2fd0db0a83d399d541fc14b276a22a8793cebd0134b46451bd93"
+  },
+  {
+    "item": 8,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#reports",
+    "path": "Owner → Reports → Executive Pulse → Disabled plans and possible test records. The listed names remain included.",
+    "file": "08-records.png",
+    "time": "2026-12-14T18:20:50.652Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "8f88cd8e5fae61319ce984955ebcc1431b67ee51cb3daeb38dc56c048207c8bd"
+  },
+  {
+    "item": 8,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#reports",
+    "path": "Owner → Reports → Executive Pulse → Active members by plan → RVA synthetic progress and habit QA · 6. All 6 membership records listed.",
+    "file": "08-plan.png",
+    "time": "2026-12-14T18:20:53.603Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "dcc5dce992b765a224a5d0e22a745664d44e93ac24bd5a747a3256ae7144d9ab"
+  },
+  {
+    "item": 9,
+    "role": "advocate",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/?workspace=affiliate",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/?workspace=affiliate#referrals",
+    "path": "Synthetic TEST advocate → Advocate Office → Referrals → Add Contacts above My contacts → fill First name, Last name, Email and Phone.",
+    "file": "09-add.png",
+    "time": "2026-12-14T18:02:37.141Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "a1d7d7494166c5901d7063fb7f51c28f77c0c36994145426113017820f82ebd8"
+  },
+  {
+    "item": 9,
+    "role": "advocate",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/?workspace=affiliate",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/?workspace=affiliate#referrals",
+    "path": "Synthetic TEST advocate → Advocate Office → Referrals → Add contact → Jamie Testgarden appears in My contacts.",
+    "file": "09-list.png",
+    "time": "2026-12-14T18:02:38.387Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "37fd47b5032fc3a354fcb6012c1a4a2393bba80615cefead4fe2a7d8b04c50eb"
+  },
+  {
+    "item": 10,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#coaching",
+    "path": "Owner (Rowan Testgarden’s assigned coach) → Coaching → Work Desk → Create Task → Client → Rowan Testgarden.",
+    "file": "10-create.png",
+    "time": "2026-12-14T18:16:47.106Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "667253e2fe35d2138b1a66529ac31fab87c81857477651d66899cb5b935e7841"
+  },
+  {
+    "item": 10,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#coaching",
+    "path": "Owner (Rowan Testgarden’s assigned coach) → Coaching → Work Desk → Create Task → Client → Rowan Testgarden → Save Task. Repeat for Coach or staff → Alex Testgarden (Owner) and General work · No person → reload → Team Work.",
+    "file": "10-team.png",
+    "time": "2026-12-14T18:16:52.783Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "8f3bb946f5c199474da67c5127fbdd6ea0f229bf80fd12afe27f627ebf1d3983"
+  },
+  {
+    "item": 11,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#coaching",
+    "path": "Owner (Rowan Testgarden’s assigned coach) → Coaching → Work Desk → Create Task → General work · No person → Save Task → reload → Team Work → Complete “Add captions to the video 187773” → reload → Task History → verify the Owner’s name and completion time.",
+    "file": "11-history.png",
+    "time": "2026-12-14T18:16:55.213Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "9476311cfc20028337a94b86edcaaacdd640babe1ffd09372545d279de23396a"
+  },
+  {
+    "item": 12,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#calendar",
+    "path": "Owner (assigned coach) → Calendar → Day → 2027-01-05 → choose 10:00.",
+    "file": "12-day.png",
+    "time": "2026-12-14T18:04:08.991Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "f715a360f3e9f950052bef12921346f2eed4f58b73b46c253f236935a0b01661"
+  },
+  {
+    "item": 12,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#calendar",
+    "path": "Owner (assigned coach) → Calendar → Day → 2027-01-05 10:00 → Consultation → Alex Testgarden (assigned coach) → New lead → Jamie Calendar1434613 → Save appointment. Meeting URL matched the coach’s saved link.",
+    "file": "12-created.png",
+    "time": "2026-12-14T18:04:18.893Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "e056f8356e6e8a4a1a5a44317cc4f8ccbc4dae40ddf68b0df089a33d453403a8"
+  },
+  {
+    "item": 12,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#calendar",
+    "path": "Owner (assigned coach) → Calendar → Jamie Calendar1434613 → Open Contact → confirm the new Lead record and email.",
+    "file": "12-lead.png",
+    "time": "2026-12-14T18:04:20.276Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "e26dfe5ed5c120ce8ab70f0f3fc986c8dda49f83f1228bfa026a71c96369e8fd"
+  },
+  {
+    "item": 12,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#calendar",
+    "path": "Owner (assigned coach) → Calendar → Week → 2027-01-05 → choose 13:00.",
+    "file": "12-week.png",
+    "time": "2026-12-14T18:04:20.927Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "25965db787057b5516fcebfaba923c7d96d45579aa0ffdcd55eb78d1703a811c"
+  },
+  {
+    "item": 12,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#calendar",
+    "path": "Owner (assigned coach) → Calendar → Week → 2027-01-05 13:00 → Existing contact → Jamie Calendar1434613 → Save appointment. Meeting URL matched the saved class.",
+    "file": "12-week-saved.png",
+    "time": "2026-12-14T18:04:22.791Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "1021c5930e4699d84d12c75c27e0d2cb05c362f6f6e078e71fe0adff32a2156f"
+  },
+  {
+    "item": 12,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#calendar",
+    "path": "Owner (assigned coach) → Calendar → Month → choose 2027-01-05.",
+    "file": "12-month.png",
+    "time": "2026-12-14T18:04:24.495Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "7c8b525544306925a828a64aac9130934ec8851d86401050e110c47ffa88d5a8"
+  },
+  {
+    "item": 12,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#calendar",
+    "path": "Owner (assigned coach) → Calendar → Month → 2027-01-05 16:00 → Existing contact → Jamie Calendar1434613 → Save appointment. The new row kept the custom URL.",
+    "file": "12-month-saved.png",
+    "time": "2026-12-14T18:04:26.267Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "8096418055970bf4e22e10d02354ff4690b0a80e0b4cdc2c3f39339d29423743"
+  },
+  {
+    "item": 13,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#people",
+    "path": "Owner → Reports → RVA synthetic progress and habit QA · 6 → Open in People → People Directory → Plan or course → All plans and courses → RVA synthetic progress and habit QA. Filtered results include Rowan Testgarden.",
+    "file": "13-filter.png",
+    "time": "2026-12-14T18:20:54.468Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "9135fcccc30c6c9e5dbf7c7ca5c8decb8b20a467452074d9b0c6134eb3e3d3c2"
+  },
+  {
+    "item": 13,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#people",
+    "path": "Owner → People Directory → Plan or course → Courses → CL31 QA Video Course. All people · 1 total.",
+    "file": "13-course.png",
+    "time": "2026-12-14T18:20:55.057Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "e982b8c71f0a1030c498617e715be4c0c1e2df23a93c300d9d14ee0ec34bf7d7"
+  },
+  {
+    "item": 13,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#people",
+    "path": "Owner → People Directory → Plan or course → RVA synthetic progress and habit QA → Search → Rowan Testgarden. One matching result.",
+    "file": "13-search.png",
+    "time": "2026-12-14T18:20:56.025Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "5d838de26041b6814eb8ed9a4cb34d3b8b0a6c8b39e44abaa8e1f42ca2f51629"
+  },
+  {
+    "item": 14,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#reports",
+    "path": "Owner → Reports → Executive Pulse → Active Members. Opened the 36 active memberships and found Rowan Testgarden.",
+    "file": "14-members.png",
+    "time": "2026-12-14T18:20:51.087Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "e79db41eccf31685026e94e57b17a3b5c0b7eaf6d506cb1b6fbb5962ca5cd8e9"
+  },
+  {
+    "item": 14,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#reports",
+    "path": "Owner → Reports → Executive Pulse → Stalled Journeys. Opened 6 overdue journeys.",
+    "file": "14-stalled.png",
+    "time": "2026-12-14T18:20:51.536Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "0b3d76e0c5e86ab64cb68d841169520fa922f041d040a93d470fcc9b1a0b94fa"
+  },
+  {
+    "item": 14,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#reports",
+    "path": "Owner → Reports → Executive Pulse → Member check-ins. Active members are grouped by the last seven days and pending reviews include earlier submissions.",
+    "file": "14-overview.png",
+    "time": "2026-12-14T18:20:51.911Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "f05a362ff1f66736fce601f27a1afd1f9791e75350f9325b89d5481b4b3e6729"
+  },
+  {
+    "item": 14,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#reports",
+    "path": "Owner → Reports → Executive Pulse → Member check-ins → Checked in. Opened 1 entry.",
+    "file": "14-checked.png",
+    "time": "2026-12-14T18:20:52.340Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "677d8928598e0558ca57f7f76af4a1204da2ea1a116d713e3c8fb27199622d9f"
+  },
+  {
+    "item": 14,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#reports",
+    "path": "Owner → Reports → Executive Pulse → Member check-ins → No check-in. Opened 34 entries.",
+    "file": "14-missing.png",
+    "time": "2026-12-14T18:20:52.767Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "7a5dfc0e9c0e512b80fe5dd9005a6718e32f047bc3d824fbbb866719ba40cc53"
+  },
+  {
+    "item": 14,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#reports",
+    "path": "Owner → Reports → Executive Pulse → Member check-ins → Unreviewed. Opened 1 entry.",
+    "file": "14-unreviewed.png",
+    "time": "2026-12-14T18:20:53.201Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "45fd1c5e6cc6f19fe2b8627fca3573b04aa43997b24ba64ea8568d717a45791c"
+  },
+  {
+    "item": 15,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/health-hope-live#event-operations",
+    "path": "Owner → Health & Hope Live → Event Operations → Dec 24 guest session → 2 Registered.",
+    "file": "15-count.png",
+    "time": "2026-12-14T18:17:09.100Z",
+    "viewport": {
+      "width": 1410,
+      "height": 960
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "560d2cf7ae26656c8772ed13ab8424e101970b9e4d53403d0bf33d6fee29afa9"
+  },
+  {
+    "item": 15,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/health-hope-live#registered-guests",
+    "path": "Owner → Health & Hope Live → Event Operations → Dec 24 registered count → Registered Guests for Dec 24 only.",
+    "file": "15-directory.png",
+    "time": "2026-12-14T18:17:10.299Z",
+    "viewport": {
+      "width": 1410,
+      "height": 960
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "f414d48b652d636bf639db7ee94402672a083d2e92bf694a38763c0b15b7cadf"
+  },
+  {
+    "item": 15,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/health-hope-live#registered-guests",
+    "path": "Owner → Health & Hope Live → Registered Guests → Event and date → check-in session → only Rowan Testgarden.",
+    "file": "15-filter.png",
+    "time": "2026-12-14T18:17:10.952Z",
+    "viewport": {
+      "width": 1410,
+      "height": 960
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "df48edccfbcd4d82cc05831ccac721350f74d051900a4bab7e966ee62d7586f1"
+  },
+  {
+    "item": 16,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/health-hope-live#scheduling",
+    "path": "Owner → Health & Hope Live → Event Operations → Dec 24 Edit session → enter guest speaker, topic and reason.",
+    "file": "16-edit.png",
+    "time": "2026-12-14T18:11:19.563Z",
+    "viewport": {
+      "width": 1410,
+      "height": 960
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "52d0b62c57ad52e32bc5e8a2593b07b084054ce3893716b47886dfd2353837b3"
+  },
+  {
+    "item": 16,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/health-hope-live",
+    "path": "Owner → Save session → reload Health & Hope Live → Event Operations → guest and story persisted for Dec 24.",
+    "file": "16-saved.png",
+    "time": "2026-12-14T18:11:21.130Z",
+    "viewport": {
+      "width": 1410,
+      "height": 960
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "ca171ce9a3020a6f135277121d52941be9fa1c294f17f2b79f2aaaf6845ab785"
+  },
+  {
+    "item": 16,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/health-hope-live",
+    "path": "Owner → public Health & Hope Live page → Choose your session → Dec 24 → same speaker and topic. Registration disabled for this preview.",
+    "file": "16-public.png",
+    "time": "2026-12-14T18:11:28.869Z",
+    "viewport": {
+      "width": 1410,
+      "height": 960
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "b4ec6ff98c28ae221cfe3399110051a26a4cb133134e038ef207b337f372afbf"
+  },
+  {
+    "item": 17,
+    "role": "advocate",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/?workspace=affiliate",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/?workspace=affiliate#qr-link-tools",
+    "path": "Synthetic TEST advocate → Advocate Office → QR & Link Tools → view all three links without the Share Center art → download each QR code.",
+    "file": "17-tools.png",
+    "time": "2026-12-14T18:02:36.458Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "7b89141546feb750d259a4749d0560e1dfc272d01b27127db1b6fd545d5278d3"
+  },
+  {
+    "item": 18,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/app/",
+    "path": "Member · Rowan Testgarden → Member Home → Complete your profile. The next unanswered detail, profile editor and coaching plan share one card.",
+    "file": "18-profile.png",
+    "time": "2026-12-14T18:03:12.062Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "7d136f7d4460d06694b40b141dd10e4ac15d8bc412579dc407dc794396a49028"
+  },
+  {
+    "item": 18,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/app/",
+    "path": "Member · Rowan Testgarden → Member Home → Add height → Save → reload. The completed field dropped away.",
+    "file": "18-next.png",
+    "time": "2026-12-14T18:03:14.568Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "963ba4874e18a7989757676dcd6d6bb883238c9c23ea4f5ed190c6cd0bc25da5"
+  },
+  {
+    "item": 19,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#team",
+    "path": "Owner (assigned coach) → Account & Settings → Recurring Zoom links → Calendar review class → Save group link.",
+    "file": "19-group-settings.png",
+    "time": "2026-12-14T18:04:07.652Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "6f6efc666814a00658695d1d7e9d6495bc77d9b544b5ebb279f84547bd0ee609"
+  },
+  {
+    "item": 19,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#team",
+    "path": "Owner (assigned coach) → Account & Settings → Recurring Zoom links → My recurring Zoom link. Reopened settings and verified the saved coach URL.",
+    "file": "19-coach-settings.png",
+    "time": "2026-12-14T18:20:42.815Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "27a0cc479793b4a5848e69333384f2327c7ad3c848929ad6924c63f6f5174019"
+  },
+  {
+    "item": 19,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#calendar",
+    "path": "Owner (assigned coach) → Calendar → Day → 2027-01-05 10:00 → Alex Testgarden (assigned coach) → New lead → Meeting link → recurring Zoom.",
+    "file": "19-choose-coach.png",
+    "time": "2026-12-14T18:04:10.263Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "d8961b3981094a5c039d6ea61a300689a8631e32c12e06c8954df9e88e46c9bb"
+  },
+  {
+    "item": 19,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#calendar",
+    "path": "Owner (assigned coach) → Calendar → Week → 2027-01-05 13:00 → Existing contact → Jamie Calendar1434613 → Meeting link → Class · Calendar review class.",
+    "file": "19-choose-group.png",
+    "time": "2026-12-14T18:04:21.836Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "47948ce1c68ea2df685a83d44cea524f69dae6d893f6dc0d1b66b26b33b5d490"
+  },
+  {
+    "item": 19,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#calendar",
+    "path": "Owner (assigned coach) → Calendar → Month → 2027-01-05 → Existing contact → Jamie Calendar1434613 → 16:00 → Meeting link → Custom link.",
+    "file": "19-custom.png",
+    "time": "2026-12-14T18:04:25.342Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "d8f9cb50e17f21cc63498ce321f50fbf5614908fc5b52e8989daaaf6d5adef51"
+  },
+  {
+    "item": 20,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/nutrition/",
+    "path": "Member (Rowan Testgarden) → Home → More → Nutrition / Meal Plans → 2026-12-14 → Add water → 250 mL → Done. Hydration increased from 0 mL to 250 mL.",
+    "file": "20-water.png",
+    "time": "2026-12-14T18:20:02.830Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "3dc9152d5955f85765803dd9f01a0ca1c7925ed486a9b0c39c681253de282992"
+  },
+  {
+    "item": 20,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/nutrition/",
+    "path": "Member (Rowan Testgarden) → Home → More → Nutrition / Meal Plans → 2026-12-14 → Search foods → water → Search → Plain water → 2.5 servings of 100 mL.",
+    "file": "20-food-search.png",
+    "time": "2026-12-14T18:20:03.465Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "a1531692df407a82cf03d2dbd9768cef4a2b63326846abdcf0dd944b5778bf7f"
+  },
+  {
+    "item": 20,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/nutrition/",
+    "path": "Member (Rowan Testgarden) → Home → More → Nutrition / Meal Plans → 2026-12-14 → Add to Diary → reload. Both entries persisted and increased hydration to 500 mL.",
+    "file": "20-total.png",
+    "time": "2026-12-14T18:20:05.012Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "b48e01832aeefc03d6ff10cfa57dd44008da64302acdbdedab1da848aa1e8a16"
+  },
+  {
+    "item": 21,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/nutrition/summary/",
+    "path": "Member (Rowan Testgarden) → Home → More → Nutrition / Meal Plans → 2026-12-14 → View Nutrition Summary → All nutrients. Counted 101 nutrient rows.",
+    "file": "21-panel.png",
+    "time": "2026-12-14T18:20:06.345Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "cc0a78f5e81a80db428ad99b587402fe40679c1e3c111ce1f0e92df0ca87c764"
+  },
+  {
+    "item": 21,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/nutrition/summary/",
+    "path": "Member (Rowan Testgarden) → Home → More → Nutrition / Meal Plans → 2026-12-14 → View Nutrition Summary → All nutrients → Find a nutrient or category → water.",
+    "file": "21-water.png",
+    "time": "2026-12-14T18:20:06.668Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "f0b2d07037f1cb539e85dfcdcd6c394e9832a48241eb60d7b0b3f787a7334ebe"
+  },
+  {
+    "item": 22,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/nutrition/",
+    "path": "Member (Rowan Testgarden) → Home → More → Nutrition / Meal Plans → Save a meal → Creamy Garlic Chicken & Veggies → Dinner → Repeat on selected weekdays → Sun.",
+    "file": "22-setup.png",
+    "time": "2026-12-14T18:20:08.366Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "a4920ba583af3b13bc73075569f56a3c9e90d788a37ad4fe2fb83a3e19356efa"
+  },
+  {
+    "item": 22,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/nutrition/",
+    "path": "Member (Rowan Testgarden) → Home → More → Nutrition / Meal Plans → 2026-12-20 → Save a meal → Creamy Garlic Chicken & Veggies → Breakfast → Save for any day → Save meal. Repeat for Dinner → Repeat on selected weekdays → Sun → Save meal. Both available without adding diary entries.",
+    "file": "22-sunday.png",
+    "time": "2026-12-14T18:20:08.884Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "9c0327e051491b89b048e7c72840ecf77bad69875e5afa32d9612df5d3b19311"
+  },
+  {
+    "item": 22,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/nutrition/",
+    "path": "Member (Rowan Testgarden) → Home → More → Nutrition / Meal Plans → Diary date → 2026-12-21 (Monday). Only the undated breakfast is selectable.",
+    "file": "22-monday.png",
+    "time": "2026-12-14T18:20:09.384Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "fd853509bc5e3e38da746ab1938819348468d1d70c49708f567095d3848675c9"
+  },
+  {
+    "item": 22,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/nutrition/",
+    "path": "Member (Rowan Testgarden) → Home → More → Nutrition / Meal Plans → Diary date → 2026-12-20 (Sunday) → Sunday dinner → Add to diary → Food Diary. Creamy Garlic Chicken & Veggies is logged once more.",
+    "file": "22-log.png",
+    "time": "2026-12-14T18:20:10.200Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "1b6ac882133d7f9bafff2bc8d3f183dce302b6b6",
+    "sha256": "c3b7ff61a5852fcb4b52df88a362d2d8a1b977c3c46cac4b43c1adb7287ca3d4"
+  },
+  {
+    "item": 23,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#people",
+    "path": "Owner (assigned coach) → People → Directory → search Rowan Testgarden → Rowan Testgarden → Manage Coaching → Habits → TEST · Habit assignment 6814 → Edit habit → weekly to Daily → Target per day 3 → Unit times.",
+    "file": "23-edit.png",
+    "time": "2026-12-14T18:05:22.279Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "fb9e07fcadfd29ce77523e4a058fe9deed7c9a1700aa3db28fd4b05df0563d19"
+  },
+  {
+    "item": 23,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#people",
+    "path": "Owner (assigned coach) → People → Directory → search Rowan Testgarden → Rowan Testgarden → Manage Coaching → Habits → TEST · Habit assignment 6814 → Save changes → assignment displays Daily, Target 3 times.",
+    "file": "23-saved.png",
+    "time": "2026-12-14T18:05:24.435Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "8126109b02e2a2ad4ab4c285de61891a4cea89411b531340093ffda49db09d6e"
+  },
+  {
+    "item": 23,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/habits/",
+    "path": "Member Rowan Testgarden → Home → More → Habit Tracker → TEST · Habit assignment 6814 → 3 times daily.",
+    "file": "23-member.png",
+    "time": "2026-12-14T18:12:51.155Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "608289a892adca2faa82b786bf414ed6d2813a3c96758c47fd902e713e78cbe3"
+  },
+  {
+    "item": 24,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#content-library",
+    "path": "Owner → Content Library → Habits → New Content → Habit → TEST · Habit assignment 6814 → weekly target 1 → Member instructions.",
+    "file": "24-create.png",
+    "time": "2026-12-14T18:04:53.823Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "cc18f161b4953ebaad55b13bc02fabe18a1a050a3003c36b0f2bfb4291c86be8"
+  },
+  {
+    "item": 24,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#content-library",
+    "path": "Owner → Content Library → Habits → Save habit → TEST · Habit assignment 6814 (one reusable standard).",
+    "file": "24-library.png",
+    "time": "2026-12-14T18:05:04.213Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "388b804eda7de628e30cfc8a8e620b3151b6349c9e19dfd794e8f79cd1762f1e"
+  },
+  {
+    "item": 24,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#content-library",
+    "path": "Owner → Content Library → Habits → TEST · Habit assignment 6814 → Assign habit → member → Rowan Testgarden → Assign to 1 member. Assigned to 1 member.",
+    "file": "24-member.png",
+    "time": "2026-12-14T18:05:07.773Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "7d3193ad0b5200ffca01efa02329dc2eb1f38aae39b09a7ba8c2dc85b91c2653"
+  },
+  {
+    "item": 24,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#content-library",
+    "path": "Owner → Content Library → Habits → TEST · Habit assignment 6814 → Assign habit → phase → TEST · Phase 6814 (1) → Assign to 1 member. Assigned to 1 member.",
+    "file": "24-phase.png",
+    "time": "2026-12-14T18:05:08.482Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "e39a0df9646646f1837ee7a4be5578669bfe894788d788244f7bfbff41663f65"
+  },
+  {
+    "item": 24,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#content-library",
+    "path": "Owner → Content Library → Habits → TEST · Habit assignment 6814 → Assign habit → program → RVA synthetic progress and habit QA (2) → Assign to 2 members. Assigned to 0 members. Already assigned or paused for 2.",
+    "file": "24-program.png",
+    "time": "2026-12-14T18:05:09.106Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "1837ca4b4b419b3a5f587eac41c99236275072c7993929d420af61d3d0a2bd44"
+  },
+  {
+    "item": 24,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#content-library",
+    "path": "Owner → Content Library → Habits → TEST · Habit assignment 6814 → Assign habit → plan → RVA synthetic progress and habit QA · whole program (2) → Assign to 2 members. Assigned to 0 members. Already assigned or paused for 2.",
+    "file": "24-plan.png",
+    "time": "2026-12-14T18:22:06.578Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "b79b7c9e667ec13489be356098792b7896d6a467",
+    "sha256": "2ee0ae8addd6a2448bc4bc715a128eab21d5b34434e26d40969ab53efd7e2f9c"
+  },
+  {
+    "item": 25,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/intake/",
+    "path": "Member · Rowan Testgarden → Member Home → Complete your profile → Continue to Basic Info → answers from your Vitality Roadmap. Saved height and the prospect section are absent.",
+    "file": "25-roadmap.png",
+    "time": "2026-12-14T18:17:03.402Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "48fe60b7f76a4ce76fcc3dad86ac52008a619b19745b57401b76aa70fd5a7584"
+  },
+  {
+    "item": 25,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/intake/",
+    "path": "Member · Rowan Testgarden → Member Home → Continue to Basic Info → Go to profile page → Health Diagnostic 2. The answered symptoms question 3 is omitted.",
+    "file": "25-missing.png",
+    "time": "2026-12-14T18:17:03.717Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "b23ea850b2758cfd31f750c13b2ea099f015c191",
+    "sha256": "6ba34a5eb17f5a15afc2d0b5a153aa58b4969997e454d886801e160d94570fa8"
+  },
+  {
+    "item": 26,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/app/",
+    "path": "Member · Rowan Testgarden → Member Home → Health Score → Add height → focused the matching profile field → entered 172.",
+    "file": "26-guidance.png",
+    "time": "2026-12-14T18:03:12.410Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "a09d9e14447bd8ba886c1913626e17ca4edbd4b044ceaba3e0f9a811978c623e"
+  },
+  {
+    "item": 27,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#people",
+    "path": "Owner (assigned coach) → People → search Rowan Testgarden → client record → Starting score → 66 → Assign starting score.",
+    "file": "27-assigned.png",
+    "time": "2026-12-14T18:03:22.046Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "14b37de2dda5af29d6b6dff48956de723fca4bb70b3d194eb385a34f03201eae"
+  },
+  {
+    "item": 27,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/app/",
+    "path": "Member · Rowan Testgarden → Member Home → Health Score. Coach-assigned starting score 66 persisted.",
+    "file": "27-coach.png",
+    "time": "2026-12-14T18:03:23.194Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "1487138bb2e14927f57dd670059f3bd3b2e0379e0132910acb60b994e6f23455"
+  },
+  {
+    "item": 27,
+    "role": "member2",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/app/",
+    "path": "Member · Morgan Testgarden → Member Home → Health Score. Existing released TEST Roadmap supplies the starting score of 78.",
+    "file": "27-roadmap.png",
+    "time": "2026-12-14T18:03:25.644Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "d195f8aa04427a3c0869cdda05e9cf4b25b8300f",
+    "sha256": "7bc65aaa75a754be7c7acd272a424d9210544e3529ffea8129b8d50a8da94d9d"
+  },
+  {
+    "item": 27,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/app/",
+    "path": "Member · Rowan Testgarden → Member Home → Health Score after a synthetic Roadmap release. The issued score of 81 automatically replaced the coach-assigned 66.",
+    "file": "27-replaced.png",
+    "time": "2026-12-14T18:11:35.901Z",
+    "viewport": {
+      "width": 430,
+      "height": 1000
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "d0fbbe7f0813f43daa3ab37a0fc1ba1f71ab01003beaf3b80da42d45782b3821"
+  },
+  {
+    "item": 27,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/#people",
+    "path": "Owner (assigned coach) → People → search Rowan Testgarden → client record → Starting score. Issued result is read-only.",
+    "file": "27-protected.png",
+    "time": "2026-12-14T18:11:41.287Z",
+    "viewport": {
+      "width": 1480,
+      "height": 1050
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "bde922279ca5b3734ce198c3ce7a35b9703e9a23050d00b2e21e62bfb96c29f3"
+  },
+  {
+    "item": 28,
+    "role": "owner",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/portal/health-hope-live#scheduling",
+    "path": "Owner → /portal/health-hope-live → Scheduling → Group classes → Rev Up Monday → 7 PM Eastern → 60 min → Every week → Published → Save class.",
+    "file": "28-class.png",
+    "time": "2026-12-14T18:11:21.608Z",
+    "viewport": {
+      "width": 1410,
+      "height": 960
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "3da144388a64e2e5034db74e0925d632458c8f1ef86669f17f8126bf6cc0e1c9"
+  },
+  {
+    "item": 28,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/events/",
+    "path": "Member → /member/app/ → Events → group classes and Health & Hope Live with the saved guest speaker.",
+    "file": "28-events.png",
+    "time": "2026-12-14T18:11:24.955Z",
+    "viewport": {
+      "width": 430,
+      "height": 980
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "c5c3713d8dd825f9a6f312a373e212d4df399f26b011b4ee6d5ac72761b1ab84"
+  },
+  {
+    "item": 28,
+    "role": "member",
+    "entry": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/",
+    "url": "https://deploy-preview-338--revitalizedacademy.netlify.app/member/events/",
+    "path": "Member → Events → Group classes → recurring Mondays at 7–8 PM Eastern.",
+    "file": "28-weekly.png",
+    "time": "2026-12-14T18:11:25.280Z",
+    "viewport": {
+      "width": 430,
+      "height": 980
+    },
+    "commit": "27ad35a27a70d53dc90fc1268cee89362fcd1c74",
+    "sha256": "88d03daf42d7afd31165489d2d722a60197989c81a7685a9d8e6394b214a73a1"
+  }
+]

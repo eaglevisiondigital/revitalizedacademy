@@ -147,6 +147,11 @@ export async function handleInvoiceAction(action, body, {
 
   const delivery = await invoiceCommand(staffCheckout ? 'checkout_context' : 'delivery_context', input);
   if (delivery.invoice) return delivery.invoice;
+  // Never replace the route or currency of a previously issued invoice.
+  if ((delivery.gateway != null && delivery.gateway !== 'nmi') ||
+      (delivery.currency != null && delivery.currency !== 'CAD')) {
+    throw new PaymentError('invoice_market_unavailable');
+  }
   const mode = billingInvoiceTestMode(env);
   sandboxRecipient(env, delivery.payer_email);
   nmiProviderFactory(env, fetcher).cardForm('CAD');
@@ -171,7 +176,8 @@ export async function handleInvoiceAction(action, body, {
 
   const bindings = emailBindings(env);
   const job = await invoiceCommand('claim_send', {
-    ...input, provider_mode: mode, token_hash: tokenHash(token), payer_email: delivery.payer_email,
+    ...input, gateway: 'nmi', provider_mode: mode,
+    token_hash: tokenHash(token), payer_email: delivery.payer_email,
   });
   if (job.invoice) return job.invoice;
 

@@ -1,16 +1,17 @@
 /* Build 95 Step 2 Health Profile engine — no Free Vitality Assessment question bank. */
 (() => {
   'use strict';
-  const SECTIONS=window.RVAHealthProfile91Sections||[];
-
-  /* Build 95 presentation/copy refinements requested during Step 2 QA. */
+  // Keep the source catalog and answer IDs intact. Lead questions belong to
+  // the Roadmap, not the post-enrollment profile. Never drop earlier answers.
+  const catalog = window.RVAHealthProfile91Sections || [];
+  const SECTIONS = ['basic','diagnostic','discovery'].flatMap((group,part) =>
+    catalog.filter(section => section.items[0].id.startsWith(group+'_'))
+      .map(section => ({...section, kicker:section.kicker.replace(/^Part [12]/, 'Part '+part)}))
+  );
   const navCss=document.createElement('link');
   navCss.rel='stylesheet';
   navCss.href='css/health-profile95-nav.css?v=95';
   document.head.appendChild(navCss);
-  SECTIONS.flatMap(section=>section.items||[]).forEach(item=>{
-    if(item.id==='lead_15') item.label='How does your home/family situation influence your health habits?';
-  });
 
   const form = document.querySelector('[data-health91-form]');
   const stage = document.querySelector('[data-health91-stage]');
@@ -76,8 +77,16 @@
     return `<div class="health91-question" data-question-id="${esc(item.id)}"><div class="health91-question-number">${ordinal}</div><div class="health91-question-main"><label>${esc(item.label)}</label>${item.help?`<p class="health91-help">${esc(item.help)}</p>`:''}${control}</div></div>`;
   };
 
-  let current=Number.isInteger(secureJourney?.startIndex) ? Math.max(0,Math.min(SECTIONS.length-1,secureJourney.startIndex)) : 0;
-  const answers={...(secureJourney?.savedAnswers||{})};
+  // The Journey service upserts by key. Leave prior lead answers in place
+  // without copying them into later enrollment submissions.
+  const answers=Object.fromEntries(Object.entries(secureJourney?.savedAnswers||{})
+    .filter(([key])=>!key.startsWith('lead_')));
+  // Legacy drafts have numeric section markers. Even an optional blank was
+  // saved as an empty string, so a missing key indicates an unvisited field.
+  const resume = SECTIONS.findIndex(section=>section.items[0].id===secureJourney?.resumeKey);
+  const unvisited = SECTIONS.findIndex(section=>section.items.some(item=>visibleFor(item) && !Object.hasOwn(answers,item.id)));
+  const nextUnseen = unvisited>=0 ? unvisited : SECTIONS.length-1;
+  let current = resume>=0 ? Math.min(resume,nextUnseen) : nextUnseen;
   const saveCurrent = () => {
     const section=SECTIONS[current];
     section.items.filter(visibleFor).forEach(item=>{
@@ -113,13 +122,13 @@
 
   const collect = () => { saveCurrent(); return {...answers}; };
 
-  const saveSecureProgress = async () => {
+  const saveSecureProgress = async (destination) => {
     if (!secureJourney?.saveProgress) return;
     const percent=Math.round(((current+1)/SECTIONS.length)*100);
     if (status){status.textContent='Saving your progress…';status.className='health91-status is-working';}
     await secureJourney.saveProgress({
       answers:{...answers},
-      sectionIndex:current,
+      sectionKey:SECTIONS[destination].items[0].id,
       completionPercent:Math.min(99,percent)
     });
     if (status){status.textContent='Progress saved.';status.className='health91-status';}
@@ -133,14 +142,14 @@
     if(contextNote){
       if(context.enrollment_for==='spouse') contextNote.innerHTML=`<strong>Continuing ${esc(context.full_name)}’s profile.</strong> The adult being enrolled should answer these questions personally whenever possible. If they need help navigating the form, you may assist with their permission.`;
       else if(context.enrollment_for==='child') contextNote.innerHTML=`<strong>Continuing ${esc(context.full_name)}’s profile.</strong> A parent or guardian may assist. Answer based on the person being enrolled; where a question does not apply, you may leave it blank.`;
-      else contextNote.innerHTML=`<strong>Step 1 is saved.</strong> We already have your basic enrollment information, so you can continue directly into the deeper profile.`;
+      else contextNote.innerHTML=`<strong>Step 1 is saved.</strong> We have your enrollment contact details. Your answers here help your coach prepare for your first session.`;
     }
   };
 
   back?.addEventListener('click',async()=>{
     if(current>0){
       saveCurrent();
-      try{await saveSecureProgress();}catch(_){}
+      try{await saveSecureProgress(current-1);}catch(_){}
       current--;
       render();
     }
@@ -148,7 +157,7 @@
   next?.addEventListener('click',async()=>{
     if(current<SECTIONS.length-1){
       saveCurrent();
-      try{await saveSecureProgress();}catch(e){
+      try{await saveSecureProgress(current+1);}catch(e){
         if(status){status.textContent='We could not save your progress just now. Please check your connection and try again.';status.className='health91-status is-error';}
         return;
       }

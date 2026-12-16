@@ -1,6 +1,8 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {createHmac} from 'node:crypto';
 import {cents,decimal,equalSplit,validatePlan,newToken,tokenHash,PaymentError} from '../netlify/functions/_shared/payment-domain.mjs';
 import {paymentApp} from '../netlify/functions/_shared/payments.mjs';
+import {handleBillingSubscriptions} from '../netlify/functions/_shared/billing-subscriptions.mjs';
+import {coachingMembershipApp} from '../netlify/functions/_shared/coaching-membership.mjs';
 import {readFileSync} from 'node:fs';
 import {JSDOM} from 'jsdom';
 import {nmiGateway,validNmiToken} from '../netlify/functions/_shared/nmi.mjs';
@@ -9,13 +11,13 @@ import {recordNmiOutcome} from '../netlify/functions/_shared/nmi-outcomes.mjs';
 import {runNmiEnrollmentRenewal} from '../netlify/functions/_shared/nmi-enrollment-renewals.mjs';
 import {gateway as paymentGateway,gatewayName,requireEnrollmentNmi} from '../netlify/functions/_shared/payment-gateway.mjs';
 import {paymentEnvironment,paymentMode} from '../netlify/functions/_shared/payment-rpc.mjs';
-const origin='https://beta.revitalizedacademy.com',values={RVA_PAYMENTS_ORIGIN:origin,RVA_PAYMENTS_SUPABASE_URL:'https://bvooallokgfktssadsrv.supabase.co',RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:'local-service-fixture',RVA_PAYMENTS_SUPABASE_ANON_KEY:'local-public-fixture',RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENTS_SANDBOX_RECIPIENTS:'local@example.invalid',RVA_PAYMENTS_ENABLED:'true',RVA_CA_ANET_SANDBOX_API_LOGIN_ID:'local-login-fixture',RVA_CA_ANET_SANDBOX_TRANSACTION_KEY:'local-key-fixture',RVA_CA_ANET_SANDBOX_SIGNATURE_KEY:'ab'.repeat(64)},env={get:k=>values[k]};
+const origin='https://beta.revitalizedacademy.com',values={RVA_PAYMENTS_ORIGIN:origin,RVA_PAYMENTS_SUPABASE_URL:'https://bvooallokgfktssadsrv.supabase.co',RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:'local-service-fixture',RVA_PAYMENTS_SUPABASE_ANON_KEY:'local-public-fixture',RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENTS_SANDBOX_RECIPIENTS:'local@example.invalid',RVA_PAYMENTS_ENABLED:'true'},env={get:k=>values[k]};
 const json=j=>new Response(JSON.stringify(j),{status:200,headers:{'Content-Type':'application/json'}});
 const req=(action,body={},headers={})=>new Request(origin+'/api/payments/'+action,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
 const plan={product:'coaching',country:'CA',currency:'CAD',route:'CA_NMI',mode:'installments',total_cents:10001,schedule:[{amount_cents:5001,due_at:new Date().toISOString()},{amount_cents:5000,due_at:new Date(Date.now()+86400000).toISOString()}]};
 test('cent conversion rejects rounding, malformed and negative amounts',()=>{assert.equal(cents('89.00'),8900);assert.equal(decimal(5000),'50.00');for(const v of ['0','1.001','-1','1e3',null,'',NaN])assert.throws(()=>cents(v));});
 test('equal splits balance every approved count without fractional cents',()=>{for(const n of [2,3,4])assert.equal(equalSplit(10001,n).reduce((a,b)=>a+b),10001);assert.deepEqual(equalSplit(10001,3),[3334,3334,3333]);});
-test('plans enforce exact sum, ordering and market-route isolation',()=>{assert.equal(validatePlan(plan).total_cents,10001);for(const extra of [{total_cents:10000},{country:'US'},{currency:'USD'},{product:'webinar'},{schedule:[...plan.schedule].reverse()}])assert.throws(()=>validatePlan({...plan,...extra}));const us={...plan,country:'US',currency:'USD',route:'US_NMI'};assert.equal(validatePlan(us).currency,'USD');const gb={...plan,country:'GB',currency:'GBP',route:'GB_PAYMENT_PROVIDER_PENDING'};assert.throws(()=>validatePlan(gb),/country_route_unavailable/);});
+test('plans enforce exact sum, ordering and market-route isolation',()=>{assert.equal(validatePlan(plan).total_cents,10001);for(const extra of [{total_cents:10000},{country:'US'},{currency:'USD'},{product:'webinar'},{schedule:[...plan.schedule].reverse()}])assert.throws(()=>validatePlan({...plan,...extra}));const us={...plan,country:'US',currency:'USD',route:'US_NMI'};assert.equal(validatePlan(us).currency,'USD');assert.throws(()=>validatePlan({...plan,country:'GB',currency:'GBP'}));assert.throws(()=>validatePlan({...plan,route:'external'}));});
 test('secure payment credentials are random 256-bit tokens hashed for persistence',()=>{const a=newToken(),b=newToken();assert.notEqual(a,b);assert.equal(tokenHash(a).length,64);assert.throws(()=>tokenHash('guess'));});
 test('environment mismatch prevents any network call or cross-environment service credential use',()=>{assert.throws(()=>paymentApp({get:k=>k==='RVA_PAYMENTS_SUPABASE_URL'?'https://voalfpxiyznnqfcqcymd.supabase.co':values[k]}),/environment_mismatch/);});
 test('sandbox and live credential namespaces and origins cannot be crossed',async()=>{const production={...values,RVA_PAYMENTS_ORIGIN:'https://revitalizedacademy.com',RVA_PAYMENTS_SUPABASE_URL:'https://voalfpxiyznnqfcqcymd.supabase.co'};const app=paymentApp({get:k=>production[k]},{fetcher:async(u,o)=>{const b=JSON.parse(o.body);return json(b.p_action==='configuration'?{enabled:true,canadian_currency_verified:true,provider_mode:'sandbox'}:{});}});assert.equal((await app.handle(new Request('https://revitalizedacademy.com/api/payments/begin',{method:'POST',headers:{Origin:'https://revitalizedacademy.com','Content-Type':'application/json'},body:JSON.stringify({token:newToken(),consent:true})}))).status,503);assert.throws(()=>paymentGateway({get:k=>k==='RVA_PAYMENTS_MODE'?'live':k==='RVA_PAYMENTS_ENABLED'?'true':values[k]}),/provider_not_configured/);});
@@ -40,12 +42,93 @@ function nmiStub(...replies) {
 const nmiSale = {reference: 'rva-order-1', amountCents: 8900, currency: 'CAD', paymentToken: 'checkout-fixture-token'};
 const nmiApproval = (type, id, extra = {}) => ({type, transactionid: id, response: '1', response_code: '100', ...extra});
 
-test('gateway is pinned to NMI and fails closed for another provider', () => {
+test('the only gateway is NMI and invalid configuration fails closed', () => {
   assert.equal(gatewayName(nmiEnv()), 'nmi');
-  assert.equal(paymentGateway(nmiEnv()).name, 'nmi');
-  assert.throws(() => paymentGateway(nmiEnv({RVA_PAYMENT_GATEWAY: 'authorize_net'})), /provider_not_configured/);
+  assert.equal(paymentGateway(nmiEnv({RVA_PAYMENT_GATEWAY:'nmi'})).name, 'nmi');
   assert.throws(() => paymentGateway(nmiEnv(), () => assert.fail('unexpected gateway call'), 'authorize_net'), /provider_not_configured/);
-  assert.throws(() => gatewayName(nmiEnv({RVA_PAYMENT_GATEWAY: ''})), /provider_not_configured/);
+  for (const value of ['', 'authorize_net', 'stripe', 'paypal', 'unknown']) {
+    const config = nmiEnv({RVA_PAYMENT_GATEWAY:value});
+    assert.throws(() => paymentGateway(config), /provider_not_configured/);
+    assert.throws(() => requireEnrollmentNmi(config,'CAD'), /provider_not_configured/);
+  }
+});
+
+function billingPreviewFixture() {
+  const scope = JSON.parse(readFileSync(new URL('../config/nmi-billing-preview.json', import.meta.url)));
+  const alias = 'https://deploy-preview-' + scope.review + '--' + scope.host;
+  const preview = nmiEnv({
+    CONTEXT:'deploy-preview', SITE_ID:scope.siteId, DEPLOY_PRIME_URL:alias,
+    RVA_BILLING_PREVIEW_REVIEW_ID:scope.review, RVA_PAYMENTS_ORIGIN:alias, RVA_PAYMENTS_PREVIEW_ORIGIN:alias,
+    RVA_PAYMENTS_SUPABASE_URL:'https://' + scope.projectRef + '.supabase.co', RVA_PAYMENT_GATEWAY:'nmi',
+  });
+  return {preview,alias};
+}
+
+test('provider overrides and discontinued operations cannot reach the network', async () => {
+  const calls = [];
+  const fetcher = async url => { calls.push(url); throw Error(); };
+  const app = paymentApp(nmiEnv(), {fetcher});
+  const memberships = coachingMembershipApp(nmiEnv(), {fetcher});
+  const {preview,alias} = billingPreviewFixture();
+  for (const field of ['gateway','provider','merchant_route','provider_mode','route','p_provider','provider_customer_id','processor_id']) {
+    const request = new Request(alias + '/api/billing-subscriptions/staff-assign', {
+      method:'POST',headers:{Origin:alias},body:JSON.stringify({[field]:'other'}),
+    });
+    assert.equal((await handleBillingSubscriptions(request,preview,{fetcher})).status,400);
+    assert.equal((await memberships.handle(req('staff-create', {[field]:'other'}))).status, 400);
+    for (const action of ['staff-create','staff-invoice-send','begin','complete']) {
+      assert.equal((await app.handle(req(action, {[field]:'other'}))).status, 400);
+    }
+  }
+  const {config} = await import('../netlify/functions/payments.mts');
+  for (const action of ['webinar-start','update-card','webhook']) {
+    assert(!config.path.includes('/api/payments/' + action));
+    assert.equal((await app.handle(req(action))).status, 400);
+  }
+  assert.equal(app.webhook, undefined);
+  assert.deepEqual(calls, []);
+});
+
+test('legacy and missing routes never enter checkout or poll a different processor', async () => {
+  for (const route of ['CA_AUTHORIZE_NET', undefined]) {
+    const actions = [];
+    const app = paymentApp(nmiEnv(), {fetcher: async (url, {body}) => {
+      actions.push(JSON.parse(body).p_action);
+      return json({merchant_route:route});
+    }});
+    for (const action of ['summary','begin','refresh']) {
+      assert.equal((await app.handle(req(action, {token:newToken(), consent:true}))).status, 503);
+    }
+    assert.deepEqual(actions,['summary','summary','summary']);
+  }
+});
+
+test('invoice retries reject a foreign gateway or currency before claiming or emailing the link', async () => {
+  const {preview,alias} = billingPreviewFixture();
+  for (const details of [{gateway:'authorize_net',currency:'CAD'}, {gateway:'nmi',currency:'USD'}]) {
+    const actions = [];
+    const app = paymentApp(preview, {fetcher: async (url, {body}) => {
+      if (url.endsWith('/auth/v1/user')) return json({id:'staff',email_confirmed_at:'2026-12-01'});
+      actions.push(JSON.parse(body).p_action);
+      return json({...details,payer_email:'local@example.invalid'});
+    }});
+    const response = await app.handle(req('staff-invoice-send',
+      {invoice_id:'00000000-0000-0000-0000-000000000001'}, {Origin:alias,Authorization:'Bearer local'}));
+    assert.equal(response.status,400);
+    assert.deepEqual(await response.json(),{error:'invoice_market_unavailable'});
+    assert.deepEqual(actions,['delivery_context']);
+  }
+});
+
+test('the shared worker only handles receipts, leaving renewals to NMI', async () => {
+  const actions = [];
+  const app = paymentApp(nmiEnv(), {fetcher: async (url, {body}) => {
+    const action = JSON.parse(body).p_action;
+    actions.push(action);
+    return json(action === 'configuration' ? {enabled:true,provider_mode:'sandbox'} : []);
+  }});
+  assert.deepEqual(await app.worker(),{processed:0});
+  assert.deepEqual(actions,['configuration','receipts_claim']);
 });
 
 test('isolated payment preview requires an exact deploy origin and the preview database in sandbox mode', () => {
@@ -94,7 +177,7 @@ test('enrollment link creation uses only NMI and a verified staff identity', asy
   const body = {
     product: 'program_plan', plan: 'one_time', plan_code: 'holistic_foundations_annual_established',
     contact_id: 'local-contact', activation_id: 'local-activation', actor_id: 'ignore-client-actor',
-    country: 'CA', currency: 'CAD', merchant_route: 'CA_AUTHORIZE_NET', total_cents: 94800,
+    country: 'CA', currency: 'CAD', total_cents: 94800,
     schedule: [{amount_cents: 94800, due_at: new Date().toISOString()}],
   };
   const nmi = {
@@ -119,20 +202,56 @@ test('enrollment link creation uses only NMI and a verified staff identity', asy
     actor_id: 'verified-user', activation_id: 'local-activation', gateway: 'nmi', provider_mode: 'sandbox',
   });
 
-  assert.equal((await app({...nmi, RVA_PAYMENT_GATEWAY: 'authorize_net'}).handle(req('staff-create', body, auth))).status, 503);
-  assert.equal(writes.length, 1);
-  assert.equal((await app({...nmi, RVA_PAYMENT_GATEWAY: undefined}).handle(req('staff-create', body, auth))).status, 200);
-  assert.match(writes[1].url, /\/staff_create_enrollment_payment_request$/);
-  assert.equal(writes[1].authorization, 'Bearer local-service-fixture');
+  for (const value of ['authorize_net', undefined]) {
+    assert.equal((await app({...nmi, RVA_PAYMENT_GATEWAY: value}).handle(req('staff-create', body, auth))).status, 503);
+  }
+  for (const product of ['webinar','custom','coaching']) {
+    assert.equal((await app(nmi).handle(req('staff-create', {...body,product}, auth))).status, 503);
+  }
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].data.p_data.merchant_route,undefined);
 
   const monthly = {
     ...body, plan: 'monthly', plan_code: 'holistic_foundations_3_month', total_cents: 8900,
     schedule: [{amount_cents: 8900, due_at: new Date().toISOString()}],
   };
   assert.equal((await app(nmi).handle(req('staff-create', monthly, auth))).status, 200);
-  assert.match(writes[2].url, /\/staff_create_enrollment_payment_request$/);
-  assert.equal(writes[2].data.p_data.plan, 'monthly');
-  assert.equal(writes[2].data.p_data.total_cents, 8900);
+  assert.match(writes[1].url, /\/staff_create_enrollment_payment_request$/);
+  assert.equal(writes[1].data.p_data.plan, 'monthly');
+  assert.equal(writes[1].data.p_data.total_cents, 8900);
+  for (const [tier, total] of [['monthly_99',9900],['3_month',26700],['6_month',47400],['annual',82800]]) {
+    const plan_code = 'holistic_foundations_' + tier;
+    const data = {...monthly, plan_code, total_cents:total, schedule:[{amount_cents:total,due_at:new Date().toISOString()}]};
+    assert.equal((await app(nmi).handle(req('staff-create',data,auth))).status,200);
+    assert.equal(writes.at(-1).data.p_data.plan_code,plan_code);
+    assert.equal(writes.at(-1).data.p_data.gateway,'nmi');
+  }
+  assert.equal((await app(nmi).handle(req('staff-create',{...monthly,plan_code:'not_a_plan'},auth))).status,400);
+  assert.equal(writes.length,6);
+});
+
+test('recovery preserves the locked portal contract without trusting client identity or routing', async () => {
+  const calls = [];
+  const auth = {Authorization:'Bearer staff'};
+  const request = {recover_request_id:'00000000-0000-0000-0000-000000000001'};
+  const app = paymentApp(nmiEnv({RVA_PAYMENT_GATEWAY:'nmi'}), {fetcher: async (url, init) => {
+    if (url.endsWith('/auth/v1/user')) return json({id:'verified',email_confirmed_at:'2026-01-01'});
+    calls.push({url, data:JSON.parse(init.body)});
+    return new Response(null,{status:204});
+  }});
+  assert.equal((await app.handle(req('staff-create', request))).status,401);
+  for (const extra of [{actor_id:'other'},{gateway:'other'},{recover_request_id:'bad'}]) {
+    assert.equal((await app.handle(req('staff-create',{...request,...extra},auth))).status,400);
+  }
+  assert.equal(calls.length,0);
+  const {url} = await (await app.handle(req('staff-create',request,auth))).json();
+  assert.equal(new URL(url).origin,origin);
+  assert.equal(calls.length,1);
+  assert.match(calls[0].url,/\/staff_recover_enrollment_payment_link$/);
+  assert.deepEqual(calls[0].data, {
+    p_request_id:request.recover_request_id, p_actor:'verified',
+    p_token_hash:tokenHash(new URL(url).pathname.slice(5)), p_mode:'sandbox',
+  });
 });
 
 test('NMI enrollment checkout submits the claimed obligation and records its approved outcome', async () => {

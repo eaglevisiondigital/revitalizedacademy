@@ -1,4 +1,5 @@
 import { createOffice, escapeHtml as e } from './app.mjs';
+import { drawReferralQR } from './referral-qr.mjs';
 import { icon } from './icons.mjs';
 import { createLiveAffiliateOperations } from './operations-adapter.mjs';
 import { DESTINATIONS, PRIORITIES, STAGES } from './live-operations.mjs';
@@ -141,18 +142,46 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       ${task ? action('Close task editor', 'close-task') : ''}`, 'calendar');
   }
 
-  function links(only) {
+  const graphics = {
+    '/': '/assets/social-share/website.png',
+    '/health-hope-live': '/member/share-graphics/health-hope-live-real-photo.png',
+    '/consult.html': '/assets/social-share/vitality-roadmap.png'
+  };
+  const issuing = new Map();
+  // The link endpoint guarantees a signed-in, canonical URL, not a PNG.
+  // Encode that verified URL locally. No referral code goes to a third party.
+  function issue(path) {
+    if (issuing.has(path)) return issuing.get(path);
+    const work = api.issueLink(path).then(link => {
+      if (disposed) return;
+      const canvas = doc.createElement('canvas');
+      let png = link.qrPng;
+      try {
+        drawReferralQR(link.url, canvas);
+        png = canvas.toDataURL('image/png');
+      } catch { /* A validated server PNG can still be used without canvas. */ }
+      state.links.set(path, { url: link.url, qrPng: png });
+    }).finally(() => issuing.delete(path));
+    issuing.set(path, work);
+    return work;
+  }
+
+  function links(only, showImages = false) {
     const cards = Object.entries(DESTINATIONS).filter(([path]) => !only || path === only).map(([path, destination]) => {
       const link = state.links.get(path);
       const qr = link?.qrPng
-        ? `<details class="affiliate-qr"><summary>Show QR code</summary>
-           <img width="240" height="240" src="${e(link.qrPng)}" alt="QR code for your ${e(destination.name)} referral link">
-           ${action('Download QR code', 'download-qr', path)}</details>`
-        : '<p>QR code unavailable.</p>';
+        ? `<div class="affiliate-qr">
+           <img width="210" height="210" src="${e(link.qrPng)}" alt="QR code for your ${e(destination.name)} referral link">
+           ${action('Download QR code', 'download-qr', path)}</div>`
+        : action('Retry QR code', 'issue-link', path);
+      const graphic = showImages && link
+        ? `<div class="affiliate-share-image"><img src="${graphics[path]}" alt="${e(destination.name)} share image">
+             ${action('Download share image', 'download-image', path)}</div>` : '';
       const body = link
         ? `<label class="field">Personal referral link<input type="url" class="affiliate-issued-url" value="${e(link.url)}" readonly></label>
-           ${actionRow(action('Copy link', 'copy-link', path))}${qr}`
-        : personalLinksEnabled ? action('Get personal link', 'issue-link', path) : '';
+           ${actionRow(action('Copy link', 'copy-link', path))}${qr}${graphic}`
+        : issuing.has(path) ? '<p>Preparing your link…</p>'
+          : personalLinksEnabled ? action('Get personal link', 'issue-link', path) : '';
       const symbol = path === '/health-hope-live' ? 'heart' : path === '/' ? 'dashboard' : 'link';
       return panel(destination.name, body, symbol);
     }).join('');
@@ -171,12 +200,12 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
         </nav><div class="panel-grid wide-left affiliate-work-grid">${tasks()}${panel('My contacts', contactList() +
           (state.nextContacts ? action('Load more contacts', 'more-contacts') : ''), 'referrals')}</div>` + contactDetails();
       case 'referrals':
-        return status + `<div class="panel-grid wide-left affiliate-work-grid">${panel('My contacts', contactList() +
-          (state.nextContacts ? action('Load more contacts', 'more-contacts') : ''), 'referrals')}
-          ${panel('Add a contact', contactForm())}</div>` + contactDetails();
+        return status + `<div class="affiliate-contact-sections">${panel('Add Contacts', contactForm(), 'referrals')}
+          ${panel('My contacts', contactList() +
+          (state.nextContacts ? action('Load more contacts', 'more-contacts') : ''), 'referrals')}</div>` + contactDetails();
       case 'share-center':
       case 'qr-link-tools':
-        return status + linkAvailability + `<div class="content-grid affiliate-destinations">${links()}</div>`;
+        return status + linkAvailability + `<div class="content-grid affiliate-destinations">${links(null, pageId === 'share-center')}</div>`;
       case 'health-hope-live':
         return status + linkAvailability + links('/health-hope-live');
       case 'profile-settings':
@@ -243,6 +272,16 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     state.contact = null;
     state.notes = [];
     state.taskId = null;
+    if (personalLinksEnabled && ['share-center', 'qr-link-tools', 'health-hope-live'].includes(pageId)) {
+      const paths = pageId === 'health-hope-live' ? ['/health-hope-live'] : Object.keys(DESTINATIONS);
+      const missing = paths.filter(path => !state.links.has(path));
+      if (missing.length) void Promise.allSettled(missing.map(issue)).then(results => {
+        if (disposed || state.page !== pageId) return;
+        if (results.some(result => result.status === 'rejected')) status('Some links could not be loaded. Retry the affected link.');
+        redraw();
+      });
+      return;
+    }
     if (!['dashboard', 'referrals'].includes(pageId)) return;
     status('Loading…');
     void Promise.all([fetchContacts(), ...(pageId === 'dashboard' ? [fetchTasks()] : [])]).then(() => {
@@ -349,18 +388,19 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     }
   }
 
-  async function downloadQr(path) {
+  async function downloadAsset(path, image = false) {
     const qrPng = state.links.get(path)?.qrPng;
-    if (!qrPng || !Object.hasOwn(DESTINATIONS, path)) return;
+    if (!Object.hasOwn(DESTINATIONS, path) || !state.links.has(path) ||
+        (image ? state.page !== 'share-center' : !qrPng)) return;
     await api.readProfile();
     if (disposed) return;
     const link = doc.createElement('a');
-    link.href = qrPng;
-    link.download = 'rva-' + DESTINATIONS[path].key + '-qr.png';
+    link.href = image ? graphics[path] : qrPng;
+    link.download = 'rva-' + DESTINATIONS[path].key + (image ? '-share.png' : '-qr.png');
     link.hidden = true;
     host.append(link);
     try { link.click(); } finally { link.remove(); }
-    status('QR code ready in your downloads.');
+    status(image ? 'Share image ready in your downloads.' : 'QR code ready in your downloads.');
   }
 
   async function clicked(event) {
@@ -390,13 +430,12 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
         case 'close-task': state.taskId = null; break;
         case 'issue-link': {
           if (!personalLinksEnabled) return;
-          const link = await api.issueLink(value);
-          if (disposed) return;
-          state.links.set(value, link);
+          await issue(value);
           break;
         }
         case 'copy-link': await copyLink(value, button); return;
-        case 'download-qr': await downloadQr(value); return;
+        case 'download-qr': await downloadAsset(value); return;
+        case 'download-image': await downloadAsset(value, true); return;
         default: return;
       }
       status('');

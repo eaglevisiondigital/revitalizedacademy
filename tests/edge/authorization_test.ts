@@ -97,3 +97,13 @@ Deno.test('manual receipts cannot claim online processing or edit payments outsi
   assert(!calls.some(c=>c.method==='PATCH'||c.path.endsWith('/manual_override_audit')));
  }
 });
+
+Deno.test('manual receipts reject provider fields and gateway payment methods before writing', async () => {
+ const receipt = {action:'record_payment', journey_id:own, payment_method:'cash', amount_cents:100, currency:'USD', reason:'Fixture'};
+ for (const extra of [{provider:'nmi'}, {provider:null}, {provider_customer_id:'fixture'}, {gateway:'other'},
+   {payment_method:'integrated_processor'}, {payment_method:'paypal'}]) {
+   const {response, calls} = await run(override, {...receipt, ...extra}, {paymentFixture:true});
+   assert(response.status === 400);
+   assert(calls.every(c=>c.method==='GET' || c.path.endsWith('/rpc/staff_action_allowed')));
+ }
+});

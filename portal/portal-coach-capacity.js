@@ -8,6 +8,7 @@
 
   let activeContact=null;
   let capacityStaff=null;
+  let loadEpoch=0;
   let capacity=null;
   let availability=[];
   let exceptions=[];
@@ -30,11 +31,14 @@
   }
 
   async function loadCapacity(userId){
+    const request=++loadEpoch;
+    const token=portal.captureStaffSession();
     const [settingsResult,availabilityResult,exceptionResult]=await Promise.all([
       client.from("staff_capacity_settings").select("*").eq("user_id",userId).maybeSingle(),
       client.from("staff_availability_rules").select("*").eq("user_id",userId).eq("active",true).order("day_of_week").order("start_time"),
       client.from("staff_availability_exceptions").select("*").eq("user_id",userId).gte("ends_at",new Date().toISOString()).order("starts_at")
     ]);
+    if(request!==loadEpoch||capacityStaff?.user_id!==userId||!portal.isStaffSessionCurrent(token))return;
     if(settingsResult.error)throw settingsResult.error;
     if(availabilityResult.error)throw availabilityResult.error;
     if(exceptionResult.error)throw exceptionResult.error;
@@ -47,7 +51,7 @@
   function renderCapacity(){
     if(!capacityStaff)return;
     el("staff-capacity-title").textContent=(capacityStaff.display_name||"Coach")+" · Capacity";
-    el("staff-capacity-meta").textContent="Configure workload limits and recurring availability. Limits can be left blank until Justyn and Elle decide the right capacity.";
+    el("staff-capacity-meta").textContent="Blank limits are unlimited. Client capacity includes active clients and upcoming holds. Daily and Monday–Sunday limits use the coach’s time zone, or UTC if blank.";
 
     el("capacity-max-clients").value=capacity?.max_active_clients??"";
     el("capacity-max-day").value=capacity?.max_sessions_per_day??"";
@@ -97,9 +101,16 @@
     if(!capacityStaff)return;
     el("staff-capacity-modal").classList.remove("hidden");
     el("staff-capacity-modal").setAttribute("aria-hidden","false");
+    const target=capacityStaff;
+    const form=el("staff-capacity-form");
+    form.inert=true;
+    form.reset();
+    el("staff-capacity-title").textContent=(target.display_name||"Coach")+" · Capacity";
     setStatus("staff-capacity-status","Loading...");
     try{
-      await loadCapacity(capacityStaff.user_id);
+      await loadCapacity(target.user_id);
+      if(target!==capacityStaff)return;
+      form.inert=false;
       setStatus("staff-capacity-status","");
     }catch(error){
       setStatus("staff-capacity-status",error.message,"error");
@@ -112,6 +123,15 @@
     const canManage=(portal.hasPermission?.("staff.manage")??false)||capacityStaff.user_id===portal.currentUserId();
     if(!canManage){setStatus("staff-capacity-status","You do not have permission to change this staff member’s capacity.","error");return;}
 
+    const token=portal.captureStaffSession();
+    const target=capacityStaff;
+    const timezone=el("capacity-timezone").value.trim();
+    try{
+      if(timezone)new Intl.DateTimeFormat("en-US",{timeZone:timezone});
+    }catch{
+      setStatus("staff-capacity-status","Enter a time zone such as America/Toronto, or leave it blank for UTC.","error");
+      return;
+    }
     const num=(id)=>el(id).value===""?null:Number(el(id).value);
     setStatus("staff-capacity-status","Saving capacity...");
     const {error}=await client.from("staff_capacity_settings").upsert({
@@ -122,14 +142,16 @@
       session_buffer_minutes:Number(el("capacity-buffer").value||15),
       default_session_minutes:Number(el("capacity-session-minutes").value||60),
       accepts_new_clients:el("capacity-accepting").checked,
-      time_zone:el("capacity-timezone").value.trim()||null,
+      time_zone:timezone||null,
       notes:el("capacity-notes").value.trim()||null,
       updated_by:portal.currentUserId(),
       updated_at:new Date().toISOString()
     },{onConflict:"user_id"});
+    if(target!==capacityStaff||!portal.isStaffSessionCurrent(token))return;
     if(error){setStatus("staff-capacity-status",error.message,"error");return;}
+    await loadCapacity(target.user_id);
+    if(target!==capacityStaff||!portal.isStaffSessionCurrent(token))return;
     setStatus("staff-capacity-status","Capacity saved.","success");
-    await loadCapacity(capacityStaff.user_id);
     document.dispatchEvent(new CustomEvent("ra:dashboard-loaded"));
   }
 
@@ -274,6 +296,7 @@
   }
 
   document.addEventListener("ra:open-capacity",openCapacity);
+  document.addEventListener("ra:staff-access-reset",closeCapacity);
   el("staff-capacity-form").addEventListener("submit",saveCapacity);
   el("staff-availability-form").addEventListener("submit",addAvailability);
   el("staff-exception-form").addEventListener("submit",addException);

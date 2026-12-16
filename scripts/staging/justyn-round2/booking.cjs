@@ -1,0 +1,77 @@
+'use strict';
+const assert = require('node:assert/strict');
+
+module.exports = async ({login, shot, base}) => {
+  const page = await login('owner');
+  const contact = '221e7fdb-3054-4b2f-83df-d54ac7be19c6';
+  const owner = '68141214-0000-4000-8000-000000000001';
+  const date = '2026-12-15';
+  const link = 'https://zoom.us/j/00000000343';
+  const agenda = 'Review weekly walking goals · Round 2 TEST';
+  const el = id => page.locator('#'+id);
+  const open = async () => {
+    await page.goto(base+'/portal/?contact='+contact,{waitUntil:'domcontentloaded'});
+    await el('client-schedule-session').waitFor();
+    assert.equal((await el('contact-title').textContent()).trim(),'Rowan Testgarden');
+    assert.match((await el('contact-email').textContent()).trim(),/@example\.invalid$/i);
+    await el('client-schedule-session').click();
+    await el('coaching-session-form').waitFor();
+    assert.equal(await el('coaching-session-coach').inputValue(),owner);
+  };
+  const match = el('coaching-session-list').locator('.coaching-item').filter({hasText:agenda});
+  const frame = {selector:'#coaching-sessions-block'};
+  await open();
+  let writeStatus, elapsedMs;
+  // A rerun after a downstream failure must never book the same slot again.
+  if (!await match.count()) {
+    await el('coaching-session-start').fill(date+'T14:00');
+    await el('coaching-session-end').fill(date+'T14:30');
+    await el('coaching-session-format').selectOption('Zoom / video');
+    await el('coaching-link-choice').selectOption('custom');
+    await el('coaching-session-link').fill(link);
+    await el('coaching-session-agenda').fill(agenda);
+    await el('coaching-capacity').filter({hasText:/Within capacity/}).waitFor();
+    assert.match(await el('coaching-capacity').innerText(),/no limit/);
+    await shot(page,'01-before','Owner and assigned coach Alex Testgarden → Rowan Testgarden → Schedule Coaching Session. December 15, 2–2:30 PM Central, Zoom, custom link and agenda. No limits.',frame);
+    const submit = el('coaching-session-form').locator('[type=submit]');
+    const response = page.waitForResponse(r=>r.request().method()==='POST' && new URL(r.url()).pathname==='/rest/v1/coaching_sessions');
+    const start = Date.now();
+    await submit.click();
+    const saved = await response;
+    writeStatus = saved.status();
+    assert(saved.ok(),'Booking response '+writeStatus);
+    const row = await saved.json();
+    assert.equal(row.contact_id,contact);
+    assert.equal(row.coach_user_id,owner);
+    assert.equal(row.location_url,link);
+    assert.equal(row.client_agenda,agenda);
+    assert.equal(Date.parse(row.scheduled_start),Date.parse(date+'T20:00Z'));
+    assert.equal(Date.parse(row.scheduled_end),Date.parse(date+'T20:30Z'));
+    await el('coaching-session-status').filter({hasText:'Coaching session scheduled'}).waitFor();
+    elapsedMs = Date.now()-start;
+    await match.waitFor();
+    assert(await submit.isEnabled());
+    await shot(page,'01-saved','Schedule Coaching Session → confirmed in '+elapsedMs+' ms. The saved agenda and booking appear in the session list.',frame);
+  }
+  await page.reload({waitUntil:'domcontentloaded'});
+  await open();
+  await match.waitFor();
+  assert.equal(await match.count(),1);
+  await shot(page,'01-reloaded','Reload the client record and open Coaching Sessions. Exactly one matching appointment persists.',frame);
+  await page.goto(base+'/portal/#calendar',{waitUntil:'domcontentloaded'});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator('button.ra-nav-item[data-workspace="calendar"]').first().click();
+  await el('calendar-date').fill(date);
+  await el('calendar-date').press('Tab');
+  await el('calendar-refresh').click();
+  const calendar = page.locator('.team-calendar-item').filter({hasText:'Rowan Testgarden'}).filter({has:page.locator('a[href="'+link+'"]')});
+  await calendar.waitFor();
+  const text = await calendar.innerText();
+  assert.match(text,/2:00\s*PM/i);
+  assert.match(text,/2:30\s*PM/i);
+  assert.match(text,/Alex Testgarden/i);
+  assert.match(text,/scheduled/i);
+  assert.equal(await calendar.count(),1);
+  await shot(page,'01-calendar','Reload Team Calendar → December 15 → Refresh. Exactly one scheduled Zoom session with Rowan, 2–2:30 PM Central, and the saved link.',{selector:'.team-calendar-item:has(a[href="'+link+'"])'});
+  return {writeStatus,elapsedMs,clientMatches:1,calendarMatches:1,date,start:'14:00',end:'14:30',zone:'America/Chicago'};
+};

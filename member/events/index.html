@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>Events | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/member/navigation/member-dock.css">
+  <link rel="stylesheet" href="/member/events/events.css?v=2">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="/member/navigation/member-dock.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/events/events.js?v=2"></script>
+  <link rel="stylesheet" href="/css/review-standard.css?v=338">
+</head>
+<body>
+  <header>
+    <a href="/member/app/" aria-label="Member home"><img src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy"></a>
+    <a href="/member/app/">Back to home</a>
+  </header>
+  <main>
+    <p class="eyebrow">Member schedule</p>
+    <h1>Events</h1>
+    <section id="gate" class="card" aria-label="Member access">
+      <p id="status" role="status">Checking member access…</p>
+      <a href="/member/" id="sign-in" hidden>Go to member sign-in</a>
+      <button id="retry" type="button" hidden>Try again</button>
+    </section>
+    <section id="schedule" hidden aria-label="Upcoming events">
+      <p>Select an event for details and registration. All times are Eastern.</p>
+      <div class="filters" role="group" aria-label="Filter events">
+        <button data-kind="" aria-pressed="true" type="button">All</button>
+        <button data-kind="class" aria-pressed="false" type="button">Group classes</button>
+        <button data-kind="health_hope" aria-pressed="false" type="button">Health &amp; Hope Live</button>
+      </div>
+      <div id="events" aria-live="polite"></div>
+    </section>
+  </main>
+  <nav class="dock" aria-label="Member navigation" id="dock" data-rva-dock="events" hidden></nav>
+</body>
+</html>

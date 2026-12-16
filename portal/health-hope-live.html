@@ -8,10 +8,11 @@
   <script src="/runtime-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js" defer></script>
   <script src="/portal/portal-dashboard-switcher.js" defer></script>
-  <script src="/portal/health-hope-live.js?v=9" defer></script>
+  <script src="/portal/health-hope-live.js?v=13" defer></script>
   <link rel="stylesheet" href="/portal/affiliate-office/office.css">
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
-  <link rel="stylesheet" href="/portal/health-hope-live.css?v=6">
+  <link rel="stylesheet" href="/portal/health-hope-live.css?v=10">
+  <link rel="stylesheet" href="/css/review-standard.css?v=338">
 </head>
 <body class="hhl-staff-page">
   <a class="hhl-skip skip-link" href="#hhl-staff-main">Skip to event workspace</a>
@@ -95,6 +96,7 @@
 
       <section id="hhl-staff-workspace" class="page-content" hidden>
         <div class="hhl-workspace-actions actions">
+          <a class="button primary" href="#scheduling" data-hhl-page="scheduling" data-hhl-manage hidden>Schedule events &amp; group classes</a>
           <a id="hhl-review-count" class="badge gold" href="#review-queue" data-hhl-review-link data-hhl-manage hidden></a>
           <button id="hhl-staff-refresh" class="button" type="button"><span aria-hidden="true">↻</span> Refresh</button>
         </div>
@@ -160,6 +162,8 @@
               </label>
               <label>Zoom occurrence ID<input name="zoom_occurrence_id" maxlength="100">
               </label>
+              <label>Guest speaker name<input name="guest_name" maxlength="100" autocomplete="off"></label>
+              <label>Guest story or topic<input name="guest_topic" maxlength="300" autocomplete="off"></label>
               <label>Public schedule note<input name="public_note" maxlength="200">
               </label>
               <label>Reason for this change<input name="reason" minlength="5" maxlength="500" required>
@@ -167,7 +171,59 @@
               <button class="hhl-button button primary" type="submit">Save session</button>
               <button class="button" type="reset">Clear form</button>
             </form>
+            <p>Guest details appear on the public schedule and in member Events. Only enter information approved for sharing.</p>
             <p>New sessions begin in draft. Zoom sessions must pass validation before publication. Changes create a new revision and replace pending notifications.</p>
+          </section>
+
+          <section class="panel" data-hhl-view="scheduling" aria-labelledby="hhl-classes-title" hidden>
+            <h2 id="hhl-classes-title">Group classes</h2>
+            <p>Published classes appear in member Events. Repeating classes keep the same Eastern time when clocks change.</p>
+            <div id="hhl-classes"></div>
+            <form id="hhl-class-form" class="hhl-form-card">
+              <input type="hidden" name="id">
+              <input type="hidden" name="revision">
+              <label>Class name<input name="title" maxlength="120" required></label>
+              <label>First class (Eastern)<input name="eastern_start" type="datetime-local" required></label>
+              <label>Duration in minutes<input name="minutes" type="number" min="5" max="480" required value="60"></label>
+              <label>Repeat<select name="repeat"><option value="once">Once</option><option value="weekly">Every week</option>
+                <option value="monthly">Monthly on the same date</option>
+                <option value="monthly_weekday">Monthly on the same weekday</option>
+                <option value="custom">Custom weekdays</option>
+              </select></label>
+              <fieldset class="hhl-wide" id="hhl-days" hidden disabled>
+                <legend>Repeat every week on</legend>
+                <div><label><input type="checkbox" name="weekdays" value="1">Mon</label><label><input type="checkbox" name="weekdays" value="2">Tue</label><label><input type="checkbox" name="weekdays" value="3">Wed</label><label><input type="checkbox" name="weekdays" value="4">Thu</label><label><input type="checkbox" name="weekdays" value="5">Fri</label><label><input type="checkbox" name="weekdays" value="6">Sat</label><label><input type="checkbox" name="weekdays" value="7">Sun</label></div>
+              </fieldset>
+              <p class="hhl-wide" role="status" id="hhl-repeat-hint" hidden></p>
+              <label>Last date (optional)<input type="date" name="until_date" disabled></label>
+              <label>Visibility<select name="status"><option value="draft">Draft</option><option value="published">Published</option><option value="cancelled">Canceled</option></select></label>
+              <fieldset class="hhl-wide" id="hhl-access">
+                <legend>Class access</legend>
+                <label>Class type<select name="class_type_id">
+                  <option value="">General · all members</option>
+                  <option value="new">Create a class type…</option>
+                </select></label>
+                <label id="hhl-type-name" hidden>New class type<input name="class_type_name" maxlength="80" required disabled placeholder="Kids movement"></label>
+                <label id="hhl-type-edit" hidden><input type="checkbox" id="hhl-type-change">Change access for every class of this type</label>
+                <label>Who can see this class?<select id="hhl-type-view" disabled>
+                  <option value="members">All members</option>
+                  <option value="kids">Under 12s and their guardians</option>
+                </select></label>
+                <label>Who can register and join?<select id="hhl-type-join" disabled>
+                  <option value="members">All members</option>
+                  <option value="kids">Under 12s and their guardians</option>
+                  <option value="closed">No one · view only</option>
+                </select></label>
+                <p id="hhl-type-hint" hidden>Children must be under 12 on the class date. Only their recorded parent or guardian qualifies with them.</p>
+              </fieldset>
+              <label class="hhl-wide">Zoom link for registered members (optional)
+                <input name="zoom_url" type="url" autocomplete="off" maxlength="2048" placeholder="https://zoom.us/j/…" aria-describedby="hhl-zoom-hint">
+                <span id="hhl-zoom-hint">Paste the Zoom invitation link for this class only. Members can open it after registration.</span>
+              </label>
+              <label class="hhl-wide">Description for members<input name="description" maxlength="300"></label>
+              <button class="button primary" type="submit">Save class</button>
+              <button class="button" type="reset">Clear class</button>
+            </form>
           </section>
 
           <section class="panel" data-hhl-view="release-controls" aria-labelledby="hhl-release-title" hidden>
@@ -224,21 +280,27 @@
         <section class="panel hhl-participation-section" data-hhl-view="registered-guests verified-attendance" aria-labelledby="hhl-participation-title" hidden>
           <h2 id="hhl-participation-title">Participation History</h2>
           <p class="hhl-staff-boundary">Registrants are Registered Guests. Registration and attendance never enroll someone as a client or grant client access. Relationship progression requires a deliberate authorized action.</p>
-          <p>Registration counts represent separate sessions. Attendance is credited only from a matched Zoom identity or a documented staff review. Up to 100 matching people are shown. Search by name, email or contact reference to find older history.</p>
+          <p>Each session counts once. An email link check-in means the guest chose to join from their private email link. Zoom and host-verified attendance are labeled separately.</p>
           <form id="hhl-people-search" class="hhl-review-form">
+            <label for="hhl-event-filter">Event and date</label>
+            <select id="hhl-event-filter" name="session_id"><option value="">All events and dates</option></select>
             <label for="hhl-people-query">Find a participant</label>
             <input id="hhl-people-query" name="query" maxlength="160" autocomplete="off" placeholder="Name, email or contact reference">
             <button type="submit" class="button primary">Search history</button>
           </form>
+
+          <p id="hhl-participation-summary" aria-live="polite"></p>
+          <section id="hhl-history-panel" tabindex="-1" aria-labelledby="hhl-history-title" hidden>
+            <div class="panel-heading">
+              <h2 id="hhl-history-title">Session history</h2>
+              <button id="hhl-history-close" class="button" type="button">Close history</button>
+            </div>
+            <div id="hhl-staff-history" aria-live="polite"></div>
+            <div id="hhl-private-join" hidden></div>
+          </section>
           <div id="hhl-staff-people"></div>
           <p id="hhl-people-empty" class="empty-state" hidden></p>
-
-          <section id="hhl-history-panel" hidden>
-            <h2>Selected person’s event history</h2>
-            <div id="hhl-staff-history"></div>
-            <div id="hhl-private-join" hidden></div>
-            <button id="hhl-history-close" class="button" type="button">Close history</button>
-          </section>
+          <button type="button" id="hhl-people-more" class="button" hidden>Load more guests</button>
         </section>
       </section>
     </main>

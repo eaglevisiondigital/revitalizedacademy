@@ -26,7 +26,9 @@ export function validatePlan(spec,now=new Date()) {
   const approvedRoute=(spec.country==='CA'&&spec.currency==='CAD'&&spec.route==='CA_NMI')||
     (spec.country==='US'&&spec.currency==='USD'&&spec.route==='US_NMI');
   if (!approvedRoute) throw new PaymentError('country_route_unavailable');
-  if(spec.product==='program_plan'&&!/^holistic_foundations_(monthly_flex|3_month|annual_established)$/.test(spec.plan_code||''))throw new PaymentError('invalid_plan');
+  // Accept the four published enrollment tiers and the two prior catalog
+  // codes. Price, eligibility and cadence still come from the signed plan.
+  if(spec.product==='program_plan'&&!/^holistic_foundations_(monthly_99|3_month|6_month|annual|monthly_flex|annual_established)$/.test(spec.plan_code||''))throw new PaymentError('invalid_plan');
   const preset={webinar:5000}[spec.product];
   const total=preset??spec.total_cents;
   if(!Number.isInteger(total)||total<=0||total>2000000000)throw new PaymentError('invalid_amount');

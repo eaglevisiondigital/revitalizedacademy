@@ -153,6 +153,23 @@
       if (article.note) notice.append(node("p", article.note));
       content.append(notice);
     }
+    if (article.slug === "edit-a-course-module" && article.availability === "available" &&
+        portal.hasPermission?.("learning.manage") === true) {
+      const session = portal.captureStaffSession();
+      const courses = document.querySelector('[data-program-content="courses"]');
+      const workspace = document.querySelector('button[data-workspace="content-library"]:not([data-target])');
+      if (courses && workspace) {
+        const open = node("button", "Open Courses", "primary-button compact");
+        open.type = "button";
+        open.addEventListener("click", () => {
+          if (!portal.isStaffSessionCurrent(session) || portal.hasPermission("learning.manage") !== true) return;
+          workspace.click();
+          courses.click();
+          courses.focus();
+        });
+        content.append(open);
+      }
+    }
     if (canEdit) {
       const edit = node("button", "Edit article", "secondary-button compact");
       edit.type = "button";

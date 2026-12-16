@@ -24,11 +24,19 @@
       wire_transfer: "Wire Transfer",
       external_card: "External Card",
       integrated_processor: "Historical payment",
-      paypal: "External payment",
       complimentary_waived: "Complimentary / Waived",
       not_sent: "Not Sent"
     };
     return special[value] || portal.titleCase(value || "");
+  }
+
+  // Display only methods defined in this portal. Legacy provider names are private.
+  function methodLabel(value) {
+    if (value === "integrated_processor") return title(value);
+    for (const id of ["override-payment-method", "override-agreement-method", "override-access-method", "override-method"]) {
+      if (Array.from(el(id).options).some(option => option.value === value)) return title(value);
+    }
+    return "External payment";
   }
 
   function status(id, message, type = "") {
@@ -85,7 +93,7 @@
     if (!journey?.journey_id) return;
     const financial = portal.hasPermission?.("finance.manage");
 
-    const [activationResult, paymentResult, programResult] = await Promise.all([
+    const [activationResult, paymentResult, referenceResult, programResult] = await Promise.all([
       financial ? client.rpc("staff_enrollment_billing_summary", { p_journey_id: journey.journey_id }) : client
         .from("journey_enrollment_activations")
         .select("id,program_code,agreement_status,access_status")
@@ -95,10 +103,17 @@
         .maybeSingle(),
       financial ? client
         .from("payment_records")
-        .select("id,amount_cents,currency,transaction_type,payment_method,reference_number,received_at,status,notes")
+        .select("id,status,amount_cents,currency,transaction_type,payment_method,received_at,notes")
         .eq("journey_id", journey.journey_id)
         .order("received_at", { ascending: false })
-        : Promise.resolve({ data: [], error: null }),
+        : { data: [] },
+      // Integrated records may store a gateway transaction ID as their reference.
+      financial ? client
+        .from("payment_records")
+        .select("id,reference_number")
+        .eq("journey_id", journey.journey_id)
+        .neq("payment_method", "integrated_processor")
+        : { data: [] },
       client
         .from("program_catalog")
         .select("program_code,name,active")
@@ -108,10 +123,12 @@
 
     if (activationResult.error) throw activationResult.error;
     if (paymentResult.error) throw paymentResult.error;
+    if (referenceResult.error) throw referenceResult.error;
     if (programResult.error) throw programResult.error;
 
     activation = activationResult.data || null;
-    paymentRecords = paymentResult.data || [];
+    const references = new Map((referenceResult.data || []).map(row => [row.id, row.reference_number]));
+    paymentRecords = (paymentResult.data || []).map(row => ({ ...row, reference_number: references.get(row.id) }));
     programs = programResult.data || [];
   }
 
@@ -125,7 +142,7 @@
 
     const { data, error } = await client
       .from("admin_manual_override_history")
-      .select("*")
+      .select("action,actor_name,actor_role,completion_method,created_at,reason,notes")
       .eq("journey_id", journey.journey_id)
       .or("journey_step_id.eq." + selectedStep.id + ",journey_step_id.is.null")
       .order("created_at", { ascending: false })
@@ -218,7 +235,7 @@
           ? (Number(activation.amount_cents) / 100).toFixed(2)
           : "";
       el("override-payment-currency").value = activation?.currency || "USD";
-      el("override-payment-reference").value = activation?.payment_reference || "";
+      el("override-payment-reference").value = "";
       el("override-payment-date").value = nowLocal();
       el("override-agreement-status").value = activation?.agreement_status || "not_sent";
 
@@ -250,6 +267,7 @@
     }
 
     paymentRecords.forEach((row) => {
+      const manual = row.payment_method !== "integrated_processor";
       const item = document.createElement("div");
       item.className = "override-history-item" + (row.status === "reversed" ? " reversal" : "");
 
@@ -265,21 +283,21 @@
 
       const meta = document.createElement("span");
       meta.textContent = [
-        title(row.payment_method),
-        row.reference_number ? "Ref " + row.reference_number : "",
+        methodLabel(row.payment_method),
+        manual && row.reference_number ? "Ref " + row.reference_number : "",
         portal.formatDate(row.received_at, true),
         title(row.status)
       ].filter(Boolean).join(" · ");
 
       item.append(heading, meta);
 
-      if (row.notes) {
+      if (manual && row.notes) {
         const p = document.createElement("p");
         p.textContent = row.notes;
         item.append(p);
       }
 
-      if (row.status === "recorded" && row.payment_method !== "integrated_processor" && capabilities["finance.reverse_payment"]) {
+      if (manual && row.status === "recorded" && capabilities["finance.reverse_payment"]) {
         const actions = document.createElement("div");
         actions.className = "override-history-actions";
         const reverse = document.createElement("button");
@@ -317,7 +335,7 @@
       meta.textContent = [
         row.actor_name,
         title(row.actor_role),
-        row.completion_method ? title(row.completion_method) : "",
+        row.completion_method ? methodLabel(row.completion_method) : "",
         portal.formatDate(row.created_at, true)
       ].filter(Boolean).join(" · ");
 

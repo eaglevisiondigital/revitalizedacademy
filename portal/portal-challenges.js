@@ -7,6 +7,7 @@
   const client=portal.authClient;
   const el=(id)=>document.getElementById(id);
 
+  let loadEpoch=0;
   let contact=null;
   let access=null;
   let summary=null;
@@ -33,6 +34,7 @@
   }
 
   async function loadChallenges(contactId,contactRecord=contact){
+    const epoch=++loadEpoch;
     contact=contactRecord||contact;
     if(!contactId)return;
 
@@ -43,7 +45,7 @@
       client.from("progress_metric_catalog").select("metric_key,label,unit,active").eq("active",true).order("display_order")
     ]);
 
-    // Supabase cannot use subqueries in PostgREST filters. Re-run enrollment query explicitly if needed.
+    if(epoch!==loadEpoch)return;
     if(accessResult.error)throw accessResult.error;
     access=accessResult.data||null;
     if(summaryResult.error)throw summaryResult.error;
@@ -64,10 +66,12 @@
     }
 
     const {data:enrollmentData,error:enrollmentError}=await enrollmentQuery.order("enrolled_at",{ascending:false});
+    if(epoch!==loadEpoch)return;
     if(enrollmentError)throw enrollmentError;
     enrollments=enrollmentData||[];
 
     renderSummary();
+    return true;
   }
 
   function renderSummary(){
@@ -100,6 +104,139 @@
   function enrollmentFor(challenge){
     return enrollments.find((row)=>row.challenge_id===challenge.id&&row.status!=="withdrawn")||null;
   }
+
+  // A staff creator can participate without first becoming a client.
+  // Keep this UI independent of the person open in the contact drawer.
+  let progressDialog = null;
+  function closeProgress() {
+    const dialog = progressDialog;
+    progressDialog = null;
+    if (!dialog) return;
+    dialog.close();
+    dialog.remove();
+  }
+
+  function progressButton(row) {
+    if (!portal.hasPermission?.("learning.manage") || !row.created_by ||
+        row.created_by !== portal.currentUserId() || !["published","active","completed"].includes(row.status)) return null;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "primary publish";
+    button.textContent = "My progress";
+    button.setAttribute("aria-haspopup", "dialog");
+    button.onclick = () => openProgress(row);
+    return button;
+  }
+
+  function openProgress(row) {
+    const authorized = () => portal.hasPermission?.("learning.manage") && portal.currentUserId() === row.created_by;
+    if (!authorized()) return;
+    closeProgress();
+    const dialog = document.createElement("dialog");
+    progressDialog = dialog;
+    dialog.className = "program-content-dialog challenge-owner";
+    dialog.setAttribute("aria-labelledby", "challenge-owner-title");
+    dialog.innerHTML = `
+      <button type="button" class="program-content-close" aria-label="Close my progress">×</button>
+      <p class="eyebrow">My progress</p>
+      <h2 id="challenge-owner-title"></h2>
+      <div class="challenge-owner-score" hidden>
+        <strong></strong>
+        <progress max="100" aria-label="My challenge completion"></progress>
+      </div>
+      <form class="program-content-form" hidden>
+        <label><span></span>
+          <input name="amount" type="number" inputmode="decimal" required min="0" max="999999999.99"
+                 step="0.01" aria-describedby="challenge-owner-help">
+        </label>
+        <small id="challenge-owner-help"></small>
+        <button type="submit" class="primary-button"></button>
+      </form>
+      <p role="status" class="form-status"></p>`;
+    const form = dialog.querySelector("form");
+    const value = form.elements.amount;
+    const save = form.querySelector("button");
+    const status = dialog.querySelector("[role=status]");
+    const heading = dialog.querySelector("h2");
+    heading.textContent = row.title;
+    dialog.querySelector(".program-content-close").onclick = closeProgress;
+    dialog.addEventListener("cancel", event => {
+      event.preventDefault();
+      closeProgress();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+
+    const format = new Intl.NumberFormat(undefined, {maximumFractionDigits: 2});
+    let snapshot, busy = false;
+    async function refresh(write) {
+      if (busy || progressDialog !== dialog || !authorized()) return;
+      busy = value.disabled = save.disabled = true;
+      status.textContent = write ? "Saving…" : "Loading progress…";
+      try {
+        const args = {p_challenge: row.id};
+        if (write) Object.assign(args, {
+          p_value: value.valueAsNumber, p_day: snapshot.day,
+          p_definition: snapshot.definition, p_revision: snapshot.revision,
+        });
+        const {data, error} = await client.rpc("challenge_owner_progress", args);
+        if (progressDialog !== dialog) return;
+        if (!authorized()) return closeProgress();
+        if (error) throw error;
+        if (!data?.definition || !Number.isFinite(data.total)) throw Error();
+        snapshot = data;
+        heading.textContent = data.title;
+        const score = dialog.querySelector(".challenge-owner-score");
+        const unit = data.unit ? " " + data.unit : "";
+        const goal = data.target > 0;
+        const percent = goal ? Math.min(100, Math.round(100 * data.total / data.target)) : 0;
+        const metric = {sum:"Total", average:"Average", latest:"Latest", count:"Days logged"}[data.aggregation];
+        score.querySelector("strong").textContent = metric + " · " + format.format(data.total) +
+          (goal ? " / " + format.format(data.target) : "") + (data.aggregation === "count" ? "" : unit) +
+          (goal ? " · " + percent + "%" : "");
+        const bar = score.querySelector("progress");
+        bar.hidden = !goal;
+        bar.value = percent;
+        score.hidden = false;
+        form.hidden = !data.can_record;
+        form.querySelector("label span").textContent = "Your entry for " + data.day + " (UTC)" + unit;
+        form.querySelector("small").textContent = "Only you can see this entry. Saving again replaces today’s value." +
+          (data.aggregation === "count" ? " Each day with an entry counts once." : "");
+        value.value = data.entry ?? "";
+        save.textContent = data.entry == null ? "Add progress" : "Update progress";
+        status.textContent = !data.can_record ? "Progress entry is closed for this challenge." :
+          write ? "Progress saved." : "";
+      } catch (error) {
+        if (progressDialog !== dialog) return;
+        if (error?.code === "42501" || !authorized()) {
+          dialog.querySelector(".challenge-owner-score").hidden = form.hidden = true;
+          value.value = "";
+          status.textContent = "Progress is unavailable for this account or challenge.";
+        } else {
+          status.textContent = error?.code === "40001" ? "This challenge changed. Reopen My progress before saving." :
+            "Could not confirm progress. Reopen My progress to check.";
+        }
+        // An unknown write result may have committed. Require a fresh read.
+        snapshot = null;
+      } finally {
+        busy = false;
+        value.disabled = save.disabled = !snapshot?.can_record;
+      }
+    }
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (snapshot?.can_record && form.checkValidity()) refresh(true);
+    };
+    refresh(false);
+  }
+
+  window.RA_CHALLENGES = {progressButton};
+  for (const name of ["ra:staff-access-reset", "ra:staff-access-refreshing", "ra:permissions-refresh"]) {
+    document.addEventListener(name, closeProgress);
+  }
+  document.addEventListener("ra:permissions-loaded", () => {
+    if (!portal.hasPermission?.("learning.manage")) closeProgress();
+  });
 
   function renderAvailable(){
     const list=el("challenges-available-list");
@@ -138,9 +275,20 @@
       ].filter(Boolean).join(" · ");
       item.append(meta);
 
+      const actions=document.createElement("div");
+      actions.className="challenges-actions-row";
+      const progress=progressButton(challenge);
+      if(progress){
+        actions.append(progress);
+        if(window.RA_PROGRAM_CONTENT?.editChallenge){
+          const edit=document.createElement("button");
+          edit.type="button";
+          edit.textContent="Edit challenge";
+          edit.onclick=()=>window.RA_PROGRAM_CONTENT.editChallenge(challenge);
+          actions.append(edit);
+        }
+      }
       if(!existing){
-        const actions=document.createElement("div");
-        actions.className="challenges-actions-row";
 
         if(["individual","both"].includes(challenge.scope)){
           const individual=document.createElement("button");
@@ -159,9 +307,8 @@
           actions.append(household);
         }
 
-        item.append(actions);
       }
-
+      if(actions.childElementCount)item.append(actions);
       list.append(item);
     });
   }
@@ -232,17 +379,19 @@
   }
 
   async function refreshAll(){
-    await loadChallenges(contact.id,contact);
+    if(!contact||!await loadChallenges(contact.id,contact))return;
     renderModal();
     await portal.loadDashboard();
   }
 
   async function enroll(challengeId,scope){
-    const {data,error}=await client.rpc("enroll_client_in_challenge",{
+    const epoch=loadEpoch;
+    const {error}=await client.rpc("enroll_managed_challenge",{
       p_challenge_id:challengeId,
       p_contact_id:contact.id,
       p_scope:scope
     });
+    if(epoch!==loadEpoch)return;
     if(error){
       window.alert("Challenge enrollment failed: "+error.message);
       return;
@@ -252,6 +401,8 @@
 
   async function createChallenge(event){
     event.preventDefault();
+    const epoch=loadEpoch;
+    const form=event.currentTarget;
 
     const key=el("challenge-key").value.trim();
     const titleValue=el("challenge-title-input").value.trim();
@@ -281,33 +432,53 @@
       published_at:new Date().toISOString()
     });
 
+    if(epoch!==loadEpoch)return;
     if(error){
       setStatus("challenge-create-status",error.message,"error");
       return;
     }
 
-    event.currentTarget.reset();
+    form.reset();
     el("challenge-points-input").value="100";
     setStatus("challenge-create-status","Challenge published.","success");
     await refreshAll();
   }
 
+  document.addEventListener("ra:challenge-saved",async ()=>{
+    if(!contact || el("challenges-modal").classList.contains("hidden"))return;
+    try{
+      if(await loadChallenges(contact.id,contact)){
+        renderAvailable();
+        renderCurrent();
+      }
+    }catch{
+      setStatus("challenge-create-status","Challenge saved. Reopen this client to refresh the list.","error");
+    }
+  });
+
   document.addEventListener("ra:contact-opened",(event)=>{
+    if(contact?.id!==event.detail.contactId)clearContact();
     loadChallenges(event.detail.contactId,event.detail.contact).catch((error)=>{
       console.error("Challenges failed",error);
     });
   });
 
-  document.addEventListener("ra:contact-closed",()=>{
+  function clearContact(){
+    loadEpoch++;
     contact=null;access=null;summary=null;challenges=[];enrollments=[];metrics=[];
     el("client-challenges-section").classList.add("hidden");
     closeModal();
-  });
+    el("challenge-create-form").reset();
+    el("challenges-current-list").replaceChildren();
+    el("challenges-available-list").replaceChildren();
+  }
+  document.addEventListener("ra:contact-closed",clearContact);
+  document.addEventListener("ra:staff-access-reset",clearContact);
 
   el("client-manage-challenges").addEventListener("click",openModal);
   el("challenge-create-form").addEventListener("submit",createChallenge);
   document.querySelectorAll("[data-challenges-close]").forEach((node)=>node.addEventListener("click",closeModal));
   document.addEventListener("keydown",(event)=>{
-    if(event.key==="Escape"&&!el("challenges-modal").classList.contains("hidden"))closeModal();
+    if(event.key==="Escape"&&!progressDialog&&el("program-content-modal")?.classList.contains("hidden")&&!el("challenges-modal").classList.contains("hidden"))closeModal();
   });
 })();

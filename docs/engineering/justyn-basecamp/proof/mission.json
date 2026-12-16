@@ -1,0 +1,168 @@
+{
+  "base": "https://deploy-preview-342--revitalizedacademy.netlify.app",
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "commit": "d5648cfede571e891f03e647fabab6114112a663",
+  "name": "mission",
+  "start": "2026-12-14T20:31:33.702Z",
+  "shots": [
+    {
+      "name": "03-before",
+      "role": "owner",
+      "time": "2026-12-14T20:31:40.636Z",
+      "route": "/portal/#people",
+      "description": "Owner → People → Directory → Jordan QA family311208 → Manage Coaching → 40 Day Health Mission → Before entering the new text. All four targets and sixteen habits start with two lines.",
+      "viewport": {
+        "width": 1460,
+        "height": 2280
+      },
+      "sha256": "f1a05287047ea7b0e3409fe42bad02692e10aaeea280ed290eff995b140f473a"
+    },
+    {
+      "name": "03-expanded",
+      "role": "owner",
+      "time": "2026-12-14T20:31:41.445Z",
+      "route": "/portal/#people",
+      "description": "Owner → People → Directory → Jordan QA family311208 → Manage Coaching → 40 Day Health Mission → Enter multiline targets and habits. All 20 fields expanded with no internal scrolling. Day 10 target (307 characters) grew from 60 to 165 px. First habit (129 characters) grew from 60 to 102 px.",
+      "viewport": {
+        "width": 1460,
+        "height": 2280
+      },
+      "sha256": "6386f28bc7f3885e51b1976e6bd06dcdb6513427931987b8fe9aedb35dcfec40"
+    },
+    {
+      "name": "03-saved",
+      "role": "owner",
+      "time": "2026-12-14T20:31:42.569Z",
+      "route": "/portal/#people",
+      "description": "Owner → People → Directory → Jordan QA family311208 → Manage Coaching → 40 Day Health Mission → Save Health Mission. All four days and the saved confirmation are visible.",
+      "viewport": {
+        "width": 1460,
+        "height": 2280
+      },
+      "sha256": "48801c36626772cb383d6253e0c4b3a0e6471674654fa926ce9bc38366c37a56"
+    },
+    {
+      "name": "03-reopened",
+      "role": "owner",
+      "time": "2026-12-14T20:31:48.504Z",
+      "route": "/portal/#people",
+      "description": "Owner → People → Directory → Jordan QA family311208 → Manage Coaching → 40 Day Health Mission → Close both dialogs, reload the portal, search again and reopen. All 20 fields match the original text, including line breaks, with no clipping.",
+      "viewport": {
+        "width": 1460,
+        "height": 2280
+      },
+      "sha256": "207b18639816dbbd8253dd232c957f0bb9af8d0b767a0a129cbb90e860789769"
+    }
+  ],
+  "state": "pass",
+  "checks": {
+    "targetCharacters": [
+      307,
+      321,
+      318,
+      314
+    ],
+    "habitCharacters": [
+      129,
+      113,
+      128,
+      112,
+      129,
+      113,
+      128,
+      112,
+      129,
+      113,
+      128,
+      112,
+      129,
+      113,
+      128,
+      112
+    ],
+    "baseline": [
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60,
+      60
+    ],
+    "expanded": [
+      165,
+      102,
+      81,
+      81,
+      81,
+      165,
+      102,
+      81,
+      81,
+      81,
+      165,
+      102,
+      81,
+      81,
+      81,
+      165,
+      102,
+      81,
+      81,
+      81
+    ],
+    "reopened": [
+      165,
+      102,
+      81,
+      81,
+      81,
+      165,
+      102,
+      81,
+      81,
+      81,
+      165,
+      102,
+      81,
+      81,
+      81,
+      165,
+      102,
+      81,
+      81,
+      81
+    ],
+    "all20Matched": true,
+    "clipped": 0,
+    "readStatuses": [
+      200,
+      200
+    ],
+    "writeStatus": 200
+  },
+  "end": "2026-12-14T20:31:48.612Z",
+  "logins": [
+    {
+      "role": "owner",
+      "entry": "/portal/",
+      "home": "/portal/",
+      "time": "2026-12-14T20:31:34.860Z",
+      "authStatus": 200,
+      "identityMatched": true
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TEST lesson | ReVitalized Academy</title>
+<link rel="stylesheet" href="/member/app/client-home.css">
+<script src="/runtime-config.js"></script>
+<script src="/js/environment.js"></script>
+<script src="/js/supabase.min.js"></script>
+<main class="access">
+  <a href="/member/program-library/">Back to Program Library</a>
+  <p>TEST · Read-only lesson</p>
+  <h1>Checking access…</h1>
+  <p id="description"></p>
+</main>
+<script>
+  (async () => {
+    const {supabaseUrl, supabaseKey} = window.RVA_ENV;
+    const client = window.supabase.createClient(supabaseUrl, supabaseKey);
+    const query = new URLSearchParams(location.search);
+    const lock = () => {
+      document.querySelector('h1').textContent = 'Lesson unavailable';
+      document.getElementById('description').textContent = '';
+    };
+    let active = true;
+    client.auth.onAuthStateChange(event => {
+      if (event === 'SIGNED_OUT') { active = false; lock(); }
+    });
+    window.addEventListener('pagehide', () => { active = false; lock(); });
+    if ((await client.rpc('justyn_test_member_access')).data !== true) return lock();
+    const {data} = await client.rpc('get_my_migration_course', {p_enrollment_id: query.get('enrollment')});
+    const lesson = data?.lessons?.find(row => row.lesson_id === query.get('lesson'));
+    if (!active || !lesson) return lock();
+    document.querySelector('h1').textContent = lesson.lesson_title;
+    document.getElementById('description').textContent = lesson.lesson_description || lesson.module_title;
+  })();
+</script>
+</html>

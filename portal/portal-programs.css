@@ -614,6 +614,8 @@
   gap:12px;
 }
 .course-builder-module{
+  min-width:0;
+  overflow-wrap:anywhere;
   padding:16px;
   border:1px solid #d8e4dc;
   border-radius:16px;
@@ -639,6 +641,30 @@
   margin-top:4px;
   color:#6d7f75;
   font-size:12px;
+  white-space:pre-line;
+}
+.course-builder-module-actions,
+.course-builder-lesson-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.course-builder-module-head .course-builder-module-actions{
+  flex-shrink:0;
+}
+.course-builder-create[hidden]{
+  display:none;
+}
+.course-builder-dialog form.course-builder-create{
+  margin:0 0 16px;
+  scroll-margin-block:16px;
+  grid-template-columns:minmax(0,1fr);
+}
+.course-builder-dialog form.course-builder-create :is(.course-builder-intro,.form-status){
+  margin:0;
+}
+.course-builder-dialog form.course-builder-create .form-status:empty{
+  display:none;
 }
 .course-builder-module-actions button,
 .course-builder-lesson-actions button{
@@ -651,6 +677,7 @@
   font-size:10.5px;
   font-weight:900;
 }
+.course-builder-module-actions button.primary,
 .course-builder-lesson-actions button.primary{
   background:#154734;
   border-color:#154734;
@@ -804,6 +831,7 @@
 }
 @media(max-width:560px){
   .course-builder-dialog{padding:24px 15px}
+  .course-builder-module-head{flex-direction:column}
   .course-builder-inline{grid-template-columns:1fr}
 }
 
@@ -877,6 +905,8 @@
 .recipe-builder-calculation-state.incomplete{background:#fff8ec;border-color:#ead8b9}
 .recipe-builder-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);gap:12px}
 .recipe-builder-panel{padding:14px;border:1px solid #dfe8e2;border-radius:14px;background:#fff}
+.recipe-builder-method{margin-bottom:12px}
+.recipe-builder-method p{margin:0;white-space:pre-line;overflow-wrap:anywhere;color:#294538;font-size:14px;line-height:1.5}
 .recipe-builder-panel-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:11px}
 .recipe-builder-panel-head strong{display:block;color:#294538;font-size:12px}
 .recipe-builder-panel-head span{display:block;margin-top:2px;color:#7a8880;font-size:9px;line-height:1.45}
@@ -927,3 +957,38 @@
   .program-access-card-head{flex-direction:column}
   .program-access-card-head .program-access-counts{max-width:100%}
 }
+
+/* Scoped standard-habit assignment. Native dialog traps focus while reviewing a group. */
+#habit-assign {
+  width: min(32rem, calc(100% - 2rem));
+  position: fixed;
+  margin: auto;
+  background: #fcfbf5;
+  color: #073d27;
+  font-family: "Noto Sans", sans-serif;
+  overflow-wrap: anywhere;
+}
+#habit-assign::backdrop { background: rgba(7,61,39,.67); }
+#habit-assign h2 { color: #073d27; font: 720 1.35rem/1.3 "Noto Sans", sans-serif; }
+#habit-assign-detail, #habit-assign-roster { margin-block: .5rem; line-height: 1.5; }
+#habit-assign-roster { max-height: 8rem; overflow: auto; }
+#habit-assign select { min-width: 0; max-width: 100%; font: inherit; }
+#habit-assign label { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+#habit-assign .form-status { font-size: .875rem; }
+#habit-assign-submit:disabled { cursor: default; opacity: .58; }
+#content-habit-instructions { font: inherit; }
+
+/* Staff creator's own challenge entry. Keep client totals out of this dialog. */
+dialog.challenge-owner{width:min(460px,calc(100% - 32px));margin:auto;color:#234833}
+dialog.challenge-owner::backdrop{background:rgba(8,31,23,.5)}
+.challenge-owner h2{font-size:28px;overflow-wrap:anywhere}
+.challenge-owner [hidden]{display:none}
+.challenge-owner .challenge-owner-score{margin:20px 0;padding:16px;background:#edf5ef;border-radius:14px;font-size:15px;overflow-wrap:anywhere}
+.challenge-owner progress{display:block;accent-color:#154734;width:100%;height:14px;margin-top:8px}
+.challenge-owner .program-content-form input{font-size:16px}
+.challenge-owner .program-content-form label span{font-size:14px}
+.challenge-owner small{font-size:13px;line-height:1.45;color:#466055}
+.challenge-owner button[type=submit]{width:100%;min-height:44px}
+.challenge-owner [role=status]{font-weight:700;color:#154734}
+.challenge-owner input:focus-visible{outline:2px solid #154734;outline-offset:2px}
+#challenges-available-list .challenges-actions-row button{font-size:11px;min-height:40px}

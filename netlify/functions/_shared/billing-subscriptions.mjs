@@ -1,6 +1,6 @@
 import {timingSafeEqual} from 'node:crypto';
 import {PaymentError, hash, newToken, tokenHash} from './payment-domain.mjs';
-import {requireEnrollmentNmi} from './payment-gateway.mjs';
+import {rejectGatewayOverrides, requireEnrollmentNmi} from './payment-gateway.mjs';
 import {nmiGateway, validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
 import {paymentEnvironment, paymentMode, paymentRpc, sandboxRecipient, sandboxRecipients} from './payment-rpc.mjs';
@@ -135,6 +135,7 @@ export async function handleBillingSubscriptions(req, env, {fetcher = fetch} = {
     }
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new PaymentError('invalid_request');
 
+    rejectGatewayOverrides(body);
     if (action.startsWith('staff_') && staffActions.has(action.slice(6))) {
       const charges = staffChargeActions.has(action);
       if (charges || action === 'staff_refund') requireEnrollmentNmi(env, 'CAD');

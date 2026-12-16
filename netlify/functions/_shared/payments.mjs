@@ -1,14 +1,13 @@
-import {gateway, gatewayName, requireEnrollmentNmi} from './payment-gateway.mjs';
+import {gateway, gatewayName, rejectGatewayOverrides, requireEnrollmentNmi} from './payment-gateway.mjs';
 import {validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
 import {billingInvoiceTestMode, dispatchInvoiceReceipts, handleInvoiceAction} from './payment-invoices.mjs';
 import {paymentEnvironment,paymentMode,paymentRpc,verifiedPaymentActor,sandboxRecipient as checkSandboxRecipient} from './payment-rpc.mjs';
 import {PaymentError,hash,newToken,tokenHash,validatePlan} from './payment-domain.mjs';
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'}});
-const nmiProvider=(env,fetcher)=>gateway(env,fetcher,'nmi');
 const isNmiRoute=route=>route==='CA_NMI'||route==='US_NMI';
 
-export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=nmiProvider}={}){
+export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
  const {origin}=paymentEnvironment(env);
  const environmentMode=origin==='https://revitalizedacademy.com'?'live':'sandbox';
  const rpc=paymentRpc(env,fetcher);
@@ -18,12 +17,9 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=nmiProvider}={}
  const nmiEnrollment=(action,data)=>rpc('nmi_enrollment_recurring_command',{p_action:action,p_data:data});
  const invoiceCommand=(action,data)=>rpc('payment_invoice_command',{p_action:action,p_data:data});
  const sandboxRecipient=email=>checkSandboxRecipient(env,email);
- function configured(selected='nmi'){
-  if(selected!==gatewayName(env))throw new PaymentError('provider_not_configured',503);
-  return {provider_mode:paymentMode(env)};
- }
- async function summaryFor(input){
+ async function nmiSummary(input){
   const summary=await command('summary',input);
+  if(!isNmiRoute(summary?.merchant_route))throw new PaymentError('payments_unavailable',503);
   if(summary.product!=='custom'||summary.merchant_route!=='CA_NMI')return summary;
   const details=await invoiceCommand('public_details',input);
   if(!details)return summary;
@@ -75,7 +71,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=nmiProvider}={}
   if(context.invoice_expected_amount!==undefined&&outcome.status==='succeeded'){
    await dispatchInvoiceReceipts(env,fetcher).catch(()=>{});
   }
-  return {...await summaryFor(input),payment_outcome:outcome.status};
+  return {...await nmiSummary(input),payment_outcome:outcome.status};
  }
  async function reverseNmi(body,identity){
   const mode=paymentMode(env),purpose=body.purpose;
@@ -104,6 +100,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=nmiProvider}={}
     let body;try{body=JSON.parse(raw);}catch{throw new PaymentError('invalid_request');}
     if(!body||typeof body!=='object'||Array.isArray(body))throw new PaymentError('invalid_request');
     const action=new URL(req.url).pathname.split('/').at(-1);
+    rejectGatewayOverrides(body);
     if(body.enrollment_payment_option!==undefined&&!['begin','complete'].includes(action))throw new PaymentError('invalid_request');
     const staffCheckout=body.staff_checkout===true;
     if(staffCheckout && !['summary','refresh','begin','complete'].includes(action))throw new PaymentError('invalid_request');
@@ -116,42 +113,67 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=nmiProvider}={}
      // Keep the staff identity separate from the payer. Never return the private token.
      input={token_hash:access.token_hash};
     }
-    if(action==='summary')return response(await summaryFor(input));
+    if(action==='summary')return response(await nmiSummary(input));
     if(action==='cancel-recurring')return response(await nmiEnrollment('cancel',{
      ...input,activation_id:body.activation_id,provider_mode:environmentMode,
     }));
+    gatewayName(env);
     if(action.startsWith('staff-invoice-')){
      return response(await handleInvoiceAction(action,body,{env,fetcher,identity,invoiceCommand,nmiProviderFactory}));
     }
-    if(action==='staff-nmi-reverse'){
-     configured();
-     return response(await reverseNmi(body,identity));
-    }
+    if(action==='staff-nmi-reverse')return response(await reverseNmi(body,identity));
     if(action==='staff-list')return response(await rpc('staff_list_payment_requests',{p_contact:body.contact_id},identity.jwt));
     if(action==='staff-create'){
-     const spec=validatePlan({...body,route:body.country==='CA'?'CA_NMI':'US_NMI',mode:body.plan});
+     if(env.get('RVA_PAYMENT_GATEWAY')!=='nmi')throw new PaymentError('provider_not_configured',503);
+     if(Object.hasOwn(body,'recover_request_id')){
+      // The locked portal can rotate an unused link. The service RPC checks
+      // staff scope, NMI route, mode, payment status and pending attempts.
+      const id=body.recover_request_id;
+      if(Object.keys(body).length!==1||typeof id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)){
+       throw new PaymentError('invalid_request');
+      }
+      const token=newToken();
+      await rpc('staff_recover_enrollment_payment_link',{
+       p_request_id:id,p_actor:identity.actor_id,p_token_hash:hash(token),p_mode:paymentMode(env),
+      });
+      return response({url:origin+'/pay/'+token});
+     }
+     // The generic link RPC writes legacy routes. Only this enrollment RPC
+     // resolves the approved catalog price and route for a verified staff actor.
+     if(body.product!=='program_plan')throw new PaymentError('payments_unavailable',503);
+     const {country,currency,activation_id,plan_code,description,total_cents,expires_at,internal_reference,schedule}=body;
+     const plan=validatePlan({
+      product:'program_plan',country,currency,plan_code,mode:body.plan,total_cents,schedule,expires_at,
+      route:country==='CA'?'CA_NMI':'US_NMI',
+     });
+     const provider_mode=requireEnrollmentNmi(env,currency);
      const token=newToken();
-     const args={p_contact:body.contact_id,p_data:{...spec,plan:spec.mode},p_token_hash:hash(token),p_nonce:body.nonce};
-     if(spec.product!=='program_plan')throw new PaymentError('payments_unavailable',503);
-     const provider_mode=requireEnrollmentNmi(env,spec.currency);
      await rpc('staff_create_enrollment_payment_request',{
-      ...args,p_data:{...args.p_data,actor_id:identity.actor_id,gateway:'nmi',provider_mode},
+      p_contact:body.contact_id,p_token_hash:hash(token),p_nonce:body.nonce,
+      p_data:{
+       actor_id:identity.actor_id,gateway:'nmi',provider_mode,activation_id,product:plan.product,plan_code,
+       plan:plan.mode,country,currency,description,total_cents,expires_at,internal_reference,
+       schedule:schedule.map(({amount_cents,due_at})=>({amount_cents,due_at})),
+      },
      });
      return response({url:origin+'/pay/'+token});
     }
-    if(['begin','complete','refresh'].includes(action)){
-     configured();
-     if(action==='complete')return response(await handleNmiCheckout(action,input,body));
-     const summary=action==='refresh'?await summaryFor(input):await command('summary',input);
+    if(action==='complete')return response(await handleNmiCheckout(action,input,body));
+    if(action==='begin'||action==='refresh'){
+     paymentMode(env);
+     const summary=await nmiSummary(input);
      if(action==='refresh')return response(summary);
-     if(!isNmiRoute(summary.merchant_route))throw new PaymentError('payments_unavailable',503);
      return response(await handleNmiCheckout(action,input,body));
     }
     throw new PaymentError('invalid_request');
    }catch(e){return response({error:e instanceof PaymentError?e.code:'request_unavailable'},e instanceof PaymentError?e.status:503);}
   },
   async worker(){
-   configured();
+   // Receipt delivery is independent of the dedicated NMI renewal worker.
+   gatewayName(env);
+   const mode=paymentMode(env);
+   const configuration=await command('configuration');
+   if(!configuration.enabled||configuration.provider_mode!==mode)throw new PaymentError('payments_unavailable',503);
    if(env.get('CONTEXT')==='deploy-preview')return dispatchInvoiceReceipts(env,fetcher);
    let processed=0;
    for(const job of await command('receipts_claim')){

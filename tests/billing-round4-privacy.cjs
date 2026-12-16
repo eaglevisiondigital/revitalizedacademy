@@ -47,7 +47,7 @@ test('staff billing instructions, receipts and manual history keep payment provi
       }},
       from(table) {
         const chain = {then: resolve => resolve({data: data[table]})};
-        for (const method of ['select', 'eq', 'or', 'order', 'limit']) chain[method] = () => chain;
+        for (const method of ['select', 'eq', 'neq', 'or', 'order', 'limit']) chain[method] = () => chain;
         return chain;
       },
     },
@@ -83,13 +83,13 @@ async function prepareStaffCheckout(t, {alias, request, auth, contact, line}) {
   const {document} = window;
   document.dispatchEvent(new window.CustomEvent('ra:contact-opened', {detail: {contact: {id: contact}}}));
   document.getElementById('invoice-one-off').click();
-  const form = document.querySelector('dialog form');
+  const form = document.querySelector('dialog.invoice-dialog form');
   form.elements.description.value = line.description;
   form.elements.amount.value = (line.amount_cents / 100).toFixed(2);
   form.elements.collection.value = 'checkout';
   form.elements.collection.dispatchEvent(new window.Event('change'));
   form.requestSubmit();
-  const link = () => document.querySelector('dialog a.invoice-checkout');
+  const link = () => document.querySelector('dialog.invoice-dialog a.invoice-checkout');
   for (let i = 0; i < 100 && !link(); i++) await tick();
   assert.ok(link(), document.getElementById('invoices-status').textContent);
   return link().href;

@@ -9,7 +9,16 @@ test('service-role JWT is rejected while matching legacy anon JWT is allowed',()
 test('all staging callbacks, signer invitations and recovery remain on its approved origin',()=>{const c=resolve(input);for(const k of ['onboardingUrl','signupRedirect','recoveryRedirect','staffRedirect','signerUrl'])assert.equal(new URL(c[k]).origin,input.appOrigin,k);});
 test('staging supports an exact technical fallback while all generated links use the primary branded origin',()=>{const fallback='https://revitalizedacademy-staging.netlify.app',c=resolve({...input,appOrigin:'https://beta.revitalizedacademy.com',fallbackOrigins:[fallback]});assert.deepEqual(c.allowedOrigins,['https://beta.revitalizedacademy.com',fallback]);for(const k of ['onboardingUrl','signupRedirect','recoveryRedirect','staffRedirect','signerUrl'])assert.equal(new URL(c[k]).origin,'https://beta.revitalizedacademy.com',k);assert.throws(()=>resolve({...input,fallbackOrigins:['https://revitalizedacademy.com']}));});
 test('dedicated temporary Netlify hostname needs only config',()=>assert.equal(resolve({...input,appOrigin:'https://rva-staging-example.netlify.app'}).signupRedirect,'https://rva-staging-example.netlify.app/member/onboarding/'));
-test('synthetic payments never expose a checkout endpoint; production retains HTTPS behavior',()=>{assert.equal(paymentUrl('https://live-payment.invalid',resolve(input)),null);assert.equal(paymentUrl('https://provider.invalid',config({RVA_ENVIRONMENT:'production'})),'https://provider.invalid/');assert.equal(paymentUrl('javascript:alert(1)',config({RVA_ENVIRONMENT:'production'})),null);});
+test('synthetic checkout stays disabled and production accepts only RVA payment links',()=>{
+ const prod=config({RVA_ENVIRONMENT:'production'}),token='a'.repeat(43);
+ for(const path of ['/pay/'+token,'/pay/coaching/index.html#'+token]){
+  assert.equal(paymentUrl(path,resolve(input)),null);
+  assert.equal(paymentUrl(path,prod),prod.appOrigin+path);
+  assert.equal(paymentUrl(prod.appOrigin+path,prod),prod.appOrigin+path);
+  for(const value of ['https://provider.invalid'+path,'//provider.invalid'+path,'javascript:alert(1)',path+'?redirect=external',path+'/more'])
+   assert.equal(paymentUrl(value,prod),null);
+ }
+});
 test('Netlify wrong site, branch, preview context and origin all fail before build',()=>{const good={NETLIFY:'true',SITE_ID:'stage-id',RVA_EXPECTED_NETLIFY_SITE_ID:'stage-id',URL:input.appOrigin,CONTEXT:'production',BRANCH:'codex/staging'};deploymentGuard(resolve(input),good);for(const patch of [{SITE_ID:'prod-id'},{BRANCH:'main'},{CONTEXT:'deploy-preview'},{URL:'https://revitalizedacademy.com'}])assert.throws(()=>deploymentGuard(resolve(input),{...good,...patch}));});
 test('Netlify review builds bind only to the isolated staging project and exact review URL', () => {
  const origin = 'https://deploy-preview-81--revitalizedacademy-staging.netlify.app';

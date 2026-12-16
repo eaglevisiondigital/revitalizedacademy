@@ -19,6 +19,7 @@ const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/
 const WORKSPACE_FIXTURE = 'workspace-preview-fixture.js';
 const HEALTH_HOPE_PAGE = 'portal/health-hope-live.html';
 const SHARED_SHELL_CSS = 'portal/affiliate-office/shell.css';
+const QR_ENCODER = 'portal/affiliate-office/referral-qr.mjs';
 const OFFICE_STYLE = 'portal/affiliate-office/office.css';
 const OFFICE_FILES = [
   'model.mjs', 'icons.mjs', 'live-operations.mjs', 'live-office.mjs',
@@ -44,7 +45,7 @@ const OVERLAYS = new Set([
   'portal/portal-staff-access.js', 'portal/portal-staff-onboarding.js', 'portal/portal-account.js', 'portal/portal-shell.js',
   'portal/portal-shell.css', 'portal/portal-polish.css', HEALTH_HOPE_PAGE, 'portal/health-hope-live.js', 'portal/health-hope-live.css',
 ]);
-const ADDITIONS = new Set(['portal/portal-dashboard-switcher.js', 'portal/portal-dashboard-switcher.css', SHARED_SHELL_CSS]);
+const ADDITIONS = new Set([QR_ENCODER, 'portal/portal-dashboard-switcher.js', 'portal/portal-dashboard-switcher.css', SHARED_SHELL_CSS]);
 const ROUTES = [
   '/api/affiliate-office/session', '/api/affiliate-office/contacts',
   '/api/affiliate-office/contacts/:contactId', '/api/affiliate-office/contacts/:contactId/notes',
@@ -181,7 +182,7 @@ function buildPreview(input) {
   }
   const scripts = c.hhlStaffPreview ? [...SCRIPTS, 'portal/portal-messaging.js'] : SCRIPTS;
   const styles = c.hhlStaffPreview ? [...STYLES, 'portal/portal-messaging.css'] : STYLES;
-  const selected = ['portal/index.html', HEALTH_HOPE_PAGE, ...scripts, ...styles, ...OFFICE_FILES, ...IMAGES];
+  const selected = ['portal/index.html', HEALTH_HOPE_PAGE, ...scripts, ...styles, ...OFFICE_FILES, QR_ENCODER, ...IMAGES];
   const scriptSource = c.workspaceFixture ? "'self'" : "'self' " + SDK;
   const connectSource = c.workspaceFixture ? "'none'" : "'self' " + c.previewSupabaseUrl;
   const csp = `default-src 'none'; script-src ${scriptSource}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src ${connectSource}; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'`;

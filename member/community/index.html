@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#062c22">
+  <title>Community | ReVitalized Academy</title>
+  <link rel="icon" href="/assets/images/revitalized-icon-approved.png">
+  <link rel="stylesheet" href="/member/walkthrough-display/page.css">
+  <link rel="stylesheet" href="/member/community/board.css?v=4">
+  <link rel="stylesheet" href="/member/community/challenges.css">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="/member/navigation/member-dock.js"></script>
+  <script defer src="/member/profile-photo/profile-photo.js?v=1"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script type="module" src="/member/community/page.mjs?v=5"></script>
+  <link rel="stylesheet" href="/member/navigation/member-dock.css">
+</head>
+<body>
+  <div class="walk-shell">
+    <header class="walk-head">
+      <div class="walk-title">
+        <a class="walk-back" href="/member/app/" aria-label="Back to Member Home">
+          <img src="/member/walkthrough-display/art/back.png" alt="">
+        </a>
+        <h1>Community</h1>
+        <button type="button" id="community-search-toggle" class="community-search-toggle" aria-label="Search community" aria-expanded="false" aria-controls="community-search-panel" hidden><span aria-hidden="true"></span></button>
+      </div>
+      <div class="walk-tabs" data-walk-tabs aria-label="Community sections" hidden></div>
+    </header>
+    <main class="walk-main">
+      <p data-walk-access role="status">Checking your account access…</p>
+      <div id="community-search-panel" class="community-search-panel" hidden>
+        <label for="community-search-input">Search this section</label>
+        <input type="search" id="community-search-input" autocomplete="off">
+      </div>
+      <div class="walk-body" data-walk-body></div>
+    </main>
+    <nav class="walk-dock" data-walk-dock aria-label="Member navigation" hidden data-rva-dock="community"></nav>
+  </div>
+</body>
+</html>

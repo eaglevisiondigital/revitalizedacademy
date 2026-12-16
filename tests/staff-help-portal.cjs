@@ -135,3 +135,31 @@ test("permitted staff can edit and add articles with literal text and the curren
     assert.equal(app.el("view").querySelector(".staff-help-results a").getAttribute("href"), "#help/new-article");
   }
 });
+
+test("Edit a course module is searchable, and only learning managers get the Courses shortcut", async t => {
+  const app = fixture(t, false);
+  const portal = app.window.RA_PORTAL;
+  let manage = false;
+  portal.hasPermission = permission => permission === "learning.manage" && manage;
+  await app.open();
+  app.el("search").value = "How do I edit a module?";
+  app.submit("search-form");
+  const result = app.el("view").querySelector(".staff-help-results a");
+  assert.equal(result.hash, "#help/edit-a-course-module");
+  result.click();
+  await app.waitFor(() => app.el("view").querySelector("article"));
+  assert.match(app.el("view").textContent, /Build Course.*Edit Module.*Save module/);
+  assert.equal(app.el("view").querySelector("button"), null);
+  manage = true;
+  app.document.dispatchEvent(new app.window.CustomEvent("ra:workspace-changed"));
+  const open = app.el("view").querySelector("button");
+  assert.equal(open.textContent, "Open Courses");
+  manage = false;
+  open.click();
+  assert.equal(app.document.body.dataset.raWorkspace, "help");
+  manage = true;
+  open.click();
+  assert.equal(app.document.body.dataset.raWorkspace, "content-library");
+  assert.equal(app.document.activeElement.dataset.programContent, "courses");
+  assert.deepEqual(app.requests.map(r => r.method), ["GET"]);
+});

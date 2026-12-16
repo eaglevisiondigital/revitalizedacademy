@@ -16,8 +16,9 @@ function fixture(t) {
   const { document } = window;
   const reads = [];
   const inserts = [];
+  const edits = [];
   const habitRows = [
-    { id: 'habit-a', contact_id: 'a', title: 'Fixture water', unit: 'cups', status: 'active' },
+    { id: 'habit-a', contact_id: 'a', title: 'Fixture water', unit: 'cups', status: 'active', frequency: 'daily', target_per_period: 2, updated_at: '2026-12-01' },
     { id: 'habit-paused', contact_id: 'a', title: 'Fixture walk', unit: 'minutes', status: 'paused' }
   ];
   let actor = 'fixture-staff';
@@ -49,6 +50,11 @@ function fixture(t) {
       return query;
     },
     rpc(name, args) {
+      if (name === 'edit_coaching_habit') {
+        edits.push(args);
+        Object.assign(habitRows[0],{frequency:args.p_frequency,target_per_period:args.p_target,title:args.p_title});
+        return {data:args.p_habit_id};
+      }
       assert.equal(name, 'read_coaching_habit_checkins');
       return new Promise((done) => reads.push({ contact: args.p_contact_id, resolve: done }));
     }
@@ -65,7 +71,7 @@ function fixture(t) {
   window.eval(script);
   const el = (id) => document.getElementById(id);
   return {
-    el, reads, inserts,
+    el, reads, inserts, edits,
     async contact(id) {
       document.dispatchEvent(new window.CustomEvent('ra:contact-opened', {
         detail: { contactId: id, contact: { id } }
@@ -197,4 +203,30 @@ test('private read and assignment controls require their respective existing per
   assert.ok(f.el('coaching-habit-checkin-section').classList.contains('hidden'));
   assert.ok(f.el('coaching-habit-form').classList.contains('hidden'));
   assert.equal(f.el('coaching-modal').getAttribute('aria-hidden'), 'false');
+});
+
+test('Edit habit preloads the assigned row, cancels cleanly and submits a versioned edit without reinserting', async t => {
+  const f = fixture(t);
+  await f.contact('a');
+  f.open();
+  const edit = f.el('coaching-habit-list').querySelector('button');
+  edit.click();
+  assert.equal(f.el('coaching-habit-title').value,'Fixture water');
+  assert.equal(f.el('coaching-habit-target').value,'2');
+  f.el('coaching-cancel-habit').click();
+  assert.equal(f.el('coaching-habit-title').value,'');
+  edit.click();
+  f.el('coaching-habit-frequency').value='weekly';
+  f.el('coaching-habit-target').value='3';
+  f.submit();
+  f.submit();
+  await settle();
+  assert.equal(f.inserts.length,0);
+  assert.equal(f.edits.length,1);
+  assert.equal(f.edits[0].p_contact_id,'a');
+  assert.equal(f.edits[0].p_habit_id,'habit-a');
+  assert.equal(f.edits[0].p_updated_at,'2026-12-01');
+  assert.equal(f.edits[0].p_frequency,'weekly');
+  assert.equal(f.edits[0].p_target,3);
+  assert.match(f.el('coaching-habit-list').textContent,/weekly.*Target 3/);
 });

@@ -1,0 +1,46 @@
+/* The parent dashboard controls display. With animations disabled the
+   decorative layer stays hidden and cannot block access to the dashboard. */
+.rva-dashboard-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #073D27, #0B5136);
+  visibility: hidden;
+}
+
+.rva-dashboard-splash img {
+  display: block;
+  width: min(76vw, 28rem, 132vh);
+  height: auto;
+}
+
+@media screen {
+  .rva-dashboard-splash {
+    animation: rva-splash-exit 240ms ease-in 1.15s backwards;
+  }
+  .rva-dashboard-splash img {
+    animation: rva-logo-reveal 760ms cubic-bezier(.35, 0, .15, 1) 80ms backwards;
+  }
+}
+
+@keyframes rva-logo-reveal {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+@keyframes rva-splash-exit {
+  from { visibility: visible; opacity: 1; }
+  to { visibility: hidden; opacity: 0; }
+}
+
+/* Never hide keyboard focus behind a splash. */
+:is(#client-workspace, #portal-view):has(:focus-visible) > .rva-dashboard-splash {
+  visibility: hidden !important;
+}
+
+@media screen and (prefers-reduced-motion: reduce) {
+  .rva-dashboard-splash { animation: rva-splash-exit 500ms step-end; }
+  .rva-dashboard-splash img { animation: none; }
+}

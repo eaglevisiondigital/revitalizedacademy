@@ -108,3 +108,25 @@ test('missing recipe servings never masquerade as per-serving nutrition',async()
  await actor(owner,"insert into public.recipe_ingredients(recipe_id,food_id,ingredient,quantity,unit) values($1,$2,'Ingredient',1,'servings')",[recipe,food]);
  for(const servings of [null]){await actor(owner,'update public.recipes set servings=$2 where id=$1',[recipe,servings]);const r=(await actor(owner,'select public.recalculate_recipe_nutrition($1) r',[recipe])).rows[0].r;assert.deepEqual(r.nutrition_per_serving,{});assert.equal(r.complete,false);assert.deepEqual(r.recipe_total,{energy_kcal:100,protein_g:10});}
 });
+
+test('only a learning manager can edit a course module, with lessons and publication intact', async () => {
+  const course = await val("insert into learning_courses(course_key,title,status) values($1,'Daily routines','published') returning id", [randomUUID()]);
+  const inserted = await actor(owner, `insert into learning_modules(course_id,module_key,title,module_order)
+    values($1,'routine','Evening',3) returning id`, [course]);
+  const moduleId = inserted.rows[0].id;
+  const lessonId = await val(`insert into learning_lessons(module_id,lesson_key,title,lesson_order,status)
+    values($1,'steps','Small steps',1,'published') returning id`, [moduleId]);
+  const edit = uid => actor(uid, `update learning_modules set title='Morning', description='Set a goal.', module_order=1
+    where id=$1 and course_id=$2 and title='Evening' and module_order=3 and description is null
+    returning id,module_key,active`, [moduleId, course]);
+  for (const [role, uid] of Object.entries({ member, support, pending, inactive })) {
+    assert.equal((await edit(uid)).rowCount, 0, role);
+    await assert.rejects(actor(uid, `insert into learning_modules(course_id,module_key,title,module_order)
+      values($1,'denied','Denied',4)`, [course]), /row-level security/, role);
+  }
+  assert.deepEqual((await edit(owner)).rows, [{ id: moduleId, module_key: 'routine', active: true }]);
+  assert.equal((await edit(owner)).rowCount, 0, 'the old values cannot overwrite a subsequent edit');
+  const result = await q(`select m.title,m.description,m.module_order,l.status from learning_modules m
+    join learning_lessons l on m.id=l.module_id where l.id=$1 and m.id=$2`, [lessonId, moduleId]);
+  assert.deepEqual(result.rows, [{ title: 'Morning', description: 'Set a goal.', module_order: 1, status: 'published' }]);
+});

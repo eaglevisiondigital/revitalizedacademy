@@ -25,6 +25,92 @@ Draft PR #336 targets an unpublished Deploy Preview. The payment functions and h
 - Sending payment links and receipts needs `RVA_BILLING_PREVIEW_RESEND_API_KEY` and `RVA_BILLING_PREVIEW_RESEND_FROM`. The background due-charge worker alone needs `RVA_BILLING_PREVIEW_WORKER_TOKEN`.
 - Verify each role on the unpublished preview. For payments, retain the sandbox transaction ID and confirm the linked client invoice and audit history. For the two enrollment link paths, retain separate transaction IDs. Confirm a settled refund separately from a void. Exclude card details, private links and credentials from all evidence.
 
+## Founder release fixes · December 15, 2026 · PR only
+
+The candidate based on `2f0ddd8` packages both sides of Community Wins, links Content Library to the [full-member Articles feed](https://revitalizedacademy.com/member/courses/?view=articles) and refreshes that feed on return. Health & Hope Live sessions and Team Calendar appointments open from the heading or card. [Local browser screenshots](docs/engineering/hosted-proof-fixes/) use synthetic accounts. The archived Netlify snapshot was unavailable for a complete production build. No database changes or deployment.
+
+## Member Community Like colors · December 15, 2026 · PR only
+
+Both hearts and the liked label use emerald `#073D27`. Contrast is 9.99:1 on the pale green `#D7EDDD` pill and 11.87:1 for the outline on cream. Only `member/community/board.css` changed in the 726-file local build. [Mobile and desktop screenshots](docs/engineering/community-like/) show the same synthetic post before and after. No pixels changed outside Like. No deployment.
+
+## Netlify build repair · December 15, 2026 · PR only
+
+The production command can now run in a clean checkout without a private `RVA_LOCKED_STATIC_DIR`. It checks the original 719-entry inventory, leaves Netlify's generated TOML out of the public tree and packages 726 files. The [local and hosted builds](https://app.netlify.com/projects/revitalizedacademy/deploys/6b21517420b2305bdcee2321) produced the same SHA-256 inventory, `346edbb813a15feecb2e7b9063483e2d1393ce10da664a192a65f15ee706f73c`. Only the isolated staging tree was deployed to preview.
+
+Keep the immutable deploys in `config/release-338-public-files.json` and `config/release-343-web.json` available. Hosted builds use those deploys. Local builds can reuse published files only when their hashes match. The [full snapshot procedure](docs/engineering/release-338-assets.md#reproduce) remains available. Release approval and production deployment are separate.
+
+## REVIEW ONLY — Client wins and testimonials · December 15, 2026
+
+[Founder F3 local proof](docs/engineering/founder-f3/README.md) covers a separate Community wins feed and group composer, manager moderation, and independent PostgreSQL permission checks. The candidate needs the community wins migration and updated member and portal assets. All preview data was synthetic. No hosted migration or release ran.
+
+## Portal login contrast · December 15, 2026 · Review only
+
+The staff sign-in screen keeps the approved dark logo on a cream background and uses light footer text on emerald. [Desktop and mobile comparisons, contrast measurements and related screens](docs/engineering/portal-login-contrast/README.md) cover the local check against release #343. Only the shared stylesheet changes in the site build. No artwork, authentication, payment or database changes. No deployment.
+
+## Founder B3 · Coaching session confirmation · December 15, 2026
+
+The client coaching form now checks the exact saved session if a write response is lost. A 12-second write deadline and 3-second scoped read preserve the overall timeout. The [RVA Founder B3 local preview](docs/engineering/founder-b3/README.md) covers the client record, Team Calendar and Work Desk preparation task with synthetic data. No schema changes, deployment or production writes.
+
+## REVIEW ONLY — Justyn Basecamp Round 2 · December 14, 2026
+
+[Draft PR #343](https://github.com/eaglevisiondigital/revitalizedacademy/pull/343) extends #342 on #338. All five [signed-in hosted TEST checks](docs/engineering/justyn-round2/README.md) passed. Coaching confirms the saved appointment and ends a stalled request after 15 seconds. Authorized staff can edit published challenges, members can add and correct progress, and all six Quick Actions sit above Follow-Up and Tasks. Team Work supports weekly recurrence and attributed assignment and reassignment.
+
+Two forward migrations and one synthetic member adapter were applied only to TEST. Keep the adapter and build runner out of production. The preview used synthetic staff and member access. See the linked report for the initial task timeout, test coverage and release prerequisites. The stack is unmerged and awaiting David’s release decision. No production publish.
+
+## B1 · Completed Vitality Roadmaps · December 15, 2026 · Review only
+
+[Local browser and database proof](docs/engineering/founder-b1/README.md) covers a completed synthetic Roadmap with released score 78 and gaps in the current question catalog. Home and saved Health Score links respect verified completion. The Roadmap now displays the authorized starting score. Profile editing stays separate. No scoring, migration or data changes. Hosted verification remains outstanding.
+
+## REVIEW ONLY — Justyn Basecamp fixes and Health Score questions · December 14, 2026
+
+[Draft PR #342](https://github.com/eaglevisiondigital/revitalizedacademy/pull/342) extends #338. Staff can edit published course modules and save multiline 40 Day Health Mission targets and habits. Members can read restored recipe directions and follow the Health Score button through outstanding adult Roadmap and intake questions. Item 26 supplies the guided profile path and item 27 retains the existing starting score. New calculation remains disabled pending Justyn’s V4 verification and testing.
+
+All four [signed-in TEST walkthroughs](docs/engineering/justyn-basecamp/README.md) passed. [Integration notes](docs/engineering/justyn-basecamp/integration.md) list three TEST migrations and release prerequisites. Before release, review [25 ingredient-count differences](docs/engineering/justyn-basecamp/recipe-review.md) among the 48 recoverable methods. No production changes or merge.
+
+## Founder B5 · Recipe instructions · December 15, 2026
+
+The staff recipe builder now displays saved instructions. Both mobile member views can jump directly to the method. [Local preview and regression checks](docs/engineering/founder-b5/README.md) use a synthetic copy of Raw Tomato Soup and the existing #342 migration in an isolated database. Source recovery and ingredient reconciliation remain editorial work. No hosted data changes or deployment.
+
+## #338 production preparation · 2026-12-15
+
+The nine first-time migrations for calendar, HHL guest sessions, work desk, habits, member profile, nutrition, file delivery, desk commands and file receipts are recorded on production from 20261215042107 through 20261215042144. The earlier restoration remains recorded once at 20261215030246. Read-only verification found both authenticated home RPCs, the non-null staff upload flag with default false, and both file triggers.
+
+The locked build recovers 719 files from 6b204c30f8c569726acac12c and emits 725. The 84 review paths, three Program Library paths and 11 NMI paths are joined by one intake copy correction. The source for both deployed nutrition functions and their dependencies comes from 7951680640370583b2a17dc271d5a9683d3ad778. Member Home keeps its transparent background over the gold rings and falls back to member_intake_state only for a missing profile RPC. The pre-merge output inventory SHA-256 is 53eaabcf1882146058583e0f912f4fbff514f09949b9f545e19ac1af10fbac81. Hosted acceptance is separate.
+
+## REVIEW ONLY — Founder F6 · 40 Day Health Mission · December 15, 2026
+
+The coaching editor now remeasures multiline targets and habits when a web font finishes loading in browsers without native field sizing. [Local Chromium evidence](docs/engineering/founder-f6/README.md) covers growth, saving, reopening and resizing all 20 fields at 390 and 1440 px with a synthetic client. Four editor tests passed. No deployment or database changes.
+
+## Draft #338 · NMI-only correction
+
+The [payment review and build evidence](docs/engineering/release-338-nmi-lock.md) supersedes the payment and static output details below for this draft. Staff billing omits gateway controls and identifiers. Checkout accepts only NMI. The full local build verified 719 locked inputs, all 84 review assets, all three Program Library assets and 11 payment replacements. It produced 725 files. Production remains on the locked deployment. No merge, migration, payment or deploy was performed.
+
+## Founder F5 · Weekly check-ins · December 15, 2026
+
+The [Work Desk local preview](docs/engineering/founder-f5/README.md) adds a Weekly check-in shortcut for staff. Existing assignment and weekly recurrence carry the chosen teammate into the next occurrence. Client tasks stay separate. No schema changes, production access or deployment.
+
+## Release remediation for #338 · TEST only · 2026-12-15
+
+Based on #338 at `8359afb`. The [prerequisite migration](supabase/migrations/20261215015537_restore_hhl_registrants_and_roadmap_results.sql) restores the scoped staff registrant API and issued Roadmap reader with their missing private dependencies. It must precede the separate HHL guest and profile starting-score environment scripts in any later authorized release. The new private version store starts empty. No scoring, publishing or data backfill is included. The [locked build listing](docs/engineering/release-338-assets.md) covers all 84 review assets plus three member Program Library files.
+
+The [hosted TEST walkthrough](docs/engineering/release-338-library/README.md) confirmed the resume action, browse filters and lesson destination on the captured build. The [read-only prerequisite report](docs/engineering/release-338-prerequisites.md) records the catalog results and source hashes. The member route now implements Option B using the existing authenticated course and workout APIs. Continue appears first for an unfinished course or started plan. Browse by type and search follow. The scoped Netlify review uses the same two migrated TEST members as #338 and a read-only lesson destination for TEST's older course API. The release package retains the deployed lesson player and member access check. No merge, live migration or production publication is part of this review.
+
+## Founder F1 · Group class schedule · Local preview
+
+The [review and evidence](docs/engineering/founder-f1/README.md) cover monthly dates, ordinal weekdays, multiple weekdays and registration-scoped Zoom links. HHL migration 20261215170727 follows B6. Applied locally only. No hosted release or external meeting.
+
+## REVIEW ONLY — Justyn system review · December 14, 2026
+
+[PR #338](https://github.com/eaglevisiondigital/revitalizedacademy/pull/338) contains the three requested batches and two Program Library concepts. The [hosted TEST evidence](docs/engineering/justyn-review/README.md) covers all 28 items across serial signed-in walkthroughs. Each item records its preview route, actor, action sequence and screenshots. The [receipt index](docs/engineering/justyn-review/proof/receipts.json) pins the actual capture commits. The design options do not change the live Program Library.
+
+The branch-specific Netlify builder packages the staff, advocate, member and guest pages for this review. Missing member assets were recovered from Netlify snapshot `6b201cd4ca32d2a4538c57fa`. The production build and release process remain separate. Do not publish this preview directory. Before any authorized release, reconcile the current locked asset baseline with the proposed assets, confirm the six December 14 forward migrations and the three service-specific migrations against their respective schemas, and exercise the paid member and approved advocate roles provisioned by DT. Never ship the TEST office, private mailbox or migration fixture adapters as production services.
+
+The preview records an explicit email link check-in. It does not infer Zoom attendance. TEST credentials used by the one-time browser check were removed from the branch-scoped build environment. The synthetic data remains in TEST for grading. No production migration, merge or deploy was performed.
+
+## Founder F7 · Course module editing · December 15, 2026
+
+Staff Help now explains how to edit an existing module and opens Courses for learning managers. The #342 editor keeps the intended destination of a draft lesson when modules move. [Local proof](docs/engineering/founder-f7/README.md) covers creation, saving and reopening. The local migration `20261215171936_active_course_module_authors.sql` requires active content author access for module writes. No hosted changes or deployment.
+
 ## RELEASE CANDIDATE — Staff Help Center — 2026-12-09
 
 The staff portal source adds Help at `/portal/#help`. Search ranks titles, keywords, and article text. The topic index groups 25 articles across nine areas, with explicit availability notes where steps depend on a gate or the workflow is absent. Active staff can read the library. Active Owners and Admins with completed onboarding and effective `staff.manage` can create and edit articles. The API validates each session, and the article store rejects stale edits.
@@ -32,6 +118,10 @@ The staff portal source adds Help at `/portal/#help`. Search ranks titles, keywo
 This package uses the isolated Netlify Deploy Preview with preview-specific storage and Supabase Auth. The locked production build remains on its existing release assets. The production release uses the locked #335 artifact with a four-file portal overlay and the production Help function. Keep the preview redirects and TEST store confined to the preview. The article editor saves live content through a staff session.
 
 The Help preview root, `/index.html`, and `/login` redirect to `/portal/`. The `/help-center` shortcut opens `/portal/#help`. The preview continues to package only the staff portal HTML and its supporting assets.
+
+## Enrollment order · December 15, 2026 · Local preview only
+
+[Founder B2](docs/engineering/founder-b2/README.md) restores a four-question Basic Info section and puts Health Diagnostic before Discovery Profile in member intake and secure Journey. Saved basic answers remain reviewable. The forward profile summary migration `20261215170248` ran only in disposable PGlite. See the linked checks and release prerequisites. No hosted changes.
 
 ## REVIEW ONLY — Enrollment corrections, agreement login and external installments — 2026-12-12
 
@@ -42,6 +132,10 @@ In the Signature Center, eligible pending agreements open first. Staff see assig
 The forward migration is `20261212233938_enrollment_terms_and_agreement.sql`. The [signed-in TEST report](docs/engineering/enrollment-corrections/README.md) covers the original failure, before-and-after evidence, external schedules and #327 controls. [Integration notes](docs/engineering/enrollment-corrections/integration.md) cover the isolated 11-file overlay, legal and pricing prerequisites and test limits. No production data, program names, settings or deployments changed.
 
 PR #329 now packages a preview-only [isolated enrollment test](scripts/staging/enrollment-329/README.md) with the MK4 profile route. The application database is a separate set of schemas on the TEST branch. Existing shared enrollments, production migrations, production program names and the member shell are outside the preview setup. The loopback report above documents earlier tests. Use the hosted check receipts for the merge decision.
+
+## Founder F2 · Class access · Local preview
+
+[Class types and access checks](docs/engineering/founder-f2/README.md) cover member visibility, registration and Zoom access with explicit child and guardian eligibility. HHL migration 20261215171551 follows F1. Tested locally with synthetic households. No hosted changes.
 
 ## RELEASE CANDIDATE — Staff program assignment and record consistency — 2026-12-12
 
@@ -73,15 +167,29 @@ The payment-preview and NMI webhook Functions require the exact unpublished revi
 
 The CAD sandbox enrollment keeps $89 monthly as the default and offers an initial $267 payment from the same checkout. The prepaid choice uses an exact three-month first obligation and resumes $89 automatic charges three calendar months after the successful payment. The verified first-payment ledger and the existing signed-agreement gate still control access. The forward preview migration requires hosted verification.
 
+## Founder B6 · Event details and registration · December 15, 2026 · Local preview only
+
+Member Events now opens individual occurrences. Health & Hope Live carries the session into the existing registration form. Group class enrollment checks the signed-in member and the published occurrence, with repeat requests saving one row. Event managers can find both editors through Team Calendar or Health & Hope Live. [Review the local results and screenshots](docs/engineering/founder-b6/README.md).
+
+The HHL environment migration `20261215170240_hhl_member_class_registration.sql` requires the existing guest sessions schema. It ran only in the disposable test fixture. Hosted access, provider delivery and Zoom remain unverified. No remote migration or publication.
+
 ## PREVIEW CANDIDATE — Health & Hope Live registrants — 2026-12-03
 
 The staff workspace adds Master Registrants and Next Session Registrants. The lists use the existing event and CRM access rules and event retention. Health Advocate attribution comes from the registration’s original referral touch. A registrant’s row opens the existing Staff Portal contact drawer for connection and follow-up. The next-session list uses the next published session ID and includes confirmed and pending signups.
 
 The read-only RPC migration `20261204014249_hhl_staff_registrants.sql` was applied to the isolated Supabase preview branch. The branch has browser fixture coverage. Hosted staff sign-in and advocate-link registration acceptance are pending.
 
+## Challenge creator progress · December 15, 2026 · Local review
+
+[Founder B4 comparison and tests](docs/engineering/founder-b4/README.md) cover creator-only daily entries, post-creation edits in both staff contexts and corrections through local PostgREST. Migration `20261215170243` keeps creator entries private and separate from enrolled client progress. No remote migration or release.
+
 ## DRAFT CANDIDATE — Staff portal Content Library — 2026-12-03
 
 The staff portal source exposes Content Library at `/portal/#content-library`. The original `/portal/#programs` bookmark still displays the library, and `#program-content-panel` resolves to the new workspace. Manage Knowledge opens the existing Coach Companion knowledge manager from the library under the existing `companion.manage` permission. Hosted preview acceptance is pending.
+
+## LOCAL PREVIEW — Learn articles — 2026-12-15
+
+Content Library → Articles supports draft, publish, edit and archive for authorized learning staff. Full members can open Learn → Articles and revisit individual links. Course-only trials retain their existing course access. The forward migration `20261215171241_learn_articles.sql` ran only on disposable local PostgreSQL. [RVA Founder F4 local preview and verification](docs/engineering/founder-f4/README.md) covers both layouts, authorization and the complete author-to-reader flow. No hosted deployment or publication.
 
 ## RECONCILED / VALIDATED — Holistic Foundations Pricing v2 technical release — 2026-10-12
 

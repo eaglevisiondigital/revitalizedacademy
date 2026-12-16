@@ -15,7 +15,7 @@ function fixture(t) {
   t.after(() => window.close());
   const {document} = window;
   const el = id => document.getElementById(id);
-  const dialog = () => document.querySelector('dialog form');
+  const dialog = () => document.querySelector('dialog.invoice-dialog form');
   const event = (name, detail) => document.dispatchEvent(new window.CustomEvent(name, {detail}));
   const change = (input, value, name = 'change') => {
     input.value = value;

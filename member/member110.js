@@ -687,8 +687,9 @@
       meta.textContent=[title(row.status),row.due_at?"Due "+formatDate(row.due_at,true):null,row.paid_at?"Paid "+formatDate(row.paid_at,true):null].filter(Boolean).join(" · ");
       copy.append(heading,meta);
       const action=document.createElement("div");
-      if(row.hosted_invoice_url){
-        const link=document.createElement("a");link.href=row.hosted_invoice_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent=row.status==="paid"?"View Invoice":"Open Invoice";action.append(link);
+      const checkout=window.RVA_PAYMENT_URL?.(row.hosted_invoice_url);
+      if(checkout){
+        const link=document.createElement("a");link.href=checkout;link.target="_blank";link.rel="noopener noreferrer";link.textContent=row.status==="paid"?"View Invoice":"Open Invoice";action.append(link);
       }
       item.append(copy,action);target.append(item);
     });
@@ -2723,7 +2724,7 @@
       ["Ask ReVitalized",Boolean(access?.ask_revitalized_enabled),"#rm-ask-revitalized-card","Program guidance and coaching escalation"],
       ["Family Hub",Boolean(access?.family_hub_enabled),"#rm-family-hub-card","Household profiles and family requests"],
       ["ReFuel",Boolean(access?.refuel_enabled),"#rm-refuel-card","Your ReFuel program access"],
-      ["Ambassador Center",Boolean(access?.ambassador_center_enabled),"#rm-referral-card","Referrals, impact and rewards"],
+      ["Advocate Center",Boolean(access?.ambassador_center_enabled),"#rm-referral-card","Referrals, impact and rewards"],
       ["Biometrics",Boolean(access?.biometrics_enabled),".rm123-health-card","Connected health and wearable progress"]
     ].filter(item=>item[1]);
 

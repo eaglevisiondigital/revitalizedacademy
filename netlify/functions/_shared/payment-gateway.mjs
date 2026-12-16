@@ -4,6 +4,12 @@ import {paymentMode} from './payment-rpc.mjs';
 
 const elavonCadLiveProcessor = '8520429';
 
+export function rejectGatewayOverrides(body) {
+  if (Object.keys(body).some(key => /^(?:p_)?(?:provider|gateway|merchant_route|route|processor)(?:_|$)/i.test(key))) {
+    throw new PaymentError('invalid_request');
+  }
+}
+
 export function gatewayName(env) {
   if ((env.get('RVA_PAYMENT_GATEWAY') ?? 'nmi') !== 'nmi') {
     throw new PaymentError('provider_not_configured', 503);

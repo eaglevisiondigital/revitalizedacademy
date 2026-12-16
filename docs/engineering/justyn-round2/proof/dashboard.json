@@ -1,0 +1,56 @@
+{
+  "base": "https://6b2091ed96f0f7c2f90e7868--revitalizedacademy.netlify.app",
+  "project": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "commit": "c70c96926c85ed01bba3f83bee625a1248620f80",
+  "name": "dashboard",
+  "start": "2026-12-15T01:04:55.564Z",
+  "shots": [
+    {
+      "name": "03-dashboard",
+      "role": "owner",
+      "time": "2026-12-15T01:04:57.726Z",
+      "route": "/portal/#dashboard",
+      "description": "Alex Testgarden → Operations Dashboard. All six Quick Actions appear above Follow-Up and Tasks.",
+      "viewport": {
+        "width": 1480,
+        "height": 806
+      },
+      "sha256": "2dca921ea45db7710bb0164b1896c0667d06d1eeee09f90977e580d6dae74081"
+    }
+  ],
+  "state": "pass",
+  "checks": {
+    "labels": [
+      "Add Person",
+      "People Directory",
+      "Journey Pipeline",
+      "Team Calendar",
+      "Messages",
+      "Billing & Agreements"
+    ],
+    "positions": {
+      "quickActionsBottom": 674.203125,
+      "followup-title": 692.203125,
+      "tasks-title": 692.203125
+    }
+  },
+  "end": "2026-12-15T01:04:57.748Z",
+  "logins": [
+    {
+      "role": "owner",
+      "entry": "/portal/",
+      "home": "/portal/",
+      "time": "2026-12-15T01:04:06.895Z",
+      "authStatus": 200,
+      "identityMatched": true
+    },
+    {
+      "role": "member",
+      "entry": "/member/",
+      "home": "/member/app/",
+      "time": "2026-12-15T01:04:51.001Z",
+      "authStatus": 200,
+      "identityMatched": true
+    }
+  ]
+}

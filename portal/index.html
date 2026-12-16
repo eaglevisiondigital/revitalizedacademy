@@ -20,20 +20,21 @@
   <link rel="stylesheet" href="portal-messaging.css?v=105">
   <link rel="stylesheet" href="portal-journey.css?v=118">
   <link rel="stylesheet" href="portal-action-center.css?v=109">
-  <link rel="stylesheet" href="portal-work-desk.css?v=146">
+  <link rel="stylesheet" href="portal-work-desk.css?v=round2-20261214">
   <link rel="stylesheet" href="portal-client-foundation.css?v=113">
   <link rel="stylesheet" href="portal-coaching.css?v=115">
+  <link rel="stylesheet" href="portal-health-mission.css?v=2">
   <link rel="stylesheet" href="portal-wellness.css?v=120">
   <link rel="stylesheet" href="portal-overrides.css?v=118">
   <link rel="stylesheet" href="portal-learning.css?v=119">
-  <link rel="stylesheet" href="portal-member-messaging.css?v=121">
+  <link rel="stylesheet" href="portal-member-messaging.css?v=review-20261214">
   <link rel="stylesheet" href="portal-companion.css?v=122">
   <link rel="stylesheet" href="portal-health-integrations.css?v=126">
   <link rel="stylesheet" href="portal-challenges.css?v=124">
-  <link rel="stylesheet" href="portal-executive.css?v=156">
-  <link rel="stylesheet" href="portal-community.css?v=126">
+  <link rel="stylesheet" href="portal-executive.css?v=review-20261214">
+  <link rel="stylesheet" href="portal-community.css?v=wins-1">
   <link rel="stylesheet" href="portal-refuel.css?v=127">
-  <link rel="stylesheet" href="portal-programs.css?v=169">
+  <link rel="stylesheet" href="portal-programs.css?v=review-20261214">
   <link rel="stylesheet" href="portal-exercise-library.css?v=100">
   <link rel="stylesheet" href="portal-food-database.css?v=100">
   <link rel="stylesheet" href="portal-recipe-ingestion.css?v=1">
@@ -42,9 +43,9 @@
   <link rel="stylesheet" href="portal-staff-access.css?v=154">
   <link rel="stylesheet" href="portal-referrals.css?v=130">
   <link rel="stylesheet" href="portal-family-requests.css?v=159">
-  <link rel="stylesheet" href="portal-team-calendar.css?v=135">
-  <link rel="stylesheet" href="portal-documents.css?v=136">
-  <link rel="stylesheet" href="portal-billing.css?v=20261214">
+  <link rel="stylesheet" href="portal-team-calendar.css?v=20261215-event-details">
+  <link rel="stylesheet" href="portal-documents.css?v=review-20261214">
+  <link rel="stylesheet" href="portal-billing.css?v=billing-20261215">
   <link rel="stylesheet" href="portal-agreements.css?v=144">
   <link rel="stylesheet" href="portal-coach-capacity.css?v=140">
   <link rel="stylesheet" href="portal-staff-onboarding.css?v=144">
@@ -52,7 +53,7 @@
   <link rel="stylesheet" href="portal-polish.css?v=advocate-shell">
   <link rel="stylesheet" href="portal-staff-help.css?v=1">
 <link rel="stylesheet" href="portal-client-lifecycle.css?v=101">
-<link rel="stylesheet" href="portal-payment-requests.css?v=103">
+<link rel="stylesheet" href="portal-payment-requests.css?v=billing-20261215">
   <link rel="stylesheet" href="/css/vitality-roadmap-workspace.css?v=100">
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
   <link rel="stylesheet" href="/portal/affiliate-office/shell.css">
@@ -72,14 +73,17 @@
       }
     }
   </style>
+  <link rel="stylesheet" href="/css/review-standard.css?v=338">
 </head>
 <body>
   <main id="shared-portal-page" class="portal-page">
     <section id="auth-view" class="auth-view">
-      <div class="auth-brand">
+      <header class="auth-header">
         <a href="../" aria-label="ReVitalized Academy home">
           <img src="../assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy">
         </a>
+      </header>
+      <div class="auth-brand">
         <span>STAFF PORTAL</span>
       </div>
 
@@ -259,6 +263,22 @@
               </div>
               <p id="account-profile-status" class="form-status" aria-live="polite"></p>
             </form>
+            <details id="calendar-zoom-settings" class="calendar-zoom-settings hidden">
+              <summary>Recurring Zoom links</summary>
+              <p>Save your meeting once. Staff who schedule appointments can select it for your sessions.</p>
+              <form id="calendar-zoom-form" class="calendar-fields">
+                <label>My recurring Zoom link<input id="calendar-zoom-url" type="url" maxlength="1000" placeholder="https://zoom.us/j/…" autocomplete="off" required></label>
+                <button class="primary-button" type="submit">Save my link</button>
+                <button id="calendar-zoom-remove" type="button" class="secondary-button hidden">Remove my link</button>
+              </form>
+              <form id="calendar-class-form" class="calendar-fields hidden">
+                <label>Group class name<input id="calendar-class-name" maxlength="90" required></label>
+                <label>Group Zoom link<input id="calendar-class-url" type="url" maxlength="1000" placeholder="https://zoom.us/j/…" autocomplete="off" required></label>
+                <button class="secondary-button" type="submit">Save group link</button>
+              </form>
+              <div id="calendar-zoom-list"></div>
+              <p id="calendar-zoom-status" class="form-status" role="status"></p>
+            </details>
           </div>
 
           <div id="account-password-panel" class="hidden">
@@ -312,6 +332,8 @@
               <a id="contact-call-action" class="contact-action" href="#">Call</a>
               <button id="contact-text-action" class="contact-action contact-action-button" type="button">Text</button>
               <button id="contact-video-action" class="contact-action contact-action-button" type="button">Send Video</button>
+              <button type="button" class="contact-action contact-action-button" data-coach-action="message" hidden>Message</button>
+              <button type="button" class="contact-action contact-action-button" data-coach-action="upload" hidden>Upload</button>
             </div>
 
             <section class="contact-section journey-ops-section">
@@ -418,6 +440,26 @@
             </section>
 
 
+            <section id="client-starting-score" class="contact-section" aria-labelledby="client-score-title" hidden>
+              <div class="contact-section-heading">
+                <div>
+                  <p class="section-kicker">HEALTH SCORE</p>
+                  <h3 id="client-score-title">Starting score</h3>
+                </div>
+                <output class="status-badge" aria-live="polite"></output>
+              </div>
+              <form class="wellness-form" hidden>
+                <label><span>Coach-assigned starting score (0–100)</span>
+                  <input type="number" min="0" max="100" step=".01" required aria-describedby="starting-score-note">
+                </label>
+                <small id="starting-score-note">The member sees this score until a released Vitality Roadmap supplies one.</small>
+                <div class="wellness-inline-actions">
+                  <button type="submit" class="primary-button compact-action">Assign starting score</button>
+                </div>
+              </form>
+              <p class="form-status" role="status"></p>
+            </section>
+
             <section id="client-wellness-section" class="contact-section client-wellness-section hidden">
               <div class="contact-section-heading">
                 <div>
@@ -521,7 +563,7 @@
                 <span id="client-message-chip" class="status-badge">0 Unread</span>
               </div>
 
-              <div id="client-message-preview" class="client-message-preview">
+              <div id="client-message-preview" class="client-message-preview" aria-label="Coaching history" role="log" tabindex="0">
                 <div class="drawer-empty">No private member conversation yet.</div>
               </div>
 
@@ -741,6 +783,7 @@
               </div>
               <div id="client-documents-list" class="client-documents-list"></div>
               <div class="client-documents-actions">
+                <button id="coach-files-upload" class="primary-button compact-action" type="button" hidden>Upload to Client Files</button>
                 <button id="client-document-upload-button" class="primary-button compact-action" type="button">Upload Document</button>
               </div>
               <p id="client-documents-status" class="form-status" aria-live="polite"></p>
@@ -1179,10 +1222,9 @@
                     <option value="In person">In person</option>
                   </select>
                 </label>
-                <label class="action-center-wide">
-                  <span>Meeting / location link</span>
-                  <input id="appointment-location" type="url" maxlength="1000" placeholder="https://...">
-                </label>
+                <label class="action-center-wide"><span>Meeting link</span><select id="appointment-link-choice"></select></label>
+                <label class="action-center-wide hidden"><span>Custom link</span><input id="appointment-location" type="url" maxlength="1000" placeholder="https://…"></label>
+                <p id="appointment-capacity" class="action-center-wide schedule-limits" role="status"></p>
               </div>
               <div class="action-center-ops-actions">
                 <button id="appointment-save" class="primary" type="button">Save Appointment</button>
@@ -1406,6 +1448,8 @@
           <button class="coaching-close" type="button" data-coaching-close aria-label="Close coaching manager">×</button>
           <p class="eyebrow">CLIENT COACHING</p>
           <h2 id="coaching-title">Coaching &amp; Progress</h2>
+              <div class="contact-actions"><button type="button" class="contact-action contact-action-button" data-coach-action="message" hidden>Message</button>
+              <button type="button" class="contact-action contact-action-button" data-coach-action="upload" hidden>Upload</button></div>
           <p class="coaching-intro">Manage coach ownership, goals, habits, action items, weekly check-ins, progress and coaching sessions without leaving the client record.</p>
 
           <section class="coaching-block">
@@ -1460,10 +1504,13 @@
                       <option value="custom">Custom</option>
                     </select>
                   </label>
-                  <label><span>Target</span><input id="coaching-habit-target" type="number" min="0.1" step="0.1" value="1"></label>
+                  <label><span id="coaching-habit-amount">Target per day</span><input id="coaching-habit-target" type="number" min="0.1" max="100000" step="0.1" value="1" required></label>
                   <label><span>Unit</span><input id="coaching-habit-unit" type="text" maxlength="60" placeholder="walk, oz, servings..."></label>
                 </div>
-                <button id="coaching-add-habit" class="secondary-button compact-action" type="submit">Add Habit</button>
+                <div class="coaching-item-actions">
+                  <button id="coaching-add-habit" class="secondary-button compact-action" type="submit">Add Habit</button>
+                  <button id="coaching-cancel-habit" type="button" hidden>Cancel edit</button>
+                </div>
                 <p id="coaching-habit-status" class="form-status" aria-live="polite"></p>
               </form>
               <div id="coaching-habit-list" class="coaching-list"></div>
@@ -1474,6 +1521,19 @@
               </section>
             </section>
           </div>
+
+          <section class="coaching-block staff-health-mission" id="client-health-mission" hidden>
+            <details id="client-health-mission-details">
+              <summary>40 Day Health Mission</summary>
+              <form class="coaching-form" id="client-health-mission-form">
+                <label><span>Start date</span><input id="client-health-mission-start" type="date" required></label>
+                <small>Enter up to 2,000 characters per target and 1,000 per habit. Use a new line for each step.</small>
+                <div class="staff-health-mission-stages" id="client-health-mission-stages"></div>
+                <button class="primary-button compact-action" type="submit">Save Health Mission</button>
+              </form>
+              <p class="form-status" role="status" aria-live="polite" id="client-health-mission-status"></p>
+            </details>
+          </section>
 
           <section class="coaching-block">
             <div class="coaching-block-head">
@@ -1542,7 +1602,9 @@
                     <option value="In person">In person</option>
                   </select>
                 </label>
-                <label class="coaching-wide"><span>Meeting / location link</span><input id="coaching-session-link" type="url" maxlength="1000" placeholder="https://..."></label>
+                <label class="coaching-wide"><span>Meeting link</span><select id="coaching-link-choice"></select></label>
+                <label class="coaching-wide hidden"><span>Custom link</span><input id="coaching-session-link" type="url" maxlength="1000" placeholder="https://…"></label>
+                <p id="coaching-capacity" class="coaching-wide schedule-limits" role="status"></p>
                 <label class="coaching-wide"><span>Client agenda / focus</span><textarea id="coaching-session-agenda" rows="3" maxlength="3000"></textarea></label>
               </div>
               <button class="secondary-button compact-action" type="submit">Schedule Coaching Session</button>
@@ -1882,7 +1944,7 @@
           <p class="eyebrow">PRIVATE MEMBER MESSAGING</p>
           <h2 id="staff-message-title">Conversation</h2>
           <div id="staff-message-meta" class="staff-message-meta"></div>
-          <div id="staff-message-thread" class="staff-message-thread"></div>
+          <div id="staff-message-thread" class="staff-message-thread" aria-label="Conversation history" role="log" tabindex="0"></div>
           <form id="staff-message-form" class="staff-message-compose">
             <textarea id="staff-message-body" rows="3" maxlength="8000" placeholder="Write a private message to this member..." required></textarea>
             <label class="staff-message-attachment-field">
@@ -2765,7 +2827,7 @@
             <div>
               <p class="section-kicker">CLIENT EXPERIENCE CONTENT</p>
               <h2 id="program-content-title">Content Library</h2>
-              <p class="panel-note">Manage the courses, challenges, meal plans, recipes, fitness programs, workouts and resources used across the ReVitalized member experience.</p>
+              <p class="panel-note">Manage the courses, articles, challenges, habits, meal plans, recipes, fitness programs, workouts and resources used across the ReVitalized member experience.</p>
             </div>
             <div class="program-content-actions">
               <button id="companion-manage-knowledge" class="secondary-button compact permission-hidden" type="button" aria-hidden="true" aria-haspopup="dialog">Manage Knowledge</button>
@@ -2776,7 +2838,9 @@
           <div id="program-content-summary" class="program-content-summary"></div>
           <div class="program-content-tabs" role="tablist" aria-label="Client experience content">
             <button type="button" class="active" data-program-content="courses">Courses</button>
+            <button type="button" data-program-content="articles">Articles</button>
             <button type="button" data-program-content="challenges">Challenges</button>
+            <button type="button" data-program-content="habits">Habits</button>
             <button type="button" data-program-content="meal-plans">Meal Plans</button>
             <button type="button" data-program-content="recipes">Recipes</button>
             <button type="button" data-program-content="foods">Foods &amp; Ingredients</button>
@@ -2815,6 +2879,10 @@
             <button id="community-admin-new" class="secondary-button compact" type="button">New Announcement</button>
           </div>
           <div id="community-admin-metrics" class="community-admin-metrics"></div>
+          <div class="program-content-tabs" id="community-sections" role="group" aria-label="Community posts">
+            <button type="button" class="active" aria-pressed="true">Community feed</button>
+            <button type="button" aria-pressed="false" data-wins>Wins &amp; testimonials</button>
+          </div>
           <div id="community-admin-feed" class="community-admin-feed">
             <div class="empty-state">Loading community activity...</div>
           </div>
@@ -2994,14 +3062,16 @@
               <p class="section-kicker">TEAM CALENDAR</p>
               <h2 id="team-calendar-title">Consultations &amp; Coaching Schedule</h2>
               <p class="panel-note">One schedule for interviews, consultations and coaching sessions across the ReVitalized team.</p>
+              <p class="panel-note calendar-events-guide">Event managers can <a href="/portal/health-hope-live#scheduling">schedule Health &amp; Hope Live and group classes</a>.</p>
             </div>
             <div id="team-calendar-conflict-chip" class="team-calendar-conflict-chip">0 conflicts</div>
           </div>
 
           <div class="team-calendar-toolbar">
             <div class="team-calendar-tabs">
-              <button id="calendar-view-today" class="work-tab active" type="button">Today</button>
-              <button id="calendar-view-week" class="work-tab" type="button">Next 7 Days</button>
+              <button id="calendar-view-today" class="work-tab active" type="button">Day</button>
+              <button id="calendar-view-week" class="work-tab" type="button">Week</button>
+              <button id="calendar-view-month" class="work-tab" type="button">Month</button>
               <button id="calendar-view-upcoming" class="work-tab" type="button">Upcoming</button>
             </div>
             <label><span>Staff</span><select id="calendar-staff-filter"><option value="">All staff</option></select></label>
@@ -3026,7 +3096,51 @@
             <button id="calendar-refresh" class="secondary-button compact" type="button">Refresh</button>
           </div>
 
+          <div class="calendar-navigator">
+            <button id="calendar-prev" type="button" aria-label="Previous period">‹</button>
+            <button id="calendar-now" type="button">Today</button>
+            <button id="calendar-next" type="button" aria-label="Next period">›</button>
+            <input id="calendar-date" aria-label="Go to date" type="date">
+            <strong id="calendar-range"></strong>
+            <button id="calendar-create" class="primary-button hidden" type="button">+ New appointment</button>
+          </div>
           <div id="team-calendar-summary" class="team-calendar-summary"></div>
+          <p id="calendar-result" role="status" class="form-status"></p>
+          <p id="calendar-guide" class="panel-note"></p>
+          <div id="calendar-grid" aria-label="Select a date or time"></div>
+          <dialog id="calendar-booking" aria-labelledby="calendar-booking-title" class="calendar-booking">
+            <form id="calendar-booking-form" class="calendar-fields">
+              <div class="calendar-span calendar-dialog-title">
+                <h3 id="calendar-booking-title">New appointment</h3>
+                <button id="calendar-close" class="secondary-button" type="button" aria-label="Close appointment">×</button>
+              </div>
+              <label>Appointment type<select id="calendar-booking-type" required>
+                <option value="consultation">Consultation</option>
+                <option value="application_interview">Application Interview</option>
+                <option value="coaching_session">Coaching Session</option>
+              </select></label>
+              <label>Coach or staff<select id="calendar-staff" required></select></label>
+              <label class="calendar-span">Book for<select id="calendar-person-mode">
+                <option value="existing">Existing contact</option><option value="lead">New lead</option>
+              </select></label>
+              <label>Search by name or email<input id="calendar-search" type="search" maxlength="100" autocomplete="off"></label>
+              <label>Contact<select id="calendar-contact" required></select></label>
+              <label class="hidden">First name<input id="calendar-first" maxlength="100" autocomplete="off"></label>
+              <label class="hidden">Last name<input id="calendar-last" maxlength="100" autocomplete="off"></label>
+              <label class="calendar-span hidden">Email<input id="calendar-email" type="email" maxlength="320" autocomplete="off"></label>
+              <label>Start<input id="calendar-start" type="datetime-local" required></label>
+              <label>End<input id="calendar-end" type="datetime-local" required></label>
+              <label>Format<select id="calendar-format">
+                <option>Zoom / video</option><option>Phone</option><option>In person</option>
+              </select></label>
+              <label>Meeting link<select id="calendar-link-choice"></select></label>
+              <label class="calendar-span hidden">Custom link<input id="calendar-link" type="url" maxlength="1000" placeholder="https://…"></label>
+              <p class="calendar-span" id="calendar-zone"></p>
+              <p class="calendar-span schedule-limits" id="calendar-capacity" role="status"></p>
+              <p class="calendar-span form-status" id="calendar-booking-status" role="status"></p>
+              <button id="calendar-book" class="primary-button calendar-span" type="submit">Save appointment</button>
+            </form>
+          </dialog>
           <div id="team-calendar-list" class="team-calendar-list">
             <div class="empty-state">Loading team schedule...</div>
           </div>
@@ -3056,6 +3170,10 @@
           </div>
 
           <div id="executive-pulse-metrics" class="executive-pulse-metrics"></div>
+          <p id="executive-status" role="status" class="panel-note"></p>
+          <section id="executive-detail" class="executive-subpanel" aria-live="polite" tabindex="-1" hidden></section>
+          <section id="executive-reconciliation" class="executive-subpanel" hidden></section>
+          <section id="executive-checkins" class="executive-subpanel" hidden></section>
 
           <div class="executive-pulse-grid">
             <section class="executive-subpanel">
@@ -3145,9 +3263,74 @@
             <div class="work-desk-tabs" role="tablist" aria-label="Work queue view">
               <button id="work-tab-mine" class="work-tab active" type="button" role="tab" aria-selected="true">My Work</button>
               <button id="work-tab-team" class="work-tab" type="button" role="tab" aria-selected="false">Team Work</button>
+              <button id="work-tab-history" class="work-tab" type="button" role="tab" aria-selected="false">Task History</button>
             </div>
           </div>
 
+          <div class="work-create-buttons">
+            <button id="work-create" class="primary-button compact" type="button" aria-controls="work-create-form" aria-expanded="false" hidden>Create Task</button>
+            <button id="work-check-in" class="secondary-button compact" type="button" aria-controls="work-create-form" hidden>Weekly check-in</button>
+          </div>
+          <form id="work-create-form" class="work-create-form" hidden>
+            <label class="work-title">Task
+              <input id="work-new-title" type="text" maxlength="240" required placeholder="What needs doing?">
+            </label>
+            <label>Assign to
+              <select id="work-new-type">
+                <option value="general">General work · No person</option>
+                <option value="staff">Coach or staff</option>
+                <option value="client">Client</option>
+              </select>
+            </label>
+            <label id="work-new-target-field" hidden><span id="work-target-label">Person</span>
+              <select id="work-new-target" disabled required></select>
+            </label>
+            <label>Priority
+              <select id="work-new-priority">
+                <option value="low">Low</option><option value="normal" selected>Normal</option>
+                <option value="high">High</option><option value="urgent">Urgent</option>
+              </select>
+            </label>
+            <p id="work-new-hint" class="work-title"></p>
+            <label>Repeat
+              <select id="work-new-repeat">
+                <option value="once">Does not repeat</option>
+                <option value="weekly">Weekly</option>
+              </select>
+            </label>
+            <label id="work-weekday-field" hidden>Repeat on
+              <select id="work-new-weekday" disabled>
+                <option value="1">Monday</option><option value="2">Tuesday</option>
+                <option value="3">Wednesday</option><option value="4">Thursday</option>
+                <option value="5">Friday</option><option value="6">Saturday</option>
+                <option value="0">Sunday</option>
+              </select>
+            </label>
+            <label><span id="work-due-label">Due date and time (optional)</span>
+              <input id="work-new-due" type="datetime-local" aria-describedby="work-repeat-hint">
+            </label>
+            <p id="work-repeat-hint" class="work-title" role="status" hidden></p>
+            <div class="work-create-buttons">
+              <button class="primary-button compact" id="work-save" type="submit">Save Task</button>
+              <button class="secondary-button compact" id="work-cancel" type="button">Cancel</button>
+            </div>
+          </form>
+          <dialog id="work-assign-dialog" aria-labelledby="work-assign-heading" aria-describedby="work-assign-task work-assign-hint">
+            <form id="work-assign-form" class="work-create-form">
+              <h2 class="work-title" id="work-assign-heading">Assign task</h2>
+              <strong id="work-assign-task" class="work-title"></strong>
+              <p id="work-assign-hint" class="work-title"></p>
+              <label class="work-title">Team member
+                <select id="work-assignee" required></select>
+              </label>
+              <p id="work-assign-status" role="status" class="work-title form-status"></p>
+              <div class="work-create-buttons">
+                <button class="primary-button compact" id="work-assign-save" type="submit">Assign task</button>
+                <button class="secondary-button compact" id="work-assign-cancel" type="button">Cancel</button>
+              </div>
+            </form>
+          </dialog>
+          <p id="work-status" role="status" class="form-status"></p>
           <div id="work-desk-stats" class="work-desk-stats"></div>
 
           <div class="work-desk-toolbar">
@@ -3273,6 +3456,10 @@
             <label><span>Stage</span>
               <select id="people-stage-filter"><option value="">All stages</option><option value="lead">Lead</option><option value="assessment_lead">Assessment Lead</option><option value="webinar_lead">Webinar Lead</option><option value="applicant">Applicant</option><option value="client">Client</option><option value="inactive">Inactive</option><option value="registered_guest">Registered Guest</option><option value="engaged_guest">Engaged Guest</option><option value="prospective_client">Prospective Client</option></select>
             </label>
+            <label><span>Plan or course</span><select id="people-program-filter">
+              <option value="">All plans and courses</option>
+              <option value="members">All active members</option>
+            </select></label>
             <label><span>Assigned</span><select id="people-assigned-filter"><option value="">All staff</option><option value="unassigned">Unassigned</option></select></label>
             <label><span>Source</span><select id="people-source-filter"><option value="">All sources</option></select></label>
             <label><span>Assessment</span><select id="people-assessment-filter"><option value="">Any</option><option value="not_started">Not Started</option><option value="in_progress">In Progress</option><option value="completed">Completed</option></select></label>
@@ -3331,6 +3518,29 @@
   <section id="advocate-workspace" class="hidden" aria-label="Advocate Office"></section>
 
 
+      <dialog id="habit-assign" class="program-content-dialog" aria-labelledby="habit-assign-heading">
+        <p class="eyebrow">CONTENT LIBRARY · HABITS</p>
+        <h2 id="habit-assign-heading">Assign habit</h2>
+        <p id="habit-assign-detail"></p>
+        <form id="habit-assign-form" class="program-content-form">
+          <label><span>Assign by</span>
+            <select id="habit-assign-scope">
+              <option value="member">Member</option>
+              <option value="program">Program</option>
+              <option value="plan">Plan</option>
+              <option value="phase">Nutrition phase</option>
+            </select>
+          </label>
+          <label><span id="habit-assign-label">Member</span><select id="habit-assign-target" required></select></label>
+          <p id="habit-assign-roster" aria-live="polite"></p>
+          <div class="program-content-form-actions">
+            <button id="habit-assign-close" class="secondary-button" type="button">Close</button>
+            <button id="habit-assign-submit" class="primary-button" type="submit" disabled>Assign habit</button>
+          </div>
+          <p id="habit-assign-status" class="form-status" role="status"></p>
+        </form>
+      </dialog>
+
       <div id="program-content-modal" class="program-content-modal hidden" aria-hidden="true">
         <div class="program-content-modal-backdrop" data-program-content-close></div>
         <section class="program-content-dialog" role="dialog" aria-modal="true" aria-labelledby="program-content-modal-title">
@@ -3343,7 +3553,9 @@
               <label class="program-content-wide"><span>Content type</span>
                 <select id="program-content-type" required>
                   <option value="courses">Course</option>
+                  <option value="articles">Article</option>
                   <option value="challenges">Challenge</option>
+                  <option value="habits">Habit</option>
                   <option value="meal-plans">Meal Plan</option>
                   <option value="recipes">Recipe</option>
                   <option value="foods">Food / Ingredient</option>
@@ -3379,23 +3591,25 @@
   <script defer src="portal-messaging.js?v=107"></script>
   <script defer src="portal-journey.js?v=119"></script>
   <script defer src="portal-pipeline.js?v=167"></script>
-  <script defer src="portal-action-center.js?v=20261214"></script>
-  <script defer src="portal-work-desk.js?v=161"></script>
+  <script defer src="portal-action-center.js?v=billing-20261215"></script>
+  <script defer src="portal-work-desk.js?v=round2-20261214"></script>
   <script defer src="portal-client-foundation.js?v=114"></script>
-  <script defer src="portal-coaching.js?v=20261214"></script>
-  <script defer src="portal-wellness.js?v=20261214"></script>
+  <script defer src="portal-coaching.js?v=billing-20261215"></script>
+  <script defer src="portal-health-mission.js?v=2"></script>
+  <script defer src="portal-wellness.js?v=billing-20261215"></script>
+  <script defer src="portal-starting-score.js?v=1"></script>
   <script defer src="portal-nutrition-review.js?v=103"></script>
-  <script defer src="portal-overrides.js?v=20261214"></script>
-  <script defer src="portal-learning.js?v=20261214"></script>
-  <script defer src="portal-member-messaging.js?v=167"></script>
+  <script defer src="portal-overrides.js?v=nmi-20261214"></script>
+  <script defer src="portal-learning.js?v=billing-20261215"></script>
+  <script defer src="portal-member-messaging.js?v=review-20261214"></script>
   <script defer src="portal-companion.js?v=124"></script>
   <script defer src="portal-health-integrations.js?v=123"></script>
-  <script defer src="portal-challenges.js?v=124"></script>
-  <script defer src="portal-executive.js?v=167"></script>
-  <script defer src="portal-community.js?v=167"></script>
+  <script defer src="portal-challenges.js?v=round2-20261214"></script>
+  <script defer src="portal-executive.js?v=167-review-20261214"></script>
+  <script defer src="portal-community.js?v=wins-2"></script>
   <script defer src="portal-refuel.js?v=167"></script>
   <script defer src="portal-exercise-library.js?v=100"></script>
-  <script defer src="portal-programs.js?v=182"></script>
+  <script defer src="portal-programs.js?v=182-articles-2"></script>
   <script defer src="portal-food-database.js?v=101"></script>
   <script defer src="portal-content-sync.js?v=100"></script>
   <script defer src="portal-people.js?v=133"></script>
@@ -3406,19 +3620,19 @@
   <script defer src="portal-permissions.js?v=content-library-136"></script>
   <script defer src="portal-referrals.js?v=166"></script>
   <script defer src="portal-family-requests.js?v=167"></script>
-  <script defer src="portal-team-calendar.js?v=166"></script>
-  <script defer src="portal-documents.js?v=136"></script>
-  <script defer src="portal-billing.js?v=20261214"></script>
-  <script defer src="portal-client-billing.js?v=20261214"></script>
+  <script defer src="portal-team-calendar.js?v=20261215-event-details"></script>
+  <script defer src="portal-documents.js?v=review-20261214"></script>
+  <script defer src="portal-billing.js?v=nmi-20261214"></script>
+  <script defer src="portal-client-billing.js?v=nmi-20261214"></script>
   <script defer src="portal-agreements.js?v=148"></script>
   <script defer src="portal-client-lifecycle.js?v=106"></script>
-  <script defer src="portal-coaching-membership.js?v=102"></script>
-  <script defer src="portal-payment-requests.js?v=104"></script>
-  <script defer src="portal-invoices.js?v=2"></script>
-  <script defer src="portal-coach-capacity.js?v=140"></script>
+  <script defer src="portal-coaching-membership.js?v=billing-20261215"></script>
+  <script defer src="portal-payment-requests.js?v=nmi-20261214"></script>
+  <script defer src="portal-invoices.js?v=billing-20261215"></script>
+  <script defer src="portal-coach-capacity.js?v=20261214-scheduling"></script>
   <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202-146"></script>
   <script defer src="portal-staff-help.js?v=1"></script>
-  <script defer src="portal-shell.js?v=staff-invoices-2"></script>
+  <script defer src="portal-shell.js?v=billing-20261215"></script>
   <script defer src="portal-recipe-builder.js?v=104"></script>
   <script defer src="portal-recipe-ingestion.js?v=1"></script>
   <script defer src="portal-content-composition.js?v=102"></script>

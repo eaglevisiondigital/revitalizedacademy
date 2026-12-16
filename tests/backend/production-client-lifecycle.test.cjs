@@ -936,3 +936,22 @@ test('a legacy status label cannot activate or prevent correction and actual rec
   assert.equal(saved.external_payment.installment_cents,120000);
   assert.equal(saved.ready_for_access,false);
 });
+
+test('a paid course reader cannot edit modules through a former staff permission', async () => {
+  // This local fixture exercises both branches of lifecycle_paid_access. Keep
+  // member access active while the same synthetic account loses staff access.
+  const { id, client, context, activation } = await assignedIntensive();
+  await actor(owner, `select public.record_external_enrollment_deposit(
+    $1,$2,$3,300000,'monthly',5,'2027-01-01',null,null,0,null)`, [contact, activation, intensivePlan]);
+  await actor(client, signAgreement, [id, primary, (await context()).agreements[0].content_hash]);
+  await q("insert into staff_access(user_id,role,status,contact_scope) values($1,'coach','inactive','assigned')", [client]);
+  await q("insert into staff_permission_overrides(user_id,permission_key,allowed,updated_by) values($1,'learning.manage',true,$2)", [client,owner]);
+  const course = await value("insert into learning_courses(course_key,title,status) values($1,'Daily routines','published') returning id", [randomUUID()]);
+  const moduleId = await value(`insert into learning_modules(course_id,module_key,title,module_order)
+    values($1,'routine','Evening',1) returning id`, [course]);
+  assert.equal((await actor(client, 'select public.member_paid_access_allowed() as paid')).rows[0].paid, true);
+  assert.equal((await actor(client, 'select title from learning_modules where id=$1', [moduleId])).rows[0].title, 'Evening');
+  assert.equal((await actor(client, "update learning_modules set title='Morning' where id=$1", [moduleId])).rowCount, 0);
+  await assert.rejects(actor(client, `insert into learning_modules(course_id,module_key,title,module_order)
+    values($1,'new','New',2)`, [course]), /row-level security/);
+});

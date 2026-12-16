@@ -757,8 +757,10 @@
   const contentSources={
     "nutrition-methodology":{table:"nutrition_methodologies",label:"Nutrition Methodology",select:"id,name,version,status,philosophy",order:"name",nameField:"name",descriptionField:false},
     "fitness-methodology":{table:"fitness_methodologies",label:"Fitness Methodology",select:"id,name,version,status,philosophy",order:"name",nameField:"name",descriptionField:false},
+    habits:{table:"standard_habits",label:"Habits",select:"id,title,frequency,target_per_period,unit,instructions",order:"title",descriptionField:false},
+    articles:{table:"learning_articles",label:"Articles",select:"id,title,description,status,published_at,updated_at",order:"title",createdBy:false},
     courses:{table:"learning_courses",label:"Courses",select:"id,title,description,status,estimated_minutes,version",order:"title"},
-    challenges:{table:"wellness_challenges",label:"Challenges",select:"id,title,description,status,scope,starts_on,ends_on",order:"title"},
+    challenges:{table:"wellness_challenges",label:"Challenges",select:"id,title,description,status,scope,starts_on,ends_on,created_by",order:"title"},
     "meal-plans":{table:"meal_plan_templates",label:"Meal Plans",select:"id,title,description,status,days_count",order:"title"},
     recipes:{table:"recipes",label:"Recipes",select:"id,methodology_id,title,status,meal_type,servings,prep_minutes,cook_minutes,image_url,image_alt,nutrition,nutrition_calculated_at,nutrition_calculation_meta",order:"title",descriptionField:false},
     foods:{table:"food_catalog",label:"Foods & Ingredients",select:"id,methodology_id,name,category,guidance_status,serving_guidance,image_url,image_alt,nutrition,active,provider,fdc_id,source_data_type,source_version,revitalized_approved",order:"name",nameField:"name",createdBy:false},
@@ -777,6 +779,8 @@
   const slugify=(value)=>String(value||"").trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,100);
 
   const contentDetail=(key,row)=>{
+    if(key==="articles")return row.published_at ? "Learn · "+new Date(row.published_at).toLocaleDateString() : "Learn article";
+    if(key==="habits")return [row.target_per_period,row.unit,row.frequency].filter(Boolean).join(" ");
     if(key==="courses")return [row.version?"Version "+row.version:null,row.estimated_minutes?row.estimated_minutes+" min":null].filter(Boolean).join(" · ")||"Course Content";
     if(key==="challenges")return [row.scope?portal.titleCase(row.scope):null,row.starts_on&&row.ends_on?row.starts_on+" to "+row.ends_on:null].filter(Boolean).join(" · ")||"Wellness Challenge";
     if(key==="meal-plans")return row.days_count?row.days_count+" day plan":"Meal Plan Template";
@@ -825,13 +829,32 @@
   function renderDynamicFields(){
     if(!dynamicFields||!contentType)return;
     const type=contentType.value;
-    contentDescription?.closest("label")?.classList.toggle("hidden",["recipes","foods","exercises","nutrition-methodology","fitness-methodology"].includes(type));
-    if(type==="nutrition-methodology"||type==="fitness-methodology"){
+    const habit = type==="habits";
+    contentDescription?.closest("label")?.classList.toggle("hidden",habit||["recipes","foods","exercises","nutrition-methodology","fitness-methodology"].includes(type));
+    if(!contentEdit)contentForm.querySelector('[type="submit"]').textContent=habit?"Save habit":"Save Draft";
+    contentModal.querySelector(".program-content-intro").textContent=habit
+      ? "Save a reusable habit, then choose who should receive it. You can tailor each assignment in Manage Coaching."
+      : "Create a draft for the member and coach experience. You can publish it when it is ready.";
+    if(habit){
+      dynamicFields.innerHTML = `
+        <label><span>Frequency</span><select id="content-habit-frequency" required>
+          <option value="daily">Daily</option><option value="weekly">Weekly</option>
+        </select></label>
+        <label><span>Target per period</span><input type="number" id="content-habit-target" step="0.1" min="0.1" max="100000" required></label>
+        <label><span>Unit</span><input id="content-habit-unit" maxlength="60"></label>
+        <label class="wide"><span>Member instructions</span><textarea rows="3" maxlength="3000" id="content-habit-instructions" required></textarea></label>`;
+    }else if(type==="nutrition-methodology"||type==="fitness-methodology"){
       dynamicFields.innerHTML='<label><span>Version</span><input id="content-version" type="text" value="1.0" maxlength="30" required></label><label class="wide"><span>Philosophy / reusable guidance</span><textarea id="content-philosophy" rows="8" maxlength="20000"></textarea></label>';
     }else if(type==="courses"){
       dynamicFields.innerHTML='<label><span>Estimated minutes</span><input id="content-estimated-minutes" type="number" min="0" step="1"></label><label><span>Version</span><input id="content-version" type="text" value="1.0" maxlength="30"></label>';
+    }else if(type==="articles"){
+      contentModal.querySelector(".program-content-intro").textContent="The description appears in Learn. Members can open the full article after you publish it.";
+      dynamicFields.innerHTML='<label class="wide"><span>Article text</span><textarea id="content-body" rows="10" maxlength="50000" required></textarea></label>';
     }else if(type==="challenges"){
-      dynamicFields.innerHTML='<label><span>Scope</span><select id="content-scope"><option value="individual">Individual</option><option value="household">Household</option><option value="both">Individual + Household</option></select></label><label><span>Goal type</span><select id="content-goal-type"><option value="custom">Custom</option><option value="metric">Metric</option></select></label><label><span>Starts on</span><input id="content-starts-on" type="date" required></label><label><span>Ends on</span><input id="content-ends-on" type="date" required></label><label><span>Target metric key</span><input id="content-target-key" type="text" maxlength="80" placeholder="steps, water_oz, workouts..."></label><label><span>Target value</span><input id="content-target-value" type="number" min="0" step="0.01"></label><label><span>Unit</span><input id="content-unit" type="text" maxlength="40"></label><label><span>Points available</span><input id="content-points" type="number" min="0" step="1" value="100"></label>';
+      dynamicFields.innerHTML='<label><span>Scope</span><select id="content-scope"><option value="individual">Individual</option><option value="household">Household</option><option value="both">Individual + Household</option></select></label><label><span>Goal type</span><select id="content-goal-type"><option value="custom">Custom</option><option value="metric">Metric</option></select></label><label><span>Starts on</span><input id="content-starts-on" type="date" required></label><label><span>Ends on</span><input id="content-ends-on" type="date" required></label><label><span>Target metric key</span><input id="content-target-key" type="text" maxlength="80" placeholder="steps, water_oz, workouts..."></label><label><span>Target value</span><input id="content-target-value" type="number" min="0.01" step="0.01" required></label><label><span>Unit</span><input id="content-unit" type="text" maxlength="40"></label><label><span>Points available</span><input id="content-points" type="number" min="0" step="1" value="100"></label>';
+      const typeSelect=document.getElementById("content-goal-type");
+      typeSelect.addEventListener("change",syncChallengeFields);
+      syncChallengeFields();
     }else if(type==="meal-plans"){
       dynamicFields.innerHTML='<label class="wide"><span>Nutrition methodology</span><select id="content-methodology" required>'+methodologyOptions(nutritionMethodologies)+'</select></label><label><span>Days in plan</span><input id="content-days" type="number" min="1" max="90" step="1" value="7"></label>';
     }else if(type==="recipes"){
@@ -848,6 +871,13 @@
       dynamicFields.innerHTML='<label><span>Resource type</span><select id="content-resource-type"><option value="pdf">PDF</option><option value="video">Video</option><option value="audio">Audio</option><option value="worksheet">Worksheet</option><option value="link">Link</option><option value="guide">Guide</option><option value="other">Other</option></select></label><label><span>Category</span><input id="content-resource-category" type="text" maxlength="80" placeholder="Getting Started, Nutrition, Coaching..."></label><label class="wide"><span>Resource URL</span><input id="content-resource-url" type="url" maxlength="1000" placeholder="https://..." required></label>';
     }
     if(type==="exercises")window.RA_EXERCISE_LIBRARY?.fields(dynamicFields);
+  }
+
+  function syncChallengeFields(){
+    const metric=document.getElementById("content-goal-type").value==="metric";
+    const key=document.getElementById("content-target-key");
+    key.required=metric;
+    key.closest("label").classList.toggle("hidden",!metric);
   }
 
   function openContentModal(){
@@ -881,14 +911,25 @@
     if(!canManagePrograms())return;
     activeContent=key;openContentModal();
     const epoch=contentEpoch;
-    const {data,error}=await client.from(contentSources[key].table).select("*").eq("id",row.id).single();
+    if(key==="articles"){
+      contentBusy=true;
+      contentType.disabled=true;
+      portal.showStatus(formStatus,"Opening article…");
+    }
+    if(key==="challenges"){
+      contentBusy=true;
+      contentType.disabled=true;
+      portal.showStatus(formStatus,"Opening challenge…");
+    }
+    const projection=key==="articles" ? contentSources[key].select+",body" : "*";
+    const {data,error}=await client.from(contentSources[key].table).select(projection).eq("id",row.id).single();
     if(epoch!==contentEpoch)return;
     if(error){portal.showStatus(formStatus,error.message,"error");return;}
     contentEdit=data;contentType.disabled=true;
     document.getElementById("program-content-modal-title").textContent="Edit "+(data.title||data.name||"content");
     contentTitle.value=data.title||data.name||"";contentDescription.value=data.description||"";
     contentForm.querySelector('[type="submit"]').textContent="Save Changes";
-    const aliases={methodology:"methodology_id",days:"days_count",prep:"prep_minutes",cook:"cook_minutes",duration:"duration_minutes",primary_muscle:"primary_muscle_group",secondary_muscles:"secondary_muscle_groups",restrictions:"restriction_notes",grams_serving:"grams_per_serving"};
+    const aliases={points:"points_available",methodology:"methodology_id",days:"days_count",prep:"prep_minutes",cook:"cook_minutes",duration:"duration_minutes",primary_muscle:"primary_muscle_group",secondary_muscles:"secondary_muscle_groups",restrictions:"restriction_notes",grams_serving:"grams_per_serving"};
     dynamicFields.querySelectorAll("input,select,textarea").forEach(input=>{
       const field=input.id.replace(/^content-/,"").replaceAll("-","_");
       const value=input.dataset.nutrientKey?data.nutrition?.[input.dataset.nutrientKey]:data[aliases[field]||field];
@@ -897,6 +938,18 @@
       else input.value=Array.isArray(value)?value.join(", "):value??"";
       if(key==="foods"&&data.provider==='usda_fdc'&&(input.dataset.nutrientKey||["content-brand","content-barcode","content-serving-size","content-serving-unit","content-grams-serving","content-data-source","content-source-record-id","content-source-verified"].includes(input.id)))input.disabled=true;
     });
+    if(key==="articles"){
+      contentBusy=false;
+      if(data.status==="published")contentModal.querySelector(".program-content-intro").textContent="Saved changes appear immediately in Learn for all members with access.";
+      portal.showStatus(formStatus,"");
+    }
+    if(key==="challenges"){
+      contentBusy=false;
+      document.getElementById("content-scope").disabled=true;
+      contentModal.querySelector(".program-content-intro").textContent="Changes apply to everyone enrolled. Dates and goal type determine which entries count. Existing entries are kept.";
+      syncChallengeFields();
+      portal.showStatus(formStatus,"");
+    }
     if(key==="exercises"){dynamicFields.querySelector(".exercise-local-fields")?.remove();window.RA_EXERCISE_LIBRARY?.fields(dynamicFields,data);}
     // Composition remains bound to its original methodology.
     const methodology=document.getElementById("content-methodology");if(methodology)methodology.disabled=true;
@@ -907,6 +960,14 @@
     if(!canManagePrograms())return;
     const epoch=contentEpoch;
     const source=contentSources[key];
+    if(key==="articles"){
+      const {data,error}=await client.from(source.table).update({status:nextStatus})
+        .eq("id",row.id).eq("updated_at",row.updated_at).select("id");
+      if(epoch!==contentEpoch)return;
+      if(error||!data?.length)window.alert("Could not change this article. Check your permissions and reopen the latest version.");
+      await loadContent();
+      return;
+    }
     let payload;
     if(key==="foods"){
       payload={active:nextStatus==="active",updated_at:new Date().toISOString()};
@@ -925,6 +986,10 @@
   let courseBuilderCourse=null;
   let courseBuilderModules=[];
   let courseBuilderLessons=[];
+  let courseModuleEdit=null;
+  const courseModuleFields="id,course_id,title,description,module_order,active";
+  let courseLessonEdit=null;
+  const courseLessonEditFields="id,module_id,title,description,content_html,status,updated_at";
 
   function ensureCourseBuilder(){
     if(courseBuilderModal)return courseBuilderModal;
@@ -937,7 +1002,32 @@
         '<button class="course-builder-close" type="button" aria-label="Close">×</button>'+
         '<p class="eyebrow">COURSE BUILDER</p>'+
         '<h2 id="course-builder-title">Build Course</h2>'+
-        '<p class="course-builder-intro">Organize modules and lessons, then publish lessons when they are ready for members.</p>'+
+        '<p class="course-builder-intro">Edit a module or lesson here. Members see saved changes to published content when they open the course.</p>'+
+        '<form id="course-module-editor" class="course-builder-create" aria-labelledby="course-module-editor-title" hidden>'+
+          '<div><strong id="course-module-editor-title">Edit module</strong><span>Saving keeps the same lessons and publication settings.</span></div>'+
+          '<div class="course-builder-inline">'+
+            '<label><span>Module title</span><input name="moduleTitle" type="text" maxlength="120" required></label>'+
+            '<label><span>Order</span><input name="moduleOrder" type="number" min="1" max="2147483647" step="1" required></label>'+
+          '</div>'+
+          '<label><span>Description</span><textarea name="moduleDescription" rows="3"></textarea></label>'+
+          '<div class="course-builder-module-actions">'+
+            '<button class="primary" type="submit">Save module</button>'+
+            '<button type="button" data-close-module-editor>Cancel</button>'+
+          '</div>'+
+          '<p class="form-status" role="status"></p>'+
+        '</form>'+
+        '<form id="course-lesson-editor" class="course-builder-create" aria-labelledby="course-lesson-editor-title" hidden>'+
+          '<div><strong id="course-lesson-editor-title">Edit lesson</strong><span id="course-lesson-editor-context"></span></div>'+
+          '<label><span>Lesson title</span><input name="lessonTitle" type="text" required></label>'+
+          '<label><span>Description</span><textarea name="lessonDescription" rows="2"></textarea></label>'+
+          '<label><span>Lesson content</span><textarea name="lessonContent" rows="10" aria-describedby="course-lesson-content-help"></textarea></label>'+
+          '<p id="course-lesson-content-help" class="course-builder-intro"></p>'+
+          '<div class="course-builder-lesson-actions">'+
+            '<button class="primary" type="submit">Save lesson</button>'+
+            '<button type="button" data-close-lesson-editor>Close lesson editor</button>'+
+          '</div>'+
+          '<p class="form-status" role="status"></p>'+
+        '</form>'+
         '<div id="course-builder-list" class="course-builder-list"></div>'+
         '<div class="course-builder-create-grid">'+
           '<section class="course-builder-create">'+
@@ -968,6 +1058,10 @@
     courseBuilderModal.querySelector(".course-builder-close")?.addEventListener("click",closeCourseBuilder);
     courseBuilderModal.querySelector("#course-builder-add-module")?.addEventListener("click",addCourseModule);
     courseBuilderModal.querySelector("#course-builder-add-lesson")?.addEventListener("click",addCourseLesson);
+    courseBuilderModal.querySelector("#course-module-editor").addEventListener("submit",saveCourseModule);
+    courseBuilderModal.querySelector("[data-close-module-editor]").addEventListener("click",()=>closeCourseModuleEditor(true));
+    courseBuilderModal.querySelector("#course-lesson-editor").addEventListener("submit",saveCourseLesson);
+    courseBuilderModal.querySelector("[data-close-lesson-editor]").addEventListener("click",()=>closeCourseLessonEditor(true));
     return courseBuilderModal;
   }
 
@@ -975,35 +1069,234 @@
     if(!courseBuilderModal)return;
     courseBuilderModal.classList.add("hidden");
     courseBuilderModal.setAttribute("aria-hidden","true");
+    closeCourseModuleEditor();
+    closeCourseLessonEditor();
+    courseBuilderModal.querySelector("#course-builder-list").replaceChildren();
+    courseBuilderModal.querySelector("#course-builder-lesson-module").replaceChildren();
+    courseBuilderModal.querySelector("#course-builder-status").textContent="";
     courseBuilderCourse=null;
     courseBuilderModules=[];
     courseBuilderLessons=[];
   }
 
-  async function loadCourseBuilderData(){
-    if(!courseBuilderCourse)return;
-    const [modules,lessons]=await Promise.all([
-      client.from("learning_modules")
-        .select("id,course_id,module_key,title,description,module_order,active,metadata")
-        .eq("course_id",courseBuilderCourse.id)
-        .order("module_order"),
-      client.from("learning_lessons")
-        .select("id,module_id,lesson_key,title,description,lesson_order,lesson_type,media_url,duration_seconds,requires_completion,status,published_at")
-        .in("module_id",courseBuilderModules.length?courseBuilderModules.map(m=>m.id):["00000000-0000-0000-0000-000000000000"])
-        .order("lesson_order")
-    ]);
-    if(modules.error){throw modules.error;}
-    courseBuilderModules=modules.data||[];
+  function closeCourseModuleEditor(restoreFocus=false){
+    const opener=courseModuleEdit?.opener;
+    courseModuleEdit=null;
+    const form=courseBuilderModal?.querySelector("#course-module-editor");
+    if(!form)return;
+    form.hidden=true;
+    form.reset();
+    for(const control of form.elements)control.disabled=false;
+    form.querySelector(".form-status").textContent="";
+    if(restoreFocus&&opener?.isConnected)opener.focus();
+  }
 
-    let lessonResult={data:[],error:null};
-    if(courseBuilderModules.length){
-      lessonResult=await client.from("learning_lessons")
-        .select("id,module_id,lesson_key,title,description,lesson_order,lesson_type,media_url,duration_seconds,requires_completion,status,published_at")
-        .in("module_id",courseBuilderModules.map(m=>m.id))
-        .order("lesson_order");
+  function openCourseModuleEditor(row,opener){
+    const session=portal.captureStaffSession();
+    if(!courseBuilderCourse||!canManagePrograms()||!portal.isStaffSessionCurrent(session)||
+       courseModuleEdit?.saving||courseLessonEdit?.saving||!opener.isConnected)return;
+    closeCourseLessonEditor();
+    closeCourseModuleEditor();
+    courseModuleEdit={course:courseBuilderCourse,row,opener,session,saving:false};
+    const form=courseBuilderModal.querySelector("#course-module-editor");
+    form.elements.moduleTitle.value=row.title;
+    form.elements.moduleDescription.value=row.description||"";
+    form.elements.moduleOrder.value=row.module_order;
+    form.hidden=false;
+    form.elements.moduleTitle.focus();
+    form.scrollIntoView?.({block:"nearest"});
+  }
+
+  async function saveCourseModule(event){
+    event.preventDefault();
+    const state=courseModuleEdit;
+    const current=()=>courseModuleEdit===state&&courseBuilderCourse===state.course&&
+      portal.isStaffSessionCurrent(state.session)&&canManagePrograms();
+    if(!state||state.saving||!current())return;
+    const form=event.currentTarget;
+    const status=form.querySelector(".form-status");
+    const row=state.row;
+    const title=form.elements.moduleTitle.value.trim();
+    const description=form.elements.moduleDescription.value.trim()||null;
+    const order=form.elements.moduleOrder.valueAsNumber;
+    if(!title||title.length>120){
+      portal.showStatus(status,"Enter a module title of up to 120 characters.","error");
+      form.elements.moduleTitle.focus();
+      return;
     }
-    if(lessonResult.error)throw lessonResult.error;
-    courseBuilderLessons=lessonResult.data||[];
+    if(!Number.isInteger(order)||order<1||order>2147483647){
+      portal.showStatus(status,"Enter a positive whole number for the order.","error");
+      form.elements.moduleOrder.focus();
+      return;
+    }
+    const duplicate="Another module uses this order. Choose an unused number.";
+    if(courseBuilderModules.some(other=>other.id!==row.id&&other.module_order===order)){
+      portal.showStatus(status,duplicate,"error");
+      form.elements.moduleOrder.focus();
+      return;
+    }
+    if(title===row.title&&description===row.description&&order===row.module_order){
+      portal.showStatus(status,"No changes to save.");
+      return;
+    }
+    state.saving=true;
+    for(const control of form.elements)control.disabled=true;
+    portal.showStatus(status,"Saving module…");
+    try{
+      // Modules have no revision timestamp. Match the original editable values
+      // so concurrent changes, including a cleared description, cannot be lost.
+      let query=client.from("learning_modules").update({title,description,module_order:order})
+        .eq("id",row.id).eq("course_id",state.course.id)
+        .eq("title",row.title).eq("module_order",row.module_order);
+      query=row.description===null?query.is("description",null):query.eq("description",row.description);
+      const {data,error}=await query.select(courseModuleFields).maybeSingle();
+      if(!current())return;
+      if(error){
+        portal.showStatus(status,error.code==="23505"?duplicate:"Could not save the module. Check your access and try again.","error");
+        return;
+      }
+      if(!data){
+        portal.showStatus(status,"This module changed or is no longer available. Reopen the course before saving again.","error");
+        return;
+      }
+      state.row=data;
+      form.elements.moduleTitle.value=data.title;
+      form.elements.moduleDescription.value=data.description||"";
+      form.elements.moduleOrder.value=data.module_order;
+      courseBuilderModules=courseBuilderModules.map(module=>module.id===data.id?data:module)
+        .sort((a,b)=>a.module_order-b.module_order);
+      renderCourseBuilder();
+      portal.showStatus(status,"Module saved. Lesson publication settings are unchanged.","success");
+    }catch{
+      if(current())portal.showStatus(status,"Could not confirm the save. Reopen the course to check the module.","error");
+    }finally{
+      if(current()){
+        state.saving=false;
+        for(const control of form.elements)control.disabled=false;
+        form.querySelector('[type="submit"]').focus();
+      }
+    }
+  }
+
+  function closeCourseLessonEditor(restoreFocus=false){
+    const opener=courseLessonEdit?.opener;
+    courseLessonEdit=null;
+    const form=courseBuilderModal?.querySelector("#course-lesson-editor");
+    if(!form)return;
+    form.hidden=true;
+    form.reset();
+    form.querySelector(".form-status").textContent="";
+    if(restoreFocus&&opener?.isConnected)opener.focus();
+  }
+
+  function setLessonEditorEnabled(form,enabled){
+    form.elements.lessonTitle.disabled=!enabled;
+    form.elements.lessonDescription.disabled=!enabled;
+    form.elements.lessonContent.disabled=!enabled;
+    form.querySelector('[type="submit"]').disabled=!enabled;
+  }
+
+  async function openCourseLessonEditor(module,lesson,opener){
+    if(!courseBuilderCourse||!canManagePrograms()||courseLessonEdit?.saving||courseModuleEdit?.saving)return;
+    closeCourseModuleEditor();
+    closeCourseLessonEditor();
+    const state={course:courseBuilderCourse,actor:portal.currentUserId(),row:null,opener,saving:false};
+    courseLessonEdit=state;
+    const form=courseBuilderModal.querySelector("#course-lesson-editor");
+    const status=form.querySelector(".form-status");
+    form.querySelector("#course-lesson-editor-context").textContent=state.course.title+" · "+module.title;
+    form.querySelector("#course-lesson-content-help").textContent="";
+    form.hidden=false;
+    setLessonEditorEnabled(form,false);
+    portal.showStatus(status,"Loading lesson…");
+    form.querySelector("[data-close-lesson-editor]").focus();
+    try{
+      const {data,error}=await client.from("learning_lessons").select(courseLessonEditFields)
+        .eq("id",lesson.id).eq("module_id",module.id).maybeSingle();
+      if(!currentCourseLessonEdit(state))return;
+      if(error||!data){portal.showStatus(status,"Could not open this lesson. Reopen the course and try again.","error");return;}
+      fillCourseLessonEditor(form,state,data);
+      setLessonEditorEnabled(form,true);
+      status.textContent="";
+      form.elements.lessonTitle.focus();
+    }catch{
+      if(currentCourseLessonEdit(state))portal.showStatus(status,"Could not open this lesson. Try again.","error");
+    }
+  }
+
+  function currentCourseLessonEdit(state){
+    return courseLessonEdit===state&&courseBuilderCourse===state.course&&portal.currentUserId()===state.actor&&canManagePrograms();
+  }
+
+  function serializeLessonParagraphs(text){
+    const container=document.createElement("div");
+    for(const paragraph of text.trim().split(/\n\s*\n/)){
+      const element=document.createElement("p");
+      paragraph.split("\n").forEach((line,index)=>{
+        if(index)element.append(document.createElement("br"));
+        element.append(document.createTextNode(line));
+      });
+      container.append(element);
+    }
+    return container.innerHTML;
+  }
+
+  function fillCourseLessonEditor(form,state,row){
+    const body=row.content_html||"";
+    let editorBody=body;
+    state.html=/<(?:[a-z!][^>]*|\/[a-z][^>]*)>/i.test(body);
+    if(body.startsWith("<p>")&&body.endsWith("</p>")){
+      const template=document.createElement("template");
+      template.innerHTML=body.replace(/<\/p><p>/g,"\n\n").replace(/<br>/g,"\n").slice(3,-4);
+      const plain=template.content.textContent;
+      if(serializeLessonParagraphs(plain)===body){state.html=false;editorBody=plain;}
+    }
+    state.row=row;
+    form.elements.lessonTitle.value=row.title;
+    form.elements.lessonDescription.value=row.description||"";
+    form.elements.lessonContent.value=editorBody;
+    state.original={title:form.elements.lessonTitle.value,description:form.elements.lessonDescription.value,content:form.elements.lessonContent.value};
+    form.querySelector("#course-lesson-content-help").textContent=state.html
+      ? "This lesson uses HTML formatting. Keep its tags around the text you edit."
+      : "Enter lesson text. A blank line starts a new paragraph.";
+  }
+
+  async function saveCourseLesson(event){
+    event.preventDefault();
+    const state=courseLessonEdit;
+    if(!state?.row||state.saving||!currentCourseLessonEdit(state))return;
+    const form=event.currentTarget;
+    const status=form.querySelector(".form-status");
+    const row=state.row;
+    const title=form.elements.lessonTitle.value.trim();
+    if(!title){portal.showStatus(status,"Add a lesson title.","error");form.elements.lessonTitle.focus();return;}
+    const description=form.elements.lessonDescription.value;
+    const content=form.elements.lessonContent.value;
+    const changes={};
+    if(form.elements.lessonTitle.value!==state.original.title&&title!==row.title)changes.title=title;
+    if(description!==state.original.description)changes.description=description.trim()?description:null;
+    if(content!==state.original.content)changes.content_html=content.trim()?(state.html?content:serializeLessonParagraphs(content)):null;
+    if(!Object.keys(changes).length){portal.showStatus(status,"No changes to save.");return;}
+
+    state.saving=true;
+    setLessonEditorEnabled(form,false);
+    portal.showStatus(status,"Saving lesson…");
+    try{
+      changes.updated_at=new Date(Math.max(Date.now(),(Date.parse(row.updated_at)||0)+1)).toISOString();
+      let query=client.from("learning_lessons").update(changes).eq("id",row.id).eq("module_id",row.module_id);
+      query=row.updated_at?query.eq("updated_at",row.updated_at):query.is("updated_at",null);
+      const {data,error}=await query.select(courseLessonEditFields).maybeSingle();
+      if(!currentCourseLessonEdit(state))return;
+      if(error){portal.showStatus(status,"Could not save this lesson. Check your access and try again.","error");return;}
+      if(!data){portal.showStatus(status,"This lesson changed or is no longer available. Close and reopen it before saving again.","error");return;}
+      fillCourseLessonEditor(form,state,data);
+      portal.showStatus(status,data.status==="published"?"Lesson saved. It is still published.":"Lesson saved. Its publication status is unchanged.","success");
+      await refreshCourseBuilder();
+    }catch{
+      if(currentCourseLessonEdit(state))portal.showStatus(status,"Could not confirm the save. Reopen the lesson to check its content.","error");
+    }finally{
+      if(currentCourseLessonEdit(state)){state.saving=false;setLessonEditorEnabled(form,true);}
+    }
   }
 
   function renderCourseBuilder(){
@@ -1015,6 +1308,7 @@
 
     heading.textContent=courseBuilderCourse.title;
     list.replaceChildren();
+    const lessonTarget=moduleSelect.value;
     moduleSelect.replaceChildren();
 
     courseBuilderModules.forEach(module=>{
@@ -1033,6 +1327,11 @@
       copy.append(title,desc);
 
       const actions=document.createElement("div");actions.className="course-builder-module-actions";
+      const editModule=document.createElement("button");
+      editModule.type="button";editModule.className="primary";editModule.textContent="Edit Module";
+      editModule.setAttribute("aria-label","Edit module: "+module.title);
+      editModule.addEventListener("click",()=>openCourseModuleEditor(module,editModule));
+      if(courseModuleEdit?.row.id===module.id)courseModuleEdit.opener=editModule;
       const toggle=document.createElement("button");toggle.type="button";toggle.textContent=module.active?"Deactivate":"Activate";
       toggle.addEventListener("click",async()=>{
         toggle.disabled=true;
@@ -1040,7 +1339,7 @@
         if(error){window.alert(error.message);toggle.disabled=false;return;}
         await refreshCourseBuilder();
       });
-      actions.append(toggle);
+      actions.append(editModule,toggle);
       head.append(copy,actions);
 
       const lessonList=document.createElement("div");lessonList.className="course-builder-lessons";
@@ -1062,6 +1361,10 @@
 
           const status=document.createElement("span");status.className="course-builder-status "+lesson.status;status.textContent=portal.titleCase(lesson.status);
           const lessonActions=document.createElement("div");lessonActions.className="course-builder-lesson-actions";
+          const edit=document.createElement("button");edit.type="button";edit.className="primary";edit.textContent="Edit Lesson";
+          edit.setAttribute("aria-label","Edit lesson: "+lesson.title);
+          edit.addEventListener("click",()=>openCourseLessonEditor(module,lesson,edit));
+          if(courseLessonEdit?.row?.id===lesson.id)courseLessonEdit.opener=edit;
           const next=lesson.status==="published"?"draft":"published";
           const stateBtn=document.createElement("button");stateBtn.type="button";stateBtn.className=next==="published"?"primary":"";stateBtn.textContent=next==="published"?"Publish":"Move To Draft";
           stateBtn.addEventListener("click",async()=>{
@@ -1072,7 +1375,7 @@
             if(error){window.alert(error.message);stateBtn.disabled=false;return;}
             await refreshCourseBuilder();
           });
-          lessonActions.append(stateBtn);
+          lessonActions.append(edit,stateBtn);
           row.append(lessonCopy,status,lessonActions);
           lessonList.append(row);
         });
@@ -1082,21 +1385,27 @@
       list.append(card);
     });
 
+    // Editing a module can reorder the options while a lesson is being drafted.
+    // Keep the intended module by ID. A removed target must be selected again.
+    if(lessonTarget)moduleSelect.value=lessonTarget;
     if(!courseBuilderModules.length){
       const empty=document.createElement("div");empty.className="course-builder-empty large";empty.textContent="No modules yet. Add the first module below.";list.append(empty);
       const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Add a module first";moduleSelect.append(placeholder);
     }
 
     const orderInput=courseBuilderModal.querySelector("#course-builder-module-order");
-    if(orderInput)orderInput.value=String(courseBuilderModules.length+1);
+    if(orderInput)orderInput.value=String((courseBuilderModules.at(-1)?.module_order||0)+1);
   }
 
   async function refreshCourseBuilder(){
+    const course=courseBuilderCourse;
+    if(!course)return;
     try{
       const modules=await client.from("learning_modules")
-        .select("id,course_id,module_key,title,description,module_order,active,metadata")
-        .eq("course_id",courseBuilderCourse.id)
+        .select(courseModuleFields)
+        .eq("course_id",course.id)
         .order("module_order");
+      if(courseBuilderCourse!==course)return;
       if(modules.error)throw modules.error;
       courseBuilderModules=modules.data||[];
       let lessons={data:[],error:null};
@@ -1106,10 +1415,12 @@
           .in("module_id",courseBuilderModules.map(m=>m.id))
           .order("lesson_order");
       }
+      if(courseBuilderCourse!==course)return;
       if(lessons.error)throw lessons.error;
       courseBuilderLessons=lessons.data||[];
       renderCourseBuilder();
     }catch(error){
+      if(courseBuilderCourse!==course)return;
       const status=courseBuilderModal?.querySelector("#course-builder-status");
       if(status)portal.showStatus(status,error.message||String(error),"error");
     }
@@ -1117,7 +1428,9 @@
 
   async function openCourseBuilder(course){
     if(!canManagePrograms())return;
-    courseBuilderCourse=course;
+    closeCourseModuleEditor();
+    closeCourseLessonEditor();
+    courseBuilderCourse={...course};
     ensureCourseBuilder();
     courseBuilderModal.classList.remove("hidden");
     courseBuilderModal.setAttribute("aria-hidden","false");
@@ -1189,6 +1502,135 @@
     await refreshCourseBuilder();
   }
 
+  const habitAssign = document.getElementById("habit-assign");
+  const habitScope = document.getElementById("habit-assign-scope");
+  const habitTarget = document.getElementById("habit-assign-target");
+  const habitRoster = document.getElementById("habit-assign-roster");
+  const habitStatus = document.getElementById("habit-assign-status");
+  const habitSubmit = document.getElementById("habit-assign-submit");
+  const canAssignHabit = () => canManagePrograms() && portal.hasPermission("coaching.manage") && portal.hasPermission("coaching.view");
+  let assignment = null;
+
+  function clearAssignment() {
+    assignment = null;
+    habitTarget?.replaceChildren();
+    if (habitAssign) {
+      document.getElementById("habit-assign-heading").textContent = "Assign habit";
+      document.getElementById("habit-assign-detail").textContent = "";
+    }
+    if (habitRoster) habitRoster.textContent = "";
+    if (habitStatus) habitStatus.textContent = "";
+    if (habitAssign?.open) habitAssign.close();
+  }
+
+  function currentAssignment(request) {
+    return request && request === assignment && request.actor === portal.currentUserId() && canAssignHabit();
+  }
+
+  function previewRecipients() {
+    if (!currentAssignment(assignment) || assignment.saving) return;
+    const selected = assignment.groups.get(habitTarget.value);
+    assignment.ids = selected ? [...selected.members.keys()] : [];
+    const count = assignment.ids.length;
+    habitSubmit.disabled = !count;
+    habitSubmit.textContent = count ? "Assign to " + count + (count === 1 ? " member" : " members") : "Assign habit";
+    habitRoster.textContent = selected ? [...selected.members.values()].join(", ") : "";
+    habitStatus.textContent = "";
+  }
+
+  function showHabitTargets() {
+    if (!currentAssignment(assignment) || assignment.saving) return;
+    const mode = habitScope.value;
+    const groupField = {member:"contact_id", program:"program_code", plan:"plan_code", phase:"phase_id"}[mode];
+    const labelField = {member:"member_name", program:"program_name", plan:"plan_name", phase:"phase_name"}[mode];
+    const groups = new Map();
+    // Reports and People use enrollment programs as plans. A migrated roster can
+    // have a program but no product plan. Label this scope explicitly, and never
+    // expand a product selection to other members of the same program.
+    const withProducts = new Set(assignment.targets.filter(t => t.plan_code).map(t => t.program_code));
+    for (const target of assignment.targets) {
+      const wholeProgram = mode==="plan" && !target.plan_code && target.program_code && !withProducts.has(target.program_code);
+      const scope = wholeProgram ? "program" : mode;
+      const id = wholeProgram ? target.program_code : target[groupField];
+      if (!id) continue;
+      const key = wholeProgram ? "program:"+id : id;
+      const label = wholeProgram ? (target.program_name || id)+" · whole program" : target[labelField] || id;
+      if (!groups.has(key)) groups.set(key, { label, scope, id, members:new Map() });
+      groups.get(key).members.set(target.contact_id, target.member_name);
+    }
+    assignment.groups = groups;
+    document.getElementById("habit-assign-label").textContent = habitScope.selectedOptions[0].textContent;
+    habitTarget.replaceChildren(new Option("Choose a " + habitScope.selectedOptions[0].textContent.toLowerCase(), ""));
+    const labels = new Set();
+    const duplicate = new Set();
+    for (const {label} of groups.values()) {
+      if (labels.has(label)) duplicate.add(label);
+      labels.add(label);
+    }
+    for (const [key, group] of groups) {
+      const suffix = duplicate.has(group.label) ? " · " + key.slice(-6) : "";
+      const count = mode === "member" ? "" : " (" + group.members.size + ")";
+      habitTarget.add(new Option(group.label + suffix + count, key));
+    }
+    habitTarget.disabled = !groups.size;
+    previewRecipients();
+    if (!groups.size) habitStatus.textContent = "No matching active members in your coaching scope.";
+  }
+
+  async function assignHabit(row) {
+    if (!canAssignHabit() || !portal.currentUserId()) return;
+    const request = assignment = {actor:portal.currentUserId(), row, targets:[], ids:[], groups:new Map()};
+    document.getElementById("habit-assign-heading").textContent = "Assign " + row.title;
+    document.getElementById("habit-assign-detail").textContent = contentDetail("habits", row) + " · " + row.instructions;
+    habitTarget.replaceChildren();
+    habitScope.value = "member";
+    habitSubmit.disabled = habitScope.disabled = habitTarget.disabled = true;
+    habitStatus.textContent = "Loading eligible members…";
+    habitAssign.showModal();
+    try {
+      const { data, error } = await client.rpc("habit_assignment_targets");
+      if (!currentAssignment(request)) return;
+      if (error || !Array.isArray(data)) throw new Error();
+      request.targets = data;
+      habitScope.disabled = false;
+      showHabitTargets();
+    } catch {
+      if (currentAssignment(request)) habitStatus.textContent = "Unable to load members. Close and try again.";
+    }
+  }
+
+  document.getElementById("habit-assign-form")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const request = assignment;
+    if (!currentAssignment(request) || request.saving || !request.ids.length || habitSubmit.disabled) return;
+    const group = request.groups.get(habitTarget.value);
+    if (!group) return;
+    request.saving = habitSubmit.disabled = habitScope.disabled = habitTarget.disabled = true;
+    habitStatus.textContent = "Assigning habit…";
+    try {
+      const { data, error } = await client.rpc("assign_habit_template", {
+        p_template_id:request.row.id, p_scope:group.scope,
+        p_target:group.id, p_expected:request.ids
+      });
+      if (!currentAssignment(request)) return;
+      if (error || !Number.isInteger(data)) throw error || new Error("Unable to confirm the assignment.");
+      const existing = request.ids.length - data;
+      habitStatus.textContent = "Assigned to " + data + (data === 1 ? " member." : " members.") +
+        (existing ? " Already assigned or paused for " + existing + "." : "");
+    } catch (error) {
+      if (currentAssignment(request)) habitStatus.textContent = error.message || "Close and try again.";
+    } finally {
+      if (currentAssignment(request)) request.saving = habitScope.disabled = habitTarget.disabled = false;
+    }
+  });
+  habitScope?.addEventListener("change", showHabitTargets);
+  habitTarget?.addEventListener("change", previewRecipients);
+  document.getElementById("habit-assign-close")?.addEventListener("click", clearAssignment);
+  habitAssign?.addEventListener("cancel", clearAssignment);
+  document.addEventListener("ra:staff-access-reset", clearAssignment);
+  document.addEventListener("ra:permissions-refresh", clearAssignment);
+  document.addEventListener("ra:staff-access-refreshing", clearAssignment);
+
   function renderContent(){
     if(!contentList)return;
     window.RA_FOOD_DATABASE?.tools(activeContent);
@@ -1197,10 +1639,19 @@
     const rows=(contentCache[activeContent]||[]).filter(row=>activeContent!=="foods"||!window.RA_FOOD_DATABASE||window.RA_FOOD_DATABASE.matches(row)).filter(row=>activeContent!=="exercises"||!window.RA_EXERCISE_LIBRARY||window.RA_EXERCISE_LIBRARY.matches(row));
     contentTabs.forEach(b=>b.classList.toggle("active",b.dataset.programContent===activeContent));
     contentList.replaceChildren();
+    if(activeContent==="articles"&&(!canManagePrograms()||contentCache.articles===null)){
+      const notice=document.createElement("div");
+      notice.className="program-content-empty";
+      notice.textContent=canManagePrograms()?"Articles could not be loaded. Reload the library to try again."
+        :"Learning management permission is required to manage articles.";
+      contentList.append(notice);
+      return;
+    }
     if(!rows.length){
       const empty=document.createElement("div");
       empty.className="program-content-empty";
-      empty.textContent="No "+contentSources[activeContent].label.toLowerCase()+" yet. Use New Content to create the first draft.";
+      empty.textContent=activeContent==="habits"?"No standard habits yet. Choose New Content to add one."
+        :"No "+contentSources[activeContent].label.toLowerCase()+" yet. Use New Content to create the first draft.";
       contentList.append(empty);
       return;
     }
@@ -1218,16 +1669,20 @@
       }
       const text=document.createElement("div");text.className="program-content-copy-text";
       const name=document.createElement("strong");name.textContent=row.title||row.name||"Untitled";
-      const desc=document.createElement("span");desc.textContent=row.description||contentDetail(activeContent,row);
+      const desc=document.createElement("span");desc.textContent=activeContent==="habits"?row.instructions:row.description||contentDetail(activeContent,row);
       text.append(name,desc);copy.append(text);
       const detail=document.createElement("span");detail.textContent=contentDetail(activeContent,row);
-      const rowState=activeContent==="foods"?(row.active?"active":"inactive"):String(row.status||"draft").toLowerCase();
+      const rowState=activeContent==="habits"?"active":activeContent==="foods"?(row.active?"active":"inactive"):String(row.status||"draft").toLowerCase();
       const status=document.createElement("span");status.className="program-content-status "+rowState;status.textContent=portal.titleCase(rowState);
       const actions=document.createElement("div");actions.className="program-content-row-actions";
       if(activeContent==="foods")window.RA_FOOD_DATABASE?.decorate(row,text,actions);
       if(activeContent==="exercises")window.RA_EXERCISE_LIBRARY?.decorate(row,text,actions);
-      if(["meal-plans","recipes","foods","fitness","workouts","exercises","nutrition-methodology","fitness-methodology"].includes(activeContent)&&canManagePrograms()&&(activeContent!=="exercises"||window.RA_EXERCISE_LIBRARY?.canManage(row))){
+      if(["articles","challenges","meal-plans","recipes","foods","fitness","workouts","exercises","nutrition-methodology","fitness-methodology"].includes(activeContent)&&canManagePrograms()&&(activeContent!=="exercises"||window.RA_EXERCISE_LIBRARY?.canManage(row))){
         const key=activeContent;
+        if(key==="challenges"){
+          const progress=window.RA_CHALLENGES?.progressButton(row);
+          if(progress)actions.append(progress);
+        }
         const edit=document.createElement("button");edit.type="button";edit.className="edit";edit.textContent="Edit";
         edit.addEventListener("click",()=>editContent(key,row));actions.append(edit);
         if(["meal-plans","workouts","fitness"].includes(key)){
@@ -1246,7 +1701,16 @@
         buildRecipe.addEventListener("click",()=>window.RA_RECIPE_BUILDER?.open(row));
         actions.append(buildRecipe);
       }
-      if(activeContent==="foods"){
+      if(activeContent==="habits"){
+        if(canAssignHabit()){
+          const assign=document.createElement("button");
+          assign.type="button";
+          assign.className="publish";
+          assign.textContent="Assign habit";
+          assign.addEventListener("click",()=>assignHabit(row));
+          actions.append(assign);
+        }
+      }else if(activeContent==="foods"){
         const toggle=document.createElement("button");
         toggle.type="button";
         toggle.className=row.active?"archive":"publish";
@@ -1291,10 +1755,19 @@
     contentCache={};
     contentSummary.replaceChildren();
     contentResults.forEach(({key,data,error})=>{
-      contentCache[key]=error?[]:data;
-      const stat=document.createElement("div");stat.className="program-content-stat";
+      contentCache[key]=error?(key==="articles"?null:[]):data;
+      const openLearn=key==="articles"&&canManagePrograms();
+      const stat=document.createElement(openLearn?"a":"div");stat.className="program-content-stat";
       const l=document.createElement("span");l.textContent=contentSources[key].label;
       const v=document.createElement("strong");v.textContent=error?"—":String(data.length);
+      if(openLearn){
+        stat.href="/member/courses/?view=articles";
+        stat.target="_blank";
+        stat.rel="noopener";
+        stat.style.textDecoration="none";
+        stat.title="Open Learn articles in a new tab (full membership required)";
+        stat.setAttribute("aria-label","Articles "+v.textContent+". "+stat.title);
+      }
       stat.append(l,v);contentSummary.append(stat);
     });
     renderContent();
@@ -1348,7 +1821,15 @@
     if(source.createdBy!==false)common.created_by=portal.currentUserId();
     let payload={...common};
 
-    if(key==="nutrition-methodology"||key==="fitness-methodology"){
+    if(key==="habits"){
+      if(!canAssignHabit())return portal.showStatus(formStatus,"Coaching permission is required.","error");
+      delete payload.status;
+      payload.frequency=document.getElementById("content-habit-frequency").value;
+      payload.target_per_period=contentNumber("content-habit-target");
+      payload.unit=document.getElementById("content-habit-unit").value.trim()||null;
+      payload.instructions=document.getElementById("content-habit-instructions").value.trim();
+      if(!payload.instructions)return portal.showStatus(formStatus,"Enter member instructions.","error");
+    }else if(key==="nutrition-methodology"||key==="fitness-methodology"){
       payload.methodology_key=contentEdit?.methodology_key||slugify(title);
       payload.version=document.getElementById("content-version")?.value.trim()||"1.0";
       payload.philosophy=document.getElementById("content-philosophy")?.value.trim()||null;
@@ -1358,20 +1839,28 @@
       payload.version=document.getElementById("content-version")?.value.trim()||"1.0";
       const minutes=document.getElementById("content-estimated-minutes")?.value;
       payload.estimated_minutes=minutes?Number(minutes):null;
+    }else if(key==="articles"){
+      payload.body=document.getElementById("content-body").value.trim();
+      if(!payload.body)return portal.showStatus(formStatus,"Enter article text before saving.","error");
     }else if(key==="challenges"){
-      payload.challenge_key=slugify(title);
-      payload.scope=document.getElementById("content-scope")?.value||"individual";
+      if(!contentEdit){
+        payload.challenge_key=slugify(title)||crypto.randomUUID();
+        payload.scope=document.getElementById("content-scope")?.value||"individual";
+        payload.aggregation="sum";
+      }
       payload.goal_type=document.getElementById("content-goal-type")?.value||"custom";
       payload.starts_on=document.getElementById("content-starts-on")?.value||null;
       payload.ends_on=document.getElementById("content-ends-on")?.value||null;
-      payload.target_key=document.getElementById("content-target-key")?.value.trim()||null;
+      payload.target_key=payload.goal_type==="metric"?document.getElementById("content-target-key")?.value.trim():null;
       const target=document.getElementById("content-target-value")?.value;
       payload.target_value=target?Number(target):null;
       payload.unit=document.getElementById("content-unit")?.value.trim()||null;
       payload.points_available=Number(document.getElementById("content-points")?.value||100);
-      payload.aggregation="sum";
-      if(!payload.starts_on||!payload.ends_on){
-        portal.showStatus(formStatus,"Choose a start and end date.","error");return;
+      if(!payload.starts_on||!payload.ends_on||payload.ends_on<payload.starts_on){
+        portal.showStatus(formStatus,"Enter a start date and an end date on or after it.","error");return;
+      }
+      if(!Number.isFinite(payload.target_value)||payload.target_value<=0){
+        portal.showStatus(formStatus,"Enter a positive goal.","error");return;
       }
       if(payload.goal_type==="metric"&&!payload.target_key){
         portal.showStatus(formStatus,"Metric challenges need a target metric key.","error");return;
@@ -1460,14 +1949,14 @@
     const calculatedRecipe=key==="recipes"&&contentEdit?.nutrition_calculated_at;
     const recalculateEditedRecipe=calculatedRecipe&&Number(payload.servings)!==Number(contentEdit.servings);
     if(contentEdit){
-      payload.updated_at=new Date().toISOString();
+      if(key!=="articles")payload.updated_at=new Date().toISOString();
       if(calculatedRecipe)delete payload.nutrition;
       delete payload.status;delete payload.active;delete payload.created_by;delete payload.guidance_status;delete payload.tags;
       delete payload.methodology_id;
       if(key==="foods"&&contentEdit.provider==='usda_fdc')for(const field of ['name','brand','barcode','nutrition','serving_size','serving_unit','grams_per_serving','data_source','source_record_id','source_verified'])delete payload[field];
     }
     contentBusy=true;
-    portal.showStatus(formStatus,contentEdit?"Saving changes...":"Saving draft...");
+    portal.showStatus(formStatus,key==="habits"?"Saving habit…":contentEdit?"Saving changes...":"Saving draft...");
     try{
       let query=contentEdit?client.from(source.table).update(payload).eq("id",contentEdit.id).eq("updated_at",contentEdit.updated_at):client.from(source.table).insert(payload);
       const {data,error}=await query.select("id");
@@ -1481,6 +1970,7 @@
       }
     }catch(error){if(epoch===contentEpoch)portal.showStatus(formStatus,error.message,"error");return;}
     finally{if(epoch===contentEpoch)contentBusy=false;}
+    if(key==="challenges")document.dispatchEvent(new CustomEvent("ra:challenge-saved"));
     activeContent=key;
     closeContentModal();
     await loadContent();
@@ -1503,10 +1993,12 @@
   document.getElementById("program-content-cancel")?.addEventListener("click",closeContentModal);
   document.querySelectorAll("[data-program-content-close]").forEach(node=>node.addEventListener("click",closeContentModal));
   document.addEventListener("ra:dashboard-loaded",()=>{syncContentManagementAccess();loadContent();});
-  document.addEventListener("ra:permissions-loaded",()=>{syncContentManagementAccess();loadContent();});
+  document.addEventListener("ra:permissions-loaded",()=>{if(!canManagePrograms())closeCourseBuilder();syncContentManagementAccess();loadContent();});
+  document.addEventListener("ra:staff-access-reset",closeCourseBuilder);
+  document.addEventListener("ra:staff-access-unavailable",closeCourseBuilder);
 
   document.addEventListener("ra:staff-access-reset",()=>{contentReadEpoch++;nutritionMethodologies=[];fitnessMethodologies=[];nutritionNutrients=[];closeContentModal();contentCache={};contentList?.replaceChildren();contentSummary?.replaceChildren();});
-  window.RA_PROGRAM_CONTENT={reload:loadContent,render:renderContent};
+  window.RA_PROGRAM_CONTENT={reload:loadContent,render:renderContent,editChallenge:row=>editContent("challenges",row)};
   load();
   loadProgramAccess();
   loadContent();

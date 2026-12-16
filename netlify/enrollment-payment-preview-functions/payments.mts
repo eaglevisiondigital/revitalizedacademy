@@ -8,7 +8,6 @@ export default async function(request: Request, context: NetlifyPreviewContext) 
     const env = previewEnvironment(request, context, Netlify.env);
     const proof = merchantTestEvidence(env.get('RVA_PAYMENTS_PROOF_RECIPIENTS'));
     const response = await paymentApp(env, {
-      clientIp: context.ip,
       fetcher: proof.fetcher,
       nmiProviderFactory: (bindings, fetcher) => nmiGateway(bindings, fetcher, {merchantTest: true}),
     }).handle(request);

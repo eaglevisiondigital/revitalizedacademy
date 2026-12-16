@@ -1,0 +1,188 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { createHash } = require('node:crypto');
+const { Script } = require('node:vm');
+const release = require('../config/release-338-public-files.json');
+const reconcile = require('./release-338-portal.cjs');
+const root = path.resolve(__dirname, '..');
+const sha = (bytes, algorithm = 'sha256') => createHash(algorithm).update(bytes).digest('hex');
+
+function regularFile(base, file) {
+  const name = path.join(base, file);
+  if (!name.startsWith(base + path.sep) || fs.realpathSync(name) !== name || !fs.lstatSync(name).isFile()) {
+    throw Error('Unsafe static asset: ' + file);
+  }
+  return fs.readFileSync(name);
+}
+
+function readInventory(source) {
+  // Full release builds require every locked byte. Keep Netlify's internal
+  // function bundles out of the static publish tree.
+  const files = [];
+  for (const file of fs.readdirSync(source, { recursive: true })) {
+    if (file.startsWith('.netlify/')) continue;
+    if (fs.lstatSync(path.join(source, file)).isDirectory()) continue;
+    const data = regularFile(source, file);
+    files.push({ path: '/' + file, size: data.length, sha: sha(data, 'sha1') });
+  }
+  return files;
+}
+
+function verifyInventory(files) {
+  // Netlify identifies immutable deploy files by SHA-1. Pin the complete
+  // ordered [path, byte length, SHA-1] inventory with SHA-256, including
+  // every file outside the overlay. A different deploy must be reviewed.
+  if (files.some(entry => !entry.path.startsWith('/') || (entry.deploy_id && entry.deploy_id !== release.deploy_id))) {
+    throw Error('Unexpected Netlify deploy or file path');
+  }
+  const inventory = files.filter(entry => !entry.path.startsWith('/.netlify/'))
+    .map(({ path: name, size, sha }) => [name.slice(1), size, sha])
+    .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  if (inventory.length !== release.static_files || sha(JSON.stringify(inventory)) !== release.inventory_sha256) {
+    throw Error('Static inventory differs from locked deploy ' + release.deploy_id);
+  }
+  return new Map(inventory.map(([file, size, hash]) => [file, { size, hash }]));
+}
+
+function reviewedPaths() {
+  if (release.community_like.length !== 1 || release.community_like[0] !== 'member/community/board.css') {
+    throw Error('Unexpected Community Like replacement');
+  }
+  // The Wins controls in portal/index.html require both the manager and member modules.
+  if (release.community_wins.length !== 5) throw Error('Incomplete Community Wins replacement');
+  const paths = [...release.review_338, ...release.program_library, ...release.review_342, ...release.review_343,
+    ...release.community_like, ...release.community_wins];
+  if (release.review_338.length !== 84 || release.program_library.length !== 3 || release.review_342.length !== 12 || release.review_343.length !== 5 || new Set(paths).size !== paths.length) {
+    throw Error('Incomplete or duplicate release paths');
+  }
+  const publicFile = /^(?:assets\/fonts\/noto-sans\/[\w-]+\.(?:woff2|txt)|health-hope-live\.html|css\/[\w-]+\.css|js\/[\w-]+\.js|member\/(?:[\w-]+\/)*[\w-]+\.(?:html|m?js|css|png)|portal\/(?:affiliate-office\/)?[\w-]+\.(?:html|m?js|css))$/;
+  for (const file of paths) {
+    if (!publicFile.test(file) || file.includes('..') || /(?:payment|invoice|billing|checkout|onboarding)/i.test(file)) {
+      throw Error('Unapproved release path: ' + file);
+    }
+  }
+  // These exact replacements are outside the original review. Do not relax
+  // the exclusion of other billing, checkout, invoice or payment files.
+  const nmi = release.nmi_only;
+  const approved = new Set([
+    'journey/index.html', 'journey/journey107.js', 'js/environment.js',
+    'member/billing.js', 'member/member110.js', 'pay/index.html', 'pay/payment.js',
+    'portal/portal-billing.js', 'portal/portal-client-billing.js',
+    'portal/portal-overrides.js', 'portal/portal-payment-requests.js',
+  ]);
+  if (nmi.length !== approved.size || nmi.some(file => !approved.delete(file) || paths.includes(file))) {
+    throw Error('Incomplete or unapproved NMI replacement');
+  }
+  const copy = release.copy_corrections;
+  if (copy.length !== 1 || copy[0] !== 'js/health-profile91-data-2.js' || paths.includes(copy[0])) {
+    throw Error('Unexpected intake copy correction');
+  }
+  return [...paths, ...nmi, ...copy];
+}
+
+function overlayAsset(file, source, before) {
+  const bytes = regularFile(root, file);
+  if (/\.(?:html|m?js)$/.test(file) && /justyn_test_|review_sync_my_|hhl_test_|deploy-preview-\d+--/.test(bytes)) {
+    throw Error('Preview code in production overlay: ' + file);
+  }
+  if (!reconcile.has(file)) return bytes;
+  const locked = regularFile(source, file);
+  if (!before || sha(locked) !== release.preserve[file] || sha(locked, 'sha1') !== before.hash) {
+    throw Error('Review changed locked module: ' + file);
+  }
+  const text = reconcile.get(file)(bytes.toString('utf8'), locked.toString('utf8'));
+  if (file.endsWith('.js')) new Script(text, { filename: file });
+  return Buffer.from(text);
+}
+
+// Overlay-only proof consumes the pinned Netlify files listing plus the ten
+// raw locked inputs. It cannot produce a publish directory. The regular
+// production builder always supplies a full verified directory, never metadata.
+function prepare({ source, output, inventoryFile }) {
+  source = path.resolve(source);
+  output = path.resolve(output);
+  if (fs.realpathSync(source) !== source || fs.realpathSync(path.dirname(output)) !== path.dirname(output) ||
+      output === source || output.startsWith(source + path.sep) || fs.existsSync(output)) {
+    throw Error('Use a fresh output outside the locked snapshot and no symlinks');
+  }
+  const files = inventoryFile ? JSON.parse(fs.readFileSync(inventoryFile, 'utf8')) : readInventory(source);
+  const baseline = verifyInventory(files);
+  const overlay = new Map();
+  for (const file of reviewedPaths()) {
+    const bytes = overlayAsset(file, source, baseline.get(file));
+    overlay.set(file, bytes);
+  }
+
+  return writeCandidate({ source, output, baseline, overlay, inventoryFile });
+}
+
+function writeCandidate({ source, output, baseline, overlay, inventoryFile }) {
+  const receipt = {
+    stage: inventoryFile ? 'overlay-only' : 'static-only-candidate',
+    production_ready: false, function_bundles_included: false,
+    baseline_deploy_id: release.deploy_id, baseline_inventory_sha256: release.inventory_sha256,
+    baseline_static_files: baseline.size, candidate_files: 0, unchanged_files: 0,
+    changes: [], added_files: [], removed_files: [], packaged: [],
+  };
+  fs.mkdirSync(output, { mode: 0o700 });
+  try {
+    const directory = path.join(output, inventoryFile ? 'overlay' : 'public');
+    const paths = inventoryFile ? overlay.keys() : new Set([...baseline.keys(), ...overlay.keys()]);
+    for (const file of paths) {
+      const before = baseline.get(file);
+      const bytes = overlay.get(file) ?? regularFile(source, file);
+      const after = sha(bytes, 'sha1');
+      if (!overlay.has(file) && (after !== before.hash || bytes.length !== before.size)) {
+        throw Error('Locked file changed during preparation: ' + file);
+      }
+      const target = path.join(directory, file);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, bytes, { flag: 'wx' });
+      const written = regularFile(directory, file);
+      if (!written.equals(bytes)) throw Error('Written file mismatch: ' + file);
+      receipt.candidate_files++;
+      if (overlay.has(file)) {
+        const record = { path: file, bytes: written.length, sha256: sha(written) };
+        if (!before) receipt.added_files.push(record);
+        else if (before.hash !== after) receipt.changes.push({ ...record, before_sha1: before.hash });
+        receipt.packaged.push({ ...record, operation: !before ? 'add' : before.hash === after ? 'retain' : 'update' });
+      }
+      if (before?.hash === after) receipt.unchanged_files++;
+    }
+    if (receipt.packaged.length !== overlay.size) throw Error('Incomplete review overlay');
+    fs.writeFileSync(path.join(output, 'static-recovery-evidence.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' });
+    return receipt;
+  } catch (error) {
+    fs.rmSync(output, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+// Git builds have no private snapshot. Verify the same inventory and materialize
+// only the bytes actually consumed by the release. Explicit snapshots above
+// still require the entire original tree, including Netlify's generated config.
+async function preparePublic({ source, output }) {
+  const rows = require('../config/release-338-inventory.json');
+  const baseline = verifyInventory(rows.map(([file, size, sha]) => ({ path: '/' + file, size, sha })));
+  baseline.delete('netlify.toml'); // generated by Netlify, never served as a site asset
+  const paths = reviewedPaths();
+  const { restore } = require('./restore-public-assets.cjs');
+  const cached = await restore({ source, baseline, paths });
+  const overlay = new Map();
+  for (const file of paths) {
+    overlay.set(file, cached.get(file) ?? overlayAsset(file, source, baseline.get(file)));
+  }
+  return writeCandidate({ source, output, baseline, overlay });
+}
+
+module.exports = { prepare, preparePublic, reviewedPaths, verifyInventory };
+if (require.main === module) {
+  const [mode, source, inventoryFile, output] = process.argv.slice(2);
+  if (mode !== '--overlay' || !output || process.argv.length !== 6) {
+    throw Error('Usage: node scripts/prepare-release-338.cjs --overlay LOCKED_ROOT NETLIFY_FILES_JSON FRESH_OUTPUT');
+  }
+  const result = prepare({ source, output, inventoryFile });
+  console.log(JSON.stringify(result.packaged, null, 2));
+}

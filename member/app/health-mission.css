@@ -1,0 +1,79 @@
+.health-mission {
+  display: grid;
+  gap: .5rem;
+  margin-top: 1.05rem;
+  padding: .8rem .85rem;
+  border: 1px solid var(--line);
+  border-radius: .68rem;
+  background: var(--card);
+  box-shadow: 0 3px 6px #3a2d1912;
+}
+
+.health-mission :is(h2, h3, p, ol, ul) { margin: 0; }
+.health-mission h2 { font-size: .98rem; font-weight: 740; letter-spacing: -.025em; }
+.health-mission h3 { font-size: .91rem; }
+.health-mission :is(p, small) { color: var(--muted); font-size: .78rem; }
+#health-mission-content { display: grid; gap: .62rem; }
+.health-mission-position { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .35rem .6rem; }
+.health-mission-position strong { color: var(--forest); font-size: 1rem; }
+.health-mission progress {
+  appearance: none;
+  width: 100%;
+  height: .42rem;
+  border: 0;
+  border-radius: 1rem;
+  background-color: #dce6d9;
+  color: var(--forest);
+}
+.health-mission progress::-webkit-progress-bar { border-radius: inherit; background-color: #dce6d9; }
+.health-mission progress::-webkit-progress-value { border-radius: inherit; background-color: var(--forest); }
+.health-mission progress::-moz-progress-bar { border-radius: inherit; background-color: var(--forest); }
+.health-mission ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .32rem; padding: 0; list-style: none; }
+.health-mission ol > li { min-width: 0; }
+.health-mission button { cursor: pointer; }
+.health-mission button:disabled { cursor: wait; opacity: .66; }
+.health-mission .mission-milestone {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 2.75rem;
+  width: 100%;
+  padding: .33rem .2rem;
+  border: 1px solid #c5d6c8;
+  border-radius: .58rem;
+  background: transparent;
+  color: var(--forest);
+  font-size: .82rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+}
+.health-mission .mission-milestone[aria-pressed='true'] { border-color: var(--forest); background: var(--forest); color: #fff; }
+.health-mission .mission-milestone[aria-pressed='true'] small { color: #edf4ea; }
+.health-mission .mission-milestone small { font-size: .66rem; }
+.health-mission .mission-target { display: grid; gap: .33rem; padding-top: .43rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.health-mission .mission-target > p { color: var(--ink); font-size: .87rem; font-weight: 630; }
+.health-mission .mission-target > p,
+.health-mission .mission-habit > span:nth-child(2) { white-space: pre-wrap; overflow-wrap: anywhere; }
+.health-mission .mission-habits { padding: 0; list-style: none; }
+.health-mission .mission-habits li { border-top: 1px solid var(--line); }
+.health-mission .mission-habit {
+  display: grid;
+  grid-template-columns: 1.15rem minmax(0, 1fr) auto;
+  gap: .38rem;
+  align-items: center;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .30rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: .84rem;
+  text-align: left;
+}
+.health-mission .mission-habit:hover:is(button) { color: var(--forest); }
+.health-mission .mission-habit-mark { display: grid; place-items: center; width: 1.05rem; height: 1.05rem; border: 1px solid #738579; border-radius: 50%; font-size: .7rem; }
+.health-mission .mission-habit[aria-pressed='true'] .mission-habit-mark { border-color: var(--green); background: var(--green); color: #fff; }
+.health-mission .mission-metric { font-size: .68rem; text-align: right; white-space: nowrap; }
+.health-mission-message:empty { display: none; }
+.health-mission .mission-retry { justify-self: start; min-height: 2.75rem; padding: .3rem .7rem; border: 1px solid var(--forest); border-radius: .5rem; background: transparent; color: var(--forest); font-size: .84rem; font-weight: 680; }

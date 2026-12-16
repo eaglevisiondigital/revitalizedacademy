@@ -49,3 +49,26 @@
 
 .staff-message-attachment-field{display:grid;gap:4px}.staff-message-attachment-field span{font-size:9px;font-weight:850;color:#586961}.staff-message-attachment-field input{padding:8px;border:1px solid #cedad2;border-radius:9px;background:#fff;font-size:10px}.staff-message-attachment-field small{font-size:8px;color:#839087}
 .staff-message-files{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.staff-message-file{display:inline-flex;align-items:center;min-height:27px;padding:0 8px;border:1px solid #cedad2;border-radius:7px;background:#fff;color:#154734;font-size:8px;font-weight:850;text-decoration:none}
+
+[data-coach-action="message"][hidden] { display:none!important }
+#client-messaging-section,.staff-message-dialog { background:#fcfbf5; font-family:"Noto Sans",sans-serif; }
+.staff-message-dialog { overflow:auto }
+.staff-message-dialog h2 { font:700 clamp(1.1rem,2vw,1.55rem)/1.25 "Noto Sans",sans-serif; padding-right:1.8rem }
+.staff-message-thread,.client-message-preview {
+  display:grid; gap:.65rem; align-content:start; overflow-y:auto; background:#f7f3e9;
+  color:#073d27; font-size:.9rem; line-height:1.5;
+}
+.client-message-preview { max-height:24rem; }
+.staff-message-bubble { width:fit-content; min-width:0; background:#fcfbf5; padding:.65rem .85rem; overflow-wrap:anywhere; }
+.staff-message-bubble.mine { background:#0b5136; color:#fcfbf5; border-color:#073d27; }
+.staff-message-bubble p,.staff-message-compose textarea { font-size:.93rem; }
+.staff-message-bubble.mine :is(p,small) { color:inherit; }
+.staff-message-bubble small,.staff-message-meta,.staff-message-attachment-field span,.staff-message-attachment-field input,.staff-message-file { font-size:.78rem; color:#46584c; }
+.staff-message-file { margin-top:.35rem; }
+.staff-message-attachment-field input { max-width:100%; min-width:0; }
+.staff-message-compose,.staff-message-attachment-field { min-width:0; }
+.staff-message-compose textarea { box-sizing:border-box; }
+@media (max-width:620px) { .staff-message-thread { min-height:9rem; } }
+.staff-message-compose :is(input,textarea,button) { font-family:"Noto Sans",sans-serif; }
+.staff-message-attachment-field small { font-size:.78rem; color:#46584c; }
+.staff-message-compose .primary-button { background:#0b5136; color:#fcfbf5; }
