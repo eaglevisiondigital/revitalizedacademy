@@ -469,6 +469,23 @@
     }
   }
 
+  function showSessionDetails(card, session, status, joining) {
+    const dialog = node('dialog',''), content = node('div','');
+    dialog.className = 'office-dialog';
+    dialog.setAttribute('aria-label',eventLabel(session));
+    content.className = 'dialog-inner';
+    content.append(node('h3',eventLabel(session)), node('p',status + ' · ' + joining));
+    if (session.public_note) content.append(node('p',session.public_note));
+    if (session.closes_at) content.append(node('p','Registration closes ' + when(session.closes_at)));
+    content.append(node('p',session.registered + ' registered · ' + session.attended + ' attended'),
+      button('Close', () => dialog.close()));
+    dialog.append(content);
+    dialog.addEventListener('close', () => dialog.remove());
+    // Clear the read-only view with its source card on refresh or sign-out.
+    card.append(dialog);
+    dialog.showModal();
+  }
+
   async function load() {
     const captured = epoch, requestGeneration=++overviewGeneration; notice.textContent = 'Loading event history…'; historyGeneration++;contact=null;el('hhl-staff-sessions').replaceChildren();el('hhl-staff-people').replaceChildren();el('hhl-staff-history').replaceChildren();el('hhl-private-join').replaceChildren();el('hhl-private-join').hidden=true;el('hhl-history-panel').hidden=true;
     resetRegistrants();
@@ -514,7 +531,12 @@
       const copy=node('div',''),badges=node('div',''),badge=node('span',({published:'Published',draft:'Draft',cancelled:'Canceled'})[session.status]||session.status);copy.className='hhl-session-copy';badges.className='hhl-session-badges';badge.className='hhl-session-badge';badges.append(badge);
       if(session===nextSession){const next=node('span','Next Scheduled');next.className='hhl-session-next';badges.append(next);}
       if(session.join_mode==='zoom'&&!session.zoom_ready){const held=node('span','Joining Held');held.className='hhl-session-badge hhl-session-held';badges.append(held);}
-      const joining=node('p',session.join_mode==='zoom'?(session.zoom_ready?'Zoom validated':'Zoom validation pending'):'Staff-managed joining link');joining.className='hhl-session-joining';copy.append(badges,node('h3',when(session.starts_at)),joining);
+      const heading=node('h3',''), open=node('button',when(session.starts_at));
+      open.className='hhl-session-open';
+      open.type='button';
+      if(!data.can_manage)open.setAttribute('aria-haspopup','dialog');
+      heading.append(open);
+      const joining=node('p',session.join_mode==='zoom'?(session.zoom_ready?'Zoom validated':'Zoom validation pending'):'Staff-managed joining link');joining.className='hhl-session-joining';copy.append(badges,heading,joining);
       if (speaker(session)) copy.append(node('p',speaker(session)));
       if (session.public_note) copy.append(node('p', session.public_note));
       const stats = node('dl', '');
@@ -534,13 +556,27 @@
         stats.append(metric);
       }
       const actions=node('div','');actions.className='hhl-session-actions';card.append(calendar,copy,stats,actions);
+      const openSession = () => {
+        if (!allowed || !card.isConnected) return;
+        if (!data.can_manage) return showSessionDetails(card,session,badge.textContent,joining.textContent);
+        const form=el('hhl-session-form');
+        form.reset();
+        for(const key of ['id','revision','regular_date','status','join_mode','zoom_meeting_id','zoom_occurrence_id','public_note','guest_name','guest_topic'])
+          form.elements[key].value=session[key]??'';
+        form.elements.eastern_start.value=easternInput(session.starts_at);
+        form.elements.eastern_close.value=!session.closes_at || session.closes_at===session.starts_at?'':easternInput(session.closes_at);
+        form.elements.regular_date.readOnly=true;
+        showPage('scheduling', {navigate: true, focus: true});
+        form.elements.eastern_start.focus();
+      };
+      open.addEventListener('click',openSession);
+      card.addEventListener('click',event => {
+        if (event.target.closest('button,a,dialog')) return;
+        open.focus({preventScroll:true});
+        openSession();
+      });
       if (data.can_manage) {
-        actions.append(button('Edit session', () => {
-          const form=el('hhl-session-form');form.reset();for(const key of ['id','revision','regular_date','status','join_mode','zoom_meeting_id','zoom_occurrence_id','public_note','guest_name','guest_topic'])form.elements[key].value=session[key]??'';
-          form.elements.eastern_start.value=easternInput(session.starts_at);form.elements.eastern_close.value=session.closes_at===session.starts_at?'':easternInput(session.closes_at);form.elements.regular_date.readOnly=true;
-          showPage('scheduling', {navigate: true, focus: true});
-          form.elements.eastern_start.focus();
-        }));
+        actions.append(button('Edit session',openSession));
         if (session.join_mode==='zoom') actions.append(button('Validate Zoom occurrence',async()=>{await api('zoom-validate',{session_id:session.id});await load();}));
       }
       el('hhl-staff-sessions').append(card);

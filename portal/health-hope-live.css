@@ -184,11 +184,23 @@
 }
 
 .hhl-session-card {
+  cursor: pointer;
   display: grid;
   grid-template-columns: 54px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 16px;
 }
+
+.hhl-session-open {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+}
+
+.hhl-session-card dialog {cursor: auto}
 
 .hhl-session-card[data-status="published"] {
   border-inline-start: 3px solid var(--green);

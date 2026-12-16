@@ -20,6 +20,7 @@
   }
 
   const can = key => portal.hasPermission?.(key) === true;
+  const canView = () => can("crm.view") || can("coaching.view");
   const canBook = () => can("crm.manage") || can("coaching.manage");
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const pad = number => String(number).padStart(2,"0");
@@ -404,10 +405,103 @@
     }finally{bookingPending=button.disabled=false;}
   }
 
+  const details=document.createElement("dialog");
+  details.className="calendar-booking";
+  details.setAttribute("aria-labelledby","calendar-detail-title");
+  booking.after(details);
+  let selected=null, opener=null;
+  details.addEventListener("close",()=>{
+    if(details.open)return;
+    details.replaceChildren();
+    selected=null;
+    opener?.focus({preventScroll:true});
+    opener=null;
+  });
+
+  function appointmentActions(row){
+    const actions=document.createElement("div");
+    actions.className="team-calendar-actions";
+
+    const open=document.createElement("button");
+    open.type="button";open.textContent="Open Contact";
+    open.addEventListener("click",()=>{
+      if(details.open){
+        opener=null;
+        details.close();
+      }
+      portal.openContact(row.contact_id);
+    });
+    actions.append(open);
+
+    if(row.location_url){
+      try{
+        const url=new URL(row.location_url);
+        if(url.protocol==="https:"&&!url.username&&!url.password){
+          const join=document.createElement("a");
+          join.href=url.href;join.textContent="Meeting link";
+          join.target="_blank";join.rel="noopener noreferrer";
+          actions.append(join);
+        }
+      }catch{}
+    }
+
+    if((row.status==="scheduled"||row.status==="requested")&&can(row.item_type==="coaching_session"?"coaching.manage":"crm.manage")){
+      const complete=document.createElement("button");
+      complete.type="button";complete.className="primary";complete.textContent="Complete";
+      complete.addEventListener("click",()=>updateStatus(row,"completed"));
+      const noShow=document.createElement("button");
+      noShow.type="button";noShow.className="warn";noShow.textContent="No Show";
+      noShow.addEventListener("click",()=>updateStatus(row,"no_show"));
+      const cancel=document.createElement("button");
+      cancel.type="button";cancel.textContent="Cancel";
+      cancel.addEventListener("click",()=>updateStatus(row,"cancelled"));
+      actions.append(complete,noShow,cancel);
+    }
+    return actions;
+  }
+
+  function showDetails(row,trigger,state){
+    selected={type:row.item_type,id:row.item_id};
+    opener=trigger;
+    const heading=document.createElement("div");
+    heading.className="calendar-dialog-title";
+    const name=document.createElement("h3");
+    name.id="calendar-detail-title";
+    name.textContent=trigger.textContent;
+    const close=document.createElement("button");
+    close.type="button";
+    close.className="secondary-button";
+    close.textContent="Close";
+    close.addEventListener("click",()=>details.close());
+    heading.append(name,close);
+
+    const fields=document.createElement("dl");
+    fields.className="calendar-fields";
+    for(const [label,value] of [
+      ["Appointment type",title(row.appointment_type)],["Status",state],
+      ["Start",portal.formatDate(row.scheduled_start,true)],["End",row.scheduled_end&&portal.formatDate(row.scheduled_end,true)],
+      ["Coach or staff",row.staff_name||"Unassigned"],["Format",row.format],["Time zone",zone],
+      ["Scheduling issue",availabilityIssues.get(row.item_id)?.issue_detail]
+    ]){
+      if(!value)continue;
+      const field=document.createElement("div"),term=document.createElement("dt"),description=document.createElement("dd");
+      term.textContent=label;
+      description.textContent=value;
+      field.append(term,description);
+      fields.append(field);
+    }
+    details.replaceChildren(heading,fields,appointmentActions(row));
+    if(!details.open)details.showModal();
+    else close.focus({preventScroll:true});
+  }
+
   function render(){
     renderGrid();
     const list=el("team-calendar-list");
     list.replaceChildren();
+    // Dashboard refreshes can rebuild every card while an appointment is open.
+    const active=details.open&&rows.find(row=>row.item_type===selected.type&&row.item_id===selected.id);
+    if(details.open&&!active)details.close();
 
     const scheduled=rows.filter(r=>r.status==="scheduled").length;
     const completed=rows.filter(r=>r.status==="completed").length;
@@ -443,7 +537,12 @@
       const person=document.createElement("div");
       person.className="team-calendar-person";
       const personStrong=document.createElement("strong");
-      personStrong.textContent=row.person_name||row.email||"Client";
+      const trigger=document.createElement("button");
+      trigger.type="button";
+      trigger.textContent=row.person_name||row.email||"Client";
+      trigger.setAttribute("aria-haspopup","dialog");
+      trigger.setAttribute("aria-label",trigger.textContent+" · "+title(row.appointment_type)+" · "+timeStrong.textContent);
+      personStrong.append(trigger);
       const personMeta=document.createElement("span");
       personMeta.textContent=title(row.appointment_type);
       person.append(personStrong,personMeta);
@@ -462,41 +561,18 @@
       state.textContent=title(row.status)+(conflicts.has(row.item_id)?" · Double-booked":"")+(issue?" · "+title(issue.issue_type):"");
       if(issue)state.title=issue.issue_detail||"";
 
-      const actions=document.createElement("div");
-      actions.className="team-calendar-actions";
-
-      const open=document.createElement("button");
-      open.type="button";open.textContent="Open Contact";
-      open.addEventListener("click",()=>portal.openContact(row.contact_id));
-      actions.append(open);
-
-      if(row.location_url){
-        try{
-          const url=new URL(row.location_url);
-          if(url.protocol==="https:"&&!url.username&&!url.password){
-            const join=document.createElement("a");
-            join.href=url.href;join.textContent="Meeting link";
-            join.target="_blank";join.rel="noopener noreferrer";
-            actions.append(join);
-          }
-        }catch{}
-      }
-
-      if((row.status==="scheduled"||row.status==="requested")&&can(row.item_type==="coaching_session"?"coaching.manage":"crm.manage")){
-        const complete=document.createElement("button");
-        complete.type="button";complete.className="primary";complete.textContent="Complete";
-        complete.addEventListener("click",()=>updateStatus(row,"completed"));
-        const noShow=document.createElement("button");
-        noShow.type="button";noShow.className="warn";noShow.textContent="No Show";
-        noShow.addEventListener("click",()=>updateStatus(row,"no_show"));
-        const cancel=document.createElement("button");
-        cancel.type="button";cancel.textContent="Cancel";
-        cancel.addEventListener("click",()=>updateStatus(row,"cancelled"));
-        actions.append(complete,noShow,cancel);
-      }
-
-      item.append(time,person,staff,state,actions);
+      const openDetails=()=>{
+        if(!item.isConnected||!portal.captureStaffSession()||!canView())return;
+        trigger.focus({preventScroll:true});
+        showDetails(row,trigger,state.textContent);
+      };
+      trigger.addEventListener("click",openDetails);
+      item.addEventListener("click",event=>{
+        if(!event.target.closest("button,a"))openDetails();
+      });
+      item.append(time,person,staff,state,appointmentActions(row));
       list.append(item);
+      if(row===active)showDetails(row,trigger,state.textContent);
     });
   }
 
@@ -519,7 +595,10 @@
     populateStaff();
     settings.classList.toggle("hidden",!canBook());
     el("calendar-create").classList.toggle("hidden",!canBook());
-    if(!(portal.hasPermission?.("crm.view")||portal.hasPermission?.("coaching.view"))){
+    if(!canView()){
+      if(details.open)details.close();
+      rows=[];
+      el("team-calendar-list").replaceChildren();
       el("team-calendar-panel").classList.add("hidden");
       return;
     }
@@ -607,7 +686,10 @@
   el("calendar-refresh").addEventListener("click",load);
   document.addEventListener("ra:permissions-loaded",load);
   document.addEventListener("ra:dashboard-loaded",load);
-  document.addEventListener("ra:workspace-changed",event=>{if(event.detail.workspace==="calendar")void load();});
+  document.addEventListener("ra:workspace-changed",event=>{
+    if(event.detail.workspace==="calendar")void load();
+    else if(details.open)details.close();
+  });
   document.addEventListener("ra:staff-access-reset",()=>{
     [calendarTasks,contactTasks,linkTasks].forEach(task=>task.cancel());
     clearTimeout(searchTimer);
@@ -618,6 +700,8 @@
     el("calendar-zoom-form").reset();
     el("calendar-class-form").reset();
     if(booking.open)booking.close();
+    if(details.open)details.close();
+    details.replaceChildren();
     for(const [key,field] of Object.entries(fields)){
       field.tasks.cancel();field.contact=null;field.exclude=null;
       el(field.link).value="";
