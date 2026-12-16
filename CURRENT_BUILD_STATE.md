@@ -118,6 +118,12 @@ The preview records an explicit email link check-in. It does not infer Zoom atte
 
 Staff Help now explains how to edit an existing module and opens Courses for learning managers. The #342 editor keeps the intended destination of a draft lesson when modules move. [Local proof](docs/engineering/founder-f7/README.md) covers creation, saving and reopening. The local migration `20261215171936_active_course_module_authors.sql` requires active content author access for module writes. No hosted changes or deployment.
 
+## Review only · Staff invitation scope · December 15, 2026
+
+The current staff invitation form displayed People data scope but omitted it from the request. A Coach invitation with No People Access selected could therefore default to Assigned People Only. The candidate submits the selected scope, rejects an empty selection and leaves the separate Advocate invitation unchanged. The Invite a staff member help seed now describes this step. Existing access records are unchanged.
+
+Run `node --test tests/staff-help-*.cjs tests/staff-email-reconciliation.cjs`. Local Chromium with an intercepted invitation confirmed the missing field before the change and the selected value afterward. No invitation was delivered. Hosted TEST and a signed-in check of the saved scope are outstanding. For a locked release candidate, `node scripts/prepare-staff-scope.cjs INPUT_TREE NEW_OVERLAY` creates two files for review against the supplied public tree. Stage them together and rebuild the staff help function with the updated seed. The overlay is incomplete by itself. Saved help edits take precedence over seeds. No release was performed.
+
 ## RELEASE CANDIDATE — Staff Help Center — 2026-12-09
 
 The staff portal source adds Help at `/portal/#help`. Search ranks titles, keywords, and article text. The topic index groups 25 articles across nine areas, with explicit availability notes where steps depend on a gate or the workflow is absent. Active staff can read the library. Active Owners and Admins with completed onboarding and effective `staff.manage` can create and edit articles. The API validates each session, and the article store rejects stale edits.
