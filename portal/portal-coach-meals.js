@@ -30,6 +30,118 @@
     root.append(items);
   }
 
+  // Review on demand, independently of task history, counts and actions.
+  // CRM access alone never permits reading client nutrition.
+  function attachWorkSignals() {
+    const portal = window.RA_PORTAL;
+    const queue = document.getElementById('work-desk-list');
+    if (!queue || !portal?.authClient || !portal.createAuthenticatedTaskGuard) return;
+    const requests = portal.createAuthenticatedTaskGuard();
+    const panel = make('details');
+    panel.id = 'work-nutrition-signals';
+    const status = make('p', '', 'panel-note');
+    status.setAttribute('role', 'status');
+    const list = make('div', null, 'work-desk-list');
+    panel.append(make('summary', 'Nutrition signals'), status, list);
+    queue.before(panel);
+
+    let refreshing = false;
+    const allowed = () => !refreshing && ['crm.view','coaching.view','health.private.view'].every(key => portal.hasPermission?.(key))
+      && document.getElementById('work-tab-history')?.getAttribute('aria-selected') !== 'true';
+    const current = request => panel.open && !panel.hidden && allowed() && requests.current(request);
+    const grams = n => n.toLocaleString(undefined, {maximumFractionDigits:6}) + ' g';
+    const names = {protein_g:'Protein', water_g:'Water'};
+    const sources = {coach:'coach', program:'program', member:'member', system:'system'};
+
+    function clear() {
+      requests.cancel();
+      status.textContent = '';
+      list.replaceChildren();
+    }
+    function close() {
+      panel.open = false;
+      clear();
+    }
+    function reset() {
+      close();
+      panel.hidden = !allowed();
+    }
+
+    function entry(client, nutrient, request) {
+      const {signals} = client;
+      const item = make('article', null, 'work-item');
+      const person = make('div', null, 'work-person');
+      person.append(make('strong', [client.first_name, client.last_name].filter(Boolean).join(' ') || 'Client'),
+        make('span', signals.start_date + ' – ' + signals.end_date));
+      const task = make('div', null, 'work-task');
+      task.append(make('strong', names[nutrient.nutrient_key]),
+        make('span', 'Logged below the current ' + nutrient.goal_type + ' on ' + nutrient.below_days +
+          ' of ' + nutrient.measured_days + (nutrient.measured_days === 1 ? ' measured day.' : ' measured days.')));
+      const meta = make('div', null, 'work-meta');
+      meta.append(make('span', 'Current ' + sources[nutrient.source] + ' ' + nutrient.goal_type + ' · ' + grams(nutrient.goal)),
+        make('span', signals.logged_days + (signals.logged_days === 1 ? ' logged day' : ' logged days')));
+      const evidence = make('details', null, 'work-due');
+      evidence.append(make('summary', 'Daily totals'));
+      for (const day of nutrient.days) evidence.append(make('span', day.date + ' · ' + grams(day.amount)));
+      const actions = make('div', null, 'work-actions');
+      const open = make('button', 'Open Contact');
+      open.type = 'button';
+      open.addEventListener('click', () => {
+        if (!current(request)) return;
+        close();
+        portal.openContact(client.contact_id);
+      });
+      actions.append(open);
+      item.append(person, task, meta, evidence, actions);
+      return item;
+    }
+
+    async function load() {
+      clear();
+      if (!panel.open || panel.hidden || !allowed()) return;
+      const request = requests.begin();
+      if (!current(request)) return close();
+      status.textContent = 'Checking the previous seven days…';
+      try {
+        const {data, error} = await portal.authClient.rpc('coach_work_nutrition_signals');
+        if (!current(request)) return;
+        if (error || !Array.isArray(data)) throw Error();
+        const rows = [];
+        for (const client of data) {
+          for (const nutrient of client.signals.nutrients) {
+            if (!Object.hasOwn(names, nutrient.nutrient_key) || !Object.hasOwn(sources, nutrient.source) ||
+              !(nutrient.goal > 0 && nutrient.measured_days > 0 && nutrient.below_days > 0)) continue;
+            if (!Number.isFinite(nutrient.goal) || !['target','minimum'].includes(nutrient.goal_type) ||
+              nutrient.days.length !== nutrient.measured_days ||
+              nutrient.days.some(day => !Number.isFinite(day.amount) || day.amount < 0) ||
+              nutrient.days.filter(day => day.amount < nutrient.goal).length !== nutrient.below_days) throw Error();
+            rows.push(entry(client, nutrient, request));
+          }
+        }
+        list.replaceChildren(...rows);
+        status.textContent = (rows.length ? '' : 'No below-goal readings to review. ') +
+          'Previous seven days through yesterday (Central time). Only days with values for all relevant entries count. Logs may include estimates. Incomplete logs can understate intake.';
+      } catch {
+        if (current(request)) status.textContent = 'Nutrition signals could not be loaded. Reopen to retry.';
+      }
+    }
+
+    panel.addEventListener('toggle', () => { if (panel.open) void load(); else clear(); });
+    for (const id of ['work-tab-mine','work-tab-team','work-tab-history']) {
+      document.getElementById(id)?.addEventListener('click', reset);
+    }
+    document.getElementById('work-refresh')?.addEventListener('click', () => { if (panel.open) void load(); });
+    for (const event of ['ra:permissions-refresh','ra:staff-access-reset','ra:staff-access-refreshing','ra:staff-access-unavailable']) {
+      document.addEventListener(event, () => { refreshing = true; reset(); });
+    }
+    document.addEventListener('ra:permissions-loaded', () => { refreshing = false; reset(); });
+    document.addEventListener('ra:workspace-changed', close);
+    document.addEventListener('ra:contact-opened', close);
+    window.addEventListener('pagehide', close);
+    reset();
+  }
+  attachWorkSignals();
+
   document.addEventListener('ra:coach-programming-open', async ({ detail }) => {
     if (detail?.action !== 'meals') return;
     const { contactId, panel, signal } = detail;
