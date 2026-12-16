@@ -12,6 +12,10 @@ The candidate based on `2f0ddd8` packages both sides of Community Wins, links Co
 
 Both hearts and the liked label use emerald `#073D27`. Contrast is 9.99:1 on the pale green `#D7EDDD` pill and 11.87:1 for the outline on cream. Only `member/community/board.css` changed in the 726-file local build. [Mobile and desktop screenshots](docs/engineering/community-like/) show the same synthetic post before and after. No pixels changed outside Like. No deployment.
 
+## Member daily boundaries · December 16, 2026 · PR only
+
+[Member calendar audit and rollout](docs/engineering/member-local-clock.md) covers missions, habits, nutrition and challenge entries. The candidate needs the core migration and both member-app and client-nutrition SQL tracks before the new browser calls can work. Local tests use synthetic records. No hosted migration or publication.
+
 ## Nutrition context · December 15, 2026 · PR only
 
 [AI Advisor and Work Desk proof](docs/engineering/nutrition/advisor.md) covers factual protein and water summaries, knowledge and nutrition access, coach scope and identity changes. The Advisor remains history-only for questions. No new generation, automated outreach, hosted migrations or publication.
