@@ -2,7 +2,7 @@
   "name": "revitalized-academy-verification",
   "private": true,
   "scripts": {
-    "test": "node --test tests/vitality-resume.cjs tests/assessment-person.cjs tests/enrollment-payment-preview.cjs tests/enrollment-banner.cjs tests/program-enrollment-choices.cjs tests/program-catalog-editor.cjs tests/people-directory-search.cjs tests/public-program-package.cjs tests/staff-help-*.cjs tests/member-program-library.cjs tests/release-338-assets.cjs tests/learn-articles.cjs tests/health-hope-review.test.mjs tests/team-calendar.cjs tests/library-preview.cjs tests/checkout-nmi-only.cjs tests/portal-nmi-only.cjs tests/nmi-release-lock.cjs tests/migration-versions.cjs tests/billing-*.cjs tests/invoice-payments-portal.cjs tests/nmi-billing-preview.cjs",
+    "test": "node --test tests/vitality-resume.cjs tests/assessment-person.cjs tests/enrollment-payment-preview.cjs tests/enrollment-banner.cjs tests/program-enrollment-choices.cjs tests/program-catalog-editor.cjs tests/people-directory-search.cjs tests/portal-member-recovery.cjs tests/public-program-package.cjs tests/staff-help-*.cjs tests/member-program-library.cjs tests/release-338-assets.cjs tests/learn-articles.cjs tests/health-hope-review.test.mjs tests/team-calendar.cjs tests/library-preview.cjs tests/checkout-nmi-only.cjs tests/portal-nmi-only.cjs tests/nmi-release-lock.cjs tests/migration-versions.cjs tests/billing-*.cjs tests/invoice-payments-portal.cjs tests/nmi-billing-preview.cjs",
     "check:edge": "deno check --config supabase/functions/deno.json supabase/functions/vitality-resume/index.ts",
     "test:edge": "deno test --config supabase/functions/deno.json tests/edge/vitality_resume_test.ts",
     "build:production-vitality": "node scripts/build-production-vitality.cjs",
@@ -18,7 +18,7 @@
     "test:fooddata:browser": "node tests/fooddata-browser.cjs",
     "test:repdb": "node scripts/prepare-repdb.cjs && node --test tests/repdb-exercise-library.cjs",
     "test:repdb:browser": "node tests/repdb-exercise-browser.cjs",
-    "test:client-lifecycle": "node --test tests/production-client-lifecycle.cjs",
+    "test:client-lifecycle": "node --test tests/production-client-lifecycle.cjs tests/member-password-recovery.cjs",
     "test:client-lifecycle:browser": "node tests/production-client-lifecycle-browser.cjs",
     "test:session": "node --test tests/staff-session-runtime.cjs",
     "test:session:browser": "node tests/session-refresh-browser.cjs",

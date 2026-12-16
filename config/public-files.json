@@ -257,6 +257,7 @@
   "portal/portal-learning.js",
   "portal/portal-member-messaging.css",
   "portal/portal-member-messaging.js",
+  "portal/portal-member-recovery.js",
   "portal/portal-messaging.css",
   "portal/portal-messaging.js",
   "portal/portal-overrides.css",
