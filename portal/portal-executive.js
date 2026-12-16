@@ -249,6 +249,219 @@
     if(!report.programs.length)target.append(tag("p","No programs to display."));
   }
 
+  // Request the named roster separately. Its data never enters the export.
+  const billingTasks=portal.createAuthenticatedTaskGuard();
+  const rosterTasks=portal.createAuthenticatedTaskGuard();
+  const billingPanel=el("executive-billing");
+  const billingForm=el("executive-billing-form");
+  const billingFrom=el("executive-billing-from");
+  const billingThrough=el("executive-billing-through");
+  const billingStatus=el("executive-billing-status");
+  const billingResults=el("executive-billing-results");
+  const exportButton=el("executive-billing-export");
+  const rosterButton=el("executive-roster-button");
+  const rosterPanel=el("executive-roster");
+
+  function canReadBilling(){
+    return portal.captureStaffSession() && portal.currentStaffRole?.()==="owner"
+      && ["analytics.view","finance.view","finance.manage","crm.view"].every(can);
+  }
+
+  function resetBilling(){
+    billingTasks.cancel();
+    if(!billingPanel)return;
+    billingResults.replaceChildren();
+    billingStatus.textContent="";
+    exportButton.hidden=true;
+    billingForm.querySelector("button").disabled=false;
+  }
+
+  function resetRoster(){
+    rosterTasks.cancel();
+    if(!rosterPanel)return;
+    rosterPanel.hidden=true;
+    rosterPanel.replaceChildren();
+    rosterButton.textContent="Members by plan";
+    rosterButton.setAttribute("aria-expanded","false");
+  }
+
+  function initializeBilling(){
+    if(!billingPanel)return;
+    resetBilling();
+    resetRoster();
+    billingPanel.hidden=!canReadBilling();
+    if(billingPanel.hidden)return;
+    const today=new Date().toISOString().slice(0,10);
+    billingFrom.value=today.slice(0,8)+"01";
+    billingThrough.value=today;
+  }
+
+  async function toggleRoster(){
+    if(!rosterPanel.hidden||!canReadBilling()){resetRoster();return;}
+    const task=rosterTasks.begin();
+    if(!task)return;
+    rosterPanel.hidden=false;
+    rosterPanel.textContent="Loading members…";
+    rosterButton.textContent="Close members";
+    rosterButton.setAttribute("aria-expanded","true");
+    try{
+      const {data,error}=await client.rpc("owner_billing_roster");
+      if(!rosterTasks.current(task))return;
+      if(!canReadBilling()){resetRoster();return;}
+      if(error||!Array.isArray(data))throw Error("Roster unavailable");
+      const list=tag("ul",undefined,"report-list");
+      const groups=new Map();
+      for(const row of data){
+        const plan=[row.program,row.plan].filter(Boolean).join(" · ")||"No linked plan";
+        if(!groups.has(plan))groups.set(plan,[]);
+        groups.get(plan).push(row);
+      }
+      for(const [plan,rows] of groups){
+        const header=tag("li");
+        header.append(tag("h4",plan+" ("+rows.length+")"));
+        list.append(header);
+        for(const row of rows){
+          const item=tag("li");
+          const states=row.subscriptions.map(s=>(s.name||"Subscription")+" · "+portal.titleCase(s.status));
+          item.append(tag("strong",row.name),tag("span",[
+            "Membership "+portal.titleCase(row.membership),
+            row.payment?"Enrollment payment "+portal.titleCase(row.payment):"No enrollment payment state",
+            ...(states.length?states:["No linked subscription"])
+          ].join(" · ")));
+          list.append(item);
+        }
+      }
+      rosterPanel.replaceChildren(tag("p",data.length+
+        " current memberships across active, paused and pending plans. Stored statuses are independent of the report dates."),list);
+    }catch{
+      if(rosterTasks.current(task))rosterPanel.textContent="Member billing states unavailable. Close and reopen to retry.";
+    }
+  }
+
+  const money=(row,field)=>new Intl.NumberFormat(undefined,{
+    style:"currency",currency:row.currency,currencyDisplay:"code"
+  }).format(row[field]/100);
+
+  function billingRow(row){
+    const item=tag("div",undefined,"executive-program");
+    const name=tag("strong",row.label);
+    name.append(tag("span"," · "+row.clients+" distinct "+(row.clients===1?"client":"clients")));
+    item.append(name);
+    for(const [field,label] of [["incoming","Gross in"],["refunds","Refunds"],["voids","Voids / reversals"],["net","Net"]]){
+      const cell=tag("span");
+      cell.append(tag("b",money(row,field)),label);
+      item.append(cell);
+    }
+    return item;
+  }
+
+  function renderBilling(report){
+    const validCount=value=>Number.isSafeInteger(value)&&value>=0;
+    const kinds=["total","book","source","category","plan","day"];
+    const validCurrency=value=>["CAD","USD","GBP"].includes(value);
+    if(!Array.isArray(report?.rows)||!validCount(report.under_review)||!validCount(report.failed_reversals)
+      ||report.rows.some(row=>!kinds.includes(row.kind)||!validCurrency(row.currency)
+        ||!validCount(row.clients)||typeof row.label!=="string"
+        ||![row.incoming,row.refunds,row.voids].every(validCount)||!Number.isSafeInteger(row.net)
+        ||row.net!==row.incoming-row.refunds-row.voids)
+      ||!Array.isArray(report.ledger)||report.ledger.some(e=>!validCurrency(e.currency)
+        ||!validCount(e.amount)||!Number.isSafeInteger(e.net)
+        ||![e.at,e.book,e.category,e.event,e.status,e.plan,e.source].every(s=>typeof s==="string"))){
+      throw Error("Incomplete billing report");
+    }
+    const fragment=document.createDocumentFragment();
+    if(report.under_review||report.failed_reversals){
+      const notice=tag("p");
+      notice.append(tag("strong","Check the ledger before relying on these totals. "),
+        report.under_review+" under review and "+report.failed_reversals+" failed reversal attempts excluded from totals.");
+      fragment.append(notice);
+    }
+    for(const [kind,heading] of [["total","Tax preparation summary"],["book","Online and manual activity"],
+        ["category","By income category"],["plan","By purchased plan"],["source","By lead source"],
+        ["day","Daily totals (UTC, unreconciled)"]]){
+      const rows=report.rows.filter(row=>row.kind===kind);
+      if(!rows.length)continue;
+      const list=tag("div",undefined,"executive-programs");
+      list.append(...rows.map(billingRow));
+      const section=tag("details");
+      section.open=kind==="total";
+      section.append(tag("summary",heading),list);
+      fragment.append(section);
+    }
+    if(report.ledger.length){
+      const section=tag("details");
+      const list=tag("ul",undefined,"report-list");
+      for(const e of report.ledger){
+        const item=tag("li");
+        item.append(tag("strong",[e.at,e.event,money(e,"amount"),e.status].join(" · ")),
+          tag("span",[e.book,e.category,e.plan,e.source,"Net "+money(e,"net")].join(" · ")));
+        list.append(item);
+      }
+      section.append(tag("summary","Transaction ledger ("+report.ledger.length+")"),list);
+      fragment.append(section);
+    }
+    billingResults.replaceChildren(fragment);
+    billingStatus.textContent=report.rows.length
+      ? "Provisional ledger activity. Verify settlement and exclude any test activity before recognizing revenue."
+      : "No successful online entries or recorded manual receipts in this period.";
+    exportButton.hidden=!report.ledger.length||!can("people.export");
+  }
+
+  function saveLedger(ledger){
+    const escape=value=>{
+      const text=String(value);
+      const prefix=typeof value==="string"&&/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(text)?"'":"";
+      return '"'+prefix+text.replace(/"/g,'""')+'"';
+    };
+    const rows=[["Event time UTC","Book","Event","Status","Currency","Amount cents","Net cents","Category","Plan","Lead source"],
+      ...ledger.map(e=>[e.at,e.book,e.event,e.status,e.currency,e.amount,e.net,e.category,e.plan,e.source])];
+    const csv=rows.map(row=>row.map(escape).join(",")).join("\r\n");
+    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+    const link=tag("a");
+    link.href=url;
+    link.download="billing-"+billingFrom.value+"-to-"+billingThrough.value+".csv";
+    link.click();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+
+  async function runBilling(event){
+    event.preventDefault();
+    const exporting=event.currentTarget===exportButton;
+    if(exporting&&(exportButton.hidden||!can("people.export")))return;
+    resetBilling();
+    if(!canReadBilling()){billingPanel.hidden=true;return;}
+    const days=(billingThrough.valueAsNumber-billingFrom.valueAsNumber)/86400000;
+    if(!Number.isInteger(days)||days<0||days>365){
+      billingStatus.textContent="Choose a start date and an end date up to 365 days later.";
+      return;
+    }
+    const task=billingTasks.begin();
+    if(!task)return;
+    const button=billingForm.querySelector("button");
+    button.disabled=true;
+    billingStatus.textContent="Loading billing report…";
+    try{
+      const {data,error}=await client.rpc("owner_billing_report",{
+        p_from:billingFrom.value,p_through:billingThrough.value,p_export:exporting
+      });
+      if(!billingTasks.current(task))return;
+      if(error||!canReadBilling()||(exporting&&!can("people.export")))throw Error("Billing unavailable");
+      renderBilling(data);
+      if(exporting&&data.ledger.length)saveLedger(data.ledger);
+    }catch{
+      if(billingTasks.current(task))billingStatus.textContent="Billing report unavailable. Check your access and try again.";
+    }finally{
+      if(billingTasks.current(task)){
+        button.disabled=false;
+        if(!canReadBilling()){resetBilling();resetRoster();billingPanel.hidden=true;}
+      }
+    }
+  }
+  billingForm?.addEventListener("input",resetBilling);
+  billingForm?.addEventListener("submit",runBilling);
+  exportButton?.addEventListener("click",runBilling);
+  rosterButton?.addEventListener("click",toggleRoster);
+
   function clear(){
     for(const id of ["executive-pulse-metrics","executive-funnel","executive-programs","executive-detail",
       "executive-reconciliation","executive-checkins","executive-status"])el(id)?.replaceChildren();
@@ -291,6 +504,9 @@
   }
 
   function teardown(){
+    resetBilling();
+    resetRoster();
+    if(billingPanel)billingPanel.hidden=true;
     tasks.cancel();
     clear();
     loading=false;
@@ -299,6 +515,7 @@
   }
 
   function initialize(){
+    initializeBilling();
     if(startupTimer!==null)window.clearTimeout(startupTimer);
     startupTimer=null;
     load();

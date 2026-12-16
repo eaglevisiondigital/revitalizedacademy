@@ -3098,6 +3098,29 @@
           <section id="executive-detail" class="executive-subpanel" aria-live="polite" tabindex="-1" hidden></section>
           <section id="executive-reconciliation" class="executive-subpanel" hidden></section>
           <section id="executive-checkins" class="executive-subpanel" hidden></section>
+          <section id="executive-billing" class="executive-subpanel" aria-labelledby="executive-billing-title" hidden>
+            <div class="report-heading">
+              <h3 id="executive-billing-title">Owner billing report</h3>
+              <button id="executive-roster-button" class="report-action" type="button" aria-expanded="false" aria-controls="executive-roster">Members by plan</button>
+            </div>
+            <div id="executive-roster" aria-live="polite" hidden></div>
+            <p>Review payments, refunds and voids by currency. Select up to 366 days, including both dates.</p>
+            <form id="executive-billing-form" class="report-heading">
+              <label>From (UTC) <input class="report-action" type="date" id="executive-billing-from" required></label>
+              <label>Through (UTC) <input class="report-action" type="date" id="executive-billing-through" required></label>
+              <button class="report-action" type="submit">Run report</button>
+              <button id="executive-billing-export" class="report-action" type="button" hidden>Export ledger CSV</button>
+            </form>
+            <p id="executive-billing-status" role="status"></p>
+            <div id="executive-billing-results"></div>
+            <details>
+              <summary>How to read the totals and ledger</summary>
+              <p>Online totals use successful ledger entries on the date of each event. Test activity may require reconciliation. A void cancels a charge. Only a refund represents money returned after a charge.</p>
+              <p>Manual totals count recorded payments, refunds and reversals by date received. Withdrawn entries remain visible at zero net. Waivers, separately tracked external schedules and adjustments are excluded.</p>
+              <p>Lead source uses the client’s recorded answer to “How did you hear about us?” Each group counts distinct clients with activity, so a client can appear in several groups. Payments without an explicit plan stay unassigned.</p>
+              <p>Daily totals need settlement data for batch reconciliation. The tax preparation summary shows payment activity only. Calculating tax due requires itemized tax and jurisdiction. Revenue by advocate needs a verified payment link to an advocate. Registration and assessment referrals alone cannot establish payment credit.</p>
+            </details>
+          </section>
 
           <div class="executive-pulse-grid">
             <section class="executive-subpanel">
@@ -3529,7 +3552,7 @@
   <script defer src="portal-companion.js?v=124"></script>
   <script defer src="portal-health-integrations.js?v=123"></script>
   <script defer src="portal-challenges.js?v=round2-20261214"></script>
-  <script defer src="portal-executive.js?v=167-review-20261214"></script>
+  <script defer src="portal-executive.js?v=167-billing-20261215"></script>
   <script defer src="portal-community.js?v=wins-2"></script>
   <script defer src="portal-refuel.js?v=167"></script>
   <script defer src="portal-exercise-library.js?v=100"></script>
