@@ -2,6 +2,10 @@
 
 Both hearts and the liked label use emerald `#073D27`. Contrast is 9.99:1 on the pale green `#D7EDDD` pill and 11.87:1 for the outline on cream. Only `member/community/board.css` changed in the 726-file local build. [Mobile and desktop screenshots](docs/engineering/community-like/) show the same synthetic post before and after. No pixels changed outside Like. No deployment.
 
+## Nutrition context · December 15, 2026 · PR only
+
+[AI Advisor and Work Desk proof](docs/engineering/nutrition/advisor.md) covers factual protein and water summaries, knowledge and nutrition access, coach scope and identity changes. The Advisor remains history-only for questions. No new generation, automated outreach, hosted migrations or publication.
+
 ## Meal capture · December 15, 2026 · PR only
 
 [Review and diary proof](docs/engineering/nutrition/capture.md) extends the restored CL-12 endpoint to recorded speech, matched per-food profiles and explicit AI estimates. Local mocked photo and voice entries persisted across reload and a lost response. Real hosted analysis requires owner configuration of `OPENAI_API_KEY` and publication.
