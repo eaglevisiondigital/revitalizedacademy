@@ -41,7 +41,8 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
   assert.ok(paths.includes('member/community/board.css'));
   assert.ok(paths.includes('member/client-meal-photo.js'));
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 1);
+  for (const file of release.nutrition_logging) assert.ok(paths.includes(file));
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 1 + 3);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);

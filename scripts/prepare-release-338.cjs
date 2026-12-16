@@ -53,7 +53,10 @@ function reviewedPaths() {
   if (release.meal_capture.length !== 1 || release.meal_capture[0] !== 'member/client-meal-photo.js') {
     throw Error('Unexpected meal capture asset');
   }
-  const paths = [...release.review_338, ...release.program_library, ...release.review_342, ...release.review_343, ...release.community_like, ...release.meal_capture];
+  if (JSON.stringify(release.nutrition_logging) !== JSON.stringify([
+    'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
+  ])) throw Error('Unexpected nutrition logging assets');
+  const paths = [...release.review_338, ...release.program_library, ...release.review_342, ...release.review_343, ...release.community_like, ...release.meal_capture, ...release.nutrition_logging];
   if (release.review_338.length !== 84 || release.program_library.length !== 3 || release.review_342.length !== 12 || release.review_343.length !== 5 || new Set(paths).size !== paths.length) {
     throw Error('Incomplete or duplicate release paths');
   }
