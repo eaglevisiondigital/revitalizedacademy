@@ -76,8 +76,8 @@
     return time;
   }
 
-  async function showArticles(panel, client, current, id, offset = 0) {
-    const size = 10;
+  const pageSize = 10;
+  async function showArticles(panel, client, current, id, offset = 0, size = pageSize) {
     const feed = '/member/courses/?view=articles';
     const back = element('a', '← All articles');
     back.href = feed;
@@ -109,7 +109,8 @@
         .select('id,title,description,published_at').eq('status','published')
         .order('published_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+size));
       if (!current()) return;
-      loading.remove();
+      if (!offset) panel.replaceChildren(element('h2','Latest articles'));
+      else loading.remove();
       if (!offset && !rows.length) {
         status(panel,'No articles have been published yet.');
         return;
@@ -136,11 +137,12 @@
       }
     } catch {
       if (!current()) return;
+      if (!offset) panel.replaceChildren(loading);
       loading.textContent = 'Articles could not be loaded.';
       const again = button('Try again', () => {
         loading.remove();
         again.remove();
-        void showArticles(panel, client, current, id, offset);
+        void showArticles(panel, client, current, id, offset, size);
       });
       panel.append(again);
     }
@@ -365,9 +367,19 @@
     }
 
     showView(view, params.get('article'));
-    return () => {
-      if (dialog.open) dialog.close();
-      region.remove();
+    return {
+      refreshFeed() {
+        // A publisher may have changed the list while this tab was in the background.
+        if (view !== 'articles' || new URLSearchParams(location.search).get('article')) return;
+        const run = ++articleRun;
+        const count = reading.querySelectorAll('.rva-article-card').length;
+        const size = pageSize * Math.max(1, Math.ceil(count / pageSize));
+        void showArticles(reading, client, () => isCurrent() && run === articleRun, null, 0, size);
+      },
+      dispose() {
+        if (dialog.open) dialog.close();
+        region.remove();
+      },
     };
   }
 
@@ -392,15 +404,15 @@
   let accessMode;
   let validateRun = 0;
   let mountRun = 0;
-  let dispose;
+  let catalog;
 
   function clear(message) {
     mountRun += 1;
     userId = undefined;
     checkingUserId = undefined;
     accessMode = undefined;
-    dispose?.();
-    dispose = undefined;
+    catalog?.dispose();
+    catalog = undefined;
     if (sections.open) sections.close();
     workspace.hidden = true;
     accessPanel.hidden = false;
@@ -428,8 +440,11 @@
         return;
       }
       const nextMode = courseTrial ? 'course-trial' : 'full';
-      if (userId === identity && accessMode === nextMode) return;
-      dispose?.();
+      if (userId === identity && accessMode === nextMode) {
+        catalog.refreshFeed();
+        return;
+      }
+      catalog?.dispose();
       if (sections.open) sections.close();
       userId = identity;
       accessMode = nextMode;
@@ -440,7 +455,7 @@
       accessPanel.hidden = true;
       workspace.hidden = false;
       const activeMount = ++mountRun;
-      dispose = mount(byId('course-catalog'), client, () => mountRun === activeMount, fullAccess);
+      catalog = mount(byId('course-catalog'), client, () => mountRun === activeMount, fullAccess);
     } catch {
       if (run === validateRun) clear('Course access could not be checked. Reload the page to try again.');
     }

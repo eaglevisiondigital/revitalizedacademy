@@ -154,7 +154,7 @@ test('the Office release stages the exact reviewed overlays and additions', t =>
   const html = built(index);
   assert.match(html, /Advocate Office/);
   assert.doesNotMatch(html, /Affiliate Office/);
-  assert.match(html, /src="portal-programs\.js\?v=182"/);
+  assert.match(html, /src="portal-programs\.js\?v=182-articles-2"/);
   const expected = '<select id="content-meal-type">' + options([...labels, 'Remedy', 'Desserts']) + '</select>';
   assert.equal(built(programs), baseline[programs].replace(selector(baseline[programs]), expected));
   assert.equal(selector(fs.readFileSync(path.join(__dirname, '..', programs), 'utf8')), expected);
@@ -291,7 +291,7 @@ test('historical enrollment overlay preserves locked session guards on its origi
   for (const reference of versions.filter(line => !line.includes('portal.js?'))) {
     assert.ok(portal.includes(reference.match(/src="[^"]+"/)[0]));
   }
-  for (const [asset, version] of [[programs, 182], [directory, 146], [journey, 119], [foundation, 114], ['portal/portal-client-lifecycle.js', 106]]) {
+  for (const [asset, version] of [[programs, '182-articles-2'], [directory, 146], [journey, 119], [foundation, 114], ['portal/portal-client-lifecycle.js', 106]]) {
     assert.ok(portal.includes('src="' + path.basename(asset) + '?v=' + version + '"'), asset);
   }
   assert.match(portal, /id="lifecycle-request-payment"/);

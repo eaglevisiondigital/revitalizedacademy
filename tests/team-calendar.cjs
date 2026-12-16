@@ -8,7 +8,7 @@ const read=file=>fs.readFileSync(path.join(__dirname,"../portal",file),"utf8");
 const markup=read("index.html"), source=read("portal-team-calendar.js");
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 
-async function fixture(t,{readOnly=false}={}){
+async function fixture(t,{readOnly=false,appointments=[]}={}){
   const dom=new JSDOM(markup,{runScripts:"outside-only"});
   t.after(()=>dom.window.close());
   const win=dom.window, document=win.document;
@@ -17,9 +17,8 @@ async function fixture(t,{readOnly=false}={}){
     el(id).value=value;
     el(id).dispatchEvent(new win.Event("change"));
   };
-  const calendar=el("calendar-booking");
-  calendar.showModal=()=>{calendar.open=true;};
-  calendar.close=()=>{calendar.open=false;calendar.dispatchEvent(new win.Event("close"));};
+  win.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  win.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new win.Event("close"));};
   let actor="staff-a";
   const directory=[
     {user_id:"staff-a",role:"owner",display_name:"Owner A"},
@@ -33,7 +32,7 @@ async function fixture(t,{readOnly=false}={}){
   const bookings=[], checks=[];
   const authClient={
     from(table){
-      const query={then(done){done({data:table==="staff_zoom_links"?links:[]});}};
+      const query={then(done){done({data:table==="staff_zoom_links"?links:table==="admin_team_calendar"?appointments:[]});}};
       for(const method of ["select","eq","order","gte","lt"])query[method]=()=>query;
       return query;
     },
@@ -64,6 +63,57 @@ async function fixture(t,{readOnly=false}={}){
     submit(){el("calendar-booking-form").dispatchEvent(new win.Event("submit",{cancelable:true}));}
   };
 }
+
+test("calendar card and name open the exact appointment without booking or intercepting actions",async t=>{
+  const first={item_type:"journey_appointment",item_id:"first",contact_id:"person",person_name:"Sam Example",status:"scheduled",
+    scheduled_start:"2026-12-15T18:00:00Z",appointment_type:"consultation",staff_name:"Coach A",location_url:"https://example.invalid/meet"};
+  const second={...first,item_type:"coaching_session",item_id:"second",scheduled_start:"2026-12-15T20:00:00Z",
+    appointment_type:"coaching_session",staff_name:"Coach B",location_url:"javascript:alert(1)"};
+  for(const readOnly of [false,true]){
+    const appointments=[first,second];
+    const {win,el,signOut,bookings,click}=await fixture(t,{readOnly,appointments});
+    const actions=[];
+    win.RA_PORTAL.openContact=id=>actions.push(id);
+    win.prompt=()=>{actions.push("status");return null;};
+    const cards=()=>el("team-calendar-list").querySelectorAll(".team-calendar-item");
+    const details=()=>win.document.querySelector("dialog[open]");
+    cards()[0].querySelector(".team-calendar-actions button").click();
+    if(!readOnly)cards()[0].querySelector(".team-calendar-actions button.primary").click();
+    assert.deepEqual(actions,readOnly?["person"]:["person","status"]);
+    assert.equal(details(),null);
+    cards()[0].querySelector(".team-calendar-time").click();
+    assert.ok(details());
+    assert.match(details().textContent,/Sam Example/);
+    assert.match(details().textContent,/Coach A/);
+    assert.equal(details().querySelector("a").href,first.location_url);
+    assert.equal(!!details().querySelector(".team-calendar-actions button.primary"),!readOnly);
+    details().close();
+    assert.equal(win.document.activeElement,cards()[0].querySelector(".team-calendar-person button"));
+    cards()[1].querySelector(".team-calendar-person button").click();
+    assert.match(details().textContent,/Coach B/);
+    assert.doesNotMatch(details().textContent,/Coach A/);
+    assert.equal(details().querySelector("a"),null);
+    assert.equal(el("calendar-booking").open,false);
+    assert.equal(bookings.length,0);
+    appointments.reverse();
+    await click("calendar-refresh");
+    assert.match(details().textContent,/Coach B/);
+    if(!readOnly){
+      const writes=[];
+      win.prompt=()=>"";
+      win.RA_PORTAL.authClient.rpc=async(name,args)=>{writes.push({name,args});return {};};
+      details().querySelector("button.primary").click();
+      await settle();
+      assert.equal(writes.length,1);
+      assert.equal(writes[0].name,"update_team_calendar_item");
+      assert.equal(writes[0].args.p_item_type,second.item_type);
+      assert.equal(writes[0].args.p_item_id,second.item_id);
+    }
+    signOut();
+    assert.equal(details(),null);
+    assert.doesNotMatch(el("team-calendar-panel").textContent,/Sam Example/);
+  }
+});
 
 test("calendar renders local day, Monday week, leap month, and editable click times",async t=>{
   const {el,change,click}=await fixture(t);

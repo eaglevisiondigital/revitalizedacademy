@@ -1,3 +1,7 @@
+## Founder release fixes · December 15, 2026 · PR only
+
+The candidate based on `2f0ddd8` packages both sides of Community Wins, links Content Library to the [full-member Articles feed](https://revitalizedacademy.com/member/courses/?view=articles) and refreshes that feed on return. Health & Hope Live sessions and Team Calendar appointments open from the heading or card. [Local browser screenshots](docs/engineering/hosted-proof-fixes/) use synthetic accounts. The archived Netlify snapshot was unavailable for a complete production build. No database changes or deployment.
+
 ## Member Community Like colors · December 15, 2026 · PR only
 
 Both hearts and the liked label use emerald `#073D27`. Contrast is 9.99:1 on the pale green `#D7EDDD` pill and 11.87:1 for the outline on cream. Only `member/community/board.css` changed in the 726-file local build. [Mobile and desktop screenshots](docs/engineering/community-like/) show the same synthetic post before and after. No pixels changed outside Like. No deployment.
@@ -23,6 +27,10 @@ Both hearts and the liked label use emerald `#073D27`. Contrast is 9.99:1 on the
 The production command can now run in a clean checkout without a private `RVA_LOCKED_STATIC_DIR`. It checks the original 719-entry inventory, leaves Netlify's generated TOML out of the public tree and packages 726 files. The [local and hosted builds](https://app.netlify.com/projects/revitalizedacademy/deploys/6b21517420b2305bdcee2321) produced the same SHA-256 inventory, `346edbb813a15feecb2e7b9063483e2d1393ce10da664a192a65f15ee706f73c`. Only the isolated staging tree was deployed to preview.
 
 Keep the immutable deploys in `config/release-338-public-files.json` and `config/release-343-web.json` available. Hosted builds use those deploys. Local builds can reuse published files only when their hashes match. The [full snapshot procedure](docs/engineering/release-338-assets.md#reproduce) remains available. Release approval and production deployment are separate.
+
+## Team Work task details · December 15, 2026 · PR only
+
+[Local evidence and preview walkthrough](docs/engineering/team-work-details/README.md) cover opening a task, reassigning it, editing the due time and completing it across reloads. The Work Desk uses existing CRM permissions and scoped assignees. The proposed `20261216000038_save_work_desk_task.sql` command saves changes atomically after checking the original assignee and due time. No hosted migration, publication or production write. After owner release, repeat the linked follow-up and Task History check on the hosted portal.
 
 ## REVIEW ONLY — Client wins and testimonials · December 15, 2026
 
