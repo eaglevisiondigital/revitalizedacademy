@@ -16,12 +16,16 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
  await page.goto('https://fixture.invalid/pay/'+paymentLinkToken);
  await page.addStyleTag({content:read('pay/payment.css')});
  await page.evaluate(({summary})=>{
-  const invoice={...summary,product:'custom',currency:'USD',merchant_route:'US_NMI',payer_name:'Invoice Payer',description:'Sandbox invoice',plan:'one_time',paid_cents:0,scheduled_cents:12500,contract_total_cents:12500,schedule:[{number:1,amount_cents:12500,due_at:'2026-01-01T00:00:00Z',status:'pending'}]};
+  const invoice={...summary,product:'custom',currency:'CAD',merchant_route:'CA_NMI',payer_name:'Invoice Payer',description:'Sandbox invoice',
+   plan:'one_time',paid_cents:2500,scheduled_cents:10000,contract_total_cents:12500,
+   schedule:[{number:1,amount_cents:10000,due_at:'2026-01-01T00:00:00Z',status:'pending'}],
+   invoice:{line_items:[{description:'Line 1',amount_cents:8000},{description:'Line 2',amount_cents:4500}],
+    due_date:'2027-01-01',note:'Invoice note'}};
   window.paymentCalls=[];
   window.fetch=async (url,opts)=>{
    const action=url.split('/').at(-1);
    window.paymentCalls.push([action,JSON.parse(opts.body)]);
-   const result=action==='begin'?{gateway:'nmi',mode:'sandbox',tokenizationKey:'browser-fixture'}:action==='complete'?
+   const result=action==='begin'?{gateway:'nmi',mode:'sandbox',tokenizationKey:'browser-fixture',invoice_amount_cents:10000}:action==='complete'?
     {...invoice,paid_cents:12500,scheduled_cents:0,status:'paid',payment_outcome:'succeeded',schedule:[{...invoice.schedule[0],status:'paid'}]}:invoice;
    return {ok:true,json:async()=>result};
   };
@@ -33,13 +37,17 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
  },{summary});
  await page.addScriptTag({content:read('pay/payment.js')});
  await page.waitForFunction(()=>!document.getElementById('payment-details').hidden);
- assert.match(await page.locator('#payment-totals').textContent(),/\$125\.00 USD/);checks++;
+ assert.match(await page.locator('#payment-totals').textContent(),/\$125\.00 CAD/);checks++;
+ assert.match(await page.locator('#payment-totals').textContent(),/Balance due\$100\.00 CAD/);checks++;
+ assert.equal(await page.locator('#payment-invoice-lines li').count(),2);checks++;
+ assert.equal(await page.locator('#payment-invoice-note').textContent(),'Invoice note');checks++;
+ assert(await page.locator('#payment-schedule-block').isHidden());checks++;
  await page.locator('#consent').check();await page.locator('#payment-begin').click();
  await page.getByRole('button',{name:'Pay now',exact:true}).click();
  await page.waitForFunction(()=>document.getElementById('payment-status').textContent.includes('Payment received'));
  assert.deepEqual(await page.evaluate(()=>window.paymentCalls),[
-  ['summary',{token:paymentLinkToken}],['begin',{token:paymentLinkToken,consent:true}],
-  ['complete',{token:paymentLinkToken,payment_token:'hosted-token-fixture',consent:true}],
+  ['summary',{token:paymentLinkToken}],['begin',{token:paymentLinkToken,consent:true,invoice_amount_cents:10000}],
+  ['complete',{token:paymentLinkToken,payment_token:'hosted-token-fixture',consent:true,invoice_amount_cents:10000}],
  ]);checks++;
  assert.equal(await page.locator('#payment-card-entry').isHidden(),true);checks++;
  assert.equal(await page.locator('#payment-enrollment-return').isHidden(),true);checks++;
@@ -203,7 +211,7 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
   assert.equal(await page.getByRole('button',{name:'Stop Automatic Payments'}).isHidden(),true);checks++;
  }
 
- await page.setContent(read('portal/index.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link[^>]*>/gi,''));for(const f of ['portal.css','portal-polish.css','portal-shell.css','portal-programs.css','portal-payment-requests.css'])await page.addStyleTag({content:read('portal/'+f)});
+ await page.setContent(read('portal/index.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link[^>]*>/gi,''));for(const f of ['portal.css','portal-programs.css','portal-shell.css','portal-polish.css','portal-payment-requests.css','portal-dashboard-switcher.css','affiliate-office/shell.css'])await page.addStyleTag({content:read('portal/'+f)});
  await page.evaluate(()=>{document.getElementById('auth-view').classList.add('hidden');document.getElementById('portal-view').classList.remove('hidden');document.querySelectorAll('.portal-tab').forEach(e=>e.classList.add('hidden'));const panel=document.getElementById('program-access-panel');for(let p=panel;p;p=p.parentElement)p.classList.remove('hidden');document.getElementById('program-access-list').innerHTML='<article class="program-access-card"><div class="program-access-card-head"><div><strong>Holistic Foundations</strong><span>Program Access</span></div><div class="program-access-count">26 Benefits Included</div></div><div class="program-access-sections"><div class="program-access-block"><h3>Included Benefits</h3><div class="program-access-chip-list"><span class="program-access-chip">Wellness Guidance</span><span class="program-access-chip">Fitness Programs</span></div></div><div class="program-access-block"><div class="program-access-course-row"><div class="program-access-course-copy"><strong>Holistic Foundations Course</strong></div><button>Add Course</button></div></div></div><div class="program-access-actions"><button>Manage Benefits</button><button>Manage Course Access</button></div></article>';
   window.RA_PORTAL={authClient:{auth:{getSession:async()=>({data:{session:{access_token:'local-fixture'}}}),onAuthStateChange:()=>{}},rpc:async(name)=>({data:name==='production_client_enrollment_state'?{plan_code:'holistic_foundations_3_month',market_code:'CA',currency:'CAD',amount_cents:8900,billing_cadence:'monthly'}:null,error:null})},hasPermission:()=>true};window.fixtureWrites=[];window.fetch=async(url,opts)=>{window.fixtureWrites.push({url,body:JSON.parse(opts.body)});return{ok:true,json:async()=>[]}};
  });await page.addScriptTag({content:read('portal/portal-payment-requests.js')});
@@ -231,21 +239,49 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
   window.invoiceRow = null;
   window.canManageInvoices = true;
   window.RA_PORTAL.hasPermission = key => key === 'finance.view' || window.canManageInvoices;
+  window.RA_PORTAL.authClient.from = table => {
+   if (table !== 'admin_people_directory') throw Error('Unexpected client search table.');
+   const query = {
+    select: () => query, or: () => query, order: () => query,
+    limit: async () => ({data: [{id: 'local-client', first_name: 'Local', last_name: 'Client', email: 'test@example.invalid'}]}),
+   };
+   return query;
+  };
   window.fetch = async (url, options) => {
    const action = url.split('/').at(-1);
    const body = JSON.parse(options.body);
    window.invoiceWrites.push({action, body});
    if (action === 'staff-list') return {ok: true, json: async () => []};
    if (action === 'staff-invoice-list') return {ok: true, json: async () => window.invoiceRow ? [window.invoiceRow] : []};
+   if (action === 'staff-invoice-global-list') {
+    const matching = window.invoiceRow && (!body.status || body.status === window.invoiceRow.status) &&
+     (!body.contact_id || body.contact_id === window.invoiceRow.contact_id);
+    return {ok: true, json: async () => ({
+     invoices: matching ? [window.invoiceRow] : [],
+     has_more: false,
+    })};
+   }
    if (action === 'staff-invoice-create') {
-    window.invoiceRow = {id: 'test-invoice', description: body.description, total_cents: body.total_cents,
-     currency: 'CAD', ledger_paid_cents: 0, status: 'draft'};
+    window.invoiceRow = {id: 'test-invoice', description: body.line_items[0].description,
+     total_cents: body.line_items.reduce((total, entry) => total + entry.amount_cents, 0),
+     kind: 'generic', currency: 'CAD', ledger_paid_cents: 0, status: 'draft', contact_id: body.contact_id,
+     client_name: 'Local Client', due_date: body.due_date, line_items: body.line_items, can_edit: true, can_send: true};
+   } else if (action === 'staff-invoice-edit') {
+    Object.assign(window.invoiceRow, {due_date: body.due_date, note: body.note, line_items: body.line_items});
    } else if (action === 'staff-invoice-send') {
-    Object.assign(window.invoiceRow, {status: 'sent', sent_at: '2026-12-03T00:00:00Z', provider_mode: 'sandbox'});
+    Object.assign(window.invoiceRow, {status: 'sent', sent_at: '2026-12-03T00:00:00Z', recipient: 'test@example.invalid',
+     provider_mode: 'sandbox', can_edit: false, can_send: false, can_external: true});
+   } else if (action === 'staff-invoice-external') {
+    Object.assign(window.invoiceRow, {status: 'partially_paid', ledger_paid_cents: body.amount_cents,
+     payments: [{method: 'external', amount_cents: body.amount_cents, received_date: body.received_date, method_note: body.method_note}]});
    } else if (action === 'staff-invoice-reconcile') {
     window.invoiceRow.status = 'reconciled';
    } else if (action === 'staff-invoice-mark-paid') {
     window.invoiceRow.status = 'paid';
+   } else if (action === 'staff-nmi-reverse') {
+    window.invoiceRow.reversals = [{purpose: body.purpose, status: 'failed', reason_category: 'not_settled',
+     reason: body.reason, issued_by_name: 'Local staff', issued_at: '2026-12-14T12:00:00Z', amount_cents: 4250}];
+    return {ok: true, json: async () => ({status: 'failed', reason_category: 'not_settled'})};
    }
    return {ok: true, json: async () => window.invoiceRow};
   };
@@ -262,12 +298,67 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
  await invoices.getByRole('button', {name: 'Create invoice'}).click();
  const invoiceForm = page.getByRole('dialog', {name: 'Create invoice'});
  await invoiceForm.getByLabel('Description').fill('Local consultation');
- await invoiceForm.getByLabel('Amount in the contact’s currency').fill('42.50');
+ await invoiceForm.getByLabel('Amount (CAD)').fill('32.50');
+ await invoiceForm.getByRole('button', {name: 'Add line item'}).click();
+ await invoiceForm.getByLabel('Description').nth(1).fill('Follow-up');
+ await invoiceForm.getByLabel('Amount (CAD)').nth(1).fill('10.00');
+ await invoiceForm.getByLabel('Due date').fill('2027-01-15');
+ assert.match(await invoiceForm.locator('output').textContent(), /42\.50/); checks++;
  await invoiceForm.getByRole('button', {name: 'Create draft'}).click();
  await invoiceList.getByText(/CAD.*42\.50.*Draft/).waitFor(); checks++;
+ await invoiceList.getByRole('button', {name: 'Edit draft'}).click();
+ const editForm = page.getByRole('dialog', {name: 'Edit invoice draft'});
+ await editForm.getByLabel('Note to client').fill('Consultation and follow-up.');
+ await editForm.getByRole('button', {name: 'Save draft'}).click();
+ await invoiceList.getByText(/Note to client.*Consultation and follow-up/).waitFor(); checks++;
  await invoiceList.getByRole('button', {name: 'Send invoice'}).click();
  await invoiceList.getByText(/Awaiting payment/).waitFor(); checks++;
- await page.evaluate(() => Object.assign(window.invoiceRow, {status: 'payment_received', ledger_paid_cents: 4250}));
+ await invoiceList.getByText(/Sent .* to test@example\.invalid/).waitFor(); checks++;
+ assert.equal(await invoiceList.getByRole('button', {name: 'Edit draft'}).count(), 0); checks++;
+
+ await page.evaluate(() => {
+  document.getElementById('contact-drawer').classList.add('hidden');
+  document.dispatchEvent(new CustomEvent('ra:contact-closed'));
+ });
+ await page.setViewportSize({width:1440,height:1000});
+ await page.addScriptTag({content:read('portal/portal-shell.js')});
+ await page.evaluate(() => document.dispatchEvent(new CustomEvent('ra:permissions-loaded')));
+ await page.locator('.office-nav button[data-workspace="invoices"]').click();
+ const globalInvoices = page.locator('#global-invoices-panel');
+ await globalInvoices.getByRole('link', {name: 'Local Client'}).waitFor();
+ assert.match(await globalInvoices.getByRole('link', {name: 'Local Client'}).getAttribute('href'), /contact=local-client#invoices$/); checks++;
+ await globalInvoices.getByLabel('Find a client').fill('Local Cli');
+ await globalInvoices.getByText('Choose a client from the results.').waitFor();
+ await globalInvoices.getByLabel('Client', {exact: true}).selectOption('local-client');
+ await globalInvoices.getByLabel('Status', {exact: true}).selectOption('paid');
+ await globalInvoices.getByRole('button', {name: 'Apply filters'}).click();
+ await globalInvoices.getByText('No invoices match these filters.').waitFor(); checks++;
+ assert.equal(await page.evaluate(() => window.invoiceWrites.filter(write => write.action === 'staff-invoice-global-list').at(-1).body.contact_id),
+  'local-client'); checks++;
+ await globalInvoices.getByLabel('Status', {exact: true}).selectOption('sent');
+ await globalInvoices.getByRole('button', {name: 'Apply filters'}).click();
+ await globalInvoices.getByRole('button', {name: 'Record external payment'}).click();
+ const externalForm = page.getByRole('dialog', {name: 'Record external payment'});
+ await externalForm.getByLabel('Amount (CAD)').fill('10.00');
+ await externalForm.getByLabel('Date received').fill('2026-12-01');
+ await externalForm.getByLabel('Method note').fill('e-transfer');
+ await externalForm.getByRole('button', {name: 'Save payment'}).click();
+ await globalInvoices.getByText('External payment recorded.').waitFor(); checks++;
+ await globalInvoices.getByLabel('Status', {exact: true}).selectOption('partially_paid');
+ await globalInvoices.getByRole('button', {name: 'Apply filters'}).click();
+ await globalInvoices.getByRole('cell', {name: 'Partially paid'}).waitFor(); checks++;
+ for (const size of [{width:1440,height:1000},{width:390,height:844}]) {
+  await page.setViewportSize(size);
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)); checks++;
+ }
+
+ await page.evaluate(() => {
+  document.getElementById('contact-drawer').classList.remove('hidden');
+  document.getElementById('contact-content').classList.remove('hidden');
+  document.dispatchEvent(new CustomEvent('ra:contact-opened', {detail: {contact: {id: 'local-client', country: 'CA'}}}));
+ });
+ await invoiceList.getByText(/External payment .* e-transfer/).waitFor(); checks++;
+ await page.evaluate(() => Object.assign(window.invoiceRow, {kind: undefined, status: 'payment_received', ledger_paid_cents: 4250}));
  await invoices.getByRole('button', {name: 'Refresh invoices'}).click();
  await invoiceList.getByText(/Ledger balance.*42\.50/).waitFor(); checks++;
  assert.equal(await invoiceList.getByRole('button', {name: 'Mark paid'}).count(), 0); checks++;
@@ -276,10 +367,27 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
  await invoiceList.getByRole('button', {name: 'Mark paid'}).click();
  await invoiceList.getByText(/42\.50.*Paid/).waitFor(); checks++;
  assert.deepEqual(await page.evaluate(() => window.invoiceWrites.filter(write => write.action.startsWith('staff-invoice-') && write.action !== 'staff-invoice-list')
-  .map(write => write.action)), ['staff-invoice-create', 'staff-invoice-send', 'staff-invoice-reconcile', 'staff-invoice-mark-paid']); checks++;
- await page.evaluate(() => { window.canManageInvoices = false; });
+  .filter(write => write.action !== 'staff-invoice-global-list').map(write => write.action)),
+  ['staff-invoice-create', 'staff-invoice-edit', 'staff-invoice-send', 'staff-invoice-external', 'staff-invoice-reconcile', 'staff-invoice-mark-paid']); checks++;
+ await page.evaluate(() => Object.assign(window.invoiceRow, {attempt_id: 'local-attempt', can_reverse_void: true}));
  await invoices.getByRole('button', {name: 'Refresh invoices'}).click();
- assert(await invoices.getByRole('button', {name: 'Create invoice'}).isDisabled()); checks++;
+ await invoiceList.getByRole('button', {name: 'Refund', exact: true}).click();
+ const reversalForm = page.getByRole('dialog', {name: 'Refund invoice payment'});
+ await reversalForm.getByLabel('Reason').fill('Duplicate service payment');
+ await reversalForm.getByRole('button', {name: 'Issue full refund'}).click();
+ await invoiceList.getByText(/has not settled yet.*Contact the payments administrator.*Local staff.*Duplicate service payment/).waitFor(); checks++;
+ await page.evaluate(() => {
+  window.canManageInvoices = false;
+  document.dispatchEvent(new CustomEvent('ra:permissions-loaded'));
+ });
+ assert(await invoices.isHidden()); checks++;
+ assert(await page.locator('.office-nav button[data-workspace="invoices"]').isHidden()); checks++;
+ const globalRequests = () => page.evaluate(() => window.invoiceWrites.filter(write => write.action === 'staff-invoice-global-list').length);
+ const beforeDeniedRoute = await globalRequests();
+ await page.evaluate(() => { window.location.hash = 'invoices'; });
+ await page.waitForFunction(() => window.location.hash === '#dashboard');
+ assert(await globalInvoices.isHidden()); checks++;
+ assert.equal(await globalRequests(), beforeDeniedRoute); checks++;
  await page.evaluate(() => document.dispatchEvent(new CustomEvent('ra:staff-access-reset')));
  assert(await invoices.isHidden()); checks++;
  assert.deepEqual(errors,[]);assert(!(await page.evaluate(()=>window.fixtureWrites)).some(r=>r.url.endsWith('staff-create')));console.log(JSON.stringify({checks,viewports:[1440,768,390],errors,providerCalls:0,hostedWrites:0}));

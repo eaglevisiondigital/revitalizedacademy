@@ -1,6 +1,7 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {createHmac} from 'node:crypto';
 import {cents,decimal,equalSplit,validatePlan,newToken,tokenHash,PaymentError} from '../netlify/functions/_shared/payment-domain.mjs';
 import {paymentApp} from '../netlify/functions/_shared/payments.mjs';
+import {handleBillingSubscriptions} from '../netlify/functions/_shared/billing-subscriptions.mjs';
 import {coachingMembershipApp} from '../netlify/functions/_shared/coaching-membership.mjs';
 import {readFileSync} from 'node:fs';
 import {JSDOM} from 'jsdom';
@@ -44,6 +45,7 @@ const nmiApproval = (type, id, extra = {}) => ({type, transactionid: id, respons
 test('the only gateway is NMI and invalid configuration fails closed', () => {
   assert.equal(gatewayName(nmiEnv()), 'nmi');
   assert.equal(paymentGateway(nmiEnv({RVA_PAYMENT_GATEWAY:'nmi'})).name, 'nmi');
+  assert.throws(() => paymentGateway(nmiEnv(), () => assert.fail('unexpected gateway call'), 'authorize_net'), /provider_not_configured/);
   for (const value of ['', 'authorize_net', 'stripe', 'paypal', 'unknown']) {
     const config = nmiEnv({RVA_PAYMENT_GATEWAY:value});
     assert.throws(() => paymentGateway(config), /provider_not_configured/);
@@ -51,12 +53,28 @@ test('the only gateway is NMI and invalid configuration fails closed', () => {
   }
 });
 
+function billingPreviewFixture() {
+  const scope = JSON.parse(readFileSync(new URL('../config/nmi-billing-preview.json', import.meta.url)));
+  const alias = 'https://deploy-preview-' + scope.review + '--' + scope.host;
+  const preview = nmiEnv({
+    CONTEXT:'deploy-preview', SITE_ID:scope.siteId, DEPLOY_PRIME_URL:alias,
+    RVA_BILLING_PREVIEW_REVIEW_ID:scope.review, RVA_PAYMENTS_ORIGIN:alias, RVA_PAYMENTS_PREVIEW_ORIGIN:alias,
+    RVA_PAYMENTS_SUPABASE_URL:'https://' + scope.projectRef + '.supabase.co', RVA_PAYMENT_GATEWAY:'nmi',
+  });
+  return {preview,alias};
+}
+
 test('provider overrides and discontinued operations cannot reach the network', async () => {
   const calls = [];
   const fetcher = async url => { calls.push(url); throw Error(); };
   const app = paymentApp(nmiEnv(), {fetcher});
   const memberships = coachingMembershipApp(nmiEnv(), {fetcher});
+  const {preview,alias} = billingPreviewFixture();
   for (const field of ['gateway','provider','merchant_route','provider_mode','route','p_provider','provider_customer_id','processor_id']) {
+    const request = new Request(alias + '/api/billing-subscriptions/staff-assign', {
+      method:'POST',headers:{Origin:alias},body:JSON.stringify({[field]:'other'}),
+    });
+    assert.equal((await handleBillingSubscriptions(request,preview,{fetcher})).status,400);
     assert.equal((await memberships.handle(req('staff-create', {[field]:'other'}))).status, 400);
     for (const action of ['staff-create','staff-invoice-send','begin','complete']) {
       assert.equal((await app.handle(req(action, {[field]:'other'}))).status, 400);
@@ -85,17 +103,21 @@ test('legacy and missing routes never enter checkout or poll a different process
   }
 });
 
-test('invoice retries reject a stored foreign gateway before claiming or emailing the link', async () => {
-  const actions = [];
-  const app = paymentApp(nmiEnv(), {fetcher: async (url, {body}) => {
-    if (url.endsWith('/auth/v1/user')) return json({id:'staff',email_confirmed_at:'2026-12-01'});
-    actions.push(JSON.parse(body).p_action);
-    return json({gateway:'authorize_net',currency:'CAD',payer_email:'local@example.invalid'});
-  }});
-  const response = await app.handle(req('staff-invoice-send',
-    {invoice_id:'00000000-0000-0000-0000-000000000001'}, {Authorization:'Bearer local'}));
-  assert.equal(response.status,400);
-  assert.deepEqual(actions,['delivery_context']);
+test('invoice retries reject a foreign gateway or currency before claiming or emailing the link', async () => {
+  const {preview,alias} = billingPreviewFixture();
+  for (const details of [{gateway:'authorize_net',currency:'CAD'}, {gateway:'nmi',currency:'USD'}]) {
+    const actions = [];
+    const app = paymentApp(preview, {fetcher: async (url, {body}) => {
+      if (url.endsWith('/auth/v1/user')) return json({id:'staff',email_confirmed_at:'2026-12-01'});
+      actions.push(JSON.parse(body).p_action);
+      return json({...details,payer_email:'local@example.invalid'});
+    }});
+    const response = await app.handle(req('staff-invoice-send',
+      {invoice_id:'00000000-0000-0000-0000-000000000001'}, {Origin:alias,Authorization:'Bearer local'}));
+    assert.equal(response.status,400);
+    assert.deepEqual(await response.json(),{error:'invoice_market_unavailable'});
+    assert.deepEqual(actions,['delivery_context']);
+  }
 });
 
 test('the shared worker only handles receipts, leaving renewals to NMI', async () => {
@@ -150,7 +172,7 @@ test('enrollment configuration requires all three same-mode keys and the designa
   assert.throws(() => requireEnrollmentNmi(nmiEnv({...production, RVA_NMI_LIVE_CAD_PROCESSOR_ID: '1111'}), 'CAD'), /provider_not_configured/);
 });
 
-test('enrollment link creation uses an explicit NMI flag and verified staff identity', async () => {
+test('enrollment link creation uses only NMI and a verified staff identity', async () => {
   const auth = {Authorization: 'Bearer local-staff-jwt'};
   const body = {
     product: 'program_plan', plan: 'one_time', plan_code: 'holistic_foundations_annual_established',
@@ -180,7 +202,9 @@ test('enrollment link creation uses an explicit NMI flag and verified staff iden
     actor_id: 'verified-user', activation_id: 'local-activation', gateway: 'nmi', provider_mode: 'sandbox',
   });
 
-  assert.equal((await app({}).handle(req('staff-create', body, auth))).status, 503);
+  for (const value of ['authorize_net', undefined]) {
+    assert.equal((await app({...nmi, RVA_PAYMENT_GATEWAY: value}).handle(req('staff-create', body, auth))).status, 503);
+  }
   for (const product of ['webinar','custom','coaching']) {
     assert.equal((await app(nmi).handle(req('staff-create', {...body,product}, auth))).status, 503);
   }
@@ -508,6 +532,29 @@ test('NMI merchant test transport refuses other processors and currencies before
   assert.equal(stub.calls.length, 0);
 });
 
+test('NMI merchant test reversal rejects before either claiming a reversal or sending it to the gateway', async () => {
+  const actor = '00000000-0000-4000-8000-000000000021';
+  const attempt = '00000000-0000-4000-8000-000000000022';
+  const actions = [];
+  const bindings = nmiEnv({RVA_PAYMENT_GATEWAY: 'nmi', RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'elavonemv'});
+  const app = paymentApp(bindings, {
+    fetcher: async (url, options) => {
+      if (url.endsWith('/auth/v1/user')) return json({id: actor, email: 'owner@example.invalid', email_confirmed_at: '2026-01-01'});
+      assert(url.endsWith('/rpc/nmi_payment_command'));
+      const {p_action: action} = JSON.parse(options.body);
+      actions.push(action);
+      return json({payer_email: 'local@example.invalid', currency: 'CAD'});
+    },
+    nmiProviderFactory: (env, fetcher) => nmiGateway(env, fetcher, {merchantTest: true}),
+  });
+  const reply = await app.handle(req('staff-nmi-reverse', {
+    attempt_id: attempt, purpose: 'refund', reason: 'Synthetic reversal proof',
+  }, {Authorization: 'Bearer owner-fixture'}));
+  assert.equal(reply.status, 503);
+  assert.deepEqual(await reply.json(), {error: 'sandbox_reversal_unavailable'});
+  assert.deepEqual(actions, ['reversal_context']);
+});
+
 test('NMI initial USD charge and monthly renewal use distinct stored-credential flags', async () => {
   const stub = nmiStub(nmiApproval('sale', '91510', {customer_vault_id: 'vault-1'}), nmiApproval('sale', '91511'));
   const provider = nmiGateway(nmiEnv(), stub.fetcher);
@@ -549,6 +596,22 @@ test('NMI refund specifies exact amount while void cancels the linked original o
   assert.deepEqual(stub.calls[1].form, {type: 'void', security_key: 'RVA_NMI_SANDBOX_API_KEY', transactionid: '91522'});
 });
 
+test('NMI only returns safe reversal failure categories and withholds raw processor responses', async () => {
+  const replies = [
+    {type: 'refund', responsetext: 'Transaction already voided. Private processor diagnostic.'},
+    {type: 'refund', responsetext: 'The transaction has not been settled.'},
+    {type: 'void', responsetext: 'The transaction has already settled.'},
+  ].map(reply => ({...reply, response: '3', response_code: '300'}));
+  const provider = nmiGateway(nmiEnv(), nmiStub(...replies).fetcher);
+  const input = {reference: 'refund-fixture', transactionId: '91520', amountCents: 8900, currency: 'CAD'};
+  const alreadyVoided = await provider.refund(input);
+  assert.equal(alreadyVoided.status, 'failed');
+  assert.equal(alreadyVoided.reason_category, 'already_voided');
+  assert(!JSON.stringify(alreadyVoided).includes('Private processor diagnostic'));
+  assert.equal((await provider.refund(input)).reason_category, 'not_settled');
+  assert.equal((await provider.void(input)).reason_category, 'settled');
+});
+
 test('NMI safely distinguishes issuer declines, ambiguous duplicates and misrouted approvals', async () => {
   const stub = nmiStub(
     {type: 'sale', transactionid: '0', response: '2', response_code: '261', responsetext: 'private issuer text'},
@@ -582,7 +645,7 @@ test('NMI hosted card fields pass only one token to the application per submit',
       onToken(...args) { tokens.push(args); return new Promise(resolve => { complete = resolve; }); },
     });
     const script = window.document.querySelector('script');
-    assert.equal(script.src, 'https://secure.nmi.com/token/Collect.js');
+    assert.equal(script.src, 'https://sandbox.nmi.com/token/Collect.js');
     assert.equal(script.dataset.tokenizationKey, 'RVA_NMI_SANDBOX_TOKENIZATION_KEY');
     script.dispatchEvent(new window.Event('load'));
     const cleanup = await mounted;

@@ -1,7 +1,8 @@
 import {createHmac, timingSafeEqual} from 'node:crypto';
-import {nmiRequiresReview} from './nmi.mjs';
+import {nmiRequiresReview, reversalFailureCategory} from './nmi.mjs';
 import {cents} from './payment-domain.mjs';
 import {paymentMode, paymentRpc} from './payment-rpc.mjs';
+import {dispatchInvoiceReceipts} from './payment-invoices.mjs';
 
 const response = (status, data = {}) => Response.json(data, {status, headers: {'Cache-Control': 'no-store'}});
 const transactions = /^transaction\.(sale|refund|void)\.(success|failure|unknown)$/;
@@ -53,6 +54,7 @@ export function normalizeNmiEvent(event, mode) {
     throw new Error('invalid_webhook');
   }
   const failed = outcome === 'failure' && !nmiRequiresReview(code, body.action.response_text);
+  const category = failed && reversalFailureCategory(operation, body.action.response_text);
   return {
     event_id: event.event_id,
     provider_mode: mode,
@@ -63,6 +65,7 @@ export function normalizeNmiEvent(event, mode) {
     status: outcome === 'success' ? successStatus[operation] : failed ? 'failed' : 'review',
     reference,
     ...(failed && /^[234][0-9]{2}$/.test(code) && {failure_code: `nmi_${code}`}),
+    ...(category && {reason_category: category}),
   };
 }
 
@@ -87,7 +90,10 @@ export function nmiWebhook(env, {fetcher = fetch} = {}) {
 
     try {
       paymentMode(env);
-      await paymentRpc(env, fetcher)('nmi_payment_command', {p_action: 'webhook', p_data: event});
+      const result = await paymentRpc(env, fetcher)('nmi_payment_command', {p_action: 'webhook', p_data: event});
+      if (result.matched && event.operation === 'sale' && event.status === 'paid') {
+        await dispatchInvoiceReceipts(env, fetcher).catch(() => {});
+      }
       return response(200, {received: true});
     } catch {
       return response(503);

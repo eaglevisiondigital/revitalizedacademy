@@ -25,6 +25,16 @@
     coaching_membership_exists: 'This contact already has an open coaching membership.',
     payments_unavailable: 'New coaching memberships are unavailable in this environment.',
     payment_processing: 'Wait for payment reconciliation before changing this membership.',
+    invalid_reversal_reason: 'Enter a reason between 3 and 240 characters.',
+    reversal_not_available: 'You cannot reverse this payment. Contact the payments administrator for help.',
+    sandbox_reversal_unavailable: 'Payment reversals are unavailable in this test environment. Contact the payments administrator for help.',
+  };
+  const reversalReasons = {
+    already_voided: 'The original payment was already voided.',
+    already_refunded: 'The original payment was already refunded.',
+    not_settled: 'The payment has not settled yet.',
+    settled: 'The payment has settled. Use Refund instead.',
+    declined: 'The payment processor declined the reversal.',
   };
   let contact = null;
   let generation = 0;
@@ -104,9 +114,14 @@
         for (const purpose of ['refund', 'void']) {
           const label = purpose === 'refund' ? 'Refund latest payment' : 'Void latest payment';
           actions.append(control(label, () => {
-            if (window.confirm(label + ' for this membership?')) {
-              mutate('staff-nmi-reverse', {attempt_id: row.reversible_attempt_id, purpose});
+            const reason = window.prompt(label + ' for this membership? Enter a reason to continue.');
+            if (reason === null) return;
+            const length = [...reason.trim()].length;
+            if (length < 3 || length > 240) {
+              status.textContent = errors.invalid_reversal_reason;
+              return;
             }
+            mutate('staff-nmi-reverse', {attempt_id: row.reversible_attempt_id, purpose, reason: reason.trim()});
           }));
         }
       }
@@ -119,7 +134,7 @@
     const id = contact?.id;
     const version = generation;
     const request = ++requestNumber;
-    if (!id || !portal.hasPermission?.('finance.view')) {
+    if (!id || !portal.hasPermission?.('finance.manage')) {
       section.classList.add('hidden');
       return;
     }
@@ -161,7 +176,8 @@
         linkBox.append(caption, link);
       }
       if (action === 'staff-nmi-reverse') {
-        status.textContent = reply.status === 'succeeded' ? 'Payment reversal recorded.' : 'Payment reversal requires review.';
+        status.textContent = reply.status === 'succeeded' ? 'Payment reversal recorded.' :
+          (reversalReasons[reply.reason_category] || 'Payment reversal requires review.') + ' Contact the payments administrator for help.';
       }
     } catch (error) {
       if (version === generation) status.textContent = error.message;

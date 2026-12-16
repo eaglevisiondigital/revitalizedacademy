@@ -6,6 +6,8 @@ export default async function(request:Request){
 export const config={path:[
  '/api/payments/summary','/api/payments/staff-list','/api/payments/staff-create',
  '/api/payments/begin','/api/payments/complete','/api/payments/refresh','/api/payments/cancel-recurring',
- '/api/payments/staff-invoice-list','/api/payments/staff-invoice-create','/api/payments/staff-invoice-send',
+ '/api/payments/staff-invoice-list','/api/payments/staff-invoice-global-list','/api/payments/staff-invoice-create',
+ '/api/payments/staff-invoice-edit','/api/payments/staff-invoice-send',
+ '/api/payments/staff-invoice-external','/api/payments/staff-invoice-void',
  '/api/payments/staff-invoice-reconcile','/api/payments/staff-invoice-mark-paid','/api/payments/staff-nmi-reverse',
 ]};

@@ -11,18 +11,23 @@ if (!/^rva_gate_\d+_\d+$/.test(process.env.RVA_TEST_DATABASE ?? '') ||
   throw new Error('Isolated local database required');
 }
 
-const origin = 'https://beta.revitalizedacademy.com';
-const supabase = 'https://bvooallokgfktssadsrv.supabase.co';
+const origin = 'https://deploy-preview-999--revitalizedacademy.netlify.app';
+const supabase = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
 const gatewayURL = 'https://sandbox.nmi.com/api/transact.php';
 const mailURL = 'https://api.resend.com/emails';
 const email = 'buyer@example.invalid';
 const fixture = {
+  CONTEXT: 'deploy-preview',
+  SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+  DEPLOY_PRIME_URL: origin,
+  RVA_PAYMENTS_PREVIEW_ORIGIN: origin,
   RVA_PAYMENTS_ORIGIN: origin,
   RVA_PAYMENTS_SUPABASE_URL: supabase,
   RVA_PAYMENTS_SUPABASE_ANON_KEY: 'fixture-anon',
   RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY: 'fixture-service',
   RVA_PAYMENTS_MODE: 'sandbox',
   RVA_PAYMENTS_ENABLED: 'true',
+  RVA_PAYMENT_GATEWAY: 'nmi',
   RVA_PAYMENTS_SANDBOX_RECIPIENTS: email,
   RVA_NMI_SANDBOX_API_KEY: 'fixture-security-key',
   RVA_NMI_SANDBOX_TOKENIZATION_KEY: 'fixture-tokenization-key',
@@ -144,7 +149,10 @@ test('sandbox invoice and coaching lifecycle writes exactly one ledger outcome p
     const payerCall = (path, data, status) => post(payment.handle, path, data, { status, errors: rpcErrors });
     const membershipCall = (path, data, signedIn = false) => post(membership.handle, `coaching/${path}`, data, { staff: signedIn, errors: rpcErrors });
 
-    const invoice = await staffCall('staff-invoice-create', { contact_id: contact, nonce: randomUUID(), description: 'Sandbox coaching invoice', total_cents: 12500 });
+    const invoice = await staffCall('staff-invoice-create', {
+      contact_id: contact, nonce: randomUUID(), due_date: new Date().toISOString().slice(0, 10),
+      line_items: [{description: 'Sandbox coaching invoice', amount_cents: 10000}, {description: 'Materials', amount_cents: 2500}],
+    });
     assert.equal(invoice.status, 'draft');
     assert.equal((await staffCall('staff-invoice-send', { invoice_id: invoice.id })).status, 'sent');
     assert.equal((await staffCall('staff-invoice-send', { invoice_id: invoice.id })).status, 'sent');
@@ -153,18 +161,19 @@ test('sandbox invoice and coaching lifecycle writes exactly one ledger outcome p
     assert.match(mails[0].text, /125\.00 CAD/);
     const [, token] = mails[0].text.match(/\/pay\/([A-Za-z0-9_-]{43})/);
     assert.equal((await staffCall('staff-invoice-mark-paid', { invoice_id: invoice.id }, 409)).error, 'invoice_ledger_unmatched');
-    assert.equal((await payerCall('begin', { token, consent: true })).tokenizationKey, fixture.RVA_NMI_SANDBOX_TOKENIZATION_KEY);
+    const checkout = { token, consent: true, invoice_amount_cents: 12500 };
+    assert.equal((await payerCall('begin', checkout)).tokenizationKey, fixture.RVA_NMI_SANDBOX_TOKENIZATION_KEY);
     assert.equal(transactions.length, 0);
 
-    const invoicePaid = await payerCall('complete', { token, payment_token: 'fixture-invoice-token', consent: true });
+    const invoicePaid = await payerCall('complete', { ...checkout, payment_token: 'fixture-invoice-token' });
     assert.equal(invoicePaid.status, 'paid');
     assert.equal(invoicePaid.paid_cents, 12500);
+    assert.equal(mails.length, 2);
+    assert.deepEqual(mails[1].to, [email]);
+    assert.match(mails[1].subject, /payment receipt/);
     const [received] = await staffCall('staff-invoice-list', { contact_id: contact });
-    assert.equal(received.status, 'payment_received');
+    assert.equal(received.status, 'paid');
     assert(received.attempt_id);
-    assert.equal((await staffCall('staff-invoice-mark-paid', { invoice_id: invoice.id }, 409)).error, 'invoice_reconcile_required');
-    assert.equal((await staffCall('staff-invoice-reconcile', { invoice_id: invoice.id })).status, 'reconciled');
-    assert.equal((await staffCall('staff-invoice-mark-paid', { invoice_id: invoice.id })).status, 'paid');
 
     const noticeJSON = JSON.stringify({
       event_type: 'transaction.sale.success', event_id: 'fixture-invoice-success', event_body: {
@@ -202,11 +211,41 @@ test('sandbox invoice and coaching lifecycle writes exactly one ledger outcome p
     assert.equal(renewed.status, 'active');
     assert(renewed.next_charge_at > new Date());
 
-    const refund = await staffCall('staff-nmi-reverse', { attempt_id: received.attempt_id, purpose: 'refund' });
+    const reversalInput = { attempt_id: received.attempt_id, purpose: 'refund' };
+    assert.equal((await staffCall('staff-nmi-reverse', reversalInput, 400)).error, 'invalid_reversal_reason');
+    await db.query(`insert into public.staff_permission_overrides(user_id,permission_key,allowed,updated_by)
+      values($1,'finance.manage',false,$1)`, [staff.id]);
+    const reason = 'Synthetic client requested a refund';
+    assert.equal((await staffCall('staff-nmi-reverse', { ...reversalInput, reason }, 403)).error, 'reversal_not_available');
+    assert.equal(transactions.length, 3);
+    await db.query(`delete from public.staff_permission_overrides where user_id=$1 and permission_key='finance.manage'`, [staff.id]);
+    const refund = await staffCall('staff-nmi-reverse', { ...reversalInput, reason });
     assert.equal(refund.status, 'succeeded');
     const [refunded] = await staffCall('staff-invoice-list', { contact_id: contact });
     assert.equal(refunded.status, 'refunded');
     assert.equal(refunded.ledger_paid_cents, 0);
+    const { rows: [{ audit: [audit] }] } = await db.query(`select private.invoice_reversal_history(payment_request_id) audit
+      from private.payment_invoices where id=$1`, [invoice.id]);
+    assert.equal(audit.issued_by, staff.id);
+    assert.equal(audit.amount_cents, 12500);
+    assert.equal(audit.reason, reason);
+    assert.equal(audit.status, 'succeeded');
+
+    const refundNotice = JSON.stringify({
+      event_type: 'transaction.refund.success', event_id: 'fixture-refund-success', event_body: {
+        transaction_id: transactions.at(-1).id, action: { action_type: 'refund', amount: '-125.00' }, transaction_type: 'cc',
+        currency: 'CAD', features: { is_test_mode: true }, order_id: transactions[0].fields.get('orderid'),
+      },
+    });
+    const refundDigest = createHmac('sha256', fixture.RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY)
+      .update(`${nonce}.${refundNotice}`).digest('hex');
+    for (let delivery = 0; delivery < 2; delivery++) {
+      const reply = await webhook(new Request(`${origin}/api/payments/nmi-webhook`, {
+        method: 'POST', headers: { 'Webhook-Signature': `t=${nonce},s=${refundDigest}` }, body: refundNotice,
+      }));
+      assert.equal(reply.status, 200, rpcErrors.at(-1));
+    }
+    assert.equal((await db.query("select count(*)::int as count from private.nmi_webhook_inbox where attempt_id is not null")).rows[0].count, 2);
 
     assert.deepEqual(transactions.map(({ fields }) => [fields.get('type'), fields.get('amount')]),
       [['sale', '125.00'], ['sale', '89.00'], ['sale', '89.00'], ['refund', '125.00']]);
@@ -226,7 +265,7 @@ test('sandbox invoice and coaching lifecycle writes exactly one ledger outcome p
       ['membership_renewal', 'succeeded', 'CAD', 8900, '1003'],
       ['refund', 'succeeded', 'CAD', -12500, '1004'],
     ]);
-    t.diagnostic(`Sandbox receipts (mocked): ${rows.map(row => `${row.purpose} ${row.provider_transaction_id} ${row.signed_amount_cents} ${row.currency} cents`).join(', ')}. One email and one persisted signed webhook.`);
+    t.diagnostic(`Sandbox outcomes (mocked): ${rows.map(row => `${row.purpose} ${row.provider_transaction_id} ${row.signed_amount_cents} ${row.currency} cents`).join(', ')}. Two emails and two persisted signed webhooks.`);
   } finally {
     await db.query('rollback');
     await db.end();

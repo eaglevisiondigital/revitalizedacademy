@@ -19,6 +19,8 @@ const defaultTests = [
   'tests/backend/payments-v1.test.cjs',
   'tests/backend/coaching-membership.test.cjs',
   'tests/backend/nmi-sandbox.test.mjs',
+  'tests/backend/billing-subscriptions.test.cjs',
+  'tests/backend/billing-members-by-plan.test.cjs',
 ];
 // These two unrelated migrations require a separately released Affiliate Office schema.
 const affiliateMigrations = new Set([

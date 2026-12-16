@@ -1,3 +1,27 @@
+## Managed billing integration · PR #336
+
+Merge #336 before #350 using a merge commit so Git retains the shared history. This candidate keeps the managed subscription workflow, staff invoices, audit and private payer consent together. The old subscription editor remains inaccessible. The follow-up in #350 carries the checkout preflight, assignment protections, receipt changes and separately applied plan catalog.
+
+The isolated transport checks the transaction and operation together before reporting a gateway state. Evidence excludes raw responses, keys and transaction references. The local PostgreSQL and browser tests use synthetic data. No hosted payment, reversal, access change or production release is certified by these tests.
+
+**December 16 TEST update.** The [preview bridge and verification order](supabase/environment-migrations/billing-preview-336/README.md) target only branch `nqijwrtgnivvkocwqkmh`. The initial 66-entry history now includes the preview bridge and the reviewed corrections from both candidates. The original agreement mapping is unchanged. The six approved plans survived a second seed with no changes. A temporary finance fixture read back a pending assignment and a draft invoice, then rolled both back. The TEST branch still needs authorized staff access and isolated server settings for on-screen proof. No payment was attempted.
+
+## Review only — NMI billing, Round 4 — 2026-12-14
+
+Draft PR #336 targets an unpublished Deploy Preview. The payment functions and hosted fields use the NMI sandbox. No production release, hosted migration, credentials change or live transaction is part of this round. The provider configuration is server-side. The portal and member payment activity omit payment provider controls and names.
+
+**Client billing.** From a primary membership, select an eligible CAD plan, open the private setup link and obtain the payer’s recurring consent. Each successful billing cycle creates a paid invoice in the same database transaction as the payment history entry. The original attempt links the refund, invoice and audit history. External receipts are labeled separately and never start a card transaction. The plan roster includes current, past due, unpaid and no billing set, with program, plan and state filters. A one-off payment cannot satisfy enrollment, start recurring billing or grant access.
+
+**Invoices and one-offs.** Financial staff can create and send itemized invoices and start one-off payments from the client or central invoice view. New payers also require CRM management permission. Creation uses a single transaction, rejects duplicate email matches and reuses the invoice on retry. A staff checkout uses a separate reference, with active staff and contact scope verified on every request. The payer token stays private. The signed-in checkout does not depend on email delivery. The existing Canadian sandbox route, recipient list, enrollment eligibility and plan restrictions remain in force.
+
+**Migration reconciliation.** The reported version `20261214130000` is absent from the PR and base migration trees and the dedicated preview ledger. It appeared in the Round 3 diagnostic, with no corresponding SQL file. The earlier checkout wrapper collision was fixed in `3c719d5`. Keep the existing versions intact. The new per-history check rejects duplicate version prefixes. No rename, placeholder SQL or ledger repair was needed. Three forward migrations were generated with the Supabase CLI and tested locally.
+
+- `20261214172825_rva_one_off_payments.sql` adds atomic payer and invoice creation and scoped staff checkout.
+- `20261214172838_rva_billing_members_by_plan.sql` adds the finance-scoped roster.
+- `20261214172845_billing_subscription_invoices.sql` ties paid cycles to invoices and projects refunds and external receipts into payment history.
+
+**Acceptance.** Verify each role on the unpublished preview. Confirm TEST mode on screen before each payment or reversal. Check a settled refund separately from an authorization void. Keep private references, raw replies, payment links, credentials and card data out of all evidence.
+
 ## Member password recovery · December 15, 2026 · PR only
 
 Production `member-password-reset` v10 already handles previously invited, released trial reservations. This candidate brings the same eligibility checks into main, adds a scoped **Send password reset** action in People, and records sanitized outcomes for self-service and staff requests. The [owner procedure](docs/operations/member-password-recovery.md) covers immediate recovery, verification and rollback. No bulk account changes are needed.

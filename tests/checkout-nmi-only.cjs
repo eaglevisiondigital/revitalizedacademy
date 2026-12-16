@@ -16,7 +16,7 @@ const summary = {
   schedule: [{ number: 1, due_at: '2025-01-01T00:00:00Z', amount_cents: 8900, status: 'pending' }],
 };
 
-async function checkout(t, responses, route = token) {
+async function checkout(t, responses, route = token, sandbox = false) {
   const { window } = new JSDOM(read('index.html'), {
     url: 'https://fixture.invalid/pay/' + route, runScripts: 'outside-only',
   });
@@ -33,6 +33,7 @@ async function checkout(t, responses, route = token) {
     calls.push('mounted card');
     return () => calls.push('closed card');
   } };
+  if (sandbox) window.RVA_PUBLIC_CONFIG = {paymentMode:'synthetic'};
   window.eval(read('payment.js'));
   await tick();
   return { window, calls, element };
@@ -101,5 +102,25 @@ test('NMI enrollment preserves the deployed billing period labels, consent, and 
     assert.ok(element('payment-totals').textContent.includes('CAD ' + (amount / 100).toFixed(2) + period));
     assert.ok(element('payment-recurring-consent-text').textContent.includes(frequency));
     assert.equal(element('payment-enrollment-terms').querySelector('a').getAttribute('href'), '/member/#agreements');
+  }
+});
+
+test('preview requires a verified TEST summary and matching card mode before entry', async t => {
+  for (const provider_mode of ['live', undefined]) {
+    const { calls, element } = await checkout(t, {summary:{...summary,provider_mode}}, token, true);
+    assert.equal(element('payment-details').hidden, true);
+    assert.deepEqual(calls, ['/api/payments/summary']);
+  }
+  for (const mode of ['live', undefined, 'sandbox']) {
+    const { calls, element } = await checkout(t, {
+      summary:{...summary,description:'Membership payment',provider_mode:'sandbox'}, begin:{gateway:'nmi',mode},
+    }, token, true);
+    assert.equal(element('payment-details').hidden, false);
+    assert.match(element('payment-description').textContent, /TEST checkout.*test card only.*Membership payment/);
+    element('consent').click();
+    element('payment-begin').click();
+    await tick();
+    assert.equal(calls.includes('mounted card'), mode === 'sandbox');
+    assert.equal(element('payment-card-entry').hidden, mode !== 'sandbox');
   }
 });
