@@ -428,3 +428,92 @@ test('catalog-only assignment has no checkout or full-payment request before ext
     assert.equal(card.querySelector('a'),null);
   }finally{f.close();}
 });
+
+async function agreementLibrary(t,role='owner'){
+  const dom=new JSDOM(read('portal/index.html'),{runScripts:'outside-only'}),w=dom.window;
+  t.after(()=>w.close());
+  const calls=[],plans=[
+    {key:'a',label:'Plan A · CAD',previous:null,blocker:'Publication is on hold.'},
+    {key:'b',label:'Plan B · USD',previous:'prior',replaces:'Synthetic v1',blocker:null}
+  ];
+  const source={id:'version-b',agreement_key:'local',name:'Synthetic',content_text:'Local text',
+    content_hash:'fixture-hash',document_type:'client_contract',version:'2',status:'draft'};
+  const tables={agreement_templates:[source],admin_client_agreements:[{status:'signed'}]};
+  const db={
+    from(table){
+      const query={};for(const method of ['select','eq','order','limit'])query[method]=()=>query;
+      query.then=(resolve)=>resolve({data:tables[table]||[]});
+      return query;
+    },
+    async rpc(name,args){
+      calls.push({name,args});
+      return {data:name==='staff_agreement_plans'?plans:'saved'};
+    }
+  };
+  w.RA_PORTAL={authClient:db,currentUserId:()=>role,currentStaffRole:()=>role,hasPermission:()=>true,
+    titleCase:v=>v,showStatus:(node,text)=>{node.textContent=text;}};
+  w.eval(read('portal/portal-agreements.js'));
+  w.document.dispatchEvent(new w.Event('ra:permissions-loaded'));
+  await tick();
+  const el=id=>w.document.getElementById(id);
+  return {w,calls,el,field:key=>el('agreement-template-'+key),
+    action:label=>Array.from(w.document.querySelectorAll('.agreement-template-actions button')).find(n=>n.textContent===label)};
+}
+
+test('library editor preserves the original and submits a single draft revision',async t=>{
+  const {calls,el,field,action}=await agreementLibrary(t);
+  assert.match(el('agreement-library-metrics').textContent,/Signed1/);
+  action('Edit as new version').click();
+  assert.ok(field('key').readOnly);
+  assert.equal(field('content').value,'Local text');
+  assert.equal(field('version').value,'');
+  field('version').value='2';
+  field('form').requestSubmit();
+  assert.equal(calls.length,0);
+  field('version').value='3';
+  field('content').value='Revised';
+  field('form').requestSubmit();field('form').requestSubmit();
+  await tick();
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].name,'staff_draft_agreement');
+  assert.equal(calls[0].args.p_source,'version-b');
+  assert.equal(calls[0].args.p_expected_hash,'fixture-hash');
+  assert.equal(calls[0].args.p_kind,'client_contract');
+  assert.equal(calls[0].args.p_content,'Revised');
+});
+
+test('library requires a plan and confirmation, blocks held options and passes the precise version and predecessor',async t=>{
+  const {w,calls,field,action}=await agreementLibrary(t,'admin');
+  action('Publish & attach').click();await tick();
+  assert.ok(field('content').readOnly);
+  assert.ok(field('submit').disabled);
+  field('plan').value='a';field('plan').dispatchEvent(new w.Event('change'));
+  assert.ok(field('submit').disabled);
+  field('plan').value='b';field('plan').dispatchEvent(new w.Event('change'));
+  field('form').requestSubmit();
+  assert.equal(calls.length,1);
+  field('confirm').checked=true;
+  field('form').requestSubmit();await tick();
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].name,'staff_attach_agreement');
+  assert.deepEqual({...calls[1].args},{p_template_id:'version-b',p_expected_hash:'fixture-hash',
+    p_plan_key:'b',p_previous:'prior',p_expected_status:'draft'});
+});
+
+test('library clears draft and options on access loss, including a late plan reply',async t=>{
+  const {w,calls,field,action,el}=await agreementLibrary(t);
+  action('Publish & attach').click();
+  w.document.dispatchEvent(new w.Event('ra:staff-access-reset'));await tick();
+  assert.ok(el('agreement-library-panel').classList.contains('hidden'));
+  assert.equal(field('content').value,'');
+  assert.equal(field('plan').options.length,0);
+  field('form').dispatchEvent(new w.Event('submit',{cancelable:true}));
+  assert.equal(calls.length,1);
+});
+
+test('library does not expose authoring to a coach with no enrollment authority',async t=>{
+  const {el,calls,action}=await agreementLibrary(t,'coach');
+  assert.ok(el('agreement-new-template').disabled);
+  assert.equal(action('Publish & attach'),undefined);
+  assert.equal(calls.length,0);
+});

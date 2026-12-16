@@ -90,6 +90,12 @@ test('plan-specific agreement mapping cannot cross Holistic Foundations plans',a
  const text='Three-month-only local contract for {{client_name}}',h=createHash('sha256').update(text).digest('hex');
  const template=await value("insert into agreement_templates(agreement_key,name,version,content_text,content_hash,status,audience,document_type,merge_schema) values($1,'Three month contract','local',$2,$3,'published','client','client_contract','{\"required\":[\"client_name\"],\"optional\":[]}') returning id",['three-'+randomUUID(),text,h]);
  await assert.rejects(actor(owner,"insert into program_agreement_requirements(program_code,agreement_template_id,required,active,billing_choice,currency,plan_code) values($1,$2,true,true,'monthly','CAD','holistic_foundations_3_month')",[program,template]),/plan-specific/);
+ // The newer browser guard rejects raw writes earlier. Verify the underlying
+ // plan isolation trigger independently using the disposable fixture role.
+ await q('savepoint sibling_mapping');
+ await assert.rejects(q("insert into program_agreement_requirements(program_code,agreement_template_id,required,active,billing_choice,currency,plan_code) values($1,$2,true,true,'monthly','CAD','holistic_foundations_3_month')",[program,template]),/plan-specific/);
+ await q('rollback to sibling_mapping');
+ await q('release sibling_mapping');
  const state=(await actor(owner,'select public.production_client_enrollment_state($1) s',[contact])).rows[0].s;assert.equal(state.agreement_mapping_ready,false);assert.equal(state.agreement_count,0);
  await assert.rejects(actor(owner,'select public.prepare_client_contract($1,$2,$3,false)',[contact,template,{client_name:'Local Adult'}]),/plan-specific|billing-specific/);
 });
@@ -935,4 +941,112 @@ test('a paid course reader cannot edit modules through a former staff permission
   assert.equal((await actor(client, "update learning_modules set title='Morning' where id=$1", [moduleId])).rowCount, 0);
   await assert.rejects(actor(client, `insert into learning_modules(course_id,module_key,title,module_order)
     values($1,'new','New',2)`, [course]), /row-level security/);
+});
+
+// Agreement Library. These use the same scoped owner, contact, enrollment and
+// signature fixtures as the existing lifecycle tests, in rollback-only tests.
+const draftSql='select public.staff_draft_agreement($1,$2,$3,$4,$5,$6,$7,$8) id';
+const choicesSql='select public.staff_agreement_plans($1) plans';
+const attachSql='select public.staff_attach_agreement($1,$2,$3,$4,$5) id';
+const syntheticBody='For {{client_name}}, {{program_name}}. Terms {{appendix_a_plan_structure}}';
+async function draftAgreement(source=null,version='1',text=syntheticBody) {
+  const args=[source?.id,source?.content_hash,source?.agreement_key||'local-library',version,
+    'Synthetic contract',null,text,'client_contract'];
+  const id=(await actor(owner,draftSql,args)).rows[0].id;
+  return (await q('select * from agreement_templates where id=$1',[id])).rows[0];
+}
+async function releaseFixture(){
+  await q("update app_runtime_config set config_value='{\"status\":\"released\"}' where config_key='production_client_agreement_publication'");
+}
+async function choiceFor(row,match=/3-Month Commitment · CAD$/){
+  const plans=(await actor(owner,choicesSql,[row.id])).rows[0].plans;
+  const plan=plans.find(p=>match.test(p.label));
+  assert.ok(plan,JSON.stringify(plans));
+  return plan;
+}
+const attachArgs=(row,plan)=>[row.id,row.content_hash,plan.key,plan.previous,row.status];
+
+test('library allows drafts on hold and denies publication, stale content and unauthorized management',async()=>{
+  const draft=await draftAgreement();
+  assert.equal(draft.status,'draft');
+  const choice=await choiceFor(draft);
+  assert.match(choice.blocker,/on hold/);
+  await assert.rejects(actor(owner,attachSql,attachArgs(draft,choice)),/on hold/);
+  await assert.rejects(actor(owner,attachSql,attachArgs({...draft,content_hash:'stale'},choice)),/changed/);
+  for(const uid of [coach,member]){
+    await assert.rejects(actor(uid,draftSql,[null,null,'local','1','test',null,syntheticBody,'client_contract']),/Owner/);
+    await assert.rejects(actor(uid,choicesSql,[draft.id]),/Owner/);
+    await assert.rejects(actor(uid,attachSql,attachArgs(draft,choice)),/Owner/);
+  }
+  await assert.rejects(actor(null,choicesSql,[draft.id],'anon'),/permission denied/);
+  await q("update staff_access set status='inactive' where user_id=$1",[owner]);
+  await assert.rejects(actor(owner,choicesSql,[draft.id]),/Owner/);
+  assert.equal(await value('select status from agreement_templates where id=$1',[draft.id]),'draft');
+  assert.equal(await value('select count(*)::int from program_agreement_requirements where agreement_template_id=$1',[draft.id]),0);
+});
+
+test('library supersedes an unused exact plan, retains previous text, and feeds the actual enrollment picker without mail',async()=>{
+  await releaseFixture();
+  const first=await draftAgreement(), plan=await choiceFor(first);
+  assert.equal(plan.blocker,null);
+  assert.equal(plan.previous,null);
+  await assert.rejects(actor(owner,"update agreement_templates set status='published' where id=$1",[first.id]),/versioned agreement/);
+  const old=(await actor(owner,attachSql,attachArgs(first,plan))).rows[0].id;
+  await assert.rejects(actor(owner,"update program_agreement_requirements set active=false where id=$1",[old]),/attachment workflow/);
+  const second=await draftAgreement(first,'2','Revised '+syntheticBody);
+  const next=await choiceFor(second);
+  assert.equal(next.previous,old);
+  await assert.rejects(actor(owner,attachSql,attachArgs(second,{...next,previous:null})),/changed/);
+  await assert.rejects(actor(owner,attachSql,attachArgs(second,{...next,key:'stale'})),/changed/);
+  const current=(await actor(admin,attachSql,attachArgs(second,next))).rows[0].id;
+  assert.equal(await value('select active from program_agreement_requirements where id=$1',[old]),false);
+  assert.equal(await value('select content_text from agreement_templates where id=$1',[first.id]),syntheticBody);
+  const row=(await q('select * from program_agreement_requirements where id=$1',[current])).rows[0];
+  assert.equal(row.plan_code,'holistic_foundations_3_month');
+  assert.equal(row.billing_choice,'monthly');
+  assert.equal(row.currency,'CAD');
+  assert.equal(row.agreement_template_id,second.id);
+  assert.equal(await value("select count(*)::int from manual_override_audit where action='agreement_attached'"),2);
+  const state=await saveEnrollment();
+  assert.deepEqual(state.agreement_template_ids,[second.id]);
+  assert.equal(await value('select count(*)::int from notification_delivery_jobs'),0);
+  assert.equal(await value('select count(*)::int from agreement_acceptances'),0);
+});
+
+test('library blocks incomplete merge fields and revisions affecting a signed activation',async()=>{
+  const {client,a,template}=await agreementFixture();
+  await actor(client,'select public.sign_client_agreement_atomic($1,$2,$3)',
+    [a.id,JSON.stringify([{signer_role:'primary_client',signer_name:'Local Adult'}]),a.rendered_content_hash]);
+  const signed=await value('select to_jsonb(c) from client_agreements c where id=$1',[a.id]);
+  const original=(await q('select * from agreement_templates where id=$1',[template])).rows[0];
+  const revision=await draftAgreement(original,'new');
+  const plan=await choiceFor(revision);
+  assert.match(plan.blocker,/Existing enrollments/);
+  await assert.rejects(actor(owner,attachSql,attachArgs(revision,plan)),/Existing enrollments/);
+  assert.deepEqual(await value('select to_jsonb(c) from client_agreements c where id=$1',[a.id]),signed);
+  assert.equal(await value('select status from agreement_templates where id=$1',[revision.id]),'draft');
+  const bad=await draftAgreement(null,'3',syntheticBody+' {{unknown}}');
+  await assert.rejects(actor(owner,attachSql,attachArgs(bad,await choiceFor(bad))),/placeholders/);
+});
+
+test('library exact catalog attachment resolves into one assignable agreement with server-priced terms',async()=>{
+  await catalogFixture();
+  await releaseFixture();
+  await q(`UPDATE program_catalog SET pricing='{"one_time_cents":900000,"currency":"CAD"}'
+    WHERE program_code='total-wellness-6'`);
+  const row=await draftAgreement();
+  const option=await choiceFor(row,/6-Month Wellness Intensive · One Time · CAD$/);
+  const mapping=(await actor(owner,attachSql,attachArgs(row,option))).rows[0].id;
+  assert.equal(await value('select plan_code from program_agreement_requirements where id=$1',[mapping]),null);
+  const state=(await actor(owner,save,[contact,intensivePlan])).rows[0].state;
+  assert.deepEqual(state.agreement_template_ids,[row.id]);
+  const fields={client_name:'Synthetic Adult',program_name:'Wrong',appendix_a_plan_structure:'Wrong'};
+  const assigned=(await actor(owner,'select public.assign_enrollment_agreement($1,$2,$3,false) id',
+    [contact,row.id,fields])).rows[0].id;
+  const body=await value('select rendered_content_text from client_agreements where id=$1',[assigned]);
+  assert.match(body,/Synthetic Adult/);
+  assert.match(body,/6-Month Wellness Intensive/);
+  assert.match(body,/CAD 9000\.00/);
+  assert.doesNotMatch(body,/Wrong|\{\{/);
+  assert.equal(await value('select count(*)::int from notification_delivery_jobs'),0);
 });
