@@ -17,9 +17,10 @@
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const weekdays = Object.fromEntries(Array.from(el("work-new-weekday").options, day => [day.value, day.textContent]));
 
-  // The assignment dialog blocks navigation while a handoff is pending.
+  const deskCommand = (command, args) => deskRequest(client.rpc(command, args));
+
   // Bound both the auth wait and the HTTP request. Never replay a timed-out write.
-  async function deskCommand(command, args) {
+  async function deskRequest(request) {
     const controller = new AbortController();
     let timer;
     const timeout = new Promise((_, reject) => {
@@ -29,7 +30,6 @@
       }, 15000);
     });
     try {
-      const request = client.rpc(command, args);
       return await Promise.race([request.abortSignal?.(controller.signal) ?? request, timeout]);
     } finally {
       window.clearTimeout(timer);
@@ -185,7 +185,16 @@
       const task = document.createElement("div");
       task.className = "work-task";
       const taskStrong = document.createElement("strong");
-      taskStrong.textContent = row.title;
+      const open = action(row.title, "work-open", () => openDetail(row));
+      open.setAttribute("aria-haspopup", "dialog");
+      open.setAttribute("aria-controls", "work-detail-dialog");
+      taskStrong.append(open);
+      // Keep real buttons for keyboard activation and for each independent shortcut.
+      item.addEventListener("click", event => {
+        if (event.target.closest("button")) return;
+        open.focus({preventScroll:true});
+        open.click();
+      });
       const taskMeta = document.createElement("span");
       taskMeta.textContent = row.journey_step_name || row.journey_name || (row.task_type==="desk_client" ? "Client task" : row.task_type==="desk" ? "Team task" : "General follow-up");
       task.append(taskStrong, taskMeta);
@@ -454,6 +463,174 @@
     }
   }
 
+  // Use the same native dialog, form and button styles as Assign.
+  const detail = document.createElement("dialog");
+  detail.id = "work-detail-dialog";
+  detail.setAttribute("aria-labelledby", "work-detail-title");
+  detail.innerHTML = `
+    <form id="work-detail-form" class="work-create-form">
+      <h2 class="work-title" id="work-detail-title" tabindex="-1" autofocus></h2>
+      <p class="work-title">Status · <strong id="work-detail-state"></strong></p>
+      <div class="work-title">Contact · <button id="work-detail-contact" type="button" class="secondary-button compact"></button></div>
+      <label class="work-title">Assigned to
+        <select id="work-detail-assignee"></select>
+      </label>
+      <label class="work-title"><span id="work-detail-due-label"></span>
+        <input type="datetime-local" id="work-detail-due">
+      </label>
+      <p class="work-title" id="work-detail-repeat" hidden></p>
+      <div class="work-title"><strong>Notes</strong><div id="work-detail-notes"></div></div>
+      <p class="work-title form-status" role="status" id="work-detail-status"></p>
+      <div class="work-create-buttons">
+        <button type="submit" class="primary-button compact" id="work-detail-save">Save changes</button>
+        <button type="submit" class="secondary-button compact" id="work-detail-complete">Mark complete</button>
+        <button type="button" class="secondary-button compact" id="work-detail-close">Close</button>
+      </div>
+    </form>`;
+  dialog.after(detail);
+  const details = portal.createAuthenticatedTaskGuard();
+  const detailAssignee = el("work-detail-assignee");
+  const detailDue = el("work-detail-due");
+  const detailContact = el("work-detail-contact");
+  const detailSave = el("work-detail-save");
+  const detailComplete = el("work-detail-complete");
+  const detailClose = el("work-detail-close");
+  const detailStatus = (message, type="") => portal.showStatus(el("work-detail-status"), message, type);
+  let editing = null;
+
+  function localMinute(value) {
+    const date = new Date(value);
+    if (!value || !Number.isFinite(date.getTime())) return "";
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+  }
+
+  function closeDetail() {
+    details.cancel();
+    editing = null;
+    if (detail.open) detail.close();
+    detailAssignee.replaceChildren();
+    detailDue.value = "";
+    detailContact.textContent = "";
+    for (const field of ["title", "state", "notes", "repeat"]) el("work-detail-"+field).textContent = "";
+    detailStatus("");
+  }
+
+  async function openDetail(row) {
+    const request = details.begin();
+    if (!request || !portal.hasPermission("crm.view")) return;
+    const current = () => details.current(request) && detail.open && portal.hasPermission("crm.view");
+    const editable = canManage() && row.status === "open";
+    const canAssign = editable && row.task_type !== "desk_client";
+    const name = row.task_type === "desk_client" ? "Client" : row.assigned_name || (row.assigned_to ? "Staff member" : "Unassigned");
+    editing = {row:{...row}, request};
+    el("work-detail-title").textContent = row.title;
+    el("work-detail-state").textContent = portal.titleCase(row.status);
+    detailContact.textContent = row.contact_id ? personName(row) : "No linked contact";
+    detailContact.disabled = !row.contact_id;
+    detailAssignee.replaceChildren(new Option(name, row.assigned_to || ""));
+    el("work-detail-due-label").textContent = "Due date and time · " + timeZone;
+    detailDue.value = localMinute(row.due_at);
+    detailDue.required = row.recurrence_weekday != null;
+    const repeat = el("work-detail-repeat");
+    repeat.hidden = !detailDue.required;
+    repeat.textContent = repeat.hidden ? "" : weeklyLabel(row) +
+      (editable ? " · A due date change affects this occurrence only." : "") +
+      (canAssign ? " Future tasks follow the assignment." : "");
+    detailSave.hidden = detailComplete.hidden = !editable;
+    detailClose.disabled = false;
+    detailAssignee.disabled = detailDue.disabled = detailSave.disabled = detailComplete.disabled = true;
+    const notes = el("work-detail-notes");
+    notes.textContent = "Loading notes…";
+    detailStatus("");
+    detail.showModal();
+
+    // Load only this task's instructions, under the signed-in staff user's RLS.
+    const [read, picker] = await Promise.allSettled([
+      deskRequest(client.from("follow_up_tasks").select("instructions").eq("id",row.task_id).maybeSingle()),
+      canAssign ? deskCommand("work_desk_assignees",{p_task:row.task_id}) : null
+    ]);
+    if (!current()) return;
+    if (read.status !== "fulfilled" || read.value.error || !read.value.data) {
+      notes.textContent = "";
+      return detailStatus("Could not load this task. Close and refresh Work Desk.", "error");
+    }
+    notes.textContent = read.value.data.instructions || "No notes.";
+    if (!editable || !canManage()) return;
+    detailDue.disabled = detailSave.disabled = detailComplete.disabled = false;
+    if (!canAssign) return;
+    if (picker.status !== "fulfilled" || picker.value.error || !picker.value.data) {
+      return detailStatus("Could not load team members. Close and reopen to reassign.", "error");
+    }
+    for (const staff of picker.value.data) {
+      if (staff.user_id !== row.assigned_to) {
+        detailAssignee.append(new Option(staff.display_name + " · " + portal.titleCase(staff.role), staff.user_id));
+      }
+    }
+    detailAssignee.disabled = detailAssignee.options.length === 1;
+  }
+
+  async function saveDetail(event) {
+    event.preventDefault();
+    if (!editing || detailSave.disabled || !canManage() || !details.current(editing.request)) return;
+    const {row, request} = editing;
+    const complete = event.submitter === detailComplete;
+    const assigned = detailAssignee.value || null;
+    // Preserve the original instant (including seconds and the DST offset)
+    // when the user only changes the assignee or marks the task complete.
+    const due = detailDue.value;
+    if (due && localMinute(due) !== due) {
+      return detailStatus("Choose a valid time in " + timeZone + ".", "error");
+    }
+    const dueAt = due === localMinute(row.due_at) ? row.due_at ?? null : due ? new Date(due).toISOString() : null;
+    const wasDisabled = detailAssignee.disabled;
+    detailContact.disabled = detailClose.disabled = detailAssignee.disabled = true;
+    detailDue.disabled = detailSave.disabled = detailComplete.disabled = true;
+    detailStatus(complete ? "Completing task…" : "Saving task…");
+    let result;
+    try {
+      result = await deskCommand("save_work_desk_task", {
+        p_task:row.task_id, p_expected_assignee:row.assigned_to ?? null, p_expected_due_at:row.due_at ?? null,
+        p_assignee:assigned, p_due_at:dueAt, p_complete:complete
+      });
+    } catch {
+      if (details.current(request)) detailStatus("Could not confirm the change. Refresh Team Work before retrying.", "error");
+      return;
+    } finally {
+      if (details.current(request)) {
+        detailClose.disabled = false;
+        detailContact.disabled = !row.contact_id;
+        detailAssignee.disabled = wasDisabled || !canManage();
+        detailDue.disabled = detailSave.disabled = detailComplete.disabled = !canManage();
+      }
+    }
+    if (!details.current(request) || !canManage()) return;
+    if (result.error) return detailStatus("Could not save this task. " + result.error.message, "error");
+    closeDetail();
+    if (result.data !== true) {
+      status("This task has changed. Check the updated list and try again.", "error");
+      return load();
+    }
+    if (!complete && mode === "mine" && assigned !== currentUserId()) {
+      mode = "team";
+      updateTabs();
+    }
+    status(complete ? "Completed. " + row.title + " · View in Task History." : "Saved. " + row.title, "success");
+    await Promise.all([load(), portal.loadDashboard()]);
+  }
+
+  el("work-detail-form").addEventListener("submit", saveDetail);
+  detailClose.addEventListener("click", closeDetail);
+  detailContact.addEventListener("click", () => {
+    if (!editing || !details.current(editing.request) || !portal.hasPermission("crm.view")) return;
+    const contact = editing.row.contact_id;
+    closeDetail();
+    portal.openContact(contact);
+  });
+  detail.addEventListener("cancel", event => {
+    event.preventDefault();
+    if (!detailClose.disabled) closeDetail();
+  });
+
   async function assignWork(row, userId, button) {
     const session = portal.captureStaffSession();
     if (!portal.isStaffSessionCurrent(session) || !canManage() || !row || !userId || button.disabled) return;
@@ -593,9 +770,23 @@
   el("work-due-filter").addEventListener("change", render);
   el("work-refresh").addEventListener("click", load);
 
-  document.addEventListener("ra:staff-access-reset",()=>{queueTasks.cancel();choices.cancel();closeAssignment();window.clearTimeout(startupTimer);rows=[];toggleCreate(false);status("");el("work-desk-list").replaceChildren();el("work-desk-stats").replaceChildren();});
+  document.addEventListener("ra:staff-access-reset",()=>{queueTasks.cancel();choices.cancel();closeAssignment();closeDetail();window.clearTimeout(startupTimer);rows=[];toggleCreate(false);status("");el("work-desk-list").replaceChildren();el("work-desk-stats").replaceChildren();});
   document.addEventListener("ra:dashboard-loaded", load);
-  document.addEventListener("ra:permissions-loaded", load);
+  document.addEventListener("ra:staff-access-refreshing", closeDetail);
+  document.addEventListener("ra:permissions-loaded", () => {
+    if (!portal.hasPermission("crm.view")) {
+      queueTasks.cancel();
+      closeDetail();
+      closeAssignment();
+      rows = [];
+      el("work-desk-list").replaceChildren();
+      el("work-desk-stats").replaceChildren();
+      status("");
+      return;
+    }
+    if (!canManage() && !detailSave.hidden) closeDetail();
+    void load();
+  });
 
   document.addEventListener("ra:contact-closed", load);
 

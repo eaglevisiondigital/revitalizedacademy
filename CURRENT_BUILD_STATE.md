@@ -12,6 +12,10 @@ The production command can now run in a clean checkout without a private `RVA_LO
 
 Keep the immutable deploys in `config/release-338-public-files.json` and `config/release-343-web.json` available. Hosted builds use those deploys. Local builds can reuse published files only when their hashes match. The [full snapshot procedure](docs/engineering/release-338-assets.md#reproduce) remains available. Release approval and production deployment are separate.
 
+## Team Work task details · December 15, 2026 · PR only
+
+[Local evidence and preview walkthrough](docs/engineering/team-work-details/README.md) cover opening a task, reassigning it, editing the due time and completing it across reloads. The Work Desk uses existing CRM permissions and scoped assignees. The proposed `20261216000038_save_work_desk_task.sql` command saves changes atomically after checking the original assignee and due time. No hosted migration, publication or production write. After owner release, repeat the linked follow-up and Task History check on the hosted portal.
+
 ## REVIEW ONLY — Client wins and testimonials · December 15, 2026
 
 [Founder F3 local proof](docs/engineering/founder-f3/README.md) covers a separate Community wins feed and group composer, manager moderation, and independent PostgreSQL permission checks. The candidate needs the community wins migration and updated member and portal assets. All preview data was synthetic. No hosted migration or release ran.
