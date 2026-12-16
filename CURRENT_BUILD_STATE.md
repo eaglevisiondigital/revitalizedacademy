@@ -1213,3 +1213,9 @@ Both:
 The member Goal and Habit forms now retain request UUIDs through failed retries, generate a new UUID when the payload changes, disable submit while active, and clear retry state on success/modal close.
 
 The original legacy goal/habit RPCs remain present for compatibility.
+
+## Account and coaching guidance · December 15 · PR only
+
+Both account entry pages explain when to check the confirmation email and link directly to the public Academy support mailbox. The same guidance appears for every request, including released, invited trials that qualify for a reset before confirming their email. The existing help route returned HTTP 404. A guarded overlay preserves the locked markup and changes the coaching permission error to avoid attributing every SQL permission denial to an incorrect client assignment. Changes do not confirm an address, send mail, grant access or change any enrollment. Test a new confirmed trial, a pending trial and an assigned coach on isolated hosted TEST before release.
+
+Run `node scripts/prepare-access-guidance.cjs INPUT OUTPUT` against the reviewed member and portal tree. Use a new sibling output directory. Run `RVA_ACCESS_INPUT=INPUT RVA_ACCESS_OUTPUT=OUTPUT node --test tests/access-guidance.cjs` for the six overlay checks. An updated account shell or program module requires a fresh review before an overlay can be prepared.
