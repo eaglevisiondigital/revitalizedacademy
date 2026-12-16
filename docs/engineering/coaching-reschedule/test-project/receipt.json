@@ -1,0 +1,261 @@
+{
+  "item": "Reschedule one existing TEST coaching session",
+  "scope": "Local candidate UI with real hosted TEST Auth and database. Independent readback on the earlier unmodified hosted preview. The new UI was not hosted or published.",
+  "finding": "The same appointment ID and 30-minute duration survived reload. The original time has no row. One session, one calendar entry and one matching preparation task remain for this test.",
+  "limitations": [
+    "Only a same-day, within-24-hour move was exercised. The proposed preparation-task migration was not applied to TEST.",
+    "The first calendar navigation attempt in each browser timed out after verifying the session and database counts. Both calendar views were then verified in fresh signed-in read-only runs after reloading the calendar route. A hosted calendar redraw interrupted the first screenshot, which was taken again after the view settled.",
+    "The browser blocked unrelated provider, notification and payment actions. This check covers the meeting path alone."
+  ],
+  "testProject": "ferlxtisjxdvkjkgkqiy",
+  "fixture": {
+    "client": "Rowan Testgarden",
+    "coach": "Alex Testgarden",
+    "synthetic": true,
+    "assignedCoachMatched": true
+  },
+  "candidate": {
+    "marker": "/justyn-preview-build.json",
+    "commit": "c3a99e99c8eb3e23e73aab0912e7129382ca9b03",
+    "projectRef": "ferlxtisjxdvkjkgkqiy",
+    "coachingSha256": "de96b4c64876a202870b5cf2ad3e940833126cc12deffb579a596325c476e3d1",
+    "loadedScriptMatched": true
+  },
+  "timezone": "America/Chicago",
+  "localTimes": {
+    "zone": "America/Chicago",
+    "agenda": "Meeting review · TEST 74d45f1c",
+    "start": "2026-12-16T11:00",
+    "end": "2026-12-16T11:30",
+    "newStart": "2026-12-16T12:00",
+    "newEnd": "2026-12-16T12:30"
+  },
+  "writes": [
+    {
+      "method": "POST",
+      "label": "Synthetic booking",
+      "status": 201,
+      "time": "2026-12-16T10:59:18.168Z",
+      "id": "9a4d8323-827d-4fd8-aab0-a6f8ad55d38d"
+    },
+    {
+      "method": "PATCH",
+      "label": "Move existing booking",
+      "status": 200,
+      "time": "2026-12-16T10:59:22.489Z",
+      "id": "9a4d8323-827d-4fd8-aab0-a6f8ad55d38d"
+    }
+  ],
+  "authentication": {
+    "method": "Supabase TEST one-time sign-in, no mail",
+    "identityMatched": true,
+    "role": "owner"
+  },
+  "counts": "Each http array lists coaching_sessions, admin_team_calendar, follow_up_tasks. Client totals include one earlier synthetic appointment. prepForInstance counts matching preparation tasks created with the session.",
+  "initial": {
+    "timestamp": "2026-12-16T10:59:17.283Z",
+    "http": [
+      200,
+      200,
+      200
+    ],
+    "clientSessions": 1,
+    "clientCalendar": 1,
+    "prepTasks": 1,
+    "agendaMatches": 0,
+    "calendarMatches": 0,
+    "oldSlot": 0,
+    "newSlot": 0
+  },
+  "before": {
+    "timestamp": "2026-12-16T10:59:18.713Z",
+    "http": [
+      200,
+      200,
+      200
+    ],
+    "clientSessions": 2,
+    "clientCalendar": 2,
+    "prepTasks": 2,
+    "agendaMatches": 1,
+    "calendarMatches": 1,
+    "oldSlot": 1,
+    "newSlot": 0,
+    "id": "9a4d8323-827d-4fd8-aab0-a6f8ad55d38d",
+    "start": "2026-12-16T17:00:00.000Z",
+    "end": "2026-12-16T17:30:00.000Z",
+    "prepForInstance": 1,
+    "heading": "Dec 16, 11:00 AM"
+  },
+  "saved": {
+    "timestamp": "2026-12-16T10:59:25.242Z",
+    "http": [
+      200,
+      200,
+      200
+    ],
+    "clientSessions": 2,
+    "clientCalendar": 2,
+    "prepTasks": 2,
+    "agendaMatches": 1,
+    "calendarMatches": 1,
+    "oldSlot": 0,
+    "newSlot": 1,
+    "id": "9a4d8323-827d-4fd8-aab0-a6f8ad55d38d",
+    "start": "2026-12-16T18:00:00.000Z",
+    "end": "2026-12-16T18:30:00.000Z",
+    "prepForInstance": 1
+  },
+  "afterReload": {
+    "timestamp": "2026-12-16T10:59:33.163Z",
+    "http": [
+      200,
+      200,
+      200
+    ],
+    "clientSessions": 2,
+    "clientCalendar": 2,
+    "prepTasks": 2,
+    "agendaMatches": 1,
+    "calendarMatches": 1,
+    "oldSlot": 0,
+    "newSlot": 1,
+    "id": "9a4d8323-827d-4fd8-aab0-a6f8ad55d38d",
+    "start": "2026-12-16T18:00:00.000Z",
+    "end": "2026-12-16T18:30:00.000Z",
+    "prepForInstance": 1,
+    "heading": "Dec 16, 12:00 PM",
+    "uiMatches": 1
+  },
+  "afterFreshLogin": [
+    {
+      "origin": "http://localhost:4173",
+      "auth": {
+        "method": "Supabase TEST one-time sign-in, no mail",
+        "identityMatched": true,
+        "role": "owner"
+      },
+      "started": "2026-12-16T11:00:17.461Z",
+      "finished": "2026-12-16T11:01:06.921Z",
+      "writes": 0,
+      "afterReload": {
+        "timestamp": "2026-12-16T11:00:44.770Z",
+        "http": [
+          200,
+          200,
+          200
+        ],
+        "clientSessions": 2,
+        "clientCalendar": 2,
+        "prepTasks": 2,
+        "agendaMatches": 1,
+        "calendarMatches": 1,
+        "oldSlot": 0,
+        "newSlot": 1,
+        "id": "9a4d8323-827d-4fd8-aab0-a6f8ad55d38d",
+        "start": "2026-12-16T18:00:00.000Z",
+        "end": "2026-12-16T18:30:00.000Z",
+        "prepForInstance": 1,
+        "heading": "Dec 16, 12:00 PM",
+        "uiMatches": 1
+      },
+      "calendar": {
+        "count": 1,
+        "coachMatched": true,
+        "clientMatched": true,
+        "start": "Dec 16, 12:00 PM",
+        "end": "Dec 16, 12:30 PM"
+      }
+    },
+    {
+      "origin": "https://deploy-preview-301--revitalizedacademy.netlify.app",
+      "auth": {
+        "method": "Supabase TEST one-time sign-in, no mail",
+        "identityMatched": true,
+        "role": "owner"
+      },
+      "started": "2026-12-16T11:02:03.781Z",
+      "finished": "2026-12-16T11:03:02.402Z",
+      "writes": 0,
+      "afterReload": {
+        "timestamp": "2026-12-16T11:02:48.792Z",
+        "http": [
+          200,
+          200,
+          200
+        ],
+        "clientSessions": 2,
+        "clientCalendar": 2,
+        "prepTasks": 2,
+        "agendaMatches": 1,
+        "calendarMatches": 1,
+        "oldSlot": 0,
+        "newSlot": 1,
+        "id": "9a4d8323-827d-4fd8-aab0-a6f8ad55d38d",
+        "start": "2026-12-16T18:00:00.000Z",
+        "end": "2026-12-16T18:30:00.000Z",
+        "prepForInstance": 1,
+        "heading": "Dec 16, 12:00 PM",
+        "uiMatches": 1
+      },
+      "calendar": {
+        "count": 1,
+        "coachMatched": true,
+        "clientMatched": true,
+        "start": "Dec 16, 12:00 PM",
+        "end": "Dec 16, 12:30 PM"
+      }
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "01-before.png",
+      "label": "New TEST meeting before rescheduling",
+      "sha256": "c315b0ee921a1904cc3666b5c6237dfde799b2f5cdbf6300ad98c292df5b8433",
+      "time": "2026-12-16T10:59:19.929Z",
+      "origin": "http://localhost:4173"
+    },
+    {
+      "file": "02-edit.png",
+      "label": "Reschedule by one hour. Duration remains 30 minutes.",
+      "sha256": "2ddf76271b8b9e51711949f0b2dab5f0b73844a87f7f0d201fb76eeb87c3ea6c",
+      "time": "2026-12-16T10:59:21.924Z",
+      "origin": "http://localhost:4173"
+    },
+    {
+      "file": "03-saved.png",
+      "label": "The same TEST meeting displays its new time and success confirmation.",
+      "sha256": "e6dc5ea66aaca6155887c9368c29fbb9d0f99b7e0beb156b638d39754bb78b0e",
+      "time": "2026-12-16T10:59:24.491Z",
+      "origin": "http://localhost:4173"
+    },
+    {
+      "file": "04-reloaded.png",
+      "label": "One session persists with the new time after reloading.",
+      "sha256": "fbbcf8e1a08b4b68d861feabb2d3c6afe31ebda25fb9265f8309f720ef4e3f62",
+      "time": "2026-12-16T10:59:35.064Z",
+      "origin": "http://localhost:4173"
+    },
+    {
+      "file": "05-calendar.png",
+      "label": "Team Calendar shows the same meeting once, at the revised time.",
+      "sha256": "fe4e6abca7ea44ce30a150fa25a08862732f01d733a2aa31ba4a113909c8005d",
+      "time": "2026-12-16T11:01:06.399Z",
+      "origin": "http://localhost:4173"
+    },
+    {
+      "file": "06-hosted-session.png",
+      "label": "One session persists with the new time after reloading.",
+      "sha256": "c2b61431ea104f70de0ca48ba91713d668b2e1d16f64fadef848be90b57b8595",
+      "time": "2026-12-16T11:02:51.296Z",
+      "origin": "https://deploy-preview-301--revitalizedacademy.netlify.app"
+    },
+    {
+      "file": "07-hosted-calendar.png",
+      "label": "Team Calendar shows the same meeting once, at the revised time.",
+      "sha256": "f55455f8a7ca18fa863ab3211885f18dda1eb969e8f3e019af014ef11aaca272",
+      "time": "2026-12-16T11:03:01.813Z",
+      "origin": "https://deploy-preview-301--revitalizedacademy.netlify.app"
+    }
+  ]
+}
