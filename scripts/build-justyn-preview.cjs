@@ -3,9 +3,11 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {config, deploymentGuard,portalPreview,roundTwoDraft}=require('./staging/config.cjs');
 const root=path.resolve(__dirname,'..');
-function build(env=process.env,out=path.join(root,'dist')) {
+function build(env=process.env,out) {
   const review = portalPreview(env);
   const plans = review?.name === 'plans';
+  const defaultOut = path.join(root, plans ? 'dist-plans-382' : 'dist');
+  out ??= defaultOut;
   const bundle = plans || review?.name === 'basecamp';
   if (!bundle && review?.name!=='justyn') throw Error('Requires the isolated Justyn preview');
   const c=config(env);
@@ -42,7 +44,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
   // Only replace a previous TEST build under this project's default dist path.
   if(fs.existsSync(out)){
     const marker=path.join(out,'justyn-preview-build.json');
-    if(out!==path.join(root,'dist')||fs.realpathSync(out)!==out||
+    if(out!==defaultOut||fs.realpathSync(out)!==out||
         !fs.lstatSync(marker).isFile()||JSON.parse(fs.readFileSync(marker,'utf8')).projectRef!==c.projectRef)
       throw Error('Build into a new directory');
     fs.renameSync(out,fs.mkdtempSync(path.join(root,'.staging-private-338-'))+'/previous');
