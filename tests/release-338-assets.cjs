@@ -50,7 +50,8 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   ]);
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
   assert.ok(paths.includes('member/community/board.css'));
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5);
+  assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
@@ -100,6 +101,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     'js/environment.js': read('js/environment.js'),
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
     'portal/index.html': read('portal/index.html')
+      .replace('  <script defer src="portal-member-recovery.js?v=1"></script>\n', '')
       .replace('/css/review-standard.css?v=338', '/portal/portal-coach-workspace.css?v=1')
       .replace('<section id="client-starting-score"', '<section id="coach-record-actions"')
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
@@ -149,6 +151,35 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
   assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
   assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=13"/);
+  await t.test('the locked contact drawer loads a single functional member recovery action', async t => {
+    const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
+    t.after(() => window.close());
+    const { document } = window;
+    const scripts = document.querySelectorAll('script[defer][src^="portal-member-recovery.js?"]');
+    assert.equal(scripts.length, 1);
+    const requests = [];
+    window.RA_PORTAL = {
+      hasPermission: key => key === 'crm.manage',
+      currentStaffRole: () => 'coach',
+      createAuthenticatedTaskGuard: () => ({ begin: () => ({}), current: () => true, cancel() {} }),
+      isStaffSessionCurrent: () => true,
+      showStatus: (node, message) => { node.textContent = message; },
+      authClient: {
+        rpc: async name => ({ data: { can_send: name === 'member_recovery_status' } }),
+        functions: { invoke: async (name, { body }) => {
+          requests.push([name, body.action, body.contact_id]);
+          return { data: { ok: true, outcome: 'accepted' } };
+        } }
+      }
+    };
+    window.eval(output('portal/' + scripts[0].src.split('?')[0]));
+    document.dispatchEvent(new window.CustomEvent('ra:contact-opened', { detail: { contactId: 'fixture' } }));
+    await new Promise(resolve => setImmediate(resolve));
+    document.querySelector('#contact-content .contact-actions #contact-member-reset').click();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(requests, [['member-password-reset', 'staff_reset', 'fixture']]);
+    assert.match(document.querySelector('#contact-member-reset-status').textContent, /accepted.*Delivery is unconfirmed/);
+  });
   await t.test('the packaged Wins control switches in both directions for a manager', async () => {
     const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
     try {

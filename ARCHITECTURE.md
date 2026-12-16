@@ -68,7 +68,9 @@ The following sections record the isolated preview branch as it stood before thi
 
 ## Member password recovery
 
-Member Access uses a dedicated recovery boundary rather than the staff invitation/recovery flow. The browser sends only a normalized email to the public, non-enumerating `member-password-reset` Edge Function. The server requires a unique exact-email contact, one eligible member access row with an Auth user, and an Auth email matching that contact before generating a recovery credential. Staging additionally enforces the exact synthetic-recipient allowlist. The branded `/member/password-reset.html` page exchanges the one-time credential with Supabase, removes it from browser history, permits only the authenticated user's password update, and returns to Member Access. It does not alter contacts, memberships, entitlements, staff roles, invitations or permissions.
+Member Access posts a normalized email to `member-password-reset`. The People contact action submits a contact ID and a staff bearer token to that function. The server verifies the actor and a service-only RPC checks staff authority, resolves the destination, reserves the shared rate limit and journals the attempt. Both routes require a unique normalized contact and matching linked Auth identity. The handler rechecks the identity returned by Auth link generation before calling Resend.
+
+The branded `/member/password-reset.html` page removes the one-time credential from browser history, exchanges it with Supabase, updates the recovered user's password and returns to Member Access. Recovery does not change memberships, entitlements, staff roles or contact associations. The [owner procedure](docs/operations/member-password-recovery.md) describes the current v10 deployment and the candidate release order.
 
 ## Membership entitlement origin and member session restore — 2026-10-05
 

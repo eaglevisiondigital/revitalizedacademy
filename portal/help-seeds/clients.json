@@ -63,10 +63,11 @@
     "category": "Clients",
     "availability": "available",
     "keywords": ["reset client access", "reset client password", "recovery", "locked out", "forgot password", "member login", "sign in"],
-    "note": "Password recovery is available to eligible members through self-service. The staff contact drawer has no password reset action. Changing a password leaves membership access and its requirements in place.",
+    "note": "A password reset leaves membership access and its requirements in place. Only the client should open the link and choose a password.",
     "steps": [
-      "Direct the client to the Enrollment & Signature Center at /member/. Have them select Forgot Your Password?",
-      "Have the client enter the email address on their member account and select Email My Reset Link.",
+      "Open People, then Directory, and select the client. Check the most recent password reset status under the contact actions.",
+      "If authorized, select Send password reset once. The request is logged. An accepted email can still be delayed or filtered. Ask the client to check their inbox and spam folder.",
+      "Clients can also visit /member/, select Forgot Your Password?, enter their member email address and select Email My Reset Link.",
       "The client opens the newest reset email. In Choose a New Password, they enter and confirm a password of at least 10 characters and select Save New Password.",
       "When they return to Member Access, have them select Sign In with their new password. If a link has expired or has been used, they can request a fresh one from the same screen."
     ]

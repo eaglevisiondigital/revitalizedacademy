@@ -1,3 +1,9 @@
+## Member password recovery · December 15, 2026 · PR only
+
+Production `member-password-reset` v10 already handles previously invited, released trial reservations. This candidate brings the same eligibility checks into main, adds a scoped **Send password reset** action in People, and records sanitized outcomes for self-service and staff requests. The [owner procedure](docs/operations/member-password-recovery.md) covers immediate recovery, verification and rollback. No bulk account changes are needed.
+
+For a separately approved release, reconcile the ledger, apply only `20261216005000_member_recovery_audit.sql`, then release the function and the portal overlay in that order. Keep the new handler when reconciling the overlapping recovery changes in #321. Local PostgreSQL and isolated preview Auth tests covered both paths with captured mail, password change, login and replay rejection. Real recipient delivery and sign-in remain owner checks. No production changes were made.
+
 ## Founder release fixes · December 15, 2026 · PR only
 
 The candidate based on `2f0ddd8` packages both sides of Community Wins, links Content Library to the [full-member Articles feed](https://revitalizedacademy.com/member/courses/?view=articles) and refreshes that feed on return. Health & Hope Live sessions and Team Calendar appointments open from the heading or card. [Local browser screenshots](docs/engineering/hosted-proof-fixes/) use synthetic accounts. The archived Netlify snapshot was unavailable for a complete production build. No database changes or deployment.
