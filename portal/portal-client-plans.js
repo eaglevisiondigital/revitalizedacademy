@@ -156,7 +156,7 @@
       </div>
       <div class="plan-schedule">
         <h4>${meal ? 'Meals' : 'Workout sessions'}</h4>
-        <p>Week 1, day 1 is the start date. Sessions on the same day follow the order below.</p>
+        <p>Week 1, day 1 is the start date. Items on the same day follow the order below.</p>
         <div class="plan-items"></div>
       </div>
       <div class="plan-actions"></div>`;
@@ -262,8 +262,9 @@
     if (plan) {
       const completed = plan.items.filter(item => item.status === 'completed').length;
       const summary = make('div', null, 'plan-existing');
-      summary.append(make('strong', plan.title), make('span', plan.items.length + (meal ? ' meals' : ' sessions') +
-        ' · ' + completed + ' complete'));
+      summary.append(make('strong', plan.title), make('span', meal
+        ? plan.items.length + ' planned meals · See Review Nutrition for logged intake'
+        : plan.items.length + ' sessions · ' + completed + ' complete'));
       pane.append(summary);
       const confirm = make('label', null, 'plan-confirm');
       confirm.append(Object.assign(make('input'), { type: 'checkbox', required: true }),
