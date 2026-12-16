@@ -17,6 +17,7 @@ const staff=[
   {user_id:randomUUID(),display_name:'Morgan Testgarden',role:'coach'}
 ];
 const [actor,recipient]=staff.map(row=>row.user_id);
+const contact=randomUUID();
 const read=file=>readFileSync(file,'utf8');
 const proof=process.env.RVA_WORK_DESK_PROOF;
 
@@ -35,13 +36,15 @@ async function prepare(db){
       values($1,$2,$3,'all','complete')`,[user.user_id,user.role,user.display_name]);
   }
   await db.query("update public.staff_access set onboarding_status='complete' where user_id=$1",[recipient]);
+  await db.query(`insert into public.contacts(id,first_name,last_name,assigned_to)
+    values($1,'Rowan','Testgarden',$2)`,[contact,actor]);
   await db.query('set local role authenticated');
   await db.query("select set_config('request.jwt.claim.sub',$1,true),set_config('request.jwt.claim.role','authenticated',true)",[actor]);
   await db.query("select public.create_work_desk_task('Review event reminders','general',null,'normal',null)");
 }
 
 // The test replaces the transport and identity provider only. Every operation
-// executes an existing view or RPC as the synthetic authenticated staff user.
+// executes as the synthetic authenticated staff user.
 async function workQuery(db,operation,args){
   const rows=async (sql,values)=>(await db.query(sql,values)).rows;
   switch(operation){
@@ -49,6 +52,12 @@ async function workQuery(db,operation,args){
       return rows('select * from public.admin_work_desk where status=$1 order by due_at',[args.status]);
     case 'admin_work_desk_assignments':
       return rows('select * from public.admin_work_desk_assignments');
+    case 'follow_up_tasks':
+      return (await rows('select instructions from public.follow_up_tasks where id=$1',[args.id]))[0] ?? null;
+    case 'save_work_desk_task':
+      return (await rows('select public.save_work_desk_task($1,$2,$3,$4,$5,$6) ok',[
+        args.p_task,args.p_expected_assignee,args.p_expected_due_at,args.p_assignee,args.p_due_at,args.p_complete
+      ]))[0].ok;
     case 'work_desk_assignees':
       return rows('select * from public.work_desk_assignees($1)',[args.p_task]);
     case 'create_weekly_work_desk_task':
@@ -84,7 +93,7 @@ async function open(page,before){
           const args={};
           return {
             select(){return this;},eq(k,v){args[k]=v;return this;},order(){return this;},
-            range(){return ask(table,args);}
+            range(){return ask(table,args);},maybeSingle(){return ask(table,args);}
           };
         }
       },
@@ -101,7 +110,55 @@ async function open(page,before){
   await page.locator('.work-item').filter({hasText:'Review event reminders'}).locator('.take').waitFor();
 }
 
-test('Create a recurring staff check-in, give it to a teammate, complete and reopen in Team Work',async()=>{
+async function checkTaskDetails(page,db,shot){
+  const title='Call about intake';
+  const instructions='Confirm the preferred call time.';
+  const {rows:[{id}]}=await db.query(`insert into public.follow_up_tasks(contact_id,title,assigned_to,due_at,instructions)
+    values($1,$2,$3,'2035-03-13 14:00Z',$4) returning id`,[contact,title,actor,instructions]);
+  const saved=async()=>(await db.query(`select assigned_to,due_at,status,completed_by
+    from public.follow_up_tasks where id=$1`,[id])).rows[0];
+  const card=page.locator('.work-item').filter({hasText:title});
+  const field=name=>page.locator('#work-detail-'+name);
+  const dialog=field('dialog');
+  await open(page,false);
+  await card.locator('.work-person').click();
+  await field('notes').filter({hasText:instructions}).waitFor();
+  assert.equal(await field('title').innerText(),title);
+  assert.match(await field('contact').innerText(),/Rowan Testgarden/);
+  assert.match(await field('state').innerText(),/open/i);
+  assert.match(await field('assignee').locator('option:checked').innerText(),/Alex Testgarden/);
+  assert.equal(await field('due').inputValue(),'2035-03-13T09:00');
+  assert.ok(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth+1),'Task detail overflow');
+  await shot('detail');
+  await field('assignee').selectOption(recipient);
+  await field('due').fill('2035-03-14T15:30');
+  await field('save').click();
+  await dialog.waitFor({state:'hidden'});
+  await card.filter({hasText:'Assigned to Morgan Testgarden'}).waitFor();
+  const edited={assigned_to:recipient,due_at:new Date('2035-03-14T20:30:00Z'),status:'open',completed_by:null};
+  assert.deepEqual(await saved(),edited);
+
+  // Rebuild the page after each write to exclude stale or optimistic UI state.
+  await open(page,false);
+  await card.filter({hasText:'Assigned to Morgan Testgarden'}).waitFor();
+  await card.locator('.work-task button.work-open').press('Enter');
+  await field('notes').filter({hasText:instructions}).waitFor();
+  assert.match(await field('assignee').locator('option:checked').innerText(),/Morgan Testgarden/);
+  assert.equal(await field('due').inputValue(),'2035-03-14T15:30');
+  await shot('detail-saved');
+  await field('complete').click();
+  await dialog.waitFor({state:'hidden'});
+  await card.waitFor({state:'detached'});
+  assert.deepEqual(await saved(),{...edited,status:'completed',completed_by:actor});
+  await open(page,false);
+  assert.equal(await card.count(),0);
+  await page.locator('#work-tab-history').click();
+  await card.filter({hasText:'Completed by Alex Testgarden'}).waitFor();
+  await card.filter({hasText:'Assigned to Morgan Testgarden'}).waitFor();
+  await shot('detail-history');
+}
+
+test('Team Work saves and completes weekly reminders and linked follow-ups across reloads',async()=>{
   const db=new Client();
   const browser=await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE});
   const errors=[];
@@ -120,7 +177,7 @@ test('Create a recurring staff check-in, give it to a teammate, complete and reo
       await page.setViewportSize({width,height:width===390?844:960});
       const shot=async name=>{
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow at '+width);
-        if(proof)await page.screenshot({path:proof+'/'+width+'-'+name+'.png',fullPage:name!=='assign'});
+        if(proof)await page.screenshot({path:proof+'/'+width+'-'+name+'.png',fullPage:await page.locator('dialog[open]').count()===0});
       };
       if(proof){
         await open(page,true);
@@ -157,6 +214,7 @@ test('Create a recurring staff check-in, give it to a teammate, complete and reo
       assert.equal(rows[0].assigned_to,recipient);
       assert.equal(rows[0].due_at.toISOString(),'2035-03-20T14:00:00.000Z');
       assert.equal(rows[0].recurrence_weekday,2);
+      await checkTaskDetails(page,db,shot);
       assert.deepEqual(errors,[]);
       await db.query('rollback to savepoint scenario');
       console.log('Passed at',width,'px');

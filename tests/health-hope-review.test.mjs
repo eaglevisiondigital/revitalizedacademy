@@ -94,6 +94,55 @@ function page(t,path) {
 }
 const rendered = () => new Promise(resolve => setImmediate(resolve));
 
+test('Event Operations opens the selected session from the heading or card, with editing only for managers',async t => {
+  const first = {id:lease.id,revision:1,status:'published',regular_date:'2026-12-17',starts_at:'2026-12-17T23:30:00Z',
+    closes_at:'2026-12-17T23:00:00Z',join_mode:'manual',guest_name:'Avery',registered:1,attended:0};
+  const second = {...first,id:lease.lease,revision:2,status:'draft',regular_date:'2026-12-24',guest_name:'Sam',
+    starts_at:'2026-12-24T23:30:00Z',closes_at:'2026-12-24T23:30:00Z'};
+  for (const can_manage of [true,false]) {
+    const {w,read,doc} = page(t,'portal/health-hope-live');
+    w.HTMLDialogElement.prototype.showModal = function(){this.open=true;};
+    const actor = {user:{id:'staff'},access_token:'fixture'};
+    w.supabase = {createClient:() => ({auth:{getSession:async()=>({data:{session:actor}}),onAuthStateChange:()=>{}}})};
+    const calls = [];
+    w.fetch = async (_,init) => {
+      calls.push(JSON.parse(init.body).action);
+      return Response.json({can_manage,sessions:[second,first],settings:{},people:[]});
+    };
+    w.eval(read('portal/health-hope-live.js'));
+    await rendered();
+    const card = status => doc.querySelector('.hhl-session-card[data-status="'+status+'"]');
+    const heading = card('published').querySelector('h3 button');
+    assert.ok(heading);
+    heading.click();
+    const form = doc.getElementById('hhl-session-form');
+    if (can_manage) {
+      assert.equal(w.location.hash,'#scheduling');
+      assert.equal(form.elements.id.value,first.id);
+      assert.equal(form.elements.eastern_start.value,'2026-12-17T18:30');
+      assert.equal(form.elements.eastern_close.value,'2026-12-17T18:00');
+      assert.equal(doc.activeElement,form.elements.eastern_start);
+      doc.querySelector('[data-hhl-page="event-operations"]').click();
+      card('draft').querySelector('.hhl-session-calendar').click();
+      assert.equal(w.location.hash,'#scheduling');
+      assert.equal(form.elements.id.value,second.id);
+      assert.equal(form.elements.revision.value,'2');
+      assert.equal(form.elements.eastern_close.value,'');
+      assert.equal(form.elements.guest_name.value,'Sam');
+    } else {
+      const detail = doc.querySelector('dialog[open]');
+      assert.match(detail.textContent,/Avery/);
+      assert.doesNotMatch(detail.textContent,/Sam/);
+      assert.equal(detail.querySelector('form'),null);
+      assert.equal(doc.getElementById('hhl-staff-management').hidden,true);
+      assert.equal(form.elements.id.value,'');
+      w.dispatchEvent(new w.Event('pagehide'));
+      assert.equal(doc.querySelector('dialog[open]'),null);
+    }
+    assert.deepEqual(calls,['overview']);
+  }
+});
+
 test('registered count filters guests, history retries visibly, Escape restores focus and clears private content',async t => {
   const {w,read,doc} = page(t,'portal/health-hope-live');
   const actor = {user:{id:'owner'},access_token:'owner-token'};

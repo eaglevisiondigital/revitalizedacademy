@@ -160,7 +160,7 @@ test('cache versions publish the guarded core and all five repaired modules',()=
   }
   for(const expected of [
     /portal-executive\.js\?v=167/,
-    /portal-community\.js\?v=167/,
+    /portal-community\.js\?v=wins-2["']/,
     /portal-refuel\.js\?v=167/,
     /portal-permissions\.js\?v=content-library-136["']/,
     /portal-staff-onboarding\.js\?v=advocate-onboarding-20261202-146["']/
