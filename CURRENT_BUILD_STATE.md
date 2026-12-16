@@ -92,6 +92,12 @@ All four [signed-in TEST walkthroughs](docs/engineering/justyn-basecamp/README.m
 
 The staff recipe builder now displays saved instructions. Both mobile member views can jump directly to the method. [Local preview and regression checks](docs/engineering/founder-b5/README.md) use a synthetic copy of Raw Tomato Soup and the existing #342 migration in an isolated database. Source recovery and ingredient reconciliation remain editorial work. No hosted data changes or deployment.
 
+### Staff builder packaging · December 16, 2026 · PR only
+
+At 10:54 UTC the public portal still loaded `portal-recipe-builder.js?v=104` (SHA-256 `04662c483568b01a847b4a126daf11aa2d1938ee607f8bf5eedef9d56f6660db`). This locked script omitted the instructions field. The member recipe script already matched main. The candidate adds the merged builder to the release allowlist and requests version 105. The [packaging regression](tests/release-338-assets.cjs) opens a synthetic import with the built script, reads the saved directions and verifies that recalculation stays disabled. The local Chromium checks cover staff and both member views at 390 and 1440 pixels.
+
+The [import review](docs/engineering/imported-recipe-review.md) also requires the server guard in `20261215131142_hold_imported_recipe_calculation.sql`. It was absent during the production check. Reconcile it before a separately authorized release. Missing directions still need verified source text. This change supplied no content, ran no hosted migration and made no deployment. Signed-in production acceptance remains open.
+
 ## #338 production preparation · 2026-12-15
 
 The nine first-time migrations for calendar, HHL guest sessions, work desk, habits, member profile, nutrition, file delivery, desk commands and file receipts are recorded on production from 20261215042107 through 20261215042144. The earlier restoration remains recorded once at 20261215030246. Read-only verification found both authenticated home RPCs, the non-null staff upload flag with default false, and both file triggers.
