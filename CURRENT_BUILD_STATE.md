@@ -54,6 +54,10 @@ Keep the immutable deploys in `config/release-338-public-files.json` and `config
 
 The staff sign-in screen keeps the approved dark logo on a cream background and uses light footer text on emerald. [Desktop and mobile comparisons, contrast measurements and related screens](docs/engineering/portal-login-contrast/README.md) cover the local check against release #343. Only the shared stylesheet changes in the site build. No artwork, authentication, payment or database changes. No deployment.
 
+## Coaching meeting reschedule · December 16, 2026 · Review only
+
+The client’s Coaching Sessions list now has **Reschedule** for scheduled meetings. The [local walkthrough](docs/engineering/coaching-reschedule/README.md) verified one meeting with the original ID, one calendar entry and one preparation task after reload. Before any approved production rollout, review the pending `20261216105501_reschedule_coaching_prep.sql` trigger fix. Without it a time change may create a second Work Desk reminder.
+
 ## Founder B3 · Coaching session confirmation · December 15, 2026
 
 The client coaching form now checks the exact saved session if a write response is lost. A 12-second write deadline and 3-second scoped read preserve the overall timeout. The [RVA Founder B3 local preview](docs/engineering/founder-b3/README.md) covers the client record, Team Calendar and Work Desk preparation task with synthetic data. No schema changes, deployment or production writes.
