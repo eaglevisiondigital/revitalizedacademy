@@ -100,6 +100,10 @@
   }
 
   const planFilter=el("people-program-filter");
+  const coachFilter=document.querySelector('[data-people-quick="coaching"]');
+  const coachGuidance=el("people-coaching-guidance");
+  let coachingRequested=new URLSearchParams(location.search).get("view")==="my-coaching-clients";
+  const canReadAssignments=()=>portal.hasPermission?.("coaching.view")===true;
   const canRead=()=>Boolean(portal.captureStaffSession()&&portal.hasPermission?.("crm.view"));
 
   // Page eligibility rows before applying directory sort/search and pagination.
@@ -115,18 +119,33 @@
     return rows;
   }
   async function filterByPlan(directory,value,start,end,task){
-    const current=()=>directoryTasks.current(task)&&canRead();
+    const coaching=quickView==="coaching";
+    const current=()=>directoryTasks.current(task)&&canRead()&&(!coaching||canReadAssignments());
     const course=value.startsWith("course:");
     const field=course?"contact_id":"primary_contact_id";
     try{
-      const eligible=await pages(()=>{
-        if(course)return client.from("client_course_enrollments").select("id,contact_id",{count:"exact"})
-          .eq("course_id",value.slice(7)).in("status",["active","completed"]).order("id");
-        let request=client.from("client_memberships").select("id,primary_contact_id",{count:"exact"}).eq("status","active");
-        if(value!=="members")request=request.eq("program_code",value.slice(5));
-        return request.order("id");
-      },current);
-      const ids=new Set(eligible.map(r=>r[field]));
+      // Directory ownership also includes leads and tasks. Only active coaching
+      // assignments belong here, even if another staff member owns the CRM row.
+      let ids;
+      if(coaching){
+        const actor=portal.captureStaffSession()?.userId;
+        if(!actor||!current())return {error:true};
+        const assigned=await pages(()=>client.from("client_coach_assignments")
+          .select("id,contact_id",{count:"exact"}).eq("coach_user_id",actor).eq("status","active").order("id"),current);
+        ids=new Set(assigned.map(r=>r.contact_id));
+        if(!current()||!ids.size)return {data:[],count:0};
+      }
+      if(value){
+        const eligible=await pages(()=>{
+          if(course)return client.from("client_course_enrollments").select("id,contact_id",{count:"exact"})
+            .eq("course_id",value.slice(7)).in("status",["active","completed"]).order("id");
+          let request=client.from("client_memberships").select("id,primary_contact_id",{count:"exact"}).eq("status","active");
+          if(value!=="members")request=request.eq("program_code",value.slice(5));
+          return request.order("id");
+        },current);
+        const enrolled=new Set(eligible.map(r=>r[field]));
+        ids=coaching?new Set([...ids].filter(id=>enrolled.has(id))):enrolled;
+      }
       if(!current()||!ids.size)return {data:[],count:0};
       if(ids.size<=80)return await directory.in("id",[...ids]).range(start,end);
       // Large cohorts use only IDs for the sorted intersection. Load private
@@ -240,8 +259,15 @@
 
     const start=mode==="recent"?0:page*pageSize;
     const end=mode==="recent"?24:start+pageSize-1;
-    if(planFilter.value){
+    applyDataPermissions();
+    coachGuidance.hidden=quickView!=="coaching"||!canReadAssignments();
+    if(planFilter.value||quickView==="coaching"){
+      currentRows=[];
       el("contacts-body").replaceChildren();
+      if(quickView==="coaching"&&!canReadAssignments()){
+        el("people-result-count").textContent="Coaching access is unavailable. Select All for the directory.";
+        return;
+      }
       el("people-result-count").textContent="Filtering people…";
       q=filterByPlan(q.order("id"),planFilter.value,start,end,task);
     }else q=q.range(start,end);
@@ -253,10 +279,12 @@
       return;
     }
     if(!directoryTasks.current(task)||!canRead())return;
+    if(quickView==="coaching"&&!canReadAssignments())return;
     total=count||0;
     render(data||[]);
     updateBulkBar();
-    el("people-result-count").textContent=(mode==="recent"?"Showing recent people · ":"All people · ")+total+" total";
+    const heading=quickView==="coaching"?"My coaching clients":mode==="recent"?"Showing recent people":"All people";
+    el("people-result-count").textContent=heading+" · "+total+" total";
     el("people-page-label").textContent=mode==="recent"?"Recent 25":"Page "+(page+1);
     el("people-prev").disabled=mode==="recent"||page===0;
     el("people-next").disabled=mode==="recent"||(page+1)*pageSize>=total;
@@ -518,7 +546,7 @@
 
   function applyDataPermissions(){
     if(!portal.captureStaffSession())return;
-    const canExport=portal.hasPermission?.("people.export")??false;
+    const canExport=quickView!=="coaching"&&portal.hasPermission?.("people.export");
     const canImport=portal.hasPermission?.("people.import")??false;
     el("people-export").classList.toggle("hidden",!canExport);
     el("people-import").classList.toggle("hidden",!canImport);
@@ -611,9 +639,14 @@
 
   document.querySelectorAll("[data-people-quick]").forEach((button)=>{
     button.addEventListener("click",()=>{
+      if(quickView==="coaching"||button.dataset.peopleQuick==="coaching"){
+        selectedIds.clear();
+        updateBulkBar();
+      }
       quickView=button.dataset.peopleQuick||"all";
       document.querySelectorAll("[data-people-quick]").forEach((b)=>b.classList.toggle("active",b===button));
-      page=0;load();
+      if(quickView==="coaching")setMode("all");
+      else {page=0;load();}
     });
   });
 
@@ -625,7 +658,14 @@
     document.querySelectorAll(".people-row-select").forEach((c)=>c.checked=event.target.checked);
     updateBulkBar();
   });
-  el("people-export").addEventListener("click",exportCsv);
+  el("people-export").addEventListener("click",()=>{
+    // The audited export command cannot filter by coaching assignment.
+    if(quickView==="coaching"){
+      window.alert("CSV export cannot apply the coaching filter. No file was created.");
+      return;
+    }
+    exportCsv();
+  });
   el("people-import").addEventListener("click",openImport);
   el("people-import-file").addEventListener("change",handleImportFile);
   el("people-import-form").addEventListener("submit",submitImport);
@@ -685,6 +725,8 @@
     selectedIds.clear();
     savedViews=[];
     planFilter.replaceChildren();
+    coachFilter.hidden=true;
+    coachGuidance.hidden=true;
     el("contacts-body").replaceChildren();
     el("people-saved-view").replaceChildren();
     el("people-result-count").textContent="";
@@ -693,10 +735,17 @@
   }
   function initialize(){
     if(!canRead())return;
+    coachFilter.hidden=!canReadAssignments();
     populatePlanFilters();
     populateFilters();
     loadSavedViews();
-    load();
+    if(coachingRequested){
+      coachingRequested=false;
+      const url=new URL(location.href);
+      url.searchParams.delete("view");
+      history.replaceState(history.state,"",url);
+      applyConfiguration({quickView:"coaching",mode:"all"});
+    }else load();
   }
   document.addEventListener("ra:staff-access-reset",clearDirectory);
   document.addEventListener("ra:permissions-loaded",()=>canRead()?initialize():clearDirectory());

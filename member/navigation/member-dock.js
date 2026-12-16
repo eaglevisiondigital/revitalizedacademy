@@ -124,6 +124,11 @@
     if (!menu) return;
     menu.classList.add('rva-more-list');
     const items = morePages.map(([href,label,key])=>anchor(href,label,key,false));
+    const coachingClients = menu.querySelector('#my-coaching-clients');
+    if (coachingClients) {
+      coachingClients.prepend(icon('coaching'));
+      items.unshift(coachingClients);
+    }
     const signOut = menu.querySelector('#client-sign-out');
     signOut?.prepend(icon('exit'));
     if (signOut) items.push(signOut);

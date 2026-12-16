@@ -137,3 +137,55 @@ test('Home reads completion progress independently, refreshes after mission writ
   assert.equal(el('client-workspace').hidden,true);
   assert.equal(el('level-value').textContent,'');
 });
+
+test('Home More keeps personal Coaching and checks the signed-in coach before showing the staff link', async t => {
+  const {w,d,el}=page(t,'member/app');
+  let staff, authEvent, allow=true, hold, finish;
+  w.RVA_ENV={};
+  w.supabase={createClient:()=>({
+    auth:{getUser:async()=>({data:{user:{id:'actor'}}}),onAuthStateChange(fn){authEvent=fn;}},
+    async rpc(name){
+      if(name==='member_paid_access_allowed')return {data:true};
+      if(name==='get_my_staff_access')return {data:staff?[staff]:[]};
+      return {data:null};
+    },
+    from(table){
+      assert.equal(table,'my_staff_permissions_view');
+      return {select(){return this;},async in(){
+        if(hold)await new Promise(resolve=>{finish=resolve;});
+        return {data:[{permission_key:'crm.view',allowed:true},{permission_key:'coaching.view',allowed:allow}]};
+      }};
+    }
+  })};
+  w.eval(source('member/navigation/member-dock.js'));
+  w.eval(source('member/app/dashboard-view.js'));
+  w.eval(source('member/app/client-shell.js'));
+  await settle();
+  const shortcut=el('my-coaching-clients');
+  const open=async()=>{
+    el('home-panel').close();
+    d.querySelector('[data-panel="more"]').click();
+    await settle();
+  };
+  await open();
+  assert.equal(shortcut.hidden,true);
+  assert.ok(d.querySelector('#more-links a[href="/member/coaching/"]'));
+  staff={role:'coach',status:'active',onboarding_status:'pending'};
+  await open();
+  assert.equal(shortcut.hidden,true);
+  staff.onboarding_status='complete';
+  await open();
+  assert.equal(shortcut.hidden,false);
+  assert.equal(shortcut.getAttribute('href'),'/portal/?view=my-coaching-clients#people');
+  allow=false;
+  await open();
+  assert.equal(shortcut.hidden,true);
+  allow=true;
+  hold=true;
+  await open();
+  authEvent('SIGNED_OUT',null);
+  finish();
+  await settle();
+  assert.equal(shortcut.hidden,true);
+  assert.equal(el('client-workspace').hidden,true);
+});

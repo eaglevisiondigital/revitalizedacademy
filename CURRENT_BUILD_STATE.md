@@ -4,6 +4,12 @@ Production `member-password-reset` v10 already handles previously invited, relea
 
 For a separately approved release, reconcile the ledger, apply only `20261216005000_member_recovery_audit.sql`, then release the function and the portal overlay in that order. Keep the new handler when reconciling the overlapping recovery changes in #321. Local PostgreSQL and isolated preview Auth tests covered both paths with captured mail, password change, login and replay rejection. Real recipient delivery and sign-in remain owner checks. No production changes were made.
 
+## Coach access from Member Home · December 16, 2026 · PR only
+
+A coach who also uses Member Home can open **More → My coaching clients**. Staff can open **People → My coaching clients** in the portal. The view intersects the signed-in coach’s active assignments with existing People access and filters. The Assigned column identifies the CRM owner. The directory hides CSV export in this view because the audited export cannot apply a coaching assignment filter. No grants, data, authentication rules or payment flows changed.
+
+Local synthetic checks covered the member shortcut, assigned and unassigned clients, lost permissions, sign-out and the release overlay. Chromium reached the assigned record at 390 and 1440 pixels. After an approved release, verify the signed-in coach can open an assigned member and choose **Manage Coaching**. If a member is missing, check the coach’s active assignment and existing staff scope. No production release or signed-in production test took place.
+
 ## Founder release fixes · December 15, 2026 · PR only
 
 The candidate based on `2f0ddd8` packages both sides of Community Wins, links Content Library to the [full-member Articles feed](https://revitalizedacademy.com/member/courses/?view=articles) and refreshes that feed on return. Health & Hope Live sessions and Team Calendar appointments open from the heading or card. [Local browser screenshots](docs/engineering/hosted-proof-fixes/) use synthetic accounts. The archived Netlify snapshot was unavailable for a complete production build. No database changes or deployment.
