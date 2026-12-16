@@ -120,6 +120,10 @@ The [hosted TEST walkthrough](docs/engineering/release-338-library/README.md) co
 
 The [review and evidence](docs/engineering/founder-f1/README.md) cover monthly dates, ordinal weekdays, multiple weekdays and registration-scoped Zoom links. HHL migration 20261215170727 follows B6. Applied locally only. No hosted release or external meeting.
 
+## Advocate dashboard · December 16, 2026 · PR only
+
+The [Add Contacts fix](docs/engineering/advocate-contacts/README.md) puts the existing form above the shortcuts and follow-up tasks. The December 14 check covered the Referrals tab. Local Chromium verified the dashboard with synthetic data at 320, 390 and 1440 pixels. The existing Office API and permissions are unchanged. Production verification remains open.
+
 ## REVIEW ONLY — Justyn system review · December 14, 2026
 
 [PR #338](https://github.com/eaglevisiondigital/revitalizedacademy/pull/338) contains the three requested batches and two Program Library concepts. The [hosted TEST evidence](docs/engineering/justyn-review/README.md) covers all 28 items across serial signed-in walkthroughs. Each item records its preview route, actor, action sequence and screenshots. The [receipt index](docs/engineering/justyn-review/proof/receipts.json) pins the actual capture commits. The design options do not change the live Program Library.

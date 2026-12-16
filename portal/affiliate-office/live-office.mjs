@@ -112,6 +112,15 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     return rows ? `<ul class="affiliate-list">${rows}</ul>` : '<p>No contacts to display.</p>';
   }
 
+  function addContacts() {
+    return panel('Add Contacts', contactForm(), 'referrals');
+  }
+
+  function myContacts() {
+    return panel('My contacts', contactList() +
+      (state.nextContacts ? action('Load more contacts', 'more-contacts') : ''), 'referrals');
+  }
+
   function contactDetails() {
     const contact = state.contact;
     if (!contact) return '';
@@ -193,16 +202,13 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     const linkAvailability = personalLinksEnabled ? '' : '<p class="muted">Personal link creation is unavailable in this preview.</p>';
     switch (pageId) {
       case 'dashboard':
-        return status + `<nav class="affiliate-action-row" aria-label="Quick actions">
+        return status + addContacts() + `<nav class="affiliate-action-row" aria-label="Quick actions">
           ${pageLink('Manage contacts', 'referrals', 'referrals')}
           ${pageLink('Personal links', 'share-center', 'share')}
           ${pageLink('QR tools', 'qr-link-tools', 'link')}
-        </nav><div class="panel-grid wide-left affiliate-work-grid">${tasks()}${panel('My contacts', contactList() +
-          (state.nextContacts ? action('Load more contacts', 'more-contacts') : ''), 'referrals')}</div>` + contactDetails();
+        </nav><div class="panel-grid wide-left affiliate-work-grid">${tasks()}${myContacts()}</div>` + contactDetails();
       case 'referrals':
-        return status + `<div class="affiliate-contact-sections">${panel('Add Contacts', contactForm(), 'referrals')}
-          ${panel('My contacts', contactList() +
-          (state.nextContacts ? action('Load more contacts', 'more-contacts') : ''), 'referrals')}</div>` + contactDetails();
+        return status + `<div class="affiliate-contact-sections">${addContacts()}${myContacts()}</div>` + contactDetails();
       case 'share-center':
       case 'qr-link-tools':
         return status + linkAvailability + `<div class="content-grid affiliate-destinations">${links(null, pageId === 'share-center')}</div>`;
@@ -285,7 +291,12 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     if (!['dashboard', 'referrals'].includes(pageId)) return;
     status('Loading…');
     void Promise.all([fetchContacts(), ...(pageId === 'dashboard' ? [fetchTasks()] : [])]).then(() => {
-      if (state.page === pageId && !disposed) { status(''); redraw(); }
+      if (state.page !== pageId || disposed) return;
+      if (state.status === 'Loading…') status('');
+      // A person can start typing before both dashboard lists have loaded.
+      const grid = host.querySelector('.affiliate-work-grid');
+      if (grid) grid.innerHTML = tasks() + myContacts();
+      else redraw();
     }).catch(error => {
       if (state.page === pageId) status(errorMessage(error));
     });
