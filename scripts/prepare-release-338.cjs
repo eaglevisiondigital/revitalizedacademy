@@ -72,6 +72,11 @@ function reviewedPaths() {
     'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
   ]);
   if (release.advisor_nutrition) addNutrition(release.advisor_nutrition, ['member/ai-coach/ai-coach.js']);
+  addNutrition(release.personalized_plans, [
+    'member/workouts/index.html', 'member/workouts/client-workouts.css',
+    'member/workouts/client-workouts.js', 'member/workouts/route.js',
+    'member/ai-coach/index.html', 'portal/portal-client-plans.css', 'portal/portal-client-plans.js',
+  ]);
   const publicFile = /^(?:assets\/fonts\/noto-sans\/[\w-]+\.(?:woff2|txt)|health-hope-live\.html|css\/[\w-]+\.css|js\/[\w-]+\.js|member\/(?:[\w-]+\/)*[\w-]+\.(?:html|m?js|css|png)|portal\/(?:affiliate-office\/)?[\w-]+\.(?:html|m?js|css))$/;
   for (const file of paths) {
     if (!publicFile.test(file) || file.includes('..') || /(?:payment|invoice|billing|checkout|onboarding)/i.test(file)) {

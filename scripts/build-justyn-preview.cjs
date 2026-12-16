@@ -3,9 +3,12 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {config, deploymentGuard,portalPreview,roundTwoDraft}=require('./staging/config.cjs');
 const root=path.resolve(__dirname,'..');
-function build(env=process.env,out=path.join(root,'dist')) {
+function build(env=process.env,out) {
   const review = portalPreview(env);
-  const bundle = review?.name === 'basecamp';
+  const plans = review?.name === 'plans';
+  const defaultOut = path.join(root, plans ? 'dist-plans-382' : 'dist');
+  out ??= defaultOut;
+  const bundle = plans || review?.name === 'basecamp';
   if (!bundle && review?.name!=='justyn') throw Error('Requires the isolated Justyn preview');
   const c=config(env);
   deploymentGuard(c,env);
@@ -17,6 +20,10 @@ function build(env=process.env,out=path.join(root,'dist')) {
     for (const asset of ['disclaimer.html','member/member-recipes.js','member/member-recipes.css']) files.add(asset);
   }
   const extraFolders=bundle ? ['courses','recipes'] : [];
+  if (plans) {
+    extraFolders.push('workouts', 'ai-coach', 'program-library');
+    files.add('member/client-meal-photo.js');
+  }
   if (review.review === '343') {
     extraFolders.push('challenges','community','walkthrough-display');
     files.add('member/walkthrough-display/art/back.png');
@@ -37,7 +44,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
   // Only replace a previous TEST build under this project's default dist path.
   if(fs.existsSync(out)){
     const marker=path.join(out,'justyn-preview-build.json');
-    if(out!==path.join(root,'dist')||fs.realpathSync(out)!==out||
+    if(out!==defaultOut||fs.realpathSync(out)!==out||
         !fs.lstatSync(marker).isFile()||JSON.parse(fs.readFileSync(marker,'utf8')).projectRef!==c.projectRef)
       throw Error('Build into a new directory');
     fs.renameSync(out,fs.mkdtempSync(path.join(root,'.staging-private-338-'))+'/previous');
@@ -70,7 +77,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
     if(file==='portal/affiliate-office/affiliate-api-transport.mjs')data=data.toString().replace("PRODUCTION_ORIGIN = 'https://revitalizedacademy.com'",'PRODUCTION_ORIGIN = '+JSON.stringify(c.appOrigin));
     // These two migrated TEST members have no paid activation. Resolve only the
     // listed membership-specific reads and habit writes against their scoped RPCs.
-    if(['member/walkthrough-display/page.mjs','member/app/client-shell.js','member/courses/catalog.js','member/habits/habits.js','member/events/events.js'].includes(file))data=data.toString()
+    if(!plans && ['member/walkthrough-display/page.mjs','member/app/client-shell.js','member/courses/catalog.js','member/habits/habits.js','member/events/events.js'].includes(file))data=data.toString()
       .replaceAll("'member_paid_access_allowed'","'justyn_test_member_access'")
       .replaceAll("'get_my_client_dashboard'","'justyn_test_member_dashboard'")
       .replaceAll("'sync_my_habit_checkin'","'review_sync_my_habit_checkin'")
@@ -82,6 +89,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
   write('_headers',`/*\n  Content-Security-Policy: connect-src 'self' ${c.supabaseUrl}; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'\n  X-Robots-Tag: noindex, nofollow, noarchive\n`);
   write('_redirects','/ /portal/ 302\n/login /portal/ 302\n');
   write('justyn-preview-build.json',JSON.stringify({commit:env.COMMIT_REF,projectRef:c.projectRef}));
+  if (plans) return {publicFiles:files.size, project:c.projectRef};
   const binding=path.join(root,'netlify/justyn-preview-functions/_shared/binding.mjs');
   fs.mkdirSync(path.dirname(binding),{recursive:true});
   fs.writeFileSync(binding,`export const origin=${JSON.stringify(c.appOrigin)}, project=${JSON.stringify(c.supabaseUrl)}, key=${JSON.stringify(c.supabaseKey)};\n`);

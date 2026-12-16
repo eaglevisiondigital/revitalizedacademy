@@ -132,6 +132,15 @@
     "portal/portal-work-desk.css",
     "portal/portal-work-desk.js"
   ],
+  "personalized_plans": [
+    "member/workouts/index.html",
+    "member/workouts/client-workouts.css",
+    "member/workouts/client-workouts.js",
+    "member/workouts/route.js",
+    "member/ai-coach/index.html",
+    "portal/portal-client-plans.css",
+    "portal/portal-client-plans.js"
+  ],
   "advisor_nutrition": ["member/ai-coach/ai-coach.js"],
   "nutrition_logging": ["member/nutrition/personal-foods.js", "portal/portal-coach-meals.js", "portal/portal-nutrition-review.js"],
   "meal_capture": ["member/client-meal-photo.js"],
