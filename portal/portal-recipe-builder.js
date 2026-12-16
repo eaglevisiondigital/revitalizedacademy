@@ -11,6 +11,7 @@
   let foods=[];
   let nutrients=[];
   let epoch=0,busy=false;
+  const onReview=()=>Object.hasOwn(activeRecipe?.nutrition_calculation_meta||{},"cronometer_import");
   const current=(token)=>token===epoch&&activeRecipe&&portal.hasPermission?.("learning.manage")===true;
 
   const esc=(value)=>String(value??"")
@@ -35,7 +36,7 @@
         '<p class="eyebrow">RECIPE INGREDIENT BUILDER</p>'+
         '<div class="recipe-builder-title-row">'+
           '<div><h2 id="recipe-builder-title">Build Recipe</h2><p id="recipe-builder-subtitle">Link ingredients to the Food Library and calculate the complete nutrient profile.</p></div>'+
-          '<button id="recipe-builder-recalculate" class="primary-button compact" type="button">Recalculate Nutrition</button>'+
+          '<button id="recipe-builder-recalculate" class="primary-button compact" type="button" disabled>Recalculate Nutrition</button>'+
         '</div>'+
         '<section class="recipe-builder-overview">'+
           '<label><span>Recipe servings</span><div class="recipe-builder-inline"><input id="recipe-builder-servings" type="number" min="0.1" step="0.1"><button id="recipe-builder-save-servings" class="secondary-button compact" type="button">Save</button></div></label>'+
@@ -78,7 +79,9 @@
     modal.querySelector("#recipe-builder-food")?.addEventListener("change",renderFoodHint);
     modal.querySelector("#recipe-builder-search")?.addEventListener("click",()=>window.RA_FOOD_DATABASE?.open({methodologyId:activeRecipe.methodology_id,onSelect:async food=>{const token=epoch;await refresh();if(!current(token))return;modal.querySelector('#recipe-builder-food').value=food.id;renderFoodHint();}}));
     modal.querySelector("#recipe-builder-add")?.addEventListener("click",()=>mutate(addIngredient));
-    modal.querySelector("#recipe-builder-recalculate")?.addEventListener("click",()=>mutate(recalculate));
+    modal.querySelector("#recipe-builder-recalculate")?.addEventListener("click",event=>{
+      if(!event.currentTarget.disabled)mutate(recalculate);
+    });
     modal.querySelector("#recipe-builder-save-servings")?.addEventListener("click",()=>mutate(saveServings));
     return modal;
   }
@@ -174,7 +177,7 @@
     if(!ingredients.length){
       const empty=document.createElement("div");
       empty.className="recipe-builder-empty";
-      empty.textContent="No ingredients yet. Add foods from the Food Library to start calculating this recipe.";
+      empty.textContent=onReview()?"No ingredients recorded.":"No ingredients yet. Add foods from the Food Library to start calculating this recipe.";
       root.append(empty);
       return;
     }
@@ -227,6 +230,30 @@
 
   function renderCalculation(){
     const state=modal.querySelector("#recipe-builder-calculation-state");
+    const button=modal.querySelector("#recipe-builder-recalculate");
+    button.disabled=onReview();
+    if(onReview()){
+      const previous=activeRecipe.nutrition_calculation_meta.cronometer_import?.previous_record?.ingredients;
+      const sameRecipe=Array.isArray(previous)&&previous.every(item=>item?.recipe_id===activeRecipe.id);
+      const count=ingredients.length;
+      const comparison=!sameRecipe
+        ? "No comparable earlier count."
+        : previous.length===count
+          ? "Count unchanged. Check the ingredients and amounts."
+          : "Count changed from "+previous.length+" to "+count+". Check the ingredients and amounts.";
+      const method=String(activeRecipe.instructions||"").trim();
+      const hasMethod=method&&!/^amount:[^\r\n]*$/i.test(method);
+      modal.querySelector("#recipe-builder-subtitle").textContent="Nutrition calculation is paused until the founders review this import.";
+      modal.querySelector(".recipe-builder-nutrition strong").textContent="Saved nutrition";
+      modal.querySelector(".recipe-builder-nutrition span").textContent="These values do not update with edits to ingredients or servings.";
+      state.className="recipe-builder-calculation-state incomplete";
+      const title=document.createElement("strong");
+      title.textContent=hasMethod?"Method present. Verify against the source.":"Method missing. Original directions needed.";
+      const detail=document.createElement("span");
+      detail.textContent="Current ingredients: "+count+". "+comparison;
+      state.replaceChildren(title,detail);
+      return;
+    }
     const meta=activeRecipe?.nutrition_calculation_meta||{};
     const calculated=activeRecipe?.nutrition_calculated_at;
     if(!calculated){
@@ -248,7 +275,7 @@
     if(!present.length){
       const empty=document.createElement("div");
       empty.className="recipe-builder-empty";
-      empty.textContent="No calculated nutrients yet.";
+      empty.textContent=onReview()?"No saved nutrients.":"No calculated nutrients yet.";
       root.append(empty);
       return;
     }
@@ -353,6 +380,12 @@
 
   async function recalculate(quiet=false){
     if(!activeRecipe)return;
+    // Ingredient and serving edits must refresh the view without replacing
+    // imported nutrition or the source snapshot awaiting editorial review.
+    if(onReview()){
+      if(quiet)await refresh();
+      return;
+    }
     const token=epoch;
     if(!quiet)status("Calculating full recipe nutrition...");
     const {data,error}=await client.rpc("recalculate_recipe_nutrition",{p_recipe_id:activeRecipe.id});
