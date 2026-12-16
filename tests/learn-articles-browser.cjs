@@ -4,6 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomBytes, randomUUID, createHmac } = require('node:crypto');
 const { readFileSync, mkdirSync, readdirSync } = require('node:fs');
+const { join } = require('node:path');
 const { execFileSync, spawn } = require('node:child_process');
 const { setTimeout: wait } = require('node:timers/promises');
 const { chromium } = require('playwright');
@@ -15,6 +16,7 @@ const { installBetaFixture } = require('./helpers/beta-core-fixture.cjs');
 const output = process.env.RVA_F4_PROOF;
 const baseline = '48d0a0d3059b3a5a099b7fbee091875a9bbc12aa';
 const origin = 'https://rva-founder-f4.test';
+const site = process.env.RVA_F4_SITE || '.';
 
 async function preview(t) {
   const host = '127.0.0.1';
@@ -120,10 +122,15 @@ test('Article drafts, publication, Learn feed, permalink, edits and archive', as
   }
   for (const before of [true,false]) {
     if(before&&!output)continue;
-    const file=name=>before?execFileSync('git',['show',baseline+':'+name],{encoding:'utf8'}):readFileSync(name,'utf8');
-    const html=route=>file(route+'/index.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
+    const file=name=>before?execFileSync('git',['show',baseline+':'+name],{encoding:'utf8'}):readFileSync(join(site,name),'utf8');
+    // Preserve the page's own entry points, including the versions and order it ships.
+    const scripts=new Set(['/portal/portal-shell.js','/portal/portal-programs.js','/member/navigation/member-dock.js','/member/courses/catalog.js']);
+    const html=route=>file(route+'/index.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,tag=>{
+      const src=tag.match(/\bsrc=["']([^"']+)["']/)?.[1];
+      return src && scripts.has(new URL(src,origin+'/'+route+'/').pathname) ? tag : '';
+    });
     const pages={staff:html('portal'),member:html('member/courses')};
-    async function open(staff) {
+    async function open(staff, path=staff?'/portal/#content-library':'/member/courses/') {
       const page=await browser.newPage({viewport:{width:1440,height:960},locale:'en-US'});
       page.setDefaultTimeout(90000);
       page.on('pageerror',err=>errors.push(err.message));
@@ -133,6 +140,7 @@ test('Article drafts, publication, Learn feed, permalink, edits and archive', as
         if(url.pathname==='/portal/' || url.pathname==='/member/courses/') {
           return route.fulfill({contentType:'text/html',body:pages[staff?'staff':'member']});
         }
+        if(scripts.has(url.pathname))return route.fulfill({contentType:'application/javascript',body:file(url.pathname.slice(1))});
         if(/^\/rest\/v1\/(learning_articles|rpc\/member_paid_access_allowed)$/.test(url.pathname)){
           const response=await route.fetch({url:api+url.pathname.slice(8)+url.search,
             headers:{...req.headers(),authorization:'Bearer '+(staff?token:reader)}});
@@ -144,14 +152,15 @@ test('Article drafts, publication, Learn feed, permalink, edits and archive', as
         }
         if(url.pathname==='/member/courses/catalog.css')return route.fulfill({contentType:'text/css',body:file('member/courses/catalog.css')});
         if(/^\/(?:member|portal|css|assets)\/[\w./-]+\.(?:css|png|svg|woff2|webp)$/.test(url.pathname)) {
-          return route.fulfill({path:url.pathname.slice(1)}).catch(()=>route.abort());
+          return route.fulfill({path:join(site,url.pathname.slice(1))}).catch(()=>route.abort());
         }
         return route.abort();
       });
       await page.addInitScript({path:'node_modules/@supabase/supabase-js/dist/umd/supabase.js'});
       await page.addInitScript({content:'window.setupFixture='+installBetaFixture.toString()});
       await page.addInitScript(({uid,member,staff})=>{
-        addEventListener('DOMContentLoaded',()=>{
+        document.addEventListener('readystatechange',()=>{
+          if(document.readyState!=='interactive')return;
           const live=window.supabase.createClient(location.origin,'local-only',{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
           const {client}=window.setupFixture(window);
           const from=client.from;
@@ -160,6 +169,14 @@ test('Article drafts, publication, Learn feed, permalink, edits and archive', as
             document.getElementById('auth-view').classList.add('hidden');
             document.getElementById('portal-view').classList.remove('hidden');
             window.RA_PORTAL.currentUserId=()=>uid;
+            // The release reconciler retains the authenticated task guards.
+            const session={userId:uid};
+            window.RA_PORTAL.captureStaffSession=()=>session;
+            window.RA_PORTAL.isStaffSessionCurrent=value=>value===session;
+            window.RA_PORTAL.createAuthenticatedTaskGuard=()=>{
+              let epoch=0;
+              return {begin:()=>++epoch,current:task=>task===epoch,cancel:()=>epoch++};
+            };
           } else {
             window.RVA_ENV={};
             window.supabase={createClient:()=>client};
@@ -170,9 +187,7 @@ test('Article drafts, publication, Learn feed, permalink, edits and archive', as
           }
         });
       },{uid,member,staff});
-      const scripts=staff?['portal/portal-shell.js','portal/portal-programs.js']:['member/navigation/member-dock.js','member/courses/catalog.js'];
-      for(const src of scripts) await page.addInitScript({content:"addEventListener('load',()=>{"+file(src)+"\n})"});
-      await page.goto(origin+(staff?'/portal/#content-library':'/member/courses/'));
+      await page.goto(origin+path);
       return page;
     }
     const staff=await open(true);
@@ -192,10 +207,23 @@ test('Article drafts, publication, Learn feed, permalink, edits and archive', as
       await editor.getByText('Save Draft').click();
       await row.locator('.draft').waitFor();
       assert.equal((await db.query('select count(*) from learning_articles where status=\'draft\'')).rows[0].count,'1');
+      const link=panel.getByRole('link',{name:/Open Learn articles/});
+      const path=await link.getAttribute('href');
+      assert.equal(path,'/member/courses/?view=articles');
+      const feed=await open(false,path);
+      const cards=feed.locator('.rva-article-card a');
+      await cards.first().waitFor();
+      assert.equal(await cards.count(),2);
+      assert.ok(!(await cards.allTextContents()).includes(title));
       await row.getByText('Publish',{exact:true}).click();
       await row.locator('.published').waitFor();
+      await feed.bringToFront();
+      await feed.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+      await cards.filter({hasText:title}).waitFor();
+      assert.equal(await cards.first().textContent(),title);
+      await feed.close();
     }
-    await shot(staff,'staff-'+mode,'.program-content-tabs');
+    await shot(staff,'staff-'+mode,'#program-content-panel .program-content-tabs');
     console.log('Library',mode);
     const learn=await open(false);
     await learn.locator('.rva-course-featured').waitFor();

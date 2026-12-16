@@ -1,3 +1,7 @@
+## Founder release fixes · December 15, 2026 · PR only
+
+The candidate based on `2f0ddd8` packages both sides of Community Wins, links Content Library to the [full-member Articles feed](https://revitalizedacademy.com/member/courses/?view=articles) and refreshes that feed on return. Health & Hope Live sessions and Team Calendar appointments open from the heading or card. [Local browser screenshots](docs/engineering/hosted-proof-fixes/) use synthetic accounts. The archived Netlify snapshot was unavailable for a complete production build. No database changes or deployment.
+
 ## Member Community Like colors · December 15, 2026 · PR only
 
 Both hearts and the liked label use emerald `#073D27`. Contrast is 9.99:1 on the pale green `#D7EDDD` pill and 11.87:1 for the outline on cream. Only `member/community/board.css` changed in the 726-file local build. [Mobile and desktop screenshots](docs/engineering/community-like/) show the same synthetic post before and after. No pixels changed outside Like. No deployment.

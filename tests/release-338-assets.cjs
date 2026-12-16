@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
+const { JSDOM } = require('jsdom');
 const { prepare, reviewedPaths } = require('../scripts/prepare-release-338.cjs');
 const release = require('../config/release-338-public-files.json');
 const root = path.resolve(__dirname, '..');
@@ -40,13 +41,24 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   ]);
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
   assert.ok(paths.includes('member/community/board.css'));
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
   }
   assert.deepEqual(Object.keys(release.preserve).sort(), [...require('../scripts/release-338-portal.cjs').keys()].sort());
   for (const file of paths) assert.ok(fs.lstatSync(path.join(root, file)).isFile(), file);
+});
+
+test('the release replaces the locked Community readers, composer and manager together', () => {
+  const paths = new Set(reviewedPaths());
+  for (const file of [
+    'member/community/index.html', 'member/community/page.mjs',
+    'member/community/feed-groups.mjs', 'member/community/actions.mjs',
+    'portal/portal-community.js',
+  ]) assert.ok(paths.has(file), file);
+  // Keep the published feed typography, button sizes and colors.
+  assert.equal(paths.has('portal/portal-community.css'), false);
 });
 
 test('a stale directory or a symlink cannot be used in place of the pinned deploy', t => {
@@ -123,6 +135,35 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(receipt.files, all.length + 1);
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
   assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
+  assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
+  assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2"/);
+  assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
+  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
+  assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=13"/);
+  await t.test('the packaged Wins control switches in both directions for a manager', async () => {
+    const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
+    try {
+      const query = { data: [] };
+      for (const method of ['select', 'eq', 'order', 'maybeSingle', 'in', 'neq', 'limit']) query[method] = () => query;
+      window.RA_PORTAL = {
+        authClient: { from: () => query },
+        captureStaffSession: () => true,
+        hasPermission: key => key === 'community.manage',
+        createAuthenticatedTaskGuard: () => ({ begin: () => 1, current: () => true }),
+      };
+      window.eval(output('portal/portal-community.js'));
+      const [feed, wins] = window.document.querySelectorAll('#community-sections button');
+      for (const [active, other, empty] of [[wins, feed, /No wins/], [feed, wins, /No community posts/]]) {
+        active.click();
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(active.getAttribute('aria-pressed'), 'true');
+        assert.equal(other.getAttribute('aria-pressed'), 'false');
+        assert.match(window.document.querySelector('#community-admin-feed .empty-state').textContent, empty);
+      }
+    } finally {
+      window.close();
+    }
+  });
   assert.match(output('portal/index.html'), /id="client-starting-score"/);
   for (const module of ['portal-billing', 'portal-overrides', 'portal-client-billing', 'portal-payment-requests']) {
     assert.ok(output('portal/index.html').includes(module + '.js?v=nmi-20261214'));
