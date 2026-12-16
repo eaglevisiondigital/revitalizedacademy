@@ -117,6 +117,7 @@
 
           <section class="rvan-panel rvan-add">
             <h3>Add Food or Recipe</h3>
+            <section data-nutrition="photo" aria-label="Meal photo" hidden></section>
             <form class="rvan-find-form" data-nutrition="search-form" role="search" aria-label="Food database">
               <label>Search foods
                 <input type="search" data-nutrition="search" placeholder="Food name or brand" maxlength="100" required>
@@ -208,6 +209,12 @@
     const manualFields = [...el("manual-nutrients").querySelectorAll("input")];
     const submitButton = el("log-form").querySelector('button[type="submit"]');
     el("date").value = selectedDate;
+    const photo = window.RVAClientMealPhoto?.mount({
+      root: el("photo"), client, meals, canUse: () => active() && ready && !writing,
+      onSave(params) {
+        return mutate("log_my_client_manual_nutrition", { ...params, p_log_date: selectedDate }, "Meal added to your diary.");
+      },
+    });
 
     function status(message = "", error = false) {
       el("diary-status").textContent = message;
@@ -217,6 +224,7 @@
       const disabled = !active() || !ready || writing;
       panel.querySelectorAll(".rvan-add input,.rvan-add select,.rvan-add button,.rvan-hydration :is(input,select,button),.rvan-saved button")
         .forEach((n) => { n.disabled = disabled; });
+      photo?.lock();
       el("source").disabled = disabled || manual || !sources.size;
       el("manual-label").disabled = disabled || !manual;
       el("scan").disabled = disabled || !detector || Boolean(camera);
@@ -233,6 +241,7 @@
     }
     function clear() {
       ready = false;
+      photo?.clear();
       findRequest++;
       stopCamera();
       stopVoice();
@@ -848,6 +857,7 @@
           el("create-meal").focus();
           el("saved-list").scrollIntoView({block:"center"});
         }
+        return true;
       } catch {
         if (!active()) return;
         if (name === "log_my_client_manual_nutrition") {
@@ -1022,6 +1032,7 @@
     return () => {
       if (disposed) return;
       disposed = true;
+      photo?.dispose();
       stopCamera();
       stopVoice();
       panel.remove();
