@@ -120,15 +120,19 @@
     el('level-status').hidden = Boolean(level);
     el('level-status').textContent = loading ? 'Loading…' : 'Unavailable';
 
-    const habits = Array.isArray(data?.habits) ? data.habits.filter(habit =>
-      typeof habit?.id === 'string' && habit.id.trim() && typeof habit.name === 'string' && habit.name.trim()) : [];
+    const verified = Array.isArray(data?.habits) && data.habits.every(habit =>
+      typeof habit?.id === 'string' && habit.id.trim() && typeof habit.name === 'string' &&
+      habit.name.trim() && typeof habit.completed === 'boolean');
+    const habits = verified ? data.habits : [];
     const count = habits.filter(habit => habit?.completed === true).length;
     const progress = el('journey-progress');
     progress.hidden = !habits.length;
-    progress.textContent = habits.length ? Math.round(count * 100 / habits.length) + '% Complete' : '';
+    const rounded = habits.length ? Math.round(count * 100 / habits.length) : 0;
+    const rate = count < habits.length ? Math.min(99, rounded) : rounded;
+    progress.textContent = habits.length ? rate + '% Complete' : '';
     progress.title = habits.length ? count + ' of ' + habits.length + ' complete' : '';
     el('journey-empty').hidden = habits.length > 0;
-    el('journey-empty').textContent = loading ? 'Loading today’s journey…' : data ? 'No habits are due today.' : 'Journey details are unavailable.';
+    el('journey-empty').textContent = loading ? 'Loading today’s journey…' : verified ? 'No habits are due today.' : 'Journey details are unavailable.';
     const rows = habits.map(habit => {
       const row = document.createElement('li');
       const complete = habit?.completed === true;

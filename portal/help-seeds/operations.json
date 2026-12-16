@@ -20,13 +20,13 @@
     "category": "Advocates and Staff",
     "steps": [
       "Open Team → Permissions, then select Invite Staff.",
-      "Enter the team member’s Name, Email, and Phone. Choose the Role and add an optional Internal reason / note.",
+      "Enter the team member’s Name, Email, and Phone. Choose the Role and check People data scope. For a coach who should see only assigned clients, choose Coach and Assigned People Only. Add an optional Internal reason / note.",
       "Select Send Staff Invitation. Check the confirmation. When there is a matching ReVitalized login, the portal reports that it applied staff access to that account.",
       "Find the person in Team Permissions and select Manage to review their role and People data scope. To change the scope, select the new value, enter the reason, and select Save People Scope."
     ],
     "keywords": ["add staff", "new team member", "employee", "coach invite", "administrator", "staff account", "grant access"],
     "availability": "available",
-    "note": "This requires staff management permission. An Owner account is required to invite another Owner. The invitation applies the role’s default People data scope. Set a different scope using Manage after the account appears."
+    "note": "This requires staff management permission. An Owner account is required to invite another Owner. Confirm the selected scope before sending. Assigning clients and completing staff onboarding are separate steps."
   },
   {
     "slug": "invite-an-advocate",

@@ -907,6 +907,10 @@
     if(formStatus)portal.showStatus(formStatus,"");
   }
 
+  function recipeOnReview(key,row){
+    return key==="recipes"&&Object.hasOwn(row?.nutrition_calculation_meta||{},"cronometer_import");
+  }
+
   async function editContent(key,row){
     if(!canManagePrograms())return;
     activeContent=key;openContentModal();
@@ -933,7 +937,7 @@
     dynamicFields.querySelectorAll("input,select,textarea").forEach(input=>{
       const field=input.id.replace(/^content-/,"").replaceAll("-","_");
       const value=input.dataset.nutrientKey?data.nutrition?.[input.dataset.nutrientKey]:data[aliases[field]||field];
-      if(key==="recipes"&&data.nutrition_calculated_at&&input.dataset.nutrientKey)input.disabled=true;
+      if(key==="recipes"&&(data.nutrition_calculated_at||recipeOnReview(key,data))&&input.dataset.nutrientKey)input.disabled=true;
       if(input.type==="checkbox")input.checked=value===true;
       else input.value=Array.isArray(value)?value.join(", "):value??"";
       if(key==="foods"&&data.provider==='usda_fdc'&&(input.dataset.nutrientKey||["content-brand","content-barcode","content-serving-size","content-serving-unit","content-grams-serving","content-data-source","content-source-record-id","content-source-verified"].includes(input.id)))input.disabled=true;
@@ -951,6 +955,9 @@
       portal.showStatus(formStatus,"");
     }
     if(key==="exercises"){dynamicFields.querySelector(".exercise-local-fields")?.remove();window.RA_EXERCISE_LIBRARY?.fields(dynamicFields,data);}
+    if(recipeOnReview(key,data)){
+      contentModal.querySelector(".program-content-intro").textContent="Nutrition calculation is paused for editorial review. Saved values stay unchanged. Use Build Recipe to check the method and ingredient count.";
+    }
     // Composition remains bound to its original methodology.
     const methodology=document.getElementById("content-methodology");if(methodology)methodology.disabled=true;
     if(key==="foods"&&data.provider==='usda_fdc'){contentTitle.disabled=true;portal.showStatus(formStatus,"USDA composition is read-only. Use Refresh from Source to update it.");}
@@ -1647,6 +1654,12 @@
       contentList.append(notice);
       return;
     }
+    if(activeContent==="recipes"&&canManagePrograms()&&!window.RA_RECIPE_INGESTION){
+      const notice=document.createElement("p");
+      notice.className="panel-note";
+      notice.textContent="Recipe file import is unavailable. Use New Content to create a draft manually.";
+      contentList.append(notice);
+    }
     if(!rows.length){
       const empty=document.createElement("div");
       empty.className="program-content-empty";
@@ -1670,6 +1683,7 @@
       const text=document.createElement("div");text.className="program-content-copy-text";
       const name=document.createElement("strong");name.textContent=row.title||row.name||"Untitled";
       const desc=document.createElement("span");desc.textContent=activeContent==="habits"?row.instructions:row.description||contentDetail(activeContent,row);
+      if(recipeOnReview(activeContent,row))desc.textContent+=" · Nutrition calculation paused for review";
       text.append(name,desc);copy.append(text);
       const detail=document.createElement("span");detail.textContent=contentDetail(activeContent,row);
       const rowState=activeContent==="habits"?"active":activeContent==="foods"?(row.active?"active":"inactive"):String(row.status||"draft").toLowerCase();
@@ -1947,10 +1961,11 @@
     }
 
     const calculatedRecipe=key==="recipes"&&contentEdit?.nutrition_calculated_at;
-    const recalculateEditedRecipe=calculatedRecipe&&Number(payload.servings)!==Number(contentEdit.servings);
+    const onReview=recipeOnReview(key,contentEdit);
+    const recalculateEditedRecipe=calculatedRecipe&&!onReview&&Number(payload.servings)!==Number(contentEdit.servings);
     if(contentEdit){
       if(key!=="articles")payload.updated_at=new Date().toISOString();
-      if(calculatedRecipe)delete payload.nutrition;
+      if(calculatedRecipe||onReview)delete payload.nutrition;
       delete payload.status;delete payload.active;delete payload.created_by;delete payload.guidance_status;delete payload.tags;
       delete payload.methodology_id;
       if(key==="foods"&&contentEdit.provider==='usda_fdc')for(const field of ['name','brand','barcode','nutrition','serving_size','serving_unit','grams_per_serving','data_source','source_record_id','source_verified'])delete payload[field];
