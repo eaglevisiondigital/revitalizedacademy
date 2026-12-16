@@ -94,7 +94,11 @@ function reviewedPaths() {
   if (copy.length !== 1 || copy[0] !== 'js/health-profile91-data-2.js' || paths.includes(copy[0])) {
     throw Error('Unexpected intake copy correction');
   }
-  return [...paths, ...nmi, ...copy];
+  const progress = release.member_progress;
+  if (progress.length !== 1 || progress[0] !== 'member/progress/progress.js' || paths.includes(progress[0])) {
+    throw Error('Unexpected member progress replacement');
+  }
+  return [...paths, ...nmi, ...copy, ...progress];
 }
 
 function overlayAsset(file, source, before) {

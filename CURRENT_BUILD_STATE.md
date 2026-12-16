@@ -58,6 +58,9 @@ The staff sign-in screen keeps the approved dark logo on a cream background and 
 
 The client coaching form now checks the exact saved session if a write response is lost. A 12-second write deadline and 3-second scoped read preserve the overall timeout. The [RVA Founder B3 local preview](docs/engineering/founder-b3/README.md) covers the client record, Team Calendar and Work Desk preparation task with synthetic data. No schema changes, deployment or production writes.
 
+## Member Progress accuracy · December 15, 2026 · Review only
+
+[Progress evidence and assessment limits](docs/engineering/member-progress-accuracy.md) cover scheduled weekly habits, preserved prior targets, completion percentages and missing data. The member-app migration requires the matching Progress reader and habit library. Chromium and local PostgreSQL tests used synthetic inputs. The exact assessment Q11 and popup remain unidentified. No remote migration or deployment.
 ## Agreement Library · December 15, 2026 · Review only
 
 The [editor and release notes](docs/engineering/agreement-library/README.md) describe draft creation, revision by new version, and transactional attachment to an exact eligible plan under the existing publication gate. In-use and special terms require separate review. Forward migration `20261215130454_staff_agreement_library.sql` and the two-file overlay remain unapplied. Evidence is local and synthetic. Hosted TEST and genuine staff use are outstanding.

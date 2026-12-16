@@ -107,10 +107,10 @@
     const dashboard = home.status === 'fulfilled' && !home.value.error ? home.value.data : null;
     const habits = progress.status === 'fulfilled' && !progress.value.error && progress.value.data?.date === day
       ? progress.value.data : null;
-    // A missing progress read must never display the legacy all-habits streak.
+    // Only the dated habit read verifies today's due list and streak.
     renderDashboard(dashboard || habits ? {
       ...dashboard,
-      habits: habits?.habits ?? dashboard?.habits,
+      habits: habits?.habits,
       streak: habits?.streak,
       dashboard_level: habits?.dashboard_level,
     } : null);
