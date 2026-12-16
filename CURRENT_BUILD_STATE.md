@@ -8,11 +8,7 @@ Merge #336 before #350 using a merge commit so Git retains the shared history. T
 
 The isolated transport checks the transaction and operation together before reporting a gateway state. Evidence excludes raw responses, keys and transaction references. The local PostgreSQL and browser tests use synthetic data. No hosted payment, reversal, access change or production release is certified by these tests.
 
-## Review only — PR 336 preview database, Round 6 — 2026-12-14
-
-The [preview bridge and verification order](supabase/environment-migrations/billing-preview-336/README.md) target only `rva-nmi-billing-preview-336` (`nqijwrtgnivvkocwqkmh`). Read-only checks before and after the interrupted bridge submission found the same 66 migration records through `20261015134741`, no payment tables and the same active agreement fingerprint. No hosted migration is recorded. The three original forward files remain unchanged.
-
-Local PostgreSQL verification used an isolated October staging fixture and an active agreement mapping. The authenticated deposit and receipt RPCs produced three audit entries, deduplicated a retry and rolled back all synthetic records. The roster showed all four billing states. The preview-only roster correction reads verified NMI enrollment balances without changing the staging access gate. Local results provide no hosted transaction or role-view evidence.
+**December 16 TEST update.** The [preview bridge and verification order](supabase/environment-migrations/billing-preview-336/README.md) target only branch `nqijwrtgnivvkocwqkmh`. The initial 66-entry history now includes the preview bridge and the reviewed corrections from both candidates. The original agreement mapping is unchanged. The six approved plans survived a second seed with no changes. A temporary finance fixture read back a pending assignment and a draft invoice, then rolled both back. The TEST branch still needs authorized staff access and isolated server settings for on-screen proof. No payment was attempted.
 
 ## Review only — NMI billing, Round 4 — 2026-12-14
 
@@ -28,12 +24,13 @@ Draft PR #336 targets an unpublished Deploy Preview. The payment functions and h
 - `20261214172838_rva_billing_members_by_plan.sql` adds the finance-scoped roster.
 - `20261214172845_billing_subscription_invoices.sql` ties paid cycles to invoices and projects refunds and external receipts into payment history.
 
-**Hosted acceptance remains blocked.** The preview catalog lacks `private.payment_requests`, `private.payment_invoices`, `private.nmi_billing_history`, `private.nmi_payment_attempts`, `private.nmi_payment_ledger` and `public.staff_billing_subscription_list(uuid)`. Refunds use the NMI attempts and ledger tables. There is no `private.refund_requests` dependency. Reconcile the dedicated branch schema and migration history before provisioning. Use approved sandbox payment configuration and eligible synthetic contacts, memberships and enrollment pricing. No hosted payment or refund evidence exists for this round. Local browser, HTTP and PostgreSQL tests use synthetic data and simulated external responses.
+**Acceptance.** Verify each role on the unpublished preview. Confirm TEST mode on screen before each payment or reversal. Check a settled refund separately from an authorization void. Keep private references, raw replies, payment links, credentials and card data out of all evidence.
 
-- Invoice and plan commands need `RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY`. The roster reads `staff_billing_members_by_plan()` with an authorized staff session.
-- Online collection and reversal also need `RVA_BILLING_NMI_SANDBOX_APPROVED`, `RVA_BILLING_NMI_SANDBOX_API_KEY`, `RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY`, `RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY` and `RVA_BILLING_NMI_SANDBOX_CAD_PROCESSOR_ID`.
-- Sending payment links and receipts needs `RVA_BILLING_PREVIEW_RESEND_API_KEY` and `RVA_BILLING_PREVIEW_RESEND_FROM`. The background due-charge worker alone needs `RVA_BILLING_PREVIEW_WORKER_TOKEN`.
-- Verify each role on the unpublished preview. For payments, retain the sandbox transaction ID and confirm the linked client invoice and audit history. For the two enrollment link paths, retain separate transaction IDs. Confirm a settled refund separately from a void. Exclude card details, private links and credentials from all evidence.
+## Member password recovery · December 15, 2026 · PR only
+
+Production `member-password-reset` v10 already handles previously invited, released trial reservations. This candidate brings the same eligibility checks into main, adds a scoped **Send password reset** action in People, and records sanitized outcomes for self-service and staff requests. The [owner procedure](docs/operations/member-password-recovery.md) covers immediate recovery, verification and rollback. No bulk account changes are needed.
+
+For a separately approved release, reconcile the ledger, apply only `20261216005000_member_recovery_audit.sql`, then release the function and the portal overlay in that order. Keep the new handler when reconciling the overlapping recovery changes in #321. Local PostgreSQL and isolated preview Auth tests covered both paths with captured mail, password change, login and replay rejection. Real recipient delivery and sign-in remain owner checks. No production changes were made.
 
 ## Founder release fixes · December 15, 2026 · PR only
 
