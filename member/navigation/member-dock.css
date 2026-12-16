@@ -1,4 +1,4 @@
-.rva-unified-dock[aria-label],.member-home .dock.rva-home-dock{position:fixed;z-index:20;inset:auto 0 0 0;margin:0 auto;transform:none;display:grid;grid-template-columns:1fr 1.36fr 1fr 1fr 1.15fr 2.75rem;grid-template-rows:minmax(0,1fr);width:min(100%,45rem);height:calc(3.5rem + env(safe-area-inset-bottom));min-height:0;padding:.26rem .35rem max(.32rem,env(safe-area-inset-bottom));background:#F7F3E9;border:0;border-top:1px solid #ddd8cb;box-shadow:none;overflow:visible;box-sizing:border-box}
+.rva-unified-dock[aria-label],.member-home .dock.rva-home-dock{position:fixed;z-index:20;inset:auto 0 0 0;margin:0 auto;transform:none;display:grid;grid-template-columns:1fr 1.36fr 1fr minmax(max-content,1fr) 1.15fr 2.75rem;grid-template-rows:minmax(0,1fr);width:min(100%,45rem);height:calc(3.5rem + env(safe-area-inset-bottom));min-height:0;padding:.26rem .35rem max(.32rem,env(safe-area-inset-bottom));background:#F7F3E9;border:0;border-top:1px solid #ddd8cb;box-shadow:none;overflow:visible;box-sizing:border-box}
 .rva-unified-dock[hidden]{display:none}
 .rva-unified-dock[aria-label]>a,.rva-unified-dock[aria-label] summary,.rva-home-dock>a,.rva-home-dock>button{display:grid;align-content:center;justify-items:center;gap:.12rem;box-sizing:border-box;min-width:0;min-height:2.8rem;padding:.14rem .05rem;font:650 clamp(.57rem,2.55vw,.73rem)/1.1 "Noto Sans",system-ui,sans-serif;text-decoration:none;text-align:center;color:#19382b;border-radius:.5rem;border:0;background:transparent}
 .rva-unified-dock[aria-label]>a>span,
@@ -224,6 +224,22 @@ nav.rva-unified-dock[aria-label] summary[data-current] {
 nav.rva-unified-dock[aria-label] details.rva-dock-more,
 .member-home nav.dock.rva-home-dock > button {
   border-inline-start-color: rgba(255,255,255,.20);
+}
+/* Reserve the fourth slot's full label before dividing the remaining space. */
+nav:is(.rva-home-dock, .rva-unified-dock)[aria-label] > a[href="/member/program-library/"] {
+  padding-inline: .25rem;
+}
+/* The cream tile identifies the nine-dot menu on both versions of the dock. */
+nav.rva-home-dock button[data-panel="more"] > svg,
+nav.rva-unified-dock .rva-dock-more > summary > svg {
+  box-sizing: border-box;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: .3rem;
+  border-radius: .55rem;
+  background: var(--rva-cream);
+  color: var(--rva-emerald);
+  stroke-width: 3.25;
 }
 /* Separate the translucent arc from small navigation labels. */
 nav:is(.rva-unified-dock, .rva-home-dock) > a span {

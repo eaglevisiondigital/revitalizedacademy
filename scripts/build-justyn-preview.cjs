@@ -77,6 +77,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
       .replaceAll("'my_member_events'","'hhl_test_member_events'");
     write(file,data);
   }
+  require('./member-browser-sdk.cjs').bundle(write);
   write('js/supabase.min.js',fs.readFileSync(path.join(root,'node_modules/@supabase/supabase-js/dist/umd/supabase.js')));
   write('runtime-config.js','window.RVA_PUBLIC_CONFIG='+JSON.stringify({...c,affiliateOfficeEnabled:true,affiliateReferralsEnabled:true})+';\n');
   write('_headers',`/*\n  Content-Security-Policy: connect-src 'self' ${c.supabaseUrl}; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'\n  X-Robots-Tag: noindex, nofollow, noarchive\n`);

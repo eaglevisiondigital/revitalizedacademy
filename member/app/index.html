@@ -15,7 +15,7 @@
   <script src="/runtime-config.js"></script>
   <script src="/js/environment.js"></script>
   <script defer src="/member/navigation/member-dock.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/navigation/supabase-2.120.1.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7"></script>
   <script defer src="/member/profile-photo/profile-photo.js?v=1"></script>
   <script defer src="/member/app/home-profile-photo.js?v=2"></script>
   <script defer src="/member/app/member-intake.js?v=founder-b1"></script>
@@ -102,9 +102,10 @@
     <nav class="dock rva-home-dock" aria-label="Member navigation">
       <a href="/member/app/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>Home</a>
       <a href="/member/community/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m0-15a3 3 0 0 1 0 6m5 9v-2a5 5 0 0 0-3-5"/></svg>Community</a>
-      <a href="/member/courses/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v15m0-15C9 3 5 3 2 4v14c4-1 7 0 10 3m0-15c3-3 7-3 10-2v14c-4-1-7 0-10 3"/></svg>Learn</a>
+      <a href="/member/events/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 15h2m4 0h2"/></svg>Events</a>
+      <a href="/member/program-library/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v15m0-15C9 3 5 3 2 4v14c4-1 7 0 10 3m0-15c3-3 7-3 10-2v14c-4-1-7 0-10 3"/></svg><span>My Program</span></a>
       <a href="/member/ai-coach/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5H3v12h3v4l5-4h9v-5M17 2v8m-4-4h8M7 9h3m-3 4h6"/></svg>AI Advisor</a>
-      <button type="button" data-panel="more" title="More" aria-label="More" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h1m6 0h1m6 0h1M5 12h1m6 0h1m6 0h1M5 19h1m6 0h1m6 0h1"/></svg></button>
+      <button type="button" data-panel="more" title="More" aria-label="More" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01"/></svg></button>
     </nav>
     <dialog id="home-panel" aria-labelledby="panel-title">
       <header><h2 id="panel-title"></h2><form method="dialog"><button type="submit" aria-label="Close">×</button></form></header>
@@ -123,7 +124,7 @@
         <a href="/member/roadmap/">Vitality Roadmap</a>
         <a href="/member/workouts/">Workouts</a>
         <a href="/member/help/">Help Center</a>
-        <a href="/member/program-library/">Program Library</a>
+        <a href="/member/courses/">Learn</a>
         <a href="/member/family/">Family Hub</a>
         <a href="/member/ambassador/">Advocate Center</a>
         <a href="/member/share-graphics/">Share Graphics</a>

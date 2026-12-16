@@ -8,6 +8,7 @@ const enrollmentCheckoutFiles=new Set([
  'pay/payment.js',
 ]);
 function build(env=process.env,output=path.join(root,'dist')){
+ if ([env.HEAD,env.BRANCH].includes("codex/rva-mobile-review-20261216")) return require("./build-mobile-review.cjs").build(env,output);
  const c=config(env);deploymentGuard(c,env);
  const preview=portalPreview(env);
  const enrollmentPayments=preview?.name==='enrollment-payments';
