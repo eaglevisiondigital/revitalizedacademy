@@ -50,13 +50,22 @@ function reviewedPaths() {
   if (release.community_like.length !== 1 || release.community_like[0] !== 'member/community/board.css') {
     throw Error('Unexpected Community Like replacement');
   }
-  if (release.meal_capture.length !== 1 || release.meal_capture[0] !== 'member/client-meal-photo.js') {
-    throw Error('Unexpected meal capture asset');
-  }
-  const paths = [...release.review_338, ...release.program_library, ...release.review_342, ...release.review_343, ...release.community_like, ...release.meal_capture];
+  const paths = [...release.review_338, ...release.program_library, ...release.review_342, ...release.review_343, ...release.community_like];
   if (release.review_338.length !== 84 || release.program_library.length !== 3 || release.review_342.length !== 12 || release.review_343.length !== 5 || new Set(paths).size !== paths.length) {
     throw Error('Incomplete or duplicate release paths');
   }
+  // Validate the staged nutrition overlays independently of other releases.
+  function addNutrition(files, approved) {
+    if (JSON.stringify(files) !== JSON.stringify(approved) || files.some(file => paths.includes(file))) {
+      throw Error('Unexpected nutrition assets');
+    }
+    paths.push(...files);
+  }
+  addNutrition(release.meal_capture, ['member/client-meal-photo.js']);
+  if (release.nutrition_logging) addNutrition(release.nutrition_logging, [
+    'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
+  ]);
+  if (release.advisor_nutrition) addNutrition(release.advisor_nutrition, ['member/ai-coach/ai-coach.js']);
   const publicFile = /^(?:assets\/fonts\/noto-sans\/[\w-]+\.(?:woff2|txt)|health-hope-live\.html|css\/[\w-]+\.css|js\/[\w-]+\.js|member\/(?:[\w-]+\/)*[\w-]+\.(?:html|m?js|css|png)|portal\/(?:affiliate-office\/)?[\w-]+\.(?:html|m?js|css))$/;
   for (const file of paths) {
     if (!publicFile.test(file) || file.includes('..') || /(?:payment|invoice|billing|checkout|onboarding)/i.test(file)) {
