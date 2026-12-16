@@ -1,3 +1,7 @@
+## Vitality Roadmap source recovery · December 16, 2026 · DT review
+
+[Recovery evidence and verification](docs/operations/v4-source-recovery-20261216.md) documents the incomplete source package, combined input adapter, offline revision comparison, private draft checks and separate single-report read contract. No approved V4 runtime, hosted generation, member write, migration or release. The existing Founder cohort is unchanged.
+
 ## Member password recovery · December 15, 2026 · PR only
 
 Production `member-password-reset` v10 already handles previously invited, released trial reservations. This candidate brings the same eligibility checks into main, adds a scoped **Send password reset** action in People, and records sanitized outcomes for self-service and staff requests. The [owner procedure](docs/operations/member-password-recovery.md) covers immediate recovery, verification and rollback. No bulk account changes are needed.
