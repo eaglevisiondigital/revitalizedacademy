@@ -531,3 +531,37 @@
 
 [context."refs/pull/382/head".functions]
   directory = "scripts/staging/library-preview/empty"
+
+# #394. Isolated TEST, with only the enrolled-lesson signer.
+[context."codex/rva-audit-followon-20261217"]
+  command = "node scripts/build-justyn-preview.cjs"
+  publish = "dist-audit-394"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-audit-followon-20261217".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-audit-followon-20261217".functions]
+  directory = "netlify/audit-preview-functions"
+
+[context."pull/394/head"]
+  command = "node scripts/build-justyn-preview.cjs"
+  publish = "dist-audit-394"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/394/head".environment]
+  NODE_VERSION = "24"
+
+[context."pull/394/head".functions]
+  directory = "netlify/audit-preview-functions"
+
+[context."refs/pull/394/head"]
+  command = "node scripts/build-justyn-preview.cjs"
+  publish = "dist-audit-394"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/394/head".environment]
+  NODE_VERSION = "24"
+
+[context."refs/pull/394/head".functions]
+  directory = "netlify/audit-preview-functions"

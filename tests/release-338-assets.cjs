@@ -99,7 +99,11 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   const all = reviewedPaths();
   const sdk = require('../scripts/member-browser-sdk.cjs');
   const sdkFiles = ['scripts/member-browser-sdk.cjs','node_modules/@rva/member-sdk/dist/umd/supabase.js','node_modules/@rva/member-sdk/LICENSE'];
-  const shipped = [...all, 'member/ai-coach/index.html', sdk.asset, sdk.license];
+  // The advisor now has its own reviewed overlay. Use a still-locked
+  // signed-in page to isolate the SDK-only substitution.
+  const sdkOnly = 'member/help/index.html';
+  assert.ok(sdk.pages.has(sdkOnly) && !all.includes(sdkOnly));
+  const shipped = [...all, sdkOnly, sdk.asset, sdk.license];
   for (const file of [...all, ...sdkFiles, 'scripts/build-production-vitality.cjs', 'scripts/prepare-release-338.cjs',
     'scripts/release-338-portal.cjs', 'scripts/restore-public-assets.cjs']) {
     fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
@@ -107,7 +111,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   }
   const inputs = {
     'unrelated.html': 'unrelated locked bytes',
-    'member/ai-coach/index.html': '<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script><p>Locked page</p>',
+    [sdkOnly]: '<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script><p>Locked page</p>',
     'journey/index.html': read('journey/index.html'),
     'js/environment.js': read('js/environment.js'),
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
@@ -155,7 +159,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(receipt.production_ready, false);
   assert.deepEqual(receipt.packaged_files.sort(), [...shipped].sort());
   assert.equal(receipt.files, shipped.length + 1);
-  assert.equal(output('member/ai-coach/index.html'), '<script defer ' + sdk.tag + '></script><p>Locked page</p>');
+  assert.equal(output(sdkOnly), '<script defer ' + sdk.tag + '></script><p>Locked page</p>');
   assert.ok(output('member/app/index.html').includes(sdk.tag));
   assert.equal(output(sdk.asset), read(sdkFiles[1]));
   assert.equal(output(sdk.license), read(sdkFiles[2]));

@@ -78,12 +78,16 @@ body.rva-client {
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  color: #fff;
+  color: var(--client-ink);
   font-size: .875rem;
 }
 
 .rva-course-media p {
   margin: .25rem 0;
+  padding: .55rem .75rem;
+  border-radius: .65rem;
+  color: var(--client-ink, #16261f);
+  background: var(--client-cream, #faf7ee);
 }
 
 .rva-course-media iframe {

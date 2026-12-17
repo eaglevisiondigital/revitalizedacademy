@@ -178,6 +178,7 @@
     container.replaceChildren(region);
 
     let courses = [];
+    let available = [];
     let thumbnails = new Map();
     const params = new URLSearchParams(location.search);
     let view = params.get('view') === 'mine' ? 'mine' : 'library';
@@ -322,10 +323,45 @@
       listing.append(group);
     }
 
+    function showEnrollment() {
+      if (view !== 'library' || !fullAccess) return;
+      if (!available.length) return;
+      const group = element('section', null, 'rva-course-card rva-course-offers');
+      group.append(element('h2', 'Ready to start'));
+      for (const course of available) {
+        const row = element('article', null, 'rva-course-offer');
+        const body = element('div');
+        body.append(element('h3', course.title), element('p', 'First lesson · ' + course.first_lesson_title));
+        const message = element('p');
+        message.setAttribute('role', 'status');
+        const enroll = button('Enroll', async () => {
+          const run = request;
+          enroll.disabled = true;
+          message.textContent = 'Opening the first lesson…';
+          try {
+            const target = await result(client.rpc('enroll_my_available_course', { p_course_id: course.course_id }));
+            if (!isCurrent() || request !== run || !row.isConnected || view !== 'library') return;
+            if (!target?.enrollment_id || !target.lesson_id) throw Error('Missing destination');
+            const params = new URLSearchParams({ enrollment: target.enrollment_id, lesson: target.lesson_id });
+            location.assign('/member/courses/lesson/?' + params);
+          } catch {
+            if (!isCurrent() || request !== run) return;
+            message.textContent = 'Could not open this course. Please check your access and try again.';
+            enroll.disabled = false;
+          }
+        });
+        enroll.setAttribute('aria-label', 'Enroll in ' + course.title);
+        row.append(body, enroll, message);
+        group.append(row);
+      }
+      listing.append(group);
+    }
+
     function renderListing() {
       listing.replaceChildren();
+      showEnrollment();
       if (!courses.length) {
-        status(listing, 'No courses are available for your account.');
+        if (!listing.childElementCount) status(listing, 'No courses are available for your account.');
         return;
       }
       const started = courses.filter(hasStudyActivity);
@@ -350,9 +386,22 @@
       const version = ++request;
       status(listing, 'Loading courses…');
       try {
-        const data = await result(client.rpc('get_my_migration_courses'));
+        // The older TEST listing also creates enrollments for every tagged
+        // course. Read the explicit acceptance catalog before opening any lesson.
+        let inventory = null;
+        if (fullAccess) {
+          const response = await client.rpc('get_my_course_catalog');
+          if (response.error && response.error.code !== 'PGRST202') throw response.error;
+          if (!response.error) {
+            if (!response.data) throw Error('Course access changed');
+            inventory = response.data;
+          }
+        }
         if (!isCurrent() || version !== request) return;
-        courses = data || [];
+        const data = inventory ? inventory.enrolled : await result(client.rpc('get_my_migration_courses'));
+        if (!isCurrent() || version !== request) return;
+        courses = Array.isArray(data) ? data : [];
+        available = Array.isArray(inventory?.available) ? inventory.available : [];
         const rows = courses.length ? await result(client.rpc('get_my_migration_course_thumbnails')).catch(() => []) : [];
         if (!isCurrent() || version !== request) return;
         thumbnails = new Map(rows.map(row => [row.course_id, row.thumbnail_url]));

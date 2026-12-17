@@ -29,3 +29,5 @@ dist/
 /netlify/justyn-preview-functions/_shared/binding.mjs
 /.staging-private-338-*/
 /dist-plans-382/
+/dist-audit-394/
+/netlify/audit-preview-functions/_shared/binding.mjs

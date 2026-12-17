@@ -97,11 +97,39 @@
     return apiReady;
   }
 
-  // Holistic Clarity stores Bunny Stream video IDs, not URLs. The library
-  // number comes from the Academy's approved batch, never from member input.
-  function bunnyEmbed(value) {
-    if (typeof value !== "string" || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value)) return null;
-    return "https://iframe.mediadelivery.net/embed/838059/" + value + "?autoplay=false&preload=true";
+  const recordingId = value => typeof value === "string" &&
+    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
+
+  // Only the short-lived URL from the authorized signer can open a Stream
+  // recording. Never accept an unsigned iframe or a link passed in the lesson.
+  function bunnyEmbed(id, signed) {
+    if (!recordingId(id) || typeof signed !== "string") return null;
+    try {
+      const url = new URL(signed);
+      const token = url.searchParams.get("token");
+      const expires = url.searchParams.get("expires");
+      if (url.origin !== "https://iframe.mediadelivery.net" || url.username || url.password ||
+          url.pathname !== "/embed/838059/" + id.toLowerCase() ||
+          !/^[a-f0-9]{64}$/.test(token || "") || !/^\d{10}$/.test(expires || "") ||
+          Number(expires) <= Math.floor(Date.now() / 1000)) return null;
+      url.hash = "";
+      url.search = new URLSearchParams({ token, expires, autoplay: "false", preload: "true" });
+      return url.href;
+    } catch { return null; }
+  }
+
+  async function requestPlayback(window, client, enrollment, lesson, current) {
+    if (window.RVA_ENV.projectRef !== "ferlxtisjxdvkjkgkqiy" ||
+        window.RVA_ENV.paymentMode !== "synthetic") return null;
+    const { data } = await client.auth.getSession();
+    if (!current() || !data.session?.access_token) return null;
+    const response = await window.fetch("/.netlify/functions/course-playback", {
+      method: "POST", mode: "same-origin", redirect: "error", cache: "no-store",
+      headers: { Authorization: "Bearer " + data.session.access_token, "Content-Type": "application/json" },
+      body: JSON.stringify({ enrollment, lesson }),
+      signal: AbortSignal.timeout(12000)
+    });
+    return current() && response.ok ? (await response.json()).url : null;
   }
 
   function trackPlayback(frame, bunny, initialSeconds, save, report) {
@@ -231,7 +259,7 @@
     const body = make("article", null, "rva-course-teaching");
     const playbackStatus = make("div");
     playbackStatus.setAttribute("role", "status");
-    const bunny = bunnyEmbed(lesson.media_url);
+    const bunny = bunnyEmbed(lesson.media_url, actions.signedPlayback);
     const embed = bunny || youtubeEmbed(lesson.media_url);
     const seconds = Number.isSafeInteger(lesson.playback_seconds) && lesson.playback_seconds > 0 ? lesson.playback_seconds : 0;
     let frame;
@@ -254,6 +282,10 @@
         media.append(make("p", "Saved position " + time, "rva-course-position"));
       }
       media.append(playbackStatus);
+    } else if (recordingId(lesson.media_url) || /(?:mediadelivery\.net|b-cdn\.net)/i.test(lesson.media_url)) {
+      const warning = make("p", "The recording is temporarily unavailable. Reload the lesson to try again.");
+      warning.setAttribute("role", "status");
+      media.append(warning);
     } else {
       const recording = httpsLink(document, lesson.media_url, "Open recording");
       media.append(make("p", recording ? "Recording available separately" : "Written lesson"));
@@ -446,7 +478,11 @@
           }
         }
         if (!current()) return;
+        const signedPlayback = recordingId(lesson.media_url)
+          ? await requestPlayback(window, client, enrollmentId, lessonId, current).catch(() => null) : null;
+        if (!current()) return;
         stopPlayback = render(player, lesson, {
+          signedPlayback,
           saveWork: (notes, answers) => mutate("save_my_member_course_lesson_work", { p_notes: notes, p_answers: answers }),
           savePlayback: seconds => mutate("save_my_member_course_lesson_work", { p_playback_seconds: seconds }),
           complete: lesson.progress_status === "completed" ? undefined : async () => {
@@ -486,6 +522,6 @@
     void load();
   }
 
-  if (typeof module === "object" && module.exports) module.exports = { youtubeEmbed, bunnyEmbed, render };
+  if (typeof module === "object" && module.exports) module.exports = { youtubeEmbed, bunnyEmbed, requestPlayback, render };
   else startPage(root);
 })(typeof window === "object" ? window : globalThis);

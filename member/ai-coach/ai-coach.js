@@ -211,7 +211,7 @@
     unavailable: 'Diary summary unavailable. Close and reopen to try again.',
     render(data, add, link, zone) {
       if (!Array.isArray(data.nutrients)) throw Error();
-      add(`${data.start_date} to ${data.end_date} · ${zone} · ${data.logged_days} days logged`);
+      add(`${data.start_date} to ${data.end_date} · ${zone} · ${data.logged_days} ${data.logged_days === 1 ? "day" : "days"} logged`);
       if (!data.nutrients.length) add('No current protein or water goals are assigned.');
       for (const row of data.nutrients) {
         const label = { protein_g: 'Protein', water_g: 'Water' }[row.nutrient_key];

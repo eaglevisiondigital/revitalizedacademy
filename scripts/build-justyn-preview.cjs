@@ -5,8 +5,9 @@ const {config, deploymentGuard,portalPreview,roundTwoDraft}=require('./staging/c
 const root=path.resolve(__dirname,'..');
 function build(env=process.env,out) {
   const review = portalPreview(env);
-  const plans = review?.name === 'plans';
-  const defaultOut = path.join(root, plans ? 'dist-plans-382' : 'dist');
+  const audit = review?.name === 'audit';
+  const plans = audit || review?.name === 'plans';
+  const defaultOut = path.join(root, audit ? 'dist-audit-394' : plans ? 'dist-plans-382' : 'dist');
   out ??= defaultOut;
   const bundle = plans || review?.name === 'basecamp';
   if (!bundle && review?.name!=='justyn') throw Error('Requires the isolated Justyn preview');
@@ -24,7 +25,11 @@ function build(env=process.env,out) {
     extraFolders.push('workouts', 'ai-coach', 'program-library');
     files.add('member/client-meal-photo.js');
   }
-  if (review.review === '343') {
+  if (audit) {
+    for (const file of require('../config/release-338-public-files.json').shared_scheduling) files.add(file);
+    files.add('member/progress/progress.js');
+  }
+  if (audit || review.review === '343') {
     extraFolders.push('challenges','community','walkthrough-display');
     files.add('member/walkthrough-display/art/back.png');
   }
@@ -90,6 +95,18 @@ function build(env=process.env,out) {
   write('_headers',`/*\n  Content-Security-Policy: connect-src 'self' ${c.supabaseUrl}; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'\n  X-Robots-Tag: noindex, nofollow, noarchive\n`);
   write('_redirects','/ /portal/ 302\n/login /portal/ 302\n');
   write('justyn-preview-build.json',JSON.stringify({commit:env.COMMIT_REF,projectRef:c.projectRef}));
+  if (audit) {
+    const binding={origin:c.appOrigin,immutable:env.DEPLOY_URL,project:c.supabaseUrl,key:c.supabaseKey};
+    if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(binding.key)) throw Error('TEST publishable key required');
+    write('_headers',`/*
+  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ${c.supabaseUrl}; img-src 'self' data: blob: ${c.supabaseUrl}; frame-src https://iframe.mediadelivery.net https://www.youtube-nocookie.com; object-src 'none'; form-action 'self'; base-uri 'self'; worker-src 'none'
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Robots-Tag: noindex, nofollow, noarchive
+`);
+    const target=path.join(root,'netlify/audit-preview-functions/_shared/binding.mjs');
+    fs.mkdirSync(path.dirname(target),{recursive:true});
+    fs.writeFileSync(target,Object.entries(binding).map(([name,value])=>'export const '+name+'='+JSON.stringify(value)+';\n').join(''));
+  }
   if (plans) return {publicFiles:files.size, project:c.projectRef};
   const binding=path.join(root,'netlify/justyn-preview-functions/_shared/binding.mjs');
   fs.mkdirSync(path.dirname(binding),{recursive:true});

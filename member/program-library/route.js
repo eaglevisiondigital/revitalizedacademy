@@ -32,12 +32,23 @@
     return result.data;
   }
 
+  async function courseCatalog() {
+    try {
+      const catalog = await read('get_my_course_catalog');
+      if (!Array.isArray(catalog?.enrolled)) throw Error('Courses unavailable');
+      return catalog;
+    } catch (error) {
+      if (error?.code !== 'PGRST202') throw error;
+      return { enrolled: await read('get_my_migration_courses'), available: [] };
+    }
+  }
+
   function loadView() {
     const today = new Date();
     const date = window.RVALocalDay?.current().date || [today.getFullYear(), today.getMonth() + 1, today.getDate()]
       .map(part => String(part).padStart(2, '0')).join('-');
     return Promise.allSettled([
-      read('get_my_migration_courses'),
+      courseCatalog(),
       read('get_my_client_workouts', { p_date: date }),
     ]);
   }
@@ -176,7 +187,9 @@
   }
 
   async function renderView([courseResponse, fitnessResponse], isCurrent) {
-    const courses = Array.isArray(courseResponse.value) ? courseResponse.value.filter(course =>
+    const catalog = courseResponse.value;
+    const offered = Array.isArray(catalog?.available) ? catalog.available.filter(titled) : [];
+    const courses = Array.isArray(catalog?.enrolled) ? catalog.enrolled.filter(course =>
       titled(course) && course.enrollment_id && ['active', 'completed'].includes(course.status)) : null;
     const fitness = fitnessResponse.value;
     const plans = fitness?.available === true && Array.isArray(fitness.plans) ? fitness.plans.filter(titled) : null;
@@ -206,6 +219,13 @@
     for (const course of courses || []) {
       add('course', course, courseCard(course, course === current ? lessons : null, isCurrent));
     }
+    for (const course of offered) {
+      const card = node('a');
+      card.href = '/member/courses/?view=library';
+      card.append(node('span', 'Course · Ready to start', 'library-type'), node('strong', course.title),
+        node('span', 'Enroll in Learn', 'library-link'));
+      add('course', course, card);
+    }
     for (const plan of plans || []) add('workout', plan, workoutCard(plan, fitness));
 
     let type = selected || 'all';
@@ -218,7 +238,7 @@
         if (!card.item.hidden) count++;
       }
       const messages = [];
-      if (type !== 'workout' && !courses?.length) {
+      if (type !== 'workout' && !courses?.length && !offered.length) {
         messages.push(courses ? 'No courses are available to your account.' : 'Courses could not be loaded.');
       }
       if (type !== 'course' && !plans?.length) {

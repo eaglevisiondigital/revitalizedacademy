@@ -85,6 +85,7 @@ async function fixture(t, withPortalUI = false) {
         get_my_member_profile_photo:null,get_my_health_mission:null,my_app_dashboard_summary:{},
         member_health_questions:{items:{},roadmap_state:'completed'},
         get_my_client_workouts:{workouts:[]},get_my_migration_courses:[],
+        get_my_course_catalog:{enrolled:[],available:[]},
         my_member_events:[],my_community_feed:[],my_community_spaces:[]
       };
       if (op === 'get_my_habit_progress') return route.fulfill(json({date:request.postDataJSON().p_date,streak:3,dashboard_level:'4',habits:[]}));
