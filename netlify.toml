@@ -497,3 +497,35 @@
 
 [[context."refs/pull/344/head".plugins]]
   package = "./scripts/staging/library-preview"
+
+# Static TEST review for plan habits and class groups. No functions.
+[context."codex/rva-habits-plans-groups-ui-20261217"]
+  command = "node scripts/staging/habits-groups/preview.cjs"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-habits-plans-groups-ui-20261217".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-habits-plans-groups-ui-20261217".functions]
+  directory = "scripts/staging/library-preview/empty"
+[context."pull/395/head"]
+  command = "node scripts/staging/habits-groups/preview.cjs"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/395/head".environment]
+  NODE_VERSION = "24"
+
+[context."pull/395/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+[context."refs/pull/395/head"]
+  command = "node scripts/staging/habits-groups/preview.cjs"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/395/head".environment]
+  NODE_VERSION = "24"
+
+[context."refs/pull/395/head".functions]
+  directory = "scripts/staging/library-preview/empty"

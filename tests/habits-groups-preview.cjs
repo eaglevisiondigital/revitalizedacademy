@@ -107,3 +107,27 @@ test('Advocate preview only reads verified TEST data, fails on denial or subject
   user = 'different';
   await assert.rejects(api.readAccess(),{code:'invalid_response'});
 });
+
+test('Netlify builds only the isolated PR with matching site, head and origins',t=>{
+  const {preview,origin:alias} = require('../scripts/staging/habits-groups/preview.cjs');
+  const base=fs.mkdtempSync(path.join(os.tmpdir(),'hpg-review-'));
+  t.after(()=>fs.rmSync(base,{recursive:true,force:true}));
+  const output=path.join(base,'dist');
+  const input={...env,NETLIFY:'true',CONTEXT:'deploy-preview',REVIEW_ID:'395',COMMIT_REF:'b'.repeat(40),
+    SITE_ID:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',HEAD:'pull/395/head',DEPLOY_PRIME_URL:alias,DEPLOY_URL:origin};
+  for (const change of [{CONTEXT:'production'},{REVIEW_ID:'394'},{SITE_ID:'another'},{HEAD:'main'},
+    {DEPLOY_PRIME_URL:origin},{DEPLOY_URL:'https://revitalizedacademy.com'}])
+    assert.throws(()=>preview({...input,...change},output));
+  assert(!fs.existsSync(output));
+  preview(input,output);
+  preview(input,output);
+  const script=fs.readFileSync(path.join(output,'runtime-config.js'),'utf8');
+  for(const site of [alias,origin]){
+    const window={location:{origin:site}};
+    vm.runInNewContext(script,{window,location:window.location});
+    assert.equal(window.RVA_PUBLIC_CONFIG.appOrigin,site);
+    assert.equal(window.RVA_PUBLIC_CONFIG.paymentMode,'synthetic');
+    assert.equal(window.RVA_PUBLIC_CONFIG.supabaseUrl,'https://'+project+'.supabase.co');
+  }
+  assert.throws(()=>vm.runInNewContext(script,{window:{},location:{origin:'https://revitalizedacademy.com'}}));
+});

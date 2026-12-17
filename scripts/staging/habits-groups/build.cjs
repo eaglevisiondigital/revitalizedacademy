@@ -1,6 +1,6 @@
 'use strict';
 
-// Manual, static TEST draft only. This script neither invokes Netlify nor reads a server key.
+// Static TEST preview only. This script neither invokes Netlify nor reads a server key.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -22,16 +22,22 @@ const assets = new Set([
 
 function runtime(origin, env) {
   const local = loopback.test(origin);
-  assert(origin === 'draft' || draft.test(origin) || local, 'Use a TEST draft or loopback origin');
-  assert(!env.NETLIFY && env.CONTEXT !== 'production' && env.RVA_ENVIRONMENT !== 'production',
-    'Only manual TEST builds are supported');
-  assert(!env.RVA_PAYMENT_MODE || env.RVA_PAYMENT_MODE === 'synthetic', 'TEST payments must be synthetic');
+  const review = origin === 'https://deploy-preview-395--revitalizedacademy.netlify.app';
+  if (review) {
+    assert(env.NETLIFY==='true' && env.CONTEXT==='deploy-preview' && env.DEPLOY_PRIME_URL===origin && draft.test(env.DEPLOY_URL));
+  } else {
+    assert(origin === 'draft' || draft.test(origin) || local, 'Use a TEST draft or loopback origin');
+    assert(!env.NETLIFY && env.CONTEXT !== 'production' && env.RVA_ENVIRONMENT !== 'production',
+      'Only manual TEST builds are supported');
+    assert(!env.RVA_PAYMENT_MODE || env.RVA_PAYMENT_MODE === 'synthetic', 'TEST payments must be synthetic');
+  }
   const key = env.RVA_R12_PREVIEW_PUBLISHABLE_KEY;
   assert(typeof key === 'string' && /^sb_publishable_[A-Za-z0-9_-]{6,160}$/.test(key) && key !== require('../../../config/production.json').supabaseKey,
     'A TEST publishable key is required');
   // A zipped draft receives its immutable URL only after upload. Check the host
   // before exposing even the public config, including on the standalone HHL page.
-  const check = origin === 'draft' ? draft + '.test(location.origin)' : 'location.origin===' + JSON.stringify(origin);
+  const check = origin === 'draft' ? draft + '.test(location.origin)'
+    : JSON.stringify(review ? [origin,env.DEPLOY_URL] : [origin])+'.includes(location.origin)';
   const values = {
     environment: local ? 'local' : 'staging', supabaseUrl: backend, supabaseKey: key,
     paymentMode: 'synthetic', affiliateOfficeEnabled: true, affiliateReferralsEnabled: false,
