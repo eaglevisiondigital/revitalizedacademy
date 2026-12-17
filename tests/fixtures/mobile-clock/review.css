@@ -1,0 +1,14 @@
+body { padding-top: 102px !important; }
+#clock-review {
+  position: fixed; inset: 0 0 auto; z-index: 2147483647;
+  padding: 10px 14px 12px; font: 14px/1.5 system-ui, sans-serif;
+  color: #fff; background: #073d27; box-shadow: 0 3px 12px #0002;
+}
+#clock-review > div { display: flex; gap: 8px; align-items: center; justify-content: space-between; max-width: 580px; margin: auto; }
+#clock-review > div + div { margin-top: 8px; }
+#clock-review output { color: #fff; font-variant-numeric: tabular-nums; }
+#clock-review :is(button,select) { min-width: 0; padding: 0 8px; height: 44px; font: 600 14px system-ui; border: 1px solid white; border-radius: 10px; cursor: pointer; }
+#clock-review select { flex: 1; color: #fff; background: #073d27; }
+#clock-review button { color: #073d27; background: #fff9ec; white-space: nowrap; }
+#clock-review :is(select,button):focus-visible { outline: 2px solid #ffd663; outline-offset: 2px; }
+@media (max-width: 364px) { #clock-review { font-size: 12px; padding-inline: 8px; } }

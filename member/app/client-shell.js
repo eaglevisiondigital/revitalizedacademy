@@ -95,6 +95,12 @@
     }
   }
 
+  window.addEventListener('rva:local-day', () => {
+    if (!identity || signingOut) return;
+    void healthMission?.load(identity);
+    void loadDashboard(authorization);
+  });
+
   async function loadDashboard(run) {
     const request = ++dashboardRead;
     const day = localDate();

@@ -1,0 +1,42 @@
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body {margin:0; background:#f8f4ea; color:#173527; font:16px/1.5 system-ui,sans-serif}
+header {background:#073d27; color:#fffcf4}
+header div, main {width:min(50rem,92%); margin:auto}
+header div, .heading, .actions {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px}
+header div {padding:17px 0}
+header span, #count, small {font-size:.83rem; font-weight:650}
+header span {color:#cbefd6}
+main {padding:24px 0 60px}
+h1,h2,p {margin:0 0 10px; text-wrap:pretty}
+h1 {font:600 clamp(2rem,5vw,2.8rem)/1.15 Georgia,serif; color:#073d27}
+h2 {font-size:1.3rem; line-height:1.3; margin:0}
+section {margin:18px 0 0; background:#fffefb; border:1px solid #dcded6; padding:clamp(16px,3vw,26px); border-radius:15px}
+section>p,details {font-size:.94rem; margin:8px 0 14px}
+.actions {justify-content:flex-start}
+button,.choose {position:relative; color:white; background:#075138; font:650 .95rem/1.2 system-ui,sans-serif; border:1px solid #075138; cursor:pointer; padding:12px 18px; border-radius:9px; min-height:46px}
+.choose,.quiet {background:transparent; color:#075138}
+.quiet {border-color:transparent; text-decoration:underline}
+.choose input {position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer}
+button:hover:enabled,.choose:hover {background:#093e2d; color:white}
+button:disabled {background:#e6ebe5; color:#606a60; border-color:#e6ebe5; cursor:default}
+:focus-visible, .choose:focus-within {outline:3px solid #b65917; outline-offset:3px}
+details {margin:15px 0 0}
+details p {margin:10px 0 0}
+summary,#count,small,#status {color:#075138; font-weight:650}
+summary {cursor:pointer}
+pre {white-space:pre-wrap; overflow-wrap:anywhere; background:#edf4ec; padding:10px}
+#status:not(:empty) {margin:20px 0 -5px}
+article,label {display:flex; gap:10px; align-items:start}
+label {cursor:pointer}
+input[type=checkbox] {flex:none; width:21px; height:21px; accent-color:#075138; margin:2px 4px 0 0}
+#rows>*,#feed article,#confirm {border-top:1px solid #d8dfd7; padding:15px 0; margin:0}
+#rows p {font-size:.9rem; color:#70552b; padding:10px 0}
+#rows strong,article strong {display:block; font-size:.92rem}
+#rows span,article p {white-space:pre-line; overflow-wrap:anywhere; min-width:0}
+#confirm {padding-bottom:0; margin-top:4px}
+#import {margin-top:16px}
+article {display:block}
+#destination {margin-bottom:16px}
+article strong {margin-bottom:6px}
+small {letter-spacing:.09em}

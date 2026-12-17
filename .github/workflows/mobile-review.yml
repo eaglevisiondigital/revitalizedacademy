@@ -1,0 +1,42 @@
+name: Founder mobile preview walk
+on:
+  pull_request:
+    types: [synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: mobile-review-389
+  cancel-in-progress: true
+jobs:
+  mobile:
+    if: >-
+      github.event.pull_request.number == 389 &&
+      github.event.pull_request.head.ref == 'codex/rva-mobile-review-20261216' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          sparse-checkout: tests/mobile-preview.cjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned browser automation
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.57.0
+          ./node_modules/.bin/playwright install chromium --only-shell
+      - name: Check the hosted preview with synthetic browser responses
+        env:
+          PREVIEW_ORIGIN: https://deploy-preview-389--revitalizedacademy.netlify.app
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: node tests/mobile-preview.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-389
+          path: artifacts/
+          retention-days: 30

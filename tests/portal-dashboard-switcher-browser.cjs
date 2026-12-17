@@ -206,6 +206,34 @@ async function checkDashboard(page, current, expected, operationsLabel = 'Owner'
   assert.equal(await summary.evaluate(element => element === document.activeElement), true);
 }
 
+async function mobileMenu(page, current) {
+  const button = headerControls(page).header.locator('.menu-toggle');
+  const width = page.viewportSize().width;
+  if (width > 900) {
+    assert.equal(await button.isVisible(), false);
+    return;
+  }
+  await button.waitFor();
+  const colors = await button.evaluate(el => [
+    getComputedStyle(el.closest('.office-topbar')).backgroundColor,
+    getComputedStyle(el).backgroundColor,
+    getComputedStyle(el.querySelector('svg')).stroke,
+  ]);
+  assert.deepEqual(colors, ['rgb(247, 243, 233)', 'rgb(7, 61, 39)', 'rgb(247, 243, 233)']);
+  const bounds = await button.boundingBox();
+  assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
+  if (current !== 'account') return;
+  await button.click();
+  assert.equal(await button.getAttribute('aria-expanded'), 'true');
+  await page.keyboard.press('Escape');
+  assert.equal(await button.getAttribute('aria-expanded'), 'false');
+  assert.ok(await button.evaluate(el => el === document.activeElement));
+  if (width === 390 && process.env.RVA_MENU_CAPTURE) {
+    await button.blur();
+    await headerControls(page).header.screenshot({path: path.join(process.env.RVA_MENU_CAPTURE, 'portal.png')});
+  }
+}
+
 async function sessionLayout(page, summary, signOut) {
   const [switcher, logout] = await Promise.all([summary.boundingBox(), signOut.boundingBox()]);
   const center = box => box.y + box.height / 2;
@@ -281,9 +309,11 @@ async function run() {
 
       await setSession(page, 'owner');
       await checkDashboard(page, 'account', allDashboards); checkedStates++;
+      await mobileMenu(page, 'account');
       await choose(page, 'advocate');
       await page.waitForURL(origin + officePath);
       await checkDashboard(page, 'advocate', allDashboards); checkedStates++;
+      await mobileMenu(page, 'advocate');
       const officeTitle = headerControls(page).header.locator('.office-heading strong');
       await officeTitle.waitFor();
       assert.equal(await officeTitle.innerText(), 'Advocate Office');
@@ -296,6 +326,7 @@ async function run() {
       await choose(page, 'health-hope-live');
       await page.waitForURL(origin + hopePath);
       await checkDashboard(page, 'health-hope-live', allDashboards); checkedStates++;
+      await mobileMenu(page, 'health-hope-live');
       await choose(page, 'advocate');
       await page.waitForURL(origin + officePath);
       await checkDashboard(page, 'advocate', allDashboards); checkedStates++;
