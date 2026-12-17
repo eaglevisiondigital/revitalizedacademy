@@ -60,6 +60,11 @@ function reviewedPaths() {
   if (release.review_338.length !== 84 || release.program_library.length !== 3 || release.review_342.length !== 12 || release.review_343.length !== 5 || new Set(paths).size !== paths.length) {
     throw Error('Incomplete or duplicate release paths');
   }
+  const dayAssets = ['member/navigation/local-day.js', 'member/challenges/index.html'];
+  if (JSON.stringify(release.local_day) !== JSON.stringify(dayAssets) || dayAssets.some(file => paths.includes(file))) {
+    throw Error('Incomplete or duplicate local day assets');
+  }
+  paths.push(...dayAssets);
   // Validate the staged nutrition overlays independently of other releases.
   function addNutrition(files, approved) {
     if (JSON.stringify(files) !== JSON.stringify(approved) || files.some(file => paths.includes(file))) {

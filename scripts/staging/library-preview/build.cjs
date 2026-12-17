@@ -29,7 +29,7 @@ function build(env, output) {
     'assets/images/revitalized-icon-approved.png', 'assets/images/revitalized-logo-dark-approved-v69.png',
     'assets/images/approved-hero-justyn-elle.png', 'js/environment.js',
     'member/index.html', 'member/onboarding/onboarding.css', 'member/onboarding/onboarding.js',
-    'member/app/client-home.css', 'member/navigation/member-dock.css', 'member/navigation/member-dock.js',
+    'member/navigation/local-day.js', 'member/app/client-home.css', 'member/navigation/member-dock.css', 'member/navigation/member-dock.js',
     ...require('../../../config/release-338-public-files.json').program_library,
   ];
   // Netlify can keep the previous publish directory on repeat builds.

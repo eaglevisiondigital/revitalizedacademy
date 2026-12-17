@@ -23,10 +23,16 @@
   const client = window.supabase.createClient(environment.supabaseUrl, environment.supabaseKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   });
-  const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-  const shortDateLabel = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+  // These are already-local calendar dates. Format ISO dates in UTC so
+  // a cached formatter cannot shift them when the device changes zones.
+  const dateLabel = new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
+  const shortDateLabel = new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', weekday: 'short' });
   const requestKeys = new Map();
-  const savingHabits = new Set();
+  const pendingByDay = new Map();
+  function pendingFor(day) {
+    if (!pendingByDay.has(day)) pendingByDay.set(day, new Set());
+    return pendingByDay.get(day);
+  }
   let identity;
   let authRun = 0;
   let scope = 0;
@@ -74,7 +80,7 @@
     el('habit-history-status').textContent = '';
     retry.hidden = true;
     requestKeys.clear();
-    savingHabits.clear();
+    pendingByDay.clear();
     createRequest = undefined;
     input.value = '';
     editorBusy(false);
@@ -85,7 +91,7 @@
   function renderHabits(rows, day, focusId) {
     const complete = rows.filter(row => row.completed === true).length;
     el('habit-date').dateTime = day;
-    el('habit-date').textContent = dateLabel.format(new Date(`${day}T12:00:00`));
+    el('habit-date').textContent = dateLabel.format(Date.parse(day));
     el('habit-completion').hidden = !rows.length;
     el('habit-completion-label').textContent = `${complete} of ${rows.length} complete`;
     el('habit-completion-progress').max = rows.length || 1;
@@ -106,6 +112,7 @@
       if (habit.description) label.append(node('small', '', habit.description));
       row.append(mark, label);
       if (actionable) {
+        const savingHabits = pendingFor(day);
         row.type = 'button';
         row.setAttribute('aria-label', `Check in for ${habit.name}`);
         row.setAttribute('aria-disabled', String(savingHabits.has(habit.id)));
@@ -136,10 +143,10 @@
       const completed = Number(byDay.get(date)?.habits_completed);
       const scheduled = Number.isInteger(total) && total > 0 && Number.isInteger(completed) && completed >= 0 && completed <= total;
       const row = node('li');
-      const local = new Date(`${date}T12:00:00`);
-      const title = node('time', '', shortDateLabel.format(local));
+      const stamp = Date.parse(date);
+      const title = node('time', '', shortDateLabel.format(stamp));
       title.dateTime = date;
-      title.setAttribute('aria-label', dateLabel.format(local));
+      title.setAttribute('aria-label', dateLabel.format(stamp));
       row.append(title);
       if (scheduled) {
         const meter = node('meter');
@@ -207,13 +214,14 @@
   }
 
   async function checkIn(habit, day, button) {
+    const attempt = `${habit.id}:${day}`;
+    const savingHabits = pendingFor(day);
     if (!identity || savingHabits.has(habit.id)) return;
     if (day !== localDay()) {
       void loadDay();
       return;
     }
     const currentScope = scope;
-    const attempt = `${habit.id}:${day}`;
     if (!requestKeys.has(attempt)) requestKeys.set(attempt, crypto.randomUUID());
     savingHabits.add(habit.id);
     button.setAttribute('aria-disabled', 'true');
@@ -229,8 +237,13 @@
       if (error || data?.status !== 'ok' || !data.record_id || data.checkin_date !== day) throw error || Error('Missing check-in receipt');
       requestKeys.delete(attempt);
       savingHabits.delete(habit.id);
+      if (day !== localDay()) return;
       await loadDay(habit.id, true, 'Check-in saved.');
     } catch {
+      if (day !== localDay()) {
+        savingHabits.delete(habit.id);
+        return;
+      }
       if (currentScope !== scope) return;
       savingHabits.delete(habit.id);
       button.setAttribute('aria-disabled', 'false');
@@ -277,6 +290,14 @@
   cancel.addEventListener('click', () => editor.close());
   editor.addEventListener('cancel', event => { if (save.disabled) event.preventDefault(); });
   retry.addEventListener('click', () => void loadDay());
+  window.addEventListener('rva:local-day', () => {
+    if (!identity) return;
+    // Never leave yesterday's actionable buttons visible during a slow read.
+    list.replaceChildren();
+    el('habit-completion').hidden = el('habit-momentum').hidden = true;
+    el('habit-history').replaceChildren();
+    void loadDay();
+  });
   el('habit-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (!identity || save.disabled) return;
