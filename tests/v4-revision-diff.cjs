@@ -98,3 +98,30 @@ test('rejects missing, shifted or malformed fields and unknown or duplicate scor
     assert.throws(() => diffV3Revisions(chain), /^Error: V4_REVISION_INTEGRITY$/);
   }
 });
+
+test('the authenticated input must cover three distinct V3 reports and match all exported bytes', () => {
+  const {verifyHistories} = require('../scripts/backend/v4-calibration-evidence.cjs');
+  const sha = bytes => require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+  function history(id, mutate = () => {}) {
+    const chain = fixture();
+    for (const {saved} of chain.revisions) {
+      saved.report_id = id;
+      saved.document.assessment_founder_candidate.sourceBinding.reportId = id;
+    }
+    mutate(chain);
+    return Buffer.from(JSON.stringify(chain));
+  }
+  const exports = ['a','b','c'].map(id => history(id));
+  const refs = exports.map(sha);
+  verifyHistories(refs, exports.slice().reverse());
+  assert.throws(() => verifyHistories(refs, exports.slice(0,2)));
+  assert.throws(() => verifyHistories(refs, [exports[0], exports[1], history('d')]));
+  for (const replacement of [
+    history('c', chain => chain.revisions.splice(1,1)),
+    history('b', chain => at(chain,1).working.document.roadmap.summary = 'Changed'),
+    history('c', chain => chain.latest.version++)
+  ]) {
+    const altered = [...exports.slice(0,2),replacement];
+    assert.throws(() => verifyHistories(altered.map(sha), altered));
+  }
+});

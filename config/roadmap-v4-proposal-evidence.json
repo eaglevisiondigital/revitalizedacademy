@@ -1,0 +1,214 @@
+{
+  "founderSha256": "34451feb53f93a221fb41a0ec39d7fcdb3f5ce367b00f7f146507da9359fa1d4",
+  "rubricStatus": "PROPOSED_NOT_APPROVED",
+  "drivers": [
+    {
+      "key": "cellular_hydration",
+      "rubric": {
+        "offset": 37603,
+        "length": 3153,
+        "sha256": "fe2369460d59ee5f75dd816757c5c45e8cf826e97c81d64f0416a5e3303cbe84"
+      },
+      "november": "Cellular Hydration Q2–3",
+      "supplementRefs": 4,
+      "currentHabitFields": 2,
+      "outsideCatalog": [
+        "water_routine_log"
+      ],
+      "supportFields": 2
+    },
+    {
+      "key": "systemic_detoxification",
+      "rubric": {
+        "offset": 40757,
+        "length": 3199,
+        "sha256": "ee2e060dd867174b425bfdc061f6b432d29a66cc0fadbfd8d8d61f21d7e159a4"
+      },
+      "november": "Systemic Detoxification Q6–7",
+      "supplementRefs": 4,
+      "currentHabitFields": 2,
+      "outsideCatalog": [
+        "sedentary_break_log"
+      ],
+      "supportFields": 2
+    },
+    {
+      "key": "electrobiology_rhythms",
+      "rubric": {
+        "offset": 43957,
+        "length": 3771,
+        "sha256": "432700f93f1942e3c2c89ed074b4bac8a430b60b83252d48e21cf6a259fdf422"
+      },
+      "november": "Electrobiology Regulation Q2,Q7–8",
+      "supplementRefs": 7,
+      "currentHabitFields": 3,
+      "outsideCatalog": [],
+      "supportFields": 1
+    },
+    {
+      "key": "the_living_diet",
+      "rubric": {
+        "offset": 47729,
+        "length": 5363,
+        "sha256": "23d6967de427b5486fdea182d391e5057742fd57b1fa72c2dcbdb57d45b052b0"
+      },
+      "november": "The Living Diet Q6,Q9",
+      "supplementRefs": 5,
+      "currentHabitFields": 8,
+      "outsideCatalog": [],
+      "supportFields": 8
+    },
+    {
+      "key": "functional_training",
+      "rubric": {
+        "offset": 53093,
+        "length": 2561,
+        "sha256": "c84ef0e96be9dabc7259be127c3e3beca29c09d89a6355dc16cb4f5f5984097f"
+      },
+      "november": "Functional Training Q3–7",
+      "supplementRefs": 1,
+      "currentHabitFields": 1,
+      "outsideCatalog": [
+        "appropriate_movement_practice_log",
+        "mobility_practice_log"
+      ],
+      "supportFields": 0
+    },
+    {
+      "key": "holistic_recovery",
+      "rubric": {
+        "offset": 55655,
+        "length": 4645,
+        "sha256": "2e5c243e9ddc45b35aafb489d7b3675b25f1ef07f7cb31af5a20187efa41ae99"
+      },
+      "november": "Holistic Recovery Q3,Q6,Q8",
+      "supplementRefs": 4,
+      "currentHabitFields": 7,
+      "outsideCatalog": [],
+      "supportFields": 7
+    },
+    {
+      "key": "gastrointestinal_renovation",
+      "rubric": {
+        "offset": 60301,
+        "length": 3966,
+        "sha256": "bad387e13b439271fbb3ab549cfc46028ede6678dd49d9579903ca8a1c5a1c7e"
+      },
+      "november": "G.I. Renovation Q2,Q7–9",
+      "supplementRefs": 6,
+      "currentHabitFields": 3,
+      "outsideCatalog": [
+        "bowel_observation_log"
+      ],
+      "supportFields": 2
+    },
+    {
+      "key": "hormone_balancing",
+      "rubric": {
+        "offset": 64268,
+        "length": 2727,
+        "sha256": "9cde5ee9113b7590e531b1cf497db5e5238f0e468c5407141a67c2be0518c2ae"
+      },
+      "november": "Hormonal Balancing Q2,Q5–8",
+      "supplementRefs": 2,
+      "currentHabitFields": 0,
+      "outsideCatalog": [
+        "agreed_foundation_plan_log",
+        "stress_habit_log",
+        "hormone_observation_log"
+      ],
+      "supportFields": 0
+    },
+    {
+      "key": "neural_repatterning",
+      "rubric": {
+        "offset": 66996,
+        "length": 2508,
+        "sha256": "8ebf236008a09bc5d9bf610c8fc92cbb5c42430e904eab56f74f687e23b4e124"
+      },
+      "november": "Neural Repatterning Q6–8",
+      "supplementRefs": 1,
+      "currentHabitFields": 2,
+      "outsideCatalog": [
+        "attention_practice_log"
+      ],
+      "supportFields": 2
+    },
+    {
+      "key": "momentum_regimens",
+      "rubric": {
+        "offset": 69505,
+        "length": 3110,
+        "sha256": "d5e799bbcdfbfee0d1f3412c9067ccb44aa67f1242a7f287a82301d307b4da01"
+      },
+      "november": "Momentum Regimens Q2,Q5,Q8–9",
+      "supplementRefs": 4,
+      "currentHabitFields": 2,
+      "outsideCatalog": [
+        "weekly_progress_review_log"
+      ],
+      "supportFields": 1
+    },
+    {
+      "key": "mentality_realignment",
+      "rubric": {
+        "offset": 72616,
+        "length": 3080,
+        "sha256": "1ae7b8fd22469f6151919df76b8f2b35b5bbcc85bb7345dc254879e0bfe51c5b"
+      },
+      "november": "Mentality Realignment Q4,Q6–9",
+      "supplementRefs": 2,
+      "currentHabitFields": 2,
+      "outsideCatalog": [
+        "constructive_reflection_log",
+        "supportive_environment_plan"
+      ],
+      "supportFields": 2
+    },
+    {
+      "key": "wise_budgeting",
+      "rubric": {
+        "offset": 75697,
+        "length": 1976,
+        "sha256": "cf717ff26d4187ff3d086821296daaf529726c4b0dac6200080230a983d8b590"
+      },
+      "november": "Wise Budgeting Q1–2",
+      "supplementRefs": 2,
+      "currentHabitFields": 0,
+      "outsideCatalog": [
+        "planning",
+        "preparedness"
+      ],
+      "supportFields": 0
+    }
+  ],
+  "questionnairePolicy": {
+    "offset": 94258,
+    "length": 9672,
+    "sha256": "47fce3f2c151de633b524e5c3b35fef90bae95ad095952541c5ec957b48b42e4",
+    "methodId": "QUESTIONNAIRE_SELF_REPORT_ARITHMETIC75_25_V1",
+    "status": "PROPOSED_PRIVATE_FOUNDER_REVIEW_NOT_B21_OR_VALIDATED_HEALTH"
+  },
+  "supplementRefs": 42,
+  "uncited": [
+    {
+      "id": "FD27-systemic_detoxification-4929fa80af",
+      "ownerDecision": "OD-MED-01",
+      "status": "owner_decision_required",
+      "manifestPage": 2
+    },
+    {
+      "id": "FD27-hormone_balancing-4929fa80af",
+      "ownerDecision": "OD-MED-01",
+      "status": "owner_decision_required",
+      "manifestPage": 6
+    },
+    {
+      "id": "FD27-wise_budgeting-972f1cf69a",
+      "ownerDecision": "OD-MED-01",
+      "status": "owner_decision_required",
+      "manifestPage": 8
+    }
+  ],
+  "adoptionVerified": false
+}

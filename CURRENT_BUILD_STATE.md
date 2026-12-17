@@ -1,3 +1,7 @@
+## Vitality Roadmap recovery and Founder preview · December 17, 2026 · Draft PR #392
+
+[Generator and source checks](docs/operations/v4-cited-draft-20261217.md) require a reference for every Driver and overall, all three authenticated histories and the verified inventory before real inputs are read. The [KB supplement](docs/operations/v4-kb-receipts-20261217.md) brings content verification to 131 of 167. The original December 16 receipt remains immutable. The [synthetic browser proof](docs/engineering/v4-founder-preview/README.md) checks approval and hold against the exact stored revision. The member reader stayed empty. Real history, full source coverage, an adopted stage mapper, scorer and composer and hosted integration remain unverified. No real report, release, migration, hosted configuration change or deployment.
+
 ## Vitality Roadmap source recovery · December 16, 2026 · DT review
 
 [Recovery evidence and verification](docs/operations/v4-source-recovery-20261216.md) documents the incomplete source package, combined input adapter, offline revision comparison, private draft checks and separate single-report read contract. No approved V4 runtime, hosted generation, member write, migration or release. The existing Founder cohort is unchanged.
