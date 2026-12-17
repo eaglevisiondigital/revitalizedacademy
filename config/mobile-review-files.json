@@ -129,6 +129,7 @@
   "member/messages/index.html",
   "member/messages/messages.css",
   "member/messages/messages.js",
+  "member/navigation/local-day.js",
   "member/navigation/member-dock.css",
   "member/navigation/member-dock.js",
   "member/nutrition/diary.css",

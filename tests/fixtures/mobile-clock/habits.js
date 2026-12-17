@@ -23,8 +23,10 @@
   const client = window.supabase.createClient(environment.supabaseUrl, environment.supabaseKey, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
   });
-  const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-  const shortDateLabel = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
+  // These are already-local calendar dates. Format ISO dates in UTC so
+  // a cached formatter cannot shift them when the device changes zones.
+  const dateLabel = new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
+  const shortDateLabel = new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', weekday: 'short' });
   const requestKeys = new Map();
   const pendingByDay = new Map();
   function pendingFor(day) {
@@ -89,7 +91,7 @@
   function renderHabits(rows, day, focusId) {
     const complete = rows.filter(row => row.completed === true).length;
     el('habit-date').dateTime = day;
-    el('habit-date').textContent = dateLabel.format(new Date(`${day}T12:00:00`));
+    el('habit-date').textContent = dateLabel.format(Date.parse(day));
     el('habit-completion').hidden = !rows.length;
     el('habit-completion-label').textContent = `${complete} of ${rows.length} complete`;
     el('habit-completion-progress').max = rows.length || 1;
@@ -141,10 +143,10 @@
       const completed = Number(byDay.get(date)?.habits_completed);
       const scheduled = Number.isInteger(total) && total > 0 && Number.isInteger(completed) && completed >= 0 && completed <= total;
       const row = node('li');
-      const local = new Date(`${date}T12:00:00`);
-      const title = node('time', '', shortDateLabel.format(local));
+      const stamp = Date.parse(date);
+      const title = node('time', '', shortDateLabel.format(stamp));
       title.dateTime = date;
-      title.setAttribute('aria-label', dateLabel.format(local));
+      title.setAttribute('aria-label', dateLabel.format(stamp));
       row.append(title);
       if (scheduled) {
         const meter = node('meter');

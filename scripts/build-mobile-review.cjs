@@ -14,7 +14,7 @@ function build(env,dist) {
   assert.equal(env.CONTEXT,'deploy-preview');
   assert.equal(env.SITE_ID,'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
   assert([env.HEAD,env.BRANCH].includes(branch));
-  assert.match(env.REVIEW_ID,/^[1-9][0-9]*$/);
+  assert.equal(env.REVIEW_ID,'389');
   const origin = 'https://deploy-preview-'+env.REVIEW_ID+'--revitalizedacademy.netlify.app';
   assert.equal(env.DEPLOY_PRIME_URL,origin);
   assert.match(env.DEPLOY_URL,/^https:\/\/[a-f0-9]{24}--revitalizedacademy\.netlify\.app$/);
@@ -49,6 +49,14 @@ function build(env,dist) {
       const name=path.posix.resolve('/portal',u).slice(1);
       return files.has(name)||['runtime-config.js','js/supabase.min.js'].includes(name)?tag:'';
     });
+    // The paid mission fixture is eligible only through the standard paid
+    // access and dashboard RPCs. Preserve those checks on its own TEST entry.
+    if(file==='member/app/index.html'){
+      const shell = '/member/app/client-shell.js';
+      assert.equal(bytes.split(shell).length,2);
+      put('previews/paid-mission/index.html',bytes.replace(shell,'/previews/paid-mission/client-shell.js'));
+    }
+    if(file==='member/app/client-shell.js') put('previews/paid-mission/client-shell.js',bytes);
     // Same server-side checks for the two synthetic migration members as in previews 338 and 344.
     if(['member/walkthrough-display/page.mjs','member/app/client-shell.js','member/courses/catalog.js',
         'member/habits/habits.js','member/events/events.js','member/program-library/route.js'].includes(file)){
@@ -72,7 +80,8 @@ function build(env,dist) {
   Content-Security-Policy: default-src 'self'; connect-src 'self' ${c.supabaseUrl}; img-src 'self' data: blob: ${c.supabaseUrl}; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'; frame-ancestors 'none'
 `);
   put('_redirects','/previews/local-day/ /previews/local-day/mission/ 302\n/ /member/app/ 302\n/login /portal/ 302\n');
-  put('mobile-proof.json',JSON.stringify({base:'8eded8b',branch,project,commit:env.COMMIT_REF,hashes},null,2));
+  put('mobile-proof.json',JSON.stringify({base:'8eded8b',branch,project,commit:env.COMMIT_REF,
+    calendarSource:'8b8002d1a5d78ad83dd85e3ccc41572ce6ac870e',hashes},null,2));
   return {publicFiles:Object.keys(hashes).length,environment:c.environment,project};
 }
 module.exports={build,branch};

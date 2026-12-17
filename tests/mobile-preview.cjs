@@ -156,6 +156,8 @@ async function run() {
       await member.waitForURL(origin+url);
     };
     await check('Home','#client-workspace',()=>member.goto(origin+'/member/app/'));
+    assert.equal(await member.evaluate(()=>window.RVALocalDay.current().zone),'America/Chicago');
+    assert.equal(await member.locator('script[src="/member/navigation/local-day.js"]').count(),1);
     await member.waitForTimeout(700);await snap(member,'02-home');
     await check('Community','[data-walk-dock]',tap('community'));await snap(member,'03-community');
     await check('Events','#schedule',tap('events'));await snap(member,'04-events');
@@ -172,6 +174,15 @@ async function run() {
     await check('Foreground','#library-title',async()=>{await portal.bringToFront();await member.bringToFront()});
     await check('Return Home','#client-workspace',tap('app'));
     hold=false;release();
+    // Verify the paid fixture entry against the original member client too.
+    const paidShell='previews/paid-mission/client-shell.js';
+    const paid=await fetch(origin+'/'+paidShell,{redirect:'error',cache:'no-store'});
+    assert.equal(paid.status,200);
+    result.assets[paidShell]=sha256(Buffer.from(await paid.arrayBuffer()));
+    assert.equal(result.assets[paidShell],build.hashes[paidShell]);
+    assert.equal(result.assets[paidShell],build.hashes['previews/local-day/client-shell.js']);
+    result.calendarSource=build.calendarSource;
+    assert.equal(result.calendarSource,'8b8002d1a5d78ad83dd85e3ccc41572ce6ac870e');
     const winsBrowser=await browser.newContext(mobile);
     const wins=await winsBrowser.newPage();inspect(wins);
     await winsBrowser.route('**/*',onlyStatic);
@@ -224,10 +235,13 @@ async function run() {
       result.clock.features[feature]={advanced:true,reads:calls.length};
     }
     assert.deepEqual(result.clock.network,[]);
+    assert.ok(!result.denied.some(item=>item.includes('/previews/local-day/')));
     await Promise.all(hashes);
-    for(const file of ['previews/local-day/local-day.js','previews/local-day/health-mission.js','previews/local-day/client-shell.js','previews/local-day/habits.js','previews/local-day/diary.js','previews/local-day/nutrition.js','member/navigation/member-dock.js','member/navigation/member-dock.css','member/navigation/supabase-2.120.1.js','member/program-library/route.js','css/review-standard.css','previews/wins-import/import.mjs']){
+    for(const file of ['member/navigation/local-day.js','member/app/health-mission.js','member/app/client-shell.js','previews/local-day/local-day.js','previews/local-day/health-mission.js','previews/local-day/client-shell.js','previews/local-day/habits.js','previews/local-day/diary.js','previews/local-day/nutrition.js','member/navigation/member-dock.js','member/navigation/member-dock.css','member/navigation/supabase-2.120.1.js','member/program-library/route.js','css/review-standard.css','previews/wins-import/import.mjs']){
       assert.ok(result.assets[file],'Served '+file);assert.equal(result.assets[file],build.hashes[file],file);
     }
+    assert.equal(result.assets['member/navigation/local-day.js'],result.assets['previews/local-day/local-day.js']);
+    assert.equal(result.assets['member/app/health-mission.js'],result.assets['previews/local-day/health-mission.js']);
     assert.deepEqual(result.pageErrors,[]);
     result.outcome='passed';
   } finally {release();await browser.close();result.finished=new Date().toISOString();save()}

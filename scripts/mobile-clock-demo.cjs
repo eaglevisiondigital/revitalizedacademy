@@ -1,5 +1,5 @@
 'use strict';
-// Only in draft #389. Six JS assets are byte copies from #391 f1fc9b8.
+// Only in draft #389. Six JS assets are byte copies from #391 8b8002d.
 // Inert UI, synthetic responses, no account code and no service access.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,6 +21,10 @@ module.exports = function clockDemo(put,files) {
     put(root+path.basename(file),bytes);
   }
   for (const file of ['sample.js','review.js','review.css']) put(root+file,fs.readFileSync(path.join(dir,file)));
+  // The diary probes a relative module even when the form is inert.
+  const scanner = 'member/nutrition/member-barcode-scanner.js';
+  assert(files.has(scanner));
+  put(root+path.basename(scanner),fs.readFileSync(path.resolve(__dirname,'..',scanner)));
   for (const [page,name] of pages) {
     const source = 'member/'+page+'/index.html';
     assert(files.has(source));
@@ -32,6 +36,7 @@ module.exports = function clockDemo(put,files) {
     <div><select aria-label="Screen">${options}</select><button type="button">Cross midnight</button></div></aside>`;
     const body = html.replace(/<script [^>]*src="([^"?]+)(?:\?[^"]*)?"[^>]*><\/script>/g,(_,url)=>{
       const file=url.slice(1);
+      if (file === 'member/navigation/local-day.js') return ''; // Already loaded above with the sample clock.
       if (Object.hasOwn(hashes,file)) return '<script defer src="/'+root+path.basename(file)+'"></script>';
       return files.has(file) && /\/(member-dock|dashboard-view|client-meal-photo|personal-foods)\.js$/.test(url)
         ? '<script defer src="'+url+'"></script>' : '';

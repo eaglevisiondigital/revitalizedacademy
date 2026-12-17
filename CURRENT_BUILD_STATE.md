@@ -1,3 +1,9 @@
+## Founder Promises · December 17, 2026 · TEST preview #389 only
+
+The signed-in Home, Mission, Habits, Nutrition, Summary, Challenges, Community, My Program and portal pages now carry the local-calendar code from #391 at `8b8002d`. The Habit Tracker also keeps visible and accessible dates aligned after a device time zone change. The build remains restricted to TEST with synthetic payments. The separate clock demonstration and CSV preview still use samples. The inert diary demo now includes the existing module that the diary looks up beside its script. This combined review branch is excluded from release.
+
+`node --test tests/mobile-review-calendar.cjs` checks the build restrictions, script coverage and source hashes. The loopback mobile browser walk passed with synthetic responses. TEST already has the three calendar changes. A separate `/previews/paid-mission/` entry uses the normal server-checked paid access and dashboard calls. The default Home entry still uses the scoped migrated-member TEST calls. A signed-in walk against the deployed commit is required for hosted acceptance.
+
 ## Member password recovery · December 15, 2026 · PR only
 
 Production `member-password-reset` v10 already handles previously invited, released trial reservations. This candidate brings the same eligibility checks into main, adds a scoped **Send password reset** action in People, and records sanitized outcomes for self-service and staff requests. The [owner procedure](docs/operations/member-password-recovery.md) covers immediate recovery, verification and rollback. No bulk account changes are needed.
