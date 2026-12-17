@@ -64,6 +64,9 @@
   const needsTest = () => window.RVA_PUBLIC_CONFIG?.managedBillingOnly ||
     window.RVA_PUBLIC_CONFIG?.paymentMode === 'synthetic' || window.RVA_ENV?.paymentMode === 'synthetic';
 
+  const seriesEnabled = () => window.RVA_PUBLIC_CONFIG?.managedBillingOnly === true &&
+    window.RVA_ENV?.paymentMode === 'synthetic';
+  const cadence = {1: 'Monthly', 3: 'Quarterly', 6: 'Every six months', 12: 'Annually'};
   const collectionLabel = label => needsTest() ? 'TEST · ' + label : label;
 
   let contact = null;
@@ -264,18 +267,28 @@
     return form;
   }
 
-  function openEditor(scope, invoice) {
+  function openEditor(scope, invoice, recurring = false) {
+    if (recurring && (!seriesEnabled() || invoice)) return;
     const targetId = invoice?.contact_id || (scope === 'record' ? contact?.id : null);
     if (scope === 'record' && !targetId) return;
     const nonce = crypto.randomUUID();
-    const form = openForm(invoice ? 'Edit invoice draft' : 'Create invoice', scope,
+    const title = recurring ? 'TEST · New recurring series' : invoice ? 'Edit invoice draft' : 'Create invoice';
+    const submitLabel = recurring ? 'Create series and first draft' : invoice ? 'Save draft' : 'Create draft';
+    const schedule = recurring ?
+      '<label>Repeat<select name="interval_months" required>' +
+        Object.entries(cadence).map(([value, label]) => '<option value="' + value + '">' + label + '</option>').join('') +
+      '</select></label>' +
+      '<p>Review the amount and dates before saving. Each invoice uses the same terms. Generate later drafts ' +
+      'from the latest invoice on or after its due date. Each email requires a separate send. No automatic charges.</p>' : '';
+    const form = openForm(title, scope,
       (targetId ? '<strong data-client></strong>' : clientFields) +
       '<fieldset class="invoice-items"><legend>Line items</legend><div data-items></div>' +
       '<button type="button" data-add-item>Add line item</button></fieldset>' +
       '<p class="invoice-form-total">Total <output data-total>CAD 0.00</output></p>' +
-      '<label>Due date<input type="date" name="due_date" required></label>' +
+      schedule + '<label>' + (recurring ? 'First due date' : 'Due date') +
+      '<input type="date" name="due_date" required></label>' +
       '<label>Note to client <span class="invoice-optional">(optional)</span><textarea name="note" maxlength="1000"></textarea></label>',
-      invoice ? 'Save draft' : 'Create draft', async form => {
+      submitLabel, async form => {
         const lineItems = Array.from(form.querySelectorAll('.invoice-line-item'), line => ({
           description: line.querySelector('[name="description"]').value.trim(),
           amount_cents: inputAmount(line.querySelector('[name="line_amount"]').value),
@@ -289,9 +302,14 @@
           await api('staff-invoice-edit', {invoice_id: invoice.id, ...details});
           return 'Invoice draft saved.';
         }
-        await api('staff-invoice-create', {contact_id: targetId || form.elements.client_id.value, nonce, ...details});
+        const request = {contact_id: targetId || form.elements.client_id.value, nonce, ...details};
+        if (recurring) {
+          if (!seriesEnabled()) throw Error('TEST mode required.');
+          request.interval_months = Number(form.elements.interval_months.value);
+          await api('staff-invoice-series-create', request);
+        } else await api('staff-invoice-create', request);
         if (scope === 'global' && form.isConnected) clearFilters();
-        return 'Invoice draft created.';
+        return recurring ? 'TEST series saved. Review the first draft before sending.' : 'Invoice draft created.';
       });
     if (!form) return;
     bindClient(form, invoice);
@@ -557,6 +575,26 @@
     });
   }
 
+  function seriesLabel(series) {
+    const parts = ['TEST series', cadence[series.interval_months], 'Invoice ' + series.cycle];
+    if (!series.active) parts.push('Stopped');
+    else if (series.next_due_date) parts.push('Next due ' + dateOnly(series.next_due_date));
+    return parts.join(' · ');
+  }
+
+  function stopSeries(scope, invoice) {
+    const form = openForm('Stop this TEST series?', scope,
+      '<strong data-summary></strong><p>This permanently stops future drafts. Existing invoices and their links remain unchanged.</p>',
+      'Stop series', async () => {
+        if (!seriesEnabled()) throw Error('TEST mode required.');
+        await api('staff-invoice-series-stop', {invoice_id: invoice.id});
+        return 'TEST series stopped. Existing invoices remain available.';
+      });
+    if (form) form.querySelector('[data-summary]').textContent = [
+      invoice.client_name, invoice.description, money(invoice.total_cents, invoice.currency), seriesLabel(invoice.series),
+    ].join(' · ');
+  }
+
   function invoiceActions(invoice, scope) {
     const actions = node('div', undefined, 'payment-request-actions invoice-actions');
     if (!manage()) return actions;
@@ -566,6 +604,13 @@
     }
     if (invoice.can_checkout) {
       actions.append(apiButton(collectionLabel('Prepare checkout'), scope, 'staff-invoice-checkout', invoice));
+    }
+    if (seriesEnabled() && invoice.series?.active && invoice.series.latest) {
+      if (invoice.series.can_generate) {
+        actions.append(apiButton('TEST · Generate next draft', scope, 'staff-invoice-series-generate', invoice,
+          'Next TEST draft generated. Review the invoice before sending.'));
+      }
+      actions.append(button('Stop series', () => stopSeries(scope, invoice)));
     }
     if (invoice.can_external) actions.append(button('Record external payment', () => openExternal(scope, invoice)));
     if (invoice.can_void) actions.append(button('Void invoice', () => openVoid(scope, invoice)));
@@ -629,6 +674,7 @@
     const emailed = invoice.sent_at && invoice.delivery_method !== 'checkout';
     const state = emailed && invoice.status === 'sent' ? 'Sent · Awaiting payment' : invoiceState(invoice);
     card.append(node('strong', description), node('p', money(invoice.total_cents, invoice.currency) + ' · ' + state));
+    if (invoice.series) card.append(node('p', seriesLabel(invoice.series)));
     if (invoice.due_date) card.append(node('p', 'Due ' + dateOnly(invoice.due_date)));
     if (emailed) card.append(node('p', 'Sent ' + dateTime(invoice.sent_at) + (invoice.recipient ? ' to ' + invoice.recipient : '')));
     if (invoice.sent_at || invoice.ledger_paid_cents) {
@@ -693,6 +739,7 @@
     const actions = node('td');
     actions.append(invoiceActions(invoice, 'global'));
     const description = node('td', invoice.description);
+    if (invoice.series) description.append(node('small', seriesLabel(invoice.series), 'invoice-payment-methods'));
     if (invoice.kind === 'one_off') description.append(node('small', 'One-off payment', 'invoice-payment-methods'));
     if (invoice.payments?.length) {
       const details = node('details', undefined, 'invoice-payment-methods');
@@ -786,6 +833,11 @@
     pendingRecordInvoice = null;
   }
 
+  if (seriesEnabled()) {
+    for (const [scope, id] of [['record', 'invoice-create'], ['global', 'global-invoice-create']]) {
+      el(id).after(button('TEST · New recurring series', () => openEditor(scope, null, true)));
+    }
+  }
   el('invoice-create').addEventListener('click', () => openEditor('record'));
   el('invoice-one-off').addEventListener('click', () => openOneOff('record'));
   el('invoice-refresh').addEventListener('click', () => loadRecord());

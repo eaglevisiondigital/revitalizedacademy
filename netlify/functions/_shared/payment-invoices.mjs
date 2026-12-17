@@ -1,7 +1,8 @@
 import {createHmac} from 'node:crypto';
 import {decimal, PaymentError, tokenHash} from './payment-domain.mjs';
 import {requireEnrollmentNmi} from './payment-gateway.mjs';
-import {paymentRpc, sandboxRecipient, sandboxRecipients} from './payment-rpc.mjs';
+import billingPreview from '../../../config/nmi-billing-preview.json' with {type: 'json'};
+import {paymentMode, paymentRpc, sandboxRecipient, sandboxRecipients} from './payment-rpc.mjs';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const maxInvoiceCents = 2_000_000_000;
@@ -112,6 +113,27 @@ export async function handleInvoiceAction(action, body, {
     return invoiceCommand('global_list', {...actor, status: status || null, contact_id: contact_id ? uuid(contact_id) : null, offset, limit});
   }
   requireBillingPreview(env);
+  if (action.startsWith('staff-invoice-series-')) {
+    // Draft generation never contacts a processor. Issuing a link still
+    // requires all the existing sandbox, payer and delivery checks below.
+    if (env.get('RVA_PAYMENTS_SUPABASE_URL') !== 'https://' + billingPreview.projectRef + '.supabase.co' ||
+        paymentMode(env) !== 'sandbox') throw new PaymentError('payments_unavailable', 503);
+    const command = action.slice('staff-invoice-series-'.length);
+    const data = {...actor, provider_mode: 'sandbox'};
+    if (command === 'create') {
+      if (![1, 3, 6, 12].includes(body.interval_months) || !Array.isArray(body.line_items) ||
+          (body.currency !== undefined && body.currency !== 'CAD') ||
+          (body.country !== undefined && body.country !== 'CA')) invalid();
+      Object.assign(data, {
+        contact_id: uuid(body.contact_id), nonce: uuid(body.nonce), interval_months: body.interval_months,
+        ...draftFields(body),
+      });
+      if (data.due_date > '9998-12-31') invalid();
+    } else if (command === 'generate' || command === 'stop') {
+      data.invoice_id = uuid(body.invoice_id);
+    } else invalid();
+    return paymentRpc(env, fetcher)('test_invoice_series_command', {p_action: command, p_data: data});
+  }
   if (action === 'staff-invoice-create') {
     return invoiceCommand('create', {...actor, contact_id: uuid(body.contact_id), nonce: uuid(body.nonce), ...draftFields(body)});
   }

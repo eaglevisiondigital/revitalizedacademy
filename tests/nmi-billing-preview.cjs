@@ -85,18 +85,20 @@ test('NMI billing preview publishes both checkout entry points with no private r
   const secret = 'service-key-must-stay-out-of-static-preview';
   try {
     build({...buildEnvironment, RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY: secret}, output);
-    for (const asset of ['pay/index.html', 'pay/nmi-card.js', 'pay/subscription/index.html', 'pay/subscription/checkout.js']) {
+    for (const asset of ['portal/portal-test-hold.js', 'pay/index.html', 'pay/nmi-card.js', 'pay/subscription/index.html', 'pay/subscription/checkout.js']) {
       assert.ok(fs.existsSync(path.join(output, asset)), asset);
     }
     assert.equal(fs.existsSync(path.join(output, 'netlify')), false);
     assert.equal(fs.existsSync(path.join(output, 'supabase')), false);
     const portal = fs.readFileSync(path.join(output, 'portal/index.html'), 'utf8');
+    assert.match(portal, /src="portal-test-hold\.js\?v=20261217"/);
+    assert.match(portal, /src="\/pay\/nmi-card\.js\?v=20261217-r3"/);
     assert.match(portal, /src="portal-client-foundation\.js\?v=20261214"/);
-    assert.match(portal, /src="portal-client-billing\.js\?v=20261216-r2"/);
-    assert.match(portal, /href="portal-billing\.css\?v=20261216-r2"/);
+    assert.match(portal, /src="portal-client-billing\.js\?v=20261217-r3"/);
+    assert.match(portal, /href="portal-billing\.css\?v=20261217-r3"/);
     for (const name of ['portal-invoices.js', 'portal-overrides.js', 'portal-payment-requests.css', 'portal-payment-requests.js', 'portal-billing.js',
       'portal-coaching-membership.js', 'portal-client-lifecycle.js']) {
-      assert.ok(portal.includes(name + '?v=20261216-r2'), name);
+      assert.ok(portal.includes(name + '?v=20261217-r3'), name);
     }
     for (const [file, scripts] of [
       ['pay/index.html', ['pay/payment', 'pay/nmi-card']],
@@ -105,7 +107,7 @@ test('NMI billing preview publishes both checkout entry points with no private r
       ['member/index.html', ['member/onboarding/onboarding']],
     ]) {
       const html = fs.readFileSync(path.join(output, file), 'utf8');
-      for (const script of scripts) assert.ok(html.includes('src="/' + script + '.js?v=20261216-r2"'), file);
+      for (const script of scripts) assert.ok(html.includes('src="/' + script + '.js?v=20261217-r3"'), file);
     }
     const runtime = fs.readFileSync(path.join(output, 'runtime-config.js'), 'utf8');
     assert.ok(runtime.includes(supabaseUrl));
@@ -169,6 +171,7 @@ test('NMI billing runtime exposes only dedicated test recipients and accepts the
     RVA_NMI_LIVE_API_KEY: 'not-a-real-secret',
     RESEND_API_KEY: 'other-context-key',
     REVITALIZED_EMAIL_FROM: 'other-context@example.invalid',
+    RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: '1376550',
     RVA_BILLING_NMI_SANDBOX_APPROVED: 'true',
     RVA_BILLING_NMI_SANDBOX_API_KEY: 'dedicated-api-fixture',
     RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: 'dedicated-tokenization-fixture',
@@ -207,6 +210,7 @@ test('NMI billing runtime exposes only dedicated test recipients and accepts the
     {RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY: ''}, {RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY: ''},
     {RVA_BILLING_NMI_SANDBOX_APPROVED: ''}, {RVA_BILLING_NMI_SANDBOX_API_KEY: ''},
     {RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: ''}, {RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: ''},
+    {RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: ''}, {RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: 'different'},
     {RVA_BILLING_NMI_SANDBOX_CAD_PROCESSOR_ID: ''},
   ]) assert.throws(() => billingPreviewEnvironment(new Request(alias), context, bindings({...values, ...mismatch})));
 
@@ -325,6 +329,7 @@ test('subscription checkout and staff refund route the original full charge thro
     RVA_PAYMENTS_MODE: 'sandbox',
     RVA_PAYMENTS_ENABLED: 'true',
     RVA_PAYMENT_GATEWAY: 'nmi',
+    RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: '1376550',
     RVA_BILLING_NMI_SANDBOX_APPROVED: 'true',
     RVA_BILLING_NMI_SANDBOX_API_KEY: 'fixture-api-key',
     RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: 'fixture-tokenization-key',

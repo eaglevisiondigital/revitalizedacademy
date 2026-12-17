@@ -34,6 +34,7 @@ export function billingPreviewEnvironment(
     ? {...scope, ...scope.acceptance} : scope;
   const env = previewPaymentEnvironment(activeScope, request, context, dedicatedRuntime);
   const dedicated = runtime.get(dedicatedPrefix + 'APPROVED') === 'true' &&
+    runtime.get(dedicatedPrefix + 'MERCHANT_ID') === '1376550' &&
     sandboxFields.every(field => Boolean(runtime.get(dedicatedPrefix + field)?.trim()));
   if (!dedicated && !allowUnboundSandbox) throw Error('Billing preview NMI sandbox is unavailable');
 

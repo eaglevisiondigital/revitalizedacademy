@@ -1,3 +1,7 @@
+## Payment acceptance round 3 · isolated TEST
+
+[Round 3 implementation and verification](docs/engineering/billing-round3-verification.md) adds separate TEST hold and release, staff-generated recurring invoice drafts and a preview-bound invitation origin. TEST ledger entries 76–78 were verified. Two synthetic contacts, two pending memberships and one linked enrollment were seeded. The new SQL contract tests passed with rollback. Hosted sign-in, transactions, delivery and screen acceptance remain open. No production release.
+
 ## Payment acceptance follow-up · TEST only
 
 [Round 2 verification](docs/engineering/billing-round2-verification.md) covers catalog refresh, monthly coaching setup, scoped transaction invoices and visible TEST controls. The isolated branch already had the eight preview migrations in order. The member invoice migration is entry 75 on TEST only. No signed-in hosted checkout, delivery, refund, hold, void, decline, webhook proof or production release was established.

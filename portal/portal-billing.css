@@ -59,3 +59,10 @@
 @media(max-width:520px){.client-billing-setup-link{display:grid}}
 @media(max-width:760px){.client-billing-summary{grid-template-columns:1fr 1fr}.client-billing-summary>div:nth-child(2n){border-right:0}.client-billing-summary>div:nth-child(-n+2){border-bottom:1px solid #e5e9e3}}
 @media(max-width:520px){.client-billing-summary{grid-template-columns:1fr}.client-billing-summary>div{border-right:0;border-bottom:1px solid #e5e9e3}.client-billing-summary>div:last-child{border-bottom:0}}
+
+/* Hosted card fields in the isolated TEST hold panel. */
+.client-billing-history .nmi-card-entry{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px;padding:12px;border:1px solid #dce5df;border-radius:8px}
+.client-billing-history .nmi-card-entry span{display:block;margin-bottom:4px;font-weight:600}
+.client-billing-history .nmi-card-entry iframe{display:block;width:100%;max-width:100%;border:0}
+.client-billing-history .nmi-card-entry button{padding:12px;background:#173f32;color:white;border:0;border-radius:8px;font-weight:700;cursor:pointer}
+.client-billing-history .nmi-card-entry button:disabled{opacity:.55;cursor:default}

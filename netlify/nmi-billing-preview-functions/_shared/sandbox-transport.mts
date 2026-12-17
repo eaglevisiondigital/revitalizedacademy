@@ -25,7 +25,7 @@ type Approval = {
 
 // Read direct children only. An action from another transaction, an error
 // response or two copies of a matching field cannot supply evidence.
-function queryCondition(xml: string, expected: Approval) {
+export function queryCondition(xml: string, expected: Omit<Approval, 'securityKey'>) {
   const parser = new SaxesParser();
   const path: string[] = [];
   const fields = new Map<string, string>();
@@ -65,8 +65,23 @@ function queryCondition(xml: string, expected: Approval) {
 
   const condition = fields.get('condition');
   const {operation, transactionId, order, original, amount} = expected;
-  if (fields.get('transaction_id') !== transactionId || fields.get('currency') !== 'CAD' ||
-      (operation === 'sale' && (!order || fields.get('order_id') !== order)) ||
+  if (fields.get('transaction_id') !== transactionId || fields.get('currency') !== 'CAD') return null;
+  // Hold releases must prove the same original *authorization*, not an
+  // unsettled sale or a different order on the shared sandbox account.
+  if (operation === 'auth' || operation === 'release') {
+    if (!order || fields.get('order_id') !== order || amount !== '1.00') return null;
+    // Any previous void attempt or incomplete action prevents another void.
+    if (fields.has('original_transaction_id') && fields.get('original_transaction_id') !== transactionId) return null;
+    if (actions.some(action => action.get('success') !== '1' ||
+        (action.has('response_code') && action.get('response_code') !== '100'))) return null;
+    const holds = actions.filter(action => action.get('action_type') === 'auth');
+    if (holds.length !== 1 || holds[0].get('amount') !== amount) return null;
+    if (operation === 'auth') return actions.length === 1 && (condition === 'pending' || condition === 'pendingcapture')
+      ? condition : null;
+    return original === transactionId && actions.length === 2 && actions.some(action => action.get('action_type') === 'void')
+      && condition === 'canceled' ? condition : null;
+  }
+  if ((operation === 'sale' && (!order || fields.get('order_id') !== order)) ||
       (operation !== 'sale' && (!original ||
         (fields.has('original_transaction_id') ? fields.get('original_transaction_id') : transactionId) !== original))) return null;
   const matches = actions.filter(action => action.get('action_type') === operation);

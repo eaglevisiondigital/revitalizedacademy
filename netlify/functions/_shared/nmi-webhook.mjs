@@ -69,7 +69,7 @@ export function normalizeNmiEvent(event, mode) {
   };
 }
 
-export function nmiWebhook(env, {fetcher = fetch} = {}) {
+export function nmiWebhook(env, {fetcher = fetch, onVerifiedPreviewEvent} = {}) {
   return async request => {
     if (request.method !== 'POST') return response(405);
     if (Number(request.headers.get('content-length') ?? 0) > maxBodyBytes) return response(413);
@@ -80,9 +80,21 @@ export function nmiWebhook(env, {fetcher = fetch} = {}) {
     const key = env.get(`RVA_NMI_${configuredMode.toUpperCase()}_WEBHOOK_SIGNING_KEY`);
     if (!verifyNmiSignature(raw, request.headers.get('webhook-signature'), key)) return response(401);
 
-    let event;
+    let event, payload;
     try {
-      event = normalizeNmiEvent(JSON.parse(raw.toString('utf8')), configuredMode);
+      payload = JSON.parse(raw.toString('utf8'));
+    } catch {
+      return response(400);
+    }
+    if (onVerifiedPreviewEvent && configuredMode === 'sandbox' && env.get('CONTEXT') === 'deploy-preview') {
+      try {
+        if (await onVerifiedPreviewEvent(payload)) return response(200, {received: true});
+      } catch {
+        return response(503);
+      }
+    }
+    try {
+      event = normalizeNmiEvent(payload, configuredMode);
     } catch {
       return response(400);
     }

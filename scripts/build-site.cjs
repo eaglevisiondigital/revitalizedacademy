@@ -18,7 +18,7 @@ function build(env=process.env,output=path.join(root,'dist')){
  const enrollmentPayments=preview?.name==='enrollment-payments'||billing;
  const checkoutFiles=new Set([
   ...(enrollmentPayments?enrollmentCheckoutFiles:[]),
-  ...(billing?subscriptionCheckoutFiles:[]),
+  ...(billing?[...subscriptionCheckoutFiles,'portal/portal-test-hold.js']:[]),
  ]);
  const corrections=preview?.name==='enrollment-corrections';
  const proofRoot=path.join(__dirname,'staging/enrollment-329');
@@ -44,12 +44,13 @@ function build(env=process.env,output=path.join(root,'dist')){
     .replace(/<head([^>]*)>/i,'<head$1>\n<script src="/runtime-config.js"></script>\n<script src="/js/environment.js"></script>\n');
    if(billing&&file==='portal/index.html'){
     text=text.replace('src="portal-client-foundation.js?v=114"', 'src="portal-client-foundation.js?v=20261214"')
+      .replace('</body>', '<script defer src="/pay/nmi-card.js"></script>\n<script defer src="portal-test-hold.js?v=20261217"></script>\n</body>')
       .replace(/(portal-(?:(?:client-)?billing|invoices|overrides|payment-requests|coaching-membership|client-lifecycle)\.(?:js|css)\?v=)[^"]+/g,
-        (_, prefix) => prefix + '20261216-r2');
+        (_, prefix) => prefix + '20261217-r3');
    }
    if(billing){
     text=text.replace(/(src="\/(?:pay\/(?:payment|nmi-card|subscription\/checkout)|member\/onboarding\/onboarding)\.js)(?:\?v=[^"]*)?"/g,
-      '$1?v=20261216-r2"');
+      '$1?v=20261217-r3"');
    }
    fs.writeFileSync(target,text);
   }else fs.copyFileSync(source,target);

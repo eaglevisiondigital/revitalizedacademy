@@ -10,7 +10,7 @@ const origin = 'https://billing.example.invalid';
 const checkout = origin + '/pay/' + 'x'.repeat(43) + '?staff_checkout=1';
 const client = {id: 'client', first_name: 'Test', last_name: 'Client', email: 'client@example.invalid'};
 
-function fixture(t) {
+function fixture(t, {billingPreview = false} = {}) {
   const {window} = new JSDOM(html, {runScripts: 'outside-only', url: origin + '/portal/#invoices'});
   t.after(() => window.close());
   const {document} = window;
@@ -48,7 +48,7 @@ function fixture(t) {
     if (action === 'staff-invoice-global-list') return response({invoices: rows, has_more: false});
     if (action === 'staff-invoice-list') return response(rows);
     state.writes.push({action, body});
-    if (action === 'staff-invoice-one-off' || action === 'staff-invoice-create') {
+    if (['staff-invoice-one-off', 'staff-invoice-create', 'staff-invoice-series-create'].includes(action)) {
       const oneOff = action === 'staff-invoice-one-off';
       state.invoice = {
         id: 'invoice', contact_id: body.contact_id || 'new', client_name: body.payer ? 'New Client' : 'Test Client',
@@ -56,7 +56,15 @@ function fixture(t) {
         status: 'draft', can_send: true, can_checkout: oneOff, currency: 'CAD',
         total_cents: body.amount_cents || body.line_items.reduce((sum, row) => sum + row.amount_cents, 0),
       };
+      if (action === 'staff-invoice-series-create') {
+        state.invoice.series = {
+          cycle: 1, interval_months: body.interval_months, latest: true, active: true, can_generate: true,
+          next_due_date: '2027-03-17',
+        };
+      }
       await state.hold;
+    } else if (action === 'staff-invoice-series-stop') {
+      state.invoice.series.active = false;
     } else if (action === 'staff-invoice-send') {
       if (state.failDelivery) return {ok: false, json: async () => ({error: 'invoice_email_unavailable'})};
       Object.assign(state.invoice, {status: 'sent', sent_at: '2026-12-14', delivery_method: 'email', can_send: false});
@@ -70,6 +78,10 @@ function fixture(t) {
     }
     return response(state.invoice);
   };
+  if (billingPreview) {
+    window.RVA_PUBLIC_CONFIG = {managedBillingOnly: true};
+    window.RVA_ENV = {paymentMode: 'synthetic'};
+  }
   window.eval(script);
   event('ra:permissions-loaded');
   return {el, dialog, event, change, state, window};
@@ -77,6 +89,7 @@ function fixture(t) {
 
 test('central invoice creation chooses a client at submission and preserves the exact line items and due date', async t => {
   const {el, dialog, change, state} = fixture(t);
+  assert.doesNotMatch(el('global-invoices-panel').textContent, /New recurring series/);
   el('global-invoice-create').click();
   const form = dialog();
   const fields = form.elements;
@@ -408,4 +421,56 @@ test('member preview renders private invoices only while the same eligible accou
   complete({data});
   await tick();
   assert.equal(el('enrollments').textContent, '');
+});
+
+test('TEST invoice series creates one draft, requires fresh mode confirmation for delivery, and stops separately', async t => {
+  const {el, dialog, event, state, window} = fixture(t, {billingPreview: true});
+  const action = (container, label) =>
+    [...el(container).querySelectorAll('button')].find(button => button.textContent === label);
+  event('ra:contact-opened', {contact: client});
+  action('invoices-section', 'TEST · New recurring series').click();
+  const form = dialog();
+  assert.match(form.textContent, /Test Client/);
+  assert.equal(form.elements.client_id, undefined);
+  form.elements.description.value = 'Quarterly review';
+  form.elements.line_amount.value = '120.25';
+  form.elements.interval_months.value = '3';
+  form.elements.due_date.value = '2026-12-17';
+  form.requestSubmit();
+  form.requestSubmit();
+  await tick();
+  assert.equal(state.writes.length, 1);
+  assert.equal(state.writes[0].action, 'staff-invoice-series-create');
+  assert.deepEqual(state.writes[0].body, {
+    contact_id: client.id, nonce: state.writes[0].body.nonce, line_items: [{description: 'Quarterly review', amount_cents: 12025}],
+    due_date: '2026-12-17', note: '', interval_months: 3,
+  });
+  for (const list of ['invoices-list', 'global-invoices-list']) {
+    assert.match(el(list).textContent, /TEST series · Quarterly · Invoice 1 · Next due/);
+    assert.match(el(list).textContent, /120\.25/);
+    assert.ok(action(list, 'TEST · Generate next draft'));
+  }
+  action('invoices-list', 'TEST · Send invoice').click();
+  await tick();
+  assert.match(el('invoices-status').textContent, /TEST mode could not be verified/);
+  assert.equal(state.writes.length, 1);
+  window.RA_PORTAL.staffCheckoutIsTest = async (id, current) => id === client.id && current();
+  action('invoices-list', 'TEST · Send invoice').click();
+  await tick();
+  assert.deepEqual(state.writes[1], {action: 'staff-invoice-send', body: {invoice_id: 'invoice'}});
+  assert.match(el('invoices-list').textContent, /Sent · Awaiting payment/);
+  action('invoices-list', 'TEST · Generate next draft').click();
+  await tick();
+  assert.deepEqual(state.writes[2], {action: 'staff-invoice-series-generate', body: {invoice_id: 'invoice'}});
+  action('invoices-list', 'Stop series').click();
+  assert.match(dialog().textContent, /Existing invoices and their links remain unchanged/);
+  dialog().requestSubmit();
+  await tick();
+  assert.deepEqual(state.writes[3], {action: 'staff-invoice-series-stop', body: {invoice_id: 'invoice'}});
+  assert.match(el('invoices-list').textContent, /Invoice 1 · Stopped/);
+  assert.equal(action('invoices-list', 'TEST · Generate next draft'), undefined);
+  action('global-invoices-panel', 'TEST · New recurring series').click();
+  assert.ok(dialog().elements.client_id);
+  event('ra:permissions-reset');
+  assert.equal(dialog(), null);
 });
