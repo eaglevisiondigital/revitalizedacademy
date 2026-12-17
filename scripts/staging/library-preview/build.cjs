@@ -63,6 +63,7 @@ function build(env, output) {
     }
     write(file, data);
   }
+  require('../../member-browser-sdk.cjs').bundle(write);
   // TEST has the migration course API, not production's lesson player API.
   write('member/courses/lesson/index.html', fs.readFileSync(path.join(__dirname, 'lesson.html')));
   write('js/supabase.min.js', fs.readFileSync(path.join(root, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js')));

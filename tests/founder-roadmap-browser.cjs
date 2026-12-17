@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const memberProfileFixture = require('./member-profile-score-db.cjs');
+const memberSdk = require('../scripts/member-browser-sdk.cjs');
 
 const origin = 'http://127.0.0.1:4171';
 const baseline = '48d0a0d3059b3a5a099b7fbee091875a9bbc12aa';
@@ -21,15 +22,21 @@ assets.push('js/environment.js','portal/vitality-question-catalog.js',
 function build(mode) {
   if (mode === 'after') assets.push(...baseFiles.local_day.filter(file => file.startsWith('member/navigation/')));
   const dist = fs.mkdtempSync(path.join(os.tmpdir(),'rva-b1-dist-'));
-  for (const file of assets) {
+  const files = new Set(assets);
+  for (const file of files) {
     const bytes = mode==='before' ? execFileSync('git',['show',baseline+':'+file]) : fs.readFileSync(file);
     fs.mkdirSync(path.dirname(path.join(dist,file)),{recursive:true});
     fs.writeFileSync(path.join(dist,file),bytes);
   }
+  if (mode !== 'before') memberSdk.bundle((file, bytes) => {
+    files.add(file);
+    fs.writeFileSync(path.join(dist,file),bytes);
+  });
+  files.add('runtime-config.js');
   fs.writeFileSync(path.join(dist,'runtime-config.js'),'window.RVA_PUBLIC_CONFIG='+JSON.stringify({
     environment:'local', appOrigin:origin, supabaseUrl:origin, supabaseKey:'sb_publishable_fixture', paymentMode:'synthetic'
   }));
-  return dist;
+  return { dist, files };
 }
 
 async function check(browser, {db,actor,call,health,id}, mode) {
@@ -51,7 +58,7 @@ async function check(browser, {db,actor,call,health,id}, mode) {
   assert.equal(summary.score_source,'roadmap');
   assert.equal(summary.roadmap_missing,true);
   assert.equal(summary.next_section,'Basic Info');
-  const dist = build(mode);
+  const { dist, files } = build(mode);
   try {
     for (const width of [390,1440]) {
       const page = await browser.newPage({viewport:{width,height:width===390?844:960},reducedMotion:'reduce'});
@@ -91,7 +98,7 @@ async function check(browser, {db,actor,call,health,id}, mode) {
             return route.fulfill({json:await rpc[name]()});
           }
           const file=url.pathname.slice(1).replace(/\/$/,'/index.html');
-          assert.ok(assets.includes(file) || file==='runtime-config.js',file);
+          assert.ok(files.has(file),file);
           return route.fulfill({path:path.join(dist,file)});
         } catch(error) {
           errors.push(error.message);

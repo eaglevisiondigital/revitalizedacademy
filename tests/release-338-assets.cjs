@@ -94,13 +94,17 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   const locked = path.join(dir, 'locked');
   const config = structuredClone(release);
   const all = reviewedPaths();
-  for (const file of [...all, 'scripts/build-production-vitality.cjs', 'scripts/prepare-release-338.cjs',
+  const sdk = require('../scripts/member-browser-sdk.cjs');
+  const sdkFiles = ['scripts/member-browser-sdk.cjs','node_modules/@rva/member-sdk/dist/umd/supabase.js','node_modules/@rva/member-sdk/LICENSE'];
+  const shipped = [...all, 'member/ai-coach/index.html', sdk.asset, sdk.license];
+  for (const file of [...all, ...sdkFiles, 'scripts/build-production-vitality.cjs', 'scripts/prepare-release-338.cjs',
     'scripts/release-338-portal.cjs', 'scripts/restore-public-assets.cjs']) {
     fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
     fs.copyFileSync(path.join(root, file), path.join(dir, file));
   }
   const inputs = {
     'unrelated.html': 'unrelated locked bytes',
+    'member/ai-coach/index.html': '<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script><p>Locked page</p>',
     'journey/index.html': read('journey/index.html'),
     'js/environment.js': read('js/environment.js'),
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
@@ -146,8 +150,12 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   const published = path.join(dir, 'production-dist');
   const output = file => fs.readFileSync(path.join(published, file), 'utf8');
   assert.equal(receipt.production_ready, false);
-  assert.deepEqual(receipt.packaged_files.sort(), [...all].sort());
-  assert.equal(receipt.files, all.length + 1);
+  assert.deepEqual(receipt.packaged_files.sort(), [...shipped].sort());
+  assert.equal(receipt.files, shipped.length + 1);
+  assert.equal(output('member/ai-coach/index.html'), '<script defer ' + sdk.tag + '></script><p>Locked page</p>');
+  assert.ok(output('member/app/index.html').includes(sdk.tag));
+  assert.equal(output(sdk.asset), read(sdkFiles[1]));
+  assert.equal(output(sdk.license), read(sdkFiles[2]));
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
   assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
@@ -250,8 +258,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   const overlay = JSON.parse(execFileSync(process.execPath, ['scripts/prepare-release-338.cjs', '--overlay', locked, manifest, proof], {
     cwd: dir, encoding: 'utf8', stdio: 'pipe',
   }));
-  assert.deepEqual(overlay.map(entry => entry.path), all);
-  for (const file of all) assert.deepEqual(fs.readFileSync(path.join(proof, 'overlay', file)), fs.readFileSync(path.join(published, file)));
+  assert.deepEqual(overlay.map(entry => entry.path), shipped);
+  for (const file of shipped) assert.deepEqual(fs.readFileSync(path.join(proof, 'overlay', file)), fs.readFileSync(path.join(published, file)));
   assert.equal(fs.existsSync(path.join(proof, 'public')), false);
   assert.equal(fs.existsSync(path.join(proof, 'overlay/unrelated.html')), false);
 
@@ -286,7 +294,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   await recover('netlify');
   assert.ok(requests.includes('https://' + release.deploy_id + '--revitalizedacademy.netlify.app/' + page));
   for (const name of ['local', 'netlify']) {
-    for (const file of [...all, 'unrelated.html']) {
+    for (const file of [...shipped, 'unrelated.html']) {
       assert.deepEqual(fs.readFileSync(path.join(dir, name + '-out/public', file)), fs.readFileSync(path.join(published, file)), file);
     }
   }
@@ -296,4 +304,24 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   fs.appendFileSync(path.join(locked, 'unrelated.html'), 'changed');
   assert.throws(() => build('production'), /inventory differs/);
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
+});
+
+test('member browser SDK substitution is pinned to signed-in pages and rejects tag drift', () => {
+  const sdk = require('../scripts/member-browser-sdk.cjs');
+  const before = Buffer.from('<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>');
+  for (const page of ['portal/index.html', 'member/index.html', 'member/onboarding/index.html',
+    'member/account/index.html', 'member/activate/index.html', 'member/password-reset.html', 'pay/index.html']) {
+    assert.equal(sdk.updatePage(page, before), before, page);
+  }
+  for (const page of sdk.pages) {
+    const after = sdk.updatePage(page, before);
+    assert.equal(after.toString(), '<script defer ' + sdk.tag + '></script>');
+    assert.equal(sdk.updatePage(page, after), after);
+    if (fs.existsSync(path.join(root, page))) assert.ok(read(page).includes(sdk.tag), page);
+  }
+  const page = 'member/ai-coach/index.html';
+  assert.throws(() => sdk.updatePage(page, Buffer.concat([before, before])), /Duplicate/);
+  assert.throws(() => sdk.updatePage(page, Buffer.from(before.toString().replace('2.57.4', 'latest'))), /Unexpected/);
+  const tampered = sdk.tag.replace('sha384-', 'sha384-x');
+  assert.throws(() => sdk.updatePage(page, Buffer.from(tampered)), /Unexpected/);
 });

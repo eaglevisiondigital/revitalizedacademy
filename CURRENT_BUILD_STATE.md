@@ -12,6 +12,10 @@ For a separately approved release, reconcile the ledger, apply only `20261216005
 
 The candidate based on `2f0ddd8` packages both sides of Community Wins, links Content Library to the [full-member Articles feed](https://revitalizedacademy.com/member/courses/?view=articles) and refreshes that feed on return. Health & Hope Live sessions and Team Calendar appointments open from the heading or card. [Local browser screenshots](docs/engineering/hosted-proof-fixes/) use synthetic accounts. The archived Netlify snapshot was unavailable for a complete production build. No database changes or deployment.
 
+## Mobile member navigation · December 16, 2026 · Preview candidate
+
+A delayed portal Account lookup reproduced the member freeze in [local two-tab Chromium tests](docs/engineering/member-mobile-freeze/). The candidate uses the pinned Supabase JS 2.120.1 browser build on signed-in member screens. Navigation continued while the other tab waited, with user and membership checks intact. Separate tests cover rotation, sign-out and late responses. Hosted results and physical-device checks are separate from this local evidence.
+
 ## Member Community Like colors · December 15, 2026 · PR only
 
 Both hearts and the liked label use emerald `#073D27`. Contrast is 9.99:1 on the pale green `#D7EDDD` pill and 11.87:1 for the outline on cream. Only `member/community/board.css` changed in the 726-file local build. [Mobile and desktop screenshots](docs/engineering/community-like/) show the same synthetic post before and after. No pixels changed outside Like. No deployment.
