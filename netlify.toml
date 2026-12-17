@@ -529,3 +529,12 @@
 
 [context."refs/pull/395/head".functions]
   directory = "scripts/staging/library-preview/empty"
+
+[[context."codex/rva-habits-plans-groups-ui-20261217".plugins]]
+  package = "./scripts/staging/habits-groups"
+
+[[context."pull/395/head".plugins]]
+  package = "./scripts/staging/habits-groups"
+
+[[context."refs/pull/395/head".plugins]]
+  package = "./scripts/staging/habits-groups"

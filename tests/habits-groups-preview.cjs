@@ -119,7 +119,10 @@ test('Netlify builds only the isolated PR with matching site, head and origins',
     {DEPLOY_PRIME_URL:origin},{DEPLOY_URL:'https://revitalizedacademy.com'}])
     assert.throws(()=>preview({...input,...change},output));
   assert(!fs.existsSync(output));
+  fs.mkdirSync(output);
+  fs.writeFileSync(path.join(output,'old.js'),'stale');
   preview(input,output);
+  assert(!fs.existsSync(path.join(output,'old.js')));
   preview(input,output);
   const script=fs.readFileSync(path.join(output,'runtime-config.js'),'utf8');
   for(const site of [alias,origin]){
