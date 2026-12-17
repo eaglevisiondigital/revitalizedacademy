@@ -992,3 +992,136 @@ dialog.challenge-owner::backdrop{background:rgba(8,31,23,.5)}
 .challenge-owner [role=status]{font-weight:700;color:#154734}
 .challenge-owner input:focus-visible{outline:2px solid #154734;outline-offset:2px}
 #challenges-available-list .challenges-actions-row button{font-size:11px;min-height:40px}
+
+/* Keep selection controls in reach below the staff header for long habit lists. */
+#habit-tools:not([hidden]) {
+  position:sticky;
+  top:75px;
+  z-index:2;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:10px 0;
+  margin-bottom:8px;
+  background:var(--card,#fcfbf5);
+  border-bottom:1px solid var(--line);
+}
+#habit-tools[hidden], #habit-tools [hidden] {display:none}
+#habit-matrix-open {margin-right:auto}
+#habit-select-clear {font-size:13px}
+#habit-tools #habit-select-assign:disabled,
+#habit-assign #habit-assign-submit:disabled,
+#habit-matrix .habit-sync:disabled {
+  background:#e6ede8;
+  color:#41584c;
+  box-shadow:none;
+  cursor:default;
+  opacity:1;
+  transform:none;
+}
+.habit-choice {overflow-wrap:anywhere}
+.habit-choice .program-content-copy {cursor:pointer; min-height:44px}
+.habit-choice .program-content-copy span {margin-top:0; color:#465d51}
+.habit-choice:has(:checked) {background:#eef5f0; border-color:#0b5136}
+.habit-choice .habit-select, #habit-matrix input {
+  width:20px;
+  height:20px;
+  flex:none;
+  margin:0;
+  cursor:pointer;
+  accent-color:#0b5136;
+}
+.habit-choice .habit-select {scroll-margin-block-start:150px}
+#program-content-panel .habit-choice input:focus-visible,
+#habit-assign :focus-visible,
+#habit-matrix :focus-visible {outline:2px solid #073d27; outline-offset:2px}
+#habit-assign-effect, #habit-assign-roster, #habit-assign-detail {margin:0; font-size:.9rem; line-height:1.5}
+#habit-assign-detail {max-height:9rem; overflow:auto; margin-bottom:1rem}
+#habit-assign #habit-assign-status {color:#073d27}
+#habit-assign-roster:empty, #habit-assign-effect:empty {display:none}
+#habit-matrix {
+  position:fixed;
+  margin:auto;
+  width:min(74rem,calc(100% - 2rem));
+  max-height:calc(100dvh - 2rem);
+  padding:1.5rem;
+  color:#073d27;
+  background:#fcfbf5;
+  font-size:.9rem;
+  overflow-wrap:anywhere;
+}
+#habit-matrix[open] {display:flex; flex-direction:column}
+#habit-matrix::backdrop {background:rgba(7,61,39,.67)}
+.habit-matrix-header {display:flex; align-items:center; justify-content:space-between; gap:.5rem}
+#habit-matrix-close {flex:none; white-space:nowrap}
+#habit-matrix-heading {font:720 1.6rem/1.25 "Noto Sans",sans-serif; margin:.2rem 0}
+#habit-matrix p {margin:.25rem 0}
+#habit-matrix #habit-matrix-status {flex:none; margin:.75rem 0 0; min-height:1.5em; font-weight:650}
+#habit-matrix-grid {
+  --habit-name-width:clamp(10rem,22vw,16rem);
+  overflow:auto;
+  overscroll-behavior:contain;
+  scroll-padding:11rem 1rem 1rem var(--habit-name-width);
+  min-height:min(16rem,55dvh);
+  margin-top:1rem;
+  background:#fff;
+  border:1px solid #cedad2;
+  border-radius:12px;
+}
+#habit-matrix table {border-spacing:0; width:100%; font-size:.875rem}
+#habit-matrix :is(th,td) {border-inline-end:1px solid #dfe7e2; border-bottom:1px solid #dfe7e2}
+#habit-matrix th {padding:.6rem .75rem; background:#fff}
+#habit-matrix thead th {
+  position:sticky;
+  z-index:2;
+  top:0;
+  min-width:10rem;
+  max-width:14rem;
+  vertical-align:bottom;
+  background:#eef5f0;
+}
+#habit-matrix th:first-child {
+  position:sticky;
+  left:0;
+  min-width:var(--habit-name-width);
+  max-width:var(--habit-name-width);
+  width:var(--habit-name-width);
+  text-align:left;
+}
+#habit-matrix thead th:first-child {z-index:3}
+#habit-matrix .habit-plan-name {overflow:auto; max-height:4.5em}
+#habit-matrix th span {display:block; color:#465d51; font-size:.8rem; font-weight:500}
+#habit-matrix th small {display:block; text-transform:uppercase; font-size:.65rem; letter-spacing:.09em; margin-bottom:.25rem}
+#habit-matrix button.habit-sync {
+  width:100%;
+  min-height:42px;
+  padding:.5rem .25rem;
+  margin-top:.5rem;
+  font-size:.8rem;
+  box-shadow:none;
+}
+#habit-matrix td {padding:0}
+#habit-matrix td label {display:grid; place-items:center; min-height:48px; cursor:pointer}
+#habit-matrix tbody tr:hover :is(td,th) {background:#f6f9f7}
+#habit-matrix td:has(:checked) {background:#eef5f0}
+@media(max-width:900px){
+  #habit-tools:not([hidden]) {top:68px}
+}
+@media(max-width:680px){
+  #habit-tools:not([hidden]) {gap:8px; flex-wrap:wrap}
+  #habit-tools button.compact {padding:0 10px; font-size:12px}
+  #habit-tools #habit-select-clear {font-size:12px}
+  .program-content-row.habit-choice {grid-template-columns:minmax(0,1fr) auto; gap:.4rem .75rem}
+  .habit-choice .program-content-copy {grid-column:1/-1}
+  .habit-choice .program-content-status {display:none}
+  .habit-choice>span:not(.program-content-status) {padding-left:30px; font-size:12px; color:#465d51}
+  #habit-matrix {width:calc(100% - 1rem); padding:.9rem; font-size:.8rem}
+  #habit-matrix-grid {--habit-name-width:clamp(7rem,35vw,11rem); margin-top:.6rem}
+  #habit-matrix thead th {min-width:8.5rem}
+  #habit-matrix th {padding:.5rem; font-size:.8rem}
+  #habit-matrix-heading {font-size:1.25rem}
+}
+@media(max-height:540px) {
+  #habit-tools:not([hidden]), #habit-matrix thead th {position:static}
+  #habit-matrix-grid {min-height:18rem}
+}

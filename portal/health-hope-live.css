@@ -513,3 +513,55 @@
 #hhl-access p {margin: 0; color: #073d27}
 #hhl-access select:disabled {opacity: 1; color: #41524a; background: #f1f2ed}
 #hhl-access label:has(input[type=checkbox]) {align-items: center}
+
+#hhl-class-group,
+#hhl-groups form {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: end;
+  gap: 8px 12px;
+}
+#hhl-class-group {border-bottom: 1px solid var(--line); padding-bottom: 12px}
+#hhl-group-hint, #hhl-unlink-group {grid-column: 1 / -1}
+#hhl-groups {
+  width: min(760px, 94vw);
+  max-width: none;
+  background: #FCFBF5;
+  overflow-wrap: anywhere;
+}
+#hhl-groups .dialog-heading h2 {font-size: 20px; margin: 0}
+#hhl-group-controls {min-width: 0; border: 0; margin: 0; padding: 0}
+#hhl-groups label {display: grid; min-width: 0; gap: 6px; font-weight: 700; font-size: 13px}
+#hhl-groups .field {width: 100%; margin: 0; min-height: 40px; font-size: 14px; font-weight: 400}
+#hhl-create-group {padding-bottom: 16px; border-bottom: 1px solid var(--line); margin-bottom: 16px}
+#hhl-group-links {color: var(--muted); margin: 6px 0 14px}
+.hhl-group-lists {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.hhl-group-lists section {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--cream);
+}
+.hhl-group-lists section > div {max-height: 26vh; overflow: auto}
+.hhl-group-lists .list-row {padding: 8px 0}
+.hhl-group-lists small {display: block; color: var(--muted); font-size: 11px}
+#hhl-group-status {font-weight: 700; margin: 12px 0}
+#hhl-group-status:empty {display: none}
+@media (max-width:600px) {
+  #hhl-groups {max-height: 94dvh}
+  #hhl-groups .dialog-inner {padding: 12px}
+  #hhl-groups .field {font-size: 16px}
+  #hhl-create-group {margin-bottom: 8px; padding-bottom: 8px}
+  #hhl-groups p {margin-block: 8px}
+  .hhl-group-lists, #hhl-class-group {grid-template-columns: minmax(0,1fr); gap: 8px}
+  .hhl-group-lists {margin-top: 8px}
+  .hhl-group-lists .list-row {padding: 5px 0}
+  .hhl-group-lists section {padding: 10px}
+  .hhl-group-lists section > div {max-height: 20vh}
+}

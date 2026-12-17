@@ -1509,14 +1509,90 @@
     await refreshCourseBuilder();
   }
 
+  const habitTools = document.getElementById("habit-tools");
+  const habitClear = document.getElementById("habit-select-clear");
+  const habitSelected = document.getElementById("habit-select-assign");
   const habitAssign = document.getElementById("habit-assign");
   const habitScope = document.getElementById("habit-assign-scope");
   const habitTarget = document.getElementById("habit-assign-target");
+  const habitEffect = document.getElementById("habit-assign-effect");
   const habitRoster = document.getElementById("habit-assign-roster");
   const habitStatus = document.getElementById("habit-assign-status");
   const habitSubmit = document.getElementById("habit-assign-submit");
+  const matrixOpen = document.getElementById("habit-matrix-open");
+  const matrixDialog = document.getElementById("habit-matrix");
+  const matrixGrid = document.getElementById("habit-matrix-grid");
+  const matrixStatus = document.getElementById("habit-matrix-status");
   const canAssignHabit = () => canManagePrograms() && portal.hasPermission("coaching.manage") && portal.hasPermission("coaching.view");
+  const canChooseHabits = () => canAssignHabit() && portal.hasPermission("crm.view");
+  const canManageDefaults = () => canChooseHabits() && ["owner","admin"].includes(portal.currentStaffRole?.());
+  const selectedHabits = new Set();
   let assignment = null;
+  let matrix = null;
+
+  function showSelection() {
+    const count = selectedHabits.size;
+    habitClear.hidden = !count;
+    habitSelected.disabled = !count;
+    habitSelected.textContent = count ? "Assign (" + count + ")" : "Assign selected";
+  }
+
+  function clearSelection() {
+    selectedHabits.clear();
+    contentList?.querySelectorAll(".habit-select:checked").forEach(input => { input.checked = false; });
+    if (habitTools) showSelection();
+  }
+
+  function habitCheckbox(row) {
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.value = row.id;
+    input.className = "habit-select";
+    input.setAttribute("aria-label", "Select " + row.title);
+    input.checked = selectedHabits.has(row.id);
+    input.addEventListener("change", () => {
+      if (input.checked) selectedHabits.add(row.id);
+      else selectedHabits.delete(row.id);
+      showSelection();
+    });
+    return input;
+  }
+
+  habitClear?.addEventListener("click", clearSelection);
+  habitSelected?.addEventListener("click", () => {
+    const rows = contentCache.habits.filter(row => selectedHabits.has(row.id));
+    if (rows.length) assignHabits(rows, true);
+  });
+
+  async function habitPlans() {
+    const { data, error } = await client.rpc("habit_plan_matrix");
+    if (error || !Array.isArray(data)) throw new Error("Unable to load plan defaults.");
+    return data;
+  }
+
+  // Both the roster and the library may exceed the Supabase response limit.
+  async function readHabitPages(session, buildQuery) {
+    const data = [];
+    let total;
+    do {
+      const query = buildQuery();
+      if (data.length) query.range(data.length, total - 1);
+      const page = await query;
+      if (!portal.isStaffSessionCurrent(session)) return {data:[]};
+      if (page.error) return page;
+      if (!page.data?.length) break;
+      data.push(...page.data);
+      total = page.count;
+    } while (data.length < total);
+    return {data};
+  }
+
+  function readStandardHabits() {
+    const session = portal.captureStaffSession?.();
+    if (!session || !portal.hasPermission?.("coaching.view")) return {data:[]};
+    const source = contentSources.habits;
+    return readHabitPages(session, () => client.from(source.table).select(source.select, {count:"exact"}).order(source.order));
+  }
 
   function clearAssignment() {
     assignment = null;
@@ -1524,24 +1600,29 @@
     if (habitAssign) {
       document.getElementById("habit-assign-heading").textContent = "Assign habit";
       document.getElementById("habit-assign-detail").textContent = "";
+      habitEffect.textContent = habitRoster.textContent = habitStatus.textContent = "";
+      if (habitAssign.open) habitAssign.close();
     }
-    if (habitRoster) habitRoster.textContent = "";
-    if (habitStatus) habitStatus.textContent = "";
-    if (habitAssign?.open) habitAssign.close();
   }
 
   function currentAssignment(request) {
-    return request && request === assignment && request.actor === portal.currentUserId() && canAssignHabit();
+    return request && request === assignment && portal.isStaffSessionCurrent(request.session) && canChooseHabits();
   }
 
   function previewRecipients() {
     if (!currentAssignment(assignment) || assignment.saving) return;
     const selected = assignment.groups.get(habitTarget.value);
-    assignment.ids = selected ? [...selected.members.keys()] : [];
-    const count = assignment.ids.length;
-    habitSubmit.disabled = !count;
-    habitSubmit.textContent = count ? "Assign to " + count + (count === 1 ? " member" : " members") : "Assign habit";
-    habitRoster.textContent = selected ? [...selected.members.values()].join(", ") : "";
+    const count = selected?.members.size || 0;
+    const size = assignment.rows.length;
+    habitSubmit.disabled = !count && !selected?.defaults;
+    habitSubmit.textContent = "Add " + size + (size === 1 ? " habit" : " habits");
+    habitEffect.textContent = !selected ? "" : !selected.defaults
+      ? "One-time assignment to the members listed below."
+      : selected.scope === "program"
+        ? "Set defaults for current and future members across all plans in this program."
+        : "Set defaults for current and future members of this plan.";
+    habitRoster.textContent = count ? [...selected.members.values()].join(", ")
+      : selected?.defaults ? "No current members." : "";
     habitStatus.textContent = "";
   }
 
@@ -1551,9 +1632,13 @@
     const groupField = {member:"contact_id", program:"program_code", plan:"plan_code", phase:"phase_id"}[mode];
     const labelField = {member:"member_name", program:"program_name", plan:"plan_name", phase:"phase_name"}[mode];
     const groups = new Map();
-    // Reports and People use enrollment programs as plans. A migrated roster can
-    // have a program but no product plan. Label this scope explicitly, and never
-    // expand a product selection to other members of the same program.
+    // Use the catalog for plan defaults, even before the first member joins.
+    for (const plan of assignment.plans) {
+      if (plan.scope === mode) groups.set(plan.code, {
+        id:plan.code, label:plan.name, scope:mode, defaults:true, members:new Map()
+      });
+    }
+    // Legacy enrollments with no product plans can still select their whole program.
     const withProducts = new Set(assignment.targets.filter(t => t.plan_code).map(t => t.program_code));
     for (const target of assignment.targets) {
       const wholeProgram = mode==="plan" && !target.plan_code && target.program_code && !withProducts.has(target.program_code);
@@ -1562,7 +1647,10 @@
       if (!id) continue;
       const key = wholeProgram ? "program:"+id : id;
       const label = wholeProgram ? (target.program_name || id)+" · whole program" : target[labelField] || id;
-      if (!groups.has(key)) groups.set(key, { label, scope, id, members:new Map() });
+      if (!groups.has(key)) {
+        const defaults = wholeProgram && assignment.plans.some(plan => plan.scope === scope && plan.code === id);
+        groups.set(key, { label, scope, id, defaults, members:new Map() });
+      }
       groups.get(key).members.set(target.contact_id, target.member_name);
     }
     assignment.groups = groups;
@@ -1575,7 +1663,7 @@
       labels.add(label);
     }
     for (const [key, group] of groups) {
-      const suffix = duplicate.has(group.label) ? " · " + key.slice(-6) : "";
+      const suffix = duplicate.has(group.label) ? " · " + key : "";
       const count = mode === "member" ? "" : " (" + group.members.size + ")";
       habitTarget.add(new Option(group.label + suffix + count, key));
     }
@@ -1584,48 +1672,64 @@
     if (!groups.size) habitStatus.textContent = "No matching active members in your coaching scope.";
   }
 
-  async function assignHabit(row) {
-    if (!canAssignHabit() || !portal.currentUserId()) return;
-    const request = assignment = {actor:portal.currentUserId(), row, targets:[], ids:[], groups:new Map()};
-    document.getElementById("habit-assign-heading").textContent = "Assign " + row.title;
-    document.getElementById("habit-assign-detail").textContent = contentDetail("habits", row) + " · " + row.instructions;
+  async function assignHabits(rows, fromSelection = false) {
+    if (!canChooseHabits()) return;
+    const request = assignment = {session:portal.captureStaffSession(), rows, fromSelection, groups:new Map()};
+    if (!currentAssignment(request)) return;
+    document.getElementById("habit-assign-heading").textContent = rows.length === 1 ? "Assign " + rows[0].title : "Assign " + rows.length + " habits";
+    document.getElementById("habit-assign-detail").textContent = rows.length === 1
+      ? contentDetail("habits", rows[0]) + " · " + rows[0].instructions
+      : rows.map(row => row.title).join(" · ");
     habitTarget.replaceChildren();
     habitScope.value = "member";
     habitSubmit.disabled = habitScope.disabled = habitTarget.disabled = true;
     habitStatus.textContent = "Loading eligible members…";
     habitAssign.showModal();
     try {
-      const { data, error } = await client.rpc("habit_assignment_targets");
+      const [{data,error}, plans] = await Promise.all([
+        readHabitPages(request.session, () => client.rpc("habit_assignment_targets", {}, {count:"exact"})),
+        canManageDefaults() ? habitPlans() : []
+      ]);
       if (!currentAssignment(request)) return;
       if (error || !Array.isArray(data)) throw new Error();
       request.targets = data;
+      request.plans = plans;
       habitScope.disabled = false;
       showHabitTargets();
     } catch {
-      if (currentAssignment(request)) habitStatus.textContent = "Unable to load members. Close and try again.";
+      if (currentAssignment(request)) habitStatus.textContent = "Unable to load the member and plan list. Close and try again.";
     }
   }
 
   document.getElementById("habit-assign-form")?.addEventListener("submit", async event => {
     event.preventDefault();
     const request = assignment;
-    if (!currentAssignment(request) || request.saving || !request.ids.length || habitSubmit.disabled) return;
+    if (!currentAssignment(request) || request.saving || habitSubmit.disabled) return;
     const group = request.groups.get(habitTarget.value);
-    if (!group) return;
+    if (!group || (group.defaults && !canManageDefaults())) return;
     request.saving = habitSubmit.disabled = habitScope.disabled = habitTarget.disabled = true;
-    habitStatus.textContent = "Assigning habit…";
+    habitStatus.textContent = "Adding habits…";
     try {
-      const { data, error } = await client.rpc("assign_habit_template", {
-        p_template_id:request.row.id, p_scope:group.scope,
-        p_target:group.id, p_expected:request.ids
+      const { data, error } = await client.rpc("assign_habit_templates", {
+        p_template_ids:request.rows.map(row => row.id), p_scope:group.scope, p_target:group.id,
+        p_expected:[...group.members.keys()], p_defaults:group.defaults
       });
       if (!currentAssignment(request)) return;
       if (error || !Number.isInteger(data)) throw error || new Error("Unable to confirm the assignment.");
-      const existing = request.ids.length - data;
-      habitStatus.textContent = "Assigned to " + data + (data === 1 ? " member." : " members.") +
-        (existing ? " Already assigned or paused for " + existing + "." : "");
+      // A plan save can also fill missing assignments for older defaults.
+      const result = !group.defaults && request.rows.length === 1
+        ? "Assigned to " + data + (data === 1 ? " member." : " members.")
+        : data + (data === 1 ? " assignment added." : " assignments added.");
+      habitStatus.textContent = group.defaults && !group.members.size
+        ? "Defaults saved. New members will receive these habits automatically."
+        : (group.defaults ? "Defaults saved. " : "") + result +
+          (data < group.members.size * request.rows.length ? " Existing and paused habits were kept." : "");
+      if (request.fromSelection) clearSelection();
     } catch (error) {
-      if (currentAssignment(request)) habitStatus.textContent = error.message || "Close and try again.";
+      if (currentAssignment(request)) {
+        habitStatus.textContent = error.message || "Close and try again.";
+        habitSubmit.disabled = false;
+      }
     } finally {
       if (currentAssignment(request)) request.saving = habitScope.disabled = habitTarget.disabled = false;
     }
@@ -1634,9 +1738,176 @@
   habitTarget?.addEventListener("change", previewRecipients);
   document.getElementById("habit-assign-close")?.addEventListener("click", clearAssignment);
   habitAssign?.addEventListener("cancel", clearAssignment);
-  document.addEventListener("ra:staff-access-reset", clearAssignment);
-  document.addEventListener("ra:permissions-refresh", clearAssignment);
-  document.addEventListener("ra:staff-access-refreshing", clearAssignment);
+
+  function currentMatrix(request) {
+    return request && request === matrix && portal.isStaffSessionCurrent(request.session) && canManageDefaults();
+  }
+
+  function clearMatrix() {
+    matrix = null;
+    if (matrixDialog?.open) matrixDialog.close();
+    matrixGrid?.replaceChildren();
+    if (matrixStatus) matrixStatus.textContent = "";
+  }
+
+  function dismissMatrix() {
+    const saving = matrix?.columns.some(column => column.saving);
+    if (saving || matrix?.columns.some(column => column.dirty)) {
+      const warning = saving ? "Closing will not cancel the sync in progress. " : "";
+      if (!window.confirm(warning + "Discard unsaved plan changes?")) return;
+    }
+    clearMatrix();
+  }
+
+  function updateColumn(column) {
+    const {plan, checked, button} = column;
+    column.dirty = plan.habit_ids.length !== checked.size || plan.habit_ids.some(id => !checked.has(id));
+    column.count.textContent = checked.size + (checked.size === 1 ? " habit" : " habits");
+    button.disabled = column.saving || (!column.dirty && !checked.size);
+    button.textContent = column.saving ? "Syncing…" : column.dirty ? "Save & sync" : "Sync members";
+    button.setAttribute("aria-label", button.textContent + " · " + column.label);
+    button.classList.toggle("primary-button", column.dirty);
+    button.classList.toggle("secondary-button", !column.dirty);
+  }
+
+  async function saveColumn(request, column) {
+    if (!currentMatrix(request) || column.button.disabled) return;
+    const {plan, inputs, checked, label} = column;
+    column.saving = true;
+    inputs.forEach(input => { input.disabled = true; });
+    updateColumn(column);
+    matrixStatus.textContent = "Syncing " + label + "…";
+    try {
+      const {data, error} = await client.rpc("save_habit_plan", {
+        p_scope:plan.scope, p_target:plan.code, p_expected:plan.habit_ids, p_habit_ids:[...checked]
+      });
+      if (!currentMatrix(request)) return;
+      if (error || !Number.isInteger(data)) throw error || new Error("Could not confirm the sync. Reopen the matrix to check.");
+      plan.habit_ids = [...checked];
+      matrixStatus.textContent = label + (column.dirty ? " saved and synced. " : " synced. ") +
+        (data ? data + (data === 1 ? " assignment added." : " assignments added.") : "No missing habits.");
+    } catch (error) {
+      if (currentMatrix(request)) matrixStatus.textContent = error.message || "Reopen the matrix and try again.";
+    } finally {
+      if (currentMatrix(request)) {
+        column.saving = false;
+        inputs.forEach(input => { input.disabled = false; });
+        updateColumn(column);
+      }
+    }
+  }
+
+  function renderMatrix(request, plans, habits) {
+    const table = document.createElement("table");
+    table.setAttribute("aria-label", "Habit defaults by plan");
+    const header = table.createTHead().insertRow();
+    const corner = document.createElement("th");
+    corner.scope = "col";
+    corner.textContent = "Habit";
+    header.append(corner);
+    for (const plan of plans) {
+      const whole = plan.scope === "program";
+      const key = whole ? "program:" + plan.code : plan.code;
+      const duplicate = plans.some(other => other !== plan && other.scope === plan.scope && other.name === plan.name);
+      const name = plan.name + (duplicate ? " · " + plan.code : "");
+      const label = name + (whole ? " · whole program" : "");
+      const th = document.createElement("th");
+      th.scope = "col";
+      const scope = document.createElement("small");
+      scope.textContent = whole ? "Whole program" : "Plan";
+      const heading = document.createElement("div");
+      heading.className = "habit-plan-name";
+      heading.textContent = name;
+      const count = document.createElement("span");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "habit-sync";
+      button.dataset.plan = key;
+      const column = {plan, key, label, button, count, inputs:[], checked:new Set(plan.habit_ids)};
+      request.columns.push(column);
+      button.addEventListener("click", () => saveColumn(request, column));
+      updateColumn(column);
+      th.append(scope, heading, count, button);
+      header.append(th);
+    }
+    const body = table.createTBody();
+    for (const row of habits) {
+      const tr = body.insertRow();
+      const title = document.createElement("th");
+      title.scope = "row";
+      const detail = document.createElement("span");
+      detail.textContent = contentDetail("habits", row);
+      title.append(row.title, detail);
+      tr.append(title);
+      for (const column of request.columns) {
+        const label = document.createElement("label");
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.checked = column.checked.has(row.id);
+        input.dataset.habit = row.id;
+        input.dataset.plan = column.key;
+        input.setAttribute("aria-label", row.title + " · " + column.label);
+        input.addEventListener("change", () => {
+          if (input.checked) column.checked.add(row.id);
+          else column.checked.delete(row.id);
+          updateColumn(column);
+          const dirty = request.columns.filter(item => item.dirty).length;
+          matrixStatus.textContent = dirty ? "Unsaved changes in " + dirty + (dirty === 1 ? " column." : " columns.") : "";
+        });
+        column.inputs.push(input);
+        label.append(input);
+        tr.insertCell().append(label);
+      }
+    }
+    matrixGrid.replaceChildren(table);
+    matrixGrid.hidden = false;
+    if (matrixGrid.scrollWidth > matrixGrid.clientWidth) {
+      const hint = document.createElement("span");
+      hint.textContent = "Scroll for more plans →";
+      corner.append(hint);
+    }
+    matrixGrid.scrollLeft = matrixGrid.scrollTop = 0;
+    matrixStatus.textContent = "";
+  }
+
+  matrixOpen?.addEventListener("click", async () => {
+    if (!canManageDefaults()) return;
+    const request = matrix = {session:portal.captureStaffSession(), columns:[]};
+    if (!currentMatrix(request)) return;
+    matrixGrid.hidden = true;
+    matrixStatus.textContent = "Loading plans and habits…";
+    matrixDialog.showModal();
+    try {
+      const [plans, habits] = await Promise.all([habitPlans(), readStandardHabits()]);
+      if (!currentMatrix(request)) return;
+      if (habits.error) throw habits.error;
+      if (!plans.length) matrixStatus.textContent = "No plans are available with your current permissions.";
+      else if (!habits.data.length) matrixStatus.textContent = "No standard habits available.";
+      else renderMatrix(request, plans, habits.data);
+    } catch {
+      if (currentMatrix(request)) matrixStatus.textContent = "Unable to load the matrix. Reopen it to try again.";
+    }
+  });
+  document.getElementById("habit-matrix-close")?.addEventListener("click", dismissMatrix);
+  matrixDialog?.addEventListener("cancel", event => {
+    event.preventDefault();
+    dismissMatrix();
+  });
+
+  function resetHabitAccess() {
+    clearSelection();
+    clearAssignment();
+    clearMatrix();
+    if (habitTools) habitTools.hidden = true;
+    contentList?.querySelectorAll(".habit-choice input, .habit-choice button").forEach(node => { node.disabled = true; });
+  }
+  for (const event of ["ra:staff-access-reset","ra:permissions-refresh","ra:staff-access-refreshing","ra:staff-access-unavailable"]) {
+    document.addEventListener(event, resetHabitAccess);
+  }
+  document.addEventListener("ra:permissions-loaded", () => {
+    if (!canChooseHabits()) resetHabitAccess();
+    else if (!canManageDefaults()) clearMatrix();
+  });
 
   function renderContent(){
     if(!contentList)return;
@@ -1646,6 +1917,16 @@
     const rows=(contentCache[activeContent]||[]).filter(row=>activeContent!=="foods"||!window.RA_FOOD_DATABASE||window.RA_FOOD_DATABASE.matches(row)).filter(row=>activeContent!=="exercises"||!window.RA_EXERCISE_LIBRARY||window.RA_EXERCISE_LIBRARY.matches(row));
     contentTabs.forEach(b=>b.classList.toggle("active",b.dataset.programContent===activeContent));
     contentList.replaceChildren();
+    const selectable = activeContent === "habits" && rows.length > 0 && canChooseHabits();
+    if (habitTools) {
+      habitTools.hidden = !selectable;
+      if (selectable) {
+        matrixOpen.hidden = !canManageDefaults();
+        const available = new Set(rows.map(row => row.id));
+        for (const id of selectedHabits) if (!available.has(id)) selectedHabits.delete(id);
+        showSelection();
+      } else selectedHabits.clear();
+    }
     if(activeContent==="articles"&&(!canManagePrograms()||contentCache.articles===null)){
       const notice=document.createElement("div");
       notice.className="program-content-empty";
@@ -1670,7 +1951,7 @@
     }
     rows.forEach(row=>{
       const item=document.createElement("article");item.className="program-content-row";
-      const copy=document.createElement("div");copy.className="program-content-copy";
+      const copy=document.createElement(selectable ? "label" : "div");copy.className="program-content-copy";
       const imageUrl=row.image_url||(activeContent==="exercises"?row.exercise_source?.images?.[0]:null);
       if(imageUrl){
         const image=document.createElement("img");
@@ -1680,7 +1961,7 @@
         image.loading="lazy";
         copy.append(image);
       }
-      const text=document.createElement("div");text.className="program-content-copy-text";
+      const text=document.createElement(selectable ? "span" : "div");text.className="program-content-copy-text";
       const name=document.createElement("strong");name.textContent=row.title||row.name||"Untitled";
       const desc=document.createElement("span");desc.textContent=activeContent==="habits"?row.instructions:row.description||contentDetail(activeContent,row);
       if(recipeOnReview(activeContent,row))desc.textContent+=" · Nutrition calculation paused for review";
@@ -1716,12 +1997,14 @@
         actions.append(buildRecipe);
       }
       if(activeContent==="habits"){
-        if(canAssignHabit()){
+        if(selectable){
+          item.classList.add("habit-choice");
+          copy.prepend(habitCheckbox(row));
           const assign=document.createElement("button");
           assign.type="button";
           assign.className="publish";
           assign.textContent="Assign habit";
-          assign.addEventListener("click",()=>assignHabit(row));
+          assign.addEventListener("click",()=>assignHabits([row]));
           actions.append(assign);
         }
       }else if(activeContent==="foods"){
@@ -1755,6 +2038,7 @@
     const entries=Object.entries(contentSources);
     const [contentResults,nutritionResult,fitnessResult,nutrientResult]=await Promise.all([
       Promise.all(entries.map(async([key,source])=>{
+        if(key==="habits") return {key,...await readStandardHabits()};
         const {data,error}=await client.from(source.table).select(source.select).order(source.order,{ascending:true});
         return {key,data:data||[],error};
       })),
