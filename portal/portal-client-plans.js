@@ -262,9 +262,11 @@
     if (plan) {
       const completed = plan.items.filter(item => item.status === 'completed').length;
       const summary = make('div', null, 'plan-existing');
-      summary.append(make('strong', plan.title), make('span', meal
-        ? plan.items.length + ' planned meals · See Review Nutrition for logged intake'
-        : plan.items.length + ' sessions · ' + completed + ' complete'));
+      const count = plan.items.length;
+      const noun = meal ? 'planned meal' : 'session';
+      const detail = meal ? 'See Review Nutrition for logged intake' : completed + ' complete';
+      summary.append(make('strong', plan.title),
+        make('span', count + ' ' + noun + (count === 1 ? '' : 's') + ' · ' + detail));
       pane.append(summary);
       const confirm = make('label', null, 'plan-confirm');
       confirm.append(Object.assign(make('input'), { type: 'checkbox', required: true }),

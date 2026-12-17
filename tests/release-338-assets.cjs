@@ -33,7 +33,9 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(all.slice(-1), release.member_progress);
   assert.deepEqual(release.local_day, ['member/navigation/local-day.js', 'member/challenges/index.html']);
   for (const file of release.local_day) assert.ok(all.includes(file));
-  const paths = all.slice(0, -1).filter(file => !nutrition.includes(file) && !release.local_day.includes(file));
+  assert.equal(release.shared_scheduling.length, 7);
+  for (const file of release.shared_scheduling) assert.ok(all.includes(file) && fs.existsSync(path.join(root,file)));
+  const paths = all.slice(0, -1).filter(file => !nutrition.includes(file) && !release.shared_scheduling.includes(file) && !release.local_day.includes(file));
   const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
   const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
   // CI checks out full history. An exported tree can use the independent path digest.
@@ -55,7 +57,8 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
   assert.ok(paths.includes('member/community/board.css'));
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1);
+  assert.deepEqual(release.lesson_player, ['index.html', 'player.css', 'player.js'].map(name => 'member/courses/lesson/' + name));
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 3);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
@@ -161,7 +164,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
   assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2"/);
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
-  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
+  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261217-shared"/);
   assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=13"/);
   await t.test('the locked contact drawer loads a single functional member recovery action', async t => {
     const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
@@ -244,7 +247,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     assert.ok(output('portal/' + asset).length);
   }
   assert.match(output('member/workouts/index.html'), /client-workouts\.js/);
-  assert.match(output('member/ai-coach/index.html'), /ai-coach\.js\?v=3/);
+  assert.match(output('member/ai-coach/index.html'), /ai-coach\.js\?v=4/);
   assert.ok(all.includes('member/intake/health-guide.js') && all.includes('member/intake/health-questions.js'));
   assert.match(output('portal/portal-people-directory.js'), /log_people_export/);
   assert.match(output('portal/portal-people-directory.js'), /filterByPlan/);

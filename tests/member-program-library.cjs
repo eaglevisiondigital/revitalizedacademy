@@ -171,3 +171,26 @@ test('sign-out discards pending reads and clears rendered content', async t => {
   loaded.change('SIGNED_OUT');
   assert.deepEqual(loaded.titles(), []);
 });
+
+test('midnight replaces only the dated workout summary and retains this member’s browse filters', async t => {
+  const fitness = { available: true, plans: [plan], today: '2026-12-17', workouts: [
+    { plan_id: plan.id, scheduled_date: '2026-12-17', title: 'Walk', status: 'completed' },
+    { plan_id: plan.id, scheduled_date: '2026-12-18', title: 'Stretch', status: 'assigned' },
+    { plan_id: 'another', scheduled_date: '2026-12-18', title: 'Other workout', status: 'assigned' },
+  ] };
+  const { find, window, calls, titles } = await openLibrary(t, { courses: [course], fitness });
+  find('[value="workout"]').click();
+  find('input').value = 'Stre';
+  find('input').dispatchEvent(new window.Event('input'));
+  assert.match(find('time').textContent, /Walk \(complete\)$/);
+  fitness.today = '2026-12-18';
+  window.RVALocalDay = { current: () => ({ date: fitness.today, zone: 'Australia/Brisbane' }) };
+  window.dispatchEvent(new window.CustomEvent('rva:local-day'));
+  await tick();
+  assert.equal(calls.at(-1)[1].p_date, fitness.today);
+  assert.equal(find('time').dateTime, fitness.today);
+  assert.match(find('time').textContent, / · Stretch$/);
+  assert.equal(find('input').value, 'Stre');
+  assert.equal(find('[aria-pressed="true"]').value, 'workout');
+  assert.deepEqual(titles(), ['Strength']);
+});

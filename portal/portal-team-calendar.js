@@ -7,6 +7,7 @@
 
   let view="today";
   let rows=[];
+  let sharedActor=null;
   let conflicts=new Set();
   let availabilityIssues=new Map();
 
@@ -431,7 +432,7 @@
       }
       portal.openContact(row.contact_id);
     });
-    actions.append(open);
+    if(row.contact_id)actions.append(open);
 
     if(row.location_url){
       try{
@@ -445,6 +446,8 @@
       }catch{}
     }
 
+    // Shared entries have no CRM contact or legacy update_team_calendar_item contract.
+    if(row.item_type==="scheduling_booking")return actions;
     if((row.status==="scheduled"||row.status==="requested")&&can(row.item_type==="coaching_session"?"coaching.manage":"crm.manage")){
       const complete=document.createElement("button");
       complete.type="button";complete.className="primary";complete.textContent="Complete";
@@ -478,7 +481,7 @@
     const fields=document.createElement("dl");
     fields.className="calendar-fields";
     for(const [label,value] of [
-      ["Appointment type",title(row.appointment_type)],["Status",state],
+      ["Appointment type",row.purpose_title||title(row.appointment_type)],["Status",state],
       ["Start",portal.formatDate(row.scheduled_start,true)],["End",row.scheduled_end&&portal.formatDate(row.scheduled_end,true)],
       ["Coach or staff",row.staff_name||"Unassigned"],["Format",row.format],["Time zone",zone],
       ["Scheduling issue",availabilityIssues.get(row.item_id)?.issue_detail]
@@ -541,10 +544,10 @@
       trigger.type="button";
       trigger.textContent=row.person_name||row.email||"Client";
       trigger.setAttribute("aria-haspopup","dialog");
-      trigger.setAttribute("aria-label",trigger.textContent+" · "+title(row.appointment_type)+" · "+timeStrong.textContent);
+      trigger.setAttribute("aria-label",trigger.textContent+" · "+(row.purpose_title||title(row.appointment_type))+" · "+timeStrong.textContent);
       personStrong.append(trigger);
       const personMeta=document.createElement("span");
-      personMeta.textContent=title(row.appointment_type);
+      personMeta.textContent=row.purpose_title||title(row.appointment_type);
       person.append(personStrong,personMeta);
 
       const staff=document.createElement("div");
@@ -618,10 +621,13 @@
     const status=el("calendar-status-filter").value;
     if(status)q=q.eq("status",status);
 
-    const [scheduleResult,conflictResult,availabilityResult]=await Promise.all([
+    const [scheduleResult,conflictResult,availabilityResult,shared]=await Promise.all([
       q,
       client.from("admin_schedule_conflicts").select("*"),
-      client.from("admin_schedule_availability_issues").select("*")
+      client.from("admin_schedule_availability_issues").select("*"),
+      sharedActor && sharedActor===portal.currentUserId()
+        ? client.rpc("rva_scheduling_calendar",{p_from:start.toISOString(),p_until:end.toISOString()})
+        : null
     ]);
 
     if(!calendarTasks.current(task))return;
@@ -632,7 +638,17 @@
       return;
     }
 
+    el("calendar-shared-status").textContent=shared?.error?"Shared bookings could not be loaded. Refresh to try again.":"";
     rows=scheduleResult.data||[];
+    if(shared?.data?.length){
+      const visible=new Map(rows.map(item=>[item.item_type+":"+item.item_id,item]));
+      for(const row of shared.data){
+        if(row.item_type!=="scheduling_booking"||!row.item_id||!["scheduled","completed","no_show","cancelled"].includes(row.status))continue;
+        if(staff&&staff!==row.staff_user_id||status&&status!==row.status||type&&type!==row.appointment_type)continue;
+        visible.set(row.item_type+":"+row.item_id,row);
+      }
+      rows=Array.from(visible.values()).sort((a,b)=>Date.parse(a.scheduled_start)-Date.parse(b.scheduled_start));
+    }
     conflicts=new Set();
     (conflictResult.data||[]).forEach((r)=>{conflicts.add(r.item_a_id);conflicts.add(r.item_b_id);});
     availabilityIssues=new Map((availabilityResult.data||[]).map((r)=>[r.item_id,r]));
@@ -684,6 +700,11 @@
   });
   ["calendar-staff-filter","calendar-type-filter","calendar-status-filter"].forEach(id=>el(id).addEventListener("change",load));
   el("calendar-refresh").addEventListener("click",load);
+  document.addEventListener("ra:scheduling-access",()=>{
+    sharedActor=portal.currentUserId();
+    void load();
+  });
+  document.addEventListener("ra:scheduling-booked",load);
   document.addEventListener("ra:permissions-loaded",load);
   document.addEventListener("ra:dashboard-loaded",load);
   document.addEventListener("ra:workspace-changed",event=>{
@@ -693,7 +714,8 @@
   document.addEventListener("ra:staff-access-reset",()=>{
     [calendarTasks,contactTasks,linkTasks].forEach(task=>task.cancel());
     clearTimeout(searchTimer);
-    savedLinks=[];rows=[];editingGroup=null;
+    savedLinks=[];rows=[];editingGroup=null;sharedActor=null;
+    el("calendar-shared-status").textContent="";
     settings.open=false;
     settings.removeAttribute("aria-busy");
     settings.classList.add("hidden");

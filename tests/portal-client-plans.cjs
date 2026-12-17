@@ -99,3 +99,47 @@ test('changing clients invalidates late plan data and a staff reset clears the d
   assert.equal(toggle.hidden,true);
   assert.equal(find('#client-plans').textContent,'');
 });
+
+test('each replacement requires confirmation, sends the open plan ID and leaves completed entries in history', async t => {
+  const { find, calls, data } = mount(t);
+  const base = { title:'Current plan', starts_on:'2026-12-17', notes:'Personalized schedule' };
+  data.workout_plan = { ...base, id:'prior-workout', items:[
+    { workout_id:'w', day_number:1, notes:'Already done', status:'completed' },
+    { workout_id:'w', day_number:8, notes:'Next week', status:'assigned' }
+  ] };
+  data.nutrition_plan = { ...base, id:'prior-meals', items:[
+    { recipe_id:'r', day_number:1, meal_slot:'lunch', notes:'One serving', status:'assigned' }
+  ] };
+  data.targets = { energy_kcal:2090, protein_g:135, carbohydrate_g:230, fat_g:70 };
+  await tick();
+  for (const kind of ['workout','nutrition']) {
+    find('[data-plan-kind='+kind+']').click();
+    const form = find('#client-plan-'+kind);
+    assert.equal(find('#client-plans-'+kind+' .plan-existing span').textContent, kind === 'workout'
+      ? '2 sessions · 1 complete' : '1 planned meal · See Review Nutrition for logged intake');
+    const checkbox = form.querySelector('.plan-confirm input');
+    const save = form.querySelector('[type=submit]');
+    const before = calls.length;
+    save.click();
+    await tick();
+    assert.equal(calls.length,before);
+    assert.equal(checkbox.validity.valueMissing,true);
+    checkbox.click();
+    save.click();
+    await tick();
+    assert.equal(calls.length,before+1);
+    const [method, payload] = calls.at(-1);
+    assert.equal(method,'coach_save_personalized_plan');
+    assert.equal(payload.p_previous_id,data[kind+'_plan'].id);
+    assert.equal(payload.p_items.length,1);
+    const item = payload.p_items[0];
+    if (kind === 'workout') {
+      assert.equal(item.day_number,8);
+      assert.equal(item.notes,'Next week');
+    } else {
+      assert.equal(item.meal_slot,'lunch');
+      assert.equal(item.notes,'One serving');
+      assert.deepEqual(payload.p_targets,data.targets);
+    }
+  }
+});

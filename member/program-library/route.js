@@ -34,7 +34,7 @@
 
   function loadView() {
     const today = new Date();
-    const date = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+    const date = window.RVALocalDay?.current().date || [today.getFullYear(), today.getMonth() + 1, today.getDate()]
       .map(part => String(part).padStart(2, '0')).join('-');
     return Promise.allSettled([
       read('get_my_migration_courses'),
@@ -154,11 +154,24 @@
     return card;
   }
 
-  function workoutCard(plan) {
+  const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+  function workoutCard(plan, fitness) {
     const card = node('a');
     card.href = '/member/workouts/';
-    card.append(node('span', 'Workouts · Assigned plan', 'library-type'), node('strong', plan.title),
-      node('span', 'Open workouts', 'library-link'));
+    card.append(node('span', 'Workouts · Assigned plan', 'library-type'), node('strong', plan.title));
+    // This is already a civil date returned for the signed-in member's
+    // device. Format it without applying a second time-zone conversion.
+    const day = Date.parse(fitness.today + 'T00:00:00Z');
+    if (plan.id && Number.isFinite(day) && Array.isArray(fitness.workouts)) {
+      const scheduled = fitness.workouts.filter(row => row?.plan_id === plan.id &&
+        row.scheduled_date === fitness.today && titled(row));
+      const activity = scheduled.map(row => row.title + (row.status === 'completed' ? ' (complete)' : '')).join(', ');
+      const line = node('time', dayLabel.format(day) + ' · ' + (activity || 'No workout scheduled'));
+      line.dateTime = fitness.today;
+      card.append(line);
+    }
+    card.append(node('span', 'Open workouts', 'library-link'));
     return card;
   }
 
@@ -172,6 +185,10 @@
     const current = courses?.filter(inProgress).sort((a, b) => percent(b) - percent(a))[0];
     const lessons = current ? await lessonsFor(current).catch(() => null) : null;
     if (!isCurrent()) return;
+    // An account change clears content in lock(). Keep the current member's
+    // browse controls through the automatic midnight refresh.
+    const selected = content.querySelector('.library-tools button[aria-pressed="true"]')?.value;
+    const search = content.querySelector('input[type="search"]')?.value || '';
     content.replaceChildren(document.getElementById('library-view').content.cloneNode(true));
     renderResume(current, lessons || [], nextWorkout(plans || [], fitness));
 
@@ -189,9 +206,10 @@
     for (const course of courses || []) {
       add('course', course, courseCard(course, course === current ? lessons : null, isCurrent));
     }
-    for (const plan of plans || []) add('workout', plan, workoutCard(plan));
+    for (const plan of plans || []) add('workout', plan, workoutCard(plan, fitness));
 
-    let type = 'all';
+    let type = selected || 'all';
+    input.value = search;
     function filter() {
       const query = input.value.trim().toLocaleLowerCase();
       let count = 0;
@@ -213,6 +231,7 @@
       status.textContent = messages.join(' ');
     }
     for (const button of filters) {
+      button.setAttribute('aria-pressed', String(button.value === type));
       button.addEventListener('click', () => {
         type = button.value;
         for (const other of filters) other.setAttribute('aria-pressed', String(button === other));

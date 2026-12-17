@@ -45,6 +45,8 @@
   <link rel="stylesheet" href="portal-staff-access.css?v=154">
   <link rel="stylesheet" href="portal-referrals.css?v=130">
   <link rel="stylesheet" href="portal-family-requests.css?v=159">
+  <link rel="stylesheet" href="portal-advocate-booking.css?v=20261217">
+  <link rel="stylesheet" href="portal-scheduling-setup.css?v=20261217">
   <link rel="stylesheet" href="portal-team-calendar.css?v=20261215-event-details">
   <link rel="stylesheet" href="portal-documents.css?v=review-20261214">
   <link rel="stylesheet" href="portal-billing.css?v=137">
@@ -120,6 +122,7 @@
             </div>
           </label>
           <button class="primary-button" type="submit">Sign In</button>
+          <a class="text-button" href="scheduling.html">Health Advocate Scheduling</a>
           <button id="forgot-password" class="text-button" type="button">Forgot your password?</button>
           <p id="login-status" class="form-status" aria-live="polite"></p>
         </form>
@@ -2990,6 +2993,7 @@
               <p class="panel-note">One schedule for interviews, consultations and coaching sessions across the ReVitalized team.</p>
               <p class="panel-note calendar-events-guide">Event managers can <a href="/portal/health-hope-live#scheduling">schedule Health &amp; Hope Live and group classes</a>.</p>
             </div>
+            <button id="scheduling-requests-notice" class="secondary-button compact" type="button" aria-controls="scheduling-requests-panel" hidden></button>
             <div id="team-calendar-conflict-chip" class="team-calendar-conflict-chip">0 conflicts</div>
           </div>
 
@@ -3067,9 +3071,13 @@
               <button id="calendar-book" class="primary-button calendar-span" type="submit">Save appointment</button>
             </form>
           </dialog>
+          <p id="calendar-shared-status" class="panel-note" role="status"></p>
           <div id="team-calendar-list" class="team-calendar-list">
             <div class="empty-state">Loading team schedule...</div>
           </div>
+          <section id="scheduling-requests-panel" class="panel advocate-booking-panel hidden" aria-labelledby="scheduling-requests-title"></section>
+          <section id="advocate-booking-panel" class="panel advocate-booking-panel hidden" aria-labelledby="advocate-booking-title"></section>
+          <section id="staff-scheduling-setup" class="staff-scheduling" hidden></section>
         </section>
 
         <section id="team-workload-panel" class="panel team-workload-panel hidden" aria-labelledby="team-workload-title">
@@ -3571,7 +3579,10 @@
   <script defer src="portal-client-plans.js?v=1"></script>
   <script defer src="portal-referrals.js?v=166"></script>
   <script defer src="portal-family-requests.js?v=167"></script>
-  <script defer src="portal-team-calendar.js?v=20261215-event-details"></script>
+  <script defer src="portal-team-calendar.js?v=20261217-shared"></script>
+  <script defer src="portal-advocate-booking.js?v=20261217"></script>
+  <script defer src="portal-scheduling-setup.js?v=20261217"></script>
+  <script defer src="portal-scheduling-requests.js?v=20261217"></script>
   <script defer src="portal-documents.js?v=review-20261214"></script>
   <script defer src="portal-billing.js?v=nmi-20261214"></script>
   <script defer src="portal-client-billing.js?v=nmi-20261214"></script>

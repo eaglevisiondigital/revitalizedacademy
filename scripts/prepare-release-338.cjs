@@ -66,6 +66,11 @@ function reviewedPaths() {
     throw Error('Incomplete or duplicate local day assets');
   }
   paths.push(...dayAssets);
+  const lessonPlayer = ['index.html', 'player.css', 'player.js'].map(name => 'member/courses/lesson/' + name);
+  if (JSON.stringify(release.lesson_player) !== JSON.stringify(lessonPlayer) || lessonPlayer.some(file => paths.includes(file))) {
+    throw Error('Incomplete or duplicate course lesson assets');
+  }
+  paths.push(...lessonPlayer);
   // Validate the staged nutrition overlays independently of other releases.
   function addNutrition(files, approved) {
     if (JSON.stringify(files) !== JSON.stringify(approved) || files.some(file => paths.includes(file))) {
@@ -77,12 +82,21 @@ function reviewedPaths() {
   if (release.nutrition_logging) addNutrition(release.nutrition_logging, [
     'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
   ]);
-  if (release.advisor_nutrition) addNutrition(release.advisor_nutrition, ['member/ai-coach/ai-coach.js']);
+  if (release.advisor_nutrition) addNutrition(release.advisor_nutrition, ['member/ai-coach/ai-coach.js', 'member/ai-coach/ai-coach.css']);
   addNutrition(release.personalized_plans, [
     'member/workouts/index.html', 'member/workouts/client-workouts.css',
     'member/workouts/client-workouts.js', 'member/workouts/route.js',
     'member/ai-coach/index.html', 'portal/portal-client-plans.css', 'portal/portal-client-plans.js',
   ]);
+  const scheduling = [
+    'portal/portal-advocate-booking.css', 'portal/portal-advocate-booking.js',
+    'portal/portal-scheduling-requests.js', 'portal/portal-scheduling-setup.css',
+    'portal/portal-scheduling-setup.js', 'portal/scheduling-session.js', 'portal/scheduling.html',
+  ];
+  if (JSON.stringify(release.shared_scheduling) !== JSON.stringify(scheduling) || scheduling.some(file => paths.includes(file))) {
+    throw Error('Unexpected shared scheduling assets');
+  }
+  paths.push(...scheduling);
   const publicFile = /^(?:assets\/fonts\/noto-sans\/[\w-]+\.(?:woff2|txt)|health-hope-live\.html|css\/[\w-]+\.css|js\/[\w-]+\.js|member\/(?:[\w-]+\/)*[\w-]+\.(?:html|m?js|css|png)|portal\/(?:affiliate-office\/)?[\w-]+\.(?:html|m?js|css))$/;
   for (const file of paths) {
     if (!publicFile.test(file) || file.includes('..') || /(?:payment|invoice|billing|checkout|onboarding)/i.test(file)) {

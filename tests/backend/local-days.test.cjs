@@ -170,6 +170,21 @@ test('member days preserve legacy credit and reject stale, unauthorized and ambi
   assert.equal((await advisor(west)).logged_days,0);
   assert.equal((await first("select nullif(current_setting('rva.browser_zone',true),'') v")).v,null);
 
+  // Managed Postgres rejects SET on an unknown custom parameter in DDL.
+  // Explicitly restored transaction-local overrides must preserve an outer zone.
+  await db.query("select set_config('rva.browser_zone',$1,true)",[west]);
+  const currentZone=async()=> (await first("select current_setting('rva.browser_zone',true) z")).z;
+  assert.equal((await readMission()).today,today);
+  assert.equal(await currentZone(),west);
+  await denied(creator(zone,member));
+  assert.equal(await currentZone(),west);
+  assert.equal((await readChallenge(zone)).day,today);
+  assert.equal((await creator(zone)).day,today);
+  assert.equal((await diary(zone)).value,65);
+  assert.equal((await advisor(zone)).logged_days,1);
+  assert.equal(await currentZone(),west);
+  await db.query("select set_config('rva.browser_zone','',true)");
+
   // After all real statement-time checks, substitute only the clock inside
   // this transaction to test DST dates without touching the host wall clock.
   const {definition}=await first("select pg_get_functiondef('private.browser_day(text)'::regprocedure) definition");

@@ -8,7 +8,7 @@ const read=file=>fs.readFileSync(path.join(__dirname,"../portal",file),"utf8");
 const markup=read("index.html"), source=read("portal-team-calendar.js");
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 
-async function fixture(t,{readOnly=false,appointments=[]}={}){
+async function fixture(t,{readOnly=false,appointments=[],shared=[]}={}){
   const dom=new JSDOM(markup,{runScripts:"outside-only"});
   t.after(()=>dom.window.close());
   const win=dom.window, document=win.document;
@@ -37,6 +37,7 @@ async function fixture(t,{readOnly=false,appointments=[]}={}){
       return query;
     },
     rpc(name,args){
+      if(name==="rva_scheduling_calendar")return Promise.resolve({data:shared});
       if(name==="check_schedule_capacity")return new Promise(done=>checks.push({args,done}));
       assert.equal(name,"schedule_calendar_appointment");
       return new Promise(done=>bookings.push({args,done}));
@@ -193,4 +194,26 @@ test("read-only staff cannot launch the editor or manage saved meetings",async t
   await click("calendar-create");
   assert.equal(el("calendar-booking").open,false);
   assert.equal(checks.length,0);
+});
+
+test("shared approvals refresh once, keep CRM actions separate and clear on logout",async t=>{
+  const shared=[];
+  const {win,el,click,signOut}=await fixture(t,{shared});
+  const item={item_type:"scheduling_booking",item_id:"one",status:"requested",appointment_type:"purpose",purpose_title:"Shared call",
+    person_name:"Synthetic Client",scheduled_start:"2026-12-21T16:00:00Z"};
+  shared.push(item,{...item,item_id:"other",status:"declined"});
+  win.document.dispatchEvent(new win.CustomEvent("ra:scheduling-access"));
+  await settle();
+  const cards=()=>el("team-calendar-list").querySelectorAll(".team-calendar-item");
+  assert.equal(cards().length,0);
+  item.status="scheduled";
+  shared.push({...item});
+  win.document.dispatchEvent(new win.CustomEvent("ra:scheduling-booked"));
+  await settle();
+  await click("calendar-refresh");
+  assert.equal(cards().length,1);
+  assert.match(cards()[0].textContent,/Shared call/);
+  assert.doesNotMatch(cards()[0].textContent,/Open Contact|Complete|Cancel|purpose/);
+  signOut();
+  assert.equal(cards().length,0);
 });

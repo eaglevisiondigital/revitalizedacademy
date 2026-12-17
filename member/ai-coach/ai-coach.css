@@ -241,3 +241,35 @@ body { margin: 0; }
 @media (min-width: 44rem) {
   .ai-coach-shell { border-inline: 1px solid #28443a; }
 }
+
+.ai-coach-invitation, .ai-coach-choices {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+  margin-bottom: .65rem;
+}
+
+.ai-coach-invitation label { font-weight: 650; }
+.ai-coach-invitation select, .ai-coach-choices button {
+  min-height: 2.75rem;
+  padding: .5rem .75rem;
+  border-radius: .6rem;
+  border: 1px solid #688779;
+  color: inherit;
+  background: #123d30;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ai-coach-choices { justify-content: flex-start; }
+.ai-coach-choices button { font-size: .9rem; }
+.ai-coach-choices button:hover, .ai-coach-choices button:focus-visible { background: #23533e; }
+.ai-coach-composer button:enabled, .ai-coach-bubble summary { cursor: pointer; }
+.ai-coach-composer button:disabled { opacity: .5; }
+#ai-coach-search small { display: block; margin: .45rem 0; line-height: 1.4; color: #cfdfd5; }
+#ai-coach-answer { margin-top: .75rem; scroll-margin-block: 4rem calc(5rem + env(safe-area-inset-bottom)); }
+#ai-coach-answer blockquote { margin: .65rem 0; line-height: 1.5; white-space: pre-line; }
+#ai-coach-answer cite { display: block; font-size: .875rem; line-height: 1.4; color: #245942; }
