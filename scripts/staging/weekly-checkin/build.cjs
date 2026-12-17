@@ -121,7 +121,7 @@ function buildReview(env, out) {
   if (env.NETLIFY !== 'true' || env.CONTEXT !== 'deploy-preview' || env.REVIEW_ID !== '393' ||
       env.SITE_ID !== 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' || env.DEPLOY_PRIME_URL !== review ||
       ![env.HEAD, env.BRANCH].some(ref => refs.includes(ref)) || !draftOrigin.test(env.DEPLOY_URL) ||
-      env.DEPLOY_URL !== 'https://' + env.DEPLOY_ID + '--revitalizedacademy.netlify.app') {
+      (env.DEPLOY_ID && env.DEPLOY_URL !== 'https://' + env.DEPLOY_ID + '--revitalizedacademy.netlify.app')) {
     throw Error('Requires the isolated RVA weekly check-in deploy preview');
   }
   return build({ commit: env.COMMIT_REF, publishableKey: env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
@@ -131,7 +131,19 @@ function buildReview(env, out) {
 module.exports = { build, buildReview };
 if (require.main === module) {
   if (process.argv[2] === '--review') {
-    console.log(buildReview(process.env, path.join(root, 'dist')));
+    // Never publish a reused checkout's dist or mix in an earlier snapshot.
+    const fresh = fs.mkdtempSync(path.join(root, '.staging-private-338-weekly-'));
+    const output = path.join(root, 'weekly-review-dist');
+    const receipt = buildReview(process.env, path.join(fresh, 'dist'));
+    if (fs.existsSync(output)) {
+      if (fs.realpathSync(output) !== output ||
+          JSON.parse(fs.readFileSync(path.join(output, 'weekly-build.json'), 'utf8')).projectRef !== projectRef) {
+        throw Error('Unexpected previous preview directory');
+      }
+      fs.renameSync(output, path.join(fresh, 'previous'));
+    }
+    fs.renameSync(path.join(fresh, 'dist'), output);
+    console.log(receipt);
     return;
   }
   const [, , commit, origin, out] = process.argv;
