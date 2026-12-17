@@ -258,6 +258,8 @@
   "portal/portal-member-messaging.css",
   "portal/portal-member-messaging.js",
   "portal/portal-member-recovery.js",
+  "portal/portal-client-plans.css",
+  "portal/portal-client-plans.js",
   "portal/portal-messaging.css",
   "portal/portal-messaging.js",
   "portal/portal-overrides.css",

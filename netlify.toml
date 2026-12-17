@@ -497,3 +497,37 @@
 
 [[context."refs/pull/344/head".plugins]]
   package = "./scripts/staging/library-preview"
+
+# Personalized plans on the isolated TEST database. No functions.
+[context."codex/rva-personalized-plans-20261216"]
+  command = "node scripts/build-justyn-preview.cjs"
+  publish = "dist-plans-382"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-personalized-plans-20261216".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-personalized-plans-20261216".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[context."pull/382/head"]
+  command = "node scripts/build-justyn-preview.cjs"
+  publish = "dist-plans-382"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/382/head".environment]
+  NODE_VERSION = "24"
+
+[context."pull/382/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/382/head"]
+  command = "node scripts/build-justyn-preview.cjs"
+  publish = "dist-plans-382"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/382/head".environment]
+  NODE_VERSION = "24"
+
+[context."refs/pull/382/head".functions]
+  directory = "scripts/staging/library-preview/empty"

@@ -21,7 +21,7 @@ function temporary(t) {
 
 test('the allowlist covers the original 84 changed static assets, with Option B counted separately', () => {
   const nutrition = [
-    ...release.meal_capture, ...(release.nutrition_logging || []), ...(release.advisor_nutrition || []),
+    ...release.personalized_plans, ...release.meal_capture, ...(release.nutrition_logging || []), ...(release.advisor_nutrition || []),
   ];
   const all = reviewedPaths();
   for (const file of nutrition) {
@@ -229,6 +229,12 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/index.html'), /portal-health-mission\.js\?v=2/);
   assert.match(output('portal/index.html'), /2,000 characters per target/);
   assert.equal(output('portal/index.html').split('portal-health-mission.js').length, 2);
+  for (const asset of ['portal-client-plans.css', 'portal-client-plans.js']) {
+    assert.equal(output('portal/index.html').split(asset).length, 2);
+    assert.ok(output('portal/' + asset).length);
+  }
+  assert.match(output('member/workouts/index.html'), /client-workouts\.js/);
+  assert.match(output('member/ai-coach/index.html'), /ai-coach\.js\?v=3/);
   assert.ok(all.includes('member/intake/health-guide.js') && all.includes('member/intake/health-questions.js'));
   assert.match(output('portal/portal-people-directory.js'), /log_people_export/);
   assert.match(output('portal/portal-people-directory.js'), /filterByPlan/);

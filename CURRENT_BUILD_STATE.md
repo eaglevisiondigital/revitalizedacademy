@@ -1,3 +1,7 @@
+## Personalized plans · December 16, 2026 · TEST review only
+
+[PR #382 and evidence](docs/engineering/personalized-plans/README.md) extend the existing workout assignments, completion receipts, meal plans, nutrition targets and diary. The two member-app migrations ran only on the isolated Supabase preview. The hosted database verified assignment, session and meal progress, permission checks and cross-client isolation under synthetic role claims. Netlify served all four routes. Owner and all-client admin checks passed in rollback-only transactions. Signed-in browser acceptance remains open. No production publish or payment changes.
+
 ## Member password recovery · December 15, 2026 · PR only
 
 Production `member-password-reset` v10 already handles previously invited, released trial reservations. This candidate brings the same eligibility checks into main, adds a scoped **Send password reset** action in People, and records sanitized outcomes for self-service and staff requests. The [owner procedure](docs/operations/member-password-recovery.md) covers immediate recovery, verification and rollback. No bulk account changes are needed.
