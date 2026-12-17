@@ -24,6 +24,9 @@ test('the review packages only TEST assets and public signer configuration', t =
   const read=f=>fs.readFileSync(path.join(out,f),'utf8');
   assert.match(read('_headers'),/frame-src https:\/\/iframe.mediadelivery.net/);
   assert.match(read('member/courses/lesson/player.js'),/functions\/course-playback/);
+  for (const file of ['member/courses/holistic-clarity-justyn-elle.png', 'assets/images/approved-hero-justyn-elle.png']) {
+    assert.deepEqual(fs.readFileSync(path.join(out,file)), fs.readFileSync(path.join(__dirname,'..',file)));
+  }
   assert.match(read('member/navigation/local-day.js'),/timeZone/);
   assert.match(read('member/ai-coach/ai-coach.js'),/search_my_advisor_knowledge/);
   assert.match(read('portal/index.html'),/portal-client-plans.js/);

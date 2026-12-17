@@ -28,6 +28,8 @@ function build(env=process.env,out) {
   if (audit) {
     for (const file of require('../config/release-338-public-files.json').shared_scheduling) files.add(file);
     files.add('member/progress/progress.js');
+    files.add('member/courses/holistic-clarity-justyn-elle.png');
+    files.add('assets/images/approved-hero-justyn-elle.png');
   }
   if (audit || review.review === '343') {
     extraFolders.push('challenges','community','walkthrough-display');
