@@ -1,3 +1,9 @@
+## RVA weekly check-in · December 17, 2026 · TEST and draft #393 only
+
+[Signed-in walk and acceptance evidence](docs/engineering/weekly-checkin/README.md) cover Justyn’s 12 questions, closing metrics, Q10 history, Progress and the assigned coach’s review. The member and coach used separate Chromium sessions on a local build of `5292f77` against live TEST `ferlxtisjxdvkjkgkqiy`. Netlify reports preview #393 ready. Direct browser verification on the hosted origin remains open because the Cloud network blocked that hostname.
+
+TEST received the member-app migrations `rva_weekly_checkin` and `protect_weekly_answers`. They preserve prior submissions, restrict reads and review edits, and save answers and metric entries together. Production `voalfpxiyznnqfcqcymd` remained read-only. Leave the PR in draft pending DT grade. Any later release needs separate authorization and reconciliation of the database ledger and locked asset inventory.
+
 ## Member password recovery · December 15, 2026 · PR only
 
 Production `member-password-reset` v10 already handles previously invited, released trial reservations. This candidate brings the same eligibility checks into main, adds a scoped **Send password reset** action in People, and records sanitized outcomes for self-service and staff requests. The [owner procedure](docs/operations/member-password-recovery.md) covers immediate recovery, verification and rollback. No bulk account changes are needed.
