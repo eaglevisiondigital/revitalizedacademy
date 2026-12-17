@@ -224,6 +224,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/portal-programs.js'), /standard_habits/);
   assert.match(output('portal/portal-programs.js'), /syncChallengeFields/);
   assert.match(output('portal/portal-coaching.js'), /async function saveSession/);
+  assert.match(output('portal/index.html'), /portal-coaching\.js\?v=reschedule-20261216/);
+  assert.match(output('portal/portal-coaching.js'), /function editSessionTime/);
   assert.match(output('portal/index.html'), /id="work-assign-dialog"/);
   assert.match(output('portal/index.html'), /id="work-new-repeat"/);
   assert.match(output('portal/portal-shell.js'), /insertAdjacentElement\("beforebegin",quick\)/);
