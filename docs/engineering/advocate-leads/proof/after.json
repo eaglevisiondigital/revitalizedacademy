@@ -1,0 +1,52 @@
+{
+  "test": "after",
+  "started": "2026-12-17T15:07:54.531Z",
+  "backend": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "logins": [
+    {
+      "role": "scheduler",
+      "entry": "/portal/",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:07:59.067Z"
+    },
+    {
+      "role": "scheduler",
+      "entry": "/portal/?workspace=affiliate",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:08:11.005Z"
+    }
+  ],
+  "actions": [
+    {
+      "path": "people",
+      "first": "Sunny",
+      "status": 201,
+      "contactId": "551ff2f4-fdef-41c3-9950-cd63b7d0f6c0"
+    },
+    {
+      "path": "calendar",
+      "first": "SunnyCalendar",
+      "zone": "America/Chicago",
+      "start": "2026-12-24T16:00:00.000Z",
+      "end": "2026-12-24T17:00:00.000Z",
+      "status": 200,
+      "appointmentId": "fb1866fc-cb55-46a6-9921-09643d43260b"
+    },
+    {
+      "office": "office",
+      "matches": [
+        [
+          "Sunny Testbranch",
+          true
+        ],
+        [
+          "SunnyCalendar Testbranch",
+          true
+        ]
+      ],
+      "empty": false
+    }
+  ]
+}

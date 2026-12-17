@@ -1,0 +1,22 @@
+{
+  "test": "before",
+  "started": "2026-12-17T15:04:09.154Z",
+  "backend": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "logins": [
+    {
+      "role": "owner",
+      "entry": "/portal/",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:04:12.219Z"
+    }
+  ],
+  "actions": [
+    {
+      "path": "people",
+      "first": "River",
+      "status": 201,
+      "contactId": "431141bc-bdea-4b7b-a710-0139a56697f0"
+    }
+  ]
+}

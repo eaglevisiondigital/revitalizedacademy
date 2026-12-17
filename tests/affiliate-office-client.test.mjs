@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { setImmediate as settle } from 'node:timers/promises';
 import { JSDOM } from 'jsdom';
 import office from '../netlify/functions/affiliate-friday-office.mjs';
 import { createLiveAffiliateOperations } from '../portal/affiliate-office/live-operations.mjs';
@@ -99,6 +100,67 @@ test('contact and task reads preserve pagination and require valid envelopes', a
     { p_action: 'contacts.list', p_input: { limit: 50 }, p_idempotency_key: null },
     { p_action: 'tasks.list', p_input: { limit: 50 }, p_idempotency_key: null },
   ]);
+});
+
+test('rechecking access and refreshing My contacts preserve drafts and the pages already opened', async t => {
+  const { window: win } = new JSDOM('<main id="office"></main>', {
+    url: origin + '/portal/?workspace=affiliate#referrals', pretendToBeVisual: true,
+  });
+  const doc = win.document, host = doc.querySelector('#office');
+  const button = name => host.querySelector(`[data-affiliate-action="${name}"]`);
+  const calls = [];
+  let label = 'Original', cursor = 'c1', hold, denied = false;
+  const connection = connectLiveAffiliateOffice({
+    doc, win, host, getSession: async () => session,
+    fetchImpl: async url => {
+      const endpoint = new URL(url);
+      if (endpoint.pathname.endsWith('/session')) {
+        calls.push('session');
+        return denied ? new Response(null, {status: 403}) : Response.json(envelope(limited));
+      }
+      const next = endpoint.searchParams.get('cursor');
+      calls.push(next || 'first');
+      const result = Response.json(envelope({
+        items: [{id: next ? 'second' : 'first', first_name: next ? label : 'First'}],
+        next_cursor: next ? null : cursor,
+      }));
+      if (hold) await hold;
+      return result;
+    },
+  });
+  t.after(() => { connection.dispose(); win.close(); });
+  await connection.ready;
+  await settle();
+  const input = host.querySelector('[data-affiliate-form="create-contact"] input');
+  input.value = 'Unsaved';
+  button('more-contacts').click();
+  await settle();
+  assert.match(host.textContent, /Original/);
+  label = 'Assigned';
+  cursor = 'c2';
+  doc.dispatchEvent(new win.Event('visibilitychange'));
+  await settle();
+  assert.deepEqual(calls, ['session', 'first', 'c1', 'session', 'first', 'c2']);
+  assert.match(host.textContent, /Assigned/);
+  assert.equal(button('more-contacts'), null);
+
+  let release;
+  hold = new Promise(resolve => { release = resolve; });
+  const older = connection.revalidate();
+  await settle();
+  hold = null;
+  label = 'Latest';
+  button('refresh-contacts').click();
+  await settle();
+  release();
+  await older;
+  assert.match(host.textContent, /Latest/);
+  assert.equal(input.isConnected, true);
+  assert.equal(input.value, 'Unsaved');
+  denied = true;
+  await connection.revalidate();
+  assert.equal(calls.at(-1), 'session');
+  assert.equal(host.textContent, '');
 });
 
 test('an eligible owner explicitly signs the Office NDA before the scoped workspace opens', async t => {

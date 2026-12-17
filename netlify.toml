@@ -497,3 +497,15 @@
 
 [[context."refs/pull/344/head".plugins]]
   package = "./scripts/staging/library-preview"
+
+# Scope the real People and Advocate Office review to a TEST-only PR.
+[context."codex/rva-advocate-leads-20261217"]
+  command = "node scripts/staging/advocate-leads/netlify.cjs"
+  publish = "dist/advocate-leads/public"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-advocate-leads-20261217".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-advocate-leads-20261217".functions]
+  directory = "dist/advocate-leads/functions"

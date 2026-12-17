@@ -1,0 +1,51 @@
+{
+  "test": "worker",
+  "started": "2026-12-17T15:22:54.574Z",
+  "backend": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "logins": [
+    {
+      "role": "owner",
+      "entry": "/portal/",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:22:57.563Z"
+    },
+    {
+      "role": "advocate",
+      "entry": "/portal/?workspace=affiliate",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:23:11.567Z"
+    }
+  ],
+  "actions": [
+    {
+      "actor": "owner",
+      "lead": "87794064-c5bf-4675-9679-a4f35c73c3b7",
+      "status": 200,
+      "changed": true,
+      "assigned_at": "2026-12-17T15:23:01.121154+00:00"
+    },
+    {
+      "immediateOfficeRead": 200,
+      "id": "87794064-c5bf-4675-9679-a4f35c73c3b7",
+      "at": "2026-12-17T15:23:01.337Z"
+    },
+    {
+      "office": "advocate",
+      "matches": [
+        [
+          "RiverCalendar Testbranch",
+          true
+        ]
+      ],
+      "empty": false
+    },
+    {
+      "replay": 200,
+      "changed": false,
+      "conflict": 409,
+      "cross": 500
+    }
+  ]
+}

@@ -61,7 +61,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
   const requestVersion = { contacts: 0, tasks: 0, contact: 0 };
   const state = {
     contacts: [], tasks: [], notes: [], contact: null, taskId: null, links: new Map(),
-    nextContacts: null, nextTasks: null, nextNotes: null, page: '', status: '', busy: false
+    nextContacts: null, contactPages: 1, nextTasks: null, nextNotes: null, page: '', status: '', busy: false
   };
   let disposed = false, office, code, stylesheet, timer, validation, setupAgreement;
   const api = createLiveAffiliateOperations({
@@ -109,7 +109,14 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
 
   function contactList() {
     const rows = state.contacts.map(row => `<li><div><strong>${e(contactName(row))}</strong><div>${e(STAGES[row.follow_up_status] || 'Stage unavailable')}${row.next_follow_up_at ? ` · Follow up ${e(dateLabel(row.next_follow_up_at))}` : ''}</div></div>${action('Open contact', 'open-contact', row.id)}</li>`).join('');
-    return rows ? `<ul class="affiliate-list">${rows}</ul>` : '<p>No contacts to display.</p>';
+    return (rows ? `<ul class="affiliate-list">${rows}</ul>` : '<p>No contacts to display.</p>') +
+      (state.nextContacts ? action('Load more contacts', 'more-contacts') : '');
+  }
+
+  function contactsPanel() {
+    return panel('My contacts', action('Refresh', 'refresh-contacts') +
+      '<span role="status" data-contacts-status></span>' +
+      `<div data-contact-list>${contactList()}</div>`, 'referrals');
   }
 
   function contactDetails() {
@@ -197,12 +204,10 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
           ${pageLink('Manage contacts', 'referrals', 'referrals')}
           ${pageLink('Personal links', 'share-center', 'share')}
           ${pageLink('QR tools', 'qr-link-tools', 'link')}
-        </nav><div class="panel-grid wide-left affiliate-work-grid">${tasks()}${panel('My contacts', contactList() +
-          (state.nextContacts ? action('Load more contacts', 'more-contacts') : ''), 'referrals')}</div>` + contactDetails();
+        </nav><div class="panel-grid wide-left affiliate-work-grid">${tasks()}${contactsPanel()}</div>` + contactDetails();
       case 'referrals':
         return status + `<div class="affiliate-contact-sections">${panel('Add Contacts', contactForm(), 'referrals')}
-          ${panel('My contacts', contactList() +
-          (state.nextContacts ? action('Load more contacts', 'more-contacts') : ''), 'referrals')}</div>` + contactDetails();
+          ${contactsPanel()}</div>` + contactDetails();
       case 'share-center':
       case 'qr-link-tools':
         return status + linkAvailability + `<div class="content-grid affiliate-destinations">${links(null, pageId === 'share-center')}</div>`;
@@ -227,12 +232,41 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     if (node) node.textContent = message;
   }
 
-  async function fetchContacts(cursor) {
+  async function fetchContacts(cursor, pages = 1) {
     const version = ++requestVersion.contacts;
-    const result = await api.listContacts(cursor);
-    if (disposed || requestVersion.contacts !== version) return;
-    state.contacts = cursor ? merge(state.contacts, result.items) : result.items;
-    state.nextContacts = result.next;
+    let next = cursor, loaded = 0;
+    const items = [];
+    // Follow fresh cursors through the pages already opened, then publish together.
+    do {
+      const result = await api.listContacts(next);
+      if (disposed || requestVersion.contacts !== version) return false;
+      items.push(...result.items);
+      next = result.next;
+      loaded++;
+    } while (next && loaded < pages);
+    state.contacts = merge(cursor ? state.contacts : [], items);
+    state.contactPages = (cursor ? state.contactPages : 0) + loaded;
+    state.nextContacts = next;
+    return true;
+  }
+
+  async function refreshContacts(more = false) {
+    if (!host.querySelector('[data-contact-list]') || (more && !state.nextContacts)) return;
+    const before = contactList();
+    const pending = more ? fetchContacts(state.nextContacts) : fetchContacts(undefined, state.contactPages);
+    const version = requestVersion.contacts;
+    try {
+      if (!await pending || disposed || requestVersion.contacts !== version) return;
+      const list = host.querySelector('[data-contact-list]');
+      if (!list) return;
+      const after = contactList();
+      // Leave unsaved contact, note and task forms intact.
+      if (after !== before) list.innerHTML = after;
+      host.querySelector('[data-contacts-status]').textContent = '';
+    } catch {
+      const message = host.querySelector('[data-contacts-status]');
+      if (!disposed && version === requestVersion.contacts && message) message.textContent = 'Could not refresh contacts. Try again.';
+    }
   }
 
   async function fetchTasks(cursor) {
@@ -269,6 +303,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     state.page = pageId;
     state.status = '';
     requestVersion.contact++;
+    requestVersion.contacts++;
     state.contact = null;
     state.notes = [];
     state.taskId = null;
@@ -299,6 +334,8 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
         setupAgreement = null;
         renderWorkspace();
         host.querySelector('#page-title')?.focus();
+      } else if (!disposed && verified && !doc.hidden && !state.busy) {
+        await refreshContacts();
       }
     }
     catch {
@@ -423,7 +460,8 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       switch (affiliateAction) {
         case 'open-contact': await openContact(value); break;
         case 'close-contact': state.contact = null; state.notes = []; break;
-        case 'more-contacts': if (state.nextContacts) await fetchContacts(state.nextContacts); break;
+        case 'refresh-contacts': return await refreshContacts();
+        case 'more-contacts': return await refreshContacts(true);
         case 'more-tasks': if (state.nextTasks) await fetchTasks(state.nextTasks); break;
         case 'more-notes': if (state.contact && state.nextNotes) await openContact(state.contact.id, state.nextNotes); break;
         case 'open-task': state.taskId = value; break;

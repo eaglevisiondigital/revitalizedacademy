@@ -1,0 +1,150 @@
+{
+  "TEST": "ferlxtisjxdvkjkgkqiy",
+  "recorded_utc": "2026-12-17T15:03:00.462930+00:00",
+  "requests": [
+    {
+      "path": "/member/onboarding/",
+      "method": "GET",
+      "sha256": "84e43631b87b7550fd0aaf576b883749b60b6947db9c9c23141577a8f083af1e",
+      "status": 200
+    },
+    {
+      "path": "/runtime-config.js",
+      "method": "GET",
+      "sha256": "a08930cd0903f3f81ea006fdd0e837749cb767db955c7065c79a5e8f4f6bb63d",
+      "status": 200
+    },
+    {
+      "path": "/js/environment.js",
+      "method": "GET",
+      "sha256": "b55307a629a53507815faaa7388ca5582d43c3f5eb323abaae503524326e1125",
+      "status": 200
+    },
+    {
+      "path": "/member/onboarding/onboarding.css",
+      "method": "GET",
+      "sha256": "b1127c54d2522c1a47262697a4c8b67d2d7bbf5ca95e7e22d989c44ee1a12cbe",
+      "status": 200
+    },
+    {
+      "path": "/assets/images/revitalized-logo-dark-approved-v69.png",
+      "method": "GET",
+      "sha256": "b00de1a2943bdf26cf70a265f3e2aef5614bdd59698724057f2efecffdcb3ba4",
+      "status": 200
+    },
+    {
+      "path": "/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js",
+      "method": "GET",
+      "sha256": "9f73dc4c7325b9eca904f9f2798eb7fe96b3caaabcddcf5f4563e90cf52bd835",
+      "status": 200
+    },
+    {
+      "path": "/member/onboarding/onboarding.js",
+      "method": "GET",
+      "sha256": "02cd9ab1add64cd21e07c95914c0db8c8d94d6c746cb6b4a48fa19dd6d9340bc",
+      "status": 200
+    }
+  ],
+  "capture_notes": {
+    "01-02": "Fresh TEST #299 static assets fetched via HTTPS GET and rendered in Chromium. No form submitted.",
+    "03-06": "Local render of the shared #394 / 8eded8b member page with no network. 04 shows the hidden confirmation instructions with fixture email. 05 and 06 use in-memory sample context for the two states. No sign-up, verification, recovery or signature submitted."
+  },
+  "hosted_test_origin": "https://deploy-preview-299--revitalizedacademy.netlify.app",
+  "active_preview_source": {
+    "review": 394,
+    "commit": "ea6528bc0c35e78b6f56cefdd6767de842ca1413",
+    "deploy_id": "6b23f906f6efbe9c7e89d0ea",
+    "state": "ready",
+    "build": "scripts/build-justyn-preview.cjs",
+    "member_page_git_blob": "1647702fea2eebfd9608cb02b9b7cd66651b01d0",
+    "member_script_git_blob": "b94352b8f9a77a2dbb61d1a995d62ad440b06418",
+    "method": "Netlify deploy metadata, branch source and build allowlist. No HTTP request to preview 394."
+  },
+  "database_inspection": {
+    "triggers": [
+      {
+        "trigger_name": "link_profile_to_client_access_trigger",
+        "enabled": "O",
+        "handler": "link_profile_to_client_access",
+        "relation": "profiles",
+        "md5": "d78664fe02308c753913e72f5ccae4b9"
+      },
+      {
+        "trigger_name": "provision_client_foundation_trigger",
+        "enabled": "O",
+        "handler": "provision_client_foundation",
+        "relation": "journey_enrollment_activations",
+        "md5": "a6e86f6e2956b2752e8646b86dfabcd0"
+      },
+      {
+        "trigger_name": "queue_primary_client_agreement_email_trigger",
+        "enabled": "O",
+        "handler": "queue_primary_client_agreement_email",
+        "relation": "client_agreements",
+        "md5": "5c5978f137a6e025357eaec5d3b7aefc"
+      }
+    ],
+    "routines": [
+      {
+        "schema": "private",
+        "routine": "agreement_signer_role",
+        "md5": "9c3733f7c50497706576d94db717faea"
+      },
+      {
+        "schema": "private",
+        "routine": "claim_onboarding_enrollment",
+        "md5": "a01d88634ced64ed21858c542d8025f1"
+      },
+      {
+        "schema": "private",
+        "routine": "client_onboarding_context",
+        "md5": "19d359a882e32bbe50a68ab00935b8b7"
+      },
+      {
+        "schema": "private",
+        "routine": "sign_client_agreement",
+        "md5": "76f9165a962c4a318d80f13dc7a34732"
+      }
+    ],
+    "client_onboarding": {
+      "active": true,
+      "target": "production host"
+    },
+    "edge_handlers": [
+      {
+        "slug": "member-password-reset",
+        "status": "ACTIVE",
+        "version": 3
+      },
+      {
+        "slug": "client-lifecycle-delivery",
+        "status": "ACTIVE",
+        "version": 3
+      }
+    ]
+  },
+  "auth": {
+    "path": "/auth/v1/settings",
+    "method": "GET",
+    "status": 200,
+    "disable_signup": false,
+    "email_enabled": true,
+    "mailer_autoconfirm": false
+  },
+  "read_only_preflight": [
+    {
+      "handler": "member-password-reset",
+      "method": "OPTIONS",
+      "status": 503,
+      "error": "Production lifecycle configuration required",
+      "date": "Thu, 17 Dec 2026 15:04:18 GMT"
+    },
+    {
+      "handler": "client-lifecycle-delivery",
+      "method": "OPTIONS",
+      "status": 503,
+      "error": "Production lifecycle configuration required",
+      "date": "Thu, 17 Dec 2026 15:04:18 GMT"
+    }
+  ]
+}
