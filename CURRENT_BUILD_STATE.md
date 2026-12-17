@@ -1,3 +1,7 @@
+## V4 working calibration · 17 December 2026 · Draft PR #392
+
+[Working rules](docs/operations/v4-working-calibration-20261217.md) adopted for offline Founder review. Verified 35 cited KB uploads, 40 referenced responses and nine new synthetic checks. Two Driver calculations have complete self-report mappings. The other ten and overall require unresolved operators and authenticated review history. Individual generation remains unavailable. No member read, hosted change or release.
+
 ## Vitality Roadmap recovery and Founder preview · December 17, 2026 · Draft PR #392
 
 [Generator and source checks](docs/operations/v4-cited-draft-20261217.md) require a reference for every Driver and overall, all three authenticated histories and the verified inventory before real inputs are read. The [KB supplement](docs/operations/v4-kb-receipts-20261217.md) brings content verification to 131 of 167. The original December 16 receipt remains immutable. The [synthetic browser proof](docs/engineering/v4-founder-preview/README.md) checks approval and hold against the exact stored revision. The member reader stayed empty. Real history, full source coverage, an adopted stage mapper, scorer and composer and hosted integration remain unverified. No real report, release, migration, hosted configuration change or deployment.
