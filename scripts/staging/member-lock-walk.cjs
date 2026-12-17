@@ -37,11 +37,24 @@ module.exports = async function memberLockWalk({context, origin, output, denied 
   };
   const step = async (label, route, selector, action, held = 1) => {
     const start = Date.now();
+    // The page we are leaving can still have a background auth read in flight.
+    // Accept only reads initiated by the new document, including on reload.
+    const pending = new Set();
+    let navigated = false;
+    const document = origin + '/member/' + route + '/';
+    const capture = request => {
+      if (request.frame() !== member.mainFrame()) return;
+      if (request.isNavigationRequest()) {
+        navigated = request.url().split(/[?#]/)[0] === document;
+        pending.clear();
+      } else if (navigated && (request.url() === auth || request.url() === gate)) pending.add(request);
+    };
+    const response = (url, method) => member.waitForResponse(r =>
+      r.url() === url && r.request().method() === method && pending.has(r.request()));
+    member.on('request',capture);
     const [user, access] = await Promise.all([
-      member.waitForResponse(r => r.url() === auth && r.request().method() === 'GET'),
-      member.waitForResponse(r => r.url() === gate && r.request().method() === 'POST'),
-      action(),
-    ]);
+      response(auth,'GET'), response(gate,'POST'), action(),
+    ]).finally(()=>member.off('request',capture));
     assert.equal(user.status(), 200);
     const actor = await user.json();
     assert(actor.id && actor.email?.endsWith('@example.invalid'), 'Synthetic TEST account required');

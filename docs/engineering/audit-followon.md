@@ -36,3 +36,9 @@ Verify the build marker against the candidate commit and the public configuratio
 The [signer](../../scripts/staging/course-playback.mjs) requires a Functions-scoped preview embed secret. Only the public TEST key is supplied during the build. Missing credentials, unsupported origins, mismatched lessons and unauthorized sessions fail closed. Keep tokens, detailed learner evidence and recording mappings out of the public tree.
 
 For rollback, withdraw only the draft preview. Preserve learner history and existing deployments. Review TEST data dependencies before retiring fixtures or functions. No production rollback is required.
+
+## Integrated preview readback
+
+Netlify reported draft #394 ready for `8f7ea0e` with only `course-playback` and zero schedules. A browser on the Cloud computer could not reach that origin through its network policy. The integrated check rebuilt that revision with its preview configuration, then served the resulting files on loopback with only the local origin configuration replaced and the same content security policy. The synthetic members reached Learn, Program Library, workout and nutrition replacements, the Advisor invitation and booking decisions. The assigned coach could reopen the plan editor. The readback also showed unrelated unavailable or scope-restricted resources on member and staff screens.
+
+The mobile runner initially attempted to read a previous document's background authentication response after navigation. It now counts only requests begun in the destination document. The repeated walk passed all ten protected views and local sign-out with the other tab holding a lock. A separate nonmember control remained blocked. This change affects only the verification script. No authenticated hosted signer result has been established.
