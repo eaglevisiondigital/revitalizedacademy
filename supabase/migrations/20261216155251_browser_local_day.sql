@@ -2,8 +2,9 @@
 -- the connection TimeZone, which also affects unrelated access checks.
 begin;
 
--- Invokers declare SET rva.browser_zone = '' so PostgreSQL restores the prior
--- setting when they return, including on exceptions and pooled connections.
+-- Managed Postgres can reject function-level SET for custom parameters.
+-- Restore the prior value before returning. Errors roll back the local
+-- change with the enclosing statement or PL/pgSQL exception block.
 create function private.use_browser_zone(p_time_zone text)
 returns void language plpgsql security invoker set search_path = '' as $$
 begin
@@ -39,18 +40,28 @@ end $migration$;
 -- Distinct read and write arities keep the existing positional SQL and
 -- named PostgREST contracts available while cached browsers roll forward.
 create function public.challenge_owner_progress(p_challenge uuid,p_time_zone text)
-returns jsonb language plpgsql security invoker set search_path='' set rva.browser_zone='' as $$
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare
+  prior_zone text := coalesce(current_setting('rva.browser_zone',true),'');
+  result jsonb;
 begin
   perform private.use_browser_zone(p_time_zone);
-  return private.challenge_owner_progress(p_challenge,null,null,null,null);
+  result := private.challenge_owner_progress(p_challenge,null,null,null,null);
+  perform set_config('rva.browser_zone',prior_zone,true);
+  return result;
 end $$;
 
 create function public.challenge_owner_progress(p_challenge uuid,p_value numeric,p_day date,
   p_definition timestamptz,p_revision uuid,p_time_zone text)
-returns jsonb language plpgsql security invoker set search_path='' set rva.browser_zone='' as $$
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare
+  prior_zone text := coalesce(current_setting('rva.browser_zone',true),'');
+  result jsonb;
 begin
   perform private.use_browser_zone(p_time_zone);
-  return private.challenge_owner_progress(p_challenge,p_value,p_day,p_definition,p_revision);
+  result := private.challenge_owner_progress(p_challenge,p_value,p_day,p_definition,p_revision);
+  perform set_config('rva.browser_zone',prior_zone,true);
+  return result;
 exception when serialization_failure then
   -- A stale form can never succeed by replaying the identical request.
   -- Let real serialization failures bubble up for a transaction retry.

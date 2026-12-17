@@ -107,10 +107,11 @@ function fixture() {
   window.supabase = { createClient: () => client };
 }
 
-async function walk(browser, route, errors) {
+async function walk(browser, route, errors, configureZone) {
   const page = await browser.newPage({
-    viewport: { width: 390, height: 844 }, timezoneId: zone, isMobile: true, serviceWorkers: 'block',
+    viewport: { width: 390, height: 844 }, timezoneId: configureZone ? undefined : zone, locale: 'en-US', isMobile: true, serviceWorkers: 'block',
   });
+  if (configureZone) await configureZone(page);
   page.setDefaultTimeout(5000);
   page.on('pageerror', error => errors.push(error.message));
   await page.clock.install({ time: new Date('2026-12-15T23:59:00Z') });
@@ -189,6 +190,45 @@ test('Mobile Home, Mission, Habits and Nutrition cross midnight together, ignori
     }
     await page.close();
   }
+});
+
+test('Habit dates and all seven weekday labels follow travel across the date line', async t => {
+  const browser = await chromium.launch({ executablePath: process.env.RVA_CHROMIUM_EXECUTABLE || '/usr/bin/chromium' });
+  t.after(() => browser.close());
+  const errors = [];
+  let session;
+  const page = await walk(browser, '/member/habits/', errors, async tab => {
+    session = await tab.context().newCDPSession(tab);
+    await session.send('Emulation.setTimezoneOverride', { timezoneId: 'Pacific/Honolulu' });
+  });
+  const read = async (zone, date, label, weekdays) => {
+    await page.locator('#habit-date[datetime="' + date + '"]').waitFor();
+    const headings = await page.locator('#habit-history time').evaluateAll(items =>
+      items.map(item => [item.dateTime, item.innerText, item.getAttribute('aria-label')]));
+    assert.equal(await page.locator('#habit-date').innerText(), label);
+    assert.deepEqual(headings.map(row => row[1]), weekdays);
+    assert.equal(headings.at(-1)[0], date);
+    for (const [day, , description] of headings) {
+      assert.equal(description, new Date(day).toLocaleDateString('en-US', {
+        weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC',
+      }));
+    }
+    const call = await page.evaluate(() => calls.filter(([name]) => name === 'get_my_habit_progress').at(-1)[1]);
+    assert.deepEqual(call, { p_date: date, p_time_zone: zone });
+  };
+  const west = () => read('Pacific/Honolulu', '2026-12-15', 'Tuesday, December 15',
+    ['Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue']);
+  await west();
+  const travel = async timezoneId => {
+    await session.send('Emulation.setTimezoneOverride', { timezoneId });
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  };
+  await travel('Pacific/Kiritimati');
+  await read('Pacific/Kiritimati', '2026-12-16', 'Wednesday, December 16',
+    ['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed']);
+  await travel('Pacific/Honolulu');
+  await west();
+  assert.deepEqual(errors, []);
 });
 
 test('A meal draft and explicitly selected history stay on their original date', async t => {

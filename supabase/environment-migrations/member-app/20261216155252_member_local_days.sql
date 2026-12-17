@@ -101,33 +101,53 @@ begin
 end $migration$;
 
 create function public.get_my_health_mission(p_time_zone text)
-returns jsonb language plpgsql security invoker set search_path='' set rva.browser_zone='' as $$
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare
+  prior_zone text := coalesce(current_setting('rva.browser_zone',true),'');
+  result jsonb;
 begin
   perform private.use_browser_zone(p_time_zone);
-  return private.get_my_health_mission();
+  result := private.get_my_health_mission();
+  perform set_config('rva.browser_zone',prior_zone,true);
+  return result;
 end $$;
 create function public.set_my_health_mission_habit(p_habit_id uuid,p_completed boolean,p_day date,p_time_zone text)
-returns jsonb language plpgsql security invoker set search_path='' set rva.browser_zone='' as $$
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare
+  prior_zone text := coalesce(current_setting('rva.browser_zone',true),'');
+  result jsonb;
 begin
   perform private.use_browser_zone(p_time_zone);
   if p_day is distinct from (statement_timestamp() at time zone p_time_zone)::date then
     raise exception 'Refresh the mission before checking in' using errcode='PT409';
   end if;
-  return private.set_my_health_mission_habit(p_habit_id,p_completed);
+  result := private.set_my_health_mission_habit(p_habit_id,p_completed);
+  perform set_config('rva.browser_zone',prior_zone,true);
+  return result;
 end $$;
 
 create function public.member_challenges(p_enrollment uuid,p_time_zone text)
-returns jsonb language plpgsql security invoker set search_path='' set rva.browser_zone='' as $$
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare
+  prior_zone text := coalesce(current_setting('rva.browser_zone',true),'');
+  result jsonb;
 begin
   perform private.use_browser_zone(p_time_zone);
-  return private.member_challenges(p_enrollment,null,null,null,null,null);
+  result := private.member_challenges(p_enrollment,null,null,null,null,null);
+  perform set_config('rva.browser_zone',prior_zone,true);
+  return result;
 end $$;
 create function public.member_challenges(p_enrollment uuid,p_value numeric,p_day date,p_revision timestamptz,
   p_definition timestamptz,p_actor uuid,p_time_zone text)
-returns jsonb language plpgsql security invoker set search_path='' set rva.browser_zone='' as $$
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare
+  prior_zone text := coalesce(current_setting('rva.browser_zone',true),'');
+  result jsonb;
 begin
   perform private.use_browser_zone(p_time_zone);
-  return private.member_challenges(p_enrollment,p_value,p_day,p_revision,p_definition,p_actor);
+  result := private.member_challenges(p_enrollment,p_value,p_day,p_revision,p_definition,p_actor);
+  perform set_config('rva.browser_zone',prior_zone,true);
+  return result;
 exception when serialization_failure then
   -- A stale form can never succeed by replaying the identical request.
   -- Let real serialization failures bubble up for a transaction retry.

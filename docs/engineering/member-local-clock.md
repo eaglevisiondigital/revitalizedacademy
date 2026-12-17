@@ -19,6 +19,12 @@ No historical row is rewritten or removed. For old UTC mission check-ins, the re
 
 A successful zoned check-in stores the latest IANA zone on that private mission for staff's view of today. Until then staff use UTC. Reads do not write a zone. No zone is returned in the mission response. A recorded milestone stays locked even when the member is ahead of UTC. The original access checks still run. The new public functions are invoker-only, granted to authenticated users. A stale day or revision on a new call returns HTTP 409 so a client can refresh without a transaction retry loop.
 
+## Managed PostgreSQL compatibility
+
+Each of the eight public invoker functions saves the previous browser zone, sets a transaction-local value and restores the previous value before returning. A failed call rolls back the setting with the statement or exception block. The only function-level setting is the empty search path. This avoids a custom function-level setting that managed PostgreSQL can reject.
+
+The TEST ledger combined the three changes in `20261217134441`. Its habit reader targets synthetic accounts, with a later TEST-only adjustment in `20261217134732`. Keep the standard prerequisite hash and authorization checks in release SQL. Do not replay the combined ledger or the three files on an already migrated database.
+
 ## Verification and release
 
 Run `npm run test:backend` against the isolated loopback PostgreSQL harness. The local-days test uses synthetic rows, a minimal member activation and diary fixture, and schema-only mission functions absent from the September baseline. It checks opposite sides of the date line, both Chicago daylight-saving changes, mission transitions, undo, duplicates, old UTC credit, stale writes, private access, wrong actors, challenge roles, Advisor history and target windows. A local PostgREST smoke test also checked named argument resolution and the 409 response. These tests do not establish hosted behavior.
