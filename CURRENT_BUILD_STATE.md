@@ -1,3 +1,11 @@
+## Audit follow-on · December 17, 2026 · TEST only
+
+Draft [#394](https://github.com/eaglevisiondigital/revitalizedacademy/pull/394) preserves the existing #382 plan editor, #384 rescheduling, #390 member SDK and #391 clock commits. The isolated build packages member and staff screens with the enrolled-lesson signer on the TEST branch. No merge, production migration or publication is approved. Hold existing dependencies for their own grades.
+
+On signed-in local previews with the hosted TEST backend, actors crossed Brisbane midnight on eight surfaces, navigated mobile screens with a second tab holding a session lock, rescheduled with the original prep task, raced and adjudicated shared requests, replaced both plan types and searched approved Academy excerpts. The knowledge reader limits answers to reviewed passages and cites each source. The exact C-108 through C-115 grading criteria remain outstanding. The eight scheduling results include a fresh authenticated read of an earlier timed expiration.
+
+TEST enrollments opened six introductions. Holistic Clarity starts with a written introduction. Five review courses reuse existing recording references. The legacy TEST course retains its original links for existing learners. Fourteen proposed placements await confirmation. The browser now obtains protected embeds only from a signer that rechecks the current TEST enrollment. A local denial check without the runtime key and a separate simulated player test leave real streaming and resume unproven. See [preview verification](docs/engineering/audit-followon.md). The private handoff contains the inventory, guarded production proposal, individual observations and remaining evidence needs.
+
 ## Personalized plans · December 16, 2026 · TEST review only
 
 [PR #382 and evidence](docs/engineering/personalized-plans/README.md) extend the existing workout assignments, completion receipts, meal plans, nutrition targets and diary. The two member-app migrations ran only on the isolated Supabase preview. The hosted database verified assignment, session and meal progress, permission checks and cross-client isolation under synthetic role claims. Netlify served all four routes. Owner and all-client admin checks passed in rollback-only transactions. Signed-in browser acceptance remains open. No production publish or payment changes.
