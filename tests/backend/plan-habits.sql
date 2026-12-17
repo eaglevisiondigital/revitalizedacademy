@@ -66,6 +66,8 @@ BEGIN
   ASSERT NOT EXISTS(SELECT FROM public.client_habits WHERE contact_id=other);
   UPDATE public.client_habits SET status='paused' WHERE contact_id=member_id AND standard_habit_id=ids[1];
   UPDATE public.client_habits SET target_per_period=99 WHERE contact_id=member_id AND standard_habit_id=ids[2];
+  UPDATE public.client_habits SET status='completed' WHERE contact_id=member_id AND standard_habit_id=ids[3];
+  UPDATE public.client_habits SET status='cancelled' WHERE contact_id=member_id AND standard_habit_id=ids[4];
   SET LOCAL ROLE authenticated;
   BEGIN
     PERFORM public.assign_habit_templates(ids[16:17],'plan',plan,'{}',true);
@@ -78,10 +80,14 @@ BEGIN
   RESET ROLE;
   ASSERT (SELECT count(*)=17 FROM public.client_habits WHERE contact_id=member_id);
   ASSERT (SELECT status='paused' FROM public.client_habits WHERE contact_id=member_id AND standard_habit_id=ids[1]);
+  ASSERT (SELECT status='completed' FROM public.client_habits WHERE contact_id=member_id AND standard_habit_id=ids[3]);
+  ASSERT (SELECT status='cancelled' FROM public.client_habits WHERE contact_id=member_id AND standard_habit_id=ids[4]);
   UPDATE public.client_access SET status='suspended' WHERE contact_id=other;
-  UPDATE public.client_memberships SET plan_code=plan WHERE primary_contact_id=other;
+  UPDATE public.client_memberships SET plan_code=plan,status='pending' WHERE primary_contact_id=other;
   ASSERT NOT EXISTS(SELECT FROM public.client_habits WHERE contact_id=other);
   UPDATE public.client_access SET status='active' WHERE contact_id=other;
+  ASSERT NOT EXISTS(SELECT FROM public.client_habits WHERE contact_id=other);
+  UPDATE public.client_memberships SET status='active' WHERE primary_contact_id=other;
   ASSERT (SELECT count(*)=15 FROM public.client_habits WHERE contact_id=other);
   INSERT INTO public.client_memberships(primary_contact_id,program_code,plan_code,status)
     VALUES(member_id,'holistic-foundations',plan,'active') RETURNING id INTO new_membership;

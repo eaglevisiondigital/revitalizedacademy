@@ -1,0 +1,22 @@
+{
+  "checked": "2026-12-17T15:35:18.908Z",
+  "name": "Walking circle · TEST",
+  "class": "Balance and movement · TEST",
+  "linked": true,
+  "nonmember": {
+    "visible": false,
+    "registration": "denied",
+    "meeting": null
+  },
+  "member": {
+    "visible": true,
+    "registered": true,
+    "meeting": "synthetic URL returned, not visited"
+  },
+  "removed": {
+    "visible": false,
+    "registration": "denied",
+    "meeting": null
+  },
+  "readded": true
+}

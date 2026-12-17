@@ -1,3 +1,9 @@
+## Plan habits, class groups and dashboard contrast · December 17, 2026 · TEST preview only
+
+[Draft #395](https://github.com/eaglevisiondigital/revitalizedacademy/pull/395) is isolated from production. [Plan defaults and multi-select](docs/engineering/plan-habits/README.md) loaded 15 habits on a new synthetic membership, then added one from the matrix. A repeat sync added none. Earlier roster-only assignments require a one-time review to establish defaults. The authenticated check used the TEST migration-member schedule. Paid signup was outside the walkthrough.
+
+[Class groups](docs/engineering/class-groups/README.md) reuse Community memberships. A nonmember and a removed registrant were denied schedule, registration and meeting access on TEST. [Dashboard captures](docs/engineering/emerald-contrast/README.md) compare 390 and 1440 pixel widths with unchanged menus. The sampled text minimum reached 4.60:1. Local checks passed for 172 application tests, 498 backend cases with UTC sessions and 211 JavaScript syntax checks. No production deploy, production migration or merge.
+
 ## Member password recovery · December 15, 2026 · PR only
 
 Production `member-password-reset` v10 already handles previously invited, released trial reservations. This candidate brings the same eligibility checks into main, adds a scoped **Send password reset** action in People, and records sanitized outcomes for self-service and staff requests. The [owner procedure](docs/operations/member-password-recovery.md) covers immediate recovery, verification and rollback. No bulk account changes are needed.
