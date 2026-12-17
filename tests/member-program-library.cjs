@@ -13,7 +13,7 @@ const first = { lesson_title: 'First', lesson_id: 'one', progress_status: 'not_s
 const second = { lesson_title: 'Second', lesson_id: 'two', progress_status: 'in_progress' };
 const plan = { id: 'plan', title: 'Strength' };
 
-async function openLibrary(t, { user = 'member', allowed = true, courses = [], lessons = [],
+async function openLibrary(t, { user = 'member', allowed = true, courses = [], lessons = [], offered = [], missingCatalog = false,
   fitness = { available: true, plans: [] } } = {}) {
   const { window } = new JSDOM(html, {
     url: 'https://academy.example/member/program-library/', runScripts: 'outside-only'
@@ -28,6 +28,10 @@ async function openLibrary(t, { user = 'member', allowed = true, courses = [], l
     },
     async rpc(name, args) {
       calls.push([name, args]);
+      if (name === 'get_my_course_catalog') {
+        if (missingCatalog) return { error: { code: 'PGRST202' } };
+        return courses instanceof Error ? { error: courses } : { data: { enrolled: await courses, available: offered } };
+      }
       const data = await ({
         member_paid_access_allowed: allowed,
         get_my_migration_courses: courses,
@@ -65,7 +69,7 @@ test('the most advanced unfinished course precedes browse and resumes its last u
   assert.equal(find('.resume-next').textContent, 'Second');
   assert.equal(find('.resume-action').getAttribute('href'),
     '/member/courses/lesson/?enrollment=active+%26+valid&lesson=two');
-  assert.deepEqual(calls.map(([name]) => name), ['member_paid_access_allowed', 'get_my_migration_courses',
+  assert.deepEqual(calls.map(([name]) => name), ['member_paid_access_allowed', 'get_my_course_catalog',
     'get_my_client_workouts', 'get_my_migration_course']);
   assert.equal(calls[3][1].p_enrollment_id, 'active & valid');
   assert.match(calls[2][1].p_date, /^\d{4}-\d\d-\d\d$/);
@@ -146,6 +150,18 @@ test('only an authenticated, approved member can load the library', async t => {
   assert.equal(denied.find('#library-browse'), null);
 });
 
+test('a new local day refreshes the assigned workout date', async t => {
+  const { window, calls } = await openLibrary(t);
+  window.Date = class extends Date {
+    constructor(...args) { super(...(args.length ? args : [2026, 11, 16])); }
+  };
+  window.dispatchEvent(new window.CustomEvent('rva:local-day'));
+  await tick();
+  const workouts = calls.filter(([name]) => name === 'get_my_client_workouts');
+  assert.equal(workouts.length, 2);
+  assert.equal(workouts[1][1].p_date, '2026-12-16');
+});
+
 test('sign-out discards pending reads and clears rendered content', async t => {
   let finish;
   const pending = new Promise(resolve => { finish = resolve; });
@@ -158,4 +174,46 @@ test('sign-out discards pending reads and clears rendered content', async t => {
   const loaded = await openLibrary(t, { courses: [course] });
   loaded.change('SIGNED_OUT');
   assert.deepEqual(loaded.titles(), []);
+});
+
+test('midnight replaces only the dated workout summary and retains this member’s browse filters', async t => {
+  const fitness = { available: true, plans: [plan], today: '2026-12-17', workouts: [
+    { plan_id: plan.id, scheduled_date: '2026-12-17', title: 'Walk', status: 'completed' },
+    { plan_id: plan.id, scheduled_date: '2026-12-18', title: 'Stretch', status: 'assigned' },
+    { plan_id: 'another', scheduled_date: '2026-12-18', title: 'Other workout', status: 'assigned' },
+  ] };
+  const { find, window, calls, titles } = await openLibrary(t, { courses: [course], fitness });
+  find('[value="workout"]').click();
+  find('input').value = 'Stre';
+  find('input').dispatchEvent(new window.Event('input'));
+  assert.match(find('time').textContent, /Walk \(complete\)$/);
+  fitness.today = '2026-12-18';
+  window.RVALocalDay = { current: () => ({ date: fitness.today, zone: 'Australia/Brisbane' }) };
+  window.dispatchEvent(new window.CustomEvent('rva:local-day'));
+  await tick();
+  assert.equal(calls.at(-1)[1].p_date, fitness.today);
+  assert.equal(find('time').dateTime, fitness.today);
+  assert.match(find('time').textContent, / · Stretch$/);
+  assert.equal(find('input').value, 'Stre');
+  assert.equal(find('[aria-pressed="true"]').value, 'workout');
+  assert.deepEqual(titles(), ['Strength']);
+});
+
+test('assigned offers are searchable and open Learn without enrolling from a library read', async t => {
+  const { calls, find, titles } = await openLibrary(t, { offered: [{ title: 'New course' }] });
+  find('[value="course"]').click();
+  assert.deepEqual(titles(), ['New course']);
+  assert.equal(find('.library-list a').getAttribute('href'), '/member/courses/?view=library');
+  assert.equal(find('.library-status').textContent, '');
+  assert.deepEqual(calls.map(([name]) => name), [
+    'member_paid_access_allowed', 'get_my_course_catalog', 'get_my_client_workouts'
+  ]);
+});
+
+test('only a missing catalog RPC falls back to the previous library reader', async t => {
+  const view = await openLibrary(t, { courses: [course], missingCatalog: true });
+  assert.deepEqual(view.titles(), ['Sample']);
+  assert.equal(view.calls.at(-1)[0], 'get_my_migration_courses');
+  const denied = await openLibrary(t, { courses: Object.assign(new Error(), { code: '42501' }) });
+  assert.equal(denied.calls.some(([name]) => name === 'get_my_migration_courses'), false);
 });

@@ -21,7 +21,7 @@ function temporary(t) {
 
 test('the allowlist covers the original 84 changed static assets, with Option B counted separately', () => {
   const nutrition = [
-    ...release.meal_capture, ...(release.nutrition_logging || []), ...(release.advisor_nutrition || []),
+    ...release.personalized_plans, ...release.meal_capture, ...(release.nutrition_logging || []), ...(release.advisor_nutrition || []),
   ];
   const all = reviewedPaths();
   for (const file of nutrition) {
@@ -31,7 +31,11 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.equal(all.length, new Set(all).size);
   assert.deepEqual(release.member_progress, ['member/progress/progress.js']);
   assert.deepEqual(all.slice(-1), release.member_progress);
-  const paths = all.slice(0, -1).filter(file => !nutrition.includes(file));
+  assert.deepEqual(release.local_day, ['member/navigation/local-day.js', 'member/challenges/index.html']);
+  for (const file of release.local_day) assert.ok(all.includes(file));
+  assert.equal(release.shared_scheduling.length, 7);
+  for (const file of release.shared_scheduling) assert.ok(all.includes(file) && fs.existsSync(path.join(root,file)));
+  const paths = all.slice(0, -1).filter(file => !nutrition.includes(file) && !release.shared_scheduling.includes(file) && !release.local_day.includes(file));
   const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
   const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
   // CI checks out full history. An exported tree can use the independent path digest.
@@ -53,7 +57,8 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
   assert.ok(paths.includes('member/community/board.css'));
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1);
+  assert.deepEqual(release.lesson_player, ['index.html', 'player.css', 'player.js'].map(name => 'member/courses/lesson/' + name));
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 3);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
@@ -92,13 +97,21 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   const locked = path.join(dir, 'locked');
   const config = structuredClone(release);
   const all = reviewedPaths();
-  for (const file of [...all, 'scripts/build-production-vitality.cjs', 'scripts/prepare-release-338.cjs',
+  const sdk = require('../scripts/member-browser-sdk.cjs');
+  const sdkFiles = ['scripts/member-browser-sdk.cjs','node_modules/@rva/member-sdk/dist/umd/supabase.js','node_modules/@rva/member-sdk/LICENSE'];
+  // The advisor now has its own reviewed overlay. Use a still-locked
+  // signed-in page to isolate the SDK-only substitution.
+  const sdkOnly = 'member/help/index.html';
+  assert.ok(sdk.pages.has(sdkOnly) && !all.includes(sdkOnly));
+  const shipped = [...all, sdkOnly, sdk.asset, sdk.license];
+  for (const file of [...all, ...sdkFiles, 'scripts/build-production-vitality.cjs', 'scripts/prepare-release-338.cjs',
     'scripts/release-338-portal.cjs', 'scripts/restore-public-assets.cjs']) {
     fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
     fs.copyFileSync(path.join(root, file), path.join(dir, file));
   }
   const inputs = {
     'unrelated.html': 'unrelated locked bytes',
+    [sdkOnly]: '<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script><p>Locked page</p>',
     'journey/index.html': read('journey/index.html'),
     'js/environment.js': read('js/environment.js'),
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
@@ -144,14 +157,18 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   const published = path.join(dir, 'production-dist');
   const output = file => fs.readFileSync(path.join(published, file), 'utf8');
   assert.equal(receipt.production_ready, false);
-  assert.deepEqual(receipt.packaged_files.sort(), [...all].sort());
-  assert.equal(receipt.files, all.length + 1);
+  assert.deepEqual(receipt.packaged_files.sort(), [...shipped].sort());
+  assert.equal(receipt.files, shipped.length + 1);
+  assert.equal(output(sdkOnly), '<script defer ' + sdk.tag + '></script><p>Locked page</p>');
+  assert.ok(output('member/app/index.html').includes(sdk.tag));
+  assert.equal(output(sdk.asset), read(sdkFiles[1]));
+  assert.equal(output(sdk.license), read(sdkFiles[2]));
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
   assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
   assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2"/);
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
-  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
+  assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261217-shared"/);
   assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=13"/);
   await t.test('the locked contact drawer loads a single functional member recovery action', async t => {
     const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
@@ -214,15 +231,27 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/portal-programs.js'), /standard_habits/);
   assert.match(output('portal/portal-programs.js'), /syncChallengeFields/);
   assert.match(output('portal/portal-coaching.js'), /async function saveSession/);
+  assert.match(output('portal/index.html'), /portal-coaching\.js\?v=reschedule-20261216/);
+  assert.match(output('portal/portal-coaching.js'), /function editSessionTime/);
   assert.match(output('portal/index.html'), /id="work-assign-dialog"/);
   assert.match(output('portal/index.html'), /id="work-new-repeat"/);
   assert.match(output('portal/portal-shell.js'), /insertAdjacentElement\("beforebegin",quick\)/);
   assert.match(output('member/challenges/page.mjs'), /member_challenges/);
+  for (const page of ['portal', 'member/app', 'member/nutrition', 'member/nutrition/summary', 'member/habits',
+    'member/challenges', 'member/community', 'member/program-library']) {
+    assert.equal(output(page + '/index.html').split('/member/navigation/local-day.js').length, 2, page);
+  }
   assert.match(output('portal/portal-programs.js'), /function openCourseModuleEditor/);
   assert.match(output('portal/portal-programs.css'), /course-builder-module-actions/);
   assert.match(output('portal/index.html'), /portal-health-mission\.js\?v=2/);
   assert.match(output('portal/index.html'), /2,000 characters per target/);
   assert.equal(output('portal/index.html').split('portal-health-mission.js').length, 2);
+  for (const asset of ['portal-client-plans.css', 'portal-client-plans.js']) {
+    assert.equal(output('portal/index.html').split(asset).length, 2);
+    assert.ok(output('portal/' + asset).length);
+  }
+  assert.match(output('member/workouts/index.html'), /client-workouts\.js/);
+  assert.match(output('member/ai-coach/index.html'), /ai-coach\.js\?v=4/);
   assert.ok(all.includes('member/intake/health-guide.js') && all.includes('member/intake/health-questions.js'));
   assert.match(output('portal/portal-people-directory.js'), /log_people_export/);
   assert.match(output('portal/portal-people-directory.js'), /filterByPlan/);
@@ -238,8 +267,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   const overlay = JSON.parse(execFileSync(process.execPath, ['scripts/prepare-release-338.cjs', '--overlay', locked, manifest, proof], {
     cwd: dir, encoding: 'utf8', stdio: 'pipe',
   }));
-  assert.deepEqual(overlay.map(entry => entry.path), all);
-  for (const file of all) assert.deepEqual(fs.readFileSync(path.join(proof, 'overlay', file)), fs.readFileSync(path.join(published, file)));
+  assert.deepEqual(overlay.map(entry => entry.path), shipped);
+  for (const file of shipped) assert.deepEqual(fs.readFileSync(path.join(proof, 'overlay', file)), fs.readFileSync(path.join(published, file)));
   assert.equal(fs.existsSync(path.join(proof, 'public')), false);
   assert.equal(fs.existsSync(path.join(proof, 'overlay/unrelated.html')), false);
 
@@ -274,7 +303,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   await recover('netlify');
   assert.ok(requests.includes('https://' + release.deploy_id + '--revitalizedacademy.netlify.app/' + page));
   for (const name of ['local', 'netlify']) {
-    for (const file of [...all, 'unrelated.html']) {
+    for (const file of [...shipped, 'unrelated.html']) {
       assert.deepEqual(fs.readFileSync(path.join(dir, name + '-out/public', file)), fs.readFileSync(path.join(published, file)), file);
     }
   }
@@ -284,4 +313,24 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   fs.appendFileSync(path.join(locked, 'unrelated.html'), 'changed');
   assert.throws(() => build('production'), /inventory differs/);
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
+});
+
+test('member browser SDK substitution is pinned to signed-in pages and rejects tag drift', () => {
+  const sdk = require('../scripts/member-browser-sdk.cjs');
+  const before = Buffer.from('<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>');
+  for (const page of ['portal/index.html', 'member/index.html', 'member/onboarding/index.html',
+    'member/account/index.html', 'member/activate/index.html', 'member/password-reset.html', 'pay/index.html']) {
+    assert.equal(sdk.updatePage(page, before), before, page);
+  }
+  for (const page of sdk.pages) {
+    const after = sdk.updatePage(page, before);
+    assert.equal(after.toString(), '<script defer ' + sdk.tag + '></script>');
+    assert.equal(sdk.updatePage(page, after), after);
+    if (fs.existsSync(path.join(root, page))) assert.ok(read(page).includes(sdk.tag), page);
+  }
+  const page = 'member/ai-coach/index.html';
+  assert.throws(() => sdk.updatePage(page, Buffer.concat([before, before])), /Duplicate/);
+  assert.throws(() => sdk.updatePage(page, Buffer.from(before.toString().replace('2.57.4', 'latest'))), /Unexpected/);
+  const tampered = sdk.tag.replace('sha384-', 'sha384-x');
+  assert.throws(() => sdk.updatePage(page, Buffer.from(tampered)), /Unexpected/);
 });

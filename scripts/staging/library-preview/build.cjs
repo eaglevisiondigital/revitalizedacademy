@@ -29,7 +29,7 @@ function build(env, output) {
     'assets/images/revitalized-icon-approved.png', 'assets/images/revitalized-logo-dark-approved-v69.png',
     'assets/images/approved-hero-justyn-elle.png', 'js/environment.js',
     'member/index.html', 'member/onboarding/onboarding.css', 'member/onboarding/onboarding.js',
-    'member/app/client-home.css', 'member/navigation/member-dock.css', 'member/navigation/member-dock.js',
+    'member/navigation/local-day.js', 'member/app/client-home.css', 'member/navigation/member-dock.css', 'member/navigation/member-dock.js',
     ...require('../../../config/release-338-public-files.json').program_library,
   ];
   // Netlify can keep the previous publish directory on repeat builds.
@@ -63,6 +63,7 @@ function build(env, output) {
     }
     write(file, data);
   }
+  require('../../member-browser-sdk.cjs').bundle(write);
   // TEST has the migration course API, not production's lesson player API.
   write('member/courses/lesson/index.html', fs.readFileSync(path.join(__dirname, 'lesson.html')));
   write('js/supabase.min.js', fs.readFileSync(path.join(root, 'node_modules/@supabase/supabase-js/dist/umd/supabase.js')));

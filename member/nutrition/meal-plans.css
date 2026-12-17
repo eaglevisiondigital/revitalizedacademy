@@ -122,6 +122,41 @@ body.rvan-page.rvan-meal-page::before { content: none; }
 .rvan-week-days button[aria-pressed="true"] { background: var(--meal-forest); color: #fffdf7; }
 .rvan-plan-title { padding: 0.18rem 0.2rem; color: var(--rvan-muted); font-size: 0.78rem; }
 .rvan-plan-title + .rvan-plan-note { padding: 0 0.2rem 0.2rem; }
+.rvan-personal-plan {
+  padding: .85rem .25rem .55rem;
+  overflow-wrap: anywhere;
+}
+.rvan-personal-plan .rvan-plan-title {
+  padding: .15rem 0 .25rem;
+  font-size: 1.24rem;
+  color: var(--meal-forest);
+}
+.rvan-personal-plan .rvan-plan-note { padding: 0; font-size: .95rem; color: #34493e; }
+.rvan-plan-progress {
+  margin-block: .25rem .55rem;
+  padding: .8rem;
+  border-radius: .75rem;
+  background: #e7efe6;
+  color: var(--meal-forest);
+  scroll-margin-block: 1rem 5rem;
+}
+.rvan-goal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .7rem;
+  margin-top: .6rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 37rem) {
+  .rvan-goal-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.rvan-goal-grid span, .rvan-goal-grid strong { display: block; font-size: .85rem; }
+.rvan-goal-grid .rvan-target-bar { background: #c6d8c7; }
+.rvan-recipe-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .85rem; margin-top: .25rem; }
+.rvan-recipe-actions a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: .16rem; }
+.rvan-recipe-actions a, .rvan-diary .rvan-recipe-actions button { font-size: .86rem; font-weight: 700; }
+.rvan-diary .rvan-recipe-actions button { background: var(--meal-green); color: #fff; border-color: var(--meal-green); }
 .rvan-assigned-plan .rvan-plan-list { display: block; margin: 0.15rem 0 0; }
 .rvan-assigned-plan .rvan-plan-list li {
   display: flex;

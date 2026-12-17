@@ -95,7 +95,7 @@ test('editing a published module updates one row in place, preserves lessons, an
     auth: { getUser: async () => ({ data: { user: { id: 'member' } } }), onAuthStateChange() {} },
     async rpc(name, args) {
       if (name === 'member_paid_access_allowed') return { data: true };
-      if (name === 'get_my_migration_courses') return { data: [c] };
+      if (name === 'get_my_course_catalog') return { data: { enrolled: [c], available: [] } };
       if (name === 'get_my_migration_course_thumbnails') return { data: [] };
       assert.equal(name, 'get_my_migration_course');
       assert.equal(args.p_enrollment_id, 'mine');

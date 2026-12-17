@@ -426,3 +426,17 @@
 .rva-article-story time { margin-bottom: .5rem; }
 .rva-article-summary { font-size: 1.05rem; color: var(--rva-muted,#526d56); }
 .rva-article-text { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--rva-divider,#d5dfd8); white-space: pre-wrap; line-height: 1.8; }
+
+.rva-course-offers > h2 { margin: 0 0 .65rem; font-size: 1.1rem; }
+.rva-course-offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .45rem 1rem;
+  padding: .85rem 0;
+  border-top: 1px solid var(--client-line);
+}
+.rva-course-offer h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.rva-course-offer p { margin: .2rem 0 0; font-size: .87rem; line-height: 1.4; }
+.rva-course-offer [role="status"] { grid-column: 1 / -1; }
+.rva-course-offer [role="status"]:empty { display: none; }

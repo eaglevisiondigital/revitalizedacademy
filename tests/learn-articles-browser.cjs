@@ -181,9 +181,10 @@ test('Article drafts, publication, Learn feed, permalink, edits and archive', as
             window.RVA_ENV={};
             window.supabase={createClient:()=>client};
             client.auth.getUser=async()=>({data:{user:{id:member}}});
+            const courses=[{course_id:'1',enrollment_id:'1',title:'Building healthy routines',description:'A practical introduction to everyday habits.',progress_percent:30}];
             client.rpc=name=>name==='member_paid_access_allowed'?live.rpc(name)
-              :Promise.resolve({data:name==='get_my_migration_courses'
-                ?[{course_id:'1',enrollment_id:'1',title:'Building healthy routines',description:'A practical introduction to everyday habits.',progress_percent:30}]:[]});
+              :Promise.resolve({data:name==='get_my_course_catalog'?{enrolled:courses,available:[]}
+                :name==='get_my_migration_courses'?courses:[]});
           }
         });
       },{uid,member,staff});

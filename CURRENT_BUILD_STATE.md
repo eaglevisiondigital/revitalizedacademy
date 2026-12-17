@@ -1,3 +1,15 @@
+## Audit follow-on · December 17, 2026 · TEST only
+
+Draft [#394](https://github.com/eaglevisiondigital/revitalizedacademy/pull/394) preserves the existing #382 plan editor, #384 rescheduling, #390 member SDK and #391 clock commits. The isolated build packages member and staff screens with the enrolled-lesson signer on the TEST branch. No merge, production migration or publication is approved. Hold existing dependencies for their own grades.
+
+On signed-in local previews with the hosted TEST backend, actors crossed Brisbane midnight on eight surfaces, navigated mobile screens with a second tab holding a session lock, rescheduled with the original prep task, raced and adjudicated shared requests, replaced both plan types and searched approved Academy excerpts. The knowledge reader limits answers to reviewed passages and cites each source. The exact C-108 through C-115 grading criteria remain outstanding. The eight scheduling results include a fresh authenticated read of an earlier timed expiration.
+
+TEST enrollments opened six introductions. Holistic Clarity starts with a written introduction. Five review courses reuse existing recording references. The legacy TEST course retains its original links for existing learners. Fourteen proposed placements await confirmation. The browser now obtains protected embeds only from a signer that rechecks the current TEST enrollment. A local denial check without the runtime key and a separate simulated player test leave real streaming and resume unproven. See [preview verification](docs/engineering/audit-followon.md). The private handoff contains the inventory, guarded production proposal, individual observations and remaining evidence needs.
+
+## Personalized plans · December 16, 2026 · TEST review only
+
+[PR #382 and evidence](docs/engineering/personalized-plans/README.md) extend the existing workout assignments, completion receipts, meal plans, nutrition targets and diary. The two member-app migrations ran only on the isolated Supabase preview. The hosted database verified assignment, session and meal progress, permission checks and cross-client isolation under synthetic role claims. Netlify served all four routes. Owner and all-client admin checks passed in rollback-only transactions. Signed-in browser acceptance remains open. No production publish or payment changes.
+
 ## Member password recovery · December 15, 2026 · PR only
 
 Production `member-password-reset` v10 already handles previously invited, released trial reservations. This candidate brings the same eligibility checks into main, adds a scoped **Send password reset** action in People, and records sanitized outcomes for self-service and staff requests. The [owner procedure](docs/operations/member-password-recovery.md) covers immediate recovery, verification and rollback. No bulk account changes are needed.
@@ -8,9 +20,21 @@ For a separately approved release, reconcile the ledger, apply only `20261216005
 
 The candidate based on `2f0ddd8` packages both sides of Community Wins, links Content Library to the [full-member Articles feed](https://revitalizedacademy.com/member/courses/?view=articles) and refreshes that feed on return. Health & Hope Live sessions and Team Calendar appointments open from the heading or card. [Local browser screenshots](docs/engineering/hosted-proof-fixes/) use synthetic accounts. The archived Netlify snapshot was unavailable for a complete production build. No database changes or deployment.
 
+## Mobile member navigation · December 16, 2026 · Preview candidate
+
+A delayed portal Account lookup reproduced the member freeze in [local two-tab Chromium tests](docs/engineering/member-mobile-freeze/). The candidate uses the pinned Supabase JS 2.120.1 browser build on signed-in member screens. Navigation continued while the other tab waited, with user and membership checks intact. Separate tests cover rotation, sign-out and late responses. Hosted results and physical-device checks are separate from this local evidence.
+
 ## Member Community Like colors · December 15, 2026 · PR only
 
 Both hearts and the liked label use emerald `#073D27`. Contrast is 9.99:1 on the pale green `#D7EDDD` pill and 11.87:1 for the outline on cream. Only `member/community/board.css` changed in the 726-file local build. [Mobile and desktop screenshots](docs/engineering/community-like/) show the same synthetic post before and after. No pixels changed outside Like. No deployment.
+
+## Member daily boundaries · December 16, 2026 · PR only
+
+[Member calendar audit and rollout](docs/engineering/member-local-clock.md) covers missions, habits, nutrition and challenge entries. The candidate needs the core migration and both member-app and client-nutrition SQL tracks before the new browser calls can work. Local tests use synthetic records. No hosted migration or publication.
+
+## Daily reset review · December 16, 2026 · Isolated preview only
+
+The [member calendar audit and mobile evidence](docs/engineering/local-day/README.md) cover Mission, Home, Habits, nutrition, Advisor, challenges, assigned workouts and Progress. The browser uses device-local midnight and refreshes on resume. Hosted proof requires the matching core, member-app and client-nutrition migrations in an isolated environment.
 
 ## Nutrition context · December 15, 2026 · PR only
 
@@ -53,6 +77,10 @@ Keep the immutable deploys in `config/release-338-public-files.json` and `config
 ## Portal login contrast · December 15, 2026 · Review only
 
 The staff sign-in screen keeps the approved dark logo on a cream background and uses light footer text on emerald. [Desktop and mobile comparisons, contrast measurements and related screens](docs/engineering/portal-login-contrast/README.md) cover the local check against release #343. Only the shared stylesheet changes in the site build. No artwork, authentication, payment or database changes. No deployment.
+
+## Coaching meeting reschedule · December 16, 2026 · Review only
+
+The client’s Coaching Sessions list now has **Reschedule** for scheduled meetings. The [local walkthrough](docs/engineering/coaching-reschedule/README.md) verified one meeting with the original ID, one calendar entry and one preparation task after reload. Before any approved production rollout, review the pending `20261216105501_reschedule_coaching_prep.sql` trigger fix. Without it a time change may create a second Work Desk reminder.
 
 ## Founder B3 · Coaching session confirmation · December 15, 2026
 

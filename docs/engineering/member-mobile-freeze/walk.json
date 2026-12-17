@@ -1,0 +1,67 @@
+{
+  "scope": "Local mobile Chromium, real portal bootstrap and Account module, synthetic HTTP responses, official browser SDKs",
+  "viewport": "390×844",
+  "images": {
+    "01-blocked.png": "c59d5e08f2a0ca278e45d2e1383a0c71aed40ed60d30bba6d247558e86f23d20",
+    "02-loaded.png": "73aef4492a214d2c1a5fec2499b4970c28a625085b82b75843cdf61a4db3b6ed"
+  },
+  "walk": [
+    {
+      "route": "app",
+      "held": 1,
+      "pending": 0,
+      "userChecks": 2,
+      "membershipChecks": 1
+    },
+    {
+      "route": "events",
+      "held": 1,
+      "pending": 0,
+      "userChecks": 2,
+      "membershipChecks": 1
+    },
+    {
+      "route": "community",
+      "held": 1,
+      "pending": 0,
+      "userChecks": 3,
+      "membershipChecks": 1
+    },
+    {
+      "route": "events",
+      "held": 1,
+      "pending": 0,
+      "userChecks": 2,
+      "membershipChecks": 1
+    },
+    {
+      "route": "courses",
+      "held": 1,
+      "pending": 0,
+      "userChecks": 1,
+      "membershipChecks": 1
+    },
+    {
+      "route": "program-library",
+      "held": 1,
+      "pending": 0,
+      "userChecks": 2,
+      "membershipChecks": 1
+    },
+    {
+      "route": "app",
+      "held": 1,
+      "pending": 0,
+      "userChecks": 2,
+      "membershipChecks": 1
+    }
+  ],
+  "baseline": {
+    "held": 1,
+    "pending": 1,
+    "portalReloadReleased": true
+  },
+  "reloadAndBack": true,
+  "deniedMembership": true,
+  "portalSignOutHidesMember": true
+}

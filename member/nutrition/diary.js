@@ -211,6 +211,8 @@
     let disposed = false, ready = false, writing = false, request = 0, findRequest = 0;
     const active = () => !disposed && isCurrent();
     let selectedDate = validDate(initialDate) ? initialDate : dateKey(), sources = new Map();
+    let followToday = selectedDate === dateKey();
+    let draft = false, rolloverPending = false;
     let manual = false, camera, scanner, detector, recognition, listening = false;
     let manualRequest, lookupNutrients, tracked = new Set();
     const checkedDays = () => [...el("weekdays").querySelectorAll("input:checked")].map(field => Number(field.value));
@@ -238,7 +240,7 @@
     }
     function lockControls() {
       const disabled = !active() || !ready || writing;
-      panel.querySelectorAll(".rvan-add input,.rvan-add select,.rvan-add button,.rvan-hydration :is(input,select,button),.rvan-saved button")
+      panel.querySelectorAll(".rvan-add input,.rvan-add select,.rvan-add button,.rvan-hydration :is(input,select,button),.rvan-saved button,.rvan-plan-list button")
         .forEach((n) => { if (!personalRoot.contains(n) && !captureRoot.contains(n)) n.disabled = disabled; });
       personalRoot.inert = disabled;
       captureRoot.inert = disabled;
@@ -257,6 +259,7 @@
       el("diary-list").querySelectorAll("button").forEach((n) => { n.disabled = writing || !ready; });
     }
     function clear() {
+      draft = false;
       ready = false;
       photo?.clear();
       personal?.clear();
@@ -853,16 +856,67 @@
       target.append(card);
     }
 
-    function renderPlan(plan) {
+    function renderPlanProgress(container, totals) {
+      const goals = new Map(dayTargets.filter(t => (t.source === "coach" || t.source === "program")
+        && number(t.target) !== null).map(t => [t.nutrient_key, t.target]));
+      const grid = node("div", undefined, "rvan-goal-grid");
+      for (const [key, label, unit] of core) {
+        if (!coreFields.has(key) || !goals.has(key)) continue;
+        const goal = goals.get(key), logged = number(totals?.[key]);
+        const cell = node("div");
+        cell.dataset.goal = key;
+        const target = `${format(goal)} ${unit}`;
+        cell.append(node("span", key === "energy_kcal" ? "Calories" : label));
+        if (logged === null) {
+          cell.append(node("strong", `Target ${target}`), node("small", "Not logged"));
+        } else {
+          cell.append(node("strong", `${format(logged)} / ${target}`));
+          progress(cell, logged, goal);
+        }
+        grid.append(cell);
+      }
+      if (!grid.childElementCount) return;
+      const section = node("section", undefined, "rvan-plan-progress");
+      section.tabIndex = -1;
+      const header = node("div", undefined, "rvan-heading");
+      header.append(node("h4", "Daily progress"), node("small", "Logged / target"));
+      section.append(header, grid);
+      container.append(section);
+    }
+
+    function reviewMeal(meal) {
+      if (!active() || !ready || writing) return;
+      stopVoice();
+      startLookup("");
+      const recipe = meal.recipe, key = `recipe:${recipe.id}`;
+      // A published assignment can be outside the current source picker.
+      // The diary writer still checks publication and reads the serving from the library.
+      const existing = sources.get(key);
+      if (!existing) {
+        const option = node("option", recipe.title);
+        option.value = key;
+        el("source").append(option);
+      }
+      sources.set(key, { type: "recipe", id: recipe.id, row: { ...recipe, ...existing?.row } });
+      el("source").value = key;
+      el("slot").value = mealSlots.has(meal.meal_slot) ? meal.meal_slot : "other";
+      el("note").value = "";
+      el("mode").value = "log";
+      sourceHint();
+      updateMode();
+      el("quantity").focus({ preventScroll: true });
+      el("log-form").scrollIntoView({ block: "start" });
+    }
+
+    function renderPlan(plan, totals) {
       const target = el("plan");
       if (!plan) {
         renderPlanEmpty(target, false);
         return;
       }
-      const planTitle = plan.title?.trim();
       const weekLabel = panel.querySelector('.rvan-week-tabs [aria-pressed="true"]')?.textContent;
-      if (planTitle && planTitle.toLowerCase() !== weekLabel?.toLowerCase()) target.append(node("h3", planTitle, "rvan-plan-title"));
-      if (plan.notes) target.append(node("p", plan.notes, "rvan-plan-note"));
+      renderPlanHeading(target, plan, weekLabel);
+      if (plan.personalized) renderPlanProgress(target, totals);
       const items = Array.isArray(plan.items) ? plan.items : [];
       if (!items.length) {
         renderPlanEmpty(target, true);
@@ -872,15 +926,8 @@
       for (const meal of items) {
         const item = node("li"), description = node("div");
         const label = meals.find(([slot]) => slot === meal.meal_slot)?.[1];
-        const title = meal.title || meal.recipe?.title || "Planned meal";
-        const energy = number(meal.recipe?.nutrition?.energy_kcal);
         if (label) description.append(node("span", label, "rvan-plan-slot"));
-        description.append(node("strong", title, "rvan-plan-meal"));
-        if (energy !== null) description.append(node("small", `${format(energy)} kcal`));
-        if (meal.notes) description.append(node("p", meal.notes, "rvan-plan-note"));
-        item.append(description);
-        const photo = window.RVARecipePhotography?.createImage(meal.recipe, title, "rvan-plan-photo");
-        if (photo) item.append(photo);
+        renderMeal(item, description, meal, reviewMeal);
         list.append(item);
       }
       target.append(list);
@@ -899,7 +946,7 @@
       panel.setAttribute("aria-busy", "true");
       try {
         const [data, templates] = await Promise.all([
-          rpc("get_my_client_nutrition", { p_log_date: date }),
+          rpc("get_my_client_nutrition", { p_log_date: date, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
           rpc("get_my_meal_templates").catch(() => null),
         ]);
         if (token !== request || !active()) return;
@@ -911,7 +958,7 @@
         renderDay(data.day);
         renderSources(data.sources);
         renderTrends(data.trends, date);
-        renderPlan(data.plan);
+        renderPlan(data.plan, data.day.totals);
         if (Array.isArray(templates)) renderSaved(templates);
         else el("saved-list").textContent = "Saved meals could not be loaded. Refresh to try again.";
         ready = true;
@@ -936,6 +983,7 @@
     // response replays only unconfirmed rows with the same payload.
     async function saveProposals(pending) {
       if (!active() || !ready || writing) return;
+      let confirmed = false;
       writing = true;
       findRequest++;
       stopCamera();
@@ -950,15 +998,20 @@
         }
         if (!active()) return;
         await refresh("Meal added to your diary.");
+        confirmed = true;
         if (active()) (ready ? el("diary-list") : el("diary-status")).scrollIntoView({ block: "center" });
       } finally {
         writing = false;
-        if (active()) lockControls();
+        if (active()) {
+          lockControls();
+          if (rolloverPending && confirmed && ready) rollover();
+        }
       }
     }
 
     async function mutate(name, params, savedMessage) {
       if (!active() || !ready || writing) return;
+      let confirmed = false;
       writing = true;
       findRequest++;
       stopCamera();
@@ -974,6 +1027,10 @@
           el("quantity").value = "1";
         }
         await refresh(typeof savedMessage === "function" ? savedMessage(result) : savedMessage);
+        confirmed = true;
+        if (active() && ready && name === "log_my_client_nutrition_item" && params.p_source_type === "recipe") {
+          el("plan").querySelector(".rvan-plan-progress")?.focus();
+        }
         if (active() && ready && name === "save_my_meal_template") {
           el("create-meal").focus();
           el("saved-list").scrollIntoView({block:"center"});
@@ -992,6 +1049,7 @@
         if (active()) {
           writing = false;
           lockControls();
+          if (rolloverPending && confirmed && ready) rollover();
         }
       }
     }
@@ -999,10 +1057,28 @@
     function navigate(date) {
       if (!active() || writing || !validDate(date)) { el("date").value = selectedDate; return; }
       selectedDate = date;
+      rolloverPending = false;
+      followToday = date === dateKey();
       el("date").value = date;
       renderWeek();
       void refresh();
     }
+    // A deliberately selected day stays selected. Never move a draft or a
+    // pending save across a date boundary, or discard the review of a meal.
+    panel.addEventListener("input", event => {
+      if (event.target !== el("date") && event.target.closest("form, [data-nutrition=personal]")) draft = true;
+    });
+    function rollover() {
+      if (!active() || !followToday) return;
+      rolloverPending = true;
+      if (writing) return;
+      if (draft || camera || listening || captureRoot.querySelector('[data-nutrition="dismiss"]:not([hidden])')) {
+        status("A new local day has started. This entry is still for " + dayLabel(selectedDate) + ". Choose Today to switch dates.");
+        return;
+      }
+      navigate(dateKey());
+    }
+    window.addEventListener("rva:local-day", rollover);
     function shift(days) {
       const d = new Date(`${selectedDate}T12:00:00`); d.setDate(d.getDate() + days); navigate(dateKey(d));
     }
@@ -1161,6 +1237,7 @@
     return () => {
       if (disposed) return;
       disposed = true;
+      window.removeEventListener("rva:local-day", rollover);
       photo?.clear();
       personal?.clear();
       stopCamera();
@@ -1195,6 +1272,49 @@
   const empty = (text) => node("div", text, "rvan-empty");
   const dayLabel = (date) => midday(date).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
+  function renderPlanHeading(container, plan, weekLabel) {
+    const heading = node("div", undefined, plan.personalized ? "rvan-personal-plan" : "");
+    if (plan.personalized) {
+      const start = validDate(plan.starts_on) ? ` · Starts ${dayLabel(plan.starts_on)}` : "";
+      heading.append(node("small", `Your nutrition plan${start}`));
+    }
+    const title = plan.title?.trim();
+    if (title && (plan.personalized || title.toLowerCase() !== weekLabel?.toLowerCase())) {
+      heading.append(node("h3", title, "rvan-plan-title"));
+    }
+    if (plan.notes) heading.append(node("p", plan.notes, "rvan-plan-note"));
+    if (heading.childElementCount) container.append(heading);
+  }
+
+  function renderMeal(item, description, meal, review) {
+    const recipe = meal.recipe;
+    const title = meal.title || meal.custom_title || recipe?.title || "Planned meal";
+    description.append(node("strong", title, "rvan-plan-meal"));
+    if (number(recipe?.nutrition?.energy_kcal) !== null) {
+      description.append(node("small", `${format(recipe.nutrition.energy_kcal)} kcal`));
+    }
+    if (meal.notes) description.append(node("p", meal.notes, "rvan-plan-note"));
+    // Only the member's published recipe projection can supply a link. Never match by title.
+    if (recipe?.title && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(recipe.id)) {
+      const actions = node("div", undefined, "rvan-recipe-actions");
+      const link = node("a", "View recipe");
+      link.href = "/member/recipes/detail/?" + new URLSearchParams({ recipe: recipe.id });
+      link.setAttribute("aria-label", `View recipe for ${recipe.title}`);
+      actions.append(link);
+      if (review) {
+        const button = node("button", "Log meal");
+        button.type = "button";
+        button.setAttribute("aria-label", `Log meal for ${title}`);
+        button.addEventListener("click", () => { if (button.isConnected) review(meal); });
+        actions.append(button);
+      }
+      description.append(actions);
+    }
+    item.append(description);
+    const photo = window.RVARecipePhotography?.createImage(recipe, title, "rvan-plan-photo");
+    if (photo) item.append(photo);
+  }
+
   function renderSummaryPlan(container, plan) {
     container.replaceChildren();
     if (!plan) {
@@ -1203,8 +1323,7 @@
       container.append(state);
       return;
     }
-    if (plan.title) container.append(node("h4", plan.title, "rvan-plan-title"));
-    if (plan.notes) container.append(node("p", plan.notes, "rvan-plan-note"));
+    renderPlanHeading(container, plan);
     const items = Array.isArray(plan.items) ? plan.items : [];
     if (!items.length) {
       container.append(empty("There are no meals scheduled for this day."));
@@ -1222,29 +1341,38 @@
     }
     for (const meal of items) {
       const slot = mealSlots.has(meal.meal_slot) ? meal.meal_slot : "other";
-      const item = node("li"), description = node("div"), recipe = meal.recipe;
-      const title = meal.title || meal.custom_title || recipe?.title || "Planned meal";
-      description.append(node("strong", title, "rvan-plan-meal"));
-      if (number(recipe?.nutrition?.energy_kcal) !== null) {
-        description.append(node("small", `${format(recipe.nutrition.energy_kcal)} kcal`));
-      }
-      if (meal.notes) description.append(node("p", meal.notes, "rvan-plan-note"));
-      item.append(description);
-      const photo = window.RVARecipePhotography?.createImage(recipe, title, "rvan-plan-photo");
-      if (photo) item.append(photo);
+      const item = node("li");
+      renderMeal(item, node("div"), meal);
       sections.get(slot).list.append(item);
     }
     for (const [slot] of meals) if (sections.has(slot)) container.append(sections.get(slot).section);
   }
 
   async function fetchNutrition(client, date) {
-    const { data, error } = await client.rpc("get_my_client_nutrition", { p_log_date: date });
+    const { data, error } = await client.rpc("get_my_client_nutrition", { p_log_date: date, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
     if (error) throw error;
     if (data?.day?.date !== date || !Object.hasOwn(data, "plan")) throw new Error("Incomplete nutrition response");
     return data;
   }
 
-  function mountSummary({ root, client, initialDate, usesPageHeader, isCurrent = () => true }) {
+  function mountSummary(options) {
+    let dispose = showSummary(options);
+    function rollover() {
+      if (options.isCurrent && !options.isCurrent()) return;
+      dispose();
+      const date = dateKey();
+      const back = document.getElementById("nutrition-back");
+      if (options.usesPageHeader && back) back.href = planPath(date);
+      dispose = showSummary({ ...options, initialDate: date });
+    }
+    if (selectedDay(options.initialDate) === dateKey()) window.addEventListener("rva:local-day", rollover);
+    return () => {
+      window.removeEventListener("rva:local-day", rollover);
+      dispose();
+    };
+  }
+
+  function showSummary({ root, client, initialDate, usesPageHeader, isCurrent = () => true }) {
     const date = selectedDay(initialDate);
     const panel = node("section", undefined, "rvan-diary rvan-summary-page");
     const dayHeader = node("header", undefined, "rvan-summary-day");

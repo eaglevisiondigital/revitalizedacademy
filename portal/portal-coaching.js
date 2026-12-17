@@ -560,10 +560,117 @@
     });
   }
 
-  function renderSessions() {
+  function editSessionTime(row, actions, trigger) {
+    const sameContact = captureContact();
+    const canEdit = () => sameContact() && !permissionsRefreshing && contact?.id === row.contact_id &&
+      portal.hasPermission("coaching.view") && portal.hasPermission("coaching.manage");
+    if (!canEdit() || !actions.isConnected) return;
+    const form = document.createElement("form");
+    form.className = "coaching-form";
+    form.setAttribute("aria-label", "Reschedule coaching session");
+    form.innerHTML = `
+      <small></small>
+      <div class="coaching-form-grid">
+        <label><span>New start</span><input name="start" type="datetime-local" required></label>
+        <label><span>New end</span><input name="end" type="datetime-local"></label>
+      </div>
+      <div class="coaching-inline-row">
+        <button type="submit" class="primary-button compact-action">Save new time</button>
+        <button type="button" class="secondary-button compact-action">Discard changes</button>
+      </div>
+      <p class="form-status" role="status"></p>`;
+    form.querySelector("small").textContent = "Times in " + Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const { start, end } = form.elements;
+    const save = form.querySelector("[type=submit]");
+    const status = form.querySelector("[role=status]");
+    start.value = toDatetimeLocal(row.scheduled_start);
+    end.value = toDatetimeLocal(row.scheduled_end);
+    end.required = Boolean(row.scheduled_end);
+    const duration = Date.parse(row.scheduled_end) - Date.parse(row.scheduled_start);
+    start.addEventListener("change", () => {
+      if (start.value && duration > 0) end.value = toDatetimeLocal(Date.parse(start.value) + duration);
+    });
+    form.querySelector("[type=button]").addEventListener("click", () => {
+      form.replaceWith(actions);
+      trigger.focus();
+    });
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (save.disabled || !form.isConnected || !canEdit()) return;
+      const from = fromDatetimeLocal(start.value);
+      const to = fromDatetimeLocal(end.value);
+      if (!from || toDatetimeLocal(from) !== start.value || toDatetimeLocal(to) !== end.value) {
+        status.textContent = "Choose a valid local date and time.";
+        return;
+      }
+      if ((end.required && !to) || (to && to <= from)) {
+        status.textContent = "Choose an end time after the start.";
+        return;
+      }
+      if (start.value === toDatetimeLocal(row.scheduled_start) && end.value === toDatetimeLocal(row.scheduled_end)) {
+        status.textContent = "Choose a different time.";
+        return;
+      }
+      for (const field of form.elements) field.disabled = true;
+      status.textContent = "Saving new time…";
+      try {
+        // Compare against the row the coach opened. Never overwrite another
+        // edit, revive a cancelled session or retry through the booking form.
+        const result = await bookingRequest(12000, signal => {
+          let update = client.from("coaching_sessions")
+            .update({scheduled_start: from, scheduled_end: to, updated_at: new Date().toISOString()})
+            .eq("id", row.id).eq("contact_id", row.contact_id).eq("status", "scheduled")
+            .eq("coach_user_id", row.coach_user_id).eq("updated_at", row.updated_at);
+          for (const key of ["scheduled_start", "scheduled_end"]) {
+            update = row[key] == null ? update.is(key, null) : update.eq(key, row[key]);
+          }
+          return update.select("*").abortSignal(signal).maybeSingle();
+        }).catch(() => null);
+        if (!canEdit()) return;
+        if (result?.error?.code) {
+          const { error } = result;
+          status.textContent = error.code === "23P01" ? "This coach already has a booking at that time."
+            : error.code === "42501" ? "You do not have permission to reschedule this session."
+            : error.message?.startsWith("Over capacity.") ? error.message
+            : "Could not reschedule. Check the time and try again.";
+          return;
+        }
+        let saved = result?.data;
+        if (!result || result.error) {
+          status.textContent = "Checking whether the new time was saved…";
+          const read = await bookingRequest(3000, signal => client.from("coaching_sessions")
+            .select("*").eq("id", row.id).eq("contact_id", row.contact_id)
+            .abortSignal(signal).maybeSingle());
+          if (!canEdit()) return;
+          if (read.error) throw new Error("Session could not be read");
+          saved = read.data;
+        }
+        if (!saved || saved.id !== row.id || saved.contact_id !== row.contact_id ||
+            saved.coach_user_id !== row.coach_user_id || saved.status !== "scheduled" ||
+            Date.parse(saved.scheduled_start) !== Date.parse(from) ||
+            (to ? Date.parse(saved.scheduled_end) !== Date.parse(to) : saved.scheduled_end != null)) {
+          status.textContent = "The session changed or is unavailable. Reload before trying again.";
+          return;
+        }
+        sessions = sessions.map(session => session.id === saved.id ? saved : session);
+        renderSessions(saved.id);
+        renderNotes();
+        void portal.loadDashboard().catch(() => {});
+      } catch {
+        if (canEdit()) status.textContent = "Could not confirm the new time. Reload to check the session.";
+      } finally {
+        for (const field of form.elements) field.disabled = false;
+      }
+    });
+    actions.replaceWith(form);
+    start.focus();
+  }
+
+  function renderSessions(rescheduledId) {
     const list = el("coaching-session-list");
     list.replaceChildren();
     const sessionSelect = el("coaching-note-session");
+    const noteSession = sessionSelect.value;
     sessionSelect.replaceChildren();
 
     if (!sessions.length) {
@@ -581,6 +688,7 @@
       option.textContent = (row.scheduled_start ? portal.formatDate(row.scheduled_start, true) : "Unscheduled") + " · " + title(row.status);
       sessionSelect.append(option);
     });
+    if (rescheduledId && sessions.some(session => session.id === noteSession)) sessionSelect.value = noteSession;
 
     sessions.slice(0,8).forEach((row) => {
       const item = document.createElement("div");
@@ -614,7 +722,12 @@
       const actions = document.createElement("div");
       actions.className = "coaching-item-actions";
 
-      if (row.status === "scheduled") {
+      if (row.status === "scheduled" && portal.hasPermission("coaching.manage")) {
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.textContent = "Reschedule";
+        edit.addEventListener("click", () => editSessionTime(row, actions, edit));
+        actions.append(edit);
         const complete = document.createElement("button");
         complete.type = "button";
         complete.className = "primary";
@@ -642,6 +755,15 @@
       actions.append(note);
       item.append(actions);
       list.append(item);
+      if (row.id === rescheduledId) {
+        const message = document.createElement("p");
+        message.className = "form-status success";
+        message.setAttribute("role", "status");
+        message.tabIndex = -1;
+        message.textContent = "Session rescheduled.";
+        item.append(message);
+        message.focus();
+      }
     });
   }
 
@@ -1131,6 +1253,7 @@
     el("coaching-session-form").reset();
     el("coaching-session-form").querySelector("button[type=submit]").disabled = false;
     setStatus("coaching-session-status", "");
+    el("coaching-session-list").replaceChildren();
     el("coaching-habit-list").replaceChildren();
     resetHabitForm();
     setStatus("client-coaching-status", "");
@@ -1165,6 +1288,8 @@
     }
     el("coaching-habit-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
     if (!portal.hasPermission("coaching.manage")) resetHabitForm();
+    el("coaching-session-form").classList.toggle("hidden", !portal.hasPermission("coaching.manage"));
+    if (!portal.hasPermission("coaching.manage")) renderSessions();
     renderHabits();
     loadHabitCheckins();
   });

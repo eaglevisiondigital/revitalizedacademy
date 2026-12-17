@@ -1,0 +1,63 @@
+name: Personalized plans TEST preview
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  preview:
+    if: >-
+      github.event.pull_request.number == 382 &&
+      github.event.pull_request.head.ref == 'codex/rva-personalized-plans-20261216' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Verify the hosted TEST receipt and public routes
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { setTimeout } from 'node:timers/promises';
+          const site = 'https://deploy-preview-382--revitalizedacademy.netlify.app';
+          const project = 'ferlxtisjxdvkjkgkqiy';
+          const get = path => fetch(site+path,{redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
+          async function receipt() {
+            const res = await get('/justyn-preview-build.json');
+            if (res.status !== 200) return false;
+            const build = await res.json();
+            return build.commit === process.env.EXPECTED_COMMIT && build.projectRef === project;
+          }
+          const deadline = Date.now()+210000;
+          while (!await receipt().catch(()=>false)) {
+            if (Date.now()>deadline) throw Error('No matching TEST build receipt');
+            await setTimeout(5000);
+          }
+          console.log('Matching TEST deployment', process.env.EXPECTED_COMMIT);
+          const config = await (await get('/runtime-config.js')).text();
+          const cfg = JSON.parse(config.match(/^window\.RVA_PUBLIC_CONFIG=(\{.*\});/)[1]);
+          assert(cfg.environment==='staging' && cfg.paymentMode==='synthetic' && cfg.appOrigin===site);
+          assert(cfg.supabaseUrl==='https://'+project+'.supabase.co');
+          for (const [page,script,marker] of [
+            ['/portal/','portal-client-plans.js','coach_save_personalized_plan'],
+            ['/member/workouts/','client-workouts.js','client-workouts-plan'],
+            ['/member/nutrition/','diary.js','rvan-plan-progress'],
+            ['/member/ai-coach/','ai-coach.js','get_my_advisor_plans']
+          ]) {
+            const res = await get(page);
+            assert.equal(res.status,200);
+            const html = await res.text();
+            assert(html.includes(script));
+            const js = await get(page+script);
+            assert.equal(js.status,200);
+            assert((await js.text()).includes(marker));
+            console.log('PASS',page,script);
+          }
+          for (const path of ['/scripts/staging/config.cjs','/supabase/config.toml','/tests/portal-client-plans.cjs']) {
+            assert.equal((await get(path)).status,404);
+          }
+          assert(await receipt());
+          JS

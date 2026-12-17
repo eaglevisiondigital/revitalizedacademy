@@ -26,7 +26,11 @@
   const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const shortDateLabel = new Intl.DateTimeFormat(undefined, { weekday: 'short' });
   const requestKeys = new Map();
-  const savingHabits = new Set();
+  const pendingByDay = new Map();
+  function pendingFor(day) {
+    if (!pendingByDay.has(day)) pendingByDay.set(day, new Set());
+    return pendingByDay.get(day);
+  }
   let identity;
   let authRun = 0;
   let scope = 0;
@@ -74,7 +78,7 @@
     el('habit-history-status').textContent = '';
     retry.hidden = true;
     requestKeys.clear();
-    savingHabits.clear();
+    pendingByDay.clear();
     createRequest = undefined;
     input.value = '';
     editorBusy(false);
@@ -106,6 +110,7 @@
       if (habit.description) label.append(node('small', '', habit.description));
       row.append(mark, label);
       if (actionable) {
+        const savingHabits = pendingFor(day);
         row.type = 'button';
         row.setAttribute('aria-label', `Check in for ${habit.name}`);
         row.setAttribute('aria-disabled', String(savingHabits.has(habit.id)));
@@ -207,13 +212,14 @@
   }
 
   async function checkIn(habit, day, button) {
+    const attempt = `${habit.id}:${day}`;
+    const savingHabits = pendingFor(day);
     if (!identity || savingHabits.has(habit.id)) return;
     if (day !== localDay()) {
       void loadDay();
       return;
     }
     const currentScope = scope;
-    const attempt = `${habit.id}:${day}`;
     if (!requestKeys.has(attempt)) requestKeys.set(attempt, crypto.randomUUID());
     savingHabits.add(habit.id);
     button.setAttribute('aria-disabled', 'true');
@@ -229,8 +235,13 @@
       if (error || data?.status !== 'ok' || !data.record_id || data.checkin_date !== day) throw error || Error('Missing check-in receipt');
       requestKeys.delete(attempt);
       savingHabits.delete(habit.id);
+      if (day !== localDay()) return;
       await loadDay(habit.id, true, 'Check-in saved.');
     } catch {
+      if (day !== localDay()) {
+        savingHabits.delete(habit.id);
+        return;
+      }
       if (currentScope !== scope) return;
       savingHabits.delete(habit.id);
       button.setAttribute('aria-disabled', 'false');
@@ -277,6 +288,14 @@
   cancel.addEventListener('click', () => editor.close());
   editor.addEventListener('cancel', event => { if (save.disabled) event.preventDefault(); });
   retry.addEventListener('click', () => void loadDay());
+  window.addEventListener('rva:local-day', () => {
+    if (!identity) return;
+    // Never leave yesterday's actionable buttons visible during a slow read.
+    list.replaceChildren();
+    el('habit-completion').hidden = el('habit-momentum').hidden = true;
+    el('habit-history').replaceChildren();
+    void loadDay();
+  });
   el('habit-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (!identity || save.disabled) return;

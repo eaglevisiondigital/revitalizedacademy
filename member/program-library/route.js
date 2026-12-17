@@ -32,12 +32,23 @@
     return result.data;
   }
 
+  async function courseCatalog() {
+    try {
+      const catalog = await read('get_my_course_catalog');
+      if (!Array.isArray(catalog?.enrolled)) throw Error('Courses unavailable');
+      return catalog;
+    } catch (error) {
+      if (error?.code !== 'PGRST202') throw error;
+      return { enrolled: await read('get_my_migration_courses'), available: [] };
+    }
+  }
+
   function loadView() {
     const today = new Date();
-    const date = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+    const date = window.RVALocalDay?.current().date || [today.getFullYear(), today.getMonth() + 1, today.getDate()]
       .map(part => String(part).padStart(2, '0')).join('-');
     return Promise.allSettled([
-      read('get_my_migration_courses'),
+      courseCatalog(),
       read('get_my_client_workouts', { p_date: date }),
     ]);
   }
@@ -154,16 +165,31 @@
     return card;
   }
 
-  function workoutCard(plan) {
+  const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+  function workoutCard(plan, fitness) {
     const card = node('a');
     card.href = '/member/workouts/';
-    card.append(node('span', 'Workouts · Assigned plan', 'library-type'), node('strong', plan.title),
-      node('span', 'Open workouts', 'library-link'));
+    card.append(node('span', 'Workouts · Assigned plan', 'library-type'), node('strong', plan.title));
+    // This is already a civil date returned for the signed-in member's
+    // device. Format it without applying a second time-zone conversion.
+    const day = Date.parse(fitness.today + 'T00:00:00Z');
+    if (plan.id && Number.isFinite(day) && Array.isArray(fitness.workouts)) {
+      const scheduled = fitness.workouts.filter(row => row?.plan_id === plan.id &&
+        row.scheduled_date === fitness.today && titled(row));
+      const activity = scheduled.map(row => row.title + (row.status === 'completed' ? ' (complete)' : '')).join(', ');
+      const line = node('time', dayLabel.format(day) + ' · ' + (activity || 'No workout scheduled'));
+      line.dateTime = fitness.today;
+      card.append(line);
+    }
+    card.append(node('span', 'Open workouts', 'library-link'));
     return card;
   }
 
   async function renderView([courseResponse, fitnessResponse], isCurrent) {
-    const courses = Array.isArray(courseResponse.value) ? courseResponse.value.filter(course =>
+    const catalog = courseResponse.value;
+    const offered = Array.isArray(catalog?.available) ? catalog.available.filter(titled) : [];
+    const courses = Array.isArray(catalog?.enrolled) ? catalog.enrolled.filter(course =>
       titled(course) && course.enrollment_id && ['active', 'completed'].includes(course.status)) : null;
     const fitness = fitnessResponse.value;
     const plans = fitness?.available === true && Array.isArray(fitness.plans) ? fitness.plans.filter(titled) : null;
@@ -172,6 +198,10 @@
     const current = courses?.filter(inProgress).sort((a, b) => percent(b) - percent(a))[0];
     const lessons = current ? await lessonsFor(current).catch(() => null) : null;
     if (!isCurrent()) return;
+    // An account change clears content in lock(). Keep the current member's
+    // browse controls through the automatic midnight refresh.
+    const selected = content.querySelector('.library-tools button[aria-pressed="true"]')?.value;
+    const search = content.querySelector('input[type="search"]')?.value || '';
     content.replaceChildren(document.getElementById('library-view').content.cloneNode(true));
     renderResume(current, lessons || [], nextWorkout(plans || [], fitness));
 
@@ -189,9 +219,17 @@
     for (const course of courses || []) {
       add('course', course, courseCard(course, course === current ? lessons : null, isCurrent));
     }
-    for (const plan of plans || []) add('workout', plan, workoutCard(plan));
+    for (const course of offered) {
+      const card = node('a');
+      card.href = '/member/courses/?view=library';
+      card.append(node('span', 'Course · Ready to start', 'library-type'), node('strong', course.title),
+        node('span', 'Enroll in Learn', 'library-link'));
+      add('course', course, card);
+    }
+    for (const plan of plans || []) add('workout', plan, workoutCard(plan, fitness));
 
-    let type = 'all';
+    let type = selected || 'all';
+    input.value = search;
     function filter() {
       const query = input.value.trim().toLocaleLowerCase();
       let count = 0;
@@ -200,7 +238,7 @@
         if (!card.item.hidden) count++;
       }
       const messages = [];
-      if (type !== 'workout' && !courses?.length) {
+      if (type !== 'workout' && !courses?.length && !offered.length) {
         messages.push(courses ? 'No courses are available to your account.' : 'Courses could not be loaded.');
       }
       if (type !== 'course' && !plans?.length) {
@@ -213,6 +251,7 @@
       status.textContent = messages.join(' ');
     }
     for (const button of filters) {
+      button.setAttribute('aria-pressed', String(button.value === type));
       button.addEventListener('click', () => {
         type = button.value;
         for (const other of filters) other.setAttribute('aria-pressed', String(button === other));
@@ -222,6 +261,10 @@
     input.addEventListener('input', filter);
     filter();
   }
+
+  window.addEventListener('rva:local-day', () => {
+    void authorize();
+  });
 
   async function authorize() {
     const run = ++revision;

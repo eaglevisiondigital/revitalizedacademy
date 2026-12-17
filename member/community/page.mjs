@@ -118,6 +118,12 @@ start('community', async ({ client, body, tabsRoot, isCurrent }) => {
   const composer = postComposer(action, allowedGroups, refreshPosts);
   let active = 0;
   let challengeCards;
+  function refreshChallenges() {
+    if (!isCurrent()) return;
+    challengeCards = undefined;
+    if (active === 2) update();
+  }
+  window.addEventListener('rva:local-day', refreshChallenges);
   let groupsPending;
 
   // Fetch this section separately. It has its own cursor, likes and composer
@@ -219,7 +225,7 @@ start('community', async ({ client, body, tabsRoot, isCurrent }) => {
       const cards = challengeCards ||= loadChallengeCards(client);
       body.replaceChildren(element('p', 'Loading challenges…'));
       void cards.then(result => {
-        if (isCurrent() && active === 2 && search.value.trim().toLocaleLowerCase() === query) {
+        if (isCurrent() && challengeCards === cards && active === 2 && search.value.trim().toLocaleLowerCase() === query) {
           showChallengeCards(body, result, query);
         }
       });
@@ -297,6 +303,7 @@ start('community', async ({ client, body, tabsRoot, isCurrent }) => {
     searchButton.hidden = searchPanel.hidden = true;
     searchButton.setAttribute('aria-expanded', 'false');
     search.value = '';
+    window.removeEventListener('rva:local-day', refreshChallenges);
     observer.disconnect();
   });
   observer.observe(access, { attributes: true, attributeFilter: ['hidden'] });

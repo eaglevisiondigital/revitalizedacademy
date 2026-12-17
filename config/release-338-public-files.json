@@ -14,6 +14,15 @@
     "journey/index.html": "804fb812d8530b5adb7c2fa3c3dfe0e29a4cb2156bec336e02cae3417a065871",
     "js/environment.js": "b87d45e9ae09946e218ac3856aad0d0d0de692e87518e4ed07a5119b1c2d9b25"
   },
+  "shared_scheduling": [
+    "portal/portal-advocate-booking.css",
+    "portal/portal-advocate-booking.js",
+    "portal/portal-scheduling-requests.js",
+    "portal/portal-scheduling-setup.css",
+    "portal/portal-scheduling-setup.js",
+    "portal/scheduling-session.js",
+    "portal/scheduling.html"
+  ],
   "copy_corrections": ["js/health-profile91-data-2.js"],
   "community_like": ["member/community/board.css"],
   "member_recovery": ["portal/portal-member-recovery.js"],
@@ -23,6 +32,12 @@
     "member/community/index.html",
     "member/community/page.mjs",
     "portal/portal-community.js"
+  ],
+  "local_day": ["member/navigation/local-day.js", "member/challenges/index.html"],
+  "lesson_player": [
+    "member/courses/lesson/index.html",
+    "member/courses/lesson/player.css",
+    "member/courses/lesson/player.js"
   ],
   "member_progress": ["member/progress/progress.js"],
   "review_342": [
@@ -132,7 +147,16 @@
     "portal/portal-work-desk.css",
     "portal/portal-work-desk.js"
   ],
-  "advisor_nutrition": ["member/ai-coach/ai-coach.js"],
+  "personalized_plans": [
+    "member/workouts/index.html",
+    "member/workouts/client-workouts.css",
+    "member/workouts/client-workouts.js",
+    "member/workouts/route.js",
+    "member/ai-coach/index.html",
+    "portal/portal-client-plans.css",
+    "portal/portal-client-plans.js"
+  ],
+  "advisor_nutrition": ["member/ai-coach/ai-coach.js", "member/ai-coach/ai-coach.css"],
   "nutrition_logging": ["member/nutrition/personal-foods.js", "portal/portal-coach-meals.js", "portal/portal-nutrition-review.js"],
   "meal_capture": ["member/client-meal-photo.js"],
   "program_library": [

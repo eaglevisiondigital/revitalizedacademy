@@ -300,3 +300,147 @@ test('only personalized or assigned goals contribute to adherence', async t => {
   assert.match(el('targets').textContent,/50% of target/);
   assert.match(el('full-profile').textContent,/Target 80 g/);
 });
+
+const recipe = {
+  id: '01234567-89ab-cdef-0123-456789abcdef', title: 'Garden stew',
+  nutrition: { energy_kcal: 400, protein_g: 20, carbohydrate_g: 60, fat_g: 0 },
+};
+function withPlan(client, showRecipe = true) {
+  const rpc = client.rpc;
+  client.rpc = async (name, args) => {
+    const response = await rpc(name, args);
+    if (name === 'log_my_client_nutrition_item') {
+      client.diary.push({ date: args.p_log_date, meal_slot: args.p_meal_slot, label: recipe.title,
+        quantity: args.p_quantity, serving_quantity: 1, serving_unit: 'serving',
+        nutrients: Object.fromEntries(Object.entries(recipe.nutrition).map(([k,n]) => [k, n * args.p_quantity])) });
+    }
+    if (name === 'get_my_client_nutrition' && args.p_log_date === '2026-12-13') {
+      const { data } = response;
+      data.plan = { personalized: true, title: 'Training days', starts_on: args.p_log_date,
+        notes: 'Three meals\n<img src=x>Enjoy lunch after practice.', items: [
+          { meal_slot: 'lunch', title: 'Post-run lunch', recipe, notes: 'Add fresh herbs.' },
+          { meal_slot: 'dinner', title: recipe.title, recipe: null },
+        ] };
+      data.sources.recipes = showRecipe ? [{ id: recipe.id, title: recipe.title }] : [];
+      data.day.targets = [
+        ['energy_kcal', 2000], ['protein_g', 100], ['carbohydrate_g', 240], ['fat_g', 75],
+      ].map(([nutrient_key,target]) => ({ nutrient_key, target, name: nutrient_key,
+        unit: nutrient_key === 'energy_kcal' ? 'kcal' : 'g', source: 'coach' }));
+    }
+    return response;
+  };
+}
+
+test('plan recipes open the library and prefill the dated diary before a member confirms a portion', async t => {
+  const { client, w, el, change } = await fixture(t, client => withPlan(client));
+  const plan = el('plan');
+  assert.match(plan.textContent, /Training days/);
+  assert.match(plan.textContent, /Enjoy lunch after practice/);
+  assert.equal(plan.querySelector('img'), null);
+  assert.equal(plan.querySelectorAll('a').length, 1, 'a title alone cannot link to a recipe');
+  assert.equal(plan.querySelector('a').getAttribute('href'), '/member/recipes/detail/?recipe=' + recipe.id);
+  assert.equal(plan.querySelectorAll('button').length, 1);
+  const goal = key => plan.querySelector(`[data-goal="${key}"]`).textContent;
+  assert.match(goal('protein_g'), /Target 100 gNot logged/);
+  assert.equal(plan.querySelectorAll('.rvan-target-bar').length, 0);
+  change('mode', 'weekly');
+  el('manual').click();
+  el('note').value = 'Unrelated draft';
+  plan.querySelector('button').click();
+  assert.equal(el('mode').value, 'log');
+  assert.equal(el('slot').value, 'lunch');
+  assert.equal(el('source').value, 'recipe:' + recipe.id);
+  assert.equal(el('source').options.length, 2);
+  assert.equal(el('quantity').value, '1');
+  assert.equal(client.diary.length, 0);
+  el('quantity').value = '1.5';
+  el('quantity').dispatchEvent(new w.Event('input', { bubbles: true }));
+  assert.match(el('portion').textContent, /600 kcal/);
+  const submit = el('log-form').querySelector('button');
+  submit.click();
+  submit.click();
+  await tick();
+  const writes = client.calls.filter(c => c.name.startsWith('log_'));
+  assert.deepEqual(structuredClone(writes), [{ name: 'log_my_client_nutrition_item', args: {
+    p_source_type: 'recipe', p_source_id: recipe.id, p_meal_slot: 'lunch',
+    p_log_date: '2026-12-13', p_quantity: 1.5, p_note: null,
+  } }]);
+  assert.match(el('diary-list').textContent, /Garden stew/);
+  assert.match(goal('energy_kcal'), /600 \/ 2,?000 kcal30%/);
+  assert.match(goal('protein_g'), /30 \/ 100 g30%/);
+  assert.match(goal('carbohydrate_g'), /90 \/ 240 g37\.5%/);
+  assert.match(goal('fat_g'), /0 \/ 75 g0%/);
+  assert.equal(w.document.activeElement, plan.querySelector('.rvan-plan-progress'));
+});
+
+test('only the selected day can supply a planned recipe outside the picker', async t => {
+  const { el, change } = await fixture(t, client => withPlan(client, false));
+  const log = el('plan').querySelector('button');
+  log.click();
+  assert.equal(el('source').value, 'recipe:' + recipe.id);
+  assert.equal(el('source').disabled, false);
+  change('date', '2026-12-14');
+  assert.equal(el('plan').textContent, '');
+  await tick();
+  log.click();
+  assert.match(el('plan').textContent, /No meal plan assigned/);
+  assert.doesNotMatch(el('source').textContent, /Garden stew/);
+  assert.equal(el('source').value, '');
+  assert.equal(el('plan').querySelector('.rvan-plan-progress'), null);
+});
+
+test('the summary links to the published recipe and clears the private plan on disposal', async t => {
+  const { root, w, client, dispose } = await fixture(t, client => withPlan(client));
+  dispose();
+  const close = w.RVAClientNutrition.mountSummary({ root, client, initialDate: '2026-12-13' });
+  await tick();
+  assert.match(root.textContent, /Training days/);
+  assert.equal(root.querySelector('.rvan-recipe-actions a').search, '?recipe=' + recipe.id);
+  assert.equal(root.querySelector('.rvan-recipe-actions button'), null);
+  close();
+  assert.equal(root.textContent, '');
+});
+
+test('switching members removes the old plan immediately and ignores a late refresh', async t => {
+  const dom = new JSDOM(read('member/nutrition/index.html'), {
+    url: 'https://example.invalid/member/nutrition/?date=2026-12-13', runScripts: 'outside-only',
+  });
+  const w = dom.window;
+  t.after(() => w.close());
+  const a = syntheticClient([]), b = syntheticClient([]);
+  withPlan(a);
+  let account = 'a', onChange;
+  const pending = Promise.withResolvers(), loaded = Promise.withResolvers();
+  const client = {
+    auth: {
+      getUser: async () => ({ data: { user: { id: account } } }),
+      onAuthStateChange: callback => { onChange = callback; },
+    },
+    rpc: async (name, args) => {
+      if (name === 'get_my_client_nutrition_contact') return { data: account };
+      const owner = account === 'a' ? a : b;
+      if (name === 'get_my_client_nutrition') {
+        if (account === 'b') loaded.resolve();
+        else if (a.calls.some(call => call.name === name)) await pending.promise;
+      }
+      return owner.rpc(name, args);
+    },
+  };
+  w.RVA_ENV = { supabaseUrl: 'https://test.invalid', supabaseKey: 'fixture' };
+  w.supabase = { createClient: () => client };
+  w.eval(read('member/nutrition/diary.js'));
+  w.eval(read('member/nutrition/nutrition.js'));
+  const root = w.document.getElementById('nutrition-feature');
+  await tick();
+  assert.match(root.textContent, /Training days/);
+  root.querySelector('[data-nutrition="date"]').dispatchEvent(new w.Event('change'));
+  account = 'b';
+  onChange('SIGNED_IN', { user: { id: account } });
+  assert.equal(root.childElementCount, 0);
+  await loaded.promise;
+  pending.resolve();
+  await tick();
+  assert.equal(a.calls.filter(call => call.name === 'get_my_client_nutrition').length, 2);
+  assert.match(root.textContent, /No meal plan assigned/);
+  assert.doesNotMatch(root.textContent, /Training days|Post-run lunch|Enjoy lunch after practice/);
+});

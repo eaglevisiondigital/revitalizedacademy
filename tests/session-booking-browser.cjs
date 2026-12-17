@@ -93,7 +93,7 @@ async function run(browser,database,contact,width,mode,auth) {
     const before = mode==='before';
     const stalled = before || mode==='after';
     const errors = [];
-    let inserts=0, lookups=0, responseCode;
+    let inserts=0, lookups=0, updates=0, responseCode, sessionId;
     const html = read('portal/index.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'')
       .replace(/<link(?! rel="stylesheet")[^>]*>/gi,'')
       .replace(/<link rel="stylesheet" href="([^"]+)">/g,(_,href)=>{
@@ -121,6 +121,7 @@ async function run(browser,database,contact,width,mode,auth) {
         inserts++;
         responseCode=response.status();
         const row = await response.json();
+        sessionId = row.id;
         assert.equal(row.contact_id,contact);
         assert.equal(row.coach_user_id,actor);
         assert.equal(row.location_url,link);
@@ -129,7 +130,21 @@ async function run(browser,database,contact,width,mode,auth) {
         assert.equal(Date.parse(row.scheduled_end),Date.parse('2035-03-12T19:30:00Z'));
         if(stalled)return; // Committed, but the browser will never receive this response.
       }
-      if(url.pathname==='/coaching_sessions' && url.searchParams.has('id')){
+      if(req.method()==='PATCH'){
+        updates++;
+        const rows = await response.json();
+        const row = Array.isArray(rows) ? rows[0] : rows;
+        assert.equal(row.id, sessionId);
+        assert.equal(row.contact_id, contact);
+        assert.equal(row.coach_user_id, actor);
+        assert.equal(row.format, 'Zoom / video');
+        assert.equal(row.location_url, link);
+        assert.equal(row.client_agenda, agenda);
+        assert.equal(row.status, 'scheduled');
+        assert.equal(Date.parse(row.scheduled_start), Date.parse('2035-03-13T20:00:00Z'));
+        assert.equal(Date.parse(row.scheduled_end), Date.parse('2035-03-13T20:30:00Z'));
+      }
+      if(req.method()==='GET' && url.searchParams.has('id')){
         lookups++;
         assert.equal(url.searchParams.get('contact_id'),'eq.'+contact);
         assert.equal(url.searchParams.get('created_by'),'eq.'+actor);
@@ -201,8 +216,29 @@ async function run(browser,database,contact,width,mode,auth) {
     await open();
     await match.waitFor();
     assert.equal(await match.count(),1);
+    const move = mode==='normal';
+    if(move){
+      await match.getByRole('button',{name:'Reschedule'}).click();
+      const startInput = match.getByLabel('New start');
+      const endInput = match.getByLabel('New end');
+      assert.equal(await startInput.inputValue(),'2035-03-12T14:00');
+      assert.equal(await endInput.inputValue(),'2035-03-12T14:30');
+      await startInput.fill('2035-03-13T15:00');
+      await startInput.press('Tab');
+      assert.equal(await endInput.inputValue(),'2035-03-13T15:30');
+      await shot('edit',match);
+      await match.getByRole('button',{name:'Save new time'}).click();
+      await match.getByText('Session rescheduled.').waitFor();
+      await open();
+      await match.waitFor();
+      assert.equal(await match.count(),1);
+      assert.match(await match.innerText(),/Mar 13.*3:00\s*PM/);
+      assert.equal(updates,1);
+      assert.equal(inserts,1);
+      await shot('rescheduled',match);
+    }
     await open(true);
-    await el('calendar-date').fill('2035-03-12');
+    await el('calendar-date').fill(move?'2035-03-13':'2035-03-12');
     await el('calendar-date').press('Tab');
     await el('calendar-refresh').click();
     const appointment=page.locator('.team-calendar-item').filter({hasText:'Rowan Testgarden'});
@@ -210,11 +246,12 @@ async function run(browser,database,contact,width,mode,auth) {
     assert.equal(await appointment.count(),1);
     const summary=await appointment.innerText();
     assert.match(summary,/Calendar coach/);
-    assert.match(summary,/2:00\s*PM/);
-    assert.match(summary,/2:30\s*PM/);
+    assert.match(summary,move?/3:00\s*PM/:/2:00\s*PM/);
+    assert.match(summary,move?/3:30\s*PM/:/2:30\s*PM/);
     assert.match(summary,/scheduled/i);
     assert.equal(await appointment.locator('a').getAttribute('href'),link);
     if(mode==='after')await shot('calendar',appointment);
+    if(move)await shot('rescheduled-calendar',appointment);
     const conn = new Client({...db,database});
     await conn.connect();
     try{
@@ -226,10 +263,20 @@ async function run(browser,database,contact,width,mode,auth) {
         (select count(*)::int from public.admin_team_calendar where contact_id=$1) appointments,
         (select count(*)::int from public.admin_work_desk where contact_id=$1 and assigned_to=$2
            and title='Prepare for coaching session') prep`,[contact,actor]);
+      if(move){
+        const {rows} = await conn.query(`select c.item_id, c.scheduled_start, c.scheduled_end, t.due_at
+          from public.admin_team_calendar c join public.admin_work_desk t on t.contact_id=c.contact_id
+          where c.contact_id=$1 and t.assigned_to=$2 and t.title='Prepare for coaching session'`,[contact,actor]);
+        assert.equal(rows.length,1);
+        assert.equal(rows[0].item_id,sessionId);
+        assert.equal(rows[0].scheduled_start.toISOString(),'2035-03-13T20:00:00.000Z');
+        assert.equal(rows[0].scheduled_end.toISOString(),'2035-03-13T20:30:00.000Z');
+        assert.equal(rows[0].due_at.toISOString(),'2035-03-12T20:00:00.000Z');
+      }
       await conn.query('rollback');
       assert.deepEqual(counts,{sessions:1,appointments:1,prep:1});
       assert.deepEqual(errors,[]);
-      console.log(JSON.stringify({width,mode,responseCode,elapsedMs,inserts,lookups,...counts}));
+      console.log(JSON.stringify({width,mode,responseCode,elapsedMs,inserts,updates,lookups,...counts}));
       // Reset this synthetic booking between comparisons in our throwaway database.
       await conn.query('delete from public.coaching_sessions where contact_id=$1',[contact]);
       await conn.query("delete from public.follow_up_tasks where contact_id=$1 and title='Prepare for coaching session'",[contact]);
