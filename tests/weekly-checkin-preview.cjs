@@ -100,3 +100,22 @@ test('unsafe inputs fail before creating any public files', t => {
     assert.equal(fs.existsSync(out), false);
   }
 });
+
+test('Netlify ties the TEST build to draft 393 and its exact immutable host', t => {
+  const { buildReview } = require('../scripts/staging/weekly-checkin/build.cjs');
+  const env = {
+    NETLIFY: 'true', CONTEXT: 'deploy-preview', REVIEW_ID: '393',
+    SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', HEAD: 'codex/rva-weekly-checkin-20261217',
+    DEPLOY_PRIME_URL: 'https://deploy-preview-393--revitalizedacademy.netlify.app',
+    DEPLOY_URL: draft, DEPLOY_ID: 'a'.repeat(24), COMMIT_REF: config.commit,
+    RVA_R12_PREVIEW_PUBLISHABLE_KEY: config.publishableKey,
+  };
+  const out = output(t);
+  for (const patch of [{ CONTEXT: 'production' }, { HEAD: 'main' }, { REVIEW_ID: '392' },
+    { SITE_ID: '' }, { DEPLOY_ID: 'b'.repeat(24) }, { DEPLOY_PRIME_URL: invalidHosts[0] }]) {
+    assert.throws(() => buildReview({ ...env, ...patch }, out), /isolated/);
+  }
+  buildReview(env, out);
+  for (const url of [env.DEPLOY_PRIME_URL, draft]) assert.equal(runtime(out, url).projectRef, projectRef);
+  for (const host of [...invalidHosts, draft.replace('aa','bb')]) assert.throws(() => runtime(out, host), /preview origin/);
+});
