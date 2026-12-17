@@ -1,6 +1,6 @@
 (()=>{'use strict';
  const $=id=>document.getElementById(id),path=location.pathname.split('/').filter(Boolean),token=path[1];
- const sandboxOnly=window.RVA_ENV?.paymentMode==='synthetic'||window.RVA_PUBLIC_CONFIG?.paymentMode==='synthetic';
+ const sandboxOnly=window.RVA_PUBLIC_CONFIG?.managedBillingOnly||window.RVA_ENV?.paymentMode==='synthetic'||window.RVA_PUBLIC_CONFIG?.paymentMode==='synthetic';
  const staffCheckout=new URLSearchParams(location.search).get('staff_checkout')==='1';
  const client=window.supabase?.createClient(window.RVA_PUBLIC_CONFIG.supabaseUrl,window.RVA_PUBLIC_CONFIG.supabaseKey);
  const money=(n,currency)=>'$'+(Number(n)/100).toFixed(2)+' '+currency;
@@ -180,6 +180,7 @@
   const firstPaymentConfirmed=enrollmentMonthly&&['paid','settled'].includes(r.schedule.find(i=>i.number===1)?.status);
   $('payment-enrollment-return').hidden=r.product!=='program_plan'||!(['paid','settled'].includes(r.status)||firstPaymentConfirmed);
   if(r.provider_mode==='sandbox')$('payment-description').textContent='TEST checkout · Use a test card only · '+r.description;
+  $('payment-begin').textContent=(r.provider_mode==='sandbox'?'TEST · ':'')+'Continue to Secure Card Entry';
   status(['paid','settled'].includes(r.status)?'Payment received. Thank you.':r.status==='review'?'Your payment requires review. Please contact ReVitalized Academy before paying again.':'Payment status: '+r.status.replaceAll('_',' ')+'.');
   if(r.payment_outcome==='failed'||invoice&&r.status==='failed')status('Your card was declined. You can use another card.');
   else if(firstPaymentConfirmed&&r.recurring_state==='active'&&r.status!=='review')status(billingInterval(r)===1?'Your first payment was received and automatic monthly payments are active.':'Your first payment was received and automatic payments are active.');

@@ -44,8 +44,12 @@ function build(env=process.env,output=path.join(root,'dist')){
     .replace(/<head([^>]*)>/i,'<head$1>\n<script src="/runtime-config.js"></script>\n<script src="/js/environment.js"></script>\n');
    if(billing&&file==='portal/index.html'){
     text=text.replace('src="portal-client-foundation.js?v=114"', 'src="portal-client-foundation.js?v=20261214"')
-      .replace(/(portal-(?:(?:client-)?billing|invoices|overrides|payment-requests)\.(?:js|css)\?v=)[^"]+/g,
-        (_, prefix) => prefix + '20261214-r4');
+      .replace(/(portal-(?:(?:client-)?billing|invoices|overrides|payment-requests|coaching-membership|client-lifecycle)\.(?:js|css)\?v=)[^"]+/g,
+        (_, prefix) => prefix + '20261216-r2');
+   }
+   if(billing){
+    text=text.replace(/(src="\/(?:pay\/(?:payment|nmi-card|subscription\/checkout)|member\/onboarding\/onboarding)\.js)(?:\?v=[^"]*)?"/g,
+      '$1?v=20261216-r2"');
    }
    fs.writeFileSync(target,text);
   }else fs.copyFileSync(source,target);

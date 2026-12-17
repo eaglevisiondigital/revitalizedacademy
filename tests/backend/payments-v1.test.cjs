@@ -530,6 +530,42 @@ async function recurringEnrollmentFixture(country = 'CA') {
   return {payer, enrollment, requestId, checkoutInput, recurringCommand, claimDue, makeDue, summary};
 }
 
+const memberInvoices = (uid, role = 'authenticated') =>
+  actor(uid, 'select public.my_transaction_invoices() result', [], role).then(({rows}) => rows[0].result);
+
+test('member invoices follow the active payer and omit drafts, staff notes, capabilities and other contacts', async () => {
+  const fixture = await recurringEnrollmentFixture();
+  const read = () => memberInvoices(fixture.payer);
+  const issued = await invoiceDraft({note: 'Private fixture note'});
+  const external = {amount_cents: 2000, received_date: '2026-01-01', method_note: 'Private staff memo', nonce: randomUUID()};
+  await invoice('external', {...external, invoice_id: issued.id});
+  const unrelated = await invoiceDraft({contact_id: other, line_items: [{description: 'Other member', amount_cents: 2200}]});
+  await invoice('external', {...external, invoice_id: unrelated.id, nonce: randomUUID()});
+  await invoiceDraft({line_items: [{description: 'Unissued draft', amount_cents: 3500}]});
+  assert.deepEqual(await read(), []);
+  for (const role of ['anon', 'service_role']) {
+    await assert.rejects(memberInvoices(fixture.payer, role), {code: '42501'});
+  }
+  await assert.rejects(actor(fixture.payer, 'select * from private.payment_invoices'), {code: '42501'});
+  const {attempt} = await nmiCheckout('claim', fixture.checkoutInput);
+  const payment = nmiOutcome(attempt, 'paid', '88001', {vault_id: 'private-test-vault'});
+  await nmiLedgerCommand('outcome', payment);
+  await nmiLedgerCommand('outcome', payment);
+  const rows = await read();
+  assert.equal(rows.length, 2);
+  const first = rows.find(row => row.cycle === 1);
+  assert.equal(first.total_cents, 8900);
+  assert.equal(first.status, 'paid');
+  const partial = rows.find(row => row.status === 'partially_paid');
+  assert.equal(partial.ledger_paid_cents, 2000);
+  assert.deepEqual(partial.line_items, issued.line_items);
+  assert.doesNotMatch(JSON.stringify(rows), /Private|Other member|Unissued draft|_id|_url|_hash|_note|provider|vault|token|recipient/i);
+  assert.deepEqual(await memberInvoices(member), []);
+  assert.deepEqual(await memberInvoices(owner), []);
+  await q("update public.client_access set needs_onboarding_claim=true where user_id=$1", [fixture.payer]);
+  assert.deepEqual(await read(), []);
+});
+
 test('NMI $89 CAD consent creates one anchored subscription and continues beyond three unchanged installments', async () => {
   const fixture = await recurringEnrollmentFixture();
   await assert.rejects(nmiCheckout('claim', {...fixture.checkoutInput, recurring_consent: false}), /consent_required/);
@@ -574,6 +610,12 @@ test('NMI $89 CAD consent creates one anchored subscription and continues beyond
   assert.equal(await val('select count(*)::int from private.nmi_payment_ledger where payment_request_id=$1 and signed_amount_cents=8900',
     [fixture.requestId]), 4);
   assert.equal(await val('select count(*)::int from private.coaching_memberships where contact_id=$1', [contact]), 0);
+  const receipts = await memberInvoices(fixture.payer);
+  assert.deepEqual(receipts.map(row => row.cycle).sort(), [1,2,3,4]);
+  assert(receipts.every(row => row.total_cents === 8900 && row.status === 'paid'));
+  const [staffInvoice] = await invoice('list', {contact_id: contact});
+  assert.deepEqual(staffInvoice.renewal_invoices.map(row => row.cycle), [4,3,2]);
+  assert.deepEqual((await invoice('global_list', {contact_id: contact})).invoices, [staffInvoice]);
 });
 
 test('CAD prepayment charges $267 once and does not draw from the vault until the fourth month', async () => {
@@ -620,6 +662,7 @@ test('CAD prepayment charges $267 once and does not draw from the vault until th
   assert.equal((await actor(fixture.payer, 'select public.member_paid_access_allowed() result')).rows[0].result, true);
   const onboarding = (await actor(fixture.payer, 'select public.my_onboarding_context() result')).rows[0].result;
   assert.equal(onboarding.enrollments[0].net_paid_cents, 26700);
+  assert.deepEqual((await memberInvoices(fixture.payer)).map(row => row.total_cents), [26700]);
   assert.equal('vault_id' in (await fixture.summary()), false);
 
   await fixture.makeDue();
@@ -648,6 +691,7 @@ test('CAD prepayment charges $267 once and does not draw from the vault until th
   });
   await nmiLedgerCommand('outcome', nmiOutcome(reversal, 'refunded', '20203'));
   assert.equal((await actor(fixture.payer, 'select public.member_paid_access_allowed() result')).rows[0].result, false);
+  assert.deepEqual(await memberInvoices(fixture.payer), []);
   assert.equal(await fixture.claimDue(), null);
 });
 
@@ -827,7 +871,8 @@ test('staff checkout rechecks scope, keeps the payer token private and records e
   await run('staff-invoice-one-off',{...body,payer:{...payer,email:'other@example.invalid'}},'staff',403);
   const draft=await run('staff-invoice-one-off',body);
   const issue={invoice_id:draft.id};
-  const {url}=await run('staff-invoice-checkout',issue);
+  const {url,checkout}=await run('staff-invoice-checkout',issue);
+  assert.equal(checkout,'test');
   assert.equal((await run('staff-invoice-checkout',issue)).url,url);
   assert.equal(new URL(url).origin,origin);
   assert.equal(new URL(url).search,'?staff_checkout=1');

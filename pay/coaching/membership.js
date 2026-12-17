@@ -2,6 +2,8 @@
   'use strict';
 
   const token = location.hash.slice(1);
+  const testOnly = window.RVA_PUBLIC_CONFIG?.managedBillingOnly || window.RVA_ENV?.paymentMode === 'synthetic' ||
+    window.RVA_PUBLIC_CONFIG?.paymentMode === 'synthetic';
   const byId = id => document.getElementById(id);
   const status = byId('coaching-status');
   const form = byId('coaching-card-form');
@@ -69,13 +71,20 @@
 
   function render(membership) {
     closeCard();
+    const test = membership.provider_mode === 'sandbox';
+    if (!test && (testOnly || membership.provider_mode !== 'live')) {
+      current = null;
+      byId('coaching-details').hidden = true;
+      throw new Error(errors.payments_unavailable);
+    }
     current = membership;
     byId('coaching-details').hidden = false;
     status.textContent = states[membership.status];
     const price = new Intl.NumberFormat(undefined, {
       style: 'currency', currency: membership.currency, currencyDisplay: 'code',
     }).format(membership.amount_cents / 100);
-    byId('coaching-price').textContent = (membership.provider_mode === 'sandbox' ? 'Sandbox · ' : '') + price + ' per month';
+    byId('coaching-price').textContent = (test ? 'TEST · No live funds · ' : '') + price + ' per month';
+    submit.textContent = (test ? 'TEST · ' : '') + 'Continue to secure card entry';
     byId('coaching-next').textContent = membership.next_retry_at
       ? 'Next retry ' + date(membership.next_retry_at)
       : membership.status === 'active' && membership.next_charge_at ? 'Next payment ' + date(membership.next_charge_at) : '';
@@ -111,12 +120,16 @@
 
   form.addEventListener('submit', event => {
     event.preventDefault();
+    if (!current || !canCharge(current.status) || !form.elements.consent.checked) return;
     run(async () => {
       closeCard();
       if (form.elements.country.value === 'CA' && form.elements.region.value === 'QC') {
         throw new Error(errors.coaching_quebec_unavailable);
       }
       const config = await api('checkout');
+      if (config.mode !== current.provider_mode || !form.elements.consent.checked) {
+        throw new Error(errors.payments_unavailable);
+      }
       const billing = {country: form.elements.country.value, region: form.elements.region.value};
       cleanup = await window.RVANmiCard.mount(card, config, {
         buttonLabel: current.status === 'pending' ? 'Start membership' : 'Pay with this card',

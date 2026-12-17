@@ -11,13 +11,28 @@
   const consent = el('consent');
   const start = el('start');
   const refresh = el('refresh');
-  if (!token) {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
     status.textContent = 'Reopen your original payment setup link to view your payment status.';
     return;
   }
   let summary;
-  let closeCard;
+  let disposeCard;
+  let cardVersion = 0;
   let busy = false;
+
+  function closeCard() {
+    cardVersion++;
+    disposeCard?.();
+    disposeCard = undefined;
+  }
+
+  function invalidate() {
+    closeCard();
+    summary = undefined;
+    consent.checked = false;
+    approval.hidden = true;
+    start.disabled = true;
+  }
 
   const money = cents => new Intl.NumberFormat('en-CA', {style: 'currency', currency: 'CAD'}).format(cents / 100);
   const date = value => new Intl.DateTimeFormat('en-CA', {dateStyle: 'long'}).format(new Date(value));
@@ -25,6 +40,7 @@
   async function request(action, fields = {}) {
     const result = await fetch('/api/billing-subscriptions/' + action, {
       method: 'POST',
+      cache: 'no-store',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({token, ...fields}),
     });
@@ -42,6 +58,11 @@
   }
 
   function render(data) {
+    if (!Number.isSafeInteger(data.amount_cents) || data.amount_cents < 1 ||
+        !Number.isSafeInteger(data.interval_count) || data.interval_count < 1 ||
+        (data.currency && data.currency !== 'CAD') || (data.provider_mode && data.provider_mode !== 'sandbox')) {
+      throw new Error('Payment details could not be verified. Reopen your private payment link.');
+    }
     const cadence = data.interval_count === 1 ? 'each month' : 'every ' + data.interval_count + ' months';
     const amount = money(data.amount_cents);
     summary = data;
@@ -72,8 +93,7 @@
     if (busy) return;
     busy = true;
     refresh.disabled = true;
-    start.disabled = true;
-    closeCard?.();
+    invalidate();
     try {
       const data = await request('summary');
       busy = false;
@@ -87,7 +107,7 @@
   }
 
   consent.addEventListener('change', () => {
-    closeCard?.();
+    closeCard();
     start.disabled = busy || !summary?.can_pay || !consent.checked;
   });
   refresh.addEventListener('click', load);
@@ -95,27 +115,31 @@
     if (busy || !consent.checked || !summary?.can_pay) return;
     busy = true;
     start.disabled = true;
+    refresh.disabled = true;
     const accepted = summary;
+    const version = cardVersion;
+    const current = () => version === cardVersion && summary === accepted && consent.checked;
     try {
       const config = await request('checkout');
       if (config.mode !== 'sandbox') throw new Error('Secure card entry is unavailable for this payment.');
-      if (!consent.checked) return;
+      if (!current()) return;
       status.textContent = 'TEST · No live funds. Use a test card only.';
-      closeCard = await window.RVANmiCard.mount(el('card'), config, {
+      const dispose = await window.RVANmiCard.mount(el('card'), config, {
         buttonLabel: 'Pay ' + money(accepted.amount_cents) + ' CAD',
         onToken: async paymentToken => {
-          if (!consent.checked || busy) return;
+          if (!current() || busy) return;
           busy = true;
           refresh.disabled = true;
+          // Consume this authorization before the request. A timeout must
+          // require a fresh status check, even if consent is toggled again.
+          invalidate();
+          status.textContent = 'TEST · Checking your payment…';
           try {
             const data = await request('complete', {payment_token: paymentToken, recurring_consent: true,
               consent_cents: accepted.amount_cents, consent_interval_months: accepted.interval_count});
-            closeCard?.();
             busy = false;
             render(data);
           } catch (error) {
-            closeCard?.();
-            start.disabled = true;
             status.textContent = error.message;
           } finally {
             busy = false;
@@ -123,11 +147,14 @@
           }
         },
       });
+      if (current()) disposeCard = dispose;
+      else dispose();
     } catch (error) {
       status.textContent = error.message;
-      start.disabled = !consent.checked;
     } finally {
       busy = false;
+      refresh.disabled = false;
+      start.disabled = !!disposeCard || !summary?.can_pay || !consent.checked;
     }
   });
 

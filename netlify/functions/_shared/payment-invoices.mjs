@@ -89,9 +89,10 @@ export async function dispatchInvoiceReceipts(env, fetcher) {
   let delivered = false;
   try {
     sandboxRecipient(env, job.payer_email);
-    const body = ['ReVitalized Academy', '', 'Payment received: ' + decimal(job.amount_cents) + ' CAD', job.description].join('\n');
+    const body = ['ReVitalized Academy', 'TEST receipt · No live funds were collected.', '',
+      'Payment received: ' + decimal(job.amount_cents) + ' CAD', job.description].join('\n');
     await sendBillingEmail(fetcher, emailBindings(env), 'rva-billing-receipt-' + job.id, job.payer_email,
-      'Your ReVitalized Academy payment receipt', body);
+      'TEST · Your ReVitalized Academy payment receipt', body);
     delivered = true;
   } finally {
     await call('receipt_done', {id: job.id, claim: job.claim, delivered});
@@ -171,7 +172,8 @@ export async function handleInvoiceAction(action, body, {
       payer_email: delivery.payer_email,
     });
     if (issued?.id !== input.invoice_id) throw new PaymentError('invoice_locked', 409);
-    return {url: env.get('RVA_PAYMENTS_ORIGIN') + '/pay/' + reference + '?staff_checkout=1'};
+    return {checkout: mode === 'sandbox' ? 'test' : 'live',
+      url: env.get('RVA_PAYMENTS_ORIGIN') + '/pay/' + reference + '?staff_checkout=1'};
   }
 
   const bindings = emailBindings(env);
@@ -183,15 +185,15 @@ export async function handleInvoiceAction(action, body, {
 
   try {
     const content = [
-      'ReVitalized Academy', '',
+      'ReVitalized Academy', 'TEST invoice · Use a test card only.', '',
       ...job.line_items.map(line => line.description + ' — ' + decimal(line.amount_cents) + ' CAD'),
       '', 'Amount due: ' + decimal(job.amount_due_cents) + ' CAD',
       ...(job.due_date ? ['Due by ' + job.due_date] : []),
       ...(job.note ? ['', job.note] : []),
-      '', 'Pay your invoice at ' + alias + '/pay/' + token,
+      '', 'Open TEST checkout at ' + alias + '/pay/' + token,
     ].join('\n');
     await sendBillingEmail(fetcher, bindings, 'rva-invoice-' + input.invoice_id, job.payer_email,
-      'Your ReVitalized Academy invoice', content);
+      'TEST · Your ReVitalized Academy invoice', content);
   } catch {
     await invoiceCommand('release_send', {...input, claim_id: job.claim_id});
     throw new PaymentError('invoice_email_unavailable', 503);

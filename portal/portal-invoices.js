@@ -18,7 +18,7 @@
     draft: 'Draft', sending: 'Delivery pending', sent: 'Sent', awaiting_payment: 'Awaiting payment',
     payment_received: 'Payment received', payment_failed: 'Payment failed',
     payment_review: 'Payment requires review', reconciled: 'Reconciled', paid: 'Paid',
-    partially_paid: 'Partially paid', overdue: 'Overdue', refunded: 'Refunded', voided: 'Voided',
+    partially_paid: 'Partially paid', partially_refunded: 'Partially refunded', overdue: 'Overdue', refunded: 'Refunded', voided: 'Voided',
   };
   const errors = {
     invoice_payer_unavailable: 'Check the payer details. If the email is already on file, select the existing client.',
@@ -61,6 +61,10 @@
   const manage = () => Boolean(portal.hasPermission?.('finance.manage'));
   const canCreatePayer = () => manage() && portal.hasPermission?.('crm.manage');
   const onGlobalPage = () => document.body.dataset.raWorkspace === 'invoices';
+  const needsTest = () => window.RVA_PUBLIC_CONFIG?.managedBillingOnly ||
+    window.RVA_PUBLIC_CONFIG?.paymentMode === 'synthetic' || window.RVA_ENV?.paymentMode === 'synthetic';
+
+  const collectionLabel = label => needsTest() ? 'TEST · ' + label : label;
 
   let contact = null;
   let recordVersion = 0;
@@ -327,7 +331,19 @@
     form.elements.note.value = invoice?.note || '';
   }
 
+  async function issueLink(action, invoice, current) {
+    const staff = staffSession();
+    const valid = () => current() && sessionCurrent(staff);
+    if (needsTest() && !(await portal.staffCheckoutIsTest?.(invoice.contact_id, valid))) {
+      throw Error('TEST mode could not be verified. No link was issued.');
+    }
+    if (!valid()) throw Error('Sign in again to continue.');
+    return api(action, {invoice_id: invoice.id});
+  }
+
   function checkoutDetails(invoice, result) {
+    // This staff entry point is available only on the isolated preview.
+    if (result.checkout !== 'test') throw Error('TEST mode could not be verified. Checkout unavailable.');
     // Only the platform's own staff checkout may receive the payer's card.
     const url = new URL(result.url, window.location.origin);
     if (url.origin !== window.location.origin || url.username || url.password || url.hash ||
@@ -340,7 +356,7 @@
   function showCheckout(scope, {invoice, checkout}) {
     const form = openForm('Card checkout', scope,
       '<strong data-summary></strong><p>Confirm the payer and amount. With the payer’s authorization, enter a test card in the secure checkout.</p>' +
-      '<a class="invoice-checkout" target="_blank" rel="noopener noreferrer">Open secure checkout</a>' +
+      '<a class="invoice-checkout" target="_blank" rel="noopener noreferrer">TEST · Open secure checkout</a>' +
       '<p>Checkout opens in a new tab. Return here to refresh the payment status.</p>',
       'Refresh status', async () => '');
     if (!form) return;
@@ -376,10 +392,10 @@
         '<fieldset class="invoice-payer" data-existing-payer><legend>Existing client</legend>' + clientFields + '</fieldset>') +
       '<label>Description<input name="description" maxlength="500" required></label>' +
       '<div class="payment-request-row"><label>Amount (CAD)<input name="amount" type="text" inputmode="decimal" maxlength="12" required></label>' +
-      '<label>Collect payment<select name="collection"><option value="email">Email a payment link</option>' +
-      '<option value="checkout">Enter card at checkout</option></select></label></div>' +
+      '<label>Collect payment<select name="collection"><option value="email">' + collectionLabel('Email a payment link') + '</option>' +
+      '<option value="checkout">' + collectionLabel('Enter card at checkout') + '</option></select></label></div>' +
       '<p>Canada only. Saves a one-off invoice for payment at checkout.</p>',
-      'Send payment link', async form => {
+      collectionLabel('Send payment link'), async form => {
         const fields = form.elements;
         const description = fields.description.value.trim();
         const amount = inputAmount(fields.amount.value);
@@ -402,10 +418,10 @@
         if (!form.isConnected) return;
         if (scope === 'global') clearFilters();
         // The draft is durable. If delivery fails, retry collection on this same invoice.
-        const body = {invoice_id: invoice.id};
+        const current = () => form.isConnected && (scope === 'global' ? onGlobalPage() : contact?.id === recordId);
         try {
-          if (card) return checkoutDetails(invoice, await api('staff-invoice-checkout', body));
-          return deliveryMessage(invoice, await api('staff-invoice-send', body));
+          if (card) return checkoutDetails(invoice, await issueLink('staff-invoice-checkout', invoice, current));
+          return deliveryMessage(invoice, await issueLink('staff-invoice-send', invoice, current));
         } catch (error) {
           return 'One-off invoice saved. ' + error.message + ' Check the invoice before retrying.';
         }
@@ -423,7 +439,7 @@
     }
     form.elements.collection.addEventListener('change', () => {
       form.querySelector('[type=submit]').textContent =
-        form.elements.collection.value === 'checkout' ? 'Prepare checkout' : 'Send payment link';
+        collectionLabel(form.elements.collection.value === 'checkout' ? 'Prepare checkout' : 'Send payment link');
     });
   }
 
@@ -449,7 +465,7 @@
         const reason = form.elements.reason.value.trim();
         if (reason.length < 3) throw Error(errors.invalid_reversal_reason);
         const current = () => dialog?.contains(form) && manage() && contact?.id === invoice.contact_id;
-        if (window.RVA_PUBLIC_CONFIG?.managedBillingOnly &&
+        if (needsTest() &&
             !(await portal.confirmTestPayment?.(invoice.contact_id, title, current))) {
           throw Error('Stopped. A confirmed TEST checkout is required. No reversal was submitted.');
         }
@@ -523,8 +539,11 @@
       const controls = pressed.parentElement.querySelectorAll('button:enabled');
       for (const control of controls) control.disabled = true;
       try {
-        const result = await api(action, {invoice_id: invoice.id});
-        if (!pressed.isConnected || (scope === 'record' ? recordId !== contact?.id : !onGlobalPage())) return;
+        const current = () => pressed.isConnected && (scope === 'record' ? recordId === contact?.id : onGlobalPage());
+        const result = ['staff-invoice-checkout', 'staff-invoice-send'].includes(action)
+          ? await issueLink(action, invoice, current)
+          : await api(action, {invoice_id: invoice.id});
+        if (!current()) return;
         if (action === 'staff-invoice-checkout') return showCheckout(scope, checkoutDetails(invoice, result));
         const message = action === 'staff-invoice-send' ? deliveryMessage(invoice, result) : success;
         refresh(scope, message);
@@ -543,10 +562,10 @@
     if (!manage()) return actions;
     if (invoice.can_edit) actions.append(button('Edit draft', () => openEditor(scope, invoice)));
     if (invoice.can_send ?? (!invoice.sent_at && ['draft', 'sending'].includes(invoice.status))) {
-      actions.append(apiButton(invoice.kind === 'one_off' ? 'Send payment link' : 'Send invoice', scope, 'staff-invoice-send', invoice));
+      actions.append(apiButton(collectionLabel(invoice.kind === 'one_off' ? 'Send payment link' : 'Send invoice'), scope, 'staff-invoice-send', invoice));
     }
     if (invoice.can_checkout) {
-      actions.append(apiButton('Prepare checkout', scope, 'staff-invoice-checkout', invoice));
+      actions.append(apiButton(collectionLabel('Prepare checkout'), scope, 'staff-invoice-checkout', invoice));
     }
     if (invoice.can_external) actions.append(button('Record external payment', () => openExternal(scope, invoice)));
     if (invoice.can_void) actions.append(button('Void invoice', () => openVoid(scope, invoice)));
@@ -590,6 +609,18 @@
     return history;
   }
 
+  function renewalHistory(invoice) {
+    const details = node('details', undefined, 'invoice-payment-methods');
+    details.append(node('summary', 'Renewal invoices (' + invoice.renewal_invoices.length + ')'));
+    const history = node('ul');
+    for (const row of invoice.renewal_invoices) {
+      history.append(node('li', ['Cycle ' + row.cycle, dateTime(row.paid_at), money(row.total_cents, row.currency),
+        invoiceState(row), 'Net paid ' + money(row.ledger_paid_cents, row.currency)].join(' · ')));
+    }
+    details.append(history);
+    return details;
+  }
+
   function renderRecord(invoice) {
     const card = node('article', undefined, 'payment-request-summary');
     card.id = 'invoice-record-' + invoice.id;
@@ -621,6 +652,7 @@
         card.append(node('p', 'To refund a plan charge, open Manage Billing on this client record.'));
       }
     }
+    if (invoice.renewal_invoices?.length) card.append(renewalHistory(invoice));
     if (invoice.reversals?.length) {
       const history = node('ul');
       for (const entry of invoice.reversals) {
@@ -668,6 +700,7 @@
       details.append(node('summary', methods.join(' · ')), paymentHistory(invoice));
       description.append(details);
     }
+    if (invoice.renewal_invoices?.length) description.append(renewalHistory(invoice));
     row.append(description, person, node('td', invoiceState(invoice)),
       node('td', money(invoice.total_cents, invoice.currency)), node('td', money(invoice.ledger_paid_cents || 0, invoice.currency)),
       node('td', dateOnly(invoice.due_date)), actions);

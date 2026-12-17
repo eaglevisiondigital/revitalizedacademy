@@ -180,8 +180,111 @@ test('a payment link needs a current safety result and labels test and live chec
     const form=window.document.querySelector('dialog.payment-request-dialog form');
     assert.match(form.querySelector('[data-checkout-safety]').textContent,warning);
     assert.equal(form.querySelector('[type=submit]').disabled,disabled);
+    if (safety==='test') assert.match(form.querySelector('[type=submit]').textContent,/^TEST/);
     if(disabled)form.dispatchEvent(new window.Event('submit',{cancelable:true}));
     form.querySelector('[data-close]').click();
   }
+  window.RVA_PUBLIC_CONFIG={paymentMode:'synthetic'};
+  checkout='live';
+  el('payment-request-create').click();
+  await settle();
+  const testForm=window.document.querySelector('dialog.payment-request-dialog form');
+  assert.equal(testForm.querySelector('[type=submit]').disabled,true);
+  assert.match(testForm.querySelector('[data-checkout-safety]').textContent,/Cannot verify/);
   assert.deepEqual(writes,[]);
+});
+
+test('Monthly Coaching Membership reaches a verified private setup link after review and assignment', async t => {
+  const monthly = {id: 'plan', name: 'Monthly Coaching Membership', amount_cents: 9900, plan_key: 'rva_coaching_monthly',
+    currency: 'CAD', billing_interval: 'monthly', interval_count: 1};
+  const {window, el, open, writes} = fixture(t, 'portal-client-billing.js', {
+    program_catalog: [], billing_plans: [monthly],
+    client_memberships: [{id: 'membership', status: 'pending'}],
+  });
+  window.RVA_ENV = {paymentMode: 'synthetic', environment: 'staging', allowedOrigins: [window.location.origin]};
+  window.RVA_PUBLIC_CONFIG = {managedBillingOnly: true};
+  const send = window.fetch;
+  window.fetch = async (url, init) => url.endsWith('/staff-checkout-safety') ?
+    Response.json({checkout: 'test'}) : send(url, init);
+  window.eval(read('portal-coaching-membership.js'));
+  await open('ra:contact-opened', {contact: {id: 'contact', country: 'CA', state: 'ON'}});
+  el('coaching-membership-create').click();
+  assert.equal(el('client-billing-modal').getAttribute('aria-hidden'), 'false');
+  assert.equal(el('client-billing-plan').value, monthly.id);
+  assert.match(el('client-billing-form-status').textContent, /CAD \$99 per month selected/);
+  assert.deepEqual(writes, [], 'only suggest the plan until Finance reviews it');
+  el('client-billing-form').requestSubmit();
+  await settle();
+  assert.deepEqual(writes, [['/api/billing-subscriptions/staff-assign',
+    {membership_id: 'membership', billing_plan_id: monthly.id}]]);
+  const checkout = el('client-billing-actions').querySelector('a');
+  assert.match(checkout.textContent, /^TEST .*Open checkout/);
+  assert.equal(checkout.pathname, '/pay/subscription/');
+  assert.equal(checkout.hash.length, 44);
+  assert.equal(checkout.origin, window.location.origin);
+});
+
+test('coaching shortcut never overwrites an existing plan or infers a price from the display name', async t => {
+  for (const assigned of [false, true]) {
+    const row = {id: 'other', name: 'Monthly Coaching Membership', amount_cents: 8900,
+      currency: 'CAD', billing_interval: 'monthly', interval_count: 1};
+    const {window, el, open, writes} = fixture(t, 'portal-client-billing.js', {
+      billing_plans: [row, {...row, id:'plan', plan_key:'rva_coaching_monthly', amount_cents: assigned ? 9900 : 8900}],
+      client_memberships: [{id: 'membership', status: 'pending'}],
+      subscriptions: assigned ? [{contact_id: 'contact', membership_id: 'membership',
+        billing_plan_id:'other', status: 'pending', can_assign:true}] : [],
+    });
+    window.RVA_ENV = {paymentMode:'synthetic', environment:'staging', allowedOrigins:[window.location.origin]};
+    window.RVA_PUBLIC_CONFIG = {managedBillingOnly:true};
+    window.eval(read('portal-coaching-membership.js'));
+    await open('ra:contact-opened',{contact:{id:'contact', country:'CA', state:'ON'}});
+    el('coaching-membership-create').click();
+    assert.equal(el('client-billing-plan').value, assigned ? 'other' : '');
+    assert.deepEqual(writes, []);
+  }
+});
+
+test('recovery requires a matching fresh checkout check and keeps TEST beside the recovered link', async t => {
+  const {window,el,open}=fixture(t,'portal-payment-requests.js',{});
+  const list=el('payment-requests-list');
+  const recovered='/pay/'+'p'.repeat(43);
+  const writes=[];
+  let mode='live', delayed;
+  window.RVA_ENV={paymentMode:'synthetic'};
+  window.fetch=async (url,opts)=>{
+    if(url.endsWith('/staff-list'))return Response.json([{
+      id:'request',product:'program_plan',currency:'CAD',provider_mode:'sandbox',status:'pending',paid_cents:0,
+      description:'Synthetic enrollment',contract_total_cents:9900,
+    }]);
+    if(url.endsWith('/staff-checkout-safety'))return delayed||Response.json({checkout:mode});
+    writes.push([url,JSON.parse(opts.body)]);
+    return Response.json({url:recovered});
+  };
+  await open('ra:contact-opened',{contact:{id:'contact',state:'ON'}});
+  const button=name=>Array.from(list.querySelectorAll('button')).find(item=>item.textContent===name);
+  let late;
+  delayed=new Promise(resolve=>{late=resolve;});
+  button('TEST · Recover payment link').click();
+  await settle();
+  button('Cancel').click();
+  delayed=undefined;
+  for (mode of ['live',undefined,'test']){
+    button('TEST · Recover payment link').click();
+    assert.equal(button('Confirm recovery').disabled,true);
+    await settle();
+    assert.equal(button('Confirm recovery').disabled,mode!=='test');
+    if(mode!=='test')button('Cancel').click();
+  }
+  late(Response.json({checkout:'live'}));
+  await settle();
+  assert.deepEqual(writes,[]);
+  assert.match(list.querySelector('[data-checkout-safety]').textContent,/TEST · No live funds/);
+  button('Confirm recovery').click();
+  await settle();
+  assert.deepEqual(writes,[['/api/payments/staff-create',{recover_request_id:'request'}]]);
+  assert.equal(list.querySelector('a').getAttribute('href'),recovered);
+  assert.match(list.querySelector('a').textContent,/^TEST/);
+  assert.match(list.querySelector('[data-checkout-safety]').textContent,/TEST · No live funds/);
+  window.document.dispatchEvent(new window.Event('ra:permissions-reset'));
+  assert.equal(list.querySelector('a'),null);
 });

@@ -1,3 +1,7 @@
+## Payment acceptance follow-up · TEST only
+
+[Round 2 verification](docs/engineering/billing-round2-verification.md) covers catalog refresh, monthly coaching setup, scoped transaction invoices and visible TEST controls. The isolated branch already had the eight preview migrations in order. The member invoice migration is entry 75 on TEST only. No signed-in hosted checkout, delivery, refund, hold, void, decline, webhook proof or production release was established.
+
 ## Billing acceptance · PR #350
 
 [Acceptance status and schema order](docs/engineering/payment-acceptance-20261215.md) supersede the earlier editor and preview notes. Merge #336 first. #350 keeps the managed path, protects enrolled terms, verifies saved assignments, closes new standalone coaching creation and scopes receipt references. The [six-plan seed](scripts/billing/README.md) passed on disposable PostgreSQL and the isolated TEST database. The hosted rollback check verified an assignment and invoice draft. Browser checkout, delivery, refund and authorization void are still unproven. No production application or release.

@@ -46,7 +46,7 @@ test('staff coaching portal surfaces retry and replacement-card states', async t
       return Response.json({status: 'cancelled'});
     }
     assert.equal(path, '/api/payments/coaching/staff-link');
-    return Response.json({url: origin + '/pay/coaching/index.html#' + privateToken});
+    return Response.json({url: origin + '/pay/coaching/index.html#' + privateToken, membership: memberships[0]});
   };
   window.eval(asset('portal/portal-coaching-membership.js'));
 
@@ -64,6 +64,7 @@ test('staff coaching portal surfaces retry and replacement-card states', async t
   await waitFor(() => assert.equal(
     section.querySelector('#coaching-membership-link a')?.hash, '#' + privateToken,
   ));
+  assert.match(section.querySelector('#coaching-membership-link').textContent, /TEST · No live funds/);
   assert.equal(section.querySelector('#coaching-membership-create').hidden, true);
   const cancel = Array.from(section.querySelectorAll('button')).find(
     button => button.textContent === 'Cancel membership',
@@ -128,6 +129,7 @@ test('payer checkout sends a token, enforces province selection, and supports ve
   window.confirm = () => true;
   window.eval(asset('pay/coaching/membership.js'));
   await waitFor(() => assert.match(el('coaching-status').textContent, /did not go through/));
+  assert.match(el('coaching-continue').textContent, /^TEST/);
   const form = el('coaching-card-form');
   form.elements.region.value = 'QC';
   form.elements.consent.checked = true;

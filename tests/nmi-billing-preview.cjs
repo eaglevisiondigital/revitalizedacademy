@@ -92,10 +92,20 @@ test('NMI billing preview publishes both checkout entry points with no private r
     assert.equal(fs.existsSync(path.join(output, 'supabase')), false);
     const portal = fs.readFileSync(path.join(output, 'portal/index.html'), 'utf8');
     assert.match(portal, /src="portal-client-foundation\.js\?v=20261214"/);
-    assert.match(portal, /src="portal-client-billing\.js\?v=20261214-r4"/);
-    assert.match(portal, /href="portal-billing\.css\?v=20261214-r4"/);
-    for (const name of ['portal-invoices.js', 'portal-overrides.js', 'portal-payment-requests.css', 'portal-billing.js']) {
-      assert.ok(portal.includes(name + '?v=20261214-r4'), name);
+    assert.match(portal, /src="portal-client-billing\.js\?v=20261216-r2"/);
+    assert.match(portal, /href="portal-billing\.css\?v=20261216-r2"/);
+    for (const name of ['portal-invoices.js', 'portal-overrides.js', 'portal-payment-requests.css', 'portal-payment-requests.js', 'portal-billing.js',
+      'portal-coaching-membership.js', 'portal-client-lifecycle.js']) {
+      assert.ok(portal.includes(name + '?v=20261216-r2'), name);
+    }
+    for (const [file, scripts] of [
+      ['pay/index.html', ['pay/payment', 'pay/nmi-card']],
+      ['pay/subscription/index.html', ['pay/subscription/checkout', 'pay/nmi-card']],
+      ['member/onboarding/index.html', ['member/onboarding/onboarding']],
+      ['member/index.html', ['member/onboarding/onboarding']],
+    ]) {
+      const html = fs.readFileSync(path.join(output, file), 'utf8');
+      for (const script of scripts) assert.ok(html.includes('src="/' + script + '.js?v=20261216-r2"'), file);
     }
     const runtime = fs.readFileSync(path.join(output, 'runtime-config.js'), 'utf8');
     assert.ok(runtime.includes(supabaseUrl));

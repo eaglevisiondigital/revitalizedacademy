@@ -1,0 +1,118 @@
+{
+  "source": "Supabase non-default billing TEST branch. No gateway calls. These database checks do not certify hosted checkout.",
+  "review_heads": {
+    "336": "3f6cc92",
+    "350": "2a4b6d4"
+  },
+  "ledger_count": 75,
+  "ordered_ledger": [
+    {
+      "version": "20261216015212",
+      "name": "preview_20261214184259_rva_336_staging_billing_bridge"
+    },
+    {
+      "version": "20261216015254",
+      "name": "preview_20261214172825_rva_one_off_payments"
+    },
+    {
+      "version": "20261216015300",
+      "name": "preview_20261214172838_rva_billing_members_by_plan"
+    },
+    {
+      "version": "20261216015307",
+      "name": "preview_20261214172845_billing_subscription_invoices"
+    },
+    {
+      "version": "20261216015312",
+      "name": "preview_20261214190511_rva_336_roster_enrollment_balance"
+    },
+    {
+      "version": "20261216015318",
+      "name": "preview_20261216011420_protect_managed_billing_assignment"
+    },
+    {
+      "version": "20261216015325",
+      "name": "preview_20261216011625_restrict_staff_receipt_references"
+    },
+    {
+      "version": "20261216015531",
+      "name": "preview_20261216015435_billing_preview_safety_preflight"
+    },
+    {
+      "version": "20261217033112",
+      "name": "preview_20261216234349_member_transaction_invoices"
+    }
+  ],
+  "invoice_acl": {
+    "anon_access": false,
+    "member_access": true,
+    "raw_access": false,
+    "raw_snapshot": false,
+    "raw_wrapper": false,
+    "has_guard": true
+  },
+  "quarterly_rollback": {
+    "plan": "3-Month",
+    "invoice": "draft",
+    "attempts": 0,
+    "subscription": "pending",
+    "invoice_cents": 26700,
+    "visible_plans": [
+      {
+        "name": "3-Month",
+        "months": 3,
+        "cycle_cents": 26700
+      },
+      {
+        "name": "6-Month",
+        "months": 6,
+        "cycle_cents": 47400
+      },
+      {
+        "name": "Annual",
+        "months": 12,
+        "cycle_cents": 82800
+      },
+      {
+        "name": "Established Member Annual",
+        "months": 12,
+        "cycle_cents": 94800
+      },
+      {
+        "name": "Flex",
+        "months": 1,
+        "cycle_cents": 10000
+      },
+      {
+        "name": "Monthly Coaching Membership",
+        "months": 1,
+        "cycle_cents": 9900
+      }
+    ],
+    "membership_unchanged": true
+  },
+  "monthly_rollback": {
+    "plan": "Monthly Coaching Membership",
+    "invoice": "draft",
+    "attempts": 0,
+    "can_link": "true",
+    "plan_count": 6,
+    "subscription": "pending",
+    "invoice_cents": 9900,
+    "membership_unchanged": true,
+    "scoped_requests_empty": true,
+    "member_history_private": true
+  },
+  "post_rollback": {
+    "attempts": 0,
+    "ledger": 0,
+    "requests": 0,
+    "invoices": 0,
+    "logins": 0,
+    "subscriptions": 0,
+    "plans": 6,
+    "checks": 3,
+    "unlinked": 1,
+    "mappings": 1
+  }
+}

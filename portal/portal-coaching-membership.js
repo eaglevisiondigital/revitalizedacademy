@@ -58,6 +58,8 @@
   // Only the isolated managed billing build omits the legacy coaching service.
   // A failed list request elsewhere never proves the absence of a subscription.
   const environment = window.RVA_ENV;
+  const testOnly = window.RVA_PUBLIC_CONFIG?.managedBillingOnly || environment?.paymentMode === 'synthetic' ||
+    window.RVA_PUBLIC_CONFIG?.paymentMode === 'synthetic';
   const managedOnly = window.RVA_PUBLIC_CONFIG?.managedBillingOnly === true &&
     environment?.environment === 'staging' && environment.paymentMode === 'synthetic' &&
     Array.isArray(environment.allowedOrigins) && environment.allowedOrigins.includes(location.origin);
@@ -157,7 +159,9 @@
       const currency = new Intl.NumberFormat(undefined, {
         style: 'currency', currency: row.currency, currencyDisplay: 'code',
       });
-      title.textContent = (row.provider_mode === 'sandbox' ? 'Sandbox · ' : '') +
+      const test = row.provider_mode === 'sandbox';
+      const verified = test || (!testOnly && row.provider_mode === 'live');
+      title.textContent = (test ? 'TEST · No live funds · ' : '') +
         currency.format(row.amount_cents / 100) + ' per month · ' + states[row.status];
       const activity = document.createElement('p');
       const nextDate = row.next_retry_at || (row.status === 'active' ? row.next_charge_at : null);
@@ -170,22 +174,26 @@
       const actions = document.createElement('div');
       actions.className = 'payment-request-actions';
       if (manage && !['cancelled', 'processing'].includes(row.status)) {
-        actions.append(control('Create replacement link', () => {
-          if (window.confirm('Create a new private link? The previous link will expire.')) {
-            mutate('staff-link', {membership_id: row.id});
-          }
-        }));
+        if (verified) {
+          actions.append(control('Create replacement link', () => {
+            if (window.confirm('Create a new private link? The previous link will expire.')) {
+              mutate('staff-link', {membership_id: row.id}, row.provider_mode);
+            }
+          }));
+        } else {
+          activity.textContent = 'Checkout mode could not be verified. Payment links are unavailable.';
+        }
         actions.append(control('Cancel membership', () => {
           if (window.confirm('Cancel this membership and stop future charges?')) {
             mutate('staff-cancel', {membership_id: row.id});
           }
         }));
       }
-      if (manage && row.reversible_attempt_id) {
+      if (manage && verified && row.reversible_attempt_id) {
         for (const purpose of ['refund', 'void']) {
           const label = purpose === 'refund' ? 'Refund latest payment' : 'Void latest payment';
           actions.append(control(label, () => {
-            const reason = window.prompt(label + ' for this membership? Enter a reason to continue.');
+            const reason = window.prompt((test ? 'TEST · No live funds. ' : '') + label + ' for this membership? Enter a reason to continue.');
             if (reason === null) return;
             const length = [...reason.trim()].length;
             if (length < 3 || length > 240) {
@@ -242,7 +250,7 @@
     }
   }
 
-  async function mutate(action, data) {
+  async function mutate(action, data, mode) {
     if (busy || !contact || !portal.hasPermission?.('finance.manage')) return;
     busy = true;
     const version = generation;
@@ -256,13 +264,17 @@
       linkBox.replaceChildren();
       linkBox.hidden = true;
       if (action === 'staff-link' && reply.url) {
+        if (reply.membership?.provider_mode !== mode || reply.membership?.id !== data.membership_id) {
+          throw new Error('The private membership link could not be verified. Review the membership before continuing.');
+        }
         const url = new URL(reply.url, location.origin);
         if (url.origin !== location.origin || url.username || url.password || url.search || url.pathname !== '/pay/coaching/index.html' ||
             !/^#[A-Za-z0-9_-]{43}$/.test(url.hash)) throw new Error('The private membership link is unavailable.');
         const link = document.createElement('a');
         link.href = link.textContent = url.href;
         const caption = document.createElement('p');
-        caption.textContent = 'Share this private link with the intended payer.';
+        caption.textContent = (mode === 'sandbox' ? 'TEST · No live funds. ' : '') +
+          'Share this private link with the intended payer.';
         linkBox.append(caption, link);
         linkBox.hidden = false;
       }
@@ -287,13 +299,35 @@
       return;
     }
     manageButton.click();
-    // Let Finance choose from the actual active plans. Never infer a plan from a
-    // formatted option label or overwrite the current subscription selection.
     const modal = document.getElementById('client-billing-modal');
     const select = document.getElementById('client-billing-plan');
-    if (modal?.getAttribute('aria-hidden') === 'false' && select && !select.disabled && !select.value) {
-      document.getElementById('client-billing-form-status').textContent =
-        planHint + ' The payer must approve automatic payments at checkout.';
+    if (modal?.getAttribute('aria-hidden') !== 'false' || !select) {
+      status.textContent = 'Manage Billing did not open. ' + planHint + ' Refresh the client record and try again.';
+      return;
+    }
+    // Only suggest the verified catalog entry. Finance still reviews and submits
+    // the assignment, and an existing subscription always retains its selection.
+    const version = generation;
+    const suggest = () => {
+      if (generation !== version || !canAssign() || modal.getAttribute('aria-hidden') !== 'false' ||
+          select.disabled || select.value) return;
+      const monthly = select.querySelector('option[data-plan-code="rva_coaching_monthly"]:enabled');
+      if (monthly) select.value = monthly.value;
+      document.getElementById('client-billing-form-status').textContent = (monthly ?
+        'Monthly Coaching Membership at CAD $99 per month selected. Review the membership and assign the plan to get a private payment link.' :
+        planHint) + ' The payer must approve automatic payments at checkout.';
+      select.focus();
+    };
+    if (select.getAttribute('aria-busy') === 'true') {
+      const controller = new AbortController();
+      const options = {once: true, signal: controller.signal};
+      select.addEventListener('ra:billing-closed', () => controller.abort(), options);
+      select.addEventListener('ra:billing-plans-refreshed', () => {
+        controller.abort();
+        suggest();
+      }, options);
+    } else {
+      suggest();
     }
   });
   document.addEventListener('ra:contact-opened', event => {

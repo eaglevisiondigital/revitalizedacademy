@@ -46,12 +46,14 @@ function fixture(t, {finance = true, refundReview = false} = {}) {
           Object.assign(data.plans[0], write);
           return {data: {id: 'plan'}};
         }
-        return {data: data.plans.filter(plan => filters.active === undefined || plan.active === filters.active)};
+        if (filters.active === true && data.catalogRead) return data.catalogRead(filters);
+        return {data: data.plans.filter(plan => filters.active === undefined ||
+          (plan.active && plan.currency === filters.currency && filters.billing_interval.includes(plan.billing_interval)))};
       };
       const query = {
-        select: () => query,
+        select: fields => { filters.fields = fields; return query; },
         order: () => query,
-        in: () => query,
+        in: (column, values) => { filters[column] = values; return query; },
         eq: (column, value) => { filters[column] = value; return query; },
         insert: value => { write = value; method = 'insert'; return query; },
         update: value => { write = value; method = 'update'; return query; },
@@ -352,6 +354,7 @@ test('empty active plan list disables assignment and offers finance staff plan s
   await tick();
   assert.match(el('client-billing-status').textContent, /No active billing plans/);
   el('client-billing-manage').click();
+  await tick();
   assert.ok(el('client-billing-plan').disabled);
   assert.ok(el('client-billing-submit').disabled);
   assert.match(el('client-billing-plan').textContent, /No active billing plans/);
@@ -360,6 +363,181 @@ test('empty active plan list disables assignment and offers finance staff plan s
   el('client-billing-actions').querySelector('button').click();
   assert.equal(el('client-billing-modal').getAttribute('aria-hidden'), 'true');
   assert.equal(el('billing-plan-modal').getAttribute('aria-hidden'), 'false');
+});
+
+test('a catalog activated after opening the contact fills the dropdown without a page reload', async t => {
+  const {data, el, event, submit} = fixture(t);
+  data.memberships[0].program_code = 'holistic-foundations';
+  event('ra:contact-opened', {contactId: 'contact'});
+  await tick();
+  const plan = (id, name, amount_cents, interval_count = 1, program_code = null) => ({
+    id, plan_key:id, name, currency:'CAD', active:true, amount_cents, program_code,
+    billing_interval:interval_count === 1 ? 'monthly' : 'custom', interval_count,
+  });
+  data.plans = [
+    plan('rva_coaching_monthly', 'Monthly Coaching Membership', 9900), plan('flex', 'Flex', 10000),
+    plan('quarterly', '3-Month', 26700, 3), plan('semiannual', '6-Month', 47400, 6),
+    plan('annual', 'Annual', 82800, 12), plan('established', 'Established Member Annual', 94800, 12, 'holistic-foundations'),
+    plan('other', 'Other program', 123, 1, 'other'),
+    {...plan('inactive', 'Inactive', 123), active:false},
+    {...plan('foreign', 'Other currency', 123), currency:'USD'},
+    {...plan('unsupported', 'Unsupported', 123), billing_interval:'weekly'},
+  ];
+  const select = el('client-billing-plan');
+  let refreshed = 0;
+  select.addEventListener('ra:billing-plans-refreshed', () => refreshed++);
+  el('client-billing-manage').click();
+  assert.equal(select.getAttribute('aria-busy'), 'true');
+  assert.ok(select.disabled);
+  submit('client-billing-form');
+  await tick();
+  assert.equal(refreshed, 1);
+  assert.ok(!select.hasAttribute('aria-busy'));
+  assert.equal(select.disabled, false);
+  assert.equal(el('client-billing-submit').disabled, false);
+  assert.equal(el('client-billing-status').textContent, '');
+  assert.equal(select.value, '');
+  assert.equal(select.options.length, 7);
+  for (const [index, row] of data.plans.slice(0, 6).entries()) {
+    const option = select.options[index + 1];
+    assert.equal(option.value, row.id);
+    assert.ok(option.textContent.includes(row.name));
+    assert.ok(option.textContent.includes(String(row.amount_cents / 100)));
+    assert.equal(option.dataset.planCode, index === 0 ? 'rva_coaching_monthly' : undefined);
+  }
+  assert.deepEqual(data.requests, []);
+});
+
+test('catalog load failures never prompt a duplicate plan, and closed dialogs ignore late responses', async t => {
+  const {data, el, event, document} = fixture(t);
+  event('ra:contact-opened', {contactId: 'contact'});
+  await tick();
+  const select = el('client-billing-plan');
+  const open = () => el('client-billing-manage').click();
+  const close = () => document.querySelector('button[data-client-billing-close]').click();
+  data.catalogRead = () => ({error: {message: 'test failure'}});
+  open();
+  await tick();
+  assert.match(el('client-billing-form-status').textContent, /Could not load billing plans/);
+  assert.equal(el('client-billing-actions').querySelector('button'), null);
+  assert.ok(select.disabled);
+  close();
+  let finish;
+  data.catalogRead = () => new Promise(resolve => { finish = resolve; });
+  open();
+  await tick();
+  close();
+  const row = {name:'Monthly Coaching Membership', id:'correct', plan_key:'rva_coaching_monthly', currency:'CAD',
+    billing_interval:'monthly', interval_count:1, amount_cents:9900};
+  let fields;
+  data.catalogRead = filters => { fields = filters.fields; return {data:[{...row, id:'repriced', amount_cents:7900}]}; };
+  open();
+  await tick();
+  assert.ok(fields.split(',').includes('plan_key'));
+  finish({data:[row]});
+  await tick();
+  assert.equal(select.options[1].value, 'repriced');
+  assert.equal(select.options[1].dataset.planCode, undefined);
+  assert.deepEqual(data.requests, []);
+});
+
+test('the coaching action selects the exact monthly catalog row after a delayed refresh and leaves assignment to staff', async t => {
+  const {data, document, el, event} = fixture(t);
+  const win = document.defaultView;
+  win.RVA_ENV = {environment:'staging', paymentMode:'synthetic', allowedOrigins:[origin]};
+  win.RVA_PUBLIC_CONFIG = {managedBillingOnly:true};
+  win.eval(readFileSync('portal/portal-coaching-membership.js', 'utf8'));
+  event('ra:contact-opened', {contact:{id:'contact', country:'CA', state:'ON'}});
+  await tick();
+  const monthly = {id:'monthly', plan_key:'rva_coaching_monthly', name:'Monthly Coaching Membership',
+    amount_cents:9900, currency:'CAD', billing_interval:'monthly', interval_count:1, active:true};
+  data.plans.push({...monthly, id:'same-name', plan_key:'custom'}, monthly);
+  el('coaching-membership-create').click();
+  assert.equal(el('client-billing-modal').getAttribute('aria-hidden'), 'false');
+  assert.equal(el('client-billing-plan').value, '');
+  await tick();
+  assert.equal(el('client-billing-plan').value, 'monthly');
+  assert.equal(document.activeElement, el('client-billing-plan'));
+  assert.equal(el('client-billing-submit').disabled, false);
+  assert.deepEqual(data.requests, []);
+});
+
+test('preview assignment refuses unverified mode and labels the verified setup link before use', async t => {
+  const {document, data, el, event, submit} = fixture(t);
+  const win = document.defaultView;
+  win.RVA_PUBLIC_CONFIG = {managedBillingOnly:true};
+  data.plans.push({id:'plan', active:true, name:'Preview CAD plan', amount_cents:7900, currency:'CAD',
+    billing_interval:'monthly', interval_count:1});
+  const send = win.fetch;
+  let checkout = 'live';
+  win.fetch = async (url, init) => url.endsWith('/staff-checkout-safety') ? Response.json({checkout}) : send(url, init);
+  event('ra:contact-opened', {contactId:'contact'});
+  await tick();
+  el('client-billing-manage').click();
+  el('client-billing-plan').value = 'plan';
+  submit('client-billing-form');
+  await tick();
+  const actions = el('client-billing-actions');
+  assert.equal(actions.querySelector('a,input'), null);
+  assert.deepEqual(data.requests, []);
+  assert.match(el('client-billing-form-status').textContent, /TEST mode could not be verified/);
+  checkout = 'test';
+  submit('client-billing-form');
+  await tick();
+  assert.equal(data.requests.length, 1);
+  assert.equal(actions.querySelector('a').href, setupLink);
+  assert.match(actions.querySelector('a').textContent, /^TEST/);
+  assert.match(actions.querySelector('label').textContent, /^TEST/);
+  assert.match(actions.querySelector('button').textContent, /^TEST/);
+});
+
+test('a preview setup action starts disabled and cannot reuse earlier TEST evidence to rotate a link', async t => {
+  const {document, data, el, event} = fixture(t);
+  const win = document.defaultView;
+  win.RVA_ENV = {paymentMode:'synthetic'};
+  addPaidSubscription(data);
+  Object.assign(data.subscriptions[0], {can_link:true, status:'pending', payments:[]});
+  let checkout = 'test';
+  const send = win.fetch;
+  win.fetch = async (url, init) => url.endsWith('/staff-checkout-safety') ? Response.json({checkout}) : send(url, init);
+  event('ra:contact-opened', {contactId:'contact'});
+  await tick();
+  el('client-billing-manage').click();
+  const actions = el('client-billing-actions');
+  const button = () => actions.querySelector('button');
+  assert.ok(button().disabled);
+  await tick();
+  assert.match(button().textContent, /^TEST/);
+  assert.equal(button().disabled, false);
+  checkout = undefined;
+  button().click();
+  await tick();
+  assert.ok(button().disabled);
+  assert.equal(actions.querySelector('a,input'), null);
+  assert.deepEqual(data.requests, []);
+});
+
+test('a mode change while saving keeps the assigned plan but withholds the checkout link', async t => {
+  const {document, data, el, event, submit} = fixture(t);
+  const win = document.defaultView;
+  win.RVA_PUBLIC_CONFIG = {paymentMode:'synthetic'};
+  data.plans.push({id:'plan', active:true, name:'Preview CAD plan', amount_cents:7900, currency:'CAD',
+    billing_interval:'monthly', interval_count:1});
+  const modes = ['test', 'live'];
+  const send = win.fetch;
+  win.fetch = async (url, init) => url.endsWith('/staff-checkout-safety')
+    ? Response.json({checkout:modes.shift()}) : send(url, init);
+  event('ra:contact-opened', {contactId:'contact'});
+  await tick();
+  el('client-billing-manage').click();
+  el('client-billing-plan').value = 'plan';
+  submit('client-billing-form');
+  await tick();
+  assert.equal(data.requests.length, 1);
+  assert.equal(modes.length, 0);
+  assert.match(el('client-billing-form-status').textContent, /Subscription saved.*Checkout is disabled/);
+  assert.equal(el('client-billing-actions').querySelector('a,input'), null);
+  assert.ok(el('client-billing-actions').querySelector('button').disabled);
 });
 
 async function startAssignment(t) {

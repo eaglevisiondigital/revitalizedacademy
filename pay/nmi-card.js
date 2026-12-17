@@ -45,7 +45,8 @@
   }
 
   async function mount(container, config, {onToken, onError, buttonLabel = 'Pay securely'}) {
-    const sandboxOnly = window.RVA_ENV?.paymentMode === 'synthetic' || window.RVA_PUBLIC_CONFIG?.paymentMode === 'synthetic';
+    const sandboxOnly = window.RVA_PUBLIC_CONFIG?.managedBillingOnly || window.RVA_ENV?.paymentMode === 'synthetic' ||
+      window.RVA_PUBLIC_CONFIG?.paymentMode === 'synthetic';
     if (!container || config?.gateway !== 'nmi' || !Object.hasOwn(collectSources, config.mode) ||
         (sandboxOnly && config.mode !== 'sandbox') ||
         typeof config.tokenizationKey !== 'string' || !config.tokenizationKey || typeof onToken !== 'function') {
@@ -73,7 +74,9 @@
 
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = buttonLabel;
+    // Keep mode on the action itself even when the summary scrolls off screen
+    // or an inline validation error replaces the status message.
+    button.textContent = (config.mode === 'sandbox' ? 'TEST · ' : '') + buttonLabel;
     button.disabled = true;
     area.append(button, note);
     container.append(area);

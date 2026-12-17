@@ -24,7 +24,7 @@ function fixture(t) {
   window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   window.HTMLDialogElement.prototype.close = function () { this.open = false; };
   document.body.dataset.raWorkspace = 'invoices';
-  const state = {invoice: null, writes: [], permissions: new Set(['finance.manage', 'crm.manage']), url: checkout};
+  const state = {invoice: null, writes: [], permissions: new Set(['finance.manage', 'crm.manage']), url: checkout, checkout: 'test'};
   const session = {userId: 'staff'};
   window.RA_PORTAL = {
     captureStaffSession: () => session,
@@ -62,7 +62,7 @@ function fixture(t) {
       Object.assign(state.invoice, {status: 'sent', sent_at: '2026-12-14', delivery_method: 'email', can_send: false});
     } else if (action === 'staff-invoice-checkout') {
       Object.assign(state.invoice, {status: 'sent', sent_at: '2026-12-14', delivery_method: 'checkout', can_send: false});
-      return response({url: state.url});
+      return response({url: state.url, checkout: state.checkout});
     } else if (action === 'staff-nmi-reverse') {
       if (state.reversal) return state.reversal;
       Object.assign(state.invoice, {attempt_id: null, reversals: [{purpose: 'refund', status: 'review', reason: body.reason, amount_cents: 2100}]});
@@ -72,7 +72,7 @@ function fixture(t) {
   };
   window.eval(script);
   event('ra:permissions-loaded');
-  return {el, dialog, event, change, state};
+  return {el, dialog, event, change, state, window};
 }
 
 test('central invoice creation chooses a client at submission and preserves the exact line items and due date', async t => {
@@ -158,6 +158,7 @@ test('new payer card checkout opens only the platform checkout and refreshes bot
   assert.equal(state.writes[0].body.contact_id, undefined);
   const link = dialog().querySelector('a');
   assert.equal(link.href, checkout);
+  assert.match(link.textContent, /TEST/);
   assert.equal(link.target, '_blank');
   assert.equal(link.rel, 'noopener noreferrer');
   assert.equal(dialog().querySelector('input, test'), null);
@@ -185,6 +186,71 @@ test('new payer card checkout opens only the platform checkout and refreshes bot
   await tick();
   assert.match(el('invoices-list').textContent, /External payment.*E-transfer/);
   assert.doesNotMatch(el('global-invoices-list').textContent, /Card payment/);
+});
+
+test('invoice checkout needs a fresh TEST check on the same contact before link creation', async t => {
+  const {el, dialog, event, state, window} = fixture(t);
+  window.RVA_PUBLIC_CONFIG = {managedBillingOnly: true, paymentMode: 'synthetic'};
+  state.invoice = {
+    id: 'invoice', contact_id: client.id, kind: 'one_off', status: 'draft',
+    description: 'Supplies', currency: 'CAD', total_cents: 4200, can_send: false, can_checkout: true,
+  };
+  event('ra:contact-opened', {contact: client});
+  await tick();
+  assert.equal(el('invoices-list').querySelector('button').textContent, 'TEST · Prepare checkout');
+  const prepare = () => el('invoices-list').querySelector('button').click();
+  prepare();
+  await tick();
+  assert.match(el('invoices-status').textContent, /TEST mode could not be verified/);
+  assert.equal(dialog(), null);
+  let finish;
+  window.RA_PORTAL.staffCheckoutIsTest = async id => {
+    assert.equal(id, client.id);
+    return new Promise(resolve => { finish = resolve; });
+  };
+  prepare();
+  assert.equal(dialog(), null);
+  event('ra:contact-opened', {contact: {id: 'other'}});
+  finish(true);
+  await tick();
+  assert.deepEqual(state.writes, []);
+  assert.equal(dialog(), null);
+  event('ra:contact-opened', {contact: client});
+  await tick();
+  prepare();
+  finish(true);
+  await tick();
+  assert.deepEqual(state.writes, [{action: 'staff-invoice-checkout', body: {invoice_id: 'invoice'}}]);
+  const link = dialog().querySelector('a');
+  assert.equal(link.href, checkout);
+  assert.match(link.textContent, /TEST/);
+  dialog().querySelector('[data-close]').click();
+  for (const mode of ['live', undefined]) {
+    state.checkout = mode;
+    prepare();
+    finish(true);
+    await tick();
+    assert.equal(dialog(), null);
+    assert.match(el('invoices-status').textContent, /TEST mode could not be verified/);
+  }
+});
+
+test('both staff invoice lists show past enrollment cycles without adding payment actions', async t => {
+  const {el, event, state} = fixture(t);
+  state.invoice = {
+    id: 'invoice', contact_id: client.id, kind: 'enrollment', status: 'paid',
+    description: 'Monthly plan', currency: 'CAD', total_cents: 26700, ledger_paid_cents: 26700,
+    renewal_invoices: [
+      {cycle: 2, paid_at: '2026-12-16', currency: 'CAD', total_cents: 8900, ledger_paid_cents: 0, status: 'refunded'},
+    ],
+  };
+  event('ra:contact-opened', {contact: client});
+  event('ra:workspace-changed');
+  await tick();
+  for (const list of [el('invoices-list'), el('global-invoices-list')]) {
+    assert.match(list.textContent, /Renewal invoices \(1\).*Cycle 2.*89\.00.*Refunded.*Net paid.*0\.00/);
+    assert.equal(list.querySelector('details button'), null);
+  }
 });
 
 test('new payer needs CRM access, unauthorized checkout URLs are withheld and finance reset removes staff actions', async t => {
@@ -287,4 +353,59 @@ test('failed reversal is not a confirmed decline, competing actions lock and fin
   assert.doesNotMatch(list.textContent, /declined|failed/i);
   assert.equal(list.querySelector('button'), null);
   assert.equal(dialog(), null);
+});
+
+test('member preview renders private invoices only while the same eligible account remains signed in', async t => {
+  const {window} = new JSDOM(readFileSync('member/index.html', 'utf8'), {runScripts: 'outside-only', url: origin + '/member/'});
+  t.after(() => window.close());
+  const el = id => window.document.getElementById(id);
+  let onAuth, complete;
+  let full = false;
+  let queries = 0;
+  window.RVA_ENV = {paymentMode: 'synthetic'};
+  window.RVA_PUBLIC_CONFIG = {managedBillingOnly: true};
+  window.supabase = {createClient: () => ({
+    auth: {
+      getUser: async () => ({data: {user: {id: 'member', email: client.email}}}),
+      onAuthStateChange(callback) { onAuth = callback; },
+    },
+    async rpc(name, args) {
+      if (name === 'my_onboarding_context') return {data: {full_access: full, enrollments: [{program_name: 'Test plan'}]}};
+      assert.equal(name, 'my_transaction_invoices');
+      assert.equal(args, undefined);
+      queries++;
+      return new Promise(resolve => { complete = resolve; });
+    },
+  })};
+  window.eval(readFileSync('member/onboarding/onboarding.js', 'utf8'));
+  await tick();
+  assert.equal(queries, 0);
+  full = true;
+  el('refresh').click();
+  await tick();
+  assert.equal(queries, 1);
+  const data = [{
+    description: 'Test <script> consult', total_cents: 3500, ledger_paid_cents: 0, status: 'refunded',
+    currency: 'CAD', paid_at: '2026-12-16T12:00:00Z', line_items: [{description: 'Session', amount_cents: 3500}],
+    method_note: 'Internal only', hosted_invoice_url: checkout,
+  }];
+  complete({data});
+  await tick();
+  const invoices = el('enrollments').querySelector('details');
+  assert.match(invoices.textContent, /Test <script> consult.*35\.00.*Refunded.*Session.*35\.00.*Net paid.*0\.00/);
+  assert.doesNotMatch(invoices.textContent, /Internal only/);
+  assert.equal(invoices.querySelector('script, a, button'), null);
+  el('refresh').click();
+  await tick();
+  complete({error: Error('Private diagnostic')});
+  await tick();
+  assert.match(el('enrollments').textContent, /Invoices are unavailable/);
+  assert.doesNotMatch(el('enrollments').textContent, /Private diagnostic|Session/);
+  assert.equal(el('account-panel').hidden, false);
+  el('refresh').click();
+  await tick();
+  onAuth('SIGNED_OUT');
+  complete({data});
+  await tick();
+  assert.equal(el('enrollments').textContent, '');
 });

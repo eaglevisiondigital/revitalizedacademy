@@ -7,6 +7,8 @@
   const tasks = portal.createAuthenticatedTaskGuard();
   const el = (id) => document.getElementById(id);
   const canManage = () => portal.hasPermission?.("finance.manage") && portal.hasPermission?.("finance.view");
+  const needsTest = () => window.RVA_PUBLIC_CONFIG?.managedBillingOnly ||
+    window.RVA_PUBLIC_CONFIG?.paymentMode === "synthetic" || window.RVA_ENV?.paymentMode === "synthetic";
   const unverified = "The subscription could not be verified. Reopen the contact and check the saved plan before retrying.";
   const { terms, failure } = portal.billingPresentation;
 
@@ -44,6 +46,8 @@
     checkoutOpened = false;
     el("client-billing-modal").classList.add("hidden");
     el("client-billing-modal").setAttribute("aria-hidden", "true");
+    el("client-billing-plan").removeAttribute("aria-busy");
+    el("client-billing-plan").dispatchEvent(new CustomEvent("ra:billing-closed"));
     el("client-billing-actions").replaceChildren();
     closeRefundForm();
     const external = el("client-billing-external-form");
@@ -103,6 +107,16 @@
     portal.showStatus(el("client-billing-status"), message, "error");
   }
 
+  function activeCatalog() {
+    return client.from("billing_plans")
+      .select("id,plan_key,program_code,name,billing_interval,interval_count,amount_cents,currency")
+      .eq("active", true).eq("currency", "CAD").in("billing_interval", ["monthly", "custom"]).order("name");
+  }
+
+  function forMembership(catalog) {
+    return catalog.filter(plan => !plan.program_code || plan.program_code === membership.program_code);
+  }
+
   async function load(id, onError) {
     if (!canManage()) {
       clear();
@@ -115,9 +129,7 @@
       [memberships, plansResult, subscriptions] = await Promise.all([
         client.from("client_memberships").select("id,program_code,status,created_at,commitment_ends_at")
           .eq("primary_contact_id", id).order("created_at", { ascending: false }),
-        client.from("billing_plans")
-          .select("id,program_code,name,billing_interval,interval_count,amount_cents,currency")
-          .eq("active", true).eq("currency", "CAD").in("billing_interval", ["monthly", "custom"]).order("name"),
+        activeCatalog(),
         client.rpc("staff_billing_subscription_list", { p_contact: id }),
       ]);
       if (![memberships, plansResult, subscriptions].every(result => !result.error && Array.isArray(result.data))) {
@@ -139,7 +151,7 @@
     if (!choices.length) return clear();
     const selectMembership = row => {
       membership = row;
-      plans = (plansResult.data || []).filter(plan => !plan.program_code || plan.program_code === membership.program_code);
+      plans = forMembership(plansResult.data);
       subscription = byMembership.get(row.id) || null;
       render();
       portal.showStatus(el("client-billing-status"), !plans.length && !subscription
@@ -291,6 +303,18 @@
     actions.append(history);
   }
 
+  async function verifySetupButton(button) {
+    const id = contactId;
+    const current = () => button.isConnected && id === contactId && canManage();
+    button.disabled = true;
+    button.textContent = "Checking TEST mode…";
+    const verified = await portal.staffCheckoutIsTest?.(id, current);
+    if (!current()) return false;
+    button.textContent = verified ? "TEST · Get payment setup link" : "Setup link unavailable · TEST mode unverified";
+    button.disabled = !verified;
+    return verified;
+  }
+
   function renderActions() {
     const actions = el("client-billing-actions");
     actions.replaceChildren();
@@ -310,7 +334,12 @@
       form.elements.amount.focus();
     };
 
-    if (subscription.can_link) actions.append(actionButton("Get payment setup link", () => act("link")));
+    let setupCheck;
+    if (subscription.can_link) {
+      const button = actionButton("Get payment setup link", () => act("link"));
+      actions.append(button);
+      if (needsTest()) setupCheck = verifySetupButton(button);
+    }
     if (subscription.status === "active" && subscription.can_pause && subscription.can_external &&
         Date.parse(subscription.next_charge_at) <= Date.now()) {
       const amount = paymentAmount(subscription.amount_cents);
@@ -334,14 +363,22 @@
       }));
     }
     renderPaymentHistory(actions);
+    return setupCheck;
   }
 
-  function fillModal() {
+  function fillModal(loadingPlans = false) {
     const select = el("client-billing-plan");
     const assignable = !["completed", "cancelled"].includes(membership.status) && (!subscription || subscription.can_assign);
     const available = assignable && plans.length > 0;
-    select.replaceChildren(new Option(plans.length ? "Select approved billing plan" : "No active billing plans", ""));
-    for (const plan of plans) select.append(new Option(plan.name + " · " + terms(plan), plan.id));
+    select.replaceChildren(new Option(loadingPlans ? "Loading billing plans…" :
+      plans.length ? "Select approved billing plan" : "No active billing plans", ""));
+    for (const plan of plans) {
+      const option = new Option(plan.name + " · " + terms(plan), plan.id);
+      // Only the exact approved catalog entry can be preselected for coaching.
+      if (plan.plan_key === "rva_coaching_monthly" && plan.currency === "CAD" && plan.amount_cents === 9900 &&
+          plan.billing_interval === "monthly" && plan.interval_count === 1) option.dataset.planCode = plan.plan_key;
+      select.append(option);
+    }
     if (subscription?.billing_plan_id && !plans.some(plan => plan.id === subscription.billing_plan_id)) {
       select.append(new Option(subscription.billing_plan_name || "Current plan", subscription.billing_plan_id));
     }
@@ -355,8 +392,8 @@
       : "Not assigned";
     el("client-billing-start").textContent = date(subscription?.started_at);
     el("client-billing-next-charge").textContent = date(subscription?.next_charge_at);
-    renderActions();
-    if (assignable && !plans.length) {
+    const setupCheck = renderActions();
+    if (assignable && !plans.length && !loadingPlans) {
       const add = el("billing-new-plan");
       if (add && !add.disabled) {
         el("client-billing-actions").append(actionButton("New Billing Plan", () => {
@@ -366,24 +403,54 @@
         }));
       }
     }
+    return setupCheck;
   }
 
-  function openModal() {
+  async function openModal() {
     const session = portal.captureStaffSession();
     if (!membership || pendingAction || !canManage() || !session) return;
 
-    dialogVersion++;
-    fillModal();
-    status(!plans.length && !subscription
-      ? "No active billing plans are available for this program. Finance can add an approved plan under Membership Subscriptions."
-      : !el("client-billing-submit").hidden ? "Assigning a plan does not charge a card. The payer must approve automatic payments at checkout." : "");
+    const at = ++dialogVersion;
+    // A catalog seeded or activated by another session does not fire this
+    // page's billing-plan-saved event. Recheck before presenting an empty list.
+    const refresh = !plans.length && (!subscription || subscription.can_assign) &&
+      !["completed", "cancelled"].includes(membership.status);
+    fillModal(refresh);
     el("client-billing-modal").classList.remove("hidden");
     el("client-billing-modal").setAttribute("aria-hidden", "false");
     el("client-billing-modal-title").setAttribute("tabindex", "-1");
     el("client-billing-modal-title").focus();
+    const select = el("client-billing-plan");
+    if (refresh) {
+      const member = membership;
+      const current = () => at === dialogVersion && membership === member &&
+        portal.isStaffSessionCurrent(session) && canManage();
+      select.setAttribute("aria-busy", "true");
+      status("Checking active billing plans…");
+      try {
+        const {data, error} = await activeCatalog();
+        if (!current()) return;
+        if (error || !Array.isArray(data)) throw Error();
+        plans = forMembership(data);
+        if (plans.length) portal.showStatus(el("client-billing-status"), "");
+        fillModal();
+      } catch {
+        if (!current()) return;
+        select.replaceChildren(new Option("Billing plans unavailable", ""));
+        status("Could not load billing plans. Close and reopen Manage Billing to retry.", "error");
+        return;
+      } finally {
+        if (at === dialogVersion) select.removeAttribute("aria-busy");
+      }
+    }
+    status(!plans.length && !subscription
+      ? "No active billing plans are available for this program. Finance can add an approved plan under Membership Subscriptions."
+      : !el("client-billing-submit").hidden ? "Assigning a plan does not charge a card. The payer must approve automatic payments at checkout." : "");
+    if (refresh) select.dispatchEvent(new CustomEvent("ra:billing-plans-refreshed"));
   }
 
-  function showSetupLink(value) {
+  function showSetupLink(value, verifiedTest) {
+    if (needsTest() && !verifiedTest) return;
     let link;
     try {
       link = new URL(value, window.location.origin);
@@ -398,7 +465,7 @@
     const group = document.createElement("div");
     group.className = "client-billing-setup-link";
     const label = document.createElement("label");
-    label.textContent = "Secure payment setup link";
+    label.textContent = verifiedTest ? "TEST · No live funds. Secure payment setup link" : "Secure payment setup link";
     const input = document.createElement("input");
     input.type = "url";
     input.value = link.href;
@@ -418,7 +485,7 @@
     checkout.target = "_blank";
     checkout.rel = "noopener noreferrer";
     checkout.className = "primary-button compact";
-    checkout.textContent = "Open checkout";
+    checkout.textContent = verifiedTest ? "TEST · Open checkout" : "Open checkout";
     checkout.addEventListener("click", () => { checkoutOpened = true; });
     group.append(label, copy, checkout);
     actions.append(group);
@@ -480,7 +547,15 @@
     const progress = { link: "Creating a secure payment setup link…", refund: "Issuing full refund…" };
     status(progress[action] || "Updating subscription…");
     try {
-      if (window.RVA_PUBLIC_CONFIG?.managedBillingOnly && (charge || action === "refund")) {
+      const testLink = needsTest() && (assigning || action === "link");
+      if (testLink && !(await portal.staffCheckoutIsTest?.(id, current))) {
+        if (current()) {
+          status("TEST mode could not be verified. No payment setup link was created.", "error");
+          if (action === "link") renderActions();
+        }
+        return;
+      }
+      if (needsTest() && (charge || action === "refund")) {
         const prompt = charge ? "Charge the saved test card" : "Refund the full payment";
         if (!(await portal.confirmTestPayment?.(id, prompt, current))) {
           if (current()) status("Stopped. A confirmed TEST checkout is required. No request was submitted.", "error");
@@ -532,7 +607,7 @@
       if (action !== "link") {
         const loaded = await load(id, assigning ? unverified : undefined);
         if (!loaded || !current()) return;
-        fillModal();
+        const setupCheck = fillModal();
         if (assigning) {
           // Confirm the persisted snapshot before disclosing a private setup link.
           if (!subscription?.managed || !subscription.can_link || subscription.status !== "pending" ||
@@ -545,6 +620,10 @@
           portal.showStatus(el("client-billing-status"), "Subscription saved. No payment was taken.", "success");
         }
         document.dispatchEvent(new CustomEvent("ra:billing-subscription-saved"));
+        if (testLink && !(await setupCheck)) {
+          if (current()) status("Subscription saved. TEST mode could not be verified. Checkout is disabled.", "error");
+          return;
+        }
       }
       if (!current()) return;
       if (action === "external") {
@@ -554,7 +633,7 @@
       }
       if (assigning || action === "link") {
         if (!subscription?.can_link || !subscription.subscription_id ||
-            subscription.subscription_id !== result.subscription?.subscription_id || !showSetupLink(result.url)) {
+            subscription.subscription_id !== result.subscription?.subscription_id || !showSetupLink(result.url, testLink)) {
           status("Payment setup link unavailable. Reopen the record and verify the subscription.", "error");
           return;
         }
