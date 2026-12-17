@@ -1,0 +1,10 @@
+Email Details:
+- ID: 01a2848f-b1f3-7e54-ad6b-d27ffba44880
+- From: ReVitalized Academy TEST <noreply@auth.revitalizedacademy.com>
+- To: delivered@resend.dev
+- Subject: New Health Advocate lead assigned
+- Status: delivered
+- Created: 2026-12-17 15:12:19.562000+00
+
+--- Plain Text Content ---
+A lead was assigned to you in ReVitalized Academy TEST. Sign in to the TEST portal, open Advocate Office and select My contacts. No personal details are included in this email.

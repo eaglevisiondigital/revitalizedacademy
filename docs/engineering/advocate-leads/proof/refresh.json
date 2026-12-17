@@ -1,0 +1,108 @@
+{
+  "test": "refresh",
+  "started": "2026-12-17T15:17:27.754Z",
+  "backend": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "logins": [
+    {
+      "role": "owner",
+      "entry": "/portal/",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:17:31.265Z"
+    },
+    {
+      "role": "scheduler",
+      "entry": "/portal/?workspace=affiliate",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:17:34.284Z"
+    },
+    {
+      "role": "advocate",
+      "entry": "/portal/?workspace=affiliate",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:17:35.599Z"
+    },
+    {
+      "role": "owner",
+      "entry": "/portal/?workspace=affiliate",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:17:38.847Z"
+    }
+  ],
+  "actions": [
+    {
+      "newestFirst": true,
+      "page1": "e55470a7-a4ea-4180-b729-6524b02258fa",
+      "page2": "551ff2f4-fdef-41c3-9950-cd63b7d0f6c0",
+      "secondAdvocate": "431141bc-bdea-4b7b-a710-0139a56697f0"
+    },
+    {
+      "office": "newest",
+      "matches": [
+        [
+          "Sunny Testbranch",
+          true
+        ],
+        [
+          "SunnyCalendar Testbranch",
+          true
+        ],
+        [
+          "River Testbranch",
+          false
+        ],
+        [
+          "RiverCalendar Testbranch",
+          false
+        ]
+      ],
+      "empty": false
+    },
+    {
+      "office": "empty",
+      "matches": [
+        [
+          "Rowan Testbranch",
+          false
+        ]
+      ],
+      "empty": true
+    },
+    {
+      "path": "People",
+      "status": 201,
+      "contactId": "29ce820d-3f1a-4b0a-b684-e59c71074056"
+    },
+    {
+      "office": "rowan",
+      "matches": [
+        [
+          "Rowan Testbranch",
+          true
+        ],
+        [
+          "River Testbranch",
+          false
+        ]
+      ],
+      "empty": false
+    },
+    {
+      "office": "river",
+      "matches": [
+        [
+          "River Testbranch",
+          true
+        ],
+        [
+          "Rowan Testbranch",
+          false
+        ]
+      ],
+      "empty": false
+    }
+  ]
+}

@@ -1,3 +1,9 @@
+## People and Advocate Office · December 17, 2026 · TEST and preview only
+
+New People and Calendar leads now appear in the selected eligible staff advocate's Office. The People drawer uses the two approved owner slots to assign an existing contact once. [Browser captures, TEST rows, Resend logs and owner steps](docs/engineering/advocate-leads/) show before and after, access denials and two deliveries to the provider's test address. The four managed TEST migrations and isolated worker are outside the production release path.
+
+Hosted TEST still needs verified owner mappings, eligible advocate access and an isolated sender key. Synthetic privileges were deactivated. The [read-only enrollment review](docs/engineering/advocate-leads/enrollment/) traces the lost invitation code after confirmation and the independent TEST mail configuration issue. No enrollment changes, production changes or merge.
+
 ## Member password recovery · December 15, 2026 · PR only
 
 Production `member-password-reset` v10 already handles previously invited, released trial reservations. This candidate brings the same eligibility checks into main, adds a scoped **Send password reset** action in People, and records sanitized outcomes for self-service and staff requests. The [owner procedure](docs/operations/member-password-recovery.md) covers immediate recovery, verification and rollback. No bulk account changes are needed.

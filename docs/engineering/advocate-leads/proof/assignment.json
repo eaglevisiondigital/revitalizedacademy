@@ -1,0 +1,83 @@
+{
+  "test": "assignment",
+  "started": "2026-12-17T15:12:04.338Z",
+  "backend": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "logins": [
+    {
+      "role": "owner",
+      "entry": "/portal/",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:12:06.809Z"
+    },
+    {
+      "role": "coach",
+      "entry": "/portal/",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:12:08.712Z"
+    },
+    {
+      "role": "scheduler",
+      "entry": "/portal/",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:12:10.797Z"
+    },
+    {
+      "role": "advocate",
+      "entry": "/portal/?workspace=affiliate",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:12:17.602Z"
+    }
+  ],
+  "actions": [
+    {
+      "actor": "coach",
+      "buttonVisible": false,
+      "directRPC": {
+        "status": 403,
+        "code": "42501",
+        "result": true
+      }
+    },
+    {
+      "actor": "scheduler",
+      "buttonVisible": false,
+      "directRPC": {
+        "status": 403,
+        "code": "42501",
+        "result": true
+      }
+    },
+    {
+      "actor": "owner",
+      "lead": "431141bc-bdea-4b7b-a710-0139a56697f0",
+      "status": 200,
+      "changed": true,
+      "assigned_at": "2026-12-17T15:12:14.030457+00:00"
+    },
+    {
+      "immediateOfficeRead": 200,
+      "id": "431141bc-bdea-4b7b-a710-0139a56697f0",
+      "at": "2026-12-17T15:12:14.217Z"
+    },
+    {
+      "office": "advocate",
+      "matches": [
+        [
+          "River Testbranch",
+          true
+        ]
+      ],
+      "empty": false
+    },
+    {
+      "replay": 200,
+      "changed": false,
+      "conflict": 409,
+      "cross": 500
+    }
+  ]
+}

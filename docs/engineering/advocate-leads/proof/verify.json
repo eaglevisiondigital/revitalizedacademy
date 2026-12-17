@@ -1,0 +1,94 @@
+{
+  "test": "verify",
+  "started": "2026-12-17T15:13:19.946Z",
+  "backend": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "logins": [
+    {
+      "role": "owner",
+      "entry": "/portal/",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:13:22.866Z"
+    },
+    {
+      "role": "owner",
+      "entry": "/portal/?workspace=affiliate",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:13:25.547Z"
+    },
+    {
+      "role": "advocate",
+      "entry": "/portal/?workspace=affiliate",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:13:30.714Z"
+    },
+    {
+      "role": "scheduler",
+      "entry": "/portal/?workspace=affiliate",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:13:34.384Z"
+    }
+  ],
+  "actions": [
+    {
+      "replay": 200,
+      "changed": false,
+      "conflict": 409,
+      "rawOfficeStatus": 500,
+      "rawCode": "P0002"
+    },
+    {
+      "otherAdvocateRead": {
+        "status": 404,
+        "keys": [
+          "error"
+        ]
+      }
+    },
+    {
+      "office": "advocate",
+      "matches": [
+        [
+          "River Testbranch",
+          true
+        ]
+      ],
+      "empty": false
+    },
+    {
+      "office": "scheduler",
+      "matches": [
+        [
+          "Sunny Testbranch",
+          true
+        ],
+        [
+          "SunnyCalendar Testbranch",
+          true
+        ],
+        [
+          "River Testbranch",
+          false
+        ],
+        [
+          "RiverCalendar Testbranch",
+          false
+        ]
+      ],
+      "empty": false
+    },
+    {
+      "actor": "owner",
+      "staffAndOfficeId": "551ff2f4-fdef-41c3-9950-cd63b7d0f6c0",
+      "name": "Sunny Testbranch"
+    },
+    {
+      "actor": "owner",
+      "staffAndOfficeId": "e55470a7-a4ea-4180-b729-6524b02258fa",
+      "name": "SunnyCalendar Testbranch"
+    }
+  ]
+}

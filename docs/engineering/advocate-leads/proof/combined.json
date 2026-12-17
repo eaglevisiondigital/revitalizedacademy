@@ -1,0 +1,63 @@
+{
+  "test": "combined",
+  "started": "2026-12-17T15:18:38.646Z",
+  "backend": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "logins": [
+    {
+      "role": "owner",
+      "entry": "/portal/",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:18:40.883Z"
+    },
+    {
+      "role": "scheduler",
+      "entry": "/portal/",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:18:43.171Z"
+    },
+    {
+      "role": "scheduler",
+      "entry": "/portal/?workspace=affiliate",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:18:50.466Z"
+    }
+  ],
+  "actions": [
+    {
+      "path": "People",
+      "status": 201,
+      "contactId": "d94ad44b-bded-4c99-a560-ba7bbb9607b1"
+    },
+    {
+      "path": "Calendar existing contact",
+      "contactId": "d94ad44b-bded-4c99-a560-ba7bbb9607b1",
+      "appointmentId": "0a641cc0-695c-4016-bb8e-4dbe1374d79f",
+      "status": 200
+    },
+    {
+      "office": "office",
+      "matches": [
+        [
+          "Robin Testbranch",
+          true
+        ],
+        [
+          "Sunny Testbranch",
+          true
+        ],
+        [
+          "SunnyCalendar Testbranch",
+          true
+        ],
+        [
+          "River Testbranch",
+          false
+        ]
+      ],
+      "empty": false
+    }
+  ]
+}

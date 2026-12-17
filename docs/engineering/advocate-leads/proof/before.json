@@ -1,0 +1,52 @@
+{
+  "test": "before",
+  "started": "2026-12-17T15:06:00.063Z",
+  "backend": "https://ferlxtisjxdvkjkgkqiy.supabase.co",
+  "logins": [
+    {
+      "role": "scheduler",
+      "entry": "/portal/",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:06:05.093Z"
+    },
+    {
+      "role": "scheduler",
+      "entry": "/portal/?workspace=affiliate",
+      "status": 200,
+      "identityMatched": true,
+      "time": "2026-12-17T15:06:16.802Z"
+    }
+  ],
+  "actions": [
+    {
+      "path": "people",
+      "first": "River",
+      "status": 201,
+      "contactId": "88d9515c-8a52-4825-85a8-1493f020f6f8"
+    },
+    {
+      "path": "calendar",
+      "first": "RiverCalendar",
+      "zone": "America/Chicago",
+      "start": "2026-12-23T16:00:00.000Z",
+      "end": "2026-12-23T17:00:00.000Z",
+      "status": 200,
+      "appointmentId": "ae2c01bf-8e7a-4333-af3f-d7919739c5f4"
+    },
+    {
+      "office": "office",
+      "matches": [
+        [
+          "River Testbranch",
+          false
+        ],
+        [
+          "RiverCalendar Testbranch",
+          false
+        ]
+      ],
+      "empty": true
+    }
+  ]
+}
