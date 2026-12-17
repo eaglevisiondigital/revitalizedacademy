@@ -53,6 +53,19 @@ test('member days preserve legacy credit and reject stale, unauthorized and ambi
   const {id:habit}=await first('select id from private.health_mission_habits where end_day=10 and position=1');
   const {id:future}=await first('select id from private.health_mission_habits where end_day=20 and position=1');
 
+  // Supabase may reject function-level SET for custom configuration names.
+  // Verify the entire RPC surface, including the grants and fixed search path.
+  const wrappers = await first(`select count(*)::int n,
+      bool_and(not p.prosecdef and p.proconfig = array['search_path=""']
+        and has_function_privilege('authenticated', p.oid, 'execute')
+        and not has_function_privilege('anon', p.oid, 'execute')
+        and not has_function_privilege('service_role', p.oid, 'execute')) safe
+    from pg_proc p where p.pronamespace = 'public'::regnamespace
+      and p.proname in ('challenge_owner_progress','member_challenges','get_my_health_mission',
+        'set_my_health_mission_habit','get_my_client_nutrition','get_my_advisor_nutrition')
+      and 'p_time_zone' = any(p.proargnames)`);
+  assert.deepEqual(wrappers, {n:8,safe:true});
+
   async function as(actor,sql,params=[]){
     await db.query('savepoint attempt');
     try{
@@ -77,12 +90,18 @@ test('member days preserve legacy credit and reject stale, unauthorized and ambi
   await invalid(save(true,today,member,future));
   for (const z of [null,'','CST','+10','Not/AZone']) await invalid(readMission(member,z));
   assert.equal(await readMission(other),null);
+  // Nested calls must preserve the caller's zone on success and error.
+  const currentZone = async () => (await first("select current_setting('rva.browser_zone',true) v")).v;
+  await db.query("select set_config('rva.browser_zone',$1,true)",[west]);
   const before=await readMission();
+  assert.equal(await currentZone(),west);
+  await assert.rejects(save(true,days.west),{code:'PT409'});
+  assert.equal(await currentZone(),west);
+  await db.query("select set_config('rva.browser_zone','',true)");
   assert.equal(before.current_day,10);
   assert.equal(before.today,today);
   assert.equal(before.milestones[0].status,'active');
   assert.equal((await readMission(member,west)).today,days.west);
-  await assert.rejects(save(true,days.west),{code:'PT409'});
   assert.equal((await score()).streak,0);
   assert.equal(status(await save(true)).done_today,true);
   const savedZone=await first('select last_checkin_zone from private.health_missions where id=$1',[mission]);

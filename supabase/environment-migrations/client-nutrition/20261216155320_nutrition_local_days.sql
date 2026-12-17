@@ -23,16 +23,26 @@ begin
 end $migration$;
 
 create function public.get_my_client_nutrition(p_log_date date,p_time_zone text)
-returns jsonb language plpgsql security invoker set search_path='' set rva.browser_zone='' as $$
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare
+  prior_zone text := coalesce(current_setting('rva.browser_zone',true),'');
+  result jsonb;
 begin
   perform private.use_browser_zone(p_time_zone);
-  return public.get_my_client_nutrition(p_log_date);
+  result := public.get_my_client_nutrition(p_log_date);
+  perform set_config('rva.browser_zone',prior_zone,true);
+  return result;
 end $$;
 create function public.get_my_advisor_nutrition(p_time_zone text)
-returns jsonb language plpgsql security invoker set search_path='' set rva.browser_zone='' as $$
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare
+  prior_zone text := coalesce(current_setting('rva.browser_zone',true),'');
+  result jsonb;
 begin
   perform private.use_browser_zone(p_time_zone);
-  return public.get_my_advisor_nutrition();
+  result := public.get_my_advisor_nutrition();
+  perform set_config('rva.browser_zone',prior_zone,true);
+  return result;
 end $$;
 revoke all on function public.get_my_client_nutrition(date,text),public.get_my_advisor_nutrition(text)
   from public,anon,authenticated,service_role;
