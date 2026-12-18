@@ -31,3 +31,5 @@ dist/
 
 /weekly-review-dist/
 /founder-review-dist/
+/acceptance-review-dist/
+/netlify/acceptance-preview-functions/public-key.json
