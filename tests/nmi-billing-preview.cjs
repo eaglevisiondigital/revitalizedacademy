@@ -246,6 +246,43 @@ test('NMI billing runtime exposes only dedicated test recipients and accepts the
   assert.equal(email.get('REVITALIZED_EMAIL_FROM'), 'preview@example.invalid');
 });
 
+test('only the #350 alias pins CAD after complete merchant validation, independently of USD approval', async () => {
+  const {billingPreviewEnvironment} = await import('../netlify/nmi-billing-preview-functions/_shared/environment.mts');
+  const context = {site: {id: scope.siteId}, deploy: {context: 'deploy-preview', id: deployId, published: false}};
+  const acceptance = `https://deploy-preview-${scope.acceptance.review}--${scope.host}`;
+  const cad = 'RVA_NMI_SANDBOX_CAD_PROCESSOR_ID';
+  const usd = 'RVA_NMI_SANDBOX_USD_PROCESSOR_ID';
+  function runtime(origin, overrides = {}, offline = false) {
+    const values = {
+      ...dedicatedDatabase, ...sandbox,
+      RVA_BILLING_PREVIEW_REVIEW_ID: review, RVA_BILLING_PREVIEW_RECIPIENTS: recipient,
+      RVA_PAYMENTS_PREVIEW_ORIGINS: [alias, acceptance].join(','),
+      RVA_PAYMENTS_MODE: 'sandbox', RVA_PAYMENTS_ENABLED: 'true', RVA_PAYMENT_GATEWAY: 'nmi',
+      RVA_BILLING_NMI_SANDBOX_APPROVED: 'true', ...overrides,
+    };
+    return billingPreviewEnvironment(new Request(origin), context, {get: key => values[key]},
+      {allowUnboundSandbox: offline});
+  }
+  assert.equal(scope.acceptance.cadProcessor, 'ccprocessora');
+  for (const approval of [undefined, 'false', 'true']) {
+    const values = {RVA_BILLING_NMI_SANDBOX_USD_APPROVED: approval, [cad]: 'other-review'};
+    const env = runtime(acceptance, values);
+    assert.equal(env.get(cad), 'ccprocessora');
+    assert.equal(env.get(usd), approval === 'true' ? 'ccprocessora' : undefined);
+    assert.equal(runtime(alias, values).get(cad), 'other-review');
+    assert.equal(runtime(immutable, {...values, DEPLOY_PRIME_URL: acceptance}).get(cad), 'other-review');
+  }
+  for (const missing of [...Object.keys(sandbox), 'RVA_BILLING_NMI_SANDBOX_APPROVED']) {
+    const values = {RVA_BILLING_NMI_SANDBOX_USD_APPROVED: 'true', [missing]: undefined};
+    assert.throws(() => runtime(acceptance, values), /sandbox is unavailable/);
+    const unbound = runtime(acceptance, values, true);
+    assert.equal(unbound.get(cad), undefined);
+    assert.equal(unbound.get(usd), undefined);
+  }
+  assert.throws(() => runtime(acceptance, {[cad]: '   '}), /sandbox is unavailable/);
+  assert.throws(() => runtime(acceptance, {RVA_NMI_SANDBOX_MERCHANT_ID: 'other'}), /sandbox is unavailable/);
+});
+
 test('acceptance checkout and webhook use one complete sandbox binding and fail closed before any network call', async t => {
   const {default: payments} = await import('../netlify/nmi-billing-preview-functions/payments.mts');
   const {default: webhook} = await import('../netlify/nmi-billing-preview-functions/nmi-payment-webhook.mts');

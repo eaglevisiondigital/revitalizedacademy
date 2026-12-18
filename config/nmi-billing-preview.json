@@ -3,6 +3,7 @@
   "acceptance": {
     "review": "350",
     "branch": "codex/rva-acceptance-payments-20261215",
+    "cadProcessor": "ccprocessora",
     "usdProcessor": "ccprocessora"
   },
   "branch": "codex/rva-nmi-billing-20261214",

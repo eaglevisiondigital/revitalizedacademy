@@ -100,7 +100,7 @@ test('TEST hold issues one authorization, checks pending capture and only voids 
   assert.equal(held.status, 'held');
   assert.equal(held.can_release, true);
   assert.deepEqual(calls[0], {security_key: 'test-key', type: 'auth', amount: '1.00', currency: 'CAD',
-    processor_id: 'test-processor', payment: 'creditcard', orderid: order, payment_token: place.payment_token});
+    processor_id: 'ccprocessora', payment: 'creditcard', orderid: order, payment_token: place.payment_token});
   const released = await (await request(release)).json();
   assert.equal(released.status, 'released');
   assert.deepEqual(calls.map(call => call.type), ['auth', 'query', 'query', 'void', 'query']);

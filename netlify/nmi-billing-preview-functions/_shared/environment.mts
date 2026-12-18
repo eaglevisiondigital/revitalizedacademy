@@ -55,6 +55,13 @@ export function billingPreviewEnvironment(
       sandbox.set(key, value);
     }
   }
+  // Keep the complete canonical TEST binding mandatory. Only the exact #350
+  // alias uses the reviewed CAD selector instead of the shared processor.
+  if (sandbox.size && requested === acceptanceAlias) {
+    const processor = scope.acceptance.cadProcessor;
+    if (processor === 'ccprocessora') sandbox.set('RVA_NMI_SANDBOX_CAD_PROCESSOR_ID', processor);
+    else sandbox.clear();
+  }
   // The owner approved these two USD aliases on TEST merchant 1376550 for
   // #350 only. No other review, merchant, processor or live key can opt in.
   const usdApproval = runtime.get('RVA_BILLING_NMI_SANDBOX_USD_APPROVED');

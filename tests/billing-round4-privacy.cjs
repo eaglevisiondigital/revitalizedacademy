@@ -99,6 +99,7 @@ async function prepareStaffCheckout(t, {alias, request, auth, contact, line}) {
 // tokenization, is synthetic. No real card, e-mail, or transaction is involved.
 for (const {flow, invoice, staff, review = scope.review} of [
   {flow: 'the direct enrollment link', invoice: false},
+  {flow: 'the acceptance enrollment link', invoice: false, review: scope.acceptance.review},
   {flow: 'the invoice payment link', invoice: true},
   {flow: 'the acceptance invoice payment link', invoice: true, review: scope.acceptance.review},
   {flow: 'a signed-in staff one-off checkout', invoice: true, staff: true},
@@ -304,7 +305,7 @@ for (const {flow, invoice, staff, review = scope.review} of [
     }
     assert.equal(sales.length, 1);
     assert.equal(sales[0].security_key, runtime.RVA_NMI_SANDBOX_API_KEY);
-    assert.equal(sales[0].processor_id, 'fixture-cad');
+    assert.equal(sales[0].processor_id, review === scope.acceptance.review ? 'ccprocessora' : 'fixture-cad');
     assert.equal(sales[0].payment_token, 'card-token-fixture');
     assert.equal(sales[0].amount, '89.00');
     assert.equal(sales[0].customer_vault, invoice ? undefined : 'add_customer');
