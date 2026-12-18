@@ -1,0 +1,48 @@
+{
+  "version": "rva-v4-learning-record-v1",
+  "knowledge": {
+    "distinctHashes": 125,
+    "contentDigest": "010e165ae136557c92f26ba0cf1ea4f9c838b86248b7fbb187c3747ff486fc41",
+    "missingDigest": "f744ccbeebf8fb2d28294b50c292a6cd8fd1dbb3309c3cac13f8e80253b1c736",
+    "authoredDocuments": 6,
+    "authoredDigest": "09dab87d7b00fdad42d186efd53281706050c4a915b5b40414fd09bc3054ec38"
+  },
+  "founder": {
+    "supplemental": 64,
+    "supplementalDigest": "f9fc41a060d8f6166f7c924f076e655b96a29a4d6c9592cc2796c005b06c6894"
+  },
+  "attachments": {
+    "records": 43,
+    "distinctHashes": 43,
+    "digest": "936ec26d146684b094a7f92afdeed74cc55e962b9bdff2c8bd19af8d14e50577",
+    "originalOverlap": 6,
+    "knowledgeOverlap": 0
+  },
+  "comments": {
+    "supplemental": 3,
+    "digest": "bb7b463751116adba0ddc915f2074c0f60de912ad0163ca8f094219b1899ce9b",
+    "unique": 4
+  },
+  "archive": {
+    "v2": {
+      "commit": "19c07b532eb3a91b6d70dae9d9fdc768703408e2",
+      "suiteDigest": "7bca3ef5ae117d3af64129ff36a304f97ec19b22f0d83983ff94299098214e40",
+      "checksPassed": 62,
+      "syntheticCases": 8,
+      "presentationDigest": "fd668a69bbd102187a9f75f9439ea22d8d27abe5d54fa35d77393c6144b14d0b"
+    },
+    "v3": {
+      "numericReviewDigest": "f58fabebf0be72f4767a3a861a90348247095d9e0ab2f55f76edff287a9f2a5d",
+      "reviewDigest": "34451feb53f93a221fb41a0ec39d7fcdb3f5ce367b00f7f146507da9359fa1d4",
+      "policyDigest": "47fce3f2c151de633b524e5c3b35fef90bae95ad095952541c5ec957b48b42e4",
+      "rubricsDigest": "1c189cb4ff11bcdf94801a1e92f27db229986125fda668ca176d352c7c226057"
+    },
+    "b21": {
+      "referenceDigest": "61fbd4bba66d268af876dee55f176099e44291ff25e129c31e448b878e8bb5ce",
+      "replayDigest": "2401fcb75a5e620830cc7ca685de1317209c0ff41ff6059648cac2d6b6629e83",
+      "syntheticCases": 50,
+      "matched": 38,
+      "held": 12
+    }
+  }
+}

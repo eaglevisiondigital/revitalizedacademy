@@ -57,11 +57,37 @@ async function completeInventoryDigest({kb, feedback, readUpload}, index, pins) 
   return sha(JSON.stringify([knowledge, index.comments, index.founder.map(x => x.ref)]));
 }
 
+// The authenticated archive extends the three integrated chains to earlier
+// V2, additional V3 runs, and both Founders' review and correction records.
+// Registry and source reader must agree. Never treat an empty set of events
+// as evidence of zero edits without the custodian's completeness attestation.
+function verifyLearningArchive(lock, archive) {
+  requireEvidence(archive?.complete === true && archive.bothFoundersCovered === true &&
+    archive.allReviewedReportsCovered === true && archive.currentKnowledgeVerified === true &&
+    Array.isArray(archive.entries) && archive.entries.length > 0);
+  const refs = archive.entries.map(({kind,bytes}) => {
+    requireEvidence(['v2','v3','review','correction','knowledge'].includes(kind) &&
+      Buffer.isBuffer(bytes) && bytes.length > 0);
+    return [kind,sha(bytes)];
+  });
+  for (const kind of ['v2','v3','review','correction']) requireEvidence(refs.some(r => r[0] === kind));
+  // The historical cohort stays pinned. Additional current records are
+  // supplied separately, without replacing or renumbering the original rows.
+  const current = archive.currentKnowledge;
+  const additions = refs.filter(r => r[0] === 'knowledge').map(r => r[1]);
+  requireEvidence(/^[a-f0-9]{64}$/.test(lock.inventoryDigest) && current?.baselineDigest === lock.inventoryDigest &&
+    current.count === index.knowledge.length + additions.length &&
+    Array.isArray(current.additions) && isDeepStrictEqual(current.additions, additions));
+  const coverage = {baselineDigest: current.baselineDigest, count: current.count, additions};
+  requireEvidence(lock.learningArchiveDigest === sha(JSON.stringify({coverage,refs})));
+}
+
 async function verifyCalibrationEvidence(lock, ref, readAuthenticatedEvidence) {
   try {
     requireEvidence(typeof readAuthenticatedEvidence === 'function');
-    const {histories, kb, feedback, readUpload} = await readAuthenticatedEvidence(Object.freeze({...ref}));
+    const {histories, kb, feedback, readUpload, archive} = await readAuthenticatedEvidence(Object.freeze({...ref}));
     verifyHistories(lock.historyDigests, histories);
+    verifyLearningArchive(lock, archive);
     const digest = await completeInventoryDigest({kb, feedback, readUpload}, index, pins);
     requireEvidence(lock.inventoryDigest === digest);
   } catch {
@@ -70,4 +96,4 @@ async function verifyCalibrationEvidence(lock, ref, readAuthenticatedEvidence) {
   }
 }
 
-module.exports = {verifyCalibrationEvidence, verifyHistories, completeInventoryDigest};
+module.exports = {verifyLearningArchive, verifyCalibrationEvidence, verifyHistories, completeInventoryDigest};

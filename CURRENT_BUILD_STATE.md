@@ -1,3 +1,7 @@
+## V4 OpenAI API and evidence · December 18, 2026 · Draft PR #392
+
+The [working adoption](docs/operations/v4-openai-20261218.md) binds the earlier calibration, source history, 19 writing instructions and OpenAI-only generator for private Founder review. The working version remains partial with 131 of 167 KB records verified. The current preflight stops before reading personal answers. Synthetic Founder preview and OpenAI contract checks passed. No live model call, hosted installation, publication or release.
+
 ## V4 working calibration · 17 December 2026 · Draft PR #392
 
 [Working rules](docs/operations/v4-working-calibration-20261217.md) adopted for offline Founder review. Verified 35 cited KB uploads, 40 referenced responses and nine new synthetic checks. Two Driver calculations have complete self-report mappings. The other ten and overall require unresolved operators and authenticated review history. Individual generation remains unavailable. No member read, hosted change or release.
