@@ -1,0 +1,31 @@
+{
+  "commit": "2fe8073eabab878fae132f3bbd89d908a9795073",
+  "files": 730,
+  "routes": [
+    {
+      "route": "/portal/",
+      "file": "portal/index.html",
+      "sha256": "69a7f331547acfec655247767c3726d18f30e90a6bb3ed38fe76d03bd158ebb2",
+      "href": "/css/review-standard.css?v=338",
+      "border": "2px solid #b29349"
+    },
+    {
+      "route": "/portal/?workspace=affiliate",
+      "file": "portal/index.html",
+      "sha256": "69a7f331547acfec655247767c3726d18f30e90a6bb3ed38fe76d03bd158ebb2",
+      "href": "/css/review-standard.css?v=338",
+      "border": "2px solid #b29349"
+    },
+    {
+      "route": "/portal/health-hope-live",
+      "file": "portal/health-hope-live.html",
+      "sha256": "aa207d1d289cb26bd5d10dd46998e0ff6e65d6128fcc672ae29e8504ced97f5c",
+      "href": "/css/review-standard.css?v=338",
+      "border": "2px solid #b29349"
+    }
+  ],
+  "stylesheet": {
+    "file": "css/review-standard.css",
+    "sha256": "78dcd71ecd35921a9755f23504e076c6ae1a59cfac30aceaeeaa1ff5e0c893da"
+  }
+}

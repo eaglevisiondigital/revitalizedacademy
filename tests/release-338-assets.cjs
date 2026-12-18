@@ -116,7 +116,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
     'portal/index.html': read('portal/index.html')
       .replace('  <script defer src="portal-member-recovery.js?v=1"></script>\n', '')
-      .replace('/css/review-standard.css?v=338', '/portal/portal-coach-workspace.css?v=1')
+      .replace(/\/css\/review-standard\.css\?v=\d+/, '/portal/portal-coach-workspace.css?v=1')
       .replace('<section id="client-starting-score"', '<section id="coach-record-actions"')
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
       .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
@@ -160,6 +160,18 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(receipt.production_ready, false);
   assert.deepEqual(receipt.packaged_files.sort(), [...all].sort());
   assert.equal(receipt.files, all.length + 1);
+  await t.test('both production portal documents load the packaged workspace borders', () => {
+    for (const file of ['portal/index.html', 'portal/health-hope-live.html']) {
+      const { window } = new JSDOM(output(file));
+      const links = window.document.querySelectorAll('link[rel="stylesheet"][href^="/css/review-standard.css"]');
+      assert.equal(links.length, 1, file);
+      assert.equal(links[0].getAttribute('href'), '/css/review-standard.css?v=338', file);
+      assert.equal(window.document.querySelector('#portal-workspace-entries'), null);
+      window.close();
+    }
+    assert.match(output('portal/index.html'), /id="advocate-workspace"/);
+    assert.match(output('css/review-standard.css'), /--office-control-border: 2px solid #b29349;/i);
+  });
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
   assert.match(output('member/progress/index.html'), /weekly-checkin\.css\?v=20261217/);
   assert.match(output('member/progress/index.html'), /progress\.js\?v=weekly-20261217/);

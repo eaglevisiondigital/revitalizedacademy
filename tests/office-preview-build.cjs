@@ -78,6 +78,7 @@ test('workspace preview uses its sample session and ships no live network bindin
     assert.match(html, /<script src="\/workspace-preview-fixture\.js" defer>/);
     assert.doesNotMatch(html, /cdn\.jsdelivr\.net|supabase\.min\.js/);
     assert.ok(html.includes("connect-src 'none'"));
+    assert.ok(html.includes('/css/review-standard.css'));
   }
   assert.match(read('_redirects'), /\/portal\/\?shell-preview=1/);
   assert.ok(read('_headers').includes("connect-src 'none'"));
@@ -213,7 +214,8 @@ async function exercisePreview(t, source) {
       }
       const switcher = header.querySelector('#staff-dashboard-switcher[data-dashboard-switcher]');
       assert.ok(switcher);
-      assert.ok(shell.querySelector('.office-main #portal-workspace-entries'));
+      assert.equal(shell.querySelector('#portal-workspace-entries, .workspace-entries, nav[aria-label="Workspaces"]'), null);
+      assert.ok(shell.querySelector('.office-main > .portal-intro + section[aria-labelledby="metrics-title"]'));
 
       const nav = sidebar.querySelector('nav.office-nav');
       const label = button => (button.querySelector('.ra-nav-text') || button).textContent.trim();

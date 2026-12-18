@@ -498,6 +498,31 @@
 [[context."refs/pull/344/head".plugins]]
   package = "./scripts/staging/library-preview"
 
+# Synthetic staff workspace preview only.
+[context."codex/rva-portal-controls-20261218"]
+  command = "node scripts/staging/workspace-review.cjs"
+  publish = "office-preview/public"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-portal-controls-20261218".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[context."pull/398/head"]
+  command = "node scripts/staging/workspace-review.cjs"
+  publish = "office-preview/public"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/398/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/398/head"]
+  command = "node scripts/staging/workspace-review.cjs"
+  publish = "office-preview/public"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/398/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
 # Weekly check-in review only. No production functions or build steps.
 [context."codex/rva-weekly-checkin-20261217"]
   command = "node scripts/staging/weekly-checkin/build.cjs --review"

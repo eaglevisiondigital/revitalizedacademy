@@ -8,6 +8,14 @@
 
 David Fowler approved production on December 17, 2026 at 20:56 CST. This supersedes the earlier TEST-only, draft and do-not-merge instructions. Release #393 first. Verify the published site while signed in before merging #395. The member-app migrations are `20261217134100_rva_weekly_checkin` followed by `20261217134233_protect_weekly_answers`. They preserve earlier submissions, restrict reads and review edits, and save answers and metrics together. The linked report distinguishes the TEST evidence from production acceptance.
 
+## Staff portal workspace navigation · December 18, 2026 · draft preview #398
+
+The [hosted comparison and control inventory](docs/engineering/portal-workspaces/README.md) record all six header routes before and after removing the duplicate Operations Dashboard links. The original 24px introduction margin remains. Scheduling, current mobile links and mobile agreement setup Sign Out now use a 2px border in the sidebar’s #B29349. The switcher and sidebar are unchanged.
+
+The [production build check](docs/engineering/portal-workspaces/recheck/production-css.json) verified the existing shared stylesheet and gold rules on all three routes in the 730-file static candidate. The [hosted recheck](docs/engineering/portal-workspaces/recheck/proof.json) confirmed 16 distinct outlined labels and all 12 transitions. All 64 switcher states passed. The draft remains unpublished.
+
+Testing used synthetic accounts. Family Requests stayed hidden, and four Advocate sections showed unavailable views. No production, database or permission changes. A separate mobile review can address the narrow Advocate heading and light menu icons.
+
 ## Member password recovery · December 15, 2026 · PR only
 
 Production `member-password-reset` v10 already handles previously invited, released trial reservations. This candidate brings the same eligibility checks into main, adds a scoped **Send password reset** action in People, and records sanitized outcomes for self-service and staff requests. The [owner procedure](docs/operations/member-password-recovery.md) covers immediate recovery, verification and rollback. No bulk account changes are needed.
