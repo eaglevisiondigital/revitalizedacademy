@@ -1,0 +1,122 @@
+{
+  "schema": "rva-v4-review-source-v1",
+  "founderSha256": "34451feb53f93a221fb41a0ec39d7fcdb3f5ce367b00f7f146507da9359fa1d4",
+  "policy": {
+    "line": 356,
+    "sha256": "47fce3f2c151de633b524e5c3b35fef90bae95ad095952541c5ec957b48b42e4",
+    "version": "rva-questionnaire-self-report-candidate-20261117-v1",
+    "methodId": "QUESTIONNAIRE_SELF_REPORT_ARITHMETIC75_25_V1",
+    "status": "PROPOSED_PRIVATE_FOUNDER_REVIEW_NOT_B21_OR_VALIDATED_HEALTH"
+  },
+  "rubrics": {
+    "line": 273,
+    "sha256": "1c189cb4ff11bcdf94801a1e92f27db229986125fda668ca176d352c7c226057",
+    "version": "v3-proposed-rubrics-20261110-v1",
+    "status": "PROPOSED_NOT_APPROVED",
+    "drivers": [
+      "cellular_hydration",
+      "systemic_detoxification",
+      "electrobiology_rhythms",
+      "the_living_diet",
+      "functional_training",
+      "holistic_recovery",
+      "gastrointestinal_renovation",
+      "hormone_balancing",
+      "neural_repatterning",
+      "momentum_regimens",
+      "mentality_realignment",
+      "wise_budgeting"
+    ]
+  },
+  "sourcePins": [
+    {
+      "path": "VITALITY-ROADMAP-FOUNDER-SCORING-WORKBOOK.md",
+      "expectedSha256": "f7c8f25888ae051e16d20a2de7210137ce0a1695404edcccc2c6b7a30e679ce5",
+      "status": "matched"
+    },
+    {
+      "path": "proposals/v3-normal-acceptance/FOUNDER_SCORING_DECISIONS.md",
+      "expectedSha256": "9590112e10cb8eb7df036dac556d012e1f5acb1c8ea31f5a2cd08ad7e25581e6",
+      "status": "missing"
+    },
+    {
+      "path": "tools/v3-numerical-editor/rubrics.cjs",
+      "expectedSha256": "f5860a9b6e0d3a457ab5c67f5b578ef2472bce4146eb2d0b97db3f78c533efcf",
+      "status": "missing"
+    },
+    {
+      "path": "js/vitality-roadmap-b2-engine.js",
+      "expectedSha256": "2e81397373e098af9647f1f81acc7f75741cc602237cdc4b526913090c670f69",
+      "status": "matched"
+    },
+    {
+      "path": "js/vitality-roadmap-b21-engine.js",
+      "expectedSha256": "bb22e6a87b00489b5d4b6770b8d6ab56ae9427ac70862ace6dd6e4c4bc67b463",
+      "status": "matched"
+    },
+    {
+      "path": "config/roadmap-b4/source-map.json",
+      "expectedSha256": "2f67c193c2e69b54d61a44599bf9308ca27d317f2bdb748adbeaedfdabe92ced",
+      "status": "matched"
+    },
+    {
+      "path": "config/roadmap-narrative/v1.json",
+      "expectedSha256": "898f7e9a59698a46e7434809d5fa26b09e9ed769937f459eae4a907d31e48f7e",
+      "status": "matched"
+    },
+    {
+      "path": "proposals/v3-priority-methodology/knowledge-snapshot.json",
+      "expectedSha256": "1412d3a794f0777e2bff8563f99f5257543cd793f56e861e26f58e5cd478709a",
+      "status": "missing"
+    },
+    {
+      "path": "js/vitality-roadmap-b6-adapter.cjs",
+      "expectedSha256": "dd7005f142f210abfffe740bb77932324276b5d87c9e9d0eb6a0780638ca6929",
+      "status": "matched"
+    },
+    {
+      "path": "js/vitality-roadmap-b4-coverage.js",
+      "expectedSha256": "2fe30c8bfc9a39da7e96394ecca897b87e05035c9fea9b0ba3e14ded91864781",
+      "status": "matched"
+    },
+    {
+      "path": "js/vitality-roadmap-b5-contract.js",
+      "expectedSha256": "9faa311cdd6ba999d089d57338e64c6068130c9b669d01a5b07f7e5e3ea7cd78",
+      "status": "matched"
+    },
+    {
+      "path": "js/vitality55.js",
+      "expectedSha256": "f37245fe91407b8e2b02fbbebf91cf4af32f468ef67e321753f8d91ce0c4af59",
+      "status": "matched"
+    },
+    {
+      "path": "tools/v3-founder-candidate/score-model.cjs",
+      "expectedSha256": "14427223aaab9fbdd466cac67a8aa0c30716a1a275871c475a5a6acfe47642f9",
+      "status": "missing"
+    },
+    {
+      "path": "tools/v3-assessment-scoring/adapter.cjs",
+      "expectedSha256": "37d7482bba17c73d0f0d20bcadcc9bfc84a341efe03ecd88bfdfcd442e18d267",
+      "status": "missing"
+    },
+    {
+      "path": "tools/v3-assessment-scoring/policy.json",
+      "expectedSha256": "1c36b6ac5ab10252da6e1ca3f298a41f164fc97dea500c20cc254fb080a2d965",
+      "status": "missing"
+    }
+  ],
+  "integratedList": {
+    "family": "integrated-review-v1",
+    "maxRows": 3,
+    "guardLines": [
+      27,
+      41
+    ]
+  },
+  "approval": {
+    "driversRequired": 12,
+    "overallRequired": true,
+    "methodAdoptionsRequired": 2,
+    "verified": false
+  }
+}

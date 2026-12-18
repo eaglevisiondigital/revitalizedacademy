@@ -1,0 +1,11 @@
+{
+  "version": "rva-v4-openai-20261218.1",
+  "decision": "Use the OpenAI API for all Vitality Roadmaps. No alternative model provider or local report fallback.",
+  "authority": "Account owner directive in the V4 recovery round",
+  "provider": "openai",
+  "endpoint": "https://api.openai.com/v1/responses",
+  "store": false,
+  "audience": "founder_review_only",
+  "priorWorkingVersion": "rva-v4-working-20261217.1",
+  "priorWorkingDigest": "995b636d12e83731f08914f5a9f0d75d0bbc4ffc431016fc81a34f1e9f3ae5f6"
+}

@@ -1,0 +1,44 @@
+{
+  "version": "rva-v4-openai-20261218.1",
+  "scope": "private_founder_review",
+  "status": "working_partial",
+  "approved": false,
+  "complete": false,
+  "adoption": "openai_only_architecture_and_verified_working_rules",
+  "priorVersion": "rva-v4-working-20261217.1",
+  "architecture": {
+    "version": "rva-v4-openai-20261218.1",
+    "provider": "openai",
+    "endpoint": "https://api.openai.com/v1/responses",
+    "store": false,
+    "audience": "founder_review_only",
+    "ruling": "c0edb97988518dd4b2614697b277a50c4ec5a6471743635e3c7d110e16ad4f39",
+    "prior": "995b636d12e83731f08914f5a9f0d75d0bbc4ffc431016fc81a34f1e9f3ae5f6",
+    "learning": "36832ba385d344364f2f78114429af04e8dfce1cae9524a2879b4a774ad99028",
+    "formulas": "75a68fa99c842531a15d6cb98b9a7172e71ace22aedc271243b1a27f3b32e7fa",
+    "writing": "e3d1ea4ff0a2b4e704310152c4a210abd30f6105e55da6fc6ba1c170e2662ae3",
+    "schema": "5d2177249061b00c3768af0a471bd9c2c33455ffecf62e3b52ad7296ff2c6490",
+    "implementation": "e1ced25ecb4fc803827a5d7f1e9398b2b92573b881420341358d0fa0e82a6296",
+    "selectors": "daf6f1cbb3774a97f5dff8cdd372907c0f179b95e473f73165d55881181f611a",
+    "generator": "d5da0314cc1f70015b825e551cd14a6abe2c41918b608a93295777ea25bff66f",
+    "evidence": "9b057cde12101909c49c6884cd7b2cb7a247ebdfe743aa9fa5b9d2012762f9d7"
+  },
+  "knowledge": {
+    "records": 167,
+    "verified": 131
+  },
+  "unresolved": [
+    "knowledge-originals",
+    "authenticated-v3-revisions",
+    "assessment-to-stage",
+    "individual-concern",
+    "distinct-concern-aggregation",
+    "perceived-limitation-combination",
+    "overall-support-gap",
+    "case-adjusted-composition",
+    "full-v2-v3-run-archive",
+    "both-founders-edit-history",
+    "live-openai-model-and-runtime",
+    "private-founder-storage"
+  ]
+}

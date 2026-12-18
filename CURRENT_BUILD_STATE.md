@@ -1,3 +1,19 @@
+## V4 OpenAI API and evidence · December 18, 2026 · Draft PR #392
+
+The [working adoption](docs/operations/v4-openai-20261218.md) binds the earlier calibration, source history, 19 writing instructions and OpenAI-only generator for private Founder review. The working version remains partial with 131 of 167 KB records verified. The current preflight stops before reading personal answers. Synthetic Founder preview and OpenAI contract checks passed. No live model call, hosted installation, publication or release.
+
+## V4 working calibration · 17 December 2026 · Draft PR #392
+
+[Working rules](docs/operations/v4-working-calibration-20261217.md) adopted for offline Founder review. Verified 35 cited KB uploads, 40 referenced responses and nine new synthetic checks. Two Driver calculations have complete self-report mappings. The other ten and overall require unresolved operators and authenticated review history. Individual generation remains unavailable. No member read, hosted change or release.
+
+## Vitality Roadmap recovery and Founder preview · December 17, 2026 · Draft PR #392
+
+[Generator and source checks](docs/operations/v4-cited-draft-20261217.md) require a reference for every Driver and overall, all three authenticated histories and the verified inventory before real inputs are read. The [KB supplement](docs/operations/v4-kb-receipts-20261217.md) brings content verification to 131 of 167. The original December 16 receipt remains immutable. The [synthetic browser proof](docs/engineering/v4-founder-preview/README.md) checks approval and hold against the exact stored revision. The member reader stayed empty. Real history, full source coverage, an adopted stage mapper, scorer and composer and hosted integration remain unverified. No real report, release, migration, hosted configuration change or deployment.
+
+## Vitality Roadmap source recovery · December 16, 2026 · DT review
+
+[Recovery evidence and verification](docs/operations/v4-source-recovery-20261216.md) documents the incomplete source package, combined input adapter, offline revision comparison, private draft checks and separate single-report read contract. No approved V4 runtime, hosted generation, member write, migration or release. The existing Founder cohort is unchanged.
+
 ## Member password recovery · December 15, 2026 · PR only
 
 Production `member-password-reset` v10 already handles previously invited, released trial reservations. This candidate brings the same eligibility checks into main, adds a scoped **Send password reset** action in People, and records sanitized outcomes for self-service and staff requests. The [owner procedure](docs/operations/member-password-recovery.md) covers immediate recovery, verification and rollback. No bulk account changes are needed.
