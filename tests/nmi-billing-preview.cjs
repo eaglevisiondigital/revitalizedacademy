@@ -647,13 +647,15 @@ test('only #350 can issue the scoped Ontario TEST USD link, using the verified a
   });
   assert.equal((await handler(post(origin, data), context)).status, 503);
   values.RVA_BILLING_NMI_SANDBOX_USD_APPROVED = 'true';
-  assert.equal((await handler(post(origin, data), context)).status, 503);
-  const {billingPreviewEnvironment} = await import('../netlify/nmi-billing-preview-functions/_shared/environment.mts');
-  for (const [mapping, alias] of [['ccprocessora','ccprocessora'], ['8548094','ccprocessora'], ['ccprocessorb','ccprocessorb'],
-    ['8548095','ccprocessorb'], ['unexpected',undefined], ['',undefined], [undefined,'ccprocessora']]) {
+  const {billingPreviewEnvironment, testUsdProcessorAlias} = await import('../netlify/nmi-billing-preview-functions/_shared/environment.mts');
+  assert.equal(scope.acceptance.usdProcessor, 'ccprocessora');
+  for (const [mapping, expected] of [['ccprocessora','ccprocessora'], ['8548094','ccprocessora'], ['ccprocessorb','ccprocessorb'],
+    ['8548095','ccprocessorb'], ['unexpected',undefined], ['',undefined], [undefined,undefined]]) {
+    assert.equal(testUsdProcessorAlias(mapping), expected);
     values.RVA_NMI_SANDBOX_USD_PROCESSOR_ID = mapping;
     const binding = billingPreviewEnvironment(post(origin, data), context, globalThis.Netlify.env);
-    assert.equal(binding.get('RVA_NMI_SANDBOX_USD_PROCESSOR_ID'), alias);
+    assert.equal(binding.get('RVA_NMI_SANDBOX_USD_PROCESSOR_ID'), 'ccprocessora');
+    assert.equal((await handler(post(origin, data, false), context)).status, 401);
   }
   values.RVA_BILLING_NMI_SANDBOX_USD_APPROVED = 'false';
   assert.equal((await handler(post(origin, data), context)).status, 503);

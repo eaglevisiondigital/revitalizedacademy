@@ -60,8 +60,9 @@ export function billingPreviewEnvironment(
   const usdApproval = runtime.get('RVA_BILLING_NMI_SANDBOX_USD_APPROVED');
   if (sandbox.size && requested === acceptanceAlias &&
       usdApproval === 'true') {
-    const processor = runtime.get('RVA_NMI_SANDBOX_USD_PROCESSOR_ID')?.trim() ?? 'ccprocessora';
-    const alias = testUsdProcessorAlias(processor);
+    // The shared processor selector belongs to other previews. Use only the
+    // reviewed #350 selector. An absent or invalid selector keeps USD disabled.
+    const alias = testUsdProcessorAlias(scope.acceptance.usdProcessor);
     if (alias) sandbox.set('RVA_NMI_SANDBOX_USD_PROCESSOR_ID', alias);
   }
   if (!sandbox.size && !allowUnboundSandbox) throw Error('Billing preview NMI sandbox is unavailable');
