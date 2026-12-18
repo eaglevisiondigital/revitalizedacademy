@@ -271,13 +271,12 @@
       const {data, error} = await client.auth.getSession();
       if (guest !== selectedGuest) return;
       if (error || data.session?.user.id !== guest.user) { clear(); return; }
-      // Use the same signed-in CRM permissions and task fields as the contact drawer.
-      const result = await client.from('follow_up_tasks').insert({
-        contact_id: guest.id, assigned_to: guest.user, created_by: guest.user,
-        title, due_at: due.toISOString(), status: 'open', priority: 'normal'
+      // The server rechecks event and CRM access, and derives both staff IDs.
+      const result = await client.rpc('hhl_schedule_follow_up', {
+        p_contact_id:guest.id, p_title:title, p_due_at:due.toISOString()
       });
       if (guest !== selectedGuest) return;
-      if (result.error) {
+      if (result.error || !result.data) {
         connectStatus.textContent = 'Could not schedule this task. Check your access and try again.';
         submit.disabled = false;
         return;

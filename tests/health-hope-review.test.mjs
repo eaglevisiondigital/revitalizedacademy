@@ -423,9 +423,10 @@ test('Connect & Follow-Up stays in both registrant lists and schedules only for 
   const written = [];
   w.supabase = {createClient:() => ({
     auth:{getSession:async()=>({data:{session:actor}}),onAuthStateChange:()=>{}},
-    from(table) {
-      assert.equal(table, 'follow_up_tasks');
-      return {insert:async row => { written.push(row); return {error:null}; }};
+    async rpc(name, row) {
+      assert.equal(name, 'hhl_schedule_follow_up');
+      written.push(row);
+      return {data:lease.lease,error:null};
     }
   })};
   w.fetch = async (_,init) => Response.json(JSON.parse(init.body).action==='overview'
@@ -446,9 +447,8 @@ test('Connect & Follow-Up stays in both registrant lists and schedules only for 
     form.requestSubmit();
     await rendered();
     assert.match(doc.querySelector('#hhl-connect-status').textContent,/scheduled/);
-    assert.equal(written.at(-1).contact_id,guest.contact_id);
-    assert.equal(written.at(-1).assigned_to,actor.user.id);
-    assert.equal(written.at(-1).created_by,actor.user.id);
+    assert.equal(written.at(-1).p_contact_id,guest.contact_id);
+    assert.deepEqual(Object.keys(written.at(-1)).sort(),['p_contact_id','p_due_at','p_title']);
     doc.querySelector('#hhl-connect-close').click();
     assert.equal(doc.querySelector('#hhl-connect-name').textContent, '');
   }
