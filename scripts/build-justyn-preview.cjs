@@ -5,8 +5,9 @@ const {config, deploymentGuard,portalPreview,roundTwoDraft}=require('./staging/c
 const root=path.resolve(__dirname,'..');
 function build(env=process.env,out=path.join(root,'dist')) {
   const review = portalPreview(env);
-  const founderRound = review?.review === '397';
-  const bundle = review?.name === 'basecamp';
+  const acceptance = review?.review === '402';
+  const founderRound = acceptance || review?.review === '397';
+  const bundle = acceptance || review?.name === 'basecamp';
   if (!bundle && review?.name!=='justyn') throw Error('Requires the isolated Justyn preview');
   const c=config(env);
   deploymentGuard(c,env);
@@ -14,6 +15,10 @@ function build(env=process.env,out=path.join(root,'dist')) {
       c.supabaseUrl!=='https://ferlxtisjxdvkjkgkqiy.supabase.co'||c.paymentMode!=='synthetic') throw Error('TEST only');
   const files=new Set(require('../config/public-files.json').filter(file=>
     /^(?:portal\/(?:[^/]+\.(?:css|js)|index\.html|manifest\.webmanifest|affiliate-office\/.*\.(css|mjs))|member\/(?:index\.html|onboarding\/onboarding\.(?:css|js))|(?:js|css)\/[^/]+\.(?:css|js)|assets\/images\/revitalized-[\w-]+\.png)$/.test(file)));
+  files.add('member/profile-preferences.js');
+  if (acceptance) {
+    files.add('member/onboarding/index.html');
+  }
   if (founderRound) {
     files.add('portal/portal-contact-details.js');
     files.add('portal/portal-starting-score.js');
@@ -56,6 +61,9 @@ function build(env=process.env,out=path.join(root,'dist')) {
     const src=path.join(root,file);
     if((file!=='health-hope-live.html'&&file!=='disclaimer.html'&&!/^(assets|css|js|member|portal)\//.test(file))||file.includes('..')||fs.realpathSync(src)!==src) throw Error('Unsafe preview path');
     let data=fs.readFileSync(src);
+    if (acceptance && file==='member/onboarding/onboarding.js') {
+      data=require(path.join(root,'scripts/profile-reminder.cjs'))(data.toString());
+    }
     if(file.endsWith('.html')) data=data.toString()
       .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.57\.4\/dist\/umd\/supabase(?:\.min)?\.js/g,'/js/supabase.min.js')
       .replace(/<script [^>]*src="https:\/\/cdn\.jsdelivr\.net\/npm\/tus-js-client[^"]+"><\/script>/g,'');
@@ -92,8 +100,14 @@ function build(env=process.env,out=path.join(root,'dist')) {
   write('js/supabase.min.js',fs.readFileSync(path.join(root,'node_modules/@supabase/supabase-js/dist/umd/supabase.js')));
   write('runtime-config.js','window.RVA_PUBLIC_CONFIG='+JSON.stringify({...c,...(founderRound ? {hhlClassGroupsPreview:true} : {}),affiliateOfficeEnabled:true,affiliateReferralsEnabled:true})+';\n');
   write('_headers',`/*\n  Content-Security-Policy: connect-src 'self' ${c.supabaseUrl}; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'\n  X-Robots-Tag: noindex, nofollow, noarchive\n`);
-  write('_redirects','/ /portal/ 302\n/login /portal/ 302\n');
+  write('_redirects','/ /portal/ 302\n/login /portal/ 302\n'+
+    (acceptance ? '/api/* /.netlify/functions/api/:splat 200\n' : ''));
   write('justyn-preview-build.json',JSON.stringify({commit:env.COMMIT_REF,projectRef:c.projectRef}));
+  if (acceptance) {
+    const keyFile=path.join(root,'netlify/acceptance-preview-functions/public-key.json');
+    fs.writeFileSync(keyFile,`${JSON.stringify(c.supabaseKey)}\n`);
+    return {publicFiles:files.size,project:c.projectRef};
+  }
   const binding=path.join(root,'netlify/justyn-preview-functions/_shared/binding.mjs');
   fs.mkdirSync(path.dirname(binding),{recursive:true});
   fs.writeFileSync(binding,`export const origin=${JSON.stringify(c.appOrigin)}, project=${JSON.stringify(c.supabaseUrl)}, key=${JSON.stringify(c.supabaseKey)};\n`);
@@ -101,14 +115,16 @@ function build(env=process.env,out=path.join(root,'dist')) {
 }
 module.exports={build};
 if (require.main === module) {
-  if (process.argv[2] !== '--founder-round') console.log(build());
+  const acceptance = process.argv[2] === '--acceptance-corrections';
+  if (!acceptance && process.argv[2] !== '--founder-round') console.log(build());
   else {
-    if (portalPreview(process.env)?.review !== '397') throw Error('Requires PR 397');
+    const expected = acceptance ? '402' : '397';
+    if (portalPreview(process.env)?.review !== expected) throw Error('Requires PR '+expected);
     // The shared dist directory may contain a cached build from another PR.
     const scratch = fs.mkdtempSync(path.join(root, '.staging-private-338-round-'));
     const candidate = path.join(scratch, 'candidate');
     const result = build(process.env, candidate);
-    const output = path.join(root, 'founder-review-dist');
+    const output = path.join(root, acceptance ? 'acceptance-review-dist' : 'founder-review-dist');
     if (fs.existsSync(output)) {
       if (fs.realpathSync(output) !== output ||
           JSON.parse(fs.readFileSync(path.join(output, 'justyn-preview-build.json'))).projectRef !== result.project)

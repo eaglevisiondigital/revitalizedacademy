@@ -48,7 +48,7 @@ function publicFiles() {
     'assets/images/revitalized-logo-light-approved.png', 'assets/fonts/noto-sans/ofl.txt',
     'member/index.html', 'member/onboarding/onboarding.css', 'member/onboarding/onboarding.js',
     'member/navigation/member-dock.css', 'member/navigation/member-dock.js', 'member/profile-photo/profile-photo.js',
-    'member/app/index.html', 'member/progress/index.html', 'member/progress/page.js', 'member/progress/page.css',
+    'member/profile-preferences.js', 'member/app/index.html', 'member/progress/index.html', 'member/progress/page.js', 'member/progress/page.css',
     'member/progress/progress.js', 'member/progress/progress.css', 'member/progress/weekly-checkin.css'
   ]) files.add(file);
   for (const name of fs.readdirSync(path.join(root, 'member/app'))) {

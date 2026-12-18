@@ -43,7 +43,7 @@
     return copies;
   }
 
-  function page(box, record, {node, button, save, done}) {
+  function page(box, record, {node, button, skipProfile, save, done}) {
     const queue = remaining(record.roadmap);
     if (!queue.length || !record.roadmap_missing) throw Error('Roadmap questions unavailable');
     const section = queue[0].section;
@@ -54,7 +54,7 @@
     form.onsubmit = event => event.preventDefault();
     const title = node('h2', catalog.sections[section]);
     title.tabIndex = -1;
-    form.append(node('small','Vitality Roadmap · '+queue.length+' unanswered'), title);
+    form.append(node('small','Vitality Roadmap · '+queue.length+' unanswered'), title, skipProfile());
     if (!section) form.append(node('p','Answer for yourself as an adult. Your responses are saved to your profile. This service does not provide urgent care or a diagnosis.'));
     let topic;
     for (const q of items) {

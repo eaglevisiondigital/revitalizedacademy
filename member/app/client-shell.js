@@ -85,8 +85,8 @@
       wait.hidden = true;
       workspace.hidden = false;
       if (opening) renderDashboard(null, true);
-      void profilePhoto?.load(userId);
-      void memberIntake?.load(userId);
+      void profilePhoto?.load(userId, data.user.user_metadata);
+      void memberIntake?.load(userId, data.user.user_metadata);
       void healthMission?.load(userId);
       void loadDashboard(run);
       void loadNotificationBadge(run);
