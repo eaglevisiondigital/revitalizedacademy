@@ -100,4 +100,22 @@ function build(env=process.env,out=path.join(root,'dist')) {
   return {publicFiles:files.size,project:c.projectRef};
 }
 module.exports={build};
-if(require.main===module)console.log(build());
+if (require.main === module) {
+  if (process.argv[2] !== '--founder-round') console.log(build());
+  else {
+    if (portalPreview(process.env)?.review !== '397') throw Error('Requires PR 397');
+    // The shared dist directory may contain a cached build from another PR.
+    const scratch = fs.mkdtempSync(path.join(root, '.staging-private-338-round-'));
+    const candidate = path.join(scratch, 'candidate');
+    const result = build(process.env, candidate);
+    const output = path.join(root, 'founder-review-dist');
+    if (fs.existsSync(output)) {
+      if (fs.realpathSync(output) !== output ||
+          JSON.parse(fs.readFileSync(path.join(output, 'justyn-preview-build.json'))).projectRef !== result.project)
+        throw Error('Unexpected previous review directory');
+      fs.renameSync(output, path.join(scratch, 'previous'));
+    }
+    fs.renameSync(candidate, output);
+    console.log(result);
+  }
+}

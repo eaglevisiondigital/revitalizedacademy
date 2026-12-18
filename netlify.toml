@@ -533,8 +533,8 @@
   directory = "scripts/staging/library-preview/empty"
 
 [context."codex/justyn-round-1217"]
-  command = "node scripts/build-justyn-preview.cjs"
-  publish = "dist"
+  command = "node scripts/build-justyn-preview.cjs --founder-round"
+  publish = "founder-review-dist"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."codex/justyn-round-1217".environment]
@@ -544,8 +544,8 @@
   directory = "netlify/justyn-preview-functions"
 
 [context."pull/397/head"]
-  command = "node scripts/build-justyn-preview.cjs"
-  publish = "dist"
+  command = "node scripts/build-justyn-preview.cjs --founder-round"
+  publish = "founder-review-dist"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."pull/397/head".environment]
@@ -555,8 +555,8 @@
   directory = "netlify/justyn-preview-functions"
 
 [context."refs/pull/397/head"]
-  command = "node scripts/build-justyn-preview.cjs"
-  publish = "dist"
+  command = "node scripts/build-justyn-preview.cjs --founder-round"
+  publish = "founder-review-dist"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."refs/pull/397/head".environment]
