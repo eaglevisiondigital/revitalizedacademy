@@ -26,6 +26,9 @@ async function capture(page, name) {
   const file = name + '-' + page.viewportSize().width + '.png';
   await page.mouse.move(1, 1);
   await page.evaluate(() => document.fonts.ready);
+  await page.locator('iframe[title="Netlify Drawer"]').evaluateAll(frames => {
+    for (const frame of frames) frame.style.setProperty('display', 'none', 'important');
+  });
   await page.screenshot({ path: path.join(out, file), animations: 'disabled' });
   report.screenshots.push(file);
 }
@@ -76,6 +79,10 @@ async function inspectHeader(page, current, firstVisit) {
   const links = header.locator('a[data-dashboard]');
   const labels = { account: 'Owner', 'health-hope-live': 'Health & Hope Live', advocate: current === 'advocate' ? 'Advocate' : 'Advocate Office' };
   await summary.waitFor();
+  if (current === 'advocate') {
+    await page.waitForFunction(() => Array.from(document.styleSheets).some(sheet =>
+      sheet.href?.includes('/portal/affiliate-office/office.css')));
+  }
   await header.locator('a[data-dashboard="account"]').waitFor({ state: 'attached' });
   await header.locator('a[data-dashboard="health-hope-live"]').waitFor({ state: 'attached' });
   await header.locator('a[data-dashboard="advocate"]').waitFor({ state: 'attached' });
@@ -147,6 +154,7 @@ async function runWidth(browser, width) {
   await context.route('**/*', async route => {
     const req = route.request();
     const url = new URL(req.url());
+    if (url.origin === 'https://app.netlify.com' && url.pathname === '/cdp/') return route.abort();
     if (url.origin !== origin || req.method() !== 'GET' || url.pathname.startsWith('/api/') || req.headers().authorization) {
       report.errors.push('Unexpected request to ' + url.origin + url.pathname);
       return route.abort();

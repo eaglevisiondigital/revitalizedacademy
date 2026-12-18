@@ -18,4 +18,11 @@ buildPreview({
   previewOrigin: DEPLOY_PRIME_URL, previewSupabaseUrl: PREVIEW_SUPABASE_URL,
   previewPublicKey: 'sb_publishable_synthetic_preview_no_network',
 });
+// Netlify injects a review drawer. Its frame is blocked by the read-only CSP
+// and would otherwise cover the mobile controls with an empty rectangle.
+for (const page of ['portal/index.html', 'portal/health-hope-live.html']) {
+  const file = path.join(outputDir, 'public', page);
+  const style = '<style>[data-netlify-deploy-id][data-netlify-site-id]{display:none!important}</style>';
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('</head>', style + '</head>'));
+}
 fs.writeFileSync(path.join(outputDir, 'public/preview.json'), JSON.stringify({ commit: COMMIT_REF }));
