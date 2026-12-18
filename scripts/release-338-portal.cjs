@@ -145,6 +145,21 @@ function messaging(source) {
 }
 
 module.exports = new Map([
+  // Keep the locked Health & Hope Live section and mobile layout. Take only
+  // the heading and the two versioned hero dependencies from the checkout.
+  ['index.html', (source, locked) => {
+    for (const pattern of [
+      /<h1 id="hero54-title">[^\n]*?<\/h1>/g,
+      /href="css\/hero54\.css\?v=[\w-]+"/g,
+      /src="js\/app\.js\?v=[\w-]+"/g,
+    ]) {
+      const before = locked.match(pattern);
+      const after = source.match(pattern);
+      if (before?.length !== 1 || after?.length !== 1) throw Error('Missing or duplicate homepage marker: ' + pattern);
+      locked = replace(locked, before[0], after[0]);
+    }
+    return locked;
+  }],
   // Use the same runtime configuration and checkout validator on the locked
   // Journey page as on the other pages. Keep the existing environment checks.
   ['journey/index.html', (_source, locked) => replace(locked, '  <script src="journey107.js?v=112" defer></script>',

@@ -1,0 +1,47 @@
+name: Verify production hero candidate
+on:
+  push:
+    branches: [codex/rva-hero-release-338]
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NETLIFY: 'true'
+      CONTEXT: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build static files without deploying
+        run: |
+          node scripts/prepare-repdb.cjs && node scripts/build-production-vitality.cjs
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const receipt = require('./production-dist-recovery-evidence.json');
+          const hero = require('./config/release-338-public-files.json').homepage_hero;
+          for (const file of hero) {
+            const change = receipt.changes.find(entry => entry.path === file);
+            assert.ok(change, 'Missing update for ' + file);
+            console.log(file, change.bytes, change.sha256);
+            if (file !== 'index.html') assert.deepEqual(fs.readFileSync('production-dist/' + file), fs.readFileSync(file));
+          }
+          const html = fs.readFileSync('production-dist/index.html', 'utf8');
+          const title = html.match(/<h1 id="hero54-title">(.+?)<\/h1>/)[1].replace(/<[^>]+>/g, '');
+          assert.equal(title, "Chronic Health Struggles Shouldn't Define Your Family's Future");
+          console.log(title);
+          JS
+          mkdir evidence
+          cp production-dist/index.html production-dist-recovery-evidence.json evidence/
+          find production-dist -type f -print0 | sort -z | xargs -0 sha256sum > evidence/files.sha256
+          grep 'id="hero54-title"' production-dist/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: static-hero-evidence
+          path: evidence
