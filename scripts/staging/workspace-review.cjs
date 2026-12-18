@@ -4,10 +4,11 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { buildPreview, PREVIEW_SUPABASE_URL } = require('../build-office-preview.cjs');
-const { NETLIFY, CONTEXT, SITE_ID, HEAD, REVIEW_ID, DEPLOY_PRIME_URL, COMMIT_REF } = process.env;
+const { NETLIFY, CONTEXT, SITE_ID, HEAD, BRANCH, REVIEW_ID, DEPLOY_PRIME_URL, COMMIT_REF } = process.env;
 
 if (NETLIFY !== 'true' || CONTEXT !== 'deploy-preview' || SITE_ID !== 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' ||
-    HEAD !== 'codex/rva-portal-controls-20261218' || !/^[1-9]\d*$/.test(REVIEW_ID) ||
+    ![HEAD, BRANCH].some(ref => ['codex/rva-portal-controls-20261218', 'pull/398/head', 'refs/pull/398/head'].includes(ref)) ||
+    REVIEW_ID !== '398' ||
     DEPLOY_PRIME_URL !== 'https://deploy-preview-' + REVIEW_ID + '--revitalizedacademy.netlify.app' ||
     !/^[a-f0-9]{40}$/.test(COMMIT_REF)) throw Error('Expected the isolated workspace review');
 
