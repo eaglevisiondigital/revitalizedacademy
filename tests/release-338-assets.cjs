@@ -186,7 +186,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2"/);
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
   assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
-  assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=14"/);
+  assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=15"/);
   await t.test('the locked contact drawer loads a single functional member recovery action', async t => {
     const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
     t.after(() => window.close());
