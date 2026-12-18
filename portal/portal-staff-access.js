@@ -307,7 +307,16 @@
 
   async function inviteStaff(event){
     event.preventDefault();
-    if(inviteSubmitting||(advocateInvite&&!canInviteAdvocate()))return;
+    if(!myPermissions["staff.manage"]||inviteSubmitting||(advocateInvite&&!canInviteAdvocate()))return;
+    const contactScope=el("staff-invite-contact-scope").value;
+    if(!advocateInvite&&window.RVA_PUBLIC_CONFIG?.managedBillingOnly===true&&contactScope!=="assigned"){
+      setStatus("staff-invite-status","Choose Assigned People Only for TEST billing staff.","error");
+      return;
+    }
+    if(!advocateInvite&&!["assigned","all","none"].includes(contactScope)){
+      setStatus("staff-invite-status","Choose a People data scope before inviting staff.","error");
+      return;
+    }
     const submitLabel=advocateInvite?"Send Advocate Invitation":"Send Staff Invitation";
     inviteSubmitting=true;
     const submitButton=el("staff-invite-form").querySelector('button[type="submit"]');
@@ -352,17 +361,13 @@
         await load();
         return;
       }
-      const billingPreview=window.RVA_PUBLIC_CONFIG?.managedBillingOnly === true;
-      if(billingPreview && el("staff-invite-contact-scope").value!=="assigned"){
-        throw Error("Choose Assigned People Only for TEST billing staff.");
-      }
       const data=await invoke({
         action:"invite",
         display_name:name,
         email,
         phone,
         role,
-        ...(billingPreview ? {contact_scope:"assigned"} : {}),
+        contact_scope:contactScope,
         reason
       });
 

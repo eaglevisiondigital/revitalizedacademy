@@ -182,7 +182,12 @@ function buildPreview(input) {
   }
   const scripts = c.hhlStaffPreview ? [...SCRIPTS, 'portal/portal-messaging.js'] : SCRIPTS;
   const styles = c.hhlStaffPreview ? [...STYLES, 'portal/portal-messaging.css'] : STYLES;
-  const selected = ['portal/index.html', HEALTH_HOPE_PAGE, ...scripts, ...styles, ...OFFICE_FILES, QR_ENCODER, ...IMAGES];
+  // The signed-in emerald field and the actual type metrics are part of the visual fixture.
+  const visualReview = c.workspaceFixture && c.repositorySource;
+  const fonts = visualReview ? ['assets/fonts/noto-sans/noto-sans-latin-wght-normal.woff2', 'assets/fonts/noto-sans/ofl.txt'] : [];
+  const selectedStyles = visualReview ? [...new Set([...styles, 'css/review-standard.css',
+    ...require('../config/public-files.json').filter(file => /^portal\/[\w-]+\.css$/.test(file))])] : styles;
+  const selected = ['portal/index.html', HEALTH_HOPE_PAGE, ...scripts, ...selectedStyles, ...OFFICE_FILES, QR_ENCODER, ...IMAGES, ...fonts];
   const scriptSource = c.workspaceFixture ? "'self'" : "'self' " + SDK;
   const connectSource = c.workspaceFixture ? "'none'" : "'self' " + c.previewSupabaseUrl;
   const csp = `default-src 'none'; script-src ${scriptSource}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src ${connectSource}; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src 'none'; frame-ancestors 'none'`;
@@ -235,7 +240,7 @@ function buildPreview(input) {
           const href = tag.match(/\bhref=["']([^"']+)["']/i)?.[1];
           const target = href && new URL(href, c.previewOrigin + '/portal/');
           const asset = target?.pathname.slice(1);
-          if (target?.origin === c.previewOrigin && (rel === 'stylesheet' ? styles.includes(asset) || asset === OFFICE_STYLE : IMAGES.includes(asset))) return tag;
+          if (target?.origin === c.previewOrigin && (rel === 'stylesheet' ? selectedStyles.includes(asset) || asset === OFFICE_STYLE : IMAGES.includes(asset))) return tag;
           excludedStyles.push(href || '[unresolved link]'); return '';
         });
         // Static Netlify headers remain authoritative; this also fences local

@@ -22,9 +22,9 @@
   <link rel="stylesheet" href="portal-action-center.css?v=109">
   <link rel="stylesheet" href="portal-work-desk.css?v=round2-20261214">
   <link rel="stylesheet" href="portal-client-foundation.css?v=113">
-  <link rel="stylesheet" href="portal-coaching.css?v=115">
+  <link rel="stylesheet" href="portal-coaching.css?v=weekly-20261217">
   <link rel="stylesheet" href="portal-health-mission.css?v=2">
-  <link rel="stylesheet" href="portal-wellness.css?v=120">
+  <link rel="stylesheet" href="portal-wellness.css?v=121">
   <link rel="stylesheet" href="portal-overrides.css?v=118">
   <link rel="stylesheet" href="portal-learning.css?v=119">
   <link rel="stylesheet" href="portal-member-messaging.css?v=review-20261214">
@@ -460,6 +460,18 @@
               <p class="form-status" role="status"></p>
             </section>
 
+            <section id="client-member-profile" class="contact-section" aria-labelledby="client-profile-title" hidden>
+              <div class="contact-section-heading">
+                <div>
+                  <p class="section-kicker">COACHING</p>
+                  <h3 id="client-profile-title">Client profile</h3>
+                </div>
+                <button type="button" class="secondary-button compact-action">Refresh</button>
+              </div>
+              <p role="status" class="form-status"></p>
+              <div class="contact-info-grid"></div>
+            </section>
+
             <section id="client-wellness-section" class="contact-section client-wellness-section hidden">
               <div class="contact-section-heading">
                 <div>
@@ -795,7 +807,27 @@
                   <p class="section-kicker">CONTACT</p>
                   <h3>Contact details</h3>
                 </div>
+                <button type="button" id="contact-edit" class="secondary-button compact hidden"
+                        aria-expanded="false" aria-controls="contact-details-form">Edit details</button>
               </div>
+              <form id="contact-details-form" class="contact-form-grid hidden" autocomplete="off">
+                <label><span>First name</span><input name="first_name" maxlength="100"></label>
+                <label><span>Last name</span><input name="last_name" maxlength="100"></label>
+                <label><span>Email</span><input name="email" type="email" maxlength="254"></label>
+                <label><span>Phone</span><input name="phone" type="tel" maxlength="40"></label>
+                <label><span>City</span><input name="city" maxlength="100"></label>
+                <label><span>State or province</span><input name="state" maxlength="100"></label>
+                <label><span>Country</span><input name="country" maxlength="100" list="contact-countries"></label>
+                <datalist id="contact-countries">
+                  <option value="Canada"></option><option value="United States"></option><option value="United Kingdom"></option>
+                </datalist>
+                <p class="contact-form-wide panel-note">Editing the contact email leaves the sign-in email unchanged.</p>
+                <div class="contact-form-actions contact-form-wide">
+                  <button class="primary-button compact" type="submit">Save details</button>
+                  <button class="secondary-button compact" type="button" id="contact-edit-cancel">Cancel</button>
+                </div>
+              </form>
+              <p id="contact-details-status" class="form-status" role="status"></p>
               <div class="contact-info-grid">
                 <div><span>Email</span><strong id="contact-email">—</strong></div>
                 <div><span>Phone</span><strong id="contact-phone">—</strong></div>
@@ -2551,13 +2583,18 @@
               <label><span>Version</span><input id="agreement-template-version" type="text" maxlength="40" value="1.0" required></label>
               <label class="people-wide"><span>Name</span><input id="agreement-template-name" type="text" maxlength="240" required></label>
               <label class="people-wide"><span>Description</span><textarea id="agreement-template-description" rows="2" maxlength="2000"></textarea></label>
+              <label class="people-wide"><span>Agreement type</span><select id="agreement-template-kind"><option value="client_contract">Enrollment contract</option><option value="general">General agreement</option></select></label>
               <label class="people-wide"><span>Agreement text</span><textarea id="agreement-template-content" rows="14" required></textarea></label>
-              <label><span>Program</span><select id="agreement-template-program"><option value="">Not tied to a program</option></select></label>
-              <label class="client-document-visible"><input id="agreement-template-required" type="checkbox" checked><span>Required for this program</span></label>
+              <p id="agreement-template-guidance" class="people-wide panel-note">Every edit creates a new draft version. Existing copies and signatures stay unchanged. For enrollment, include {{client_name}}, {{program_name}} and {{appendix_a_plan_structure}} where the client, program and terms should appear. Save the draft, then review it before attaching it to a plan.</p>
+              <div id="agreement-attachment" class="people-wide hidden">
+                <label><span>Program, plan and currency</span><select id="agreement-template-plan"></select></label>
+                <p id="agreement-attachment-note" class="panel-note"></p>
+                <label class="client-document-visible"><input id="agreement-template-confirm" type="checkbox"><span>I reviewed this approved version and the selected plan.</span></label>
+              </div>
             </div>
             <div class="people-form-actions">
               <button class="secondary-button" type="button" data-agreement-template-close>Cancel</button>
-              <button class="primary-button" type="submit">Publish Agreement</button>
+              <button id="agreement-template-submit" class="primary-button" type="submit">Save draft</button>
             </div>
             <p id="agreement-template-status" class="form-status" aria-live="polite"></p>
           </form>
@@ -2733,8 +2770,6 @@
           </div>
           <div class="live-pill"><span></span> Live ReVitalized Academy 1.0 Data</div>
         </div>
-
-        <nav id="portal-workspace-entries" class="workspace-entries" aria-label="Workspaces"></nav>
 
         <section aria-labelledby="metrics-title">
           <div class="section-heading">
@@ -3062,7 +3097,7 @@
               <p class="section-kicker">TEAM CALENDAR</p>
               <h2 id="team-calendar-title">Consultations &amp; Coaching Schedule</h2>
               <p class="panel-note">One schedule for interviews, consultations and coaching sessions across the ReVitalized team.</p>
-              <p class="panel-note calendar-events-guide">Event managers can <a href="/portal/health-hope-live#scheduling">schedule Health &amp; Hope Live and group classes</a>.</p>
+              <p class="panel-note calendar-events-guide"><a href="/portal/health-hope-live#team-meetings">Team meetings</a> · Event managers can schedule <a href="/portal/health-hope-live#classes">group classes and team meetings</a> or <a href="/portal/health-hope-live#scheduling">Health &amp; Hope Live</a>.</p>
             </div>
             <div id="team-calendar-conflict-chip" class="team-calendar-conflict-chip">0 conflicts</div>
           </div>
@@ -3174,6 +3209,29 @@
           <section id="executive-detail" class="executive-subpanel" aria-live="polite" tabindex="-1" hidden></section>
           <section id="executive-reconciliation" class="executive-subpanel" hidden></section>
           <section id="executive-checkins" class="executive-subpanel" hidden></section>
+          <section id="executive-billing" class="executive-subpanel" aria-labelledby="executive-billing-title" hidden>
+            <div class="report-heading">
+              <h3 id="executive-billing-title">Owner billing report</h3>
+              <button id="executive-roster-button" class="report-action" type="button" aria-expanded="false" aria-controls="executive-roster">Members by plan</button>
+            </div>
+            <div id="executive-roster" aria-live="polite" hidden></div>
+            <p>Review payments, refunds and voids by currency. Select up to 366 days, including both dates.</p>
+            <form id="executive-billing-form" class="report-heading">
+              <label>From (UTC) <input class="report-action" type="date" id="executive-billing-from" required></label>
+              <label>Through (UTC) <input class="report-action" type="date" id="executive-billing-through" required></label>
+              <button class="report-action" type="submit">Run report</button>
+              <button id="executive-billing-export" class="report-action" type="button" hidden>Export ledger CSV</button>
+            </form>
+            <p id="executive-billing-status" role="status"></p>
+            <div id="executive-billing-results"></div>
+            <details>
+              <summary>How to read the totals and ledger</summary>
+              <p>Online totals use successful ledger entries on the date of each event. Test activity may require reconciliation. A void cancels a charge. Only a refund represents money returned after a charge.</p>
+              <p>Manual totals count recorded payments, refunds and reversals by date received. Withdrawn entries remain visible at zero net. Waivers, separately tracked external schedules and adjustments are excluded.</p>
+              <p>Lead source uses the client’s recorded answer to “How did you hear about us?” Each group counts distinct clients with activity, so a client can appear in several groups. Payments without an explicit plan stay unassigned.</p>
+              <p>Daily totals need settlement data for batch reconciliation. The tax preparation summary shows payment activity only. Calculating tax due requires itemized tax and jurisdiction. Revenue by advocate needs a verified payment link to an advocate. Registration and assessment referrals alone cannot establish payment credit.</p>
+            </details>
+          </section>
 
           <div class="executive-pulse-grid">
             <section class="executive-subpanel">
@@ -3334,6 +3392,13 @@
           <div id="work-desk-stats" class="work-desk-stats"></div>
 
           <div class="work-desk-toolbar">
+            <label hidden>
+              <span>Staff or advocate</span>
+              <select id="work-person-filter">
+                <option value="">Everyone</option>
+                <option value="unassigned">Unassigned</option>
+              </select>
+            </label>
             <label>
               <span>Category</span>
               <select id="work-category-filter">
@@ -3592,12 +3657,13 @@
   <script defer src="portal-journey.js?v=119"></script>
   <script defer src="portal-pipeline.js?v=167"></script>
   <script defer src="portal-action-center.js?v=billing-20261215"></script>
-  <script defer src="portal-work-desk.js?v=round2-20261214"></script>
+  <script defer src="portal-work-desk.js?v=justyn-20261217"></script>
+  <script defer src="portal-contact-details.js?v=justyn-20261217"></script>
   <script defer src="portal-client-foundation.js?v=114"></script>
-  <script defer src="portal-coaching.js?v=billing-20261215"></script>
+  <script defer src="portal-coaching.js?v=weekly-20261217"></script>
   <script defer src="portal-health-mission.js?v=2"></script>
   <script defer src="portal-wellness.js?v=billing-20261215"></script>
-  <script defer src="portal-starting-score.js?v=1"></script>
+  <script defer src="portal-starting-score.js?v=2"></script>
   <script defer src="portal-nutrition-review.js?v=103"></script>
   <script defer src="portal-overrides.js?v=nmi-20261214"></script>
   <script defer src="portal-learning.js?v=billing-20261215"></script>
@@ -3605,7 +3671,7 @@
   <script defer src="portal-companion.js?v=124"></script>
   <script defer src="portal-health-integrations.js?v=123"></script>
   <script defer src="portal-challenges.js?v=round2-20261214"></script>
-  <script defer src="portal-executive.js?v=167-review-20261214"></script>
+  <script defer src="portal-executive.js?v=167-billing-20261215"></script>
   <script defer src="portal-community.js?v=wins-2"></script>
   <script defer src="portal-refuel.js?v=167"></script>
   <script defer src="portal-exercise-library.js?v=100"></script>
@@ -3625,7 +3691,7 @@
   <script defer src="portal-documents.js?v=review-20261214"></script>
   <script defer src="portal-billing.js?v=nmi-20261214"></script>
   <script defer src="portal-client-billing.js?v=payments-20261215"></script>
-  <script defer src="portal-agreements.js?v=148"></script>
+  <script defer src="portal-agreements.js?v=library-20261215"></script>
   <script defer src="portal-client-lifecycle.js?v=106"></script>
   <script defer src="portal-coaching-membership.js?v=payments-20261215"></script>
   <script defer src="portal-payment-requests.js?v=payments-20261215"></script>

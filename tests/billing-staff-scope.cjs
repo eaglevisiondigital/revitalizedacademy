@@ -36,6 +36,7 @@ for (const role of ['financial', 'support']) {
       input('form').requestSubmit();
       await tick();
       assert.match(input('status').textContent, /Assigned People Only/);
+      assert.equal(input('form').querySelector('[type="submit"]').disabled, false);
       assert.equal(requests.length, 0);
     }
     input('contact-scope').value = 'assigned';
@@ -43,6 +44,7 @@ for (const role of ['financial', 'support']) {
     await tick();
     assert.equal(requests.length, 1);
     assert.equal(requests[0].name, 'staff-management');
+    assert.equal(requests[0].body.action, 'invite');
     assert.equal(requests[0].body.role, role);
     assert.equal(requests[0].body.contact_scope, 'assigned');
   });

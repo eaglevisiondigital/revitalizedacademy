@@ -43,15 +43,15 @@ function build(env=process.env,output=path.join(root,'dist')){
     .replace(environmentScripts, '')
     .replace(/<head([^>]*)>/i,'<head$1>\n<script src="/runtime-config.js"></script>\n<script src="/js/environment.js"></script>\n');
    if(billing&&file==='portal/index.html'){
-    text=text.replace('src="portal-client-foundation.js?v=114"', 'src="portal-client-foundation.js?v=20261214"')
-      .replace(/(portal-staff-access\.js\?v=)[^"]+/, '$1billing-assigned-350')
-      .replace('</body>', '<script defer src="/pay/nmi-card.js"></script>\n<script defer src="portal-test-hold.js?v=20261217"></script>\n</body>')
-      .replace(/(portal-(?:(?:client-)?billing|invoices|overrides|payment-requests|coaching-membership|client-lifecycle)\.(?:js|css)\?v=)[^"]+/g,
-        (_, prefix) => prefix + '20261217-r3');
+    text=text.replace('</body>', '<script defer src="/pay/nmi-card.js"></script>\n<script defer src="portal-test-hold.js"></script>\n</body>');
    }
    if(billing){
-    text=text.replace(/(src="\/(?:pay\/(?:payment|nmi-card|subscription\/checkout)|member\/onboarding\/onboarding)\.js)(?:\?v=[^"]*)?"/g,
-      '$1?v=20261217-r3"');
+    // The stable preview alias must load staff, checkout and member assets from the same commit.
+    text=text.replace(/(src|href)="((?:portal[\w-]*|\/pay\/[\w/-]+|\/member\/onboarding\/onboarding)\.(?:js|css))(?:\?v=[^"]*)?"/g,
+      (tag, attribute, url) => {
+       const asset=path.posix.resolve('/',path.posix.dirname(file),url).slice(1);
+       return files.includes(asset) ? attribute+'="'+url+'?v='+env.COMMIT_REF.slice(0,12)+'"' : tag;
+      });
    }
    fs.writeFileSync(target,text);
   }else fs.copyFileSync(source,target);

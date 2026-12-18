@@ -1,0 +1,30 @@
+{
+  "origin": "http://127.0.0.1:4199",
+  "role": "Coach",
+  "route": "/portal/ → member record → Manage Coaching → Weekly check-ins",
+  "http_status": 200,
+  "checkin_id": "3e163e54-7902-46e8-8766-0e29b19101d6",
+  "status": "submitted",
+  "visible_answers": [
+    "Best thing that happened for your health this week?\n I walked after lunch four days this week.",
+    "What could have gone better?\n I could have planned breakfast on travel days.",
+    "Honestly rate overall mood.\n 8",
+    "Speedbumps/roadblocks?\n Two late meetings.",
+    "Clarity on what to do to reach goals (1-10).\n 9",
+    "Energized 1-10.\n 8",
+    "Athletic 1-10.\n 7",
+    "Refined 1-10.\n 6",
+    "Organized 1-10.\n 8",
+    "Honestly, how healthy did you feel 1-10 (history over time).\n 9",
+    "Changes in symptoms, positive or negative?\n Less stiffness on morning walks.",
+    "How could your coach and RVA help you better?\n Help me plan two travel breakfasts.",
+    "Average Sleep\n 7.5 hours",
+    "Cognitive clarity 1-10\n 7",
+    "Stress 1-10\n 3",
+    "Bodyweight\n 165.25 lb",
+    "Waist\n 32.5 in",
+    "Thigh\n 21 in",
+    "Arm\n 12.25 in",
+    "Neck\n 14 in"
+  ]
+}

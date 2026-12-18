@@ -204,3 +204,26 @@ test('five rapid contact submits lock immediately, make one secure start and no 
 test('pending opaque mail credential survives script-loading reload and clears after direct resume',async()=>{
  const s=server(),p=await page(s,'none');p.w.sessionStorage.setItem('rva_vitality_pending_link_v1','a'.repeat(64));p.w.eval(fs.readFileSync(path.join(root,'js/vitality-resume.js'),'utf8'));await sleep(5);assert.equal(p.doc.querySelector('[data-assessment-step]').hidden,false);assert.equal(s.requests.filter(r=>r.action==='redeem').length,1);assert.equal(s.requests.filter(r=>r.action==='recover').length,0);assert.equal(p.w.sessionStorage.getItem('rva_vitality_pending_link_v1'),null);p.close();
 });
+
+test('Multiple goals, symptom cards and both Other notes survive a verified draft restore',async()=>{
+ const state=server(), first=await page(state);
+ first.set('assessment_for',true,'Myself');
+ first.set('assessment_consent',true);
+ first.set('disclaimer_acknowledgment',true);
+ for (const value of ['Energy','Sleep','Other']) first.set('primary_goals',true,value);
+ assert.equal(first.set('primary_goals',true,'Pain').checked,false);
+ first.set('primary_goals_other','Synthetic goal');
+ for (const value of ['Dry mouth','Other']) first.set('hydration_symptoms',true,value);
+ first.set('hydration_other','Synthetic hydration detail');
+ await first.flush();
+ first.close();
+ const resumed=await page(state,'session');
+ const checked=name=>Array.from(resumed.form.querySelectorAll('[name="'+name+'"]:checked'),c=>c.value);
+ assert.deepEqual(checked('primary_goals'),['Energy','Sleep','Other']);
+ assert.deepEqual(checked('hydration_symptoms'),['Dry mouth','Other']);
+ assert.equal(resumed.form.querySelectorAll('[data-symptom-screen=hydration] [data-symptom-card]').length,2);
+ assert.equal(resumed.form.elements.primary_goals_other.value,'Synthetic goal');
+ assert.equal(resumed.form.elements.hydration_other.value,'Synthetic hydration detail');
+ assert.equal(state.finals,0);
+ resumed.close();
+});

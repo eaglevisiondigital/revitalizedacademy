@@ -1,0 +1,400 @@
+{
+  "origin": "https://deploy-preview-398--revitalizedacademy.netlify.app",
+  "commit": "adbd1269f3590e10f61075dcfb50cef87c9e533c",
+  "after": false,
+  "checks": [
+    {
+      "width": 1440,
+      "current": "account",
+      "label": "Owner",
+      "url": "https://deploy-preview-398--revitalizedacademy.netlify.app/portal/#dashboard",
+      "options": [
+        "Owner",
+        "Health & Hope Live",
+        "Advocate Office"
+      ]
+    },
+    {
+      "width": 1440,
+      "current": "advocate",
+      "label": "Advocate",
+      "url": "https://deploy-preview-398--revitalizedacademy.netlify.app/portal/?workspace=affiliate#dashboard",
+      "options": [
+        "Owner",
+        "Health & Hope Live",
+        "Advocate"
+      ]
+    },
+    {
+      "width": 1440,
+      "current": "health-hope-live",
+      "label": "Health & Hope Live",
+      "url": "https://deploy-preview-398--revitalizedacademy.netlify.app/portal/health-hope-live",
+      "options": [
+        "Owner",
+        "Health & Hope Live",
+        "Advocate Office"
+      ]
+    },
+    {
+      "width": 1440,
+      "current": "advocate",
+      "label": "Advocate",
+      "url": "https://deploy-preview-398--revitalizedacademy.netlify.app/portal/?workspace=affiliate#dashboard",
+      "options": [
+        "Owner",
+        "Health & Hope Live",
+        "Advocate"
+      ]
+    },
+    {
+      "width": 1440,
+      "current": "account",
+      "label": "Owner",
+      "url": "https://deploy-preview-398--revitalizedacademy.netlify.app/portal/#dashboard",
+      "options": [
+        "Owner",
+        "Health & Hope Live",
+        "Advocate Office"
+      ]
+    },
+    {
+      "width": 1440,
+      "current": "health-hope-live",
+      "label": "Health & Hope Live",
+      "url": "https://deploy-preview-398--revitalizedacademy.netlify.app/portal/health-hope-live",
+      "options": [
+        "Owner",
+        "Health & Hope Live",
+        "Advocate Office"
+      ]
+    },
+    {
+      "width": 1440,
+      "current": "account",
+      "label": "Owner",
+      "url": "https://deploy-preview-398--revitalizedacademy.netlify.app/portal/#dashboard",
+      "options": [
+        "Owner",
+        "Health & Hope Live",
+        "Advocate Office"
+      ]
+    },
+    {
+      "width": 390,
+      "current": "account",
+      "label": "Owner",
+      "url": "https://deploy-preview-398--revitalizedacademy.netlify.app/portal/#dashboard",
+      "options": [
+        "Owner",
+        "Health & Hope Live",
+        "Advocate Office"
+      ]
+    },
+    {
+      "width": 390,
+      "current": "advocate",
+      "label": "Advocate",
+      "url": "https://deploy-preview-398--revitalizedacademy.netlify.app/portal/?workspace=affiliate#dashboard",
+      "options": [
+        "Owner",
+        "Health & Hope Live",
+        "Advocate"
+      ]
+    },
+    {
+      "width": 390,
+      "current": "health-hope-live",
+      "label": "Health & Hope Live",
+      "url": "https://deploy-preview-398--revitalizedacademy.netlify.app/portal/health-hope-live",
+      "options": [
+        "Owner",
+        "Health & Hope Live",
+        "Advocate Office"
+      ]
+    },
+    {
+      "width": 390,
+      "current": "advocate",
+      "label": "Advocate",
+      "url": "https://deploy-preview-398--revitalizedacademy.netlify.app/portal/?workspace=affiliate#dashboard",
+      "options": [
+        "Owner",
+        "Health & Hope Live",
+        "Advocate"
+      ]
+    },
+    {
+      "width": 390,
+      "current": "account",
+      "label": "Owner",
+      "url": "https://deploy-preview-398--revitalizedacademy.netlify.app/portal/#dashboard",
+      "options": [
+        "Owner",
+        "Health & Hope Live",
+        "Advocate Office"
+      ]
+    },
+    {
+      "width": 390,
+      "current": "health-hope-live",
+      "label": "Health & Hope Live",
+      "url": "https://deploy-preview-398--revitalizedacademy.netlify.app/portal/health-hope-live",
+      "options": [
+        "Owner",
+        "Health & Hope Live",
+        "Advocate Office"
+      ]
+    },
+    {
+      "width": 390,
+      "current": "account",
+      "label": "Owner",
+      "url": "https://deploy-preview-398--revitalizedacademy.netlify.app/portal/#dashboard",
+      "options": [
+        "Owner",
+        "Health & Hope Live",
+        "Advocate Office"
+      ]
+    }
+  ],
+  "screenshots": [
+    "account-1440.png",
+    "account-menu-1440.png",
+    "advocate-1440.png",
+    "advocate-menu-1440.png",
+    "health-hope-live-1440.png",
+    "health-hope-live-menu-1440.png",
+    "advocate-setup-synthetic-1440.png",
+    "account-390.png",
+    "account-menu-390.png",
+    "advocate-390.png",
+    "advocate-menu-390.png",
+    "advocate-mobile-dashboard-390.png",
+    "advocate-mobile-share-center-390.png",
+    "advocate-mobile-referrals-390.png",
+    "advocate-mobile-health-hope-live-390.png",
+    "advocate-mobile-profile-settings-390.png",
+    "advocate-mobile-campaigns-390.png",
+    "advocate-mobile-qr-link-tools-390.png",
+    "advocate-mobile-payouts-credits-390.png",
+    "advocate-mobile-content-library-390.png",
+    "advocate-mobile-reports-390.png",
+    "health-hope-live-390.png",
+    "health-hope-live-menu-390.png",
+    "health-hope-live-mobile-event-operations-390.png",
+    "health-hope-live-mobile-registered-guests-390.png",
+    "health-hope-live-mobile-verified-attendance-390.png",
+    "health-hope-live-mobile-review-queue-390.png",
+    "advocate-setup-synthetic-390.png"
+  ],
+  "controls": [
+    {
+      "width": 1440,
+      "name": "Sidebar Dashboard",
+      "label": "Dashboard",
+      "border": "1px solid rgb(178, 147, 73)",
+      "radius": "8px",
+      "shadow": "rgb(215, 174, 74) 3px 0px 0px 0px inset"
+    },
+    {
+      "width": 1440,
+      "name": "Schedule events & group classes",
+      "label": "Schedule events & group classes",
+      "border": "1px solid rgb(11, 106, 51)",
+      "radius": "7px",
+      "shadow": "rgba(6, 78, 36, 0.125) 0px 2px 4px 0px"
+    },
+    {
+      "width": 1440,
+      "name": "Advocate NDA setup / Sign Out",
+      "label": "Sign Out",
+      "border": "1px solid rgb(21, 71, 52)",
+      "radius": "10px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "Sidebar Dashboard",
+      "label": "",
+      "border": "1px solid rgb(178, 147, 73)",
+      "radius": "8px",
+      "shadow": "rgb(215, 174, 74) 3px 0px 0px 0px inset"
+    },
+    {
+      "width": 390,
+      "name": "advocate / dashboard",
+      "label": "Dashboard",
+      "border": "1px solid rgb(213, 181, 79)",
+      "radius": "8px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "advocate / share-center",
+      "label": "Share",
+      "border": "1px solid rgb(213, 181, 79)",
+      "radius": "8px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "advocate / referrals",
+      "label": "Referrals",
+      "border": "1px solid rgb(213, 181, 79)",
+      "radius": "8px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "advocate / health-hope-live",
+      "label": "H&H Live",
+      "border": "1px solid rgb(213, 181, 79)",
+      "radius": "8px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "advocate / profile-settings",
+      "label": "Account",
+      "border": "1px solid rgb(213, 181, 79)",
+      "radius": "8px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "advocate / campaigns",
+      "label": "Campaigns",
+      "border": "1px solid rgb(213, 181, 79)",
+      "radius": "8px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "advocate / qr-link-tools",
+      "label": "QR Tools",
+      "border": "1px solid rgb(213, 181, 79)",
+      "radius": "8px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "advocate / payouts-credits",
+      "label": "Payouts",
+      "border": "1px solid rgb(213, 181, 79)",
+      "radius": "8px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "advocate / content-library",
+      "label": "Library",
+      "border": "1px solid rgb(213, 181, 79)",
+      "radius": "8px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "advocate / reports",
+      "label": "Reports",
+      "border": "1px solid rgb(213, 181, 79)",
+      "radius": "8px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "Schedule events & group classes",
+      "label": "Schedule events & group classes",
+      "border": "1px solid rgb(11, 106, 51)",
+      "radius": "7px",
+      "shadow": "rgba(6, 78, 36, 0.125) 0px 2px 4px 0px"
+    },
+    {
+      "width": 390,
+      "name": "health-hope-live / event-operations",
+      "label": "Events",
+      "border": "1px solid rgb(213, 181, 79)",
+      "radius": "8px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "health-hope-live / registered-guests",
+      "label": "Guests",
+      "border": "1px solid rgb(213, 181, 79)",
+      "radius": "8px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "health-hope-live / verified-attendance",
+      "label": "Attendance",
+      "border": "1px solid rgb(213, 181, 79)",
+      "radius": "8px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "health-hope-live / review-queue",
+      "label": "Review Queue",
+      "border": "1px solid rgb(213, 181, 79)",
+      "radius": "8px",
+      "shadow": "none"
+    },
+    {
+      "width": 390,
+      "name": "Advocate NDA setup / Sign Out",
+      "label": "Sign Out",
+      "border": "1px solid rgb(178, 198, 184)",
+      "radius": "10px",
+      "shadow": "none"
+    }
+  ],
+  "dashboard": {
+    "390": {
+      "intro": {
+        "x": 14,
+        "y": 117.1875,
+        "width": 362,
+        "height": 158.015625
+      },
+      "metrics": {
+        "x": 14,
+        "y": 415.203125,
+        "width": 362,
+        "height": 416.59375
+      },
+      "gap": 140,
+      "header": {
+        "x": 0,
+        "y": 25.1875,
+        "width": 390,
+        "height": 68
+      },
+      "text": "Owner\nSign Out\n\nREVITALIZED ACADEMY PLATFORM • v1.0\n\nOperations Dashboard\n\nYour most important activity, priorities and client movement in one place.\n\nIsolated preview data\nOwner\nHealth & Hope Live\nAdvocate\n\nAT A GLANCE\n\nToday’s Operating Picture\nRefresh Data\n0\nActive clients\n0\nAssessment leads\n0\nApplicants\n0\nNeeds attention\n0\nConsultations\n0\nDue in 24 hours\n\nQUICK ACTIONS\n\nGo straight to what you need\nAdd Person\nPeople Directory\nJourney Pipeline\nTeam Calendar\nMessages\nBilling & Agreements\n\nFOLLOW-UP\n\nNeeds Attention\n0\nNo contacts currently need follow-up.\n\nTASKS\n\nOpen Priorities\n0\nNo open tasks right now.\n\nCOACH WORK DESK\n\nWhat Needs To Happen Next\n\nAssigned actions, coach tasks, scheduling, reviews and follow-up in one queue.\n\nMy Work\nTeam Work\nTask History\nCategory\nAll categories\nReport Review\nCheck-In Review\nCoaching\nScheduling\nCalls\nEmail\nText\nEnrollment\nOnboarding\nReminders\nFollow-Up\nDue\nAll open work\nOverdue\nDue today\nNext 72 hours\nUpcoming\nRefresh Work\nLoading work queue...\n\nJOURNEY PIPELINE\n\nWhere People Are Right Now\nLoading active journeys..."
+    },
+    "1440": {
+      "intro": {
+        "x": 260,
+        "y": 136.1875,
+        "width": 1156,
+        "height": 90.5625
+      },
+      "metrics": {
+        "x": 260,
+        "y": 314.75,
+        "width": 1156,
+        "height": 174.984375
+      },
+      "gap": 88,
+      "header": {
+        "x": 236,
+        "y": 25.1875,
+        "width": 1204,
+        "height": 75
+      },
+      "text": "OPERATIONS\nDashboard\nPeople\n›\nJourney\n›\nCoaching\n›\nCalendar\n›\nMessages\n›\nPrograms\n›\nContent Library\nCommunity\n›\nBilling & Agreements\n›\nTeam\n›\nReports\n›\nREUSABLE CONTENT\nNutrition\nFoods\nRecipes\nMeal Plans\nFitness\nExercises\nWorkouts\nFitness Programs\nAccount & Settings\nOperations Dashboard\nReVitalized Academy Operations\nSample Owner\nOwner\nOwner\nSign Out\n\nREVITALIZED ACADEMY PLATFORM • v1.0\n\nOperations Dashboard\n\nYour most important activity, priorities and client movement in one place.\n\nIsolated preview data\nOwner\nHealth & Hope Live\nAdvocate\n\nAT A GLANCE\n\nToday’s Operating Picture\nRefresh Data\n0\nActive clients\n0\nAssessment leads\n0\nApplicants\n0\nNeeds attention\n0\nConsultations\n0\nDue in 24 hours\n\nQUICK ACTIONS\n\nGo straight to what you need\nAdd Person\nPeople Directory\nJourney Pipeline\nTeam Calendar\nMessages\nBilling & Agreements\n\nFOLLOW-UP\n\nNeeds Attention\n0\nNo contacts currently need follow-up.\n\nTASKS\n\nOpen Priorities\n0\nNo open tasks right now.\n\nCOACH WORK DESK\n\nWhat Needs To Happen Next\n\nAssigned actions, coach tasks, scheduling, reviews and follow-up in one queue.\n\nMy Work\nTeam Work\nTask History\nCategory\nAll categories\nReport Review\nCheck-In Review\nCoaching\nScheduling\nCalls\nEmail\nText\nEnrollment\nOnboarding\nReminders\nFollow-Up\nDue\nAll open work\nOverdue\nDue today\nNext 72 hours\nUpcoming\nRefresh Work\nLoading work queue...\n\nJOURNEY PIPELINE\n\nWhere People Are Right Now\nLoading active journeys..."
+    }
+  },
+  "errors": []
+}

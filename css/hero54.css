@@ -32,6 +32,7 @@
   transform:none!important;
 }
 .hero54-copy{
+  container-type:inline-size;
   position:relative;
   z-index:3;
   width:min(48%,700px);
@@ -54,6 +55,11 @@
   font-weight:600;
 }
 .hero54 h1 span{color:#D8A62A;}
+/* Fit the longest line to the padded copy column, even after its width caps.
+   The later portrait stylesheet sets mobile heading sizes with !important. */
+#about #hero54-title{
+  font-size:min(10.5cqi,58px)!important;
+}
 .hero54-sub{
   margin:0 0 20px;
   color:#fff;

@@ -39,6 +39,22 @@ DECLARE
   general_id uuid;
   thread uuid;
 BEGIN
+  IF public.edit_contact_details(member_id,(select updated_at from public.contacts where id=member_id),
+    '{"city":"Test town"}') IS DISTINCT FROM member_id THEN RAISE EXCEPTION 'No scoped edit'; END IF;
+  IF (select city from public.contacts where id=member_id) IS DISTINCT FROM 'Test town' THEN
+    RAISE EXCEPTION 'Scoped editor failed';
+  END IF;
+  IF public.edit_contact_details(member_id,'2000-01-01','{"city":"Stale"}') IS NOT NULL
+    OR NOT EXISTS (SELECT FROM public.contact_activity WHERE contact_id=member_id and actor_user_id=auth.uid()
+      AND metadata='{"fields":["city"]}'::jsonb) THEN RAISE EXCEPTION 'Stale write or missing audit'; END IF;
+  BEGIN
+    PERFORM public.edit_contact_details(unassigned,now(),'{"city":"Restricted"}');
+    RAISE EXCEPTION 'Cross-client edit allowed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM public.edit_contact_details(member_id,now(),'{"assigned_to":null}');
+    RAISE EXCEPTION 'Unknown editor field allowed';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
   IF (SELECT count(*) FROM public.work_desk_clients) <> 1 THEN RAISE EXCEPTION 'Directory escaped coach scope'; END IF;
   BEGIN
     INSERT INTO public.follow_up_tasks(task_type,title) VALUES('general','Contact task with no contact');
@@ -52,6 +68,10 @@ BEGIN
     RAISE EXCEPTION 'Cross-client RPC accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM set_config('request.jwt.claim.sub','68141214-0000-4000-8000-000000000005',true);
+  BEGIN
+    PERFORM public.edit_contact_details(member_id,now(),'{"city":"Restricted"}');
+    RAISE EXCEPTION 'View-only user edited a record';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN
     PERFORM public.finish_work_desk_task(general_id);
     RAISE EXCEPTION 'View-only user completed a task';

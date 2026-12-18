@@ -1,3 +1,7 @@
+## Hosted payments integration · TEST preview #350 · December 18, 2026
+
+Review #350 includes the #405 binding correction at `25d4910` and main at `5949615`, preserving #336 and the dedicated TEST wrapper. The base binding remains 336. Invitations in the billing preview require assigned scope. The release asset checks cover both the billing and newer portal files. [Initialization checks](docs/engineering/billing-preview-bindings-20261218.md) are separate from hosted acceptance. Gateway, delivery and signed-event evidence remain required before any item can be marked complete.
+
 ## Payment acceptance correction · December 18, 2026
 
 The [TEST preview binding correction](docs/engineering/billing-preview-bindings-20261218.md) uses one approved NMI sandbox credential set for checkout, holds and webhooks. The billing approval switch, merchant check, dedicated database, recipient list and CAD-only restrictions remain in force. Offline tests reproduce the pre-gateway 503s and exercise the corrected paths. A pending synthetic enrollment was added to the isolated TEST branch with its agreement unsent. Hosted acceptance still requires the dedicated service credential, a fresh #350 build, verified sign-ins and issued links. No production change or migration.
@@ -41,6 +45,24 @@ Draft PR #336 targets an unpublished Deploy Preview. The payment functions and h
 - `20261214172845_billing_subscription_invoices.sql` ties paid cycles to invoices and projects refunds and external receipts into payment history.
 
 **Acceptance.** Verify each role on the unpublished preview. Confirm TEST mode on screen before each payment or reversal. Check a settled refund separately from an authorization void. Keep private references, raw replies, payment links, credentials and card data out of all evidence.
+
+## Justyn Round · December 17 requests · PR #397
+
+[Review routes, TEST observations and SQL dependencies](docs/engineering/justyn-round-1217/README.md). This branch includes the six enrollment edits, basic profile deferral, assigned coach view, private meetings and classes, follow-up tasks, Advocate Office changes, Team Work filtering, CRM edits and private resource uploads. Signed-in local checks used synthetic TEST accounts. Hosted role verification is blocked by the Cloud proxy. No production changes or merges.
+
+## RVA weekly check-in · December 17, 2026 · PR #393 approved for production
+
+[Signed-in walk and acceptance evidence](docs/engineering/weekly-checkin/README.md) cover Justyn’s 12 questions, closing metrics, Q10 history, Progress and the assigned coach’s review. The member and coach used separate Chromium sessions on a local build of `5292f77` against live TEST `ferlxtisjxdvkjkgkqiy`. Netlify reports preview #393 ready. Direct browser verification on the hosted origin remains open because the Cloud network blocked that hostname.
+
+David Fowler approved production on December 17, 2026 at 20:56 CST. This supersedes the earlier TEST-only, draft and do-not-merge instructions. Release #393 first. Verify the published site while signed in before merging #395. The member-app migrations are `20261217134100_rva_weekly_checkin` followed by `20261217134233_protect_weekly_answers`. They preserve earlier submissions, restrict reads and review edits, and save answers and metrics together. The linked report distinguishes the TEST evidence from production acceptance.
+
+## Staff portal workspace navigation · December 18, 2026 · draft preview #398
+
+The [hosted comparison and control inventory](docs/engineering/portal-workspaces/README.md) record all six header routes before and after removing the duplicate Operations Dashboard links. The original 24px introduction margin remains. Scheduling, current mobile links and mobile agreement setup Sign Out now use a 2px border in the sidebar’s #B29349. The switcher and sidebar are unchanged.
+
+The [production build check](docs/engineering/portal-workspaces/recheck/production-css.json) verified the existing shared stylesheet and gold rules on all three routes in the 730-file static candidate. The [hosted recheck](docs/engineering/portal-workspaces/recheck/proof.json) confirmed 16 distinct outlined labels and all 12 transitions. All 64 switcher states passed. The draft remains unpublished.
+
+Testing used synthetic accounts. Family Requests stayed hidden, and four Advocate sections showed unavailable views. No production, database or permission changes. A separate mobile review can address the narrow Advocate heading and light menu icons.
 
 ## Member password recovery · December 15, 2026 · PR only
 
@@ -102,6 +124,16 @@ The staff sign-in screen keeps the approved dark logo on a cream background and 
 
 The client coaching form now checks the exact saved session if a write response is lost. A 12-second write deadline and 3-second scoped read preserve the overall timeout. The [RVA Founder B3 local preview](docs/engineering/founder-b3/README.md) covers the client record, Team Calendar and Work Desk preparation task with synthetic data. No schema changes, deployment or production writes.
 
+## Owner billing report · December 15, 2026 · Review only
+
+The [owner billing report](docs/engineering/owner-billing-report.md) adds an on-demand member roster, dated ledger with permission-checked CSV, tax preparation summary and breakdowns by currency, income category, purchased plan, lead source and UTC day. Batch reconciliation and advocate revenue lack authoritative inputs. The forward migration and report have only been tested locally. Hosted TEST and genuine owner acceptance remain outstanding. No remote migration or deployment.
+## Member Progress accuracy · December 15, 2026 · Review only
+
+[Progress evidence and assessment limits](docs/engineering/member-progress-accuracy.md) cover scheduled weekly habits, preserved prior targets, completion percentages and missing data. The member-app migration requires the matching Progress reader and habit library. Chromium and local PostgreSQL tests used synthetic inputs. The exact assessment Q11 and popup remain unidentified. No remote migration or deployment.
+## Agreement Library · December 15, 2026 · Review only
+
+The [editor and release notes](docs/engineering/agreement-library/README.md) describe draft creation, revision by new version, and transactional attachment to an exact eligible plan under the existing publication gate. In-use and special terms require separate review. Forward migration `20261215130454_staff_agreement_library.sql` and the two-file overlay remain unapplied. Evidence is local and synthetic. Hosted TEST and genuine staff use are outstanding.
+
 ## REVIEW ONLY — Justyn Basecamp Round 2 · December 14, 2026
 
 [Draft PR #343](https://github.com/eaglevisiondigital/revitalizedacademy/pull/343) extends #342 on #338. All five [signed-in hosted TEST checks](docs/engineering/justyn-round2/README.md) passed. Coaching confirms the saved appointment and ends a stalled request after 15 seconds. Authorized staff can edit published challenges, members can add and correct progress, and all six Quick Actions sit above Follow-Up and Tasks. Team Work supports weekly recurrence and attributed assignment and reassignment.
@@ -111,6 +143,10 @@ Two forward migrations and one synthetic member adapter were applied only to TES
 ## B1 · Completed Vitality Roadmaps · December 15, 2026 · Review only
 
 [Local browser and database proof](docs/engineering/founder-b1/README.md) covers a completed synthetic Roadmap with released score 78 and gaps in the current question catalog. Home and saved Health Score links respect verified completion. The Roadmap now displays the authorized starting score. Profile editing stays separate. No scoring, migration or data changes. Hosted verification remains outstanding.
+
+## Review only · Imported recipe calculation hold · December 15, 2026
+
+Staff see the [editorial review state](docs/engineering/imported-recipe-review.md) on imported recipes. The candidate prevents manual and automatic recalculation for those imports. The database guard rolls back calls from older clients as well. The migration is local only. Recipe file import remains unavailable in the reviewed production snapshot. No recipe data changed and no method text was added.
 
 ## REVIEW ONLY — Justyn Basecamp fixes and Health Score questions · December 14, 2026
 
@@ -161,6 +197,12 @@ The preview records an explicit email link check-in. It does not infer Zoom atte
 ## Founder F7 · Course module editing · December 15, 2026
 
 Staff Help now explains how to edit an existing module and opens Courses for learning managers. The #342 editor keeps the intended destination of a draft lesson when modules move. [Local proof](docs/engineering/founder-f7/README.md) covers creation, saving and reopening. The local migration `20261215171936_active_course_module_authors.sql` requires active content author access for module writes. No hosted changes or deployment.
+
+## Review only · Staff invitation scope · December 15, 2026
+
+The current staff invitation form displayed People data scope but omitted it from the request. A Coach invitation with No People Access selected could therefore default to Assigned People Only. The candidate submits the selected scope, rejects an empty selection and leaves the separate Advocate invitation unchanged. The Invite a staff member help seed now describes this step. Existing access records are unchanged.
+
+Run `node --test tests/staff-help-*.cjs tests/staff-email-reconciliation.cjs`. Local Chromium with an intercepted invitation confirmed the missing field before the change and the selected value afterward. No invitation was delivered. Hosted TEST and a signed-in check of the saved scope are outstanding. For a locked release candidate, `node scripts/prepare-staff-scope.cjs INPUT_TREE NEW_OVERLAY` creates two files for review against the supplied public tree. Stage them together and rebuild the staff help function with the updated seed. The overlay is incomplete by itself. Saved help edits take precedence over seeds. No release was performed.
 
 ## RELEASE CANDIDATE — Staff Help Center — 2026-12-09
 
@@ -1243,3 +1285,9 @@ Both:
 The member Goal and Habit forms now retain request UUIDs through failed retries, generate a new UUID when the payload changes, disable submit while active, and clear retry state on success/modal close.
 
 The original legacy goal/habit RPCs remain present for compatibility.
+
+## Account and coaching guidance · December 15 · PR only
+
+Both account entry pages explain when to check the confirmation email and link directly to the public Academy support mailbox. The same guidance appears for every request, including released, invited trials that qualify for a reset before confirming their email. The existing help route returned HTTP 404. A guarded overlay preserves the locked markup and changes the coaching permission error to avoid attributing every SQL permission denial to an incorrect client assignment. Changes do not confirm an address, send mail, grant access or change any enrollment. Test a new confirmed trial, a pending trial and an assigned coach on isolated hosted TEST before release.
+
+Run `node scripts/prepare-access-guidance.cjs INPUT OUTPUT` against the reviewed member and portal tree. Use a new sibling output directory. Run `RVA_ACCESS_INPUT=INPUT RVA_ACCESS_OUTPUT=OUTPUT node --test tests/access-guidance.cjs` for the six overlay checks. An updated account shell or program module requires a fresh review before an overlay can be prepared.

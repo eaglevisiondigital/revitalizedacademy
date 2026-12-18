@@ -110,7 +110,42 @@
     const list = document.getElementById('member-intake-items');
     const editor = document.getElementById('profile-editor');
     const linked = document.getElementById('profile-source');
+    const dismiss = document.getElementById('profile-dismiss');
+    const paused = document.getElementById('profile-paused');
+    const resume = document.getElementById('profile-resume');
+    const resumeStatus = document.getElementById('profile-resume-status');
     let scope;
+
+    async function setDismissed(value) {
+      const current = scope;
+      if (!current?.summary || current.busy) return;
+      ++current.revision;
+      setBusy(current, true);
+      resume.disabled = true;
+      const message = value ? status : resumeStatus;
+      message.textContent = 'Saving your preference…';
+      try {
+        const preferences = window.RVAProfilePreferences;
+        await (value ? preferences.dismiss : preferences.resume)(client, current.userId);
+        if (current !== scope) return;
+        current.dismissed = value;
+        current.selected = undefined;
+        message.textContent = '';
+        render(current);
+        if (!value) heading.focus();
+      } catch {
+        if (current === scope) message.textContent = 'We couldn’t save your preference. Please try again.';
+      } finally {
+        if (current === scope) {
+          setBusy(current, false);
+          resume.disabled = false;
+          if (value && current.dismissed) resume.focus();
+        }
+      }
+    }
+
+    dismiss.addEventListener('click', () => void setDismissed(true));
+    resume.addEventListener('click', () => void setDismissed(false));
 
     async function rpc(name, args) {
       const result = await client.rpc(name, args);
@@ -140,6 +175,9 @@
 
     function reset() {
       scope = undefined;
+      paused.hidden = dismiss.hidden = true;
+      resume.disabled = dismiss.disabled = false;
+      resumeStatus.textContent = '';
       card.hidden = details.hidden = linked.hidden = true;
       editor.textContent = 'Update answers';
       details.open = false;
@@ -155,6 +193,7 @@
 
     function paintError(current) {
       card.hidden = false;
+      dismiss.hidden = paused.hidden = true;
       details.hidden = linked.hidden = true;
       heading.textContent = 'Your profile';
       current.summary = null;
@@ -163,19 +202,29 @@
       status.textContent = 'Profile details couldn’t be loaded.';
     }
 
-    async function load(userId) {
+    async function load(userId, metadata) {
       if (scope?.userId !== userId) {
         reset();
-        scope = { userId, requests: new Map(), revision: 0,
+        // Skipping a single question is distinct from dismissing the whole prompt.
+        // Neither gives score credit or writes a placeholder measurement.
+        const storageKey = 'rva:profile:deferred:' + userId;
+        const deferred = new Set();
+        try {
+          const keys = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
+          for (const item of items) if (keys.includes(item.key)) deferred.add(item.key);
+        } catch { /* Private browsing can disable storage. */ }
+        scope = { userId, storageKey, deferred, requests: new Map(), revision: 0,
           guided: new URLSearchParams(location.search).has('health-score') };
       }
       const current = scope;
       if (current.busy) return;
+      const dismissed = metadata ? metadata.rva_profile_prompt_dismissed_v1 === true : Boolean(current.dismissed);
       const revision = ++current.revision;
       try {
         const server = await readState();
         if (scope !== current || current.revision !== revision) return;
-        if (JSON.stringify(server) === JSON.stringify(current.summary)) return;
+        if (dismissed === current.dismissed && JSON.stringify(server) === JSON.stringify(current.summary)) return;
+        current.dismissed = dismissed;
         current.summary = server;
         current.items = server.items;
         render(current, current.guided);
@@ -255,6 +304,12 @@
 
     async function skip(current, item) {
       if (scope !== current || current.busy) return;
+      if (current.summary.standalone || current.guided) {
+        current.deferred.add(item.key);
+        try { sessionStorage.setItem(current.storageKey, JSON.stringify([...current.deferred])); } catch {}
+        complete(current, item.title + ' skipped for now. You can add it later.');
+        return;
+      }
       ++current.revision;
       setBusy(current, true);
       status.textContent = 'Updating your choices…';
@@ -300,8 +355,8 @@
         });
         step.append(form);
       }
-      if (!current.guided && !current.summary.standalone && current.items[item.key] === 'pending') {
-        actions.append(control('Skip for now', () => void skip(current, item)));
+      if (!current.deferred.has(item.key) && (current.guided || current.items[item.key] === 'pending')) {
+        actions.append(control('Skip this question', () => void skip(current, item)));
       } else if (current.selected) actions.append(control('Cancel', () => { current.selected = undefined; render(current, true); }));
       if (focus) title.focus();
     }
@@ -312,17 +367,27 @@
       if (current.summary.roadmap_state === 'completed') current.guided = false;
       const missing = items.filter(item => (!current.guided || !item.photo) && ['pending','skipped'].includes(current.items[item.key]));
       const active = missing.find(item => item.key === current.selected)
-        || missing.find(item => current.guided || current.items[item.key] === 'pending');
+        || missing.find(item => !current.deferred.has(item.key) && (current.guided || current.items[item.key] === 'pending'));
       const remaining = missing.filter(item => item !== active);
       const summary = current.summary;
-      card.hidden = false;
+      const incomplete = !summary.profile_complete || missing.length > 0 || summary.roadmap_missing === true;
+      const hidden = current.dismissed && incomplete;
+      paused.hidden = !hidden;
+      card.hidden = hidden;
+      dismiss.hidden = !incomplete || hidden;
+      if (hidden) {
+        step.replaceChildren();
+        list.replaceChildren();
+        onSummary?.();
+        return;
+      }
       linked.hidden = !summary.linked;
       details.hidden = !remaining.length;
       details.open = false;
       status.textContent = '';
       step.replaceChildren();
       list.replaceChildren();
-      heading.textContent = current.guided ? (active ? 'Health Score questions' : 'Your answers are saved')
+      heading.textContent = current.guided ? (active || missing.length ? 'Health Score questions' : 'Your answers are saved')
         : active || !summary.profile_complete ? 'Complete your profile' : 'Your profile';
       editor.textContent = summary.profile_complete ? 'Update answers'
         : summary.next_section ? 'Continue to ' + summary.next_section : 'Finish your profile';
@@ -362,7 +427,7 @@
     }
 
     // The intake-only response has no verified Roadmap status or starting score.
-    return { load, reset, select, summary: () => scope?.summary?.intakeOnly ? null : scope?.summary };
+    return { load, reset, select, dismissed: () => Boolean(scope?.dismissed), summary: () => scope?.summary?.intakeOnly ? null : scope?.summary };
   }
 
   window.RVAMemberIntake = Object.freeze({ connect });

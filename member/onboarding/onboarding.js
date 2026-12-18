@@ -218,9 +218,10 @@
         link.href='/member/intake/';
         profile.append(link,node('p','Update your answers or download your coaching plan.'));
         el('enrollments').append(profile);
-        if(window.RVA_PUBLIC_CONFIG?.managedBillingOnly===true&&window.RVA_ENV.paymentMode==='synthetic'){
-          void showInvoices(serial);
-        }
+      }
+      // Dismissing the optional profile reminder must not hide invoice history.
+      if(context.full_access===true&&window.RVA_PUBLIC_CONFIG?.managedBillingOnly===true&&window.RVA_ENV.paymentMode==='synthetic'){
+        void showInvoices(serial);
       }
     }catch(error){if(currentEpoch!==epoch||serial!==loadRun)return;clearPrivate();status(error.message||'Unable to load your enrollment. Reopen the original invitation.',true);}
   }

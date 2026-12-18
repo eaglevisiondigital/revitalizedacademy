@@ -303,3 +303,319 @@ test('Roadmap keeps its overview on score read failure and ignores results after
     assert.equal(calls.length,3);
   }
 });
+
+const dismissalKey = 'rva_profile_prompt_dismissed_v1';
+
+async function profileHome(t, user, writes, fail = false) {
+  const w = dom('member/app/index.html');
+  t.after(() => w.close());
+  run(w, 'member/profile-preferences.js');
+  run(w, 'member/app/member-intake.js');
+  run(w, 'member/app/dashboard-view.js');
+  const doc = w.document;
+  doc.getElementById('client-workspace').hidden = false;
+  const calls = [];
+  const client = {
+    auth: {
+      async getSession() { return {data:{session:{user:structuredClone(user)}}}; },
+      async updateUser(change) {
+        writes.push(structuredClone(change));
+        if (fail) return {error:{message:'Unavailable'}};
+        for (const [key, value] of Object.entries(change.data)) {
+          if (value === null) delete user.user_metadata[key];
+          else user.user_metadata[key] = value;
+        }
+        return {data:{user:structuredClone(user)}};
+      }
+    },
+    async rpc(name, args) {
+      calls.push([name, args?.op]);
+      return {data:{standalone:true, items:{height:'pending',weight:'pending'},
+        score_source:'coach', starting_score:72, roadmap_state:'in_progress'}};
+    }
+  };
+  const intake = w.RVAMemberIntake.connect(client, {
+    onSummary: () => w.RVAClientDashboardView.renderScore(doc, {}, false, intake)
+  });
+  await intake.load(user.id, structuredClone(user.user_metadata));
+  t.after(() => {
+    for (const call of calls) assert.deepEqual(call, ['member_health_questions','summary']);
+  });
+  const visible = selector => Boolean(doc.querySelector(selector) && !doc.querySelector(selector).closest('[hidden]'));
+  const click = async selector => {
+    assert.ok(visible(selector), selector + ' must be visible');
+    doc.querySelector(selector).click();
+    await tick();
+  };
+  return {doc, intake, visible, click};
+}
+
+test('Dismissing the entire prompt survives a fresh Member Home and can be reversed without saving answers or changing the score', async t => {
+  const user = {id:'member', user_metadata:{full_name:'TEST Member'}};
+  const writes = [];
+  const home = await profileHome(t, user, writes);
+  home.doc.querySelector('[name=height]').value = '172';
+  assert.equal(home.doc.querySelector('#health-score').textContent, '72');
+  await home.click('#profile-dismiss');
+  assert.deepEqual(writes, [{data:{[dismissalKey]:true}}]);
+  assert.equal(home.visible('#member-intake'), false);
+  assert.equal(home.doc.querySelector('#health-score').textContent, '72');
+  assert.equal(home.intake.summary().items.height, 'pending');
+  const fresh = await profileHome(t, user, writes);
+  assert.equal(fresh.visible('#member-intake'), false);
+  assert.equal(fresh.doc.querySelector('#health-score').textContent, '72');
+  await fresh.intake.load('another-member', {});
+  assert.ok(fresh.visible('[name=height]'));
+  assert.equal(fresh.visible('#profile-resume'), false);
+  await fresh.intake.load(user.id, structuredClone(user.user_metadata));
+  await fresh.click('#profile-resume');
+  assert.deepEqual(writes, [{data:{[dismissalKey]:true}}, {data:{[dismissalKey]:null}}]);
+  assert.deepEqual(user.user_metadata, {full_name:'TEST Member'});
+  assert.ok(fresh.visible('[name=height]'));
+  assert.equal(fresh.doc.querySelector('[name=height]').value, '');
+  assert.equal(fresh.intake.summary().items.weight, 'pending');
+  assert.equal(fresh.doc.querySelector('#health-score').textContent, '72');
+});
+
+test('An account change before dismissal prevents the preference write', async t => {
+  const user = {id:'member', user_metadata:{}};
+  const writes = [];
+  const home = await profileHome(t, user, writes);
+  user.id = 'another-member';
+  await home.click('#profile-dismiss');
+  assert.deepEqual(writes, []);
+  assert.ok(home.visible('[name=height]'));
+  assert.match(home.doc.querySelector('#member-intake-status').textContent, /try again/i);
+});
+
+test('A failed preference write leaves the member able to retry dismissal or restore', async t => {
+  for (const dismissed of [false, true]) {
+    const user = {id:'member', user_metadata:dismissed ? {[dismissalKey]:true} : {}};
+    const writes = [];
+    const home = await profileHome(t, user, writes, true);
+    const button = dismissed ? '#profile-resume' : '#profile-dismiss';
+    await home.click(button);
+    assert.deepEqual(writes, [{data:{[dismissalKey]:dismissed ? null : true}}]);
+    assert.equal(home.visible('[name=height]'), !dismissed);
+    assert.ok(home.visible(button));
+    assert.equal(home.doc.querySelector(button).disabled, false);
+  }
+});
+
+test('Skip unknown profile measurements without saving answers or granting score credit', async t => {
+  for (const query of ['', '?health-score']) {
+    const w = dom('member/app/index.html');
+    t.after(() => w.close());
+    w.history.replaceState({}, '', '/member/app/' + query);
+    run(w, 'member/app/member-intake.js');
+    const calls = [];
+    const intake = w.RVAMemberIntake.connect({ async rpc(name) {
+      calls.push(name);
+      return {data:{standalone:true, items:{height:'pending',weight:'pending'}}};
+    }});
+    const doc = w.document;
+    await intake.load('member');
+    const skip = () => [...doc.querySelectorAll('#member-intake-step button')].find(b => b.textContent === 'Skip this question').click();
+    skip();
+    assert.ok(doc.querySelector('[name=weight]'));
+    skip();
+    assert.equal(doc.querySelector('#member-intake form'), null);
+    assert.equal(intake.summary().items.height, 'pending');
+    assert.doesNotMatch(doc.querySelector('#member-intake-title').textContent, /saved/);
+    intake.reset();
+    await intake.load('member');
+    assert.equal(doc.querySelector('#member-intake form'), null);
+    doc.querySelector('[aria-label="Add height"]').click();
+    assert.ok(doc.querySelector('[name=height]'));
+    await intake.load('other');
+    assert.ok(doc.querySelector('[name=height]'));
+    assert.deepEqual(calls, Array(3).fill('member_health_questions'));
+  }
+});
+
+test('Client profile shows the nine dashboard items, reads protected photos on request and clears on permission refresh', async t => {
+  const w = dom('portal/index.html');
+  t.after(() => w.close());
+  const doc = w.document;
+  const section = doc.querySelector('#client-member-profile');
+  const fire = (name,contactId) => doc.dispatchEvent(new w.CustomEvent('ra:'+name,{detail:{contactId}}));
+  const photos = [], revoked = [];
+  w.URL.createObjectURL = () => 'blob:photo';
+  w.URL.revokeObjectURL = url => revoked.push(url);
+  let allowed = true, pending;
+  const calls = [];
+  w.RA_PORTAL = {
+    hasPermission: key => allowed || key !== 'health.private.view',
+    authClient: {
+      storage: {from: bucket => ({download: async path => {photos.push([bucket,path]); return {data:{}};}})},
+      rpc: async (name,{target}) => {
+        if (name === 'review_member_profile') return {error:{code:'42501'}};
+        calls.push([name,target]);
+        if (target === 'blocked') return {error:{code:'42501'}};
+        if (target === 'previous') return new Promise(resolve => { pending = resolve; });
+        return {data:{
+          age:'39', height:'173 cm', weight:'70 kg', blood_pressure:{systolic:120,diastolic:80},
+          resting_pulse:{value:62}, wearable:{ownership:'yes',type:'band',name:'<b>Tracker</b>'},
+          photos:{progress_before:target+'/before.png',progress_after:'someone-else/after.png'},
+          items:{progress_after:'skipped'},goals:[{title:'Walk',description:'Morning'}]
+        }};
+      }
+    }
+  };
+  run(w,'portal/portal-starting-score.js');
+  fire('contact-opened','previous');
+  fire('contact-opened','current');
+  await tick();
+  pending({data:{age:'88'}});
+  await tick();
+  assert.equal(section.hidden,false);
+  assert.deepEqual(calls[1],['coach_member_profile','current']);
+  assert.deepEqual([...section.querySelectorAll('.contact-info-grid > div')].map(el=>el.textContent),[
+    'Age39','Height173 cm','Weight70 kg','Blood pressure120/80 mmHg','Resting pulse62 bpm',
+    'Wearable device<b>Tracker</b> · band','Before progress photoView photo','After progress photoSkipped','GoalsWalk · Morning'
+  ]);
+  assert.equal(section.querySelector('b'),null);
+  assert.deepEqual(photos,[]);
+  section.querySelector('.contact-info-grid button').click();
+  await tick();
+  assert.deepEqual(photos,[['progress-photos','current/before.png']]);
+  assert.equal(section.querySelector('img').hidden,false);
+  fire('permissions-refresh');
+  assert.deepEqual(revoked,['blob:photo']);
+  assert(section.hidden);
+  assert.equal(section.querySelector('.contact-info-grid').textContent,'');
+  allowed = false;
+  fire('permissions-loaded');
+  await tick();
+  assert.equal(calls.length,2);
+  allowed = true;
+  fire('contact-opened','blocked');
+  await tick();
+  assert(section.hidden);
+  assert.equal(calls.length,3);
+});
+
+test('A photo skip persists independently and a whole-profile dismissal suppresses automatic photo requests', async t => {
+  const member = {id:'member',user_metadata:{}};
+  const updates = [];
+  async function openHome() {
+    const w = dom('member/app/index.html');
+    t.after(() => w.close());
+    const doc = w.document;
+    const dialog = doc.querySelector('#profile-photo-dialog');
+    dialog.showModal = () => { dialog.open = true; };
+    dialog.close = () => { dialog.open = false; };
+    w.RVAProfilePhoto = {getOwn: async () => null};
+    run(w, 'member/profile-preferences.js');
+    run(w, 'member/app/home-profile-photo.js');
+    const view = w.RVAHomeProfilePhoto.connect({
+      auth:{
+        async getSession() { return {data:{session:{user:member}}}; },
+        async updateUser({data}) {
+          updates.push(structuredClone(data));
+          Object.assign(member.user_metadata,data);
+          return {data:{user:member}};
+        }
+      },
+      async rpc(name) {
+        assert.equal(name,'get_my_member_intake_age');
+        return {data:null};
+      }
+    });
+    await view.load(member.id,member.user_metadata);
+    return {doc,dialog};
+  }
+  const first = await openHome();
+  assert.ok(first.dialog.open);
+  first.doc.querySelector('#profile-photo-skip').click();
+  await tick();
+  assert.equal(first.dialog.open,false);
+  assert.deepEqual(updates,[{rva_photo_prompt_dismissed_v1:true}]);
+  for (const metadata of [member.user_metadata,{[dismissalKey]:true}]) {
+    member.user_metadata = metadata;
+    const {doc,dialog} = await openHome();
+    assert.equal(dialog.open,false);
+    doc.querySelector('#profile-photo-add').click();
+    assert.ok(dialog.open);
+    assert.equal(doc.querySelector('#profile-photo-skip').textContent,'Close');
+  }
+  assert.equal(updates.length,1);
+});
+
+test('Skipping incomplete profile requests saves only the display preference and returns home after confirmation', async t => {
+  for (const mode of ['full','edit','roadmap','guided','remaining','complete','coach']) {
+    const w = dom('member/intake/index.html');
+    t.after(() => w.close());
+    const doc = w.document;
+    const guided = ['roadmap','guided','remaining'].includes(mode);
+    const completed = ['remaining','complete'].includes(mode);
+    const answers = {basic1:'Saved answer'};
+    if (completed) {
+      for (const [prefix,count] of Object.entries({basic:4,health:133,discovery:63,rating:12})) {
+        for (let i = 1; i <= count; i++) answers[prefix+i] = 'Saved';
+      }
+      Object.assign(answers,{height:'172 cm',weight:'72 kg'});
+    }
+    const record = {answers, carried:{}, items:{age:'pending'}, completed, roadmap:{}, roadmap_missing:mode==='roadmap'};
+    const calls = [], writes = [], destinations = [];
+    const user = {id:'self'};
+    const files = {select:()=>files,eq:()=>files,order:()=>files,limit:()=>({data:[]})};
+    w.RVA_ENV = {};
+    w.supabase = {createClient:()=>({
+      auth:{
+        onAuthStateChange(){},
+        getUser:async()=>({data:{user}}),
+        getSession:async()=>({data:{session:{user}}}),
+        async updateUser(change) {
+          writes.push(structuredClone(change));
+          if (writes.length===1) return {error:{message:'Unavailable'}};
+          return {data:{user:{...user,user_metadata:change.data}}};
+        }
+      },
+      from:()=>files,
+      async rpc(name,{op}) {
+        calls.push(op);
+        return {data:op==='clients'?[]:op==='summary'?{roadmap_state:'in_progress'}:structuredClone(record)};
+      }
+    })};
+    run(w,'member/profile-preferences.js');
+    for (const name of ['questions','health-questions','health-guide']) run(w,'member/intake/'+name+'.js');
+    // Capture navigation without leaving the test document.
+    w.Function('location',fs.readFileSync('member/intake/intake.js','utf8'))({
+      search:guided?'?health-score':mode==='coach'?'?coach':'', replace:url=>destinations.push(url)
+    });
+    await tick();
+    if (mode==='edit' || mode==='complete') {
+      const label = completed ? 'Update your profile' : 'Edit saved answers';
+      [...doc.querySelectorAll('button')].find(b=>b.textContent===label).click();
+      await tick();
+    }
+    const skip = doc.querySelector('#profile-skip');
+    if (mode==='complete' || mode==='coach') {
+      assert.equal(skip,null);
+      continue;
+    }
+    assert.equal(doc.querySelectorAll('#profile-skip').length,1,mode);
+    assert.equal(skip.type,'button');
+    if (mode==='remaining') assert(skip.closest('#health-answers-next'));
+    const field = doc.querySelector('form textarea');
+    if (field) {
+      field.value = 'Unsaved entry';
+      field.dispatchEvent(new w.Event('input'));
+    }
+    skip.click();
+    await tick();
+    assert.deepEqual(destinations,[]);
+    assert.match(doc.querySelector('[role=status]').textContent,/Could not dismiss/);
+    assert.equal(skip.disabled,false);
+    if (field) {
+      assert.equal(field.value,'Unsaved entry');
+      assert.equal(field.disabled,false);
+    }
+    skip.click();
+    await tick();
+    assert.deepEqual(destinations,['/member/app/']);
+    assert.deepEqual(calls,guided?['summary','read']:['read']);
+    assert.deepEqual(writes,Array(2).fill({data:{[dismissalKey]:true}}));
+  }
+});
