@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('fs'),crypto=require('crypto');
 const {createClient}=require('@supabase/supabase-js');
-const base='https://deploy-preview-401--revitalizedacademy.netlify.app';
+const base='https://deploy-preview-402--revitalizedacademy.netlify.app';
 async function main(){
  const load=async file=>{
    const r=await fetch(base+'/'+file,{redirect:'error',cache:'no-store'});
@@ -8,7 +8,7 @@ async function main(){
    return r.text();
  };
  const receipt=JSON.parse(await load('justyn-preview-build.json'));
- assert.equal(receipt.commit,'468e70fe92082b002cd0141efaf2b6f56e532add');
+ assert.equal(receipt.commit,'998c4b6d1eea5a300ffbf90cffa7cede1cc57555');
  const c=JSON.parse((await load('runtime-config.js')).trim().match(/^window\.RVA_PUBLIC_CONFIG=(.*);$/)[1]);
  assert(c.appOrigin===base && c.environment==='staging' && c.paymentMode==='synthetic' && c.supabaseUrl==='https://ferlxtisjxdvkjkgkqiy.supabase.co');
  const db=createClient(c.supabaseUrl,c.supabaseKey);
@@ -19,7 +19,7 @@ async function main(){
    ch.on('broadcast',{event:'test'},({payload})=>{
      try{
        const data=JSON.parse(crypto.privateDecrypt({key:fs.readFileSync(process.env.RUNNER_TEMP+'/key.pem'),oaepHash:'sha256'},Buffer.from(payload.value,'base64')));
-       if([4].every(n=>/^[a-f0-9]{32,128}$/.test(data[n]))){clearTimeout(timer);resolve(data)}
+       if([1,4].every(n=>/^[a-f0-9]{32,128}$/.test(data[n]))){clearTimeout(timer);resolve(data)}
      }catch{}
    }).subscribe(status=>console.log('TEST',status));
  });

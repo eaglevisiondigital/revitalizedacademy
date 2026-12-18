@@ -10,7 +10,7 @@ const preference = 'rva_profile_prompt_dismissed_v1';
 const photo = 'rva_photo_prompt_dismissed_v1';
 
 module.exports = async (page, base, out) => {
-  assert.equal(base,'https://deploy-preview-401--revitalizedacademy.netlify.app');
+  assert.equal(base,'https://deploy-preview-402--revitalizedacademy.netlify.app');
   const home = base + '/member/app/';
   const viewport = {width:1080,height:1000};
   await page.setViewportSize(viewport);
