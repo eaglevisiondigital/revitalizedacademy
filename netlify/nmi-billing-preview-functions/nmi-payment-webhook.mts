@@ -33,7 +33,7 @@ export default async function(request: Request, context: NetlifyPreviewContext) 
             (action.response_code != null && String(action.response_code) !== '100') ||
             typeof event.event_id !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(event.event_id) ||
             typeof body.transaction_id !== 'string' || !/^\d{1,40}$/.test(body.transaction_id) || !/[1-9]/.test(body.transaction_id) ||
-            env.get('RVA_BILLING_NMI_SANDBOX_MERCHANT_ID') !== '1376550' || paymentMode(env) !== 'sandbox') return !!named;
+            env.get('RVA_NMI_SANDBOX_MERCHANT_ID') !== '1376550' || paymentMode(env) !== 'sandbox') return !!named;
         const result = await paymentRpc(env, fetcher)('billing_test_hold_command', {
           p_action: 'event', p_data: {hold_id: named?.[1], event_id: event.event_id, transaction_id: body.transaction_id,
             operation: action.action_type, status: 'success', currency: 'CAD', amount_cents: 100, provider_mode: 'sandbox'},

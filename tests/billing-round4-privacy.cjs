@@ -97,15 +97,16 @@ async function prepareStaffCheckout(t, {alias, request, auth, contact, line}) {
 
 // Exercise the PR's actual browser and Function entry points. All I/O, including
 // tokenization, is synthetic. No real card, e-mail, or transaction is involved.
-for (const {flow, invoice, staff} of [
+for (const {flow, invoice, staff, review = scope.review} of [
   {flow: 'the direct enrollment link', invoice: false},
   {flow: 'the invoice payment link', invoice: true},
+  {flow: 'the acceptance invoice payment link', invoice: true, review: scope.acceptance.review},
   {flow: 'a signed-in staff one-off checkout', invoice: true, staff: true},
 ]) test(
   'sandbox preview checkout through ' + flow,
   async t => {
     const {default: payments, config} = await import('../netlify/nmi-billing-preview-functions/payments.mts');
-    const alias = 'https://deploy-preview-' + scope.review + '--' + scope.host;
+    const alias = 'https://deploy-preview-' + review + '--' + scope.host;
     const database = 'https://' + scope.projectRef + '.supabase.co';
     const context = {site: {id: scope.siteId}, deploy: {id: 'f'.repeat(24), context: 'deploy-preview', published: false}};
     const payer = 'checkout@example.invalid';
@@ -118,10 +119,10 @@ for (const {flow, invoice, staff} of [
       RVA_BILLING_PREVIEW_SUPABASE_URL: database, RVA_BILLING_PREVIEW_RECIPIENTS: payer,
       RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY: 'sb_publishable_fixture', RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_fixture',
       RVA_PAYMENTS_MODE: 'sandbox', RVA_PAYMENTS_ENABLED: 'true', RVA_PAYMENT_GATEWAY: 'nmi',
-      RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: '1376550',
-      RVA_BILLING_NMI_SANDBOX_APPROVED: 'true', RVA_BILLING_NMI_SANDBOX_API_KEY: 'fixture-private',
-      RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: 'fixture-public', RVA_BILLING_NMI_SANDBOX_CAD_PROCESSOR_ID: 'fixture-cad',
-      RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'fixture-signature',
+      RVA_NMI_SANDBOX_MERCHANT_ID: '1376550',
+      RVA_BILLING_NMI_SANDBOX_APPROVED: 'true', RVA_NMI_SANDBOX_API_KEY: 'fixture-private',
+      RVA_NMI_SANDBOX_TOKENIZATION_KEY: 'fixture-public', RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'fixture-cad',
+      RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'fixture-signature',
       ...(!staff && {RVA_BILLING_PREVIEW_RESEND_API_KEY: 'fixture-email', RVA_BILLING_PREVIEW_RESEND_FROM: 'staff@example.invalid'}),
     };
     const prior = globalThis.Netlify;
@@ -302,6 +303,7 @@ for (const {flow, invoice, staff} of [
       assert.equal(emails.length, 0);
     }
     assert.equal(sales.length, 1);
+    assert.equal(sales[0].security_key, runtime.RVA_NMI_SANDBOX_API_KEY);
     assert.equal(sales[0].processor_id, 'fixture-cad');
     assert.equal(sales[0].payment_token, 'card-token-fixture');
     assert.equal(sales[0].amount, '89.00');

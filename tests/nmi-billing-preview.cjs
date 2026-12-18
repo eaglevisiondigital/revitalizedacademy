@@ -21,6 +21,13 @@ const dedicatedDatabase = {
   RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY: 'sb_publishable_dedicated_fixture',
   RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_dedicated_fixture',
 };
+const sandbox = {
+  RVA_NMI_SANDBOX_MERCHANT_ID: '1376550',
+  RVA_NMI_SANDBOX_API_KEY: 'fixture-api-key',
+  RVA_NMI_SANDBOX_TOKENIZATION_KEY: 'fixture-tokenization-key',
+  RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'fixture-webhook-key',
+  RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'fixture-processor',
+};
 
 const buildEnvironment = {
   NETLIFY: 'true',
@@ -166,17 +173,14 @@ test('NMI billing runtime exposes only dedicated test recipients and accepts the
     RVA_PAYMENT_GATEWAY: 'nmi',
     RVA_PAYMENTS_SANDBOX_RECIPIENTS: 'another-preview@example.invalid',
     RVA_PAYMENTS_PROOF_RECIPIENTS: 'another-preview@example.invalid',
-    RVA_NMI_SANDBOX_API_KEY: 'older-preview-fixture',
+    ...sandbox,
+    RVA_BILLING_NMI_SANDBOX_API_KEY: 'obsolete-credential',
+    RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: 'obsolete-account',
     RVA_NMI_SANDBOX_USD_PROCESSOR_ID: 'older-preview-processor',
     RVA_NMI_LIVE_API_KEY: 'not-a-real-secret',
     RESEND_API_KEY: 'other-context-key',
     REVITALIZED_EMAIL_FROM: 'other-context@example.invalid',
-    RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: '1376550',
     RVA_BILLING_NMI_SANDBOX_APPROVED: 'true',
-    RVA_BILLING_NMI_SANDBOX_API_KEY: 'dedicated-api-fixture',
-    RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: 'dedicated-tokenization-fixture',
-    RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'dedicated-webhook-fixture',
-    RVA_BILLING_NMI_SANDBOX_CAD_PROCESSOR_ID: 'dedicated-processor-fixture',
   };
   const bindings = settings => ({get: name => settings[name]});
 
@@ -195,11 +199,12 @@ test('NMI billing runtime exposes only dedicated test recipients and accepts the
     assert.equal(env.get('RVA_PAYMENTS_SUPABASE_ANON_KEY'), dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY);
     assert.equal(env.get('RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY'), dedicatedDatabase.RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY);
     assert.equal(env.get('RVA_NMI_LIVE_API_KEY'), undefined);
+    assert.equal(env.get('RVA_BILLING_NMI_SANDBOX_API_KEY'), undefined);
+    assert.equal(env.get('RVA_BILLING_NMI_SANDBOX_MERCHANT_ID'), undefined);
     assert.equal(env.get('RESEND_API_KEY'), undefined);
     assert.equal(env.get('REVITALIZED_EMAIL_FROM'), undefined);
     assert.equal(env.get('RVA_NMI_SANDBOX_USD_PROCESSOR_ID'), undefined);
-    assert.equal(env.get('RVA_NMI_SANDBOX_API_KEY'), values.RVA_BILLING_NMI_SANDBOX_API_KEY);
-    assert.equal(env.get('RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY'), values.RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY);
+    for (const [name, value] of Object.entries(sandbox)) assert.equal(env.get(name), value, name);
   }
 
   for (const mismatch of [
@@ -208,10 +213,8 @@ test('NMI billing runtime exposes only dedicated test recipients and accepts the
     {RVA_PAYMENT_GATEWAY: 'authorize_net'}, {RVA_PAYMENTS_PREVIEW_ORIGINS: immutable},
     {RVA_BILLING_PREVIEW_SUPABASE_URL: previousSupabaseUrl}, {RVA_BILLING_PREVIEW_SUPABASE_URL: ''},
     {RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY: ''}, {RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY: ''},
-    {RVA_BILLING_NMI_SANDBOX_APPROVED: ''}, {RVA_BILLING_NMI_SANDBOX_API_KEY: ''},
-    {RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: ''}, {RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: ''},
-    {RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: ''}, {RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: 'different'},
-    {RVA_BILLING_NMI_SANDBOX_CAD_PROCESSOR_ID: ''},
+    {RVA_BILLING_NMI_SANDBOX_APPROVED: ''}, {RVA_BILLING_NMI_SANDBOX_APPROVED: 'false'},
+    {RVA_NMI_SANDBOX_MERCHANT_ID: 'different'},
   ]) assert.throws(() => billingPreviewEnvironment(new Request(alias), context, bindings({...values, ...mismatch})));
 
   const published = {...context, deploy: {...context.deploy, published: true}};
@@ -221,9 +224,11 @@ test('NMI billing runtime exposes only dedicated test recipients and accepts the
   const disabled = bindings({...values, RVA_PAYMENTS_ENABLED: 'false'});
   assert.throws(() => billingPreviewEnvironment(new Request(alias), context, disabled));
   assert.throws(() => billingPreviewEnvironment(new Request(alias), context, disabled, {allowUnboundSandbox: true}));
-  const unbound = bindings({...values, RVA_BILLING_NMI_SANDBOX_APPROVED: ''});
-  const unboundEnv = billingPreviewEnvironment(new Request(alias), context, unbound, {allowUnboundSandbox: true});
-  assert.equal(unboundEnv.get('RVA_NMI_SANDBOX_API_KEY'), undefined);
+  for (const mismatch of [{RVA_BILLING_NMI_SANDBOX_APPROVED: ''}, {RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: ' '}]) {
+    const unbound = bindings({...values, ...mismatch});
+    const unboundEnv = billingPreviewEnvironment(new Request(alias), context, unbound, {allowUnboundSandbox: true});
+    for (const name of Object.keys(sandbox)) assert.equal(unboundEnv.get(name), undefined, name);
+  }
   const email = billingPreviewEnvironment(new Request(alias), context, bindings({
     ...values,
     RVA_BILLING_PREVIEW_RESEND_API_KEY: 'preview-only-key',
@@ -231,6 +236,48 @@ test('NMI billing runtime exposes only dedicated test recipients and accepts the
   }));
   assert.equal(email.get('RESEND_API_KEY'), 'preview-only-key');
   assert.equal(email.get('REVITALIZED_EMAIL_FROM'), 'preview@example.invalid');
+});
+
+test('acceptance checkout and webhook use one complete sandbox binding and fail closed before any network call', async t => {
+  const {default: payments} = await import('../netlify/nmi-billing-preview-functions/payments.mts');
+  const {default: webhook} = await import('../netlify/nmi-billing-preview-functions/nmi-payment-webhook.mts');
+  const context = {site: {id: scope.siteId}, deploy: {context: 'deploy-preview', id: deployId, published: false}};
+  const origin = `https://deploy-preview-${scope.acceptance.review}--${scope.host}`;
+  const runtime = {
+    ...dedicatedDatabase, ...sandbox,
+    RVA_BILLING_PREVIEW_REVIEW_ID: review,
+    RVA_BILLING_PREVIEW_RECIPIENTS: recipient,
+    RVA_PAYMENTS_PREVIEW_ORIGINS: origin,
+    RVA_PAYMENTS_MODE: 'sandbox', RVA_PAYMENTS_ENABLED: 'true', RVA_PAYMENT_GATEWAY: 'nmi',
+    RVA_BILLING_NMI_SANDBOX_APPROVED: 'true',
+  };
+  const prior = globalThis.Netlify;
+  t.after(() => { globalThis.Netlify = prior; });
+  const transport = t.mock.method(globalThis, 'fetch', async () => { throw Error('Unexpected network request'); });
+  async function check(overrides, expected) {
+    const values = {...runtime, ...overrides};
+    globalThis.Netlify = {env: {get: name => values[name]}};
+    const get = action => new Request(origin + '/api/payments/' + action);
+    assert.deepEqual([
+      (await payments(get('summary'), context)).status,
+      (await payments(get('staff-invoice-list'), context)).status,
+      (await webhook(get('nmi-webhook'), context)).status,
+    ], expected, Object.keys(overrides).join(', '));
+  }
+  // These GETs reach only method checks. Invoice bookkeeping can run without NMI.
+  await check({}, [403, 403, 405]);
+  await check({RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY: undefined,
+    RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY: 'unrelated-preview'}, [503, 503, 503]);
+  const legacy = Object.fromEntries(Object.entries(sandbox).map(([name, value]) =>
+    [name.replace('RVA_NMI_', 'RVA_BILLING_NMI_'), value]));
+  const missing = Object.fromEntries(Object.keys(sandbox).map(name => [name, undefined]));
+  await check({...legacy, ...missing}, [503, 403, 503]);
+  for (const name of Object.keys(sandbox)) {
+    await check({...legacy, [name]: '  '}, [503, 403, 503]);
+  }
+  await check({...legacy, RVA_NMI_SANDBOX_MERCHANT_ID: 'different'}, [503, 403, 503]);
+  await check({RVA_BILLING_NMI_SANDBOX_APPROVED: undefined, RVA_NMI_SANDBOX_APPROVED: 'true'}, [503, 403, 503]);
+  assert.equal(transport.mock.callCount(), 0);
 });
 
 test('unbound preview accepts authorized invoice bookkeeping and plan assignment without contacting the gateway', async t => {
@@ -329,12 +376,8 @@ test('subscription checkout and staff refund route the original full charge thro
     RVA_PAYMENTS_MODE: 'sandbox',
     RVA_PAYMENTS_ENABLED: 'true',
     RVA_PAYMENT_GATEWAY: 'nmi',
-    RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: '1376550',
+    ...sandbox,
     RVA_BILLING_NMI_SANDBOX_APPROVED: 'true',
-    RVA_BILLING_NMI_SANDBOX_API_KEY: 'fixture-api-key',
-    RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: 'fixture-tokenization-key',
-    RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'fixture-webhook-key',
-    RVA_BILLING_NMI_SANDBOX_CAD_PROCESSOR_ID: 'fixture-processor',
   };
   const prior = globalThis.Netlify;
   globalThis.Netlify = {env: {get: name => runtime[name]}};

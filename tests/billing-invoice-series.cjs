@@ -91,10 +91,10 @@ test('invoice series is limited to an authenticated TEST preview and verified st
 test('series delivery uses the existing allowlisted TEST invoice path, separate from draft creation', async t => {
   const {post, runtime, calls, mail} = await fixture(t);
   Object.assign(runtime, {
-    RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: '1376550',
-    RVA_BILLING_NMI_SANDBOX_APPROVED: 'true', RVA_BILLING_NMI_SANDBOX_API_KEY: 'fixture',
-    RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: 'fixture', RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'fixture',
-    RVA_BILLING_NMI_SANDBOX_CAD_PROCESSOR_ID: 'fixture', RVA_BILLING_PREVIEW_RESEND_API_KEY: 'fixture',
+    RVA_NMI_SANDBOX_MERCHANT_ID: '1376550',
+    RVA_BILLING_NMI_SANDBOX_APPROVED: 'true', RVA_NMI_SANDBOX_API_KEY: 'fixture',
+    RVA_NMI_SANDBOX_TOKENIZATION_KEY: 'fixture', RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'fixture',
+    RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'fixture', RVA_BILLING_PREVIEW_RESEND_API_KEY: 'fixture',
     RVA_BILLING_PREVIEW_RESEND_FROM: 'sender@example.invalid',
   });
   const draft = await (await post('series-create', request)).json();

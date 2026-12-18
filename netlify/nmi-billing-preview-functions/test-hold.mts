@@ -70,7 +70,7 @@ export default async function(request: Request, context: NetlifyPreviewContext) 
       throw new PaymentError('request_not_allowed', 403);
     }
     if (requireEnrollmentNmi(env, 'CAD') !== 'sandbox' ||
-        env.get('RVA_BILLING_NMI_SANDBOX_MERCHANT_ID') !== '1376550') throw new PaymentError('payments_unavailable', 503);
+        env.get('RVA_NMI_SANDBOX_MERCHANT_ID') !== '1376550') throw new PaymentError('payments_unavailable', 503);
     if (Number(request.headers.get('content-length')) > 4096) throw new PaymentError('request_too_large', 413);
     const raw = await request.text();
     if (raw.length > 4096) throw new PaymentError('request_too_large', 413);

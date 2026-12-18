@@ -2,9 +2,10 @@ import scope from '../../../config/nmi-billing-preview.json' with {type: 'json'}
 import {previewPaymentEnvironment, type NetlifyPreviewContext} from '../../lib/preview-payment-environment.mts';
 
 type Environment = {get(name: string): string | undefined};
-const sandboxFields = ['API_KEY', 'TOKENIZATION_KEY', 'WEBHOOK_SIGNING_KEY', 'CAD_PROCESSOR_ID'];
-const adapterPrefix = 'RVA_NMI_SANDBOX_';
-const dedicatedPrefix = 'RVA_BILLING_NMI_SANDBOX_';
+const sandboxKeys = [
+  'RVA_NMI_SANDBOX_API_KEY', 'RVA_NMI_SANDBOX_TOKENIZATION_KEY',
+  'RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY', 'RVA_NMI_SANDBOX_CAD_PROCESSOR_ID',
+];
 
 export function billingPreviewEnvironment(
   request: Request, context: NetlifyPreviewContext, runtime: Environment,
@@ -33,20 +34,28 @@ export function billingPreviewEnvironment(
   const activeScope = requested === acceptanceAlias || runtime.get('DEPLOY_PRIME_URL') === acceptanceAlias
     ? {...scope, ...scope.acceptance} : scope;
   const env = previewPaymentEnvironment(activeScope, request, context, dedicatedRuntime);
-  const dedicated = runtime.get(dedicatedPrefix + 'APPROVED') === 'true' &&
-    runtime.get(dedicatedPrefix + 'MERCHANT_ID') === '1376550' &&
-    sandboxFields.every(field => Boolean(runtime.get(dedicatedPrefix + field)?.trim()));
-  if (!dedicated && !allowUnboundSandbox) throw Error('Billing preview NMI sandbox is unavailable');
+  // Checkout, holds and webhooks share one complete TEST configuration.
+  // Billing approval remains separate. Never fill gaps from an older preview.
+  const sandbox = new Map<string, string>();
+  if (runtime.get('RVA_BILLING_NMI_SANDBOX_APPROVED') === 'true' &&
+      runtime.get('RVA_NMI_SANDBOX_MERCHANT_ID') === '1376550') {
+    sandbox.set('RVA_NMI_SANDBOX_MERCHANT_ID', '1376550');
+    for (const key of sandboxKeys) {
+      const value = runtime.get(key)?.trim();
+      if (!value) {
+        sandbox.clear();
+        break;
+      }
+      sandbox.set(key, value);
+    }
+  }
+  if (!sandbox.size && !allowUnboundSandbox) throw Error('Billing preview NMI sandbox is unavailable');
 
   return {
     get(name: string) {
-      if (name.startsWith('RVA_NMI_LIVE_')) return undefined;
+      if (name.startsWith('RVA_NMI_') || name.startsWith('RVA_BILLING_NMI_')) return sandbox.get(name);
       if (name === 'RESEND_API_KEY') return runtime.get('RVA_BILLING_PREVIEW_RESEND_API_KEY')?.trim();
       if (name === 'REVITALIZED_EMAIL_FROM') return runtime.get('RVA_BILLING_PREVIEW_RESEND_FROM')?.trim();
-      if (name.startsWith(adapterPrefix)) {
-        const field = name.slice(adapterPrefix.length);
-        return dedicated && sandboxFields.includes(field) ? runtime.get(dedicatedPrefix + field)?.trim() : undefined;
-      }
       if (name === 'RVA_PAYMENTS_SANDBOX_RECIPIENTS' || name === 'RVA_PAYMENTS_PROOF_RECIPIENTS') {
         return sandboxRecipients;
       }

@@ -582,7 +582,7 @@ test('NMI $89 CAD consent creates one anchored subscription and continues beyond
   await nmiLedgerCommand('outcome', {...sale, vault_id: 'test-vault-ca'});
   assert.equal((await fixture.summary()).recurring_state, 'active');
   assert.equal(await val(`
-    select r.next_subscription_due_at=b.billing_anchor_at+interval '1 month'
+    select r.next_subscription_due_at=date_add(b.billing_anchor_at, interval '1 month', 'UTC')
     from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
     where r.id=$1
   `, [fixture.requestId]), true);
@@ -653,8 +653,9 @@ test('CAD prepayment charges $267 once and does not draw from the vault until th
   await nmiLedgerCommand('outcome', paid);
   await nmiLedgerCommand('outcome', paid);
   assert.deepEqual((await fixture.summary()).schedule.map(item => item.amount_cents), [26700, 8900]);
+  // The renewal trigger adds calendar months in UTC, even when the test session crosses a DST change.
   assert.equal(await val(`
-    select r.next_subscription_due_at=b.billing_anchor_at+interval '3 months'
+    select r.next_subscription_due_at=date_add(b.billing_anchor_at, interval '3 months', 'UTC')
     from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
     where r.id=$1
   `, [fixture.requestId]), true);
@@ -681,7 +682,7 @@ test('CAD prepayment charges $267 once and does not draw from the vault until th
   assert.equal('enrollment_payment_option' in retry, false);
   await nmiLedgerCommand('outcome', nmiOutcome(retry.attempt, 'paid', '20202', {vault_id: 'test-prepaid-renewal-vault'}));
   assert.equal(await val(`
-    select r.next_subscription_due_at=b.billing_anchor_at+interval '4 months'
+    select r.next_subscription_due_at=date_add(b.billing_anchor_at, interval '4 months', 'UTC')
     from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
     where r.id=$1
   `, [fixture.requestId]), true);

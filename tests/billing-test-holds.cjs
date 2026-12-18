@@ -25,12 +25,12 @@ const bindings = {
   RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY: 'sb_publishable_fixture',
   RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_fixture',
   RVA_BILLING_PREVIEW_RECIPIENTS: 'synthetic@example.invalid',
-  RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: '1376550',
+  RVA_NMI_SANDBOX_MERCHANT_ID: '1376550',
   RVA_BILLING_NMI_SANDBOX_APPROVED: 'true',
-  RVA_BILLING_NMI_SANDBOX_API_KEY: 'test-key',
-  RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY: card.tokenizationKey,
-  RVA_BILLING_NMI_SANDBOX_CAD_PROCESSOR_ID: 'test-processor',
-  RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'test-webhook',
+  RVA_NMI_SANDBOX_API_KEY: 'test-key',
+  RVA_NMI_SANDBOX_TOKENIZATION_KEY: card.tokenizationKey,
+  RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'test-processor',
+  RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'test-webhook',
   RVA_PAYMENTS_PREVIEW_ORIGINS: origin,
   RVA_PAYMENTS_ENABLED: 'true',
   RVA_PAYMENTS_MODE: mode,
@@ -118,8 +118,9 @@ test('sandbox hold rejects live mode, merchant or route overrides, unscoped call
   assert.equal((await request(place, {authorization: ''})).status, 401);
   assert.equal((await request(place, {origin: 'https://example.invalid'})).status, 403);
   assert.equal((await request(place, {}, {...context, deploy: {...context.deploy, published: true}})).status, 503);
-  for (const change of [{RVA_PAYMENTS_MODE: 'live'}, {RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: 'other'},
-    {RVA_BILLING_NMI_SANDBOX_APPROVED: 'false'}, {RVA_BILLING_NMI_SANDBOX_API_KEY: ''}]) {
+  for (const change of [{RVA_PAYMENTS_MODE: 'live'}, {RVA_NMI_SANDBOX_MERCHANT_ID: 'other'},
+    {RVA_NMI_SANDBOX_MERCHANT_ID: undefined, RVA_BILLING_NMI_SANDBOX_MERCHANT_ID: '1376550'},
+    {RVA_BILLING_NMI_SANDBOX_APPROVED: 'false'}, {RVA_NMI_SANDBOX_API_KEY: ''}]) {
     Object.assign(values, bindings, change);
     assert.equal((await request(place)).status, 503);
   }
@@ -154,21 +155,26 @@ test('ambiguous responses never authorize a retry, a payment or a void on a sale
   assert.equal(calls.filter(call => call.type === 'void').length, 1);
 });
 
-test('signed hold webhooks are recorded separately without touching sale outcomes', async t => {
+test('hold and signed webhook share the canonical TEST credentials and never fall back to legacy bindings', async t => {
   const {default: webhook, config} = await import('../netlify/nmi-billing-preview-functions/nmi-payment-webhook.mts');
-  const {calls, commands} = await fixture(t);
+  const {calls, commands, request, values} = await fixture(t);
   const event = {event_id: randomUUID(), event_type: 'transaction.auth.success', event_body: {
     order_id: order, transaction_type: 'cc', transaction_id: tx, currency: 'CAD', features: {is_test_mode: true},
     action: {action_type: 'auth', amount: '1.00', response_code: '100'},
   }};
-  const post = (value, key = 'test-webhook') => {
+  const post = (value, key = bindings.RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY) => {
     const body = JSON.stringify(value);
     const signature = createHmac('sha256', key).update('nonce.' + body).digest('hex');
     return webhook(new Request(origin + config.path, {
       method: 'POST', body, headers: {'webhook-signature': 't=nonce,s=' + signature},
     }), context);
   };
-  assert.equal((await post(event, 'wrong')).status, 401);
+  values.RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY = 'obsolete-signature';
+  delete values.RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY;
+  assert.equal((await request(status)).status, 503);
+  assert.equal((await post(event, values.RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY)).status, 503);
+  values.RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY = bindings.RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY;
+  assert.equal((await post(event, values.RVA_BILLING_NMI_SANDBOX_WEBHOOK_SIGNING_KEY)).status, 401);
   await post({...event, event_body: {...event.event_body, features: {is_test_mode: false}}});
   assert.deepEqual(commands, []);
   assert.equal((await post(event)).status, 200);

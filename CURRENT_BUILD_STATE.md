@@ -1,3 +1,7 @@
+## Payment acceptance correction · December 18, 2026
+
+The [TEST preview binding correction](docs/engineering/billing-preview-bindings-20261218.md) uses one approved NMI sandbox credential set for checkout, holds and webhooks. The billing approval switch, merchant check, dedicated database, recipient list and CAD-only restrictions remain in force. Offline tests reproduce the pre-gateway 503s and exercise the corrected paths. A pending synthetic enrollment was added to the isolated TEST branch with its agreement unsent. Hosted acceptance still requires the dedicated service credential, a fresh #350 build, verified sign-ins and issued links. No production change or migration.
+
 ## TEST billing access · PR #350
 
 The managed billing preview explicitly sends the assigned contact scope for staff invitations. The isolated TEST staff-management deployment accepts only preconfirmed, allowlisted Support and Financial accounts for those invitations. Its preflight allows #350, rejects other origins and still requires an authorized staff session. Worker credentials were staged for manual TEST use. No recurring job was enabled. Account provisioning and hosted payment proof remain open.
