@@ -5,7 +5,7 @@ const {config, deploymentGuard,portalPreview,roundTwoDraft}=require('./staging/c
 const root=path.resolve(__dirname,'..');
 function build(env=process.env,out=path.join(root,'dist')) {
   const review = portalPreview(env);
-  const acceptance = review?.review === '401';
+  const acceptance = review?.review === '402';
   const founderRound = acceptance || review?.review === '397';
   const bundle = acceptance || review?.name === 'basecamp';
   if (!bundle && review?.name!=='justyn') throw Error('Requires the isolated Justyn preview');
@@ -118,7 +118,7 @@ if (require.main === module) {
   const acceptance = process.argv[2] === '--acceptance-corrections';
   if (!acceptance && process.argv[2] !== '--founder-round') console.log(build());
   else {
-    const expected = acceptance ? '401' : '397';
+    const expected = acceptance ? '402' : '397';
     if (portalPreview(process.env)?.review !== expected) throw Error('Requires PR '+expected);
     // The shared dist directory may contain a cached build from another PR.
     const scratch = fs.mkdtempSync(path.join(root, '.staging-private-338-round-'));

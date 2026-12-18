@@ -590,35 +590,35 @@
 [context."refs/pull/397/head".functions]
   directory = "netlify/justyn-preview-functions"
 
-[context."codex/rva-acceptance-corrections-20261218"]
+[context."codex/rva-acceptance-persistence-20261218"]
   command = "node scripts/build-justyn-preview.cjs --acceptance-corrections"
   publish = "acceptance-review-dist"
   edge_functions = "scripts/staging/library-preview/empty"
 
-[context."codex/rva-acceptance-corrections-20261218".environment]
+[context."codex/rva-acceptance-persistence-20261218".environment]
   NODE_VERSION = "24"
 
-[context."codex/rva-acceptance-corrections-20261218".functions]
+[context."codex/rva-acceptance-persistence-20261218".functions]
   directory = "netlify/acceptance-preview-functions"
 
-[context."pull/401/head"]
+[context."pull/402/head"]
   command = "node scripts/build-justyn-preview.cjs --acceptance-corrections"
   publish = "acceptance-review-dist"
   edge_functions = "scripts/staging/library-preview/empty"
 
-[context."pull/401/head".environment]
+[context."pull/402/head".environment]
   NODE_VERSION = "24"
 
-[context."pull/401/head".functions]
+[context."pull/402/head".functions]
   directory = "netlify/acceptance-preview-functions"
 
-[context."refs/pull/401/head"]
+[context."refs/pull/402/head"]
   command = "node scripts/build-justyn-preview.cjs --acceptance-corrections"
   publish = "acceptance-review-dist"
   edge_functions = "scripts/staging/library-preview/empty"
 
-[context."refs/pull/401/head".environment]
+[context."refs/pull/402/head".environment]
   NODE_VERSION = "24"
 
-[context."refs/pull/401/head".functions]
+[context."refs/pull/402/head".functions]
   directory = "netlify/acceptance-preview-functions"
