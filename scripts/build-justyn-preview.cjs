@@ -15,6 +15,10 @@ function build(env=process.env,out=path.join(root,'dist')) {
       c.supabaseUrl!=='https://ferlxtisjxdvkjkgkqiy.supabase.co'||c.paymentMode!=='synthetic') throw Error('TEST only');
   const files=new Set(require('../config/public-files.json').filter(file=>
     /^(?:portal\/(?:[^/]+\.(?:css|js)|index\.html|manifest\.webmanifest|affiliate-office\/.*\.(css|mjs))|member\/(?:index\.html|onboarding\/onboarding\.(?:css|js))|(?:js|css)\/[^/]+\.(?:css|js)|assets\/images\/revitalized-[\w-]+\.png)$/.test(file)));
+  if (acceptance) {
+    files.add('member/profile-preferences.js');
+    files.add('member/onboarding/index.html');
+  }
   if (founderRound) {
     files.add('portal/portal-contact-details.js');
     files.add('portal/portal-starting-score.js');
@@ -57,6 +61,9 @@ function build(env=process.env,out=path.join(root,'dist')) {
     const src=path.join(root,file);
     if((file!=='health-hope-live.html'&&file!=='disclaimer.html'&&!/^(assets|css|js|member|portal)\//.test(file))||file.includes('..')||fs.realpathSync(src)!==src) throw Error('Unsafe preview path');
     let data=fs.readFileSync(src);
+    if (acceptance && file==='member/onboarding/onboarding.js') {
+      data=require(path.join(root,'scripts/profile-reminder.cjs'))(data.toString());
+    }
     if(file.endsWith('.html')) data=data.toString()
       .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.57\.4\/dist\/umd\/supabase(?:\.min)?\.js/g,'/js/supabase.min.js')
       .replace(/<script [^>]*src="https:\/\/cdn\.jsdelivr\.net\/npm\/tus-js-client[^"]+"><\/script>/g,'');

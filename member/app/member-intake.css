@@ -99,3 +99,35 @@
 #score-guidance [data-health-questions] { min-height: 2.75rem; text-wrap: balance; line-height: 1.4; }
 #score-guidance [data-health-questions]:hover { text-decoration: underline; }
 #score-guidance [data-health-questions] + button { background: transparent; color: var(--forest); text-decoration: underline; }
+
+.profile-heading, #profile-paused {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+}
+#profile-paused {
+  margin-bottom: .9rem;
+  padding: .15rem .9rem;
+  border-radius: .7rem;
+  background: var(--card);
+  color: var(--forest);
+  font-size: .85rem;
+}
+#profile-dismiss, #profile-resume, #profile-paused a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .3rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--forest);
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 660;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+#profile-resume-status:empty { display: none; }

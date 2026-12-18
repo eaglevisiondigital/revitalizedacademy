@@ -53,7 +53,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
   assert.ok(paths.includes('member/community/board.css'));
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 2);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
@@ -105,12 +105,13 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   const config = structuredClone(release);
   const all = reviewedPaths();
   for (const file of [...all, 'scripts/build-production-vitality.cjs', 'scripts/prepare-release-338.cjs',
-    'scripts/release-338-portal.cjs', 'scripts/restore-public-assets.cjs']) {
+    'scripts/release-338-portal.cjs', 'scripts/restore-public-assets.cjs', 'scripts/profile-reminder.cjs']) {
     fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
     fs.copyFileSync(path.join(root, file), path.join(dir, file));
   }
   const inputs = {
     'unrelated.html': 'unrelated locked bytes',
+    'member/onboarding/onboarding.js': '// Locked account and agreement logic\n' + read('member/onboarding/onboarding.js'),
     'journey/index.html': read('journey/index.html'),
     'js/environment.js': read('js/environment.js'),
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
@@ -186,6 +187,32 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2"/);
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
   assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
+  await t.test('the standalone switcher and both profile pages ship their reviewed scripts together', () => {
+    const onboarding = 'member/onboarding/onboarding.js';
+    assert.ok(receipt.packaged_files.includes(onboarding));
+    assert.equal(output(onboarding), require('../scripts/profile-reminder.cjs')(inputs[onboarding]));
+    assert.ok(output(onboarding).startsWith('// Locked account and agreement logic\n'));
+    assert.ok(output(onboarding).includes('/member/profile-preferences.js'));
+    const {existing, added, reconciled} = release.acceptance_corrections;
+    assert.deepEqual(reconciled, [onboarding]);
+    for (const file of [...existing, ...added]) {
+      assert.ok(receipt.packaged_files.includes(file), file);
+      assert.equal(output(file), read(file), file);
+    }
+    const dependencies = {
+      'portal/health-hope-live.html': ['portal/health-hope-live.js'],
+      'member/app/index.html': ['member/profile-preferences.js', 'member/app/home-profile-photo.js',
+        'member/app/member-intake.js', 'member/app/dashboard-view.js', 'member/app/client-shell.js'],
+      'member/intake/index.html': ['member/profile-preferences.js', 'member/intake/health-guide.js', 'member/intake/intake.js'],
+    };
+    for (const [page, scripts] of Object.entries(dependencies)) {
+      const { window } = new JSDOM(output(page), { url: 'https://example.invalid/' + page });
+      const sources = [...window.document.querySelectorAll('script[src]')].map(script => new URL(script.src).pathname.slice(1));
+      for (const file of [page, ...scripts]) assert.ok(receipt.packaged_files.includes(file), file);
+      assert.deepEqual(sources.filter(src => scripts.includes(src)), scripts, page);
+      window.close();
+    }
+  });
   assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=15"/);
   await t.test('the locked contact drawer loads a single functional member recovery action', async t => {
     const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
