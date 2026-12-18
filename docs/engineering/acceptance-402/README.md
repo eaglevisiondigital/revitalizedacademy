@@ -2,6 +2,8 @@
 
 ## Gap 2 · Dave Fowler, Owner viewing as Advocate
 
+[Round 3 · Member Home gate, agreement visibility and record resolution](member-access.md)
+
 On December 18, 2026 at 16:49:03 UTC, a read-only production query matched one confirmed account by the supplied email, active Owner role, name and active Advocate membership. [Aggregate output](production.json) · [Reproducible query](counts.sql). Bind the Owner email as `$1` with authorized read access. An unmatched or ambiguous identity returns no row.
 
 | Production measure | Records |
@@ -13,7 +15,7 @@ On December 18, 2026 at 16:49:03 UTC, a read-only production query matched one c
 | Advocate Office · Referrals list | 0 |
 | Independent check · referrals by referrer or code | 0 |
 
-These are counts from production records. The reported empty states match the eligible rows. A signed-in capture of Dave’s dashboard and Office remains outstanding. No access rules or client assignments changed.
+These are counts from production records. The reported empty states match the eligible rows. Round 3 documents the separate member access decision in the linked record review. No access rules or client assignments changed.
 
 The [deployed Operations script](https://revitalizedacademy.com/portal/portal.js?v=ed05179d727dcf09) reads and displays the client count at lines 145, 871, 887–892 and 906. Its [locked version](../../../config/release-338-inventory.json#L644) differs from the working tree. The live database function `public.affiliate_friday_operation` checks `private.affiliate_lead_owners` for contacts and additionally requires `private.affiliate_task_links` for tasks. Giving every Owner-visible client to the Office would change that authorization boundary.
 
