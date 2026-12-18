@@ -8,52 +8,10 @@ const {createHash} = require('node:crypto');
 const {architecture, bindOpenAI} = require('../scripts/backend/v4-openai.cjs');
 const {verifyLearningArchive} = require('../scripts/backend/v4-calibration-evidence.cjs');
 const {verifyComposition} = require('../scripts/backend/v4-founder-draft.cjs');
-const {mapMemberInput} = require('../scripts/backend/v4-member-input.cjs');
-const {fictionalMember} = require('./fixtures/v4-member.cjs');
-const {fictionalRuntime} = require('./fixtures/v4-cited-draft.cjs');
-const {writingContext, writingRules} = require('../scripts/backend/v4-writing-rules.cjs');
-const {patterns} = require('../config/roadmap-v4-health-stages.json');
+const {model,fixture} = require('./fixtures/v4-openai.cjs');
+const {writingRules} = require('../scripts/backend/v4-writing-rules.cjs');
 const sha = x => createHash('sha256').update(x).digest('hex');
 const keys = require('../config/roadmap-v4-review-source.json').rubrics.drivers;
-const model = 'fixture-snapshot';
-function fixture(t) {
-  const calls = [], {binding,record} = fictionalMember();
-  const input = mapMemberInput(record,binding).scoringInput;
-  const scores = fictionalRuntime().score();
-  input.intake.health4 = 'PRIVATE_INTAKE';
-  input.assessment.ninety_day_goal = ['PRIVATE_NARRATIVE'];
-  const stage = patterns[0], context = writingContext(input,stage);
-  const items = Object.fromEntries(keys.map(key => {
-    const step = context.drivers[key].steps[0];
-    return [key, {value:scores.drivers[key].value, evidenceRefs:step.evidenceRefs,
-      whatYourAnswersSuggest:'Synthetic observation',whyThisMatters:'Synthetic explanation',
-      steps:[{directionId:step.id,howToStart:'Synthetic start',whyItFits:'Synthetic rationale'}]}];
-  }));
-  const answer = {
-    overall:scores.overall.value, summary:'Synthetic summary', drivers:items,
-    strengths:[{text:'Synthetic strength',evidenceRefs:['primary_goals']}],
-    priorities:keys.slice(0,3).map(driver => ({driver,reason:'Synthetic priority',evidenceRefs:items[driver].evidenceRefs})),
-    initialChanges:[items[keys[0]].steps[0].directionId],
-    phases:context.limits.phases.map(() => ({guidance:'Synthetic phase'})),
-    reviews:context.limits.reviewDays.map(() => ({title:'Review',guidance:'Synthetic check'}))
-  };
-  let reply = data => ({model,id:'fixture-response',status:'completed',output:[
-    {type:'message',role:'assistant',status:'completed',content:[{type:'output_text',text:JSON.stringify(data)}]}
-  ]});
-  t.mock.method(globalThis,'fetch',async (url,options) => {
-    calls.push({url,options});
-    return {ok:true,json:async () => reply(answer)};
-  });
-  const saved = {...process.env};
-  for (const [key,value] of Object.entries({OPENAI_API_KEY:'server-only-test-value',
-    RVA_V4_OPENAI_MODEL:model, OPENAI_BASE_URL:'https://invalid.example'})) {
-    process.env[key] = value;
-    t.after(() => { if (Object.hasOwn(saved,key)) process.env[key] = saved[key]; else delete process.env[key]; });
-  }
-  const lock = {approved:true,status:'approved',architecture:architecture(),openaiModel:model};
-  const run = () => bindOpenAI(lock)(input,stage,scores);
-  return {input,stage,scores,answer,lock,run,calls,context,setReply:fn => {reply = fn;}};
-}
 
 test('only the pinned OpenAI API request can supply the writer response', async t => {
   const f = fixture(t);
@@ -70,6 +28,16 @@ test('only the pinned OpenAI API request can supply the writer response', async 
   assert.equal(body.text.format.type,'json_schema');
   assert.ok(!body.tools && !body.previous_response_id);
   assert.ok(writingRules.every(r => body.instructions.includes(r.instruction)));
+  for (const row of f.lock.editorialDirections) {
+    assert.ok(body.instructions.indexOf(row.instruction) > body.instructions.indexOf(writingRules.at(-1).instruction));
+    assert.ok(!options.body.includes(row.sourceRefs[0]));
+  }
+  const {precedence} = require('../config/roadmap-v4-extended-evidence.json');
+  for (const row of precedence) {
+    assert.equal(body.instructions.includes(row.ruling),row.kind !== 'numbers');
+  }
+  assert.equal(receipt.editorialDigest,sha(JSON.stringify([f.lock.extendedDigest,f.lock.editorialDirections])));
+  assert.equal(JSON.parse(body.input).context.drivers.cellular_hydration.title,'Cellular Hydration');
   assert.doesNotMatch(options.body,/PRIVATE_INTAKE|PRIVATE_NARRATIVE|server-only-test-value|member_user|contact_id/);
   assert.deepEqual(Object.keys(JSON.parse(body.input).values.drivers),keys);
   assert.equal(receipt.provider,'openai');
@@ -78,6 +46,7 @@ test('only the pinned OpenAI API request can supply the writer response', async 
   assert.equal(receipt.responseDigest,sha(JSON.stringify(f.answer)));
   assert.deepEqual(Object.keys(receipt.citations),keys);
   assert.equal(verifyComposition(result,f.input).reviews.length,4);
+  assert.deepEqual(result.plan.reviews.map(r => r.title),['Milestone','Milestone','Milestone','end goal']);
   for (const k of keys) {
     const source = f.context.drivers[k].steps[0];
     const step = result.roadmap.drivers[k].sections.recommendedNextSteps[0];
@@ -99,6 +68,24 @@ test('incomplete calibration, provider substitution, missing configuration and s
   process.env.OPENAI_API_KEY = key;
   f.input.assessment.urgent_safety_flag = ['Yes'];
   await assert.rejects(f.run(),/V4_WRITING_SAFETY_HOLD/);
+  assert.equal(f.calls.length,0);
+});
+
+test('a missing, unapproved, unbound or private correction cannot reach the model', t => {
+  const f = fixture(t);
+  for (const kind of ['wording','order','presentation']) {
+    const editorialDirections = f.lock.editorialDirections.filter(row => row.kind !== kind);
+    assert.throws(() => bindOpenAI({...f.lock,editorialDirections}), /V4_WRITING_EVIDENCE_INCOMPLETE/);
+  }
+  const unbound = structuredClone(f.lock);
+  unbound.editorialDirections[0].sourceRefs.pop();
+  assert.throws(() => bindOpenAI(unbound), /V4_WRITING_EVIDENCE_INCOMPLETE/);
+  for (const change of [{sourceRefs:[]},{sourceRefs:['missing']},{approved:false},{reusable:false},
+    {instruction:'Private identity: email@example.com'}]) {
+    const editorialDirections = structuredClone(f.lock.editorialDirections);
+    Object.assign(editorialDirections[0],change);
+    assert.throws(() => bindOpenAI({...f.lock,editorialDirections}), /V4_WRITING_EVIDENCE_INCOMPLETE/);
+  }
   assert.equal(f.calls.length,0);
 });
 
@@ -126,6 +113,7 @@ test('changed scores, invented sources, empty sections, unsafe links and altered
     x => { x.drivers[keys[1]].evidenceRefs = ['health4']; },
     x => { x.drivers[keys[1]].whyThisMatters = ' '; },
     x => x.initialChanges.push(review.steps[0].directionId),
+    x => { x.reviews[3].title = 'Target'; },
     x => x.phases.pop(), x => x.reviews.pop(), x => { x.summary = 'https://invalid.example'; },
     x => x.priorities.pop(), x => { x.strengths[0].evidenceRefs = ['ninety_day_goal']; },
     x => { x.strengths = []; }, x => { x.raw = 'unexpected'; }
@@ -163,7 +151,13 @@ test('adopted working receipt preserves the former baseline and stops before any
   const {workingRules} = require('../scripts/backend/v4-working-calibration.cjs');
   const bytes = require('node:fs').readFileSync(require.resolve('../config/roadmap-v4-openai-adoption.json'));
   const receipt = JSON.parse(bytes);
-  assert.deepEqual(receipt.architecture,architecture());
+  const candidate = require('../config/roadmap-v4-preview-implementation.json');
+  assert.equal(candidate.priorReceiptSha256,sha(bytes));
+  assert.equal(candidate.approved,false);
+  assert.equal(candidate.complete,false);
+  assert.notEqual(candidate.implementation,receipt.architecture.implementation);
+  assert.deepEqual({...receipt.architecture,implementation:candidate.implementation,
+    editorial:candidate.editorial},architecture());
   assert.equal(receipt.version,receipt.architecture.version);
   assert.equal(receipt.priorVersion,workingRules().version);
   assert.deepEqual(receipt.knowledge,{records:167,verified:131});

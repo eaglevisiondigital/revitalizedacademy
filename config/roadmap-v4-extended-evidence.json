@@ -1,0 +1,166 @@
+{
+  "version": "rva-v4-extended-evidence-20261218.1",
+  "complete": false,
+  "from": "2025-12-18",
+  "through": "2026-12-18",
+  "earliestObserved": "2026-08-14",
+  "lastObserved": "2026-12-18T18:39:32.613Z",
+  "founder": {
+    "records": 776,
+    "text": 408,
+    "chatFiles": 182,
+    "chatFilesVerified": 179,
+    "otherUploads": 37,
+    "otherUploadsVerified": 33,
+    "kbOverlap": 161,
+    "priorRechecked": 32,
+    "editorialRechecked": 11,
+    "reactions": 13
+  },
+  "migration": {
+    "folders": 12,
+    "files": 6,
+    "originals": 5,
+    "distinct": 4,
+    "rosterExcluded": 1,
+    "reportedLessons": 86,
+    "verifiedLessonMap": 0
+  },
+  "v3": {
+    "reviewContext": 25,
+    "authenticatedChains": 0,
+    "savedRevisions": null
+  },
+  "commitments": {
+    "exactCount": 748,
+    "exactDigest": "41c5e1317554ea90148ce26c8e9d325b631b4b5b34f2197921d35d1dd2b86ba4",
+    "gapCount": 178,
+    "gapDigest": "b811c246f5f0af3ebee9e855060a494dfc12489f7573bcad66d6f2b7e3941856"
+  },
+  "gaps": [
+    "year-coverage",
+    "linked-originals",
+    "file-bodies",
+    "migration-export",
+    "authenticated-v3-revisions",
+    "correction-replay"
+  ],
+  "directions": {
+    "priorityTitle": "Your primary health drivers",
+    "strengths": [
+      1,
+      2
+    ],
+    "priorities": [
+      3,
+      4
+    ],
+    "privatePlan": true,
+    "reviews": [
+      "Milestone",
+      "Milestone",
+      "Milestone",
+      "end goal"
+    ]
+  },
+  "precedence": [
+    {
+      "id": "stress-index",
+      "kind": "numbers",
+      "before": "dac0011fdf3f4ab220a554af5001d7abc73940bab1f58d4e63fba28b745acbe9",
+      "after": "5c5666a1ef945103b930c665115b43a9a4c2394631fe4e1e0cc93ccd620b7295",
+      "ruling": "Earlier stress index superseded. Preserve candidate status of the October proposal."
+    },
+    {
+      "id": "budget",
+      "kind": "numbers",
+      "before": "5c5666a1ef945103b930c665115b43a9a4c2394631fe4e1e0cc93ccd620b7295",
+      "after": "57fdc9ba6679a2decdd1f5c5f0d59b2aea07cebd60d592f762b9a4962a812ea7",
+      "ruling": "Budget is separate from health and stage. Do not subtract the proposed deduction."
+    },
+    {
+      "id": "weights",
+      "kind": "numbers",
+      "before": "5c5666a1ef945103b930c665115b43a9a4c2394631fe4e1e0cc93ccd620b7295",
+      "after": "57fdc9ba6679a2decdd1f5c5f0d59b2aea07cebd60d592f762b9a4962a812ea7",
+      "ruling": "Apply the later relative weights in named Driver order."
+    },
+    {
+      "id": "chaos",
+      "kind": "numbers",
+      "before": "57fdc9ba6679a2decdd1f5c5f0d59b2aea07cebd60d592f762b9a4962a812ea7",
+      "after": "21dda979f31272886929469b2915c31f75be3de079df5a2915a0882d88e19ac3",
+      "ruling": "Multiple symptoms affecting daily life are required. Persistence alone is insufficient."
+    },
+    {
+      "id": "impact",
+      "kind": "numbers",
+      "before": "21dda979f31272886929469b2915c31f75be3de079df5a2915a0882d88e19ac3",
+      "after": "a5c86a767fb1d715814b26dd3c5c988bb2187b30590a718d3c31c3b26575ee6b",
+      "ruling": "Prioritize disruption of daily life. Do not infer a missing measurement."
+    },
+    {
+      "id": "severity",
+      "kind": "numbers",
+      "before": "5c5666a1ef945103b930c665115b43a9a4c2394631fe4e1e0cc93ccd620b7295",
+      "after": "f5b4118ef8c9687bf66b4b25bf4aa183805bef41b331d969fd5a727f5181e3e8",
+      "ruling": "Keep symptom severity distinct from disruption. Historical case ranges cannot supply a member value."
+    },
+    {
+      "id": "terminology",
+      "kind": "wording",
+      "before": "be94f381d491c84e7a05bbeffe5c24a04989205eaac086f3e7fd38b084e286ce",
+      "after": "4a6010dca80fabc0a60b5c84a4b865640c22a96e987b4736c2356c3e167953bc",
+      "ruling": "Use the twelve MK10 Drivers and four Ds. Flag conflicts with the current course."
+    },
+    {
+      "id": "goal-link",
+      "kind": "wording",
+      "before": "7d9d798651d37c0e9e3dc62ee4e9d830ec40f98a8383914d91fbdba68e486a58",
+      "after": "4696a3b9c6db702afd753196165cb9f1c73f0a1be86af998fddc6ff35c56b1d2",
+      "ruling": "Connect observations to the selected goal without copying another person’s experience."
+    },
+    {
+      "id": "generic-caveats",
+      "kind": "wording",
+      "before": "4696a3b9c6db702afd753196165cb9f1c73f0a1be86af998fddc6ff35c56b1d2",
+      "after": "5a19bbf331336e8930f39d24aac942fe1f180877de5156e8f38e505a26803116",
+      "ruling": "Give specific practical guidance without removing safety boundaries."
+    },
+    {
+      "id": "stage",
+      "kind": "order",
+      "before": "30482a7c356e45db84e74ec7104d5ad10695f72c0de82e412279a55a0f34a22c",
+      "after": "03282f3495ef4186ad87f5a795849494757b2f6967a614f1dbc68288bea41d8f",
+      "ruling": "Check the supported stage before ordering the individual priorities."
+    },
+    {
+      "id": "overview",
+      "kind": "presentation",
+      "before": "30482a7c356e45db84e74ec7104d5ad10695f72c0de82e412279a55a0f34a22c",
+      "after": "e504bc090e94a1abfb4605b3f5ff6a88ecb93da914642ef22c08c8ac251dcebf",
+      "ruling": "Use one or two strengths paragraphs and three or four priority Drivers. Retire separate opportunities and actions."
+    },
+    {
+      "id": "plan",
+      "kind": "presentation",
+      "before": "30482a7c356e45db84e74ec7104d5ad10695f72c0de82e412279a55a0f34a22c",
+      "after": "e504bc090e94a1abfb4605b3f5ff6a88ecb93da914642ef22c08c8ac251dcebf",
+      "ruling": "Keep the forty-day timeline in the separate private coaching plan."
+    },
+    {
+      "id": "baseline",
+      "kind": "numbers",
+      "before": "0cda7e2e2d822c10c84283df083cf1947a5697869b869b76921521af50740a95",
+      "after": "3657940de8db0aca4ec6c17e9abc7f00ee9a541532b033f771ee37d085d599be",
+      "ruling": "Keep subsequent tracking out of the assessment and intake baseline."
+    },
+    {
+      "id": "review-labels",
+      "kind": "wording",
+      "before": "0cda7e2e2d822c10c84283df083cf1947a5697869b869b76921521af50740a95",
+      "after": "13ce90bb482fd6bb3f4eec41d9d409db5d8993e2de91c468f7d26fca6eb5ede1",
+      "ruling": "Use Milestone on days 10, 20 and 30 and end goal on day 40."
+    }
+  ]
+}

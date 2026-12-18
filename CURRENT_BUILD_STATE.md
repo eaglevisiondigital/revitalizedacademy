@@ -1,3 +1,7 @@
+## V4 calibration and enrolled Roadmap lookup · December 18, 2026 · TEST only
+
+[Findings and reproduction](docs/operations/v4-calibration-finish-20261218.md). The enrolled fallback found a fictional revision 36. Three negative-screen assessments produced thirteen numbers each. The current KB has 131 of 167 exact bodies. Ten questionnaire mappings, full-year correction and source reconciliation, authenticated V3 replay and the personal Founder proof remain open. Private TEST storage and display were exercised locally. No live generation, publication, migration or release.
+
 ## V4 OpenAI API and evidence · December 18, 2026 · Draft PR #392
 
 The [working adoption](docs/operations/v4-openai-20261218.md) binds the earlier calibration, source history, 19 writing instructions and OpenAI-only generator for private Founder review. The working version remains partial with 131 of 167 KB records verified. The current preflight stops before reading personal answers. Synthetic Founder preview and OpenAI contract checks passed. No live model call, hosted installation, publication or release.

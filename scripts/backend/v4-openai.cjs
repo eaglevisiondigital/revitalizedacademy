@@ -7,6 +7,7 @@ const {readFileSync} = require('node:fs');
 const {isDeepStrictEqual} = require('node:util');
 const {verifyComposition, verifyScores} = require('./v4-founder-draft.cjs');
 const {drivers} = require('../../config/roadmap-v4-review-source.json').rubrics;
+const {verifiedContext,approvedDirections,reviewTitle} = require('./v4-approved-writing.cjs');
 const {workingRules} = require('./v4-working-calibration.cjs');
 const ruling = require('../../config/roadmap-v4-openai.json');
 const endpoint = 'https://api.openai.com/v1/responses';
@@ -55,6 +56,7 @@ function architecture() {
     learning: digest(learningRecord()), formulas: digest(formulaEvidence()), writing: digest(writingRules),
     schema: digest(schema), implementation: sha(readFileSync(__filename)),
     selectors: sha(readFileSync(require.resolve('./v4-writing-rules.cjs'))),
+    editorial: sha(readFileSync(require.resolve('./v4-approved-writing.cjs'))),
     generator: sha(readFileSync(require.resolve('./v4-cited-draft.cjs'))),
     evidence: sha(readFileSync(require.resolve('./v4-calibration-evidence.cjs')))
   });
@@ -70,6 +72,7 @@ const instructions = [
   'No task for an established routine. Select only grounded actions. If evidence cannot support the entire document, refuse.',
   'Use the supplied limits for strengths, priorities and changes. initialChanges contains only selected direction IDs.',
   'Output the two private phases and four reviews in the supplied order. No plan timeline in the overview.',
+  'Use the exact private review title “Milestone” on days 10, 20 and 30 and “end goal” on day 40. Do not call those points targets.',
   'Do not include personal identifiers, URLs, raw field names or diagnostic scores in prose.'
 ].join('\n');
 
@@ -119,7 +122,8 @@ function validateOutput(data, context, input, scores) {
     line(item.reason);
   }
   checks(data.phases.every(p => onlyKeys(p,['guidance'])) &&
-    data.reviews.every(r => onlyKeys(r,['title','guidance'])));
+    data.reviews.every((r,i) => onlyKeys(r,['title','guidance']) &&
+      r.title === reviewTitle(limits.reviewDays[i])));
   const result = {
     roadmap:{summary:line(data.summary),drivers:sections},
     presentation:{strengths:data.strengths,priorities:data.priorities},
@@ -139,16 +143,19 @@ function bindOpenAI(lock) {
   checks(isDeepStrictEqual(lock.architecture,architecture()), 'V4_OPENAI_ADOPTION_MISMATCH');
   checks(typeof apiKey === 'string' && apiKey.trim() && typeof model === 'string' &&
     /^[a-zA-Z0-9._-]+$/.test(model) && lock.openaiModel === model, 'V4_OPENAI_CONFIGURATION_REQUIRED');
+  const editorial = approvedDirections(lock);
   return async function compose(input,stage,scores) {
     verifyScores(scores);
-    const {writingContext,writingRules} = require('./v4-writing-rules.cjs');
-    const context = writingContext(input,stage);
+    const {writingRules} = require('./v4-writing-rules.cjs');
+    const context = verifiedContext(input,stage);
     checks(context.stage === stage.stage && drivers.every(k => context.drivers[k].steps.length &&
       Object.keys(context.drivers[k].fields).length), 'V4_WRITING_EVIDENCE_INCOMPLETE');
     const evidence = {context, values:{overall:scores.overall.value,
       drivers:Object.fromEntries(drivers.map(k => [k,scores.drivers[k].value]))}};
     const body = JSON.stringify({
-      model,store:false, instructions: [instructions, ...writingRules.map(r => r.instruction)].join('\n'),
+      model,store:false, instructions: [instructions, ...writingRules.map(r => r.instruction),
+        'Apply these approved Founder corrections in their supplied order. They supersede earlier style, ordering and presentation guidance. Preserve all evidence, privacy, safety and score constraints.',
+        ...editorial.instructions].join('\n'),
       input:JSON.stringify(evidence), text:{format:{type:'json_schema',name:'vitality_roadmap_v4',strict:true,schema}}
     });
     let reply;
@@ -168,7 +175,8 @@ function bindOpenAI(lock) {
       checks(block.type === 'output_text' && typeof block.text === 'string');
       const {result,citations,initialChanges} = validateOutput(JSON.parse(block.text),context,input,scores);
       return {result, receipt:{provider:'openai',model,requestDigest:sha(body),responseDigest:sha(block.text),
-        responseIdDigest:sha(reply.id),architectureDigest:digest(lock.architecture),citations,initialChanges}};
+        responseIdDigest:sha(reply.id),architectureDigest:digest(lock.architecture),editorialDigest:editorial.digest,
+        citations,initialChanges}};
     } catch { throw Error('V4_OPENAI_OUTPUT_INVALID'); }
   };
 }

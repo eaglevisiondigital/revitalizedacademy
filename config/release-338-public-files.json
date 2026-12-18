@@ -26,7 +26,8 @@
       "portal/health-hope-live.html", "portal/health-hope-live.js",
       "member/app/index.html", "member/app/client-shell.js", "member/app/dashboard-view.js",
       "member/app/home-profile-photo.js", "member/app/member-intake.css", "member/app/member-intake.js",
-      "member/intake/index.html", "member/intake/health-guide.js", "member/intake/intake.js"
+      "member/intake/index.html", "member/intake/health-guide.js", "member/intake/intake.js",
+      "member/roadmap/route.js"
     ],
     "added": ["member/profile-preferences.js"],
     "reconciled": ["member/onboarding/onboarding.js"]

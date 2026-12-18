@@ -15,6 +15,13 @@ const filename = 'config/roadmap-v4-recovery.json';
 const expected = '4c79600c0a523054691e0ae771159dca7b1933f3f9b1c6bd8625d026c0355396';
 const check = ok => { if (!ok) throw Error('V4_RECOVERY_MISMATCH'); };
 
+// The intake wording and skip control changed on main after the recovery.
+// Pin both current assets and PR 392's exact Git blobs independently.
+const latest = {
+  "member/intake/questions.js": "ed3fa430bc902e1a224d6016f6fb7b4ef0166b6e78348336fcdc80c586be73c5",
+  "member/intake/health-guide.js": "ab027713d30797820ef7fb3b5b2a356cc777aea75865fcb0d129fbab70626937"
+};
+
 function verifyRecovery({archive = false, privateSources} = {}) {
   const raw = readFileSync(resolve(root, filename));
   check(sha(raw) === expected);
@@ -22,7 +29,12 @@ function verifyRecovery({archive = false, privateSources} = {}) {
   check(source.status === 'incomplete' && source.approved === false);
   for (const [path, digest] of Object.entries(source.localSha256)) {
     const file = resolve(root, path);
-    check(file.startsWith(root + sep) && realpathSync(file) === file && sha(readFileSync(file)) === digest);
+    check(file.startsWith(root + sep) && realpathSync(file) === file);
+    if (Object.hasOwn(latest, path)) {
+      check(sha(readFileSync(file)) === latest[path]);
+      const archived = resolve(root,'config/roadmap-v4-pr392',path.split('/').at(-1) + '.source');
+      check(realpathSync(archived) === archived && sha(readFileSync(archived)) === digest);
+    } else check(sha(readFileSync(file)) === digest);
   }
   if (archive) {
     for (const row of source.archive) {
