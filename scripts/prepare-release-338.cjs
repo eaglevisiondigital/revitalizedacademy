@@ -60,13 +60,19 @@ function reviewedPaths() {
   if (release.review_338.length !== 84 || release.program_library.length !== 3 || release.review_342.length !== 12 || release.review_343.length !== 5 || new Set(paths).size !== paths.length) {
     throw Error('Incomplete or duplicate release paths');
   }
-  // Validate the staged nutrition overlays independently of other releases.
+  // Validate additional overlays independently of the original release.
   function addReviewedFiles(files, approved) {
     if (JSON.stringify(files) !== JSON.stringify(approved) || files.some(file => paths.includes(file))) {
       throw Error('Unexpected reviewed assets');
     }
     paths.push(...files);
   }
+  const corrections = release.acceptance_corrections;
+  // Check the existing groups without adding duplicate entries to the overlay.
+  for (const file of corrections.existing) {
+    if (!paths.includes(file)) throw Error('Missing acceptance correction: ' + file);
+  }
+  addReviewedFiles(corrections.added, ['member/profile-preferences.js']);
   addReviewedFiles(release.meal_capture, ['member/client-meal-photo.js']);
   if (release.nutrition_logging) addReviewedFiles(release.nutrition_logging, [
     'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
@@ -91,6 +97,9 @@ function reviewedPaths() {
       throw Error('Unapproved release path: ' + file);
     }
   }
+  // The optional profile prompt uses the pinned onboarding file as its base.
+  // No other onboarding files are approved for replacement.
+  addReviewedFiles(corrections.reconciled, ['member/onboarding/onboarding.js']);
   // These exact replacements are outside the original review. Do not relax
   // the exclusion of other billing, checkout, invoice or payment files.
   const nmi = release.nmi_only;
@@ -129,7 +138,7 @@ function overlayAsset(file, source, before) {
   return Buffer.from(text);
 }
 
-// Overlay-only proof consumes the pinned Netlify files listing plus the ten
+// Overlay-only proof consumes the pinned Netlify files listing plus the
 // raw locked inputs. It cannot produce a publish directory. The regular
 // production builder always supplies a full verified directory, never metadata.
 function prepare({ source, output, inventoryFile }) {

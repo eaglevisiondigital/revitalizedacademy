@@ -145,6 +145,7 @@ function messaging(source) {
 }
 
 module.exports = new Map([
+  ['member/onboarding/onboarding.js', (_source, locked) => require('./profile-reminder.cjs')(locked)],
   // Use the same runtime configuration and checkout validator on the locked
   // Journey page as on the other pages. Keep the existing environment checks.
   ['journey/index.html', (_source, locked) => replace(locked, '  <script src="journey107.js?v=112" defer></script>',

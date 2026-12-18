@@ -3,6 +3,7 @@
   "static_files": 719,
   "inventory_sha256": "e5670dab766c35096730e107fe81a236834c6eaf034d672596de142cecef3b86",
   "preserve": {
+    "member/onboarding/onboarding.js": "8846b5030311195725986e87ac6518b876472e34e1e07961c0d4fd1c3c7c3e27",
     "portal/index.html": "d3b59821d4ed691d594e336d59118c6509dfafccd1808915ec28e02ea1fc1209",
     "portal/portal-action-center.js": "9617a45578849372cb9ca9596761f399969ca4966e857d32ad4b46e37a289ef0",
     "portal/portal-coaching.js": "e2f42f2282bf47785155629e42541d293ef5e27317a51c769094218328726af7",
@@ -18,6 +19,16 @@
     "portal/portal-contact-details.js", "portal/affiliate-office/live-operations.mjs",
     "plans.html", "js/enrollment88-family.js", "health-profile.html", "js/health-profile107-bridge.js", "js/health-profile91-data-3.js", "js/health-profile91-engine.js"
   ],
+  "acceptance_corrections": {
+    "existing": [
+      "portal/health-hope-live.html", "portal/health-hope-live.js",
+      "member/app/index.html", "member/app/client-shell.js", "member/app/dashboard-view.js",
+      "member/app/home-profile-photo.js", "member/app/member-intake.css", "member/app/member-intake.js",
+      "member/intake/index.html", "member/intake/health-guide.js", "member/intake/intake.js"
+    ],
+    "added": ["member/profile-preferences.js"],
+    "reconciled": ["member/onboarding/onboarding.js"]
+  },
   "copy_corrections": ["js/health-profile91-data-2.js"],
   "community_like": ["member/community/board.css"],
   "member_recovery": ["portal/portal-member-recovery.js"],
