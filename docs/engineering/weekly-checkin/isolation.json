@@ -1,0 +1,12 @@
+{
+  "project": "ferlxtisjxdvkjkgkqiy",
+  "checkin_id": "3e163e54-7902-46e8-8766-0e29b19101d6",
+  "different_authenticated_TEST_user": {
+    "read_status": 200,
+    "rows": 0,
+    "rpc_status": 403,
+    "rpc_has_submission": false,
+    "rpc_own_history_length": null
+  },
+  "unauthenticated_rpc_http": 401
+}

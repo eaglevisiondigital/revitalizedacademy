@@ -79,7 +79,7 @@ function acceptedLink(value, path, code) {
 export function createLiveAffiliateOperations({ getSession, fetchImpl, onAccessLost, makeKey }) {
   const api = createAffiliateApiTransport({ getSession, fetchImpl, onAccessLost });
   const pending = new Map();
-  let code = null, disposed = false;
+  let code = null, displayName = null, disposed = false;
 
   async function verifyAccess() {
     const result = await api.readAccess();
@@ -94,6 +94,7 @@ export function createLiveAffiliateOperations({ getSession, fetchImpl, onAccessL
       api.invalidate('referral_identity_changed');
       reject('referral_identity_changed');
     }
+    displayName = typeof result.profile.display_name === 'string' ? result.profile.display_name.trim().slice(0, 240) : null;
     code = verified;
     return code;
   }
@@ -128,6 +129,7 @@ export function createLiveAffiliateOperations({ getSession, fetchImpl, onAccessL
 
   return Object.freeze({
     verifyAccess,
+    get displayName() { return disposed ? null : displayName; },
     listContacts: async cursor => page(await api.listContacts({ cursor }), 'contact'),
     readContact: async contactId => project(await api.readContact(contactId), 'contact', contactId),
     listNotes: async (contactId, cursor) => page(await api.listNotes(contactId, { cursor }), 'note', contactId),

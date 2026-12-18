@@ -44,6 +44,15 @@ function shell(source, locked) {
   ]);
   const style = section(source, '  <link rel="stylesheet" href="/css/review-standard', '</head>');
   let result = replace(page, '</head>', style + '</head>');
+  // The locked session scripts replace everything before portal-pipeline.
+  // Both reviewed controls and their bindings must survive exactly once.
+  for (const marker of ['id="contact-details-form"', 'id="work-person-filter"',
+    'src="portal-contact-details.js?', 'src="portal-work-desk.js?']) {
+    if (result.split(marker).length !== 2) throw Error('Check contact and Team Work controls: ' + marker);
+  }
+  // Keep the locked mission link, but ship the reviewed coaching stylesheet version.
+  const coachingStyle = html => html.match(/href="portal-coaching\.css\?v=[\w-]+"/)[0];
+  result = replace(result, coachingStyle(result), coachingStyle(source));
   // Use the multiline editor inside the locked coach workspace.
   function missionBlock(html) {
     const start = html.indexOf('<section class="coaching-block staff-health-mission"');
@@ -136,6 +145,22 @@ function messaging(source) {
 }
 
 module.exports = new Map([
+  // Keep the locked Health & Hope Live section and mobile layout. Take only
+  // the heading and the two versioned hero dependencies from the checkout.
+  ['index.html', (source, locked) => {
+    for (const pattern of [
+      /<h1 id="hero54-title">[^\n]*?<\/h1>/g,
+      /href="css\/hero54\.css\?v=[\w-]+"/g,
+      /src="js\/app\.js\?v=[\w-]+"/g,
+    ]) {
+      const before = locked.match(pattern);
+      const after = source.match(pattern);
+      if (before?.length !== 1 || after?.length !== 1) throw Error('Missing or duplicate homepage marker: ' + pattern);
+      locked = replace(locked, before[0], after[0]);
+    }
+    return locked;
+  }],
+  ['member/onboarding/onboarding.js', (_source, locked) => require('./profile-reminder.cjs')(locked)],
   // Use the same runtime configuration and checkout validator on the locked
   // Journey page as on the other pages. Keep the existing environment checks.
   ['journey/index.html', (_source, locked) => replace(locked, '  <script src="journey107.js?v=112" defer></script>',

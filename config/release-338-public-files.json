@@ -2,7 +2,10 @@
   "deploy_id": "6b204c30f8c569726acac12c",
   "static_files": 719,
   "inventory_sha256": "e5670dab766c35096730e107fe81a236834c6eaf034d672596de142cecef3b86",
+  "homepage_hero": ["index.html", "css/hero54.css", "css/header-glass.css", "js/app.js"],
   "preserve": {
+    "index.html": "1610dc8cb4fecf7194536f21628d1f308c1f95dfcef4034be3645b9114710ac7",
+    "member/onboarding/onboarding.js": "8846b5030311195725986e87ac6518b876472e34e1e07961c0d4fd1c3c7c3e27",
     "portal/index.html": "d3b59821d4ed691d594e336d59118c6509dfafccd1808915ec28e02ea1fc1209",
     "portal/portal-action-center.js": "9617a45578849372cb9ca9596761f399969ca4966e857d32ad4b46e37a289ef0",
     "portal/portal-coaching.js": "e2f42f2282bf47785155629e42541d293ef5e27317a51c769094218328726af7",
@@ -13,6 +16,20 @@
     "portal/portal-programs.js": "788def25815e754d380106f15d60e67c114629fe0062d2d3d9bbdc1d4a64f6a2",
     "journey/index.html": "804fb812d8530b5adb7c2fa3c3dfe0e29a4cb2156bec336e02cae3417a065871",
     "js/environment.js": "b87d45e9ae09946e218ac3856aad0d0d0de692e87518e4ed07a5119b1c2d9b25"
+  },
+  "justyn_round": [
+    "portal/portal-contact-details.js", "portal/affiliate-office/live-operations.mjs",
+    "plans.html", "js/enrollment88-family.js", "health-profile.html", "js/health-profile107-bridge.js", "js/health-profile91-data-3.js", "js/health-profile91-engine.js"
+  ],
+  "acceptance_corrections": {
+    "existing": [
+      "portal/health-hope-live.html", "portal/health-hope-live.js",
+      "member/app/index.html", "member/app/client-shell.js", "member/app/dashboard-view.js",
+      "member/app/home-profile-photo.js", "member/app/member-intake.css", "member/app/member-intake.js",
+      "member/intake/index.html", "member/intake/health-guide.js", "member/intake/intake.js"
+    ],
+    "added": ["member/profile-preferences.js"],
+    "reconciled": ["member/onboarding/onboarding.js"]
   },
   "copy_corrections": ["js/health-profile91-data-2.js"],
   "community_like": ["member/community/board.css"],
@@ -25,6 +42,12 @@
     "portal/portal-community.js"
   ],
   "member_progress": ["member/progress/progress.js"],
+  "weekly_checkin": [
+    "member/progress/index.html",
+    "member/progress/page.js",
+    "member/progress/weekly-checkin.css",
+    "portal/portal-coaching.css"
+  ],
   "review_342": [
     "member/courses/catalog.css",
     "member/courses/catalog.js",

@@ -1,0 +1,35 @@
+{
+  "netlify": {
+    "id": "6b23e7be4dfea0c47a47fd9f",
+    "branch": "codex/rva-weekly-checkin-20261217",
+    "review_id": 393,
+    "commit_ref": "5292f77669778c79e1d6838170e08aada1bf924c",
+    "state": "ready",
+    "created_at": "2026-12-17T13:46:38.211Z",
+    "context": "deploy-preview",
+    "deploy_ssl_url": "https://deploy-preview-393--revitalizedacademy.netlify.app",
+    "published_at": null
+  },
+  "immutable_origin": "https://6b23e7be4dfea0c47a47fd9f--revitalizedacademy.netlify.app",
+  "production_deploy_id_before_and_after": "6b228d357051419884b41c2f",
+  "signed_in_browser_origin": "http://127.0.0.1:4199",
+  "comparison": "Local loopback build and local reproduction of the Netlify preview build at the recorded commit. No download from the hosted preview.",
+  "files_compared": 137,
+  "differences": [
+    "runtime-config.js"
+  ],
+  "matching_sha256": {
+    "member/progress/index.html": "d4f5e1068b29791e42a3db3dcea6dce44d98f11a230ef898899a74c5639c4e7b",
+    "member/progress/page.css": "e037b221f4ed4f0fb89dc0de836836fba12e3e14d5c13555722502b68aeed06e",
+    "member/progress/page.js": "37b6ce1af83c8b8990d04970199ac8d36eb6e0e8077ae53ff7fa47a5ba664718",
+    "member/progress/progress.css": "acd370108291eec160d86a154e8e1e1d201854e852fce26e54ad2bb0c76cfde8",
+    "member/progress/progress.js": "c61a7d4209b5fe6f14923a86b2e97aa12aac4b05d379043c925e950254405104",
+    "member/progress/weekly-checkin.css": "4aeeaf46d5ef3cf10da5a094837e0d30ee7ef3550d4d94256117859e0c2e4a0a",
+    "portal/index.html": "e2038dcc1a3238216610d11e1af421249a75a2d4ecf459db31bf86b7e8868022",
+    "portal/portal-coaching-membership.js": "63a627d88e6bc2e4d112d3e8cd63aaf29394191d17750c58d6fc37bc00830f34",
+    "portal/portal-coaching.css": "22dcc0ad4f70252741b2e59758030204c33d085488860a1c4a147d9cdb747e74",
+    "portal/portal-coaching.js": "1ee4046851480d6d03072819b170b82c9069f404667e61c010edb93679a545b4",
+    "weekly-build.json": "9496132cdfffc2c512b06a40398c57458df2ee7ee5fd62ed9f970040b64a3eb3"
+  },
+  "bundle_sha256": "fab8acb1ab1810c4ae48f3cabc05923b82c6d2b0c76bd9795399888d7f95a4c6"
+}

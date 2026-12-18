@@ -22,9 +22,9 @@
   <link rel="stylesheet" href="portal-action-center.css?v=109">
   <link rel="stylesheet" href="portal-work-desk.css?v=round2-20261214">
   <link rel="stylesheet" href="portal-client-foundation.css?v=113">
-  <link rel="stylesheet" href="portal-coaching.css?v=115">
+  <link rel="stylesheet" href="portal-coaching.css?v=weekly-20261217">
   <link rel="stylesheet" href="portal-health-mission.css?v=2">
-  <link rel="stylesheet" href="portal-wellness.css?v=120">
+  <link rel="stylesheet" href="portal-wellness.css?v=121">
   <link rel="stylesheet" href="portal-overrides.css?v=118">
   <link rel="stylesheet" href="portal-learning.css?v=119">
   <link rel="stylesheet" href="portal-member-messaging.css?v=review-20261214">
@@ -460,6 +460,18 @@
               <p class="form-status" role="status"></p>
             </section>
 
+            <section id="client-member-profile" class="contact-section" aria-labelledby="client-profile-title" hidden>
+              <div class="contact-section-heading">
+                <div>
+                  <p class="section-kicker">COACHING</p>
+                  <h3 id="client-profile-title">Client profile</h3>
+                </div>
+                <button type="button" class="secondary-button compact-action">Refresh</button>
+              </div>
+              <p role="status" class="form-status"></p>
+              <div class="contact-info-grid"></div>
+            </section>
+
             <section id="client-wellness-section" class="contact-section client-wellness-section hidden">
               <div class="contact-section-heading">
                 <div>
@@ -785,7 +797,27 @@
                   <p class="section-kicker">CONTACT</p>
                   <h3>Contact details</h3>
                 </div>
+                <button type="button" id="contact-edit" class="secondary-button compact hidden"
+                        aria-expanded="false" aria-controls="contact-details-form">Edit details</button>
               </div>
+              <form id="contact-details-form" class="contact-form-grid hidden" autocomplete="off">
+                <label><span>First name</span><input name="first_name" maxlength="100"></label>
+                <label><span>Last name</span><input name="last_name" maxlength="100"></label>
+                <label><span>Email</span><input name="email" type="email" maxlength="254"></label>
+                <label><span>Phone</span><input name="phone" type="tel" maxlength="40"></label>
+                <label><span>City</span><input name="city" maxlength="100"></label>
+                <label><span>State or province</span><input name="state" maxlength="100"></label>
+                <label><span>Country</span><input name="country" maxlength="100" list="contact-countries"></label>
+                <datalist id="contact-countries">
+                  <option value="Canada"></option><option value="United States"></option><option value="United Kingdom"></option>
+                </datalist>
+                <p class="contact-form-wide panel-note">Editing the contact email leaves the sign-in email unchanged.</p>
+                <div class="contact-form-actions contact-form-wide">
+                  <button class="primary-button compact" type="submit">Save details</button>
+                  <button class="secondary-button compact" type="button" id="contact-edit-cancel">Cancel</button>
+                </div>
+              </form>
+              <p id="contact-details-status" class="form-status" role="status"></p>
               <div class="contact-info-grid">
                 <div><span>Email</span><strong id="contact-email">—</strong></div>
                 <div><span>Phone</span><strong id="contact-phone">—</strong></div>
@@ -2732,8 +2764,6 @@
           <div class="live-pill"><span></span> Live ReVitalized Academy 1.0 Data</div>
         </div>
 
-        <nav id="portal-workspace-entries" class="workspace-entries" aria-label="Workspaces"></nav>
-
         <section aria-labelledby="metrics-title">
           <div class="section-heading">
             <div>
@@ -2986,7 +3016,7 @@
               <p class="section-kicker">TEAM CALENDAR</p>
               <h2 id="team-calendar-title">Consultations &amp; Coaching Schedule</h2>
               <p class="panel-note">One schedule for interviews, consultations and coaching sessions across the ReVitalized team.</p>
-              <p class="panel-note calendar-events-guide">Event managers can <a href="/portal/health-hope-live#scheduling">schedule Health &amp; Hope Live and group classes</a>.</p>
+              <p class="panel-note calendar-events-guide"><a href="/portal/health-hope-live#team-meetings">Team meetings</a> · Event managers can schedule <a href="/portal/health-hope-live#classes">group classes and team meetings</a> or <a href="/portal/health-hope-live#scheduling">Health &amp; Hope Live</a>.</p>
             </div>
             <div id="team-calendar-conflict-chip" class="team-calendar-conflict-chip">0 conflicts</div>
           </div>
@@ -3281,6 +3311,13 @@
           <div id="work-desk-stats" class="work-desk-stats"></div>
 
           <div class="work-desk-toolbar">
+            <label hidden>
+              <span>Staff or advocate</span>
+              <select id="work-person-filter">
+                <option value="">Everyone</option>
+                <option value="unassigned">Unassigned</option>
+              </select>
+            </label>
             <label>
               <span>Category</span>
               <select id="work-category-filter">
@@ -3539,12 +3576,13 @@
   <script defer src="portal-journey.js?v=119"></script>
   <script defer src="portal-pipeline.js?v=167"></script>
   <script defer src="portal-action-center.js?v=20261214-scheduling"></script>
-  <script defer src="portal-work-desk.js?v=round2-20261214"></script>
+  <script defer src="portal-work-desk.js?v=justyn-20261217"></script>
+  <script defer src="portal-contact-details.js?v=justyn-20261217"></script>
   <script defer src="portal-client-foundation.js?v=114"></script>
-  <script defer src="portal-coaching.js?v=round2-20261214"></script>
+  <script defer src="portal-coaching.js?v=weekly-20261217"></script>
   <script defer src="portal-health-mission.js?v=2"></script>
   <script defer src="portal-wellness.js?v=119"></script>
-  <script defer src="portal-starting-score.js?v=1"></script>
+  <script defer src="portal-starting-score.js?v=2"></script>
   <script defer src="portal-nutrition-review.js?v=103"></script>
   <script defer src="portal-overrides.js?v=nmi-20261214"></script>
   <script defer src="portal-learning.js?v=119"></script>

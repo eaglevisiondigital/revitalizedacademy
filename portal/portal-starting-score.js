@@ -76,3 +76,126 @@
   }
   document.addEventListener('ra:permissions-loaded',() => { refreshing = false; void load(); });
 })();
+
+(() => {
+  'use strict';
+  const portal = window.RA_PORTAL;
+  const section = document.getElementById('client-member-profile');
+  if (!portal || !section) return;
+  const grid = section.querySelector('.contact-info-grid');
+  const status = section.querySelector('[role=status]');
+  const refresh = section.querySelector('button');
+  let contactId, refreshing = false, revision = 0;
+  const urls = new Set();
+
+  function clear() {
+    ++revision;
+    section.hidden = true;
+    grid.replaceChildren();
+    status.textContent = '';
+    for (const url of urls) URL.revokeObjectURL(url);
+    urls.clear();
+  }
+
+  // Keep the photo in private storage. Each view requires a fresh authorized download.
+  function photoControl(cell, path, label) {
+    const current = revision;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'secondary-button compact-action';
+    button.textContent = 'View photo';
+    button.setAttribute('aria-label', 'View ' + label.toLowerCase());
+    const img = document.createElement('img');
+    img.hidden = true;
+    img.alt = label;
+    button.addEventListener('click', async () => {
+      if (current !== revision || button.disabled) return;
+      if (!img.hidden) {
+        urls.delete(img.src);
+        URL.revokeObjectURL(img.src);
+        img.removeAttribute('src');
+        img.hidden = true;
+        button.textContent = 'View photo';
+        button.setAttribute('aria-label', 'View ' + label.toLowerCase());
+        return;
+      }
+      button.disabled = true;
+      button.textContent = 'Loading…';
+      try {
+        const {data, error} = await portal.authClient.storage.from('progress-photos').download(path);
+        if (current !== revision) return;
+        if (error || !data) throw error;
+        img.src = URL.createObjectURL(data);
+        urls.add(img.src);
+        img.hidden = false;
+        button.textContent = 'Hide photo';
+        button.setAttribute('aria-label', 'Hide ' + label.toLowerCase());
+      } catch {
+        button.textContent = 'Photo unavailable · Retry';
+      } finally {
+        button.disabled = false;
+      }
+    });
+    cell.append(button, img);
+  }
+
+  function render(data) {
+    function field(key, label, value) {
+      const cell = document.createElement('div');
+      const heading = document.createElement('span');
+      heading.textContent = label;
+      cell.append(heading);
+      const path = data.photos?.[key];
+      if (typeof path === 'string' && path.startsWith(contactId + '/')) {
+        photoControl(cell, path, label);
+      } else {
+        const text = document.createElement('strong');
+        text.textContent = value || (data.items?.[key] === 'skipped' ? 'Skipped' : 'Not provided');
+        cell.append(text);
+      }
+      grid.append(cell);
+    }
+    const bp = data.blood_pressure, pulse = data.resting_pulse, device = data.wearable;
+    field('age', 'Age', data.age);
+    field('height', 'Height', data.height);
+    field('weight', 'Weight', data.weight);
+    field('blood_pressure', 'Blood pressure', bp && bp.systolic + '/' + bp.diastolic + ' mmHg');
+    field('resting_pulse', 'Resting pulse', pulse && pulse.value + ' bpm');
+    field('wearable', 'Wearable device', device?.ownership === 'no' ? 'None'
+      : [device?.name, device?.type].filter(Boolean).join(' · '));
+    field('progress_before', 'Before progress photo');
+    field('progress_after', 'After progress photo');
+    const goals = (data.goals || []).map(goal => [goal.title, goal.description,
+      goal.status === 'completed' && 'Completed'].filter(Boolean).join(' · '));
+    if (data.goal_90) goals.push('90-day goal · ' + data.goal_90);
+    if (data.priorities) goals.push('Priorities · ' + data.priorities);
+    field('goals', 'Goals', goals.join('\n'));
+  }
+
+  async function load() {
+    clear();
+    if (!contactId || refreshing || !portal.hasPermission?.('health.private.view') ||
+        !portal.hasPermission('coaching.view')) return;
+    const current = revision;
+    try {
+      const {data,error} = await portal.authClient.rpc('coach_member_profile',{target:contactId});
+      if (current !== revision || error?.code === '42501') return;
+      if (error || !data) throw error;
+      render(data);
+      section.hidden = false;
+    } catch {
+      if (current !== revision) return;
+      grid.replaceChildren();
+      section.hidden = false;
+      status.textContent = 'Client profile unavailable. Refresh to try again.';
+    }
+  }
+
+  refresh.addEventListener('click',load);
+  document.addEventListener('ra:contact-opened', event => { contactId = event.detail?.contactId; void load(); });
+  document.addEventListener('ra:contact-closed', () => { contactId = null; clear(); });
+  for (const event of ['ra:permissions-refresh','ra:staff-access-refreshing','ra:staff-access-unavailable']) {
+    document.addEventListener(event, () => { refreshing = true; clear(); });
+  }
+  document.addEventListener('ra:permissions-loaded', () => { refreshing = false; void load(); });
+})();

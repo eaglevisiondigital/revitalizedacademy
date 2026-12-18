@@ -12,7 +12,7 @@ const descriptions = {
   campaigns: 'Approved campaign materials will appear when available.',
   'qr-link-tools': 'Find your personal links for approved public pages.',
   'payouts-credits': 'Payouts and credits are unavailable.',
-  'content-library': 'Approved share materials will appear when available.',
+  'content-library': 'Preview and download approved graphics. Pair a graphic with your personal link from Share Center.',
   reports: 'Advocate reporting is unavailable.',
   'profile-settings': 'View your personal referral code.'
 };
@@ -59,11 +59,15 @@ function dateLabel(raw) {
 
 export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAccessLost, onSignOut, ownerOfficeSetup, dashboardControls, personalLinksEnabled = true, fetchImpl }) {
   const requestVersion = { contacts: 0, tasks: 0, contact: 0 };
+  const filters = {
+    tasks: { query: '', status: 'all', offset: 0 },
+    contacts: { query: '', status: 'all', offset: 0 }
+  };
   const state = {
     contacts: [], tasks: [], notes: [], contact: null, taskId: null, links: new Map(),
     nextContacts: null, nextTasks: null, nextNotes: null, page: '', status: '', busy: false
   };
-  let disposed = false, office, code, stylesheet, timer, validation, setupAgreement;
+  let displayName, disposed = false, office, code, stylesheet, timer, validation, setupAgreement;
   const api = createLiveAffiliateOperations({
     getSession, fetchImpl: fetchImpl || win.fetch.bind(win), makeKey: () => win.crypto.randomUUID(),
     onAccessLost: reason => {
@@ -79,6 +83,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     win.clearInterval(timer);
     doc.removeEventListener('visibilitychange', revalidate);
     host.removeEventListener('click', clicked);
+    host.removeEventListener('input', filterList);
     host.removeEventListener('submit', submitted);
     if (office) office.destroy();
     else host.replaceChildren();
@@ -107,9 +112,51 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     return form(contact ? 'update-contact' : 'create-contact', contact ? 'Save contact' : 'Add contact', fields, contact?.id);
   }
 
-  function contactList() {
-    const rows = state.contacts.map(row => `<li><div><strong>${e(contactName(row))}</strong><div>${e(STAGES[row.follow_up_status] || 'Stage unavailable')}${row.next_follow_up_at ? ` · Follow up ${e(dateLabel(row.next_follow_up_at))}` : ''}</div></div>${action('Open contact', 'open-contact', row.id)}</li>`).join('');
-    return rows ? `<ul class="affiliate-list">${rows}</ul>` : '<p>No contacts to display.</p>';
+  function widget(kind) {
+    const filter = filters[kind], task = kind === 'tasks';
+    const choices = task ? { all: 'All tasks', overdue: 'Overdue', ...taskStates } : { all: 'All stages', ...STAGES };
+    return `<div class="affiliate-forms" data-office-list="${kind}">
+      ${field(task ? 'Search tasks' : 'Search contacts', 'query', filter.query, {type: 'search', max: 180})}
+      ${select(task ? 'Task status' : 'Follow-up stage', 'status', choices, filter.status)}
+      </div><div data-office-results="${kind}">${listRows(kind)}</div>`;
+  }
+
+  function listRows(kind) {
+    const filter = filters[kind], task = kind === 'tasks';
+    const names = new Map(state.contacts.map(row => [row.id, contactName(row)]));
+    const query = filter.query.trim().toLowerCase();
+    const rows = state[kind].filter(row => {
+      const values = task ? [row.title, names.get(row.contact_id)] : [contactName(row), row.email, row.phone];
+      if (!values.join(' ').toLowerCase().includes(query)) return false;
+      if (filter.status === 'overdue') return row.status === 'open' && Date.parse(row.due_at) < Date.now();
+      return filter.status === 'all' || filter.status === (task ? row.status : row.follow_up_status);
+    });
+    const size = 5;
+    const more = task ? state.nextTasks : state.nextContacts;
+    filter.offset = Math.min(filter.offset, Math.max(0, Math.ceil(rows.length / size) - 1) * size);
+    const start = filter.offset, end = Math.min(rows.length, start + size);
+    const items = rows.slice(start, end).map(row => {
+      if (!task) return `<li><div><strong>${e(contactName(row))}</strong><div>${e(STAGES[row.follow_up_status] || 'Stage unavailable')}${row.next_follow_up_at ? ` · Follow up ${e(dateLabel(row.next_follow_up_at))}` : ''}</div></div>${action('Open contact', 'open-contact', row.id)}</li>`;
+      const contact = row.contact_id ? action(names.get(row.contact_id) || 'Open contact', 'open-contact', row.contact_id) : '';
+      const toggle = row.status === 'open' ? action('Complete', 'complete-task', row.id) :
+        row.status === 'completed' ? action('Reopen', 'reopen-task', row.id) : '';
+      return `<li><div><strong>${e(row.title)}</strong>
+        <div>${e(taskStates[row.status] || 'Status unavailable')} · ${e(dateLabel(row.due_at))} · ${e(PRIORITIES[row.priority] || 'Normal')} priority</div>
+        ${actionRow(contact + action('Edit task', 'open-task', row.id) + toggle)}</div></li>`;
+    }).join('');
+    const summary = items ? `${start + 1}–${end} of ${rows.length} ${kind}` : `No ${kind} to display.`;
+    return `<p role="status">${summary}${more ? ' · Searching loaded records' : ''}</p>
+      <ul class="affiliate-list">${items}</ul>` +
+      actionRow((start ? action('Previous', 'previous-page', kind) : '') +
+        (end < rows.length ? action('Next', 'next-page', kind) : more ? action('Load more ' + kind, 'more-' + kind) : ''));
+  }
+
+  function filterList(event) {
+    const kind = event.target.closest?.('[data-office-list]')?.dataset.officeList;
+    if (!kind || !['query', 'status'].includes(event.target.name)) return;
+    filters[kind][event.target.name] = event.target.value;
+    filters[kind].offset = 0;
+    host.querySelector(`[data-office-results="${kind}"]`).innerHTML = listRows(kind);
   }
 
   function contactDetails() {
@@ -120,7 +167,10 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     const notes = state.notes.map(note => `<li class="affiliate-note"><p>${e(note.body)}</p><small>${e(dateLabel(note.created_at))}</small></li>`).join('');
     const noteForm = form('create-note', 'Add note',
       '<label class="field wide">Advocate follow-up note<textarea name="body" maxlength="4000" required></textarea></label>', contact.id);
-    return panel(contactName(contact), actionRow(action('Close contact', 'close-contact')) + contactForm(contact) + stage) +
+    const email = contact.email ? `<a class="button" href="mailto:${e(encodeURIComponent(contact.email))}">Email</a>` : '';
+    const phone = contact.phone?.replace(/[^+0-9]/g, '');
+    const call = phone ? `<a class="button" href="tel:${e(phone)}">Call</a>` : '';
+    return panel(contactName(contact), actionRow(action('Close contact', 'close-contact') + email + call) + contactForm(contact) + stage) +
       panel('Advocate notes', `<p>Use these notes for contact follow-up. Keep health and assessment details in their approved systems.</p>
         ${notes ? `<ul class="affiliate-list">${notes}</ul>` : '<p>No notes to display.</p>'}
         ${state.nextNotes ? action('Load more notes', 'more-notes') : ''}${noteForm}`);
@@ -128,16 +178,14 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
 
   function tasks() {
     const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local time';
-    const rows = state.tasks.map(row => `<li><div><strong>${e(row.title)}</strong><div>${e(taskStates[row.status] || 'Status unavailable')} · ${e(dateLabel(row.due_at))}</div></div>${action('Edit task', 'open-task', row.id)}</li>`).join('');
     const task = state.tasks.find(row => row.id === state.taskId);
     const fields = field('Title', 'title', task?.title, { max: 180, required: true }) +
       field(`Due date and time (${zone})`, 'due_at', localDateInput(task?.due_at), { type: 'datetime-local' }) +
       select('Priority', 'priority', PRIORITIES, task?.priority || 'normal') +
       (task ? select('Status', 'status', taskStates, task.status) :
-        select('Contact', 'contact_id', Object.fromEntries(state.contacts.map(row => [row.id, contactName(row)])), undefined, 'Choose a contact'));
+        select('Contact', 'contact_id', Object.fromEntries((state.contact ? merge(state.contacts, [state.contact]) : state.contacts).map(row => [row.id, contactName(row)])), state.contact?.id, 'Choose a contact'));
     return panel('Follow-up tasks',
-      `<p>Times shown in ${e(zone)}.</p>${rows ? `<ul class="affiliate-list">${rows}</ul>` : '<p>No tasks to display.</p>'}
-      ${state.nextTasks ? action('Load more tasks', 'more-tasks') : ''}
+      `<p>Times shown in ${e(zone)}.</p>${widget('tasks')}
       ${task || state.contacts.length ? form(task ? 'update-task' : 'create-task', task ? 'Save task' : 'Add task', fields, task?.id) : '<p>Add a contact before creating a task.</p>'}
       ${task ? action('Close task editor', 'close-task') : ''}`, 'calendar');
   }
@@ -188,6 +236,20 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     return cards;
   }
 
+  // The approved graphics are public and independent of personal link issuance.
+  function library() {
+    const cards = Object.entries(DESTINATIONS).map(([path, destination]) => {
+      const image = graphics[path];
+      return panel(destination.name, `<div class="affiliate-share-image">
+        <img src="${image}" alt="${e(destination.name)} share image">
+        ${actionRow(`<a class="button subtle" href="${image}" target="_blank" rel="noopener noreferrer">Preview</a>` +
+          action('Download share image', 'download-image', path))}
+      </div>`, 'library');
+    }).join('');
+    return `<div class="content-grid affiliate-destinations">${cards}</div>` +
+      actionRow(pageLink('Open Share Center', 'share-center', 'share'));
+  }
+
   function content(pageId) {
     const status = '<p class="affiliate-status" data-affiliate-status role="status" aria-live="polite">' + e(state.status) + '</p>';
     const linkAvailability = personalLinksEnabled ? '' : '<p class="muted">Personal link creation is unavailable in this preview.</p>';
@@ -197,19 +259,20 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
           ${pageLink('Manage contacts', 'referrals', 'referrals')}
           ${pageLink('Personal links', 'share-center', 'share')}
           ${pageLink('QR tools', 'qr-link-tools', 'link')}
-        </nav><div class="panel-grid wide-left affiliate-work-grid">${tasks()}${panel('My contacts', contactList() +
-          (state.nextContacts ? action('Load more contacts', 'more-contacts') : ''), 'referrals')}</div>` + contactDetails();
+          <a class="button" href="/portal/health-hope-live#team-meetings">${icon('calendar')}Team meetings</a>
+        </nav><div class="panel-grid wide-left affiliate-work-grid">${tasks()}${panel('My contacts', widget('contacts'), 'referrals')}</div>` + contactDetails();
       case 'referrals':
         return status + `<div class="affiliate-contact-sections">${panel('Add Contacts', contactForm(), 'referrals')}
-          ${panel('My contacts', contactList() +
-          (state.nextContacts ? action('Load more contacts', 'more-contacts') : ''), 'referrals')}</div>` + contactDetails();
+          ${panel('My contacts', widget('contacts'), 'referrals')}</div>` + contactDetails();
+      case 'content-library':
+        return status + library();
       case 'share-center':
       case 'qr-link-tools':
         return status + linkAvailability + `<div class="content-grid affiliate-destinations">${links(null, pageId === 'share-center')}</div>`;
       case 'health-hope-live':
         return status + linkAvailability + links('/health-hope-live');
       case 'profile-settings':
-        return status + panel('Personal referral code', `<p><strong>${e(code)}</strong></p><p><a href="/portal/">Return to Portal</a></p>`);
+        return status + (displayName ? panel('Advocate', e(displayName)) : '') + panel('Personal referral code', `<p><strong>${e(code)}</strong></p><p><a href="/portal/">Return to Portal</a></p>`);
       default:
         return panel('Unavailable', `<p>${e(descriptions[pageId] || 'This section is unavailable.')}</p>`);
     }
@@ -390,8 +453,8 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
 
   async function downloadAsset(path, image = false) {
     const qrPng = state.links.get(path)?.qrPng;
-    if (!Object.hasOwn(DESTINATIONS, path) || !state.links.has(path) ||
-        (image ? state.page !== 'share-center' : !qrPng)) return;
+    if (!Object.hasOwn(DESTINATIONS, path) ||
+        (image ? state.page !== 'content-library' && !(state.page === 'share-center' && state.links.has(path)) : !qrPng)) return;
     await api.readProfile();
     if (disposed) return;
     const link = doc.createElement('a');
@@ -421,7 +484,27 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     button.disabled = true;
     try {
       switch (affiliateAction) {
-        case 'open-contact': await openContact(value); break;
+        case 'previous-page':
+        case 'next-page':
+          filters[value].offset += affiliateAction === 'next-page' ? 5 : -5;
+          host.querySelector(`[data-office-results="${value}"]`).innerHTML = listRows(value);
+          return;
+        case 'complete-task':
+        case 'reopen-task': {
+          const row = state.tasks.find(task => task.id === value);
+          const complete = affiliateAction === 'complete-task';
+          if (row?.status !== (complete ? 'open' : 'completed')) return;
+          const next = complete ? 'completed' : 'open';
+          await api.updateTask(value, {status: next});
+          if (disposed) return;
+          row.status = next;
+          status(complete ? 'Task completed.' : 'Task reopened.');
+          const results = host.querySelector('[data-office-results="tasks"]');
+          if (results) results.innerHTML = listRows('tasks');
+          if (state.taskId === value) host.querySelector('[data-affiliate-form="update-task"] select[name="status"]').value = next;
+          return;
+        }
+        case 'open-contact': await openContact(value); state.taskId = null; break;
         case 'close-contact': state.contact = null; state.notes = []; break;
         case 'more-contacts': if (state.nextContacts) await fetchContacts(state.nextContacts); break;
         case 'more-tasks': if (state.nextTasks) await fetchTasks(state.nextTasks); break;
@@ -440,6 +523,8 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       }
       status('');
       redraw();
+      if (affiliateAction === 'open-contact') host.querySelector('[data-affiliate-action="close-contact"]')?.focus();
+      if (affiliateAction === 'open-task') host.querySelector('[data-affiliate-form="update-task"] input')?.focus();
     } catch (error) {
       if (affiliateAction === 'open-contact' || affiliateAction === 'more-notes') {
         state.contact = null;
@@ -549,14 +634,16 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       if (dashboardControls) host.querySelector('.dashboard-sign-out').before(dashboardControls);
       return;
     }
+    displayName = api.displayName || displayName;
     office = createOffice(doc, win, {
       root: host,
       dashboardControls,
       liveView: () => {
         if (disposed) throw new Error('OFFICE_CLOSED');
-        return { profile: { displayName: 'Advocate' } };
+        return { profile: { displayName: displayName || 'Advocate' } };
       },
-      descriptionFor: pageId => descriptions[pageId],
+      descriptionFor: pageId => pageId === 'dashboard' && displayName
+        ? `Welcome, ${displayName}. ${descriptions[pageId]}` : descriptions[pageId],
       renderPage(pageId) {
         onPage(pageId);
         return content(pageId);
@@ -564,9 +651,29 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     });
   }
 
+  async function accountName() {
+    if (api.displayName) return api.displayName;
+    const session = await getSession();
+    const metadata = session?.user?.user_metadata || {};
+    let staffName;
+    try {
+      const client = win.RA_PORTAL?.authClient;
+      if (client && session) {
+        const {data, error} = await client.rpc('get_my_staff_access')
+          .setHeader('Authorization', 'Bearer ' + session.access_token);
+        const staff = Array.isArray(data) ? data[0] : data;
+        if (!error && staff?.status === 'active') staffName = staff.display_name;
+      }
+    } catch { /* Some advocates have no staff profile. */ }
+    const fullName = [metadata.first_name, metadata.last_name].filter(value => typeof value === 'string').join(' ');
+    return [staffName, metadata.full_name, metadata.display_name, metadata.name, fullName]
+      .find(value => typeof value === 'string' && value.trim())?.trim().slice(0, 240);
+  }
+
   async function initialize() {
     try {
       code = await api.verifyAccess();
+      displayName = await accountName();
       if (disposed) throw new Error('OFFICE_CLOSED');
       stylesheet = doc.createElement('link');
       stylesheet.rel = 'stylesheet';
@@ -574,6 +681,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       doc.head.append(stylesheet);
       renderWorkspace();
       host.addEventListener('click', clicked);
+      host.addEventListener('input', filterList);
       host.addEventListener('submit', submitted);
       doc.addEventListener('visibilitychange', revalidate);
       timer = win.setInterval(revalidate, 60_000);

@@ -37,6 +37,10 @@ async function restore({ source, baseline, paths }) {
     let locked;
     if (bytes && matches(bytes)) {
       locked = bytes;
+    } else if (file === 'index.html') {
+      // The live homepage can change. Restore its original links from the pinned web snapshot.
+      locked = await download(origin(web.deploy_id), file);
+      if (!matches(locked)) locked = originalHtml(file, locked);
     } else if (reviewed.has(file)) {
       // Local builds can reuse #343 only for an exact input/output hash pair.
       // Edited modules must pass the original preserve and reconciliation checks.

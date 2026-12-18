@@ -1,0 +1,43 @@
+{
+  "id": "3e163e54-7902-46e8-8766-0e29b19101d6",
+  "status": "submitted",
+  "period_start": "2026-12-14",
+  "period_end": "2026-12-20",
+  "responses": {
+    "arm": 12.25,
+    "mood": 8,
+    "neck": 14,
+    "thigh": 21,
+    "waist": 32.5,
+    "energy": 8,
+    "stress": 3,
+    "weight": 165.25,
+    "refined": 6,
+    "athletic": 7,
+    "symptoms": "Less stiffness on morning walks.",
+    "organized": 8,
+    "roadblocks": "Two late meetings.",
+    "best_health": "I walked after lunch four days this week.",
+    "sleep_hours": 7.5,
+    "felt_healthy": 9,
+    "goal_clarity": 9,
+    "coach_support": "Help me plan two travel breakfasts.",
+    "could_improve": "I could have planned breakfast on travel days.",
+    "cognitive_clarity": 7
+  },
+  "weekly_rows": 1,
+  "measurements": {
+    "arm": 12.25,
+    "mood": 8,
+    "neck": 14,
+    "thigh": 21,
+    "waist": 32.5,
+    "energy": 8,
+    "stress": 3,
+    "weight": 165.25,
+    "sleep_hours": 7.5,
+    "cognitive_clarity": 7
+  },
+  "measurement_count": 10,
+  "assigned_review_tasks": 1
+}

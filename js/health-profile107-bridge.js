@@ -8,7 +8,7 @@
 
   function loadEngine() {
     const script = document.createElement("script");
-    script.src = "js/health-profile91-engine.js?v=founder-b2";
+    script.src = "js/health-profile91-engine.js?v=founder-20261217";
     script.defer = true;
     document.body.appendChild(script);
   }

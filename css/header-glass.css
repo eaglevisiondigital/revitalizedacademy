@@ -106,8 +106,6 @@
   font:800 12px/1.2 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   letter-spacing:.18em;
 }
-#hero54-title br:nth-of-type(3){display:none!important}
-#hero54-title > span::before{content:"\00a0"}
 
 /* Collapse before any desktop nav item can wrap. */
 @media(max-width:1399px){

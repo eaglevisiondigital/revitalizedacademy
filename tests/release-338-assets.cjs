@@ -53,7 +53,9 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
   assert.ok(paths.includes('member/community/board.css'));
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1);
+  assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
+  for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
@@ -71,6 +73,18 @@ test('the release replaces the locked Community readers, composer and manager to
   ]) assert.ok(paths.has(file), file);
   // Keep the published feed typography, button sizes and colors.
   assert.equal(paths.has('portal/portal-community.css'), false);
+});
+
+test('the weekly check-in ships the entire Progress page and coach review', () => {
+  const paths = new Set(reviewedPaths());
+  for (const file of [
+    'member/progress/index.html', 'member/progress/page.js', 'member/progress/progress.js',
+    'member/progress/weekly-checkin.css', 'portal/index.html', 'portal/portal-coaching.js', 'portal/portal-coaching.css',
+  ]) assert.ok(paths.has(file), file);
+  const locked = require('../config/release-338-inventory.json');
+  for (const file of ['member/progress/page.css', 'member/progress/progress.css']) {
+    assert.equal(digest(read(file), 'sha1'), locked.find(([name]) => name === file)[2], file);
+  }
 });
 
 test('a stale directory or a symlink cannot be used in place of the pinned deploy', t => {
@@ -93,21 +107,30 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   const config = structuredClone(release);
   const all = reviewedPaths();
   for (const file of [...all, 'scripts/build-production-vitality.cjs', 'scripts/prepare-release-338.cjs',
-    'scripts/release-338-portal.cjs', 'scripts/restore-public-assets.cjs']) {
+    'scripts/release-338-portal.cjs', 'scripts/restore-public-assets.cjs', 'scripts/profile-reminder.cjs']) {
     fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
     fs.copyFileSync(path.join(root, file), path.join(dir, file));
   }
+  // A locked-only footer proves the hero update preserves the rest of the deployed page.
+  const expectedHomepage = read('index.html').replace('</footer>', '<!-- locked footer --></footer>');
   const inputs = {
     'unrelated.html': 'unrelated locked bytes',
+    'index.html': expectedHomepage
+      .replace('css/hero54.css?v=55', 'css/hero54.css?v=54')
+      .replace(/<h1 id="hero54-title">.*?<\/h1>/, '<h1 id="hero54-title">Chronic Health<br>Struggles Don’t<br>Have to Define Your<br><span>Family’s Future</span></h1>')
+      .replace('js/app.js?v=20261218-1', 'js/app.js?v=matrix-popups-20260909'),
+    'member/onboarding/onboarding.js': '// Locked account and agreement logic\n' + read('member/onboarding/onboarding.js'),
     'journey/index.html': read('journey/index.html'),
     'js/environment.js': read('js/environment.js'),
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
     'portal/index.html': read('portal/index.html')
       .replace('  <script defer src="portal-member-recovery.js?v=1"></script>\n', '')
-      .replace('/css/review-standard.css?v=338', '/portal/portal-coach-workspace.css?v=1')
+      .replace(/\/css\/review-standard\.css\?v=\d+/, '/portal/portal-coach-workspace.css?v=1')
       .replace('<section id="client-starting-score"', '<section id="coach-record-actions"')
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
       .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
+      .replace('portal-coaching.css?v=weekly-20261217', 'portal-coaching.css?v=115')
+      .replace('portal-coaching.js?v=weekly-20261217', 'portal-coaching.js?v=locked')
       .replace('src="portal-health-mission.js?v=2', 'src="/portal/portal-health-mission.js?v=1')
       .replace('portal.js?v=69bbafd9e1dcd7fb', 'portal.js?v=locked'),
     'portal/portal-programs.js': read('portal/portal-programs.js').replace('let courseBuilderModal=null;', 'let courseBuilderModal=null; function saveCourseLesson(){}'),
@@ -146,13 +169,73 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(receipt.production_ready, false);
   assert.deepEqual(receipt.packaged_files.sort(), [...all].sort());
   assert.equal(receipt.files, all.length + 1);
+  await t.test('the packaged homepage keeps four hero lines with single spaces between them', () => {
+    assert.equal(output('index.html'), expectedHomepage);
+    assert.match(output('js/app.js'), /header-glass\.css\?v=20261218-1/);
+    const { window } = new JSDOM(output('index.html'));
+    const heading = window.document.querySelector('h1#hero54-title');
+    assert.equal(heading.textContent, "Chronic Health Struggles Shouldn't Define Your Family's Future");
+    assert.equal(heading.querySelectorAll('br').length, 3);
+    assert.equal(heading.querySelector('span').textContent, "Family's Future");
+    window.close();
+    for (const file of ['css/hero54.css', 'css/header-glass.css']) {
+      assert.doesNotMatch(output(file), /#hero54-title\s+br:nth-of-type\(3\)\s*\{[^}]*display\s*:\s*none/i);
+      assert.doesNotMatch(output(file), /#hero54-title\s*>?\s*span::?before\s*\{[^}]*content\s*:/i);
+    }
+  });
+  await t.test('both production portal documents load the packaged workspace borders', () => {
+    for (const file of ['portal/index.html', 'portal/health-hope-live.html']) {
+      const { window } = new JSDOM(output(file));
+      const links = window.document.querySelectorAll('link[rel="stylesheet"][href^="/css/review-standard.css"]');
+      assert.equal(links.length, 1, file);
+      assert.equal(links[0].getAttribute('href'), '/css/review-standard.css?v=338', file);
+      assert.equal(window.document.querySelector('#portal-workspace-entries'), null);
+      window.close();
+    }
+    assert.match(output('portal/index.html'), /id="advocate-workspace"/);
+    assert.match(output('css/review-standard.css'), /--office-control-border: 2px solid #b29349;/i);
+  });
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
+  assert.match(output('member/progress/index.html'), /weekly-checkin\.css\?v=20261217/);
+  assert.match(output('member/progress/index.html'), /progress\.js\?v=weekly-20261217/);
+  assert.match(output('portal/index.html'), /href="portal-coaching\.css\?v=weekly-20261217"/);
+  assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=weekly-20261217"/);
+  assert.match(output('portal/portal-coaching.js'), /async function loadWeeklyCheckins/);
+  assert.match(output('portal/portal-coaching.js'), /clearWeeklyCheckins\(\);/);
+  assert.match(output('portal/portal-coaching.js'), /portal\.captureStaffSession\(\)/);
+  assert.match(output('portal/portal-coaching.css'), /#coaching-checkin-list/);
   assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
   assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2"/);
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
   assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
-  assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=13"/);
+  await t.test('the standalone switcher and both profile pages ship their reviewed scripts together', () => {
+    const onboarding = 'member/onboarding/onboarding.js';
+    assert.ok(receipt.packaged_files.includes(onboarding));
+    assert.equal(output(onboarding), require('../scripts/profile-reminder.cjs')(inputs[onboarding]));
+    assert.ok(output(onboarding).startsWith('// Locked account and agreement logic\n'));
+    assert.ok(output(onboarding).includes('/member/profile-preferences.js'));
+    const {existing, added, reconciled} = release.acceptance_corrections;
+    assert.deepEqual(reconciled, [onboarding]);
+    for (const file of [...existing, ...added]) {
+      assert.ok(receipt.packaged_files.includes(file), file);
+      assert.equal(output(file), read(file), file);
+    }
+    const dependencies = {
+      'portal/health-hope-live.html': ['portal/health-hope-live.js'],
+      'member/app/index.html': ['member/profile-preferences.js', 'member/app/home-profile-photo.js',
+        'member/app/member-intake.js', 'member/app/dashboard-view.js', 'member/app/client-shell.js'],
+      'member/intake/index.html': ['member/profile-preferences.js', 'member/intake/health-guide.js', 'member/intake/intake.js'],
+    };
+    for (const [page, scripts] of Object.entries(dependencies)) {
+      const { window } = new JSDOM(output(page), { url: 'https://example.invalid/' + page });
+      const sources = [...window.document.querySelectorAll('script[src]')].map(script => new URL(script.src).pathname.slice(1));
+      for (const file of [page, ...scripts]) assert.ok(receipt.packaged_files.includes(file), file);
+      assert.deepEqual(sources.filter(src => scripts.includes(src)), scripts, page);
+      window.close();
+    }
+  });
+  assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=15"/);
   await t.test('the locked contact drawer loads a single functional member recovery action', async t => {
     const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
     t.after(() => window.close());
@@ -245,6 +328,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
 
   // A clean checkout must generate the same bytes as the full private snapshot.
   const web = structuredClone(require('../config/release-343-web.json'));
+  web.reconciler_sha256 = digest(fs.readFileSync(path.join(dir, 'scripts/release-338-portal.cjs')));
   const page = 'portal/index.html';
   web.reconciled[page] = { source: digest(read(page)), output: digest(output(page)) };
   fs.writeFileSync(path.join(dir, 'config/release-343-web.json'), JSON.stringify(web));

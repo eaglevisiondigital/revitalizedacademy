@@ -299,7 +299,7 @@
         review.hidden = false;
         totals();
         const warning = foods.some(food => food.incomplete) ? "Food lookup unavailable for some items. " :
-          foods.every(food => food.source === "estimate") ? "No matching foods found. These are AI estimates. " : "";
+          foods.every(food => food.source === "estimate") ? "No matching foods found. These are Photo estimates. " : "";
         status(warning + `Review estimated portions for ${date()}. Edit foods and values before saving.`);
         slot.focus();
       } catch (error) {
@@ -342,7 +342,7 @@
         <button type="button">Remove food</button>`;
       const input = key => row.elements.namedItem(key);
       const source = food.source === "usda" ? "USDA FoodData Central #" + food.fdc_id :
-        food.source === "rva" ? "RVA food catalog" : food.incomplete ? "AI estimate (lookup unavailable)" : "AI estimate";
+        food.source === "rva" ? "RVA food catalog" : food.incomplete ? "Photo estimate (lookup unavailable)" : "Photo estimate";
       row.querySelector("small").textContent = source;
       input("name").value = food.name;
       input("grams").value = food.grams;

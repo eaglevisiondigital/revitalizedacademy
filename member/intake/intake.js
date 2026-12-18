@@ -23,9 +23,10 @@
     health67:'Current supplements', discovery10:'Health priorities'
   };
   // Keep the MK4 source and existing answer keys independent of display order.
+  const ratingOrder = [2,1,4,5,3,6,7,8,9,10,11,12];
   const section = (title,prefix,items) => ({
     title, questions:items.flatMap((text,index) => Array.isArray(text)
-      ? text.slice(1).map((label,j) => ({id:'rating'+(j+1),label:'1'+String.fromCharCode(97+j)+'. '+label}))
+      ? ratingOrder.map(n => ({id:'rating'+n,label:'1'+String.fromCharCode(96+n)+'. '+text[n]}))
       : [{id:prefix+(index+1),label:(index+1)+'. '+text}])
   });
   const lead = section('New Lead','lead',window.MK4['New Lead']);
@@ -70,6 +71,26 @@
       } finally { b.disabled = false; }
     };
     return b;
+  }
+  function skipProfile() {
+    const member = user;
+    const skip = button('Skip for now', async () => {
+      if (!member || member !== user || !skip.isConnected) return;
+      const controls = [...root.querySelectorAll('button,select,input,textarea')].filter(c => !c.disabled);
+      controls.forEach(c => { c.disabled = true; });
+      try {
+        // Leave the entire request without submitting answers or marking it complete.
+        await window.RVAProfilePreferences.dismiss(client, member);
+        if (member === user && skip.isConnected) location.replace('/member/app/');
+      } catch {
+        if (!skip.isConnected) return;
+        controls.forEach(c => { c.disabled = false; });
+        status.textContent = 'Could not dismiss this request. Your entries are still here. Please try again.';
+        status.scrollIntoView({block:'center'});
+      }
+    });
+    skip.id = 'profile-skip';
+    return skip;
   }
   async function plan(box,record,target) {
     const card = node('article');
@@ -178,7 +199,7 @@
     box.append(details);
     return details;
   }
-  function editor(box,record,editing=false) {
+  function editor(box,record,editing=false,completeProfile=false) {
     if(guided) basicSummary(box,record);
     const matches = guided ? window.RVAHealthGuide.matches(record) : {};
     const form = node('form'), answers = {...record.answers, ...matches};
@@ -198,7 +219,7 @@
     }
     if (!pages.length) {
       if (guided && record.completed && !Object.keys(matches).length) return complete(box, record);
-      if (guided || !record.completed) box.append(button('Finish profile', async () => {
+      if (guided || !record.completed) box.append(skipProfile(),button('Finish profile', async () => {
         await rpc('finish',null,{answers,revision:record.revision,source:record.source});
         if (box.isConnected) await show(root,null);
       }));
@@ -212,7 +233,9 @@
       pages.forEach((page,i)=>{
         const start = page.items[0].label.split('.')[0];
         const end = page.items.at(-1).label.split('.')[0];
-        const range = start===end ? start : start+' – '+end;
+        const range = page.items[0].id.startsWith('rating')
+          ? page.items.map(q=>q.label.split('.')[0]).join(', ')
+          : start===end ? start : start+' – '+end;
         jump.add(new Option(page.title==='Measurements' ? page.title : page.title+' · '+range,i));
       });
       jump.value = String(index);
@@ -223,7 +246,10 @@
       bar.value = index+1;
       bar.setAttribute('aria-label','Profile pages');
       form.replaceChildren(node('small','Page '+(index+1)+' of '+pages.length),bar,heading,jump);
-      if (items[0].id.startsWith('rating')) form.append(node('p',instructions));
+      if (!completeProfile) heading.after(skipProfile());
+      if (items[0].id.startsWith('rating')) {
+        for (const line of instructions.split('\n')) form.append(node('p',line));
+      }
       form.append(node('p','Save before leaving. Enter N/A where a written question does not apply.'));
       for (const {id,label} of items) {
         const row = node('label',label);
@@ -296,6 +322,7 @@
     card.append(node('h2',extra ? 'A few more details' : 'All questions answered'),
       node('p',extra ? 'Complete the remaining questions in your profile.' :
         'Your answers are saved. Your score will update when a new result is available.'),link);
+    if (extra) card.append(skipProfile());
     box.append(card);
     root.scrollIntoView({block:'start'});
   }
@@ -307,7 +334,7 @@
     if (record.roadmap_missing) {
       status.textContent = 'First, answer your remaining Vitality Roadmap questions. Intake questions follow.';
       window.RVAHealthGuide.page(box,record,{
-        node, button,
+        node, button, skipProfile,
         save: payload => rpc('roadmap',null,payload),
         done: updated => { if (box.isConnected) guide(box,updated); }
       });
@@ -360,7 +387,7 @@
         panel.replaceChildren();
         savedBasics?.remove();
         edit.remove();
-        editor(panel,record,true);
+        editor(panel,record,true,completeProfile);
       });
       box.append(edit);
     }
@@ -372,12 +399,12 @@
     const env = window.RVA_ENV;
     client = window.supabase.createClient(env.supabaseUrl,env.supabaseKey);
     client.auth.onAuthStateChange((event,session)=>{
-      if(event==='SIGNED_OUT'||(user && user!==session?.user.id)) clear();
+      if(event==='SIGNED_OUT'||(user && user!==session?.user?.id)) clear();
     });
     const run = epoch;
     const result = await client.auth.getUser();
     if(run!==epoch) return;
-    if(!result.data.user) return clear();
+    if(!result.data?.user) return clear();
     user = result.data.user.id;
     if(!coach) return show(root,null);
     const clients = await rpc('clients');
