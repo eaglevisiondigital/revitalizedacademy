@@ -1,0 +1,88 @@
+{
+  "checked": "2026-12-17T15:35:21.166Z",
+  "project": "ferlxtisjxdvkjkgkqiy",
+  "account": "new synthetic migration member",
+  "plan": "hpg-dec17-review",
+  "rpc": "get_my_scheduled_habit_details",
+  "role": "authenticated",
+  "matrix_visible": false,
+  "matrix_write": "42501",
+  "default_count": 15,
+  "returned_habits": [
+    {
+      "title": "Daily routines · Drink water",
+      "coach_assigned": true,
+      "frequency": "daily"
+    },
+    {
+      "title": "Daily routines · Eat a serving of fruit",
+      "coach_assigned": true,
+      "frequency": "daily"
+    },
+    {
+      "title": "Daily routines · Get some fresh air",
+      "coach_assigned": true,
+      "frequency": "daily"
+    },
+    {
+      "title": "Daily routines · Keep a sleep journal",
+      "coach_assigned": true,
+      "frequency": "daily"
+    },
+    {
+      "title": "Daily routines · Pack a snack",
+      "coach_assigned": true,
+      "frequency": "daily"
+    },
+    {
+      "title": "Daily routines · Plan tomorrow’s meals",
+      "coach_assigned": true,
+      "frequency": "daily"
+    },
+    {
+      "title": "Daily routines · Practice deep breathing",
+      "coach_assigned": true,
+      "frequency": "daily"
+    },
+    {
+      "title": "Daily routines · Prepare a water bottle",
+      "coach_assigned": true,
+      "frequency": "daily"
+    },
+    {
+      "title": "Daily routines · Prepare breakfast",
+      "coach_assigned": true,
+      "frequency": "daily"
+    },
+    {
+      "title": "Daily routines · Read before bed",
+      "coach_assigned": true,
+      "frequency": "daily"
+    },
+    {
+      "title": "Daily routines · Stretch for five minutes",
+      "coach_assigned": true,
+      "frequency": "daily"
+    },
+    {
+      "title": "Daily routines · Take a lunch break",
+      "coach_assigned": true,
+      "frequency": "daily"
+    },
+    {
+      "title": "Daily routines · Take a morning walk",
+      "coach_assigned": true,
+      "frequency": "daily"
+    },
+    {
+      "title": "Daily routines · Take a screen break",
+      "coach_assigned": true,
+      "frequency": "daily"
+    },
+    {
+      "title": "Daily routines · Write a journal entry",
+      "coach_assigned": true,
+      "frequency": "daily"
+    }
+  ]
+}

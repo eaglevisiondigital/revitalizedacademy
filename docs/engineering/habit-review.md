@@ -18,7 +18,7 @@ The calculation uses the signed-in member's recorded habit check-ins and, when t
 
 A plan with no product codes anywhere on the visible roster appears under its program name with a **whole program** label. The same roster and scope checks apply. A selected product plan never expands to an entire program.
 
-Each assignment applies to the displayed roster at submission. The server recomputes that roster and rejects a changed or out-of-scope selection. Assigning the same standard again skips active or paused assignments. Future members require a new assignment.
+One-time assignments apply to the displayed roster at submission. The server recomputes that roster and rejects a changed or out-of-scope selection. Assigning the same standard again skips active or paused assignments. The [plan defaults preview](plan-habits/README.md) also lets authorized owners and admins save standards for future members and sync existing members.
 
 ## Verification
 

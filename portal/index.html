@@ -2849,6 +2849,11 @@
             <button type="button" data-program-content="fitness-methodology">Fitness Methodology</button>
             <button type="button" data-program-content="resources">Resources</button>
           </div>
+          <div id="habit-tools" hidden>
+            <button id="habit-matrix-open" class="secondary-button compact" type="button" aria-haspopup="dialog">Plan matrix</button>
+            <button id="habit-select-clear" class="text-button" type="button" hidden>Clear</button>
+            <button id="habit-select-assign" class="primary-button compact" type="button" aria-haspopup="dialog" disabled>Assign selected</button>
+          </div>
           <div id="program-content-list" class="program-content-list">
             <div class="empty-state">Loading client experience content...</div>
           </div>
@@ -3465,6 +3470,20 @@
   <section id="advocate-workspace" class="hidden" aria-label="Advocate Office"></section>
 
 
+      <dialog id="habit-matrix" class="program-content-dialog" aria-labelledby="habit-matrix-heading">
+        <div class="habit-matrix-header">
+          <div>
+            <p class="eyebrow">CONTENT LIBRARY · HABITS</p>
+            <h2 id="habit-matrix-heading">Plan habits</h2>
+          </div>
+          <button type="button" class="secondary-button compact" id="habit-matrix-close">Close</button>
+        </div>
+        <p>Choose defaults for new members. Save each column to add missing habits for current members. Unchecking a habit keeps existing assignments.</p>
+        <p>Whole program defaults apply across all its plans.</p>
+        <div id="habit-matrix-grid" role="region" aria-label="Habit defaults by plan" tabindex="0" hidden></div>
+        <p id="habit-matrix-status" role="status"></p>
+      </dialog>
+
       <dialog id="habit-assign" class="program-content-dialog" aria-labelledby="habit-assign-heading">
         <p class="eyebrow">CONTENT LIBRARY · HABITS</p>
         <h2 id="habit-assign-heading">Assign habit</h2>
@@ -3479,6 +3498,7 @@
             </select>
           </label>
           <label><span id="habit-assign-label">Member</span><select id="habit-assign-target" required></select></label>
+          <p id="habit-assign-effect"></p>
           <p id="habit-assign-roster" aria-live="polite"></p>
           <div class="program-content-form-actions">
             <button id="habit-assign-close" class="secondary-button" type="button">Close</button>

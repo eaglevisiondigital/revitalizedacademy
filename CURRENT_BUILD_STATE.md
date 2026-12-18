@@ -1,3 +1,11 @@
+## Plan habits, class groups and dashboard contrast · December 17, 2026 · PR #395 approved for production
+
+David Fowler approved production on December 17, 2026 at 20:56 CST. This supersedes the earlier TEST-only, draft and do-not-merge instructions. Release #393 first. Verify the published site while signed in before merging #395. [PR #395](https://github.com/eaglevisiondigital/revitalizedacademy/pull/395) requires `20261217152413_hhl_class_groups` and `20261217152457_plan_habit_defaults` in order. Both staging fixture adapters stay in TEST.
+
+The following evidence is from TEST. [Plan defaults and multi-select](docs/engineering/plan-habits/README.md) loaded 15 habits on a new synthetic membership, then added one from the matrix. A repeat sync added none. Earlier roster-only assignments require a one-time review to establish defaults. The authenticated check used the TEST migration-member schedule. Paid signup was outside the walkthrough.
+
+[Class groups](docs/engineering/class-groups/README.md) reuse Community memberships. A nonmember and a removed registrant were denied schedule, registration and meeting access on TEST. [Dashboard captures](docs/engineering/emerald-contrast/README.md) compare 390 and 1440 pixel widths with unchanged menus. The sampled text minimum reached 4.60:1. Local checks passed for 172 application tests, 498 backend cases with UTC sessions and 211 JavaScript syntax checks.
+
 ## RVA weekly check-in · December 17, 2026 · PR #393 approved for production
 
 [Signed-in walk and acceptance evidence](docs/engineering/weekly-checkin/README.md) cover Justyn’s 12 questions, closing metrics, Q10 history, Progress and the assigned coach’s review. The member and coach used separate Chromium sessions on a local build of `5292f77` against live TEST `ferlxtisjxdvkjkgkqiy`. Netlify reports preview #393 ready. Direct browser verification on the hosted origin remains open because the Cloud network blocked that hostname.

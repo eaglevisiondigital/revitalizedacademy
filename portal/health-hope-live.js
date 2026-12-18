@@ -46,7 +46,10 @@
   function showPage(page, {navigate = false, focus = false} = {}) {
     const availableLink = sidebarLinks.find(link => link.dataset.hhlPage === page && !link.closest('[hidden]'));
     const selected = availableLink || sidebarLinks[0];
-    if (activePage !== selected.dataset.hhlPage) closeHistory();
+    if (activePage !== selected.dataset.hhlPage) {
+      closeHistory();
+      if (groupDialog.open) groupDialog.close();
+    }
     activePage = selected.dataset.hhlPage;
     for (const section of pages) section.hidden = !section.dataset.hhlView.split(' ').includes(activePage);
     for (const link of pageLinks) {
@@ -131,6 +134,7 @@
     el('hhl-history-title').textContent = 'Session history';
     el('hhl-participation-summary').textContent = '';
     el('hhl-class-form').reset();
+    loadGroups(null);
     loadClassTypes([]);
     el('hhl-acceptance-panel').hidden=true;
     el('hhl-private-join').hidden = true; el('hhl-history-panel').hidden = true;
@@ -177,9 +181,29 @@
     switcherHost.hidden = false;
     portalLink.hidden = true;
   }
+  async function eventOperation(action, payload) {
+    const {data, error} = await client.rpc('hhl_event_operations', {p_action:action, p_data:payload})
+      .abortSignal(AbortSignal.timeout(15000));
+    if (error || !data) throw error || Error();
+    return data;
+  }
   async function api(action, data = {}, route = 'staff') {
     const captured = epoch, user = currentUser, session = (await client.auth.getSession()).data.session;
+    if (captured !== epoch || user !== currentUser) throw Error('Staff session changed.');
     if (!session || session.user.id !== user || !user) {clear(); throw Error('Sign in through the staff portal.');}
+    // The isolated static TEST preview has no event API proxy.
+    if (config.hhlClassGroupsPreview === true && config.supabaseUrl === 'https://ferlxtisjxdvkjkgkqiy.supabase.co'
+        && route === 'staff' && ['overview','class-save'].includes(action)) {
+      try {
+        return await eventOperation(action, data);
+      } catch (error) {
+        if (captured === epoch && error?.code === '42501') {
+          clear();
+          notice.textContent = 'Current staff access does not allow this event action.';
+        }
+        throw Error('Check your staff access and refresh the class schedule to try again.');
+      }
+    }
     const response = await fetch('/api/health-hope-live/'+route, {method: 'POST', headers: {'Content-Type':'application/json', Authorization: 'Bearer ' + session.access_token}, body: JSON.stringify(route==='staff'?{action,data}:data), cache: 'no-store', signal: AbortSignal.timeout(15000)});
     if (captured !== epoch || user !== currentUser) throw Error('Staff session changed.');
     const result = await response.json();
@@ -399,6 +423,7 @@
       copy.append(node('strong', item.title),
         node('p', [item.status, classTypes.get(item.class_type_id)?.name, when(item.starts_at), item.minutes + ' min', classSummary(item), item.zoom_url && 'Zoom',
           item.until_date && 'through ' + item.until_date].filter(Boolean).join(' · ')));
+      if (item.group_id) copy.append(node('strong', 'Group only · ' + (groups.get(item.group_id) || 'Group unavailable')));
       row.append(copy, button('Edit class', () => {
         for (const key of ['id','title','minutes','repeat','until_date','status','revision','description','zoom_url']) {
           form.elements[key].value = item[key] ?? '';
@@ -408,6 +433,7 @@
         updateSchedule();
         classFields.zoom_url.oninput();
         chooseType(item.class_type_id || '');
+        chooseGroup(item.group_id || '');
         form.elements.title.focus();
       }));
       list.append(row);
@@ -515,6 +541,7 @@
     const sessions=[...data.sessions].sort((a,b)=>rank(a.status)-rank(b.status)||Date.parse(a.starts_at)-Date.parse(b.starts_at));
     // A refresh must never silently change an edited restricted class to General.
     classForm.reset();
+    loadGroups(data.can_manage ? data.groups : null, data.classes || []);
     loadClassTypes(data.class_types || []);
     renderClasses(data.classes || []);
     eventFilter.replaceChildren(new Option('All events and dates', ''));
@@ -635,6 +662,159 @@
   const typeChange = el('hhl-type-change');
   const visibility = el('hhl-type-view');
   const registration = el('hhl-type-join');
+  const groupDialog = el('hhl-groups'), groupPicker = el('hhl-group-picker');
+  const groupControls = el('hhl-group-controls'), groupStatus = el('hhl-group-status');
+  const groupQuery = el('hhl-group-query'), groupName = el('hhl-group-name');
+  const groupUse = el('hhl-group-use'), groupSelect = classFields.group_id;
+  const groupMembers = el('hhl-group-members'), groupCandidates = el('hhl-group-candidates');
+  const groups = new Map();
+  let linkedClasses = [], originalGroup = '', groupRequest = 0;
+
+  function addGroup(group) {
+    groups.set(group.id, group.name);
+    groupPicker.add(new Option(group.name, group.id));
+    groupSelect.add(new Option(group.name, group.id));
+  }
+  function resetRoster() {
+    ++groupRequest;
+    groupControls.disabled = false;
+    groupName.value = groupQuery.value = groupStatus.textContent = el('hhl-group-links').textContent = '';
+    groupMembers.replaceChildren();
+    groupCandidates.replaceChildren();
+    el('hhl-group-detail').hidden = groupUse.hidden = true;
+  }
+  function loadGroups(rows, classes = []) {
+    if (groupDialog.open) groupDialog.close();
+    resetRoster();
+    groups.clear();
+    const enabled = Array.isArray(rows);
+    linkedClasses = enabled ? classes.filter(item => item.group_id) : [];
+    el('hhl-manage-groups').hidden = el('hhl-class-group').hidden = groupSelect.disabled = !enabled;
+    groupPicker.replaceChildren(new Option('Choose a group…', ''));
+    groupSelect.replaceChildren(new Option('No group restriction', ''));
+    if (enabled) rows.forEach(addGroup);
+    chooseGroup('');
+  }
+  function chooseGroup(id) {
+    originalGroup = id;
+    groupSelect.value = id;
+    updateGroupAccess();
+  }
+  function updateGroupAccess() {
+    const unknown = originalGroup && !groups.has(originalGroup);
+    const limited = Boolean(groupSelect.value);
+    const confirm = el('hhl-confirm-unlink');
+    confirm.checked = false;
+    confirm.disabled = el('hhl-unlink-group').hidden = !originalGroup || limited || Boolean(unknown);
+    groupSelect.setCustomValidity(unknown ? 'Refresh and reopen this class to verify its group.' : '');
+    typeSelect.options[0].text = limited ? 'General · group members' : 'General · all members';
+    visibility.options[0].text = registration.options[0].text = limited ? 'All group members' : 'All members';
+    el('hhl-group-hint').textContent = unknown ? groupSelect.validationMessage
+      : limited ? 'Only members of this group can see the class. Any class type rules still apply.'
+      : 'Choose a group to limit who can see and join every meeting of this class.';
+  }
+  groupSelect.onchange = updateGroupAccess;
+
+  function rosterRow(person, member) {
+    const row = node('div', '');
+    row.className = 'list-row';
+    const identity = node('div', '');
+    const label = member ? 'Remove' : 'Add';
+    const suffix = person.contact_id.slice(-8);
+    identity.append(node('strong', person.name), node('small', 'ID …' + suffix));
+    const change = node('button', label);
+    change.type = 'button';
+    change.setAttribute('aria-label', label + ' ' + person.name + ' ' + suffix);
+    change.onclick = () => {
+      if (!row.isConnected || groupControls.disabled) return;
+      if (member && !window.confirm('Remove ' + person.name + ' from ' + groups.get(groupPicker.value) + ' and revoke access to its linked classes?')) return;
+      void requestGroup(member ? 'group-remove' : 'group-add', {contact_id:person.contact_id});
+    };
+    row.append(identity, change);
+    return row;
+  }
+  async function requestGroup(action = 'group-roster', payload = {}) {
+    if (!allowed || management.hidden || !groupDialog.open || groupControls.disabled) return;
+    const captured = epoch, request = ++groupRequest;
+    const current = () => captured === epoch && request === groupRequest && groupDialog.open && !management.hidden;
+    groupControls.disabled = groupUse.hidden = true;
+    groupStatus.textContent = action === 'group-roster' ? 'Loading members…' : 'Saving…';
+    groupMembers.replaceChildren();
+    groupCandidates.replaceChildren();
+    let saved = '';
+    try {
+      const session = (await client.auth.getSession()).data.session;
+      if (!current()) return;
+      if (!session || session.user.id !== currentUser) return clear();
+      if (action === 'group-create') {
+        const group = await eventOperation(action, payload);
+        if (!current()) return;
+        addGroup(group);
+        groupPicker.value = group.id;
+        groupName.value = groupQuery.value = '';
+        saved = 'Group created. ';
+      } else if (action !== 'group-roster') {
+        await eventOperation(action, {group_id:groupPicker.value, ...payload});
+        if (!current()) return;
+        saved = action === 'group-add' ? 'Member added. ' : 'Member removed. ';
+      }
+      const group_id = groupPicker.value;
+      const linked = linkedClasses.filter(item => item.group_id === group_id);
+      el('hhl-group-links').textContent = linked.length ? 'Linked classes · ' + linked.map(item => item.title).join(', ') : 'No classes linked yet.';
+      el('hhl-group-detail').hidden = false;
+      const {members, candidates} = await eventOperation('group-roster', {group_id, query:groupQuery.value.trim()});
+      if (!current()) return;
+      groupMembers.replaceChildren(...members.map(person => rosterRow(person, true)));
+      groupCandidates.replaceChildren(...candidates.map(person => rosterRow(person, false)));
+      if (!members.length) groupMembers.append(node('p','No members yet.'));
+      if (!candidates.length) groupCandidates.append(node('p','No matching accounts.'));
+      if (candidates.length === 25) groupCandidates.append(node('p','First 25 results. Refine your search to see more.'));
+      groupStatus.textContent = saved + members.length + (members.length === 1 ? ' member' : ' members') + ' in ' + groups.get(group_id) + '.';
+      groupUse.hidden = false;
+    } catch (error) {
+      if (!current()) return;
+      if (error?.code === '42501') {
+        clear();
+        notice.textContent = 'Sign in with group management access to continue.';
+        return;
+      }
+      groupStatus.textContent = error?.code === '23505' && action === 'group-create'
+        ? 'That name is taken. Enter another group name.'
+        : saved + 'Could not verify the group. Refresh and check membership before trying again.';
+    } finally {
+      if (current()) groupControls.disabled = false;
+    }
+  }
+  function openGroups() {
+    if (!allowed || management.hidden || groupSelect.disabled) return;
+    resetRoster();
+    groupPicker.value = groupSelect.value || '';
+    groupDialog.showModal();
+    if (groupPicker.value) void requestGroup();
+    else (groups.size ? groupPicker : groupName).focus();
+  }
+  el('hhl-manage-groups').onclick = el('hhl-edit-groups').onclick = openGroups;
+  el('hhl-group-close').onclick = () => groupDialog.close();
+  groupDialog.onclose = () => { if (!groupDialog.open) resetRoster(); };
+  groupPicker.onchange = () => {
+    resetRoster();
+    if (groupPicker.value) void requestGroup();
+  };
+  el('hhl-create-group').onsubmit = event => {
+    event.preventDefault();
+    if (groupName.value.trim()) void requestGroup('group-create', {name:groupName.value.trim()});
+    else groupStatus.textContent = 'Enter a group name.';
+  };
+  el('hhl-group-search').onsubmit = event => {
+    event.preventDefault();
+    if (groupPicker.value) void requestGroup();
+  };
+  groupUse.onclick = () => {
+    groupSelect.value = groupPicker.value;
+    updateGroupAccess();
+    groupDialog.close();
+    groupSelect.focus();
+  };
   function loadClassTypes(types) {
     classTypes.clear();
     typeSelect.replaceChildren(new Option('General · all members',''));
@@ -706,6 +886,7 @@
   };
   classForm.onreset = () => {
     chooseType('');
+    chooseGroup('');
     classFields.id.defaultValue = '';
     classFields.revision.defaultValue = '';
     classFields.zoom_url.setCustomValidity('');

@@ -86,11 +86,11 @@ function dashboardDocument(filename, requestUrl) {
   });
 }
 
-async function serveFixture(context) {
+async function serveFixture(context, { affiliateReferralsEnabled = false } = {}) {
   const config = {
     environment: 'production', appOrigin: origin, paymentMode: 'existing',
     supabaseUrl: 'https://voalfpxiyznnqfcqcymd.supabase.co', supabaseKey: 'sb_publishable_fixture_only',
-    affiliateOfficeEnabled: true, affiliateReferralsEnabled: false,
+    affiliateOfficeEnabled: true, affiliateReferralsEnabled,
   };
   await context.route('**/*', async route => {
     const request = route.request();
@@ -188,13 +188,13 @@ async function checkDashboard(page, current, expected, operationsLabel = 'Owner'
       const hovered = await menuOwner.evaluate(buttonPaint);
       assert.notEqual(hovered.backgroundImage, resting.backgroundImage);
       await homeHealthHope.hover();
-      assert.deepEqual(await homeHealthHope.evaluate(buttonPaint), hovered);
+      assert.deepEqual(await homeHealthHope.evaluate(buttonPaint), { ...hovered, borderColor: 'rgb(169, 201, 180)' });
       await page.mouse.move(0, 0);
       await summary.press('Tab');
       const focused = await menuOwner.evaluate(buttonPaint);
       assert.equal(focused.outlineStyle, 'solid');
       await homeHealthHope.focus();
-      assert.deepEqual(await homeHealthHope.evaluate(buttonPaint), focused);
+      assert.deepEqual(await homeHealthHope.evaluate(buttonPaint), { ...focused, borderColor: 'rgb(169, 201, 180)' });
     }
   }
   const popover = await header.locator('.dashboard-switcher nav').boundingBox();
@@ -344,4 +344,5 @@ async function run() {
   }
 }
 
-run().catch(error => { console.error(error); process.exitCode = 1; });
+if (require.main === module) run().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = { serveFixture, setSession, choose };

@@ -8,11 +8,11 @@
   <script src="/runtime-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js" defer></script>
   <script src="/portal/portal-dashboard-switcher.js" defer></script>
-  <script src="/portal/health-hope-live.js?v=13" defer></script>
+  <script src="/portal/health-hope-live.js?v=habits-20261217" defer></script>
   <link rel="stylesheet" href="/portal/affiliate-office/office.css">
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
-  <link rel="stylesheet" href="/portal/health-hope-live.css?v=10">
-  <link rel="stylesheet" href="/css/review-standard.css?v=338">
+  <link rel="stylesheet" href="/portal/health-hope-live.css?v=habits-20261217">
+  <link rel="stylesheet" href="/css/review-standard.css?v=habits-20261217">
 </head>
 <body class="hhl-staff-page">
   <a class="hhl-skip skip-link" href="#hhl-staff-main">Skip to event workspace</a>
@@ -176,8 +176,47 @@
           </section>
 
           <section class="panel" data-hhl-view="scheduling" aria-labelledby="hhl-classes-title" hidden>
-            <h2 id="hhl-classes-title">Group classes</h2>
+            <div class="panel-heading">
+              <h2 id="hhl-classes-title">Group classes</h2>
+              <button class="button" id="hhl-manage-groups" type="button" aria-haspopup="dialog" hidden>Manage groups</button>
+            </div>
             <p>Published classes appear in member Events. Repeating classes keep the same Eastern time when clocks change.</p>
+            <dialog id="hhl-groups" class="office-dialog" aria-labelledby="hhl-groups-title">
+              <div class="dialog-inner">
+                <div class="dialog-heading">
+                  <h2 id="hhl-groups-title">Class groups</h2>
+                  <button id="hhl-group-close" type="button" class="button">Close</button>
+                </div>
+                <p>Add each account separately. Changes apply immediately to all linked classes.</p>
+                <fieldset id="hhl-group-controls">
+                  <legend class="sr-only">Manage class groups</legend>
+                  <form id="hhl-create-group">
+                    <label>New group name<input id="hhl-group-name" class="field" maxlength="80" required autocomplete="off" placeholder="e.g. Family movement"></label>
+                    <button type="submit" class="button primary">Create group</button>
+                  </form>
+                  <label>Group<select class="field" id="hhl-group-picker"></select></label>
+                  <div id="hhl-group-detail" hidden>
+                    <p id="hhl-group-links"></p>
+                    <form id="hhl-group-search">
+                      <label>Find an account<input id="hhl-group-query" type="search" class="field" maxlength="80" placeholder="Name or contact ID" autocomplete="off"></label>
+                      <button type="submit" class="button">Search</button>
+                    </form>
+                    <div class="hhl-group-lists">
+                      <section aria-labelledby="hhl-candidates-title">
+                        <h3 id="hhl-candidates-title">Available accounts</h3>
+                        <div id="hhl-group-candidates"></div>
+                      </section>
+                      <section aria-labelledby="hhl-members-title">
+                        <h3 id="hhl-members-title">Group members</h3>
+                        <div id="hhl-group-members"></div>
+                      </section>
+                    </div>
+                  </div>
+                </fieldset>
+                <p id="hhl-group-status" role="status"></p>
+                <button id="hhl-group-use" class="button primary" type="button" hidden>Use group in class form</button>
+              </div>
+            </dialog>
             <div id="hhl-classes"></div>
             <form id="hhl-class-form" class="hhl-form-card">
               <input type="hidden" name="id">
@@ -199,6 +238,12 @@
               <label>Visibility<select name="status"><option value="draft">Draft</option><option value="published">Published</option><option value="cancelled">Canceled</option></select></label>
               <fieldset class="hhl-wide" id="hhl-access">
                 <legend>Class access</legend>
+                <div id="hhl-class-group" hidden>
+                  <label>Limit this class or series to a group<select name="group_id" aria-describedby="hhl-group-hint" disabled></select></label>
+                  <button type="button" id="hhl-edit-groups" class="button" aria-haspopup="dialog">Manage groups</button>
+                  <p id="hhl-group-hint"></p>
+                  <label id="hhl-unlink-group" hidden><input type="checkbox" id="hhl-confirm-unlink" disabled required>I understand that removing the group restriction may give other members access.</label>
+                </div>
                 <label>Class type<select name="class_type_id">
                   <option value="">General · all members</option>
                   <option value="new">Create a class type…</option>

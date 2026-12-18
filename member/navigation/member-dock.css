@@ -127,6 +127,11 @@ body:has(.rva-unified-dock:not([hidden])){padding-bottom:calc(3.5rem + env(safe-
   font-family: var(--rva-font);
 }
 
+/* Member Home only. Preserve the dock and the three decorative rings above the field. */
+body:has(.member-home:not([hidden])) {
+  --rva-home-field: linear-gradient(180deg, #073D27, #04271B);
+}
+
 /* Keep the field behind the document, including when the page scrolls. */
 body:has(.rva-home-dock, [data-rva-dock], main > header > a[href="/member/"]) {
   background: transparent;
@@ -146,7 +151,7 @@ body:has(.rva-home-dock, [data-rva-dock], main > header > a[href="/member/"])::b
     radial-gradient(circle at left 14px bottom 140px,
       transparent 55.25px, rgba(var(--rva-gold),.28) 55.75px 56.25px, transparent 56.75px),
     var(--rva-arc),
-    linear-gradient(180deg, #0B5136, var(--rva-emerald));
+    var(--rva-home-field, linear-gradient(180deg, #0B5136, var(--rva-emerald)));
   /* Stop the top ring just inside fractional device pixels at the header edge. */
   background-size: calc(100% - 1px) 100%, auto, auto, auto;
   background-repeat: no-repeat;

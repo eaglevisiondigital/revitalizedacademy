@@ -359,3 +359,57 @@ test('only event managers get a direct shortcut to schedule sessions and group c
     if (can_manage) assert.equal(w.location.hash,'#scheduling');
   }
 });
+
+test('class groups require management, keep missing restrictions closed and discard late rosters on sign-out', async t => {
+  for (const can_manage of [false, true]) {
+    const {w,read,doc} = page(t,'portal/health-hope-live');
+    const actor = {user:{id:'manager'},access_token:'manager-token'};
+    const group = {id:lease.id,name:'Family <activity>'};
+    const item = {id:lease.lease,title:'Balance',group_id:'unavailable',starts_at:instant,minutes:30,repeat:'once',status:'published',revision:1};
+    let finish, requests = 0;
+    w.HTMLDialogElement.prototype.showModal = function(){this.open=true;};
+    w.HTMLDialogElement.prototype.close = function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
+    w.supabase = {createClient:() => ({
+      auth:{getSession:async()=>({data:{session:actor}}),onAuthStateChange:()=>{}},
+      rpc(name, params) {
+        requests++;
+        assert.equal(name,'hhl_event_operations');
+        assert.deepEqual(JSON.parse(JSON.stringify(params)),{p_action:'group-roster',p_data:{group_id:group.id,query:''}});
+        return {abortSignal:()=>new Promise(resolve=>{finish=resolve;})};
+      },
+    })};
+    w.fetch = async () => Response.json({can_manage,sessions:[],settings:{},people:[],classes:can_manage?[item]:[],groups:[group]});
+    w.eval(read('portal/health-hope-live.js'));
+    await rendered();
+    const el = id => doc.getElementById('hhl-'+id);
+    const input = el('class-form').elements.group_id;
+    assert.equal(el('manage-groups').hidden,!can_manage);
+    assert.equal(input.disabled,!can_manage);
+    if (!can_manage) {
+      el('manage-groups').click();
+      assert.equal(el('groups').open,false);
+      assert.equal(requests,0);
+      assert.doesNotMatch(el('groups').textContent,/Family/);
+      continue;
+    }
+    el('classes').querySelector('button').click();
+    assert.equal(input.checkValidity(),false);
+    el('class-form').reset();
+    assert.equal(input.checkValidity(),true);
+    el('manage-groups').click();
+    const picker = el('group-picker');
+    assert.equal(picker.options[1].text,group.name);
+    assert.equal(picker.querySelector('activity'),null);
+    picker.value=group.id;
+    picker.dispatchEvent(new w.Event('change'));
+    await rendered();
+    assert.equal(requests,1);
+    assert.equal(el('group-controls').disabled,true);
+    w.dispatchEvent(new w.Event('pagehide'));
+    finish({data:{members:[{contact_id:lease.lease,name:'Late result'}],candidates:[]}});
+    await rendered();
+    assert.equal(el('groups').open,false);
+    assert.doesNotMatch(el('groups').textContent,/Late result|Family/);
+    assert.equal(input.disabled,true);
+  }
+});
