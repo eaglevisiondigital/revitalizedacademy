@@ -19,7 +19,7 @@ function harness(t,module,query,storage){
     from(table){
       const options={table,filters:{}};
       const methods={
-        select(){return this;},order(){return this;},is(){return this;},in(){return this;},
+        select(){return this;},order(){return this;},is(){return this;},in(){return this;},limit(){return this;},
         eq(key,value){options.filters[key]=value;return this;},
         range(start,end){options.range=[start,end];return this;},
         insert(row){options.insert=row;return this;},update(row){options.update=row;return this;},
@@ -47,6 +47,106 @@ function harness(t,module,query,storage){
   window.eval(read('portal/portal-'+module+'.js'));
   return {$,window,emit,open};
 }
+
+function weeklyReview(t,read,write){
+  return harness(t,'coaching',({table,filters,update})=>{
+    if(update)return write({table,filters,update});
+    if(table==='client_access')return {data:{membership_id:'membership'}};
+    if(table==='client_memberships')return {data:{id:'membership'}};
+    if(table==='client_checkins'){
+      assert.equal(filters.contact_id,contact);
+      return read();
+    }
+    if(table==='checkin_template_fields'){
+      const fields=[
+        ['best_health','Best thing that happened for your health this week?'],
+        ['mood','Honestly rate overall mood.'],
+        ['felt_healthy','Honestly, how healthy did you feel 1-10 (history over time).'],
+        ['sleep_hours','Average Sleep','hours'],['cognitive_clarity','Cognitive clarity 1-10'],
+        ['stress','Stress 1-10'],['weight','Bodyweight','lb'],['waist','Waist','in']
+      ].map(([field_key,label,unit],display_order)=>({template_id:'weekly',field_key,label,display_order,metadata:{unit}}));
+      fields.push({template_id:'other',field_key:'mood',label:'Other template'});
+      return {data:fields};
+    }
+    return {data:[]};
+  });
+}
+
+test('Weekly review follows template order and shows all answers, units and legacy weeks as text',async t=>{
+  const answer='<em>Walked</em>\n'+'a'.repeat(1900);
+  const row={id:'new',template_id:'weekly',period_start:'2026-12-14',status:'submitted'};
+  const {$,open,emit}=weeklyReview(t,()=>({data:[
+    {...row,responses:{waist:29.5,weight:150,stress:3,cognitive_clarity:8,sleep_hours:0,felt_healthy:7,mood:6,best_health:answer}},
+    {...row,id:'smart',period_start:'2026-12-07',status:'reviewed',responses:{best_health:'Slept well'}},
+    {...row,id:'old',period_start:'2026-11-30',status:'reviewed',responses:{mood:4,old_prompt:'Old answer'}},
+    {...row,id:'draft',status:'draft',responses:{best_health:'Unsubmitted'}}
+  ]}));
+  open();await settle();
+  $('#client-manage-coaching').click();await settle();
+  const list=$('#coaching-checkin-list');
+  const [current,smart,legacy]=list.children;
+  assert.equal(list.childElementCount,3);
+  assert.match(current.textContent,/Week of 2026-12-14/);
+  assert.equal(current.querySelector('em'),null);
+  assert.deepEqual(Array.from(current.querySelectorAll('p'),p=>p.textContent),[
+    'Best thing that happened for your health this week? '+answer,'Honestly rate overall mood. 6',
+    'Honestly, how healthy did you feel 1-10 (history over time). 7','Average Sleep 0 hours',
+    'Cognitive clarity 1-10 8','Stress 1-10 3','Bodyweight 150 lb','Waist 29.5 in'
+  ]);
+  assert.match(smart.textContent,/Average Sleep Via smart tech/);
+  assert.match(legacy.textContent,/mood 4.*Old answer/);
+  assert.doesNotMatch(legacy.textContent,/smart tech|Honestly/);
+  current.querySelector('button').click();
+  assert.equal($('#coaching-review-checkin-id').value,'new');
+  $('#coaching-checkin-response').value='Private response';
+  emit('ra:staff-access-reset');
+  assert.equal(list.textContent,'');
+  assert.equal($('#coaching-checkin-response').value,'');
+});
+
+test('Weekly review is private and late reads cannot restore revoked access',async t=>{
+  let reads=0,release;
+  const {$,open,window,emit}=weeklyReview(t,()=>new Promise(resolve=>{reads++;release=resolve;}));
+  const list=$('#coaching-checkin-list');
+  window.RA_PORTAL.hasPermission=key=>key!=='health.private.view';
+  open();await settle();
+  $('#client-manage-coaching').click();await settle();
+  assert.equal(reads,0);
+  window.RA_PORTAL.hasPermission=()=>true;
+  emit('ra:permissions-loaded');await settle();
+  assert.equal(reads,1);
+  emit('ra:permissions-refresh');
+  release({data:[{status:'submitted',responses:{best_health:'Private answer'}}]});await settle();
+  assert.equal(list.textContent,'');
+  window.RA_PORTAL.hasPermission=key=>key!=='coaching.manage';
+  emit('ra:permissions-loaded');await settle();
+  release({data:[{status:'submitted',responses:{best_health:'Read-only answer'}}]});await settle();
+  assert.match(list.textContent,/Read-only answer/);
+  assert.equal(list.querySelector('button'),null);
+  emit('ra:contact-closed');
+  assert.equal(list.textContent,'');
+});
+
+test('A stale or denied weekly review never completes a task for another contact',async t=>{
+  const writes=[];
+  let finish;
+  const {$,open,emit}=weeklyReview(t,()=>({data:[{id:'weekly-1',status:'submitted',responses:{best_health:'Walked'}}]}),
+    request=>new Promise(resolve=>{writes.push(request);finish=resolve;}));
+  open();await settle();
+  $('#client-manage-coaching').click();await settle();
+  $('#coaching-checkin-list button').click();
+  $('#coaching-checkin-response').value='Keep walking';
+  const submit=$('#coaching-checkin-review-form [type="submit"]');
+  submit.click();await settle();
+  assert.deepEqual(writes[0].filters,{id:'weekly-1',contact_id:contact,status:'submitted'});
+  finish({data:null});await settle();
+  assert.match($('#coaching-checkin-status').textContent,/Could not confirm/);
+  assert.equal(writes.length,1);
+  submit.click();await settle();
+  emit('ra:contact-closed');
+  finish({data:{id:'weekly-1'}});await settle();
+  assert.deepEqual(writes.map(row=>row.table),['client_checkins','client_checkins']);
+});
 
 test('Coach sees the paginated transcript, not a preview placeholder. Send refreshes both views.',async t=>{
   const messages=Array.from({length:105},(_,i)=>({id:'msg-'+i,sender_user_id:'member',sender_contact_id:contact,body:'Message '+i,created_at:'2026-12-14'}));

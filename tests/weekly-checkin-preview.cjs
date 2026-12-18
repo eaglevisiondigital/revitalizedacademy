@@ -1,0 +1,121 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { JSDOM } = require('jsdom');
+const { build } = require('../scripts/staging/weekly-checkin/build.cjs');
+
+const projectRef = 'ferlxtisjxdvkjkgkqiy';
+const local = 'http://127.0.0.1:4197';
+const draft = 'https://' + 'a'.repeat(24) + '--revitalizedacademy.netlify.app';
+const config = { commit: 'c'.repeat(40), origin: local, publishableKey: 'sb_publishable_fixture' };
+const invalidHosts = [
+  'https://revitalizedacademy.com', 'https://revitalizedacademy.netlify.app',
+  'https://deploy-preview-343--revitalizedacademy.netlify.app',
+  draft + '.invalid', draft.replace('https:', 'http:'), draft.replace('aa', 'za'),
+  draft.replace('aa', 'a'), draft.replace('.netlify', '-netlify'),
+  'http://127.0.0.1.invalid:4197', 'http://0.0.0.0:4197'
+];
+
+function output(t) {
+  const dir = fs.mkdtempSync(path.join(__dirname, '../.staging-private-338-weekly-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return path.join(dir, 'dist');
+}
+
+function read(out, file) {
+  return fs.readFileSync(path.join(out, file), 'utf8');
+}
+
+function runtime(out, origin) {
+  const { window } = new JSDOM(read(out, 'index.html'), { url: origin, runScripts: 'outside-only' });
+  try {
+    window.eval(read(out, 'runtime-config.js'));
+    window.eval(read(out, 'js/environment.js'));
+    return window.RVA_ENV;
+  } finally {
+    window.close();
+  }
+}
+
+test('weekly preview includes the real member and coach application code with an isolated SDK', t => {
+  const out = output(t);
+  const expected = { commit: config.commit, projectRef };
+  assert.deepEqual(build(config, out), expected);
+  assert.deepEqual(JSON.parse(read(out, 'weekly-build.json')), expected);
+  assert.equal(runtime(out, local).environment, 'local');
+  assert.throws(() => runtime(out, draft), /preview origin/);
+  assert.throws(() => build(config, out), /fresh output directory/);
+  for (const file of ['member/app/client-shell.js', 'member/progress/page.js', 'member/progress/progress.js',
+    'member/progress/weekly-checkin.css', 'portal/portal-coaching.js', 'portal/portal.js']) {
+    assert.equal(read(out, file), read(path.resolve(__dirname, '..'), file));
+  }
+  assert.equal(read(out, 'js/supabase.min.js'), read(path.resolve(__dirname, '..'), 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'));
+  for (const file of ['index.html', 'member/index.html', 'member/app/index.html', 'member/progress/index.html', 'portal/index.html']) {
+    const { window } = new JSDOM(read(out, file), { url: local + '/' + file });
+    const { document } = window;
+    const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]').content;
+    assert.ok(csp.includes(`connect-src 'self' https://${projectRef}.supabase.co;`));
+    assert.ok(document.querySelector('script[src="/js/supabase.min.js"]'));
+    for (const asset of document.querySelectorAll('script[src],link[href]')) {
+      const url = new URL(asset.src || asset.href);
+      assert.equal(url.origin, local);
+      assert.ok(fs.existsSync(path.join(out, url.pathname)), url.pathname);
+    }
+    window.close();
+  }
+  assert.match(read(out, 'portal/index.html'), /portal-coaching\.js/);
+  assert.match(read(out, 'member/progress/index.html'), /weekly-checkin\.css/);
+  assert.match(read(out, '_headers'), /X-Robots-Tag: noindex/);
+  for (const name of ['member/member110.js', 'netlify', '.netlify', 'supabase', 'scripts', 'tests', 'config', 'production-dist']) {
+    assert.equal(fs.existsSync(path.join(out, name)), false, name);
+  }
+});
+
+test('only TEST is bound on an immutable draft, with synthetic payments', t => {
+  for (const origin of [draft, 'draft']) {
+    const out = output(t);
+    build({ ...config, origin }, out);
+    const rva = runtime(out, draft);
+    assert.equal(rva.environment, 'staging');
+    assert.equal(rva.projectRef, projectRef);
+    assert.equal(rva.paymentMode, 'synthetic');
+    assert.equal(rva.appOrigin, draft);
+    for (const host of [local, ...invalidHosts]) assert.throws(() => runtime(out, host), /preview origin/);
+    if (origin === draft) assert.throws(() => runtime(out, draft.replace('aa', 'bb')), /preview origin/);
+  }
+});
+
+test('unsafe inputs fail before creating any public files', t => {
+  const out = output(t);
+  const rejected = [
+    { commit: 'main' }, { commit: '' }, { publishableKey: 'sb_secret_fixture' }, { publishableKey: undefined },
+    { publishableKey: 'sb_publishable_test";alert()' }, { origin: local + '/' }, { origin: draft + '?q=1' },
+    ...invalidHosts.map(origin => ({ origin }))
+  ];
+  for (const patch of rejected) {
+    assert.throws(() => build({ ...config, ...patch }, out));
+    assert.equal(fs.existsSync(out), false);
+  }
+});
+
+test('Netlify ties the TEST build to draft 393 and its exact immutable host', t => {
+  const { buildReview } = require('../scripts/staging/weekly-checkin/build.cjs');
+  const env = {
+    NETLIFY: 'true', CONTEXT: 'deploy-preview', REVIEW_ID: '393',
+    SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', HEAD: 'codex/rva-weekly-checkin-20261217',
+    DEPLOY_PRIME_URL: 'https://deploy-preview-393--revitalizedacademy.netlify.app',
+    DEPLOY_URL: draft, DEPLOY_ID: 'a'.repeat(24), COMMIT_REF: config.commit,
+    RVA_R12_PREVIEW_PUBLISHABLE_KEY: config.publishableKey,
+  };
+  const out = output(t);
+  for (const patch of [{ CONTEXT: 'production' }, { HEAD: 'main' }, { REVIEW_ID: '392' },
+    { SITE_ID: '' }, { DEPLOY_ID: 'b'.repeat(24) }, { DEPLOY_PRIME_URL: invalidHosts[0] }]) {
+    assert.throws(() => buildReview({ ...env, ...patch }, out), /isolated/);
+  }
+  buildReview(env, out);
+  for (const url of [env.DEPLOY_PRIME_URL, draft]) assert.equal(runtime(out, url).projectRef, projectRef);
+  for (const host of [...invalidHosts, draft.replace('aa','bb')]) assert.throws(() => runtime(out, host), /preview origin/);
+});

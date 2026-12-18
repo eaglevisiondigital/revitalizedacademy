@@ -1,0 +1,44 @@
+{
+  "check": "Active weekly template, read only. replacement_questions counts the presence of the four keys listed below.",
+  "keys": [
+    "best_health",
+    "felt_healthy",
+    "goal_clarity",
+    "cognitive_clarity"
+  ],
+  "production": {
+    "ref": "voalfpxiyznnqfcqcymd",
+    "template_key": "weekly-revitalized-checkin",
+    "field_count": 14,
+    "replacement_questions": 0
+  },
+  "TEST": {
+    "ref": "ferlxtisjxdvkjkgkqiy",
+    "template_key": "weekly-revitalized-checkin",
+    "field_count": 20,
+    "replacement_questions": 4,
+    "required_fields": 16,
+    "labels": [
+      "Best thing that happened for your health this week?",
+      "What could have gone better?",
+      "Honestly rate overall mood.",
+      "Speedbumps/roadblocks?",
+      "Clarity on what to do to reach goals (1-10).",
+      "Energized 1-10.",
+      "Athletic 1-10.",
+      "Refined 1-10.",
+      "Organized 1-10.",
+      "Honestly, how healthy did you feel 1-10 (history over time).",
+      "Changes in symptoms, positive or negative?",
+      "How could your coach and RVA help you better?",
+      "Average Sleep",
+      "Cognitive clarity 1-10",
+      "Stress 1-10",
+      "Bodyweight",
+      "Waist",
+      "Thigh",
+      "Arm",
+      "Neck"
+    ]
+  }
+}

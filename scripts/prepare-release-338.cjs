@@ -72,6 +72,15 @@ function reviewedPaths() {
     'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
   ]);
   if (release.advisor_nutrition) addNutrition(release.advisor_nutrition, ['member/ai-coach/ai-coach.js']);
+  // The Progress module and coach scripts are already reviewed separately.
+  const weekly = [
+    'member/progress/index.html', 'member/progress/page.js',
+    'member/progress/weekly-checkin.css', 'portal/portal-coaching.css',
+  ];
+  if (JSON.stringify(release.weekly_checkin) !== JSON.stringify(weekly) || weekly.some(file => paths.includes(file))) {
+    throw Error('Incomplete or unexpected weekly check-in assets');
+  }
+  paths.push(...weekly);
   const publicFile = /^(?:assets\/fonts\/noto-sans\/[\w-]+\.(?:woff2|txt)|health-hope-live\.html|css\/[\w-]+\.css|js\/[\w-]+\.js|member\/(?:[\w-]+\/)*[\w-]+\.(?:html|m?js|css|png)|portal\/(?:affiliate-office\/)?[\w-]+\.(?:html|m?js|css))$/;
   for (const file of paths) {
     if (!publicFile.test(file) || file.includes('..') || /(?:payment|invoice|billing|checkout|onboarding)/i.test(file)) {
