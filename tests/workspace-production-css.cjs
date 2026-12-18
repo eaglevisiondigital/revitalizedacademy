@@ -12,7 +12,7 @@ const dist = path.resolve('production-dist');
 const read = file => fs.readFileSync(path.join(dist, file));
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const origin = 'https://portal.example.invalid';
-const href = '/css/review-standard.css?v=398';
+const href = '/css/review-standard.css?v=338';
 const routes = {
   '/portal/': 'portal/index.html',
   '/portal/?workspace=affiliate': 'portal/index.html',
