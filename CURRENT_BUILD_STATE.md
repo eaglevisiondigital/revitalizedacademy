@@ -1,8 +1,10 @@
-## Plan habits, class groups and dashboard contrast · December 17, 2026 · TEST preview only
+## Plan habits, class groups and dashboard contrast · December 17, 2026 · PR #395 approved for production
 
-[Draft #395](https://github.com/eaglevisiondigital/revitalizedacademy/pull/395) is isolated from production. [Plan defaults and multi-select](docs/engineering/plan-habits/README.md) loaded 15 habits on a new synthetic membership, then added one from the matrix. A repeat sync added none. Earlier roster-only assignments require a one-time review to establish defaults. The authenticated check used the TEST migration-member schedule. Paid signup was outside the walkthrough.
+David Fowler approved production on December 17, 2026 at 20:56 CST. This supersedes the earlier TEST-only, draft and do-not-merge instructions. Release #393 first. Verify the published site while signed in before merging #395. [PR #395](https://github.com/eaglevisiondigital/revitalizedacademy/pull/395) requires `20261217152413_hhl_class_groups` and `20261217152457_plan_habit_defaults` in order. Both staging fixture adapters stay in TEST.
 
-[Class groups](docs/engineering/class-groups/README.md) reuse Community memberships. A nonmember and a removed registrant were denied schedule, registration and meeting access on TEST. [Dashboard captures](docs/engineering/emerald-contrast/README.md) compare 390 and 1440 pixel widths with unchanged menus. The sampled text minimum reached 4.60:1. Local checks passed for 172 application tests, 498 backend cases with UTC sessions and 211 JavaScript syntax checks. No production deploy, production migration or merge.
+The following evidence is from TEST. [Plan defaults and multi-select](docs/engineering/plan-habits/README.md) loaded 15 habits on a new synthetic membership, then added one from the matrix. A repeat sync added none. Earlier roster-only assignments require a one-time review to establish defaults. The authenticated check used the TEST migration-member schedule. Paid signup was outside the walkthrough.
+
+[Class groups](docs/engineering/class-groups/README.md) reuse Community memberships. A nonmember and a removed registrant were denied schedule, registration and meeting access on TEST. [Dashboard captures](docs/engineering/emerald-contrast/README.md) compare 390 and 1440 pixel widths with unchanged menus. The sampled text minimum reached 4.60:1. Local checks passed for 172 application tests, 498 backend cases with UTC sessions and 211 JavaScript syntax checks.
 
 ## Member password recovery · December 15, 2026 · PR only
 

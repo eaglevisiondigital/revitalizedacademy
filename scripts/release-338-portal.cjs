@@ -56,8 +56,9 @@ function shell(source, locked) {
   for (const file of ['portal-health-mission.js', 'portal-health-mission.css', 'id="client-health-mission-form"']) {
     if (result.split(file).length !== 2) throw Error('Check Mission asset: ' + file);
   }
-  result = replace(result, 'portal-programs.js?v=182', 'portal-programs.js?v=343');
-  result = replace(result, 'portal-programs.css?v=review-20261214', 'portal-programs.css?v=342');
+  result = replace(result, 'portal-programs.js?v=182-articles-2', 'portal-programs.js?v=habits-20261217');
+  result = replace(result, 'portal-programs.css?v=review-20261214', 'portal-programs.css?v=habits-20261217');
+  result = replace(result, '/css/review-standard.css?v=338', '/css/review-standard.css?v=habits-20261217');
   return replace(result, 'portal-people-directory.js?v=146', 'portal-people-directory.js?v=review-20261214');
 }
 
@@ -67,7 +68,9 @@ function programs(source, locked) {
     ['async function load(){', 'if(error){summary.replaceChildren();'],
     ['async function loadProgramAccess(){', 'if(programs.error||entitlements.error'],
     ['if(activeContent==="courses"&&canManagePrograms())', 'build.addEventListener("click",()=>openCourseBuilder(row))'],
-    ['async function loadContent(){', 'nutritionMethodologies=nutritionResult.error?'],
+    // Keep the production task guards around the reviewed, paginated habit reader.
+    ['async function loadContent(){', 'Promise.all(entries.map(async([key,source])=>{'],
+    ['if(readEpoch!==contentReadEpoch', 'nutritionMethodologies=nutritionResult.error?'],
     ['document.addEventListener("ra:dashboard-loaded"', 'window.RA_PROGRAM_CONTENT='],
   ]);
 }

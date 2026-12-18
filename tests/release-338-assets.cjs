@@ -110,7 +110,12 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
       .replace('src="portal-health-mission.js?v=2', 'src="/portal/portal-health-mission.js?v=1')
       .replace('portal.js?v=69bbafd9e1dcd7fb', 'portal.js?v=locked'),
-    'portal/portal-programs.js': read('portal/portal-programs.js').replace('let courseBuilderModal=null;', 'let courseBuilderModal=null; function saveCourseLesson(){}'),
+    // The old production reader has its own load guards and no paginated Habits dispatch.
+    'portal/portal-programs.js': read('portal/portal-programs.js')
+      .replace('let courseBuilderModal=null;', 'let courseBuilderModal=null; function saveCourseLesson(){}')
+      .replace('if(key==="habits") return {key,...await readStandardHabits()};', '')
+      .replace('const readEpoch=++contentReadEpoch;', 'const readEpoch=++contentReadEpoch; /* locked read start */')
+      .replace('if(readEpoch!==contentReadEpoch)return;', 'if(readEpoch!==contentReadEpoch)return; /* locked read end */'),
     'portal/portal-programs.css': '.course-builder-lesson-actions{display:flex}\n',
     'portal/portal-action-center.js': read('portal/portal-action-center.js'),
     'portal/portal-people-directory.js': `  // Existing CRM relation
@@ -149,10 +154,24 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
   assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
-  assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2"/);
+  assert.match(output('portal/index.html'), /portal-programs\.js\?v=habits-20261217"/);
+  assert.match(output('portal/index.html'), /portal-programs\.css\?v=habits-20261217"/);
+  assert.match(output('portal/index.html'), /review-standard\.css\?v=habits-20261217"/);
+  assert.match(output('portal/index.html'), /id="habit-matrix-open"/);
+  assert.match(output('portal/index.html'), /id="habit-select-assign"/);
+  assert.match(output('portal/portal-programs.js'),
+    /locked read start[\s\S]+if\(key==="habits"\) return \{key,\.\.\.await readStandardHabits\(\)\};[\s\S]+locked read end/);
+  assert.match(output('portal/portal-programs.js'), /rpc\("save_habit_plan"/);
+  assert.match(output('portal/portal-programs.js'), /rpc\("assign_habit_templates"/);
+  assert.match(output('portal/health-hope-live.html'), /id="hhl-group-picker"/);
+  assert.match(output('portal/health-hope-live.js'), /eventOperation\('group-roster'/);
+  assert.match(output('css/review-standard.css'), /linear-gradient\(145deg,#04271B,#073D27\)/);
+  assert.match(output('member/navigation/member-dock.css'), /linear-gradient\(180deg, #073D27, #04271B\)/);
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
   assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
-  assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=13"/);
+  assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=habits-20261217"/);
+  assert.match(output('portal/health-hope-live.html'), /health-hope-live\.css\?v=habits-20261217"/);
+  assert.match(output('portal/health-hope-live.html'), /review-standard\.css\?v=habits-20261217"/);
   await t.test('the locked contact drawer loads a single functional member recovery action', async t => {
     const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
     t.after(() => window.close());
@@ -245,6 +264,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
 
   // A clean checkout must generate the same bytes as the full private snapshot.
   const web = structuredClone(require('../config/release-343-web.json'));
+  web.reconciler_sha256 = digest(fs.readFileSync(path.join(dir, 'scripts/release-338-portal.cjs')));
   const page = 'portal/index.html';
   web.reconciled[page] = { source: digest(read(page)), output: digest(output(page)) };
   fs.writeFileSync(path.join(dir, 'config/release-343-web.json'), JSON.stringify(web));
