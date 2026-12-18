@@ -497,3 +497,37 @@
 
 [[context."refs/pull/344/head".plugins]]
   package = "./scripts/staging/library-preview"
+
+# Weekly check-in review only. No production functions or build steps.
+[context."codex/rva-weekly-checkin-20261217"]
+  command = "node scripts/staging/weekly-checkin/build.cjs --review"
+  publish = "weekly-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-weekly-checkin-20261217".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-weekly-checkin-20261217".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[context."pull/393/head"]
+  command = "node scripts/staging/weekly-checkin/build.cjs --review"
+  publish = "weekly-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/393/head".environment]
+  NODE_VERSION = "24"
+
+[context."pull/393/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/393/head"]
+  command = "node scripts/staging/weekly-checkin/build.cjs --review"
+  publish = "weekly-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/393/head".environment]
+  NODE_VERSION = "24"
+
+[context."refs/pull/393/head".functions]
+  directory = "scripts/staging/library-preview/empty"

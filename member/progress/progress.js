@@ -7,6 +7,8 @@
   const measurement = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
   const metricDefinitions = [
     { label: 'Energy', keys: ['energy', 'energy_level'], icon: 'M12 2 4 18h5l1 4h4l1-4h5L12 2Zm0 19v-9m0 4-3-3m3 3 3-3' },
+    { label: 'Cognitive clarity', keys: ['cognitive_clarity'], icon: 'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 1v5m0 12v5M1 12h5m12 0h5M9 12l2 2 4-4' },
+    { label: 'Stress', keys: ['stress'], icon: 'M2 12h4l3-9 5 18 3-9h5' },
     { label: 'Sleep', keys: ['sleep_hours', 'sleep_duration'], icon: 'M19.7 15a8 8 0 0 1-10.7-10.7A8 8 0 1 0 19.7 15Z M16 4v5m-2.5-2.5h5' },
     { label: 'Mood', keys: ['mood', 'mood_score'], icon: 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19m7-12a5 5 0 1 1 0 10 5 5 0 0 1 0-10Z' },
     { label: 'Body Fat', keys: ['body_fat', 'body_fat_percent'], icon: 'M5 20H3v-4a4 4 0 0 1 8 0v4H9m6 0h-2v-4a4 4 0 0 1 8 0v4h-2M5 7a2 2 0 1 1 4 0 2 2 0 0 1-4 0Zm10 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0Z' }
@@ -14,6 +16,8 @@
   const measurementFields = new Map([
     ['weight', { label: 'Weight', unit: 'lb', min: 0.01 }],
     ['energy', { label: 'Energy', unit: '1–10', min: 1, max: 10, step: 1 }],
+    ['cognitive_clarity', { label: 'Cognitive clarity', unit: '1–10', min: 1, max: 10, step: 1 }],
+    ['stress', { label: 'Stress', unit: '1–10', min: 1, max: 10, step: 1 }],
     ['sleep_hours', { label: 'Sleep', unit: 'hours', min: 0, max: 24 }],
     ['mood', { label: 'Mood', unit: '1–10', min: 1, max: 10, step: 1 }],
     ['body_fat', { label: 'Body Fat', unit: '%', min: 0, max: 100 }],
@@ -83,7 +87,7 @@
 
   function withUnit(value, unit) {
     if (unit === '%') return `${measurement.format(value)}%`;
-    if (unit === '1-10') return `${measurement.format(value)}/10`;
+    if (unit === '1-10' || unit === '1–10') return `${measurement.format(value)}/10`;
     return [measurement.format(value), unit].filter(Boolean).join(' ');
   }
 
@@ -646,6 +650,39 @@
     return card;
   }
 
+  function healthHistoryCard(document, history, headingTag) {
+    const card = element(document, 'section', 'rva-progress-card rva-progress-health-history');
+    const rows = Array.isArray(history) ? history.map(item => ({
+      date: dateStamp(item?.period_start), value: item?.value
+    })).sort((a, b) => a.date - b.date) : null;
+    cardHeading(document, card, headingTag, 'How healthy did you feel?');
+    if (!rows || rows.some(row => !Number.isFinite(row.date) || !Number.isInteger(row.value) || row.value < 1 || row.value > 10)) {
+      card.append(empty(document, 'Weekly rating history is unavailable.'));
+      return card;
+    }
+    if (!rows.length) {
+      card.append(empty(document, 'Your answers to question 10 will appear here after your first weekly check-in.'));
+      return card;
+    }
+
+    const latest = rows.at(-1);
+    const current = element(document, 'p', 'rva-progress-current');
+    current.append(element(document, 'strong', '', withUnit(latest.value, '1-10')),
+      element(document, 'span', '', `Weekly check-in · Question 10 · Week of ${longDate.format(latest.date)}`));
+    card.append(current);
+    if (rows.length > 1) card.append(renderChart(document, rows, [1, 4, 7, 10]));
+    const table = appendTable(document, card, 'Weekly ratings', ['Week of', 'Rating'],
+      rows.slice().reverse().map(row => [longDate.format(row.date), withUnit(row.value, '1-10')]));
+    table.open = rows.length <= 4;
+    return card;
+  }
+
+  // Explicit order also prevents a stale template from presenting the retired form.
+  const weeklyQuestions = ['best_health', 'could_improve', 'mood', 'roadblocks', 'goal_clarity', 'energy',
+    'athletic', 'refined', 'organized', 'felt_healthy', 'symptoms', 'coach_support'];
+  const closingMetrics = ['sleep_hours', 'cognitive_clarity', 'stress', 'weight'];
+  const optionalBody = ['waist', 'thigh', 'arm', 'neck'];
+
   function weeklyCheckinCard(document, checkin, saveCheckin, isSaved) {
     const card = element(document, 'section', 'rva-progress-card rva-progress-measurement rva-progress-weekly');
     const details = element(document, 'details');
@@ -655,47 +692,85 @@
     details.open = isSaved;
     details.append(summary, status);
     card.append(details);
-    if (!checkin || !Array.isArray(checkin.fields) || !checkin.fields.length) {
+    const first = dateStamp(checkin?.period_start);
+    const last = dateStamp(checkin?.period_end);
+    if (checkin?.version !== 'rva-weekly-v2' || !Number.isFinite(first) || !Number.isFinite(last)) {
       status.textContent = 'Weekly check-in is temporarily unavailable. Reload Progress to try again.';
       return card;
     }
-    const first = dateStamp(checkin.period_start);
-    const last = dateStamp(checkin.period_end);
-    if (Number.isFinite(first) && Number.isFinite(last)) {
-      status.textContent = `${shortDate.format(first)} – ${longDate.format(last)}`;
-    }
+    status.textContent = `${shortDate.format(first)} – ${longDate.format(last)}`;
     if (['submitted', 'reviewed'].includes(checkin.status)) {
-      const message = element(document, 'p', 'rva-progress-note', 'Your check-in for this week is submitted. Any measurements you entered are in Progress.');
+      const message = element(document, 'p', 'rva-progress-note', 'Your check-in for this week is submitted. See your measurements and question 10 history in Metrics.');
       message.tabIndex = -1;
       message.dataset.checkinReceipt = '';
       details.append(message);
       return card;
     }
 
-    const form = element(document, 'form');
-    const inputs = new Map();
-    for (const field of checkin.fields) {
-      const numeric = ['number', 'rating', 'percent'].includes(field.field_type);
-      const chart = field.field_key === 'bristol_stool_type';
-      const unit = field.metadata?.unit;
-      const label = element(document, 'label', '', field.label + (unit && !chart ? ` (${unit})` : '') + (field.required ? ' *' : ''));
-      const input = chart ? bristolPicker(document) : element(document, field.field_type === 'textarea' ? 'textarea' : 'input');
-      input.required = Boolean(field.required);
-      if (numeric && !chart) {
-        input.type = 'number';
-        input.inputMode = field.field_type === 'rating' ? 'numeric' : 'decimal';
-        if (field.minimum_value != null) input.min = field.minimum_value;
-        if (field.maximum_value != null) input.max = field.maximum_value;
-        input.step = field.metadata?.step ?? (field.field_type === 'rating' ? 1 : 'any');
-      }
-      if (input.tagName === 'TEXTAREA') { input.rows = 2; input.maxLength = 2000; }
-      const existing = checkin.responses?.[field.field_key];
-      if (typeof existing === 'number' || typeof existing === 'string') input.value = String(existing);
-      label.append(input);
-      if (field.help_text && !chart) label.append(element(document, 'small', 'rva-progress-note', field.help_text));
-      form.append(label);
-      inputs.set(field.field_key, { input, numeric: numeric || chart });
+    const fields = new Map(Array.isArray(checkin.fields) ? checkin.fields.map(field => [field?.field_key, field]) : []);
+    const closing = checkin.smart_sleep === true ? closingMetrics.slice(1) : closingMetrics;
+    if (![...weeklyQuestions, ...closing, ...optionalBody].every(key => fields.get(key)?.label)) {
+      status.textContent = 'Weekly check-in is temporarily unavailable. Reload Progress to try again.';
+      return card;
     }
+    const form = element(document, 'form');
+    form.autocomplete = 'off';
+    const inputs = new Map();
+
+    function section(title, keys, note) {
+      const group = element(document, 'fieldset');
+      group.append(element(document, 'legend', '', title));
+      if (note) group.append(element(document, 'p', 'rva-progress-note', note));
+      keys.forEach((key, index) => {
+        const field = fields.get(key);
+        const written = field.field_type === 'textarea' || field.field_type === 'text';
+        const rating = field.field_type === 'rating';
+        const label = element(document, 'label', written ? 'rva-checkin-written' : '');
+        const prompt = element(document, 'span', 'rva-checkin-prompt', field.label);
+        prompt.id = `rva-checkin-${instance}-${key}`;
+        if (keys === weeklyQuestions) {
+          const number = element(document, 'span', 'rva-checkin-number', String(index + 1));
+          number.setAttribute('aria-hidden', 'true');
+          label.append(number);
+        }
+        label.append(prompt);
+
+        const input = element(document, written ? 'textarea' : 'input');
+        input.name = key;
+        input.required = keys !== optionalBody;
+        input.setAttribute('aria-labelledby', prompt.id);
+        if (written) {
+          input.rows = 2;
+          input.maxLength = 2000;
+          input.addEventListener('input', () => input.setCustomValidity(''));
+        } else {
+          input.type = 'number';
+          input.inputMode = rating ? 'numeric' : 'decimal';
+          input.min = field.minimum_value ?? (rating ? 1 : measurementFields.get(key)?.min);
+          input.max = field.maximum_value ?? (rating ? 10 : measurementFields.get(key)?.max ?? '');
+          input.step = rating ? 1 : 0.01;
+          const unit = rating ? (key === 'mood' ? '1–10' : '') : measurementFields.get(key)?.unit;
+          if (unit) {
+            const hint = element(document, 'span', 'rva-checkin-unit', unit);
+            hint.id = prompt.id + '-unit';
+            input.setAttribute('aria-describedby', hint.id);
+            label.append(hint);
+          }
+        }
+        const existing = checkin.responses?.[key];
+        if (typeof existing === 'number' || typeof existing === 'string') input.value = String(existing);
+        label.append(input);
+        group.append(label);
+        inputs.set(key, input);
+      });
+      form.append(group);
+    }
+
+    const syncedSleep = 'Average Sleep comes from your synced device this week.';
+    section('This week', weeklyQuestions, 'Answer all 12 questions. Use whole numbers from 1 to 10 for ratings.');
+    section('Closing metric updates', closing, checkin.smart_sleep === true ? syncedSleep : '');
+    section('Optional body measurements', optionalBody);
+
     const submit = element(document, 'button', '', 'Submit weekly check-in');
     submit.type = 'submit';
     const outcome = element(document, 'p', 'rva-progress-note rva-progress-weekly-outcome');
@@ -704,16 +779,27 @@
     details.append(form);
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      if (submit.disabled || !form.reportValidity()) return;
-      const responses = Object.fromEntries([...inputs].flatMap(([key, { input, numeric }]) => {
+      if (submit.disabled) return;
+      const responses = {};
+      for (const [key, input] of inputs) {
         const value = input.value.trim();
-        return value === '' ? [] : [[key, numeric ? Number(value) : value]];
-      }));
+        if (input.type === 'textarea') input.setCustomValidity(value ? '' : 'Please enter an answer.');
+        if (value) responses[key] = input.type === 'number' ? input.valueAsNumber : value;
+      }
+      if (!form.reportValidity()) return;
       submit.disabled = true;
       outcome.textContent = 'Submitting check-in…';
       const result = await saveCheckin(responses);
-      if (!card.isConnected) return;
-      if (result === 'rejected') {
+      if (result === 'conflict') {
+        outcome.textContent = 'This week’s check-in was already submitted with different answers. Reload Progress to see your submission.';
+      } else if (result === 'sleep-synced' && inputs.has('sleep_hours')) {
+        // A device may finish syncing while the member is answering. Keep the
+        // other answers in the form and ask before resubmitting without hours.
+        inputs.get('sleep_hours').closest('label').replaceWith(element(document, 'p', 'rva-progress-note', syncedSleep));
+        inputs.delete('sleep_hours');
+        outcome.textContent = 'Sleep just synced. Submit again to use your device data and keep your other answers.';
+        submit.disabled = false;
+      } else if (result === 'rejected') {
         outcome.textContent = 'Review the values in your check-in and try again.';
         submit.disabled = false;
       } else if (result === 'uncertain') {
@@ -793,7 +879,9 @@
             `${data.workout_count} completed in the last 30 days`));
           grid.append(workouts);
         }
-        panel.replaceChildren(metricGrid(document, data?.metrics, cardHeadingTag, true), weightCard(document, weight, cardHeadingTag), grid);
+        panel.replaceChildren(metricGrid(document, data?.metrics, cardHeadingTag, true));
+        if (checkinCard) panel.append(healthHistoryCard(document, data?.checkin?.history, cardHeadingTag));
+        panel.append(weightCard(document, weight, cardHeadingTag), grid);
         if (recordMeasurement) panel.append(measurementCard(document, (key, value) => recordMeasurement(key, value, 1), measurementSaved));
         if (data && Object.hasOwn(data, 'additionalMeasurements')) {
           panel.append(additionalMeasurementsCard(document, data.additionalMeasurements, cardHeadingTag));
@@ -857,7 +945,13 @@
     const snapshot = client.rpc('get_my_client_progress', { p_days: 30, ...dates });
     const workouts = client.rpc('get_my_client_workout_progress', dates);
     const bodyMeasurements = client.rpc('get_my_intake_body_measurements');
-    const optionalReadings = client.rpc('get_my_progress_measurement_fields');
+    // Older TEST schemas expose the same member-scoped latest readings but
+    // lack the dedicated measurements RPC. Never fall back on an access denial.
+    const optionalReadings = Promise.resolve(client.rpc('get_my_progress_measurement_fields')).then(result => {
+      if (result.error?.code !== 'PGRST202' || !isCurrent()) return result;
+      return client.from('my_health_metric_latest').select('metric_key,unit,value_numeric,recorded_at')
+        .eq('contact_id', contactId).in('metric_key', additionalMeasurements).not('value_numeric', 'is', null);
+    });
     const checkin = client.rpc('get_my_weekly_progress_checkin', { p_time_zone: dates.p_time_zone });
     const readings = metricDefinitions.flatMap(({ keys }) => [reading('my_health_metric_latest', keys), reading('my_recent_progress', keys)]);
     const pageOptions = { root, client, contactId, isCurrent, usesPageHeader, photoIntake };
@@ -882,6 +976,8 @@
           p_responses: responses, p_time_zone: dates.p_time_zone
         });
         if (!isCurrent()) return 'inactive';
+        if (result.error?.code === '23505') return 'conflict';
+        if (result.error?.code === '22023' && result.error.message?.startsWith('Sleep has synced.')) return 'sleep-synced';
         if (result.error || !['submitted', 'reviewed'].includes(result.data?.status)) {
           return result.status >= 400 && result.status < 500 ? 'rejected' : 'uncertain';
         }

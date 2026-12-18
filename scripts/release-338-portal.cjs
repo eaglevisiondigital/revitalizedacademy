@@ -44,6 +44,9 @@ function shell(source, locked) {
   ]);
   const style = section(source, '  <link rel="stylesheet" href="/css/review-standard', '</head>');
   let result = replace(page, '</head>', style + '</head>');
+  // Keep the locked mission link, but ship the reviewed coaching stylesheet version.
+  const coachingStyle = html => html.match(/href="portal-coaching\.css\?v=[\w-]+"/)[0];
+  result = replace(result, coachingStyle(result), coachingStyle(source));
   // Use the multiline editor inside the locked coach workspace.
   function missionBlock(html) {
     const start = html.indexOf('<section class="coaching-block staff-health-mission"');

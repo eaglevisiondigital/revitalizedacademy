@@ -16,10 +16,9 @@
   let habitEdit = null;
   let habitWrite = 0;
   let assignments = [];
-  let checkins = [];
+  let weeklyCheckinLoad = 0;
   let progress = [];
   let metricCatalog = [];
-  let checkinFieldMap = new Map();
   let sessions = [];
   let pendingSession = null;
   let notes = [];
@@ -70,6 +69,7 @@
 
   function closeModal() {
     clearHabitCheckins();
+    clearWeeklyCheckins();
     if (habitEdit) resetHabitForm();
     el("coaching-modal").classList.add("hidden");
     el("coaching-modal").setAttribute("aria-hidden", "true");
@@ -177,10 +177,8 @@
       goalsResult,
       habitsResult,
       assignmentsResult,
-      checkinsResult,
       progressResult,
       metricResult,
-      fieldResult,
       sessionsResult,
       notesResult,
       capacityResult
@@ -190,10 +188,8 @@
       client.from("client_goals").select("*").eq("contact_id", contactId).order("priority").order("created_at", { ascending: false }),
       client.from("client_habits").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }),
       client.from("client_assignments").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }),
-      client.from("client_checkins").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(8),
       client.from("progress_entries").select("*").eq("contact_id", contactId).order("recorded_at", { ascending: false }).limit(20),
       client.from("progress_metric_catalog").select("*").eq("active", true).order("display_order"),
-      client.from("checkin_template_fields").select("field_key,label,display_order").order("display_order"),
       client.from("coaching_sessions").select("*").eq("contact_id", contactId).order("scheduled_start", { ascending: false }).limit(15),
       client.from("coaching_session_notes").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(20),
       client.from("admin_coach_capacity").select("*")
@@ -202,7 +198,7 @@
     if (!current() || request !== coachingLoad) return false;
     const failed = [
       membershipResult,summaryResult,goalsResult,habitsResult,assignmentsResult,
-      checkinsResult,progressResult,metricResult,fieldResult,sessionsResult,notesResult,capacityResult
+      progressResult,metricResult,sessionsResult,notesResult,capacityResult
     ].find((result) => result.error);
 
     if (failed?.error) throw failed.error;
@@ -213,10 +209,8 @@
     goals = goalsResult.data || [];
     habits = habitsResult.data || [];
     assignments = assignmentsResult.data || [];
-    checkins = checkinsResult.data || [];
     progress = progressResult.data || [];
     metricCatalog = metricResult.data || [];
-    checkinFieldMap = new Map((fieldResult.data || []).map((row) => [row.field_key, row.label]));
     sessions = sessionsResult.data || [];
     notes = notesResult.data || [];
     coachCapacity = capacityResult.data || [];
@@ -470,27 +464,59 @@
     });
   }
 
-  function responseLabel(key) {
-    return checkinFieldMap.get(key) || title(key);
+  function canReadCheckins() {
+    return contact?.id && !permissionsRefreshing && portal.hasPermission("coaching.view") &&
+      portal.hasPermission("health.private.view");
   }
 
-  function renderCheckins() {
-    const list = el("coaching-checkin-list");
-    list.replaceChildren();
+  function clearWeeklyCheckins() {
+    weeklyCheckinLoad++;
+    el("coaching-checkin-list").replaceChildren();
+    el("coaching-checkin-review-form").classList.add("hidden");
+    el("coaching-review-checkin-id").value = "";
+    el("coaching-checkin-response").value = "";
+    setStatus("coaching-checkin-status", "");
+  }
 
+  // Read on opening review so the coach sees new submissions even if the
+  // contact was already open. A late response must never cross contacts.
+  async function loadWeeklyCheckins() {
+    clearWeeklyCheckins();
+    if (!canReadCheckins()) return;
+    const current = captureContact();
+    const request = weeklyCheckinLoad;
+    const canRender = () => current() && request === weeklyCheckinLoad && canReadCheckins();
+    const list = el("coaching-checkin-list");
+    list.append(empty("Loading weekly check-ins…"));
+    try {
+      const [rows, fields] = await Promise.all([
+        client.from("client_checkins").select("id,template_id,period_start,status,responses,coach_response")
+          .eq("contact_id", contact.id).order("period_start", { ascending: false, nullsFirst: false }).limit(8),
+        client.from("checkin_template_fields").select("template_id,field_key,label,display_order,metadata").order("display_order")
+      ]);
+      if (!canRender()) return;
+      if (rows.error || fields.error) throw Error();
+      renderCheckins(list, rows.data.filter(row => ["submitted", "reviewed"].includes(row.status)), fields.data);
+    } catch {
+      if (canRender()) list.replaceChildren(empty("Could not load weekly check-ins. Reopen Coaching to try again."));
+    }
+  }
+
+  function renderCheckins(list, checkins, fields) {
+    list.replaceChildren();
     if (!checkins.length) {
       list.append(empty("No weekly check-ins submitted yet."));
       return;
     }
 
-    checkins.slice(0,5).forEach((row) => {
+    checkins.forEach((row) => {
       const item = document.createElement("div");
       item.className = "coaching-item";
       const top = document.createElement("div");
       top.className = "coaching-item-top";
       const heading = document.createElement("strong");
       heading.textContent = row.period_start
-        ? "Week of " + portal.formatDate(row.period_start)
+        ? "Week of " + portal.formatDate(row.period_start + "T12:00:00")
         : "Weekly check-in";
       const badge = document.createElement("span");
       badge.className = "coaching-badge" + (row.status === "reviewed" ? " completed" : " review");
@@ -498,10 +524,27 @@
       top.append(heading, badge);
       item.append(top);
 
-      Object.entries(row.responses || {}).forEach(([key, value]) => {
+      // JSONB does not preserve question order. Use this submission's template,
+      // retaining any historical answers whose fields have since been retired.
+      const responses = row.responses || {};
+      // The template ID survives the cutover. Old weeks must never inherit
+      // new prompts (e.g. mood) or an inferred smart-tech answer.
+      const replacement = Object.hasOwn(responses, "best_health");
+      const definitions = new Map(fields.filter(field => field.template_id === row.template_id)
+        .map(field => [field.field_key, field]));
+      const keys = new Set([...definitions.keys(), ...Object.keys(responses)]);
+      keys.forEach(key => {
+        const smartSleep = replacement && key === "sleep_hours" && !Object.hasOwn(responses, key);
+        if (!smartSleep && !Object.hasOwn(responses, key)) return;
+        const value = smartSleep ? "Via smart tech" : responses[key];
         if (value === "" || value === null || value === undefined) return;
+        const field = definitions.get(key);
         const p = document.createElement("p");
-        p.textContent = responseLabel(key) + ": " + String(value);
+        const label = document.createElement("strong");
+        const legacy = !replacement && definitions.has("best_health");
+        label.textContent = legacy ? title(key) : field?.label || title(key);
+        const unit = !legacy && !smartSleep && field?.metadata?.unit;
+        p.append(label, " " + String(value) + (unit ? " " + unit : ""));
         item.append(p);
       });
 
@@ -512,7 +555,7 @@
         item.append(response);
       }
 
-      if (row.status === "submitted") {
+      if (row.status === "submitted" && portal.hasPermission("coaching.manage")) {
         const actions = document.createElement("div");
         actions.className = "coaching-item-actions";
         const review = document.createElement("button");
@@ -692,11 +735,10 @@
     renderGoals();
     renderHabits();
     renderAssignments();
-    renderCheckins();
+    loadWeeklyCheckins();
     renderProgress();
     renderSessions();
     renderNotes();
-    el("coaching-checkin-review-form").classList.add("hidden");
   }
 
   async function refreshAll() {
@@ -895,6 +937,7 @@
   }
 
   function beginCheckinReview(row) {
+    if (!canReadCheckins() || !portal.hasPermission("coaching.manage")) return;
     el("coaching-review-checkin-id").value = row.id;
     el("coaching-checkin-response").value = row.coach_response || "";
     el("coaching-checkin-review-form").classList.remove("hidden");
@@ -904,37 +947,44 @@
   async function reviewCheckin(event) {
     event.preventDefault();
     const id = el("coaching-review-checkin-id").value;
-    if (!id) return;
+    if (!id || !canReadCheckins() || !portal.hasPermission("coaching.manage")) return;
+    const contactId = contact.id;
+    const current = captureContact();
+    const request = weeklyCheckinLoad;
+    const canContinue = () => current() && request === weeklyCheckinLoad && canReadCheckins() &&
+      portal.hasPermission("coaching.manage");
 
     setStatus("coaching-checkin-status", "Saving review...");
     const now = new Date().toISOString();
-    const { error } = await client.from("client_checkins").update({
+    const { data, error } = await client.from("client_checkins").update({
       status: "reviewed",
       reviewed_at: now,
       reviewed_by: portal.currentUserId(),
       coach_response: el("coaching-checkin-response").value.trim() || null,
       updated_at: now
-    }).eq("id", id);
-
-    if (error) {
-      setStatus("coaching-checkin-status", error.message, "error");
+    }).eq("id", id).eq("contact_id", contactId).eq("status", "submitted").select("id").maybeSingle();
+    if (!canContinue()) return;
+    if (error || data?.id !== id) {
+      setStatus("coaching-checkin-status", "Could not confirm this review. Reopen Coaching to check its status.", "error");
       return;
     }
 
     await client.from("follow_up_tasks")
       .update({ status: "completed", completed_at: now })
-      .eq("contact_id", contact.id)
+      .eq("contact_id", contactId)
       .eq("title", "Review client weekly check-in")
       .eq("status", "open");
 
+    if (!canContinue()) return;
     await portal.logActivity(
-      contact.id,
+      contactId,
       "weekly_checkin_reviewed",
       "Weekly check-in reviewed",
       null,
       { checkin_id: id, reviewed_by: portal.currentUserId() }
     );
 
+    if (!canContinue()) return;
     setStatus("coaching-checkin-status", "Check-in reviewed.", "success");
     await refreshAll();
   }
@@ -1120,10 +1170,8 @@
     goals = [];
     habits = [];
     assignments = [];
-    checkins = [];
     progress = [];
     metricCatalog = [];
-    checkinFieldMap = new Map();
     sessions = [];
     pendingSession = null;
     notes = [];
@@ -1149,13 +1197,15 @@
     });
   });
   document.addEventListener("ra:contact-closed", resetContact);
-  function pauseHabitReview() {
+  function pauseCheckinReview() {
     permissionsRefreshing = true;
     clearHabitCheckins();
+    clearWeeklyCheckins();
     el("coaching-habit-checkin-section").classList.add("hidden");
   }
-  document.addEventListener("ra:staff-access-refreshing", pauseHabitReview);
-  document.addEventListener("ra:permissions-refresh", pauseHabitReview);
+  document.addEventListener("ra:staff-access-refreshing", pauseCheckinReview);
+  document.addEventListener("ra:permissions-refresh", pauseCheckinReview);
+  document.addEventListener("ra:staff-access-reset", resetContact);
   document.addEventListener("ra:permissions-loaded", () => {
     permissionsRefreshing = false;
     if (el("coaching-modal").classList.contains("hidden")) return;
@@ -1167,6 +1217,8 @@
     if (!portal.hasPermission("coaching.manage")) resetHabitForm();
     renderHabits();
     loadHabitCheckins();
+    if (!canReadCheckins() || !portal.hasPermission("coaching.manage") ||
+        !el("coaching-review-checkin-id").value) loadWeeklyCheckins();
   });
 
   el("client-manage-coaching").addEventListener("click", () => openModal(false));

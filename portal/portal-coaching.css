@@ -37,6 +37,11 @@
 .coaching-badge{display:inline-flex;padding:4px 6px;border-radius:999px;background:#edf4ef;color:#587064;font-size:8px;font-weight:900;text-transform:uppercase;letter-spacing:.04em}
 .coaching-badge.review{background:#fff7e8;color:#846124}
 .coaching-badge.completed{background:#e9f4ec;color:#2f6d44}
+#coaching-checkin-list .coaching-item{overflow-wrap:anywhere}
+#coaching-checkin-list .coaching-item p{font-size:13px;line-height:1.5;color:#395647;margin-top:10px}
+#coaching-checkin-list .coaching-item strong{font-size:13px;color:var(--green-deep)}
+#coaching-checkin-list .coaching-response{font-size:13px;white-space:pre-wrap}
+#coaching-checkin-list .coaching-item-actions button{min-height:36px;font-size:12px;padding:0 14px}
 @media(max-width:760px){
   .client-coaching-summary-grid{grid-template-columns:1fr 1fr}.client-coaching-summary-grid>div:nth-child(3n){border-right:1px solid #e3eae6}.client-coaching-summary-grid>div:nth-child(2n){border-right:0}.client-coaching-summary-grid>div:nth-last-child(-n+3){border-bottom:1px solid #e3eae6}.client-coaching-summary-grid>div:nth-last-child(-n+2){border-bottom:0}
   .coaching-modal{padding:8px}.coaching-dialog{padding:24px 14px}.coaching-two-col{grid-template-columns:1fr}.coaching-form-grid{grid-template-columns:1fr}.coaching-wide{grid-column:auto}

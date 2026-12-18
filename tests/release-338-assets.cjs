@@ -53,7 +53,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
   assert.ok(paths.includes('member/community/board.css'));
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
@@ -71,6 +71,18 @@ test('the release replaces the locked Community readers, composer and manager to
   ]) assert.ok(paths.has(file), file);
   // Keep the published feed typography, button sizes and colors.
   assert.equal(paths.has('portal/portal-community.css'), false);
+});
+
+test('the weekly check-in ships the entire Progress page and coach review', () => {
+  const paths = new Set(reviewedPaths());
+  for (const file of [
+    'member/progress/index.html', 'member/progress/page.js', 'member/progress/progress.js',
+    'member/progress/weekly-checkin.css', 'portal/index.html', 'portal/portal-coaching.js', 'portal/portal-coaching.css',
+  ]) assert.ok(paths.has(file), file);
+  const locked = require('../config/release-338-inventory.json');
+  for (const file of ['member/progress/page.css', 'member/progress/progress.css']) {
+    assert.equal(digest(read(file), 'sha1'), locked.find(([name]) => name === file)[2], file);
+  }
 });
 
 test('a stale directory or a symlink cannot be used in place of the pinned deploy', t => {
@@ -108,6 +120,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace('<section id="client-starting-score"', '<section id="coach-record-actions"')
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
       .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
+      .replace('portal-coaching.css?v=weekly-20261217', 'portal-coaching.css?v=115')
+      .replace('portal-coaching.js?v=weekly-20261217', 'portal-coaching.js?v=locked')
       .replace('src="portal-health-mission.js?v=2', 'src="/portal/portal-health-mission.js?v=1')
       .replace('portal.js?v=69bbafd9e1dcd7fb', 'portal.js?v=locked'),
     'portal/portal-programs.js': read('portal/portal-programs.js').replace('let courseBuilderModal=null;', 'let courseBuilderModal=null; function saveCourseLesson(){}'),
@@ -147,6 +161,14 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.deepEqual(receipt.packaged_files.sort(), [...all].sort());
   assert.equal(receipt.files, all.length + 1);
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
+  assert.match(output('member/progress/index.html'), /weekly-checkin\.css\?v=20261217/);
+  assert.match(output('member/progress/index.html'), /progress\.js\?v=weekly-20261217/);
+  assert.match(output('portal/index.html'), /href="portal-coaching\.css\?v=weekly-20261217"/);
+  assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=weekly-20261217"/);
+  assert.match(output('portal/portal-coaching.js'), /async function loadWeeklyCheckins/);
+  assert.match(output('portal/portal-coaching.js'), /clearWeeklyCheckins\(\);/);
+  assert.match(output('portal/portal-coaching.js'), /portal\.captureStaffSession\(\)/);
+  assert.match(output('portal/portal-coaching.css'), /#coaching-checkin-list/);
   assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
   assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2"/);
@@ -245,6 +267,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
 
   // A clean checkout must generate the same bytes as the full private snapshot.
   const web = structuredClone(require('../config/release-343-web.json'));
+  web.reconciler_sha256 = digest(fs.readFileSync(path.join(dir, 'scripts/release-338-portal.cjs')));
   const page = 'portal/index.html';
   web.reconciled[page] = { source: digest(read(page)), output: digest(output(page)) };
   fs.writeFileSync(path.join(dir, 'config/release-343-web.json'), JSON.stringify(web));

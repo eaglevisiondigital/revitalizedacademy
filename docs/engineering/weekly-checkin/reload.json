@@ -1,0 +1,23 @@
+{
+  "origin": "http://127.0.0.1:4199",
+  "checkin_id": "3e163e54-7902-46e8-8766-0e29b19101d6",
+  "status": "submitted",
+  "answers_matched": 20,
+  "weekly_forms_after_reload": 0,
+  "metrics": [
+    "Energy\n8/10\n\nDec 17, 2026",
+    "Cognitive clarity\n7/10\n\nDec 17, 2026",
+    "Stress\n3/10\n\nDec 17, 2026",
+    "Sleep\n7.5 hours\n\nDec 17, 2026",
+    "Mood\n8/10\n\nDec 17, 2026",
+    "Body Fat\nAwaiting data"
+  ],
+  "measurements": [
+    "Bristol Stool Chart (BMs)\nNo reading yet\nMuscle Mass\nNo reading yet\nBody Fat Mass\nNo reading yet\nWaist\n32.5 in\nDec 17, 2026\nThigh\n21 in\nDec 17, 2026\nArm\n12.25 in\nDec 17, 2026\nNeck\n14 in\nDec 17, 2026"
+  ],
+  "history": [
+    "Dec 14, 2026\t9/10",
+    "Dec 7, 2026\t7/10",
+    "Nov 30, 2026\t5/10"
+  ]
+}
