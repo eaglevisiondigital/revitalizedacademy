@@ -15,8 +15,8 @@ function build(env=process.env,out=path.join(root,'dist')) {
       c.supabaseUrl!=='https://ferlxtisjxdvkjkgkqiy.supabase.co'||c.paymentMode!=='synthetic') throw Error('TEST only');
   const files=new Set(require('../config/public-files.json').filter(file=>
     /^(?:portal\/(?:[^/]+\.(?:css|js)|index\.html|manifest\.webmanifest|affiliate-office\/.*\.(css|mjs))|member\/(?:index\.html|onboarding\/onboarding\.(?:css|js))|(?:js|css)\/[^/]+\.(?:css|js)|assets\/images\/revitalized-[\w-]+\.png)$/.test(file)));
+  files.add('member/profile-preferences.js');
   if (acceptance) {
-    files.add('member/profile-preferences.js');
     files.add('member/onboarding/index.html');
   }
   if (founderRound) {
