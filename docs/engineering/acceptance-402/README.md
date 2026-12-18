@@ -1,8 +1,8 @@
 # RVA · PR #402 correction review
 
-[Draft PR](https://github.com/eaglevisiondigital/revitalizedacademy/pull/402) · [Signed-in TEST preview](https://deploy-preview-402--revitalizedacademy.netlify.app/member/app/) · [Hosted checks and packaging verification](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/50335179011)
+[Draft PR](https://github.com/eaglevisiondigital/revitalizedacademy/pull/402) · [Signed-in TEST preview](https://deploy-preview-402--revitalizedacademy.netlify.app/member/app/) · [Hosted checks and packaging verification](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/50335935886)
 
-The review checks preview commit `998c4b6`. The hosted browser uses an existing TEST member with an incomplete profile. The walkthrough changed only the two dismissal preferences. The runner compared the full answer record and profile summary with the originals, then restored the original preferences.
+The review checks preview commit `e59118a`. The hosted browser uses an existing TEST member with an incomplete profile. The walkthrough changed only the two dismissal preferences. The runner compared the full answer record and profile summary with the originals, then restored the original preferences.
 
 ## 1. Health & Hope Live
 
@@ -30,7 +30,7 @@ The guided flow and full-access enrollment reminder were not exercised with this
 
 The release-338 manifest accounts for 13 production paths, including the two accepted switcher assets. The production candidate build uses the pinned onboarding script and changes only its optional profile reminder. No merge, production publication or production writes.
 
-All 13 output hashes matched the [production candidate check](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/50335179011/job/155273005983) and the release receipt. [Packaged SHA-256 list](production-static.sha256) · [Manifest](https://github.com/eaglevisiondigital/revitalizedacademy/blob/998c4b6d1eea5a300ffbf90cffa7cede1cc57555/config/release-338-public-files.json) · [Hosted browser job](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/50335179011/job/155273008984)
+All 13 output hashes matched the [production candidate check](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/50335935886/job/155275603506) and the release receipt. [Packaged SHA-256 list](production-static.sha256) · [Manifest](https://github.com/eaglevisiondigital/revitalizedacademy/blob/e59118af10c0e82a433515d9d9b01b2f4dcc07f4/config/release-338-public-files.json) · [Hosted browser job](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/50335935886/job/155275602810)
 
 ## Member Home walkthrough
 
