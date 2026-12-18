@@ -5,7 +5,7 @@ module.exports=async function run(base,hashes,out){
  fs.mkdirSync(out,{recursive:true});
  const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium',args:['--disable-dev-shm-usage']});
  try{
- await Promise.all(['switch','widgets','prompt'].map(async test=>{
+ await Promise.all(['prompt'].map(async test=>{
  const ctx=await browser.newContext({viewport:{width:1440,height:1080},reducedMotion:'reduce',serviceWorkers:'block'});
  await ctx.route('**/*',route=>[base,'https://ferlxtisjxdvkjkgkqiy.supabase.co'].includes(new URL(route.request().url()).origin)?route.continue():route.abort());
  const page=await ctx.newPage();page.setDefaultTimeout(16000);

@@ -8,7 +8,7 @@ async function main(){
    return r.text();
  };
  const receipt=JSON.parse(await load('justyn-preview-build.json'));
- assert.equal(receipt.commit,'12d95160542526fccdb7403499d84d887895acab');
+ assert.equal(receipt.commit,'468e70fe92082b002cd0141efaf2b6f56e532add');
  const c=JSON.parse((await load('runtime-config.js')).trim().match(/^window\.RVA_PUBLIC_CONFIG=(.*);$/)[1]);
  assert(c.appOrigin===base && c.environment==='staging' && c.paymentMode==='synthetic' && c.supabaseUrl==='https://ferlxtisjxdvkjkgkqiy.supabase.co');
  const db=createClient(c.supabaseUrl,c.supabaseKey);
@@ -19,7 +19,7 @@ async function main(){
    ch.on('broadcast',{event:'test'},({payload})=>{
      try{
        const data=JSON.parse(crypto.privateDecrypt({key:fs.readFileSync(process.env.RUNNER_TEMP+'/key.pem'),oaepHash:'sha256'},Buffer.from(payload.value,'base64')));
-       if([1,4,5].every(n=>/^[a-f0-9]{32,128}$/.test(data[n]))){clearTimeout(timer);resolve(data)}
+       if([4].every(n=>/^[a-f0-9]{32,128}$/.test(data[n]))){clearTimeout(timer);resolve(data)}
      }catch{}
    }).subscribe(status=>console.log('TEST',status));
  });

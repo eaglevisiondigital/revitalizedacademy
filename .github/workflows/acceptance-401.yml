@@ -30,3 +30,41 @@ jobs:
         with:
           name: hosted-proof
           path: proof/*.png
+  production-static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '468e70fe92082b002cd0141efaf2b6f56e532add'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build the production static candidate without deploying
+        run: NETLIFY=true CONTEXT=production node scripts/build-production-vitality.cjs > "$RUNNER_TEMP/build.json"
+      - name: Verify packaged SHA-256 hashes against the reviewed inputs
+        run: |
+          node - <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const { createHash } = require('node:crypto');
+          const receipt = require('./production-dist-recovery-evidence.json');
+          assert.equal(receipt.production_ready, false);
+          const manifest = new Map(receipt.packaged.map(item => [item.path, item.sha256]));
+          const digest = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+          const expected = new Map([
+            'portal/health-hope-live.html', 'portal/health-hope-live.js',
+            'member/profile-preferences.js', 'member/app/index.html', 'member/app/client-shell.js',
+            'member/app/dashboard-view.js', 'member/app/home-profile-photo.js',
+            'member/app/member-intake.css', 'member/app/member-intake.js',
+            'member/intake/index.html', 'member/intake/health-guide.js', 'member/intake/intake.js'
+          ].map(file => [file, digest(file)]));
+          // Independently calculated from the pinned JS with only the optional reminder replaced.
+          expected.set('member/onboarding/onboarding.js', '047f6272e8e6f0107c26efadcbf10f46340abcccd887be9357b01987e9c03034');
+          for (const [file, hash] of expected) {
+            assert.equal(manifest.get(file), hash, file + ' recovery manifest');
+            assert.equal(digest('production-dist/' + file), hash, file + ' output');
+            console.log(hash, file);
+          }
+          NODE
