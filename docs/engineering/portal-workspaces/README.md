@@ -29,6 +29,8 @@ At a Glance directly follows the introduction. Both captures have identical head
 
 ## Gold outline inventory
 
+**16 distinct labels** = 1 scheduling action + 4 Health & Hope Live tabs + 10 Advocate tabs + 1 mobile setup Sign Out. The 18 non-sidebar measurements include one unchanged desktop Sign Out on cream. The remaining 17 gold borders include the same scheduling action at both widths. The two sidebar measurements are separate references.
+
 The built [sidebar rule](../../../portal/affiliate-office/shell.css) uses a **1px solid #B29349** border and a separate 3px inset left accent in #D7AE4A. The [shared review stylesheet](../../../css/review-standard.css) uses that exact border color at the requested **2px** for the 16 labels below. Chrome read back `2px solid rgb(178, 147, 73)` on all of them. The sidebar kept its original border and accent. The new border contrasts from 3.19∶1 to 4.20∶1 against the emerald background gradient. Each label links to a hosted capture.
 
 | Surface | Controls changed | When and how |

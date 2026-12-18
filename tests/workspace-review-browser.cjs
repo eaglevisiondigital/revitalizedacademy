@@ -245,6 +245,15 @@ async function main() {
   try {
     for (const width of [1440, 390]) await runWidth(browser, width);
     assert.deepEqual(report.errors, []);
+    if (after) {
+      const controls = report.controls.filter(row => row.name !== 'Sidebar Dashboard');
+      const outlined = controls.filter(row => row.border === '2px solid ' + gold);
+      report.inventory = {
+        checks: controls.length, outlined: outlined.length,
+        labels: [...new Set(outlined.map(row => row.label))].sort(),
+      };
+      assert.equal(report.inventory.labels.length, 16, 'Count each outlined label once across viewports');
+    }
     await verifyDeploy();
     fs.writeFileSync(path.join(out, 'proof.json'), JSON.stringify(report, null, 2) + '\n');
     console.log(JSON.stringify({ origin, commit, after, widths: [1440, 390], transitions: 12,

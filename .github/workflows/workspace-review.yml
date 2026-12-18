@@ -26,6 +26,16 @@ jobs:
           AFTER: '1'
           OUT_DIR: workspace-proof
         run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" RVA_CHROMIUM_EXECUTABLE="$(command -v google-chrome)" node tests/workspace-review-browser.cjs
+      - name: Run the header switcher regression
+        run: RVA_PLAYWRIGHT_PATH="$RUNNER_TEMP/browser/node_modules/playwright-core" RVA_CHROMIUM_EXECUTABLE="$(command -v google-chrome)" node tests/portal-dashboard-switcher-browser.cjs
+      - name: Verify the production static output offline
+        env:
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Select the release builder's pinned Netlify inputs. No deploy step or credentials.
+          NETLIFY=true node scripts/build-production-vitality.cjs
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" RVA_CHROMIUM_EXECUTABLE="$(command -v google-chrome)" node tests/workspace-production-css.cjs > workspace-proof/production-css.json
+          cat workspace-proof/production-css.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -116,7 +116,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
     'portal/index.html': read('portal/index.html')
       .replace('  <script defer src="portal-member-recovery.js?v=1"></script>\n', '')
-      .replace('/css/review-standard.css?v=338', '/portal/portal-coach-workspace.css?v=1')
+      .replace(/\/css\/review-standard\.css\?v=\d+/, '/portal/portal-coach-workspace.css?v=1')
       .replace('<section id="client-starting-score"', '<section id="coach-record-actions"')
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
       .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
@@ -175,6 +175,18 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
   assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
   assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=13"/);
+  await t.test('both production portal documents load the packaged workspace borders', () => {
+    for (const file of ['portal/index.html', 'portal/health-hope-live.html']) {
+      const { window } = new JSDOM(output(file));
+      const links = window.document.querySelectorAll('link[rel="stylesheet"][href^="/css/review-standard.css"]');
+      assert.equal(links.length, 1, file);
+      assert.equal(links[0].getAttribute('href'), '/css/review-standard.css?v=398', file);
+      assert.equal(window.document.querySelector('#portal-workspace-entries'), null);
+      window.close();
+    }
+    assert.match(output('portal/index.html'), /id="advocate-workspace"/);
+    assert.match(output('css/review-standard.css'), /--office-control-border: 2px solid #b29349;/i);
+  });
   await t.test('the locked contact drawer loads a single functional member recovery action', async t => {
     const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
     t.after(() => window.close());
