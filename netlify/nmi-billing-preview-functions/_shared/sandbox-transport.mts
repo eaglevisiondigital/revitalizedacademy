@@ -18,6 +18,7 @@ type Approval = {
   operation: string;
   transactionId: string;
   securityKey: string;
+  currency?: string;
   order: string | null;
   original: string | null;
   amount: string | null;
@@ -65,7 +66,9 @@ export function queryCondition(xml: string, expected: Omit<Approval, 'securityKe
 
   const condition = fields.get('condition');
   const {operation, transactionId, order, original, amount} = expected;
-  if (fields.get('transaction_id') !== transactionId || fields.get('currency') !== 'CAD') return null;
+  const currency = expected.currency ?? 'CAD';
+  if (currency !== 'CAD' && !(operation === 'sale' && currency === 'USD')) return null;
+  if (fields.get('transaction_id') !== transactionId || fields.get('currency') !== currency) return null;
   // Hold releases must prove the same original *authorization*, not an
   // unsettled sale or a different order on the shared sandbox account.
   if (operation === 'auth' || operation === 'release') {
@@ -120,6 +123,7 @@ export function sandboxNmiEvidence(transport: typeof fetch = fetch) {
       console.info('NMI sandbox outcome', JSON.stringify({operation, approved: successful}));
       if (successful && securityKey) approved = {
         operation, transactionId, securityKey, order: body.get('orderid'),
+        currency: operation === 'sale' ? body.get('currency') ?? '' : 'CAD',
         original: body.get('transactionid'), amount: body.get('amount'),
       };
     } catch {

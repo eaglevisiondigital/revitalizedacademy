@@ -581,3 +581,104 @@ test('failed or ambiguous sandbox responses are never queried or logged verbatim
     info.mock.resetCalls();
   }
 });
+
+test('only #350 can issue the separately approved TEST USD link, using the verified actor and server price', async t => {
+  const {default: handler, config} = await import('../netlify/nmi-billing-preview-functions/staff-test-usd.mts');
+  const {default: payments} = await import('../netlify/nmi-billing-preview-functions/payments.mts');
+  const context = {site: {id: scope.siteId}, deploy: {context: 'deploy-preview', id: deployId, published: false}};
+  const origin = `https://deploy-preview-${scope.acceptance.review}--${scope.host}`;
+  const values = {
+    ...dedicatedDatabase, ...sandbox,
+    RVA_BILLING_PREVIEW_REVIEW_ID: review, RVA_BILLING_PREVIEW_RECIPIENTS: recipient,
+    RVA_PAYMENTS_PREVIEW_ORIGINS: origin + ',' + alias,
+    RVA_PAYMENTS_MODE: 'sandbox', RVA_PAYMENTS_ENABLED: 'true', RVA_PAYMENT_GATEWAY: 'nmi',
+    RVA_BILLING_NMI_SANDBOX_APPROVED: 'true', RVA_NMI_SANDBOX_USD_PROCESSOR_ID: 'usd-test-processor',
+  };
+  const prior = globalThis.Netlify;
+  t.after(() => { globalThis.Netlify = prior; });
+  globalThis.Netlify = {env: {get: name => values[name]}};
+  const actor = '11111111-1111-4111-8111-111111111111';
+  const contact_id = '22222222-2222-4222-8222-222222222222';
+  const nonce = '33333333-3333-4333-8333-333333333333';
+  const data = {mode: 'sandbox', contact_id, nonce};
+  const post = (host, body, auth = true, path = config.path) => new Request(host + path, {
+    method: 'POST', headers: {origin: host, ...(auth ? {authorization: 'Bearer fixture'} : {})},
+    body: JSON.stringify(body),
+  });
+  const calls = [];
+  let tokenHash;
+  const info = t.mock.method(console, 'info', () => {});
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    calls.push(url);
+    if (url === supabaseUrl + '/auth/v1/user') return Response.json({id: actor, email_confirmed_at: '2026-12-18'});
+    if (url === 'https://sandbox.nmi.com/api/transact.php') {
+      assert.equal(options.body.get('currency'), 'USD');
+      assert.equal(options.body.get('amount'), '5.25');
+      assert.equal(options.body.get('processor_id'), 'usd-test-processor');
+      assert.equal(options.body.get('type'), 'sale');
+      assert.equal(options.body.get('customer_vault'), null);
+      return new Response('response=1&response_code=100&type=sale&transactionid=1234');
+    }
+    if (url === 'https://sandbox.nmi.com/api/query.php') {
+      return new Response(queryXml({operation: 'sale', currency: 'USD', amount: '5.25'}));
+    }
+    assert.ok(url.startsWith(supabaseUrl + '/rest/v1/rpc/'));
+    const {p_data, p_action} = JSON.parse(options.body);
+    if (url.endsWith('/billing_test_usd_link')) {
+      assert.deepEqual(p_data, {
+        actor_id: actor, contact_id, nonce, token_hash: p_data.token_hash, provider_mode: 'sandbox', sandbox_recipients: [recipient],
+      });
+      assert.match(p_data.token_hash, /^[0-9a-f]{64}$/);
+      tokenHash = p_data.token_hash;
+      return Response.json({provider_mode: 'sandbox', currency: 'USD', amount_cents: 525});
+    }
+    if (p_action === 'outcome') {
+      assert.equal(p_data.currency, 'USD');
+      assert.equal(p_data.provider_transaction_id, '1234');
+      return Response.json({status: 'succeeded'});
+    }
+    assert.equal(p_data.token_hash, tokenHash);
+    if (p_action === 'summary') return Response.json({product: 'custom', currency: 'USD', merchant_route: 'US_NMI'});
+    assert.ok(['claim', 'context'].includes(p_action));
+    const terms = {currency: 'USD', amount_cents: 525, provider_mode: 'sandbox'};
+    return Response.json({...terms, product: 'custom', plan: 'one_time', country: 'US', payer_email: recipient,
+      attempt: {...terms, reference: 'local-order'}});
+  });
+  assert.equal((await handler(post(origin, data), context)).status, 503);
+  values.RVA_BILLING_NMI_SANDBOX_USD_APPROVED = 'true';
+  for (const host of [alias, immutable]) assert.equal((await handler(post(host, data), context)).status, 503);
+  for (const key of ['RVA_NMI_SANDBOX_USD_PROCESSOR_ID', 'RVA_NMI_SANDBOX_CAD_PROCESSOR_ID',
+    'RVA_NMI_SANDBOX_MERCHANT_ID', 'RVA_BILLING_NMI_SANDBOX_APPROVED']) {
+    const previous = values[key];
+    delete values[key];
+    assert.equal((await handler(post(origin, data), context)).status, 503, key);
+    values[key] = previous;
+  }
+  const crossOrigin = post(origin, data);
+  crossOrigin.headers.set('origin', alias);
+  assert.equal((await handler(crossOrigin, context)).status, 403);
+  assert.equal((await handler(post(origin, data), {...context, deploy: {...context.deploy, published:true}})).status, 503);
+  assert.equal((await handler(post(origin, data, false), context)).status, 401);
+  for (const override of [{mode: 'live'}, {processor_id: 'override'}, {amount_cents: 1}, {actor_id: actor}]) {
+    assert.equal((await handler(post(origin, {...data, ...override}), context)).status, 400);
+  }
+  assert.deepEqual(calls, []);
+  const issued = await handler(post(origin, data), context);
+  assert.equal(issued.status, 200);
+  assert.equal(issued.headers.get('cache-control'), 'no-store');
+  const link = await issued.json();
+  assert.equal(link.amount_cents, 525);
+  assert.equal(link.checkout, 'test');
+  assert.equal(new URL(link.url).origin, origin);
+  const token = link.url.split('/').at(-1);
+  const complete = body => payments(post(origin, {token, ...body}, false, '/api/payments/complete'), context);
+  assert.equal((await complete({payment_token: 'offline-token'})).status, 400);
+  const sale = await complete({consent: true, payment_token: 'offline-token'});
+  assert.equal((await sale.json()).payment_outcome, 'succeeded');
+  assert.equal(calls.filter(url => url.endsWith('transact.php')).length, 1);
+  assert.deepEqual(JSON.parse(info.mock.calls.at(-1).arguments[1]), {operation:'sale', confirmed:true, condition:'complete'});
+  const {queryCondition} = await import('../netlify/nmi-billing-preview-functions/_shared/sandbox-transport.mts');
+  assert.equal(queryCondition(queryXml({operation:'sale'}), {
+    operation:'sale', transactionId:'1234', currency:'USD', order:'local-order', amount:'89.00', original:null,
+  }), null);
+});

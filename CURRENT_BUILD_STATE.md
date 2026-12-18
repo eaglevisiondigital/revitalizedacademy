@@ -2,6 +2,10 @@
 
 Review #350 includes the #405 binding correction at `25d4910` and main at `5949615`, preserving #336 and the dedicated TEST wrapper. The base binding remains 336. Invitations in the billing preview require assigned scope. The release asset checks cover both the billing and newer portal files. [Initialization checks](docs/engineering/billing-preview-bindings-20261218.md) are separate from hosted acceptance. Gateway, delivery and signed-event evidence remain required before any item can be marked complete.
 
+The first integration deploy at `c018cd5` returned the expected 403, 403 and 405 on the anonymous checkout, invoice and webhook checks. Its receipt matched the dedicated project and sandbox, and the checkout showed TEST. The existing enrollment remained pending. The Auth service resolved the requested #350 onboarding return to the parent beta host, so confirmation mail was withheld. No authorized TEST staff administrator was available. CAD support and the nine-event merchant subscription are unverified.
+
+The [one-time USD path](docs/engineering/billing-preview-bindings-20261218.md#one-time-usd-sale-on-350-only) stays off by default. Its isolated SQL and rollback checks are outside the main migration history. The TEST database still needs the reviewed change, a separately approved US contact and amount, and a verified USD processor. No hosted transaction has been accepted.
+
 ## Payment acceptance correction · December 18, 2026
 
 The [TEST preview binding correction](docs/engineering/billing-preview-bindings-20261218.md) uses one approved NMI sandbox credential set for checkout, holds and webhooks. The billing approval switch, merchant check, dedicated database, recipient list and CAD-only restrictions remain in force. Offline tests reproduce the pre-gateway 503s and exercise the corrected paths. A pending synthetic enrollment was added to the isolated TEST branch with its agreement unsent. Hosted acceptance still requires the dedicated service credential, a fresh #350 build, verified sign-ins and issued links. No production change or migration.

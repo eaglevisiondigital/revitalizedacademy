@@ -49,6 +49,14 @@ export function billingPreviewEnvironment(
       sandbox.set(key, value);
     }
   }
+  // Older previews may have left an unrelated processor in the shared environment.
+  // US checkout requires its own approval, the exact acceptance alias and the
+  // existing complete merchant binding. Missing USD settings never disable CAD.
+  if (sandbox.size && requested === acceptanceAlias &&
+      runtime.get('RVA_BILLING_NMI_SANDBOX_USD_APPROVED') === 'true') {
+    const processor = runtime.get('RVA_NMI_SANDBOX_USD_PROCESSOR_ID')?.trim();
+    if (processor) sandbox.set('RVA_NMI_SANDBOX_USD_PROCESSOR_ID', processor);
+  }
   if (!sandbox.size && !allowUnboundSandbox) throw Error('Billing preview NMI sandbox is unavailable');
 
   return {
