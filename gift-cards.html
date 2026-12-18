@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>Send a Gift Card | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/css/gift-cards.css">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="/pay/nmi-card.js"></script>
+  <script defer src="/js/gift-cards.js"></script>
+</head>
+<body>
+  <header>
+    <nav aria-label="Academy">
+      <a class="brand" href="/index.html"><img src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy home"></a>
+      <a class="programs" href="/plans.html">Programs</a>
+      <a class="switch" href="/gift-card-balance.html">Check balance</a>
+    </nav>
+  </header>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">Virtual gift cards</p>
+      <h1>Give the gift of <em>wellness.</em></h1>
+      <p>Send a gift by email to help someone join ReVitalized Academy or pay a member invoice.</p>
+      <div class="card" aria-hidden="true">
+        <img src="/assets/images/revitalized-logo-light-approved.png" alt="">
+        <span>Gift card</span>
+        <div><strong id="face-value">$100</strong> <b id="face-currency">CAD</b></div>
+        <i id="face-name">For someone special</i>
+      </div>
+      <div class="terms">
+        <h2>No fees. No expiry.</h2>
+        <p>Use all or part of the balance in the original currency. Anyone with the code can use it. Gift cards cannot be exchanged for cash.</p>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Gift card checkout">
+      <p class="notice" id="notice" role="status">Gift cards are available in the TEST preview only.</p>
+      <form id="gift" method="post" autocomplete="off" hidden>
+        <fieldset id="details">
+          <div class="choice">
+            <h2 id="amount-label">Gift amount</h2>
+            <div role="radiogroup" class="currency" aria-label="Gift card currency">
+              <label><input type="radio" name="currency" value="CAD" checked><span>CAD</span></label>
+              <label><input type="radio" name="currency" value="USD"><span>USD</span></label>
+            </div>
+          </div>
+          <div role="radiogroup" class="amount" aria-labelledby="amount-label">
+            <label><input type="radio" name="amount" value="25"><span>$25</span></label>
+            <label><input type="radio" name="amount" value="50"><span>$50</span></label>
+            <label><input type="radio" name="amount" value="100" checked><span>$100</span></label>
+            <label><input type="radio" name="amount" value="267"><span>$267</span></label>
+            <label><input type="radio" name="amount" value="custom"><span>Custom</span></label>
+          </div>
+          <label id="custom-field" hidden>Amount from $10 to $1,000
+            <input type="number" id="custom" inputmode="decimal" min="10" max="1000" step="0.01" disabled required>
+          </label>
+          <p class="hint" id="currency-rule" role="status">The recipient can only use this gift card for CAD payments.</p>
+
+          <h2>Your details</h2>
+          <div class="pair">
+            <label>Your name<input type="text" name="purchaser_name" maxlength="120" pattern=".*\S.*" required></label>
+            <label>Receipt email<input type="email" name="purchaser_email" maxlength="254" required></label>
+          </div>
+          <h2>Recipient details</h2>
+          <div class="pair">
+            <label>Recipient name<input type="text" name="recipient_name" maxlength="120" pattern=".*\S.*" required></label>
+            <label>Delivery email<input type="email" name="recipient_email" maxlength="254" required></label>
+          </div>
+          <label class="message">Personal message <span>(optional)</span>
+            <textarea name="recipient_message" rows="2" maxlength="500" placeholder="Write a note to include with your gift…"></textarea>
+          </label>
+          <label class="consent"><input type="checkbox" id="consent" required>
+            <span>I authorize a one-time TEST payment of <strong id="total">$100 CAD</strong> when I pay in the next step.</span>
+          </label>
+          <button type="submit">Continue to payment <span aria-hidden="true">→</span></button>
+        </fieldset>
+        <p id="form-status" role="status"></p>
+      </form>
+
+      <section id="checkout" hidden>
+        <h2 tabindex="-1" id="checkout-title">Review and pay</h2>
+        <dl>
+          <dt>Gift card</dt><dd id="gift-value"></dd>
+          <dt>Delivery</dt><dd id="delivery"></dd>
+          <dt>Receipt</dt><dd id="receipt"></dd>
+          <dt id="message-title">Message</dt><dd id="note"></dd>
+        </dl>
+        <button class="secondary" type="button" id="edit">Edit details</button>
+        <div id="hosted-fields"></div>
+        <p id="progress" role="status"></p>
+        <button id="refresh" type="button" hidden>Check payment status</button>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

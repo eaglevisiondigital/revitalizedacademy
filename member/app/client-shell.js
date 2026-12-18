@@ -116,11 +116,35 @@
     } : null);
   }
 
+  function renderInvoiceCheckout(content) {
+    content.append(el('invoice-checkout-template').content.cloneNode(true));
+    const input = el('invoice-checkout-link');
+    const feedback = el('invoice-checkout-status');
+    input.addEventListener('input', () => { feedback.textContent = ''; });
+    input.form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!identity || workspace.hidden || !panel.open) return;
+      const link = input.value.trim();
+      // Accept only the current deploy or its configured PR alias. Stay on this origin for Auth.
+      const relative = link.startsWith(location.origin + '/') ? link.slice(location.origin.length) : link;
+      const checkout = window.RVA_PAYMENT_URL?.(relative);
+      if (!checkout) {
+        feedback.textContent = 'Paste the complete payment link from your ReVitalized Academy TEST invoice.';
+        input.focus();
+        return;
+      }
+      input.value = '';
+      location.assign(new URL(checkout).pathname);
+    });
+    input.focus();
+  }
+
   function renderPanel(kind) {
     const content = el('panel-content');
     content.replaceChildren();
     el('more-links').hidden = kind !== 'more';
-    el('panel-title').textContent = { more: 'More', coaching: 'Coaching', notifications: 'Notifications' }[kind];
+    el('panel-title').textContent = { more: 'More', coaching: 'Coaching', notifications: 'Notifications', billing: 'Pay an invoice' }[kind];
+    if (kind === 'billing' && environment.giftCheckoutPreview) renderInvoiceCheckout(content);
     if (kind === 'coaching' || kind === 'notifications') {
       const message = document.createElement('p');
       if (kind === 'coaching') {
@@ -145,8 +169,24 @@
     renderPanel(kind);
     if (!panel.open) panel.showModal();
   }
-  panel.addEventListener('close', () => { activePanel = undefined; });
+  panel.addEventListener('close', () => {
+    if (activePanel === 'billing') el('panel-content').replaceChildren();
+    activePanel = undefined;
+  });
 
+  if (environment.giftCheckoutPreview) {
+    const menu = el('more-links');
+    const link = menu.querySelector('a[href="/member/account/#billing"], a[href="/member/account/"]');
+    if (link && !menu.querySelector('[data-panel="billing"]')) {
+      const billing = document.createElement('button');
+      billing.type = 'button';
+      billing.dataset.panel = 'billing';
+      const icon = link.querySelector('svg');
+      if (icon) billing.append(icon.cloneNode(true));
+      billing.append('Billing & gift cards');
+      link.after(billing);
+    }
+  }
   document.querySelectorAll('[data-panel]').forEach(button => {
     button.addEventListener('click', () => showPanel(button.dataset.panel));
   });

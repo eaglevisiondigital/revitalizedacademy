@@ -1,4 +1,5 @@
 import {gateway, gatewayName, rejectGatewayOverrides, requireEnrollmentNmi} from './payment-gateway.mjs';
+import {giftCodeHash, requireGiftPreview} from './gift-common.mjs';
 import {validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
 import {handleInvoiceAction} from './payment-invoices.mjs';
@@ -13,13 +14,24 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
  const rpc=paymentRpc(env,fetcher);
  const command=(action,data={})=>rpc('payment_service_command',{p_action:action,p_data:data});
  const nmiCommand=(action,data)=>rpc('nmi_payment_command',{p_action:action,p_data:data});
- const nmiCheckout=(action,data)=>rpc('nmi_checkout_command',{p_action:action,p_data:data});
+ const nmiCheckout=(action,data)=>rpc(data.gift_code_hash?'gift_card_checkout_command':'nmi_checkout_command',{p_action:action,p_data:data});
  const nmiEnrollment=(action,data)=>rpc('nmi_enrollment_recurring_command',{p_action:action,p_data:data});
  const invoiceCommand=(action,data)=>rpc('payment_invoice_command',{p_action:action,p_data:data});
  const sandboxRecipient=email=>checkSandboxRecipient(env,email);
  async function nmiSummary(input){
   const summary=await command('summary',input);
   if(!isNmiRoute(summary?.merchant_route))throw new PaymentError('payments_unavailable',503);
+  if(summary.gift_card_eligible){
+   try{requireGiftPreview(env);}catch{delete summary.gift_card_eligible;}
+  }
+  // The billing preview records external receipts outside the NMI ledger.
+  // Resolve those once, after the normal token and identity checks.
+  const invoiceDetails=summary.gift_card_invoice_details;
+  delete summary.gift_card_invoice_details;
+  if(invoiceDetails&&summary.gift_card_eligible&&summary.product==='custom'&&summary.merchant_route==='CA_NMI'){
+   const details=await invoiceCommand('public_details',input);
+   if(details)summary.paid_cents=Number(summary.paid_cents)+Number(details.external_paid_cents);
+  }
   return summary;
  }
  async function actor(req,required=false){
@@ -33,17 +45,35 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
  }
  async function handleNmiCheckout(action,input,body){
   const mode=paymentMode(env);
-  if(body.consent!==true)throw new PaymentError('consent_required');
-  if(action==='complete'&&!validNmiToken(body.payment_token))throw new PaymentError('invalid_payment_method');
+  const quote=action==='gift-quote';
+  const usingGift=quote||['gift_card_code','gift_card_applied_cents','gift_card_due_cents'].some(key=>Object.hasOwn(body,key));
+  if(usingGift)requireGiftPreview(env);
+  if(!quote&&body.consent!==true)throw new PaymentError('consent_required');
+  if(!usingGift&&action==='complete'&&!validNmiToken(body.payment_token))throw new PaymentError('invalid_payment_method');
   const paymentOption=body.enrollment_payment_option;
   if(paymentOption!==undefined&&!['monthly','prepaid'].includes(paymentOption))throw new PaymentError('invalid_request');
   const checkoutInput={...input,provider_mode:mode,consent_version:'payments-v1',recurring_consent:body.recurring_consent===true};
   if(paymentOption!==undefined)checkoutInput.enrollment_payment_option=paymentOption;
-  const context=await nmiCheckout('context',checkoutInput);
+  if(mode==='sandbox'&&body.invoice_amount_cents!==undefined){
+   if(!Number.isInteger(body.invoice_amount_cents)||body.invoice_amount_cents<1||body.invoice_amount_cents>2_000_000_000){
+    throw new PaymentError('invalid_request');
+   }
+   checkoutInput.invoice_amount_cents=body.invoice_amount_cents;
+  }
+  if(usingGift)checkoutInput.gift_code_hash=giftCodeHash(body.gift_card_code);
+  const context=await nmiCheckout(quote?'gift-quote':'context',checkoutInput);
+  const gift=usingGift?context.gift_card:null;
+  // A deployment without the matching migration must never charge the gross amount.
+  if(usingGift&&(!Number.isInteger(gift?.applied_cents)||gift.applied_cents<=0||
+    !Number.isInteger(gift.due_cents)||gift.due_cents<0||
+    gift.applied_cents+gift.due_cents!==context.amount_cents)){
+   throw new PaymentError('gift_card_unavailable',503);
+  }
+  const covered=gift?.due_cents===0;
   const recurring=context.product==='program_plan'&&context.plan==='monthly';
   if(context.product==='program_plan'){
-   requireEnrollmentNmi(env,context.currency);
-   if(recurring&&!checkoutInput.recurring_consent)throw new PaymentError('consent_required');
+   if(!covered&&!quote)requireEnrollmentNmi(env,context.currency);
+   if(recurring&&!quote&&!checkoutInput.recurring_consent)throw new PaymentError('consent_required');
   }
   const quotedOption=context.enrollment_payment_option;
   if((quotedOption==='prepaid'&&paymentOption!=='prepaid')||
@@ -51,14 +81,28 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
    throw new PaymentError('enrollment_payment_option_unavailable',409);
   }
   sandboxRecipient(context.payer_email);
-  const provider=nmiProviderFactory(env,fetcher);
-  const form=provider.cardForm(context.currency);
+  if(quote)return {gift_card:gift};
+  const provider=covered?null:nmiProviderFactory(env,fetcher);
+  const form=provider?.cardForm(context.currency);
   if(action==='begin'){
-   return quotedOption?{...form,enrollment_payment_option:quotedOption,initial_amount_cents:context.amount_cents}:form;
+   return {...form,...(gift&&{gift_card:gift}),
+    ...(quotedOption&&{enrollment_payment_option:quotedOption,initial_amount_cents:context.amount_cents})};
   }
 
-  const {attempt,description,payer_email,country,region,enrollment_payment_option:claimedOption}=await nmiCheckout('claim',checkoutInput);
-  if(quotedOption&&(claimedOption!==quotedOption||attempt.currency!==context.currency||attempt.amount_cents!==context.amount_cents)){
+  if(gift){
+   if(body.gift_card_applied_cents!==gift.applied_cents||body.gift_card_due_cents!==gift.due_cents)throw new PaymentError('gift_card_changed',409);
+   if(covered?body.payment_token!=null:!validNmiToken(body.payment_token))throw new PaymentError('invalid_payment_method');
+   // Recheck the exact quoted obligation and credit under the database locks.
+   checkoutInput.gift_applied_cents=gift.applied_cents;
+   checkoutInput.gift_due_cents=gift.due_cents;
+  }
+  const {attempt,description,payer_email,country,region,enrollment_payment_option:claimedOption,gift_card:claimedGift}=await nmiCheckout('claim',checkoutInput);
+  if(gift&&(claimedGift?.applied_cents!==gift.applied_cents||claimedGift.due_cents!==gift.due_cents||
+    (covered?attempt!=null:attempt?.amount_cents!==gift.due_cents||attempt.currency!==context.currency||attempt.provider_mode!==mode))){
+   throw new PaymentError('payment_processing',409);
+  }
+  if(covered)return {...await nmiSummary(input),payment_outcome:'succeeded'};
+  if(quotedOption&&(claimedOption!==quotedOption||attempt.currency!==context.currency||attempt.amount_cents!==(gift?.due_cents??context.amount_cents))){
    throw new PaymentError('enrollment_payment_option_unavailable',409);
   }
   const outcome=await recordNmiOutcome(nmiCommand,attempt,()=>provider.sale({
@@ -91,9 +135,10 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
     if(!body||typeof body!=='object'||Array.isArray(body))throw new PaymentError('invalid_request');
     const action=new URL(req.url).pathname.split('/').at(-1);
     rejectGatewayOverrides(body);
-    if(body.enrollment_payment_option!==undefined&&!['begin','complete'].includes(action))throw new PaymentError('invalid_request');
+    if(body.enrollment_payment_option!==undefined&&!['begin','complete','gift-quote'].includes(action))throw new PaymentError('invalid_request');
     const identity=await actor(req,action.startsWith('staff-')||action==='cancel-recurring');
     const input={token_hash:body.token?tokenHash(body.token):null,...identity};delete input.jwt;
+    if(env.get('CONTEXT')==='deploy-preview')input.preview_origin=origin;
     if(action==='summary')return response(await nmiSummary(input));
     if(action==='cancel-recurring')return response(await nmiEnrollment('cancel',{
      ...input,activation_id:body.activation_id,provider_mode:environmentMode,
@@ -139,7 +184,7 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
      });
      return response({url:origin+'/pay/'+token});
     }
-    if(action==='complete')return response(await handleNmiCheckout(action,input,body));
+    if(action==='complete'||action==='gift-quote')return response(await handleNmiCheckout(action,input,body));
     if(action==='begin'||action==='refresh'){
      paymentMode(env);
      const summary=await nmiSummary(input);

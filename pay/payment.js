@@ -31,6 +31,18 @@
  const optionFieldset=$('payment-enrollment-options');
  const monthlyOption=$('payment-option-monthly');
  const prepaidOption=$('payment-option-prepaid');
+ const giftPanel=$('payment-gift'),giftInput=$('payment-gift-code');
+ const giftPreview=window.RVA_ENV?.giftCheckoutPreview===true;
+ let gift,amountDue;
+ const giftErrors={
+  gift_card_invalid:'Check the gift card code. It may be invalid, voided or already used.',
+  gift_card_currency:'The gift card currency must match the currency of this payment.',
+  gift_card_in_use:'This gift card is in use. Check the other payment before trying again.',
+  gift_card_already_applied:'This gift card has already been applied. Check payment status.',
+  gift_card_changed:'The gift card balance or amount due changed. Apply the code again to review the new amounts.',
+  gift_card_unavailable:'Gift cards are unavailable for this payment.',
+  invoice_amount_changed:'Your invoice balance changed. Check payment status to review the updated amount.',
+ };
  const signIn='Sign in to your verified member account and return to this payment link.';
  const messages={link_unavailable:'This payment link is unavailable. Contact ReVitalized Academy for help.',payments_unavailable:'Checkout is not available yet. Please contact ReVitalized Academy.',country_route_unavailable:'Checkout is unavailable for this payment market and currency.',payment_processing:'Your payment is being checked. Please do not pay again. Use Check Payment Status or contact support.',existing_request_requires_recovery:'Please use your existing payment link or contact ReVitalized Academy for help.',sign_in_required:signIn,verified_sign_in_required:signIn,consent_required:'Review and authorize the payment terms to continue.',enrollment_payment_option_unavailable:'Use Check Payment Status to review the current payment terms or contact support.',nothing_due:'There is no payment due on this link.'};
  const recurringStates={
@@ -44,11 +56,19 @@
  function status(t){$('payment-status').textContent=t;}
  function closeCard(){cardRun++;disposeCard?.();disposeCard=undefined;$('payment-card-entry').hidden=true;}
  async function api(action,data={},linkOnly=useLinkOnly){
+  // The TEST billing bridge compares the displayed invoice amount with the locked installment.
+  if(giftPreview&&current?.provider_mode==='sandbox'&&current.product==='custom'&&
+     ['gift-quote','begin','complete'].includes(action)){
+   data={...data,invoice_amount_cents:amountDue};
+  }
   const session=client&&!linkOnly?(await client.auth.getSession()).data.session:null;
   const res=await fetch('/api/payments/'+action,{method:'POST',headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session.access_token}:{})},body:JSON.stringify({token,...data}),cache:'no-store'});
   const j=await res.json();
-  if(!res.ok)throw Error(messages[j.error]||'We could not complete this step. Please contact ReVitalized Academy before retrying a payment.');
-  if(['summary','refresh','complete'].includes(action)&&!nmiRequest(j)){
+  if(!res.ok){
+   const message=giftErrors[j.error]||messages[j.error]||'We could not complete this step. Please contact ReVitalized Academy before retrying a payment.';
+   throw Object.assign(Error(message),{code:j.error});
+  }
+  if(['summary','refresh','complete'].includes(action)&&(!nmiRequest(j)||(giftPreview&&j.provider_mode!=='sandbox'))){
    closeCard();
    current=null;
    $('payment-details').hidden=true;
@@ -60,9 +80,18 @@
   // Never leave a mounted entry form usable during a failed revalidation.
   closeCard();
   current=null;
+  gift=null;
+  giftInput.value='';
   $('payment-details').hidden=true;
   // Resolve emailed invoice links by their token, independently of the browser session.
-  const summary=await api('summary',{},true);
+  let summary;
+  try{summary=await api('summary',{},true);}
+  catch(error){
+   // Some TEST enrollment links require their signed-in payer before the summary is available.
+   if(!giftPreview||!client||!['link_unavailable','verified_sign_in_required'].includes(error.code)||
+      !(await client.auth.getSession()).data.session)throw error;
+   summary=await api('summary',{},false);
+  }
   useLinkOnly=summary.product==='custom'&&summary.plan==='one_time'&&nmiRequest(summary);
   if(useLinkOnly||monthlyEnrollment(summary)){
    render(summary,option);
@@ -105,9 +134,54 @@
     'I authorize ReVitalized Academy to store my payment method securely with its payment processor and charge '+price(r.monthly_amount_cents)+' '+billingFrequency(r)+
     (prepaid&&due?.number===1?' after the first '+months+' months are covered':'')+' under my signed agreement.';
  }
- function render(r,choice){
+ function giftFeedback(text,error=false){
+  const note=$('payment-gift-feedback');
+  note.textContent=text;
+  note.classList.toggle('is-error',error);
+  giftInput.setAttribute('aria-invalid',String(error));
+ }
+ function validGift(value){
+  return Number.isSafeInteger(value?.applied_cents)&&value.applied_cents>0&&
+   Number.isSafeInteger(value.due_cents)&&value.due_cents>=0&&
+   Number.isSafeInteger(value.balance_after_cents)&&value.balance_after_cents>=0;
+ }
+ function renderGift(r,due,prepaid){
+  const price=n=>money(n,r.currency);
+  const receipt=$('payment-gift-receipt');
+  const enabled=giftPreview&&r.provider_mode==='sandbox';
+  const paid=enabled&&validGift(r.gift_card)?r.gift_card:null;
+  receipt.hidden=!paid;
+  receipt.textContent=paid?(due?'Previous payment · ':'')+'You used '+price(paid.applied_cents)+' from your gift card. The remaining balance is '+price(paid.balance_after_cents)+'.':'';
+  if(paid&&paid.due_cents===0&&monthlyEnrollment(r)&&r.recurring_state==='payment_method_required'){
+   $('payment-recurring').textContent=due?'Please pay the installment due now.':'Your gift card covered this payment. Return to pay the next installment when it is due.';
+  }
+  amountDue=due?.amount_cents;
+  giftPanel.hidden=!enabled||r.gift_card_eligible!==true||!(amountDue>0)||$('payment-begin').hidden;
+  giftInput.value='';
+  $('payment-gift-entry').hidden=Boolean(gift);
+  $('payment-gift-breakdown').hidden=!gift;
+  $('payment-gift-remove').hidden=!gift;
+  const covered=gift?.due_cents===0;
+  $('payment-card-privacy').hidden=covered;
+  $('payment-begin').textContent=covered?'Pay with Gift Card':'Continue to Secure Card Entry';
+  giftFeedback('');
+  if(!gift)return;
+  $('payment-gift-applied').textContent=price(gift.applied_cents);
+  $('payment-gift-due').textContent=price(gift.due_cents);
+  $('payment-gift-after').textContent=price(gift.balance_after_cents);
+  if(covered)giftFeedback('No card payment needed.');
+  $('payment-consent-text').textContent='I authorize '+price(gift.applied_cents)+' from my gift card'+
+   (covered?'':' and '+price(gift.due_cents)+' from my payment card')+' for this payment.';
+  if(covered&&monthlyEnrollment(r)){
+   $('payment-recurring').textContent='No payment card will be saved today.';
+   $('payment-recurring-consent-text').textContent='I understand I owe '+price(r.monthly_amount_cents)+' '+billingFrequency(r)+
+    (prepaid?' after the prepaid term':'')+' under my signed agreement. I will need to pay when the next installment is due.';
+  }
+ }
+ function render(r,choice,quote=null){
   closeCard();
   current=r;
+  gift=quote;
   const enrollmentMonthly=monthlyEnrollment(r);
   const options=enrollmentOptions(r);
   selectedOption=options?(r.enrollment_payment_option_locked?r.enrollment_payment_option:choice??r.enrollment_payment_option) : undefined;
@@ -156,6 +230,7 @@
   const firstPaymentConfirmed=enrollmentMonthly&&['paid','settled'].includes(r.schedule.find(i=>i.number===1)?.status);
   $('payment-enrollment-return').hidden=r.product!=='program_plan'||!(['paid','settled'].includes(r.status)||firstPaymentConfirmed);
   if(r.provider_mode==='sandbox')$('payment-description').textContent='Sandbox — '+r.description;
+  renderGift(r,due,prepaid);
   status(['paid','settled'].includes(r.status)?'Payment received. Thank you.':r.status==='review'?'Your payment requires review. Please contact ReVitalized Academy before paying again.':'Payment status: '+r.status.replaceAll('_',' ')+'.');
   if(r.payment_outcome==='failed')status('Your card was declined. You can use another card.');
   else if(firstPaymentConfirmed&&r.recurring_state==='active'&&r.status!=='review')status(billingInterval(r)===1?'Your first payment was received and automatic monthly payments are active.':'Your first payment was received and automatic payments are active.');
@@ -165,55 +240,112 @@
   busy=true;
   optionFieldset.disabled=true;
   const buttons=Array.from(document.querySelectorAll('button')).filter(button=>!button.closest('.nmi-card-entry')&&!button.disabled);
+  giftPanel.disabled=true;
   buttons.forEach(button=>button.disabled=true);
   status('Working securely…');
-  try{await fn();}catch(error){status(error.message);}finally{
+  try{await fn();}catch(error){
+   if(gift&&current&&Object.hasOwn(giftErrors,error.code)){
+    render(current,selectedOption);
+    giftFeedback(error.message,true);
+   }
+   status(error.message);
+  }finally{
    busy=false;
    optionFieldset.disabled=false;
+   giftPanel.disabled=false;
    buttons.forEach(button=>button.disabled=false);
   }
  }
  function paymentConsent(){
   if(!nmiRequest(current))throw Error(messages.country_route_unavailable);
+  if(!giftPanel.hidden&&giftInput.value.trim()){
+   const message='Apply your gift card or clear the code before continuing.';
+   giftFeedback(message,true);
+   throw Error(message);
+  }
   if(!$('consent').checked)throw Error('Please review and authorize the displayed payment schedule.');
   if(!monthlyEnrollment(current))return {consent:true};
+  if(!$('recurring-consent').checked&&gift?.due_cents===0)throw Error('Please acknowledge the remaining payment schedule.');
   if(!$('recurring-consent').checked)throw Error('Authorize secure card storage and '+(billingInterval(current)===1?'monthly payments':'payments '+billingFrequency(current))+' to continue.');
   return {consent:true,recurring_consent:true,...(checkoutOption?{enrollment_payment_option:checkoutOption}:{})};
+ }
+ function checkoutByLink(){
+  // Some TEST enrollment links also require a verified payer session.
+  if(giftPreview&&current.product==='program_plan')return false;
+  // Initial enrollment checkout uses its private link. Later billing actions use the payer session.
+  const firstFailed=current.schedule.some(item=>item.number===1&&item.status==='failed');
+  return useLinkOnly||(monthlyEnrollment(current)&&(current.recurring_state==='not_started'||
+   (current.recurring_state==='payment_method_required'&&firstFailed)));
+ }
+ async function applyGift(){
+  if(giftPanel.hidden||gift)return;
+  closeCard();
+  const quoteRun=cardRun;
+  const code=giftInput.value.trim();
+  try{
+   if(!code)throw Error('Enter your gift card code.');
+   const {gift_card:quote}=await api('gift-quote',{
+    gift_card_code:code,enrollment_payment_option:checkoutOption,
+   },checkoutByLink());
+   if(quoteRun!==cardRun)return;
+   if(!validGift(quote)||quote.applied_cents+quote.due_cents!==amountDue)throw Error(giftErrors.gift_card_changed);
+   // Keep the code in memory only, never in the URL, rendered receipt or browser storage.
+   render(current,selectedOption,{...quote,code});
+   status('Review the amounts and confirm your payment.');
+   $('consent').focus({preventScroll:true});
+  }catch(error){
+   giftFeedback(error.message,true);
+   throw error;
+  }
+ }
+ async function completePayment(linkOnly,paymentToken){
+  const consent=paymentConsent();
+  closeCard();
+  const result=await api('complete',{
+   ...consent,payment_token:paymentToken,
+   ...(gift?{gift_card_code:gift.code,gift_card_applied_cents:gift.applied_cents,gift_card_due_cents:gift.due_cents}:{}),
+  },linkOnly);
+  const usedGift=Boolean(gift);
+  render(result);
+  if(usedGift&&result.payment_outcome==='failed')status('Your payment was declined. Reapply the gift card before trying another card.');
+  if(usedGift&&result.payment_outcome==='succeeded'&&validGift(result.gift_card))$('payment-gift-receipt').scrollIntoView?.({block:'center'});
  }
  async function beginPayment(){
   const consent=paymentConsent();
   closeCard();
   const option=consent.enrollment_payment_option;
   const quotedAmount=enrollmentOptions(current)?.[option]?.initial_amount_cents;
-  // Initial enrollment checkout uses its private link. Later billing actions use the payer session.
-  const firstFailed=current.schedule.some(item=>item.number===1&&item.status==='failed');
-  const linkOnly=useLinkOnly||(monthlyEnrollment(current)&&(current.recurring_state==='not_started'||
-   (current.recurring_state==='payment_method_required'&&firstFailed)));
-  const form=await api('begin',consent,linkOnly);
+  const linkOnly=checkoutByLink();
+  const form=await api('begin',{...consent,...(gift?{gift_card_code:gift.code}:{})},linkOnly);
   paymentConsent();
-  if(form?.gateway!=='nmi')throw Error(messages.payments_unavailable);
-  if(option&&(form.enrollment_payment_option!==option||form.initial_amount_cents!==quotedAmount)){
+  if(giftPreview&&form?.mode!==undefined&&form.mode!=='sandbox')throw Error(messages.payments_unavailable);
+  if(option&&(form?.enrollment_payment_option!==option||form.initial_amount_cents!==quotedAmount)){
    throw Error(messages.enrollment_payment_option_unavailable);
   }
+  if(gift){
+   const quote=form?.gift_card;
+   if(!validGift(quote)||quote.applied_cents!==gift.applied_cents||quote.due_cents!==gift.due_cents||
+      quote.balance_after_cents!==gift.balance_after_cents){
+    throw Object.assign(Error(giftErrors.gift_card_changed),{code:'gift_card_changed'});
+   }
+   if(!gift.due_cents)return completePayment(linkOnly);
+  }
+  if(form?.gateway!=='nmi'||(giftPreview&&form.mode!=='sandbox'))throw Error(messages.payments_unavailable);
   const entry=$('payment-card-entry');
   const mountRun=cardRun;
   entry.hidden=false;
   try {
    const dispose=await window.RVANmiCard.mount(entry,form,{
-    buttonLabel:'Pay now',
+    buttonLabel:gift?'Pay '+money(gift.due_cents,current.currency)+' by card':'Pay now',
     onError:status,
     onToken:paymentToken=>{
      if(mountRun!==cardRun)return;
-     return run(async()=>{
-      const consent=paymentConsent();
-      closeCard();
-      render(await api('complete',{payment_token:paymentToken,...consent},linkOnly));
-     });
+     return run(()=>completePayment(linkOnly,paymentToken));
     },
    });
    if(mountRun!==cardRun){dispose();return;}
    disposeCard=dispose;
-   status('Enter your card details and select Pay now.');
+   status(gift?'Enter your card details for the remaining '+money(gift.due_cents,current.currency)+'.':'Enter your card details and select Pay now.');
   } catch(error) {
    closeCard();
    throw error;
@@ -237,12 +369,34 @@
   status('Review and authorize the payment terms to open secure card entry.');
  }
  $('payment-begin').addEventListener('click',()=>run(beginPayment));
+ $('payment-gift-apply').addEventListener('click',()=>run(applyGift));
+ window.addEventListener('pagehide',()=>{
+  if(!current||giftPanel.hidden||(!gift&&!giftInput.value))return;
+  render(current,selectedOption);
+  giftFeedback('Apply your gift card again to review the current balance.');
+ });
+ giftInput.addEventListener('keydown',event=>{
+  if(event.key==='Enter'){event.preventDefault();run(applyGift);}
+ });
+ giftInput.addEventListener('input',()=>{
+  closeCard();
+  $('consent').checked=$('recurring-consent').checked=false;
+  giftFeedback('');
+ });
+ $('payment-gift-remove').addEventListener('click',()=>{
+  if(busy||!gift)return;
+  render(current,selectedOption);
+  status('Gift card removed. Review the payment before continuing.');
+  giftInput.focus();
+ });
  $('payment-refresh').addEventListener('click',()=>run(()=>loadLink('refresh',selectedOption)));
  $('consent').addEventListener('change',consentChanged);
  $('recurring-consent').addEventListener('change',consentChanged);
  optionFieldset.addEventListener('change',event=>{
   if(busy||optionFieldset.hidden||!event.target.checked)return;
+  const reapply=Boolean(gift||giftInput.value.trim());
   render(current,event.target.value);
+  if(reapply)giftFeedback('Your payment option changed. Apply the gift card again to update the amounts.');
   status('Review and authorize the selected payment terms.');
  });
  $('payment-cancel-recurring').addEventListener('click',()=>{

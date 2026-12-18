@@ -9,6 +9,7 @@ const habitPreviewBranch = 'codex/rva-habit-tracking-20261202';
 const linkedSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
 const isolatedPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 const portalPreviews = [
+ require('../../config/gift-card-preview.json'),
  { review: '402', branch: 'codex/rva-acceptance-persistence-20261218', name: 'acceptance-corrections', aliasOnly: true },
  { review: '397', branch: 'codex/justyn-round-1217', name: 'basecamp' },
  { review: '343', branch: 'codex/justyn-round2-20261214', name: 'basecamp' },
@@ -84,6 +85,7 @@ function config(env=process.env){
    supabaseUrl:'https://' + (isolatedPreview?.projectRef ?? isolatedPreviewProject) + '.supabase.co',
    supabaseKey:env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
    appOrigin,
+   giftCheckoutPreview:isolatedPreview?.name==='gift-cards',
    paymentMode:'synthetic',
    fallbackOrigins:appOrigin===immutableOrigin?[]:[immutableOrigin],
   });

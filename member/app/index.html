@@ -115,6 +115,17 @@
       <a href="/member/ai-coach/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5H3v12h3v4l5-4h9v-5M17 2v8m-4-4h8M7 9h3m-3 4h6"/></svg>Vitality Advisor</a>
       <button type="button" data-panel="more" title="More" aria-label="More" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h1m6 0h1m6 0h1M5 12h1m6 0h1m6 0h1M5 19h1m6 0h1m6 0h1"/></svg></button>
     </nav>
+    <template id="invoice-checkout-template">
+      <form class="invoice-checkout" autocomplete="off">
+        <p>Open the private payment link from your invoice email. You can apply a gift card before you pay.</p>
+        <label for="invoice-checkout-link">Private payment link</label>
+        <input id="invoice-checkout-link" type="text" inputmode="url" autocapitalize="none"
+          autocomplete="off" spellcheck="false" maxlength="256" required aria-describedby="invoice-checkout-status">
+        <p id="invoice-checkout-status" role="status"></p>
+        <button type="submit">Continue to payment</button>
+        <a href="/gift-card-balance.html">Check gift card balance</a>
+      </form>
+    </template>
     <dialog id="home-panel" aria-labelledby="panel-title">
       <header><h2 id="panel-title"></h2><form method="dialog"><button type="submit" aria-label="Close">×</button></form></header>
       <div id="panel-content"></div>

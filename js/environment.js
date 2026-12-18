@@ -38,6 +38,12 @@
     if (c.environment !== 'production') {
       if (c.projectRef === productionRef || productionOrigins.includes(c.appOrigin)) throw Error('Isolated environment refuses production bindings');
       if (c.paymentMode !== 'synthetic') throw Error('Only synthetic payments are approved outside production');
+      // Only the isolated gift card preview serves the sandbox payment routes.
+      if (input.giftCheckoutPreview === true && c.environment === 'staging' &&
+          c.projectRef === 'ferlxtisjxdvkjkgkqiy' &&
+          /^https:\/\/deploy-preview-[1-9]\d*--revitalizedacademy\.netlify\.app$/.test(c.appOrigin)) {
+        c.giftCheckoutPreview = true;
+      }
       for (const value of fallbackOrigins) {
         origin(value);
         if (productionOrigins.includes(value) || new URL(value).hostname.endsWith('.supabase.co')) throw Error('Isolated environment refuses unsafe fallback origin');
@@ -49,8 +55,9 @@
   }
   function paymentUrl(value, c) {
     // All checkout links must enter an RVA route which independently verifies NMI.
-    if (c.paymentMode !== 'existing' || typeof value !== 'string') return null;
+    if (typeof value !== 'string') return null;
     const path = value.startsWith(c.appOrigin + '/') ? value.slice(c.appOrigin.length) : value;
+    if (c.paymentMode !== 'existing' && !(c.giftCheckoutPreview === true && /^\/pay\/[A-Za-z0-9_-]{43}$/.test(path))) return null;
     if (!/^\/pay\/(?:coaching\/index\.html#)?[A-Za-z0-9_-]{43}$/.test(path)) return null;
     return c.appOrigin + path;
   }

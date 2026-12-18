@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>Gift Card Balance | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/css/gift-cards.css">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="/js/gift-cards.js"></script>
+</head>
+<body>
+  <header>
+    <nav aria-label="Academy">
+      <a class="brand" href="/index.html"><img src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy home"></a>
+      <a class="programs" href="/plans.html">Programs</a>
+      <a class="switch" href="/gift-cards.html">Send a gift card</a>
+    </nav>
+  </header>
+  <main class="balance">
+    <section class="intro">
+      <p class="eyebrow">Virtual gift cards</p>
+      <h1>Check your <em>balance.</em></h1>
+      <p>Find the code in your gift card email. Anyone with the code can spend the balance, so keep it private.</p>
+    </section>
+    <section class="panel" aria-label="Balance lookup">
+      <p class="notice" id="notice" role="status">Gift cards are available in the TEST preview only.</p>
+      <form id="balance" method="post" autocomplete="off" hidden>
+        <label for="code">Gift card code</label>
+        <input id="code" type="text" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="RVA-XXXX-XXXX-XXXX-XXXX" maxlength="40" required aria-describedby="hint">
+        <p id="hint" class="hint">You can leave out spaces and dashes.</p>
+        <button type="submit">Check balance</button>
+        <p id="form-status" role="status"></p>
+        <div role="status" aria-atomic="true">
+          <div id="result" class="card" hidden>
+            <img src="/assets/images/revitalized-logo-light-approved.png" alt="">
+            <span>Balance</span>
+            <div><strong id="face-value"></strong> <b id="face-currency"></b></div>
+            <i id="status"></i>
+          </div>
+        </div>
+      </form>
+    </section>
+  </main>
+</body>
+</html>
