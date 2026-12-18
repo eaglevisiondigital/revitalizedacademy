@@ -214,7 +214,8 @@ async function exercisePreview(t, source) {
       }
       const switcher = header.querySelector('#staff-dashboard-switcher[data-dashboard-switcher]');
       assert.ok(switcher);
-      assert.ok(shell.querySelector('.office-main #portal-workspace-entries'));
+      assert.equal(shell.querySelector('#portal-workspace-entries, .workspace-entries, nav[aria-label="Workspaces"]'), null);
+      assert.ok(shell.querySelector('.office-main > .portal-intro + section[aria-labelledby="metrics-title"]'));
 
       const nav = sidebar.querySelector('nav.office-nav');
       const label = button => (button.querySelector('.ra-nav-text') || button).textContent.trim();

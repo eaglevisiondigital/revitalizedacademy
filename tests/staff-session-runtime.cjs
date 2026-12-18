@@ -229,11 +229,10 @@ function assertDashboards(h,operationsLabel,expected){
   const switcher=h.w.document.querySelector('#portal-view [data-dashboard-switcher]');
   assert.equal(switcher.querySelector('summary').textContent.trim(),operationsLabel);
   const entries=[...switcher.querySelectorAll('a[data-dashboard]')].filter(link=>!link.closest('[hidden],.hidden'));
-  const homeEntries=[...h.w.document.querySelectorAll('#portal-workspace-entries a[data-dashboard]')];
   assert.deepEqual(entries.map(link=>link.dataset.dashboard),expected);
-  assert.deepEqual(homeEntries.map(link=>link.dataset.dashboard),expected);
+  assert.equal(h.w.document.querySelector('#portal-workspace-entries, .portal-content a[data-dashboard]'),null);
   assert.equal(switcher.querySelector('[aria-current="page"]').dataset.dashboard,'account');
-  for(const link of [...entries,...homeEntries]){
+  for(const link of entries){
     assert.equal(link.getAttribute('href'),paths[link.dataset.dashboard]);
     assert(link.classList.contains('workspace-entry-button'));
   }
@@ -304,7 +303,7 @@ test('logout clears private state across tabs and remains logged out after a new
   assert(!afterRefresh.w.document.getElementById('login-card').classList.contains('hidden'));
   assert(afterRefresh.w.document.getElementById('portal-view').classList.contains('hidden'));
   assert.equal(afterRefresh.w.document.querySelector('[data-dashboard-switcher]').closest('.hidden').id,'portal-view');
-  assert.equal(afterRefresh.w.document.querySelector('#portal-workspace-entries a'),null);
+  assert.equal(afterRefresh.w.document.querySelector('#portal-workspace-entries'),null);
   assert.equal(afterRefresh.w.document.querySelector('#logout-button').closest('.hidden').id,'portal-view');
 });
 

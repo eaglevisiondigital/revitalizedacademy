@@ -69,6 +69,19 @@ async function operations(page) {
   }
   report.dashboard[width] = { intro, metrics, gap, header: await page.locator('#portal-view .office-topbar').boundingBox(),
     text: await page.locator('#portal-view').innerText() };
+  report.stylesheets = await page.evaluate(() => {
+    function declarations(file, predicate) {
+      const sheet = Array.from(document.styleSheets).find(s => s.href && new URL(s.href).pathname === file);
+      return Array.from(sheet.cssRules).find(predicate)?.cssText;
+    }
+    return {
+      sidebar: declarations('/portal/affiliate-office/shell.css', rule =>
+        rule.selectorText?.includes('.office-nav') && rule.style.borderColor === 'rgb(178, 147, 73)'),
+      control: declarations('/css/review-standard.css', rule => rule.style?.getPropertyValue('--office-control-border')),
+    };
+  });
+  assert.match(report.stylesheets.sidebar, /rgb\(178, 147, 73\)/);
+  if (after) assert.match(report.stylesheets.control, /2px solid #b29349/i);
   await checkBorder(page, page.locator('#staff-office-navigation [data-workspace="dashboard"].active'), 'Sidebar Dashboard', true);
 }
 
@@ -149,6 +162,35 @@ async function checkSetup(page) {
   await capture(page, 'advocate-setup-synthetic');
 }
 
+// Use denied responses and limited staff rows in the sample data only.
+async function restrictedSessions(page) {
+  report.restricted = {};
+  for (const [current, label] of Object.entries({ account: 'Staff', advocate: 'Advocate', 'health-hope-live': 'Health & Hope Live' })) {
+    const fixture = origin + '/workspace-preview-fixture.js';
+    await page.unroute(fixture);
+    await page.route(fixture, async route => {
+      const response = await route.fetch({ maxRedirects: 0 });
+      let source = (await response.text()).replace('allowed: true', 'allowed: false').replace('can_manage: true', 'can_manage: false');
+      if (current === 'account') source = source.replace("role: 'owner'", "role: 'coach'");
+      else source = source.replaceAll('[staff]', '[]');
+      if (current !== 'advocate') source = source.replace("request.method === 'GET'", 'false');
+      if (current !== 'health-hope-live') source = source.replace("request.method === 'POST'", 'false');
+      await route.fulfill({ response, body: source });
+    });
+    await page.goto(origin + routes[current]);
+    const header = page.locator('header:visible .dashboard-switcher');
+    await header.locator('summary').click();
+    const items = header.locator('a[data-dashboard]');
+    await items.first().waitFor();
+    assert.deepEqual(await items.allTextContents(), [label]);
+    assert.equal(await items.getAttribute('data-dashboard'), current);
+    assert.equal(await items.getAttribute('aria-current'), 'page');
+    assert.equal(await page.locator('[data-hhl-manage]:visible').count(), 0);
+    report.restricted[current] = label;
+    await capture(page, 'only-' + current);
+  }
+}
+
 async function runWidth(browser, width) {
   const context = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 940 }, serviceWorkers: 'block' });
   await context.route('**/*', async route => {
@@ -183,6 +225,7 @@ async function runWidth(browser, width) {
       previous = current;
     }
     await checkSetup(page);
+    if (width === 1440) await restrictedSessions(page);
   } finally {
     await context.close();
   }

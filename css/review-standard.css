@@ -42,3 +42,27 @@ body .portal-view [aria-labelledby="metrics-title"] .section-heading :is(.sectio
 @media (max-width:900px){
   body .portal-view .office-topbar .office-heading small{color:var(--ra-review-ink)}
 }
+
+/* Match the active Dashboard border in portal/affiliate-office/shell.css.
+   Keep existing corner radii and offset the extra pixel of border in padded controls. */
+.hhl-staff-page, #advocate-workspace {
+  --office-control-border: 2px solid #b29349;
+}
+.hhl-staff-page .hhl-workspace-actions > .button.primary {
+  border: var(--office-control-border);
+  padding: 7px 11px;
+}
+@media (max-width: 900px) {
+  :is(.hhl-staff-page, #advocate-workspace) .mobile-bottom-nav a[aria-current="page"] {
+    border: var(--office-control-border);
+  }
+  #advocate-workspace .office-setup-header .dashboard-sign-out {
+    border: var(--office-control-border);
+    padding-inline: 11px;
+  }
+}
+@media (max-width: 500px) {
+  #advocate-workspace .office-setup-header .dashboard-sign-out {
+    padding-inline: 8px;
+  }
+}

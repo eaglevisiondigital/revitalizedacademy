@@ -169,32 +169,34 @@ async function checkDashboard(page, current, expected, operationsLabel = 'Owner'
     expected.map(dashboard => destinations[dashboard]));
   assert.equal(await header.locator('a[data-dashboard][aria-current="page"]').getAttribute('data-dashboard'), current);
   if (current === 'account') {
-    const homeLinks = page.locator('#portal-workspace-entries a');
-    assert.deepEqual(await homeLinks.evaluateAll(anchors => anchors.map(anchor => anchor.dataset.dashboard)), expected);
-    assert.deepEqual(await homeLinks.allTextContents(), expected.map(dashboard => dashboard === 'advocate' ? 'Advocate' : labels[dashboard]));
-    const buttonStyles = await page.locator('.dashboard-switcher nav a:visible, #portal-workspace-entries a:visible')
+    assert.equal(await page.locator('#portal-workspace-entries, .workspace-entries, .portal-content a[data-dashboard]').count(), 0);
+    const metrics = page.locator('.portal-intro + section[aria-labelledby="metrics-title"]');
+    assert.ok(await metrics.isVisible(), 'At a Glance follows the dashboard intro directly');
+    const gap = await metrics.evaluate(section => section.getBoundingClientRect().top - section.previousElementSibling.getBoundingClientRect().bottom);
+    assert.equal(gap, 24, 'only the existing intro margin separates the dashboard from At a Glance');
+    const buttonStyles = await header.locator('.dashboard-switcher nav a:visible')
       .evaluateAll(anchors => anchors.map(anchor => {
         const styles = getComputedStyle(anchor);
         return ['height', 'width', 'fontFamily', 'fontSize', 'fontWeight', 'borderRadius', 'color', 'backgroundImage', 'boxShadow']
           .map(property => styles[property]);
       }));
-    assert.equal(buttonStyles.length, 2 * expected.length);
+    assert.equal(buttonStyles.length, expected.length);
     for (const styles of buttonStyles) assert.deepEqual(styles, buttonStyles[0]);
     if (page.viewportSize().width === 1440 && expected.includes('health-hope-live')) {
       const menuOwner = links.first();
-      const homeHealthHope = page.locator('#portal-workspace-entries a[data-dashboard="health-hope-live"]');
+      const menuHealthHope = header.locator('a[data-dashboard="health-hope-live"]');
       const resting = await menuOwner.evaluate(buttonPaint);
       await menuOwner.hover();
       const hovered = await menuOwner.evaluate(buttonPaint);
       assert.notEqual(hovered.backgroundImage, resting.backgroundImage);
-      await homeHealthHope.hover();
-      assert.deepEqual(await homeHealthHope.evaluate(buttonPaint), hovered);
+      await menuHealthHope.hover();
+      assert.deepEqual(await menuHealthHope.evaluate(buttonPaint), hovered);
       await page.mouse.move(0, 0);
       await summary.press('Tab');
       const focused = await menuOwner.evaluate(buttonPaint);
       assert.equal(focused.outlineStyle, 'solid');
-      await homeHealthHope.focus();
-      assert.deepEqual(await homeHealthHope.evaluate(buttonPaint), focused);
+      await menuOwner.press('Tab');
+      assert.deepEqual(await menuHealthHope.evaluate(buttonPaint), focused);
     }
   }
   const popover = await header.locator('.dashboard-switcher nav').boundingBox();
@@ -232,7 +234,7 @@ async function signOut(page) {
   await headerControls(page).signOut.click();
   await page.locator('#login-card').waitFor();
   assert.equal(await page.locator('.dashboard-switcher:visible').count(), 0);
-  assert.equal(await page.locator('#portal-workspace-entries a:visible').count(), 0);
+  assert.equal(await page.locator('#portal-workspace-entries').count(), 0);
   assert.equal(await page.evaluate(() => localStorage.getItem('rva-dashboard-switcher-browser-session')), null);
   assert.equal(await page.evaluate(() => localStorage.getItem('rva-dashboard-switcher-signouts')), '1');
   await page.reload();
@@ -311,7 +313,7 @@ async function run() {
       await page.waitForURL(url => url.pathname === portalPath);
       await checkDashboard(page, 'account', allDashboards); checkedStates++;
       assert.equal(await page.locator('body').getAttribute('data-ra-workspace'), 'dashboard');
-      await page.locator('#portal-workspace-entries a[data-dashboard="health-hope-live"]').click();
+      await choose(page, 'health-hope-live');
       await page.waitForURL(origin + hopePath);
       await signOut(page); checkedStates++;
 
