@@ -1,4 +1,5 @@
 import {SaxesParser} from 'saxes';
+import {testUsdProcessorAlias} from './environment.mts';
 import scope from '../../../config/nmi-billing-preview.json' with {type: 'json'};
 
 const gatewayOrigin = 'https://sandbox.nmi.com';
@@ -19,9 +20,19 @@ type Approval = {
   transactionId: string;
   securityKey: string;
   currency?: string;
+  processorId?: string;
   order: string | null;
   original: string | null;
   amount: string | null;
+};
+
+type UsdReversal = {
+  operation: 'refund' | 'void';
+  transactionId: string;
+  order: string;
+  amountCents: number;
+  securityKey: string;
+  processorId: string;
 };
 
 // Read direct children only. An action from another transaction, an error
@@ -46,7 +57,7 @@ export function queryCondition(xml: string, expected: Omit<Approval, 'securityKe
     }
     if (path[1] !== 'transaction') return;
     if (path.length === 3 && name === 'action') actions.push(new Map());
-    if (path.length === 3 && ['transaction_id', 'original_transaction_id', 'currency', 'order_id', 'condition'].includes(name)) {
+    if (path.length === 3 && ['transaction_id', 'original_transaction_id', 'currency', 'order_id', 'condition', 'processor_id'].includes(name)) {
       capture = fields;
     } else if (path.length === 4 && path[2] === 'action' && ['action_type', 'amount', 'success', 'response_code'].includes(name)) {
       capture = actions.at(-1);
@@ -67,8 +78,28 @@ export function queryCondition(xml: string, expected: Omit<Approval, 'securityKe
   const condition = fields.get('condition');
   const {operation, transactionId, order, original, amount} = expected;
   const currency = expected.currency ?? 'CAD';
-  if (currency !== 'CAD' && !(operation === 'sale' && currency === 'USD')) return null;
   if (fields.get('transaction_id') !== transactionId || fields.get('currency') !== currency) return null;
+  if (currency === 'USD') {
+    const processor = testUsdProcessorAlias(expected.processorId);
+    if (!processor || processor !== testUsdProcessorAlias(fields.get('processor_id')) ||
+        !order || amount !== '89.00' || actions.some(action => action.get('success') !== '1' ||
+        (action.has('response_code') && action.get('response_code') !== '100'))) return null;
+    const sales = actions.filter(action => action.get('action_type') === 'sale');
+    if (sales.length > 1 || sales.some(action => action.get('amount') !== amount)) return null;
+    if (operation === 'sale') {
+      // Even a failed prior reversal may still need reconciliation.
+      if (fields.has('original_transaction_id') && fields.get('original_transaction_id') !== transactionId) return null;
+      if (actions.some(action => action.get('action_type') !== 'sale' &&
+          !(condition === 'complete' && action.get('action_type') === 'settle'))) return null;
+    } else if (operation === 'refund' || operation === 'void') {
+      if (!original || (fields.has('order_id') && fields.get('order_id') !== order) ||
+          actions.some(action => !['sale', operation, 'settle'].includes(action.get('action_type') ?? ''))) return null;
+      // A same-ID reversal must include the original sale. A different ID
+      // must link back to that sale via original_transaction_id below.
+      if (transactionId === original && (sales.length !== 1 || fields.get('order_id') !== order)) return null;
+      if (operation === 'void' && actions.some(action => action.get('action_type') === 'settle')) return null;
+    } else return null;
+  } else if (currency !== 'CAD') return null;
   // Hold releases must prove the same original *authorization*, not an
   // unsettled sale or a different order on the shared sandbox account.
   if (operation === 'auth' || operation === 'release') {
@@ -90,7 +121,11 @@ export function queryCondition(xml: string, expected: Omit<Approval, 'securityKe
   const matches = actions.filter(action => action.get('action_type') === operation);
   if (matches.length !== 1 || matches[0].get('success') !== '1' ||
       (matches[0].has('response_code') && matches[0].get('response_code') !== '100')) return null;
-  if (operation === 'void') return condition === 'canceled' ? condition : null;
+  if (operation === 'void') {
+    const voidAmount = matches[0].get('amount');
+    if (currency === 'USD' && voidAmount && ![amount, '-' + amount, '0.00'].includes(voidAmount)) return null;
+    return condition === 'canceled' ? condition : null;
+  }
   const returned = matches[0].get('amount') ?? '';
   if (!amount || !/^\d+\.\d{2}$/.test(amount) || (operation === 'refund' ? returned.replace(/^-/, '') : returned) !== amount) {
     return null;
@@ -104,8 +139,61 @@ export function queryCondition(xml: string, expected: Omit<Approval, 'securityKe
 export function sandboxNmiEvidence(transport: typeof fetch = fetch) {
   const sandboxFetch = billingSandboxFetch(transport);
   let approved: Approval | undefined;
+  let usdChecked = false;
+  let usdPermit: UsdReversal | undefined;
+
+  async function query(expected: Approval) {
+    try {
+      const reply = await sandboxFetch(queryUrl, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: new URLSearchParams({security_key: expected.securityKey, transaction_id: expected.transactionId}),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (reply.ok) return queryCondition(await reply.text(), expected);
+    } catch {
+      // Missing evidence never justifies resubmitting a financial operation.
+    }
+    return null;
+  }
+
+  // Only the scoped server-side readback may supply the original sale details.
+  // A separate proof object is created for every request.
+  async function preflightUsdReversal(input: UsdReversal) {
+    if (usdChecked) return false;
+    usdChecked = true;
+    const original = {...input};
+    const {operation, transactionId, order, amountCents, securityKey, processorId} = original;
+    if (!['refund', 'void'].includes(operation) || amountCents !== 8900 ||
+        typeof transactionId !== 'string' || !/^\d{1,40}$/.test(transactionId) || !/[1-9]/.test(transactionId) ||
+        typeof order !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(order) ||
+        !securityKey?.trim() || !testUsdProcessorAlias(processorId)) return false;
+    const condition = await query({operation: 'sale', transactionId, order, amount: '89.00', currency: 'USD',
+      original: null, securityKey, processorId});
+    if (condition !== (operation === 'refund' ? 'complete' : 'pendingsettlement')) return false;
+    usdPermit = original;
+    return true;
+  }
 
   const fetcher: typeof fetch = async (input, options) => {
+    let reversal: UsdReversal | undefined;
+    if (usdChecked && new URL(input instanceof Request ? input.url : input).origin === gatewayOrigin) {
+      reversal = usdPermit;
+      usdPermit = undefined;
+      const body = options?.body;
+      if (!reversal || input !== transactionUrl || options?.method !== 'POST' || !(body instanceof URLSearchParams) ||
+          body.get('type') !== reversal.operation || body.get('transactionid') !== reversal.transactionId ||
+          body.get('security_key') !== reversal.securityKey ||
+          (reversal.operation === 'refund' ? body.get('amount') !== '89.00' : body.has('amount')) ||
+          body.size !== (reversal.operation === 'refund' ? 4 : 3)) throw Error('Unverified USD reversal');
+    }
+    const fields = options?.body;
+    const usdSale = input === transactionUrl && fields instanceof URLSearchParams && fields.get('currency') === 'USD';
+    if (usdSale && (fields.get('type') !== 'sale' || fields.get('country') !== 'CA' ||
+        fields.get('amount') !== '89.00' || !testUsdProcessorAlias(fields.get('processor_id') ?? undefined) ||
+        !fields.get('payment_token') || fields.has('customer_vault') || fields.has('customer_vault_id'))) {
+      throw Error('Unverified USD sale');
+    }
     const response = await sandboxFetch(input, options);
     if (input !== transactionUrl || !(options?.body instanceof URLSearchParams)) return response;
 
@@ -117,16 +205,23 @@ export function sandboxNmiEvidence(transport: typeof fetch = fetch) {
       const reply = new URLSearchParams(await response.clone().text());
       const transactionId = reply.get('transactionid') ?? '';
       const securityKey = body.get('security_key');
+      if ((reversal || usdSale) && [...reply.keys()].some(key => reply.getAll(key).length !== 1)) throw Error('Ambiguous USD reply');
       const unique = ['response', 'response_code', 'transactionid', 'type'].every(key => reply.getAll(key).length === 1);
       const successful = response.ok && unique && reply.get('response') === '1' && reply.get('response_code') === '100' &&
         reply.get('type') === operation && /^\d{1,40}$/.test(transactionId) && /[1-9]/.test(transactionId);
       console.info('NMI sandbox outcome', JSON.stringify({operation, approved: successful}));
       if (successful && securityKey) approved = {
-        operation, transactionId, securityKey, order: body.get('orderid'),
-        currency: operation === 'sale' ? body.get('currency') ?? '' : 'CAD',
-        original: body.get('transactionid'), amount: body.get('amount'),
+        operation, transactionId, securityKey, order: reversal?.order ?? body.get('orderid'),
+        currency: reversal ? 'USD' : operation === 'sale' ? body.get('currency') ?? '' : 'CAD',
+        original: body.get('transactionid'), amount: reversal ? '89.00' : body.get('amount'),
+        processorId: reversal?.processorId ?? (usdSale ? body.get('processor_id') ?? undefined : undefined),
       };
+      if ((reversal || usdSale) && reply.get('response') === '1' && (!approved || !await verify())) {
+        throw Error('Unverified USD outcome');
+      }
     } catch {
+      // The gateway maps transport uncertainty to review before ledger persistence.
+      if (reversal || usdSale) throw Error('USD transaction requires reconciliation');
       console.info('NMI sandbox evidence unavailable');
     }
     return response;
@@ -136,21 +231,10 @@ export function sandboxNmiEvidence(transport: typeof fetch = fetch) {
     if (!approved) return;
     const expected = approved;
     approved = undefined;
-    const {operation, transactionId, securityKey} = expected;
-    let condition = null;
-    try {
-      const reply = await sandboxFetch(queryUrl, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: new URLSearchParams({security_key: securityKey, transaction_id: transactionId}),
-        signal: AbortSignal.timeout(5000),
-      });
-      if (reply.ok) condition = queryCondition(await reply.text(), expected);
-    } catch {
-      // Missing evidence never justifies resubmitting a financial operation.
-    }
-    console.info('NMI sandbox query', JSON.stringify({operation, confirmed: condition !== null, condition}));
+    const condition = await query(expected);
+    console.info('NMI sandbox query', JSON.stringify({operation: expected.operation, confirmed: condition !== null, condition}));
+    return condition !== null;
   }
 
-  return {fetcher, verify};
+  return {fetcher, verify, preflightUsdReversal};
 }

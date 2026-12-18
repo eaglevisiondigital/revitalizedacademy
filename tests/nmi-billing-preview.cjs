@@ -582,7 +582,7 @@ test('failed or ambiguous sandbox responses are never queried or logged verbatim
   }
 });
 
-test('only #350 can issue the separately approved TEST USD link, using the verified actor and server price', async t => {
+test('only #350 can issue the scoped Ontario TEST USD link, using the verified actor and server price', async t => {
   const {default: handler, config} = await import('../netlify/nmi-billing-preview-functions/staff-test-usd.mts');
   const {default: payments} = await import('../netlify/nmi-billing-preview-functions/payments.mts');
   const context = {site: {id: scope.siteId}, deploy: {context: 'deploy-preview', id: deployId, published: false}};
@@ -600,7 +600,7 @@ test('only #350 can issue the separately approved TEST USD link, using the verif
   const actor = '11111111-1111-4111-8111-111111111111';
   const contact_id = '22222222-2222-4222-8222-222222222222';
   const nonce = '33333333-3333-4333-8333-333333333333';
-  const data = {mode: 'sandbox', contact_id, nonce};
+  const data = {mode: 'sandbox', contact_id, nonce, test_case: 'refund'};
   const post = (host, body, auth = true, path = config.path) => new Request(host + path, {
     method: 'POST', headers: {origin: host, ...(auth ? {authorization: 'Bearer fixture'} : {})},
     body: JSON.stringify(body),
@@ -613,24 +613,25 @@ test('only #350 can issue the separately approved TEST USD link, using the verif
     if (url === supabaseUrl + '/auth/v1/user') return Response.json({id: actor, email_confirmed_at: '2026-12-18'});
     if (url === 'https://sandbox.nmi.com/api/transact.php') {
       assert.equal(options.body.get('currency'), 'USD');
-      assert.equal(options.body.get('amount'), '5.25');
-      assert.equal(options.body.get('processor_id'), 'usd-test-processor');
+      assert.equal(options.body.get('amount'), '89.00');
+      assert.equal(options.body.get('processor_id'), 'ccprocessora');
+      assert.equal(options.body.get('country'), 'CA');
       assert.equal(options.body.get('type'), 'sale');
       assert.equal(options.body.get('customer_vault'), null);
       return new Response('response=1&response_code=100&type=sale&transactionid=1234');
     }
     if (url === 'https://sandbox.nmi.com/api/query.php') {
-      return new Response(queryXml({operation: 'sale', currency: 'USD', amount: '5.25'}));
+      return new Response(queryXml({operation: 'sale', currency: 'USD', amount: '89.00', extra: '<processor_id>8548094</processor_id>'}));
     }
     assert.ok(url.startsWith(supabaseUrl + '/rest/v1/rpc/'));
     const {p_data, p_action} = JSON.parse(options.body);
     if (url.endsWith('/billing_test_usd_link')) {
       assert.deepEqual(p_data, {
-        actor_id: actor, contact_id, nonce, token_hash: p_data.token_hash, provider_mode: 'sandbox', sandbox_recipients: [recipient],
+        actor_id: actor, contact_id, nonce, test_case: 'refund', token_hash: p_data.token_hash, provider_mode: 'sandbox', sandbox_recipients: [recipient],
       });
       assert.match(p_data.token_hash, /^[0-9a-f]{64}$/);
       tokenHash = p_data.token_hash;
-      return Response.json({provider_mode: 'sandbox', currency: 'USD', amount_cents: 525});
+      return Response.json({provider_mode: 'sandbox', currency: 'USD', amount_cents: 8900, test_case: 'refund'});
     }
     if (p_action === 'outcome') {
       assert.equal(p_data.currency, 'USD');
@@ -640,14 +641,27 @@ test('only #350 can issue the separately approved TEST USD link, using the verif
     assert.equal(p_data.token_hash, tokenHash);
     if (p_action === 'summary') return Response.json({product: 'custom', currency: 'USD', merchant_route: 'US_NMI'});
     assert.ok(['claim', 'context'].includes(p_action));
-    const terms = {currency: 'USD', amount_cents: 525, provider_mode: 'sandbox'};
-    return Response.json({...terms, product: 'custom', plan: 'one_time', country: 'US', payer_email: recipient,
+    const terms = {currency: 'USD', amount_cents: 8900, provider_mode: 'sandbox'};
+    return Response.json({...terms, product: 'custom', plan: 'one_time', country: 'CA', payer_email: recipient,
       attempt: {...terms, reference: 'local-order'}});
   });
   assert.equal((await handler(post(origin, data), context)).status, 503);
   values.RVA_BILLING_NMI_SANDBOX_USD_APPROVED = 'true';
+  assert.equal((await handler(post(origin, data), context)).status, 503);
+  const {billingPreviewEnvironment} = await import('../netlify/nmi-billing-preview-functions/_shared/environment.mts');
+  for (const [mapping, alias] of [['ccprocessora','ccprocessora'], ['8548094','ccprocessora'], ['ccprocessorb','ccprocessorb'],
+    ['8548095','ccprocessorb'], ['unexpected',undefined], ['',undefined], [undefined,'ccprocessora']]) {
+    values.RVA_NMI_SANDBOX_USD_PROCESSOR_ID = mapping;
+    const binding = billingPreviewEnvironment(post(origin, data), context, globalThis.Netlify.env);
+    assert.equal(binding.get('RVA_NMI_SANDBOX_USD_PROCESSOR_ID'), alias);
+  }
+  values.RVA_BILLING_NMI_SANDBOX_USD_APPROVED = 'false';
+  assert.equal((await handler(post(origin, data), context)).status, 503);
+  delete values.RVA_BILLING_NMI_SANDBOX_USD_APPROVED;
+  assert.equal((await handler(post(origin, data), context)).status, 503);
+  values.RVA_BILLING_NMI_SANDBOX_USD_APPROVED = 'true';
   for (const host of [alias, immutable]) assert.equal((await handler(post(host, data), context)).status, 503);
-  for (const key of ['RVA_NMI_SANDBOX_USD_PROCESSOR_ID', 'RVA_NMI_SANDBOX_CAD_PROCESSOR_ID',
+  for (const key of ['RVA_NMI_SANDBOX_CAD_PROCESSOR_ID',
     'RVA_NMI_SANDBOX_MERCHANT_ID', 'RVA_BILLING_NMI_SANDBOX_APPROVED']) {
     const previous = values[key];
     delete values[key];
@@ -659,7 +673,7 @@ test('only #350 can issue the separately approved TEST USD link, using the verif
   assert.equal((await handler(crossOrigin, context)).status, 403);
   assert.equal((await handler(post(origin, data), {...context, deploy: {...context.deploy, published:true}})).status, 503);
   assert.equal((await handler(post(origin, data, false), context)).status, 401);
-  for (const override of [{mode: 'live'}, {processor_id: 'override'}, {amount_cents: 1}, {actor_id: actor}]) {
+  for (const override of [{test_case: 'retry'}, {test_case: undefined}, {mode: 'live'}, {processor_id: 'override'}, {amount_cents: 1}, {actor_id: actor}]) {
     assert.equal((await handler(post(origin, {...data, ...override}), context)).status, 400);
   }
   assert.deepEqual(calls, []);
@@ -667,7 +681,7 @@ test('only #350 can issue the separately approved TEST USD link, using the verif
   assert.equal(issued.status, 200);
   assert.equal(issued.headers.get('cache-control'), 'no-store');
   const link = await issued.json();
-  assert.equal(link.amount_cents, 525);
+  assert.equal(link.amount_cents, 8900);
   assert.equal(link.checkout, 'test');
   assert.equal(new URL(link.url).origin, origin);
   const token = link.url.split('/').at(-1);

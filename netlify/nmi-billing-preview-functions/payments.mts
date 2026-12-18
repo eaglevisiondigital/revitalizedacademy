@@ -1,3 +1,4 @@
+import {sandboxRecipient} from '../functions/_shared/payment-rpc.mjs';
 import {paymentApp} from '../functions/_shared/payments.mjs';
 import {billingPreviewEnvironment, type NetlifyPreviewContext} from './_shared/environment.mts';
 import {sandboxNmiEvidence} from './_shared/sandbox-transport.mts';
@@ -22,7 +23,35 @@ export default async function(request: Request, context: NetlifyPreviewContext) 
     const allowUnboundSandbox = offlineInvoicePaths.has(new URL(request.url).pathname);
     const env = billingPreviewEnvironment(request, context, Netlify.env, {allowUnboundSandbox});
     const proof = sandboxNmiEvidence();
-    const app = paymentApp(env, {fetcher: proof.fetcher});
+    const rpc = env.get('RVA_PAYMENTS_SUPABASE_URL') + '/rest/v1/rpc/nmi_payment_command';
+    let checked: {transaction_id: string; order_id: string; operation: string} | undefined;
+    // Inspect only the server's scoped reversal context. The standard handler
+    // owns identity, reason, original-attempt locking and outcome recording.
+    const fetcher: typeof fetch = async (url, options) => {
+      if (url !== rpc || typeof options?.body !== 'string') return proof.fetcher(url, options);
+      const input = JSON.parse(options.body);
+      if (input.p_action === 'reversal_claim' && checked) {
+        const preview = checked;
+        checked = undefined;
+        return proof.fetcher(url, {...options, body: JSON.stringify({...input, p_data: {...input.p_data, preview}})});
+      }
+      const result = await proof.fetcher(url, options);
+      if (!result.ok || input.p_action !== 'reversal_context') return result;
+      const sale = await result.clone().json();
+      if (sale.currency !== 'USD') return result;
+      const processorId = env.get('RVA_NMI_SANDBOX_USD_PROCESSOR_ID');
+      const securityKey = env.get('RVA_NMI_SANDBOX_API_KEY');
+      const operation = input.p_data.purpose;
+      sandboxRecipient(env, sale.payer_email);
+      if (!processorId || !securityKey || sale.amount_cents !== 8900 || sale.test_case !== operation ||
+          !await proof.preflightUsdReversal({operation, transactionId: sale.transaction_id,
+            order: sale.order_id, amountCents: sale.amount_cents, securityKey, processorId})) {
+        return Response.json({message: 'reversal_not_available'}, {status: 409});
+      }
+      checked = {transaction_id: sale.transaction_id, order_id: sale.order_id, operation};
+      return result;
+    };
+    const app = paymentApp(env, {fetcher});
     const response = await app.handle(request);
     await proof.verify();
     return response;

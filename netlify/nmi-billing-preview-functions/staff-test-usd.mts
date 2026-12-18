@@ -9,7 +9,7 @@ const reply = (body: object, status = 200) => Response.json(body, {status, heade
   'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex',
 }});
 
-// Issue a single private link for the approved US fixture. The payer still
+// Issue a single private link for one of two approved TEST USD cases. The payer still
 // uses the ordinary TEST checkout, consent, single-use token and signed events.
 export default async function(request: Request, context: NetlifyPreviewContext) {
   try {
@@ -25,19 +25,19 @@ export default async function(request: Request, context: NetlifyPreviewContext) 
     let data;
     try { data = JSON.parse(raw); } catch { throw new PaymentError('invalid_request'); }
     if (data?.mode !== 'sandbox' || !uuid(data.contact_id) || !uuid(data.nonce) ||
-        Object.keys(data).length !== 3) throw new PaymentError('invalid_request');
+        !['refund', 'void'].includes(data.test_case) || Object.keys(data).length !== 4) throw new PaymentError('invalid_request');
     const fetcher = billingSandboxFetch();
     const {actor_id} = await verifiedPaymentActor(env, request, fetcher, true);
     const token = newToken();
     const receipt = await paymentRpc(env, fetcher)('billing_test_usd_link', {p_data: {
       actor_id, contact_id: data.contact_id, nonce: data.nonce, token_hash: hash(token),
-      provider_mode: 'sandbox', sandbox_recipients: sandboxRecipients(env),
+      test_case: data.test_case, provider_mode: 'sandbox', sandbox_recipients: sandboxRecipients(env),
     }});
     if (receipt?.provider_mode !== 'sandbox' || receipt?.currency !== 'USD' ||
-        !Number.isSafeInteger(receipt.amount_cents) || receipt.amount_cents < 1 || receipt.amount_cents > 2_000_000_000) {
+        receipt.test_case !== data.test_case || receipt.amount_cents !== 8900) {
       throw new PaymentError('payments_unavailable', 503);
     }
-    return reply({url: origin + '/pay/' + token, checkout: 'test', currency: 'USD', amount_cents: receipt.amount_cents});
+    return reply({url: origin + '/pay/' + token, checkout: 'test', test_case: data.test_case, currency: 'USD', amount_cents: receipt.amount_cents});
   } catch (error) {
     return error instanceof PaymentError ? reply({error: error.code}, error.status) : reply({error: 'payments_unavailable'}, 503);
   }
