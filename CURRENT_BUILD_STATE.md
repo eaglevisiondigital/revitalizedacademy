@@ -1,6 +1,6 @@
 ## Virtual gift cards · December 18, 2026 · draft #403, TEST only
 
-[Acceptance evidence and deployment boundaries](docs/engineering/gift-cards/README.md) cover public purchase, signed NMI webhook issuance, private balance lookup, staff actions, enrollment and invoice checkout. Forward migrations add the gift ledger, checkout settlement and purchase orders. Local Chromium and PostgreSQL checks used synthetic identities and intercepted payment and email transports. Hosted NMI confirmation and delivery to both inboxes remain open. The existing TEST merchant path is CAD only. USD is exercised locally. No production migration, publish, provider change or live charge.
+[Acceptance evidence and deployment boundaries](docs/engineering/gift-cards/README.md) cover public purchase, signed NMI webhook issuance, private balance lookup, staff actions, enrollment and invoice checkout. The three forward migrations were applied only to the non-default TEST branch. The hosted rollback check verified both currencies, ledger settlement, replay and access controls without leaving fixture rows. Local Chromium and PostgreSQL checks used synthetic identities and intercepted payment and email transports. Hosted NMI confirmation and delivery to both inboxes remain open. The existing TEST merchant path is CAD only. USD is exercised locally. No production migration, publish, provider change or live charge.
 
 ## Justyn Round · December 17 requests · PR #397
 

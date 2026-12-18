@@ -20,11 +20,32 @@ A single payment cannot have both a positive card charge and unused gift credit 
 
 ## Deployment boundaries
 
-The build requires the exact review, branch, site and isolated Supabase project in [the preview scope](../../../config/gift-card-preview.json). The server independently verifies the unpublished deploy, origin allowlist, NMI sandbox mode, TEST recipients and verified staff identity where applicable. It rejects production and never takes a payment if a gift was requested but no gift quote can be verified. The preview uses the existing public payment signing and tokenization flow. Provider keys, merchant configuration and processor settings remain with David.
+The build requires the exact review, branch, site and isolated Supabase project in [the preview scope](../../../config/gift-card-preview.json). The server independently verifies the unpublished deploy, origin allowlist, NMI sandbox mode, TEST recipients and verified staff identity where applicable. It rejects production and never takes a payment if a gift was requested but no gift quote can be verified. The preview uses the existing Collect.js tokenization and server-side webhook signature verification. Provider keys, merchant configuration and processor settings remain with David.
 
 The forward migrations are `20261218183313_gift_card_ledger`, `20261218183329_gift_card_checkout` and `20261218183330_gift_card_purchase`, in that order. Reconcile migration names and versions before applying anything. Never replay a recorded migration. The checkout migration delegates to the installed NMI controls and supports the isolated TEST branch’s itemized invoice checks. All card and ledger tables are private, with RLS and no direct client access. The balance, staff, purchase and checkout functions are restricted to server calls.
 
 Purchase codes have 80 bits of entropy. A server-side HMAC over a unique order reference allows a delivery retry to reproduce the same credential without saving the plaintext. The database stores a SHA-256 digest and last four characters. Only the recipient message contains the redeemable code. A staff resend rotates it. An active payment hold blocks rotation, void and another checkout. A confirmed decline releases the hold. An uncertain NMI response keeps it pending until reconciliation. A fully gift-funded monthly enrollment creates no vault and requires a payment method for future installments.
+
+## TEST deployment and evidence
+
+Netlify reported an unpublished deploy preview for PR #403, revision `d842364`. The public, member and staff links below are for the isolated preview only.
+
+- [Purchase](https://deploy-preview-403--revitalizedacademy.netlify.app/gift-cards.html)
+- [Balance](https://deploy-preview-403--revitalizedacademy.netlify.app/gift-card-balance.html)
+- [Member Home](https://deploy-preview-403--revitalizedacademy.netlify.app/member/app/)
+- [Staff billing](https://deploy-preview-403--revitalizedacademy.netlify.app/portal/#billing)
+
+The Supabase migration service recorded these versions on the non-default TEST branch `ferlxtisjxdvkjkgkqiy` on December 18, 2026. The migration service supplied the transaction. Each apply checked for an enabled sandbox, used a five-second lock timeout and verified the new function and ledger entry afterward.
+
+| Source migration | Recorded TEST version |
+| --- | --- |
+| [Ledger](../../../supabase/migrations/20261218183313_gift_card_ledger.sql) | `20261218190429` |
+| [Checkout](../../../supabase/migrations/20261218183329_gift_card_checkout.sql) | `20261218190443` |
+| [Purchase](../../../supabase/migrations/20261218183330_gift_card_purchase.sql) | `20261218190454` |
+
+The [rollback test](../../../tests/preview/gift-card-rollback.sql) passed on both local PostgreSQL and hosted TEST. It verified RLS and denied direct grants for all six tables, service-only access to all three RPCs, rejection of a nonstaff actor, the balance projection, wrong currency, an 89 debit from 100 and an 11 debit against 30, ending at zero after replay in both currencies. That test creates manual fixtures inside a rolled-back block. It does not submit a sale or exercise a browser login. A separate read returned zero rows in all six new tables after verification.
+
+The local backend suite passed 520 tests. The public, checkout, preview, environment and release checks include a dedicated [preview guard suite](../../../tests/gift-card-preview.test.mjs). The Cloud network blocked a direct GET of the review origin and the JSR runtime declarations. Local Edge verification passed 78 tests with the repository’s ambient types substituted. The GitHub regression workflow runs the exact frozen checks independently.
 
 ## Remaining hosted checks
 

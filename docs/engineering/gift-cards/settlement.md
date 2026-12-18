@@ -2,9 +2,9 @@
 
 ## What ran locally
 
-Two independent CAD checkouts ran through the preview gift card, payment and NMI webhook handlers against disposable PostgreSQL 17 databases with the two invoice migrations from billing PR #336. The handlers executed real SQL RPCs as `service_role`. The fixtures supplied the preview environment, synthetic identities, a signed enrollment, a Collect.js token, NMI sale and vault responses, and a local email outbox. They intercepted every network call and required `test_mode=enabled` for every NMI sale. No card was charged and no email left the test process. These checks do not establish hosted webhook delivery, merchant authorization or inbox delivery.
+Two independent CAD checkout scenarios ran through the preview gift card, payment and NMI webhook handlers against disposable PostgreSQL 17 databases with the two invoice migrations from billing PR #336. The handlers executed real SQL RPCs as `service_role`. The fixtures supplied the preview environment, synthetic identities, a signed enrollment, a Collect.js token, NMI sale and vault responses, and a local email outbox. They intercepted every network call and required `test_mode=enabled` for every NMI sale. No card was charged and no email left the test process. These checks do not establish hosted webhook delivery, merchant authorization or inbox delivery.
 
-Both purchases started with one CAD 100 order. The simulated sale returned `pending` with no outgoing messages. The test signed a TEST sale notification with a fixture key and delivered it twice. The order became `issued` once, with one buyer message and one recipient message. The recipient code returned an `active` CAD 100 balance. Replaying the payment notifications after settlement produced no additional gift debit.
+Each purchase started with one CAD 100 order. The simulated sale returned `pending` with no outgoing messages. The test signed a TEST sale notification with a fixture key and delivered it twice. The order became `issued` once, with one buyer message and one recipient message. The recipient code returned an `active` CAD 100 balance. Replaying the payment notifications after settlement produced no additional gift debit.
 
 | Trace | Step | Simulated NMI sale (CAD) | Gift ledger entry | Change (cents) | Balance (cents) |
 | --- | --- | ---: | --- | ---: | ---: |
@@ -15,6 +15,8 @@ Both purchases started with one CAD 100 order. The simulated sale returned `pend
 | B | Three months prepaid at CAD 267 | 167.00 | `redeem` / enrollment | −10,000 | 0 |
 
 In **A**, the enrollment returned `paid` without a card attempt or a vault. The signed member passed `public.member_paid_access_allowed()`. The payment schedule remains in force with `payment_method_required` for future billing. The staff create and send handlers produced the next invoice link in the local outbox. Its checkout returned `paid` and `paid_cents = 3000`. The gift ended `fully_redeemed`.
+
+A separate rerun of A recorded CAD 10 externally before the invoice checkout. The payer saw CAD 10 already paid. The remaining CAD 20 split into CAD 11 gift and CAD 9 simulated NMI. The final amount paid stayed CAD 30.
 
 In **B**, the enrollment returned `paid`, recurring billing became `active` with a simulated vault, and the signed member passed the same paid-access check. The gift ended `fully_redeemed`. A separate database test verified that the next renewal claim was for the full CAD 89.
 
