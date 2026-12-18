@@ -1,0 +1,16 @@
+{
+  "version": "rva-v4-working-20261217.1",
+  "adoptedFor": "offline_founder_review_working_rules",
+  "workingRulesSha256": "995b636d12e83731f08914f5a9f0d75d0bbc4ffc431016fc81a34f1e9f3ae5f6",
+  "complete": false,
+  "approvedForMemberGeneration": false,
+  "method": "QUESTIONNAIRE_SELF_REPORT_ARITHMETIC75_25_V1",
+  "decisions": {
+    "multipleDeclaredSupportFields": "weighted_mean_of_reported_consistency",
+    "priorTechnicalProposals": "preserve_original_status",
+    "stageSelection": "unique_documented_pattern_only",
+    "overlap": "retain_all_references_one_operational_owner",
+    "trackingAfterAssessment": "exclude_from_baseline",
+    "caseExamples": "do_not_transfer_facts_or_scores"
+  }
+}

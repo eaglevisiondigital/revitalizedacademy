@@ -1,0 +1,331 @@
+{
+  "version": "rva-v4-source-recovery-20261216.1",
+  "status": "incomplete",
+  "approved": false,
+  "archive": [
+    {
+      "commit": "3fb981342ab8b92d2d0114891c614384235e147c",
+      "path": "VITALITY-ROADMAP-JUSTYN-SCORING-RESPONSE-20261015.md",
+      "sha256": "e3cfb5339ca5e9870fbe9388c70ea75c08708da57020adbfbb7b1ccc385bb2c6"
+    },
+    {
+      "commit": "39ebc602e5a4fbc9ce235ef8bc5e8b36a4352af4",
+      "path": "VITALITY-ROADMAP-JUSTYN-DECISIONS-20261020.md",
+      "sha256": "49962b94080c282bc18b433ab2f36b93e362afeb39abc2a63b3d5b274b2b1478"
+    },
+    {
+      "commit": "457e658817cb5a8e7fca1d8abfd597bc73d6d153",
+      "path": "docs/founder-methodology/LOCAL_PACKAGE.md",
+      "sha256": "a0d423ad9db35d807e0dd33d6b3251ad16572b535ddaa89ddeb278870cfe4e3b"
+    },
+    {
+      "commit": "457e658817cb5a8e7fca1d8abfd597bc73d6d153",
+      "path": "docs/founder-methodology/OWNER_DECISION_REGISTER.md",
+      "sha256": "66711f2b8d0a2a8acfb2024d0f398fcc771069c7e528166fbebbf5497de92060"
+    },
+    {
+      "commit": "457e658817cb5a8e7fca1d8abfd597bc73d6d153",
+      "path": "docs/founder-methodology/RELEASE_AND_SOURCE_GATES.md",
+      "sha256": "3a14f621d391cf6fbab94974a7f35e956d504f1c5f8906965a6efa39d937d9cc"
+    },
+    {
+      "commit": "fc6737415da36b4306afa0060a525eca2f1131ca",
+      "path": "docs/orchestration/issue-57/handoff.json",
+      "sha256": "e9ad4f29b810731a8c391cfd781b0b2206e12facb3dfefe21ca821a8453e37f6"
+    },
+    {
+      "commit": "dfbb83f06401362bbbf0457143622f307f540f28",
+      "path": "docs/r9-8-health-spectrum-stage.md",
+      "sha256": "890368f5ec4e6ee839f05dcb5c1a97036805b32832be696e71f0bf81c3055395"
+    },
+    {
+      "commit": "2c559d1e4efdf3b5365da35a6e6eef787189c3bc",
+      "path": "docs/health-hope-live/R12G-3-V4-FOUNDER-REVIEW-PREPARATION.md",
+      "sha256": "545f3ddea8ab9f5b30e4f995ffb6cb187572e90381d93cb8f68bc2cf797d4ac1"
+    },
+    {
+      "commit": "d4598c5e01c2bdf9abdbc5ae9ff50830ab98e557",
+      "path": "docs/health-hope-live/R12G-3-UPLOADED-STATIC-RECOVERY.md",
+      "sha256": "650e0f1a3ec846374fbf39d06c1a78de37162d39555f0b407a1171cd1b3dc078"
+    },
+    {
+      "commit": "5212b98e19115ea7bda05714263c5b24db2803c2",
+      "path": "docs/operations/r35g-5-v4-20261201.md",
+      "sha256": "0f19e31510098365f4709313204f8b26d784f99f102d176c6e2e3c2cfc4a81e7"
+    },
+    {
+      "commit": "2a6c9bf6fa30912f2b634a8f5bd961e4feeb70f8",
+      "path": "docs/health-hope-live/R19G-5-V4-EVIDENCE.md",
+      "sha256": "c5ad3a707369a97349ed348f47f811b143b9dafcf7563803b46f3993a16c20a0"
+    },
+    {
+      "commit": "2a6c9bf6fa30912f2b634a8f5bd961e4feeb70f8",
+      "path": "config/roadmap-v4-health-stages.json",
+      "sha256": "4ff1ae1dc75762dd32c41bbc6ae04b6ffda0ddd762e6dea98226425ba6dd21ef"
+    },
+    {
+      "commit": "2a6c9bf6fa30912f2b634a8f5bd961e4feeb70f8",
+      "path": "scripts/backend/v4-draft-generation.cjs",
+      "sha256": "e17ca4bd989aed3031fd38a45f12c3084d2bcf6e0d399a0ae7efc719652e49af"
+    },
+    {
+      "commit": "2a6c9bf6fa30912f2b634a8f5bd961e4feeb70f8",
+      "path": "scripts/backend/v4-scoring-preparation.cjs",
+      "sha256": "4ae9f3f546d76f0dc9039394ee86c2de5be0344e1a1b22c945ec662ceccffd95"
+    },
+    {
+      "commit": "2a6c9bf6fa30912f2b634a8f5bd961e4feeb70f8",
+      "path": "scripts/backend/v4-review-projection.cjs",
+      "sha256": "b0c007c2aedc0ac598a9916a5b6ca3f9192aeb1a11b5a3c79549db422777be0c"
+    },
+    {
+      "commit": "2a6c9bf6fa30912f2b634a8f5bd961e4feeb70f8",
+      "path": "tests/v4-scoring-preparation.cjs",
+      "sha256": "226e50fc7c534fadcdc69c9b6073484bbb1e941307775de53489ae79082e604a"
+    },
+    {
+      "commit": "2a6c9bf6fa30912f2b634a8f5bd961e4feeb70f8",
+      "path": "tests/v4-review-projection.cjs",
+      "sha256": "1c025f715e33066a7c11e90653f75e4be37a3804a6d5f454a16c5065d70f9c57"
+    }
+  ],
+  "localSha256": {
+    "config/roadmap-v4-inventory.json": "2f3f596faae9f4205bf26f13afbff0448440c9493d9c6de02e684bc1ab33770b",
+    "config/roadmap-v4-review-source.json": "cbe30b5d60f06d4ccfa5796351e834bde34784a07793a8e06c3e28303fbe7923",
+    "config/roadmap-v4-health-stages.json": "4ff1ae1dc75762dd32c41bbc6ae04b6ffda0ddd762e6dea98226425ba6dd21ef",
+    "config/roadmap-narrative/founder-direction-v2.json": "496c0df7c594180b10ac57cb01305795ff88ebcca80c482b6f320668aaf3b0d3",
+    "config/roadmap-narrative/v1.json": "898f7e9a59698a46e7434809d5fa26b09e9ed769937f459eae4a907d31e48f7e",
+    "config/roadmap-b4/source-map.json": "2f67c193c2e69b54d61a44599bf9308ca27d317f2bdb748adbeaedfdabe92ced",
+    "config/roadmap-b6/pins.json": "db89f1e96718826e7ca0f9371cdfc59d1e2a1ced1d737be23a3512be05b99dbc",
+    "VITALITY-ROADMAP-JUSTYN-DECISIONS-20261014.md": "b657f9c26706f5df4e39c793edfaa502e2654169db38feabcb3aca305868276d",
+    "VITALITY-ROADMAP-FOUNDER-SCORING-WORKBOOK.md": "f7c8f25888ae051e16d20a2de7210137ce0a1695404edcccc2c6b7a30e679ce5",
+    "supabase/environment-migrations/member-profile/20261214173540_member_profile_starting_score.sql": "e2b389415b253dc249f0870ea05b9476ebc3ec369aa9bd2ebbef62a47fc2abc5",
+    "supabase/environment-migrations/member-profile/20261214201050_member_health_questions.sql": "80e42d5d75b757b81623e89cc52d3c566a5f02682fb91afbda6baa8e7c9d3b16",
+    "member/intake/questions.js": "047b99e62488b345acd74c8d64555b0a5ffaa7570da868a6fb79cd7aa446a733",
+    "member/intake/health-guide.js": "344207ca5f0eaaf6ec3c6949166db9bbdbc6e6b507ee4b46cf0f5e30a676a9d7",
+    "js/vitality-roadmap-b2-engine.js": "2e81397373e098af9647f1f81acc7f75741cc602237cdc4b526913090c670f69",
+    "js/vitality-roadmap-b21-engine.js": "bb22e6a87b00489b5d4b6770b8d6ab56ae9427ac70862ace6dd6e4c4bc67b463",
+    "js/vitality-roadmap-b4-coverage.js": "2fe30c8bfc9a39da7e96394ecca897b87e05035c9fea9b0ba3e14ded91864781",
+    "js/vitality-roadmap-b5-contract.js": "9faa311cdd6ba999d089d57338e64c6068130c9b669d01a5b07f7e5e3ea7cd78",
+    "js/vitality-roadmap-b6-adapter.cjs": "dd7005f142f210abfffe740bb77932324276b5d87c9e9d0eb6a0780638ca6929",
+    "js/vitality-roadmap-b6-private-comparison.cjs": "d3cc7f5b0f9811310dad5b5b3980e2ab748312bcde012dd5211b5af31bca6753",
+    "js/vitality-roadmap-processing.cjs": "2ce05fea84879b5d3fd0948994191b0b81737336f7b5178aa0bb996e0619fc9e",
+    "js/vitality-roadmap-measurement-traces.cjs": "24d1e2aac0bb22126b2be45737d4dcab827735f9a4cc46a3d4896f3c53a140f1",
+    "js/vitality-roadmap-narrative.cjs": "780a8ecb464992512dfacb64a0fabd8ee2d798505692813a160ebbe5c0445d0d",
+    "js/vitality-roadmap-founder-direction.cjs": "ab68a1a0915874d6942595a3e86e750a0c4f0d4d78b4b98bdc2e0132edaff2b3",
+    "js/vitality-roadmap-founder-voice.cjs": "47a2165dd9dc59486c17b6f02014490db12c8a340113ba0d9c0f376d6ec345db",
+    "js/vitality-roadmap-v2-gate.cjs": "2b93860a81b409bc1c2ff7ac37cad5e5bf0c17d6bcfc49a75c1439f2962844d2",
+    "scripts/backend/v4-draft-generation.cjs": "e17ca4bd989aed3031fd38a45f12c3084d2bcf6e0d399a0ae7efc719652e49af",
+    "scripts/backend/v4-scoring-preparation.cjs": "4ae9f3f546d76f0dc9039394ee86c2de5be0344e1a1b22c945ec662ceccffd95",
+    "scripts/backend/v4-review-projection.cjs": "10bb29efd50eb183911a2160b7d2b3ff3d29286a23394833a351be8769cd150e",
+    "scripts/backend/v4-member-input.cjs": "4e757d211872cb6990693b29a9fa4bf8bbf700758f19af77ae090dfb331615a9",
+    "scripts/backend/v4-review-source.cjs": "c893d30286044f3bca9f339660f727ae7245f58162f8f86646bd96a686a42703",
+    "scripts/backend/v4-revision-diff.cjs": "46f991c0610d5343dc154ab3483c8466d282a4398f09d41c637b79dae2a07c68",
+    "scripts/backend/v4-founder-draft.cjs": "5dec5b75138490c853114e5c254d506e58967d91d69ccfca6e66d85b3a8658b7",
+    "scripts/backend/v4-founder-read.cjs": "6b5c21d852d65b773e244e480fe68bfac42387c89457575d4fcc6d46092d44e3",
+    "scripts/backend/v4-source-inventory.cjs": "a7f8bfdbac6a7c4e21e80bd7ab27c14ce81c20e23ed2b6801b5d8b4d303e060e",
+    "scripts/backend/v4-fictional.cjs": "e6775063d19c3e10800b1b2f3e6c6dd3eda16502961b59fdff4298a20b1badbd",
+    "tests/v4-scoring-preparation.cjs": "226e50fc7c534fadcdc69c9b6073484bbb1e941307775de53489ae79082e604a",
+    "tests/v4-review-projection.cjs": "1c025f715e33066a7c11e90653f75e4be37a3804a6d5f454a16c5065d70f9c57",
+    "tests/fixtures/v4-member.cjs": "7338227f51ee9dd2609cb00a1e84ed57a4d1d1b3405d249b73294a6b14e04a02"
+  },
+  "v3Foundation": {
+    "commit": "cbc1a925913867dab27777bd28c3fc36c9b04b68",
+    "recordedSha256": {
+      "config/roadmap-v3/foundation.json": "3e378451b2c57af9d335a003490d7704d8862347a086f10e28522b37f5b10cba",
+      "js/vitality-roadmap-v3-intelligence.cjs": "e79a21ac9b1b5aa1b2d6795cd943bda1a655ee410d4afedffa82b98dafd94e5c",
+      "tests/roadmap-v3-intelligence.cjs": "7dec684955ef1fe39f1054223c07a2e11dd6c1cf299e60b4c096b76f22c62319",
+      "js/vitality-roadmap-processing.cjs": "2ce05fea84879b5d3fd0948994191b0b81737336f7b5178aa0bb996e0619fc9e",
+      "js/vitality-roadmap-founder-voice.cjs": "47a2165dd9dc59486c17b6f02014490db12c8a340113ba0d9c0f376d6ec345db"
+    },
+    "checksRecorded": 42,
+    "checksReproduced": false
+  },
+  "knowledge": {
+    "index": "config/roadmap-v4-inventory.json",
+    "MK10": {
+      "created": "2026-10-29T01:32:52.252Z",
+      "sha256": "1604067646dc1cbe3b6369ce4a3c6eb6420ea3682db9c8f115cf5665564610b6"
+    },
+    "welcome": {
+      "created": "2026-10-29T01:32:54.241Z",
+      "sha256": "a95081bde6af4cbd4bd008fee0ff5c5f876368ef8b7dc8a80e5aeb43d6e6f761"
+    },
+    "novemberResponses": {
+      "created": "2026-11-03T18:58:17.474Z",
+      "sha256": "ab241e02d87d3964a35c943edb2005bec3b59b064f271abc8d32d789728e2367"
+    }
+  },
+  "founderEvidence": {
+    "processingReview": "ff4e86f35a1c6b6c4e1ca757a9d54eff94a72d49c40281f0a136064f8c8f6ff8",
+    "supplement": {
+      "sha256": "7487026cdbbfbef1cf6f966aa21088e228e500946c039bad07053653d9ba301a",
+      "pages": 9,
+      "verifiedPassages": 45
+    },
+    "questionnaire": {
+      "originalSha256": "56a909ab6c15d96812387671ef38c52848facaf766f7bf115981ed9f227e3cf3",
+      "reviewedSha256": "dad9b522206c1c78029f4ae0a00d3dba5089f42bee83723169ea629604d0d757",
+      "scope": "editorial-only",
+      "decisions": [
+        {
+          "page": 2,
+          "question": "QG-GOAL",
+          "mark": "approve"
+        },
+        {
+          "page": 3,
+          "question": "QG-CAPACITY",
+          "mark": "revise",
+          "commentSha256": "d2646829e7563c89da1b1110f806ec75831cc95f7b01557314d243b49b1a50c1"
+        },
+        {
+          "page": 4,
+          "question": "QG-HYDRATION",
+          "mark": "revise",
+          "commentSha256": "738b2b23fe3af4c9f9037e71d982b92cc9ef1938c7c08c81ce73cabfdd894587"
+        },
+        {
+          "page": 5,
+          "question": "QCI-HEAT-CONTEXT",
+          "mark": "reject"
+        },
+        {
+          "page": 6,
+          "question": "QG-DETOX",
+          "mark": "reject",
+          "commentSha256": "91615d865ded47160a5e365540a8e0bf1eed42143e1453b8cc8ed20b75b3ddfb"
+        },
+        {
+          "page": 7,
+          "question": "QCI-ALCOHOL-CONTEXT",
+          "mark": "revise",
+          "commentSha256": "3713cb287af392178e0cdaf7b86c914ba45e3788f96b337612ed63ae66e34e81"
+        },
+        {
+          "page": 8,
+          "question": "QG-ENVIRONMENT",
+          "mark": "approve",
+          "commentSha256": "e50a6839a242568cf0c14f61b05a30e125becc794c414b2aecf1ba987744f481"
+        },
+        {
+          "page": 9,
+          "question": "QCI-CAFFEINE-TIMING",
+          "mark": "approve"
+        },
+        {
+          "page": 10,
+          "question": "QG-NUTRITION",
+          "mark": "approve",
+          "commentSha256": "70657380abd01b6413e719f7ae2f94a7e652d6b1425bee574adba6762257631f"
+        },
+        {
+          "page": 11,
+          "question": "QCI-FAT-FOOD-CONTEXT",
+          "mark": "revise",
+          "commentSha256": "1c32974042c0ce50c7ef49e89b38c0e3bc82c533048e6d5e54869519e2d8e622"
+        },
+        {
+          "page": 12,
+          "question": "QCI-FRIED-FOOD-CONTEXT",
+          "mark": "approve"
+        },
+        {
+          "page": 13,
+          "question": "QG-MOVEMENT",
+          "mark": "revise",
+          "commentSha256": "dea0f356cdbe63204f7f22d8ea8bc9ec90605ce6c95318f3b8d3157d54b95353"
+        },
+        {
+          "page": 14,
+          "question": "QG-RECOVERY",
+          "mark": "revise",
+          "commentSha256": "74b69cb731ee3519c94e910bd9275e0a1819c99a1cb8eb300e0a3dec56f9ab84"
+        },
+        {
+          "page": 15,
+          "question": "QCI-EVENING-MEAL",
+          "mark": "revise",
+          "commentSha256": "9f3140272373ac3087c05673951e37705dbd45366a821a0c0cb724a88e4871f4"
+        },
+        {
+          "page": 16,
+          "question": "QCI-RESTLESS-LEG-CONTEXT",
+          "mark": "reject"
+        },
+        {
+          "page": 17,
+          "question": "QG-GI",
+          "mark": "reject"
+        },
+        {
+          "page": 18,
+          "question": "QCI-MEAL-PATTERN",
+          "mark": "reject",
+          "commentSha256": "f7ee0222a97a12190b86f5b32cf38001c76ef3ea05f01053b2e5f71a1a84db0c"
+        },
+        {
+          "page": 19,
+          "question": "QCI-URGE-CONTEXT",
+          "mark": "approve"
+        },
+        {
+          "page": 20,
+          "question": "QG-HORMONAL",
+          "mark": "reject"
+        },
+        {
+          "page": 21,
+          "question": "QCI-HORMONE-REVIEW",
+          "mark": "revise",
+          "commentSha256": "80f7c7fedc7cbff6410acc5947cc5ea9e3c723fd4902fa1142438b295edaf329"
+        },
+        {
+          "page": 22,
+          "question": "QG-NEURAL",
+          "mark": "revise",
+          "commentSha256": "c14577b567373a41cee8321d38e2ded69c55db060e99db80b875b443a1fe5e44"
+        },
+        {
+          "page": 23,
+          "question": "QG-BUDGET",
+          "mark": "revise",
+          "commentSha256": "c1e7f2a58a83a51befeb745df0c1391b07f00554e2ec24a5eee6f7e570d0900f"
+        },
+        {
+          "page": 24,
+          "question": "QG-MENTALITY",
+          "mark": "reject"
+        },
+        {
+          "page": 25,
+          "question": "QG-MISSION",
+          "mark": "revise",
+          "commentSha256": "72983aa3cee91eb5ab415e53d26b50743c8bd45bf7a9fed968c26072e10e4165"
+        },
+        {
+          "page": 26,
+          "question": "QG-PROFICIENCY",
+          "mark": "reject"
+        }
+      ]
+    },
+    "syntheticV3": {
+      "version": "v3-evidence-coaching-candidate-20261103-v1",
+      "source": "8aef2789",
+      "guide": "13529bc0895fcd439d7fcae7635054f7e044595b06d6e21f26b185b87bd44471",
+      "practical": "adb0d9175eb147e93eb8be0ea86ce0d17464f2650d6baf03f0715cc9f354154d",
+      "established": "fd139b04dcd729dddcb4c14a084d068b3bb6e32d0d5560f3b179d4bcd9d92677"
+    },
+    "feedbackIndex": "config/roadmap-v4-inventory.json"
+  },
+  "unresolved": [
+    "authenticated-integrated-review-history",
+    "serving-v3-source-and-adoption",
+    "knowledge-content-and-adoption",
+    "bound-stage-inputs",
+    "approved-scoring-runtime",
+    "approved-composer",
+    "founder-review-storage"
+  ]
+}

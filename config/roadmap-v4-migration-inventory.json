@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-18",
+  "approved": false,
+  "media": {
+    "files": 240,
+    "distinct": 198,
+    "bytes": 85632120112,
+    "digest": "3d7eb864530848d09c66f09852b410419e3a71582e212a52322bdf15f6b8282a",
+    "bodies": "f485ed9ffd7a9aee42adb6061e87fda251af6811cc49622872cf98a3ab5a9120"
+  },
+  "imports": {
+    "records": 34,
+    "extractBytes": 191876,
+    "distinctExtracts": 34,
+    "verifiedSourceRevisions": 34,
+    "verbatimChunks": 183,
+    "collections": {
+      "health-library": 17,
+      "holistic-clarity": 1,
+      "living-diet": 3,
+      "research-collection": 13
+    },
+    "pdfLinks": [
+      22,
+      47,
+      106,
+      107
+    ],
+    "mightyPosts": 30,
+    "lessons": 129,
+    "lessonsWithHTML": 6,
+    "descriptionOnly": 2,
+    "mediaOnly": 121,
+    "duplicateMedia": 56,
+    "uniqueMediaOnly": 65,
+    "lessonResources": 0,
+    "courses": 18,
+    "modules": 26,
+    "testResource": 1,
+    "sourceDigest": "6b844665a8d8eb4177e0b8da1a59f71c5eb389bc727c5d2647cf233f2b1e6169",
+    "lessonDigest": "dbd31b06a7bce4f4325a9458d56b37ad07d4706d04350e3c053e92b56c76eece",
+    "catalogDigest": "9c3a611c5a44e0d3c098456d0b411552788decd7e371dd734d8c1d2cd6244386",
+    "sourceBodyDigest": "57531b327c09ee00170617b139e138ba582be9ba1036ae792a58ef07ee33ef0a"
+  }
+}

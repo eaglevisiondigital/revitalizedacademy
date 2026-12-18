@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const memberProfileFixture = require('./member-profile-score-db.cjs');
+const {enrolledMember} = require('./fixtures/v4-enrolled.cjs');
 
 const origin = 'http://127.0.0.1:4171';
 const baseline = '48d0a0d3059b3a5a099b7fbee091875a9bbc12aa';
@@ -15,12 +16,13 @@ const output = process.env.RVA_B1_SCREENSHOTS;
 const baseFiles = require('../config/release-338-public-files.json');
 const assets = [...baseFiles.review_338, ...baseFiles.review_342].filter(file =>
   /^(member\/(app|roadmap|intake|profile-photo|navigation)|assets\/fonts\/noto-sans|css)\//.test(file));
-assets.push('js/environment.js','portal/vitality-question-catalog.js',
+assets.push('js/environment.js','portal/vitality-question-catalog.js','member/profile-preferences.js',
   ...['revitalized-logo-dark-approved-v69','revitalized-logo-light-approved','revitalized-icon-approved'].map(name=>'assets/images/'+name+'.png'));
 
 function build(mode) {
   const dist = fs.mkdtempSync(path.join(os.tmpdir(),'rva-b1-dist-'));
   for (const file of assets) {
+    if (mode === 'before' && file === 'member/profile-preferences.js') continue;
     const bytes = mode==='before' ? execFileSync('git',['show',baseline+':'+file]) : fs.readFileSync(file);
     fs.mkdirSync(path.dirname(path.join(dist,file)),{recursive:true});
     fs.writeFileSync(path.join(dist,file),bytes);
@@ -33,23 +35,31 @@ function build(mode) {
 
 async function check(browser, {db,actor,call,health,id}, mode) {
   const before = mode==='before';
+  const enrolled = mode==='enrolled';
   // The external Roadmap overview RPC is represented by a read of the same
   // synthetic workflow and sent report. Score, history and profile calls use
   // the actual PostgreSQL functions and authenticated member role.
   await db.exec('reset role');
-  const member={id:id(4)};
+  const member={id:id(enrolled ? 3 : 4)};
   const {rows:[row]} = await db.query(`select w.status, w.completed_at, r.sent_at, c.first_name
     from public.workflow_records w join public.vitality_reports r on r.workflow_id=w.id and r.contact_id=w.contact_id
     join public.contacts c on c.id=w.contact_id where w.user_id=$1 and r.status='sent'`,[member.id]);
   await db.exec('set role authenticated');
-  await actor(4);
+  await actor(enrolled ? 3 : 4);
   const summary = await health('summary');
-  assert.equal(row.status,'completed');
-  assert.equal(summary.roadmap_state,row.status);
-  assert.equal(summary.starting_score,78);
-  assert.equal(summary.score_source,'roadmap');
-  assert.equal(summary.roadmap_missing,true);
-  assert.equal(summary.next_section,'Basic Info');
+  if (enrolled) {
+    assert.equal(row,undefined);
+    assert.equal(summary.roadmap_state,'not_started');
+    assert.equal(summary.roadmap_missing,false);
+    assert.equal(summary.profile_complete,true);
+  } else {
+    assert.equal(row.status,'completed');
+    assert.equal(summary.roadmap_state,row.status);
+    assert.equal(summary.starting_score,78);
+    assert.equal(summary.score_source,'roadmap');
+    assert.equal(summary.roadmap_missing,true);
+    assert.equal(summary.next_section,'Basic Info');
+  }
   const dist = build(mode);
   try {
     for (const width of [390,1440]) {
@@ -79,7 +89,7 @@ async function check(browser, {db,actor,call,health,id}, mode) {
               get_my_client_dashboard:()=>({first_name:row.first_name}),
               get_my_habit_progress:()=>({date:args.p_date,streak:2,dashboard_level:'3',habits:[]}),
               get_my_member_profile_photo:()=>null, get_my_health_mission:()=>null, my_app_dashboard_summary:()=>({}),
-              get_my_client_roadmap:()=>({
+              get_my_client_roadmap:()=>enrolled ? {assessment:null,report:null} : ({
                 assessment:{status:row.status,completed_at:row.completed_at,completion_percent:100},
                 report:{status:'sent',sent_at:row.sent_at}
               }),
@@ -102,6 +112,19 @@ async function check(browser, {db,actor,call,health,id}, mode) {
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         if (output) await page.screenshot({path:path.join(output,surface+'-'+mode+'-'+width+'.png')});
       };
+      if (enrolled) {
+        await page.goto(origin+'/member/roadmap/');
+        await page.locator('.roadmap-status-complete').waitFor();
+        assert.equal(await page.locator('.roadmap-status-complete').textContent(),'Completed');
+        assert.equal(await page.locator('.roadmap-score, .roadmap-report-message').count(),0);
+        assert.deepEqual(calls, [['member_paid_access_allowed',undefined],
+          ['get_my_client_roadmap',undefined],['member_health_questions','summary']]);
+        await shot('roadmap');
+        assert.deepEqual(errors,[]);
+        console.log('RVA V4 local',width,'enrolled revision 36 found, summary only, no report or score');
+        await page.close();
+        continue;
+      }
       await page.goto(origin+'/member/app/');
       await page.locator('.rva-dashboard-splash').waitFor({state:'hidden'});
       await page.locator('#score-guidance a').waitFor();
@@ -142,5 +165,7 @@ async function check(browser, {db,actor,call,health,id}, mode) {
   try {
     if (output) await check(browser,fixture,'before');
     await check(browser,fixture,'after');
+    await enrolledMember(fixture);
+    await check(browser,fixture,'enrolled');
   } finally { await browser.close(); await fixture.db.close(); }
 })().catch(error=>{ console.error(error); process.exitCode=1; });

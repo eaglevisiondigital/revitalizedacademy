@@ -32,11 +32,22 @@
     return result.data;
   }
 
-  function loadView() {
-    return read('get_my_client_roadmap');
-  }
-
-  function renderView(view, isCurrent) {
+  async function renderView(view, isCurrent) {
+    // The enrolled questionnaire can be complete without a free-assessment
+    // workflow or issued report. Preview only. Read the signed-in member's
+    // summary, never answers, a Founder draft or a different member's data.
+    if (['local', 'staging'].includes(environment.environment) &&
+        (view === null || (typeof view === 'object' && !Array.isArray(view) &&
+          view.assessment?.status !== 'completed'))) {
+      const summary = await read('member_health_questions', { op: 'summary' }).catch(() => null);
+      if (!isCurrent()) return;
+      if (summary?.roadmap_state === 'completed' ||
+          (summary?.profile_complete === true && summary.roadmap_missing === false)) {
+        // A completion does not establish an issued result or completion date.
+        window.RVAClientRoadmap.render(content, { ...view, assessment: { status: 'completed' } });
+        return;
+      }
+    }
     if (!view || typeof view !== 'object' || Array.isArray(view)) throw new Error('Roadmap unavailable');
     window.RVAClientRoadmap.render(content, view);
     if (view.assessment?.status !== 'completed') return;
@@ -72,9 +83,10 @@
         lock('Your account will show the remaining steps for member access.');
         return;
       }
-      const view = await loadView();
+      const view = await read('get_my_client_roadmap');
       if (!isCurrent()) return;
-      renderView(view, isCurrent);
+      await renderView(view, isCurrent);
+      if (!isCurrent()) return;
       identity = userId;
       access.hidden = true;
       workspace.hidden = false;
