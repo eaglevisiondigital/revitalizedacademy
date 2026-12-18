@@ -157,7 +157,11 @@
       const {data, error} = await client.auth.getSession();
       return !error && current() && data?.session?.user?.id === user ? data.session : null;
     };
-    switcher.update({staffRole: null, advocate: false, healthHope: true});
+    // Never open a partial list while the separate Advocate check is pending.
+    switcher.close();
+    switcherHost.hidden = true;
+    portalLink.hidden = false;
+    const grants = {staffRole: null, advocate: false, healthHope: true};
     try {
       const session = await getSession();
       if (!session || !current()) return;
@@ -167,7 +171,7 @@
       if (error || !current()) return;
       const staff = Array.isArray(data) ? data[0] : data;
       const account = staff?.status === 'active';
-      switcher.update({staffRole: account ? staff.role : null});
+      grants.staffRole = account ? staff.role : null;
 
       if (config.affiliateOfficeEnabled !== true || (staff && !account) ||
           (staff?.role === 'coach' && staff.onboarding_status !== 'complete')) return;
@@ -175,10 +179,15 @@
         const {data: permissions, error: permissionError} = await client.from('my_staff_permissions_view').select('*');
         if (permissionError || !current() || !permissions?.some(row => row.permission_key === 'referrals.manage' && row.allowed === true)) return;
       }
-      const advocate = await dashboards.checkAdvocate({getSession});
-      if (current()) switcher.update({advocate});
+      grants.advocate = await dashboards.checkAdvocate({getSession});
     } catch {
       // Keep only options that have already been verified for this session.
+    } finally {
+      if (current()) {
+        switcher.update(grants);
+        switcherHost.hidden = false;
+        portalLink.hidden = true;
+      }
     }
   }
 
@@ -186,8 +195,6 @@
     if (!switcher || headerEpoch === epoch) return;
     headerEpoch = epoch;
     void refreshDashboardOptions();
-    switcherHost.hidden = false;
-    portalLink.hidden = true;
   }
   async function eventOperation(action, payload) {
     const {data, error} = await client.rpc('hhl_event_operations', {p_action:action, p_data:payload})
