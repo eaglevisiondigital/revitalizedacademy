@@ -312,7 +312,7 @@ faqItems.forEach((item) => {
   if (document.querySelector('link[data-ra-header-glass]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = '/css/header-glass.css?v=20260910-2';
+  link.href = '/css/header-glass.css?v=20261218-1';
   link.setAttribute('data-ra-header-glass', '87');
   document.head.appendChild(link);
 })();
