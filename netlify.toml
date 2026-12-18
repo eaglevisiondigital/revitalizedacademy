@@ -622,3 +622,37 @@
 
 [context."refs/pull/402/head".functions]
   directory = "netlify/acceptance-preview-functions"
+
+# Gift cards are available only on this pull request’s isolated TEST preview.
+[context."codex/rva-virtual-gift-cards-20261218"]
+  command = "node scripts/build-gift-card-preview.cjs"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-virtual-gift-cards-20261218".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-virtual-gift-cards-20261218".functions]
+  directory = "netlify/gift-card-preview-functions"
+
+[context."pull/403/head"]
+  command = "node scripts/build-gift-card-preview.cjs"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/403/head".environment]
+  NODE_VERSION = "24"
+
+[context."pull/403/head".functions]
+  directory = "netlify/gift-card-preview-functions"
+
+[context."refs/pull/403/head"]
+  command = "node scripts/build-gift-card-preview.cjs"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/403/head".environment]
+  NODE_VERSION = "24"
+
+[context."refs/pull/403/head".functions]
+  directory = "netlify/gift-card-preview-functions"

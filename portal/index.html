@@ -52,6 +52,7 @@
   <link rel="stylesheet" href="portal-shell.css?v=advocate-shell">
   <link rel="stylesheet" href="portal-polish.css?v=advocate-shell">
   <link rel="stylesheet" href="portal-staff-help.css?v=1">
+  <link rel="stylesheet" href="portal-gift-cards.css?v=1">
 <link rel="stylesheet" href="portal-client-lifecycle.css?v=101">
 <link rel="stylesheet" href="portal-payment-requests.css?v=102">
   <link rel="stylesheet" href="/css/vitality-roadmap-workspace.css?v=100">
@@ -2980,6 +2981,58 @@
 
 
 
+        <section id="gift-cards-panel" class="panel" aria-labelledby="gift-cards-title" hidden>
+          <div class="panel-heading">
+            <div>
+              <p class="section-kicker">BILLING · TEST</p>
+              <h2 id="gift-cards-title" tabindex="-1">Gift cards</h2>
+            </div>
+            <div class="gift-actions" id="gift-actions">
+              <a href="/gift-cards.html" target="_blank" rel="noopener noreferrer">Open purchase page</a>
+              <button class="primary-button compact" id="gift-new" type="button">Issue a card</button>
+            </div>
+            <button class="secondary-button compact" id="gift-back" type="button" hidden>Back to gift cards</button>
+          </div>
+          <p id="gift-status" role="status" aria-live="polite"></p>
+          <div id="gift-directory">
+            <form id="gift-search" method="post" autocomplete="off">
+              <label>Find a card<input type="search" name="search" maxlength="254" placeholder="Last 4 characters, buyer or recipient"></label>
+              <label>Status<select name="status">
+                <option value="">All statuses</option>
+                <option value="active">Active</option>
+                <option value="fully_redeemed">Fully redeemed</option>
+                <option value="voided">Voided</option>
+              </select></label>
+              <button type="submit" class="secondary-button compact">Search</button>
+            </form>
+            <div id="gift-results"></div>
+            <div id="gift-pages" class="gift-actions"></div>
+          </div>
+          <form id="gift-issue" method="post" autocomplete="off" hidden>
+            <p class="gift-wide">Issue a complimentary card without collecting payment. Only approved TEST recipients can receive email.</p>
+            <label>Amount ($10 to $1,000)<input name="amount" type="number" inputmode="decimal" min="10" max="1000" step="0.01" list="gift-values" required></label>
+            <datalist id="gift-values"><option value="25"></option><option value="50"></option><option value="100"></option><option value="267"></option></datalist>
+            <label>Currency<select name="currency" required><option>USD</option><option>CAD</option></select></label>
+            <label>Recipient name<input name="recipient_name" maxlength="120" required></label>
+            <label>Recipient email<input name="recipient_email" type="email" maxlength="254" required></label>
+            <label class="gift-wide">Message to recipient (optional)<textarea name="recipient_message" maxlength="500" rows="2"></textarea></label>
+            <label class="gift-wide">Reason for issue (staff only)<input name="reason" maxlength="500" required></label>
+            <div class="gift-wide"><button type="submit" class="primary-button compact">Issue and email card</button></div>
+          </form>
+          <div id="gift-detail" hidden>
+            <div id="gift-summary"></div>
+            <div id="gift-controls" hidden>
+              <button type="button" id="gift-resend" class="secondary-button compact">Resend delivery email</button>
+              <form id="gift-void" method="post" autocomplete="off">
+                <label>Reason for voiding (staff only)<input name="reason" maxlength="500" required></label>
+                <button type="submit" class="secondary-button compact">Void card</button>
+              </form>
+            </div>
+            <h3>Card ledger</h3>
+            <ol id="gift-ledger"></ol>
+          </div>
+        </section>
+
         <section id="agreement-library-panel" class="panel agreement-library-panel hidden" aria-labelledby="agreement-library-title">
           <div class="panel-heading agreement-library-heading">
             <div>
@@ -3619,6 +3672,7 @@
   <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202-146"></script>
   <script defer src="portal-staff-help.js?v=1"></script>
   <script defer src="portal-shell.js?v=round2-20261214"></script>
+  <script defer src="portal-gift-cards.js?v=1"></script>
   <script defer src="portal-recipe-builder.js?v=104"></script>
   <script defer src="portal-recipe-ingestion.js?v=1"></script>
   <script defer src="portal-content-composition.js?v=102"></script>

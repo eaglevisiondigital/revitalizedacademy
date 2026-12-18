@@ -1,3 +1,7 @@
+## Virtual gift cards · December 18, 2026 · draft #403, TEST only
+
+[Acceptance evidence and deployment boundaries](docs/engineering/gift-cards/README.md) cover public purchase, signed NMI webhook issuance, private balance lookup, staff actions, enrollment and invoice checkout. Forward migrations add the gift ledger, checkout settlement and purchase orders. Local Chromium and PostgreSQL checks used synthetic identities and intercepted payment and email transports. Hosted NMI confirmation and delivery to both inboxes remain open. The existing TEST merchant path is CAD only. USD is exercised locally. No production migration, publish, provider change or live charge.
+
 ## Justyn Round · December 17 requests · PR #397
 
 [Review routes, TEST observations and SQL dependencies](docs/engineering/justyn-round-1217/README.md). This branch includes the six enrollment edits, basic profile deferral, assigned coach view, private meetings and classes, follow-up tasks, Advocate Office changes, Team Work filtering, CRM edits and private resource uploads. Signed-in local checks used synthetic TEST accounts. Hosted role verification is blocked by the Cloud proxy. No production changes or merges.

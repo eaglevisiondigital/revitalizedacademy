@@ -13,6 +13,7 @@ export async function handleInvoiceAction(action, body, {
   env, fetcher, origin, sandboxRecipient, identity, invoiceCommand,
 }) {
   const actor = {actor_id: identity.actor_id};
+  const preview = env.get('CONTEXT') === 'deploy-preview' && env.get('RVA_PAYMENTS_MODE') === 'sandbox';
   if (action === 'staff-invoice-list') return invoiceCommand('list', {...actor, contact_id: uuid(body.contact_id)});
   if (action === 'staff-invoice-create') {
     const {description, total_cents} = body;
@@ -22,6 +23,12 @@ export async function handleInvoiceAction(action, body, {
     }
     return invoiceCommand('create', {
       ...actor, contact_id: uuid(body.contact_id), nonce: uuid(body.nonce), description: description.trim(), total_cents,
+      // The TEST billing schema accepts the existing single-line form as an
+      // invoice due today. Keep the legacy fields for the base schema.
+      ...(preview && {
+        line_items: [{description: description.trim(), amount_cents: total_cents}],
+        due_date: new Date().toISOString().slice(0, 10),
+      }),
     });
   }
 
@@ -38,15 +45,16 @@ export async function handleInvoiceAction(action, body, {
   }
   const mode = paymentMode(env);
   sandboxRecipient(delivery.payer_email);
-  gateway(env, fetcher).cardForm(delivery.currency);
+  gateway(env, fetcher).cardForm(delivery.currency ?? (preview ? 'CAD' : undefined));
   const key = env.get('RESEND_API_KEY');
   const from = env.get('REVITALIZED_EMAIL_FROM');
   const signingKey = env.get('RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY');
   if (!key || !from || !signingKey) throw new PaymentError('invoice_email_unavailable', 503);
 
   // The same link can be reconstructed for a delivery retry. Only its hash is stored.
+  const linkOrigin = preview ? env.get('DEPLOY_PRIME_URL') : origin;
   const token = createHmac('sha256', signingKey)
-    .update('rva-payment-invoice-link-v1\0' + origin + '\0' + input.invoice_id)
+    .update('rva-payment-invoice-link-v1\0' + linkOrigin + '\0' + input.invoice_id)
     .digest('base64url');
   const job = await invoiceCommand('claim_send', {
     ...input, gateway: 'nmi', provider_mode: mode,
@@ -55,13 +63,21 @@ export async function handleInvoiceAction(action, body, {
   if (job.invoice) return job.invoice;
 
   try {
+    const itemized = preview && Array.isArray(job.line_items);
+    if (itemized) {
+      sandboxRecipient(job.payer_email);
+      if (job.currency !== 'CAD' || job.payer_email !== delivery.payer_email) {
+        throw new PaymentError('invoice_market_unavailable');
+      }
+    }
     const text = [
       'ReVitalized Academy',
       '',
-      job.description,
-      'Amount due: ' + decimal(job.total_cents) + ' ' + job.currency,
+      ...(itemized ? job.line_items.map(line => line.description + ' — ' + decimal(line.amount_cents) + ' CAD') : [job.description]),
+      'Amount due: ' + decimal(itemized ? job.amount_due_cents : job.total_cents) + ' ' + job.currency,
+      ...(itemized && job.due_date ? ['Due by ' + job.due_date] : []),
       '',
-      'Pay your invoice at ' + origin + '/pay/' + token,
+      'Pay your invoice at ' + linkOrigin + '/pay/' + token,
     ].join('\n');
     const result = await fetcher('https://api.resend.com/emails', {
       method: 'POST',

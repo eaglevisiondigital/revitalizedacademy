@@ -122,7 +122,16 @@ function reviewedPaths() {
   if (progress.length !== 1 || progress[0] !== 'member/progress/progress.js' || paths.includes(progress[0])) {
     throw Error('Unexpected member progress replacement');
   }
-  return [...paths, ...nmi, ...copy, ...progress];
+  // Pin every gift asset separately without broadening the payment or root allowlists.
+  addReviewedFiles(release.gift_cards.overlay, [
+    'gift-cards.html', 'gift-card-balance.html', 'assets/images/gift-card-laurel.svg',
+    'css/gift-cards.css', 'js/gift-cards.js', 'pay/payment.css', 'portal/portal-gift-cards.css', 'portal/portal-gift-cards.js',
+  ]);
+  const reviewed = [...paths, ...nmi, ...copy, ...progress];
+  for (const file of release.gift_cards.existing) {
+    if (!reviewed.includes(file)) throw Error('Missing gift card dependency: ' + file);
+  }
+  return reviewed;
 }
 
 function overlayAsset(file, source, before) {

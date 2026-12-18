@@ -124,7 +124,8 @@ const invoice = (action, input = {}, staff = owner) =>
   actor(null, 'select public.payment_invoice_command($1,$2) result', [action, {actor_id: staff, ...input}], 'service_role')
     .then(result => result.rows[0].result);
 const nmiCheckout = (action, input) =>
-  actor(null, 'select public.nmi_checkout_command($1,$2) result', [action, input], 'service_role')
+  actor(null, input.gift_code_hash ? 'select public.gift_card_checkout_command($1,$2) result' :
+    'select public.nmi_checkout_command($1,$2) result', [action, input], 'service_role')
     .then(result => result.rows[0].result);
 const invoiceDraft = (extra = {}, staff = owner) => invoice('create', {
   contact_id: contact, nonce: randomUUID(), description: 'Local invoice', total_cents: 12345, ...extra,
@@ -629,4 +630,212 @@ test('NMI USD renewal declines recover with a verified new card, unknowns stop r
   assert.equal((await fixture.summary()).minimum_contract_amount_cents, 26700);
   assert.equal(await val('select count(*)::int from private.nmi_payment_ledger where payment_request_id=$1 and signed_amount_cents=8900',
     [fixture.requestId]), 3);
+});
+
+// Synthetic payments in the disposable database exercise the same service boundary as /pay/.
+// Keep the production record guard enabled in all gift scenarios.
+async function checkoutGift(amount_cents, currency = 'CAD') {
+  await q('alter table public.payment_records enable trigger a_production_payment_record_hold');
+  const code_hash = digest();
+  const {rows: [{result: {card}}]} = await actor(null, "select public.gift_card_command('issue',$1) result", [{
+    actor_id: owner, request_id: randomUUID(), reason: 'Fixture', code_hash, code_last4: 'TEST',
+    recipient_name: 'Fixture', recipient_email: 'fixture@example.invalid', amount_cents, currency,
+  }], 'service_role');
+  const balance = async () => (await actor(null, "select public.gift_card_command('balance',$1) result",
+    [{code_hash}], 'service_role')).rows[0].result;
+  const redemptions = async () => (await q(`
+    select reference_type,reference_id,amount_cents,balance_after_cents from private.gift_card_ledger
+    where gift_card_id=$1 and entry_type='redeem' order by created_at
+  `, [card.id])).rows;
+  return {gift_code_hash: code_hash, balance, redemptions};
+}
+
+async function giftInvoice(gift, total, applied) {
+  const {id} = await invoiceDraft({total_cents: total});
+  const {token_hash} = await sendInvoice(id);
+  const input = {
+    provider_mode: 'sandbox', token_hash, consent_version: 'payments-v1',
+    invoice_amount_cents: total, gift_code_hash: gift.gift_code_hash, gift_applied_cents: applied, gift_due_cents: total - applied,
+  };
+  return {id, input, summary: () => service('summary', {token_hash})};
+}
+
+test('gift card CAD prepayment charges only the $167 remainder and unlocks a signed enrollment once', async () => {
+  const gift = await checkoutGift(10000);
+  const fixture = await recurringEnrollmentFixture();
+  const input = {
+    ...fixture.checkoutInput, enrollment_payment_option: 'prepaid', gift_code_hash: gift.gift_code_hash,
+    gift_applied_cents: 10000, gift_due_cents: 16700,
+  };
+  assert.equal((await fixture.summary()).gift_card_eligible, true);
+  const quote = await nmiCheckout('gift-quote', {...input, recurring_consent: false});
+  assert.deepEqual(quote.gift_card, {applied_cents: 10000, due_cents: 16700, balance_after_cents: 0});
+  assert.equal((await fixture.summary()).enrollment_payment_option_locked, false);
+  await assert.rejects(nmiCheckout('claim', {...input, recurring_consent: false}), /consent_required/);
+  await assert.rejects(nmiCheckout('claim', {...input, gift_due_cents: 1}), /gift_card_changed/);
+  const {attempt} = await nmiCheckout('claim', input);
+  assert.equal(attempt.amount_cents, 16700);
+  assert.equal((await gift.balance()).balance_cents, 10000);
+  assert.equal((await fixture.summary()).paid_cents, 0);
+  const paidAccess = async () => (await actor(fixture.payer, 'select public.member_paid_access_allowed() result')).rows[0].result;
+  assert.equal(await paidAccess(), false);
+  await assert.rejects(nmiLedgerCommand('outcome', nmiOutcome(attempt, 'paid', '63001', {amount_cents: 26700})), /transaction_mismatch/);
+  const paid = nmiOutcome(attempt, 'paid', '63001', {vault_id: 'test-vault'});
+  await nmiLedgerCommand('outcome', paid);
+  await nmiLedgerCommand('outcome', paid);
+  assert.equal(await paidAccess(), true);
+  const result = await fixture.summary();
+  assert.equal(result.paid_cents, 26700);
+  assert.deepEqual(result.gift_card, quote.gift_card);
+  assert.deepEqual(result.schedule.map(i => i.amount_cents), [26700, 8900]);
+  assert.deepEqual(await gift.redemptions(), [{
+    reference_type: 'enrollment', reference_id: fixture.enrollment.activation_id, amount_cents: -10000, balance_after_cents: 0,
+  }]);
+  await fixture.makeDue();
+  const renewal = await fixture.claimDue();
+  assert.equal(renewal.attempt.amount_cents, 8900);
+  const reverse = await nmiLedgerCommand('reversal_claim', {
+    actor_id: owner, attempt_id: attempt.id, purpose: 'refund', provider_mode: 'sandbox',
+  });
+  assert.equal(reverse.amount_cents, 16700);
+  await nmiLedgerCommand('outcome', nmiOutcome(reverse, 'refunded', '63002'));
+  assert.equal(await paidAccess(), false);
+  assert.equal((await gift.balance()).balance_cents, 0);
+});
+
+test('gift card USD pays a signed enrollment without a charge, then splits the next invoice and rejects reuse', async () => {
+  const gift = await checkoutGift(10000, 'USD');
+  const fixture = await recurringEnrollmentFixture('US');
+  const input = {
+    ...fixture.checkoutInput, gift_code_hash: gift.gift_code_hash, gift_applied_cents: 8900, gift_due_cents: 0,
+  };
+  const first = await nmiCheckout('claim', input);
+  assert.equal(first.attempt, undefined);
+  assert.equal(await val('select count(*)::int from private.nmi_payment_attempts where payment_request_id=$1', [fixture.requestId]), 0);
+  assert.equal((await actor(fixture.payer, 'select public.member_paid_access_allowed() result')).rows[0].result, true);
+  const paid = await fixture.summary();
+  assert.equal(paid.status, 'paid');
+  assert.equal(paid.paid_cents, 8900);
+  assert.equal(paid.recurring_state, 'payment_method_required');
+  assert.deepEqual(paid.gift_card, {applied_cents: 8900, due_cents: 0, balance_after_cents: 1100});
+  assert.deepEqual(await gift.balance(), {currency: 'USD', balance_cents: 1100, status: 'active'});
+  const second = await giftInvoice(gift, 3000, 1100);
+  const {attempt} = await nmiCheckout('claim', second.input);
+  assert.equal(attempt.amount_cents, 1900);
+  assert.equal(attempt.currency, 'USD');
+  await nmiLedgerCommand('outcome', nmiOutcome(attempt, 'review', null));
+  const third = await giftInvoice(gift, 3000, 1100);
+  await assert.rejects(nmiCheckout('claim', third.input), /gift_card_in_use/);
+  assert.equal((await second.summary()).paid_cents, 0);
+  const event = nmiOutcome(attempt, 'paid', '63003', {operation: 'sale', event_id: randomUUID()});
+  await nmiLedgerCommand('webhook', event);
+  await nmiLedgerCommand('webhook', event);
+  assert.deepEqual(await gift.balance(), {currency: 'USD', balance_cents: 0, status: 'fully_redeemed'});
+  assert.deepEqual(await gift.redemptions(), [
+    {reference_type: 'enrollment', reference_id: fixture.enrollment.activation_id, amount_cents: -8900, balance_after_cents: 1100},
+    {reference_type: 'invoice', reference_id: second.id, amount_cents: -1100, balance_after_cents: 0},
+  ]);
+  assert.equal((await second.summary()).paid_cents, 3000);
+  assert.equal((await invoice('reconcile', {invoice_id: second.id})).ledger_paid_cents, 3000);
+  assert.equal((await invoice('mark_paid', {invoice_id: second.id})).status, 'paid');
+  await assert.rejects(nmiCheckout('claim', third.input), /gift_card_invalid/);
+});
+
+test('gift card invoice validates currency, denies direct callers, releases a decline and closes a covered retry', async () => {
+  const gift = await checkoutGift(5000);
+  const wrong = await checkoutGift(5000, 'USD');
+  const first = await giftInvoice(gift, 7500, 5000);
+  await assert.rejects(nmiCheckout('claim', {...first.input, gift_code_hash: wrong.gift_code_hash}), /gift_card_currency/);
+  await assert.rejects(nmiCheckout('claim', {...first.input, provider_mode: 'live'}), /gift_card_unavailable/);
+  await assert.rejects(nmiCheckout('claim', {...first.input, invoice_amount_cents: 7400}), /invoice_amount_changed/);
+  for (const role of ['anon', 'authenticated']) {
+    await assert.rejects(actor(member, "select public.gift_card_checkout_command('claim',$1)", [first.input], role), /permission denied/);
+    await assert.rejects(actor(member, 'select * from private.gift_card_payments', [], role), /permission denied/);
+  }
+  const {attempt} = await nmiCheckout('claim', first.input);
+  await nmiLedgerCommand('outcome', nmiOutcome(attempt, 'failed', null, {failure_code: 'nmi_200'}));
+  assert.equal((await gift.balance()).balance_cents, 5000);
+  assert.deepEqual(await gift.redemptions(), []);
+  const covered = await giftInvoice(gift, 2500, 2500);
+  assert.equal((await nmiCheckout('claim', covered.input)).attempt, undefined);
+  assert.equal((await covered.summary()).paid_cents, 2500);
+  assert.equal((await invoice('reconcile', {invoice_id: covered.id})).attempt_id, null);
+  assert.equal((await invoice('mark_paid', {invoice_id: covered.id})).status, 'paid');
+  await assert.rejects(nmiCheckout('claim', covered.input), /nothing_due/);
+  await assert.rejects(nmiCheckout('claim', first.input), /gift_card_changed/);
+  assert.equal((await gift.balance()).balance_cents, 2500);
+  assert.equal((await gift.redemptions()).length, 1);
+});
+
+test('fully covered CAD prepayment respects the three-month term and permits the verified payer to use the remaining gift', async () => {
+  const gift = await checkoutGift(30000);
+  const fixture = await recurringEnrollmentFixture();
+  const first = {
+    ...fixture.checkoutInput, gift_code_hash: gift.gift_code_hash, enrollment_payment_option: 'prepaid',
+    gift_applied_cents: 26700, gift_due_cents: 0,
+  };
+  assert.equal((await nmiCheckout('claim', first)).attempt, undefined);
+  assert.equal((await fixture.summary()).paid_cents, 26700);
+  assert.equal(await val(`
+    select r.next_subscription_due_at=b.billing_anchor_at+interval '3 months'
+    from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
+    where r.id=$1
+  `, [fixture.requestId]), true);
+  assert.equal((await actor(fixture.payer, 'select public.member_paid_access_allowed() result')).rows[0].result, true);
+  await fixture.makeDue();
+  assert.equal(await fixture.claimDue(), null);
+  const next = {
+    ...fixture.checkoutInput, gift_code_hash: gift.gift_code_hash, gift_applied_cents: 3300, gift_due_cents: 5600,
+  };
+  await assert.rejects(nmiCheckout('claim', next), /verified_sign_in_required/);
+  const {attempt} = await nmiCheckout('claim', {...next, actor_id: fixture.payer});
+  assert.equal(attempt.amount_cents, 5600);
+  await nmiLedgerCommand('outcome', nmiOutcome(attempt, 'paid', '63004', {vault_id: 'next-cycle-vault'}));
+  assert.equal((await fixture.summary()).paid_cents, 35600);
+  assert.equal((await fixture.summary()).recurring_state, 'active');
+  assert.equal((await gift.balance()).status, 'fully_redeemed');
+  assert.deepEqual((await gift.redemptions()).map(r => r.amount_cents), [-26700, -3300]);
+});
+
+test('gift checkout refuses a nonmonthly enrollment interval unsupported by the installed scheduler', async () => {
+  const gift = await checkoutGift(10000);
+  const fixture = await recurringEnrollmentFixture();
+  await q(`update public.journey_enrollment_activations
+    set metadata=jsonb_set(metadata,'{enrollment_plan,billing_interval_months}','3'::jsonb)
+    where id=$1`, [fixture.enrollment.activation_id]);
+  assert.equal((await fixture.summary()).gift_card_eligible, false);
+  const input = {...fixture.checkoutInput, gift_code_hash: gift.gift_code_hash,
+    gift_applied_cents: 8900, gift_due_cents: 0};
+  for (const action of ['gift-quote', 'context', 'claim']) {
+    await assert.rejects(nmiCheckout(action, input), /gift_card_unavailable/);
+  }
+  assert.equal((await gift.balance()).balance_cents, 10000);
+  assert.deepEqual(await gift.redemptions(), []);
+  assert.equal(await val('select count(*)::int from private.nmi_payment_attempts'), 0);
+});
+
+test('two simultaneous service-role invoice checkouts can spend a gift only once', async () => {
+  const gift = await checkoutGift(2500);
+  const invoices = [await giftInvoice(gift, 2500, 2500), await giftInvoice(gift, 2500, 2500)];
+  // As with parallel provider checkout above, fixtures must be visible to the
+  // two sessions. The test runner drops this isolated loopback database.
+  await q('commit');
+  const sessions = invoices.map(() => new Client());
+  try {
+    await Promise.all(sessions.map(async session => {
+      await session.connect();
+      await session.query('set role service_role');
+    }));
+    const claims = await Promise.allSettled(sessions.map((session, index) =>
+      session.query("select public.gift_card_checkout_command('claim',$1)", [invoices[index].input])));
+    assert.equal(claims.filter(result => result.status === 'fulfilled').length, 1);
+    assert.match(claims.find(result => result.status === 'rejected').reason.message, /gift_card_(invalid|in_use)/);
+  } finally {
+    await Promise.all(sessions.map(session => session.end()));
+    await q('begin');
+  }
+  assert.equal((await gift.redemptions()).length, 1);
+  assert.equal((await gift.balance()).balance_cents, 0);
+  const results = [await invoices[0].summary(), await invoices[1].summary()];
+  assert.deepEqual(results.map(r => r.status).sort(), ['paid', 'pending']);
 });

@@ -1,6 +1,7 @@
 import {createHmac, timingSafeEqual} from 'node:crypto';
 import {nmiRequiresReview} from './nmi.mjs';
 import {cents} from './payment-domain.mjs';
+import {handleGiftWebhook} from './gift-purchase.mjs';
 import {paymentMode, paymentRpc} from './payment-rpc.mjs';
 
 const response = (status, data = {}) => Response.json(data, {status, headers: {'Cache-Control': 'no-store'}});
@@ -52,6 +53,10 @@ export function normalizeNmiEvent(event, mode) {
       (operation !== 'refund' && rawAmount.startsWith('-'))) {
     throw new Error('invalid_webhook');
   }
+  if (mode === 'sandbox' && operation === 'sale' && reference?.startsWith('gift-') &&
+      outcome === 'success' && code && code !== '100') {
+    throw new Error('invalid_webhook');
+  }
   const failed = outcome === 'failure' && !nmiRequiresReview(code, body.action.response_text);
   return {
     event_id: event.event_id,
@@ -87,7 +92,12 @@ export function nmiWebhook(env, {fetcher = fetch} = {}) {
 
     try {
       paymentMode(env);
-      await paymentRpc(env, fetcher)('nmi_payment_command', {p_action: 'webhook', p_data: event});
+      if (configuredMode === 'sandbox' && env.get('CONTEXT') === 'deploy-preview' &&
+          event.operation === 'sale' && event.reference?.startsWith('gift-')) {
+        await handleGiftWebhook(event, {env, fetcher});
+      } else {
+        await paymentRpc(env, fetcher)('nmi_payment_command', {p_action: 'webhook', p_data: event});
+      }
       return response(200, {received: true});
     } catch {
       return response(503);

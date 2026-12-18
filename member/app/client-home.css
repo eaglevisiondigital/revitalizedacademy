@@ -97,6 +97,13 @@ button { font: inherit; color: inherit; }
 #panel-content:empty { display: none; }
 #panel-content p { margin: .45rem 0 .7rem; }
 #panel-content, #more-links { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.invoice-checkout { display: grid; gap: .65rem; padding: .25rem; }
+.invoice-checkout label { font-weight: 660; }
+.invoice-checkout input, .invoice-checkout button { min-width: 0; width: 100%; border: 1px solid #9db0a1; border-radius: .58rem; padding: .7rem; font: inherit; }
+.invoice-checkout button { background: var(--forest); color: #fff; cursor: pointer; font-weight: 660; }
+.invoice-checkout a { color: var(--forest); text-align: center; padding: .5rem; }
+#invoice-checkout-status { color: #922719; }
+#invoice-checkout-status:empty { display: none; }
 #more-links { display: grid; padding: .075rem .2rem; margin: 0 -.2rem; }
 #more-links a, #more-links button { display: flex; justify-content: space-between; align-items: center; min-height: 2.75rem; padding: .4rem 0; border: 0; border-top: 1px solid var(--line); background: transparent; color: var(--forest); text-align: start; text-decoration: none; font-weight: 660; cursor: pointer; }
 #more-links a span { color: var(--muted); font-size: .78rem; font-weight: 500; }

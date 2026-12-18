@@ -17,6 +17,16 @@
     "journey/index.html": "804fb812d8530b5adb7c2fa3c3dfe0e29a4cb2156bec336e02cae3417a065871",
     "js/environment.js": "b87d45e9ae09946e218ac3856aad0d0d0de692e87518e4ed07a5119b1c2d9b25"
   },
+  "gift_cards": {
+    "existing": [
+      "plans.html", "portal/index.html", "js/environment.js", "member/billing.js", "pay/index.html", "pay/payment.js",
+      "member/app/index.html", "member/app/client-shell.js", "member/app/client-home.css"
+    ],
+    "overlay": [
+      "gift-cards.html", "gift-card-balance.html", "assets/images/gift-card-laurel.svg",
+      "css/gift-cards.css", "js/gift-cards.js", "pay/payment.css", "portal/portal-gift-cards.css", "portal/portal-gift-cards.js"
+    ]
+  },
   "justyn_round": [
     "portal/portal-contact-details.js", "portal/affiliate-office/live-operations.mjs",
     "plans.html", "js/enrollment88-family.js", "health-profile.html", "js/health-profile107-bridge.js", "js/health-profile91-data-3.js", "js/health-profile91-engine.js"

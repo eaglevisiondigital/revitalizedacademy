@@ -1,8 +1,30 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Secure Payment | ReVitalized Academy</title><link rel="stylesheet" href="/pay/payment.css?v=103"><script src="/runtime-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script><script defer src="/pay/nmi-card.js"></script><script defer src="/pay/payment.js?v=nmi-only-20261214"></script></head><body><main class="payment-page"><a href="/" aria-label="ReVitalized Academy home"><img class="payment-logo" src="/assets/images/revitalized-logo-dark-approved.png" alt="ReVitalized Academy"></a><h1>Secure Payment</h1><p id="payment-status" role="status" aria-live="polite">Loading your payment details…</p>
-<section id="payment-details" hidden><h2 id="payment-description"></h2><p id="payment-date" class="payment-date"></p><p id="payment-name"></p>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><title>Secure Payment | ReVitalized Academy</title><link rel="stylesheet" href="/pay/payment.css?v=gift-20261218"><script src="/runtime-config.js"></script><script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script><script defer src="/pay/nmi-card.js"></script><script defer src="/pay/payment.js?v=gift-20261218"></script></head><body><main class="payment-page"><a href="/" aria-label="ReVitalized Academy home"><img class="payment-logo" src="/assets/images/revitalized-logo-dark-approved.png" alt="ReVitalized Academy"></a><h1>Secure Payment</h1><p id="payment-status" role="status" aria-live="polite">Loading your payment details…</p>
+<section id="payment-details" hidden>
+<p id="payment-gift-receipt" class="payment-gift-receipt" role="status" hidden></p>
+<h2 id="payment-description"></h2><p id="payment-date" class="payment-date"></p><p id="payment-name"></p>
 <fieldset id="payment-enrollment-options" hidden>
   <legend>Choose how to pay</legend>
   <label><input id="payment-option-monthly" type="radio" name="enrollment-payment-option" value="monthly" checked> <span id="payment-option-monthly-text"></span></label>
   <label><input id="payment-option-prepaid" type="radio" name="enrollment-payment-option" value="prepaid"> <span id="payment-option-prepaid-text"></span></label>
 </fieldset>
-<dl id="payment-totals" class="payment-totals"></dl><h3>Payment schedule</h3><ol id="payment-schedule"></ol><p id="payment-recurring"></p><p id="payment-enrollment-terms" hidden></p><p id="payment-disclosure" class="payment-disclosure"></p><p id="payment-terms"></p><label id="payment-consent"><input id="consent" type="checkbox"> <span id="payment-consent-text"></span></label><label id="payment-recurring-consent" hidden><input id="recurring-consent" type="checkbox"> <span id="payment-recurring-consent-text"></span></label><div class="payment-actions"><button id="payment-begin" type="button">Continue to Secure Card Entry</button><button id="payment-refresh" type="button">Check Payment Status</button><button id="payment-cancel-recurring" type="button" hidden>Stop Automatic Payments</button><a id="payment-enrollment-return" href="/member/onboarding/" hidden>Return to Enrollment</a></div><div id="payment-card-entry" hidden></div><p>Your card details go directly to the payment processor. ReVitalized Academy does not receive your full card number or security code.</p></section></main></body></html>
+<dl id="payment-totals" class="payment-totals"></dl><h3>Payment schedule</h3><ol id="payment-schedule"></ol><p id="payment-recurring"></p><p id="payment-enrollment-terms" hidden></p><p id="payment-disclosure" class="payment-disclosure"></p><p id="payment-terms"></p>
+<fieldset id="payment-gift" hidden>
+  <legend>ReVitalized gift card</legend>
+  <div id="payment-gift-entry">
+    <label for="payment-gift-code">Gift card code <span>(optional)</span></label>
+    <div class="payment-gift-row">
+      <input id="payment-gift-code" type="text" maxlength="40" autocomplete="off" spellcheck="false"
+        autocapitalize="characters" aria-describedby="payment-gift-feedback" placeholder="RVA-XXXX-XXXX-XXXX-XXXX">
+      <button id="payment-gift-apply" type="button">Apply</button>
+    </div>
+    <a href="/gift-card-balance.html" target="_blank" rel="noopener noreferrer">Check gift card balance</a>
+  </div>
+  <dl id="payment-gift-breakdown" aria-live="polite" hidden>
+    <dt>From gift card</dt><dd id="payment-gift-applied"></dd>
+    <dt>Pay by card</dt><dd id="payment-gift-due"></dd>
+    <dt>Gift card balance after payment</dt><dd id="payment-gift-after"></dd>
+  </dl>
+  <p id="payment-gift-feedback" role="status" aria-live="polite"></p>
+  <button id="payment-gift-remove" type="button" hidden>Remove gift card</button>
+</fieldset>
+<label id="payment-consent"><input id="consent" type="checkbox"> <span id="payment-consent-text"></span></label><label id="payment-recurring-consent" hidden><input id="recurring-consent" type="checkbox"> <span id="payment-recurring-consent-text"></span></label><div class="payment-actions"><button id="payment-begin" type="button">Continue to Secure Card Entry</button><button id="payment-refresh" type="button">Check Payment Status</button><button id="payment-cancel-recurring" type="button" hidden>Stop Automatic Payments</button><a id="payment-enrollment-return" href="/member/onboarding/" hidden>Return to Enrollment</a></div><div id="payment-card-entry" hidden></div><p id="payment-card-privacy">Your card details go directly to the payment processor. ReVitalized Academy does not receive your full card number or security code.</p></section></main></body></html>

@@ -17,3 +17,44 @@
 #payment-enrollment-options legend { padding: 0 6px; font-weight: 700; }
 #payment-enrollment-options label { display: flex; align-items: flex-start; gap: 8px; }
 #payment-enrollment-options input { flex: none; margin: .35em 0 0; }
+
+#payment-gift, .payment-gift-receipt {
+  min-width: 0;
+  margin: 18px 0;
+  padding: 16px;
+  background: #f4f7f3;
+  border: 1px solid #c8dace;
+  border-radius: 10px;
+}
+#payment-gift legend { padding: 0 6px; font-weight: 700; }
+#payment-gift label { margin: 0 0 6px; font-weight: 600; }
+#payment-gift label span { font-weight: 400; }
+.payment-gift-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.payment-gift-row input { flex: 1 1 17rem; min-width: 0; text-transform: uppercase; }
+.payment-gift-row button { flex: 0 0 7rem; }
+#payment-gift-breakdown {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+#payment-gift-breakdown dd { margin: 0; text-align: right; font-weight: 700; }
+#payment-gift-breakdown :nth-last-child(-n+2) { border-top: 1px solid #c8dace; padding-top: 8px; }
+#payment-disclosure:empty { display: none; }
+#payment-gift a { color: #17533b; font-size: .94rem; text-underline-offset: 3px; }
+#payment-gift-feedback { margin: 12px 0 0; font-weight: 600; }
+#payment-gift-feedback:empty { display: none; }
+#payment-gift-code[aria-invalid="true"] { border-color: #9c2c20; }
+#payment-gift-feedback.is-error { color: #922719; }
+#payment-gift-remove { margin-top: 12px; color: #17533b; background: white; border: 1px solid #8fa499; }
+.payment-gift-receipt { border-left: 4px solid #b99350; font-weight: 600; }
+@media (max-width: 530px) {
+  .payment-gift-row button { flex-basis: 100%; }
+}
+@media (max-width: 365px) {
+  #payment-gift-code::placeholder { font-size: .8rem; }
+  #payment-gift-breakdown { grid-template-columns: 1fr; gap: 2px; }
+  #payment-gift-breakdown dd { text-align: left; margin-bottom: 6px; }
+  #payment-gift-breakdown dd:last-child { border-top: none; padding-top: 0; }
+}

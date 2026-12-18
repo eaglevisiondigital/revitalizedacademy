@@ -59,10 +59,11 @@
     return element;
   }
 
-  function invoiceLink(value) {
-    const checkout = window.RVA_PAYMENT_URL?.(value);
+  function invoiceLink(invoice) {
+    const checkout = window.RVA_PAYMENT_URL?.(invoice.hosted_invoice_url);
     if (!checkout) return null;
-    const link = node('a', 'View invoice', 'member-billing-invoice-link');
+    const canPay = window.RVA_ENV?.giftCheckoutPreview && invoice.amount_due_cents > 0 && invoice.status !== 'paid';
+    const link = node('a', canPay ? 'Pay or apply a gift card' : 'View invoice', 'member-billing-invoice-link');
     link.href = checkout;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
@@ -87,7 +88,7 @@
         time(invoice.paid_at || invoice.due_at || invoice.created_at),
         node('span', title(invoice.status))
       );
-      const link = invoiceLink(invoice.hosted_invoice_url);
+      const link = invoiceLink(invoice);
       if (link) row.append(link);
       list.append(row);
     }

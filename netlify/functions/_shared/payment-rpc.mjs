@@ -14,11 +14,14 @@ const safeErrors = new Set([
   'payment_processing', 'nothing_due', 'consent_required',
   'verified_sign_in_required', 'payments_unavailable', 'unbalanced_plan', 'existing_request_requires_recovery',
   'subscription_managed',
-  'invoice_not_available', 'invoice_delivery_in_progress', 'invoice_delivery_review', 'invoice_ledger_unmatched',
+  'invoice_not_available', 'invoice_amount_changed', 'invoice_delivery_in_progress', 'invoice_delivery_review', 'invoice_ledger_unmatched',
   'invoice_reconcile_required', 'invoice_market_unavailable', 'invoice_not_sent', 'reversal_not_available',
   'coaching_market_unavailable', 'coaching_quebec_unavailable', 'coaching_province_required',
   'coaching_province_mismatch', 'coaching_email_required', 'coaching_membership_exists',
   'enrollment_region_unavailable', 'enrollment_payment_request_exists',
+  'gift_card_invalid', 'gift_card_currency', 'gift_card_in_use', 'gift_card_already_applied',
+  'gift_card_changed', 'gift_card_unavailable', 'gift_card_forbidden', 'gift_card_reason_required',
+  'gift_card_duplicate_issue', 'invalid_request',
   'enrollment_payment_option_unavailable', 'enrollment_payment_option_locked',
 ]);
 
