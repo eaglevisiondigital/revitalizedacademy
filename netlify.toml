@@ -531,3 +531,12 @@
 
 [context."refs/pull/393/head".functions]
   directory = "scripts/staging/library-preview/empty"
+
+# Synthetic staff workspace preview only.
+[context."codex/rva-portal-controls-20261218"]
+  command = "node scripts/staging/workspace-review.cjs"
+  publish = "office-preview/public"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-portal-controls-20261218".functions]
+  directory = "scripts/staging/library-preview/empty"

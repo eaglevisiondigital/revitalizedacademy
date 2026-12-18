@@ -78,6 +78,7 @@ test('workspace preview uses its sample session and ships no live network bindin
     assert.match(html, /<script src="\/workspace-preview-fixture\.js" defer>/);
     assert.doesNotMatch(html, /cdn\.jsdelivr\.net|supabase\.min\.js/);
     assert.ok(html.includes("connect-src 'none'"));
+    assert.ok(html.includes('/css/review-standard.css'));
   }
   assert.match(read('_redirects'), /\/portal\/\?shell-preview=1/);
   assert.ok(read('_headers').includes("connect-src 'none'"));
