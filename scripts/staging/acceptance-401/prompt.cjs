@@ -19,7 +19,6 @@ module.exports = async (page, base, out) => {
     ]);
     assert(document.ok() && target.url() === home);
     const data = await summary.json();
-    console.log(data.items, data.roadmap_state, data.profile_complete);
     assert(data.standalone && data.items, 'Expected the standalone TEST profile');
     await target.locator('#member-intake').waitFor();
     await target.waitForFunction(() => {

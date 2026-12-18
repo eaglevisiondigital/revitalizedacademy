@@ -15,6 +15,7 @@ module.exports = async function switchDashboards(page, base, out) {
     const expected = ['Owner', 'Health & Hope Live'];
     if (!denied) expected.push(current === 'advocate' ? 'Advocate' : 'Advocate Office');
     if (current === 'advocate') {
+      for (const kind of ["tasks","contacts"]) await page.getByText("No "+kind+" to display.",{exact:true}).first().waitFor();
       await page.locator('.affiliate-live .office-heading strong').waitFor({state:'attached'});
       await page.waitForFunction(() => Array.from(document.styleSheets).some(s => s.href?.includes('/portal/affiliate-office/office.css') && s.cssRules.length));
     }
