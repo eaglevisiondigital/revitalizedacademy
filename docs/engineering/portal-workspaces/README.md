@@ -27,9 +27,23 @@ At a Glance directly follows the introduction. Both captures have identical head
 
 ![Operations Dashboard after removal](after/account-1440.png)
 
+## Production build verification
+
+The [production build](../../../netlify.toml#L3-L5) packages both portal documents and the shared stylesheet through the [release manifest](../../../config/release-338-public-files.json). Operations and Advocate use the same HTML document. The [portal builder](../../../scripts/release-338-portal.cjs#L45-L46) restores the source stylesheet link after incorporating the locked staff shell. Health & Hope Live already includes the link in its [own document](../../../portal/health-hope-live.html#L15). Read-only checks of the three live URLs also found this link once on each page. The existing production links were retained.
+
+The [recheck at `2fe8073`](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/50307016766) ran `scripts/build-production-vitality.cjs` with pinned assets. The [Chromium test](../../../tests/workspace-production-css.cjs) read the resulting 730-file `production-dist` with application scripts disabled and external traffic blocked. It checked the HTML and CSS hashes against the build receipt and confirmed an exact byte match between source and packaged CSS. The [build report](recheck/production-css.json) records the hashes and results.
+
+| Workspace route | Packaged document | Loaded stylesheet | Computed `--office-control-border` |
+| --- | --- | --- | --- |
+| `/portal/` | `portal/index.html` | `/css/review-standard.css?v=338` once | `2px solid #b29349` |
+| `/portal/?workspace=affiliate` | `portal/index.html` | `/css/review-standard.css?v=338` once | `2px solid #b29349` |
+| `/portal/health-hope-live` | `portal/health-hope-live.html` | `/css/review-standard.css?v=338` once | `2px solid #b29349` |
+
+Chromium found the scheduling, current mobile navigation and setup Sign Out [rules](../../../css/review-standard.css#L46-L68) in the loaded stylesheet on all three routes. The separate hosted test checked the rendered controls with synthetic sessions, including agreement setup. No production build was published.
+
 ## Gold outline inventory
 
-**16 distinct labels** = 1 scheduling action + 4 Health & Hope Live tabs + 10 Advocate tabs + 1 mobile setup Sign Out. The 18 non-sidebar measurements include one unchanged desktop Sign Out on cream. The remaining 17 gold borders include the same scheduling action at both widths. The two sidebar measurements are separate references.
+**16 distinct labels** cover one scheduling action, four Health & Hope Live tabs, ten Advocate tabs and mobile setup Sign Out. Of the [18 non-sidebar measurements](recheck/proof.json), one was the unchanged desktop Sign Out on cream. The 17 outlined observations include the same scheduling action at both widths. Two sidebar measurements served as separate references.
 
 The built [sidebar rule](../../../portal/affiliate-office/shell.css) uses a **1px solid #B29349** border and a separate 3px inset left accent in #D7AE4A. The [shared review stylesheet](../../../css/review-standard.css) uses that exact border color at the requested **2px** for the 16 labels below. Chrome read back `2px solid rgb(178, 147, 73)` on all of them. The sidebar kept its original border and accent. The new border contrasts from 3.19∶1 to 4.20∶1 against the emerald background gradient. Each label links to a hosted capture.
 
@@ -56,5 +70,8 @@ Two existing narrow-screen issues remain outside this change. The separate Advoc
 
 - [Before browser run](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/50300186420) · [Recorded routes, dashboard bounds and styles](before/proof.json) · `adbd126`
 - [After browser run](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/50300651193) · [Recorded routes, dashboard bounds, permissions and built CSS](after/proof.json) · `cb1d7be`
+- [DT recheck](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/50307016766) · [Hosted results and label inventory](recheck/proof.json) · [Production build results](recheck/production-css.json) · `2fe8073`
+
+All 12 hosted transitions, three restricted menus and 17 outlined observations passed on the recheck. The run captured 31 screenshots with no browser errors. Dashboard bounds, menu results and measured styles matched `d750fd5`. The header switcher regression passed all 64 states at 320, 390, 768 and 1440px with no hosted writes. Local Node suites passed 95 tests. One optional archive test skipped because `RVA_LOCKED_STATIC_DIR` was unset.
 
 The runs checked the deployed revision before and after browsing. The linked runs contain the full screenshot sets. Selected PNGs are retained here. The hosted fixture uses a sample session with external connections blocked. The preview hides Netlify’s injected review drawer, which would otherwise cover mobile controls. Local regression checks exercised 64 states across 320, 390, 768 and 1440px. Additional local sweeps compared 90 Health & Hope Live and Advocate Office states per build at 320, 390 and 1440px.

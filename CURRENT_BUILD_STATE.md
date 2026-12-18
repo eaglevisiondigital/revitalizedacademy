@@ -8,6 +8,8 @@ David Fowler approved production on December 17, 2026 at 20:56 CST. This superse
 
 The [hosted comparison and control inventory](docs/engineering/portal-workspaces/README.md) record all six header routes before and after removing the duplicate Operations Dashboard links. The original 24px introduction margin remains. Scheduling, current mobile links and mobile agreement setup Sign Out now use a 2px border in the sidebar’s #B29349. The switcher and sidebar are unchanged.
 
+The [production build check](docs/engineering/portal-workspaces/recheck/production-css.json) verified the existing shared stylesheet and gold rules on all three routes in the 730-file static candidate. The [hosted recheck](docs/engineering/portal-workspaces/recheck/proof.json) confirmed 16 distinct outlined labels and all 12 transitions. All 64 switcher states passed. The draft remains unpublished.
+
 Testing used synthetic accounts. Family Requests stayed hidden, and four Advocate sections showed unavailable views. No production, database or permission changes. A separate mobile review can address the narrow Advocate heading and light menu icons.
 
 ## Member password recovery · December 15, 2026 · PR only
