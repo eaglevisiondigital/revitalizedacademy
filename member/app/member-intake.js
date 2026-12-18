@@ -166,7 +166,15 @@
     async function load(userId) {
       if (scope?.userId !== userId) {
         reset();
-        scope = { userId, requests: new Map(), revision: 0,
+        // Deferral belongs to this member on this tab. Never write a placeholder
+        // measurement or count an unanswered question toward the Health Score.
+        const storageKey = 'rva:profile:deferred:' + userId;
+        const deferred = new Set();
+        try {
+          const keys = JSON.parse(sessionStorage.getItem(storageKey) || '[]');
+          for (const item of items) if (keys.includes(item.key)) deferred.add(item.key);
+        } catch { /* Private browsing can disable storage. */ }
+        scope = { userId, storageKey, deferred, requests: new Map(), revision: 0,
           guided: new URLSearchParams(location.search).has('health-score') };
       }
       const current = scope;
@@ -255,6 +263,12 @@
 
     async function skip(current, item) {
       if (scope !== current || current.busy) return;
+      if (current.summary.standalone || current.guided) {
+        current.deferred.add(item.key);
+        try { sessionStorage.setItem(current.storageKey, JSON.stringify([...current.deferred])); } catch {}
+        complete(current, item.title + ' skipped for now. You can add it later.');
+        return;
+      }
       ++current.revision;
       setBusy(current, true);
       status.textContent = 'Updating your choices…';
@@ -300,7 +314,7 @@
         });
         step.append(form);
       }
-      if (!current.guided && !current.summary.standalone && current.items[item.key] === 'pending') {
+      if (!current.deferred.has(item.key) && (current.guided || current.items[item.key] === 'pending')) {
         actions.append(control('Skip for now', () => void skip(current, item)));
       } else if (current.selected) actions.append(control('Cancel', () => { current.selected = undefined; render(current, true); }));
       if (focus) title.focus();
@@ -312,7 +326,7 @@
       if (current.summary.roadmap_state === 'completed') current.guided = false;
       const missing = items.filter(item => (!current.guided || !item.photo) && ['pending','skipped'].includes(current.items[item.key]));
       const active = missing.find(item => item.key === current.selected)
-        || missing.find(item => current.guided || current.items[item.key] === 'pending');
+        || missing.find(item => !current.deferred.has(item.key) && (current.guided || current.items[item.key] === 'pending'));
       const remaining = missing.filter(item => item !== active);
       const summary = current.summary;
       card.hidden = false;
@@ -322,7 +336,7 @@
       status.textContent = '';
       step.replaceChildren();
       list.replaceChildren();
-      heading.textContent = current.guided ? (active ? 'Health Score questions' : 'Your answers are saved')
+      heading.textContent = current.guided ? (active || missing.length ? 'Health Score questions' : 'Your answers are saved')
         : active || !summary.profile_complete ? 'Complete your profile' : 'Your profile';
       editor.textContent = summary.profile_complete ? 'Update answers'
         : summary.next_section ? 'Continue to ' + summary.next_section : 'Finish your profile';

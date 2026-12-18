@@ -83,3 +83,74 @@ test('The secure Journey asks for the enrollment link before exposing any questi
   assert.equal(w.document.querySelector('[data-health91-recovery]').hidden,false);
   assert.equal(w.document.querySelectorAll('[data-health91-stage] [name]').length,0);
 });
+
+// Justyn Oliver, Enrollment Form Changes Part 1, Basecamp 10614847189.
+const instructions = [
+  "Think specifically about the past 30 days and rate your lifestyle on how consistently you practice these habits and how well it seems to be working for you.",
+  "The only wrong answer is a dishonest one",
+  "1= Weak. Rarely doing it, with minimal results",
+  "10= Strong. Very consistent, with clear, reliable results"
+];
+const hydration = 'From 1-10, how consistently are you keeping hydrated, whole foods, staying physically active, getting restful sleep and how regularly are you having comfortable, regular bowel movements & urination?';
+const gut = 'From 1–10, how consistently do you eat a wide variety of plant foods, fermented foods, and fibers that you digest well, and how well does your gut respond through digestion, stool quality, and regularity?';
+const hormones = 'From 1–10, how well have you tried to eliminate hormone disruptors from your daily life and support a athletic physique and stable energy, mood, and libido by prioritizing your sleep, nutrition, exercise, recovery, and stress-management habits?';
+const onset = '10. Was there a specific illness, injury, pregnancy, surgery, medication, stressful event, infection, lifestyle change, or other event around the time the health symptoms started?';
+const order = ['1b','1a','1d','1e','1c','1f'];
+
+test('Member enrollment and Health Score apply all Dec 17 diagnostic changes with stable answer keys',async t=>{
+  for(const mode of ['','?health-score']){
+    const doc=await open(t,{},mode);
+    const goTo = index=>{
+      const jump=doc.querySelector('form select[aria-label]');
+      jump.selectedIndex=index;
+      jump.dispatchEvent(new doc.defaultView.Event('change'));
+    };
+    const question = name=>doc.querySelector('[name="'+name+'"]').closest('label').firstChild.textContent;
+    goTo(2);
+    assert.deepEqual([...doc.querySelectorAll('form > p')].slice(0,4).map(p=>p.textContent),instructions);
+    const fields = [...doc.querySelectorAll('form label select')];
+    assert.deepEqual(fields.map(f=>f.name),['rating2','rating1','rating4','rating5','rating3','rating6']);
+    assert.deepEqual(fields.map(f=>question(f.name).split('.')[0]),order);
+    assert.equal(question('rating1'),'1a. '+hydration);
+    goTo(3);
+    assert.equal(question('rating7'),'1g. '+gut);
+    assert.equal(question('rating8'),'1h. '+hormones);
+    goTo(5);
+    assert.equal(question('health10'),onset);
+  }
+});
+
+test('Journey displays the same diagnostic edits and restores each answer under its original ID',async t=>{
+  const {window:w}=new JSDOM(readFileSync('health-profile.html','utf8'),{
+    url:'https://example.invalid/health-profile.html',runScripts:'outside-only'
+  });
+  t.after(()=>w.close());
+  w.scrollTo=()=>{};
+  w.CSS={escape:value=>value};
+  w.sessionStorage.setItem('ra_enrollment_context_v2',JSON.stringify({
+    full_name:'Test Member',email:'member@example.invalid',enrollment_for:'self'
+  }));
+  let saved;
+  w.RA_HEALTH_PROFILE_JOURNEY={
+    savedAnswers:{diagnostic_01a:'8',diagnostic_01b:'5'},
+    saveProgress:async data=>{saved=data;}
+  };
+  for(const file of ['data-1','data-2','data-3','data-4','engine']){
+    w.eval(readFileSync('js/health-profile91-'+file+'.js','utf8'));
+  }
+  const next=async()=>{w.document.querySelector('[data-health91-next]').click(); await tick();};
+  const stage=w.document.querySelector('[data-health91-stage]');
+  const label=id=>stage.querySelector('[data-question-id="diagnostic_'+id+'"] label').textContent;
+  await next();
+  assert.equal(saved.sectionKey,'diagnostic_01a');
+  assert.deepEqual([...stage.querySelectorAll('header p')].map(p=>p.textContent),instructions);
+  assert.deepEqual([...stage.querySelectorAll('.health91-question-number')].slice(0,6).map(n=>n.textContent),order);
+  assert.equal(label('01a'),hydration);
+  assert.equal(label('01g'),gut);
+  assert.equal(label('01h'),hormones);
+  await next();
+  assert.equal(saved.answers.diagnostic_01a,'8');
+  assert.equal(saved.answers.diagnostic_01b,'5');
+  assert.equal('10. '+label('010'),onset);
+  assert.equal(stage.querySelector('[data-question-id=diagnostic_010] .health91-question-number').textContent,'10');
+});

@@ -303,3 +303,34 @@ test('Roadmap keeps its overview on score read failure and ignores results after
     assert.equal(calls.length,3);
   }
 });
+
+test('Skip unknown profile measurements without saving answers or granting score credit', async t => {
+  for (const query of ['', '?health-score']) {
+    const w = dom('member/app/index.html');
+    t.after(() => w.close());
+    w.history.replaceState({}, '', '/member/app/' + query);
+    run(w, 'member/app/member-intake.js');
+    const calls = [];
+    const intake = w.RVAMemberIntake.connect({ async rpc(name) {
+      calls.push(name);
+      return {data:{standalone:true, items:{height:'pending',weight:'pending'}}};
+    }});
+    const doc = w.document;
+    await intake.load('member');
+    const skip = () => [...doc.querySelectorAll('#member-intake-step button')].find(b => b.textContent === 'Skip for now').click();
+    skip();
+    assert.ok(doc.querySelector('[name=weight]'));
+    skip();
+    assert.equal(doc.querySelector('#member-intake form'), null);
+    assert.equal(intake.summary().items.height, 'pending');
+    assert.doesNotMatch(doc.querySelector('#member-intake-title').textContent, /saved/);
+    intake.reset();
+    await intake.load('member');
+    assert.equal(doc.querySelector('#member-intake form'), null);
+    doc.querySelector('[aria-label="Add height"]').click();
+    assert.ok(doc.querySelector('[name=height]'));
+    await intake.load('other');
+    assert.ok(doc.querySelector('[name=height]'));
+    assert.deepEqual(calls, Array(3).fill('member_health_questions'));
+  }
+});
