@@ -44,6 +44,7 @@ function build(env=process.env,output=path.join(root,'dist')){
     .replace(/<head([^>]*)>/i,'<head$1>\n<script src="/runtime-config.js"></script>\n<script src="/js/environment.js"></script>\n');
    if(billing&&file==='portal/index.html'){
     text=text.replace('src="portal-client-foundation.js?v=114"', 'src="portal-client-foundation.js?v=20261214"')
+      .replace(/(portal-staff-access\.js\?v=)[^"]+/, '$1billing-assigned-350')
       .replace('</body>', '<script defer src="/pay/nmi-card.js"></script>\n<script defer src="portal-test-hold.js?v=20261217"></script>\n</body>')
       .replace(/(portal-(?:(?:client-)?billing|invoices|overrides|payment-requests|coaching-membership|client-lifecycle)\.(?:js|css)\?v=)[^"]+/g,
         (_, prefix) => prefix + '20261217-r3');

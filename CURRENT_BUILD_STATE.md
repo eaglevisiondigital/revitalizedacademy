@@ -1,3 +1,7 @@
+## TEST billing access · PR #350
+
+The managed billing preview explicitly sends the assigned contact scope for staff invitations. The isolated TEST staff-management deployment accepts only preconfirmed, allowlisted Support and Financial accounts for those invitations. Its preflight allows #350, rejects other origins and still requires an authorized staff session. Worker credentials were staged for manual TEST use. No recurring job was enabled. Account provisioning and hosted payment proof remain open.
+
 ## Payment acceptance round 3 · isolated TEST
 
 [Round 3 implementation and verification](docs/engineering/billing-round3-verification.md) adds separate TEST hold and release, staff-generated recurring invoice drafts and a preview-bound invitation origin. TEST ledger entries 76–78 were verified. Two synthetic contacts, two pending memberships and one linked enrollment were seeded. The new SQL contract tests passed with rollback. Hosted sign-in, transactions, delivery and screen acceptance remain open. No production release.

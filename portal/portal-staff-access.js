@@ -352,12 +352,17 @@
         await load();
         return;
       }
+      const billingPreview=window.RVA_PUBLIC_CONFIG?.managedBillingOnly === true;
+      if(billingPreview && el("staff-invite-contact-scope").value!=="assigned"){
+        throw Error("Choose Assigned People Only for TEST billing staff.");
+      }
       const data=await invoke({
         action:"invite",
         display_name:name,
         email,
         phone,
         role,
+        ...(billingPreview ? {contact_scope:"assigned"} : {}),
         reason
       });
 
