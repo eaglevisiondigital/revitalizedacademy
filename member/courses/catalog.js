@@ -148,6 +148,52 @@
     }
   }
 
+  async function showResources(panel, client, current) {
+    status(panel, 'Loading resources…');
+    try {
+      const rows = await result(client.from('my_resources')
+        .select('title,description,resource_url,category').order('title'));
+      if (!current()) return;
+      panel.replaceChildren(element('h2','Your resources'));
+      if (!rows.length) panel.append(element('p','Guides and resources assigned to you will appear here.'));
+      for (const row of rows) {
+        const card = element('article', null, 'rva-article-card');
+        if (row.category) card.append(element('small', row.category));
+        card.append(element('h3',row.title));
+        if (row.description) card.append(element('p',row.description));
+        if (row.resource_url.startsWith('resource-file:')) {
+          const download = button('Download file', async () => {
+            download.disabled = true;
+            try {
+              const file = row.resource_url.slice('resource-file:'.length);
+              const data = await result(client.storage.from('learning-resources')
+                .createSignedUrl(file, 60, {download:true}));
+              if (!current()) return;
+              const link = element('a');
+              link.href = data.signedUrl;
+              link.rel = 'noreferrer';
+              link.click();
+              download.textContent = 'Download file';
+            } catch { download.textContent = 'Retry download'; }
+            finally { download.disabled = false; }
+          });
+          card.append(download);
+        } else if (/^https?:\/\//i.test(row.resource_url)) {
+          const link = element('a','Open resource');
+          link.href = row.resource_url;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          card.append(link);
+        } else card.append(element('p','Resource unavailable.'));
+        panel.append(card);
+      }
+    } catch {
+      if (!current()) return;
+      status(panel,'Resources could not be loaded.');
+      panel.append(button('Try again', () => showResources(panel,client,current)));
+    }
+  }
+
   function mount(container, client, isCurrent, fullAccess) {
     const region = element('div', null, 'rva-client-courses');
     const switcher = element('div', null, 'rva-course-switcher');
@@ -157,7 +203,8 @@
     const myCourses = button('My Courses', () => showView('mine'));
     switcher.append(library, myCourses);
     const articles = button('Articles', () => showView('articles'));
-    if (fullAccess) switcher.append(articles);
+    const resources = button('Resources', () => showView('resources'));
+    if (fullAccess) switcher.append(articles, resources);
     const reading = element('section', null, 'rva-article-feed rva-course-card');
     reading.setAttribute('aria-label','Articles');
     const listing = element('div', null, 'rva-course-list');
@@ -182,6 +229,7 @@
     const params = new URLSearchParams(location.search);
     let view = params.get('view') === 'mine' ? 'mine' : 'library';
     if (fullAccess && params.get('view')==='articles') view='articles';
+    if (fullAccess && params.get('view')==='resources') view='resources';
     let articleRun = 0;
     let listingReady = false;
     let request = 0;
@@ -197,10 +245,12 @@
     function showView(value, articleId = null) {
       view = value;
       const run = ++articleRun;
-      reading.hidden = view!=='articles';
-      listing.hidden = view==='articles';
+      reading.hidden = view!=='articles' && view!=='resources';
+      reading.setAttribute('aria-label',view==='resources'?'Resources':'Articles');
+      listing.hidden = !reading.hidden;
       reading.replaceChildren();
-      articles.setAttribute('aria-pressed', String(!reading.hidden));
+      articles.setAttribute('aria-pressed', String(view === 'articles'));
+      resources.setAttribute('aria-pressed', String(view === 'resources'));
       library.setAttribute('aria-pressed', String(view === 'library'));
       myCourses.setAttribute('aria-pressed', String(view === 'mine'));
       if (fullAccess) {
@@ -209,7 +259,9 @@
         if (!articleId) url.searchParams.delete('article');
         history.replaceState(history.state,'',url);
       }
-      if (view==='articles') {
+      if (view==='resources') {
+        void showResources(reading,client,() => isCurrent() && run===articleRun);
+      } else if (view==='articles') {
         if (!articleId) reading.append(element('h2','Latest articles'));
         void showArticles(reading, client, () => isCurrent() && run===articleRun, articleId);
       } else if (listingReady) renderListing();
@@ -370,6 +422,7 @@
     return {
       refreshFeed() {
         // A publisher may have changed the list while this tab was in the background.
+        if (view === 'resources') return showView(view);
         if (view !== 'articles' || new URLSearchParams(location.search).get('article')) return;
         const run = ++articleRun;
         const count = reading.querySelectorAll('.rva-article-card').length;

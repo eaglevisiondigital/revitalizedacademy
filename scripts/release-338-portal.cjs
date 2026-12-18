@@ -44,6 +44,12 @@ function shell(source, locked) {
   ]);
   const style = section(source, '  <link rel="stylesheet" href="/css/review-standard', '</head>');
   let result = replace(page, '</head>', style + '</head>');
+  // The locked session scripts replace everything before portal-pipeline.
+  // Both reviewed controls and their bindings must survive exactly once.
+  for (const marker of ['id="contact-details-form"', 'id="work-person-filter"',
+    'src="portal-contact-details.js?', 'src="portal-work-desk.js?']) {
+    if (result.split(marker).length !== 2) throw Error('Check contact and Team Work controls: ' + marker);
+  }
   // Keep the locked mission link, but ship the reviewed coaching stylesheet version.
   const coachingStyle = html => html.match(/href="portal-coaching\.css\?v=[\w-]+"/)[0];
   result = replace(result, coachingStyle(result), coachingStyle(source));

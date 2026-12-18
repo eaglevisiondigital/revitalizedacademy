@@ -103,6 +103,24 @@ async function check(browser,{db,actor,call,health,id},mode,width,dist) {
     await page.getByRole('heading',{name:heading}).waitFor();
     await page.reload();
     await page.getByRole('heading',{name:heading}).waitFor();
+    if (!before) {
+      const jump = page.getByRole('combobox',{name:'Go to profile page'});
+      assert.deepEqual(await page.locator('form label select').evaluateAll(nodes=>nodes.map(n=>n.name)),
+        ['rating2','rating1','rating4','rating5','rating3','rating6']);
+      const form = page.locator('form');
+      const first = await form.innerText();
+      for (const phrase of ['past 30 days','The only wrong answer is a dishonest one',
+        '1= Weak. Rarely doing it, with minimal results','10= Strong. Very consistent, with clear, reliable results',
+        '1a. From 1-10, how consistently are you keeping hydrated, whole foods',
+        'comfortable, regular bowel movements & urination?']) assert.ok(first.includes(phrase),phrase);
+      await shot('diagnostic-ratings',true);
+      await jump.selectOption({index:1});
+      assert.match(await form.innerText(),/plant foods, fermented foods, and fibers that you digest well/);
+      assert.match(await form.innerText(),/stable energy, mood, and libido by prioritizing your sleep/);
+      await jump.selectOption({index:3});
+      assert.match(await form.innerText(),/10\. Was there a specific illness,.*the health symptoms started\?/);
+      await jump.selectOption({index:0});
+    }
     assert.equal((await health('summary')).next_section,before?'Discovery Profile':'Health Diagnostic');
     const saved = await call('read');
     assert.deepEqual(basics.map((_,i)=>saved.answers['basic'+(i+1)]),basics);

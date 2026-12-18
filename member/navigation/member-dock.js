@@ -27,7 +27,7 @@
     ['/member/community/','Community','community'],
     ['/member/events/','Events','events'],
     ['/member/courses/','Learn','book'],
-    ['/member/ai-coach/','AI Advisor','advisor'],
+    ['/member/ai-coach/','Vitality Advisor','advisor'],
   ];
   const morePages = [
     ['/member/courses/?view=mine','My Courses','book'],

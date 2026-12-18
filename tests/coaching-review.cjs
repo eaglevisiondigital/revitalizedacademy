@@ -706,3 +706,86 @@ test('Task details recover from timeouts and clear private content if staff acce
   assert.equal($('#work-detail-notes').textContent,'');
   assert.equal($('#work-desk-list').textContent,'');
 });
+
+test('Team Work combines staff and advocate assignments with existing filters and scoped counts',async t=>{
+  const rows=[
+    {assigned_to:coach,assigned_name:'Review Coach',title:'Coach call'},
+    {assigned_to:'advocate',assigned_name:'Jordan',title:'Advocate call',work_category:'Calls'},
+    {assigned_to:'advocate',assigned_name:'Jordan',title:'Advocate email',work_category:'Email'},
+    {title:'General work'},
+    {task_type:'desk_client',title:'Client work'}
+  ].map((row,i)=>({task_id:String(i),status:'open',task_type:'desk',...row}));
+  const {$,window,emit}=harness(t,'work-desk',()=>({data:rows}));
+  const filter=$('#work-person-filter');
+  const list=$('#work-desk-list');
+  const choose=(select,value)=>{select.value=value;select.dispatchEvent(new window.Event('change'));};
+  $('#work-tab-team').click();await settle();
+  assert.equal(filter.closest('label').hidden,false);
+  choose(filter,'advocate');
+  assert.match(list.textContent,/Advocate call/);
+  assert.match(list.textContent,/Advocate email/);
+  assert.doesNotMatch(list.textContent,/Coach call|General work/);
+  assert.equal($('#work-desk-stats strong').textContent,'2');
+  choose($('#work-category-filter'),'Email');
+  assert.doesNotMatch(list.textContent,/Advocate call/);
+  assert.match(list.textContent,/Advocate email/);
+  choose($('#work-category-filter'),'');
+  choose(filter,'unassigned');
+  assert.match(list.textContent,/General work/);
+  assert.doesNotMatch(list.textContent,/Client work|Advocate/);
+  $('#work-tab-mine').click();await settle();
+  assert.equal(filter.closest('label').hidden,true);
+  assert.match(list.textContent,/Coach call/);
+  assert.doesNotMatch(list.textContent,/General work|Advocate/);
+  emit('ra:staff-access-reset');
+  assert.equal(filter.options.length,0);
+});
+
+test('Contact editor writes changed fields only, checks the row version and refreshes the open record',async t=>{
+  const writes=[],reopened=[];
+  const {$,window,emit}=harness(t,'contact-details',query=>{
+    writes.push(query);
+    return {data:contact};
+  });
+  window.RA_PORTAL.openContact=async id=>reopened.push(id);
+  $('#contact-content').classList.remove('hidden');
+  emit('ra:contact-opened',{contactId:contact,contact:{id:contact,updated_at:'v1',first_name:'Rowan',city:'Old town'}});
+  $('#contact-edit').click();
+  const form=$('#contact-details-form');
+  assert.equal(form.elements.first_name.value,'Rowan');
+  form.elements.city.value=' New town ';
+  form.elements.email.value='rowan@example.invalid';
+  form.requestSubmit();await settle();
+  assert.deepEqual(JSON.parse(JSON.stringify(writes)),[{rpc:'edit_contact_details',args:{p_contact:contact,p_version:'v1',
+    p_changes:{city:'New town',email:'rowan@example.invalid'}}}]);
+  assert.deepEqual(reopened,[contact]);
+  assert.match($('#contact-details-status').textContent,/saved/);
+});
+
+test('Contact editor handles SMS opt-in, stale saves, cancellation and lost permissions',async t=>{
+  const calls=[];
+  const {$,window,emit}=harness(t,'contact-details',query=>{
+    calls.push(query.rpc);
+    return query.args.p_changes.phone?{error:{message:'sms_permission_review'}}:{data:null};
+  });
+  $('#contact-content').classList.remove('hidden');
+  emit('ra:contact-opened',{contactId:contact,contact:{id:contact,updated_at:'v1',first_name:'Rowan',phone:'5550100'}});
+  $('#contact-edit').click();
+  const form=$('#contact-details-form');
+  form.elements.phone.value='5550111';
+  form.requestSubmit();await settle();
+  assert.match($('#contact-details-status').textContent,/SMS permission/);
+  assert.deepEqual(calls,['edit_contact_details']);
+  $('#contact-edit-cancel').click();
+  $('#contact-edit').click();
+  assert.equal(form.elements.phone.value,'5550100');
+  form.elements.first_name.value='Rob';
+  form.requestSubmit();await settle();
+  assert.match($('#contact-details-status').textContent,/record changed/);
+  window.RA_PORTAL.hasPermission=()=>false;
+  emit('ra:permissions-loaded');
+  assert.ok(form.classList.contains('hidden'));
+  assert.ok($('#contact-edit').classList.contains('hidden'));
+  form.requestSubmit();await settle();
+  assert.deepEqual(calls,['edit_contact_details','edit_contact_details']);
+});
