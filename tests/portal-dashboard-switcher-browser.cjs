@@ -86,7 +86,7 @@ function dashboardDocument(filename, requestUrl) {
   });
 }
 
-async function serveFixture(context) {
+async function serveFixture(context, controls) {
   const config = {
     environment: 'production', appOrigin: origin, paymentMode: 'existing',
     supabaseUrl: 'https://voalfpxiyznnqfcqcymd.supabase.co', supabaseKey: 'sb_publishable_fixture_only',
@@ -116,6 +116,9 @@ async function serveFixture(context) {
         if (!['owner', 'owner-setup', 'advocate'].includes(actor)) return route.fulfill({ status: 403, json: { error: 'access_denied' } });
         let data = { items: [], next_cursor: null };
         if (url.pathname.endsWith('/session')) {
+          if (await controls.denyAdvocate?.()) {
+            return route.fulfill({ status: 403, json: { error: 'access_denied' } });
+          }
           data = actor === 'owner-setup' ? { access: 'setup_required' } : {
             access: 'limited', profile: { referral_code: 'RVA-0123456789' }, capabilities: ['contacts', 'tasks', 'personal_links'],
           };
@@ -275,7 +278,8 @@ async function run() {
   try {
     for (const width of widths) {
       const context = await browser.newContext({ viewport: { width, height: 900 } });
-      await serveFixture(context);
+      const controls = {};
+      await serveFixture(context, controls);
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
@@ -313,8 +317,22 @@ async function run() {
       await page.waitForURL(url => url.pathname === portalPath);
       await checkDashboard(page, 'account', allDashboards); checkedStates++;
       assert.equal(await page.locator('body').getAttribute('data-ra-workspace'), 'dashboard');
-      await choose(page, 'health-hope-live');
-      await page.waitForURL(origin + hopePath);
+      // Inspect the menu while the access request is still held, before waiting for any link.
+      for (const denied of [true, false]) {
+        const { summary, header } = headerControls(page);
+        let visibleDuringCheck;
+        controls.denyAdvocate = async () => {
+          visibleDuringCheck = await summary.isVisible();
+          return denied;
+        };
+        await page.goto(origin + hopePath);
+        await summary.waitFor();
+        delete controls.denyAdvocate;
+        assert.equal(visibleDuringCheck, false, 'no partial menu while Advocate access is pending');
+        assert.deepEqual(await header.locator('a[data-dashboard]').allTextContents(),
+          denied ? ['Owner', 'Health & Hope Live'] : ['Owner', 'Health & Hope Live', 'Advocate Office']);
+        checkedStates++;
+      }
       await signOut(page); checkedStates++;
 
       await setSession(page, 'coach');
