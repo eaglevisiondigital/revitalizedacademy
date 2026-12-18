@@ -1,3 +1,7 @@
+## Justyn Round · December 17 requests · PR #397
+
+[Review routes, TEST observations and SQL dependencies](docs/engineering/justyn-round-1217/README.md). This branch includes the six enrollment edits, basic profile deferral, assigned coach view, private meetings and classes, follow-up tasks, Advocate Office changes, Team Work filtering, CRM edits and private resource uploads. Signed-in local checks used synthetic TEST accounts. Hosted role verification is blocked by the Cloud proxy. No production changes or merges.
+
 ## RVA weekly check-in · December 17, 2026 · PR #393 approved for production
 
 [Signed-in walk and acceptance evidence](docs/engineering/weekly-checkin/README.md) cover Justyn’s 12 questions, closing metrics, Q10 history, Progress and the assigned coach’s review. The member and coach used separate Chromium sessions on a local build of `5292f77` against live TEST `ferlxtisjxdvkjkgkqiy`. Netlify reports preview #393 ready. Direct browser verification on the hosted origin remains open because the Cloud network blocked that hostname.

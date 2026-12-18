@@ -65,7 +65,7 @@ async function office(t, page, {ref = code, wrongDestination = null} = {}) {
   const user = 'advocate-' + ref;
   const contacts = [{id: 'contact-1', first_name: 'Taylor', last_name: 'Testgarden'}];
   const requests = [], lost = [], downloads = [];
-  const profile = {referral_code: ref, status: 'active'};
+  const profile = {display_name: 'Riley <Owner>', referral_code: ref, status: 'active'};
   const network = t.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected network request'));
   installCanvas(win);
   host.addEventListener('click', event => {
@@ -100,6 +100,13 @@ async function office(t, page, {ref = code, wrongDestination = null} = {}) {
           return reply({destination_path: path, referral_code: ref,
             url: personalURL(path === wrongDestination ? other : ref, key)});
         }
+        case 'GET /api/affiliate-office/tasks':
+          return reply({items: Array.from({length: 6}, (_, n) => ({
+            id: 'task-' + n, contact_id: 'contact-1', priority: 'normal',
+            title: 'Task ' + n, status: 'open', due_at: '2024-01-02T14:00:00Z'
+          })), next_cursor: null});
+        case 'PATCH /api/affiliate-office/tasks/task-5':
+          return reply({id:'task-5'});
         case 'GET /api/affiliate-office/contacts':
           return reply({items: contacts, next_cursor: null});
         case 'POST /api/affiliate-office/contacts':
@@ -213,4 +220,86 @@ test('Referrals puts all four Add Contacts fields before the existing list and s
   assert.deepEqual(requests.find(r => r.route === 'POST /api/affiliate-office/contacts').body, fields);
   assert.equal(find('[data-affiliate-status]').textContent, 'Saved.');
   assert.match(find('.affiliate-list').textContent, /River Testgarden/);
+});
+
+test('Content Library previews approved graphics without issuing links and verifies access on download', async t => {
+  const {all, requests, downloads, click} = await office(t, 'content-library');
+  assert.deepEqual(all('.affiliate-share-image img').map(image => image.getAttribute('src')), assets.map(a => a[2]));
+  assert.deepEqual(all('.affiliate-share-image a').map(link => link.getAttribute('href')), assets.map(a => a[2]));
+  assert.equal(requests.some(request => request.route.endsWith('/links')), false);
+  for (const [path, key, image] of assets) {
+    assert.ok(readFileSync('.' + image).length > 1024);
+    await click(`[data-affiliate-action="download-image"][data-value="${path}"]`);
+    assert.equal(requests.at(-1).route, 'GET /api/affiliate-office/referral-profile');
+    assert.deepEqual(downloads.at(-1), {name: 'rva-' + key + '-share.png', href: origin + image});
+  }
+});
+
+test('advocate name, task paging, search, status changes and referral filtering stay in the live office', async t => {
+  const {doc, requests, find, all, click} = await office(t, 'dashboard');
+  assert.equal(find('.topbar-name').textContent, 'Riley <Owner>');
+  assert.match(find('.hero-copy').textContent, /Riley <Owner>/);
+  assert.equal(all('[data-office-results="tasks"] li').length, 5);
+  await click('[data-affiliate-action="next-page"]');
+  assert.equal(all('[data-office-results="tasks"] li').length, 1);
+  await click('[data-affiliate-action="complete-task"]');
+  assert.deepEqual(requests.at(-1), {route:'PATCH /api/affiliate-office/tasks/task-5', body:{status:'completed'}});
+  const change = (kind, name, value) => {
+    const field = find('[data-office-list="' + kind + '"] [name="' + name + '"]');
+    field.value = value;
+    field.dispatchEvent(new doc.defaultView.Event('input', {bubbles:true}));
+  };
+  change('tasks', 'status', 'completed');
+  assert.match(find('[data-office-results="tasks"]').textContent, /Task 5/);
+  await click('[data-affiliate-action="reopen-task"]');
+  assert.equal(requests.at(-1).body.status, 'open');
+  assert.equal(all('[data-office-results="tasks"] li').length, 0);
+  change('tasks', 'status', 'overdue');
+  change('tasks', 'query', 'task 3');
+  assert.equal(all('[data-office-results="tasks"] li').length, 1);
+  change('contacts', 'query', 'missing');
+  assert.equal(all('[data-office-results="contacts"] li').length, 0);
+  change('contacts', 'query', 'taylor');
+  assert.equal(all('[data-office-results="contacts"] li').length, 1);
+});
+
+test('397 TEST Office persists scoped tasks and notes and rejects other users and cross-origin writes', async t => {
+  const base='https://deploy-preview-397--revitalizedacademy.netlify.app';
+  const project='https://ferlxtisjxdvkjkgkqiy.supabase.co';
+  const context={deploy:{context:'deploy-preview'},site:{id:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06'}};
+  const account={id:'68141214-0000-4000-8000-000000000005',email:'test-justyn-advocate-'+'a'.repeat(18)+'@example.invalid',
+    email_confirmed_at:'2026-12-01',user_metadata:{full_name:'Riley Test'}};
+  t.mock.method(globalThis,'fetch',async url=>{
+    assert.equal(url,project+'/auth/v1/user');
+    return Response.json(account);
+  });
+  // The preview generates its binding at build time. Substitute a private in-memory blob.
+  const source=readFileSync(new URL('../netlify/justyn-preview-functions/office.mjs',import.meta.url),'utf8')
+    .replace("import {origin, project, key} from './_shared/binding.mjs';",
+      `const origin='${base}',project='${project}',key='fixture';`)
+    .replace("import {getStore} from '@netlify/blobs';",`
+      let saved;
+      const getStore=()=>({getWithMetadata:async()=>structuredClone(saved),
+        setJSON:async(_,data)=>{ saved={data,etag:'fixture'}; return {modified:true}; }});`);
+  const {default:handle}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+  const call=async(path,method='GET',body,origin=base)=>handle(new Request(base+'/api/affiliate-office/'+path,{
+    method,headers:{authorization:'Bearer synthetic',origin,'idempotency-key':crypto.randomUUID()},body:JSON.stringify(body)
+  }),context);
+  const data=async(...args)=>{
+    const response=await call(...args);
+    assert.equal(response.status,200);
+    return (await response.json()).data;
+  };
+  assert.equal((await data('session')).profile.display_name,'Riley Test');
+  const {id:contact_id}=(await data('contacts')).items[0];
+  const task={title:'Follow up',priority:'normal',contact_id};
+  assert.equal((await call('tasks','POST',task,'https://other.invalid')).status,403);
+  assert.equal((await call('tasks','POST',{...task,contact_id:'another'})).status,400);
+  const {id}=await data('tasks','POST',task);
+  await data('tasks/'+id,'PATCH',{status:'completed'});
+  assert.equal((await data('tasks')).items.find(item=>item.id===id).status,'completed');
+  await data('contacts/'+contact_id+'/notes','POST',{body:'Follow up tomorrow'});
+  assert.equal((await data('contacts/'+contact_id+'/notes')).items[0].body,'Follow up tomorrow');
+  account.id='another';
+  assert.equal((await call('tasks')).status,403);
 });

@@ -40,7 +40,7 @@ function mailbox() {
 
 export default async function hhlPreview(request, context) {
   const url = new URL(request.url), action = url.pathname.split('/').at(-1);
-  if (origin !== 'https://deploy-preview-338--revitalizedacademy.netlify.app' ||
+  if (!['https://deploy-preview-338--revitalizedacademy.netlify.app','https://deploy-preview-397--revitalizedacademy.netlify.app'].includes(origin) ||
       project !== 'https://ferlxtisjxdvkjkgkqiy.supabase.co' || url.origin !== origin ||
       context.deploy?.context !== 'deploy-preview' || context.site?.id !== 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06') {
     return reply({error:'not_found'},404);

@@ -46,8 +46,15 @@
   function showPage(page, {navigate = false, focus = false} = {}) {
     const availableLink = sidebarLinks.find(link => link.dataset.hhlPage === page && !link.closest('[hidden]'));
     const selected = availableLink || sidebarLinks[0];
-    if (activePage !== selected.dataset.hhlPage) closeHistory();
+    if (activePage !== selected.dataset.hhlPage) {
+      closeHistory();
+      if (groupDialog.open) groupDialog.close();
+    }
     activePage = selected.dataset.hhlPage;
+    document.querySelector('.hhl-staff-schedule').hidden = activePage === 'classes';
+    el('hhl-internal-meetings').hidden = activePage !== 'classes';
+    if (activePage === 'classes') void loadTeamEditor();
+    else if (!classFields.audience.disabled) classForm.reset();
     for (const section of pages) section.hidden = !section.dataset.hhlView.split(' ').includes(activePage);
     for (const link of pageLinks) {
       if (link.dataset.hhlPage === activePage) link.setAttribute('aria-current', 'page');
@@ -101,6 +108,7 @@
   });
   window.matchMedia?.('(max-width: 900px)').addEventListener?.('change', () => setMenu(false));
   window.addEventListener('hashchange', () => {
+    if (window.location.hash === '#team-meetings' || !el('hhl-team-view').hidden) return void boot();
     if (allowed && window.location.hash !== '#hhl-staff-main') showPage(window.location.hash.slice(1), {focus: true});
   });
 
@@ -127,10 +135,14 @@
     historyOpener = null;
     searchCriteria = {};
     eventFilter.replaceChildren(new Option('All events and dates',''));
+    el('hhl-team-view').hidden = true;
+    el('hhl-team-list').replaceChildren();
+    el('hhl-managed-meetings').replaceChildren();
     el('hhl-classes').replaceChildren();
     el('hhl-history-title').textContent = 'Session history';
     el('hhl-participation-summary').textContent = '';
     el('hhl-class-form').reset();
+    loadGroups(null);
     loadClassTypes([]);
     el('hhl-acceptance-panel').hidden=true;
     el('hhl-private-join').hidden = true; el('hhl-history-panel').hidden = true;
@@ -177,9 +189,29 @@
     switcherHost.hidden = false;
     portalLink.hidden = true;
   }
+  async function eventOperation(action, payload) {
+    const {data, error} = await client.rpc('hhl_event_operations', {p_action:action, p_data:payload})
+      .abortSignal(AbortSignal.timeout(15000));
+    if (error || !data) throw error || Error();
+    return data;
+  }
   async function api(action, data = {}, route = 'staff') {
     const captured = epoch, user = currentUser, session = (await client.auth.getSession()).data.session;
+    if (captured !== epoch || user !== currentUser) throw Error('Staff session changed.');
     if (!session || session.user.id !== user || !user) {clear(); throw Error('Sign in through the staff portal.');}
+    // The isolated static TEST preview has no event API proxy.
+    if (config.hhlClassGroupsPreview === true && config.supabaseUrl === 'https://ferlxtisjxdvkjkgkqiy.supabase.co'
+        && route === 'staff' && ['overview','class-save'].includes(action)) {
+      try {
+        return await eventOperation(action, data);
+      } catch (error) {
+        if (captured === epoch && error?.code === '42501') {
+          clear();
+          notice.textContent = 'Current staff access does not allow this event action.';
+        }
+        throw Error('Check your staff access and refresh the class schedule to try again.');
+      }
+    }
     const response = await fetch('/api/health-hope-live/'+route, {method: 'POST', headers: {'Content-Type':'application/json', Authorization: 'Bearer ' + session.access_token}, body: JSON.stringify(route==='staff'?{action,data}:data), cache: 'no-store', signal: AbortSignal.timeout(15000)});
     if (captured !== epoch || user !== currentUser) throw Error('Staff session changed.');
     const result = await response.json();
@@ -195,7 +227,71 @@
     return result;
   }
   function node(tag, text) {const element = document.createElement(tag); element.textContent = text; if (tag === 'button') element.className = 'button'; return element;}
+  const connect = el('hhl-connect'), followForm = el('hhl-connect-form');
+  const connectLinks = el('hhl-connect-links'), connectStatus = el('hhl-connect-status');
+  let selectedGuest;
+  function clearGuest() {
+    selectedGuest = null;
+    el('hhl-connect-name').textContent = connectStatus.textContent = '';
+    connectLinks.replaceChildren();
+    followForm.reset();
+  }
+  el('hhl-connect-close').onclick = () => connect.close();
+  connect.addEventListener('close', () => { if (!connect.open) clearGuest(); });
+
+  function connectGuest(person) {
+    if (!allowed || !person.contact_id) return;
+    clearGuest();
+    selectedGuest = {id: person.contact_id, user: currentUser};
+    el('hhl-connect-name').textContent = person.name;
+    if (person.email) {
+      const email = node('a', 'Email ' + person.email);
+      email.className = 'button';
+      email.href = 'mailto:' + encodeURIComponent(person.email).replace('%40', '@');
+      connectLinks.append(email);
+    }
+    followForm.hidden = false;
+    followForm.querySelector('button').disabled = false;
+    connect.showModal();
+  }
+
+  followForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const guest = selectedGuest, submit = followForm.querySelector('button');
+    if (!guest || !allowed || submit.disabled || followForm.hidden) return;
+    const title = followForm.elements.task.value.trim();
+    const due = new Date(followForm.elements.due.value);
+    if (!title || !Number.isFinite(due.valueOf())) {
+      connectStatus.textContent = 'Enter a task and a valid date and time.';
+      return;
+    }
+    submit.disabled = true;
+    connectStatus.textContent = 'Scheduling…';
+    try {
+      const {data, error} = await client.auth.getSession();
+      if (guest !== selectedGuest) return;
+      if (error || data.session?.user.id !== guest.user) { clear(); return; }
+      // The server rechecks event and CRM access, and derives both staff IDs.
+      const result = await client.rpc('hhl_schedule_follow_up', {
+        p_contact_id:guest.id, p_title:title, p_due_at:due.toISOString()
+      });
+      if (guest !== selectedGuest) return;
+      if (result.error || !result.data) {
+        connectStatus.textContent = 'Could not schedule this task. Check your access and try again.';
+        submit.disabled = false;
+        return;
+      }
+      followForm.hidden = true;
+      connectStatus.textContent = 'Follow-up scheduled for ' + due.toLocaleString() + '.';
+      el('hhl-connect-close').focus();
+    } catch {
+      if (guest === selectedGuest) connectStatus.textContent = 'Save unconfirmed. Check your tasks before trying again.';
+    }
+  });
+
   function resetRegistrants() {
+    if (connect.open) connect.close();
+    clearGuest();
     registrantGeneration++;
     registrantsLoading = registrantsLoaded = false;
     masterOffset = 0;
@@ -215,11 +311,9 @@
     const advocate = person.advocates.map(entry => entry.name).join(', ') || 'No Health Advocate link';
     const registration = next ? (person.status === 'confirmed' ? 'Confirmed' : 'Pending confirmation') : person.registered;
     const actions = node('td', '');
-    const link = node('a', person.contact_id ? 'Connect & follow up' : 'Review identity');
+    const link = person.contact_id ? button('Connect & Follow-Up', () => connectGuest(person)) : node('a', 'Review identity');
     link.className = 'button';
-    if (person.contact_id) {
-      link.href = '/portal/?contact=' + encodeURIComponent(person.contact_id);
-    } else {
+    if (!person.contact_id) {
       link.href = '#review-queue';
       link.dataset.hhlReviewLink = '';
     }
@@ -388,8 +482,72 @@
       el('hhl-staff-history').append(card);
     }
   }
-  function renderClasses(classes) {
-    const list = el('hhl-classes');
+  async function teamSchedule(action, payload = {}) {
+    const captured = epoch;
+    const {data,error} = await client.rpc('hhl_team_schedule', {p_action:action,p_data:payload})
+      .abortSignal(AbortSignal.timeout(15000));
+    if (captured !== epoch || error || !data) throw Error('Team meetings are unavailable. Check your access and refresh.');
+    return data;
+  }
+
+  async function showTeamSchedule() {
+    workspaceTitle.textContent = 'Team meetings';
+    document.querySelector('.hhl-staff-schedule').hidden = true;
+    notice.textContent = 'Checking team access…';
+    const captured = epoch;
+    const meetings = await teamSchedule('list');
+    if (captured !== epoch) return;
+    const list = el('hhl-team-list');
+    for (const meeting of meetings) {
+      const card = node('article','');
+      card.className = 'hhl-staff-card';
+      card.append(node('h3',meeting.title),node('p',when(meeting.starts_at)+' · '+meeting.minutes+' min'));
+      if (meeting.description) card.append(node('p',meeting.description));
+      if (meeting.has_zoom) card.append(button('Join on Zoom', async () => {
+        const url = await teamSchedule('join',{id:meeting.id,starts_at:meeting.starts_at});
+        if (captured !== epoch) return;
+        if (!/^https:\/\/([a-zA-Z0-9-]+\.)*zoom\.(us|com)\/(j|my)\//.test(url)) throw Error('Meeting link unavailable.');
+        window.location.assign(url);
+      }));
+      list.append(card);
+    }
+    el('hhl-team-view').hidden = false;
+    el('hhl-sign-in').hidden = true;
+    notice.textContent = meetings.length ? 'Times shown in Eastern time.' : 'No team meetings are scheduled for you.';
+  }
+
+  async function loadTeamEditor() {
+    const captured = epoch, generation = overviewGeneration;
+    const list = el('hhl-managed-meetings');
+    list.replaceChildren();
+    try {
+      const meetings = await teamSchedule('manage');
+      if (captured === epoch && generation === overviewGeneration) renderClasses(meetings,list);
+    } catch {
+      if (captured === epoch && generation === overviewGeneration) list.textContent = 'Unable to load meetings. Refresh to try again.';
+    }
+  }
+
+  function meetingMode(audience) {
+    const team = Boolean(audience);
+    const field = classFields.audience;
+    field.value = audience || 'team';
+    el('hhl-team-audience').hidden = field.disabled = !team;
+    el('hhl-access').disabled = el('hhl-access').hidden = team;
+    el('hhl-manage-groups').disabled = team;
+    el('hhl-name-label').textContent = team ? 'Meeting name' : 'Class name';
+    el('hhl-start-label').textContent = team ? 'First meeting (Eastern)' : 'First class (Eastern)';
+    el('hhl-zoom-hint').textContent = team ? 'Only the selected team can open the meeting link.' : 'Members can open the Zoom link after registration.';
+    classForm.querySelector('[type=submit]').textContent = team ? 'Save meeting' : 'Save class';
+    classForm.querySelector('[type=reset]').textContent = team ? 'Return to class form' : 'Clear class';
+  }
+  el('hhl-new-meeting').onclick = () => {
+    classForm.reset();
+    meetingMode('team');
+    classFields.title.focus();
+  };
+
+  function renderClasses(classes,list = el('hhl-classes')) {
     const form = el('hhl-class-form');
     list.replaceChildren();
     for (const item of classes) {
@@ -399,7 +557,11 @@
       copy.append(node('strong', item.title),
         node('p', [item.status, classTypes.get(item.class_type_id)?.name, when(item.starts_at), item.minutes + ' min', classSummary(item), item.zoom_url && 'Zoom',
           item.until_date && 'through ' + item.until_date].filter(Boolean).join(' · ')));
-      row.append(copy, button('Edit class', () => {
+      if (item.group_id) copy.append(node('strong', 'Group only · ' + (groups.get(item.group_id) || 'Group unavailable')));
+      if (item.audience) copy.append(node('strong', {staff:'Staff only',advocates:'Health advocates only',team:'Staff and health advocates'}[item.audience]));
+      row.append(copy, button(item.audience ? 'Edit meeting' : 'Edit class', () => {
+        form.reset();
+        meetingMode(item.audience);
         for (const key of ['id','title','minutes','repeat','until_date','status','revision','description','zoom_url']) {
           form.elements[key].value = item[key] ?? '';
         }
@@ -408,6 +570,7 @@
         updateSchedule();
         classFields.zoom_url.oninput();
         chooseType(item.class_type_id || '');
+        chooseGroup(item.group_id || '');
         form.elements.title.focus();
       }));
       list.append(row);
@@ -515,6 +678,7 @@
     const sessions=[...data.sessions].sort((a,b)=>rank(a.status)-rank(b.status)||Date.parse(a.starts_at)-Date.parse(b.starts_at));
     // A refresh must never silently change an edited restricted class to General.
     classForm.reset();
+    loadGroups(data.can_manage ? data.groups : null, data.classes || []);
     loadClassTypes(data.class_types || []);
     renderClasses(data.classes || []);
     eventFilter.replaceChildren(new Option('All events and dates', ''));
@@ -600,7 +764,8 @@
       }
       currentUser = session.user.id;
       logout.hidden = false;
-      await load();
+      if (window.location.hash === '#team-meetings') await showTeamSchedule();
+      else await load();
     } catch(error) {
       if (captured === epoch) notice.textContent = error.message;
     }
@@ -624,7 +789,17 @@
     }
     window.location.replace('/portal/');
   });
-  function submit(form,action,build){form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!allowed||!form.reportValidity())return;busy=true;const captured=epoch,submit=form.querySelector('[type=submit]');submit.disabled=true;try{await api(action,build(form));if(captured!==epoch)return;form.reset();await load();
+  function submit(form,action,build){form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!allowed||!form.reportValidity())return;busy=true;const captured=epoch,submit=form.querySelector('[type=submit]');submit.disabled=true;try{
+      const payload = build(form);
+      if (action === 'class-save' && payload.audience) {
+        await teamSchedule('save',payload);
+        if (captured !== epoch) return;
+        form.reset();
+        await loadTeamEditor();
+        if (captured === epoch) notice.textContent = 'Team meeting saved.';
+        return;
+      }
+      await api(action,payload);if(captured!==epoch)return;form.reset();await load();
       if(captured === epoch && action==='session-save') showPage('event-operations',{navigate:true,focus:true});
       if(captured === epoch && action==='class-save') el('hhl-classes').scrollIntoView?.({block:'center'});}catch(error){if(captured===epoch)notice.textContent=error.message;}finally{busy=false;submit.disabled=false;}});}
   const classForm = el('hhl-class-form');
@@ -635,6 +810,159 @@
   const typeChange = el('hhl-type-change');
   const visibility = el('hhl-type-view');
   const registration = el('hhl-type-join');
+  const groupDialog = el('hhl-groups'), groupPicker = el('hhl-group-picker');
+  const groupControls = el('hhl-group-controls'), groupStatus = el('hhl-group-status');
+  const groupQuery = el('hhl-group-query'), groupName = el('hhl-group-name');
+  const groupUse = el('hhl-group-use'), groupSelect = classFields.group_id;
+  const groupMembers = el('hhl-group-members'), groupCandidates = el('hhl-group-candidates');
+  const groups = new Map();
+  let linkedClasses = [], originalGroup = '', groupRequest = 0;
+
+  function addGroup(group) {
+    groups.set(group.id, group.name);
+    groupPicker.add(new Option(group.name, group.id));
+    groupSelect.add(new Option(group.name, group.id));
+  }
+  function resetRoster() {
+    ++groupRequest;
+    groupControls.disabled = false;
+    groupName.value = groupQuery.value = groupStatus.textContent = el('hhl-group-links').textContent = '';
+    groupMembers.replaceChildren();
+    groupCandidates.replaceChildren();
+    el('hhl-group-detail').hidden = groupUse.hidden = true;
+  }
+  function loadGroups(rows, classes = []) {
+    if (groupDialog.open) groupDialog.close();
+    resetRoster();
+    groups.clear();
+    const enabled = Array.isArray(rows);
+    linkedClasses = enabled ? classes.filter(item => item.group_id) : [];
+    el('hhl-manage-groups').hidden = el('hhl-class-group').hidden = groupSelect.disabled = !enabled;
+    groupPicker.replaceChildren(new Option('Choose a group…', ''));
+    groupSelect.replaceChildren(new Option('No group restriction', ''));
+    if (enabled) rows.forEach(addGroup);
+    chooseGroup('');
+  }
+  function chooseGroup(id) {
+    originalGroup = id;
+    groupSelect.value = id;
+    updateGroupAccess();
+  }
+  function updateGroupAccess() {
+    const unknown = originalGroup && !groups.has(originalGroup);
+    const limited = Boolean(groupSelect.value);
+    const confirm = el('hhl-confirm-unlink');
+    confirm.checked = false;
+    confirm.disabled = el('hhl-unlink-group').hidden = !originalGroup || limited || Boolean(unknown);
+    groupSelect.setCustomValidity(unknown ? 'Refresh and reopen this class to verify its group.' : '');
+    typeSelect.options[0].text = limited ? 'General · group members' : 'General · all members';
+    visibility.options[0].text = registration.options[0].text = limited ? 'All group members' : 'All members';
+    el('hhl-group-hint').textContent = unknown ? groupSelect.validationMessage
+      : limited ? 'Only members of this group can see the class. Any class type rules still apply.'
+      : 'Choose a group to limit who can see and join every meeting of this class.';
+  }
+  groupSelect.onchange = updateGroupAccess;
+
+  function rosterRow(person, member) {
+    const row = node('div', '');
+    row.className = 'list-row';
+    const identity = node('div', '');
+    const label = member ? 'Remove' : 'Add';
+    const suffix = person.contact_id.slice(-8);
+    identity.append(node('strong', person.name), node('small', 'ID …' + suffix));
+    const change = node('button', label);
+    change.type = 'button';
+    change.setAttribute('aria-label', label + ' ' + person.name + ' ' + suffix);
+    change.onclick = () => {
+      if (!row.isConnected || groupControls.disabled) return;
+      if (member && !window.confirm('Remove ' + person.name + ' from ' + groups.get(groupPicker.value) + ' and revoke access to its linked classes?')) return;
+      void requestGroup(member ? 'group-remove' : 'group-add', {contact_id:person.contact_id});
+    };
+    row.append(identity, change);
+    return row;
+  }
+  async function requestGroup(action = 'group-roster', payload = {}) {
+    if (!allowed || management.hidden || !groupDialog.open || groupControls.disabled) return;
+    const captured = epoch, request = ++groupRequest;
+    const current = () => captured === epoch && request === groupRequest && groupDialog.open && !management.hidden;
+    groupControls.disabled = groupUse.hidden = true;
+    groupStatus.textContent = action === 'group-roster' ? 'Loading members…' : 'Saving…';
+    groupMembers.replaceChildren();
+    groupCandidates.replaceChildren();
+    let saved = '';
+    try {
+      const session = (await client.auth.getSession()).data.session;
+      if (!current()) return;
+      if (!session || session.user.id !== currentUser) return clear();
+      if (action === 'group-create') {
+        const group = await eventOperation(action, payload);
+        if (!current()) return;
+        addGroup(group);
+        groupPicker.value = group.id;
+        groupName.value = groupQuery.value = '';
+        saved = 'Group created. ';
+      } else if (action !== 'group-roster') {
+        await eventOperation(action, {group_id:groupPicker.value, ...payload});
+        if (!current()) return;
+        saved = action === 'group-add' ? 'Member added. ' : 'Member removed. ';
+      }
+      const group_id = groupPicker.value;
+      const linked = linkedClasses.filter(item => item.group_id === group_id);
+      el('hhl-group-links').textContent = linked.length ? 'Linked classes · ' + linked.map(item => item.title).join(', ') : 'No classes linked yet.';
+      el('hhl-group-detail').hidden = false;
+      const {members, candidates} = await eventOperation('group-roster', {group_id, query:groupQuery.value.trim()});
+      if (!current()) return;
+      groupMembers.replaceChildren(...members.map(person => rosterRow(person, true)));
+      groupCandidates.replaceChildren(...candidates.map(person => rosterRow(person, false)));
+      if (!members.length) groupMembers.append(node('p','No members yet.'));
+      if (!candidates.length) groupCandidates.append(node('p','No matching accounts.'));
+      if (candidates.length === 25) groupCandidates.append(node('p','First 25 results. Refine your search to see more.'));
+      groupStatus.textContent = saved + members.length + (members.length === 1 ? ' member' : ' members') + ' in ' + groups.get(group_id) + '.';
+      groupUse.hidden = false;
+    } catch (error) {
+      if (!current()) return;
+      if (error?.code === '42501') {
+        clear();
+        notice.textContent = 'Sign in with group management access to continue.';
+        return;
+      }
+      groupStatus.textContent = error?.code === '23505' && action === 'group-create'
+        ? 'That name is taken. Enter another group name.'
+        : saved + 'Could not verify the group. Refresh and check membership before trying again.';
+    } finally {
+      if (current()) groupControls.disabled = false;
+    }
+  }
+  function openGroups() {
+    if (!allowed || management.hidden || groupSelect.disabled) return;
+    resetRoster();
+    groupPicker.value = groupSelect.value || '';
+    groupDialog.showModal();
+    if (groupPicker.value) void requestGroup();
+    else (groups.size ? groupPicker : groupName).focus();
+  }
+  el('hhl-manage-groups').onclick = el('hhl-edit-groups').onclick = openGroups;
+  el('hhl-group-close').onclick = () => groupDialog.close();
+  groupDialog.onclose = () => { if (!groupDialog.open) resetRoster(); };
+  groupPicker.onchange = () => {
+    resetRoster();
+    if (groupPicker.value) void requestGroup();
+  };
+  el('hhl-create-group').onsubmit = event => {
+    event.preventDefault();
+    if (groupName.value.trim()) void requestGroup('group-create', {name:groupName.value.trim()});
+    else groupStatus.textContent = 'Enter a group name.';
+  };
+  el('hhl-group-search').onsubmit = event => {
+    event.preventDefault();
+    if (groupPicker.value) void requestGroup();
+  };
+  groupUse.onclick = () => {
+    groupSelect.value = groupPicker.value;
+    updateGroupAccess();
+    groupDialog.close();
+    groupSelect.focus();
+  };
   function loadClassTypes(types) {
     classTypes.clear();
     typeSelect.replaceChildren(new Option('General · all members',''));
@@ -705,7 +1033,9 @@
     classFields.zoom_url.setCustomValidity(!value || valid ? '' : 'Use a Zoom meeting link starting with https:// and containing /j/ or /my/.');
   };
   classForm.onreset = () => {
+    meetingMode(null);
     chooseType('');
+    chooseGroup('');
     classFields.id.defaultValue = '';
     classFields.revision.defaultValue = '';
     classFields.zoom_url.setCustomValidity('');
@@ -720,6 +1050,7 @@
     const payload = {...Object.fromEntries(data), weekdays:data.getAll('weekdays').map(Number)};
     const adding = typeSelect.value==='new';
     delete payload.class_type_name;
+    if (payload.audience) return payload;
     if (adding || typeChange.checked) {
       if (adding) payload.class_type_id = '';
       payload.type_rules = {visibility:visibility.value,registration:registration.value,

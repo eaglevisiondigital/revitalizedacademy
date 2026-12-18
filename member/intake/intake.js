@@ -23,9 +23,10 @@
     health67:'Current supplements', discovery10:'Health priorities'
   };
   // Keep the MK4 source and existing answer keys independent of display order.
+  const ratingOrder = [2,1,4,5,3,6,7,8,9,10,11,12];
   const section = (title,prefix,items) => ({
     title, questions:items.flatMap((text,index) => Array.isArray(text)
-      ? text.slice(1).map((label,j) => ({id:'rating'+(j+1),label:'1'+String.fromCharCode(97+j)+'. '+label}))
+      ? ratingOrder.map(n => ({id:'rating'+n,label:'1'+String.fromCharCode(96+n)+'. '+text[n]}))
       : [{id:prefix+(index+1),label:(index+1)+'. '+text}])
   });
   const lead = section('New Lead','lead',window.MK4['New Lead']);
@@ -212,7 +213,9 @@
       pages.forEach((page,i)=>{
         const start = page.items[0].label.split('.')[0];
         const end = page.items.at(-1).label.split('.')[0];
-        const range = start===end ? start : start+' – '+end;
+        const range = page.items[0].id.startsWith('rating')
+          ? page.items.map(q=>q.label.split('.')[0]).join(', ')
+          : start===end ? start : start+' – '+end;
         jump.add(new Option(page.title==='Measurements' ? page.title : page.title+' · '+range,i));
       });
       jump.value = String(index);
@@ -223,7 +226,9 @@
       bar.value = index+1;
       bar.setAttribute('aria-label','Profile pages');
       form.replaceChildren(node('small','Page '+(index+1)+' of '+pages.length),bar,heading,jump);
-      if (items[0].id.startsWith('rating')) form.append(node('p',instructions));
+      if (items[0].id.startsWith('rating')) {
+        for (const line of instructions.split('\n')) form.append(node('p',line));
+      }
       form.append(node('p','Save before leaving. Enter N/A where a written question does not apply.'));
       for (const {id,label} of items) {
         const row = node('label',label);

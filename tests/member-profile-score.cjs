@@ -303,3 +303,96 @@ test('Roadmap keeps its overview on score read failure and ignores results after
     assert.equal(calls.length,3);
   }
 });
+
+test('Skip unknown profile measurements without saving answers or granting score credit', async t => {
+  for (const query of ['', '?health-score']) {
+    const w = dom('member/app/index.html');
+    t.after(() => w.close());
+    w.history.replaceState({}, '', '/member/app/' + query);
+    run(w, 'member/app/member-intake.js');
+    const calls = [];
+    const intake = w.RVAMemberIntake.connect({ async rpc(name) {
+      calls.push(name);
+      return {data:{standalone:true, items:{height:'pending',weight:'pending'}}};
+    }});
+    const doc = w.document;
+    await intake.load('member');
+    const skip = () => [...doc.querySelectorAll('#member-intake-step button')].find(b => b.textContent === 'Skip for now').click();
+    skip();
+    assert.ok(doc.querySelector('[name=weight]'));
+    skip();
+    assert.equal(doc.querySelector('#member-intake form'), null);
+    assert.equal(intake.summary().items.height, 'pending');
+    assert.doesNotMatch(doc.querySelector('#member-intake-title').textContent, /saved/);
+    intake.reset();
+    await intake.load('member');
+    assert.equal(doc.querySelector('#member-intake form'), null);
+    doc.querySelector('[aria-label="Add height"]').click();
+    assert.ok(doc.querySelector('[name=height]'));
+    await intake.load('other');
+    assert.ok(doc.querySelector('[name=height]'));
+    assert.deepEqual(calls, Array(3).fill('member_health_questions'));
+  }
+});
+
+test('Client profile shows the nine dashboard items, reads protected photos on request and clears on permission refresh', async t => {
+  const w = dom('portal/index.html');
+  t.after(() => w.close());
+  const doc = w.document;
+  const section = doc.querySelector('#client-member-profile');
+  const fire = (name,contactId) => doc.dispatchEvent(new w.CustomEvent('ra:'+name,{detail:{contactId}}));
+  const photos = [], revoked = [];
+  w.URL.createObjectURL = () => 'blob:photo';
+  w.URL.revokeObjectURL = url => revoked.push(url);
+  let allowed = true, pending;
+  const calls = [];
+  w.RA_PORTAL = {
+    hasPermission: key => allowed || key !== 'health.private.view',
+    authClient: {
+      storage: {from: bucket => ({download: async path => {photos.push([bucket,path]); return {data:{}};}})},
+      rpc: async (name,{target}) => {
+        if (name === 'review_member_profile') return {error:{code:'42501'}};
+        calls.push([name,target]);
+        if (target === 'blocked') return {error:{code:'42501'}};
+        if (target === 'previous') return new Promise(resolve => { pending = resolve; });
+        return {data:{
+          age:'39', height:'173 cm', weight:'70 kg', blood_pressure:{systolic:120,diastolic:80},
+          resting_pulse:{value:62}, wearable:{ownership:'yes',type:'band',name:'<b>Tracker</b>'},
+          photos:{progress_before:target+'/before.png',progress_after:'someone-else/after.png'},
+          items:{progress_after:'skipped'},goals:[{title:'Walk',description:'Morning'}]
+        }};
+      }
+    }
+  };
+  run(w,'portal/portal-starting-score.js');
+  fire('contact-opened','previous');
+  fire('contact-opened','current');
+  await tick();
+  pending({data:{age:'88'}});
+  await tick();
+  assert.equal(section.hidden,false);
+  assert.deepEqual(calls[1],['coach_member_profile','current']);
+  assert.deepEqual([...section.querySelectorAll('.contact-info-grid > div')].map(el=>el.textContent),[
+    'Age39','Height173 cm','Weight70 kg','Blood pressure120/80 mmHg','Resting pulse62 bpm',
+    'Wearable device<b>Tracker</b> · band','Before progress photoView photo','After progress photoSkipped','GoalsWalk · Morning'
+  ]);
+  assert.equal(section.querySelector('b'),null);
+  assert.deepEqual(photos,[]);
+  section.querySelector('.contact-info-grid button').click();
+  await tick();
+  assert.deepEqual(photos,[['progress-photos','current/before.png']]);
+  assert.equal(section.querySelector('img').hidden,false);
+  fire('permissions-refresh');
+  assert.deepEqual(revoked,['blob:photo']);
+  assert(section.hidden);
+  assert.equal(section.querySelector('.contact-info-grid').textContent,'');
+  allowed = false;
+  fire('permissions-loaded');
+  await tick();
+  assert.equal(calls.length,2);
+  allowed = true;
+  fire('contact-opened','blocked');
+  await tick();
+  assert(section.hidden);
+  assert.equal(calls.length,3);
+});

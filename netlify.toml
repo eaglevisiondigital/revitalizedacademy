@@ -531,3 +531,36 @@
 
 [context."refs/pull/393/head".functions]
   directory = "scripts/staging/library-preview/empty"
+
+[context."codex/justyn-round-1217"]
+  command = "node scripts/build-justyn-preview.cjs --founder-round"
+  publish = "founder-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/justyn-round-1217".environment]
+  NODE_VERSION = "24"
+
+[context."codex/justyn-round-1217".functions]
+  directory = "netlify/justyn-preview-functions"
+
+[context."pull/397/head"]
+  command = "node scripts/build-justyn-preview.cjs --founder-round"
+  publish = "founder-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/397/head".environment]
+  NODE_VERSION = "24"
+
+[context."pull/397/head".functions]
+  directory = "netlify/justyn-preview-functions"
+
+[context."refs/pull/397/head"]
+  command = "node scripts/build-justyn-preview.cjs --founder-round"
+  publish = "founder-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/397/head".environment]
+  NODE_VERSION = "24"
+
+[context."refs/pull/397/head".functions]
+  directory = "netlify/justyn-preview-functions"

@@ -301,7 +301,7 @@ async function exercisePreview(t, source) {
       const destinations = [...sidebar.querySelectorAll('nav.office-nav a[data-hhl-page]')];
       assert.deepEqual(destinations.map(link => [link.dataset.hhlPage, link.textContent.trim()]), [
         ['event-operations', 'Event Operations'], ['retention', 'Retention & Provider Cleanup'],
-        ['thursday-drafts', 'Thursday Drafts'], ['scheduling', 'Scheduling'], ['release-controls', 'Release Controls'],
+        ['thursday-drafts', 'Thursday Drafts'], ['scheduling', 'Scheduling'], ['classes', 'Classes & team meetings'], ['release-controls', 'Release Controls'],
         ['master-registrants', 'Master Registrants'], ['next-session-registrants', 'Next Session Registrants'],
         ['registered-guests', 'Registered Guests'], ['verified-attendance', 'Verified Attendance'], ['review-queue', 'Review Queue'],
       ]);

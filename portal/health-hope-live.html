@@ -8,10 +8,10 @@
   <script src="/runtime-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js" defer></script>
   <script src="/portal/portal-dashboard-switcher.js" defer></script>
-  <script src="/portal/health-hope-live.js?v=13" defer></script>
+  <script src="/portal/health-hope-live.js?v=14" defer></script>
   <link rel="stylesheet" href="/portal/affiliate-office/office.css">
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
-  <link rel="stylesheet" href="/portal/health-hope-live.css?v=10">
+  <link rel="stylesheet" href="/portal/health-hope-live.css?v=11">
   <link rel="stylesheet" href="/css/review-standard.css?v=338">
 </head>
 <body class="hhl-staff-page">
@@ -45,6 +45,7 @@
           <a href="#retention" data-hhl-page="retention" data-hhl-manage hidden><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-retention"/></svg><span>Retention &amp; Provider Cleanup</span></a>
           <a href="#thursday-drafts" data-hhl-page="thursday-drafts" data-hhl-manage hidden><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-drafts"/></svg><span>Thursday Drafts</span></a>
           <a href="#scheduling" data-hhl-page="scheduling" data-hhl-manage hidden><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-calendar"/></svg><span>Scheduling</span></a>
+          <a href="#classes" data-hhl-page="classes" data-hhl-manage hidden><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-calendar"/></svg><span>Classes &amp; team meetings</span></a>
           <a href="#release-controls" data-hhl-page="release-controls" data-hhl-manage hidden><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-settings"/></svg><span>Release Controls</span></a>
         </nav>
         <div class="nav-caption" id="hhl-participation-navigation-title">Participation</div>
@@ -94,6 +95,11 @@
       <p id="hhl-staff-status" role="status">Checking staff access…</p>
       <a class="button" id="hhl-sign-in" href="/portal/" hidden>Sign in through the staff portal</a>
 
+      <section class="panel" id="hhl-team-view" hidden>
+        <h2>Next eight weeks</h2>
+        <div id="hhl-team-list"></div>
+        <a class="button" href="/portal/">Back to the office</a>
+      </section>
       <section id="hhl-staff-workspace" class="page-content" hidden>
         <div class="hhl-workspace-actions actions">
           <a class="button primary" href="#scheduling" data-hhl-page="scheduling" data-hhl-manage hidden>Schedule events &amp; group classes</a>
@@ -175,15 +181,67 @@
             <p>New sessions begin in draft. Zoom sessions must pass validation before publication. Changes create a new revision and replace pending notifications.</p>
           </section>
 
-          <section class="panel" data-hhl-view="scheduling" aria-labelledby="hhl-classes-title" hidden>
-            <h2 id="hhl-classes-title">Group classes</h2>
+          <section class="panel" data-hhl-view="classes scheduling" aria-labelledby="hhl-classes-title" hidden>
+            <div class="panel-heading">
+              <h2 id="hhl-classes-title">Group classes</h2>
+              <button class="button" id="hhl-manage-groups" type="button" aria-haspopup="dialog" hidden>Manage groups</button>
+            </div>
             <p>Published classes appear in member Events. Repeating classes keep the same Eastern time when clocks change.</p>
+            <dialog id="hhl-groups" class="office-dialog" aria-labelledby="hhl-groups-title">
+              <div class="dialog-inner">
+                <div class="dialog-heading">
+                  <h2 id="hhl-groups-title">Class groups</h2>
+                  <button id="hhl-group-close" type="button" class="button">Close</button>
+                </div>
+                <p>Add each account separately. Changes apply immediately to all linked classes.</p>
+                <fieldset id="hhl-group-controls">
+                  <legend class="sr-only">Manage class groups</legend>
+                  <form id="hhl-create-group">
+                    <label>New group name<input id="hhl-group-name" class="field" maxlength="80" required autocomplete="off" placeholder="e.g. Family movement"></label>
+                    <button type="submit" class="button primary">Create group</button>
+                  </form>
+                  <label>Group<select class="field" id="hhl-group-picker"></select></label>
+                  <div id="hhl-group-detail" hidden>
+                    <p id="hhl-group-links"></p>
+                    <form id="hhl-group-search">
+                      <label>Find an account<input id="hhl-group-query" type="search" class="field" maxlength="80" placeholder="Name or contact ID" autocomplete="off"></label>
+                      <button type="submit" class="button">Search</button>
+                    </form>
+                    <div class="hhl-group-lists">
+                      <section aria-labelledby="hhl-candidates-title">
+                        <h3 id="hhl-candidates-title">Available accounts</h3>
+                        <div id="hhl-group-candidates"></div>
+                      </section>
+                      <section aria-labelledby="hhl-members-title">
+                        <h3 id="hhl-members-title">Group members</h3>
+                        <div id="hhl-group-members"></div>
+                      </section>
+                    </div>
+                  </div>
+                </fieldset>
+                <p id="hhl-group-status" role="status"></p>
+                <button id="hhl-group-use" class="button primary" type="button" hidden>Use group in class form</button>
+              </div>
+            </dialog>
             <div id="hhl-classes"></div>
+            <section id="hhl-internal-meetings" hidden>
+              <div class="panel-heading">
+                <h2>Team meetings</h2>
+                <button class="button" type="button" id="hhl-new-meeting">Schedule team meeting</button>
+              </div>
+              <p>Staff and health advocates see their published meetings in <a href="#team-meetings">Team meetings</a>.</p>
+              <div id="hhl-managed-meetings"></div>
+            </section>
             <form id="hhl-class-form" class="hhl-form-card">
               <input type="hidden" name="id">
               <input type="hidden" name="revision">
-              <label>Class name<input name="title" maxlength="120" required></label>
-              <label>First class (Eastern)<input name="eastern_start" type="datetime-local" required></label>
+              <label id="hhl-team-audience" hidden>Meeting audience<select name="audience" disabled>
+                <option value="team">Staff and health advocates</option>
+                <option value="staff">Staff only</option>
+                <option value="advocates">Health advocates only</option>
+              </select></label>
+              <label><span id="hhl-name-label">Class name</span><input name="title" maxlength="120" required></label>
+              <label><span id="hhl-start-label">First class (Eastern)</span><input name="eastern_start" type="datetime-local" required></label>
               <label>Duration in minutes<input name="minutes" type="number" min="5" max="480" required value="60"></label>
               <label>Repeat<select name="repeat"><option value="once">Once</option><option value="weekly">Every week</option>
                 <option value="monthly">Monthly on the same date</option>
@@ -199,6 +257,12 @@
               <label>Visibility<select name="status"><option value="draft">Draft</option><option value="published">Published</option><option value="cancelled">Canceled</option></select></label>
               <fieldset class="hhl-wide" id="hhl-access">
                 <legend>Class access</legend>
+                <div id="hhl-class-group" hidden>
+                  <label>Limit this class or series to a group<select name="group_id" aria-describedby="hhl-group-hint" disabled></select></label>
+                  <button type="button" id="hhl-edit-groups" class="button" aria-haspopup="dialog">Manage groups</button>
+                  <p id="hhl-group-hint"></p>
+                  <label id="hhl-unlink-group" hidden><input type="checkbox" id="hhl-confirm-unlink" disabled required>I understand that removing the group restriction may give other members access.</label>
+                </div>
                 <label>Class type<select name="class_type_id">
                   <option value="">General · all members</option>
                   <option value="new">Create a class type…</option>
@@ -216,11 +280,11 @@
                 </select></label>
                 <p id="hhl-type-hint" hidden>Children must be under 12 on the class date. Only their recorded parent or guardian qualifies with them.</p>
               </fieldset>
-              <label class="hhl-wide">Zoom link for registered members (optional)
+              <label class="hhl-wide">Zoom link (optional)
                 <input name="zoom_url" type="url" autocomplete="off" maxlength="2048" placeholder="https://zoom.us/j/…" aria-describedby="hhl-zoom-hint">
                 <span id="hhl-zoom-hint">Paste the Zoom invitation link for this class only. Members can open it after registration.</span>
               </label>
-              <label class="hhl-wide">Description for members<input name="description" maxlength="300"></label>
+              <label class="hhl-wide">Description<input name="description" maxlength="300"></label>
               <button class="button primary" type="submit">Save class</button>
               <button class="button" type="reset">Clear class</button>
             </form>
@@ -312,5 +376,17 @@
       <a href="#review-queue" data-hhl-page="review-queue" data-hhl-manage hidden><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-review"/></svg><span>Review Queue</span></a>
     </nav>
   </div>
+  <dialog class="office-dialog" id="hhl-connect" aria-labelledby="hhl-connect-heading">
+    <h2 id="hhl-connect-heading">Connect &amp; Follow-Up</h2>
+    <p id="hhl-connect-name"></p>
+    <div id="hhl-connect-links" class="actions"></div>
+    <form id="hhl-connect-form">
+      <label class="field">Task for me<input name="task" maxlength="180" required value="Follow up after Health &amp; Hope Live"></label>
+      <label class="field">Due date and time (local)<input name="due" type="datetime-local" required></label>
+      <button class="button primary" type="submit">Schedule follow-up</button>
+    </form>
+    <p id="hhl-connect-status" role="status"></p>
+    <button type="button" class="button" id="hhl-connect-close">Close</button>
+  </dialog>
 </body>
 </html>
