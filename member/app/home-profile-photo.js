@@ -65,7 +65,7 @@
       dialogTitle.textContent = scope.hasPhoto ? 'Your profile' : 'Add your profile photo';
       dialogDescription.textContent = scope.hasPhoto ? 'Manage your profile photo.'
         : 'Choose a photo of yourself or take one now.';
-      skip.textContent = scope.hasPhoto ? 'Close' : 'Skip for now';
+      skip.textContent = scope.hasPhoto || scope.dismissed ? 'Close' : 'Skip for now';
       dialog.showModal();
       void refreshReportedAge();
     }
@@ -76,14 +76,35 @@
       catch { return false; }
     }
 
-    function dismiss() {
-      if (!scope || scope.saving) return;
-      if (!scope.hasPhoto) {
-        skippedHere.add(scope.userId);
-        try { localStorage.setItem(skipKey(scope.userId), '1'); }
-        catch { /* An unavailable store still allows skipping this visit. */ }
-      }
+    async function dismiss() {
+      const current = scope;
+      if (!current || current.saving || !dialog.open) return;
       stopCamera();
+      if (!current.hasPhoto && !current.dismissed) {
+        current.requested += 1;
+        current.saving = true;
+        current.dismissed = true;
+        skippedHere.add(current.userId);
+        try { localStorage.setItem(skipKey(current.userId), '1'); }
+        catch { /* An unavailable store still allows skipping this visit. */ }
+        setBusy(true);
+        status.textContent = 'Saving your preference…';
+        try {
+          await window.RVAProfilePreferences.dismiss(client, current.userId, 'photo');
+        } catch {
+          if (scope === current) {
+            status.textContent = 'Skipped for this visit. We couldn’t save your choice across devices.';
+            skip.textContent = 'Close for now';
+          }
+          return;
+        } finally {
+          if (scope === current) {
+            current.saving = false;
+            setBusy(false);
+          }
+        }
+        if (scope !== current) return;
+      }
       dialog.close();
       if (!add.hidden) add.focus();
       else if (!avatar.hidden) avatar.focus();
@@ -148,19 +169,21 @@
       photo.src = url;
     }
 
-    async function load(userId) {
+    async function load(userId, metadata = {}) {
       if (scope?.userId !== userId) {
         reset();
         scope = { userId, requested: 0, hasPhoto: false, prompted: false, saving: false };
       }
       const current = scope;
       if (current.saving) return;
+      current.dismissed ||= metadata?.rva_profile_prompt_dismissed_v1 === true ||
+        metadata?.rva_photo_prompt_dismissed_v1 === true;
       const requested = ++current.requested;
       try {
         const url = await service.getOwn(client);
         if (scope !== current || current.requested !== requested) return;
         displayPhoto(current, url);
-        if (!url && !current.prompted && !wasSkipped(userId)) {
+        if (!url && !current.prompted && !current.dismissed && !wasSkipped(userId)) {
           current.prompted = true;
           showPrompt();
         }

@@ -67,6 +67,12 @@ function reviewedPaths() {
     }
     paths.push(...files);
   }
+  const corrections = release.acceptance_corrections;
+  // Check the existing groups without adding duplicate entries to the overlay.
+  for (const file of corrections.existing) {
+    if (!paths.includes(file)) throw Error('Missing acceptance correction: ' + file);
+  }
+  addReviewedFiles(corrections.added, ['member/profile-preferences.js']);
   addReviewedFiles(release.meal_capture, ['member/client-meal-photo.js']);
   if (release.nutrition_logging) addReviewedFiles(release.nutrition_logging, [
     'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
@@ -93,6 +99,9 @@ function reviewedPaths() {
   }
   // Permit the root homepage only in this exact group, without broadening publicFile.
   addReviewedFiles(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
+  // The optional profile prompt uses the pinned onboarding file as its base.
+  // No other onboarding files are approved for replacement.
+  addReviewedFiles(corrections.reconciled, ['member/onboarding/onboarding.js']);
   // These exact replacements are outside the original review. Do not relax
   // the exclusion of other billing, checkout, invoice or payment files.
   const nmi = release.nmi_only;
@@ -131,7 +140,7 @@ function overlayAsset(file, source, before) {
   return Buffer.from(text);
 }
 
-// Overlay-only proof consumes the pinned Netlify files listing plus the eleven
+// Overlay-only proof consumes the pinned Netlify files listing plus the
 // raw locked inputs. It cannot produce a publish directory. The regular
 // production builder always supplies a full verified directory, never metadata.
 function prepare({ source, output, inventoryFile }) {
