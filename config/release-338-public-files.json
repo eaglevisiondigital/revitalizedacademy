@@ -2,7 +2,9 @@
   "deploy_id": "6b204c30f8c569726acac12c",
   "static_files": 719,
   "inventory_sha256": "e5670dab766c35096730e107fe81a236834c6eaf034d672596de142cecef3b86",
+  "homepage_hero": ["index.html", "css/hero54.css", "css/header-glass.css", "js/app.js"],
   "preserve": {
+    "index.html": "1610dc8cb4fecf7194536f21628d1f308c1f95dfcef4034be3645b9114710ac7",
     "portal/index.html": "d3b59821d4ed691d594e336d59118c6509dfafccd1808915ec28e02ea1fc1209",
     "portal/portal-action-center.js": "9617a45578849372cb9ca9596761f399969ca4966e857d32ad4b46e37a289ef0",
     "portal/portal-coaching.js": "e2f42f2282bf47785155629e42541d293ef5e27317a51c769094218328726af7",

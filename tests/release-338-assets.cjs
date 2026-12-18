@@ -53,7 +53,9 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
   assert.ok(paths.includes('member/community/board.css'));
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8);
+  assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
+  for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
@@ -109,8 +111,14 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     fs.mkdirSync(path.join(dir, path.dirname(file)), { recursive: true });
     fs.copyFileSync(path.join(root, file), path.join(dir, file));
   }
+  // A locked-only footer proves the hero update preserves the rest of the deployed page.
+  const expectedHomepage = read('index.html').replace('</footer>', '<!-- locked footer --></footer>');
   const inputs = {
     'unrelated.html': 'unrelated locked bytes',
+    'index.html': expectedHomepage
+      .replace('css/hero54.css?v=55', 'css/hero54.css?v=54')
+      .replace(/<h1 id="hero54-title">.*?<\/h1>/, '<h1 id="hero54-title">Chronic Health<br>Struggles Don’t<br>Have to Define Your<br><span>Family’s Future</span></h1>')
+      .replace('js/app.js?v=20261218-1', 'js/app.js?v=matrix-popups-20260909'),
     'journey/index.html': read('journey/index.html'),
     'js/environment.js': read('js/environment.js'),
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
@@ -160,6 +168,20 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.equal(receipt.production_ready, false);
   assert.deepEqual(receipt.packaged_files.sort(), [...all].sort());
   assert.equal(receipt.files, all.length + 1);
+  await t.test('the packaged homepage keeps four hero lines with single spaces between them', () => {
+    assert.equal(output('index.html'), expectedHomepage);
+    assert.match(output('js/app.js'), /header-glass\.css\?v=20261218-1/);
+    const { window } = new JSDOM(output('index.html'));
+    const heading = window.document.querySelector('h1#hero54-title');
+    assert.equal(heading.textContent, "Chronic Health Struggles Shouldn't Define Your Family's Future");
+    assert.equal(heading.querySelectorAll('br').length, 3);
+    assert.equal(heading.querySelector('span').textContent, "Family's Future");
+    window.close();
+    for (const file of ['css/hero54.css', 'css/header-glass.css']) {
+      assert.doesNotMatch(output(file), /#hero54-title\s+br:nth-of-type\(3\)\s*\{[^}]*display\s*:\s*none/i);
+      assert.doesNotMatch(output(file), /#hero54-title\s*>?\s*span::?before\s*\{[^}]*content\s*:/i);
+    }
+  });
   await t.test('both production portal documents load the packaged workspace borders', () => {
     for (const file of ['portal/index.html', 'portal/health-hope-live.html']) {
       const { window } = new JSDOM(output(file));
