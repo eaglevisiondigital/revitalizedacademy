@@ -58,6 +58,11 @@ async function run() {
       for (const selector of ['.hhl-workspace-actions', '.mobile-bottom-nav', '.office-setup-header']) {
         assert.ok(loaded.rules.includes(selector), route + ' ' + selector);
       }
+      // Scheduling is present in the packaged HTML even before a manager signs in.
+      if (file === 'portal/health-hope-live.html') {
+        const action = page.locator('.hhl-workspace-actions > .button.primary');
+        assert.equal(await action.evaluate(el => getComputedStyle(el).border), '2px solid rgb(178, 147, 73)');
+      }
       report.routes.push({ route, file, sha256: digest(read(file)), href, border: loaded.border });
     }
     report.stylesheet = { file: css, sha256: digest(read(css)) };

@@ -26,6 +26,8 @@ async function capture(page, name) {
   const file = name + '-' + page.viewportSize().width + '.png';
   await page.mouse.move(1, 1);
   await page.evaluate(() => document.fonts.ready);
+  await page.locator('.affiliate-live :is(.mobile-brand, .office-brand) img:visible')
+    .evaluateAll(images => Promise.all(images.map(image => image.decode())));
   await page.locator('iframe[title="Netlify Drawer"]').evaluateAll(frames => {
     for (const frame of frames) frame.style.setProperty('display', 'none', 'important');
   });
@@ -85,6 +87,12 @@ async function operations(page) {
   await checkBorder(page, page.locator('#staff-office-navigation [data-workspace="dashboard"].active'), 'Sidebar Dashboard', true);
 }
 
+// Advocate renders its markup before the dynamically added stylesheet has loaded.
+async function waitForOfficeStyles(page) {
+  await page.waitForFunction(() => Array.from(document.styleSheets).some(sheet =>
+    sheet.href?.includes('/portal/affiliate-office/office.css') && sheet.cssRules.length));
+}
+
 async function inspectHeader(page, current, firstVisit) {
   const width = page.viewportSize().width;
   const header = page.locator('header:visible .dashboard-switcher');
@@ -92,10 +100,7 @@ async function inspectHeader(page, current, firstVisit) {
   const links = header.locator('a[data-dashboard]');
   const labels = { account: 'Owner', 'health-hope-live': 'Health & Hope Live', advocate: current === 'advocate' ? 'Advocate' : 'Advocate Office' };
   await summary.waitFor();
-  if (current === 'advocate') {
-    await page.waitForFunction(() => Array.from(document.styleSheets).some(sheet =>
-      sheet.href?.includes('/portal/affiliate-office/office.css')));
-  }
+  if (current === 'advocate') await waitForOfficeStyles(page);
   await header.locator('a[data-dashboard="account"]').waitFor({ state: 'attached' });
   await header.locator('a[data-dashboard="health-hope-live"]').waitFor({ state: 'attached' });
   await header.locator('a[data-dashboard="advocate"]').waitFor({ state: 'attached' });
@@ -158,6 +163,7 @@ async function checkSetup(page) {
   });
   await page.goto(origin + routes.advocate);
   await page.getByRole('button', { name: 'Review Advocate Office NDA' }).waitFor();
+  await waitForOfficeStyles(page);
   await checkBorder(page, page.locator('.office-setup-header .dashboard-sign-out'), 'Advocate NDA setup / Sign Out');
   await capture(page, 'advocate-setup-synthetic');
 }
@@ -178,6 +184,7 @@ async function restrictedSessions(page) {
       await route.fulfill({ response, body: source });
     });
     await page.goto(origin + routes[current]);
+    if (current === 'advocate') await waitForOfficeStyles(page);
     const header = page.locator('header:visible .dashboard-switcher');
     await header.locator('summary').click();
     const items = header.locator('a[data-dashboard]');
