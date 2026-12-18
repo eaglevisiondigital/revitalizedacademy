@@ -8,7 +8,7 @@ async function main(){
    return r.text();
  };
  const receipt=JSON.parse(await load('justyn-preview-build.json'));
- assert.equal(receipt.commit,'998c4b6d1eea5a300ffbf90cffa7cede1cc57555');
+ assert.equal(receipt.commit,'e59118af10c0e82a433515d9d9b01b2f4dcc07f4');
  const c=JSON.parse((await load('runtime-config.js')).trim().match(/^window\.RVA_PUBLIC_CONFIG=(.*);$/)[1]);
  assert(c.appOrigin===base && c.environment==='staging' && c.paymentMode==='synthetic' && c.supabaseUrl==='https://ferlxtisjxdvkjkgkqiy.supabase.co');
  const db=createClient(c.supabaseUrl,c.supabaseKey);
