@@ -1,8 +1,8 @@
-## RVA weekly check-in · December 17, 2026 · TEST and draft #393 only
+## RVA weekly check-in · December 17, 2026 · PR #393 approved for production
 
 [Signed-in walk and acceptance evidence](docs/engineering/weekly-checkin/README.md) cover Justyn’s 12 questions, closing metrics, Q10 history, Progress and the assigned coach’s review. The member and coach used separate Chromium sessions on a local build of `5292f77` against live TEST `ferlxtisjxdvkjkgkqiy`. Netlify reports preview #393 ready. Direct browser verification on the hosted origin remains open because the Cloud network blocked that hostname.
 
-TEST received the member-app migrations `rva_weekly_checkin` and `protect_weekly_answers`. They preserve prior submissions, restrict reads and review edits, and save answers and metric entries together. Production `voalfpxiyznnqfcqcymd` remained read-only. Leave the PR in draft pending DT grade. Any later release needs separate authorization and reconciliation of the database ledger and locked asset inventory.
+David Fowler approved production on December 17, 2026 at 20:56 CST. This supersedes the earlier TEST-only, draft and do-not-merge instructions. Release #393 first. Verify the published site while signed in before merging #395. The member-app migrations are `20261217134100_rva_weekly_checkin` followed by `20261217134233_protect_weekly_answers`. They preserve earlier submissions, restrict reads and review edits, and save answers and metrics together. The linked report distinguishes the TEST evidence from production acceptance.
 
 ## Member password recovery · December 15, 2026 · PR only
 
