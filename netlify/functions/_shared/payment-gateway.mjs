@@ -17,8 +17,8 @@ export function gatewayName(env) {
   return 'nmi';
 }
 
-export function gateway(env, fetcher = fetch) {
-  gatewayName(env);
+export function gateway(env, fetcher = fetch, selected = 'nmi') {
+  if (selected !== gatewayName(env)) throw new PaymentError('provider_not_configured', 503);
   return nmiGateway(env, fetcher);
 }
 

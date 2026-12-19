@@ -1,7 +1,8 @@
 import {createHmac, timingSafeEqual} from 'node:crypto';
-import {nmiRequiresReview} from './nmi.mjs';
+import {nmiRequiresReview, reversalFailureCategory} from './nmi.mjs';
 import {cents} from './payment-domain.mjs';
 import {paymentMode, paymentRpc} from './payment-rpc.mjs';
+import {dispatchInvoiceReceipts} from './payment-invoices.mjs';
 
 const response = (status, data = {}) => Response.json(data, {status, headers: {'Cache-Control': 'no-store'}});
 const transactions = /^transaction\.(sale|refund|void)\.(success|failure|unknown)$/;
@@ -53,6 +54,7 @@ export function normalizeNmiEvent(event, mode) {
     throw new Error('invalid_webhook');
   }
   const failed = outcome === 'failure' && !nmiRequiresReview(code, body.action.response_text);
+  const category = failed && reversalFailureCategory(operation, body.action.response_text);
   return {
     event_id: event.event_id,
     provider_mode: mode,
@@ -63,10 +65,11 @@ export function normalizeNmiEvent(event, mode) {
     status: outcome === 'success' ? successStatus[operation] : failed ? 'failed' : 'review',
     reference,
     ...(failed && /^[234][0-9]{2}$/.test(code) && {failure_code: `nmi_${code}`}),
+    ...(category && {reason_category: category}),
   };
 }
 
-export function nmiWebhook(env, {fetcher = fetch} = {}) {
+export function nmiWebhook(env, {fetcher = fetch, onVerifiedPreviewEvent} = {}) {
   return async request => {
     if (request.method !== 'POST') return response(405);
     if (Number(request.headers.get('content-length') ?? 0) > maxBodyBytes) return response(413);
@@ -77,9 +80,21 @@ export function nmiWebhook(env, {fetcher = fetch} = {}) {
     const key = env.get(`RVA_NMI_${configuredMode.toUpperCase()}_WEBHOOK_SIGNING_KEY`);
     if (!verifyNmiSignature(raw, request.headers.get('webhook-signature'), key)) return response(401);
 
-    let event;
+    let event, payload;
     try {
-      event = normalizeNmiEvent(JSON.parse(raw.toString('utf8')), configuredMode);
+      payload = JSON.parse(raw.toString('utf8'));
+    } catch {
+      return response(400);
+    }
+    if (onVerifiedPreviewEvent && configuredMode === 'sandbox' && env.get('CONTEXT') === 'deploy-preview') {
+      try {
+        if (await onVerifiedPreviewEvent(payload)) return response(200, {received: true});
+      } catch {
+        return response(503);
+      }
+    }
+    try {
+      event = normalizeNmiEvent(payload, configuredMode);
     } catch {
       return response(400);
     }
@@ -87,7 +102,10 @@ export function nmiWebhook(env, {fetcher = fetch} = {}) {
 
     try {
       paymentMode(env);
-      await paymentRpc(env, fetcher)('nmi_payment_command', {p_action: 'webhook', p_data: event});
+      const result = await paymentRpc(env, fetcher)('nmi_payment_command', {p_action: 'webhook', p_data: event});
+      if (result.matched && event.operation === 'sale' && event.status === 'paid') {
+        await dispatchInvoiceReceipts(env, fetcher).catch(() => {});
+      }
       return response(200, {received: true});
     } catch {
       return response(503);

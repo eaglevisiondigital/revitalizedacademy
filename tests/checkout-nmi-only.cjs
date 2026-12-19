@@ -16,7 +16,7 @@ const summary = {
   schedule: [{ number: 1, due_at: '2025-01-01T00:00:00Z', amount_cents: 8900, status: 'pending' }],
 };
 
-async function checkout(t, responses, route = token) {
+async function checkout(t, responses, route = token, sandbox = false) {
   const { window } = new JSDOM(read('index.html'), {
     url: 'https://fixture.invalid/pay/' + route, runScripts: 'outside-only',
   });
@@ -33,6 +33,7 @@ async function checkout(t, responses, route = token) {
     calls.push('mounted card');
     return () => calls.push('closed card');
   } };
+  if (sandbox) window.RVA_PUBLIC_CONFIG = {paymentMode:'synthetic'};
   window.eval(read('payment.js'));
   await tick();
   return { window, calls, element };
@@ -102,4 +103,88 @@ test('NMI enrollment preserves the deployed billing period labels, consent, and 
     assert.ok(element('payment-recurring-consent-text').textContent.includes(frequency));
     assert.equal(element('payment-enrollment-terms').querySelector('a').getAttribute('href'), '/member/#agreements');
   }
+});
+
+test('preview requires a verified TEST summary and matching card mode before entry', async t => {
+  for (const provider_mode of ['live', undefined]) {
+    const { calls, element } = await checkout(t, {summary:{...summary,provider_mode}}, token, true);
+    assert.equal(element('payment-details').hidden, true);
+    assert.deepEqual(calls, ['/api/payments/summary']);
+  }
+  for (const mode of ['live', undefined, 'sandbox']) {
+    const { calls, element } = await checkout(t, {
+      summary:{...summary,description:'Membership payment',provider_mode:'sandbox'}, begin:{gateway:'nmi',mode},
+    }, token, true);
+    assert.equal(element('payment-details').hidden, false);
+    assert.match(element('payment-description').textContent, /TEST checkout.*test card only.*Membership payment/);
+    element('consent').click();
+    element('payment-begin').click();
+    await tick();
+    assert.equal(calls.includes('mounted card'), mode === 'sandbox');
+    assert.equal(element('payment-card-entry').hidden, mode !== 'sandbox');
+  }
+});
+
+test('monthly setup requires consent, displays TEST at payment and consumes one token even on duplicate callbacks', async t => {
+  const {window} = new JSDOM(read('subscription/index.html'), {
+    url: 'https://fixture.invalid/pay/subscription/#' + token, runScripts: 'outside-only',
+  });
+  t.after(() => window.close());
+  const el = suffix => window.document.getElementById('subscription-payment-' + suffix);
+  const summary = {billing_plan_name:'Monthly Coaching Membership', amount_cents:9900, currency:'CAD',
+    interval_count:1, status:'pending', can_pay:true};
+  let fields, tokenizations=0, rejectRefresh=false;
+  const completions=[];
+  window.RVA_PUBLIC_CONFIG = {managedBillingOnly:true};
+  window.fetch = async (path, init) => {
+    const body = JSON.parse(init.body);
+    assert.equal(body.token, token);
+    assert.equal(init.cache, 'no-store');
+    if (path.endsWith('/summary')) return rejectRefresh ?
+      Response.json({error:'link_unavailable'}, {status:404}) : Response.json(summary);
+    if (path.endsWith('/checkout')) return Response.json({
+      mode:'sandbox', gateway:'nmi', tokenizationKey:'fixture',
+    });
+    assert.equal(path, '/api/billing-subscriptions/complete');
+    completions.push(body);
+    return Response.json({...summary, failure_category:'payment_declined'});
+  };
+  window.CollectJS = {
+    configure(options) { fields=options; fields.fieldsAvailableCallback(); },
+    startPaymentRequest() { tokenizations++; },
+  };
+  window.eval(read('nmi-card.js'));
+  window.eval(read('subscription/checkout.js'));
+  await tick();
+  assert.equal(window.location.hash, '');
+  assert.equal(el('start').disabled, true);
+  assert.match(el('start').textContent, /TEST/);
+  el('consent').click();
+  el('start').click();
+  await tick();
+  const script=window.document.querySelector('script[data-tokenization-key]');
+  assert.equal(script.src,'https://sandbox.nmi.com/token/Collect.js');
+  script.dispatchEvent(new window.Event('load'));
+  await tick();
+  const pay=el('card').querySelector('button');
+  assert.match(pay.textContent,/^TEST .*Pay .*99\.00 CAD/);
+  pay.click();
+  pay.click();
+  assert.equal(tokenizations,1);
+  const result=fields.callback({token:'tokenized-once'});
+  await fields.callback({token:'duplicate-callback'});
+  await result;
+  assert.deepEqual(completions,[{token,payment_token:'tokenized-once',recurring_consent:true,
+    consent_cents:9900,consent_interval_months:1}]);
+  assert.match(el('status').textContent,/payment was declined/);
+  assert.equal(el('card').children.length,0);
+  assert.equal(el('start').disabled,true);
+  assert.equal(el('consent').checked,false);
+  rejectRefresh=true;
+  el('refresh').click();
+  await tick();
+  assert.match(el('status').textContent,/link is unavailable/);
+  el('consent').click();
+  assert.equal(el('start').disabled,true);
+  assert.equal(completions.length,1);
 });

@@ -255,6 +255,10 @@
     el('lifecycle-record-external').hidden=!canRecordExternal();
     el('lifecycle-prepare-agreement').disabled=!state.enrollment_created||!state.agreement_mapping_ready||
       state.agreement_publication_status==='held'||state.agreement_status==='signed';
+    if(window.RVA_PUBLIC_CONFIG?.managedBillingOnly||window.RVA_ENV?.paymentMode==='synthetic'||
+        window.RVA_PUBLIC_CONFIG?.paymentMode==='synthetic'){
+      el('lifecycle-request-payment').textContent='TEST · Create Enrollment Payment Link';
+    }
     el('lifecycle-request-payment').disabled=!canRequestEnrollmentPayment();
     renderOptions();
   }

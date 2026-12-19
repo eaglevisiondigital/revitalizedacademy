@@ -1,5 +1,5 @@
 import {hash, newToken, PaymentError, tokenHash} from './payment-domain.mjs';
-import {gateway, gatewayName, rejectGatewayOverrides} from './payment-gateway.mjs';
+import {gateway, rejectGatewayOverrides} from './payment-gateway.mjs';
 import {validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
 import {paymentEnvironment, paymentMode, paymentRpc, sandboxRecipient} from './payment-rpc.mjs';
@@ -17,11 +17,6 @@ export function coachingMembershipApp(env, {fetcher = fetch} = {}) {
     p_action: action, p_data: {...data, provider_mode: expectedMode},
   });
   const outcomes = (action, data) => rpc('nmi_payment_command', {p_action: action, p_data: data});
-
-  function newMembershipAvailable() {
-    paymentMode(env);
-    gatewayName(env);
-  }
 
   function authorization(request) {
     const auth = request.headers.get('authorization');
@@ -82,8 +77,10 @@ export function coachingMembershipApp(env, {fetcher = fetch} = {}) {
         if (['staff-list', 'staff-create', 'staff-link', 'staff-cancel'].includes(action)) {
           const jwt = authorization(request).slice(7);
           const staffAction = action.slice(6);
-          if (staffAction === 'create') newMembershipAvailable();
-          const token = ['create', 'link'].includes(staffAction) ? newToken() : null;
+          // Existing subscribers retain their original terms. New setups use the
+          // managed plan assignment and its private recurring-consent checkout.
+          if (staffAction === 'create') throw new PaymentError('subscription_managed', 410);
+          const token = staffAction === 'link' ? newToken() : null;
           const result = await rpc('staff_coaching_membership', {
             p_action: staffAction,
             p_contact: body.contact_id,

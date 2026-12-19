@@ -309,6 +309,10 @@
     event.preventDefault();
     if(!myPermissions["staff.manage"]||inviteSubmitting||(advocateInvite&&!canInviteAdvocate()))return;
     const contactScope=el("staff-invite-contact-scope").value;
+    if(!advocateInvite&&window.RVA_PUBLIC_CONFIG?.managedBillingOnly===true&&contactScope!=="assigned"){
+      setStatus("staff-invite-status","Choose Assigned People Only for TEST billing staff.","error");
+      return;
+    }
     if(!advocateInvite&&!["assigned","all","none"].includes(contactScope)){
       setStatus("staff-invite-status","Choose a People data scope before inviting staff.","error");
       return;

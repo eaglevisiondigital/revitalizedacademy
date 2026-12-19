@@ -10,15 +10,47 @@
  };
  async function api(action,data){const session=(await portal.authClient.auth.getSession()).data.session;if(!session)throw Error('Sign in again to continue.');const res=await fetch('/api/payments/'+action,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(data),cache:'no-store'});const j=await res.json();if(!res.ok)throw Error(requestErrors[j.error]||'Payment request unavailable. Check contact scope, catalog configuration and the balanced schedule.');return j;}
  async function enrollment(contactId){const r=await portal.authClient.rpc('production_client_enrollment_state',{p_contact_id:contactId});if(r.error)throw r.error;return r.data;}
+ const testOnly=()=>window.RVA_PUBLIC_CONFIG?.managedBillingOnly||window.RVA_PUBLIC_CONFIG?.paymentMode==='synthetic'||
+  window.RVA_ENV?.paymentMode==='synthetic';
+ function paymentLink(url){
+  const path=typeof url==='string'&&url.startsWith(location.origin+'/')?url.slice(location.origin.length):url;
+  if(typeof path!=='string'||!/^\/pay\/[A-Za-z0-9_-]{43}$/.test(path)){
+   throw Error('The private payment link could not be verified. Reopen the request.');
+  }
+  return url;
+ }
+ async function verifyCheckout(target,id,currency,expectedMode){
+  target.dataset.checkoutSafety='';
+  target.setAttribute('role','status');
+  target.textContent='Checking payment safety…';
+  let result;
+  try{result=await api('staff-checkout-safety',{contact_id:id,currency});}
+  catch{/* A disabled or unreachable service cannot certify a test link. */}
+  if(result?.checkout==='test'&&(!expectedMode||expectedMode==='sandbox')){
+   target.dataset.checkoutSafety='test';
+   target.textContent='TEST · No live funds. Use only an approved test account.';
+   return true;
+  }
+  if(result?.checkout==='live'&&!testOnly()&&(!expectedMode||expectedMode==='live')){
+   target.textContent='LIVE · Completing checkout can move real money. Do not use for testing.';
+   return true;
+  }
+  target.textContent='Cannot verify TEST or LIVE checkout. Link creation is disabled. Ask Finance to verify the payment service.';
+  return false;
+ }
  function clear(){generation++;contact=null;list.replaceChildren();status.textContent='';section.classList.add('hidden');dialog?.remove();dialog=null;}
- async function load(){const g=++generation,id=contact?.id;list.replaceChildren();if(!id||!portal.hasPermission?.('finance.view')){section.classList.add('hidden');return;}section.classList.remove('hidden');button.disabled=!portal.hasPermission('finance.manage');status.textContent='Loading payment ledger…';try{const rows=await api('staff-list',{contact_id:id});if(g!==generation)return;for(const r of rows){const card=document.createElement('div');card.className='payment-request-summary';const title=document.createElement('strong');title.textContent=(r.provider_mode==='sandbox'?'Sandbox — ':'')+r.description;const p=document.createElement('p');p.textContent='Plan: '+(r.plan_code||r.product)+' · Total: '+(r.contract_total_cents===null?money(r.monthly_amount_cents,r.currency)+'/month':money(r.contract_total_cents,r.currency))+' · Paid: '+money(r.paid_cents,r.currency)+' · '+r.status;card.append(title,p);if(r.product==='program_plan'&&['pending','failed'].includes(r.status)&&portal.hasPermission('finance.manage'))card.append(linkRecovery(r.id));list.append(card);}status.textContent=rows.length?'':'No payment requests yet.';}catch(e){if(g===generation)status.textContent=e.message;}}
- function linkRecovery(id){
+ async function load(){const g=++generation,id=contact?.id;list.replaceChildren();if(!id||!portal.hasPermission?.('finance.manage')){section.classList.add('hidden');return;}section.classList.remove('hidden');if(testOnly())button.textContent='TEST · Create Payment Request';button.disabled=!portal.hasPermission('finance.manage');status.textContent='Loading payment ledger…';try{const rows=await api('staff-list',{contact_id:id});if(g!==generation)return;for(const r of rows){const card=document.createElement('div');card.className='payment-request-summary';const title=document.createElement('strong');title.textContent=(r.provider_mode==='sandbox'?'TEST · No live funds · ':'')+r.description;const p=document.createElement('p');p.textContent='Plan: '+(r.plan_code||r.product)+' · Total: '+(r.contract_total_cents===null?money(r.monthly_amount_cents,r.currency)+'/month':money(r.contract_total_cents,r.currency))+' · Paid: '+money(r.paid_cents,r.currency)+' · '+r.status;card.append(title,p);if(r.product==='program_plan'&&['pending','failed'].includes(r.status)&&portal.hasPermission('finance.manage'))card.append(linkRecovery(r));list.append(card);}status.textContent=rows.length?'':'No payment requests yet.';}catch(e){if(g===generation)status.textContent=e.message;}}
+ function linkRecovery({id,currency,provider_mode}){
   const actions=document.createElement('div');
   actions.className='payment-request-actions';
+  if(provider_mode!=='sandbox'&&(testOnly()||provider_mode!=='live')){
+   actions.textContent='Payment mode could not be verified. Link recovery is disabled.';
+   return actions;
+  }
   const recover=document.createElement('button');
   recover.type='button';
   recover.className='secondary-button';
-  recover.textContent='Recover payment link';
+  recover.textContent=(provider_mode==='sandbox'?'TEST · ':'')+'Recover payment link';
   const warning=document.createElement('span');
   warning.textContent='An older link for this request may stop working.';
   const confirm=document.createElement('button');
@@ -29,36 +61,46 @@
   cancel.type='button';
   cancel.className='secondary-button';
   cancel.textContent='Cancel';
-  recover.onclick=()=>{
-   if(!portal.hasPermission?.('finance.manage'))return;
-   actions.replaceChildren(warning,confirm,cancel);
-   confirm.focus();
+  let safety;
+  recover.onclick=async()=>{
+   if(!recover.isConnected||!portal.hasPermission?.('finance.manage'))return;
+   // Each check owns its label. A late response after cancellation cannot
+   // overwrite the current mode or re-enable the next confirmation.
+   const check=document.createElement('strong');
+   safety=check;
+   confirm.disabled=true;
+   actions.replaceChildren(safety,warning,confirm,cancel);
+   const verified=await verifyCheckout(check,contact.id,currency,provider_mode);
+   if(!check.isConnected||!portal.hasPermission?.('finance.manage'))return;
+   confirm.disabled=!verified;
+   (verified?confirm:cancel).focus();
   };
   cancel.onclick=()=>{actions.replaceChildren(recover);recover.focus();};
   confirm.onclick=async()=>{
-   if(confirm.disabled||!portal.hasPermission?.('finance.manage'))return;
+   if(!confirm.isConnected||confirm.disabled||!portal.hasPermission?.('finance.manage'))return;
    confirm.disabled=true;
    cancel.disabled=true;
    status.textContent='Recovering private payment link…';
    try{
-    const {url}=await api('staff-create',{recover_request_id:id});
+    const url=paymentLink((await api('staff-create',{recover_request_id:id})).url);
     if(!actions.isConnected||!portal.hasPermission?.('finance.manage'))return;
     const link=document.createElement('a');
     link.href=url;
-    link.textContent='Open payment link';
+    link.textContent=(provider_mode==='sandbox'?'TEST · ':'')+'Open payment link';
     const copy=document.createElement('button');
     copy.type='button';
     copy.className='secondary-button';
     copy.textContent='Copy payment link';
     copy.onclick=async()=>{
+     if(!copy.isConnected||!portal.hasPermission?.('finance.manage'))return;
      try{await navigator.clipboard.writeText(url);status.textContent='Payment link copied.';}
      catch{status.textContent='Use Open payment link to access the private URL.';}
     };
-    actions.replaceChildren(link,copy);
+    actions.replaceChildren(safety,link,copy);
     status.textContent='Payment link recovered.';
     link.focus();
    }catch(error){if(actions.isConnected)status.textContent=error.message;}
-   finally{confirm.disabled=false;cancel.disabled=false;}
+   finally{cancel.disabled=false;}
   };
   actions.append(recover);
   return actions;
@@ -112,6 +154,7 @@
    amount(paid-online)+' paid externally · '+(online?amount(online)+' paid online · ':'')+amount(plan.balance_cents)+' remaining'));
   const today=node('strong','Due today · '+amount(due));
   const message=node('p','');message.dataset.enrollmentLinkStatus='';message.setAttribute('role','status');
+  const safety=node('strong','');
   const actions=document.createElement('div');actions.className='payment-request-actions';
   const create=node('button',due===0?'Create member statement link':'Create payment link');
   create.type='button';create.dataset.createEnrollmentLink='';
@@ -126,6 +169,8 @@
   if(due===0){
    paymentDialog.append(node('p','The member must sign in to view this statement. It cannot collect a payment.'));
   }else{
+   create.disabled=true;
+   paymentDialog.append(safety);
    paymentDialog.append(node('p','Leave both fields blank to request the amount due today. A smaller request leaves the unpaid balance due.'));
    const amountLabel=node('label','Optional amount in CAD, from $0.01 up to '+amount(due));
    custom=document.createElement('input');custom.inputMode='decimal';custom.dataset.linkAmount='';
@@ -137,6 +182,11 @@
   }
   actions.append(create,close);
   paymentDialog.append(message,actions);
+  if(due>0)verifyCheckout(safety,id,currency).then(verified=>{
+   if(!currentStaff())return;
+   if(verified&&safety.dataset.checkoutSafety==='test')create.textContent='TEST · Create payment link';
+   create.disabled=!verified;
+  });
   create.focus();
   create.onclick=async()=>{
    if(create.disabled)return;
@@ -218,9 +268,15 @@
   const monthly=fields.plan.value==='monthly';
   form.querySelector('[data-amount-label]').textContent=monthly?'Monthly payment':'Amount';
   if(monthly)gate.append(' The payment link shows the initial charge and asks the client to authorize monthly billing.');
-  if(current.market_code==='CA'&&!contact.state?.trim())gate.textContent=requestErrors.enrollment_region_unavailable;
+  const missingProvince=current.market_code==='CA'&&!contact.state?.trim();
+  if(missingProvince)gate.textContent=requestErrors.enrollment_region_unavailable;
   showSchedule();
-  submit.disabled=false;
+  const safety=document.createElement('strong');
+  form.querySelector('h2').after(safety);
+  const verified=await verifyCheckout(safety,id,current.currency);
+  if(dialog!==paymentDialog||!portal.hasPermission?.('finance.manage')||contact?.id!==id)return;
+  if(verified&&safety.dataset.checkoutSafety==='test')submit.textContent='TEST · Create Secure Payment Link';
+  submit.disabled=!verified||missingProvince;
  }
  form.querySelector('[data-close]').addEventListener('click',closeDialog);
  paymentDialog.addEventListener('cancel',closeDialog);
@@ -251,12 +307,14 @@
    if(data.schedule.reduce((sum,item)=>sum+item.amount_cents,0)!==data.total_cents)throw Error('Schedule must exactly equal the total.');
    const result=await api('staff-create',data);
    if(dialog!==paymentDialog||!portal.hasPermission?.('finance.manage'))return;
+   const url=paymentLink(result.url);
+   const safety=form.querySelector('[data-checkout-safety]');
    form.replaceChildren();
    const title=document.createElement('h2');title.textContent='Payment Request Created';
-   const link=document.createElement('a');link.href=result.url;link.textContent=result.url;
+   const link=document.createElement('a');link.href=url;link.textContent=url;
    const p=document.createElement('p');p.textContent='Copy this private link for the intended payer. The link is shown once.';
    const close=document.createElement('button');close.type='button';close.textContent='Close';close.onclick=closeDialog;
-   form.append(title,p,link,close);
+   form.append(title,safety,p,link,close);
    await load();
   }catch(error){
    if(dialog===paymentDialog){

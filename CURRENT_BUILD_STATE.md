@@ -1,3 +1,59 @@
+## TEST billing delivery on preview #350 · December 19, 2026
+
+The [billing preview](docs/engineering/billing-preview-bindings-20261218.md#preview-350-billing-delivery) now separates the Ontario payer identity from its approved notification mailbox. The preview Functions route invoices, receipts and NMI email fields to that mailbox. No change to Auth, enrollment, historical invoices or production Functions is required. The last hosted check reached NMI Collect.js but received HTTP 404 during field creation. The TEST merchant key and signed delivery still require verification.
+
+## Hosted payments integration · TEST preview #350 · December 18, 2026
+
+Review #350 includes the #405 binding correction at `25d4910` and main at `5949615`, preserving #336 and the dedicated TEST wrapper. The base binding remains 336. Invitations in the billing preview require assigned scope. The release asset checks cover both the billing and newer portal files. [Initialization checks](docs/engineering/billing-preview-bindings-20261218.md) are separate from hosted acceptance. Gateway, delivery and signed-event evidence remain required before any item can be marked complete.
+
+The first integration deploy at `c018cd5` returned the expected 403, 403 and 405 on the anonymous checkout, invoice and webhook checks. Its receipt matched the dedicated project and sandbox, and the checkout showed TEST. The existing enrollment remained pending. The Auth service resolved the requested #350 onboarding return to the parent beta host, so confirmation mail was withheld. No authorized TEST staff administrator was available. CAD support and the nine-event merchant subscription are unverified.
+
+The [one-time USD path](docs/engineering/billing-preview-bindings-20261218.md#one-time-usd-sale-on-350-only) stays off by default. Its isolated SQL and rollback checks are outside the main migration history. The TEST database still needs the reviewed change, a separately approved US contact and amount, and a verified USD processor. No hosted transaction has been accepted.
+
+## Payment acceptance correction · December 18, 2026
+
+The [TEST preview binding correction](docs/engineering/billing-preview-bindings-20261218.md) uses one approved NMI sandbox credential set for checkout, holds and webhooks. The billing approval switch, merchant check, dedicated database, recipient list and CAD-only restrictions remain in force. Offline tests reproduce the pre-gateway 503s and exercise the corrected paths. A pending synthetic enrollment was added to the isolated TEST branch with its agreement unsent. Hosted acceptance still requires the dedicated service credential, a fresh #350 build, verified sign-ins and issued links. No production change or migration.
+
+## TEST billing access · PR #350
+
+The managed billing preview explicitly sends the assigned contact scope for staff invitations. The isolated TEST staff-management deployment accepts only preconfirmed, allowlisted Support and Financial accounts for those invitations. Its preflight allows #350, rejects other origins and still requires an authorized staff session. Worker credentials were staged for manual TEST use. No recurring job was enabled. Account provisioning and hosted payment proof remain open.
+
+## Payment acceptance round 3 · isolated TEST
+
+[Round 3 implementation and verification](docs/engineering/billing-round3-verification.md) adds separate TEST hold and release, staff-generated recurring invoice drafts and a preview-bound invitation origin. TEST ledger entries 76–78 were verified. Two synthetic contacts, two pending memberships and one linked enrollment were seeded. The new SQL contract tests passed with rollback. Hosted sign-in, transactions, delivery and screen acceptance remain open. No production release.
+
+## Payment acceptance follow-up · TEST only
+
+[Round 2 verification](docs/engineering/billing-round2-verification.md) covers catalog refresh, monthly coaching setup, scoped transaction invoices and visible TEST controls. The isolated branch already had the eight preview migrations in order. The member invoice migration is entry 75 on TEST only. No signed-in hosted checkout, delivery, refund, hold, void, decline, webhook proof or production release was established.
+
+## Billing acceptance · PR #350
+
+[Acceptance status and schema order](docs/engineering/payment-acceptance-20261215.md) supersede the earlier editor and preview notes. Merge #336 first. #350 keeps the managed path, protects enrolled terms, verifies saved assignments, closes new standalone coaching creation and scopes receipt references. The [six-plan seed](scripts/billing/README.md) passed on disposable PostgreSQL and the isolated TEST database. The hosted rollback check verified an assignment and invoice draft. Browser checkout, delivery, refund and authorization void are still unproven. No production application or release.
+
+## Managed billing integration · PR #336
+
+Merge #336 before #350 using a merge commit so Git retains the shared history. This candidate keeps the managed subscription workflow, staff invoices, audit and private payer consent together. The old subscription editor remains inaccessible. The follow-up in #350 carries the checkout preflight, assignment protections, receipt changes and separately applied plan catalog.
+
+The isolated transport checks the transaction and operation together before reporting a gateway state. Evidence excludes raw responses, keys and transaction references. The local PostgreSQL and browser tests use synthetic data. No hosted payment, reversal, access change or production release is certified by these tests.
+
+**December 16 TEST update.** The [preview bridge and verification order](supabase/environment-migrations/billing-preview-336/README.md) target only branch `nqijwrtgnivvkocwqkmh`. The initial 66-entry history now includes the preview bridge and the reviewed corrections from both candidates. The original agreement mapping is unchanged. The six approved plans survived a second seed with no changes. A temporary finance fixture read back a pending assignment and a draft invoice, then rolled both back. The TEST branch still needs authorized staff access and isolated server settings for on-screen proof. No payment was attempted.
+
+## Review only — NMI billing, Round 4 — 2026-12-14
+
+Draft PR #336 targets an unpublished Deploy Preview. The payment functions and hosted fields use the NMI sandbox. No production release, hosted migration, credentials change or live transaction is part of this round. The provider configuration is server-side. The portal and member payment activity omit payment provider controls and names.
+
+**Client billing.** From a primary membership, select an eligible CAD plan, open the private setup link and obtain the payer’s recurring consent. Each successful billing cycle creates a paid invoice in the same database transaction as the payment history entry. The original attempt links the refund, invoice and audit history. External receipts are labeled separately and never start a card transaction. The plan roster includes current, past due, unpaid and no billing set, with program, plan and state filters. A one-off payment cannot satisfy enrollment, start recurring billing or grant access.
+
+**Invoices and one-offs.** Financial staff can create and send itemized invoices and start one-off payments from the client or central invoice view. New payers also require CRM management permission. Creation uses a single transaction, rejects duplicate email matches and reuses the invoice on retry. A staff checkout uses a separate reference, with active staff and contact scope verified on every request. The payer token stays private. The signed-in checkout does not depend on email delivery. The existing Canadian sandbox route, recipient list, enrollment eligibility and plan restrictions remain in force.
+
+**Migration reconciliation.** The reported version `20261214130000` is absent from the PR and base migration trees and the dedicated preview ledger. It appeared in the Round 3 diagnostic, with no corresponding SQL file. The earlier checkout wrapper collision was fixed in `3c719d5`. Keep the existing versions intact. The new per-history check rejects duplicate version prefixes. No rename, placeholder SQL or ledger repair was needed. Three forward migrations were generated with the Supabase CLI and tested locally.
+
+- `20261214172825_rva_one_off_payments.sql` adds atomic payer and invoice creation and scoped staff checkout.
+- `20261214172838_rva_billing_members_by_plan.sql` adds the finance-scoped roster.
+- `20261214172845_billing_subscription_invoices.sql` ties paid cycles to invoices and projects refunds and external receipts into payment history.
+
+**Acceptance.** Verify each role on the unpublished preview. Confirm TEST mode on screen before each payment or reversal. Check a settled refund separately from an authorization void. Keep private references, raw replies, payment links, credentials and card data out of all evidence.
+
 ## Justyn Round · December 17 requests · PR #397
 
 [Review routes, TEST observations and SQL dependencies](docs/engineering/justyn-round-1217/README.md). This branch includes the six enrollment edits, basic profile deferral, assigned coach view, private meetings and classes, follow-up tasks, Advocate Office changes, Team Work filtering, CRM edits and private resource uploads. Signed-in local checks used synthetic TEST accounts. Hosted role verification is blocked by the Cloud proxy. No production changes or merges.

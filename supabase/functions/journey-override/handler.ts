@@ -448,7 +448,11 @@ export async function handleRequest(req: Request) {
       ]);
       if (!methods.has(paymentMethod)) return json(origin, { error: "Choose a valid payment method." }, 400);
 
-      const amountCents = Math.max(0, Math.round(Number(body.amount_cents || 0)));
+      const amountCents = Number(body.amount_cents);
+      if (paymentMethod !== "complimentary_waived" &&
+          (!Number.isSafeInteger(amountCents) || amountCents < 1 || amountCents > 2_000_000_000)) {
+        return json(origin, { error: "Enter the amount already received." }, 400);
+      }
       const currency = String(body.currency || "USD").toUpperCase() === "CAD" ? "CAD" : "USD";
       const reference = cleanText(body.reference_number, 300) || null;
       const receivedAt = body.received_at ? new Date(body.received_at).toISOString() : new Date().toISOString();
@@ -671,7 +675,9 @@ export async function handleRequest(req: Request) {
         }
       });
 
-      return json(origin, { ok: true, payment_record: paymentRecord, activation });
+      // The audit retains prior payment references. Keep them out of the staff response.
+      const { payment_reference: _reference, ...safeActivation } = activation;
+      return json(origin, { ok: true, payment_record: paymentRecord, activation: safeActivation });
     }
 
     if (action === "reverse_payment") {
@@ -682,13 +688,16 @@ export async function handleRequest(req: Request) {
 
       const { data: payment, error: paymentError } = await admin
         .from("payment_records")
-        .select("id,contact_id,activation_id,journey_id,status,payment_method")
+        .select("id,contact_id,activation_id,journey_id,status,payment_method,payment_request_id,provider_transaction_id")
         .eq("id", paymentId)
         .maybeSingle();
       if (paymentError) throw paymentError;
       if (!payment) return json(origin, { error: "Payment record not found." }, 404);
+      if (!payment.contact_id) return json(origin, { error: "Payment contact required." }, 409);
       await requirePermission("finance.reverse_payment", payment.contact_id);
-      if (payment.payment_method === "integrated_processor") return json(origin, { error: "Only manual receipts may be corrected here." }, 409);
+      if (payment.payment_request_id || payment.provider_transaction_id || payment.payment_method === "integrated_processor") {
+        return json(origin, { error: "Use the original payment’s refund or void action." }, 409);
+      }
       if (payment.status !== "recorded") return json(origin, { error: "This payment record is already reversed or voided." }, 409);
 
       const now = new Date().toISOString();
@@ -701,6 +710,7 @@ export async function handleRequest(req: Request) {
           reversal_reason: reason
         })
         .eq("id", payment.id)
+        .eq("status", "recorded")
         .select(RECEIPT_FIELDS)
         .single();
       if (reverseError) throw reverseError;

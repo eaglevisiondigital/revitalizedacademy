@@ -48,6 +48,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
     'journey/index.html', 'journey/journey107.js', 'js/environment.js',
     'member/billing.js', 'member/member110.js', 'pay/index.html', 'pay/payment.js',
     'portal/portal-billing.js', 'portal/portal-client-billing.js',
+    'portal/portal-coaching-membership.js', 'portal/portal-invoices.js',
     'portal/portal-overrides.js', 'portal/portal-payment-requests.js',
   ]);
   assert.deepEqual(release.copy_corrections, ['js/health-profile91-data-2.js']);
@@ -55,7 +56,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2);
+  assert.equal(new Set(paths).size, 84 + 3 + 13 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
@@ -128,7 +129,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace(/\/css\/review-standard\.css\?v=\d+/, '/portal/portal-coach-workspace.css?v=1')
       .replace('<section id="client-starting-score"', '<section id="coach-record-actions"')
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
-      .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
+      .replace('portal-coaching-membership.js?v=payments-20261215', 'portal-coaching-membership.js?v=101')
+      .replace('portal-payment-requests.js?v=payments-20261215', 'portal-payment-requests.js?v=locked')
       .replace('portal-coaching.css?v=weekly-20261217', 'portal-coaching.css?v=115')
       .replace('portal-coaching.js?v=weekly-20261217', 'portal-coaching.js?v=locked')
       .replace('src="portal-health-mission.js?v=2', 'src="/portal/portal-health-mission.js?v=1')
@@ -290,9 +292,14 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     }
   });
   assert.match(output('portal/index.html'), /id="client-starting-score"/);
-  for (const module of ['portal-billing', 'portal-overrides', 'portal-client-billing', 'portal-payment-requests']) {
+  for (const module of ['portal-billing', 'portal-overrides']) {
     assert.ok(output('portal/index.html').includes(module + '.js?v=nmi-20261214'));
   }
+  for (const module of ['portal-client-billing', 'portal-payment-requests', 'portal-coaching-membership', 'portal-invoices']) {
+    assert.ok(output('portal/index.html').includes(module + '.js?v=payments-20261215'));
+    assert.equal(output('portal/' + module + '.js'), read('portal/' + module + '.js'));
+  }
+  assert.equal(output('portal/index.html').split('id="client-billing-summary"').length, 2);
   assert.match(output('portal/portal-programs.js'), /function saveCourseLesson/);
   assert.match(output('portal/portal-programs.js'), /standard_habits/);
   assert.match(output('portal/portal-programs.js'), /syncChallengeFields/);
@@ -328,8 +335,10 @@ test('full builder writes the review overlay, keeps locked sections and all unre
 
   // A clean checkout must generate the same bytes as the full private snapshot.
   const web = structuredClone(require('../config/release-343-web.json'));
-  web.reconciler_sha256 = digest(fs.readFileSync(path.join(dir, 'scripts/release-338-portal.cjs')));
   const page = 'portal/index.html';
+  // Bind only this synthetic fixture to its own reconciler. Real edits must
+  // continue to use the immutable release until the owner reviews a new pin.
+  web.reconciler_sha256 = digest(fs.readFileSync(path.join(dir, 'scripts/release-338-portal.cjs')));
   web.reconciled[page] = { source: digest(read(page)), output: digest(output(page)) };
   fs.writeFileSync(path.join(dir, 'config/release-343-web.json'), JSON.stringify(web));
   fs.writeFileSync(path.join(dir, 'config/release-338-inventory.json'), JSON.stringify(inventory));

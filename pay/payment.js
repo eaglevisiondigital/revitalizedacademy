@@ -1,5 +1,7 @@
 (()=>{'use strict';
  const $=id=>document.getElementById(id),path=location.pathname.split('/').filter(Boolean),token=path[1];
+ const sandboxOnly=window.RVA_PUBLIC_CONFIG?.managedBillingOnly||window.RVA_ENV?.paymentMode==='synthetic'||window.RVA_PUBLIC_CONFIG?.paymentMode==='synthetic';
+ const staffCheckout=new URLSearchParams(location.search).get('staff_checkout')==='1';
  const client=window.supabase?.createClient(window.RVA_PUBLIC_CONFIG.supabaseUrl,window.RVA_PUBLIC_CONFIG.supabaseKey);
  const money=(n,currency)=>'$'+(Number(n)/100).toFixed(2)+' '+currency;
  const nmiRequest=r=>(r?.merchant_route==='CA_NMI'&&r.currency==='CAD')||
@@ -26,13 +28,13 @@
   return price;
  }
  const monthlyEnrollment=r=>r?.product==='program_plan'&&r.plan==='monthly'&&nmiRequest(r);
- let busy=false,disposeCard,cardRun=0,current,selectedOption,checkoutOption;
+ let busy=false,disposeCard,cardRun=0,current,selectedOption,checkoutOption,invoiceAmount;
  let useLinkOnly=false;
  const optionFieldset=$('payment-enrollment-options');
  const monthlyOption=$('payment-option-monthly');
  const prepaidOption=$('payment-option-prepaid');
  const signIn='Sign in to your verified member account and return to this payment link.';
- const messages={link_unavailable:'This payment link is unavailable. Contact ReVitalized Academy for help.',payments_unavailable:'Checkout is not available yet. Please contact ReVitalized Academy.',country_route_unavailable:'Checkout is unavailable for this payment market and currency.',payment_processing:'Your payment is being checked. Please do not pay again. Use Check Payment Status or contact support.',existing_request_requires_recovery:'Please use your existing payment link or contact ReVitalized Academy for help.',sign_in_required:signIn,verified_sign_in_required:signIn,consent_required:'Review and authorize the payment terms to continue.',enrollment_payment_option_unavailable:'Use Check Payment Status to review the current payment terms or contact support.',nothing_due:'There is no payment due on this link.'};
+ const messages={link_unavailable:'This payment link is unavailable. Contact ReVitalized Academy for help.',payments_unavailable:'Checkout is not available yet. Please contact ReVitalized Academy.',country_route_unavailable:'Checkout is unavailable for this payment market and currency.',payment_processing:'Your payment is being checked. Please do not pay again. Use Check Payment Status or contact support.',existing_request_requires_recovery:'Please use your existing payment link or contact ReVitalized Academy for help.',sign_in_required:signIn,verified_sign_in_required:signIn,consent_required:'Review and authorize the payment terms to continue.',enrollment_payment_option_unavailable:'Use Check Payment Status to review the current payment terms or contact support.',nothing_due:'There is no payment due on this link.',invoice_amount_changed:'The invoice balance changed. Check Payment Status before trying again.'};
  const recurringStates={
   not_started:'Automatic payments begin after the first payment.',
   subscription_processing:'Automatic payments are being set up.',
@@ -44,15 +46,16 @@
  function status(t){$('payment-status').textContent=t;}
  function closeCard(){cardRun++;disposeCard?.();disposeCard=undefined;$('payment-card-entry').hidden=true;}
  async function api(action,data={},linkOnly=useLinkOnly){
-  const session=client&&!linkOnly?(await client.auth.getSession()).data.session:null;
-  const res=await fetch('/api/payments/'+action,{method:'POST',headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session.access_token}:{})},body:JSON.stringify({token,...data}),cache:'no-store'});
+  const session=client&&(staffCheckout||!linkOnly)?(await client.auth.getSession()).data.session:null;
+  const res=await fetch('/api/payments/'+action,{method:'POST',headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session.access_token}:{})},body:JSON.stringify({token,...data,...(staffCheckout?{staff_checkout:true}:{})}),cache:'no-store'});
   const j=await res.json();
+  if(staffCheckout&&['sign_in_required','invalid_session'].includes(j.error))throw Error('Sign in to the staff portal and reopen this checkout.');
   if(!res.ok)throw Error(messages[j.error]||'We could not complete this step. Please contact ReVitalized Academy before retrying a payment.');
-  if(['summary','refresh','complete'].includes(action)&&!nmiRequest(j)){
+  if(['summary','refresh','complete'].includes(action)&&(!nmiRequest(j)||(sandboxOnly&&j.provider_mode!=='sandbox'))){
    closeCard();
    current=null;
    $('payment-details').hidden=true;
-   throw Error(messages.country_route_unavailable);
+   throw Error(nmiRequest(j)?messages.payments_unavailable:messages.country_route_unavailable);
   }
   return j;
  }
@@ -61,6 +64,11 @@
   closeCard();
   current=null;
   $('payment-details').hidden=true;
+  // Staff access is revalidated on every call, never delegated to the payer.
+  if(staffCheckout){
+   render(await api(action),option);
+   return;
+  }
   // Resolve emailed invoice links by their token, independently of the browser session.
   const summary=await api('summary',{},true);
   useLinkOnly=summary.product==='custom'&&summary.plan==='one_time'&&nmiRequest(summary);
@@ -82,9 +90,10 @@
   const terms=$('payment-enrollment-terms'),price=n=>money(n,r.currency);
   terms.hidden=!enabled;
   terms.textContent='';
-  $('payment-consent-text').textContent=enabled?
+  $('payment-consent-text').textContent=enabled||r.invoice?
     'I authorize the payment due now of '+price(due?.amount_cents??r.monthly_amount_cents)+'.':
     'I authorize the displayed payment and, where applicable, the recurring or installment schedule using my securely stored payment method.';
+  if(staffCheckout&&r.invoice)$('payment-consent-text').textContent='I have the payer’s authorization to collect '+price(due?.amount_cents??0)+' now.';
   if(!enabled)return;
   const months=r.minimum_commitment_months,total=r.minimum_contract_amount_cents;
   if(billingInterval(r)>1){
@@ -126,7 +135,22 @@
   const scheduledCents=Number(r.scheduled_cents)+(canChoose?previewAmount-first.amount_cents:0);
   const due=schedule.find(i=>paymentDue(i)&&new Date(i.due_at)<=new Date());
   checkoutOption=due?.number===1?selectedOption:undefined;
-  const values=[['Payment Plan',prepaid?'First three months prepaid, then monthly':r.plan==='monthly'?(billingInterval(r)===1?'Monthly recurring':'Recurring every '+billingInterval(r)+' months'):r.plan==='installments'?r.schedule.length+' installments':'One payment'],
+  const invoice=r.invoice;
+  invoiceAmount=invoice?due?.amount_cents:undefined;
+  $('payment-invoice-items').hidden=!invoice;
+  $('payment-schedule-block').hidden=Boolean(invoice);
+  $('payment-invoice-lines').replaceChildren();
+  $('payment-invoice-note').textContent=invoice?.note||'';
+  if(invoice){
+   for(const line of invoice.line_items){
+    const row=document.createElement('li');
+    row.textContent=line.description+' — '+price(line.amount_cents);
+    $('payment-invoice-lines').append(row);
+   }
+   $('payment-date').textContent=invoice.due_date?'Due '+new Date(invoice.due_date+'T00:00:00Z').toLocaleDateString(undefined,{timeZone:'UTC'}):'';
+  }
+  const values=invoice?[['Invoice total',price(r.contract_total_cents)],['Paid',price(paid)],['Balance due',price(remaining)]]:
+   [['Payment Plan',prepaid?'First three months prepaid, then monthly':r.plan==='monthly'?(billingInterval(r)===1?'Monthly recurring':'Recurring every '+billingInterval(r)+' months'):r.plan==='installments'?r.schedule.length+' installments':'One payment'],
    [r.plan==='monthly'?(billingInterval(r)===1?'Monthly Payment':'Payment per Billing Period'):'Total Investment',planPrice(r)],['Paid',price(paid)],['Scheduled',price(scheduledCents)],['Due Now',price(due?.amount_cents||0)],
    ['Remaining Balance',remaining===null?'Recurring schedule':price(remaining)],['Next Payment',r.next_due_at?new Date(r.next_due_at).toLocaleDateString():'None scheduled']];
   $('payment-totals').replaceChildren();for(const[k,v]of values){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;$('payment-totals').append(dt,dd);}
@@ -140,7 +164,7 @@
   $('payment-terms').replaceChildren();for(const[label,url]of [['Terms / Cancellation',r.terms_url],['Refund Policy',r.refund_url]])if(url&&/^https:\/\//.test(url)){const a=document.createElement('a');a.textContent=label;a.href=url;a.target='_blank';a.rel='noopener noreferrer';$('payment-terms').append(a,document.createTextNode(' '));}
   const complete=r.schedule.every(i=>['paid','settled','refunded','voided'].includes(i.status));
   const outstanding=r.schedule.find(i=>!['paid','settled','refunded','voided'].includes(i.status));
-  $('payment-begin').hidden=complete||(enrollmentMonthly&&!due)||
+  $('payment-begin').hidden=complete||((enrollmentMonthly||invoice)&&!due)||
     (r.plan==='monthly'&&['active','subscription_processing','attention','cancelled'].includes(r.recurring_state))||
     (outstanding&&!['pending','failed','past_due'].includes(outstanding.status));
   $('payment-consent').hidden=$('payment-begin').hidden;
@@ -155,9 +179,10 @@
   $('payment-cancel-recurring').hidden=!enrollmentMonthly||!['active','subscription_processing','attention','payment_method_required'].includes(r.recurring_state);
   const firstPaymentConfirmed=enrollmentMonthly&&['paid','settled'].includes(r.schedule.find(i=>i.number===1)?.status);
   $('payment-enrollment-return').hidden=r.product!=='program_plan'||!(['paid','settled'].includes(r.status)||firstPaymentConfirmed);
-  if(r.provider_mode==='sandbox')$('payment-description').textContent='Sandbox — '+r.description;
+  if(r.provider_mode==='sandbox')$('payment-description').textContent='TEST checkout · Use a test card only · '+r.description;
+  $('payment-begin').textContent=(r.provider_mode==='sandbox'?'TEST · ':'')+'Continue to Secure Card Entry';
   status(['paid','settled'].includes(r.status)?'Payment received. Thank you.':r.status==='review'?'Your payment requires review. Please contact ReVitalized Academy before paying again.':'Payment status: '+r.status.replaceAll('_',' ')+'.');
-  if(r.payment_outcome==='failed')status('Your card was declined. You can use another card.');
+  if(r.payment_outcome==='failed'||invoice&&r.status==='failed')status('Your card was declined. You can use another card.');
   else if(firstPaymentConfirmed&&r.recurring_state==='active'&&r.status!=='review')status(billingInterval(r)===1?'Your first payment was received and automatic monthly payments are active.':'Your first payment was received and automatic payments are active.');
  }
  async function run(fn){
@@ -176,6 +201,7 @@
  function paymentConsent(){
   if(!nmiRequest(current))throw Error(messages.country_route_unavailable);
   if(!$('consent').checked)throw Error('Please review and authorize the displayed payment schedule.');
+  if(current?.invoice)return {consent:true,invoice_amount_cents:invoiceAmount};
   if(!monthlyEnrollment(current))return {consent:true};
   if(!$('recurring-consent').checked)throw Error('Authorize secure card storage and '+(billingInterval(current)===1?'monthly payments':'payments '+billingFrequency(current))+' to continue.');
   return {consent:true,recurring_consent:true,...(checkoutOption?{enrollment_payment_option:checkoutOption}:{})};
@@ -191,10 +217,12 @@
    (current.recurring_state==='payment_method_required'&&firstFailed)));
   const form=await api('begin',consent,linkOnly);
   paymentConsent();
-  if(form?.gateway!=='nmi')throw Error(messages.payments_unavailable);
+  if(form?.gateway!=='nmi'||(sandboxOnly&&form.mode!=='sandbox')||
+     (current.provider_mode&&form.mode!==current.provider_mode))throw Error(messages.payments_unavailable);
   if(option&&(form.enrollment_payment_option!==option||form.initial_amount_cents!==quotedAmount)){
    throw Error(messages.enrollment_payment_option_unavailable);
   }
+  if(current?.invoice&&form.invoice_amount_cents!==invoiceAmount)throw Error(messages.invoice_amount_changed);
   const entry=$('payment-card-entry');
   const mountRun=cardRun;
   entry.hidden=false;

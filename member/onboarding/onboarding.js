@@ -147,6 +147,41 @@
     }
     return card;
   }
+  // Invoice history is read-only and independent of the signature workflow.
+  // The member RPC derives the contact from the current session.
+  async function showInvoices(serial){
+    const card=node('article'),body=node('div','Loading invoices…');
+    card.style.overflowWrap='anywhere';
+    body.setAttribute('role','status');
+    card.append(node('h2','Invoices'),body);
+    el('enrollments').append(card);
+    const current=()=>serial===loadRun&&card.isConnected;
+    try{
+      const invoices=await rpc('my_transaction_invoices');
+      if(!current())return;
+      if(!Array.isArray(invoices))throw Error();
+      const history=document.createDocumentFragment();
+      const labels={paid:'Paid',partially_paid:'Partially paid',refunded:'Refunded',partially_refunded:'Partially refunded',voided:'Voided'};
+      for(const row of invoices){
+        const format=new Intl.NumberFormat(undefined,{style:'currency',currency:row.currency,currencyDisplay:'code'});
+        const money=cents=>Number.isSafeInteger(cents)?format.format(cents/100):'Amount unavailable';
+        const summary=[row.description,row.cycle?'Cycle '+row.cycle:null,money(row.total_cents),labels[row.status]||'Under review'];
+        const details=node('details');
+        details.append(node('summary',summary.filter(Boolean).join(' · ')));
+        if(row.paid_at)details.append(node('p','Payment recorded '+new Date(row.paid_at).toLocaleDateString()));
+        if(row.line_items?.length){
+          const items=node('ul');
+          for(const line of row.line_items)items.append(node('li',line.description+' · '+money(line.amount_cents)));
+          details.append(items);
+        }
+        details.append(node('p','Net paid '+money(row.ledger_paid_cents)));
+        history.append(details);
+      }
+      body.replaceChildren(invoices.length?history:node('p','No payments have been recorded yet.'));
+    }catch{
+      if(current())body.textContent='Invoices are unavailable. Use Refresh Status to try again.';
+    }
+  }
   async function load(message='Account status loaded.'){
     const serial=++loadRun,run=epoch;
     const {data,error}=await client.auth.getUser();if(serial!==loadRun||run!==epoch)return;
@@ -183,6 +218,10 @@
         link.href='/member/intake/';
         profile.append(link,node('p','Update your answers or download your coaching plan.'));
         el('enrollments').append(profile);
+      }
+      // Dismissing the optional profile reminder must not hide invoice history.
+      if(context.full_access===true&&window.RVA_PUBLIC_CONFIG?.managedBillingOnly===true&&window.RVA_ENV.paymentMode==='synthetic'){
+        void showInvoices(serial);
       }
     }catch(error){if(currentEpoch!==epoch||serial!==loadRun)return;clearPrivate();status(error.message||'Unable to load your enrollment. Reopen the original invitation.',true);}
   }

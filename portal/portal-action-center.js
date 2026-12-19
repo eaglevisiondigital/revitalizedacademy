@@ -392,9 +392,7 @@
 
   function renderOperational() {
     const wrap = el("action-center-operational");
-    const financialAuthorized =
-      Boolean(portal.hasPermission?.("finance.view")) ||
-      ["owner","admin","financial"].includes(portal.currentStaffRole?.() || "");
+    const financialAuthorized = Boolean(portal.hasPermission?.("finance.manage"));
     const appointmentPanel = el("action-center-appointment");
     const activationPanel = el("action-center-activation");
     const reportPanel = el("action-center-report");
@@ -683,13 +681,9 @@
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
-      client
-        .from("journey_enrollment_activations")
-        .select("program_code,program_name,billing_choice,commitment_months,amount_cents,currency,payment_status,agreement_status,access_status,payment_url,agreement_url")
-        .eq("journey_id", summary.journey_id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
+      portal.hasPermission?.("finance.manage") && ["payment_agreement", "backend_activation"].includes(summary.current_step_key)
+        ? client.rpc("staff_enrollment_billing_summary", { p_journey_id: summary.journey_id })
+        : Promise.resolve({ data: null, error: null }),
       client
         .from("vitality_reports")
         .select("*")
