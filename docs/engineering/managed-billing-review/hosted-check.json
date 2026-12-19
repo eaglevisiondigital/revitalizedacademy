@@ -1,0 +1,63 @@
+{
+  "target": "nqijwrtgnivvkocwqkmh",
+  "scope": "Isolated TEST database only",
+  "currency": "CAD",
+  "active_plans": {
+    "before": 0,
+    "after": 6,
+    "after_replay": 6,
+    "replay_changed_rows": 0
+  },
+  "rolled_back": {
+    "plan": "3-Month",
+    "invoice": "draft",
+    "attempts": 0,
+    "subscription": "pending",
+    "invoice_cents": 26700,
+    "visible_plans": [
+      {
+        "name": "3-Month",
+        "months": 3,
+        "cycle_cents": 26700
+      },
+      {
+        "name": "6-Month",
+        "months": 6,
+        "cycle_cents": 47400
+      },
+      {
+        "name": "Annual",
+        "months": 12,
+        "cycle_cents": 82800
+      },
+      {
+        "name": "Established Member Annual",
+        "months": 12,
+        "cycle_cents": 94800
+      },
+      {
+        "name": "Flex",
+        "months": 1,
+        "cycle_cents": 10000
+      },
+      {
+        "name": "Monthly Coaching Membership",
+        "months": 1,
+        "cycle_cents": 9900
+      }
+    ],
+    "membership_unchanged": true
+  },
+  "after_rollback": {
+    "logins": 0,
+    "active_staff": 0,
+    "contacts": 1,
+    "pending_unlinked": 1,
+    "active_plans": 6,
+    "subscriptions": 0,
+    "invoices": 0,
+    "attempts": 0,
+    "ledger_entries": 0,
+    "test_only": true
+  }
+}

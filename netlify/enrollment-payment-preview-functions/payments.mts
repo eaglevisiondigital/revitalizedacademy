@@ -21,6 +21,7 @@ export default async function(request: Request, context: NetlifyPreviewContext) 
 export const config = {path: [
   '/api/payments/summary',
   '/api/payments/staff-list',
+  '/api/payments/staff-checkout-safety',
   '/api/payments/staff-create',
   '/api/payments/begin',
   '/api/payments/complete',

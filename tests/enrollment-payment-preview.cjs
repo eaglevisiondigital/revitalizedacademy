@@ -89,7 +89,7 @@ test('payment Functions use the exact unpublished preview and sandbox only', asy
  assert.throws(()=>previewEnvironment(new Request(alias),{...context,deploy:{...context.deploy,published:true}},localEnv(runtime)));
  const payments=await import('../netlify/enrollment-payment-preview-functions/payments.mts');
  const webhook=await import('../netlify/enrollment-payment-preview-functions/nmi-payment-webhook.mts');
- assert.deepEqual(payments.config.path.map(route=>route.split('/').at(-1)),['summary','staff-list','staff-create','begin','complete','refresh','cancel-recurring']);
+ assert.deepEqual(payments.config.path.map(route=>route.split('/').at(-1)),['summary','staff-list','staff-checkout-safety','staff-create','begin','complete','refresh','cancel-recurring']);
  assert.equal(webhook.config.path,'/api/payments/nmi-webhook');
  const saved=globalThis.Netlify;
  globalThis.Netlify={env:localEnv({...runtime,RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY:'local-signing-fixture'})};
@@ -176,9 +176,7 @@ test('Enrollment preview sends the CAD enrollment sale to NMI in merchant test m
  }]);
  assert.deepEqual(queries,[{method:'POST',fields:{security_key:'local-sandbox-api-fixture',transaction_id:transactionId}}]);
  assert.deepEqual(logs,[
-  ['NMI merchant test sale',{orderId:'preview-order',transactionId,httpStatus:200,responseCode:'100',responseText:'APPROVED',
-   processorId:'elavonemv',currency:'CAD',testMode:'enabled'}],
-  ['NMI merchant test query',{transactionId,orderId:'preview-order',httpStatus:200,confirmed:true,processorId:'elavonemv',
-   currency:'CAD',queryError:null}],
+  ['NMI merchant test sale',{httpStatus:200,approved:true}],
+  ['NMI merchant test query',{httpStatus:200,confirmed:true}],
  ]);
 });

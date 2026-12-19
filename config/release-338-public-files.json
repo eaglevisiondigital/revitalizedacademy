@@ -173,6 +173,8 @@
     "pay/payment.js",
     "portal/portal-billing.js",
     "portal/portal-client-billing.js",
+    "portal/portal-coaching-membership.js",
+    "portal/portal-invoices.js",
     "portal/portal-overrides.js",
     "portal/portal-payment-requests.js"
   ]

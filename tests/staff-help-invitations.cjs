@@ -54,7 +54,10 @@ async function fixture(t, canManage = true) {
 
 test("Invite Staff sends exactly the displayed scope, including a restricted administrator", async t => {
   const { get, submit, calls } = await fixture(t);
-  for (const [role, scope] of [["coach", "assigned"], ["coach", "none"], ["coach", "all"], ["admin", "none"]]) {
+  for (const [role, scope] of [
+    ["coach", "assigned"], ["coach", "none"], ["coach", "all"], ["admin", "none"],
+    ["financial", "none"], ["financial", "all"], ["support", "all"]
+  ]) {
     get("invite-button").click();
     assert.equal(get("invite-contact-scope").value, "assigned");
     get("invite-role").value = role;

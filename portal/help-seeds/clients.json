@@ -36,7 +36,7 @@
     "category": "Clients",
     "availability": "unavailable",
     "keywords": ["freeze membership", "pause membership", "suspend client", "put account on hold", "pause billing", "pause journey", "stop access"],
-    "note": "A client-wide freeze workflow is unavailable. Pause Journey changes the client’s CRM journey status only. The Paused status in Manage Billing updates the internal subscription record only. Neither action changes member sign-in access or pauses charges at the payment provider.",
+    "note": "A client-wide freeze workflow is unavailable. Pause Journey changes the client’s CRM journey status only. Review the individual subscription in Manage Billing before changing future payments. Pausing a subscription does not disable member sign-in.",
     "steps": []
   },
   {

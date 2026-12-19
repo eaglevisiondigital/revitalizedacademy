@@ -63,6 +63,7 @@ test('staff enrollment payment opens the exact signed activation in secure link 
  w.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
  w.RA_PORTAL={authClient:db,currentUserId:()=> 'owner-a',currentStaffRole:()=> 'owner',hasPermission:()=>true};
  w.fetch=async(url,options)=>{
+  if(url.endsWith('staff-checkout-safety'))return {ok:true,json:async()=>({checkout:'live'})};
   if(url.endsWith('staff-create'))writes.push(JSON.parse(options.body));
   return {ok:true,json:async()=> url.endsWith('staff-create')?{url:'/pay/'+'x'.repeat(43)}:[]};
  };

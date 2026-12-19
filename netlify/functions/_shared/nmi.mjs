@@ -9,6 +9,16 @@ const approvedStatuses = {sale: 'paid', refund: 'refunded', void: 'voided'};
 // A duplicate or communication error can indicate that the processor already acted.
 const uncertainCodes = new Set(['400', '420', '421', '430']);
 export const nmiRequiresReview = (code, text) => uncertainCodes.has(code) || /\bduplicate\b/i.test(text ?? '');
+
+export function reversalFailureCategory(operation, responseText) {
+  if (!['refund', 'void'].includes(operation)) return null;
+  const text = String(responseText ?? '').toLowerCase();
+  if (/\b(already|has been|was) voided\b/.test(text)) return 'already_voided';
+  if (/\b(already|has been|was) refunded\b/.test(text)) return 'already_refunded';
+  if (/\b(not (yet )?settled|not (yet )?been settled|unsettled|pending settlement)\b/.test(text)) return 'not_settled';
+  if (operation === 'void' && /\b(already|has been|was) settled\b/.test(text)) return 'settled';
+  return 'declined';
+}
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value) && value !== '0';
 const validVaultId = value => validId(value) && value.length <= 64;
 const validTransactionId = value => typeof value === 'string' && /^\d{1,40}$/.test(value) && /[1-9]/.test(value);
@@ -72,9 +82,10 @@ export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
     const code = reply.get('response_code');
     const returnedId = reply.get('transactionid');
     const returnedType = reply.get('type');
+    const responseText = reply.get('responsetext');
     const successful = response === '1' && code === '100' && validTransactionId(returnedId) && returnedType === operation;
     const rejected = ['2', '3'].includes(response) && /^[2-4]\d{2}$/.test(code ?? '') &&
-      !nmiRequiresReview(code, reply.get('responsetext')) &&
+      !nmiRequiresReview(code, responseText) &&
       (!returnedType || returnedType === operation);
     if (!successful && !rejected) throw new PaymentError('provider_response_uncertain', 503);
 
@@ -88,6 +99,7 @@ export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
       throw new PaymentError('provider_response_uncertain', 503);
     }
     const vaultId = reply.get('customer_vault_id');
+    const category = !successful && reversalFailureCategory(operation, responseText);
     return {
       status: successful ? approvedStatuses[operation] : 'failed',
       provider_transaction_id: validTransactionId(returnedId) ? returnedId : null,
@@ -96,6 +108,7 @@ export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
       currency,
       provider_mode: mode,
       ...(!successful && {failure_code: `nmi_${code}`}),
+      ...(category && {reason_category: category}),
       ...(successful && input.saveCard && validVaultId(vaultId) && {vault_id: vaultId}),
       ...(transactionId && {original_transaction_id: transactionId}),
     };
@@ -112,6 +125,9 @@ export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
   return {
     name: 'nmi',
     mode,
+    assertReversalAvailable() {
+      if (merchantTest) throw new PaymentError('sandbox_reversal_unavailable', 503);
+    },
     cardForm(currency) {
       if (currency !== undefined) processorId(currency);
       const tokenizationKey = env.get(prefix + 'TOKENIZATION_KEY');

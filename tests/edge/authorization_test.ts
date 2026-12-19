@@ -20,7 +20,7 @@ async function loadProductionEntrypoint(load: () => Promise<unknown>): Promise<H
 const memberAccount = await loadProductionEntrypoint(() => import("../../supabase/functions/member-account/index.ts"));
 const clientSign = await loadProductionEntrypoint(() => import("../../supabase/functions/agreement-sign/index.ts"));
 type Call={path:string;method:string;body:Record<string,unknown>|null;auth:string|null};
-async function run(handler:(r:Request)=>Promise<Response>,body:unknown,options:{staff?:boolean;allowed?:boolean;auth?:boolean;signError?:boolean;paid?:boolean;claimError?:boolean;paymentFixture?:boolean}={}) {
+async function run(handler:(r:Request)=>Promise<Response>,body:unknown,options:{staff?:boolean;allowed?:boolean;auth?:boolean;signError?:boolean;paid?:boolean;claimError?:boolean;paymentFixture?:boolean;receipt?:Record<string,unknown>}={}) {
  const originalFetch=globalThis.fetch,originalEnv=Deno.env.get;
  const calls:Call[]=[];
  const production = handler === memberAccount || handler === clientSign;
@@ -45,7 +45,7 @@ async function run(handler:(r:Request)=>Promise<Response>,body:unknown,options:{
   else if(url.pathname.endsWith('/follow_up_tasks'))result=[];
   else if(url.pathname.endsWith('/contact_journeys'))result={id:own,contact_id:own,journey_key:'synthetic'};
   else if(url.pathname.endsWith('/contact_journey_steps'))result={id:own,status:'pending'};
-  else if(url.pathname.endsWith('/payment_records'))result={id:own,...data};
+  else if(url.pathname.endsWith('/payment_records'))result={id:own,...options.receipt,...data};
   else if(url.pathname.endsWith('/journey_enrollment_activations'))result=options.paymentFixture?{id:own,contact_id:own,amount_cents:10000,currency:'USD',payment_status:'pending',...data}:{id:own,contact_id:cross};
   else if(url.pathname.endsWith('/client_agreements'))result={id:own,contact_id:own,status:'sent',required_client_signatures:1,agreement_templates:{status:'published'}};
   else if(url.pathname.endsWith('/staff_agreements'))result={id:own,staff_user_id:uid,status:'sent'};
@@ -78,13 +78,29 @@ Deno.test('recording a partial payment preserves the contracted amount and curre
  assert(response.status===200,await response.text());
  const updates=calls.filter(c=>c.path.endsWith('/journey_enrollment_activations')&&c.method==='PATCH');assert(updates.length>0);
  assert(updates.every(c=>!Object.hasOwn(c.body||{},'amount_cents')&&!Object.hasOwn(c.body||{},'currency')),'Payment receipt must not reset contract price');
- assert(calls.some(c=>c.path.endsWith('/payment_records')&&c.body?.amount_cents===100));
- assert(calls.every(c=>!Object.hasOwn(c.body||{},'provider')));
+ assert(calls.some(c=>c.path.endsWith('/payment_records')&&c.body?.amount_cents===100&&!Object.hasOwn(c.body,'provider')));
+});
+
+Deno.test('manual receipts cannot claim online processing or edit payments outside their scope',async()=>{
+ for(const [payment_method, amount_cents] of [['integrated_processor',100],['paypal',100],['cash',0],['cash',1.5]]){
+  const {response,calls}=await run(override,{action:'record_payment',journey_id:own,payment_method,amount_cents,currency:'USD',reason:'Test'});
+  assert(response.status===400);
+  assert(!calls.some(c=>c.path.endsWith('/payment_records')||c.method==='PATCH'));
+ }
+ for(const [receipt,status] of [
+  [{contact_id:cross,payment_method:'cash'},403],
+  [{contact_id:own,payment_method:'integrated_processor'},409],
+  [{contact_id:own,payment_request_id:own},409],
+ ] as const){
+  const {response,calls}=await run(override,{action:'reverse_payment',payment_id:own,reason:'Test'},{receipt:{status:'recorded',...receipt}});
+  assert(response.status===status);
+  assert(!calls.some(c=>c.method==='PATCH'||c.path.endsWith('/manual_override_audit')));
+ }
 });
 
 Deno.test('manual receipts reject provider fields and gateway payment methods before writing', async () => {
  const receipt = {action:'record_payment', journey_id:own, payment_method:'cash', amount_cents:100, currency:'USD', reason:'Fixture'};
- for (const extra of [{provider:'nmi'}, {provider:null}, {provider_customer_id:'fixture'}, {gateway:'other'},
+ for (const extra of [{provider:'ignored'}, {provider:'nmi'}, {provider:null}, {provider_customer_id:'fixture'}, {gateway:'other'},
    {payment_method:'integrated_processor'}, {payment_method:'paypal'}]) {
    const {response, calls} = await run(override, {...receipt, ...extra}, {paymentFixture:true});
    assert(response.status === 400);

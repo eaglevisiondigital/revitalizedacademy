@@ -15,15 +15,17 @@ type Environment = {get(name: string): string | undefined};
 
 export function previewPaymentEnvironment(
   scope: PreviewScope, request: Request, {site, deploy}: NetlifyPreviewContext, runtime: Environment,
+  {allowDisabled = false} = {},
 ): Environment {
   const origin = new URL(request.url).origin;
   const alias = `https://deploy-preview-${scope.review}--${scope.host}`;
   const supabaseUrl = `https://${scope.projectRef}.supabase.co`;
   const approvedOrigins = (runtime.get('RVA_PAYMENTS_PREVIEW_ORIGINS') ?? '').split(',').map(value => value.trim());
+  const enabled = runtime.get('RVA_PAYMENTS_ENABLED');
   if (site?.id !== scope.siteId || deploy?.context !== 'deploy-preview' || deploy.published !== false ||
       !/^[a-f0-9]{24}$/.test(deploy.id ?? '') || !approvedOrigins.includes(alias) ||
       runtime.get('RVA_PAYMENTS_SUPABASE_URL') !== supabaseUrl || runtime.get('RVA_PAYMENTS_MODE') !== 'sandbox' ||
-      runtime.get('RVA_PAYMENTS_ENABLED') !== 'true' || runtime.get('RVA_PAYMENT_GATEWAY') !== 'nmi') {
+      (enabled !== 'true' && !(allowDisabled && enabled === 'false')) || runtime.get('RVA_PAYMENT_GATEWAY') !== 'nmi') {
     throw Error('Enrollment payment preview is unavailable');
   }
 

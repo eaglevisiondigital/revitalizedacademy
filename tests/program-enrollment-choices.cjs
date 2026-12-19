@@ -718,7 +718,11 @@ test('Action Center opens only the same client’s enrollment picker and never w
     journey_action_templates: [], journey_step_actions: []
   };
   const reads = [];
-  const db = {from(table) {
+  const db = {rpc: async (name, body) => {
+    assert.equal(name, 'staff_enrollment_billing_summary');
+    assert.deepEqual({...body}, {p_journey_id: 'journey'});
+    return {data: null};
+  }, from(table) {
     reads.push(table);
     const result = {data:tables[table] ?? null};
     const q = {then:resolve=>resolve(result), maybeSingle:async()=>result};
