@@ -5,34 +5,50 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {test} = require('node:test');
 const {JSDOM} = require('jsdom');
-const release = require('../config/release-338-public-files.json');
+const {reviewedPaths} = require('../scripts/prepare-release-338.cjs');
+const inventory = require('../config/release-338-inventory.json');
 
 const root = path.resolve(__dirname, '..');
 const built = process.env.RVA_PAYMENT_BROWSER_ROOT;
 const site = built ? path.resolve(built) : root;
 const read = file => fs.readFileSync(path.join(site, file), 'utf8');
-const forbidden = /stripe|pay[ ._-]?pal|authoriz(?:e|ation)[. _\\-]*net|auth[.]?net|net\.authorize|x-anet|_anet_|client-billing-(?:provider|customer-id|subscription-id)|override-payment-provider|providerPost|staff_create_payment_request\b|payment-update-card|webinar-start|<select\b[^>]*(?:payment[-_]?(?:provider|gateway)|billing[-_]?provider)/i;
+const processor = /stripe|pay[ ._-]?pal|\binterac\b|interac_|authoriz(?:e|ation)[. _\\-]*net|auth[.]?net|net\.authorize|x-anet|_anet_|squareup|square(?:[. _-]?(?:connect|payments?|checkout|account|gateway|sdk|webhook|api|token|access|app(?:lication)?[ _-]?id)|\.com)/i;
+const keyPattern = /\bsq0(?:idp|atp)-|\b(?:sk|pk|rk)_(?:live|test)_[a-z\d]{12,}/i;
+const forbidden = /client-billing-(?:provider|customer-id|subscription-id)|override-payment-provider|providerPost|staff_create_payment_request\b|payment-update-card|webinar-start|<select\b[^>]*(?:payment[-_]?(?:provider|gateway)|billing[-_]?provider)/i;
 
 function scan(base, files) {
   const hits = [];
   for (const file of files) {
-    if (!/\.(?:html?|[cm]?[jt]s|css|json|webmanifest|toml)$/i.test(file)) continue;
-    if (forbidden.test(fs.readFileSync(path.join(base, file), 'utf8'))) hits.push(file);
+    if (processor.test(file)) hits.push(file);
+    if (!/(?:\.(?:html?|[cm]?[jt]sx?|css|json|webmanifest|toml|ya?ml)|(?:^|\/)(?:_redirects|_headers|\.env(?:\..*)?))$/i.test(file)) continue;
+    const content = fs.readFileSync(path.join(base, file), 'utf8');
+    // Include options on shared pages. "Square" also occurs in image names
+    // and exercise instructions, so only match standalone labels there.
+    const paymentFile = /pay|billing|invoice|enroll|checkout|subscription|override|gateway/i.test(file);
+    const square = paymentFile ? /\bsquare\b/i : /["'`>]\s*square\s*["'`<]|(?:via|with|use)\s+square\b/i;
+    if (processor.test(content) || keyPattern.test(content) || forbidden.test(content) || square.test(content)) {
+      hits.push(file);
+    }
   }
   assert.deepEqual(hits, []);
 }
 
 test('reviewed static assets and executable payment code exclude other gateways and selection controls', () => {
-  const overlay = [...release.review_338, ...release.program_library, ...release.nmi_only, ...release.copy_corrections, ...release.review_342, ...release.review_343];
-  scan(root, overlay);
-  for (const directory of ['netlify', 'supabase/functions']) {
-    const base = path.join(root, directory);
-    scan(base, fs.readdirSync(base, {recursive:true}));
+  const overlay = reviewedPaths();
+  const sources = new Set([...overlay, ...fs.readdirSync(root, {withFileTypes: true})
+    .filter(file => file.isFile()).map(file => file.name)]);
+  for (const directory of ['portal', 'member', 'pay', 'journey', 'js', 'netlify', 'supabase/functions', 'config']) {
+    for (const file of fs.readdirSync(path.join(root, directory), {recursive:true, withFileTypes:true})) {
+      if (file.isFile()) sources.add(path.relative(root, path.join(file.parentPath, file.name)));
+    }
   }
+  scan(root, sources);
   if (built) {
     const files = fs.readdirSync(site, {recursive:true}).filter(f => fs.statSync(path.join(site,f)).isFile());
-    assert.equal(files.length,727);
-    for (const file of overlay) assert.ok(files.includes(file),file);
+    // The full snapshot includes Netlify's generated config. The public builder omits it.
+    const expected = new Set([...inventory.map(([name]) => name), ...overlay]);
+    if (!files.includes('netlify.toml')) expected.delete('netlify.toml');
+    assert.deepEqual(files.sort(), [...expected].sort());
     scan(site,files);
   }
   for (const file of ['portal/portal-billing.js','portal/portal-client-billing.js','portal/portal-overrides.js']) {

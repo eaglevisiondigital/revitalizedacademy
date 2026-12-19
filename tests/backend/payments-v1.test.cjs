@@ -1,4 +1,4 @@
-const {test,before,after,beforeEach,afterEach}=require('node:test'),assert=require('node:assert/strict'),{randomUUID,createHash}=require('node:crypto'),{Client}=require('pg');
+const {test,describe,before,after,beforeEach,afterEach}=require('node:test'),assert=require('node:assert/strict'),{randomUUID,createHash}=require('node:crypto'),{Client}=require('pg');
 if(!/^rva_gate_\d+_\d+$/.test(process.env.RVA_TEST_DATABASE||'')||process.env.PGHOST!=='127.0.0.1')throw Error('Isolated local database required');
 const db=new Client(),q=(s,p=[])=>db.query(s,p),val=async(s,p=[])=>Object.values((await q(s,p)).rows[0])[0],digest=()=>createHash('sha256').update(randomUUID()).digest('hex');
 let owner,admin,coach,member,inactive,pending,contact,other,event;
@@ -26,6 +26,17 @@ before(()=>db.connect());after(()=>db.end());beforeEach(async()=>{
  event=await val("insert into public.webinar_events(slug,title,starts_at,capacity) values($1,'Local Webinar',now()+interval '1 day',50) returning id",[randomUUID()]);
  await q("update private.payment_configuration set enabled=true,provider_mode='sandbox',canadian_currency_verified=true,webinar_event_id=$1",[event]);
 });afterEach(()=>q('rollback'));
+// Retain the pre-cutover regressions in rolled-back transactions only.
+// No NMI or current access test runs with the old database permissions.
+describe('Historical Payments v1 fixtures', () => {
+  beforeEach(async () => {
+    await q(`
+      grant execute on function public.staff_create_payment_request(uuid,jsonb,text,uuid) to authenticated;
+      alter table private.payment_requests disable trigger require_nmi_payment_route;
+      alter table private.payment_attempts disable trigger reject_retired_payment_attempt;
+      alter table private.payment_requests disable trigger reject_retired_payment_setup;
+    `);
+  });
 test('Owner/Admin and authorized assigned Coach create; member/inactive/pending/out-of-scope denied',async()=>{for(const u of [owner,admin,coach])assert((await create(u)).id);for(const u of [member,inactive,pending])await assert.rejects(create(u),/Not authorized/);await assert.rejects(create(coach,other),/Not authorized/);});
 test('explicit financial deny override defeats Owner default',async()=>{await q("insert into public.staff_permission_overrides(user_id,permission_key,allowed,updated_by) values($1,'finance.manage',false,$1)",[owner]);await assert.rejects(create(),/Not authorized/);});
 test('staff list requires finance.view and contact scope; member cannot inspect billing',async()=>{await create();assert.equal((await actor(coach,'select public.staff_list_payment_requests($1) r',[contact])).rows[0].r.length,1);for(const[u,c]of[[member,contact],[coach,other],[inactive,contact]])await assert.rejects(actor(u,'select public.staff_list_payment_requests($1)',[c]),/Not authorized/);});
@@ -54,13 +65,101 @@ test('public webinar intake rejects missing identity before creating any contact
 test('webinar intake throttles trusted IP hash without storing the IP or creating a sixth lead',async()=>{const ip=digest(),data=spec({product:'webinar',total_cents:5000,schedule:[{amount_cents:5000,due_at:new Date().toISOString()}]});for(let n=0;n<5;n++)await service('webinar_start',{...data,email:randomUUID()+'@example.invalid',first_name:'Local',last_name:'Test',token_hash:digest(),nonce:randomUUID(),ip_hash:ip});await assert.rejects(service('webinar_start',{...data,email:randomUUID()+'@example.invalid',first_name:'Local',last_name:'Test',token_hash:digest(),nonce:randomUUID(),ip_hash:ip}),/request_rate_limited/);assert.equal(Number(await val('select count(*) from private.payment_requests')),5);});
 test('future-first ARB reconciles its first charge into installment one and advances next due date',async()=>{await activateProgramPlan();const r=await create(owner,contact,programSpec('holistic_foundations_3_month',8900,'monthly',{schedule:[{amount_cents:8900,due_at:'2027-01-15T00:00:00Z'}]}));await begin(r);await service('profile_claim',{request_id:r.id});await service('profile_saved',{request_id:r.id,customer_profile_id:'123',payment_profile_id:'456'});await service('subscription_claim',{request_id:r.id});await service('subscription_saved',{request_id:r.id,subscription_id:'789',first_number:1,start_at:'2027-01-15T00:00:00Z'});const tx={provider_transaction_id:'777',reference:null,subscription_id:'789',pay_number:1,amount_cents:8900,status:'paid',provider_mode:'sandbox',merchant_route:'CA_AUTHORIZE_NET',currency:'CAD',occurred_at:'2027-01-15T00:00:00Z'};await service('reconcile',tx);await service('reconcile',tx);assert.equal(Number(await val('select count(*) from private.payment_installments where request_id=$1',[r.id])),1);assert.equal(new Date((await service('summary',{token_hash:r.hash})).next_due_at).toISOString(),'2027-02-15T00:00:00.000Z');});
 test('settlement reconciliation has an exclusive periodic server claim independent of browser return',async()=>{const ctx=await begin(await create());await service('reconcile',transaction(ctx));await q("update private.payment_provider_transactions set updated_at=now()-interval '6 minutes'");assert.equal((await service('transaction_due')).transaction_id,'1234567');assert.equal(await service('transaction_due'),null);});
-test('parallel checkout callers create exactly one charge boundary',async()=>{const r=await create();await q('alter table public.payment_records enable trigger a_production_payment_record_hold');await q('commit');const clients=Array.from({length:4},()=>new Client());try{await Promise.all(clients.map(c=>c.connect()));const results=await Promise.allSettled(clients.map(c=>c.query("select public.payment_service_command('begin',$1) r",[{token_hash:r.hash,consent_version:'payments-v1'}])));assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(Number(await val('select count(*) from private.payment_attempts a join private.payment_installments i on i.id=a.installment_id where i.request_id=$1',[r.id])),1);}finally{await Promise.all(clients.map(c=>c.end()));await q('begin');}});
+test('Authorize.Net invoices keep the legacy CAD payment and reconciliation path', async () => {
+  const {id} = await invoiceDraft();
+  const {sent, token_hash} = await sendInvoice(id, {gateway: 'authorize_net'});
+  assert.equal(sent.merchant_route, 'CA_AUTHORIZE_NET');
+  const context = await begin({hash: token_hash});
+  await service('reconcile', transaction(context));
+  const reconciled = await invoice('reconcile', {invoice_id: id});
+  assert.equal(reconciled.status, 'reconciled');
+  assert.equal(reconciled.ledger_paid_cents, 12345);
+  assert.equal(reconciled.attempt_id, null);
+  assert.equal((await invoice('mark_paid', {invoice_id: id})).status, 'paid');
+});
+
+test('legacy program payment reconciliation updates the exact enrollment without opening an unsigned gate', async () => {
+  const enrollment = (await activateProgramPlan()).rows[0].save_production_client_plan_intent;
+  const paymentFor = (activationId) => create(owner, contact, {...programSpec(), activation_id: activationId});
+  await assert.rejects(paymentFor(randomUUID()), /plan_not_available/);
+  const request = await paymentFor(enrollment.activation_id);
+  assert.equal(await val('select activation_id from private.payment_requests where id=$1', [request.id]), enrollment.activation_id);
+  const checkout = await begin(request);
+  await q('alter table public.payment_records enable trigger a_production_payment_record_hold');
+  await q("select set_config('request.jwt.claim.role','service_role',true)");
+
+  await service('reconcile', transaction(checkout));
+  const activation = () => q(`
+    select payment_status,private.enrollment_gates_complete(a) as ready
+    from public.journey_enrollment_activations a where id=$1
+  `, [enrollment.activation_id]).then(({rows}) => rows[0]);
+  assert.deepEqual(await activation(), {payment_status: 'paid', ready: false});
+
+  await service('reconcile', transaction(checkout, {status: 'refunded'}));
+  assert.deepEqual(await activation(), {payment_status: 'refunded', ready: false});
+});
+
+});
+
+test('the retired staff RPC and invoice route cannot issue new payment links', async () => {
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    await assert.rejects(actor(owner, 'select public.staff_create_payment_request($1,$2,$3,$4)',
+      [contact, spec(), digest(), randomUUID()], role), /permission denied/);
+  }
+  const {id} = await invoiceDraft();
+  await assert.rejects(claimInvoiceSend(id, {gateway: 'authorize_net'}), /payments_unavailable/);
+  assert.equal(await val('select count(*)::int from private.payment_requests where contact_id=$1', [contact]), 0);
+  const {sent} = await sendInvoice(id);
+  assert.equal(sent.merchant_route, 'CA_NMI');
+});
+
+test('old hosted checkout links cannot start new attempts', async () => {
+  // Reconstruct an existing request, then exercise the current service role.
+  await q('alter table private.payment_requests disable trigger require_nmi_payment_route');
+  const hash = digest();
+  const id = await val('select private.insert_payment_request($1,$2,$3,$4,$5)',
+    [contact, spec(), hash, randomUUID(), owner]);
+  await q('alter table private.payment_requests enable trigger require_nmi_payment_route');
+  await assert.rejects(begin({hash}), /payments_unavailable/);
+  await q("update private.payment_installments set due_at=now()+interval '1 day' where request_id=$1",[id]);
+  await assert.rejects(begin({hash}), /payments_unavailable/);
+  await assert.rejects(service('profile_claim', {request_id:id}), /payments_unavailable/);
+  const list = await actor(owner, 'select public.staff_list_payment_requests($1) result', [contact]);
+  assert.equal(list.rows[0].result[0].merchant_route, null);
+  assert.equal(await val('select consent_at from private.payment_requests where id=$1', [id]), null);
+  assert.equal(await val('select status from private.payment_requests where id=$1', [id]), 'pending');
+  assert.equal(await val('select count(*)::int from private.payment_attempts'), 0);
+});
+
+test('parallel NMI checkout callers create exactly one charge boundary', async () => {
+  const request = await nmiRequest();
+  await q('alter table public.payment_records enable trigger a_production_payment_record_hold');
+  await q('commit');
+  const clients = Array.from({length: 4}, () => new Client());
+  try {
+    await Promise.all(clients.map(c => c.connect()));
+    const results = await Promise.allSettled(clients.map(c => c.query(
+      "select public.nmi_checkout_command('claim',$1)",
+      [{token_hash: request.hash, provider_mode: 'sandbox', consent_version: 'payments-v1'}])));
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+    assert.equal(await val('select count(*)::int from private.nmi_payment_attempts where payment_request_id=$1', [request.id]), 1);
+  } finally {
+    await Promise.all(clients.map(c => c.end()));
+    await q('begin');
+  }
+});
+
+async function nmiRequest() {
+  const draft = await invoiceDraft({total_cents: 400000});
+  const {token_hash: hash} = await sendInvoice(draft.id);
+  const id = await val('select id from private.payment_requests where token_hash=$1', [hash]);
+  return {id, hash};
+}
 
 const nmiLedgerCommand = (action, data, role = 'service_role') =>
   actor(null, 'select public.nmi_payment_command($1,$2) result', [action, data], role).then(response => response.rows[0].result);
 
 async function nmiClaim(request) {
-  await q("update private.payment_requests set merchant_route='CA_NMI' where id=$1", [request.id]);
   const installment = await val('select id from private.payment_installments where request_id=$1', [request.id]);
   return (await q(`select to_jsonb(private.nmi_claim_attempt($1,$2,$3,null,'sale','sandbox','CAD',400000)) attempt`,
     [contact, request.id, installment])).rows[0].attempt;
@@ -75,7 +174,7 @@ function nmiOutcome(attempt, status, transactionId, extra = {}) {
 
 test('the NMI trigger posts every outcome once and projects the reconciled balance', async () => {
   for (const [index, purpose] of ['refund', 'void'].entries()) {
-    const request = await create();
+    const request = await nmiRequest();
     const declined = await nmiClaim(request);
     await nmiLedgerCommand('outcome', nmiOutcome(declined, 'failed', null, {failure_code: 'nmi_200'}));
     const sale = await nmiClaim(request);
@@ -105,7 +204,7 @@ test('the NMI trigger posts every outcome once and projects the reconciled balan
 });
 
 test('NMI inbox deduplicates deliveries, keeps unknowns non-posting, and blocks stale or mismatched results', async () => {
-  const request = await create();
+  const request = await nmiRequest();
   const sale = await nmiClaim(request);
   const event = nmiOutcome(sale, 'review', '989', {operation: 'sale', event_id: randomUUID()});
   for (let count = 0; count < 2; count++) assert.deepEqual(await nmiLedgerCommand('webhook', event), {matched: true});
@@ -220,21 +319,8 @@ test('invoice payment reconciles only a matching successful ledger entry, then m
   await assert.rejects(invoice('mark_paid', {invoice_id: id}), /invoice_ledger_unmatched/);
 });
 
-test('Authorize.Net invoices keep the legacy CAD payment and reconciliation path', async () => {
-  const {id} = await invoiceDraft();
-  const {sent, token_hash} = await sendInvoice(id, {gateway: 'authorize_net'});
-  assert.equal(sent.merchant_route, 'CA_AUTHORIZE_NET');
-  const context = await begin({hash: token_hash});
-  await service('reconcile', transaction(context));
-  const reconciled = await invoice('reconcile', {invoice_id: id});
-  assert.equal(reconciled.status, 'reconciled');
-  assert.equal(reconciled.ledger_paid_cents, 12345);
-  assert.equal(reconciled.attempt_id, null);
-  assert.equal((await invoice('mark_paid', {invoice_id: id})).status, 'paid');
-});
-
 test('abandoned NMI claims move to review without retry and can later reconcile', async () => {
-  const request = await create();
+  const request = await nmiRequest();
   const sale = await nmiClaim(request);
   assert.deepEqual(await nmiLedgerCommand('review_stale', {provider_mode: 'sandbox'}), {reviewed: 0});
   await q("update private.nmi_payment_attempts set created_at=now()-interval '3 minutes' where id=$1", [sale.id]);
@@ -353,27 +439,6 @@ test('enrollment requires an exact verified first payment and a real signature f
   assert.equal((await readiness()).enrollment_requirements_complete, false);
   assert.equal((await actor(payer, 'select public.member_paid_access_allowed() result')).rows[0].result, false);
   assert.equal(await val('select status from public.client_access where contact_id=$1', [contact]), 'payment_suspended');
-});
-
-test('legacy program payment reconciliation updates the exact enrollment without opening an unsigned gate', async () => {
-  const enrollment = (await activateProgramPlan()).rows[0].save_production_client_plan_intent;
-  const paymentFor = (activationId) => create(owner, contact, {...programSpec(), activation_id: activationId});
-  await assert.rejects(paymentFor(randomUUID()), /plan_not_available/);
-  const request = await paymentFor(enrollment.activation_id);
-  assert.equal(await val('select activation_id from private.payment_requests where id=$1', [request.id]), enrollment.activation_id);
-  const checkout = await begin(request);
-  await q('alter table public.payment_records enable trigger a_production_payment_record_hold');
-  await q("select set_config('request.jwt.claim.role','service_role',true)");
-
-  await service('reconcile', transaction(checkout));
-  const activation = () => q(`
-    select payment_status,private.enrollment_gates_complete(a) as ready
-    from public.journey_enrollment_activations a where id=$1
-  `, [enrollment.activation_id]).then(({rows}) => rows[0]);
-  assert.deepEqual(await activation(), {payment_status: 'paid', ready: false});
-
-  await service('reconcile', transaction(checkout, {status: 'refunded'}));
-  assert.deepEqual(await activation(), {payment_status: 'refunded', ready: false});
 });
 
 async function recurringEnrollmentFixture(country = 'CA') {

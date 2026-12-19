@@ -4,6 +4,7 @@ import { handleRequest as knowledge } from "../../supabase/functions/coach-compa
 import { handleRequest as review } from "../../supabase/functions/coach-companion-review/handler.ts";
 import { handleRequest as override } from "../../supabase/functions/journey-override/handler.ts";
 import { handleRequest as staffSign } from "../../supabase/functions/staff-agreement-sign/handler.ts";
+import { checkoutUrl } from "../../supabase/functions/journey-link/checkout.ts";
 const uid="10000000-0000-4000-8000-000000000001";
 const own="20000000-0000-4000-8000-000000000001";
 const cross="20000000-0000-4000-8000-000000000002";
@@ -85,9 +86,23 @@ Deno.test('recording a partial payment preserves the contracted amount and curre
 Deno.test('manual receipts reject provider fields and gateway payment methods before writing', async () => {
  const receipt = {action:'record_payment', journey_id:own, payment_method:'cash', amount_cents:100, currency:'USD', reason:'Fixture'};
  for (const extra of [{provider:'nmi'}, {provider:null}, {provider_customer_id:'fixture'}, {gateway:'other'},
-   {payment_method:'integrated_processor'}, {payment_method:'paypal'}]) {
+   {payment_method:'integrated_processor'}, {payment_method:'interac_etransfer'},
+   {payment_method:'paypal'}, {payment_method:'stripe'}, {payment_method:'square'}]) {
    const {response, calls} = await run(override, {...receipt, ...extra}, {paymentFixture:true});
    assert(response.status === 400);
    assert(calls.every(c=>c.method==='GET' || c.path.endsWith('/rpc/staff_action_allowed')));
  }
+});
+
+Deno.test('Journey never returns a foreign or malformed payment URL from a saved activation', () => {
+  const origin = 'https://fixture.invalid';
+  const token = 'x'.repeat(43);
+  for (const path of ['/pay/' + token, '/pay/coaching/index.html#' + token]) {
+    assert(checkoutUrl(path, origin) === origin + path);
+    assert(checkoutUrl(origin + path, origin) === origin + path);
+    for (const bad of [null, {}, 'https://outside.invalid' + path, '//outside.invalid' + path,
+      origin + '.outside.invalid' + path, path + '?redirect=other', '/pay/short', 'javascript:alert(1)']) {
+      assert(checkoutUrl(bad, origin) === null);
+    }
+  }
 });

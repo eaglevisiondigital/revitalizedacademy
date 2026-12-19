@@ -443,7 +443,7 @@ export async function handleRequest(req: Request) {
 
       const paymentMethod = String(body.payment_method || "");
       const methods = new Set([
-        "external_card","interac_etransfer","ach_bank_transfer",
+        "external_card","ach_bank_transfer",
         "wire_transfer","cash","check","complimentary_waived","other"
       ]);
       if (!methods.has(paymentMethod)) return json(origin, { error: "Choose a valid payment method." }, 400);

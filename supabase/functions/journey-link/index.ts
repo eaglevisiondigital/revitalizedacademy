@@ -2,6 +2,7 @@ import { allowedOrigins, edgeEnvironment, configurationError } from "../_shared/
 import { callerClient, assertStaffAction } from "../_shared/authorization.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
+import { checkoutUrl } from "./checkout.ts";
 
 const journeyBase = () => edgeEnvironment().appOrigin + "/journey/?token=";
 
@@ -90,12 +91,13 @@ function safeAction(stepKey: string | null, appointment: any, activation: any, r
           };
     case "plan_selection":
       return { type: "link", label: "Review ReVitalized Programs", url: "/plans.html" };
-    case "payment_agreement":
-      return (activation?.payment_url || activation?.agreement_url)
+    case "payment_agreement": {
+      const checkout = checkoutUrl(activation?.payment_url, edgeEnvironment().appOrigin);
+      return (checkout || activation?.agreement_url)
         ? {
             type: "enrollment",
             label: "Complete Your Enrollment",
-            payment_url: activation?.payment_url || null,
+            payment_url: checkout,
             agreement_url: activation?.agreement_url || null,
             payment_status: activation?.payment_status || "pending",
             agreement_status: activation?.agreement_status || "not_sent"
@@ -105,6 +107,7 @@ function safeAction(stepKey: string | null, appointment: any, activation: any, r
             label: "Your Enrollment Link Is Being Prepared",
             note: "The ReVitalized team is preparing the correct plan, agreement and payment path."
           };
+    }
     case "onboarding_health_questionnaire":
       return {
         type: "link",
