@@ -88,9 +88,10 @@ test('manual receipts keep cash and waiver support without offering or sending a
     journey_enrollment_activations: { id: 'activation', currency: 'CAD', amount_cents: 8900 },
     payment_records: [
       { id: 'gateway', status: 'recorded', payment_method: 'integrated_processor', reference_number: 'private-id' },
+      { id: 'older', status: 'recorded', payment_method: 'paypal', reference_number: 'receipt-0' },
       { id: 'manual', status: 'recorded', payment_method: 'cash', reference_number: 'receipt-1' },
     ],
-    program_catalog: [], admin_manual_override_history: [],
+    program_catalog: [], admin_manual_override_history: [{action:'payment_recorded', completion_method:'interac_etransfer'}],
   });
   window.RA_JOURNEY = {
     getJourney: () => ({ journey_id: 'journey' }),
@@ -98,13 +99,17 @@ test('manual receipts keep cash and waiver support without offering or sending a
   };
   await open('ra:open-override', { step_id: 'step' });
   const form = el('override-payment-form');
-  assert.doesNotMatch(form.outerHTML, /provider|gateway|paypal|stripe|authorize.net|integrated_processor/i);
+  assert.doesNotMatch(form.outerHTML, /provider|gateway|paypal|stripe|square|interac|authorize.net|integrated_processor/i);
   for (const table of ['payment_records', 'journey_enrollment_activations']) {
     assert.doesNotMatch(reads.get(table), /\*|provider|merchant_route|reference/);
   }
   const history = el('override-payment-history');
   assert.match(history.textContent, /Integrated Processor/);
   assert.doesNotMatch(history.firstElementChild.textContent, /private-id|Reverse/);
+  assert.doesNotMatch(history.textContent, /paypal/i);
+  assert.match(history.children[1].textContent, /Manual receipt.*receipt-0.*Reverse/);
+  assert.doesNotMatch(el('override-audit-history').textContent, /interac/i);
+  assert.match(el('override-audit-history').textContent, /Manual receipt/);
   assert.match(history.lastElementChild.textContent, /receipt-1.*Reverse/);
   assert.ok(form.querySelector('option[value="complimentary_waived"]'));
   el('override-reason').value = 'Synthetic receipt';
@@ -121,4 +126,54 @@ test('manual receipts keep cash and waiver support without offering or sending a
   assert.equal(body.currency, 'CAD');
   assert.equal(body.reference_number, '');
   assert.ok(!Object.keys(body).some(key => /provider|gateway/.test(key)));
+});
+
+test('Billing & Agreements keeps its billing plan and agreement controls without processor navigation', t => {
+  const { window } = new JSDOM(read('index.html'), { url:'https://fixture.invalid/portal/', runScripts:'outside-only' });
+  t.after(() => window.close());
+  window.scrollTo = () => {};
+  window.eval(read('portal-shell.js'));
+  const { document } = window;
+  const billing = document.querySelector('nav .ra-nav-item[data-workspace="billing"]');
+  assert.equal(billing.querySelector('.ra-nav-text').textContent, 'Billing & Agreements');
+  assert.deepEqual(Array.from(billing.parentNode.querySelectorAll('[data-target]'), item => item.dataset.target),
+    ['#billing-operations-panel', '#agreement-library-panel']);
+  billing.click();
+  assert.equal(document.body.dataset.raWorkspace, 'billing');
+  assert.ok(document.querySelector('#billing-operations-panel #billing-new-plan'));
+  assert.ok(document.getElementById('billing-plan-form'));
+  assert.ok(document.getElementById('agreement-library-panel'));
+  assert.doesNotMatch(document.querySelector('nav.office-nav').textContent, /stripe|paypal|square|interac|authorize.net/i);
+});
+
+test('enrollment recovery never offers to open or copy a foreign checkout', async t => {
+  const origin = 'https://fixture.invalid';
+  const path = '/pay/' + 'x'.repeat(43);
+  const { window } = new JSDOM(read('index.html'), { url:origin+'/portal/', runScripts:'outside-only' });
+  t.after(() => window.close());
+  const { document } = window;
+  window.RA_PORTAL = {
+    authClient: { auth: { getSession: async () => ({data:{session:{access_token:'fixture'}}}) } },
+    hasPermission: () => true,
+  };
+  let url;
+  window.fetch = async endpoint => ({ok:true,json:async()=> endpoint.endsWith('staff-list')
+    ? [{id:'id',product:'program_plan',status:'pending',currency:'CAD'}] : {url}});
+  window.eval(read('portal-payment-requests.js'));
+  document.dispatchEvent(new window.CustomEvent('ra:contact-opened', {detail:{contact:{id:'client'}}}));
+  await settle();
+  const actions = document.querySelector('#payment-requests-list .payment-request-actions');
+  actions.querySelector('button').click();
+  for (url of ['https://outside.invalid'+path, origin+'.outside.invalid'+path, path+'?redirect=1', 'javascript:alert(1)']) {
+    actions.querySelector('button').click();
+    await settle();
+    assert.equal(actions.querySelector('a'), null);
+    assert.doesNotMatch(actions.textContent, /Copy payment link/);
+    assert.match(document.getElementById('payment-requests-status').textContent, /unavailable/);
+  }
+  url = origin + path;
+  actions.querySelector('button').click();
+  await settle();
+  assert.equal(actions.querySelector('a').href, url);
+  assert.match(actions.textContent, /Copy payment link/);
 });

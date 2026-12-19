@@ -1828,15 +1828,15 @@
 
             <form id="override-payment-form" class="override-subform">
               <div class="override-subhead"><strong>Record payment received</strong><span>Owner/Admin</span></div>
+              <p>Record a receipt or waiver here. This form does not charge the client.</p>
               <div class="override-grid">
                 <label><span>Amount</span><input id="override-payment-amount" type="number" min="0" step="0.01"></label>
                 <label><span>Currency</span>
                   <select id="override-payment-currency"><option value="USD">USD</option><option value="CAD">CAD</option></select>
                 </label>
-                <label><span>Payment method</span>
+                <label><span>Receipt type</span>
                   <select id="override-payment-method">
                     <option value="external_card">External credit/debit card</option>
-                    <option value="interac_etransfer">Interac e-Transfer</option>
                     <option value="ach_bank_transfer">ACH / bank transfer</option>
                     <option value="wire_transfer">Wire transfer</option>
                     <option value="cash">Cash</option>
@@ -3000,7 +3000,7 @@
             <div>
               <p class="section-kicker">BILLING OPERATIONS</p>
               <h2 id="billing-operations-title">Membership Subscriptions</h2>
-              <p class="panel-note">Provider-neutral recurring billing, commitments, payment status and next charges.</p>
+              <p class="panel-note">Review payment plans, commitments, payment status and next charges. Payments run through NMI.</p>
             </div>
             <button id="billing-new-plan" class="secondary-button compact" type="button">New Billing Plan</button>
           </div>
@@ -3575,7 +3575,7 @@
   <script defer src="portal-messaging.js?v=107"></script>
   <script defer src="portal-journey.js?v=119"></script>
   <script defer src="portal-pipeline.js?v=167"></script>
-  <script defer src="portal-action-center.js?v=20261214-scheduling"></script>
+  <script defer src="portal-action-center.js?v=checkout-20261219"></script>
   <script defer src="portal-work-desk.js?v=justyn-20261217"></script>
   <script defer src="portal-contact-details.js?v=justyn-20261217"></script>
   <script defer src="portal-client-foundation.js?v=114"></script>
@@ -3584,7 +3584,7 @@
   <script defer src="portal-wellness.js?v=119"></script>
   <script defer src="portal-starting-score.js?v=2"></script>
   <script defer src="portal-nutrition-review.js?v=103"></script>
-  <script defer src="portal-overrides.js?v=nmi-20261214"></script>
+  <script defer src="portal-overrides.js?v=receipts-20261219"></script>
   <script defer src="portal-learning.js?v=119"></script>
   <script defer src="portal-member-messaging.js?v=review-20261214"></script>
   <script defer src="portal-companion.js?v=124"></script>
@@ -3613,7 +3613,7 @@
   <script defer src="portal-agreements.js?v=library-20261215"></script>
   <script defer src="portal-client-lifecycle.js?v=106"></script>
   <script defer src="portal-coaching-membership.js?v=101"></script>
-  <script defer src="portal-payment-requests.js?v=nmi-20261214"></script>
+  <script defer src="portal-payment-requests.js?v=checkout-20261219"></script>
   <script defer src="portal-invoices.js"></script>
   <script defer src="portal-coach-capacity.js?v=20261214-scheduling"></script>
   <script defer src="portal-staff-onboarding.js?v=advocate-onboarding-20261202-146"></script>

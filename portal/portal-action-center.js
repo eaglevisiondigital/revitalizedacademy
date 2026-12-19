@@ -446,7 +446,7 @@
       el("activation-agreement-status").value = activation?.agreement_status || "not_sent";
       el("activation-access-status").value = activation?.access_status || "pending";
       el("activation-currency").value = activation?.currency || "";
-      el("activation-payment-url").value = activation?.payment_url || "";
+      el("activation-payment-url").value = window.RVA_PAYMENT_URL?.(activation?.payment_url) || "";
       el("activation-agreement-url").value = activation?.agreement_url || "";
       el("activation-ops-state").textContent =
         step.step_key === "backend_activation"

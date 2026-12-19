@@ -25,7 +25,7 @@
     ],
     "keywords": ["bill client", "send invoice", "email invoice", "request payment", "reconcile invoice", "mark paid", "ledger balance"],
     "availability": "available",
-    "note": "Invoice delivery and live checkout require an enabled gateway and configured email delivery."
+    "note": "Invoice delivery and live checkout require NMI and configured email delivery."
   },
   {
     "slug": "take-a-payment",
@@ -34,12 +34,12 @@
     "steps": [
       "For online checkout, go to People → Directory and open the client. Use the invoice payment link or choose Create Payment Request under Payment Requests. For an enrollment, check Program & Next Steps. Use View member payment link or Create Enrollment Payment Link when offered. If the amount due is zero, use Create member statement link and skip card entry.",
       "When creating a payment request, choose the Product and check the amount, payment plan, and due dates. Select Create Secure Payment Link, then copy the private link for the intended payer before closing the dialog. The portal displays this link once.",
-      "The payer opens the link, reviews and authorizes the amount due and any recurring terms, then selects Continue to Secure Card Entry. On NMI checkout, the payer submits the card using Pay now. Use Check Payment Status to confirm the outcome.",
+      "The payer opens the link, reviews and authorizes the amount due and any recurring terms, then selects Continue to Secure Card Entry. The payer submits the card using Pay now. Use Check Payment Status to confirm the outcome.",
       "For an external enrollment payment, verify the receipt and check the existing payment history first. Use Set Up External Payments when available. For incorrect signed terms, use Replace signed agreement. Stop if the amount or currency differs from the receipt."
     ],
-    "keywords": ["take payment", "collect money", "credit card", "secure payment link", "record external payment", "cash", "interac", "paid outside portal"],
+    "keywords": ["take payment", "collect money", "credit card", "secure payment link", "record external payment", "cash", "bank transfer", "paid outside portal"],
     "availability": "available",
-    "note": "Online checkout requires an enabled gateway. The payer enters card details on secure checkout. Staff can record an external payment already received, which creates an audit record without moving money."
+    "note": "All online payments and payment plans use NMI. The payer enters card details on secure checkout. Staff can record an external payment already received, which creates an audit record without moving money."
   },
   {
     "slug": "void-a-payment",

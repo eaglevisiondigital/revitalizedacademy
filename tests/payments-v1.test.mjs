@@ -44,7 +44,7 @@ const nmiApproval = (type, id, extra = {}) => ({type, transactionid: id, respons
 test('the only gateway is NMI and invalid configuration fails closed', () => {
   assert.equal(gatewayName(nmiEnv()), 'nmi');
   assert.equal(paymentGateway(nmiEnv({RVA_PAYMENT_GATEWAY:'nmi'})).name, 'nmi');
-  for (const value of ['', 'authorize_net', 'stripe', 'paypal', 'unknown']) {
+  for (const value of ['', 'authorize_net', 'stripe', 'paypal', 'square', 'interac', 'unknown']) {
     const config = nmiEnv({RVA_PAYMENT_GATEWAY:value});
     assert.throws(() => paymentGateway(config), /provider_not_configured/);
     assert.throws(() => requireEnrollmentNmi(config,'CAD'), /provider_not_configured/);
