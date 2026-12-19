@@ -22,7 +22,7 @@ export default async function(request: Request, context: NetlifyPreviewContext) 
   try {
     const allowUnboundSandbox = offlineInvoicePaths.has(new URL(request.url).pathname);
     const env = billingPreviewEnvironment(request, context, Netlify.env, {allowUnboundSandbox});
-    const proof = sandboxNmiEvidence();
+    const proof = sandboxNmiEvidence(env.transport);
     const rpc = env.get('RVA_PAYMENTS_SUPABASE_URL') + '/rest/v1/rpc/nmi_payment_command';
     let checked: {transaction_id: string; order_id: string; operation: string} | undefined;
     // Inspect only the server's scoped reversal context. The standard handler

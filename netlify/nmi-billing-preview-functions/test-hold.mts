@@ -85,7 +85,7 @@ export default async function(request: Request, context: NetlifyPreviewContext) 
         (action === 'place' && (!uuid(nonce) || !validNmiToken(payment_token))) ||
         (action === 'release' && !uuid(hold_id))) throw new PaymentError('invalid_request');
 
-    const fetcher = billingSandboxFetch();
+    const fetcher = billingSandboxFetch(env.transport);
     const {actor_id} = await verifiedPaymentActor(env, request, fetcher, true);
     const rpc = paymentRpc(env, fetcher);
     async function command(name: string, data: object) {

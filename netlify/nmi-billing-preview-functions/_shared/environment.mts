@@ -1,5 +1,6 @@
 import scope from '../../../config/nmi-billing-preview.json' with {type: 'json'};
 import {previewPaymentEnvironment, type NetlifyPreviewContext} from '../../lib/preview-payment-environment.mts';
+import {acceptanceDelivery} from './delivery.mts';
 
 type Environment = {get(name: string): string | undefined};
 const sandboxKeys = [
@@ -32,7 +33,6 @@ export function billingPreviewEnvironment(
   if (!recipients.length || recipients.some(email => !/^[^@\s*]+@[^@\s*]+$/.test(email))) {
     throw Error('Billing preview requires specific test recipients');
   }
-  const sandboxRecipients = recipients.join(',');
   // An approval for one alias cannot authorize another. Immutable URLs
   // must also be bound to an explicitly approved deployment alias.
   const acceptanceAlias = `https://deploy-preview-${scope.acceptance.review}--${scope.host}`;
@@ -74,14 +74,19 @@ export function billingPreviewEnvironment(
   }
   if (!sandbox.size && !allowUnboundSandbox) throw Error('Billing preview NMI sandbox is unavailable');
 
+  const {payers, transport} = requested === acceptanceAlias && sandbox.size
+    ? acceptanceDelivery(runtime.get('RVA_BILLING_PREVIEW_350_PAYER_EMAIL'), recipients)
+    : {payers: recipients, transport: fetch};
+
   return {
+    transport,
     get(name: string) {
+      if (name === 'RVA_BILLING_PREVIEW_350_PAYER_EMAIL') return undefined;
       if (name.startsWith('RVA_NMI_') || name.startsWith('RVA_BILLING_NMI_')) return sandbox.get(name);
       if (name === 'RESEND_API_KEY') return runtime.get('RVA_BILLING_PREVIEW_RESEND_API_KEY')?.trim();
       if (name === 'REVITALIZED_EMAIL_FROM') return runtime.get('RVA_BILLING_PREVIEW_RESEND_FROM')?.trim();
-      if (name === 'RVA_PAYMENTS_SANDBOX_RECIPIENTS' || name === 'RVA_PAYMENTS_PROOF_RECIPIENTS') {
-        return sandboxRecipients;
-      }
+      if (name === 'RVA_PAYMENTS_SANDBOX_RECIPIENTS') return payers.join(',');
+      if (name === 'RVA_PAYMENTS_PROOF_RECIPIENTS') return recipients.join(',');
       return env.get(name);
     },
   };

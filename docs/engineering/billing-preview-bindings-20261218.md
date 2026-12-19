@@ -68,3 +68,11 @@ On 2026-12-18 DT confirmed both CAD and USD under Added Currencies for Active Te
 The existing link fixes the amount. Another 0.50 attempt would repeat the trigger. Obtain a supported way for the same amount to succeed before retrying. Never reprice a request, change the amount in transit, record a different link as a retry or use the CAD 89 enrollment as a decline fixture. A pass needs a definitive failed attempt and a later successful attempt against the same request and installment, after reconciling uncertainty.
 
 Offline tests, simulated notifications, method errors and session denials do not prove payment acceptance.
+
+## Preview 350 billing delivery
+
+In Deploy Previews Functions, keep the approved notification mailbox in `RVA_BILLING_PREVIEW_RECIPIENTS` alongside the other three proof addresses. Set `RVA_BILLING_PREVIEW_350_PAYER_EMAIL` to the existing confirmed Ontario payer identity. The payer must be absent from the delivery list. Neither value belongs in source, logs or client configuration.
+
+On the exact #350 alias, the [delivery helper](../../netlify/nmi-billing-preview-functions/_shared/delivery.mts) checks both addresses against their approved digests. It uses the payer for the existing eligibility and database checks. It maps that identity to the approved mailbox only when submitting an invoice or receipt to Resend or an email field to sandbox NMI. If either side is missing or inconsistent, the mapped payer cannot check out. The three other TEST recipients retain their own destinations. The webhook receipt dispatcher uses the same rule. No payment, webhook signature, user or enrollment data is rewritten.
+
+Use a fresh invoice for proof. Historical sends keep their stored payer snapshot. Verify the recipient and delivery event in Resend, since the invoice query reports the stored identity. Run `node --test tests/billing-preview-delivery.cjs tests/nmi-billing-preview.cjs` for the local checks. These checks do not establish hosted delivery or approval.

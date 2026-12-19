@@ -1,3 +1,7 @@
+## TEST billing delivery on preview #350 · December 19, 2026
+
+The [billing preview](docs/engineering/billing-preview-bindings-20261218.md#preview-350-billing-delivery) now separates the Ontario payer identity from its approved notification mailbox. The preview Functions route invoices, receipts and NMI email fields to that mailbox. No change to Auth, enrollment, historical invoices or production Functions is required. The last hosted check reached NMI Collect.js but received HTTP 404 during field creation. The TEST merchant key and signed delivery still require verification.
+
 ## Hosted payments integration · TEST preview #350 · December 18, 2026
 
 Review #350 includes the #405 binding correction at `25d4910` and main at `5949615`, preserving #336 and the dedicated TEST wrapper. The base binding remains 336. Invitations in the billing preview require assigned scope. The release asset checks cover both the billing and newer portal files. [Initialization checks](docs/engineering/billing-preview-bindings-20261218.md) are separate from hosted acceptance. Gateway, delivery and signed-event evidence remain required before any item can be marked complete.

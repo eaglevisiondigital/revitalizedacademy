@@ -6,7 +6,7 @@ import {billingSandboxFetch} from './_shared/sandbox-transport.mts';
 export default async function(request: Request, context: NetlifyPreviewContext) {
   try {
     const env = billingPreviewEnvironment(request, context, Netlify.env);
-    const fetcher = billingSandboxFetch();
+    const fetcher = billingSandboxFetch(env.transport);
     return await nmiWebhook(env, {
       fetcher,
       // Only reached *after* HMAC verification. A notice cannot initiate an

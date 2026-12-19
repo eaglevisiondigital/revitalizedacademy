@@ -26,7 +26,7 @@ export default async function(request: Request, context: NetlifyPreviewContext) 
     try { data = JSON.parse(raw); } catch { throw new PaymentError('invalid_request'); }
     if (data?.mode !== 'sandbox' || !uuid(data.contact_id) || !uuid(data.nonce) ||
         !['refund', 'void'].includes(data.test_case) || Object.keys(data).length !== 4) throw new PaymentError('invalid_request');
-    const fetcher = billingSandboxFetch();
+    const fetcher = billingSandboxFetch(env.transport);
     const {actor_id} = await verifiedPaymentActor(env, request, fetcher, true);
     const token = newToken();
     const receipt = await paymentRpc(env, fetcher)('billing_test_usd_link', {p_data: {
