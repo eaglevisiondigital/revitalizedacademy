@@ -1,3 +1,9 @@
+## Groups, classes and member meetings · December 20, 2026 · draft PR #412
+
+[Inventory, page captures, database checks and remaining work](docs/engineering/group-programming/README.md). Health & Hope Live now uses the existing roster and shared class definitions for typed groups and member meetings. The staff group view shows the saved schedule. Member Events keeps the existing publication, eligibility and registration checks. Private team meetings remain separate.
+
+Only the isolated TEST branch `ferlxtisjxdvkjkgkqiy` received `20261220142953_hhl_group_programming.sql`. A synthetic Owner, assigned member and unassigned member used the local preview build with hosted TEST. Netlify marked the draft preview ready. Signed-in checks on the hosted URL and on staging `bvooallokgfktssadsrv` remain unproven. Staging lacks the earlier scheduler and staff functions. Reconcile those dependencies before any staging install. No production change or merge. DT's firsthand grade is pending.
+
 ## Justyn Round · December 17 requests · PR #397
 
 [Review routes, TEST observations and SQL dependencies](docs/engineering/justyn-round-1217/README.md). This branch includes the six enrollment edits, basic profile deferral, assigned coach view, private meetings and classes, follow-up tasks, Advocate Office changes, Team Work filtering, CRM edits and private resource uploads. Signed-in local checks used synthetic TEST accounts. Hosted role verification is blocked by the Cloud proxy. No production changes or merges.
