@@ -1,3 +1,13 @@
+## RVA audit follow-on, December 20, 2026, draft #411
+
+[Draft #411](https://github.com/eaglevisiondigital/revitalizedacademy/pull/411) includes #410's workspace switcher. The [review build](https://deploy-preview-411--revitalizedacademy.netlify.app/justyn-preview-build.json) names its commit and the isolated staging project. The Actions evidence job records public route checks, rendered comparisons and simulated data separately. It has no sign-in credentials.
+
+The application changes cover verified agreement return, intake versions and Enrollment Center branding. The member home omits the Roadmap, score, meal plan and targets. The lesson route and owner review flags are limited to isolated environments. The staging catalog lacks the Bristol measurement and has no course lessons. Authenticated walks remain open.
+
+The agreement migration requires the existing private claim functions. Staging lacks those dependencies. The email template and redirect require staging Auth setup. No remote migration, account change or release was made.
+
+The [release 338 manifest](config/release-338-public-files.json) covers 28 public paths changed by #411. Existing groups cover 20. The eight entries in `audit_411` also appear in the [staging allowlist](config/public-files.json). Six use the branch files. The two portal scripts keep their locked versions because their changes only show review hints on staging. The staging lesson player and Wins import stay out of the release. The [release builder](scripts/release-338-portal.cjs) still applies only the profile reminder to the locked onboarding script. The agreement return changes in that script need separate review before release.
+
 ## PR #396 | People and Advocate Office | December 20, 2026
 
 DT verified all five hosted routes, owner sign-in, the saved assignment and non-owner controls on `bf13bfb`. TEST recorded no transfer request and three rejected Calendar saves. People now shows both advocates in the drawer before the owner selects **Confirm reassignment**. [Verification notes](docs/engineering/advocate-leads/#december-20-reassignment-checks) cover the original failures and the steps to repeat.
@@ -11,16 +21,6 @@ Three signed-in Chromium sessions on a local preview build against live TEST ver
 New People and Calendar leads now appear in the selected eligible staff advocate's Office. The People drawer uses the two approved owner slots to assign an existing contact once. [Browser captures, TEST rows, Resend logs and owner steps](docs/engineering/advocate-leads/) show before and after, access denials and two deliveries to the provider's test address. The four managed TEST migrations and isolated worker are outside the production release path.
 
 Hosted TEST still needs verified owner mappings, eligible advocate access and an isolated sender key. Synthetic privileges were deactivated. The [read-only enrollment review](docs/engineering/advocate-leads/enrollment/) traces the lost invitation code after confirmation and the independent TEST mail configuration issue. No enrollment changes, production changes or merge.
-
-## RVA audit follow-on, December 20, 2026, draft #411
-
-[Draft #411](https://github.com/eaglevisiondigital/revitalizedacademy/pull/411) includes #410's workspace switcher. The [review build](https://deploy-preview-411--revitalizedacademy.netlify.app/justyn-preview-build.json) names its commit and the isolated staging project. The Actions evidence job records public route checks, rendered comparisons and simulated data separately. It has no sign-in credentials.
-
-The application changes cover verified agreement return, intake versions and Enrollment Center branding. The member home omits the Roadmap, score, meal plan and targets. The lesson route and owner review flags are limited to isolated environments. The staging catalog lacks the Bristol measurement and has no course lessons. Authenticated walks remain open.
-
-The agreement migration requires the existing private claim functions. Staging lacks those dependencies. The email template and redirect require staging Auth setup. No remote migration, account change or release was made.
-
-The [release 338 manifest](config/release-338-public-files.json) covers 28 public paths changed by #411. Existing groups cover 20. The eight entries in `audit_411` also appear in the [staging allowlist](config/public-files.json). Six use the branch files. The two portal scripts keep their locked versions because their changes only show review hints on staging. The staging lesson player and Wins import stay out of the release. The [release builder](scripts/release-338-portal.cjs) still applies only the profile reminder to the locked onboarding script. The agreement return changes in that script need separate review before release.
 
 ## Justyn Round · December 17 requests · PR #397
 
