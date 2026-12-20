@@ -104,12 +104,8 @@ function build(env, output) {
   for (const file of files) {
     let data = read(file);
     if (file==='member/program-library/index.html') {
-      // Rebuild #388's target before applying preview-only asset paths.
-      const program=data.toString().replaceAll('Program Library','My Program')
-        .replace('data-rva-dock="more"','data-rva-dock="book"');
-      assert.equal(hash(program),'44fd19e5f1c760bc435e2e3d9b5d15419af1321a26ab9bc01e5979acc458406a');
-      data=program.replaceAll('"/member/navigation/member-dock.', '"/previews/navigation-388/member/navigation/member-dock.')
-        .replace('"/member/app/client-home.css','"/previews/navigation-388/member/app/client-home.css');
+      // Only the local SDK URL changes when staging this #388 page.
+      assert.equal(hash(data),'44fd19e5f1c760bc435e2e3d9b5d15419af1321a26ab9bc01e5979acc458406a');
     }
     if (file.endsWith('.html')) data = data.toString()
       .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.57\.4\/dist\/umd\/supabase(?:\.min)?\.js/g,'/js/supabase.min.js');

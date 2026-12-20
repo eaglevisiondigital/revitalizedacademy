@@ -41,6 +41,17 @@ body[data-ra-workspace] .portal-view.ra-shell-ready .portal-intro .eyebrow{color
 body .portal-view [aria-labelledby="metrics-title"] .section-heading :is(.section-kicker,h2){color:var(--ra-review-card)}
 @media (max-width:900px){
   body .portal-view .office-topbar .office-heading small{color:var(--ra-review-ink)}
+  /* The mobile menu inherited white strokes from the former dark header. */
+  .office-shell .office-topbar .menu-toggle {
+    background: var(--ra-review-ink);
+    color: var(--ra-review-paper);
+    border-color: var(--ra-review-ink);
+  }
+  .office-shell .office-topbar .menu-toggle svg { stroke-width: 2.4; }
+  .office-shell .office-topbar .menu-toggle:focus-visible {
+    outline: 2px solid var(--ra-review-ink);
+    outline-offset: 2px;
+  }
 }
 
 /* Match the active Dashboard border in portal/affiliate-office/shell.css.

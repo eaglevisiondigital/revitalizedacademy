@@ -141,6 +141,8 @@ async function inspect(n,browser) {
     catch(e) { result.cleanup={error:e.name, signedIn:false}; }
     try { result.navigation=await require('./audit-navigation-hosted.cjs')(browser,origin); }
     catch(e) { result.navigation={error:e.name, signedIn:false}; }
+    try { result.integratedNavigation=await require('./audit-navigation-hosted.cjs')(browser,origin,true); }
+    catch(e) { result.integratedNavigation={error:e.name, signedIn:false}; }
     try { result.intake=await require('./audit-intake-render.cjs')(browser,origin); }
     catch(e) { result.intake={error:e.name, signedIn:false}; }
   }

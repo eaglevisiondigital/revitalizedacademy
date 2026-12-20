@@ -15,7 +15,7 @@ module.exports = function(write,read) {
     assert.equal(createHash('sha256').update(result).digest('hex'),sha256,file);
     if(hunks.length) write(base+file,result);
   }
-  write(base+'index.html',`<!doctype html>
+  const comparison=`<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'">
@@ -31,5 +31,16 @@ module.exports = function(write,read) {
 <strong>Staff portal</strong><div class="topbar-actions">${source.button}</div></header></section>
 <main><h1>Navigation preview</h1><p>Staff header and member dock from PR #388</p></main>
 <div class="member-home">${source.dock}<nav id="more-links" hidden></nav></div>
-</body></html>`);
+</body></html>`;
+  write(base+'index.html',comparison);
+  // Compare the integrated controls without changing the real login gates.
+  const dock=read('member/app/index.html').toString().match(/<nav class="dock rva-home-dock"[^>]*>[\s\S]*?<\/nav>/)[0];
+  const button=read('portal/index.html').toString().match(/<button class="icon-button menu-toggle [^>]*>[\s\S]*?<\/button>/)[0];
+  write('previews/navigation/index.html',comparison
+    .replace(source.dock,dock).replace(source.button,button)
+    .replace('PR #388','the current draft')
+    .replaceAll('href="member/', 'href="/member/')
+    .replace('href="css/', 'href="/css/')
+    .replace('src="member/', 'src="/member/'));
+
 };

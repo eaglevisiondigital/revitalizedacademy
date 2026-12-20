@@ -5,18 +5,8 @@
       "sha256": "28b0b49c04e87befe73745fe85434ef857cac8a7a6161b86ccbc07a7bd344e19",
       "hunks": [
         [
-          43,
-          14,
-          "  /* The mobile menu inherited white strokes from the former dark header. */\n  .office-shell .office-topbar .menu-toggle {\n    background: var(--ra-review-ink);\n    color: var(--ra-review-paper);\n    border-color: var(--ra-review-ink);\n"
-        ],
-        [
-          58,
-          3,
-          "  .office-shell .office-topbar .menu-toggle svg { stroke-width: 2.4; }\n  .office-shell .office-topbar .menu-toggle:focus-visible {\n    outline: 2px solid var(--ra-review-ink);\n    outline-offset: 2px;\n"
-        ],
-        [
-          63,
-          5,
+          55,
+          24,
           ""
         ]
       ]
@@ -25,19 +15,9 @@
       "sha256": "ca7c2885585703a991073cfe705f90188ca7ab371bffa8a57ca40591e8d8530c",
       "hunks": [
         [
-          8,
+          29,
           1,
-          "    more:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',\n"
-        ],
-        [
-          28,
-          2,
-          "    ['/member/program-library/','My Program','book'],\n    ['/member/ai-coach/','AI Advisor','advisor'],\n"
-        ],
-        [
-          38,
-          1,
-          "    ['/member/courses/','Learn','book'],\n"
+          "    ['/member/ai-coach/','AI Advisor','advisor'],\n"
         ],
         [
           52,
@@ -45,22 +25,7 @@
           ""
         ],
         [
-          77,
-          1,
-          "    if (/^\\/member\\/program-library(?:\\/|$)/.test(location.pathname)) return 'book';\n    if (/^\\/member\\/courses(?:\\/|$)/.test(location.pathname)) return 'more';\n"
-        ],
-        [
-          98,
-          1,
-          "        (href.pathname === '/member/courses/'\n          ? (href.searchParams.get('view') === 'mine') === (same.searchParams.get('view') === 'mine')\n          : !href.search || href.search === same.search) &&\n"
-        ],
-        [
-          117,
-          0,
-          "    // Learn switches between the catalog, articles and My Courses without a page load.\n    more.addEventListener('toggle', () => { if (more.open) updateSelection(nav); });\n"
-        ],
-        [
-          126,
+          131,
           2,
           "    const items = morePages.map(([href,label,key])=>anchor(href,label,key,false));\n"
         ]
@@ -75,9 +40,9 @@
           ".rva-unified-dock[aria-label],.member-home .dock.rva-home-dock{position:fixed;z-index:20;inset:auto 0 0 0;margin:0 auto;transform:none;display:grid;grid-template-columns:1fr 1.36fr 1fr minmax(max-content,1fr) 1.15fr 2.75rem;grid-template-rows:minmax(0,1fr);width:min(100%,45rem);height:calc(3.5rem + env(safe-area-inset-bottom));min-height:0;padding:.26rem .35rem max(.32rem,env(safe-area-inset-bottom));background:#F7F3E9;border:0;border-top:1px solid #ddd8cb;box-shadow:none;overflow:visible;box-sizing:border-box}\n"
         ],
         [
-          226,
-          0,
-          "}\n/* Reserve the fourth slot's full label before dividing the remaining space. */\nnav:is(.rva-home-dock, .rva-unified-dock)[aria-label] > a[href=\"/member/program-library/\"] {\n  padding-inline: .25rem;\n}\n/* The cream tile identifies the nine-dot menu on both versions of the dock. */\nnav.rva-home-dock button[data-panel=\"more\"] > svg,\nnav.rva-unified-dock .rva-dock-more > summary > svg {\n  box-sizing: border-box;\n  width: 2.1rem;\n  height: 2.1rem;\n  padding: .3rem;\n  border-radius: .55rem;\n  background: var(--rva-cream);\n  color: var(--rva-emerald);\n  stroke-width: 3.25;\n"
+          227,
+          2,
+          "/* Reserve the fourth slot's full label before dividing the remaining space. */\nnav:is(.rva-home-dock, .rva-unified-dock)[aria-label] > a[href=\"/member/program-library/\"] {\n"
         ]
       ]
     },

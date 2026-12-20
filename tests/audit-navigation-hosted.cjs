@@ -1,13 +1,17 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
+const fs=require('node:fs');
 const source=require('../scripts/staging/audit-navigation/source.json');
 
-module.exports=async function(browser,origin){
+module.exports=async function(browser,origin,current=false){
   assert.match(origin,/^(?:https:\/\/deploy-preview-411--revitalizedacademy\.netlify\.app|http:\/\/127\.0\.0\.1:\d+)$/);
-  const root='/previews/navigation-388/';
-  const report={head:source.head,url:origin+root,method:'Static #388 controls, real signed-out program route',signedIn:false,views:[]};
-  for(const width of [1440,390]){
+  const root=current?'/previews/navigation/':'/previews/navigation-388/';
+  const assets=current?Object.fromEntries(Object.keys(source.files).map(file=>[
+    file,{hunks:[],sha256:createHash('sha256').update(fs.readFileSync(require('node:path').join(__dirname,'..',file))).digest('hex')}
+  ])):source.files;
+  const report={head:current?process.env.EXPECTED_COMMIT:source.head,url:origin+root,method:'Static controls, real signed-out program route',signedIn:false,views:[]};
+  for(const width of (current?[1440,390,320]:[1440,390])){
     const context=await browser.newContext({viewport:{width,height:width===390?844:900},serviceWorkers:'block'});
     const checked=new Set();
     const trace={width,phase:'open preview',signedIn:false};
@@ -17,7 +21,7 @@ module.exports=async function(browser,origin){
         if(request.method()!=='GET'||url.origin!==origin||['fetch','xhr'].includes(request.resourceType())) return route.abort();
         const path=url.pathname;
         const file=path.startsWith(root)?path.slice(root.length):path.slice(1);
-        const expected=source.files[file];
+        const expected=assets[file];
         if(!expected || (expected.hunks.length && !path.startsWith(root))) return route.continue();
         const response=await route.fetch({maxRedirects:0});
         if(response.status()!==200||createHash('sha256').update(await response.body()).digest('hex')!==expected.sha256) return route.abort();
@@ -43,20 +47,24 @@ module.exports=async function(browser,origin){
           return {visible:true,stroke:fg,background:bg,ratio:+((Math.max(a,b)+.05)/(Math.min(a,b)+.05)).toFixed(2)};
         }
         const program=document.querySelector('.dock > a:nth-child(4)');
-        return {width:innerWidth,portal:icon('.menu-toggle svg'),more:icon('.dock button svg'),fourth:program.textContent,
+        const tabs=Array.from(document.querySelectorAll('.dock > a'));
+        const labelsFit=tabs.every(tab=>tab.scrollWidth<=tab.clientWidth+1) &&
+          document.querySelector('.dock').getBoundingClientRect().right<=innerWidth+1;
+        return {width:innerWidth,labelsFit,portal:icon('.menu-toggle svg'),more:icon('.dock button svg'),fourth:program.textContent,
           link:program.getAttribute('href'),fits:program.scrollWidth<=program.clientWidth+1};
       });
       trace.phase='measure icons';
       Object.assign(trace,view);
-      assert.equal(view.portal.visible,width===390);
+      assert.equal(view.portal.visible,width<=390);
       for(const item of [view.portal,view.more].filter(item=>item.visible)){
         assert.deepEqual([item.stroke,item.background].sort(),['rgb(247, 243, 233)','rgb(7, 61, 39)']);
         assert(item.ratio>7);
       }
       assert(view.more.visible && view.fits);
+      if(current)assert(view.labelsFit);
       assert.equal(view.fourth,'My Program');
       assert.equal(view.link,'/member/program-library/');
-      await page.screenshot({path:'audit-proof/navigation-388-'+width+'.png'});
+      await page.screenshot({path:'audit-proof/'+(current?'navigation-411-':'navigation-388-')+width+'.png'});
       trace.phase='select My Program';
       const program=page.getByRole('link',{name:'My Program',exact:true});
       await program.focus();
@@ -80,8 +88,8 @@ module.exports=async function(browser,origin){
       assert.equal(await page.locator('#client-section-title').innerText(),'My Program');
       assert.equal(trace.gate,'Sign in through your account to continue.');
       assert(await page.locator('#client-section-workspace').isHidden());
-      assert.deepEqual([...checked].sort(),Object.keys(source.files).sort());
-      await page.screenshot({path:'audit-proof/program-gate-'+width+'.png'});
+      assert.deepEqual([...checked].sort(),Object.keys(assets).sort());
+      await page.screenshot({path:'audit-proof/'+(current?'program-gate-411-':'program-gate-388-')+width+'.png'});
       view.route={gate:trace.gate,url:page.url(),status:destination.status(),heading:await page.locator('#client-section-title').innerText(),
         signInRequired:true,matchingAssets:[...checked].sort()};
       report.views.push(view);
