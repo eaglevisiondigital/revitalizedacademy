@@ -315,6 +315,45 @@
     return verified;
   }
 
+  function changeTarget() {
+    if (!window.RVA_PUBLIC_CONFIG?.managedBillingOnly || subscription?.can_change_plan !== true ||
+        subscription.status !== "active" || subscription.currency !== "CAD" || subscription.plan_change?.status === "scheduled") return;
+    const monthly = subscription.amount_cents === 9900 && subscription.interval_count === 1;
+    if (!monthly && !(subscription.amount_cents === 26700 && subscription.interval_count === 3)) return;
+    return plans.find(plan => plan.currency === "CAD" && (monthly
+      ? plan.plan_key === "rva_3_month" && plan.amount_cents === 26700 && plan.interval_count === 3
+      : plan.plan_key === "rva_coaching_monthly" && plan.amount_cents === 9900 && plan.interval_count === 1));
+  }
+
+  function renderPlanChange(actions) {
+    if (!window.RVA_PUBLIC_CONFIG?.managedBillingOnly) return;
+    const change = subscription.plan_change;
+    if (change) {
+      const note = document.createElement("p");
+      const label = change.status === "scheduled" ? "Scheduled" : "Awaiting payer approval";
+      note.textContent = label + " · " + paymentAmount(change.amount_cents) +
+        (change.interval_count === 1 ? " monthly" : " every three months") + " from " + date(change.effective_at) + ".";
+      actions.append(note);
+      if (change.status === "proposed") {
+        actions.append(actionButton("Withdraw proposal", () => {
+          if (window.confirm("Withdraw this proposal and disable its approval link?")) {
+            void act("cancel-change", { change_id: change.change_id });
+          }
+        }));
+      }
+    }
+    const target = changeTarget();
+    if (target) {
+      const label = change ? "Replace approval link" : "Propose " + terms(target);
+      actions.append(actionButton("TEST · " + label, () => {
+        if (window.confirm("Request payer approval for " + terms(target) + " starting " + date(subscription.next_charge_at) +
+            "? No payment will be taken today." + (change ? " The earlier approval link will stop working." : ""))) {
+          void act("change-plan", { billing_plan_id: target.id });
+        }
+      }));
+    }
+  }
+
   function renderActions() {
     const actions = el("client-billing-actions");
     actions.replaceChildren();
@@ -335,6 +374,8 @@
     };
 
     let setupCheck;
+    renderPlanChange(actions);
+    const scheduled = subscription.plan_change?.status === "scheduled" ? subscription.plan_change : null;
     if (subscription.can_link) {
       const button = actionButton("Get payment setup link", () => act("link"));
       actions.append(button);
@@ -342,9 +383,13 @@
     }
     if (subscription.status === "active" && subscription.can_pause && subscription.can_external &&
         Date.parse(subscription.next_charge_at) <= Date.now()) {
-      const amount = paymentAmount(subscription.amount_cents);
+      const amount = paymentAmount(scheduled?.amount_cents ?? subscription.amount_cents);
       actions.append(actionButton("Charge " + amount + " now", () => {
-        if (window.confirm("Charge the saved card " + amount + " for this billing period?")) void act("charge-due");
+        if (window.confirm("Charge the saved card " + amount + " for this billing period?")) {
+          void act("charge-due", scheduled ? {
+            expected_amount_cents: scheduled.amount_cents, expected_change_id: scheduled.change_id,
+          } : {});
+        }
       }));
     }
     if (subscription.can_pause) actions.append(actionButton("Pause", () => act("pause")));
@@ -354,7 +399,7 @@
         if (window.confirm("Retry this subscription’s outstanding payment?")) void act("retry");
       }));
     }
-    if (subscription.can_external) {
+    if (subscription.can_external && !scheduled) {
       actions.append(actionButton("Record external payment", recordExternal));
     }
     if (subscription.can_cancel) {
@@ -449,7 +494,7 @@
     if (refresh) select.dispatchEvent(new CustomEvent("ra:billing-plans-refreshed"));
   }
 
-  function showSetupLink(value, verifiedTest) {
+  function showSetupLink(value, verifiedTest, change = false) {
     if (needsTest() && !verifiedTest) return;
     let link;
     try {
@@ -457,15 +502,17 @@
     } catch {
       return;
     }
+    const pattern = change ? /^#change-[A-Za-z0-9_-]{43}$/ : /^#[A-Za-z0-9_-]{43}$/;
     if (link.origin !== window.location.origin || link.username || link.password || link.search ||
-        link.pathname !== "/pay/subscription/" || !/^#[A-Za-z0-9_-]{43}$/.test(link.hash)) return;
+        link.pathname !== "/pay/subscription/" || !pattern.test(link.hash)) return;
     const actions = el("client-billing-actions");
     const existing = actions.querySelector(".client-billing-setup-link");
     if (existing) existing.remove();
     const group = document.createElement("div");
     group.className = "client-billing-setup-link";
     const label = document.createElement("label");
-    label.textContent = verifiedTest ? "TEST · No live funds. Secure payment setup link" : "Secure payment setup link";
+    label.textContent = change ? "TEST · Private plan approval link" :
+      verifiedTest ? "TEST · No live funds. Secure payment setup link" : "Secure payment setup link";
     const input = document.createElement("input");
     input.type = "url";
     input.value = link.href;
@@ -487,7 +534,8 @@
     checkout.className = "primary-button compact";
     checkout.textContent = verifiedTest ? "TEST · Open checkout" : "Open checkout";
     checkout.addEventListener("click", () => { checkoutOpened = true; });
-    group.append(label, copy, checkout);
+    group.append(label, copy);
+    if (!change) group.append(checkout);
     actions.append(group);
     return true;
   }
@@ -513,6 +561,9 @@
     const id = contactId;
     const memberId = membership.id;
     const assigning = action === "assign";
+    const proposing = action === "change-plan";
+    const target = proposing && changeTarget();
+    if (proposing && (!target || fields.billing_plan_id !== target.id)) return;
     const selected = assigning && plans.find(plan => plan.id === fields.billing_plan_id);
     if (assigning && !selected) return;
     const charge = action === "retry" || action === "charge-due";
@@ -543,11 +594,11 @@
     form.setAttribute("aria-busy", "true");
     const controls = form.querySelectorAll("select:enabled, button:enabled:not([data-client-billing-close])");
     for (const control of controls) control.disabled = true;
-    if (assigning || action === "link") form.querySelector(".client-billing-setup-link")?.remove();
+    if (assigning || proposing || action === "link" || action === "cancel-change") form.querySelector(".client-billing-setup-link")?.remove();
     const progress = { link: "Creating a secure payment setup link…", refund: "Issuing full refund…" };
     status(progress[action] || "Updating subscription…");
     try {
-      const testLink = needsTest() && (assigning || action === "link");
+      const testLink = needsTest() && (assigning || proposing || action === "link");
       if (testLink && !(await portal.staffCheckoutIsTest?.(id, current))) {
         if (current()) {
           status("TEST mode could not be verified. No payment setup link was created.", "error");
@@ -593,6 +644,7 @@
           billing_enrollment_autopay_exists: "This enrollment already has an automatic payment schedule.",
           billing_external_amount_invalid: "Enter the full amount due, a date already reached, and the payment method.",
           billing_subscription_not_due: "There is no charge due for this period.",
+          consent_required: "The renewal terms could not be confirmed. Reopen the subscription to review the current plan.",
           payment_processing: "This payment needs review before the subscription can be changed.",
           sandbox_recipient_not_allowed: "This contact is outside the test recipient list.",
           payment_declined: "The charge was declined.",
@@ -620,7 +672,7 @@
           portal.showStatus(el("client-billing-status"), "Subscription saved. No payment was taken.", "success");
         }
         document.dispatchEvent(new CustomEvent("ra:billing-subscription-saved"));
-        if (testLink && !(await setupCheck)) {
+        if (testLink && !proposing && !(await setupCheck)) {
           if (current()) status("Subscription saved. TEST mode could not be verified. Checkout is disabled.", "error");
           return;
         }
@@ -631,7 +683,19 @@
         external.reset();
         external.hidden = true;
       }
-      if (assigning || action === "link") {
+      if (proposing) {
+        const saved = subscription?.plan_change;
+        if (!saved || saved.status !== "proposed" || saved.change_id !== result.change?.change_id ||
+            saved.effective_at !== result.change.effective_at || saved.currency !== "CAD" ||
+            saved.amount_cents !== target.amount_cents || saved.interval_count !== target.interval_count ||
+            !showSetupLink(result.url, testLink, true)) {
+          status("Approval link unavailable. Reopen the record and check the proposed change.", "error");
+          return;
+        }
+        status("Share this private link only with the payer. The current plan continues until they approve the change.", "success");
+      } else if (action === "cancel-change") {
+        status("Proposal withdrawn. The current plan continues.", "success");
+      } else if (assigning || action === "link") {
         if (!subscription?.can_link || !subscription.subscription_id ||
             subscription.subscription_id !== result.subscription?.subscription_id || !showSetupLink(result.url, testLink)) {
           status("Payment setup link unavailable. Reopen the record and verify the subscription.", "error");

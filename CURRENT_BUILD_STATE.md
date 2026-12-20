@@ -4,6 +4,8 @@ The retry flow preserves a verified member session after an initial decline. Che
 
 The dedicated TEST database now provides service-only recovery of an unused, allowlisted enrollment link. The hosted rollback check proved that a replacement invalidates the former link, preserves the agreement and access records, and rejects an attempted, consented or expired request. Staff still need a verified Financial session. The separate TEST gateway investigation remains open. Do not route checkout to a live endpoint.
 
+For an eligible active managed membership, Financial staff can propose a switch between CAD 99 monthly and CAD 267 every three months. A verified payer must approve the exact quoted terms. The change applies on the next renewal claim. No charge is taken at approval. The [hosted database test](tests/preview/billing-336/active-plan-change.sql) exercised both directions with synthetic outcomes, including duplicate protection, retry, stale terms, cancellation and the next renewal dates. Authenticated portal and gateway acceptance are separate. The existing enrollment price and agreement are unchanged.
+
 ## TEST billing delivery on preview #350 · December 19, 2026
 
 The [billing preview](docs/engineering/billing-preview-bindings-20261218.md#preview-350-billing-delivery) now separates the Ontario payer identity from its approved notification mailbox. The preview Functions route invoices, receipts and NMI email fields to that mailbox. No change to Auth, enrollment, historical invoices or production Functions is required. The last hosted check reached NMI Collect.js but received HTTP 404 during field creation. The TEST merchant key and signed delivery still require verification.

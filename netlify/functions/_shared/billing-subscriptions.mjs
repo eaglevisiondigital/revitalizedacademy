@@ -3,13 +3,18 @@ import {PaymentError, hash, newToken, tokenHash} from './payment-domain.mjs';
 import {rejectGatewayOverrides, requireEnrollmentNmi} from './payment-gateway.mjs';
 import {nmiGateway, validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
-import {paymentEnvironment, paymentMode, paymentRpc, sandboxRecipient, sandboxRecipients} from './payment-rpc.mjs';
+import {paymentEnvironment, paymentMode, paymentRpc, sandboxRecipient, sandboxRecipients, verifiedPaymentActor} from './payment-rpc.mjs';
+import preview from '../../../config/nmi-billing-preview.json' with {type: 'json'};
 
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const staffActions = new Set(['assign', 'link', 'pause', 'resume', 'cancel', 'retry', 'external', 'charge_due', 'refund']);
 const staffChargeActions = new Set(['staff_charge_due', 'staff_retry']);
 const publicActions = new Set(['summary', 'checkout', 'complete']);
+const planChanges = new Set(['staff_change_plan', 'staff_cancel_change', 'change_summary', 'confirm_change']);
 const validUuid = value => typeof value === 'string' && uuidPattern.test(value);
+const approvedCycle = (cents, months) => (cents === 9900 && months === 1) || (cents === 26700 && months === 3);
+const validDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d\d:\d\d)$/.test(value) &&
+  Number.isFinite(Date.parse(value));
 
 function billingEnvironment(env, fetcher) {
   const {origin, url} = paymentEnvironment(env);
@@ -49,6 +54,66 @@ function json(data, status = 200) {
   return Response.json(data, {status, headers: {
     'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex',
   }});
+}
+
+// This capability grants review of one proposed switch, never checkout, a
+// charge, a new payment method, or a change to signed enrollment terms.
+async function changePlan(action, body, req, env, fetcher, {origin, url, command}) {
+  if (origin !== `https://deploy-preview-${preview.acceptance.review}--${preview.host}` ||
+      url !== `https://${preview.projectRef}.supabase.co`) throw new PaymentError('request_not_allowed', 403);
+  const exact = (...keys) => {
+    if (Object.keys(body).length !== keys.length || keys.some(key => !Object.hasOwn(body, key))) {
+      throw new PaymentError('invalid_request');
+    }
+  };
+  const staff = action.startsWith('staff_');
+  const proposing = action === 'staff_change_plan';
+  let input, token;
+  if (staff) {
+    exact('subscription_id', proposing ? 'billing_plan_id' : 'change_id');
+    if (!Object.values(body).every(validUuid)) throw new PaymentError('invalid_request');
+    input = {...body, actor_id: await verifiedActor(req, env, url, fetcher)};
+    if (proposing) {
+      token = newToken();
+      input.token_hash = hash(token);
+    }
+  } else {
+    if (typeof body.token !== 'string') throw new PaymentError('link_unavailable', 404);
+    input = {token_hash: tokenHash(body.token)};
+    if (action === 'confirm_change') {
+      exact('token', 'change_id', 'effective_at', 'consent_cents', 'consent_interval_months', 'recurring_consent');
+      const {change_id, effective_at, consent_cents, consent_interval_months, recurring_consent} = body;
+      if (!validUuid(change_id) || !validDate(effective_at) || recurring_consent !== true ||
+          !approvedCycle(consent_cents, consent_interval_months)) throw new PaymentError('consent_required');
+      // Possession of a staff-generated proposal is insufficient to authorize
+      // reuse of a saved card. The RPC matches the verified payer to the member.
+      const {actor_id, actor_email} = await verifiedPaymentActor(env, req, fetcher, true);
+      if (!validUuid(actor_id) || typeof actor_email !== 'string' || !actor_email.trim()) {
+        throw new PaymentError('verified_sign_in_required', 403);
+      }
+      const email = actor_email.trim().toLowerCase();
+      sandboxRecipient(env, email);
+      Object.assign(input, {change_id, effective_at, consent_cents, consent_interval_months, recurring_consent,
+        actor_id, actor_email: email});
+    } else exact('token');
+  }
+  const result = await command(action, input);
+  const {change_id, status, amount_cents, interval_count, current_amount_cents, current_interval_count,
+    effective_at, currency} = result || {};
+  if (!validUuid(change_id) || (body.change_id && body.change_id !== change_id) ||
+      !validDate(effective_at) || currency !== 'CAD' ||
+      !approvedCycle(amount_cents, interval_count) || !approvedCycle(current_amount_cents, current_interval_count) ||
+      amount_cents === current_amount_cents ||
+      (proposing && status !== 'proposed') || (action === 'staff_cancel_change' && status !== 'cancelled') ||
+      (action === 'change_summary' && !['proposed', 'scheduled'].includes(status)) ||
+      (action === 'confirm_change' && (status !== 'scheduled' || amount_cents !== body.consent_cents ||
+        interval_count !== body.consent_interval_months || effective_at !== body.effective_at))) {
+    throw new PaymentError('billing_subscription_unavailable', 409);
+  }
+  // Expose exactly the terms needed for consent, even if the RPC grows.
+  const change = {change_id, status, amount_cents, interval_count, currency, effective_at,
+    current_amount_cents, current_interval_count};
+  return json(staff ? {change, ...(token && {url: origin + '/pay/subscription/#change-' + token})} : change);
 }
 
 async function bill(claim, env, outcome, {fetcher, paymentToken}) {
@@ -136,6 +201,7 @@ export async function handleBillingSubscriptions(req, env, {fetcher = fetch} = {
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new PaymentError('invalid_request');
 
     rejectGatewayOverrides(body);
+    if (planChanges.has(action)) return await changePlan(action, body, req, env, fetcher, {origin, url, command});
     if (action.startsWith('staff_') && staffActions.has(action.slice(6))) {
       const charges = staffChargeActions.has(action);
       if (charges || action === 'staff_refund') requireEnrollmentNmi(env, 'CAD');
@@ -150,6 +216,13 @@ export async function handleBillingSubscriptions(req, env, {fetcher = fetch} = {
       const token = assign || action === 'staff_link' ? newToken() : null;
       const input = {actor_id: actor, ...(assign ? {membership_id, billing_plan_id} : {subscription_id})};
       if (token) input.token_hash = hash(token);
+      if (action === 'staff_charge_due' && ('expected_change_id' in body || 'expected_amount_cents' in body)) {
+        const {expected_change_id, expected_amount_cents} = body;
+        if (!validUuid(expected_change_id) || ![9900, 26700].includes(expected_amount_cents)) {
+          throw new PaymentError('invalid_request');
+        }
+        Object.assign(input, {expected_change_id, expected_amount_cents});
+      }
       if (action === 'staff_external') {
         const {amount_cents, received_at, method_note} = body;
         if (!Number.isSafeInteger(amount_cents) || amount_cents < 1 || amount_cents > 2147483647 ||
