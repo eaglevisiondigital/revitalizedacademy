@@ -464,19 +464,20 @@
     for (const row of rows) {
       const card = node('article', '');
       card.className = 'hhl-staff-card';
-      card.append(node('h3', eventLabel(row)), node('p', 'Registered ' + when(row.registered_at) + ' · ' + row.status));
+      const canceled = row.session_status === 'cancelled' || row.status === 'cancelled';
+      card.append(node('h3', eventLabel(row)), node('p', 'Registered ' + when(row.registered_at) + ' · ' + (canceled ? 'Canceled' : row.status)));
       const method = row.attendance_method === 'email_link' ? 'Email link check-in'
         : row.attendance_method === 'manual' ? 'Host-verified attendance' : 'Zoom attendance';
-      card.append(node('p', row.attended_at ? method + ' · ' + when(row.attended_at)
+      if (!canceled) card.append(node('p', row.attended_at ? method + ' · ' + when(row.attended_at)
         : row.attendance_status === 'no_show' ? 'Reviewed no-show' : 'No attendance recorded'));
       card.append(node('small', 'Registration reference ' + row.registration_id));
       if (row.attendance_method === 'manual') card.append(node('p', 'Attendance recorded manually from verified evidence.'));
-      if (!management.hidden && row.can_review_no_show) {
+      if (!canceled && !management.hidden && row.can_review_no_show) {
         card.append(manualAttendanceForm(row,person));
         const target=row.attendance_status==='no_show'?'unreviewed':'no_show';
         card.append(node('p','Confirm attendance evidence before recording a no-show. Unmatched participants must be resolved first.'),reviewForm(target==='no_show'?'Record reviewed no-show':'Clear no-show for review','attendance-status',{registration_id:row.registration_id,attendance_status:target,expected_status:row.review_status || row.attendance_status},()=>history(person)));
       }
-      if (row.status === 'confirmed' && Date.parse(row.starts_at) + 30 * 60000 > Date.now()) card.append(button('Show private joining info', async () => {
+      if (!canceled && row.status === 'confirmed' && Date.parse(row.starts_at) + 30 * 60000 > Date.now()) card.append(button('Show private joining info', async () => {
         el('hhl-private-join').replaceChildren(); el('hhl-private-join').hidden = true;
         const info = await api('join-info', {registration_id:row.registration_id});
         if (captured !== epoch || generation !== historyGeneration || contact !== person.contact_id) return;
@@ -646,12 +647,74 @@
     content.className = 'dialog-inner';
     content.append(node('h3',eventLabel(session)), node('p',status + ' · ' + joining));
     if (session.public_note) content.append(node('p',session.public_note));
-    if (session.closes_at) content.append(node('p','Registration closes ' + when(session.closes_at)));
+    if (session.status !== 'cancelled' && session.closes_at) content.append(node('p','Registration closes ' + when(session.closes_at)));
     content.append(node('p',session.registered + ' registered · ' + session.attended + ' attended'),
       button('Close', () => dialog.close()));
     dialog.append(content);
     dialog.addEventListener('close', () => dialog.remove());
     // Clear the read-only view with its source card on refresh or sign-out.
+    card.append(dialog);
+    dialog.showModal();
+  }
+
+  function confirmCancellation(card, session) {
+    if (!allowed || busy || management.hidden || !card.isConnected) return;
+    const date = when(session.starts_at);
+    const dialog = node('dialog',''), content = node('div',''), form = node('form','');
+    dialog.className = 'office-dialog';
+    dialog.setAttribute('aria-labelledby','hhl-cancel-title');
+    content.className = 'dialog-inner';
+    const title = node('h3','Cancel Health & Hope Live for ' + date + '?');
+    title.id = 'hhl-cancel-title';
+    content.append(title, node('p','Only this date will change. We’ll keep registrations on file as canceled and stop reminders. We’ll queue a cancellation email for guests who receive event notices.'));
+    form.className = 'hhl-review-form';
+    const reason = node('input',''), error = node('p','');
+    reason.required = true;
+    reason.minLength = 5;
+    reason.maxLength = 500;
+    reason.placeholder = 'Reason for canceling';
+    reason.setAttribute('aria-label', reason.placeholder);
+    error.setAttribute('role','alert');
+    const keep = button('Keep session', () => dialog.close());
+    const save = node('button','Confirm cancellation');
+    save.type = 'submit';
+    form.append(reason, keep, save);
+    content.append(form, error);
+    dialog.append(content);
+    dialog.onclose = () => dialog.remove();
+    dialog.oncancel = event => { if (save.disabled) event.preventDefault(); };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (busy || !allowed || !dialog.open || !card.isConnected || !form.reportValidity()) return;
+      if (reason.value.trim().length < 5) {
+        error.textContent = 'Enter a reason with at least five characters.';
+        reason.focus();
+        return;
+      }
+      const captured = epoch;
+      busy = save.disabled = keep.disabled = true;
+      try {
+        // Keep the saved time, binding and note. The server checks the revision,
+        // keeps the private link and leaves speaker details alone when omitted.
+        const {id, revision, regular_date, starts_at, closes_at, join_mode, zoom_meeting_id, zoom_occurrence_id, public_note} = session;
+        const result = await api('session-save', {id, revision, regular_date, starts_at, closes_at, join_mode,
+          zoom_meeting_id, zoom_occurrence_id, public_note, status:'cancelled', reason:reason.value.trim()});
+        if (captured !== epoch) return;
+        if (result.session_id !== id) throw Error();
+        dialog.close();
+        if (sessionForm.elements.id.value === id) sessionForm.reset();
+        await load();
+        if (captured === epoch) notice.textContent = 'Canceled Health & Hope Live for ' + date + '.';
+      } catch {
+        if (captured === epoch) {
+          const message = 'Refresh the schedule to check whether the session for ' + date + ' was canceled.';
+          if (dialog.open && dialog.isConnected) error.textContent = message;
+          else notice.textContent = message;
+        }
+      } finally {
+        busy = save.disabled = keep.disabled = false;
+      }
+    };
     card.append(dialog);
     dialog.showModal();
   }
@@ -701,13 +764,14 @@
       const calendar=node('div','');calendar.className='hhl-session-calendar';calendar.setAttribute('aria-hidden','true');calendar.append(node('span',new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short'}).format(new Date(session.starts_at)).toUpperCase()),node('strong',new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',day:'numeric'}).format(new Date(session.starts_at))));
       const copy=node('div',''),badges=node('div',''),badge=node('span',({published:'Published',draft:'Draft',cancelled:'Canceled'})[session.status]||session.status);copy.className='hhl-session-copy';badges.className='hhl-session-badges';badge.className='hhl-session-badge';badges.append(badge);
       if(session===nextSession){const next=node('span','Next Scheduled');next.className='hhl-session-next';badges.append(next);}
-      if(session.join_mode==='zoom'&&!session.zoom_ready){const held=node('span','Joining Held');held.className='hhl-session-badge hhl-session-held';badges.append(held);}
+      if(session.status!=='cancelled'&&session.join_mode==='zoom'&&!session.zoom_ready){const held=node('span','Joining Held');held.className='hhl-session-badge hhl-session-held';badges.append(held);}
       const heading=node('h3',''), open=node('button',when(session.starts_at));
       open.className='hhl-session-open';
       open.type='button';
-      if(!data.can_manage)open.setAttribute('aria-haspopup','dialog');
+      const editable = data.can_manage && session.status !== 'cancelled';
+      if(!editable)open.setAttribute('aria-haspopup','dialog');
       heading.append(open);
-      const joining=node('p',session.join_mode==='zoom'?(session.zoom_ready?'Zoom validated':'Zoom validation pending'):'Staff-managed joining link');joining.className='hhl-session-joining';copy.append(badges,heading,joining);
+      const joining=node('p',session.status==='cancelled'?'Registration closed':session.join_mode==='zoom'?(session.zoom_ready?'Zoom validated':'Zoom validation pending'):'Staff-managed joining link');joining.className='hhl-session-joining';copy.append(badges,heading,joining);
       if (speaker(session)) copy.append(node('p',speaker(session)));
       if (session.public_note) copy.append(node('p', session.public_note));
       const stats = node('dl', '');
@@ -729,7 +793,7 @@
       const actions=node('div','');actions.className='hhl-session-actions';card.append(calendar,copy,stats,actions);
       const openSession = () => {
         if (!allowed || !card.isConnected) return;
-        if (!data.can_manage) return showSessionDetails(card,session,badge.textContent,joining.textContent);
+        if (!editable) return showSessionDetails(card,session,badge.textContent,joining.textContent);
         const form=el('hhl-session-form');
         form.reset();
         for(const key of ['id','revision','regular_date','status','join_mode','zoom_meeting_id','zoom_occurrence_id','public_note','guest_name','guest_topic'])
@@ -737,6 +801,7 @@
         form.elements.eastern_start.value=easternInput(session.starts_at);
         form.elements.eastern_close.value=!session.closes_at || session.closes_at===session.starts_at?'':easternInput(session.closes_at);
         form.elements.regular_date.readOnly=true;
+        cancelOption.disabled = cancelOption.hidden = true;
         showPage('scheduling', {navigate: true, focus: true});
         form.elements.eastern_start.focus();
       };
@@ -746,8 +811,14 @@
         open.focus({preventScroll:true});
         openSession();
       });
-      if (data.can_manage) {
+      if (editable) {
         actions.append(button('Edit session',openSession));
+        if (['published','draft'].includes(session.status) && Date.parse(session.starts_at) > Date.now()) {
+          const cancel = button('Cancel session', () => confirmCancellation(card,session));
+          cancel.setAttribute('aria-label','Cancel session for ' + when(session.starts_at));
+          cancel.setAttribute('aria-haspopup','dialog');
+          actions.append(cancel);
+        }
         if (session.join_mode==='zoom') actions.append(button('Validate Zoom occurrence',async()=>{await api('zoom-validate',{session_id:session.id});await load();}));
       }
       el('hhl-staff-sessions').append(card);
@@ -798,6 +869,11 @@
   });
   function submit(form,action,build){form.addEventListener('submit',async event=>{event.preventDefault();if(busy||!allowed||!form.reportValidity())return;busy=true;const captured=epoch,submit=form.querySelector('[type=submit]');submit.disabled=true;try{
       const payload = build(form);
+      if (action === 'session-save' && payload.status === 'cancelled') {
+        // A future Thursday can be skipped before its first session is prepared.
+        const date = payload.eastern_start?.replace('T',' ') || payload.regular_date + ' 18:30';
+        if (payload.id || !window.confirm('Cancel Health & Hope Live for ' + date + ' Eastern? Other dates will stay the same.')) return;
+      }
       if (action === 'class-save' && payload.audience) {
         await teamSchedule('save',payload);
         if (captured !== epoch) return;
@@ -1066,9 +1142,15 @@
     return payload;
   });
   submit(el('hhl-weekly-form'),'prepare-weekly',form=>Object.fromEntries(new FormData(form)));
-  submit(el('hhl-session-form'),'session-save',form=>Object.fromEntries(Array.from(new FormData(form),([k,v])=>[k,v===''?null:v])));
+  const sessionForm = el('hhl-session-form');
+  const cancelOption = sessionForm.elements.status.querySelector('[value="cancelled"]');
+  submit(sessionForm,'session-save',form=>Object.fromEntries(Array.from(new FormData(form),([k,v])=>[k,v===''?null:v])));
   submit(el('hhl-settings-form'),'settings',form=>({reason:form.elements.reason.value,registration_enabled:form.elements.registration_enabled.checked,zoom_enabled:form.elements.zoom_enabled.checked,notifications_enabled:form.elements.notifications_enabled.checked}));
-  el('hhl-session-form').addEventListener('reset',()=>{el('hhl-session-form').elements.regular_date.readOnly=false;el('hhl-session-form').elements.id.defaultValue='';el('hhl-session-form').elements.revision.defaultValue='';});
+  sessionForm.addEventListener('reset',()=>{
+    sessionForm.elements.regular_date.readOnly = false;
+    sessionForm.elements.id.defaultValue = sessionForm.elements.revision.defaultValue = '';
+    cancelOption.disabled = cancelOption.hidden = false;
+  });
   el('hhl-people-search').addEventListener('submit', event => { event.preventDefault(); void searchGuests(); });
   eventFilter.onchange = () => searchGuests();
   moreGuests.onclick = () => searchGuests(true);

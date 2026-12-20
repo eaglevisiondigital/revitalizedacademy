@@ -7,7 +7,7 @@ export const validJoinUrl = value => typeof value === 'string' && value.length <
 export function emailForJob(job, origin, invitation) {
   const when = new Intl.DateTimeFormat('en-US', {timeZone: 'America/New_York', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'}).format(new Date(job.starts_at));
   if (job.kind !== 'cancellation' && !validJoinUrl(job.join_url)) throw new EventError('joining_info_requires_review');
-  const subject = job.kind === 'cancellation' ? 'Health & Hope Live — session canceled' : job.kind === 'update' ? 'Health & Hope Live — your session has changed' : job.kind === 'reminder' ? 'Your Health & Hope Live session starts soon' : 'Your Health & Hope Live registration is confirmed';
+  const subject = job.kind === 'cancellation' ? 'Health & Hope Live canceled for ' + when : job.kind === 'update' ? 'Your Health & Hope Live session has changed' : job.kind === 'reminder' ? 'Your Health & Hope Live session starts soon' : 'Your Health & Hope Live registration is confirmed';
   if (job.kind !== 'cancellation' && (!isJoinToken(invitation?.token) || !origin)) throw new EventError('invitation_unavailable');
   const speaker = [invitation?.guest_name && 'With ' + invitation.guest_name, invitation?.guest_topic].filter(Boolean).join(' · ');
   const joining = `Check in and join Zoom from this private link:\n${origin}/api/health-hope-live/join#${invitation?.token}\n\nCheck-in opens 30 minutes before your session. Please do not share the link.`;

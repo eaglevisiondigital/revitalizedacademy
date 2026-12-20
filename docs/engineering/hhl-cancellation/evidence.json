@@ -1,0 +1,251 @@
+{
+  "environment": "ferlxtisjxdvkjkgkqiy",
+  "observed": "2026-12-20",
+  "event": "TEST Health & Hope Live | Owner cancellation | 20261220",
+  "cancelledSession": "20261220-0011-4000-8000-000000000014",
+  "otherRowsMatch": true,
+  "ownerAuditCount": 1,
+  "additionalChecks": {
+    "proof": {
+      "join": "event_access_denied",
+      "history": [
+        {
+          "status": "cancelled",
+          "session": "cancelled",
+          "attendance": "cancelled"
+        }
+      ],
+      "register": "session_unavailable",
+      "admin_passed_permission_and_rejected_stale_revision": "session_revision_conflict"
+    },
+    "registration_enabled": false,
+    "notifications_enabled": false
+  },
+  "before": {
+    "sessions": [
+      {
+        "id": "20261220-0011-4000-8000-000000000007",
+        "regular_date": "2027-01-07",
+        "starts_at": "2027-01-07 23:30:00+00",
+        "closes_at": "2027-01-07 23:15:00+00",
+        "status": "published",
+        "revision": 1,
+        "public_note": "TEST Health & Hope Live | Owner cancellation | 20261220",
+        "session_hash": "b5288ee4ee6786135befbcc6d8401d7a",
+        "core_hash": "85472823b44d3bcb9ebb30daae309924",
+        "registrants": [
+          {
+            "hash": "ff21469370707f7fa1872bbce7a63ed1",
+            "jobs": [
+              {
+                "rev": 1,
+                "hash": "d0d787b0e5921aa860a3622d1a40de93",
+                "kind": "reminder",
+                "lease": false,
+                "state": "pending"
+              }
+            ],
+            "state": "confirmed",
+            "registration": "20261220-0033-4000-8000-000000000001"
+          }
+        ],
+        "owner_audits": 0
+      },
+      {
+        "id": "20261220-0011-4000-8000-000000000014",
+        "regular_date": "2027-01-14",
+        "starts_at": "2027-01-14 23:30:00+00",
+        "closes_at": "2027-01-14 23:15:00+00",
+        "status": "published",
+        "revision": 1,
+        "public_note": "TEST Health & Hope Live | Owner cancellation | 20261220",
+        "session_hash": "41ad96648adcdca0f24dd5e63d064679",
+        "core_hash": "8b4b27dd1ea1b9dd75cadc2760d796cb",
+        "registrants": [
+          {
+            "hash": "83bab8ab3ccf032ff5b80259f6873599",
+            "jobs": [
+              {
+                "rev": 1,
+                "hash": "52fd8fb769fbf5ad3ca386836ac61c04",
+                "kind": "reminder",
+                "lease": false,
+                "state": "pending"
+              }
+            ],
+            "state": "confirmed",
+            "registration": "20261220-0033-4000-8000-000000000002"
+          },
+          {
+            "hash": "dea56b3d7fac01775edcdb7aa1142bcd",
+            "jobs": [
+              {
+                "rev": 1,
+                "hash": "62ed73bba07ec70fb66f6568405a6018",
+                "kind": "reminder",
+                "lease": true,
+                "state": "leased"
+              }
+            ],
+            "state": "confirmed",
+            "registration": "20261220-0033-4000-8000-000000000003"
+          }
+        ],
+        "owner_audits": 0
+      },
+      {
+        "id": "20261220-0011-4000-8000-000000000021",
+        "regular_date": "2027-01-21",
+        "starts_at": "2027-01-21 23:30:00+00",
+        "closes_at": "2027-01-21 23:15:00+00",
+        "status": "published",
+        "revision": 1,
+        "public_note": "TEST Health & Hope Live | Owner cancellation | 20261220",
+        "session_hash": "fa3cc26a6a4f7ca7cdef697b07f70db5",
+        "core_hash": "d62a6156885539515d4a182bef7c8d7a",
+        "registrants": [
+          {
+            "hash": "fd7146e0716f769e3246d236ad5963d3",
+            "jobs": [
+              {
+                "rev": 1,
+                "hash": "dea4d2313c8c2ef8bb23da1252ac3cf3",
+                "kind": "reminder",
+                "lease": false,
+                "state": "pending"
+              }
+            ],
+            "state": "confirmed",
+            "registration": "20261220-0033-4000-8000-000000000004"
+          }
+        ],
+        "owner_audits": 0
+      }
+    ],
+    "publicSelection": [
+      "20261220-0011-4000-8000-000000000007",
+      "20261220-0011-4000-8000-000000000014",
+      "20261220-0011-4000-8000-000000000021"
+    ]
+  },
+  "after": {
+    "sessions": [
+      {
+        "id": "20261220-0011-4000-8000-000000000007",
+        "regular_date": "2027-01-07",
+        "starts_at": "2027-01-07 23:30:00+00",
+        "closes_at": "2027-01-07 23:15:00+00",
+        "status": "published",
+        "revision": 1,
+        "public_note": "TEST Health & Hope Live | Owner cancellation | 20261220",
+        "session_hash": "b5288ee4ee6786135befbcc6d8401d7a",
+        "core_hash": "85472823b44d3bcb9ebb30daae309924",
+        "registrants": [
+          {
+            "hash": "ff21469370707f7fa1872bbce7a63ed1",
+            "jobs": [
+              {
+                "rev": 1,
+                "hash": "d0d787b0e5921aa860a3622d1a40de93",
+                "kind": "reminder",
+                "lease": false,
+                "state": "pending"
+              }
+            ],
+            "state": "confirmed",
+            "registration": "20261220-0033-4000-8000-000000000001"
+          }
+        ],
+        "owner_audits": 0
+      },
+      {
+        "id": "20261220-0011-4000-8000-000000000014",
+        "regular_date": "2027-01-14",
+        "starts_at": "2027-01-14 23:30:00+00",
+        "closes_at": "2027-01-14 23:15:00+00",
+        "status": "cancelled",
+        "revision": 2,
+        "public_note": "TEST Health & Hope Live | Owner cancellation | 20261220",
+        "session_hash": "221928afe1579caa3dffd6c6eb68c013",
+        "core_hash": "8b4b27dd1ea1b9dd75cadc2760d796cb",
+        "registrants": [
+          {
+            "hash": "83bab8ab3ccf032ff5b80259f6873599",
+            "jobs": [
+              {
+                "rev": 2,
+                "hash": "4a97d8a8745a89075b31677669a426a6",
+                "kind": "cancellation",
+                "lease": false,
+                "state": "pending"
+              },
+              {
+                "rev": 1,
+                "hash": "14b48b15a878dacede1d820e4ebb93a0",
+                "kind": "reminder",
+                "lease": false,
+                "state": "cancelled"
+              }
+            ],
+            "state": "cancelled",
+            "registration": "20261220-0033-4000-8000-000000000002"
+          },
+          {
+            "hash": "dea56b3d7fac01775edcdb7aa1142bcd",
+            "jobs": [
+              {
+                "rev": 2,
+                "hash": "c2546d385182935ae813b631331d01c2",
+                "kind": "cancellation",
+                "lease": false,
+                "state": "pending"
+              },
+              {
+                "rev": 1,
+                "hash": "46d2733c9d1bb38f8b14626be9aa2cd4",
+                "kind": "reminder",
+                "lease": false,
+                "state": "cancelled"
+              }
+            ],
+            "state": "cancelled",
+            "registration": "20261220-0033-4000-8000-000000000003"
+          }
+        ],
+        "owner_audits": 1
+      },
+      {
+        "id": "20261220-0011-4000-8000-000000000021",
+        "regular_date": "2027-01-21",
+        "starts_at": "2027-01-21 23:30:00+00",
+        "closes_at": "2027-01-21 23:15:00+00",
+        "status": "published",
+        "revision": 1,
+        "public_note": "TEST Health & Hope Live | Owner cancellation | 20261220",
+        "session_hash": "fa3cc26a6a4f7ca7cdef697b07f70db5",
+        "core_hash": "d62a6156885539515d4a182bef7c8d7a",
+        "registrants": [
+          {
+            "hash": "fd7146e0716f769e3246d236ad5963d3",
+            "jobs": [
+              {
+                "rev": 1,
+                "hash": "dea4d2313c8c2ef8bb23da1252ac3cf3",
+                "kind": "reminder",
+                "lease": false,
+                "state": "pending"
+              }
+            ],
+            "state": "confirmed",
+            "registration": "20261220-0033-4000-8000-000000000004"
+          }
+        ],
+        "owner_audits": 0
+      }
+    ],
+    "publicSelection": [
+      "20261220-0011-4000-8000-000000000007",
+      "20261220-0011-4000-8000-000000000021"
+    ]
+  }
+}
