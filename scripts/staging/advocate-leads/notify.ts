@@ -3,12 +3,12 @@
 const project = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
 const sink = 'delivered@resend.dev';
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const preview = /^https:\/\/[0-9a-f]{24}--revitalizedacademy\.netlify\.app$/;
+const preview = 'https://deploy-preview-396--revitalizedacademy.netlify.app';
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get('origin') || '';
   if (Deno.env.get('SUPABASE_URL') !== project ||
-      (origin && origin !== 'https://localhost:4123' && !preview.test(origin))) {
+      (origin && origin !== 'https://localhost:4123' && origin !== preview)) {
     return new Response(null, {status:403});
   }
   const headers = {

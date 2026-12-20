@@ -108,8 +108,16 @@
   };
   const render = () => {
     const section=SECTIONS[current];
-    const items=section.items.filter(visibleFor);
-    stage.innerHTML=`<header class="health91-section-head"><span>${esc(section.kicker)}</span><h2>${esc(section.title)}</h2>${section.description?`<p>${esc(section.description)}</p>`:''}</header><div class="health91-questions">${items.map((q,i)=>renderItem(q,i+1)).join('')}</div>`;
+    // Reorder the displayed ratings only. The original first ID is the saved resume key.
+    let items=section.items.filter(visibleFor);
+    if (items[0]?.id === 'diagnostic_01a') {
+      const [a,b,c,d,e,f,...rest] = items;
+      items = [b,a,d,e,c,f,...rest];
+    }
+    const number = (item,index) => item.id.startsWith('diagnostic_')
+      ? item.id.slice('diagnostic_'.length).replace(/^0+/, '') : index+1;
+    const description = section.description?.split('\n').map(line=>`<p>${esc(line)}</p>`).join('') || '';
+    stage.innerHTML=`<header class="health91-section-head"><span>${esc(section.kicker)}</span><h2>${esc(section.title)}</h2>${description}</header><div class="health91-questions">${items.map((q,i)=>renderItem(q,esc(number(q,i)))).join('')}</div>`;
     if (label) label.textContent=section.title;
     if (counter) counter.textContent=`${current+1} of ${SECTIONS.length}`;
     if (bar) bar.style.width=`${Math.round(((current+1)/SECTIONS.length)*100)}%`;

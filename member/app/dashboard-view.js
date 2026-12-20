@@ -67,6 +67,11 @@
       return;
     }
 
+    if (intake?.dismissed?.()) {
+      if (score === null) guide.append(span('', 'Your Health Score isn’t available yet.'));
+      return;
+    }
+
     // Pending and skipped inputs are both unanswered. Photos are uploads.
     const missing = Object.keys(profile.items).filter(key =>
       !key.startsWith('progress_') && ['pending', 'skipped'].includes(profile.items[key]));

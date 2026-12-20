@@ -60,24 +60,48 @@ function reviewedPaths() {
   if (release.review_338.length !== 84 || release.program_library.length !== 3 || release.review_342.length !== 12 || release.review_343.length !== 5 || new Set(paths).size !== paths.length) {
     throw Error('Incomplete or duplicate release paths');
   }
-  // Validate the staged nutrition overlays independently of other releases.
-  function addNutrition(files, approved) {
+  // Validate each additional overlay against its own exact list.
+  function addReviewedFiles(files, approved) {
     if (JSON.stringify(files) !== JSON.stringify(approved) || files.some(file => paths.includes(file))) {
-      throw Error('Unexpected nutrition assets');
+      throw Error('Unexpected reviewed assets');
     }
     paths.push(...files);
   }
-  addNutrition(release.meal_capture, ['member/client-meal-photo.js']);
-  if (release.nutrition_logging) addNutrition(release.nutrition_logging, [
+  const corrections = release.acceptance_corrections;
+  // Check the existing groups without adding duplicate entries to the overlay.
+  for (const file of corrections.existing) {
+    if (!paths.includes(file)) throw Error('Missing acceptance correction: ' + file);
+  }
+  addReviewedFiles(corrections.added, ['member/profile-preferences.js']);
+  addReviewedFiles(release.meal_capture, ['member/client-meal-photo.js']);
+  if (release.nutrition_logging) addReviewedFiles(release.nutrition_logging, [
     'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
   ]);
-  if (release.advisor_nutrition) addNutrition(release.advisor_nutrition, ['member/ai-coach/ai-coach.js']);
-  const publicFile = /^(?:assets\/fonts\/noto-sans\/[\w-]+\.(?:woff2|txt)|health-hope-live\.html|css\/[\w-]+\.css|js\/[\w-]+\.js|member\/(?:[\w-]+\/)*[\w-]+\.(?:html|m?js|css|png)|portal\/(?:affiliate-office\/)?[\w-]+\.(?:html|m?js|css))$/;
+  if (release.advisor_nutrition) addReviewedFiles(release.advisor_nutrition, ['member/ai-coach/ai-coach.js']);
+  // The Progress module and coach scripts are already reviewed separately.
+  const weekly = [
+    'member/progress/index.html', 'member/progress/page.js',
+    'member/progress/weekly-checkin.css', 'portal/portal-coaching.css',
+  ];
+  if (JSON.stringify(release.weekly_checkin) !== JSON.stringify(weekly) || weekly.some(file => paths.includes(file))) {
+    throw Error('Incomplete or unexpected weekly check-in assets');
+  }
+  paths.push(...weekly);
+  addReviewedFiles(release.justyn_round, [
+    'portal/portal-contact-details.js', 'portal/affiliate-office/live-operations.mjs',
+    'plans.html', 'js/enrollment88-family.js', 'health-profile.html', 'js/health-profile107-bridge.js', 'js/health-profile91-data-3.js', 'js/health-profile91-engine.js',
+  ]);
+  const publicFile = /^(?:assets\/fonts\/noto-sans\/[\w-]+\.(?:woff2|txt)|health-hope-live\.html|health-profile\.html|plans\.html|css\/[\w-]+\.css|js\/[\w-]+\.js|member\/(?:[\w-]+\/)*[\w-]+\.(?:html|m?js|css|png)|portal\/(?:affiliate-office\/)?[\w-]+\.(?:html|m?js|css))$/;
   for (const file of paths) {
     if (!publicFile.test(file) || file.includes('..') || /(?:payment|invoice|billing|checkout|onboarding)/i.test(file)) {
       throw Error('Unapproved release path: ' + file);
     }
   }
+  // Permit the root homepage only in this exact group, without broadening publicFile.
+  addReviewedFiles(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
+  // The optional profile prompt uses the pinned onboarding file as its base.
+  // No other onboarding files are approved for replacement.
+  addReviewedFiles(corrections.reconciled, ['member/onboarding/onboarding.js']);
   // These exact replacements are outside the original review. Do not relax
   // the exclusion of other billing, checkout, invoice or payment files.
   const nmi = release.nmi_only;
@@ -116,7 +140,7 @@ function overlayAsset(file, source, before) {
   return Buffer.from(text);
 }
 
-// Overlay-only proof consumes the pinned Netlify files listing plus the ten
+// Overlay-only proof consumes the pinned Netlify files listing plus the
 // raw locked inputs. It cannot produce a publish directory. The regular
 // production builder always supplies a full verified directory, never metadata.
 function prepare({ source, output, inventoryFile }) {

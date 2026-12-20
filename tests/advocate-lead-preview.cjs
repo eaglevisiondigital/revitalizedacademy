@@ -124,17 +124,53 @@ test('Netlify review only builds on the approved site and branch, with one nativ
   const base=fs.mkdtempSync(path.join(os.tmpdir(),'lead-netlify-'));
   t.after(()=>fs.rmSync(base,{recursive:true,force:true}));
   const out=path.join(base,'review');
-  const env={CONTEXT:'deploy-preview',REVIEW_ID:'1001',HEAD:'codex/rva-advocate-leads-20261217',
-    DEPLOY_PRIME_URL:'https://deploy-preview-1001--revitalizedacademy.netlify.app',
+  const env={NETLIFY:'true',COMMIT_REF:'a'.repeat(40),CONTEXT:'deploy-preview',REVIEW_ID:'396',HEAD:'codex/rva-advocate-leads-20261217',
+    DEPLOY_PRIME_URL:'https://deploy-preview-396--revitalizedacademy.netlify.app',
     DEPLOY_ID:'abcdefabcdef123456789012',DEPLOY_URL:origin,SITE_ID:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
     RVA_R12_PREVIEW_PUBLISHABLE_KEY:key};
-  for (const invalid of [{CONTEXT:'production'},{HEAD:'main'},{DEPLOY_URL:production},{SITE_ID:'unrelated'}]) {
-    assert.throws(()=>buildReview({...env,...invalid},out),/unpublished/);
+  const {config, deploymentGuard}=require('../scripts/staging/config.cjs');
+  for (const invalid of [{CONTEXT:'production'},{HEAD:'main'},{DEPLOY_URL:production},{SITE_ID:'unrelated'},
+    {NETLIFY:''},{COMMIT_REF:''},{REVIEW_ID:'1001', DEPLOY_PRIME_URL:'https://deploy-preview-1001--revitalizedacademy.netlify.app'},
+    {DEPLOY_PRIME_URL:origin},{RVA_R12_PREVIEW_PUBLISHABLE_KEY:'sb_secret_bad'}]) {
+    assert.throws(()=>buildReview({...env,...invalid},out));
+    assert.ok(!fs.existsSync(out));
   }
-  buildReview(env,out);
+  const alias=env.DEPLOY_PRIME_URL;
+  for (const ref of [env.HEAD,'pull/396/head','refs/pull/396/head']) {
+    const review={...env, HEAD:ref, BRANCH:ref};
+    const c=config(review);
+    assert.equal(c.supabaseUrl,project);
+    assert.deepEqual(c.allowedOrigins,[alias]);
+    assert.throws(()=>deploymentGuard({...c,projectRef:'bvooallokgfktssadsrv'},review),/isolated/);
+    assert.throws(()=>require('../scripts/build-site.cjs').build(review,out),/dedicated/);
+    assert.match(fs.readFileSync(path.join(__dirname,'../netlify.toml'),'utf8').split('[context."'+ref+'"]')[1].split('[')[0],
+      /command = "node scripts\/staging\/advocate-leads\/netlify.cjs"/);
+  }
+  const marker=buildReview(env,out);
+  const read=file=>fs.readFileSync(path.join(out,'public',file),'utf8');
+  assert.equal(marker.origin,alias);
+  assert.equal(marker.commit,env.COMMIT_REF);
+  assert.deepEqual(JSON.parse(read('advocate-leads-build.json')),marker);
+  assert.equal(read('_redirects'),'/ /portal/ 302\n/login /portal/ 302\n');
+  const dom=new JSDOM(read('portal/index.html'),{url:alias+'/portal/',runScripts:'outside-only'});
+  t.after(()=>dom.window.close());
+  dom.window.eval(read('runtime-config.js'));
+  dom.window.eval(read('js/environment.js'));
+  assert.equal(dom.window.RVA_ENV.projectRef,marker.projectRef);
+  assert.equal(dom.window.RVA_ENV.supabaseUrl,project);
+  assert.equal(dom.window.RVA_ENV.appOrigin,alias);
+  assert.equal(dom.window.RVA_ENV.edgeBaseUrl,project+'/functions/v1');
+  for (const name of ['people-directory','advocate-assignment','team-calendar']) {
+    const file='portal-'+name+'.js';
+    assert.ok(dom.window.document.querySelector('script[src^="'+file+'"]'));
+    assert.ok(read('portal/'+file).length);
+  }
+  dom.reconfigure({url:origin});
+  assert.throws(()=>dom.window.eval(read('runtime-config.js')),/Unexpected preview origin/);
   assert.deepEqual(fs.readdirSync(path.join(out,'functions')),['advocate-office.mjs']);
   const module=await import(path.join(out,'functions','advocate-office.mjs'));
   assert.ok(module.config.path.includes('/api/affiliate-office/contacts'));
-  assert.equal((await module.default(new Request(origin+'/api/affiliate-office/session'))).status,401);
+  assert.equal((await module.default(new Request(alias+'/api/affiliate-office/session'))).status,401);
+  assert.equal((await module.default(new Request(origin+'/api/affiliate-office/session'))).status,403);
   assert.equal((await module.default(new Request(production+'/api/affiliate-office/session'))).status,403);
 });

@@ -158,3 +158,27 @@ test('import review holds the whole calculation and preserves editorial access',
   assert.equal(await val("select instructions from public.recipes where id=$1", [recipe]), "Fixture method");
   assert.deepEqual(await snapshot(), before);
 });
+
+test('resource storage restricts authoring, cleanup and unassigned file access', async () => {
+  const path=randomUUID()+'.pdf';
+  const upload=(uid,name)=>actor(uid,
+    "insert into storage.objects(id,bucket_id,name,owner_id) values ($1,'learning-resources',$2,$3)",
+    [randomUUID(),name,uid]);
+  const files=uid=>actor(uid,"select name from storage.objects where bucket_id='learning-resources'");
+  const remove=uid=>actor(uid,"delete from storage.objects where bucket_id='learning-resources' and name=$1",[path]);
+  assert.equal(await val("select public from storage.buckets where id='learning-resources'"),false);
+  await assert.rejects(upload(owner,'untrusted.html'),/row-level security/);
+  await upload(owner,path);
+  for (const uid of [member,inactive,pending,support]) {
+    await assert.rejects(upload(uid,randomUUID()+'.pdf'),/row-level security/);
+    assert.equal((await files(uid)).rowCount,0);
+  }
+  assert.equal((await files(owner)).rowCount,1);
+  assert.equal((await remove(admin)).rowCount,0);
+  assert.equal((await remove(owner)).rowCount,1);
+  await upload(owner,path);
+  await actor(owner,`insert into public.resource_library(resource_key,title,resource_type,resource_url,status,created_by)
+    values ($1,'Guide','pdf',$2,'draft',$3)`,[randomUUID(),'resource-file:'+path,owner]);
+  assert.equal((await remove(owner)).rowCount,0);
+  assert.equal((await files(member)).rowCount,0);
+});

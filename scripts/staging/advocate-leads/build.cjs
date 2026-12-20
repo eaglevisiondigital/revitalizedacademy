@@ -9,6 +9,7 @@ const root = path.resolve(__dirname, '../../..');
 const projectRef = 'ferlxtisjxdvkjkgkqiy';
 const project = 'https://' + projectRef + '.supabase.co';
 const immutable = /^https:\/\/[0-9a-f]{24}--revitalizedacademy\.netlify\.app$/;
+const reviewOrigin = 'https://deploy-preview-396--revitalizedacademy.netlify.app';
 const local = 'https://localhost:4123';
 const publicFiles = require('../../../config/public-files.json');
 const assets = publicFiles.filter(name =>
@@ -47,9 +48,11 @@ function officeSource(key, allowed) {
   ].join('\n');
 }
 
-function build(out, origin, key = process.env.RVA_R12_PREVIEW_PUBLISHABLE_KEY, reviewAlias) {
+function build(out, origin, key = process.env.RVA_R12_PREVIEW_PUBLISHABLE_KEY, reviewCommit) {
   if (!out || fs.existsSync(out)) throw Error('Use a fresh output directory');
-  if (origin !== undefined && origin !== local && !immutable.test(origin)) throw Error('Use an immutable TEST origin or ' + local);
+  if (reviewCommit !== undefined) {
+    if (origin !== reviewOrigin || !/^[0-9a-f]{40}$/.test(reviewCommit)) throw Error('Invalid PR 396 binding');
+  } else if (origin !== undefined && origin !== local && !immutable.test(origin)) throw Error('Use an immutable TEST origin or ' + local);
   if (!/^sb_publishable_[A-Za-z0-9_-]{16,160}$/.test(key) || text('portal/portal.js').includes(key)) throw Error('TEST publishable key required');
   // Before a digest deploy is created, Netlify has not assigned its URL yet.
   const allowed = origin === undefined ? 'origin => ' + immutable + '.test(origin)' : 'origin => origin === ' + JSON.stringify(origin);
@@ -108,10 +111,9 @@ function build(out, origin, key = process.env.RVA_R12_PREVIEW_PUBLISHABLE_KEY, r
   // In PR builds the V2 handler has literal API routes. Only a manual archive
   // needs a Lambda shim and a path rewrite.
   let fn = officeSource(key,allowed);
-  if (reviewAlias) {
-    if (!/^https:\/\/deploy-preview-[1-9]\d*--revitalizedacademy\.netlify\.app$/.test(reviewAlias) ||
-        !immutable.test(origin)) throw Error('Expected an immutable TEST review');
-    outputs.set('_redirects', reviewAlias+'/* '+origin+'/:splat 302!\n/ /portal/ 302\n/login /portal/ 302\n');
+  if (reviewCommit) {
+    // Keep Auth storage, the Office handler and every asset on the PR alias.
+    outputs.set('_redirects', '/ /portal/ 302\n/login /portal/ 302\n');
     const [source,legacy] = fn.split('// Direct function ZIP uploads');
     if (!legacy || !source.includes('export const config') || !source.includes('export default')) throw Error('Office handler unavailable');
     fn = source;
@@ -121,6 +123,7 @@ function build(out, origin, key = process.env.RVA_R12_PREVIEW_PUBLISHABLE_KEY, r
   const digest = createHash('sha256').update(fn);
   for (const [file, data] of outputs) digest.update(file).update(data);
   const marker = {environment:'TEST', projectRef, origin:origin || 'immutable', sha256:digest.digest('hex')};
+  if (reviewCommit) marker.commit = reviewCommit;
   outputs.set('advocate-leads-build.json', JSON.stringify(marker) + '\n');
   fs.mkdirSync(out,{recursive:true});
   function write(name,data) {
@@ -130,9 +133,9 @@ function build(out, origin, key = process.env.RVA_R12_PREVIEW_PUBLISHABLE_KEY, r
   }
   for (const [name,data] of outputs) write('public/'+name,data);
   write('functions/advocate-office.mjs',fn);
-  if (!reviewAlias) write('functions/advocate-office.js', "exports.handler = async (...args) => (await import('./advocate-office.mjs')).handler(...args);\n");
+  if (!reviewCommit) write('functions/advocate-office.js', "exports.handler = async (...args) => (await import('./advocate-office.mjs')).handler(...args);\n");
   return marker;
 }
 
-module.exports = {build};
+module.exports = {build, projectRef, reviewOrigin};
 if (require.main === module) console.log(build(process.argv[2],process.argv[3]));

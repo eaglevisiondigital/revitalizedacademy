@@ -210,7 +210,7 @@ test('review flags lookup outages, removes proposals, and retries only unconfirm
   const review = diary('meal-review');
   const [first, second, third] = diary('proposals').children;
   assert.match(first.textContent, /RVA food catalog/);
-  assert.match(second.textContent, /AI estimate/);
+  assert.match(second.textContent, /Photo estimate/);
   third.querySelector('button').click();
   assert.match(photo('totals').textContent, /87\.3 kcal/);
   assert.match(photo('totals').textContent, /ProteinIncomplete/);
@@ -222,7 +222,7 @@ test('review flags lookup outages, removes proposals, and retries only unconfirm
   await tick();
   assert.equal(writes.length, 2);
   assert.match(writes[0].p_note, /^Photo · RVA food catalog/);
-  assert.match(writes[1].p_note, /^Photo · AI estimate.*edited/);
+  assert.match(writes[1].p_note, /^Photo · Photo estimate.*edited/);
   assert.equal(writes[1].p_nutrients.energy_kcal, 0);
   assert.equal(first.disabled, true);
   assert.equal(review.querySelector('[type=submit]').textContent, 'Retry save');

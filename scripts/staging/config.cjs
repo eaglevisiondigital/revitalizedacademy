@@ -9,6 +9,9 @@ const habitPreviewBranch = 'codex/rva-habit-tracking-20261202';
 const linkedSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
 const isolatedPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 const portalPreviews = [
+ { review: '396', branch: 'codex/rva-advocate-leads-20261217', name: 'advocate-leads', aliasOnly: true },
+ { review: '402', branch: 'codex/rva-acceptance-persistence-20261218', name: 'acceptance-corrections', aliasOnly: true },
+ { review: '397', branch: 'codex/justyn-round-1217', name: 'basecamp' },
  { review: '343', branch: 'codex/justyn-round2-20261214', name: 'basecamp' },
  { review: '342', branch: 'codex/rva-justyn-basecamp-20261214', name: 'basecamp' },
  { review: '338', branch: 'codex/rva-justyn-review-20261214', name: 'justyn' },
@@ -70,7 +73,7 @@ function isolatedPreviewOrigins(env) {
  if (!/^[0-9a-f]{24}$/.test(deployId) || env.DEPLOY_URL !== prefix + deployId + suffix) {
   throw Error('Isolated staff Deploy Preview URL does not match the approved site');
  }
- return [alias, env.DEPLOY_URL];
+ return [alias, preview?.aliasOnly ? alias : env.DEPLOY_URL];
 }
 
 function config(env=process.env){

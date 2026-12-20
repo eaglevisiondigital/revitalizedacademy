@@ -10,6 +10,7 @@ const enrollmentCheckoutFiles=new Set([
 function build(env=process.env,output=path.join(root,'dist')){
  const c=config(env);deploymentGuard(c,env);
  const preview=portalPreview(env);
+ if (preview?.name==='advocate-leads') throw Error('PR 396 requires the dedicated advocate-leads build');
  const enrollmentPayments=preview?.name==='enrollment-payments';
  const corrections=preview?.name==='enrollment-corrections';
  const proofRoot=path.join(__dirname,'staging/enrollment-329');

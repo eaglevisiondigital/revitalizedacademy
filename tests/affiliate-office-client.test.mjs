@@ -144,6 +144,12 @@ test('rechecking access and refreshing My contacts preserve drafts and the pages
   assert.match(host.textContent, /Assigned/);
   assert.equal(button('more-contacts'), null);
 
+  const search = host.querySelector('[data-office-list="contacts"] input[type="search"]');
+  const results = host.querySelector('[data-office-results="contacts"]');
+  search.value = 'latest';
+  search.dispatchEvent(new win.Event('input', { bubbles: true }));
+  assert.match(results.textContent, /No contacts to display/);
+
   let release;
   hold = new Promise(resolve => { release = resolve; });
   const older = connection.revalidate();
@@ -154,7 +160,10 @@ test('rechecking access and refreshing My contacts preserve drafts and the pages
   await settle();
   release();
   await older;
-  assert.match(host.textContent, /Latest/);
+  assert.equal(search.isConnected, true);
+  assert.equal(search.value, 'latest');
+  assert.match(results.textContent, /Latest/);
+  assert.doesNotMatch(results.textContent, /First|Assigned/);
   assert.equal(input.isConnected, true);
   assert.equal(input.value, 'Unsaved');
   denied = true;

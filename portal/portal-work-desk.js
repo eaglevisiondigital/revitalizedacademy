@@ -56,13 +56,39 @@
     return prefix + portal.formatDate(row.due_at, true);
   }
 
+  const personFilter = el("work-person-filter");
+
+  function updatePeople() {
+    const selected = personFilter.value;
+    // Advocate invitations create staff identities. Use their unique assignment IDs,
+    // even when a staff member and an advocate share a display name.
+    const people = new Map(portal.staffDirectory().map(person => [person.user_id, person.display_name || "Staff member"]));
+    for (const row of rows) {
+      if (row.assigned_to && row.assigned_name && row.task_type !== "desk_client") {
+        people.set(row.assigned_to, row.assigned_name);
+      }
+    }
+    personFilter.replaceChildren(new Option("Everyone", ""), new Option("Unassigned", "unassigned"));
+    for (const [id, name] of [...people].sort((a,b) => a[1].localeCompare(b[1]))) {
+      personFilter.append(new Option(name, id));
+    }
+    personFilter.value = people.has(selected) || selected === "unassigned" ? selected : "";
+  }
+
+  function openRows() {
+    const person = personFilter.value;
+    return rows.filter(row => {
+      if (row.status !== "open") return false;
+      if (mode === "mine") return row.assigned_to === currentUserId();
+      if (!person) return true;
+      if (person === "unassigned") return !row.assigned_to && row.task_type !== "desk_client";
+      return row.assigned_to === person;
+    });
+  }
+
   function workRows() {
     if (mode === "history") return rows;
-    let filtered = rows.filter(row=>row.status==="open");
-
-    if (mode === "mine") {
-      filtered = filtered.filter((row) => row.assigned_to === currentUserId());
-    }
+    let filtered = openRows();
 
     const category = el("work-category-filter").value;
     const due = el("work-due-filter").value;
@@ -85,7 +111,7 @@
   }
 
   function renderStats() {
-    const source = rows.filter(row=>row.status==="open"&&(mode!=="mine"||row.assigned_to===currentUserId()));
+    const source = openRows();
     const stats = el("work-desk-stats");
     stats.replaceChildren(
       statCard("Open", source.length),
@@ -136,6 +162,7 @@
 
   function render() {
     const history=mode==="history";
+    personFilter.closest("label").hidden = mode !== "team";
     el("work-desk-stats").hidden=history;
     el("work-category-filter").closest("label").hidden=history;
     el("work-due-filter").closest("label").hidden=history;
@@ -280,6 +307,7 @@
       if(!current())return;
       const eventTime = row => Date.parse(row.assigned_at || row.completed_at) || 0;
       rows = history ? tasks.concat(events).sort((a,b) => eventTime(b) - eventTime(a)) : tasks;
+      if (!history) updatePeople();
       render();
     }catch(error){
       if(!current())return;
@@ -404,6 +432,7 @@
       if (portal.isStaffSessionCurrent(session)) submit.disabled=el("work-create").disabled=el("work-cancel").disabled=false;
     }
     toggleCreate(false);
+    personFilter.value = "";
     el("work-category-filter").value="";
     el("work-due-filter").value="";
     mode=assigned===session.userId?"mine":"team";
@@ -766,11 +795,12 @@
     if (!assignCancel.disabled) closeAssignment();
   });
 
+  personFilter.addEventListener("change", render);
   el("work-category-filter").addEventListener("change", render);
   el("work-due-filter").addEventListener("change", render);
   el("work-refresh").addEventListener("click", load);
 
-  document.addEventListener("ra:staff-access-reset",()=>{queueTasks.cancel();choices.cancel();closeAssignment();closeDetail();window.clearTimeout(startupTimer);rows=[];toggleCreate(false);status("");el("work-desk-list").replaceChildren();el("work-desk-stats").replaceChildren();});
+  document.addEventListener("ra:staff-access-reset",()=>{queueTasks.cancel();choices.cancel();closeAssignment();closeDetail();window.clearTimeout(startupTimer);rows=[];personFilter.replaceChildren();toggleCreate(false);status("");el("work-desk-list").replaceChildren();el("work-desk-stats").replaceChildren();});
   document.addEventListener("ra:dashboard-loaded", load);
   document.addEventListener("ra:staff-access-refreshing", closeDetail);
   document.addEventListener("ra:permissions-loaded", () => {
@@ -779,6 +809,7 @@
       closeDetail();
       closeAssignment();
       rows = [];
+      personFilter.replaceChildren();
       el("work-desk-list").replaceChildren();
       el("work-desk-stats").replaceChildren();
       status("");
