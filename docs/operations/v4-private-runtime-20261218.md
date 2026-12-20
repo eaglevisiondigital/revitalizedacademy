@@ -33,7 +33,9 @@ The complete private calibration pins `runtimeDigest()` and `architecture()`, th
 
 ## Founder review surface
 
-The [private presentation adapter](../../scripts/backend/v4-founder-presentation.cjs) accepts only a matching loopback or RVA Netlify deploy-preview origin, a TEST server configuration and a same-origin POST to `/founder-review/v4`. The request carries a bearer session and one exact JSON object. Generation accepts only `action` set to `generate` and `reportId`. Reading requires `action` set to `read`, plus `reportId`, `revision` and `documentHash`. A successful generation must pass the private read checks before returning HTML. This module starts no listener and registers no deployed route.
+The [private presentation adapter](../../scripts/backend/v4-founder-presentation.cjs) accepts only a matching loopback or RVA Netlify deploy-preview origin, a TEST server configuration and a same-origin POST to `/founder-review/v4`. The request carries a bearer session and one exact JSON object. Generation accepts only `action` set to `generate` and `reportId`. Reading a single document requires `action` set to `read`, plus `reportId`, `revision` and `documentHash`. A successful generation must pass the private read checks before returning HTML. This module starts no listener and registers no deployed route.
+
+Send `{"action":"inbox"}` to discover staged reports without supplying identifiers. The server checks the active Founder seat and limits results to the latest active revision of each case with a current grant. Every package passes the individual read checks. The server renders all matching reports newest first and sends no lookup keys. A Founder with no eligible reports sees an empty inbox. Generation continues to use the existing gated writer and private save operation. The changed runtime fingerprint requires fresh adoption before any real generation.
 
 A failed access check returns a generic denial. Incomplete calibration returns a hold with zero scores. A valid held document shows the supplied overall value and stage, a radial overview, Strengths, the corrected priority heading and order, twelve expandable Driver sections with the original precision, and the separate private coaching plan. Responses prohibit caching, scripts, third-party resources, framing and forms. The view has no approval, release or export control.
 
@@ -44,7 +46,7 @@ Run on Node 24 with repository dependencies. The PostgreSQL test also requires `
 ```sh
 node --test tests/v4-founder-runtime.cjs tests/v4-openai.cjs
 node --test tests/roadmap-founder-store-db.cjs tests/roadmap-lookup-db.cjs
-node --test tests/v4-founder-presentation.cjs tests/roadmap-founder-presentation-browser.cjs
+node --test tests/v4-staged-inbox.cjs tests/v4-founder-presentation.cjs tests/roadmap-founder-presentation-browser.cjs
 ```
 
 Set `RVA_V4_KB_RECHECK` to a private verified export directory containing the numbered bodies and `audit.json` to repeat the server’s exact checks of the original 130 records. The separate KB supplement covers the other 37 positions.

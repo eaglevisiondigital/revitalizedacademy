@@ -27,7 +27,7 @@ test('the prior receipt and the new writer fingerprint grant no access to scorin
       readCalibrationSource: () => assert.fail('source read'),
       readAuthenticatedEvidence: () => assert.fail('archive read')
     });
-    assert.deepEqual(Object.keys(runtime),['generate','read']);
+    assert.deepEqual(Object.keys(runtime),['generate','read','inbox']);
     await assert.rejects(runtime.generate({reportId:randomUUID(),session:'test',
       approved:true,binding:fictionalMember().binding}), /V4_CALIBRATION_UNAVAILABLE/);
     assert.equal(calls.length,1);

@@ -127,6 +127,6 @@ function createFounderRuntime(options) {
     if (sha(JSON.stringify([binding,scoringInput])) !== doc.sourceDigest) throw Error('V4_MEMBER_BINDING_MISMATCH');
     return store.save(target,request,generated);
   }
-  return Object.freeze({generate,read:store.read});
+  return Object.freeze({generate,read:store.read,inbox:store.inbox});
 }
 module.exports = {createFounderRuntime,runtimeDigest,verifyOriginalBodies,verifyReplayBinding};

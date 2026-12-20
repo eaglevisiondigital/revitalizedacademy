@@ -115,6 +115,8 @@ async function requestBody(request) {
   }
   const raw = new TextDecoder('utf-8',{fatal:true}).decode(bytes);
   const body = JSON.parse(raw);
+  if (body?.action === 'inbox' && Object.keys(body).length === 1 &&
+      (raw.match(/"\s*:/g) || []).length === 1) return body;
   const keys = body?.action === 'generate' ? ['action','reportId'] :
     body?.action === 'read' ? ['action','reportId','revision','documentHash'] : [];
   if (!keys.length || Object.keys(body).length !== keys.length ||
@@ -140,6 +142,12 @@ function createFounderPresentation({origin,...options}) {
       const body = await requestBody(request);
       if (!body) return deny();
       const session = bearer.slice(7);
+      if (body.action === 'inbox') {
+        const reports = await runtime.inbox(session);
+        return response(200,reports.length
+          ? each(reports,report => '<article>' + render(report) + '</article>')
+          : '<h1>Founder review</h1><p>No staged reports.</p>');
+      }
       const key = body.action === 'generate' ? await runtime.generate({session,reportId:body.reportId}) :
         {reportId:body.reportId,revision:body.revision,documentHash:body.documentHash};
       return response(200,render(await runtime.read({session,...key})));

@@ -12,10 +12,12 @@ const join = `
   FROM rva_v4_test.requests r
   JOIN rva_v4_test.grants g USING(report_id,revision)
   JOIN rva_v4_test.founders f ON f.actor=g.actor`;
-const active = `
-  WHERE g.actor=$1 AND r.report_id=$2 AND r.active AND f.active AND g.active
+const eligible = `
+  WHERE g.actor=$1 AND r.active AND f.active AND g.active
     AND g.expires_at>clock_timestamp()
     AND r.revision=(SELECT max(revision) FROM rva_v4_test.requests WHERE report_id=r.report_id)`;
+
+const active = eligible + ' AND r.report_id=$2';
 
 function createFounderStore({mode, pool, verifySession}) {
   if (mode !== 'TEST' || typeof pool?.query !== 'function' || typeof verifySession !== 'function') deny();
@@ -27,12 +29,31 @@ function createFounderStore({mode, pool, verifySession}) {
     if (result.rows.length !== 1) deny();
     return result.rows[0];
   }
-  async function identity(session, reportId) {
-    if (!uuid(reportId) || typeof session !== 'string' || !session.trim()) deny();
+  async function authenticatedActor(session) {
+    if (typeof session !== 'string' || !session.trim()) deny();
     let actor;
     try { actor = await verifySession(session); } catch { deny(); }
     if (!uuid(actor)) deny();
-    return [actor,reportId];
+    return actor;
+  }
+  async function identity(session, reportId) {
+    if (!uuid(reportId)) deny();
+    return [await authenticatedActor(session),reportId];
+  }
+
+  // Discover keys server-side only. Each read rechecks the session, grant,
+  // latest revision, stored bytes and calibration before returning content.
+  async function inbox(session) {
+    const actor = await authenticatedActor(session);
+    await row('SELECT actor FROM rva_v4_test.founders WHERE actor=$1 AND active',[actor]);
+    const {rows} = await pool.query(`
+      SELECT r.report_id AS "reportId",r.revision,d.document_hash AS "documentHash"
+      ${join} JOIN rva_v4_test.drafts d USING(report_id,revision,calibration_digest)
+      ${eligible}
+      ORDER BY d.created_at DESC,r.report_id`,[actor]);
+    const reports = [];
+    for (const key of rows) reports.push(await read({session,...key}));
+    return reports;
   }
   async function request({session,reportId}) {
     const result = await row(`
@@ -103,7 +124,7 @@ function createFounderStore({mode, pool, verifySession}) {
     });
     return readDraft(target);
   }
-  return Object.freeze({request,recheck,save,read});
+  return Object.freeze({request,recheck,save,read,inbox});
 }
 
 module.exports = {createFounderStore};
