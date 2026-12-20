@@ -109,6 +109,14 @@ async function inspect(n,browser) {
   }
   const staged=n===review && result.commitReceipt && result.target===staging;
   if(staged) {
+    const home=files.get('/member/app/');
+    if(home.status===200 && home.html && home.body.includes('id="client-workspace"')){
+      const html=home.body.toString();
+      result.homeMarkup={
+        roadmap:/roadmap/i.test(html),score:/score/i.test(html),
+        mealPlan:/meal[ -]?plan/i.test(html),targets:/targets?/i.test(html)
+      };
+    }
     const js=files.get(progress);
     result.bristolPickerInScript=js.status===200 && !js.html
       ? ['function bristolPicker(', 'bristolPicker(document)', 'bristol_stool_type', 'bristolTypes.forEach']
