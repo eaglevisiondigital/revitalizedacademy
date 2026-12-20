@@ -1,8 +1,8 @@
-## Billing checkout retries · December 20, 2026
+## Billing acceptance on preview #350 · December 20, 2026
 
-Local changes based on #350 preserve the verified payer session on a declined first enrollment installment. Initial enrollment checkout still uses the private link. A managed member who cannot change cards online now gets billing help instead of an unavailable retry. The focused tests cover the session on both checkout calls and the instructions shown while a payment is pending. Both fixes require deployment to an isolated TEST build before hosted verification.
+The retry flow preserves a verified member session after an initial decline. Checkout maps unknown errors and payment states to member instructions. Recheck an uncertain payment before attempting it again.
 
-The current TEST build returned both enrollment quotes. The managed catalog and the enrollment catalog have different prices and schedules. The enrollment fixture still needs its agreement, and the staff link recovery function is absent from this TEST database. Payment acceptance remains open. No provider setting, production code deployment or remote schema was changed.
+The dedicated TEST database now provides service-only recovery of an unused, allowlisted enrollment link. The hosted rollback check proved that a replacement invalidates the former link, preserves the agreement and access records, and rejects an attempted, consented or expired request. Staff still need a verified Financial session. The separate TEST gateway investigation remains open. Do not route checkout to a live endpoint.
 
 ## TEST billing delivery on preview #350 · December 19, 2026
 
