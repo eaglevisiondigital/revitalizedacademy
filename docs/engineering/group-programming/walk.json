@@ -1,0 +1,175 @@
+{
+  "project": "ferlxtisjxdvkjkgkqiy",
+  "origin": "Local static preview build with live TEST sign-in and RPCs",
+  "date": "2026-12-20",
+  "creation": [
+    {
+      "utc": "2026-12-20T14:36:34.398395+00:00",
+      "role": "owner",
+      "step": "Verified synthetic TEST sign-in",
+      "matched": true
+    },
+    {
+      "utc": "2026-12-20T14:36:35.181752+00:00",
+      "role": "owner",
+      "step": "Captured page",
+      "path": "/portal/health-hope-live.html#classes",
+      "file": "01-group.png"
+    },
+    {
+      "utc": "2026-12-20T14:36:36.047537+00:00",
+      "role": "owner",
+      "step": "Created typed group",
+      "name": "Saturday walking circle TEST",
+      "group_type": "Walking club"
+    },
+    {
+      "utc": "2026-12-20T14:36:37.233012+00:00",
+      "role": "owner",
+      "step": "Assigned one synthetic account"
+    },
+    {
+      "utc": "2026-12-20T14:36:37.390324+00:00",
+      "role": "owner",
+      "step": "Captured page",
+      "path": "/portal/health-hope-live.html#classes",
+      "file": "02-assigned.png"
+    },
+    {
+      "utc": "2026-12-20T14:36:37.721807+00:00",
+      "role": "owner",
+      "step": "Captured page",
+      "path": "/portal/health-hope-live.html#classes",
+      "file": "03-definition.png"
+    },
+    {
+      "utc": "2026-12-20T14:36:38.630923+00:00",
+      "role": "owner",
+      "step": "Saved group session",
+      "title": "Choose our next trail TEST",
+      "visibility": "published"
+    },
+    {
+      "utc": "2026-12-20T14:36:38.865552+00:00",
+      "role": "owner",
+      "step": "Captured page",
+      "path": "/portal/health-hope-live.html#classes",
+      "file": "04-reuse.png"
+    },
+    {
+      "utc": "2026-12-20T14:36:39.748024+00:00",
+      "role": "owner",
+      "step": "Saved group session",
+      "title": "Review next month’s walks TEST",
+      "visibility": "draft"
+    },
+    {
+      "utc": "2026-12-20T14:36:40.764190+00:00",
+      "role": "owner",
+      "step": "Saved group session",
+      "title": "Winter walking practice TEST",
+      "visibility": "published"
+    }
+  ],
+  "recheck": [
+    {
+      "utc": "2026-12-20T14:40:18.380867+00:00",
+      "role": "owner",
+      "step": "Verified synthetic TEST sign-in",
+      "matched": true
+    },
+    {
+      "utc": "2026-12-20T14:40:19.730174+00:00",
+      "role": "owner",
+      "step": "Signed-in dashboard switcher HHL permission check passed"
+    },
+    {
+      "utc": "2026-12-20T14:40:21.534767+00:00",
+      "role": "owner",
+      "step": "Captured page",
+      "path": "/portal/health-hope-live.html#classes",
+      "file": "05-schedule.png"
+    },
+    {
+      "utc": "2026-12-20T14:40:21.534970+00:00",
+      "role": "owner",
+      "step": "Reload shows three linked sessions, one member and two uses of the same meeting type"
+    },
+    {
+      "utc": "2026-12-20T14:40:22.571394+00:00",
+      "role": "member",
+      "step": "Verified synthetic TEST sign-in",
+      "matched": true
+    },
+    {
+      "utc": "2026-12-20T14:40:23.743129+00:00",
+      "role": "member",
+      "step": "Captured page",
+      "path": "/member/events/",
+      "file": "06-member.png"
+    },
+    {
+      "utc": "2026-12-20T14:40:23.938593+00:00",
+      "role": "member",
+      "step": "Compared Events page and member feed",
+      "matching": 2,
+      "drafts": 0,
+      "private_fields": 0
+    },
+    {
+      "utc": "2026-12-20T14:40:24.091725+00:00",
+      "role": "member",
+      "step": "Staff access denied",
+      "action": "group-roster",
+      "sqlstate": "42501"
+    },
+    {
+      "utc": "2026-12-20T14:40:24.288270+00:00",
+      "role": "member",
+      "step": "Staff access denied",
+      "action": "overview",
+      "sqlstate": "42501"
+    },
+    {
+      "utc": "2026-12-20T14:40:25.231848+00:00",
+      "role": "outside",
+      "step": "Verified synthetic TEST sign-in",
+      "matched": true
+    },
+    {
+      "utc": "2026-12-20T14:40:26.338554+00:00",
+      "role": "outside",
+      "step": "Captured page",
+      "path": "/member/events/",
+      "file": "07-unassigned.png"
+    },
+    {
+      "utc": "2026-12-20T14:40:26.511455+00:00",
+      "role": "outside",
+      "step": "Compared Events page and member feed",
+      "matching": 0,
+      "drafts": 0,
+      "private_fields": 0
+    },
+    {
+      "utc": "2026-12-20T14:40:26.699134+00:00",
+      "role": "outside",
+      "step": "Staff access denied",
+      "action": "group-roster",
+      "sqlstate": "42501"
+    },
+    {
+      "utc": "2026-12-20T14:40:27.093650+00:00",
+      "role": "outside",
+      "step": "Staff access denied",
+      "action": "overview",
+      "sqlstate": "42501"
+    },
+    {
+      "utc": "2026-12-20T14:40:27.831582+00:00",
+      "role": "outside",
+      "step": "Direct registration refused and no meeting link returned",
+      "registration": "22023"
+    }
+  ]
+}
