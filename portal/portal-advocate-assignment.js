@@ -18,6 +18,32 @@
   reassign.hidden = reassign.disabled = true;
   reassign.setAttribute("aria-controls", form.id);
   status.after(reassign);
+  // Keep the decision inside the drawer. Browser dialogs can be suppressed in previews.
+  const review = document.createElement("div");
+  review.id = "contact-advocate-review";
+  review.hidden = true;
+  review.setAttribute("role", "group");
+  const summary = document.createElement("p");
+  summary.id = "contact-advocate-summary";
+  summary.tabIndex = -1;
+  review.setAttribute("aria-labelledby", summary.id);
+  const actions = document.createElement("div");
+  actions.className = "contact-form-actions";
+  const confirm = document.createElement("button");
+  confirm.id = "contact-advocate-confirm";
+  confirm.type = "button";
+  confirm.className = "primary-button compact-action";
+  confirm.textContent = "Confirm reassignment";
+  confirm.setAttribute("aria-describedby", summary.id);
+  const cancel = document.createElement("button");
+  cancel.id = "contact-advocate-cancel";
+  cancel.type = "button";
+  cancel.className = "secondary-button compact-action";
+  cancel.textContent = "Cancel";
+  confirm.disabled = cancel.disabled = true;
+  actions.append(confirm, cancel);
+  review.append(summary, actions);
+  form.after(review);
   const guard = portal.createAuthenticatedTaskGuard();
   const pending = new Map();
   const canAssign = () => portal.currentStaffRole() === "owner" && portal.hasPermission?.("crm.manage") === true;
@@ -28,9 +54,7 @@
     Number.isSafeInteger(owner.revision) && owner.revision > 0;
   let contactId = null;
 
-  function clear() {
-    guard.cancel();
-    section.hidden = true;
+  function resetControls() {
     form.hidden = true;
     form.onsubmit = null;
     select.onchange = null;
@@ -40,6 +64,16 @@
     help.textContent = initialHelp;
     reassign.hidden = reassign.disabled = true;
     reassign.onclick = null;
+    review.hidden = true;
+    summary.textContent = "";
+    confirm.disabled = cancel.disabled = true;
+    confirm.onclick = cancel.onclick = null;
+  }
+
+  function clear() {
+    guard.cancel();
+    section.hidden = true;
+    resetControls();
     portal.showStatus(status, "");
   }
 
@@ -47,7 +81,12 @@
     return guard.current(task) && id === contactId && canAssign();
   }
 
-  async function load() {
+  function stopReassignment(message) {
+    resetControls();
+    portal.showStatus(status, message, "error");
+  }
+
+  async function load(notice = "") {
     clear();
     const id = contactId;
     if (!id || !canAssign()) return;
@@ -68,7 +107,7 @@
       const owner = data.owner;
       if (owner !== null) {
         if (typeof owner?.label !== "string" || !owner.label.trim()) throw Error();
-        portal.showStatus(status, "Assigned to " + owner.label + ".");
+        portal.showStatus(status, notice + "Assigned to " + owner.label + ".", notice ? "error" : "");
         if (!canReassign(owner)) return;
       }
       const choices = new Map();
@@ -78,24 +117,26 @@
         choices.set(id, label);
       }
       if (!choices.size) {
-        if (!owner) portal.showStatus(status, "No advocates are eligible for this contact.");
+        portal.showStatus(status, owner ? notice + "Assigned to " + owner.label + ". No other advocates are eligible." :
+          "No advocates are eligible for this contact.");
         return;
       }
       if (owner) {
         reassign.textContent = "Reassign";
         reassign.hidden = reassign.disabled = false;
         reassign.onclick = () => {
-          if (!current(task, id) || !canReassign(owner) || pending.has(id)) return;
+          if (!current(task, id) || pending.has(id)) return;
+          if (!canReassign(owner)) return stopReassignment("Reassignment is unavailable. Reopen this contact to check its status.");
           if (!form.hidden) return void load();
           reassign.textContent = "Cancel";
-          button.textContent = "Reassign contact";
+          button.textContent = "Review reassignment";
           help.textContent = "This removes the contact from " + owner.label + "’s Office and adds it to the new advocate’s Office. Staff assignments and calendar appointments stay the same.";
           showChoices(task, id, choices, owner);
           select.focus();
         };
       } else {
         if (reassignmentEnabled()) help.textContent = "This adds the contact to the advocate’s Office and queues an email notification.";
-        portal.showStatus(status, "");
+        portal.showStatus(status, notice, notice ? "error" : "");
         showChoices(task, id, choices, null);
       }
     } catch {
@@ -111,15 +152,46 @@
     form.onsubmit = event => {
       event.preventDefault();
       const target = select.value;
-      if (!current(task, id) || form.hidden || pending.has(id) || !choices.has(target)) return;
+      if (!current(task, id) || form.hidden || pending.has(id)) return;
+      if (!choices.has(target)) {
+        portal.showStatus(status, "Choose an eligible advocate.", "error");
+        return;
+      }
       const label = choices.get(target);
       if (owner) {
-        if (!canReassign(owner) || target === owner.id) return;
-        if (!window.confirm("Reassign this contact from " + owner.label + " to " + label + "?")) return;
-        if (!current(task, id) || !canReassign(owner) || select.value !== target || pending.has(id)) return;
+        if (!canReassign(owner) || target === owner.id) {
+          return stopReassignment("Reassignment is unavailable. Reopen this contact to check its status.");
+        }
+        showReview(task, id, target, label, owner);
+        return;
       }
       void assign(task, id, target, label, owner);
     };
+  }
+
+  function showReview(task, id, target, label, owner) {
+    form.hidden = select.disabled = button.disabled = true;
+    reassign.hidden = reassign.disabled = true;
+    summary.textContent = "Reassign this contact from " + owner.label + " to " + label + "?";
+    portal.showStatus(status, "Only Advocate Office access changes. Staff assignments and calendar appointments stay the same.");
+    review.hidden = confirm.disabled = cancel.disabled = false;
+    cancel.onclick = async () => {
+      if (!current(task, id) || review.hidden || pending.has(id)) return;
+      await load();
+      if (id === contactId && !reassign.hidden) reassign.focus();
+    };
+    confirm.onclick = () => {
+      if (review.hidden || confirm.disabled || pending.has(id) || !guard.current(task) || id !== contactId) return;
+      if (!canAssign() || !canReassign(owner)) {
+        return stopReassignment("Reassignment is unavailable. Reopen this contact to check your access.");
+      }
+      if (select.value !== target || target === owner.id) {
+        return stopReassignment("The selection changed. Reopen this contact and choose an advocate again.");
+      }
+      void assign(task, id, target, label, owner);
+    };
+    // Focus the question, so a second Enter cannot submit the transfer.
+    summary.focus();
   }
 
   async function requestAssignment(id, target, owner) {
@@ -155,9 +227,7 @@
   }
 
   async function assign(task, id, target, label, owner) {
-    form.hidden = select.disabled = button.disabled = true;
-    reassign.hidden = reassign.disabled = true;
-    select.replaceChildren();
+    resetControls();
     portal.showStatus(status, owner ? "Reassigning contact…" : "Assigning advocate…");
     const request = requestAssignment(id, target, owner);
     pending.set(id, request);
@@ -165,9 +235,15 @@
     pending.delete(id);
     if (!current(task, id)) return;
     const { data, error } = response || {};
-    if (error?.code === "23505" || error?.code === "40001") return load();
+    if (error?.code === "23505" || error?.code === "40001") {
+      return load(owner ? "The assignment changed. Review the current assignment before trying again. " : "");
+    }
     if (owner && error?.code === "42501") {
       portal.showStatus(status, "You do not have permission to reassign this contact.", "error");
+      return;
+    }
+    if (owner && error?.code === "22023") {
+      portal.showStatus(status, "That advocate is unavailable. Reopen this contact and choose another advocate.", "error");
       return;
     }
     if (error || data?.contact_id !== id || data.affiliate_user_id !== target || typeof data.changed !== "boolean" ||
@@ -188,7 +264,10 @@
     contactId = event.detail.contactId;
     void load();
   });
-  document.addEventListener("ra:permissions-loaded", load);
+  document.addEventListener("ra:permissions-loaded", () => {
+    const reviewing = !review.hidden || (!form.hidden && !reassign.hidden);
+    void load(reviewing ? "Staff access was refreshed. Review the assignment again. " : "");
+  });
   for (const event of ["ra:contact-closed", "ra:staff-access-reset", "ra:staff-access-refreshing", "ra:staff-access-unavailable"]) {
     document.addEventListener(event, () => {
       if (event === "ra:contact-closed" || event === "ra:staff-access-reset") contactId = null;

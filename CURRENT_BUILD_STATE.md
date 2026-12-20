@@ -1,12 +1,10 @@
 ## PR #396 | People and Advocate Office | December 20, 2026
 
-Draft #396 adds **Reassign** for a lead that an approved owner assigned by hand. The owner confirms both names. TEST checks the current advocate and revision before saving, then records the change. Office removes contact details when a refresh or read shows that access ended. CRM assignments, referral credit and appointments stay the same.
+DT verified all five hosted routes, owner sign-in, the saved assignment and non-owner controls on `bf13bfb`. TEST recorded no transfer request and three rejected Calendar saves. People now shows both advocates in the drawer before the owner selects **Confirm reassignment**. [Verification notes](docs/engineering/advocate-leads/#december-20-reassignment-checks) cover the original failures and the steps to repeat.
 
-TEST `ferlxtisjxdvkjkgkqiy` has migration `20261220183208_advocate_manual_reassignment`. The local database and simulated UI tests cover permissions, an outdated assignment and removal of an open contact. The five hosted routes, signed-in handoff, reload and advocate denial still need a preview run. TEST limits booking to two earlier test accounts. [Verification notes](docs/engineering/advocate-leads/#december-20-reassignment-checks) describe the access needed for Calendar. Keep the PR draft for DT.
+TEST `ferlxtisjxdvkjkgkqiy` has migrations `20261220183208_advocate_manual_reassignment` and `20261220221331_pr396_test_consultation_creator`. The second permits the existing synthetic owner to book a consultation for the designated staff member during the temporary scheduling window. It preserves the previous creators and the existing staff permissions. Office ownership, CRM assignment and Calendar access remain separate.
 
-The shared preview settings and the People builder use TEST `ferlxtisjxdvkjkgkqiy` on the #396 preview host. The portal, Office requests and sign-in stay on one origin. The build marker records the commit. The assignment control changes Office ownership. Staff assignment and calendar scheduling remain separate actions.
-
-The [December 17 results](docs/engineering/advocate-leads/) describe a local build. Hosted sign-in and assignment still need verification. DT reviews the evidence before release.
+Three signed-in Chromium sessions on a local preview build against live TEST verified transfer, reload, both Office lists, a return transfer, one successful Calendar save and the three calendar views. DT still needs to repeat both fixes on the hosted preview. Keep #396 draft and unmerged.
 
 ## People and Advocate Office · December 17, 2026 · TEST and preview only
 

@@ -4,12 +4,18 @@
 
 Draft #396 uses TEST `ferlxtisjxdvkjkgkqiy`. The first assignment action still refuses to overwrite an existing owner. [The TEST migration](../../../supabase/environment-migrations/advocate-preview/20261220183208_advocate_manual_reassignment.sql) adds a separate action for an approved owner with access to the contact. It requires a manual assignment in the history, a lead in CRM, no tracked conversion and a different eligible advocate. The server checks both the previous advocate and the version shown in People. It records who made the change. It leaves staff access, appointments, referral credit, notes and tasks in place. A transfer sends no email.
 
-1. On the #396 preview, use the owner walkthrough below for the first assignment. Reopen the lead in People. Choose **Reassign**, select the new advocate, choose **Reassign contact** and confirm both names.
+1. On the #396 preview, use the owner walkthrough below for the first assignment. Reopen the lead in People. Choose **Reassign**, select the new advocate and choose **Review reassignment**. Read both names in the drawer. **Confirm reassignment** sends one request. **Cancel** keeps the current advocate.
 2. In separate advocate sessions, refresh **My contacts**. Verify the same lead appears for the new advocate and disappears for the previous advocate. Check that an open detail view closes and that the previous advocate cannot reopen the lead.
 3. Reload People and both Office pages. Check the saved name and the two lists again. In an advocate session, verify a direct assignment request returns permission denied and leaves the same owner and revision.
-4. Verify the linked appointment separately. TEST limits both the scheduler and the selected staff member to two accounts from an earlier test. The TEST administrator must approve the required identities for scheduling and verify their CRM contact access. Then book the same contact and compare the two advocates' calendars.
+4. Verify the linked appointment separately. Use **Calendar → New appointment → Consultation → Existing contact**, select the lead and the designated staff member, and choose an open time. Compare the same date in both advocates' calendars with the staff filter cleared. The CRM assignee can see the appointment independently of the Office transfer.
 
-These hosted checks remain open. The [local SQL fixture](../../../tests/advocate-reassignment.sql) exercises the migration with test permission functions in an empty database. It cannot establish signed-in access. The earlier evidence below covers a different build.
+### What failed on bf13bfb
+
+The hosted TEST logs show four successful assignment lookups and zero transfer requests for the owner during DT's walk. The lead was manual at revision 1. The owner, CRM permission, preview flag and eligibility checks all passed in a local replay. The old form returned silently when the native confirmation did not return true. Leaving the prompt unhandled reproduced the same result. Accepting it sent the transfer and returned HTTP 200. The new review stays inside People.
+
+All three hosted saves failed with HTTP 400. PostgreSQL rejected the creator under `calendar_hold_origin` with SQLSTATE `23514`. The separate scheduling permission check already passed. [The TEST-only correction](../../../supabase/environment-migrations/advocate-preview/20261220221331_pr396_test_consultation_creator.sql) preserves the earlier creators and permits consultations by the designated synthetic owner for the designated staff member before December 22 at 06:00 UTC. The constraint uses creation time so saved rows remain valid. It changes no scheduling grants. The UI now explains this specific rejection without exposing database details.
+
+Three separate signed-in Chromium sessions on the local preview build against live TEST verified both directions of the transfer, the assignment after reload and the Office lists. The same consultation request then returned HTTP 200. The owner and assigned staff member saw it on the calendar. The other advocate saw no appointment. DT will repeat the check on the hosted build. The [transfer](../../../tests/advocate-reassignment.sql) and [Calendar](../../../tests/advocate-calendar-hold.sql) SQL tests each require a fresh disposable database.
 
 ## December 17 evidence
 

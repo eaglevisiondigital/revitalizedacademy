@@ -403,6 +403,8 @@
     }catch(error){
       if(!portal.isStaffSessionCurrent(token))return;
       const message=error.code==="23P01"?"That time is already taken. Choose a different slot.":
+        error.code==="23514" && /\bcalendar_hold_origin\b/.test(error.message||"")?
+          "The calendar blocked this booking. Ask an administrator to check who can create appointments for this staff member.":
         error.code&&!["P0001","42501"].includes(error.code)?"Appointment could not be saved. Check the details and try again.":error.message;
       status("calendar-booking-status",message,"error");
       void checkCapacity("calendar");

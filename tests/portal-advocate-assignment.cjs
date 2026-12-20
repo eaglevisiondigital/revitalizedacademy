@@ -68,6 +68,10 @@ function fixture(t) {
     form: document.getElementById("contact-advocate-form"),
     button: document.getElementById("contact-advocate-assign"),
     reassign: document.getElementById("contact-advocate-reassign"),
+    review: document.getElementById("contact-advocate-review"),
+    summary: document.getElementById("contact-advocate-summary"),
+    confirm: document.getElementById("contact-advocate-confirm"),
+    cancel: document.getElementById("contact-advocate-cancel"),
     help: document.getElementById("contact-advocate-help"),
     status: document.getElementById("contact-advocate-status"),
     async open(contactId = "lead") {
@@ -85,11 +89,14 @@ function transferFixture(t) {
   const app = fixture(t);
   app.window.RVA_PUBLIC_CONFIG = { advocateReassignment: true, advocateTestDelivery: true };
   app.window.RVA_ENV = { supabaseUrl: "https://ferlxtisjxdvkjkgkqiy.supabase.co" };
-  app.window.confirm = () => true;
   app.state.lookup = () => ({ data: { owner: currentOwner, eligible_affiliates: [...options, replacement] } });
   app.startTransfer = () => {
     app.reassign.click();
     app.choose(replacement.id);
+  };
+  app.reviewTransfer = () => {
+    app.startTransfer();
+    app.button.click();
   };
   return app;
 }
@@ -104,24 +111,31 @@ test("TEST reassigns a manual Office lead once after confirming both advocates, 
   assert.ok(!app.reassign.hidden && app.form.hidden && app.select.disabled);
   app.reassign.click();
   assert.equal(app.reassign.textContent, "Cancel");
-  assert.equal(app.button.textContent, "Reassign contact");
+  assert.equal(app.button.textContent, "Review reassignment");
   assert.match(app.help.textContent, /removes the contact from Synthetic Advocate’s Office/);
   assert.deepEqual(Array.from(app.select.options, o => o.value), ["", "next"]);
   app.select.add(new app.window.Option("Current", currentOwner.id));
   app.choose(currentOwner.id);
   assert.ok(app.button.disabled);
   app.choose(replacement.id);
-  let confirmed = false;
-  const prompts = [];
-  app.window.confirm = text => { prompts.push(text); return confirmed; };
+  app.window.confirm = () => { throw Error("Native dialogs unavailable"); };
   app.button.click();
+  app.button.click();
+  assert.ok(!app.review.hidden && !app.confirm.disabled && !app.cancel.disabled);
+  assert.ok(app.reassign.hidden && app.form.hidden && app.select.disabled && app.button.disabled);
+  assert.equal(app.review.getAttribute("role"), "group");
+  assert.equal(app.review.getAttribute("aria-labelledby"), app.summary.id);
+  assert.equal(app.confirm.getAttribute("aria-describedby"), app.summary.id);
+  assert.equal(app.summary.ownerDocument.activeElement, app.summary);
+  assert.equal(app.confirm.textContent, "Confirm reassignment");
+  assert.equal(app.cancel.textContent, "Cancel");
+  assert.equal(app.summary.textContent, "Reassign this contact from Synthetic Advocate to Second Advocate?");
+  assert.match(app.status.textContent, /calendar appointments stay the same/);
   assert.equal(app.state.transfers.length, 0);
-  assert.equal(prompts[0], "Reassign this contact from Synthetic Advocate to Second Advocate?");
-  confirmed = true;
-  app.button.click();
-  app.button.click();
+  app.confirm.click();
+  app.confirm.click();
   await tick();
-  assert.equal(prompts.length, 2);
+  assert.ok(app.review.hidden && app.confirm.disabled && app.cancel.disabled && !app.summary.textContent);
   assert.deepEqual(app.state.transfers, [{
     p_contact_id: "lead", p_expected_affiliate_user_id: "advocate", p_expected_revision: 7, p_affiliate_user_id: "next"
   }]);
@@ -129,6 +143,76 @@ test("TEST reassigns a manual Office lead once after confirming both advocates, 
   assert.equal(deliveries, 0);
   assert.ok(app.form.hidden && app.reassign.hidden);
   assert.equal(app.status.textContent, "Reassigned from Synthetic Advocate to Second Advocate.");
+});
+
+test("inline Cancel discards both names and reloads the server owner without a write", async t => {
+  const app = transferFixture(t);
+  await app.open();
+  app.reviewTransfer();
+  const staleConfirm = app.confirm.onclick;
+  app.cancel.click();
+  await tick();
+  assert.ok(app.review.hidden && !app.summary.textContent);
+  assert.ok(app.form.hidden && !app.select.options.length && app.confirm.disabled && app.cancel.disabled);
+  assert.equal(app.reassign.ownerDocument.activeElement, app.reassign);
+  assert.equal(app.status.textContent, "Assigned to Synthetic Advocate.");
+  assert.equal(app.state.reads.length, 2);
+  app.reviewTransfer();
+  staleConfirm();
+  assert.equal(app.state.transfers.length, 0);
+  assert.equal(app.state.writes.length, 0);
+  assert.ok(!app.review.hidden);
+});
+
+test("inline review checks the same choice, current access, TEST and a live task before writing", async t => {
+  const app = transferFixture(t);
+  for (const revoke of [
+    () => { app.select.value = ""; },
+    () => { app.state.manage = false; },
+    () => { app.window.RVA_PUBLIC_CONFIG.advocateReassignment = false; }
+  ]) {
+    app.state.manage = true;
+    app.window.RVA_PUBLIC_CONFIG.advocateReassignment = true;
+    await app.open();
+    app.reviewTransfer();
+    revoke();
+    app.confirm.click();
+    assert.ok(app.review.hidden && app.confirm.disabled && !app.summary.textContent);
+    assert.ok(app.status.classList.contains("error"));
+    assert.match(app.status.textContent, /Reopen this contact/);
+  }
+  app.window.RVA_PUBLIC_CONFIG.advocateReassignment = true;
+  await app.open();
+  app.reviewTransfer();
+  app.dispatch("permissions-loaded");
+  await tick();
+  assert.ok(app.review.hidden && app.confirm.disabled && !app.summary.textContent);
+  assert.match(app.status.textContent, /Staff access was refreshed/);
+  app.reviewTransfer();
+  app.state.epoch++;
+  app.confirm.click();
+  app.dispatch("staff-access-reset");
+  assert.ok(app.section.hidden && app.review.hidden && app.confirm.disabled && !app.summary.textContent);
+  assert.equal(app.state.transfers.length + app.state.writes.length, 0);
+});
+
+test("an unavailable replacement gives an actionable error and a new drawer has no pending decision", async t => {
+  const app = transferFixture(t);
+  app.state.reassign = () => ({ error: { code: "22023", message: "PRIVATE" } });
+  await app.open();
+  app.reviewTransfer();
+  app.confirm.click();
+  await tick();
+  assert.ok(app.status.classList.contains("error"));
+  assert.match(app.status.textContent, /choose another advocate/);
+  assert.doesNotMatch(app.status.textContent, /PRIVATE/);
+  await app.open();
+  app.reviewTransfer();
+  const staleConfirm = app.confirm.onclick;
+  await app.open("second");
+  staleConfirm();
+  assert.ok(app.review.hidden && app.confirm.disabled && !app.summary.textContent);
+  assert.equal(app.state.transfers.length, 1);
 });
 
 test("reassignment requires TEST, explicit server eligibility, a manual owner, a revision and a replacement", async t => {
@@ -166,12 +250,13 @@ test("stale ownership or revision reloads the server state without retrying eith
   for (const code of ["23505", "40001"]) {
     app.state.lookup = lookup;
     await app.open();
-    app.startTransfer();
+    app.reviewTransfer();
     app.state.reassign = () => ({ error: { code, message: "PRIVATE" } });
     app.state.lookup = () => ({ data: { owner: { label: "Updated Advocate" }, eligible_affiliates: options } });
-    app.button.click();
+    app.confirm.click();
     await tick();
-    assert.equal(app.status.textContent, "Assigned to Updated Advocate.");
+    assert.ok(app.status.classList.contains("error"));
+    assert.match(app.status.textContent, /assignment changed.*Assigned to Updated Advocate\./);
     assert.ok(app.form.hidden && app.reassign.hidden);
   }
   assert.equal(app.state.transfers.length, 2);
@@ -186,9 +271,9 @@ test("reassignment rejects denied, lost, unchanged and mismatched receipts", asy
       { contact_id: "wrong" }].map(fields => ({ data: { ...reassigned, ...fields } }))];
   for (const result of results) {
     await app.open();
-    app.startTransfer();
+    app.reviewTransfer();
     app.state.reassign = () => { if (!result) throw Error("PRIVATE"); return result; };
-    app.button.click();
+    app.confirm.click();
     await tick();
     assert.ok(app.form.hidden && app.reassign.hidden && app.status.classList.contains("error"));
     assert.doesNotMatch(app.status.textContent, /PRIVATE|Reassigned/);
@@ -205,19 +290,18 @@ test("cancel, access changes and a different contact clear the reassignment cont
   app.reassign.click();
   await tick();
   assert.ok(app.form.hidden && app.button.disabled && !app.select.options.length);
-  app.startTransfer();
-  app.window.confirm = () => { app.state.manage = false; return true; };
-  app.button.click();
+  app.reviewTransfer();
+  app.state.manage = false;
+  app.confirm.click();
   app.dispatch("permissions-loaded");
   assert.ok(app.section.hidden && app.reassign.disabled && !app.select.options.length);
   assert.equal(app.state.transfers.length, 0);
   app.state.manage = true;
-  app.window.confirm = () => true;
   const pending = Promise.withResolvers();
   app.state.reassign = () => pending.promise;
   await app.open();
-  app.startTransfer();
-  app.button.click();
+  app.reviewTransfer();
+  app.confirm.click();
   app.dispatch("contact-closed");
   app.state.lookup = () => ({ data: { owner: null, eligible_affiliates: options } });
   await app.open("second");

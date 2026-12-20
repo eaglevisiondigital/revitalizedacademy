@@ -186,6 +186,27 @@ test("capacity ignores stale responses and a rejected save leaves the draft open
   assert.equal(el("calendar-link-choice").options.length,0);
 });
 
+test("a calendar hold restriction explains the failed save and keeps the existing contact selected",async t=>{
+  const {win,el,click,change,bookings,submit}=await fixture(t);
+  await click("calendar-create");
+  change("calendar-staff","staff-b");
+  el("calendar-contact").add(new win.Option("Test contact","existing-person"));
+  change("calendar-contact","existing-person");
+  submit();
+  assert.equal(bookings.length,1);
+  assert.equal(bookings[0].args.p_contact_id,"existing-person");
+  assert.equal(bookings[0].args.p_first,null);
+  assert.equal(bookings[0].args.p_staff_id,"staff-b");
+  bookings[0].done({error:{code:"23514",message:'violates check constraint "calendar_hold_origin"',details:"private row"}});
+  await settle();
+  assert.match(el("calendar-booking-status").textContent,/administrator/);
+  assert.doesNotMatch(el("calendar-booking-status").textContent,/private row|calendar_hold_origin/);
+  assert.equal(el("calendar-booking").open,true);
+  assert.equal(el("calendar-contact").value,"existing-person");
+  assert.equal(el("calendar-book").disabled,false);
+  assert.equal(bookings.length,1);
+});
+
 test("read-only staff cannot launch the editor or manage saved meetings",async t=>{
   const {el,click,checks}=await fixture(t,{readOnly:true});
   assert.equal(el("calendar-grid").querySelector("button").disabled,true);
