@@ -327,7 +327,11 @@
     const {data,error}=await query.order("last_name").limit(25);
     if(!contactTasks.current(task)||!booking.open||leadMode())return;
     select.replaceChildren(new Option(error?"Search unavailable":data.length?"Choose a contact":"No results",""));
-    for(const row of data||[])select.add(new Option([row.first_name,row.last_name,row.email].filter(Boolean).join(" "),row.id));
+    for(const row of data||[]){
+      const option=new Option([row.first_name,row.last_name,row.email].filter(Boolean).join(" "),row.id);
+      portal.appendReviewHint?.(option,row);
+      select.add(option);
+    }
   }
 
   function setPersonMode(){
@@ -474,6 +478,7 @@
     close.textContent="Close";
     close.addEventListener("click",()=>details.close());
     heading.append(name,close);
+    portal.appendReviewHint?.(heading,row);
 
     const fields=document.createElement("dl");
     fields.className="calendar-fields";
@@ -546,6 +551,7 @@
       const personMeta=document.createElement("span");
       personMeta.textContent=title(row.appointment_type);
       person.append(personStrong,personMeta);
+      portal.appendReviewHint?.(person,row);
 
       const staff=document.createElement("div");
       staff.className="team-calendar-staff";

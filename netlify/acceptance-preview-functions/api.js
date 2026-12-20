@@ -2,7 +2,7 @@
 const {randomUUID}=require('node:crypto');
 const project='https://ferlxtisjxdvkjkgkqiy.supabase.co';
 const apikey=require('./public-key.json');
-const alias='deploy-preview-402--revitalizedacademy.netlify.app';
+const alias=require('./preview-host.json');
 const actors=new Map([['68141214-0000-4000-8000-000000000001','owner'],['68141214-0000-4000-8000-000000000005','advocate']]);
 const reply=(statusCode,body={})=>({statusCode,headers:{'Content-Type':'application/json','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex'},body:JSON.stringify(body)});
 exports.handler=async event=>{

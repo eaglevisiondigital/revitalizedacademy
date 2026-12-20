@@ -34,7 +34,7 @@ test('A missing profile RPC keeps the member intake form and verified saves with
   } }, { onSummary: () => w.RVAClientDashboardView.renderScore(doc, {}, false, intake) });
   await intake.load('member');
   assert.equal(doc.querySelector('#member-intake-status').textContent, '');
-  assert.equal(doc.querySelector('#score-guidance a').pathname, '/member/roadmap/');
+  assert.equal(doc.querySelector('#score-guidance'),null);
   doc.querySelector('[name=height]').value = '172';
   doc.querySelector('#member-intake button[type=submit]').click();
   await tick();
@@ -75,7 +75,7 @@ test('The shared review stylesheet leaves the member home background transparent
   assert.equal(home.querySelector('.masthead img').getAttribute('src'), '/assets/images/revitalized-logo-dark-approved-v69.png');
 });
 
-test('Member Home has one profile block. The score guide focuses the next missing measurement and updates after save.', async () => {
+test('Member Home asks for the next missing measurement without a score panel.', async () => {
   const w = dom('member/app/index.html');
   const doc = w.document;
   run(w, 'member/app/member-intake.js');
@@ -104,34 +104,43 @@ test('Member Home has one profile block. The score guide focuses the next missin
   assert.equal(doc.querySelectorAll('.member-intake').length,1);
   assert.doesNotMatch(doc.querySelector('#member-intake').textContent, /All profile details|Age|Goals/);
   assert.match(doc.querySelector('#member-intake').textContent, /Continue to Basic Info/);
-  doc.querySelector('#score-guidance button').click();
+  assert.equal(doc.querySelector('#score-guidance'),null);
   const input = doc.querySelector('[name=height]');
-  assert.equal(doc.activeElement,input);
+  assert.ok(input);
   input.value='172';
   doc.querySelector('#member-intake button[type=submit]').click();
   await tick();
   assert.equal(doc.querySelector('[name=height]'),null);
   assert(doc.querySelector('[name=weight]'));
   assert.equal(doc.querySelector('#member-intake-details').hidden,true);
-  assert.equal(doc.querySelector('#score-guidance button').textContent,'Add weight');
+  assert.equal(doc.querySelector('#health-score'),null);
   state.items.weight='completed';
   state.profile_complete=true;
   state.next_section=null;
   await intake.load('member');
   assert.equal(doc.querySelector('#profile-editor').textContent,'Update answers');
-  assert.equal(doc.querySelector('#score-guidance a').pathname,'/member/messages/');
+  assert.equal(doc.querySelector('#score-guidance'),null);
   assert.equal(doc.querySelector('#member-intake form'),null);
   intake.reset();
   assert.equal(doc.querySelector('#member-intake').hidden,true);
   w.close();
 });
 
-test('Score guidance distinguishes unfinished steps, a true zero, coach source, released Roadmap and current score.', () => {
+test('Legacy score guidance distinguishes unfinished steps, a true zero, coach source, released Roadmap and current score.', () => {
   const w = dom('member/app/index.html');
   run(w,'member/app/dashboard-view.js');
   const doc=w.document;
   const state = {items:{age:'pending'},roadmap_state:'in_progress',roadmap_missing:true};
   const paint = data=>w.RVAClientDashboardView.renderScore(doc,data,false,{summary:()=>state});
+  // Keep coverage of the older shell separately from the current home.
+  doc.querySelector('#dashboard-overview').insertAdjacentHTML('afterbegin', `<section class="score" aria-labelledby="score-title">
+          <h2 id="score-title">Health Score</h2>
+          <div class="score-ring" id="score-ring">
+            <strong id="health-score" hidden></strong>
+            <span id="health-caption" class="stat-empty">Loading…</span>
+          </div>
+          <div id="score-guidance" aria-live="polite"></div>
+        </section>`);
   const guide=doc.querySelector('#score-guidance');
   paint({});
   assert.match(guide.textContent,/Answer the questions needed for your Health Score/);
@@ -355,15 +364,18 @@ test('Dismissing the entire prompt survives a fresh Member Home and can be rever
   const writes = [];
   const home = await profileHome(t, user, writes);
   home.doc.querySelector('[name=height]').value = '172';
-  assert.equal(home.doc.querySelector('#health-score').textContent, '72');
+  assert.equal(home.intake.summary().starting_score,72);
+  assert.equal(home.doc.querySelector('#health-score'),null);
   await home.click('#profile-dismiss');
   assert.deepEqual(writes, [{data:{[dismissalKey]:true}}]);
   assert.equal(home.visible('#member-intake'), false);
-  assert.equal(home.doc.querySelector('#health-score').textContent, '72');
+  assert.equal(home.intake.summary().starting_score,72);
+  assert.equal(home.doc.querySelector('#health-score'),null);
   assert.equal(home.intake.summary().items.height, 'pending');
   const fresh = await profileHome(t, user, writes);
   assert.equal(fresh.visible('#member-intake'), false);
-  assert.equal(fresh.doc.querySelector('#health-score').textContent, '72');
+  assert.equal(fresh.intake.summary().starting_score,72);
+  assert.equal(fresh.doc.querySelector('#health-score'),null);
   await fresh.intake.load('another-member', {});
   assert.ok(fresh.visible('[name=height]'));
   assert.equal(fresh.visible('#profile-resume'), false);
@@ -374,7 +386,8 @@ test('Dismissing the entire prompt survives a fresh Member Home and can be rever
   assert.ok(fresh.visible('[name=height]'));
   assert.equal(fresh.doc.querySelector('[name=height]').value, '');
   assert.equal(fresh.intake.summary().items.weight, 'pending');
-  assert.equal(fresh.doc.querySelector('#health-score').textContent, '72');
+  assert.equal(fresh.intake.summary().starting_score,72);
+  assert.equal(fresh.doc.querySelector('#health-score'),null);
 });
 
 test('An account change before dismissal prevents the preference write', async t => {
@@ -618,4 +631,17 @@ test('Skipping incomplete profile requests saves only the display preference and
     assert.deepEqual(calls,guided?['summary','read']:['read']);
     assert.deepEqual(writes,Array(2).fill({data:{[dismissalKey]:true}}));
   }
+});
+
+test('Home keeps streak and level without a score, Roadmap, meal plan or nutrition target', t=>{
+  const w=dom('member/app/index.html');
+  t.after(()=>w.close());
+  run(w,'member/navigation/member-dock.js');
+  run(w,'member/app/dashboard-view.js');
+  const d=w.document;
+  w.RVAClientDashboardView.render(d,{streak:5,dashboard_level:'Level 2',health_score:78},false,
+    {summary:()=>({starting_score:72,score_source:'coach'})});
+  assert.equal(d.querySelector('#streak-value').textContent,'5');
+  assert.equal(d.querySelector('#health-score,#score-guidance,a[href="/member/roadmap/"]'),null);
+  assert.doesNotMatch(d.querySelector('#client-workspace').textContent,/Health Score|starting score|Roadmap|meal plan|nutrition target/i);
 });

@@ -484,6 +484,7 @@
     const badges = el("contact-badges");
     badges.replaceChildren();
     badges.append(makeBadge(contact.lifecycle_stage), makeBadge(contact.follow_up_status));
+    window.RA_PORTAL.appendReviewHint?.(badges,contact);
 
     el("contact-email").textContent = contact.email || "Not provided";
     el("contact-phone").textContent = contact.phone || "Not provided";
@@ -956,6 +957,7 @@
       const details = document.createElement("span");
       details.textContent = [row.email, row.phone].filter(Boolean).join(" · ") || "Contact details pending";
       main.append(name, details);
+      window.RA_PORTAL.appendReviewHint?.(main,row);
 
       const meta = document.createElement("div");
       meta.className = "list-meta";
@@ -995,6 +997,7 @@
       const contact = document.createElement("span");
       contact.textContent = personName(row);
       main.append(title, contact);
+      window.RA_PORTAL.appendReviewHint?.(main,row);
 
       const meta = document.createElement("div");
       meta.className = "list-meta";
@@ -1030,6 +1033,7 @@
 
       const name = document.createElement("td");
       name.textContent = personName(row);
+      window.RA_PORTAL.appendReviewHint?.(name,row);
 
       const stage = document.createElement("td");
       stage.append(makeBadge(row.lifecycle_stage));

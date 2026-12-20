@@ -100,8 +100,14 @@ function reviewedPaths() {
   // Permit the root homepage only in this exact group, without broadening publicFile.
   addReviewedFiles(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   // The optional profile prompt uses the pinned onboarding file as its base.
-  // No other onboarding files are approved for replacement.
   addReviewedFiles(corrections.reconciled, ['member/onboarding/onboarding.js']);
+  // Only these entry pages and styles extend the onboarding allowlist.
+  // The isolated lesson player and Wins import stay in the preview build.
+  addReviewedFiles(release.audit_411, [
+    'enrollment-thank-you.html', 'member/app/pending-agreement.js', 'member/index.html',
+    'member/onboarding/index.html', 'member/onboarding/onboarding.css',
+    'portal/portal-dashboard-switcher.js', 'portal/portal-people.js', 'portal/portal.js',
+  ]);
   // These exact replacements are outside the original review. Do not relax
   // the exclusion of other billing, checkout, invoice or payment files.
   const nmi = release.nmi_only;

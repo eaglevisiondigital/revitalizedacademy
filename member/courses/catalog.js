@@ -273,6 +273,18 @@
       progressLabel.textContent = value + '% complete';
     }
 
+    // The isolated staging schema exposes caller-scoped course views.
+    // Require full membership, and never fall back on an access error.
+    const stagingViews = fullAccess && window.RVA_ENV.environment==='staging' &&
+      window.RVA_ENV.supabaseUrl==='https://bvooallokgfktssadsrv.supabase.co';
+    async function readCourse(course) {
+      if (!stagingViews) return result(client.rpc('get_my_migration_course', { p_enrollment_id: course.enrollment_id }));
+      const lessons = await result(client.from('my_course_lessons')
+        .select('lesson_id,lesson_title,module_id,module_title,progress_status')
+        .eq('enrollment_id',course.enrollment_id).order('module_order').order('lesson_order'));
+      return {...course,lessons};
+    }
+
     async function selectCourse(course, control) {
       const version = ++detailRun;
       courseButton = control;
@@ -283,7 +295,7 @@
       status(overview, 'Loading lessons…');
       if (!dialog.open) dialog.showModal();
       try {
-        const detail = await result(client.rpc('get_my_migration_course', { p_enrollment_id: course.enrollment_id }));
+        const detail = await readCourse(course);
         if (!isCurrent() || version !== detailRun || !dialog.open) return;
         if (!detail) {
           status(overview, 'This course is no longer available.');
@@ -402,10 +414,12 @@
       const version = ++request;
       status(listing, 'Loading courses…');
       try {
-        const data = await result(client.rpc('get_my_migration_courses'));
+        const data = stagingViews
+          ? await result(client.from('my_courses').select('course_id,enrollment_id,title,description,status,progress_percent,last_lesson_id,estimated_minutes,thumbnail_url').in('status',['active','completed']))
+          : await result(client.rpc('get_my_migration_courses'));
         if (!isCurrent() || version !== request) return;
         courses = data || [];
-        const rows = courses.length ? await result(client.rpc('get_my_migration_course_thumbnails')).catch(() => []) : [];
+        const rows = stagingViews ? courses : courses.length ? await result(client.rpc('get_my_migration_course_thumbnails')).catch(() => []) : [];
         if (!isCurrent() || version !== request) return;
         thumbnails = new Map(rows.map(row => [row.course_id, row.thumbnail_url]));
         listingReady = true;

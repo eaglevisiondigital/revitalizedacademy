@@ -10,6 +10,16 @@ New People and Calendar leads now appear in the selected eligible staff advocate
 
 Hosted TEST still needs verified owner mappings, eligible advocate access and an isolated sender key. Synthetic privileges were deactivated. The [read-only enrollment review](docs/engineering/advocate-leads/enrollment/) traces the lost invitation code after confirmation and the independent TEST mail configuration issue. No enrollment changes, production changes or merge.
 
+## RVA audit follow-on, December 20, 2026, draft #411
+
+[Draft #411](https://github.com/eaglevisiondigital/revitalizedacademy/pull/411) includes #410's workspace switcher. The [review build](https://deploy-preview-411--revitalizedacademy.netlify.app/justyn-preview-build.json) names its commit and the isolated staging project. The Actions evidence job records public route checks, rendered comparisons and simulated data separately. It has no sign-in credentials.
+
+The application changes cover verified agreement return, intake versions and Enrollment Center branding. The member home omits the Roadmap, score, meal plan and targets. The lesson route and owner review flags are limited to isolated environments. The staging catalog lacks the Bristol measurement and has no course lessons. Authenticated walks remain open.
+
+The agreement migration requires the existing private claim functions. Staging lacks those dependencies. The email template and redirect require staging Auth setup. No remote migration, account change or release was made.
+
+The [release 338 manifest](config/release-338-public-files.json) covers 28 public paths changed by #411. Existing groups cover 20. The eight entries in `audit_411` also appear in the [staging allowlist](config/public-files.json). Six use the branch files. The two portal scripts keep their locked versions because their changes only show review hints on staging. The staging lesson player and Wins import stay out of the release. The [release builder](scripts/release-338-portal.cjs) still applies only the profile reminder to the locked onboarding script. The agreement return changes in that script need separate review before release.
+
 ## Justyn Round · December 17 requests · PR #397
 
 [Review routes, TEST observations and SQL dependencies](docs/engineering/justyn-round-1217/README.md). This branch includes the six enrollment edits, basic profile deferral, assigned coach view, private meetings and classes, follow-up tasks, Advocate Office changes, Team Work filtering, CRM edits and private resource uploads. Signed-in local checks used synthetic TEST accounts. Hosted role verification is blocked by the Cloud proxy. No production changes or merges.

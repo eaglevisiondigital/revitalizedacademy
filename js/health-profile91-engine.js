@@ -3,7 +3,25 @@
   'use strict';
   // Keep the source catalog and answer IDs intact. Lead questions belong to
   // the Roadmap, not the post-enrollment profile. Never drop earlier answers.
-  const catalog = window.RVAHealthProfile91Sections || [];
+  // Existing drafts without a version keep the prompts they were given.
+  const saved = window.RA_HEALTH_PROFILE_JOURNEY?.savedAnswers || {};
+  const v1 = 'platform-build-checklist-mk4-step2-v1';
+  const v2 = 'platform-build-checklist-mk4-step2-v2';
+  const version = saved.health_profile_question_set ??
+    (Object.keys(saved).some(key=>/^(basic|diagnostic|discovery)_/.test(key)) ? v1 : v2);
+  const revised = {
+    discovery_62:'How confident are you that ReVitalized Academy will help you achieve your goals? (1= Almost zero confidence, 10=I KNOW ReVitalized Academy will help me!)',
+    diagnostic_092:'Are your bowel movements consistent in quality and frequency throughout the average week?',
+    diagnostic_098:'On average, how many times do you pee per day?',
+    diagnostic_123:'How easy is it for you to mentally and physically relax? (1= Very hard to relax, 10=Easily relaxed)'
+  };
+  const catalog = (window.RVAHealthProfile91Sections || []).map(section=>{
+    if(version!==v2)return section;
+    const items=section.items.map(q=>revised[q.id]?{...q,label:revised[q.id]}:q);
+    const i=items.findIndex(q=>q.id==='diagnostic_096');
+    if(i>=0 && items[i+1]?.id==='diagnostic_097') [items[i],items[i+1]]=[items[i+1],items[i]];
+    return {...section,items};
+  });
   const SECTIONS = ['basic','diagnostic','discovery'].flatMap((group,part) =>
     catalog.filter(section => section.items[0].id.startsWith(group+'_'))
       .map(section => ({...section, kicker:section.kicker.replace(/^Part [12]/, 'Part '+part)}))
@@ -32,13 +50,17 @@
   const secureJourney = window.RA_HEALTH_PROFILE_JOURNEY || null;
   let context = null;
   try { const raw = sessionStorage.getItem('ra_enrollment_context_v2'); if (raw) context = JSON.parse(raw); } catch (_) {}
-  if (secureJourney?.loadError || !context || !context.full_name || !context.email || !context.enrollment_for) {
+  const unknownVersion = version !== v1 && version !== v2;
+  if (unknownVersion || secureJourney?.loadError || !context || !context.full_name || !context.email || !context.enrollment_for) {
     form.hidden = true;
     if (recovery) {
       recovery.hidden = false;
       const heading = recovery.querySelector('h2');
       const copy = recovery.querySelector('p');
-      if (secureJourney?.loadError) {
+      if (unknownVersion) {
+        if (heading) heading.textContent='This form cannot open your saved answers.';
+        if (copy) copy.textContent='Ask your coach for the correct version of this form.';
+      } else if (secureJourney?.loadError) {
         if (heading) heading.textContent='This onboarding link is not available.';
         if (copy) copy.textContent=secureJourney.loadError;
       }
@@ -81,6 +103,7 @@
   // without copying them into later enrollment submissions.
   const answers=Object.fromEntries(Object.entries(secureJourney?.savedAnswers||{})
     .filter(([key])=>!key.startsWith('lead_')));
+  if(version===v2) answers.health_profile_question_set=v2;
   // Legacy drafts have numeric section markers. Even an optional blank was
   // saved as an empty string, so a missing key indicates an unvisited field.
   const resume = SECTIONS.findIndex(section=>section.items[0].id===secureJourney?.resumeKey);
@@ -92,8 +115,9 @@
     section.items.filter(visibleFor).forEach(item=>{
       const els=[...form.querySelectorAll(`[name="${CSS.escape(item.id)}"]`)];
       if(!els.length)return;
-      if(els[0].type==='radio'){const chosen=els.find(x=>x.checked);answers[item.id]=chosen?chosen.value:'';}
-      else answers[item.id]=els[0].value||'';
+      const value=els[0].type==='radio' ? els.find(x=>x.checked)?.value||'' : els[0].value||'';
+      // A restored numeric rating must not turn into a string on the next save.
+      if(!Object.hasOwn(answers,item.id) || String(answers[item.id]??'')!==value) answers[item.id]=value;
     });
   };
   const restoreCurrent = () => {
@@ -114,8 +138,8 @@
       const [a,b,c,d,e,f,...rest] = items;
       items = [b,a,d,e,c,f,...rest];
     }
-    const number = (item,index) => item.id.startsWith('diagnostic_')
-      ? item.id.slice('diagnostic_'.length).replace(/^0+/, '') : index+1;
+    const number = (item,index) => /^(?:diagnostic|discovery)_/.test(item.id)
+      ? item.id.split('_')[1].replace(/^0+/, '') : index+1;
     const description = section.description?.split('\n').map(line=>`<p>${esc(line)}</p>`).join('') || '';
     stage.innerHTML=`<header class="health91-section-head"><span>${esc(section.kicker)}</span><h2>${esc(section.title)}</h2>${description}</header><div class="health91-questions">${items.map((q,i)=>renderItem(q,esc(number(q,i)))).join('')}</div>`;
     if (label) label.textContent=section.title;
@@ -145,7 +169,7 @@
   const hydrateContext = () => {
     const fields={enrollment_session_id:context.enrollment_session_id||'',enrollment_for:context.enrollment_for||'',full_name:context.full_name||'',email:context.email||'',phone:context.phone||'',age:context.age||'',gender:context.gender||'',program_interest:context.program_interest||'',selected_plan_code:context.selected_plan_code||'',start_timeline:context.start_timeline||'',completed_by_name:context.completed_by_name||''};
     Object.entries(fields).forEach(([name,value])=>{const el=form.elements.namedItem(name);if(el)el.value=value;});
-    if(versionField)versionField.value='platform-build-checklist-mk4-step2-v1';
+    if(versionField)versionField.value=version;
     if(personPill)personPill.textContent=`Health profile for ${context.full_name}`;
     if(contextNote){
       if(context.enrollment_for==='spouse') contextNote.innerHTML=`<strong>Continuing ${esc(context.full_name)}’s profile.</strong> The adult being enrolled should answer these questions personally whenever possible. If they need help navigating the form, you may assist with their permission.`;
@@ -173,7 +197,7 @@
       render();
       return;
     }
-    if(jsonField)jsonField.value=JSON.stringify({question_set:'platform-build-checklist-mk4-step2-v1',source:'RVA Platform Build Checklist MK4(1)',answers:collect()});
+    if(jsonField)jsonField.value=JSON.stringify({question_set:version,source:'RVA Platform Build Checklist MK4(1)',answers:collect()});
     if(next) next.disabled=true;
     if(status){status.textContent='Submitting your health profile…';status.className='health91-status is-working';}
     try{

@@ -434,10 +434,10 @@ for (const phased of [false,true]) test(phased
   assert.equal(await value('SELECT count(*)::int FROM private.payment_requests WHERE activation_id=$1',[activation]),0);
 });
 
-async function assignedAccountFixture(verified) {
+async function assignedAccountFixture(verified, createAfterIssue = false) {
   const email = await value('SELECT email FROM contacts WHERE id=$1', [contact]);
-  const client = await user(null, email);
-  if (!verified) await q('UPDATE auth.users SET email_confirmed_at=NULL WHERE id=$1', [client]);
+  let client = createAfterIssue ? null : await user(null, email);
+  if (client && !verified) await q('UPDATE auth.users SET email_confirmed_at=NULL WHERE id=$1', [client]);
   await saveEnrollment();
   await q(`UPDATE app_runtime_config SET config_value='{"status":"released"}'
     WHERE config_key='production_client_agreement_publication'`);
@@ -452,6 +452,12 @@ async function assignedAccountFixture(verified) {
     VALUES($1,$2,true,true,'monthly','CAD','holistic_foundations_3_month')`, [program, template]);
   const id = (await actor(owner, 'SELECT public.prepare_client_contract($1,$2,$3,true) AS id',
     [contact, template, {client_name:'TEST Adult'}])).rows[0].id;
+  if (createAfterIssue) {
+    assert.equal(await value('SELECT user_id FROM client_access WHERE contact_id=$1',[contact]),null);
+    await q("UPDATE notification_delivery_jobs SET status='sent',provider_message_id='local' WHERE client_agreement_id=$1",[id]);
+    client = randomUUID();
+    await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES ($1,$2,NULL)',[client,email]);
+  }
   const context = async (who = client) => (await actor(who, 'SELECT public.my_onboarding_context() AS c')).rows[0].c;
   const state = async () => (await actor(owner, 'SELECT public.production_client_enrollment_state($1) AS s', [contact])).rows[0].s;
   return { client, id, context, state };
@@ -481,18 +487,38 @@ test('a staff assignment reaches a verified member without email delivery, then 
     {code:'42501'});
 });
 
-test('later verification still requires the original invitation, despite a matching email and accepted delivery', async () => {
+test('later verification finds a delivered agreement for the verified address only', async () => {
   const { client, id, context, state } = await assignedAccountFixture(false);
   assert.match((await state()).signing_blocker, /verify/i);
   assert.deepEqual((await context()).agreements, []);
-  const token = (await value('SELECT body FROM notification_delivery_jobs WHERE client_agreement_id=$1', [id]))
-    .match(/#enroll=([a-f0-9]{64})/)[1];
   await q("UPDATE auth.users SET email_confirmed_at=now()+interval '1 second' WHERE id=$1", [client]);
   await q("UPDATE notification_delivery_jobs SET status='sent',provider_message_id='local' WHERE client_agreement_id=$1", [id]);
+  await q("UPDATE notification_delivery_jobs SET recipient='different@example.invalid' WHERE client_agreement_id=$1",[id]);
   assert.deepEqual((await context()).agreements, []);
   assert.equal((await state()).account_claimed, false);
-  await actor(client, 'SELECT public.claim_onboarding_enrollment($1)', [token]);
+  await q(`UPDATE notification_delivery_jobs SET recipient=(SELECT upper(email) FROM auth.users WHERE id=$2)
+    WHERE client_agreement_id=$1`,[id,client]);
+  assert.deepEqual((await context(other)).agreements, []);
   assert.equal((await context()).agreements[0].client_agreement_id, id);
+  assert.equal((await state()).account_claimed, true);
+  assert.equal((await context()).full_access, false);
+});
+
+test('an account created after issue sees the agreement only after confirming the recipient email',async()=>{
+  const {client,id,context,state}=await assignedAccountFixture(false,true);
+  assert.deepEqual((await context()).agreements,[]);
+  assert.equal((await state()).account_claimed,false);
+  await q('UPDATE auth.users SET email_confirmed_at=clock_timestamp() WHERE id=$1',[client]);
+  assert.deepEqual((await context(other)).agreements,[]);
+  const result=await context();
+  assert.equal(result.agreements.length,1);
+  assert.equal(result.agreements[0].client_agreement_id,id);
+  assert.equal(result.agreements[0].signer_role,'primary_client');
+  assert.equal(result.full_access,false);
+  assert.equal((await state()).account_claimed,true);
+  assert.equal((await context()).agreements[0].client_agreement_id,id);
+  assert.equal(await value(`SELECT count(*)::int FROM contact_activity
+    WHERE contact_id=$1 AND activity_type='assigned_enrollment_linked'`,[contact]),1);
 });
 
 test('legacy assignment recovery requires the current verified recipient and one live, delivered invitation', async () => {
@@ -1049,4 +1075,48 @@ test('library exact catalog attachment resolves into one assignable agreement wi
   assert.match(body,/CAD 9000\.00/);
   assert.doesNotMatch(body,/Wrong|\{\{/);
   assert.equal(await value('select count(*)::int from notification_delivery_jobs'),0);
+});
+
+if(process.env.RVA_AUDIT_410_SHA) test('preview reads a newly issued agreement only for its verified signer',async()=>{
+  const {client,id,context}=await assignedAccountFixture(true);
+  const {chromium}=require('playwright-core');
+  const origin='https://deploy-preview-410--revitalizedacademy.netlify.app';
+  const receipt=await fetch(origin+'/justyn-preview-build.json',{redirect:'error'}).then(r=>r.json());
+  assert.equal(receipt.commit,process.env.RVA_AUDIT_410_SHA);
+  assert.equal(receipt.projectRef,'ferlxtisjxdvkjkgkqiy');
+  const browser=await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE});
+  try{
+    const page=await browser.newPage({serviceWorkers:'block'});
+    page.setDefaultTimeout(12000);
+    const user={id:client,email:await value('SELECT email FROM contacts WHERE id=$1',[contact]),email_confirmed_at:'now'};
+    // The only bridge is a fixed signer-context call on this rollback-only fixture.
+    // No browser argument can select another account, SQL statement or RPC.
+    let reads=0;
+    await page.exposeFunction('readFixtureAgreement',async()=>{
+      const result=await context();
+      assert.equal(result.agreements.length,1);
+      assert.equal(result.agreements[0].client_agreement_id,id);
+      assert.equal(result.agreements[0].signer_role,'primary_client');
+      reads++;
+      return result;
+    });
+    await page.route('**/*',route=>{
+      const req=route.request(),url=new URL(req.url());
+      if(url.origin!==origin||req.method()!=='GET')return route.abort();
+      if(url.pathname!=='/js/supabase.min.js')return route.continue();
+      return route.fulfill({contentType:'text/javascript',body:`
+        window.supabase={createClient:()=>({
+          auth:{getUser:async()=>({data:{user:${JSON.stringify(user)}}}),onAuthStateChange(){}},
+          rpc:async name=>name==='my_onboarding_context'?{data:await window.readFixtureAgreement()}:{error:'Unavailable'}
+        })};`});
+    });
+    await page.goto(origin+'/member/roadmap/',{waitUntil:'commit'});
+    await page.waitForURL(origin+'/member/onboarding/');
+    await page.locator('#agreements form').waitFor();
+    assert.equal(reads,2);
+    assert.equal(await page.locator('#agreements h3').innerText(),'TEST account assignment · local');
+    assert.match(await page.locator('#agreements details[open] .agreement-copy').innerText(),/Synthetic enrollment agreement for TEST Adult/);
+    assert.deepEqual((await context(other)).agreements,[]);
+    console.log('Roadmap → Required Agreements. TEST account assignment · local. Two authorized SQL reads, unrelated signer received 0.');
+  }finally{await browser.close()}
 });

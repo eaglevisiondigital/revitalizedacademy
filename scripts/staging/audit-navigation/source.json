@@ -1,0 +1,75 @@
+{
+  "head": "731af3ef71394be84ed67ab290828ae015db7f6c",
+  "files": {
+    "css/review-standard.css": {
+      "sha256": "28b0b49c04e87befe73745fe85434ef857cac8a7a6161b86ccbc07a7bd344e19",
+      "hunks": [
+        [
+          55,
+          24,
+          ""
+        ]
+      ]
+    },
+    "member/navigation/member-dock.js": {
+      "sha256": "ca7c2885585703a991073cfe705f90188ca7ab371bffa8a57ca40591e8d8530c",
+      "hunks": [
+        [
+          29,
+          1,
+          "    ['/member/ai-coach/','AI Advisor','advisor'],\n"
+        ],
+        [
+          52,
+          1,
+          ""
+        ],
+        [
+          131,
+          2,
+          "    const items = morePages.map(([href,label,key])=>anchor(href,label,key,false));\n"
+        ]
+      ]
+    },
+    "member/navigation/member-dock.css": {
+      "sha256": "e30e782af9c67d260ce1b499e393bd72790f9104f23bbbc5f132d210a0127e8d",
+      "hunks": [
+        [
+          0,
+          1,
+          ".rva-unified-dock[aria-label],.member-home .dock.rva-home-dock{position:fixed;z-index:20;inset:auto 0 0 0;margin:0 auto;transform:none;display:grid;grid-template-columns:1fr 1.36fr 1fr minmax(max-content,1fr) 1.15fr 2.75rem;grid-template-rows:minmax(0,1fr);width:min(100%,45rem);height:calc(3.5rem + env(safe-area-inset-bottom));min-height:0;padding:.26rem .35rem max(.32rem,env(safe-area-inset-bottom));background:#F7F3E9;border:0;border-top:1px solid #ddd8cb;box-shadow:none;overflow:visible;box-sizing:border-box}\n"
+        ],
+        [
+          227,
+          2,
+          "/* Reserve the fourth slot's full label before dividing the remaining space. */\nnav:is(.rva-home-dock, .rva-unified-dock)[aria-label] > a[href=\"/member/program-library/\"] {\n"
+        ]
+      ]
+    },
+    "portal/affiliate-office/shell.css": {
+      "sha256": "d6a99a0ef7c2861bc81193299225b12d29f45b7bb40cc1f5d37f6aca72389041",
+      "hunks": []
+    },
+    "member/app/client-home.css": {
+      "sha256": "63c7fb86ea19778cacefb56dcadfc4599beb6b3296aae597755dbd4ebf01e771",
+      "hunks": [
+        [
+          52,
+          1,
+          ".overview { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: .55rem; }\n"
+        ],
+        [
+          64,
+          1,
+          ".stats { display: grid; grid-template-rows: 1fr 1fr; gap: .45rem; }\n"
+        ]
+      ]
+    },
+    "member/program-library/route.js": {
+      "sha256": "74823ac03ee0087025922a71ab07a5be3ab7427c6af18ec0b75b24c6f0b9e361",
+      "hunks": []
+    }
+  },
+  "dock": "<nav class=\"dock rva-home-dock\" aria-label=\"Member navigation\">\n      <a href=\"/member/app/\" aria-current=\"page\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m3 10 9-7 9 7v10H3zM9 20v-7h6v7\"/></svg>Home</a>\n      <a href=\"/member/community/\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2m0-15a3 3 0 0 1 0 6m5 9v-2a5 5 0 0 0-3-5\"/></svg>Community</a>\n      <a href=\"/member/events/\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 15h2m4 0h2\"/></svg>Events</a>\n      <a href=\"/member/program-library/\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 6v15m0-15C9 3 5 3 2 4v14c4-1 7 0 10 3m0-15c3-3 7-3 10-2v14c-4-1-7 0-10 3\"/></svg><span>My Program</span></a>\n      <a href=\"/member/ai-coach/\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M11 5H3v12h3v4l5-4h9v-5M17 2v8m-4-4h8M7 9h3m-3 4h6\"/></svg>AI Advisor</a>\n      <button type=\"button\" data-panel=\"more\" title=\"More\" aria-label=\"More\" aria-haspopup=\"dialog\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01\"/></svg></button>\n    </nav>",
+  "button": "<button class=\"icon-button menu-toggle ra-mobile-menu\" type=\"button\" aria-label=\"Open navigation\" aria-controls=\"staff-office-navigation\" aria-expanded=\"false\">\n            <svg class=\"office-icon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" focusable=\"false\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\"><path d=\"M4 6h16M4 12h16M4 18h16\"/></svg>\n          </button>"
+}
