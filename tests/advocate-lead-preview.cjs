@@ -120,7 +120,7 @@ test('ZIP handler verifies identity at TEST and uses Office RPC on original and 
 });
 
 test('Netlify review only builds on the approved site and branch, with one native handler', async t => {
-  const {buildReview}=require('../scripts/staging/advocate-leads/netlify.cjs');
+  const {buildReview,publishReview}=require('../scripts/staging/advocate-leads/netlify.cjs');
   const base=fs.mkdtempSync(path.join(os.tmpdir(),'lead-netlify-'));
   t.after(()=>fs.rmSync(base,{recursive:true,force:true}));
   const out=path.join(base,'review');
@@ -146,6 +146,14 @@ test('Netlify review only builds on the approved site and branch, with one nativ
     assert.match(fs.readFileSync(path.join(__dirname,'../netlify.toml'),'utf8').split('[context."'+ref+'"]')[1].split('[')[0],
       /command = "node scripts\/staging\/advocate-leads\/netlify.cjs"/);
   }
+  const cached=path.join(base,'advocate-review-dist','public');
+  publishReview(env,base);
+  fs.writeFileSync(path.join(cached,'stale.html'),'stale');
+  const updated=publishReview({...env,COMMIT_REF:'b'.repeat(40)},base);
+  assert.equal(updated.commit,'b'.repeat(40));
+  assert.ok(!fs.existsSync(path.join(cached,'stale.html')));
+  fs.writeFileSync(path.join(cached,'advocate-leads-build.json'),'{}');
+  assert.throws(()=>publishReview(env,base),/Unexpected previous/);
   const marker=buildReview(env,out);
   const read=file=>fs.readFileSync(path.join(out,'public',file),'utf8');
   assert.equal(marker.origin,alias);
