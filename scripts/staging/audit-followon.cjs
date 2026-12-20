@@ -111,6 +111,7 @@ function build(env, output) {
     assert.equal(hash(data),digest);
     write(file,data);
   }
+  require('./audit-navigation.cjs')(write,read);
   isolatedSdk(write);
   write('js/supabase.min.js',read('node_modules/@supabase/supabase-js/dist/umd/supabase.js'));
   write('runtime-config.js','window.RVA_PUBLIC_CONFIG='+JSON.stringify(c)+';\n');

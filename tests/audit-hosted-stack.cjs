@@ -126,6 +126,10 @@ async function inspect(n,browser) {
     await browse(browser,result,files,390,reviewCSV);
   }
   if(staged) {
+    try { result.cleanup=await require('./audit-cleanup-hosted.cjs')(browser,origin); }
+    catch(e) { result.cleanup={error:e.name, signedIn:false}; }
+    try { result.navigation=await require('./audit-navigation-hosted.cjs')(browser,origin); }
+    catch(e) { result.navigation={error:e.name, signedIn:false}; }
     try { result.intake=await require('./audit-intake-render.cjs')(browser,origin); }
     catch(e) { result.intake={error:e.name, signedIn:false}; }
   }
@@ -265,7 +269,9 @@ async function main() {
      git('rev-parse','HEAD').toString().trim()!==head) throw Error();
   heads[review]=head;
   paths[review]=[...enrollment,...paths[387],sdkPage,sdk+'.js',sdk+'.LICENSE.txt',
-    '/member/progress/',progress,'/member/intake/','/member/courses/','/member/courses/lesson/'];
+    '/member/progress/',progress,'/member/intake/','/member/courses/','/member/courses/lesson/','/member/courses/lesson/lesson.js',
+    '/portal/portal-dashboard-switcher.js','/portal/portal-nutrition-review.js','/portal/portal-starting-score.js',
+    '/member/app/dashboard-view.js','/member/onboarding/onboarding.js'];
   fs.mkdirSync('audit-proof',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE});
   try {
