@@ -25,6 +25,7 @@ module.exports=async function(browser,origin){
         return route.fulfill({response});
       });
       const page=await context.newPage();
+      page.on('pageerror',error=>{trace.scriptError=error.name;});
       page.setDefaultTimeout(15000);
       const opened=await page.goto(report.url);
       assert.equal(opened.status(),200);
@@ -68,11 +69,20 @@ module.exports=async function(browser,origin){
       await page.waitForLoadState('domcontentloaded');
       trace.status=destination.status();
       trace.correctRoute=page.url()===origin+view.link;
-      trace.gate=await page.locator('#client-section-status').innerText();
+      assert(trace.correctRoute);
+      const status=page.locator('#client-section-status');
+      await status.filter({hasText:/Sign in through your account|unavailable|could not be loaded/})
+        .waitFor({state:'visible'}).catch(()=>{});
+      trace.gate=await status.innerText();
+      trace.sdk=await page.evaluate(()=>typeof window.supabase?.createClient==='function');
+      assert(trace.sdk);
+      assert(await page.locator('#client-section-access').isVisible());
+      assert.equal(await page.locator('#client-section-title').innerText(),'My Program');
       assert.equal(trace.gate,'Sign in through your account to continue.');
       assert(await page.locator('#client-section-workspace').isHidden());
       assert.deepEqual([...checked].sort(),Object.keys(source.files).sort());
-      view.route={url:page.url(),status:destination.status(),heading:await page.locator('#client-section-title').innerText(),
+      await page.screenshot({path:'audit-proof/program-gate-'+width+'.png'});
+      view.route={gate:trace.gate,url:page.url(),status:destination.status(),heading:await page.locator('#client-section-title').innerText(),
         signInRequired:true,matchingAssets:[...checked].sort()};
       report.views.push(view);
     } catch(error) {

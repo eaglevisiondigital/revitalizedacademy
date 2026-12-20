@@ -43,6 +43,8 @@ test('audit preview packages only staging routes and verified preview artifacts'
       assert(fs.existsSync(path.join(dir,resolved.pathname)),resolved.pathname);
     }
   }
+  assert.match(read('member/program-library/index.html'),/id="client-section-title">My Program</);
+  assert.match(read('member/program-library/index.html'),/data-rva-dock="book"/);
   assert.match(read('previews/wins-import/index.html'),/connect-src 'none'/);
   assert.match(read('previews/isolated-sdk/index.html'),/supabase-2\.120\.1\.js" integrity="sha384-/);
   assert.match(read('member/navigation/supabase-2.120.1.LICENSE.txt'),/MIT/);
