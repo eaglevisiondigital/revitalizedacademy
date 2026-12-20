@@ -1,0 +1,39 @@
+name: RVA audit hosted evidence
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: >-
+      github.repository == 'eaglevisiondigital/revitalizedacademy' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'codex/rva-audit-followon-20261220' &&
+      github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install pinned browser driver
+        run: npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright-core@1.56.1
+      - name: Check preview routes and record signed-out evidence
+        env:
+          REVIEW_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" RVA_CHROMIUM_EXECUTABLE="$(command -v google-chrome)" node tests/audit-hosted-stack.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rva-hosted-${{ github.event.pull_request.head.sha }}
+          path: |
+            audit-proof/report.json
+            audit-proof/*.png
+          retention-days: 7
+          if-no-files-found: error
