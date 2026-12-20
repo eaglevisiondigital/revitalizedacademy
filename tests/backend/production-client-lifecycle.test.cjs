@@ -481,18 +481,21 @@ test('a staff assignment reaches a verified member without email delivery, then 
     {code:'42501'});
 });
 
-test('later verification still requires the original invitation, despite a matching email and accepted delivery', async () => {
+test('later verification finds a delivered agreement for the verified address only', async () => {
   const { client, id, context, state } = await assignedAccountFixture(false);
   assert.match((await state()).signing_blocker, /verify/i);
   assert.deepEqual((await context()).agreements, []);
-  const token = (await value('SELECT body FROM notification_delivery_jobs WHERE client_agreement_id=$1', [id]))
-    .match(/#enroll=([a-f0-9]{64})/)[1];
   await q("UPDATE auth.users SET email_confirmed_at=now()+interval '1 second' WHERE id=$1", [client]);
   await q("UPDATE notification_delivery_jobs SET status='sent',provider_message_id='local' WHERE client_agreement_id=$1", [id]);
+  await q("UPDATE notification_delivery_jobs SET recipient='different@example.invalid' WHERE client_agreement_id=$1",[id]);
   assert.deepEqual((await context()).agreements, []);
   assert.equal((await state()).account_claimed, false);
-  await actor(client, 'SELECT public.claim_onboarding_enrollment($1)', [token]);
+  await q(`UPDATE notification_delivery_jobs SET recipient=(SELECT upper(email) FROM auth.users WHERE id=$2)
+    WHERE client_agreement_id=$1`,[id,client]);
+  assert.deepEqual((await context(other)).agreements, []);
   assert.equal((await context()).agreements[0].client_agreement_id, id);
+  assert.equal((await state()).account_claimed, true);
+  assert.equal((await context()).full_access, false);
 });
 
 test('legacy assignment recovery requires the current verified recipient and one live, delivered invitation', async () => {

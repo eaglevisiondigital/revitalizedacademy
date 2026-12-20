@@ -22,6 +22,7 @@
     const details=node('details'),summary=node('summary','Review Full Agreement'),copy=node('div',a.content_text);copy.className='agreement-copy';copy.tabIndex=0;details.append(summary,copy);card.append(details);
     if(needsSignature(a)){
       details.open=true;
+      summary.textContent='Review and Sign';
       const form=node('form'),label=node('label','Your full legal name'),name=node('input');name.required=true;name.minLength=2;name.maxLength=240;name.autocomplete='name';label.append(name);
       const acceptance=node('label'),check=node('input');check.type='checkbox';check.required=true;acceptance.className='acceptance';acceptance.append(check,document.createTextNode('I am an adult, have reviewed this agreement, accept its terms, and am signing for myself.'));
       const submit=node('button','Sign Agreement');submit.type='submit';form.append(label,acceptance,submit);
@@ -154,7 +155,7 @@
     const user=data.user;if(identity&&identity!==user.id)clearPrivate();identity=user.id;const currentEpoch=epoch;
     el('account-email').textContent=user.email||'';
     try{
-      if((enrollment||invitation)&&!user.email_confirmed_at){panel('auth-panel');status('Verify your email, then reopen the original invitation.');return;}
+      if(!user.email_confirmed_at){identity=null;clearPrivate();status('Verify your email to open your agreement.');return;}
       // Expired links must not hide agreements independently available to this account.
       try{
         if(enrollment)await rpc('claim_onboarding_enrollment',{p_token:enrollment});
@@ -165,6 +166,11 @@
       enrollment=null;invitation=null;
       if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
       const context=await rpc('my_onboarding_context');if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
+      // Pending signatures always take priority, including a second agreement.
+      // Access comes only from the refreshed, authenticated server response.
+      const returnHome=context.full_access===true && context.enrollments?.some(e=>e.requirements_complete===true)
+          && context.agreements?.some(a=>a.status==='signed' && a.already_signed===true)
+          && !context.agreements.some(a=>['sent','viewed'].includes(a.status) && !a.already_signed);
       // A failed optional copy lookup must not prevent signing or account access.
       const packages=new Map();
       if(context.enrollments?.some(item=>item.program_code)){
@@ -187,6 +193,7 @@
         link.href='/member/intake/';
         profile.append(link,node('p','Update your answers or download your coaching plan.'));
         el('enrollments').append(profile);
+        if(returnHome)location.replace('/member/app/');
       }
     }catch(error){if(currentEpoch!==epoch||serial!==loadRun)return;clearPrivate();status(error.message||'Unable to load your enrollment. Reopen the original invitation.',true);}
   }
