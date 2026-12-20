@@ -224,7 +224,7 @@ test('contact deep links respect staff onboarding and exact contact IDs',async t
   }
 });
 
-const paths={account:'/portal/',advocate:'/portal/?workspace=affiliate','health-hope-live':'/portal/health-hope-live'};
+const paths={member:'/member/app/',account:'/portal/',advocate:'/portal/?workspace=affiliate','health-hope-live':'/portal/health-hope-live'};
 function assertDashboards(h,operationsLabel,expected){
   const switcher=h.w.document.querySelector('#portal-view [data-dashboard-switcher]');
   assert.equal(switcher.querySelector('summary').textContent.trim(),operationsLabel);
@@ -250,18 +250,18 @@ test('staff dashboard options follow the current account grants and route checks
   const flagOff=harness(t,authHub('flag-off'),{officeEnabled:false,officeAccess:true,staff:coach,permissions:[...grants]});
   const pendingAgreement=harness(t,authHub('pending-coach'),{officeEnabled:true,officeAccess:true,staff:{...coach,onboarding_status:'pending'},permissions:[...grants]});
   await wait();
-  assertDashboards(allowedOwner,'Owner',['account','health-hope-live','advocate']);
-  assertDashboards(advocate,'Staff',['account','advocate']);
-  for(const h of [allowedCoach,missingGrant,flagOff,pendingAgreement])assertDashboards(h,'Staff',['account']);
+  assertDashboards(allowedOwner,'Owner',['account','health-hope-live','advocate','member']);
+  assertDashboards(advocate,'Staff',['account','advocate','member']);
+  for(const h of [allowedCoach,missingGrant,flagOff,pendingAgreement])assertDashboards(h,'Staff',['account','member']);
   grants[0].allowed=false;
   owner.emit('TOKEN_REFRESHED','owner-a','fresh-owner-token');
   await wait();
-  assertDashboards(allowedOwner,'Owner',['account','health-hope-live']);
+  assertDashboards(allowedOwner,'Owner',['account','health-hope-live','member']);
 
   ownerOptions.healthHope={};
   owner.emit('TOKEN_REFRESHED','owner-a','next-owner-token');
   await wait();
-  assertDashboards(allowedOwner,'Owner',['account']);
+  assertDashboards(allowedOwner,'Owner',['account','member']);
 });
 
 test('token refresh preserves visible workspace while reauthorizing, then fails closed if revoked',async t=>{

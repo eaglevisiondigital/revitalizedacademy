@@ -103,8 +103,9 @@ function directory(){
     await page.evaluate(()=>localStorage.admitted='yes');
     await page.reload();
     await page.locator('#client-workspace').waitFor();
-    await page.locator('button[data-panel=more]').click();
-    await page.locator('#more-links a[href="/portal/"]').click();
+    // Use keyboard navigation because the Netlify preview drawer overlays the dock.
+    await page.locator('button[data-panel=more]').press('Enter');
+    await page.locator('#more-links a[href="/portal/"]').press('Enter');
     await page.waitForURL(origin+'/portal/');
     console.log('Member gate denied unentitled session. Member Home → More → Staff portal for admitted session.');
     assert.deepEqual(errors,[]);
