@@ -36,7 +36,7 @@ test('Founder TEST in Chromium shows an actual calibration hold and a separate f
     ['reader',{revision:2}],['reader',{reportId:randomUUID()}]]) {
     assert.equal((await post(actor,{...body,...change})).status,403);
   }
-  const rendered = await post('reader',body);
+  const rendered = await post('reader',{action:'inbox'});
   assert.equal(rendered.status,200);
   const report = await rendered.text();
   assert.match(report,/Synthetic summary/);
@@ -70,7 +70,7 @@ test('Founder TEST in Chromium shows an actual calibration hold and a separate f
     assert.equal(await page.locator('details').count(),12);
     assert.equal(await page.locator('svg polygon').count(),1);
     assert.equal(await page.locator('h2').nth(1).innerText(),directions.priorityTitle);
-    assert.equal(await page.locator('main > ol > li').count(),3);
+    assert.equal(await page.locator('main > article > ol > li').count(),3);
     assert.deepEqual(await page.locator('.review h3').allInnerTexts(),directions.reviews.map((title,i) =>
       'Day ' + (i + 1) * 10 + ' · ' + title));
     assert.equal(await page.locator('script,form,button,a,iframe').count(),0);

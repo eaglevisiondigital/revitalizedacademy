@@ -3,14 +3,14 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {createServer} = require('node:http');
 const {once} = require('node:events');
-const {randomUUID} = require('node:crypto');
 const previewFetch = globalThis.fetch;
 const {setup} = require('./fixtures/v4-private-store.cjs');
 const {createFounderPresentation} = require('../scripts/backend/v4-founder-presentation.cjs');
 
 test('TEST preview discovers a synthetic package only for granted Founders',async t => {
   const {db,actors,options,target,store,document,output} = await setup(t);
-  actors.member = randomUUID();
+  actors.member = (await db.query('SELECT member_user FROM rva_v4_test.requests WHERE report_id=$1',
+    [target.reportId])).rows[0].member_user;
   const server = createServer(async (req,res) => {
     const request = new Request(origin + req.url,{
       method:req.method,headers:req.headers,body:req,duplex:'half'
