@@ -124,7 +124,8 @@
     const menu = document.querySelector('#more-links');
     if (!menu) return;
     menu.classList.add('rva-more-list');
-    const items = morePages.map(([href,label,key])=>anchor(href,label,key,false));
+    const items = morePages.filter(([href])=>href!=='/member/roadmap/')
+      .map(([href,label,key])=>anchor(href,label,key,false));
     const signOut = menu.querySelector('#client-sign-out');
     signOut?.prepend(icon('exit'));
     if (signOut) items.push(signOut);
