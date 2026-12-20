@@ -169,6 +169,9 @@ module.exports = new Map([
     ['  function paymentUrl(', '  if (typeof module'],
   ])],
   ['portal/index.html', shell],
+  // #411 only adds staging review hints here. Keep the locked session and CRM code.
+  ['portal/portal.js', (_source, locked) => locked],
+  ['portal/portal-people.js', (_source, locked) => locked],
   ['portal/portal-programs.js', programs],
   // #342 includes the lesson styles and extends them to the module editor.
   ['portal/portal-programs.css', source => source],

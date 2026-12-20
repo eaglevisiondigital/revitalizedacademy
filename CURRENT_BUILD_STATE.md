@@ -6,6 +6,8 @@ The application changes cover verified agreement return, intake versions and Enr
 
 The agreement migration requires the existing private claim functions. Staging lacks those dependencies. The email template and redirect require staging Auth setup. No remote migration, account change or release was made.
 
+The [release 338 manifest](config/release-338-public-files.json) covers 28 public paths changed by #411. Existing groups cover 20. The eight entries in `audit_411` also appear in the [staging allowlist](config/public-files.json). Six use the branch files. The two portal scripts keep their locked versions because their changes only show review hints on staging. The staging lesson player and Wins import stay out of the release. The [release builder](scripts/release-338-portal.cjs) still applies only the profile reminder to the locked onboarding script. The agreement return changes in that script need separate review before release.
+
 ## Justyn Round · December 17 requests · PR #397
 
 [Review routes, TEST observations and SQL dependencies](docs/engineering/justyn-round-1217/README.md). This branch includes the six enrollment edits, basic profile deferral, assigned coach view, private meetings and classes, follow-up tasks, Advocate Office changes, Team Work filtering, CRM edits and private resource uploads. Signed-in local checks used synthetic TEST accounts. Hosted role verification is blocked by the Cloud proxy. No production changes or merges.

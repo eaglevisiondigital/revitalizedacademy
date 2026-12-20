@@ -55,13 +55,34 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8);
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
   }
   assert.deepEqual(Object.keys(release.preserve).sort(), [...require('../scripts/release-338-portal.cjs').keys()].sort());
   for (const file of all) assert.ok(fs.lstatSync(path.join(root, file)).isFile(), file);
+});
+
+test('#411 covers the public changes once and keeps the isolated lesson and Wins previews out', () => {
+  const paths = new Set(reviewedPaths());
+  const staging = require('../config/public-files.json');
+  for (const file of release.audit_411) {
+    assert.ok(staging.includes(file), file);
+    assert.ok(paths.has(file), file);
+  }
+  assert.ok(![...paths].some(file => /^(member\/courses\/lesson|previews)\//.test(file)));
+  // Compare the application changes before this manifest update when history is available.
+  const base = '594961530bc23e0707ddcf1d0bc3365564e81586';
+  const head = '9c832ff88d98583be9890cacc45e1531ad11839c';
+  if ([base, head].every(ref => spawnSync('git', ['cat-file', '-e', ref], { cwd: root }).status === 0)) {
+    const changed = execFileSync('git', ['diff', '--name-only', base, head, '--',
+      'css', 'enrollment-thank-you.html', 'health-profile.html', 'js', 'member', 'portal',
+      ':(exclude)member/courses/lesson/'], { cwd: root, encoding: 'utf8' }).trim().split('\n');
+    assert.equal(changed.length, 28);
+    for (const file of changed) assert.ok(paths.has(file), file);
+    for (const file of release.audit_411) assert.ok(changed.includes(file), file);
+  }
 });
 
 test('the release replaces the locked Community readers, composer and manager together', () => {
@@ -123,6 +144,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     'journey/index.html': read('journey/index.html'),
     'js/environment.js': read('js/environment.js'),
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
+    'portal/portal.js': '// Locked staff session logic',
+    'portal/portal-people.js': '// Locked CRM logic',
     'portal/index.html': read('portal/index.html')
       .replace('  <script defer src="portal-member-recovery.js?v=1"></script>\n', '')
       .replace(/\/css\/review-standard\.css\?v=\d+/, '/portal/portal-coach-workspace.css?v=1')
@@ -196,6 +219,13 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     assert.match(output('css/review-standard.css'), /--office-control-border: 2px solid #b29349;/i);
   });
   assert.equal(output('unrelated.html'), inputs['unrelated.html']);
+  for (const file of ['portal/portal.js', 'portal/portal-people.js']) {
+    assert.equal(output(file), inputs[file]);
+  }
+  assert.equal(output('member/app/pending-agreement.js'), read('member/app/pending-agreement.js'));
+  for (const page of ['enrollment-thank-you.html', 'member/app/index.html', 'member/roadmap/index.html']) {
+    assert.match(output(page), /src="\/member\/app\/pending-agreement\.js"/);
+  }
   assert.match(output('member/progress/index.html'), /weekly-checkin\.css\?v=20261217/);
   assert.match(output('member/progress/index.html'), /progress\.js\?v=weekly-20261217/);
   assert.match(output('portal/index.html'), /href="portal-coaching\.css\?v=weekly-20261217"/);
