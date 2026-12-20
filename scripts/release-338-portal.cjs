@@ -144,6 +144,36 @@ function messaging(source) {
   if(!document.querySelector('script[src^="/portal/portal-coach-workspace.js"]'))shortcuts.forEach(button=>button.addEventListener("click",openClient));`);
 }
 
+function onboarding(source, locked) {
+  const remind = require('./profile-reminder.cjs');
+  const retry = section(source, "else if(event==='SIGNED_IN'", 'else if(session?.user?.id&&identity');
+  const resume = section(source, '  // An assignment may have arrived', '  load();\n})();');
+  const completion = section(source, '      const returnHome=', '      // A failed optional copy');
+
+  // A snapshot already carrying #411 needs only the reminder correction.
+  if ([retry, resume, completion, "if(returnHome)location.replace('/member/app/');"].every(part => locked.includes(part))) {
+    return remind(locked);
+  }
+
+  // Keep the private claim in this tab until the confirmed session arrives.
+  // Leave the locked OTP, sign-out and account-switch handlers intact.
+  let text = replace(locked, 'if(!user.email_confirmed_at){clearPrivate();',
+    'if(!user.email_confirmed_at){identity=null;clearPrivate();');
+  const switched = 'else if(session?.user?.id&&identity';
+  text = replace(text, switched, retry + switched);
+  const open = '  async function openAccount(){';
+  text = replace(text, open, resume + open);
+
+  // Use the refreshed context for agreement returns. Preserve ordinary member
+  // login and the locked checks for portal offers, statements and suspension.
+  const redirect = '      if(context.full_access===true&&!(context.agreements||[]).some(needsSignature)&&';
+  text = replace(text, redirect, completion + `      const plainLogin=memberLogin && location.pathname==='/member/' && context.full_access===true
+          && !el('agreements').querySelector('form')
+          && !context.agreements?.some(a=>['sent','viewed'].includes(a.status) && !a.already_signed);
+      if((returnHome || plainLogin) && !(context.agreements||[]).some(needsSignature)&&`);
+  return remind(text);
+}
+
 module.exports = new Map([
   // Keep the locked Health & Hope Live section and mobile layout. Take only
   // the heading and the two versioned hero dependencies from the checkout.
@@ -160,7 +190,7 @@ module.exports = new Map([
     }
     return locked;
   }],
-  ['member/onboarding/onboarding.js', (_source, locked) => require('./profile-reminder.cjs')(locked)],
+  ['member/onboarding/onboarding.js', onboarding],
   // Use the same runtime configuration and checkout validator on the locked
   // Journey page as on the other pages. Keep the existing environment checks.
   ['journey/index.html', (_source, locked) => replace(locked, '  <script src="journey107.js?v=112" defer></script>',
