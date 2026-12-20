@@ -59,8 +59,11 @@
       status(message);
     }
     for(const a of [...pending,...agreements.filter(a=>!needsSignature(a))])list.append(renderAgreement(a));
-    if(pending.length)list.querySelector('summary').focus();
-    if(!agreements.length)list.append(node('p','No issued agreements are available. Reopen your original invitation or contact ReVitalized Academy.'));
+    if(pending.length){
+      list.querySelector('details').open=true;
+      list.querySelector('summary').focus();
+    }
+    if(!agreements.length)list.append(node('p','No agreements are linked to this signed-in account. Check the address above and reopen your private invitation. If you used another account, sign out first.'));
   }
   function showExternalPayment(card,enrollment){
     const plan=enrollment.external_payment;
@@ -175,7 +178,8 @@
       }
       el('enrollments').replaceChildren();el('agreements').replaceChildren();panel('account-panel');
       if(['inactive','suspended'].includes(context.access_state)){el('enrollments').append(node('h2','Your membership is '+context.access_state),node('p','Contact ReVitalized Academy to review your account status.'));status('Account signed in. Member access is '+context.access_state+'.');return;}
-      presentAgreements(context.agreements||[],message);
+      if(Array.isArray(context.agreements))presentAgreements(context.agreements,message);
+      else el('agreements').append(node('p','Unable to check agreements. Choose Refresh Status to try again.'));
       if(!context.enrollments?.length&&!context.agreements?.length){el('enrollments').append(node('h2','Open your enrollment invitation'),node('p','Reopen the original private invitation after verifying your email. If you need a new invitation, contact ReVitalized Academy.'));}
       for(const enrollment of context.enrollments||[])el('enrollments').append(renderEnrollment(enrollment,context.full_access,packages));
       if(context.full_access===true){
@@ -193,6 +197,9 @@
   el('recovery-form').addEventListener('submit',event=>{event.preventDefault();if(!event.target.reportValidity())return;action(event.target.querySelector('button'),async()=>{const r=await client.functions.invoke('member-password-reset',{body:{email:el('recovery-email').value.trim().toLowerCase()}});if(r.error)throw Error('Unable to request a reset email. Please try again.');panel('recovery-confirmation');status('Reset request received. Check your email.');el('recovery-confirmation').focus();});});
   el('refresh').addEventListener('click',()=>action(el('refresh'),load));
   el('sign-out').addEventListener('click',async()=>{enrollment=null;invitation=null;identity=null;clearPrivate();try{const r=await client.auth.signOut();status(r.error?'Sign-out could not be completed. Please close this tab and retry.':'Signed out.',!!r.error);}catch{status('Sign-out could not be completed. Please close this tab and retry.',true);}});
-  client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){identity=null;enrollment=null;invitation=null;clearPrivate();status('Signed out.');}else if(session?.user?.id&&identity&&identity!==session.user.id){identity=null;clearPrivate();setTimeout(load,0);}});
+  client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){identity=null;enrollment=null;invitation=null;clearPrivate();status('Signed out.');}else if(event==='SIGNED_IN'&&session?.user?.id&&!identity&&!busy){
+    // Email confirmation can finish in another tab while this one holds the private claim.
+    setTimeout(()=>{if(!identity&&!busy)load();},0);
+  }else if(session?.user?.id&&identity&&identity!==session.user.id){identity=null;clearPrivate();setTimeout(load,0);}});
   load();
 })();

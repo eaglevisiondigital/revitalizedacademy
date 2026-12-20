@@ -4,7 +4,8 @@
   const dashboards = [
     { id: "account", href: "/portal/", grant: "staffRole" },
     { id: "health-hope-live", label: "Health & Hope Live", href: "/portal/health-hope-live", grant: "healthHope" },
-    { id: "advocate", label: "Advocate Office", homeLabel: "Advocate", href: "/portal/?workspace=affiliate", grant: "advocate" }
+    { id: "advocate", label: "Advocate Office", homeLabel: "Advocate", href: "/portal/?workspace=affiliate", grant: "advocate" },
+    { id: "member", label: "Member", href: "/member/app/", grant: "staffRole" }
   ];
 
   function mount(host, { current, entries, ...grants }) {

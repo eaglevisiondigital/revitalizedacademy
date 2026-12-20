@@ -27,6 +27,20 @@
     return value?portal.formatDate(value,true):"—";
   }
 
+  // Review only. Never select, hide, persist or change the underlying record.
+  function cleanupReasons(row){
+    const reasons=[];
+    const email=String(row.email||"").trim().toLowerCase();
+    const name=[row.first_name,row.last_name].map(value=>String(value||"").trim()).join(" ").trim();
+    if(/^[^@\s]+@(?:[\w-]+\.)*(?:example\.(?:com|org|net)|invalid|test|example|localhost)$/.test(email))
+      reasons.push("R1 reserved email domain");
+    if(/^(?:test|demo|dummy|junk|fake|synthetic|sample)[+._-]?(?:\d+|user|client|member|account)?@/.test(email))
+      reasons.push("R2 placeholder mailbox");
+    if(/^(?:test|demo|dummy|junk|fake|synthetic|sample)\s+(?:test|user|client|member|account|record|person)(?:\s*\d+)?$/i.test(name))
+      reasons.push("R3 placeholder full name");
+    return reasons;
+  }
+
   function render(rows){
     const body=el("contacts-body");
     body.replaceChildren();
@@ -66,6 +80,15 @@
       const small=document.createElement("span");
       small.textContent=[row.email,row.phone].filter(Boolean).join(" · ");
       wrap.append(strong,small); name.append(wrap);
+      if(portal.currentStaffRole?.()==="owner"){
+        const reasons=cleanupReasons(row);
+        if(reasons.length){
+          const flag=document.createElement("span");
+          flag.dataset.reviewId=row.id;
+          flag.textContent="Review only · v1 · "+reasons.join(" · ");
+          wrap.append(flag);
+        }
+      }
 
       const stage=document.createElement("td"); stage.append(portal.makeBadge?portal.makeBadge(row.lifecycle_stage):document.createTextNode(portal.titleCase(row.lifecycle_stage||"")));
       const assess=document.createElement("td"); assess.textContent=portal.titleCase(row.vitality_status||"not_started");

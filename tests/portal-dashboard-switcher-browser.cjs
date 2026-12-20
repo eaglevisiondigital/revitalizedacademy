@@ -13,8 +13,8 @@ const tokenPrefix = 'dashboard-switcher-fixture-';
 const portalPath = '/portal/';
 const officePath = '/portal/?workspace=affiliate';
 const hopePath = '/portal/health-hope-live';
-const dashboards = { account: 'Owner', 'health-hope-live': 'Health & Hope Live', advocate: 'Advocate Office' };
-const destinations = { account: portalPath, 'health-hope-live': hopePath, advocate: officePath };
+const dashboards = { account: 'Owner', 'health-hope-live': 'Health & Hope Live', advocate: 'Advocate Office', member: 'Member' };
+const destinations = { account: portalPath, 'health-hope-live': hopePath, advocate: officePath, member: '/member/app/' };
 const allDashboards = Object.keys(dashboards);
 const allowedScripts = new Set([
   '/runtime-config.js', '/js/environment.js', '/portal/portal-mfa.js', '/portal/portal.js',
@@ -330,13 +330,13 @@ async function run() {
         delete controls.denyAdvocate;
         assert.equal(visibleDuringCheck, false, 'no partial menu while Advocate access is pending');
         assert.deepEqual(await header.locator('a[data-dashboard]').allTextContents(),
-          denied ? ['Owner', 'Health & Hope Live'] : ['Owner', 'Health & Hope Live', 'Advocate Office']);
+          denied ? ['Owner', 'Health & Hope Live', 'Member'] : ['Owner', 'Health & Hope Live', 'Advocate Office', 'Member']);
         checkedStates++;
       }
       await signOut(page); checkedStates++;
 
       await setSession(page, 'coach');
-      await checkDashboard(page, 'account', ['account'], 'Staff'); checkedStates++;
+      await checkDashboard(page, 'account', ['account', 'member'], 'Staff'); checkedStates++;
       await signOut(page); checkedStates++;
 
       await setSession(page, 'advocate');

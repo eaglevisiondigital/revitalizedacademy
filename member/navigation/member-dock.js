@@ -50,6 +50,7 @@
     ['/member/account/#billing','Billing','card'],
     ['/member/help/','Help Center','help'],
     ['/member/','Account','coaching'],
+    ['/portal/','Staff portal','coaching'],
   ];
   const ns = 'http://www.w3.org/2000/svg';
   function icon(key) {
