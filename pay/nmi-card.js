@@ -126,13 +126,16 @@
             note.textContent = 'Processing payment…';
             await onToken(result.token);
             if (!closed) note.textContent = '';
-          } catch (error) {
-            if (!closed) fail(error instanceof Error ? error.message : 'Check your payment status before trying again.');
+          } catch {
+            if (!closed) {
+              ready = false;
+              fail('Check your payment status before trying again.');
+            }
           } finally {
             if (!closed) {
               collect.clearInputs?.();
               phase = 'idle';
-              button.disabled = false;
+              button.disabled = !ready;
             }
           }
         },

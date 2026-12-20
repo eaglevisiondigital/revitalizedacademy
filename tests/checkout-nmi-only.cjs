@@ -90,6 +90,78 @@ test('the discontinued webinar checkout collects no information and makes no req
   assert.equal(element('webinar-form'), null);
 });
 
+test('checkout keeps unknown request, installment and recurring states private', async t => {
+  for (const internal of ['private_route_unknown', 'constructor', '__proto__']) {
+    const { element, window } = await checkout(t, {summary:{
+      ...summary, plan:'monthly', monthly_amount_cents:8900, status:internal, recurring_state:internal,
+      schedule:[{...summary.schedule[0], status:internal}],
+    }});
+    assert.doesNotMatch(window.document.body.textContent, /private.route.unknown|constructor|__proto__|native code|object Object/);
+    assert.match(element('payment-status').textContent, /Check Payment Status/);
+    assert.equal(element('payment-begin').hidden, true);
+  }
+});
+
+test('checkout only displays approved error messages, including for malformed or failed requests', async t => {
+  const {window, element} = await checkout(t, {summary});
+  for (const reply of [
+    () => Promise.reject(new Error('internal transport diagnostics')),
+    () => Response.json({error:'constructor'}, {status:400}),
+    () => Response.json({error:'private_route_unknown'}, {status:400}),
+    () => new Response('internal transport diagnostics', {status:503}),
+  ]) {
+    window.fetch=reply;
+    element('payment-refresh').click();
+    await tick();
+    assert.match(element('payment-status').textContent, /ReVitalized Academy/);
+    assert.doesNotMatch(window.document.body.textContent, /private.route.unknown|constructor|native code|transport diagnostics|SyntaxError/);
+    assert.equal(element('payment-details').hidden,true);
+  }
+});
+
+test('an uncertain completion closes entry and requires a status check before another attempt', async t => {
+  const {window, element} = await checkout(t, {summary, begin:{gateway:'nmi'}});
+  let complete;
+  window.RVANmiCard.mount = async (_entry, _form, handlers) => {
+    complete=handlers.onToken;
+    return () => {};
+  };
+  element('consent').click();
+  element('payment-begin').click();
+  await tick();
+  const fetch=window.fetch;
+  window.fetch=async()=>{throw new Error('internal transport diagnostics');};
+  await complete('synthetic-token');
+  assert.equal(element('payment-card-entry').hidden,true);
+  assert.equal(element('payment-begin').hidden,true);
+  assert.doesNotMatch(element('payment-status').textContent,/transport diagnostics/);
+  assert.match(element('payment-status').textContent,/Check Payment Status/);
+  window.fetch=fetch;
+  element('payment-refresh').click();
+  await tick();
+  assert.equal(element('payment-begin').hidden,false);
+  assert.equal(element('consent').checked,false);
+});
+
+test('the hosted field adapter does not display a thrown submission error', async t => {
+  const {window,element}=await checkout(t,{summary});
+  let fields,warning;
+  window.CollectJS={configure(value){fields=value;fields.fieldsAvailableCallback();},startPaymentRequest(){}};
+  window.eval(read('nmi-card.js'));
+  const entry=element('payment-card-entry');
+  const mount=window.RVANmiCard.mount(entry,{gateway:'nmi',tokenizationKey:'fixture',mode:'sandbox'},{
+    onToken:async()=>{throw new window.Error('internal transport diagnostics');},
+    onError:message=>{warning=message;},
+  });
+  window.document.querySelector('script[data-tokenization-key]').dispatchEvent(new window.Event('load'));
+  const dispose=await mount;
+  entry.querySelector('button').click();
+  await fields.callback({token:'synthetic-token'});
+  assert.match(warning,/check your payment status/i);
+  assert.doesNotMatch(entry.textContent,/transport diagnostics/);
+  dispose();
+});
+
 test('NMI enrollment preserves the deployed billing period labels, consent, and agreement link', async t => {
   for (const [amount, months] of [[8900, 1], [26700, 3], [47400, 6], [82800, 12]]) {
     const { element } = await checkout(t, { summary: {
