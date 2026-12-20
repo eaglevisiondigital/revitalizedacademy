@@ -21,7 +21,8 @@ function fixture(){
   window.supabase={createClient:()=>({
     auth:{getUser:async()=>({data:{user}}),onAuthStateChange(){}},
     rpc:async name=>{
-      if(name==='member_paid_access_allowed')return {data:false};
+      if(name==='member_paid_access_allowed')return {data:localStorage.admitted==='yes'};
+      if(localStorage.admitted && name!=='my_onboarding_context')return {error:'Optional TEST data unavailable'};
       if(name!=='my_onboarding_context')throw Error('Unexpected action '+name);
       const agreements=localStorage.empty?[]:[{...issued,name:'Prior',status:'signed',client_agreement_id:'two'},issued];
       return {data:{access_state:localStorage.empty?'invitation_required':'onboarding',agreements,enrollments:[]}};
@@ -98,6 +99,14 @@ function directory(){
     await page.locator('aside a[data-dashboard=member]').click();
     await page.waitForURL(origin+'/member/app/');
     await page.getByText('Your account will show the remaining steps for member access.').waitFor();
+    assert.equal(await page.locator('#client-workspace').isVisible(),false);
+    await page.evaluate(()=>localStorage.admitted='yes');
+    await page.reload();
+    await page.locator('#client-workspace').waitFor();
+    await page.locator('button[data-panel=more]').click();
+    await page.locator('#more-links a[href="/portal/"]').click();
+    await page.waitForURL(origin+'/portal/');
+    console.log('Member gate denied unentitled session. Member Home → More → Staff portal for admitted session.');
     assert.deepEqual(errors,[]);
     if(sha)await receipt();
     console.log('PASS',sha||'local build','synthetic browser fixture, no backend calls');

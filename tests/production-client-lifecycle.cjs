@@ -30,7 +30,7 @@ test('member refresh renders enrollment and dashboard access from the server gat
   assert.equal(enrollments.querySelector('a'),null);
   context.full_access=true;
   await refresh();
-  assert.equal(enrollments.querySelector('a').getAttribute('href'),'/member/');
+  assert.equal(enrollments.querySelector('a').getAttribute('href'),'/member/app/');
   enrollment.payment_satisfied=false;
   enrollment.requirements_complete=false;
   context.full_access=false;
@@ -516,4 +516,36 @@ test('library does not expose authoring to a coach with no enrollment authority'
   assert.ok(el('agreement-new-template').disabled);
   assert.equal(action('Publish & attach'),undefined);
   assert.equal(calls.length,0);
+});
+
+test('returning to an empty Enrollment Center finds a new assignment without resetting a signature',async()=>{
+  const context={enrollments:[],agreements:[]};
+  const f=await member({context:()=>context,user:verifiedClient});
+  try{
+    const d=f.w.document;
+    Object.defineProperty(d,'visibilityState',{value:'visible'});
+    const resume=async()=>{d.dispatchEvent(new f.w.Event('visibilitychange'));await tick();};
+    assert.match(d.getElementById('agreements').textContent,/No agreements are linked/);
+    context.agreements.push(pendingAgreement);
+    await resume();
+    const input=d.querySelector('#agreements form input');
+    input.value='TEST Adult';
+    await resume();
+    assert.equal(d.querySelector('#agreements form input').value,'TEST Adult');
+    assert.equal(f.calls.filter(([name])=>name==='my_onboarding_context').length,2);
+  }finally{f.close();}
+});
+
+test('confirmation in another tab claims the in-memory invitation before listing issued terms',async()=>{
+  const token='d'.repeat(64);
+  const f=await member({hash:'#enroll='+token});
+  try{
+    assert.equal(f.w.location.hash,'');
+    f.setUser(verifiedClient);
+    await tick();
+    assert.deepEqual(f.calls.slice(0,2).map(([name])=>name),['claim_onboarding_enrollment','my_onboarding_context']);
+    assert.equal(f.calls[0][1].p_token,token);
+    assert.equal(f.w.document.querySelector('#agreements details').open,true);
+    assert.equal(f.w.sessionStorage.length+f.w.localStorage.length,0);
+  }finally{f.close();}
 });
