@@ -1,4 +1,17 @@
-# Advocate leads · December 17, 2026
+# Advocate leads
+
+## December 20 reassignment checks
+
+Draft #396 uses TEST `ferlxtisjxdvkjkgkqiy`. The first assignment action still refuses to overwrite an existing owner. [The TEST migration](../../../supabase/environment-migrations/advocate-preview/20261220183208_advocate_manual_reassignment.sql) adds a separate action for an approved owner with access to the contact. It requires a manual assignment in the history, a lead in CRM, no tracked conversion and a different eligible advocate. The server checks both the previous advocate and the version shown in People. It records who made the change. It leaves staff access, appointments, referral credit, notes and tasks in place. A transfer sends no email.
+
+1. On the #396 preview, use the owner walkthrough below for the first assignment. Reopen the lead in People. Choose **Reassign**, select the new advocate, choose **Reassign contact** and confirm both names.
+2. In separate advocate sessions, refresh **My contacts**. Verify the same lead appears for the new advocate and disappears for the previous advocate. Check that an open detail view closes and that the previous advocate cannot reopen the lead.
+3. Reload People and both Office pages. Check the saved name and the two lists again. In an advocate session, verify a direct assignment request returns permission denied and leaves the same owner and revision.
+4. Verify the linked appointment separately. TEST limits both the scheduler and the selected staff member to two accounts from an earlier test. The TEST administrator must approve the required identities for scheduling and verify their CRM contact access. Then book the same contact and compare the two advocates' calendars.
+
+These hosted checks remain open. The [local SQL fixture](../../../tests/advocate-reassignment.sql) exercises the migration with test permission functions in an empty database. It cannot establish signed-in access. The earlier evidence below covers a different build.
+
+## December 17 evidence
 
 TEST only. Source baseline `8eded8b`. The bundle's TEST reference omitted a letter. The repository, hosted response header, schema and migration ledger identified `ferlxtisjxdvkjkgkqiy`. No production access, merge, backfill or enrollment change.
 
@@ -57,6 +70,6 @@ Each assignment wrote a history entry, one linked in-app notification and one em
 
 1. Sign in with the approved Justyn or Elle account. Open **People → Directory**.
 2. Search by email and open the correct lead or contact.
-3. In **Advocate assignment**, open **Advocate** and choose the person. Check the name carefully. An existing assignment is displayed without a transfer button.
+3. In **Advocate assignment**, open **Advocate** and choose the person. Check the name carefully. For an existing assignment, see the December 20 checks above.
 4. Select **Assign and notify** once. Look for **Assigned to** and the advocate's name. If the email is unconfirmed, check the sending log before taking further action.
 5. Have the advocate open **Advocate Office → My contacts** and select **Refresh** if already there. Choose **Open contact** on the new entry.

@@ -11,15 +11,19 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 const options = [{ id: "advocate", label: "Synthetic Advocate" }];
 const assigned = { owner: { label: "Synthetic Advocate" }, eligible_affiliates: [] };
 const receipt = { contact_id: "lead", affiliate_user_id: "advocate", source_surface: "manual", changed: true };
+const currentOwner = { ...options[0], revision: 7, source_surface: "manual", can_reassign: true };
+const replacement = { id: "next", label: "Second Advocate" };
+const reassigned = { ...receipt, previous_affiliate_user_id: currentOwner.id, affiliate_user_id: replacement.id };
 
 function fixture(t) {
   const { window } = new JSDOM(html, { runScripts: "outside-only" });
   t.after(() => window.close());
   const { document } = window;
   const state = {
-    role: "owner", manage: true, epoch: 1, reads: [], writes: [],
+    role: "owner", manage: true, epoch: 1, reads: [], writes: [], transfers: [],
     lookup: () => ({ data: { owner: null, eligible_affiliates: options } }),
-    assign: () => ({ data: receipt })
+    assign: () => ({ data: receipt }),
+    reassign: () => ({ data: reassigned })
   };
   window.RA_PORTAL = {
     currentStaffRole: () => state.role,
@@ -34,6 +38,10 @@ function fixture(t) {
         if (name === "staff_assign_existing_affiliate_contact") {
           state.writes.push(body);
           return state.assign();
+        }
+        if (name === "staff_reassign_affiliate_contact") {
+          state.transfers.push(body);
+          return state.reassign();
         }
         throw Error("Unexpected RPC");
       }
@@ -55,10 +63,12 @@ function fixture(t) {
   const dispatch = (name, detail) => document.dispatchEvent(new window.CustomEvent("ra:" + name, { detail }));
   const select = document.getElementById("contact-advocate");
   return {
-    state, dispatch, select,
+    state, dispatch, select, window,
     section: document.getElementById("contact-advocate-assignment"),
     form: document.getElementById("contact-advocate-form"),
     button: document.getElementById("contact-advocate-assign"),
+    reassign: document.getElementById("contact-advocate-reassign"),
+    help: document.getElementById("contact-advocate-help"),
     status: document.getElementById("contact-advocate-status"),
     async open(contactId = "lead") {
       dispatch("contact-opened", { contactId });
@@ -70,6 +80,155 @@ function fixture(t) {
     }
   };
 }
+
+function transferFixture(t) {
+  const app = fixture(t);
+  app.window.RVA_PUBLIC_CONFIG = { advocateReassignment: true, advocateTestDelivery: true };
+  app.window.RVA_ENV = { supabaseUrl: "https://ferlxtisjxdvkjkgkqiy.supabase.co" };
+  app.window.confirm = () => true;
+  app.state.lookup = () => ({ data: { owner: currentOwner, eligible_affiliates: [...options, replacement] } });
+  app.startTransfer = () => {
+    app.reassign.click();
+    app.choose(replacement.id);
+  };
+  return app;
+}
+
+test("TEST reassigns a manual Office lead once after confirming both advocates, without email", async t => {
+  const app = transferFixture(t);
+  let deliveries = 0;
+  app.window.RA_PORTAL.authClient.functions = { invoke: async () => { deliveries++; } };
+  await app.open();
+  assert.equal(app.status.textContent, "Assigned to Synthetic Advocate.");
+  assert.equal(app.reassign.textContent, "Reassign");
+  assert.ok(!app.reassign.hidden && app.form.hidden && app.select.disabled);
+  app.reassign.click();
+  assert.equal(app.reassign.textContent, "Cancel");
+  assert.equal(app.button.textContent, "Reassign contact");
+  assert.match(app.help.textContent, /removes the contact from Synthetic Advocate’s Office/);
+  assert.deepEqual(Array.from(app.select.options, o => o.value), ["", "next"]);
+  app.select.add(new app.window.Option("Current", currentOwner.id));
+  app.choose(currentOwner.id);
+  assert.ok(app.button.disabled);
+  app.choose(replacement.id);
+  let confirmed = false;
+  const prompts = [];
+  app.window.confirm = text => { prompts.push(text); return confirmed; };
+  app.button.click();
+  assert.equal(app.state.transfers.length, 0);
+  assert.equal(prompts[0], "Reassign this contact from Synthetic Advocate to Second Advocate?");
+  confirmed = true;
+  app.button.click();
+  app.button.click();
+  await tick();
+  assert.equal(prompts.length, 2);
+  assert.deepEqual(app.state.transfers, [{
+    p_contact_id: "lead", p_expected_affiliate_user_id: "advocate", p_expected_revision: 7, p_affiliate_user_id: "next"
+  }]);
+  assert.equal(app.state.writes.length, 0);
+  assert.equal(deliveries, 0);
+  assert.ok(app.form.hidden && app.reassign.hidden);
+  assert.equal(app.status.textContent, "Reassigned from Synthetic Advocate to Second Advocate.");
+});
+
+test("reassignment requires TEST, explicit server eligibility, a manual owner, a revision and a replacement", async t => {
+  const app = transferFixture(t);
+  const expectReadOnly = async () => {
+    await app.open();
+    assert.ok(app.form.hidden && app.reassign.hidden && app.reassign.disabled);
+    app.reassign.click();
+    app.button.click();
+    assert.equal(app.state.transfers.length + app.state.writes.length, 0);
+  };
+  app.window.RVA_PUBLIC_CONFIG.advocateReassignment = false;
+  await expectReadOnly();
+  app.window.RVA_PUBLIC_CONFIG.advocateReassignment = true;
+  const testUrl = app.window.RVA_ENV.supabaseUrl;
+  app.window.RVA_ENV.supabaseUrl = "https://wrong.example.invalid";
+  await expectReadOnly();
+  app.window.RVA_ENV.supabaseUrl = testUrl;
+  for (const fields of [{ id: "" }, { source_surface: "referral" }, { can_reassign: false },
+    { can_reassign: undefined }, { revision: 0 }, { revision: 1.5 }, { revision: "7" }, { revision: undefined }]) {
+    app.state.lookup = () => ({ data: { owner: { ...currentOwner, ...fields }, eligible_affiliates: [replacement] } });
+    await expectReadOnly();
+  }
+  app.state.lookup = () => ({ data: { owner: currentOwner, eligible_affiliates: options } });
+  await expectReadOnly();
+  assert.match(app.status.textContent, /Assigned to Synthetic Advocate/);
+  app.state.lookup = () => ({ data: { owner: currentOwner, eligible_affiliates: null } });
+  await expectReadOnly();
+  assert.ok(app.section.hidden);
+});
+
+test("stale ownership or revision reloads the server state without retrying either write", async t => {
+  const app = transferFixture(t);
+  const lookup = app.state.lookup;
+  for (const code of ["23505", "40001"]) {
+    app.state.lookup = lookup;
+    await app.open();
+    app.startTransfer();
+    app.state.reassign = () => ({ error: { code, message: "PRIVATE" } });
+    app.state.lookup = () => ({ data: { owner: { label: "Updated Advocate" }, eligible_affiliates: options } });
+    app.button.click();
+    await tick();
+    assert.equal(app.status.textContent, "Assigned to Updated Advocate.");
+    assert.ok(app.form.hidden && app.reassign.hidden);
+  }
+  assert.equal(app.state.transfers.length, 2);
+  assert.equal(app.state.writes.length, 0);
+  assert.equal(app.state.reads.length, 4);
+});
+
+test("reassignment rejects denied, lost, unchanged and mismatched receipts", async t => {
+  const app = transferFixture(t);
+  const results = [null, { error: { code: "42501", message: "PRIVATE" } },
+    ...[{ changed: false }, { previous_affiliate_user_id: "wrong" }, { affiliate_user_id: "wrong" },
+      { contact_id: "wrong" }].map(fields => ({ data: { ...reassigned, ...fields } }))];
+  for (const result of results) {
+    await app.open();
+    app.startTransfer();
+    app.state.reassign = () => { if (!result) throw Error("PRIVATE"); return result; };
+    app.button.click();
+    await tick();
+    assert.ok(app.form.hidden && app.reassign.hidden && app.status.classList.contains("error"));
+    assert.doesNotMatch(app.status.textContent, /PRIVATE|Reassigned/);
+    assert.match(app.status.textContent, result?.error ? /permission/ : /Reopen/);
+  }
+  assert.equal(app.state.transfers.length, results.length);
+  assert.equal(app.state.writes.length, 0);
+});
+
+test("cancel, access changes and a different contact clear the reassignment controls", async t => {
+  const app = transferFixture(t);
+  await app.open();
+  app.startTransfer();
+  app.reassign.click();
+  await tick();
+  assert.ok(app.form.hidden && app.button.disabled && !app.select.options.length);
+  app.startTransfer();
+  app.window.confirm = () => { app.state.manage = false; return true; };
+  app.button.click();
+  app.dispatch("permissions-loaded");
+  assert.ok(app.section.hidden && app.reassign.disabled && !app.select.options.length);
+  assert.equal(app.state.transfers.length, 0);
+  app.state.manage = true;
+  app.window.confirm = () => true;
+  const pending = Promise.withResolvers();
+  app.state.reassign = () => pending.promise;
+  await app.open();
+  app.startTransfer();
+  app.button.click();
+  app.dispatch("contact-closed");
+  app.state.lookup = () => ({ data: { owner: null, eligible_affiliates: options } });
+  await app.open("second");
+  pending.resolve({ data: reassigned });
+  await tick();
+  assert.ok(app.reassign.hidden && !app.form.hidden && !app.status.textContent);
+  assert.equal(app.button.textContent, "Assign and notify");
+  assert.doesNotMatch(app.help.textContent, /Synthetic Advocate/);
+  assert.equal(app.state.transfers.length, 1);
+  assert.equal(app.state.writes.length, 0);
+});
 
 test("People loads the assignment module and submits only the two selected IDs once", async t => {
   assert.ok(require("../config/public-files.json").includes(script));

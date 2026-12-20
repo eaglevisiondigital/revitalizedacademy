@@ -1,5 +1,9 @@
 ## PR #396 | People and Advocate Office | December 20, 2026
 
+Draft #396 adds **Reassign** for a lead that an approved owner assigned by hand. The owner confirms both names. TEST checks the current advocate and revision before saving, then records the change. Office removes contact details when a refresh or read shows that access ended. CRM assignments, referral credit and appointments stay the same.
+
+TEST `ferlxtisjxdvkjkgkqiy` has migration `20261220183208_advocate_manual_reassignment`. The local database and simulated UI tests cover permissions, an outdated assignment and removal of an open contact. The five hosted routes, signed-in handoff, reload and advocate denial still need a preview run. TEST limits booking to two earlier test accounts. [Verification notes](docs/engineering/advocate-leads/#december-20-reassignment-checks) describe the access needed for Calendar. Keep the PR draft for DT.
+
 The shared preview settings and the People builder use TEST `ferlxtisjxdvkjkgkqiy` on the #396 preview host. The portal, Office requests and sign-in stay on one origin. The build marker records the commit. The assignment control changes Office ownership. Staff assignment and calendar scheduling remain separate actions.
 
 The [December 17 results](docs/engineering/advocate-leads/) describe a local build. Hosted sign-in and assignment still need verification. DT reviews the evidence before release.

@@ -57,6 +57,7 @@ test('preview contains only local portal dependencies and binds the immutable TE
   assert.equal(window.RVA_ENV.appOrigin,origin);
   assert.equal(window.RVA_PUBLIC_CONFIG.affiliateOfficeEnabled,true);
   assert.equal(window.RVA_PUBLIC_CONFIG.affiliateReferralsEnabled,false);
+  assert.equal(window.RVA_PUBLIC_CONFIG.advocateReassignment,false);
   dom.reconfigure({url:production});
   assert.throws(() => window.eval(read('runtime-config.js')), /Unexpected preview origin/);
 });
@@ -165,6 +166,7 @@ test('Netlify review only builds on the approved site and branch, with one nativ
   dom.window.eval(read('runtime-config.js'));
   dom.window.eval(read('js/environment.js'));
   assert.equal(dom.window.RVA_ENV.projectRef,marker.projectRef);
+  assert.equal(dom.window.RVA_PUBLIC_CONFIG.advocateReassignment,true);
   assert.equal(dom.window.RVA_ENV.supabaseUrl,project);
   assert.equal(dom.window.RVA_ENV.appOrigin,alias);
   assert.equal(dom.window.RVA_ENV.edgeBaseUrl,project+'/functions/v1');

@@ -172,6 +172,155 @@ test('rechecking access and refreshing My contacts preserve drafts and the pages
   assert.equal(host.textContent, '');
 });
 
+async function contactOffice(t, page = 'referrals') {
+  const { window: win } = new JSDOM('<main id="office"></main>', {
+    url: origin + '/portal/?workspace=affiliate#' + page, pretendToBeVisual: true,
+  });
+  const doc = win.document, host = doc.querySelector('#office');
+  const find = selector => host.querySelector(selector);
+  const lead = { id: 'lead', first_name: 'Former', email: 'former@example.invalid', phone: '5550001' };
+  const kept = { id: 'kept', first_name: 'Other' };
+  const data = { contacts: [lead, kept], next: null, denied: false, hold: null };
+  const connection = connectLiveAffiliateOffice({
+    doc, win, host, getSession: async () => session,
+    fetchImpl: async url => {
+      const route = new URL(url).pathname.replace('/api/affiliate-office/', '');
+      const ok = value => Response.json(envelope(value));
+      if (route === 'session') return ok(limited);
+      if (route === 'contacts') {
+        if (data.hold) await data.hold;
+        return ok({items: data.contacts, next_cursor: data.next});
+      }
+      if (route === 'tasks') return ok({items: [{id: 'task', title: 'Call Former', contact_id: lead.id}], next_cursor: null});
+      if (data.denied) return new Response(null, {status: 404});
+      if (route === 'contacts/lead') {
+        if (data.openHold) await data.openHold;
+        return ok(lead);
+      }
+      if (route === 'contacts/lead/notes') return ok({
+        items: [{id: 'note', contact_id: lead.id, body: 'Private note'}], next_cursor: null,
+      });
+      throw new Error('Unexpected route');
+    },
+  });
+  t.after(() => { connection.dispose(); win.close(); });
+  await connection.ready;
+  await settle();
+  const open = () => find('[data-contact-list] [data-value="lead"]').click();
+  return { win, host, find, data, kept, connection, open };
+}
+
+test('refresh clears revoked details, notes, linked tasks and links without erasing an unrelated task draft', async t => {
+  const { host, find, data, kept, connection, open } = await contactOffice(t, 'dashboard');
+  open();
+  await settle();
+  assert.match(host.textContent, /Private note/);
+  assert.ok(find('a[href^="mailto:"]'));
+  const task = find('[data-affiliate-form="create-task"]');
+  task.elements.title.value = 'Keep this';
+  task.elements.contact_id.value = kept.id;
+  data.contacts = [kept];
+  await connection.revalidate();
+  assert.doesNotMatch(host.innerHTML, /Former|former@example|5550001|Private note/);
+  assert.equal(find('[data-affiliate-form="update-contact"]'), null);
+  assert.equal(find('[data-affiliate-form="create-note"]'), null);
+  assert.equal(task.isConnected, true);
+  assert.equal(task.elements.title.value, 'Keep this');
+  assert.equal(task.elements.contact_id.value, kept.id);
+});
+
+test('a contact displaced by pagination keeps its draft only while an authorized read succeeds', async t => {
+  const { host, find, data, kept, connection, open } = await contactOffice(t);
+  open();
+  await settle();
+  const draft = find('[data-affiliate-form="create-note"] textarea');
+  draft.value = 'Unsaved note';
+  data.contacts = [kept];
+  data.next = 'more';
+  await connection.revalidate();
+  assert.equal(draft.isConnected, true);
+  assert.equal(draft.value, 'Unsaved note');
+  data.denied = true;
+  await connection.revalidate();
+  assert.equal(draft.isConnected, false);
+  assert.doesNotMatch(host.innerHTML, /Former|Private note/);
+});
+
+test('a denied note save removes the stale contact and blocks an earlier list from restoring it', async t => {
+  const { win, host, find, data, connection, open } = await contactOffice(t);
+  open();
+  await settle();
+  const unrelated = find('[data-affiliate-form="create-contact"] input');
+  unrelated.value = 'Keep this';
+  let resume;
+  data.hold = new Promise(resolve => { resume = resolve; });
+  const pending = connection.revalidate();
+  await settle();
+  data.denied = true;
+  const note = find('[data-affiliate-form="create-note"]');
+  note.elements.body.value = 'Draft';
+  note.dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true }));
+  await settle();
+  resume();
+  await pending;
+  assert.doesNotMatch(host.innerHTML, /Former|Private note/);
+  assert.match(host.textContent, /Other/);
+  assert.equal(unrelated.isConnected, true);
+  assert.equal(unrelated.value, 'Keep this');
+});
+
+test('a denied contact read clears its stale row and leaves unrelated form fields intact', async t => {
+  const { host, find, data, open } = await contactOffice(t);
+  const draft = find('[data-affiliate-form="create-contact"] input');
+  draft.value = 'Keep this';
+  data.denied = true;
+  open();
+  await settle();
+  assert.doesNotMatch(host.innerHTML, /Former|Private note/);
+  assert.match(host.textContent, /no longer available/);
+  assert.equal(draft.isConnected, true);
+  assert.equal(draft.value, 'Keep this');
+});
+
+test('changing a search during refresh cannot leave a removed contact visible', async t => {
+  const { win, host, find, data, kept, connection } = await contactOffice(t);
+  const field = find('[data-office-list="contacts"] input');
+  const search = term => {
+    field.value = term;
+    field.dispatchEvent(new win.Event('input', { bubbles: true }));
+  };
+  search('nothing');
+  let resume;
+  data.hold = new Promise(resolve => { resume = resolve; });
+  const pending = connection.revalidate();
+  await settle();
+  search('former');
+  assert.match(host.textContent, /Former/);
+  data.contacts = [kept];
+  resume();
+  await pending;
+  assert.doesNotMatch(host.textContent, /Former/);
+  assert.match(host.textContent, /No contacts to display/);
+});
+
+test('an older contact read cannot reopen a lead removed by a newer ownership check', async t => {
+  const { host, data, kept, connection, open } = await contactOffice(t);
+  let resume, finish;
+  data.hold = new Promise(resolve => { resume = resolve; });
+  data.openHold = new Promise(resolve => { finish = resolve; });
+  const pending = connection.revalidate();
+  await settle();
+  open();
+  await settle();
+  data.contacts = [kept];
+  resume();
+  await pending;
+  finish();
+  await settle();
+  assert.doesNotMatch(host.innerHTML, /Former|Private note/);
+  assert.match(host.textContent, /Other/);
+});
+
 test('an eligible owner explicitly signs the Office NDA before the scoped workspace opens', async t => {
   const { window } = new JSDOM('<section id="office"></section>', {
     url: origin + '/portal/?workspace=affiliate', pretendToBeVisual: true, runScripts: 'outside-only',

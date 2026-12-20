@@ -57,7 +57,8 @@ function build(out, origin, key = process.env.RVA_R12_PREVIEW_PUBLISHABLE_KEY, r
   // Before a digest deploy is created, Netlify has not assigned its URL yet.
   const allowed = origin === undefined ? 'origin => ' + immutable + '.test(origin)' : 'origin => origin === ' + JSON.stringify(origin);
   const config = {environment:'staging', supabaseUrl:project, supabaseKey:key, paymentMode:'synthetic',
-    affiliateOfficeEnabled:true, affiliateReferralsEnabled:false, advocateTestDelivery:true};
+    affiliateOfficeEnabled:true, affiliateReferralsEnabled:false, advocateTestDelivery:true,
+    advocateReassignment:origin === reviewOrigin && Boolean(reviewCommit)};
   const runtime = `(() => {
     const allowed = ${allowed};
     if (!allowed(location.origin)) throw Error("Unexpected preview origin");
