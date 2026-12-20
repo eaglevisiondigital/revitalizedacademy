@@ -39,6 +39,17 @@
     section('Part 1 - Health Diagnostic','health',diagnostic),
     section('Part 2 - Discovery Profile','discovery',window.MK4['Part 1 - Discovery Profile'])
   ];
+  // A server without edition support must continue to display the original scale.
+  const part2 = {
+    health92:'Are your bowel movements consistent in quality and frequency throughout the average week?',
+    health123:'How easy is it for you to mentally and physically relax? (1= Very hard to relax, 10=Easily relaxed)',
+    discovery62:'How confident are you that ReVitalized Academy will help you achieve your goals? (1= Almost zero confidence, 10=I KNOW ReVitalized Academy will help me!)'
+  };
+  function questionsFor(record) {
+    if (record.mk4_edition !== 2) return enrolled;
+    return enrolled.map(section => ({...section,questions:section.questions.map(q =>
+      part2[q.id] ? {...q,label:q.label.split('.')[0]+'. '+part2[q.id]} : q)}));
+  }
   const missing = (record,q) => !record.carried[q.id] && !record.answers[q.id];
   const measurements = new Set(['height','weight']);
   let epoch = 0, user, client;
@@ -178,7 +189,7 @@
     };
     const previous = lead.questions.filter(q=>record.answers[q.id] || record.carried[q.id]);
     if(previous.length) group('Earlier responses',previous.map(({id,label})=>[label,record.answers[id] || record.carried[id]]));
-    for (const {title,questions} of enrolled) {
+    for (const {title,questions} of questionsFor(record)) {
       group(title,questions.map(({id,label})=>[label,record.answers[id] ||
         (record.carried[id] ? record.carried[id]+' · Vitality Roadmap' : 'Unanswered')]));
     }
@@ -213,14 +224,14 @@
     form.autocomplete = 'off';
     form.onsubmit = event=>event.preventDefault();
     const pages = [];
-    for (const {title,questions} of enrolled) {
+    for (const {title,questions} of questionsFor(record)) {
       const visible = questions.filter(q=>!record.carried[q.id] && (editing || !answers[q.id]));
       for(let i=0;i<visible.length;i+=6) pages.push({title,items:visible.slice(i,i+6)});
     }
     if (!pages.length) {
       if (guided && record.completed && !Object.keys(matches).length) return complete(box, record);
       if (guided || !record.completed) box.append(skipProfile(),button('Finish profile', async () => {
-        await rpc('finish',null,{answers,revision:record.revision,source:record.source});
+        await rpc('finish',null,{answers,mk4_edition:record.mk4_edition,revision:record.revision,source:record.source});
         if (box.isConnected) await show(root,null);
       }));
       return;
@@ -287,7 +298,7 @@
         controls.forEach(c=>c.disabled=true);
         message.textContent = 'Saving…';
         try {
-          const updated = await rpc(finish?'finish':'save',null,{answers,revision:record.revision,source:record.source});
+          const updated = await rpc(finish?'finish':'save',null,{answers,mk4_edition:record.mk4_edition,revision:record.revision,source:record.source});
           if (!form.isConnected) return;
           Object.assign(record, updated);
           if(finish) await show(root,null);

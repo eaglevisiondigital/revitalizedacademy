@@ -81,6 +81,23 @@
   // without copying them into later enrollment submissions.
   const answers=Object.fromEntries(Object.entries(secureJourney?.savedAnswers||{})
     .filter(([key])=>!key.startsWith('lead_')));
+  // Workflow answers are upserted by key. Keep the edition alongside them
+  // through progress saves and completion, including a resume on another device.
+  const part2 = {
+    diagnostic_092:'Are your bowel movements consistent in quality and frequency throughout the average week?',
+    diagnostic_123:'How easy is it for you to mentally and physically relax? (1= Very hard to relax, 10=Easily relaxed)',
+    discovery_62:'How confident are you that ReVitalized Academy will help you achieve your goals? (1= Almost zero confidence, 10=I KNOW ReVitalized Academy will help me!)'
+  };
+  const edition = answers.mk4_edition ?? (Object.keys(answers).length ? 1 : 2);
+  if (edition !== 1 && edition !== 2) {
+    stage.textContent = 'This questionnaire version is unavailable.';
+    return;
+  }
+  if (edition === 2) {
+    answers.mk4_edition = edition;
+    for (const section of SECTIONS) section.items = section.items.map(item =>
+      part2[item.id] ? {...item,label:part2[item.id]} : item);
+  }
   // Legacy drafts have numeric section markers. Even an optional blank was
   // saved as an empty string, so a missing key indicates an unvisited field.
   const resume = SECTIONS.findIndex(section=>section.items[0].id===secureJourney?.resumeKey);
@@ -145,7 +162,7 @@
   const hydrateContext = () => {
     const fields={enrollment_session_id:context.enrollment_session_id||'',enrollment_for:context.enrollment_for||'',full_name:context.full_name||'',email:context.email||'',phone:context.phone||'',age:context.age||'',gender:context.gender||'',program_interest:context.program_interest||'',selected_plan_code:context.selected_plan_code||'',start_timeline:context.start_timeline||'',completed_by_name:context.completed_by_name||''};
     Object.entries(fields).forEach(([name,value])=>{const el=form.elements.namedItem(name);if(el)el.value=value;});
-    if(versionField)versionField.value='platform-build-checklist-mk4-step2-v1';
+    if(versionField)versionField.value='platform-build-checklist-mk4-step2-v'+edition;
     if(personPill)personPill.textContent=`Health profile for ${context.full_name}`;
     if(contextNote){
       if(context.enrollment_for==='spouse') contextNote.innerHTML=`<strong>Continuing ${esc(context.full_name)}’s profile.</strong> The adult being enrolled should answer these questions personally whenever possible. If they need help navigating the form, you may assist with their permission.`;
