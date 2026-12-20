@@ -275,7 +275,7 @@ async function exercisePreview(t, source) {
       win.eval(read('public/portal/portal-dashboard-switcher.js'));
       win.RVA_DASHBOARD_SWITCHER.mount(switcher, { current: 'account', staffRole: 'owner', healthHope: true, advocate: true });
       assert.deepEqual([...switcher.querySelectorAll('[data-dashboard]')].map(item => item.dataset.dashboard), [
-        'account', 'health-hope-live', 'advocate',
+        'account', 'health-hope-live', 'advocate', 'member',
       ]);
       switcher.querySelector('[data-dashboard="account"]').click();
       assert.equal(win.location.hash, '#dashboard');

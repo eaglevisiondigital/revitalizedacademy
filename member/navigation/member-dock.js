@@ -6,7 +6,7 @@
     coaching:'M12 4a4 4 0 0 0-4 4v2m8-2a4 4 0 0 0-4-4m4 4v2M8 13a4 4 0 0 0 8 0v-3H8zm-4 8v-1a5 5 0 0 1 4-5m12 6v-1a5 5 0 0 0-4-5',
     community:'M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm6-5a3 3 0 0 1 0 6M3 20h12v-2.5a6 6 0 0 0-12 0zm14 0h4v-2.5a5.5 5.5 0 0 0-4-5.3',
     shop:'M4 8h16l-1 13H5zm4 0V6a4 4 0 1 1 8 0v2',
-    more:'M5 5h1m5 0h1m5 0h1M5 11h1m5 0h1m5 0h1M5 17h1m5 0h1m5 0h1',
+    more:'M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01',
     book:'M12 6v15m0-15C9 3 5 3 2 4v14c4-1 7 0 10 3m0-15c3-3 7-3 10-2v14c-4-1-7 0-10 3',
     food:'M3 3v5a3 3 0 0 0 6 0V3M6 3v18m9-18c-2 3-3 6-3 9h5m0-9v18',
     check:'M7 4h10v3H7zM7 6H4v15h16V6h-3m-9 7 3 3 5-6',
@@ -26,7 +26,7 @@
     ['/member/app/','Home','home'],
     ['/member/community/','Community','community'],
     ['/member/events/','Events','events'],
-    ['/member/courses/','Learn','book'],
+    ['/member/program-library/','My Program','book'],
     ['/member/ai-coach/','Vitality Advisor','advisor'],
   ];
   const morePages = [
@@ -36,7 +36,7 @@
     ['/member/nutrition/','Nutrition','food'],
     ['/member/recipes/','Recipes','food'],
     ['/member/workouts/','Workouts','workout'],
-    ['/member/program-library/','Program Library','book'],
+    ['/member/courses/','Learn','book'],
     ['/member/progress/','Progress','progress'],
     ['/member/habits/','Habit Tracker','check'],
     ['/member/challenges/','Challenges','progress'],
@@ -50,6 +50,7 @@
     ['/member/account/#billing','Billing','card'],
     ['/member/help/','Help Center','help'],
     ['/member/','Account','coaching'],
+    ['/portal/','Staff portal','coaching'],
   ];
   const ns = 'http://www.w3.org/2000/svg';
   function icon(key) {
@@ -74,7 +75,8 @@
   }
 
   function activeKey(nav) {
-    if (/^\/member\/courses(?:\/|$)/.test(location.pathname)) return 'book';
+    if (/^\/member\/program-library(?:\/|$)/.test(location.pathname)) return 'book';
+    if (/^\/member\/courses(?:\/|$)/.test(location.pathname)) return 'more';
     if (/^\/member\/ai-coach(?:\/|$)/.test(location.pathname)) return 'advisor';
     const key = nav.dataset.rvaDock;
     return top.some(([, , item]) => item === key) ? key : 'more';
@@ -95,7 +97,9 @@
     for (const a of nav.querySelectorAll('.rva-more-list a')) {
       const href = new URL(a.href);
       const match = href.pathname === same.pathname &&
-        (!href.search || href.search === same.search) &&
+        (href.pathname === '/member/courses/'
+          ? (href.searchParams.get('view') === 'mine') === (same.searchParams.get('view') === 'mine')
+          : !href.search || href.search === same.search) &&
         (href.pathname !== '/member/account/' || (href.hash === '#notifications') === (same.hash === '#notifications'));
       if (match) a.setAttribute('aria-current','page');
       else a.removeAttribute('aria-current');
@@ -114,6 +118,8 @@
     items.className = 'rva-more-list';
     items.append(...morePages.map(([href,label,item])=>anchor(href,label,item,false)));
     more.replaceChildren(summary,items);
+    // Learn switches between the catalog, articles and My Courses without a page load.
+    more.addEventListener('toggle', () => { if (more.open) updateSelection(nav); });
     nav.classList.add('rva-unified-dock');
     nav.replaceChildren(...topLinks(activeKey(nav)), more);
     updateSelection(nav);
@@ -123,7 +129,8 @@
     const menu = document.querySelector('#more-links');
     if (!menu) return;
     menu.classList.add('rva-more-list');
-    const items = morePages.map(([href,label,key])=>anchor(href,label,key,false));
+    const items = morePages.filter(([href])=>href!=='/member/roadmap/')
+      .map(([href,label,key])=>anchor(href,label,key,false));
     const signOut = menu.querySelector('#client-sign-out');
     signOut?.prepend(icon('exit'));
     if (signOut) items.push(signOut);

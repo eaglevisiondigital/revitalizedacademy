@@ -6,6 +6,10 @@
   if(enrollment||invitation)history.replaceState(null,'',location.pathname);
   if(!window.RVA_ENV){el('status').textContent='Account configuration unavailable. Please contact support.';return;}
   const client=window.supabase.createClient(window.RVA_ENV.supabaseUrl,window.RVA_ENV.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  // Keep the confirmation on the same approved preview that began signup.
+  const env=window.RVA_ENV;
+  const signupOrigin=env.environment==='staging' && env.fallbackOrigins?.includes(location.origin)
+    ? location.origin : env.appOrigin;
   let epoch=0,identity=null,busy=false,loadRun=0;
   function status(text,error=false){el('status').textContent=text;el('status').className=error?'error':'';}
   function panel(id){for(const key of ['auth-panel','signup-confirmation','recovery-panel','recovery-confirmation','account-panel'])el(key).hidden=key!==id;}
@@ -22,6 +26,7 @@
     const details=node('details'),summary=node('summary','Review Full Agreement'),copy=node('div',a.content_text);copy.className='agreement-copy';copy.tabIndex=0;details.append(summary,copy);card.append(details);
     if(needsSignature(a)){
       details.open=true;
+      summary.textContent='Review and Sign';
       const form=node('form'),label=node('label','Your full legal name'),name=node('input');name.required=true;name.minLength=2;name.maxLength=240;name.autocomplete='name';label.append(name);
       const acceptance=node('label'),check=node('input');check.type='checkbox';check.required=true;acceptance.className='acceptance';acceptance.append(check,document.createTextNode('I am an adult, have reviewed this agreement, accept its terms, and am signing for myself.'));
       const submit=node('button','Sign Agreement');submit.type='submit';form.append(label,acceptance,submit);
@@ -60,7 +65,7 @@
     }
     for(const a of [...pending,...agreements.filter(a=>!needsSignature(a))])list.append(renderAgreement(a));
     if(pending.length)list.querySelector('summary').focus();
-    if(!agreements.length)list.append(node('p','No issued agreements are available. Reopen your original invitation or contact ReVitalized Academy.'));
+    if(!agreements.length)list.append(node('p','No agreements are linked to this signed-in account. Check the address above and reopen your private invitation. If you used another account, sign out first.'));
   }
   function showExternalPayment(card,enrollment){
     const plan=enrollment.external_payment;
@@ -134,7 +139,7 @@
       card.append(node('h3','Enrollment Complete'));
       if(fullAccess===true){
         const dashboard=node('a','Open Member Dashboard');
-        dashboard.href='/member/';
+        dashboard.href='/member/app/';
         card.append(dashboard);
       }
     }else if(enrollment.payment_satisfied===true){
@@ -154,7 +159,7 @@
     const user=data.user;if(identity&&identity!==user.id)clearPrivate();identity=user.id;const currentEpoch=epoch;
     el('account-email').textContent=user.email||'';
     try{
-      if((enrollment||invitation)&&!user.email_confirmed_at){panel('auth-panel');status('Verify your email, then reopen the original invitation.');return;}
+      if(!user.email_confirmed_at){identity=null;clearPrivate();status('Verify your email to open your agreement.');return;}
       // Expired links must not hide agreements independently available to this account.
       try{
         if(enrollment)await rpc('claim_onboarding_enrollment',{p_token:enrollment});
@@ -165,6 +170,11 @@
       enrollment=null;invitation=null;
       if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
       const context=await rpc('my_onboarding_context');if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
+      // Pending signatures always take priority, including a second agreement.
+      // Access comes only from the refreshed, authenticated server response.
+      const returnHome=context.full_access===true && context.enrollments?.some(e=>e.requirements_complete===true)
+          && context.agreements?.some(a=>a.status==='signed' && a.already_signed===true)
+          && !context.agreements.some(a=>['sent','viewed'].includes(a.status) && !a.already_signed);
       // A failed optional copy lookup must not prevent signing or account access.
       const packages=new Map();
       if(context.enrollments?.some(item=>item.program_code)){
@@ -175,7 +185,11 @@
       }
       el('enrollments').replaceChildren();el('agreements').replaceChildren();panel('account-panel');
       if(['inactive','suspended'].includes(context.access_state)){el('enrollments').append(node('h2','Your membership is '+context.access_state),node('p','Contact ReVitalized Academy to review your account status.'));status('Account signed in. Member access is '+context.access_state+'.');return;}
-      presentAgreements(context.agreements||[],message);
+      if(context.access_state==='invitation_required' && !context.agreements?.length){
+        el('agreements').append(node('p','Open the private enrollment link sent to your verified address to link your agreements to this account.'));
+        status('Enrollment invitation required.',true);
+      }else if(Array.isArray(context.agreements))presentAgreements(context.agreements,message);
+      else el('agreements').append(node('p','Unable to check agreements. Choose Refresh Status to try again.'));
       if(!context.enrollments?.length&&!context.agreements?.length){el('enrollments').append(node('h2','Open your enrollment invitation'),node('p','Reopen the original private invitation after verifying your email. If you need a new invitation, contact ReVitalized Academy.'));}
       for(const enrollment of context.enrollments||[])el('enrollments').append(renderEnrollment(enrollment,context.full_access,packages));
       if(context.full_access===true){
@@ -184,15 +198,25 @@
         profile.append(link,node('p','Update your answers or download your coaching plan.'));
         el('enrollments').append(profile);
       }
+      if(returnHome)location.replace('/member/app/');
     }catch(error){if(currentEpoch!==epoch||serial!==loadRun)return;clearPrivate();status(error.message||'Unable to load your enrollment. Reopen the original invitation.',true);}
   }
   el('login-form').addEventListener('submit',event=>{event.preventDefault();if(!event.target.reportValidity())return;action(el('sign-in'),async()=>{status('Signing in…');const r=await client.auth.signInWithPassword({email:el('email').value.trim().toLowerCase(),password:el('password').value});if(r.error)throw r.error;await load();});});
-  el('create-account').addEventListener('click',()=>{if(!el('login-form').reportValidity())return;if(el('password').value.length<10){status('Choose a password with at least 10 characters.',true);return;}action(el('create-account'),async()=>{const email=el('email').value.trim().toLowerCase(),run=epoch;const r=await client.auth.signUp({email,password:el('password').value,options:{emailRedirectTo:window.RVA_ENV.appOrigin+'/member/onboarding/'}});if(r.error)throw r.error;if(run!==epoch)return;el('password').value='';if(r.data.session){await load();return;}el('signup-email').textContent=email;panel('signup-confirmation');status('Check your email to confirm your account.');el('signup-confirmation').focus();});});
+  el('create-account').addEventListener('click',()=>{if(!el('login-form').reportValidity())return;if(el('password').value.length<10){status('Choose a password with at least 10 characters.',true);return;}action(el('create-account'),async()=>{const email=el('email').value.trim().toLowerCase(),run=epoch;const r=await client.auth.signUp({email,password:el('password').value,options:{emailRedirectTo:signupOrigin+'/member/onboarding/'}});if(r.error)throw r.error;if(run!==epoch)return;el('password').value='';if(r.data.session){await load();return;}el('signup-email').textContent=email;panel('signup-confirmation');status('Check your email to confirm your account.');el('signup-confirmation').focus();});});
   for(const id of ['back-to-sign-in','recovery-back','recovery-confirmation-back'])el(id).addEventListener('click',()=>{panel('auth-panel');status('Sign in with the email on your invitation.');});
   el('open-recovery').addEventListener('click',()=>{panel('recovery-panel');el('recovery-email').value=el('email').value;el('recovery-email').focus();});
   el('recovery-form').addEventListener('submit',event=>{event.preventDefault();if(!event.target.reportValidity())return;action(event.target.querySelector('button'),async()=>{const r=await client.functions.invoke('member-password-reset',{body:{email:el('recovery-email').value.trim().toLowerCase()}});if(r.error)throw Error('Unable to request a reset email. Please try again.');panel('recovery-confirmation');status('Reset request received. Check your email.');el('recovery-confirmation').focus();});});
   el('refresh').addEventListener('click',()=>action(el('refresh'),load));
   el('sign-out').addEventListener('click',async()=>{enrollment=null;invitation=null;identity=null;clearPrivate();try{const r=await client.auth.signOut();status(r.error?'Sign-out could not be completed. Please close this tab and retry.':'Signed out.',!!r.error);}catch{status('Sign-out could not be completed. Please close this tab and retry.',true);}});
-  client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){identity=null;enrollment=null;invitation=null;clearPrivate();status('Signed out.');}else if(session?.user?.id&&identity&&identity!==session.user.id){identity=null;clearPrivate();setTimeout(load,0);}});
+  client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){identity=null;enrollment=null;invitation=null;clearPrivate();status('Signed out.');}else if(event==='SIGNED_IN'&&session?.user?.id&&!identity&&!busy){
+    // Email confirmation can finish in another tab while this one holds the private claim.
+    setTimeout(()=>{if(!identity&&!busy)load();},0);
+  }else if(session?.user?.id&&identity&&identity!==session.user.id){identity=null;clearPrivate();setTimeout(load,0);}});
+  // An assignment may have arrived while this tab was in the background.
+  // Never replace a signer's in-progress form or a login/recovery screen.
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible' && identity && !busy && !el('account-panel').hidden &&
+       !el('agreements').querySelector('form'))load();
+  });
   load();
 })();

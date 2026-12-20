@@ -66,6 +66,11 @@
         return;
       }
       if (identity !== userId) lock('Checking your account access…');
+      if (identity !== userId && window.RVAPendingAgreement) {
+        // An optional lookup failure cannot grant or revoke member access.
+        if (await window.RVAPendingAgreement(client, isCurrent).catch(() => false)) return;
+        if (!isCurrent()) return;
+      }
       const allowed = await read('member_paid_access_allowed');
       if (!isCurrent()) return;
       if (allowed !== true) {

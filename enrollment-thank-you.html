@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/app/pending-agreement.js"></script>
   <title>Application Received | ReVitalized Academy</title>
   <link rel="stylesheet" href="css/enrollment82.css?v=82">
   <link rel="stylesheet" href="css/header87-continuity.css?v=89">
@@ -86,6 +90,15 @@
         a.textContent=label;
         actions.append(a);
       };
+
+      button('/member/onboarding/','Review issued agreements','secondary');
+      window.addEventListener('DOMContentLoaded',async()=>{
+        const env=window.RVA_ENV;
+        if(!env||!window.supabase||!window.RVAPendingAgreement)return;
+        const client=window.supabase.createClient(env.supabaseUrl,env.supabaseKey);
+        const {data}=await client.auth.getUser();
+        if(data?.user)await window.RVAPendingAgreement(client,()=>true).catch(()=>false);
+      });
 
       if (context?.selected_plan_code === 'holistic-foundations') {
         title.textContent='Next: Activate Holistic Foundations';

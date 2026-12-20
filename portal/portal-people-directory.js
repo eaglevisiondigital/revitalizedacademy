@@ -27,6 +27,60 @@
     return value?portal.formatDate(value,true):"—";
   }
 
+  // Review only. Never select, hide, persist or change the underlying record.
+  function cleanupReasons(row){
+    const reasons=[];
+    const email=String(row.email||"").trim().toLowerCase();
+    const name=[row.first_name,row.last_name].map(value=>String(value||"").trim()).join(" ").trim()
+      || String(row.person_name||"").trim();
+    if(/^[^@\s]+@(?:[\w-]+\.)*(?:example\.(?:com|org|net)|invalid|test|example|localhost)$/.test(email))
+      reasons.push("R1 reserved email domain");
+    if(/^(?:test|demo|dummy|junk|fake|synthetic|sample)[+._-]?(?:\d+|user|client|member|account)?@/.test(email))
+      reasons.push("R2 placeholder mailbox");
+    if(/^(?:test|demo|dummy|junk|fake|synthetic|sample)\s+(?:test|user|client|member|account|record|person)(?:\s*\d+)?$/i.test(name))
+      reasons.push("R3 placeholder full name");
+    return reasons;
+  }
+
+  // Use only fields the current list already received. Task and appointment IDs
+  // identify their own rows, so the hint follows the associated contact instead.
+  function appendReviewHint(container,row){
+    const env=window.RVA_ENV;
+    if(env?.environment!=="staging" ||
+      !["bvooallokgfktssadsrv","ferlxtisjxdvkjkgkqiy"].includes(env.projectRef) ||
+      env.supabaseUrl!=="https://"+env.projectRef+".supabase.co" ||
+      portal.currentStaffRole?.()!=="owner")return;
+    const id=row.contact_id||row.id;
+    if(!id)return;
+    const reasons=cleanupReasons(row);
+    if(!reasons.length)return;
+    const label="Review only · v1 · "+reasons.join(" · ");
+    if(container.tagName==="OPTION"){
+      container.dataset.reviewId=id;
+      container.label=container.textContent+" · "+label;
+      return;
+    }
+    const flag=document.createElement("span");
+    flag.dataset.reviewId=id;
+    flag.style.display="block";
+    flag.textContent=label;
+    container.append(flag);
+  }
+  portal.appendReviewHint=appendReviewHint;
+
+  function clearReviewHints(){
+    for(const hint of document.querySelectorAll("[data-review-id]")){
+      if(hint.tagName==="OPTION"){
+        hint.removeAttribute("label");
+        delete hint.dataset.reviewId;
+      }else hint.remove();
+    }
+  }
+  document.addEventListener("ra:staff-access-reset",clearReviewHints);
+  document.addEventListener("ra:permissions-loaded",()=>{
+    if(portal.currentStaffRole?.()!=="owner")clearReviewHints();
+  });
+
   function render(rows){
     const body=el("contacts-body");
     body.replaceChildren();
@@ -66,6 +120,7 @@
       const small=document.createElement("span");
       small.textContent=[row.email,row.phone].filter(Boolean).join(" · ");
       wrap.append(strong,small); name.append(wrap);
+      appendReviewHint(wrap,row);
 
       const stage=document.createElement("td"); stage.append(portal.makeBadge?portal.makeBadge(row.lifecycle_stage):document.createTextNode(portal.titleCase(row.lifecycle_stage||"")));
       const assess=document.createElement("td"); assess.textContent=portal.titleCase(row.vitality_status||"not_started");

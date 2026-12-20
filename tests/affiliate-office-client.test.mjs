@@ -197,6 +197,7 @@ test('an eligible owner explicitly signs the Office NDA before the scoped worksp
     ['Owner', '/portal/', null],
     ['Health & Hope Live', '/portal/health-hope-live', null],
     ['Advocate', '/portal/?workspace=affiliate', 'page'],
+    ['Member', '/member/app/', null],
   ]);
 
   host.querySelector('[data-affiliate-action="open-contact"]').click();

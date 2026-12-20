@@ -19,6 +19,7 @@
   }
 
   function renderScore(root, data, loading, intake) {
+    if (!root.getElementById('score-guidance')) return;
     const el = id => root.getElementById(id);
     const profile = intake?.summary();
     const current = numeric(data?.health_score);

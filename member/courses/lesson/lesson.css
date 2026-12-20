@@ -1,0 +1,7 @@
+body { margin: 0; color: var(--ra-review-paper); }
+header { background: var(--ra-review-paper); text-align: center; padding: 10px; }
+header img { display: block; margin: auto; width: clamp(128px, 33vw, 172px); }
+main { max-width: 62rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+a { display: inline-block; color: inherit; padding-block: .5rem; text-underline-offset: .25rem; }
+h1 { font-size: clamp(1.5rem, 5vw, 2.5rem); overflow-wrap: anywhere; }
+iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; background: #000; }
