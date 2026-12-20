@@ -15,11 +15,15 @@ function build(env=process.env,output=path.join(root,'dist')){
  const proofRoot=path.join(__dirname,'staging/enrollment-329');
  // Pinned MK4 entry point from b085581. Keep the shared release allowlist untouched.
  const intake=corrections ? ['index.html','intake.css','intake.js','questions.js'].map(name=>'member/intake/'+name) : [];
+ const mk4 = env.CONTEXT==='deploy-preview' && env.NETLIFY==='true' &&
+   (env.HEAD || env.BRANCH)==='codex/rva-enrollment-part2';
+ const memberFiles=mk4 ? ['member/profile-preferences.js','portal/vitality-question-catalog.js',
+   ...['index.html','intake.css','intake.js','questions.js','health-guide.js','health-questions.js'].map(name=>'member/intake/'+name)] : [];
  const staffHelp=preview?.name==='staff-help';
  const publicFiles=require('../config/public-files.json');
  const files=staffHelp
   ? publicFiles.filter(file=>file==='portal/index.html'||(/^(assets|css|data|js|portal)\//.test(file)&&!file.endsWith('.html')))
-  : [...publicFiles,...(enrollmentPayments?enrollmentCheckoutFiles:[]),...intake];
+  : [...publicFiles,...memberFiles,...(enrollmentPayments?enrollmentCheckoutFiles:[]),...intake];
  // Resolve and validate before touching the output; never publish the repository root.
  if(path.resolve(output)===root)throw Error('Cannot publish repository root');
  fs.rmSync(output,{recursive:true,force:true});fs.mkdirSync(output,{recursive:true});
