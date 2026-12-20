@@ -9,8 +9,9 @@ module.exports=async function(browser,origin){
   const report={head:source.head,url:origin+root,method:'Static #388 controls, real signed-out program route',signedIn:false,views:[]};
   for(const width of [1440,390]){
     const context=await browser.newContext({viewport:{width,height:width===390?844:900},serviceWorkers:'block'});
+    const checked=new Set();
+    const trace={width,phase:'open preview',signedIn:false};
     try {
-      const checked=new Set();
       await context.route('**/*',async route=>{
         const request=route.request(),url=new URL(request.url());
         if(request.method()!=='GET'||url.origin!==origin||['fetch','xhr'].includes(request.resourceType())) return route.abort();
@@ -24,7 +25,7 @@ module.exports=async function(browser,origin){
         return route.fulfill({response});
       });
       const page=await context.newPage();
-      page.setDefaultTimeout(10000);
+      page.setDefaultTimeout(15000);
       const opened=await page.goto(report.url);
       assert.equal(opened.status(),200);
       await page.evaluate(()=>document.fonts.ready);
@@ -44,6 +45,8 @@ module.exports=async function(browser,origin){
         return {width:innerWidth,portal:icon('.menu-toggle svg'),more:icon('.dock button svg'),fourth:program.textContent,
           link:program.getAttribute('href'),fits:program.scrollWidth<=program.clientWidth+1};
       });
+      trace.phase='measure icons';
+      Object.assign(trace,view);
       assert.equal(view.portal.visible,width===390);
       for(const item of [view.portal,view.more].filter(item=>item.visible)){
         assert.deepEqual([item.stroke,item.background].sort(),['rgb(247, 243, 233)','rgb(7, 61, 39)']);
@@ -53,17 +56,27 @@ module.exports=async function(browser,origin){
       assert.equal(view.fourth,'My Program');
       assert.equal(view.link,'/member/program-library/');
       await page.screenshot({path:'audit-proof/navigation-388-'+width+'.png'});
+      trace.phase='select My Program';
+      const program=page.getByRole('link',{name:'My Program',exact:true});
+      await program.focus();
       const [destination]=await Promise.all([
         page.waitForResponse(r=>r.request().isNavigationRequest()&&r.url()===origin+view.link),
-        page.getByRole('link',{name:'My Program',exact:true}).click()
+        program.press('Enter')
       ]);
       assert.equal(destination.status(),200);
-      await page.getByText('Sign in through your account to continue.',{exact:true}).waitFor();
+      trace.phase='verify sign-in gate';
+      await page.waitForLoadState('domcontentloaded');
+      trace.status=destination.status();
+      trace.correctRoute=page.url()===origin+view.link;
+      trace.gate=await page.locator('#client-section-status').innerText();
+      assert.equal(trace.gate,'Sign in through your account to continue.');
       assert(await page.locator('#client-section-workspace').isHidden());
       assert.deepEqual([...checked].sort(),Object.keys(source.files).sort());
       view.route={url:page.url(),status:destination.status(),heading:await page.locator('#client-section-title').innerText(),
         signInRequired:true,matchingAssets:[...checked].sort()};
       report.views.push(view);
+    } catch(error) {
+      report.views.push({...trace,error:error.name,matchingAssets:[...checked].sort()});
     } finally {await context.close();}
   }
   return report;

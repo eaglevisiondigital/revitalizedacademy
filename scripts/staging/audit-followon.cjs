@@ -21,7 +21,7 @@ const wins = {
 
 // Use #390's exact lockfile integrity and script / notice checks. Extract only two
 // files to memory at build time. No install hooks, app startup or external CDN.
-function isolatedSdk(write) {
+function isolatedSdk(write,source) {
   const archive = execFileSync('curl', ['-qfsS', '--max-time', '30', '--retry', '2',
     'https://registry.npmjs.org/@supabase/supabase-js/-/supabase-js-2.120.1.tgz'], {maxBuffer:8*1024*1024});
   assert.equal(hash(archive,'sha512','base64'), 'l1a9R/CWyEzjoxhEiYOr80RnX2znPHOZBJetxDjOV/CqJx+O0KPLXY9plsahFL7rs0OgNYQB4gOfijDAL7x9QQ==');
@@ -33,10 +33,16 @@ function isolatedSdk(write) {
   const base = 'member/navigation/supabase-2.120.1';
   write(base+'.js',script);
   write(base+'.LICENSE.txt',license);
-  write('previews/isolated-sdk/index.html', '<!doctype html><meta charset="utf-8">'+
-    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'self\'">'+
-    '<title>Supabase 2.120.1</title><script src="/'+base+'.js" integrity="'+integrity+'"></script>'+
-    '<a href="/'+base+'.LICENSE.txt">LICENSE</a>');
+  // Reproduce the exact HTML used by #390's isolated founder test.
+  // The test page CSP permits only its integrity-pinned SDK. No RPCs.
+  const page = source('member/roadmap/index.html').toString()
+    .replace('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"',
+      '/'+base+'.js" integrity="'+integrity+'"')
+    .replace('  <script defer src="/member/app/pending-agreement.js"></script>\n','');
+  assert.equal(hash(page),'b9d409c7772a4ee024df4fb63afb4c862c3a289ac49caa46a6039f1f926376c2');
+  write('previews/isolated-sdk/index.html',page);
+  write('member/roadmap/client-roadmap.css',source('member/roadmap/client-roadmap.css'));
+  return integrity;
 }
 
 function build(env, output) {
@@ -112,11 +118,12 @@ function build(env, output) {
     write(file,data);
   }
   require('./audit-navigation.cjs')(write,read);
-  isolatedSdk(write);
+  const sdkIntegrity=isolatedSdk(write,read);
   write('js/supabase.min.js',read('node_modules/@supabase/supabase-js/dist/umd/supabase.js'));
   write('runtime-config.js','window.RVA_PUBLIC_CONFIG='+JSON.stringify(c)+';\n');
   write('_redirects','/ /portal/ 302\n/login /portal/ 302\n');
-  write('_headers',"/*\n  Content-Security-Policy: connect-src 'self' "+c.supabaseUrl+" wss://"+project+".supabase.co; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'\n  X-Robots-Tag: noindex, nofollow, noarchive\n");
+  write('_headers',"/*\n  Content-Security-Policy: connect-src 'self' "+c.supabaseUrl+" wss://"+project+".supabase.co; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'\n  X-Robots-Tag: noindex, nofollow, noarchive\n"+
+    "/previews/isolated-sdk/*\n  Content-Security-Policy: default-src 'none'; script-src '"+sdkIntegrity+"'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'\n");
   write('justyn-preview-build.json',JSON.stringify({commit:env.COMMIT_REF,projectRef:project}));
   return {environment:c.environment,projectRef:project,commit:env.COMMIT_REF};
 }

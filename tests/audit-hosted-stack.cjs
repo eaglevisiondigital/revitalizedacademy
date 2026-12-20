@@ -114,8 +114,11 @@ async function inspect(n,browser) {
       ? ['function bristolPicker(', 'bristolPicker(document)', 'bristol_stool_type', 'bristolTypes.forEach']
         .every(token=>js.body.includes(token)) : null;
     result.progressIncludesScript=files.get('/member/progress/').body?.includes(progress);
+    const sdkTag=git('show',heads[390]+':member/roadmap/index.html').toString()
+      .split('\n').find(line=>line.includes(sdk+'.js')).trim();
+    result.sdkTagMatches=files.get(sdkPage).body?.includes(sdkTag);
     result.sdkVerified=[sdk+'.js',sdk+'.LICENSE.txt'].every(p=>result.paths[p].integrity);
-    if(result.sdkVerified && files.get(sdkPage).status===200 && files.get(sdkPage).body.includes(sdk+'.js')) {
+    if(result.sdkVerified && result.sdkTagMatches && files.get(sdkPage).status===200 && files.get(sdkPage).body.includes(sdk+'.js')) {
       await browse(browser,result,files,390,checkSdk);
     }
   }
