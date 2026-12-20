@@ -112,6 +112,16 @@ function readIntake({answers, carried, reported_age, contact_id}, provenance) {
 
 function mapMemberInput(record, binding) {
   validateBinding(record, binding);
+  // Unmarked snapshots predate the Part 2 wording. Preserve the direction
+  // as evidence, never transform the original scale or introduce a weight.
+  const edition = Object.hasOwn(record,'mk4_edition') ? record.mk4_edition : 1;
+  if (edition !== 1 && edition !== 2) throw Error('V4_INTAKE_EDITION_INVALID');
+  const intakeQuestions = {
+    health92: {edition},
+    health123: {edition, one:edition === 1 ? 'Easily relaxed' : 'Very hard to relax',
+      ten:edition === 1 ? 'Very hard to relax' : 'Easily relaxed'},
+    discovery62: {edition}
+  };
   const provenance = {assessment: {}, intake: {}};
   const assessment = readAssessment(record, provenance);
   const intake = readIntake(record, provenance);
@@ -119,7 +129,7 @@ function mapMemberInput(record, binding) {
   // fields to Justyn's stage signals is present in the question catalog.
   return {
     observations: {},
-    scoringInput: {assessment, intake, provenance,
+    scoringInput: {assessment, intake, intakeQuestions, provenance,
       roadmapRevision: record.roadmap_revision, profileRevision: record.revision}
   };
 }

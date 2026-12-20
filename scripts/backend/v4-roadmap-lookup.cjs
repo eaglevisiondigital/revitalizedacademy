@@ -4,7 +4,7 @@ const {createHash} = require('node:crypto');
 const {mapMemberInput} = require('./v4-member-input.cjs');
 
 const bindingKeys = ['contact_id', 'member_user', 'source', 'revision', 'roadmap_revision'];
-const recordKeys = [...bindingKeys, 'completed', 'roadmap_missing', 'roadmap', 'answers', 'carried', 'reported_age'];
+const recordKeys = [...bindingKeys, 'completed', 'roadmap_missing', 'roadmap', 'answers', 'carried', 'reported_age', 'mk4_edition'];
 const uuid = value => typeof value === 'string' && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 const revision = value => Number.isSafeInteger(value) && value > 0;
 

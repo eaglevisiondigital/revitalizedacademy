@@ -154,3 +154,24 @@ test('Journey displays the same diagnostic edits and restores each answer under 
   assert.equal('10. '+label('010'),onset);
   assert.equal(stage.querySelector('[data-question-id=diagnostic_010] .health91-question-number').textContent,'10');
 });
+
+test('Coach reads stored Diagnostic 92/123 and Discovery 62 with original labels and literal answers',async t=>{
+  for(const edition of [undefined,1,2]){
+    const answers={health92:'Same all week',health123:'2',discovery62:'9'};
+    const doc=await open(t,{answers,...(edition ? {mk4_edition:edition} : {})},'?coach');
+    const picker=doc.querySelector('select[aria-label=Client]');
+    picker.value='member';
+    picker.dispatchEvent(new doc.defaultView.Event('change'));
+    await tick();
+    const fields=[...doc.querySelectorAll('dt')];
+    const expected=edition===2
+      ? ['92. Are your bowel movements','123. How easy','62. How confident']
+      : ['92. Do you have the consistency','123. How easy','62. How confident'];
+    for(const [index,start] of expected.entries()){
+      const field=fields.find(f=>f.textContent.startsWith(start));
+      assert.equal(field.nextElementSibling.textContent,Object.values(answers)[index]);
+      if(index===1) assert.ok(field.textContent.includes(edition===2?'1= Very hard to relax':'1= Easily relaxed'));
+      if(index===2) assert.ok(field.textContent.includes(edition===2?'Almost zero confidence':'(1-10)'));
+    }
+  }
+});
