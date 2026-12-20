@@ -2,8 +2,16 @@ BEGIN;
 
 -- The generic staff RPC always chooses a retired route. The service-only
 -- enrollment RPC resolves the approved plan and market independently.
-REVOKE EXECUTE ON FUNCTION public.staff_create_payment_request(uuid,jsonb,text,uuid)
-  FROM PUBLIC, anon, authenticated, service_role;
+DO $guard$
+BEGIN
+  IF to_regprocedure('public.staff_create_payment_request(uuid,jsonb,text,uuid)') IS NOT NULL THEN
+    REVOKE EXECUTE ON FUNCTION public.staff_create_payment_request(uuid,jsonb,text,uuid)
+      FROM PUBLIC, anon, authenticated, service_role;
+  ELSIF EXISTS (SELECT FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname='staff_create_payment_request') THEN
+    RAISE EXCEPTION 'Unexpected staff payment request signature';
+  END IF;
+END;
+$guard$;
 
 -- Cover server-side invoice creation and old webinar links, too. Leave
 -- historical requests, refunds and ledger reconciliation available.
@@ -80,14 +88,28 @@ CREATE OR REPLACE FUNCTION public.preview_enrollment_plans(p_contact_id uuid,p_c
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
   SELECT private.portal_payment_terms(private.preview_enrollment_plans(p_contact_id,p_country))
 $$;
-CREATE OR REPLACE FUNCTION public.production_client_enrollment_state(p_contact_id uuid)
-RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
-  SELECT private.portal_payment_terms(private.production_client_enrollment_state(p_contact_id))
-$$;
-CREATE OR REPLACE FUNCTION public.save_production_client_plan_intent(p_contact_id uuid,p_plan_code text)
-RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
-  SELECT private.portal_payment_terms(private.save_production_client_plan_intent(p_contact_id,p_plan_code))
-$$;
+DO $guard$
+BEGIN
+  IF to_regprocedure('private.production_client_enrollment_state(uuid)') IS NULL
+     AND to_regprocedure('private.beta_client_enrollment_state(uuid)') IS NOT NULL
+     AND to_regprocedure('public.production_client_enrollment_state(uuid)') IS NOT NULL
+     AND NOT EXISTS (SELECT FROM pg_proc WHERE proname='save_production_client_plan_intent') THEN
+    -- Legacy TEST uses a distinct owner-gated beta state RPC and has no intent RPC.
+    -- Preserve that implementation and never install wrappers with missing callees.
+    NULL;
+  ELSE
+    CREATE OR REPLACE FUNCTION public.production_client_enrollment_state(p_contact_id uuid)
+    RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
+      SELECT private.portal_payment_terms(private.production_client_enrollment_state(p_contact_id))
+    $$;
+    CREATE OR REPLACE FUNCTION public.save_production_client_plan_intent(p_contact_id uuid,p_plan_code text)
+    RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
+      SELECT private.portal_payment_terms(private.save_production_client_plan_intent(p_contact_id,p_plan_code))
+    $$;
+  END IF;
+END;
+$guard$;
+
 CREATE OR REPLACE FUNCTION public.record_external_enrollment_deposit(p_contact_id uuid,p_activation_id uuid,
   p_plan_code text,p_deposit_cents integer,p_frequency text,p_installment_count integer,p_first_due_date date,
   p_threshold_cents integer DEFAULT NULL,p_deposit_frequency text DEFAULT NULL,

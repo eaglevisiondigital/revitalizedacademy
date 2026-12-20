@@ -84,3 +84,25 @@ An ignored 395-file `production-dist` directory predated this work. It was moved
 | Release builder and office recovery | 10 builder tests passed on local fixtures. Office recovery passed 99 and skipped two optional tests requiring the full pinned snapshot. Counts across suites overlap. |
 
 **Open verification.** The Cloud proxy blocked pinned public assets with HTTP 403 and Netlify's file API returned 401. The full production build and its hosted contents could not be verified. Automatic approval review rejected the Netlify all-variable lookup, which can return secret values. No hosted key inventory is claimed. Before a separate release, verify hosted variable names without exposing values, reconcile the migration history, and run the complete pinned build and packaged payment tests. No release is authorized by this review.
+
+## Round 1 TEST evidence for draft #406
+
+Step Zero matched `rva-nmi-billing-preview-336` to `nqijwrtgnivvkocwqkmh`, a non-default branch of ReVitalized Academy Staging. A read-only transaction confirmed read-only mode, four target relations and zero matching ledger entries. The branch reported a historical migration failure despite a healthy database. The legacy TEST schema lacks the retired generic staff RPC, private enrollment state and plan intent functions. The revised migration tolerates the absent RPC and preserves the existing owner-gated beta state path without creating broken wrappers. That beta path has no new response masking proof. The full-schema wrapper path remains unproven on this branch.
+
+Both files rehearsed together with rollback. The migration service then recorded the following versions on TEST. Match by name before any future reconciliation to avoid replaying either migration.
+
+| Source version | Migration | TEST ledger version |
+| --- | --- | --- |
+| 20261219130116 | restrict_new_payment_routes | 20261220015441 |
+| 20261219130154 | restrict_preview_receipt_methods | 20261220015444 |
+
+All six triggers were enabled. Transactional probes verified the following.
+
+- A synthetic unsupported request route failed with `payments_unavailable`.
+- A synthetic unsupported manual receipt method failed with `Unsupported payment method`.
+- An existing NMI route accepted a same-value update on one row. A synthetic sandbox CA NMI request inserted one row. Both rolled back and a follow-up count found zero requests with the synthetic marker.
+- An arbitrary USD insert was denied by the existing USD fixture guard with `link_unavailable`. No USD success claim or gateway call.
+
+### Release manifest decision
+
+No additions to `config/release-338-public-files.json` are needed. The `review_338` group already includes `portal/index.html` and `portal/portal-action-center.js` with pinned-base reconciliation. The `nmi_only` group includes `portal/portal-overrides.js` and `portal/portal-payment-requests.js`. The server help runtime imports `portal/help-seeds/billing.json` directly. It does not belong in the public overlay. Edge handlers, migrations, tests and docs are outside that overlay. Keep the pinned inventory and preservation hashes unchanged. The release lock, assets and portal suites passed 16 tests. No release or production database action.
