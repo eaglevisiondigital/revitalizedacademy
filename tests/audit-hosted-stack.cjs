@@ -119,8 +119,15 @@ async function inspect(n,browser) {
       await browse(browser,result,files,390,checkSdk);
     }
   }
-  if((n==='387' || staged) && paths[387].every(p=>result.paths[p].matchesSource)) {
+  // Netlify can add a preview toolbar to HTML. Load only the three exact
+  // source assets and reject all other script URLs, writes and SDK calls.
+  if((n==='387' && result.target===staging || staged) && files.get(csv).html &&
+      paths[387].slice(1).every(p=>matchesSource(heads[387],p,files.get(p)))) {
     await browse(browser,result,files,390,reviewCSV);
+  }
+  if(staged) {
+    try { result.intake=await require('./audit-intake-render.cjs')(browser,origin); }
+    catch(e) { result.intake={error:e.name, signedIn:false}; }
   }
   const nav=n==='388' && result.paths[standard].matchesSource && result.paths['/member/navigation/member-dock.css'].matchesSource;
   const brand=n===review && result.commitReceipt && result.paths[logo].matchesSource && result.paths[standard].matchesSource;
