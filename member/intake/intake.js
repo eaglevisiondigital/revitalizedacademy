@@ -46,7 +46,8 @@
     discovery62:'How confident are you that ReVitalized Academy will help you achieve your goals? (1= Almost zero confidence, 10=I KNOW ReVitalized Academy will help me!)'
   };
   function questionsFor(record) {
-    if (record.mk4_edition !== 2) return enrolled;
+    if (!Object.hasOwn(record,'mk4_edition') || record.mk4_edition === 1) return enrolled;
+    if (record.mk4_edition !== 2) throw Error('Unknown questionnaire edition');
     return enrolled.map(section => ({...section,questions:section.questions.map(q =>
       part2[q.id] ? {...q,label:q.label.split('.')[0]+'. '+part2[q.id]} : q)}));
   }

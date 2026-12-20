@@ -16,7 +16,7 @@ function build(env=process.env,output=path.join(root,'dist')){
  // Pinned MK4 entry point from b085581. Keep the shared release allowlist untouched.
  const intake=corrections ? ['index.html','intake.css','intake.js','questions.js'].map(name=>'member/intake/'+name) : [];
  const mk4 = env.CONTEXT==='deploy-preview' && env.NETLIFY==='true' &&
-   (env.HEAD || env.BRANCH)==='codex/rva-enrollment-part2';
+   ['codex/rva-enrollment-part2','codex/rva-original-question-versions'].includes(env.HEAD || env.BRANCH);
  const memberFiles=mk4 ? ['member/profile-preferences.js','portal/vitality-question-catalog.js',
    ...['index.html','intake.css','intake.js','questions.js','health-guide.js','health-questions.js'].map(name=>'member/intake/'+name)] : [];
  const staffHelp=preview?.name==='staff-help';
