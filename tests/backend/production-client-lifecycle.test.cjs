@@ -434,10 +434,10 @@ for (const phased of [false,true]) test(phased
   assert.equal(await value('SELECT count(*)::int FROM private.payment_requests WHERE activation_id=$1',[activation]),0);
 });
 
-async function assignedAccountFixture(verified) {
+async function assignedAccountFixture(verified, createAfterIssue = false) {
   const email = await value('SELECT email FROM contacts WHERE id=$1', [contact]);
-  const client = await user(null, email);
-  if (!verified) await q('UPDATE auth.users SET email_confirmed_at=NULL WHERE id=$1', [client]);
+  let client = createAfterIssue ? null : await user(null, email);
+  if (client && !verified) await q('UPDATE auth.users SET email_confirmed_at=NULL WHERE id=$1', [client]);
   await saveEnrollment();
   await q(`UPDATE app_runtime_config SET config_value='{"status":"released"}'
     WHERE config_key='production_client_agreement_publication'`);
@@ -452,6 +452,12 @@ async function assignedAccountFixture(verified) {
     VALUES($1,$2,true,true,'monthly','CAD','holistic_foundations_3_month')`, [program, template]);
   const id = (await actor(owner, 'SELECT public.prepare_client_contract($1,$2,$3,true) AS id',
     [contact, template, {client_name:'TEST Adult'}])).rows[0].id;
+  if (createAfterIssue) {
+    assert.equal(await value('SELECT user_id FROM client_access WHERE contact_id=$1',[contact]),null);
+    await q("UPDATE notification_delivery_jobs SET status='sent',provider_message_id='local' WHERE client_agreement_id=$1",[id]);
+    client = randomUUID();
+    await q('INSERT INTO auth.users(id,email,email_confirmed_at) VALUES ($1,$2,NULL)',[client,email]);
+  }
   const context = async (who = client) => (await actor(who, 'SELECT public.my_onboarding_context() AS c')).rows[0].c;
   const state = async () => (await actor(owner, 'SELECT public.production_client_enrollment_state($1) AS s', [contact])).rows[0].s;
   return { client, id, context, state };
@@ -496,6 +502,23 @@ test('later verification finds a delivered agreement for the verified address on
   assert.equal((await context()).agreements[0].client_agreement_id, id);
   assert.equal((await state()).account_claimed, true);
   assert.equal((await context()).full_access, false);
+});
+
+test('an account created after issue sees the agreement only after confirming the recipient email',async()=>{
+  const {client,id,context,state}=await assignedAccountFixture(false,true);
+  assert.deepEqual((await context()).agreements,[]);
+  assert.equal((await state()).account_claimed,false);
+  await q('UPDATE auth.users SET email_confirmed_at=clock_timestamp() WHERE id=$1',[client]);
+  assert.deepEqual((await context(other)).agreements,[]);
+  const result=await context();
+  assert.equal(result.agreements.length,1);
+  assert.equal(result.agreements[0].client_agreement_id,id);
+  assert.equal(result.agreements[0].signer_role,'primary_client');
+  assert.equal(result.full_access,false);
+  assert.equal((await state()).account_claimed,true);
+  assert.equal((await context()).agreements[0].client_agreement_id,id);
+  assert.equal(await value(`SELECT count(*)::int FROM contact_activity
+    WHERE contact_id=$1 AND activity_type='assigned_enrollment_linked'`,[contact]),1);
 });
 
 test('legacy assignment recovery requires the current verified recipient and one live, delivered invitation', async () => {
