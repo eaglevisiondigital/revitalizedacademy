@@ -134,7 +134,7 @@
       card.append(node('h3','Enrollment Complete'));
       if(fullAccess===true){
         const dashboard=node('a','Open Member Dashboard');
-        dashboard.href='/member/';
+        dashboard.href='/member/app/';
         card.append(dashboard);
       }
     }else if(enrollment.payment_satisfied===true){
@@ -201,5 +201,11 @@
     // Email confirmation can finish in another tab while this one holds the private claim.
     setTimeout(()=>{if(!identity&&!busy)load();},0);
   }else if(session?.user?.id&&identity&&identity!==session.user.id){identity=null;clearPrivate();setTimeout(load,0);}});
+  // An assignment may have arrived while this tab was in the background.
+  // Never replace a signer's in-progress form or a login/recovery screen.
+  document.addEventListener('visibilitychange',()=>{
+    if(document.visibilityState==='visible' && identity && !busy && !el('account-panel').hidden &&
+       !el('agreements').querySelector('form'))load();
+  });
   load();
 })();

@@ -1050,3 +1050,47 @@ test('library exact catalog attachment resolves into one assignable agreement wi
   assert.doesNotMatch(body,/Wrong|\{\{/);
   assert.equal(await value('select count(*)::int from notification_delivery_jobs'),0);
 });
+
+if(process.env.RVA_AUDIT_410_SHA) test('preview reads a newly issued agreement only for its verified signer',async()=>{
+  const {client,id,context}=await assignedAccountFixture(true);
+  const {chromium}=require('playwright-core');
+  const origin='https://deploy-preview-410--revitalizedacademy.netlify.app';
+  const receipt=await fetch(origin+'/justyn-preview-build.json',{redirect:'error'}).then(r=>r.json());
+  assert.equal(receipt.commit,process.env.RVA_AUDIT_410_SHA);
+  assert.equal(receipt.projectRef,'ferlxtisjxdvkjkgkqiy');
+  const browser=await chromium.launch({executablePath:process.env.RVA_CHROMIUM_EXECUTABLE});
+  try{
+    const page=await browser.newPage({serviceWorkers:'block'});
+    page.setDefaultTimeout(12000);
+    const user={id:client,email:await value('SELECT email FROM contacts WHERE id=$1',[contact]),email_confirmed_at:'now'};
+    // The only bridge is a fixed signer-context call on this rollback-only fixture.
+    // No browser argument can select another account, SQL statement or RPC.
+    let reads=0;
+    await page.exposeFunction('readFixtureAgreement',async()=>{
+      const result=await context();
+      assert.equal(result.agreements.length,1);
+      assert.equal(result.agreements[0].client_agreement_id,id);
+      assert.equal(result.agreements[0].signer_role,'primary_client');
+      reads++;
+      return result;
+    });
+    await page.route('**/*',route=>{
+      const req=route.request(),url=new URL(req.url());
+      if(url.origin!==origin||req.method()!=='GET')return route.abort();
+      if(url.pathname!=='/js/supabase.min.js')return route.continue();
+      return route.fulfill({contentType:'text/javascript',body:`
+        window.supabase={createClient:()=>({
+          auth:{getUser:async()=>({data:{user:${JSON.stringify(user)}}}),onAuthStateChange(){}},
+          rpc:async name=>name==='my_onboarding_context'?{data:await window.readFixtureAgreement()}:{error:'Unavailable'}
+        })};`});
+    });
+    await page.goto(origin+'/member/roadmap/',{waitUntil:'commit'});
+    await page.waitForURL(origin+'/member/onboarding/');
+    await page.locator('#agreements form').waitFor();
+    assert.equal(reads,2);
+    assert.equal(await page.locator('#agreements h3').innerText(),'TEST account assignment · local');
+    assert.match(await page.locator('#agreements details[open] .agreement-copy').innerText(),/Synthetic enrollment agreement for TEST Adult/);
+    assert.deepEqual((await context(other)).agreements,[]);
+    console.log('Roadmap → Required Agreements. TEST account assignment · local. Two authorized SQL reads, unrelated signer received 0.');
+  }finally{await browser.close()}
+});
