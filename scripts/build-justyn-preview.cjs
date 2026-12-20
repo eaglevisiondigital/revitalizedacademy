@@ -16,6 +16,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
       c.supabaseUrl!=='https://ferlxtisjxdvkjkgkqiy.supabase.co'||c.paymentMode!=='synthetic') throw Error('TEST only');
   const files=new Set(require('../config/public-files.json').filter(file=>
     /^(?:portal\/(?:[^/]+\.(?:css|js)|index\.html|manifest\.webmanifest|affiliate-office\/.*\.(css|mjs))|member\/(?:index\.html|onboarding\/onboarding\.(?:css|js))|(?:js|css)\/[^/]+\.(?:css|js)|assets\/images\/revitalized-[\w-]+\.png)$/.test(file)));
+  if (groups) files.delete('js/revitalized-data.js');
   files.add('member/profile-preferences.js');
   if (acceptance) {
     files.add('member/onboarding/index.html');
@@ -96,6 +97,16 @@ function build(env=process.env,out=path.join(root,'dist')) {
       .replaceAll("'get_my_client_dashboard'","'justyn_test_member_dashboard'")
       .replaceAll("'sync_my_habit_checkin'","'review_sync_my_habit_checkin'")
       .replaceAll("'my_member_events'","'hhl_test_member_events'");
+    if (groups) {
+      // Only accept the preview runtime, including on portal sign-in.
+      if (file==='portal/portal.js') data=data.toString().replace(
+        /  const productionOrigins = [\s\S]*?    } : null;/,
+        '  const binding = environment?.allowedOrigins?.includes(window.location.origin) ? environment : null;');
+      if (file==='portal/portal-mfa.js') data=data.toString().replace(
+        /  const productionOrigins=[\s\S]*?  const projectUrl=.*?;/,
+        '  if (!environment) return;\n  const projectUrl=environment.supabaseUrl;');
+      if (data.includes('voalfpxiyznnqfcqcymd.supabase.co')) throw Error('Unexpected production host in '+file);
+    }
     write(file,data);
   }
   write('js/supabase.min.js',fs.readFileSync(path.join(root,'node_modules/@supabase/supabase-js/dist/umd/supabase.js')));

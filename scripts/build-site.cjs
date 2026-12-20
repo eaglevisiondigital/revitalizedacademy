@@ -10,7 +10,19 @@ const enrollmentCheckoutFiles=new Set([
 function build(env=process.env,output=path.join(root,'dist')){
  const c=config(env);deploymentGuard(c,env);
  const preview=portalPreview(env);
- if(preview?.name==='group-programming') return require('./build-justyn-preview.cjs').build(env,output);
+ if(preview?.name==='group-programming'){
+  const groups=require('./build-justyn-preview.cjs');
+  if(output!==path.join(root,'dist') || !fs.existsSync(output))return groups.build(env,output);
+  // Netlify may retain the first PR build with the ordinary staging manifest.
+  // Preserve that directory outside the fresh TEST artifact.
+  if(!fs.lstatSync(output).isDirectory() || fs.realpathSync(output)!==output)throw Error('Unexpected dist path');
+  const scratch=fs.mkdtempSync(path.join(root,'.staging-private-338-groups-'));
+  const candidate=path.join(scratch,'candidate');
+  const result=groups.build(env,candidate);
+  fs.renameSync(output,path.join(scratch,'previous'));
+  fs.renameSync(candidate,output);
+  return result;
+ }
  const enrollmentPayments=preview?.name==='enrollment-payments';
  const corrections=preview?.name==='enrollment-corrections';
  const proofRoot=path.join(__dirname,'staging/enrollment-329');
