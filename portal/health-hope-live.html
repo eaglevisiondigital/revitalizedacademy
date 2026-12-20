@@ -8,10 +8,10 @@
   <script src="/runtime-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js" defer></script>
   <script src="/portal/portal-dashboard-switcher.js" defer></script>
-  <script src="/portal/health-hope-live.js?v=15" defer></script>
+  <script src="/portal/health-hope-live.js?v=17" defer></script>
   <link rel="stylesheet" href="/portal/affiliate-office/office.css">
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
-  <link rel="stylesheet" href="/portal/health-hope-live.css?v=11">
+  <link rel="stylesheet" href="/portal/health-hope-live.css?v=13">
   <link rel="stylesheet" href="/css/review-standard.css?v=338">
 </head>
 <body class="hhl-staff-page">
@@ -45,7 +45,7 @@
           <a href="#retention" data-hhl-page="retention" data-hhl-manage hidden><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-retention"/></svg><span>Retention &amp; Provider Cleanup</span></a>
           <a href="#thursday-drafts" data-hhl-page="thursday-drafts" data-hhl-manage hidden><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-drafts"/></svg><span>Thursday Drafts</span></a>
           <a href="#scheduling" data-hhl-page="scheduling" data-hhl-manage hidden><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-calendar"/></svg><span>Scheduling</span></a>
-          <a href="#classes" data-hhl-page="classes" data-hhl-manage hidden><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-calendar"/></svg><span>Classes &amp; team meetings</span></a>
+          <a href="#classes" data-hhl-page="classes" data-hhl-manage hidden><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-calendar"/></svg><span id="hhl-class-nav">Classes &amp; team meetings</span></a>
           <a href="#release-controls" data-hhl-page="release-controls" data-hhl-manage hidden><svg class="office-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#hhl-icon-settings"/></svg><span>Release Controls</span></a>
         </nav>
         <div class="nav-caption" id="hhl-participation-navigation-title">Participation</div>
@@ -186,23 +186,25 @@
               <h2 id="hhl-classes-title">Group classes</h2>
               <button class="button" id="hhl-manage-groups" type="button" aria-haspopup="dialog" hidden>Manage groups</button>
             </div>
-            <p>Published classes appear in member Events. Repeating classes keep the same Eastern time when clocks change.</p>
+            <p>Published sessions appear in member Events. Repeating sessions keep the same Eastern time when clocks change.</p>
+            <p id="hhl-programming-help" hidden>Open Manage groups to add members and check the group schedule. Under Member access, choose a saved type or create one for future sessions.</p>
             <dialog id="hhl-groups" class="office-dialog" aria-labelledby="hhl-groups-title">
               <div class="dialog-inner">
                 <div class="dialog-heading">
-                  <h2 id="hhl-groups-title">Class groups</h2>
+                  <h2 id="hhl-groups-title">Member groups</h2>
                   <button id="hhl-group-close" type="button" class="button">Close</button>
                 </div>
-                <p>Add each account separately. Changes apply immediately to all linked classes.</p>
+                <p>Add each account separately. Changes apply immediately to every session linked to this group.</p>
                 <fieldset id="hhl-group-controls">
-                  <legend class="sr-only">Manage class groups</legend>
+                  <legend class="sr-only">Manage member groups</legend>
                   <form id="hhl-create-group">
                     <label>New group name<input id="hhl-group-name" class="field" maxlength="80" required autocomplete="off" placeholder="e.g. Family movement"></label>
+                    <label hidden>Group type<input id="hhl-group-type" class="field" maxlength="60" required disabled autocomplete="off" placeholder="e.g. Family coaching"></label>
                     <button type="submit" class="button primary">Create group</button>
                   </form>
                   <label>Group<select class="field" id="hhl-group-picker"></select></label>
                   <div id="hhl-group-detail" hidden>
-                    <p id="hhl-group-links"></p>
+                    <div id="hhl-group-links"></div>
                     <form id="hhl-group-search">
                       <label>Find an account<input id="hhl-group-query" type="search" class="field" maxlength="80" placeholder="Name or contact ID" autocomplete="off"></label>
                       <button type="submit" class="button">Search</button>
@@ -220,7 +222,7 @@
                   </div>
                 </fieldset>
                 <p id="hhl-group-status" role="status"></p>
-                <button id="hhl-group-use" class="button primary" type="button" hidden>Use group in class form</button>
+                <button id="hhl-group-use" class="button primary" type="button" hidden>Use this group</button>
               </div>
             </dialog>
             <div id="hhl-classes"></div>
@@ -232,7 +234,8 @@
               <p>Staff and health advocates see their published meetings in <a href="#team-meetings">Team meetings</a>.</p>
               <div id="hhl-managed-meetings"></div>
             </section>
-            <form id="hhl-class-form" class="hhl-form-card">
+            <form id="hhl-class-form" class="hhl-form-card" aria-labelledby="hhl-form-title">
+              <h3 class="hhl-wide" id="hhl-form-title">Group class</h3>
               <input type="hidden" name="id">
               <input type="hidden" name="revision">
               <label id="hhl-team-audience" hidden>Meeting audience<select name="audience" disabled>
@@ -256,20 +259,24 @@
               <label>Last date (optional)<input type="date" name="until_date" disabled></label>
               <label>Visibility<select name="status"><option value="draft">Draft</option><option value="published">Published</option><option value="cancelled">Canceled</option></select></label>
               <fieldset class="hhl-wide" id="hhl-access">
-                <legend>Class access</legend>
+                <legend>Member access</legend>
                 <div id="hhl-class-group" hidden>
-                  <label>Limit this class or series to a group<select name="group_id" aria-describedby="hhl-group-hint" disabled></select></label>
+                  <label>Limit this session or series to a group<select name="group_id" aria-describedby="hhl-group-hint" disabled></select></label>
                   <button type="button" id="hhl-edit-groups" class="button" aria-haspopup="dialog">Manage groups</button>
                   <p id="hhl-group-hint"></p>
                   <label id="hhl-unlink-group" hidden><input type="checkbox" id="hhl-confirm-unlink" disabled required>I understand that removing the group restriction may give other members access.</label>
                 </div>
-                <label>Class type<select name="class_type_id">
+                <label><span id="hhl-type-label">Class type</span><select name="class_type_id">
                   <option value="">General · all members</option>
                   <option value="new">Create a class type…</option>
                 </select></label>
-                <label id="hhl-type-name" hidden>New class type<input name="class_type_name" maxlength="80" required disabled placeholder="Kids movement"></label>
-                <label id="hhl-type-edit" hidden><input type="checkbox" id="hhl-type-change">Change access for every class of this type</label>
-                <label>Who can see this class?<select id="hhl-type-view" disabled>
+                <label hidden>Class or meeting?<select id="hhl-type-kind" disabled>
+                  <option value="class">Class</option>
+                  <option value="meeting">Member meeting</option>
+                </select></label>
+                <label id="hhl-type-name" hidden>New type name<input name="class_type_name" maxlength="80" required disabled placeholder="Kids movement"></label>
+                <label id="hhl-type-edit" hidden><input type="checkbox" id="hhl-type-change">Change access for every session of this type</label>
+                <label>Who can see this session?<select id="hhl-type-view" disabled>
                   <option value="members">All members</option>
                   <option value="kids">Under 12s and their guardians</option>
                 </select></label>

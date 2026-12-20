@@ -542,11 +542,17 @@
     el('hhl-team-audience').hidden = field.disabled = !team;
     el('hhl-access').disabled = el('hhl-access').hidden = team;
     el('hhl-manage-groups').disabled = team;
-    el('hhl-name-label').textContent = team ? 'Meeting name' : 'Class name';
-    el('hhl-start-label').textContent = team ? 'First meeting (Eastern)' : 'First class (Eastern)';
+    updateFormLabels();
+  }
+  function updateFormLabels() {
+    const team = !classFields.audience.disabled;
+    const meeting = typeKind.value === 'meeting';
+    el('hhl-form-title').textContent = team ? 'Private team meeting' : groupProgramming ? 'Group class or member meeting' : 'Group class';
+    el('hhl-name-label').textContent = team ? 'Meeting name' : meeting ? 'Member meeting name' : 'Class name';
+    el('hhl-start-label').textContent = team || meeting ? 'First meeting (Eastern)' : 'First class (Eastern)';
     el('hhl-zoom-hint').textContent = team ? 'Only the selected team can open the meeting link.' : 'Members can open the Zoom link after registration.';
-    classForm.querySelector('[type=submit]').textContent = team ? 'Save meeting' : 'Save class';
-    classForm.querySelector('[type=reset]').textContent = team ? 'Return to class form' : 'Clear class';
+    classForm.querySelector('[type=submit]').textContent = team ? 'Save meeting' : meeting ? 'Save member meeting' : 'Save class';
+    classForm.querySelector('[type=reset]').textContent = team ? 'Return to member form' : meeting ? 'Clear meeting' : 'Clear class';
   }
   el('hhl-new-meeting').onclick = () => {
     classForm.reset();
@@ -554,6 +560,17 @@
     classFields.title.focus();
   };
 
+  function typeLabel(type) {
+    if (!groupProgramming) return type.name;
+    return (type.kind === 'meeting' ? 'Meeting' : 'Class') + ' · ' + type.name;
+  }
+  function sessionDetails(item) {
+    const type = classTypes.get(item.class_type_id);
+    const label = type ? typeLabel(type) : item.class_type_id ? 'Type unavailable' : !item.audience && 'General class';
+    const status = {published:'Published',draft:'Draft',cancelled:'Canceled'}[item.status];
+    return [status, label, when(item.starts_at), item.minutes + ' min', classSummary(item),
+      item.until_date && 'through ' + item.until_date, item.zoom_url && 'Zoom'].filter(Boolean).join(' · ');
+  }
   function renderClasses(classes,list = el('hhl-classes')) {
     const form = el('hhl-class-form');
     list.replaceChildren();
@@ -561,12 +578,11 @@
       const row = node('div', '');
       row.className = 'list-row';
       const copy = node('div', '');
-      copy.append(node('strong', item.title),
-        node('p', [item.status, classTypes.get(item.class_type_id)?.name, when(item.starts_at), item.minutes + ' min', classSummary(item), item.zoom_url && 'Zoom',
-          item.until_date && 'through ' + item.until_date].filter(Boolean).join(' · ')));
-      if (item.group_id) copy.append(node('strong', 'Group only · ' + (groups.get(item.group_id) || 'Group unavailable')));
+      copy.append(node('strong', item.title), node('p', sessionDetails(item)));
+      if (item.group_id) copy.append(node('strong', 'Group only · ' + (groups.has(item.group_id) ? groupLabel(groups.get(item.group_id)) : 'Group unavailable')));
       if (item.audience) copy.append(node('strong', {staff:'Staff only',advocates:'Health advocates only',team:'Staff and health advocates'}[item.audience]));
-      row.append(copy, button(item.audience ? 'Edit meeting' : 'Edit class', () => {
+      const meeting = classTypes.get(item.class_type_id)?.kind === 'meeting';
+      row.append(copy, button(item.audience ? 'Edit meeting' : meeting ? 'Edit member meeting' : 'Edit class', () => {
         form.reset();
         meetingMode(item.audience);
         for (const key of ['id','title','minutes','repeat','until_date','status','revision','description','zoom_url']) {
@@ -685,7 +701,7 @@
     const sessions=[...data.sessions].sort((a,b)=>rank(a.status)-rank(b.status)||Date.parse(a.starts_at)-Date.parse(b.starts_at));
     // A refresh must never silently change an edited restricted class to General.
     classForm.reset();
-    loadGroups(data.can_manage ? data.groups : null, data.classes || []);
+    loadGroups(data.can_manage ? data.groups : null, data.classes || [], data.group_programming === true);
     loadClassTypes(data.class_types || []);
     renderClasses(data.classes || []);
     eventFilter.replaceChildren(new Option('All events and dates', ''));
@@ -814,35 +830,56 @@
   const classFields = classForm.elements;
   const classTypes = new Map();
   const typeSelect = classFields.class_type_id;
+  const typeKind = el('hhl-type-kind');
   const typeChange = el('hhl-type-change');
   const visibility = el('hhl-type-view');
   const registration = el('hhl-type-join');
   const groupDialog = el('hhl-groups'), groupPicker = el('hhl-group-picker');
   const groupControls = el('hhl-group-controls'), groupStatus = el('hhl-group-status');
   const groupQuery = el('hhl-group-query'), groupName = el('hhl-group-name');
+  const groupType = el('hhl-group-type'), groupLinks = el('hhl-group-links');
   const groupUse = el('hhl-group-use'), groupSelect = classFields.group_id;
   const groupMembers = el('hhl-group-members'), groupCandidates = el('hhl-group-candidates');
   const groups = new Map();
-  let linkedClasses = [], originalGroup = '', groupRequest = 0;
+  let groupProgramming = false, linkedClasses = [], originalGroup = '', groupRequest = 0;
 
+  function groupLabel(group) {
+    return group.group_type ? group.name + ' · ' + group.group_type : group.name;
+  }
   function addGroup(group) {
-    groups.set(group.id, group.name);
-    groupPicker.add(new Option(group.name, group.id));
-    groupSelect.add(new Option(group.name, group.id));
+    groups.set(group.id, group);
+    groupPicker.add(new Option(groupLabel(group), group.id));
+    groupSelect.add(new Option(groupLabel(group), group.id));
+  }
+  function showGroupSchedule(groupId) {
+    const linked = linkedClasses.filter(item => item.group_id === groupId);
+    groupLinks.replaceChildren(node('h3', 'Group schedule'));
+    if (groupProgramming) groupLinks.append(node('p', 'Group type · ' + (groups.get(groupId).group_type || 'Unspecified')));
+    if (!linked.length) groupLinks.append(node('p', 'No sessions linked yet.'));
+    for (const item of linked) {
+      const entry = node('div', '');
+      entry.append(node('strong', item.title), node('p', sessionDetails(item)));
+      groupLinks.append(entry);
+    }
   }
   function resetRoster() {
     ++groupRequest;
     groupControls.disabled = false;
-    groupName.value = groupQuery.value = groupStatus.textContent = el('hhl-group-links').textContent = '';
+    groupName.value = groupType.value = groupQuery.value = groupStatus.textContent = groupLinks.textContent = '';
     groupMembers.replaceChildren();
     groupCandidates.replaceChildren();
     el('hhl-group-detail').hidden = groupUse.hidden = true;
   }
-  function loadGroups(rows, classes = []) {
+  function loadGroups(rows, classes = [], programming = false) {
     if (groupDialog.open) groupDialog.close();
     resetRoster();
     groups.clear();
     const enabled = Array.isArray(rows);
+    groupProgramming = enabled && programming;
+    groupType.disabled = groupType.parentElement.hidden = el('hhl-programming-help').hidden = !groupProgramming;
+    el('hhl-class-nav').textContent = groupProgramming ? 'Groups, classes & meetings' : 'Classes & team meetings';
+    el('hhl-classes-title').textContent = groupProgramming ? 'Group classes and member meetings' : 'Group classes';
+    el('hhl-type-label').textContent = groupProgramming ? 'Class or meeting type' : 'Class type';
     linkedClasses = enabled ? classes.filter(item => item.group_id) : [];
     el('hhl-manage-groups').hidden = el('hhl-class-group').hidden = groupSelect.disabled = !enabled;
     groupPicker.replaceChildren(new Option('Choose a group…', ''));
@@ -861,12 +898,12 @@
     const confirm = el('hhl-confirm-unlink');
     confirm.checked = false;
     confirm.disabled = el('hhl-unlink-group').hidden = !originalGroup || limited || Boolean(unknown);
-    groupSelect.setCustomValidity(unknown ? 'Refresh and reopen this class to verify its group.' : '');
+    groupSelect.setCustomValidity(unknown ? 'Refresh and reopen this session to verify its group.' : '');
     typeSelect.options[0].text = limited ? 'General · group members' : 'General · all members';
     visibility.options[0].text = registration.options[0].text = limited ? 'All group members' : 'All members';
     el('hhl-group-hint').textContent = unknown ? groupSelect.validationMessage
-      : limited ? 'Only members of this group can see the class. Any class type rules still apply.'
-      : 'Choose a group to limit who can see and join every meeting of this class.';
+      : limited ? 'Only members of this group can see this session. The type rules still apply.'
+      : 'Choose a group to limit who can see and join each session.';
   }
   groupSelect.onchange = updateGroupAccess;
 
@@ -882,7 +919,7 @@
     change.setAttribute('aria-label', label + ' ' + person.name + ' ' + suffix);
     change.onclick = () => {
       if (!row.isConnected || groupControls.disabled) return;
-      if (member && !window.confirm('Remove ' + person.name + ' from ' + groups.get(groupPicker.value) + ' and revoke access to its linked classes?')) return;
+      if (member && !window.confirm('Remove ' + person.name + ' from ' + groups.get(groupPicker.value).name + ' and revoke access to its linked sessions?')) return;
       void requestGroup(member ? 'group-remove' : 'group-add', {contact_id:person.contact_id});
     };
     row.append(identity, change);
@@ -906,7 +943,7 @@
         if (!current()) return;
         addGroup(group);
         groupPicker.value = group.id;
-        groupName.value = groupQuery.value = '';
+        groupName.value = groupType.value = groupQuery.value = '';
         saved = 'Group created. ';
       } else if (action !== 'group-roster') {
         await eventOperation(action, {group_id:groupPicker.value, ...payload});
@@ -914,8 +951,7 @@
         saved = action === 'group-add' ? 'Member added. ' : 'Member removed. ';
       }
       const group_id = groupPicker.value;
-      const linked = linkedClasses.filter(item => item.group_id === group_id);
-      el('hhl-group-links').textContent = linked.length ? 'Linked classes · ' + linked.map(item => item.title).join(', ') : 'No classes linked yet.';
+      showGroupSchedule(group_id);
       el('hhl-group-detail').hidden = false;
       const {members, candidates} = await eventOperation('group-roster', {group_id, query:groupQuery.value.trim()});
       if (!current()) return;
@@ -924,7 +960,7 @@
       if (!members.length) groupMembers.append(node('p','No members yet.'));
       if (!candidates.length) groupCandidates.append(node('p','No matching accounts.'));
       if (candidates.length === 25) groupCandidates.append(node('p','First 25 results. Refine your search to see more.'));
-      groupStatus.textContent = saved + members.length + (members.length === 1 ? ' member' : ' members') + ' in ' + groups.get(group_id) + '.';
+      groupStatus.textContent = saved + members.length + (members.length === 1 ? ' member' : ' members') + ' in ' + groups.get(group_id).name + '.';
       groupUse.hidden = false;
     } catch (error) {
       if (!current()) return;
@@ -957,8 +993,10 @@
   };
   el('hhl-create-group').onsubmit = event => {
     event.preventDefault();
-    if (groupName.value.trim()) void requestGroup('group-create', {name:groupName.value.trim()});
-    else groupStatus.textContent = 'Enter a group name.';
+    const name = groupName.value.trim(), group_type = groupType.value.trim();
+    if (!name) groupStatus.textContent = 'Enter a group name.';
+    else if (groupProgramming && !group_type) groupStatus.textContent = 'Enter a group type.';
+    else void requestGroup('group-create', groupProgramming ? {name, group_type} : {name});
   };
   el('hhl-group-search').onsubmit = event => {
     event.preventDefault();
@@ -975,9 +1013,9 @@
     typeSelect.replaceChildren(new Option('General · all members',''));
     for (const type of types) {
       classTypes.set(type.id,type);
-      typeSelect.add(new Option(type.name,type.id));
+      typeSelect.add(new Option(typeLabel(type),type.id));
     }
-    typeSelect.add(new Option('Create a class type…','new'));
+    typeSelect.add(new Option(groupProgramming ? 'Create a class or meeting type…' : 'Create a class type…','new'));
     chooseType('');
   }
   function restrictJoin() {
@@ -990,6 +1028,9 @@
     const adding = key==='new';
     typeSelect.value = key;
     typeSelect.required = Boolean(key && !adding && !type);
+    typeKind.value = type?.kind || 'class';
+    typeKind.disabled = typeKind.parentElement.hidden = !adding || !groupProgramming;
+    updateFormLabels();
     classFields.class_type_name.value = '';
     classFields.class_type_name.disabled = el('hhl-type-name').hidden = !adding;
     el('hhl-type-edit').hidden = !type;
@@ -1000,6 +1041,7 @@
     restrictJoin();
   }
   typeSelect.onchange = () => chooseType(typeSelect.value);
+  typeKind.onchange = updateFormLabels;
   typeChange.onchange = () => chooseType(typeSelect.value,typeChange.checked);
   visibility.onchange = registration.onchange = restrictJoin;
   const dayNames = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -1021,16 +1063,16 @@
     let hint = '';
     if (custom) {
       if (date && !dayBoxes.some(box=>box.checked)) dayBoxes[weekday].checked = true;
-      hint = 'Select all meeting days, including the first class day.';
+      hint = 'Select all days, including the first session date.';
     } else if (mode === 'monthly_weekday') {
-      const slot = date ? ordinal[Math.floor((first.getUTCDate()-1)/7)]+' '+dayNames[weekday] : 'weekday of the first class';
-      hint = 'Repeats on the '+slot+' of each month. To rotate classes, save a separate series for each week. Months without that weekday slot are skipped.';
+      const slot = date ? ordinal[Math.floor((first.getUTCDate()-1)/7)]+' '+dayNames[weekday] : 'weekday of the first session';
+      hint = 'Repeats on the '+slot+' of each month. To rotate sessions, save a separate series for each week. Months without that weekday slot are skipped.';
     } else if (mode === 'monthly') {
       hint = 'Repeats on the same date each month. Months without that date are skipped.';
     }
     el('hhl-repeat-hint').textContent = hint;
     el('hhl-repeat-hint').hidden = !hint;
-    dayBoxes.forEach((box,i) => box.setCustomValidity(custom && weekday===i && !box.checked ? 'Include the first class day.' : ''));
+    dayBoxes.forEach((box,i) => box.setCustomValidity(custom && weekday===i && !box.checked ? 'Include the first session day.' : ''));
   }
   classFields.repeat.onchange = classFields.eastern_start.oninput = updateSchedule;
   el('hhl-days').onchange = updateSchedule;
@@ -1062,6 +1104,7 @@
       if (adding) payload.class_type_id = '';
       payload.type_rules = {visibility:visibility.value,registration:registration.value,
         ...(adding ? {name:classFields.class_type_name.value.trim()} : {revision:classTypes.get(typeSelect.value).revision})};
+      if (adding && groupProgramming) payload.type_rules.kind = typeKind.value;
     }
     return payload;
   });
