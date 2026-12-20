@@ -93,10 +93,17 @@
     try {
       const session = await getSession();
       if (!session?.access_token) return false;
-      const response = await fetchImpl("/api/health-hope-live/staff", {
+      // The static group preview has no staff proxy. Check the same signed-in
+      // overview as the scheduling page before offering the workspace link.
+      const config = window.RVA_PUBLIC_CONFIG;
+      const direct = config?.hhlClassGroupsPreview === true &&
+        config.supabaseUrl === "https://ferlxtisjxdvkjkgkqiy.supabase.co";
+      const endpoint = direct ? config.supabaseUrl + "/rest/v1/rpc/hhl_event_operations" : "/api/health-hope-live/staff";
+      const response = await fetchImpl(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
-        body: JSON.stringify({ action: "overview", data: { query: "" } }),
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token,
+          ...(direct ? {apikey: config.supabaseKey} : {}) },
+        body: JSON.stringify(direct ? {p_action: "overview", p_data: {query: ""}} : { action: "overview", data: { query: "" } }),
         cache: "no-store",
         redirect: "error",
         signal: AbortSignal.timeout(15000)

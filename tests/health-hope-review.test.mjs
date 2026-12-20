@@ -455,3 +455,29 @@ test('Connect & Follow-Up stays in both registrant lists and schedules only for 
   assert.equal(written.length,2);
   assert.ok(doc.querySelector('#hhl-master-registrants a[href="#review-queue"]'));
 });
+
+test('the group preview checks HHL workspace access with the signed-in TEST account', async t => {
+  const {w,read} = page(t,'portal/health-hope-live');
+  w.eval(read('portal/portal-dashboard-switcher.js'));
+  const {checkHealthHope} = w.RVA_DASHBOARD_SWITCHER;
+  const getSession = async () => ({access_token:'synthetic'});
+  const target = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
+  Object.assign(w.RVA_PUBLIC_CONFIG, {hhlClassGroupsPreview:true, supabaseUrl:target});
+  const calls = [];
+  const fetchImpl = async (url,options) => {
+    calls.push({url,headers:options.headers,body:JSON.parse(options.body)});
+    return Response.json({sessions:[]});
+  };
+  assert.equal(await checkHealthHope({getSession:async()=>null,fetchImpl}),false);
+  assert.equal(calls.length,0);
+  assert.equal(await checkHealthHope({getSession,fetchImpl}),true);
+  assert.equal(calls[0].url,target+'/rest/v1/rpc/hhl_event_operations');
+  assert.equal(calls[0].headers.apikey,'fixture');
+  assert.equal(calls[0].headers.Authorization,'Bearer synthetic');
+  assert.deepEqual(calls[0].body,{p_action:'overview',p_data:{query:''}});
+  assert.equal(await checkHealthHope({getSession,fetchImpl:async()=>Response.json({}, {status:403})}),false);
+  w.RVA_PUBLIC_CONFIG.supabaseUrl=database;
+  assert.equal(await checkHealthHope({getSession,fetchImpl}),true);
+  assert.equal(calls[1].url,'/api/health-hope-live/staff');
+  assert.equal(calls[1].headers.apikey,undefined);
+});
