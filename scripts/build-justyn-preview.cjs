@@ -5,7 +5,8 @@ const {config, deploymentGuard,portalPreview,roundTwoDraft}=require('./staging/c
 const root=path.resolve(__dirname,'..');
 function build(env=process.env,out=path.join(root,'dist')) {
   const review = portalPreview(env);
-  const acceptance = review?.review === '402';
+  const audit = review?.review === '410';
+  const acceptance = audit || review?.review === '402';
   const founderRound = acceptance || review?.review === '397';
   const bundle = acceptance || review?.name === 'basecamp';
   if (!bundle && review?.name!=='justyn') throw Error('Requires the isolated Justyn preview');
@@ -16,6 +17,10 @@ function build(env=process.env,out=path.join(root,'dist')) {
   const files=new Set(require('../config/public-files.json').filter(file=>
     /^(?:portal\/(?:[^/]+\.(?:css|js)|index\.html|manifest\.webmanifest|affiliate-office\/.*\.(css|mjs))|member\/(?:index\.html|onboarding\/onboarding\.(?:css|js))|(?:js|css)\/[^/]+\.(?:css|js)|assets\/images\/revitalized-[\w-]+\.png)$/.test(file)));
   files.add('member/profile-preferences.js');
+  if (audit) {
+    files.add('enrollment-thank-you.html');
+    for (const asset of ['index.html','activate112.css','activate112.js']) files.add('member/activate/'+asset);
+  }
   if (acceptance) {
     files.add('member/onboarding/index.html');
   }
@@ -59,7 +64,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
   }
   for(const file of files){
     const src=path.join(root,file);
-    if((file!=='health-hope-live.html'&&file!=='disclaimer.html'&&!/^(assets|css|js|member|portal)\//.test(file))||file.includes('..')||fs.realpathSync(src)!==src) throw Error('Unsafe preview path');
+    if((!(audit && file==='enrollment-thank-you.html')&&file!=='health-hope-live.html'&&file!=='disclaimer.html'&&!/^(assets|css|js|member|portal)\//.test(file))||file.includes('..')||fs.realpathSync(src)!==src) throw Error('Unsafe preview path');
     let data=fs.readFileSync(src);
     if (acceptance && file==='member/onboarding/onboarding.js') {
       data=require(path.join(root,'scripts/profile-reminder.cjs'))(data.toString());
@@ -90,7 +95,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
         .replace("const access = await client.rpc('member_paid_access_allowed');",
           "const paid = await client.rpc('member_paid_access_allowed'); if (paid.error) throw paid.error; const access = paid.data === true ? paid : await client.rpc('justyn_test_member_access');")
         .replace("client.rpc('my_member_events')", "client.rpc(paid.data === true ? 'my_member_events' : 'hhl_test_member_events')");
-    } else if(['member/walkthrough-display/page.mjs','member/app/client-shell.js','member/courses/catalog.js','member/habits/habits.js','member/events/events.js'].includes(file))data=data.toString()
+    } else if(!(audit && file==='member/app/client-shell.js') && ['member/walkthrough-display/page.mjs','member/app/client-shell.js','member/courses/catalog.js','member/habits/habits.js','member/events/events.js'].includes(file))data=data.toString()
       .replaceAll("'member_paid_access_allowed'","'justyn_test_member_access'")
       .replaceAll("'get_my_client_dashboard'","'justyn_test_member_dashboard'")
       .replaceAll("'sync_my_habit_checkin'","'review_sync_my_habit_checkin'")
@@ -105,6 +110,7 @@ function build(env=process.env,out=path.join(root,'dist')) {
   write('justyn-preview-build.json',JSON.stringify({commit:env.COMMIT_REF,projectRef:c.projectRef}));
   if (acceptance) {
     const keyFile=path.join(root,'netlify/acceptance-preview-functions/public-key.json');
+    fs.writeFileSync(path.join(root,'netlify/acceptance-preview-functions/preview-host.json'),JSON.stringify(new URL(c.appOrigin).host));
     fs.writeFileSync(keyFile,`${JSON.stringify(c.supabaseKey)}\n`);
     return {publicFiles:files.size,project:c.projectRef};
   }
@@ -118,7 +124,7 @@ if (require.main === module) {
   const acceptance = process.argv[2] === '--acceptance-corrections';
   if (!acceptance && process.argv[2] !== '--founder-round') console.log(build());
   else {
-    const expected = acceptance ? '402' : '397';
+    const expected = acceptance ? (process.argv[3]==='--audit' ? '410' : '402') : '397';
     if (portalPreview(process.env)?.review !== expected) throw Error('Requires PR '+expected);
     // The shared dist directory may contain a cached build from another PR.
     const scratch = fs.mkdtempSync(path.join(root, '.staging-private-338-round-'));

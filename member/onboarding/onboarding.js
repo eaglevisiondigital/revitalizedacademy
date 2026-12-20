@@ -59,10 +59,7 @@
       status(message);
     }
     for(const a of [...pending,...agreements.filter(a=>!needsSignature(a))])list.append(renderAgreement(a));
-    if(pending.length){
-      list.querySelector('details').open=true;
-      list.querySelector('summary').focus();
-    }
+    if(pending.length)list.querySelector('summary').focus();
     if(!agreements.length)list.append(node('p','No agreements are linked to this signed-in account. Check the address above and reopen your private invitation. If you used another account, sign out first.'));
   }
   function showExternalPayment(card,enrollment){
@@ -178,7 +175,10 @@
       }
       el('enrollments').replaceChildren();el('agreements').replaceChildren();panel('account-panel');
       if(['inactive','suspended'].includes(context.access_state)){el('enrollments').append(node('h2','Your membership is '+context.access_state),node('p','Contact ReVitalized Academy to review your account status.'));status('Account signed in. Member access is '+context.access_state+'.');return;}
-      if(Array.isArray(context.agreements))presentAgreements(context.agreements,message);
+      if(context.access_state==='invitation_required' && !context.agreements?.length){
+        el('agreements').append(node('p','Open the private enrollment link sent to your verified address to link your agreements to this account.'));
+        status('Enrollment invitation required.',true);
+      }else if(Array.isArray(context.agreements))presentAgreements(context.agreements,message);
       else el('agreements').append(node('p','Unable to check agreements. Choose Refresh Status to try again.'));
       if(!context.enrollments?.length&&!context.agreements?.length){el('enrollments').append(node('h2','Open your enrollment invitation'),node('p','Reopen the original private invitation after verifying your email. If you need a new invitation, contact ReVitalized Academy.'));}
       for(const enrollment of context.enrollments||[])el('enrollments').append(renderEnrollment(enrollment,context.full_access,packages));
