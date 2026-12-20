@@ -336,6 +336,25 @@
               <button type="button" class="contact-action contact-action-button" data-coach-action="upload" hidden>Upload</button>
             </div>
 
+            <section id="contact-advocate-assignment" class="contact-section" aria-labelledby="contact-advocate-heading" hidden>
+              <div class="contact-section-heading">
+                <h3 id="contact-advocate-heading">Advocate assignment</h3>
+              </div>
+              <form id="contact-advocate-form" hidden>
+                <div class="contact-form-grid">
+                  <label class="contact-form-wide">
+                    <span>Advocate</span>
+                    <select id="contact-advocate" aria-describedby="contact-advocate-help" required disabled></select>
+                  </label>
+                  <p id="contact-advocate-help" class="form-status contact-form-wide">This adds the contact to the advocate’s Office and queues an email notification. You cannot change the assignment here.</p>
+                  <div class="contact-form-actions contact-form-wide">
+                    <button id="contact-advocate-assign" class="primary-button compact-action" type="submit" disabled>Assign and notify</button>
+                  </div>
+                </div>
+              </form>
+              <p id="contact-advocate-status" class="form-status" role="status" aria-live="polite"></p>
+            </section>
+
             <section class="contact-section journey-ops-section">
               <div class="journey-ops-head">
                 <div>
@@ -2258,7 +2277,8 @@
               </label>
               <label>
                 <span>Assign to</span>
-                <select id="people-assigned-to"></select>
+                <select id="people-assigned-to" aria-describedby="people-advocate-hint"></select>
+                <small id="people-advocate-hint">For a new lead, choose a staff member with active Advocate Office access to add it to their contacts. Leave unassigned for an owner to assign later.</small>
               </label>
 
               <label>
@@ -3604,6 +3624,7 @@
   <script defer src="portal-staff-access.js?v=183-advocate-onboarding-20261202"></script>
   <script defer src="portal-permissions.js?v=content-library-136"></script>
   <script defer src="portal-member-recovery.js?v=1"></script>
+  <script defer src="portal-advocate-assignment.js?v=1"></script>
   <script defer src="portal-referrals.js?v=166"></script>
   <script defer src="portal-family-requests.js?v=167"></script>
   <script defer src="portal-team-calendar.js?v=20261215-event-details"></script>

@@ -65,9 +65,9 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
   };
   const state = {
     contacts: [], tasks: [], notes: [], contact: null, taskId: null, links: new Map(),
-    nextContacts: null, nextTasks: null, nextNotes: null, page: '', status: '', busy: false
+    nextContacts: null, contactPages: 1, nextTasks: null, nextNotes: null, page: '', status: '', busy: false
   };
-  let displayName, disposed = false, office, code, stylesheet, timer, validation, setupAgreement;
+  let displayName, disposed = false, office, code, stylesheet, timer, validation, setupAgreement, openingContactId;
   const api = createLiveAffiliateOperations({
     getSession, fetchImpl: fetchImpl || win.fetch.bind(win), makeKey: () => win.crypto.randomUUID(),
     onAccessLost: reason => {
@@ -112,13 +112,22 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     return form(contact ? 'update-contact' : 'create-contact', contact ? 'Save contact' : 'Add contact', fields, contact?.id);
   }
 
+  function contactList() {
+    return listRows('contacts');
+  }
+
+  function contactsPanel() {
+    return panel('My contacts', action('Refresh', 'refresh-contacts') +
+      '<span role="status" data-contacts-status></span>' + widget('contacts'), 'referrals');
+  }
+
   function widget(kind) {
     const filter = filters[kind], task = kind === 'tasks';
     const choices = task ? { all: 'All tasks', overdue: 'Overdue', ...taskStates } : { all: 'All stages', ...STAGES };
     return `<div class="affiliate-forms" data-office-list="${kind}">
       ${field(task ? 'Search tasks' : 'Search contacts', 'query', filter.query, {type: 'search', max: 180})}
       ${select(task ? 'Task status' : 'Follow-up stage', 'status', choices, filter.status)}
-      </div><div data-office-results="${kind}">${listRows(kind)}</div>`;
+      </div><div data-office-results="${kind}"${task ? '' : ' data-contact-list'}>${listRows(kind)}</div>`;
   }
 
   function listRows(kind) {
@@ -260,10 +269,10 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
           ${pageLink('Personal links', 'share-center', 'share')}
           ${pageLink('QR tools', 'qr-link-tools', 'link')}
           <a class="button" href="/portal/health-hope-live#team-meetings">${icon('calendar')}Team meetings</a>
-        </nav><div class="panel-grid wide-left affiliate-work-grid">${tasks()}${panel('My contacts', widget('contacts'), 'referrals')}</div>` + contactDetails();
+        </nav><div class="panel-grid wide-left affiliate-work-grid">${tasks()}${contactsPanel()}</div>` + contactDetails();
       case 'referrals':
         return status + `<div class="affiliate-contact-sections">${panel('Add Contacts', contactForm(), 'referrals')}
-          ${panel('My contacts', widget('contacts'), 'referrals')}</div>` + contactDetails();
+          ${contactsPanel()}</div>` + contactDetails();
       case 'content-library':
         return status + library();
       case 'share-center':
@@ -290,12 +299,100 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     if (node) node.textContent = message;
   }
 
-  async function fetchContacts(cursor) {
+  function revokeContacts(ids) {
+    if (disposed || !ids.size) return;
+    if (ids.has(openingContactId)) {
+      requestVersion.contact++;
+      openingContactId = null;
+    }
+    if (ids.has(state.contact?.id)) {
+      state.contact = null;
+      state.notes = [];
+      state.nextNotes = null;
+      for (const form of host.querySelectorAll('[data-affiliate-form="update-contact"], [data-affiliate-form="create-note"]')) {
+        form.closest('.panel')?.remove();
+      }
+      status('This contact is no longer available.');
+    }
+    // Keep unrelated drafts in place. A task can still show the old name or link.
+    for (const option of host.querySelectorAll('select[name="contact_id"] option')) {
+      if (ids.has(option.value)) option.remove();
+    }
+    if (state.tasks.some(task => ids.has(task.contact_id))) {
+      requestVersion.tasks++;
+      state.tasks = state.tasks.filter(task => !ids.has(task.contact_id));
+      const results = host.querySelector('[data-office-results="tasks"]');
+      if (results) results.innerHTML = listRows('tasks');
+      if (state.taskId && !state.tasks.some(task => task.id === state.taskId)) {
+        state.taskId = null;
+        host.querySelector('[data-affiliate-form="update-task"]')?.remove();
+        host.querySelector('[data-affiliate-action="close-task"]')?.remove();
+      }
+    }
+  }
+
+  function recordUnavailable(id) {
+    if (disposed || !id) return;
+    requestVersion.contacts++;
+    state.contacts = state.contacts.filter(row => row.id !== id);
+    revokeContacts(new Set([id]));
+    const list = host.querySelector('[data-contact-list]');
+    if (list) list.innerHTML = contactList();
+  }
+
+  async function fetchContacts(cursor, pages = 1) {
     const version = ++requestVersion.contacts;
-    const result = await api.listContacts(cursor);
-    if (disposed || requestVersion.contacts !== version) return;
-    state.contacts = cursor ? merge(state.contacts, result.items) : result.items;
-    state.nextContacts = result.next;
+    let next = cursor, loaded = 0;
+    const items = [];
+    // Follow fresh cursors through the pages already opened, then publish together.
+    do {
+      const result = await api.listContacts(next);
+      if (disposed || requestVersion.contacts !== version) return false;
+      items.push(...result.items);
+      next = result.next;
+      loaded++;
+    } while (next && loaded < pages);
+    const missing = new Set();
+    if (!cursor) {
+      const visible = new Set(items.map(row => row.id));
+      const selected = host.querySelector('select[name="contact_id"]')?.value;
+      for (const id of [state.contact?.id, openingContactId, selected]) {
+        if (id && !visible.has(id)) missing.add(id);
+      }
+      if (next) {
+        // A newer lead can push an open contact beyond the loaded pages.
+        for (const id of missing) {
+          try { await api.readContact(id); missing.delete(id); }
+          catch { /* Close details if ownership cannot be confirmed. */ }
+          if (disposed || requestVersion.contacts !== version) return false;
+        }
+      } else {
+        for (const row of state.contacts) if (!visible.has(row.id)) missing.add(row.id);
+      }
+    }
+    state.contacts = merge(cursor ? state.contacts : [], items);
+    state.contactPages = (cursor ? state.contactPages : 0) + loaded;
+    state.nextContacts = next;
+    revokeContacts(missing);
+    return true;
+  }
+
+  async function refreshContacts(more = false) {
+    if (!host.querySelector('[data-contact-list]') || (more && !state.nextContacts)) return;
+    const pending = more ? fetchContacts(state.nextContacts) : fetchContacts(undefined, state.contactPages);
+    const version = requestVersion.contacts;
+    try {
+      if (!await pending || disposed || requestVersion.contacts !== version) return;
+      const list = host.querySelector('[data-contact-list]');
+      if (!list) return;
+      const after = contactList();
+      // Leave unsaved contact, note and task forms intact.
+      if (after !== list.innerHTML) list.innerHTML = after;
+      host.querySelector('[data-contacts-status]').textContent = '';
+    } catch {
+      const message = host.querySelector('[data-contacts-status]');
+      if (!disposed && version === requestVersion.contacts && message) message.textContent = 'Could not refresh contacts. Try again.';
+    }
   }
 
   async function fetchTasks(cursor) {
@@ -308,11 +405,21 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
 
   async function openContact(contactId, cursor) {
     const version = ++requestVersion.contact;
-    const [contact, result] = await Promise.all([api.readContact(contactId), api.listNotes(contactId, cursor)]);
-    if (disposed || requestVersion.contact !== version) return;
-    state.contact = contact;
-    state.notes = cursor ? merge(state.notes, result.items) : result.items;
-    state.nextNotes = result.next;
+    openingContactId = contactId;
+    try {
+      const [contact, result] = await Promise.all([api.readContact(contactId), api.listNotes(contactId, cursor)]);
+      if (disposed || requestVersion.contact !== version) return false;
+      state.contact = contact;
+      state.notes = cursor ? merge(state.notes, result.items) : result.items;
+      state.nextNotes = result.next;
+      return true;
+    } catch (error) {
+      if (disposed || requestVersion.contact !== version) return false;
+      if (error.status === 404 || state.contact?.id === contactId) recordUnavailable(contactId);
+      throw error;
+    } finally {
+      if (version === requestVersion.contact) openingContactId = null;
+    }
   }
 
   function merge(previous, next) {
@@ -320,6 +427,7 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
   }
 
   function errorMessage(error) {
+    if (error.status === 404) return 'This record is no longer available.';
     if (error.code === 'invalid_due_time') return 'Choose a valid local date and time.';
     if (error.code === 'unconfirmed_write') return 'The earlier save is unconfirmed. Retry only with the same values after checking for the saved record.';
     if (error.code === 'write_conflict') return 'The server declined this change. Reopen the record before making another change.';
@@ -332,6 +440,8 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
     state.page = pageId;
     state.status = '';
     requestVersion.contact++;
+    requestVersion.contacts++;
+    openingContactId = null;
     state.contact = null;
     state.notes = [];
     state.taskId = null;
@@ -362,6 +472,8 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
         setupAgreement = null;
         renderWorkspace();
         host.querySelector('#page-title')?.focus();
+      } else if (!disposed && verified && !doc.hidden && !state.busy) {
+        await refreshContacts();
       }
     }
     catch {
@@ -504,11 +616,17 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
           if (state.taskId === value) host.querySelector('[data-affiliate-form="update-task"] select[name="status"]').value = next;
           return;
         }
-        case 'open-contact': await openContact(value); state.taskId = null; break;
+        case 'open-contact':
+          if (!await openContact(value)) return;
+          state.taskId = null;
+          break;
         case 'close-contact': state.contact = null; state.notes = []; break;
-        case 'more-contacts': if (state.nextContacts) await fetchContacts(state.nextContacts); break;
+        case 'refresh-contacts': return await refreshContacts();
+        case 'more-contacts': return await refreshContacts(true);
         case 'more-tasks': if (state.nextTasks) await fetchTasks(state.nextTasks); break;
-        case 'more-notes': if (state.contact && state.nextNotes) await openContact(state.contact.id, state.nextNotes); break;
+        case 'more-notes':
+          if (!state.contact || !state.nextNotes || !await openContact(state.contact.id, state.nextNotes)) return;
+          break;
         case 'open-task': state.taskId = value; break;
         case 'close-task': state.taskId = null; break;
         case 'issue-link': {
@@ -526,11 +644,6 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       if (affiliateAction === 'open-contact') host.querySelector('[data-affiliate-action="close-contact"]')?.focus();
       if (affiliateAction === 'open-task') host.querySelector('[data-affiliate-form="update-task"] input')?.focus();
     } catch (error) {
-      if (affiliateAction === 'open-contact' || affiliateAction === 'more-notes') {
-        state.contact = null;
-        state.notes = [];
-        redraw();
-      }
       status(errorMessage(error));
     } finally {
       state.busy = false;
@@ -599,6 +712,9 @@ export function connectLiveAffiliateOffice({ doc, win, host, getSession, onAcces
       status('Saved.');
       redraw();
     } catch (error) {
+      if (!written && error.status === 404 && ['update-contact', 'stage-contact', 'create-note', 'create-task'].includes(affiliateForm)) {
+        recordUnavailable(affiliateForm === 'create-task' ? input.get('contact_id') : id);
+      }
       status(written ? 'Saved. Reopen the record to refresh its display.' : errorMessage(error));
     } finally {
       state.busy = false;

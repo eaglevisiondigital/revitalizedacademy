@@ -9,6 +9,7 @@ const habitPreviewBranch = 'codex/rva-habit-tracking-20261202';
 const linkedSiteId = 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06';
 const isolatedPreviewProject = 'ferlxtisjxdvkjkgkqiy';
 const portalPreviews = [
+ { review: '396', branch: 'codex/rva-advocate-leads-20261217', name: 'advocate-leads', aliasOnly: true },
  { review: '410', branch: 'codex/rva-agreement-workspaces', name: 'audit-review', aliasOnly: true },
  { review: '402', branch: 'codex/rva-acceptance-persistence-20261218', name: 'acceptance-corrections', aliasOnly: true },
  { review: '397', branch: 'codex/justyn-round-1217', name: 'basecamp' },

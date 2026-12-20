@@ -14,6 +14,20 @@ The agreement migration requires the existing private claim functions. Staging l
 
 The [release 338 manifest](config/release-338-public-files.json) covers 28 public paths changed by #411. Existing groups cover 20. The eight entries in `audit_411` also appear in the [staging allowlist](config/public-files.json). Six use the branch files. The two portal scripts keep their locked versions because their changes only show review hints on staging. The staging lesson player and Wins import stay out of the release. The [release builder](scripts/release-338-portal.cjs) still applies only the profile reminder to the locked onboarding script. The agreement return changes in that script need separate review before release.
 
+## PR #396 | People and Advocate Office | December 20, 2026
+
+DT verified all five hosted routes, owner sign-in, the saved assignment and non-owner controls on `bf13bfb`. TEST recorded no transfer request and three rejected Calendar saves. People now shows both advocates in the drawer before the owner selects **Confirm reassignment**. [Verification notes](docs/engineering/advocate-leads/#december-20-reassignment-checks) cover the original failures and the steps to repeat.
+
+TEST `ferlxtisjxdvkjkgkqiy` has migrations `20261220183208_advocate_manual_reassignment` and `20261220221331_pr396_test_consultation_creator`. The second permits the existing synthetic owner to book a consultation for the designated staff member during the temporary scheduling window. It preserves the previous creators and the existing staff permissions. Office ownership, CRM assignment and Calendar access remain separate.
+
+Three signed-in Chromium sessions on a local preview build against live TEST verified transfer, reload, both Office lists, a return transfer, one successful Calendar save and the three calendar views. DT still needs to repeat both fixes on the hosted preview. Keep #396 draft and unmerged.
+
+## People and Advocate Office · December 17, 2026 · TEST and preview only
+
+New People and Calendar leads now appear in the selected eligible staff advocate's Office. The People drawer uses the two approved owner slots to assign an existing contact once. [Browser captures, TEST rows, Resend logs and owner steps](docs/engineering/advocate-leads/) show before and after, access denials and two deliveries to the provider's test address. The four managed TEST migrations and isolated worker are outside the production release path.
+
+Hosted TEST still needs verified owner mappings, eligible advocate access and an isolated sender key. Synthetic privileges were deactivated. The [read-only enrollment review](docs/engineering/advocate-leads/enrollment/) traces the lost invitation code after confirmation and the independent TEST mail configuration issue. No enrollment changes, production changes or merge.
+
 ## Justyn Round · December 17 requests · PR #397
 
 [Review routes, TEST observations and SQL dependencies](docs/engineering/justyn-round-1217/README.md). This branch includes the six enrollment edits, basic profile deferral, assigned coach view, private meetings and classes, follow-up tasks, Advocate Office changes, Team Work filtering, CRM edits and private resource uploads. Signed-in local checks used synthetic TEST accounts. Hosted role verification is blocked by the Cloud proxy. No production changes or merges.

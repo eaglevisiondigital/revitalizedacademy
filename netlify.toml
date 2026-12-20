@@ -655,3 +655,37 @@
 
 [context."refs/pull/410/head".functions]
   directory = "netlify/acceptance-preview-functions"
+
+# Scope the real People and Advocate Office review to a TEST-only PR.
+[context."codex/rva-advocate-leads-20261217"]
+  command = "node scripts/staging/advocate-leads/netlify.cjs"
+  publish = "advocate-review-dist/public"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-advocate-leads-20261217".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-advocate-leads-20261217".functions]
+  directory = "advocate-review-dist/functions"
+
+[context."pull/396/head"]
+  command = "node scripts/staging/advocate-leads/netlify.cjs"
+  publish = "advocate-review-dist/public"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/396/head".environment]
+  NODE_VERSION = "24"
+
+[context."pull/396/head".functions]
+  directory = "advocate-review-dist/functions"
+
+[context."refs/pull/396/head"]
+  command = "node scripts/staging/advocate-leads/netlify.cjs"
+  publish = "advocate-review-dist/public"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/396/head".environment]
+  NODE_VERSION = "24"
+
+[context."refs/pull/396/head".functions]
+  directory = "advocate-review-dist/functions"

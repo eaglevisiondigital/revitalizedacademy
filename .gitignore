@@ -34,3 +34,4 @@ dist/
 /acceptance-review-dist/
 /netlify/acceptance-preview-functions/public-key.json
 /netlify/acceptance-preview-functions/preview-host.json
+/advocate-review-dist/

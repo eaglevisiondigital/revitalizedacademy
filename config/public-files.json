@@ -223,6 +223,7 @@
   "portal/portal-account.js",
   "portal/portal-action-center.css",
   "portal/portal-action-center.js",
+  "portal/portal-advocate-assignment.js",
   "portal/portal-agreements.css",
   "portal/portal-agreements.js",
   "portal/portal-billing.css",
