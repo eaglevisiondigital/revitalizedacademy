@@ -66,6 +66,7 @@
         [row.first_name,row.last_name].filter(Boolean).join(" ")||row.email,
         row.email
       ].filter(Boolean).join(" · ");
+      portal.appendReviewHint?.(option,row);
       select.append(option);
     });
   }
