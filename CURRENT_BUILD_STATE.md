@@ -1,3 +1,9 @@
+## Health & Hope Live cancellation, December 20, 2026
+
+Owners and admins can cancel one upcoming date in Event Operations. The confirmation shows the saved Eastern time and asks for a reason. Guest history keeps canceled registrations. The existing staff command stops reminders and queues cancellation notices. No schema or permission changes.
+
+The [TEST results](docs/engineering/hhl-cancellation/README.md) cover an owner cancellation on January 14, 2027, a signed-in member denial, unchanged neighboring dates and the signed-out picker using TEST schedule data. Provider delivery and the hosted public picker remain unverified. No deployment or production changes. December 24 and December 31, 2026 remain published.
+
 ## RVA audit follow-on, December 20, 2026, draft #411
 
 [Draft #411](https://github.com/eaglevisiondigital/revitalizedacademy/pull/411) includes #410's workspace switcher. The [review build](https://deploy-preview-411--revitalizedacademy.netlify.app/justyn-preview-build.json) names its commit and the isolated staging project. The Actions evidence job records public route checks, rendered comparisons and simulated data separately. It has no sign-in credentials.

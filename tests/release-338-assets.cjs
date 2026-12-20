@@ -265,7 +265,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       window.close();
     }
   });
-  assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=15"/);
+  assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=16"/);
   await t.test('the locked contact drawer loads a single functional member recovery action', async t => {
     const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
     t.after(() => window.close());

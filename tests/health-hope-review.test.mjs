@@ -51,7 +51,14 @@ test('worker ties private check-in to the claimed job and keeps the Zoom link ou
   assert.ok(!text.includes(join_url));
   assert.equal(calls[4].input.p_data.state,'done');
   assert.throws(() => emailForJob({kind:'reminder', starts_at:instant,join_url},origin,{}), /invitation_unavailable/);
-  assert.doesNotMatch(emailForJob({kind:'cancellation', starts_at:instant},origin).text,/\/join#/);
+});
+
+test('cancellation email identifies the Eastern date and offers another session without a joining link', () => {
+  const {subject,text} = emailForJob({kind:'cancellation',starts_at:instant,join_url},origin);
+  assert.match(subject,/Health & Hope Live canceled for Thursday, January 7, 2027.*7:00 PM EST/);
+  assert.match(text,/Thursday, January 7, 2027.*7:00 PM EST has been canceled/);
+  assert.match(text,/choose another free session at https:\/\/revitalizedacademy\.com\/health-hope-live/);
+  assert.doesNotMatch(text,/\/join#|zoom\.us/i);
 });
 
 test('mail scanner GET, cross-origin and malformed requests cannot record check-ins', async () => {
@@ -76,11 +83,15 @@ test('event operations use the current staff token and cannot elevate denied use
     calls.push({url, key:init.headers.apikey, auth:init.headers.Authorization, body:JSON.parse(init.body)});
     return Response.json({code:'42501'},{status:403});
   });
-  const body = {action:'guests',data:{session_id:lease.id}};
-  assert.equal((await api.handle(post('staff',body))).status,401);
-  assert.equal((await api.handle(post('staff',body,{Authorization:'Bearer staff-token'}))).status,403);
-  assert.deepEqual(calls,[{url:database+'/rest/v1/rpc/hhl_event_operations',key:'public-fixture',auth:'Bearer staff-token',
-    body:{p_action:body.action,p_data:body.data}}]);
+  for (const body of [
+    {action:'guests',data:{session_id:lease.id}},
+    {action:'session-save',data:{id:lease.id,revision:7,status:'cancelled',reason:'School break'}}
+  ]) {
+    assert.equal((await api.handle(post('staff',body))).status,401);
+    assert.equal((await api.handle(post('staff',body,{Authorization:'Bearer staff-token'}))).status,403);
+    assert.deepEqual(calls.splice(0),[{url:database+'/rest/v1/rpc/hhl_event_operations',key:'public-fixture',auth:'Bearer staff-token',
+      body:{p_action:body.action,p_data:body.data}}]);
+  }
 });
 
 function page(t,path) {
@@ -143,6 +154,105 @@ test('Event Operations opens the selected session from the heading or card, with
   }
 });
 
+const savedSession = {id:lease.id, revision:7, regular_date:'2027-01-07', starts_at:instant,
+  closes_at:'2027-01-07T23:45:00Z', join_mode:'zoom', zoom_meeting_id:'123456789',
+  zoom_occurrence_id:'occurrence-7', public_note:'Later start'};
+async function cancellationPage(t,{can_manage=true, conflict=false}={}) {
+  const {w,read,doc} = page(t,'portal/health-hope-live');
+  w.Date.now = () => Date.parse('2027-01-05T00:00:00Z');
+  w.HTMLDialogElement.prototype.showModal = function(){this.open=true;};
+  w.HTMLDialogElement.prototype.close = function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
+  const actor = {user:{id:'staff'},access_token:'fixture'};
+  w.supabase = {createClient:() => ({auth:{getSession:async()=>({data:{session:actor}}),onAuthStateChange:()=>{}}})};
+  const calls = [];
+  const session = {...savedSession,status:'published',guest_name:'Sam',registered:2,attended:0};
+  const past = {...session,id:lease.lease,regular_date:'2026-12-17',starts_at:'2026-12-17T23:30:00Z',closes_at:'2026-12-17T23:00:00Z'};
+  w.fetch = async (_,init) => {
+    const body = JSON.parse(init.body);
+    calls.push(body);
+    if (body.action === 'overview') return Response.json({can_manage,sessions:[past,session],settings:{},people:[]});
+    if (conflict) return Response.json({error:'revision_changed'},{status:409});
+    session.status = body.data.status;
+    return Response.json({session_id:session.id});
+  };
+  w.eval(read('portal/health-hope-live.js'));
+  await rendered();
+  return {doc,calls,cancel:() => doc.querySelectorAll('.hhl-session-actions [aria-label^="Cancel session"]')};
+}
+
+test('Cancel session confirms the saved Eastern date, keeps its revision and Zoom binding and refreshes once', async t => {
+  const {doc,calls,cancel} = await cancellationPage(t);
+  assert.equal(cancel().length,1);
+  const open = cancel()[0];
+  assert.match(open.getAttribute('aria-label'),/Cancel session for Jan 7, 2027.*7:00 PM Eastern/);
+  const edit = doc.getElementById('hhl-session-form');
+  open.closest('article').querySelector('.hhl-session-open').click();
+  assert.equal(edit.elements.status.querySelector('[value="cancelled"]').disabled,true);
+  edit.elements.status.value = 'cancelled';
+  edit.elements.reason.value = 'School break';
+  edit.requestSubmit();
+  await rendered();
+  assert.deepEqual(calls.map(call=>call.action),['overview']);
+  edit.elements.public_note.value = 'Unsaved note';
+  doc.querySelector('[data-hhl-page="event-operations"]').click();
+  open.click();
+  const dialog = doc.querySelector('dialog[open]');
+  assert.match(dialog.querySelector('h3').textContent,/Jan 7, 2027.*7:00 PM Eastern/);
+  assert.equal(dialog.querySelector('form').checkValidity(),false);
+  dialog.querySelector('input').value = '     ';
+  dialog.querySelector('[type=submit]').click();
+  assert.match(dialog.querySelector('[role=alert]').textContent,/reason/);
+  dialog.querySelector('[type=button]').click();
+  await rendered();
+  assert.equal(doc.querySelector('dialog[open]'),null);
+  assert.deepEqual(calls.map(call=>call.action),['overview']);
+  open.click();
+  doc.querySelector('dialog[open] input').value = '  School break  ';
+  const submit = doc.querySelector('dialog[open] [type=submit]');
+  submit.click();
+  submit.click();
+  await rendered();
+  assert.deepEqual(calls.map(call=>call.action),['overview','session-save','overview']);
+  assert.deepEqual(calls[1].data,{...savedSession,status:'cancelled',reason:'School break'});
+  assert.equal(edit.elements.id.value,'');
+  assert.equal(cancel().length,0);
+  const card = doc.querySelector('.hhl-session-card[data-status="cancelled"]');
+  assert.equal(card.querySelector('.hhl-session-actions button'),null);
+  card.querySelector('.hhl-session-open').click();
+  assert.match(doc.querySelector('dialog[open]').textContent,/Canceled/);
+  assert.equal(edit.elements.id.value,'');
+});
+
+test('readers have no cancel button and a stale revision leaves the schedule unchanged', async t => {
+  const reader = await cancellationPage(t,{can_manage:false});
+  assert.equal(reader.cancel().length,0);
+  const {doc,calls,cancel} = await cancellationPage(t,{conflict:true});
+  cancel()[0].click();
+  const dialog = doc.querySelector('dialog[open]');
+  dialog.querySelector('input').value = 'School break';
+  dialog.querySelector('[type=submit]').click();
+  await rendered();
+  assert.deepEqual(calls.map(call=>call.action),['overview','session-save']);
+  assert.match(dialog.querySelector('[role=alert]').textContent,/Refresh.*Jan 7, 2027/);
+  assert.equal(dialog.closest('article').dataset.status,'published');
+  assert.equal(dialog.querySelector('[type=button]').disabled,false);
+});
+
+test('skipping a Thursday before its first draft also requires the Eastern date confirmation', async t => {
+  const {doc,calls} = await cancellationPage(t);
+  const form = doc.getElementById('hhl-session-form');
+  doc.querySelector('[data-hhl-page="scheduling"]').click();
+  form.elements.regular_date.value = '2027-01-28';
+  form.elements.status.value = 'cancelled';
+  form.elements.reason.value = 'School break';
+  let prompt;
+  doc.defaultView.confirm = text => { prompt = text; return false; };
+  form.requestSubmit();
+  await rendered();
+  assert.match(prompt, /2027-01-28 18:30 Eastern/);
+  assert.deepEqual(calls.map(call => call.action), ['overview']);
+});
+
 test('registered count filters guests, history retries visibly, Escape restores focus and clears private content',async t => {
   const {w,read,doc} = page(t,'portal/health-hope-live');
   const actor = {user:{id:'owner'},access_token:'owner-token'};
@@ -158,7 +268,9 @@ test('registered count filters guests, history retries visibly, Escape restores 
     if (action === 'guests') return Response.json({people:[guest]});
     if (!retry) { retry = true; return Response.json({error:'offline'},{status:503}); }
     return Response.json([{...session,status:'confirmed',registration_id:lease.id,registered_at:instant,
-      attendance_method:'email_link',attended_at:instant}]);
+      attendance_method:'email_link',attended_at:instant},
+      {status:'confirmed',session_status:'cancelled',registration_id:lease.lease,registered_at:instant,
+        starts_at:new Date(Date.now()+86400000).toISOString()}]);
   };
   w.eval(read('portal/health-hope-live.js'));
   await rendered();
@@ -178,6 +290,10 @@ test('registered count filters guests, history retries visibly, Escape restores 
   assert.equal(calls.at(-1).data.contact_id,guest.contact_id);
   assert.match(panel.textContent,/Avery/);
   assert.match(panel.textContent,/Email link check-in/);
+  const canceled = panel.querySelector('article:last-child');
+  assert.match(canceled.textContent,/Canceled/);
+  assert.ok(canceled.textContent.includes(lease.lease));
+  assert.doesNotMatch(canceled.textContent,/Show private joining info/);
   panel.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape'}));
   assert.equal(panel.hidden,true);
   assert.equal(doc.activeElement,button);
@@ -219,6 +335,7 @@ test('public schedule reads the gated session projection and displays speaker co
     {id:'first', status:'published',starts_at:next,closes_at:next,guest_name:'Sam',guest_topic:'Walking <daily>'},
     {id:'second', status:'published',starts_at:future,closes_at:future,guest_name:'Avery',guest_topic:'Another story'},
     {id:'draft', status:'draft',starts_at:next,closes_at:next,guest_name:'Hidden'},
+    {id:'canceled', status:'cancelled',starts_at:next,closes_at:next,guest_name:'Canceled speaker'},
   ];
   const calls = [];
   const api = app(async (url,init) => {
@@ -240,7 +357,7 @@ test('public schedule reads the gated session projection and displays speaker co
   select.dispatchEvent(new w.Event('change'));
   assert.equal(doc.querySelector('#hhl-availability').textContent,'With Avery · Another story');
   assert.equal(doc.querySelector('#hhl-registration-form [type=submit]').disabled,false);
-  assert.doesNotMatch(doc.body.textContent,/With Hidden/);
+  assert.doesNotMatch(doc.body.textContent,/With Hidden|With Canceled speaker/);
 });
 
 test('public review schedule allows selection and blocks registration', async t => {

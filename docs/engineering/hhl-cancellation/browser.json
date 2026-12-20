@@ -1,0 +1,66 @@
+[
+  {
+    "step": "signed-out picker before",
+    "details": [
+      "07",
+      "14",
+      "21"
+    ]
+  },
+  {
+    "step": "owner signed in",
+    "details": 200
+  },
+  {
+    "step": "member signed in",
+    "details": 200
+  },
+  {
+    "step": "owner overview",
+    "details": {
+      "status": 200
+    }
+  },
+  {
+    "step": "member session-save",
+    "details": {
+      "status": 403,
+      "code": "42501"
+    }
+  },
+  {
+    "step": "member denial left Jan 14 published at revision",
+    "details": 1
+  },
+  {
+    "step": "owner session-save",
+    "details": {
+      "status": 200
+    }
+  },
+  {
+    "step": "owner overview",
+    "details": {
+      "status": 200
+    }
+  },
+  {
+    "step": "owner refresh",
+    "details": "Jan 7 and 21 published, Jan 14 canceled"
+  },
+  {
+    "step": "end this TEST session",
+    "details": 204
+  },
+  {
+    "step": "end this TEST session",
+    "details": 204
+  },
+  {
+    "step": "signed-out picker after",
+    "details": [
+      "07",
+      "21"
+    ]
+  }
+]
