@@ -19,15 +19,16 @@
     const special = {
       waiting_client: "Waiting on Client",
       waiting_revit: "Waiting on ReVitalized",
-      interac_etransfer: "Interac e-Transfer",
-      ach_bank_transfer: "ACH / Bank Transfer",
-      wire_transfer: "Wire Transfer",
-      external_card: "External Card",
-      integrated_processor: "Integrated Processor",
-      complimentary_waived: "Complimentary / Waived",
       not_sent: "Not Sent"
     };
     return special[value] || portal.titleCase(value || "");
+  }
+
+  // Keep old receipts auditable without displaying retired payment providers.
+  function receiptLabel(method) {
+    if (method === "integrated_processor") return "Integrated Processor";
+    const options = el("override-payment-method").options;
+    return Array.from(options).find(option => option.value === method)?.textContent || "Manual receipt";
   }
 
   function status(id, message, type = "") {
@@ -266,7 +267,7 @@
 
       const meta = document.createElement("span");
       meta.textContent = [
-        title(row.payment_method),
+        receiptLabel(row.payment_method),
         manual && row.reference_number ? "Ref " + row.reference_number : "",
         portal.formatDate(row.received_at, true),
         title(row.status)
@@ -318,7 +319,8 @@
       meta.textContent = [
         row.actor_name,
         title(row.actor_role),
-        row.completion_method ? title(row.completion_method) : "",
+        row.action?.startsWith("payment_") && row.completion_method
+          ? receiptLabel(row.completion_method) : title(row.completion_method),
         portal.formatDate(row.created_at, true)
       ].filter(Boolean).join(" · ");
 

@@ -1,3 +1,9 @@
+## NMI-only portal cleanup · draft for review
+
+The [provider inventory and verification report](docs/engineering/portal-nmi-only.md) covers the staff portal, enrollment, checkout, legacy requests and local generated assets. Billing & Agreements and payment plans remain available. The gateway, settings and processor IDs are unchanged. The proposed migration `20261219130116_restrict_new_payment_routes` blocks retired payment paths and filters old route labels. `20261219130154_restrict_preview_receipt_methods` is isolated to habit-preview. Neither was applied remotely.
+
+The main, payment, backend and local browser suites passed. The full pinned production build and hosted variable inventory remain unverified. No merge, hosted configuration change or publish.
+
 ## Justyn Round · December 17 requests · PR #397
 
 [Review routes, TEST observations and SQL dependencies](docs/engineering/justyn-round-1217/README.md). This branch includes the six enrollment edits, basic profile deferral, assigned coach view, private meetings and classes, follow-up tasks, Advocate Office changes, Team Work filtering, CRM edits and private resource uploads. Signed-in local checks used synthetic TEST accounts. Hosted role verification is blocked by the Cloud proxy. No production changes or merges.

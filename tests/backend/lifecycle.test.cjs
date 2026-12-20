@@ -39,6 +39,16 @@ beforeEach(async()=>{
 });
 afterEach(()=>q('ROLLBACK'));
 
+test('preview manual receipts reject branded processors and preserve bookkeeping', async () => {
+  const record = method => act(owner, 'select public.record_enrollment_payment($1,100,$2)', [activation.id,method]);
+  for (const method of ['paypal','interac_etransfer','integrated_processor']) {
+    await assert.rejects(record(method), /Unsupported payment method/);
+  }
+  await record('cash');
+  assert.deepEqual((await q('select payment_method from public.payment_records where activation_id=$1', [activation.id])).rows,
+    [{payment_method:'cash'}]);
+});
+
 test('new enrollment provisions restricted access in the existing membership/access tables',async()=>{assert.equal((await state()).status,'onboarding');assert.equal(await full(),false);const c=await context();assert.equal(c.enrollments[0].commitment_months,6);assert.equal(c.agreements[0].content_hash,agreement.content_hash);assert.equal(c.access_state,'onboarding');assert(!('household' in c));});
 test('payment alone cannot activate',async()=>{await pay();assert.equal((await state()).status,'onboarding');assert.equal(await full(),false);});
 test('agreement alone cannot activate',async()=>{await sign();assert.equal((await state()).status,'onboarding');assert.equal(await full(),false);});

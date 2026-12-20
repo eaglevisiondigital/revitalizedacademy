@@ -12,6 +12,15 @@
  async function enrollment(contactId){const r=await portal.authClient.rpc('production_client_enrollment_state',{p_contact_id:contactId});if(r.error)throw r.error;return r.data;}
  function clear(){generation++;contact=null;list.replaceChildren();status.textContent='';section.classList.add('hidden');dialog?.remove();dialog=null;}
  async function load(){const g=++generation,id=contact?.id;list.replaceChildren();if(!id||!portal.hasPermission?.('finance.view')){section.classList.add('hidden');return;}section.classList.remove('hidden');button.disabled=!portal.hasPermission('finance.manage');status.textContent='Loading payment ledger…';try{const rows=await api('staff-list',{contact_id:id});if(g!==generation)return;for(const r of rows){const card=document.createElement('div');card.className='payment-request-summary';const title=document.createElement('strong');title.textContent=(r.provider_mode==='sandbox'?'Sandbox — ':'')+r.description;const p=document.createElement('p');p.textContent='Plan: '+(r.plan_code||r.product)+' · Total: '+(r.contract_total_cents===null?money(r.monthly_amount_cents,r.currency)+'/month':money(r.contract_total_cents,r.currency))+' · Paid: '+money(r.paid_cents,r.currency)+' · '+r.status;card.append(title,p);if(r.product==='program_plan'&&['pending','failed'].includes(r.status)&&portal.hasPermission('finance.manage'))card.append(linkRecovery(r.id));list.append(card);}status.textContent=rows.length?'':'No payment requests yet.';}catch(e){if(g===generation)status.textContent=e.message;}}
+ function checkoutLink(result){
+  const url=result?.url;
+  const origin=window.RVA_ENV?.appOrigin || location.origin;
+  const path=typeof url==='string' && url.startsWith(origin+'/') ? url.slice(origin.length) : url;
+  if(typeof path!=='string'||!/^\/pay\/[A-Za-z0-9_-]{43}$/.test(path)){
+   throw Error('The private enrollment payment link is unavailable.');
+  }
+  return url;
+ }
  function linkRecovery(id){
   const actions=document.createElement('div');
   actions.className='payment-request-actions';
@@ -41,7 +50,7 @@
    cancel.disabled=true;
    status.textContent='Recovering private payment link…';
    try{
-    const {url}=await api('staff-create',{recover_request_id:id});
+    const url=checkoutLink(await api('staff-create',{recover_request_id:id}));
     if(!actions.isConnected||!portal.hasPermission?.('finance.manage'))return;
     const link=document.createElement('a');
     link.href=url;
@@ -249,11 +258,11 @@
     })),
    };
    if(data.schedule.reduce((sum,item)=>sum+item.amount_cents,0)!==data.total_cents)throw Error('Schedule must exactly equal the total.');
-   const result=await api('staff-create',data);
+   const url=checkoutLink(await api('staff-create',data));
    if(dialog!==paymentDialog||!portal.hasPermission?.('finance.manage'))return;
    form.replaceChildren();
    const title=document.createElement('h2');title.textContent='Payment Request Created';
-   const link=document.createElement('a');link.href=result.url;link.textContent=result.url;
+   const link=document.createElement('a');link.href=url;link.textContent=url;
    const p=document.createElement('p');p.textContent='Copy this private link for the intended payer. The link is shown once.';
    const close=document.createElement('button');close.type='button';close.textContent='Close';close.onclick=closeDialog;
    form.append(title,p,link,close);

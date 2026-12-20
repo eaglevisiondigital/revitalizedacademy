@@ -128,7 +128,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace(/\/css\/review-standard\.css\?v=\d+/, '/portal/portal-coach-workspace.css?v=1')
       .replace('<section id="client-starting-score"', '<section id="coach-record-actions"')
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
-      .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
+      .replace(/(portal-(?:payment-requests|overrides|action-center)\.js\?v=)[\w-]+/g, '$1locked')
       .replace('portal-coaching.css?v=weekly-20261217', 'portal-coaching.css?v=115')
       .replace('portal-coaching.js?v=weekly-20261217', 'portal-coaching.js?v=locked')
       .replace('src="portal-health-mission.js?v=2', 'src="/portal/portal-health-mission.js?v=1')
@@ -290,8 +290,15 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     }
   });
   assert.match(output('portal/index.html'), /id="client-starting-score"/);
-  for (const module of ['portal-billing', 'portal-overrides', 'portal-client-billing', 'portal-payment-requests']) {
-    assert.ok(output('portal/index.html').includes(module + '.js?v=nmi-20261214'));
+  const billingScripts = {
+    'portal-billing': 'nmi-20261214',
+    'portal-client-billing': 'nmi-20261214',
+    'portal-overrides': 'receipts-20261219',
+    'portal-payment-requests': 'checkout-20261219',
+    'portal-action-center': 'checkout-20261219',
+  };
+  for (const [name, version] of Object.entries(billingScripts)) {
+    assert.ok(output('portal/index.html').includes(name + '.js?v=' + version), name);
   }
   assert.match(output('portal/portal-programs.js'), /function saveCourseLesson/);
   assert.match(output('portal/portal-programs.js'), /standard_habits/);
