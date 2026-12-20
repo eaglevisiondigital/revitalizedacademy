@@ -76,13 +76,15 @@
     start.disabled = busy || !data.can_pay || !consent.checked;
     if (data.failure_category === 'payment_method_pending_verification') {
       status.textContent = 'Payment received. Automatic payments are still being checked. Please do not pay again.';
+    } else if (data.payment_in_progress) {
+      status.textContent = 'Your payment is being checked. Check the status before trying again.';
     } else if (data.status === 'active') {
       status.textContent = 'Your payment was received and automatic payments are active. Next charge ' + date(data.next_charge_at) + '.';
     } else if (data.failure_category === 'payment_declined' || data.failure_category === 'insufficient_funds' ||
                data.failure_category === 'payment_method_unavailable') {
-      status.textContent = 'Your payment was declined. Check your card details or use another card.';
-    } else if (data.payment_in_progress) {
-      status.textContent = 'Your payment is being checked. Check the status before trying again.';
+      status.textContent = data.can_pay
+        ? 'Your payment was declined. Check your card details or use another card.'
+        : 'Your payment was declined. Contact ReVitalized Academy for help with this payment.';
     } else {
       status.textContent = data.can_pay ? 'Review the terms and continue to secure card entry.'
         : 'There is no subscription payment due through this link.';

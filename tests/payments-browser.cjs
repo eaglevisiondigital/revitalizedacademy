@@ -90,7 +90,7 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
     if(action==='begin')return {ok:true,json:async()=>({gateway:'nmi',mode:'sandbox',tokenizationKey:'browser-fixture',
      ...(body.enrollment_payment_option?{enrollment_payment_option:option,initial_amount_cents:window.badQuote?1:initialAmount}:{})})};
     if(action==='complete'){
-     window.paymentSummary={...window.paymentSummary,recurring_state:'active',paid_cents:initialAmount,
+     window.paymentSummary={...window.paymentSummary,status:'pending',recurring_state:'active',paid_cents:initialAmount,
       next_due_at:second.due_at,schedule:[{...first,amount_cents:initialAmount,status:'paid'},second],
       ...(option?{enrollment_payment_option:option,enrollment_payment_option_locked:true}:{})};
     }
@@ -167,7 +167,8 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
   assert.equal(await page.evaluate(()=>window.paymentCalls.filter(c=>c[0]==='complete').length),0);checks++;
 
   if(option==='prepaid'){
-   await page.evaluate(()=>{window.paymentSummary={...window.paymentSummary,enrollment_payment_option:'prepaid',enrollment_payment_option_locked:true,
+   await page.evaluate(()=>{window.paymentSummary={...window.paymentSummary,status:'failed',recurring_state:'payment_method_required',
+    enrollment_payment_option:'prepaid',enrollment_payment_option_locked:true,
     scheduled_cents:26700,schedule:[{...window.paymentSummary.schedule[0],amount_cents:26700,status:'failed'}]};});
    await page.locator('#payment-refresh').click();
    assert.equal(await enrollmentOptions.isHidden(),true);checks++;
@@ -176,6 +177,8 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
    await page.locator('#recurring-consent').check();
   }
   await page.locator('#payment-begin').click();
+  const retryAuth=option==='prepaid'?'Bearer verified-synthetic-member':undefined;
+  assert.equal(await page.evaluate(()=>window.paymentCalls.at(-1)[2]),retryAuth);checks++;
   await page.getByRole('button',{name:'Pay now',exact:true}).click();
   await page.waitForFunction(()=>document.getElementById('payment-status').textContent.includes('first payment was received'));
   await page.getByRole('link',{name:'Return to Enrollment'}).waitFor();
@@ -183,7 +186,7 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
   assert.equal(await enrollmentOptions.isHidden(),true);checks++;
   const consent={consent:true,recurring_consent:true,...(option?{enrollment_payment_option:option}:{})};
   assert.deepEqual(await page.evaluate(()=>window.paymentCalls.filter(c=>c[0]==='complete')),[
-   ['complete',{token,payment_token:'hosted-monthly-token',...consent},undefined],
+   ['complete',{token,payment_token:'hosted-monthly-token',...consent},retryAuth],
   ]);checks++;
   assert.deepEqual(await page.evaluate(()=>window.paymentCalls.find(c=>c[0]==='begin')),['begin',{token,...consent},undefined]);checks++;
 

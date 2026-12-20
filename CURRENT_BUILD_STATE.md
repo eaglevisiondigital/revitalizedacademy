@@ -1,3 +1,9 @@
+## Billing checkout retries · December 20, 2026
+
+Local changes based on #350 preserve the verified payer session on a declined first enrollment installment. Initial enrollment checkout still uses the private link. A managed member who cannot change cards online now gets billing help instead of an unavailable retry. The focused tests cover the session on both checkout calls and the instructions shown while a payment is pending. Both fixes require deployment to an isolated TEST build before hosted verification.
+
+The current TEST build returned both enrollment quotes. The managed catalog and the enrollment catalog have different prices and schedules. The enrollment fixture still needs its agreement, and the staff link recovery function is absent from this TEST database. Payment acceptance remains open. No provider setting, production code deployment or remote schema was changed.
+
 ## TEST billing delivery on preview #350 · December 19, 2026
 
 The [billing preview](docs/engineering/billing-preview-bindings-20261218.md#preview-350-billing-delivery) now separates the Ontario payer identity from its approved notification mailbox. The preview Functions route invoices, receipts and NMI email fields to that mailbox. No change to Auth, enrollment, historical invoices or production Functions is required. The last hosted check reached NMI Collect.js but received HTTP 404 during field creation. The TEST merchant key and signed delivery still require verification.

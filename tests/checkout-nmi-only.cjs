@@ -125,6 +125,35 @@ test('preview requires a verified TEST summary and matching card mode before ent
   }
 });
 
+test('a past-due member gets a card retry only when checkout permits payment', async t => {
+  const {window} = new JSDOM(read('subscription/index.html'), {
+    url: 'https://fixture.invalid/pay/subscription/#' + token, runScripts: 'outside-only',
+  });
+  t.after(() => window.close());
+  const el = suffix => window.document.getElementById('subscription-payment-' + suffix);
+  const account = {billing_plan_name:'Monthly Coaching Membership', amount_cents:9900, interval_count:1,
+    status:'past_due', can_pay:false, failure_category:'payment_declined'};
+  window.fetch = async path => {
+    assert.equal(path, '/api/billing-subscriptions/summary');
+    return Response.json(account);
+  };
+  window.eval(read('subscription/checkout.js'));
+  await tick();
+  assert.equal(el('start').hidden, true);
+  assert.match(el('status').textContent, /Contact ReVitalized Academy/);
+  assert.doesNotMatch(el('status').textContent, /another card/);
+  account.payment_in_progress = true;
+  el('refresh').click();
+  await tick();
+  assert.match(el('status').textContent, /being checked/);
+  account.payment_in_progress = false;
+  account.can_pay = true;
+  el('refresh').click();
+  await tick();
+  assert.equal(el('start').hidden, false);
+  assert.match(el('status').textContent, /another card/);
+});
+
 test('monthly setup requires consent, displays TEST at payment and consumes one token even on duplicate callbacks', async t => {
   const {window} = new JSDOM(read('subscription/index.html'), {
     url: 'https://fixture.invalid/pay/subscription/#' + token, runScripts: 'outside-only',

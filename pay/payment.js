@@ -211,10 +211,8 @@
   closeCard();
   const option=consent.enrollment_payment_option;
   const quotedAmount=enrollmentOptions(current)?.[option]?.initial_amount_cents;
-  // Initial enrollment checkout uses its private link. Later billing actions use the payer session.
-  const firstFailed=current.schedule.some(item=>item.number===1&&item.status==='failed');
-  const linkOnly=useLinkOnly||(monthlyEnrollment(current)&&(current.recurring_state==='not_started'||
-   (current.recurring_state==='payment_method_required'&&firstFailed)));
+  // Even a first-installment retry requires the verified payer after a decline.
+  const linkOnly=useLinkOnly||(monthlyEnrollment(current)&&current.recurring_state==='not_started');
   const form=await api('begin',consent,linkOnly);
   paymentConsent();
   if(form?.gateway!=='nmi'||(sandboxOnly&&form.mode!=='sandbox')||
