@@ -15,6 +15,10 @@ async function walk(t,savedAnswers) {
   w.RA_HEALTH_PROFILE_JOURNEY={savedAnswers,saveProgress:async data=>{saved=data.answers;}};
   for(const f of ['data-1','data-2','data-3','data-4','engine']) w.eval(read('js/health-profile91-'+f+'.js'));
   const questions=new Map();
+  if(w.document.querySelector('[data-health91-form]').hidden){
+    const recovery=w.document.querySelector('[data-health91-recovery]');
+    return {questions,saved,warning:!recovery.hidden && recovery.querySelector('h2').textContent};
+  }
   for(let i=0;i<50;i++){
     for(const el of w.document.querySelectorAll('[data-question-id]')) {
       questions.set(el.dataset.questionId,{label:el.querySelector('label').textContent,
@@ -53,4 +57,11 @@ test('new and resumed v2 forms use revised prompts and display 97 before 96',asy
     assert.deepEqual(group.map(([,v])=>Number(v.number)),[94,95,97,96,98,99,100,101]);
     for(const [,v] of group) assert.match(v.label,/\?$/);
   }
+});
+
+test('an unknown edition cannot reinterpret a saved rating',async t=>{
+  const {questions,saved,warning}=await walk(t,{health_profile_question_set:'unknown',diagnostic_092:1});
+  assert.equal(questions.size,0);
+  assert.equal(saved,undefined);
+  assert.match(warning,/cannot open your saved answers/);
 });

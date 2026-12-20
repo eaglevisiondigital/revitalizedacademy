@@ -50,13 +50,17 @@
   const secureJourney = window.RA_HEALTH_PROFILE_JOURNEY || null;
   let context = null;
   try { const raw = sessionStorage.getItem('ra_enrollment_context_v2'); if (raw) context = JSON.parse(raw); } catch (_) {}
-  if (secureJourney?.loadError || !context || !context.full_name || !context.email || !context.enrollment_for) {
+  const unknownVersion = version !== v1 && version !== v2;
+  if (unknownVersion || secureJourney?.loadError || !context || !context.full_name || !context.email || !context.enrollment_for) {
     form.hidden = true;
     if (recovery) {
       recovery.hidden = false;
       const heading = recovery.querySelector('h2');
       const copy = recovery.querySelector('p');
-      if (secureJourney?.loadError) {
+      if (unknownVersion) {
+        if (heading) heading.textContent='This form cannot open your saved answers.';
+        if (copy) copy.textContent='Ask your coach for the correct version of this form.';
+      } else if (secureJourney?.loadError) {
         if (heading) heading.textContent='This onboarding link is not available.';
         if (copy) copy.textContent=secureJourney.loadError;
       }
