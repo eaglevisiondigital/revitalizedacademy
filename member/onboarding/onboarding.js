@@ -193,8 +193,8 @@
         link.href='/member/intake/';
         profile.append(link,node('p','Update your answers or download your coaching plan.'));
         el('enrollments').append(profile);
-        if(returnHome)location.replace('/member/app/');
       }
+      if(returnHome)location.replace('/member/app/');
     }catch(error){if(currentEpoch!==epoch||serial!==loadRun)return;clearPrivate();status(error.message||'Unable to load your enrollment. Reopen the original invitation.',true);}
   }
   el('login-form').addEventListener('submit',event=>{event.preventDefault();if(!event.target.reportValidity())return;action(el('sign-in'),async()=>{status('Signing in…');const r=await client.auth.signInWithPassword({email:el('email').value.trim().toLowerCase(),password:el('password').value});if(r.error)throw r.error;await load();});});
