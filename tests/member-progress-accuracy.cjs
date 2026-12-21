@@ -16,6 +16,74 @@ function page(t, route) {
 const makeHabits = count => Array.from({length:200}, (_,i)=>({id:String(i),name:'Task '+i,completed:i<count}));
 const settle = () => new Promise(done => setImmediate(done));
 
+async function openProgress(t, query, paid = true) {
+  const {w, find, run} = page(t, 'member/progress');
+  w.history.replaceState(null, '', '/member/progress/' + query);
+  const calls = [];
+  let authChange;
+  w.RVA_ENV = {};
+  w.supabase = {createClient: () => ({
+    auth: {
+      getUser: async () => ({data:{user:{id:'member'}}}),
+      onAuthStateChange(callback) { authChange = callback; },
+    },
+    from: () => ({
+      select() { return this; }, eq() { return this; }, in() { return this; },
+      not() { return this; }, order() { return this; }, limit: () => ({data:[]}),
+      maybeSingle: () => ({data:{contact_id:'member'}}),
+    }),
+    async rpc(name, args) {
+      calls.push([name, args]);
+      if (name === 'member_paid_access_allowed') return {data:paid};
+      if (name === 'get_my_client_progress') return {data:{
+        start_date:'2026-12-15', end_date:'2026-12-21', weight:[],
+        habits:[{date:'2026-12-19',completed:2,total:2}, {date:'2026-12-20',completed:1,total:2}],
+        nutrition:{planned:5,completed:2},
+      }};
+      return {data:null};
+    },
+  })};
+  run('navigation/member-dock');
+  run('progress/progress');
+  run('progress/page');
+  await settle();
+  return {w, find, calls, signOut: () => authChange('SIGNED_OUT', null)};
+}
+
+test('My Program opens four tracking tools and summarizes seven days without changing Dashboard Progress', async t => {
+  const {find, calls, signOut} = await openProgress(t, '?section=program');
+  assert.equal(calls.find(([name]) => name === 'get_my_client_progress')[1].p_days, 7);
+  assert.deepEqual([...find('.rva-quick-track').querySelectorAll('a')].map(a => [a.textContent, a.pathname + a.search]), [
+    ['Water', '/member/nutrition/?action=water'], ['Meal', '/member/nutrition/?action=meal'],
+    ['Workout', '/member/workouts/?action=start'], ['Bowel movement', '/member/progress/?section=program&action=daily'],
+  ]);
+  assert.equal(find('.rva-program-week .rva-progress-habits strong').textContent, '75%');
+  assert.match(find('.rva-program-week .rva-progress-habits').textContent, /1 of 2 scheduled days/);
+  assert.equal(find('.rva-program-week .rva-progress-nutrition strong').textContent, '40%');
+  assert.equal(find('.rva-progress-measurement details').open, false);
+  signOut();
+  assert.equal(find('.rva-quick-track, .rva-program-week'), null);
+  const dashboard = await openProgress(t, '');
+  assert.equal(dashboard.calls.find(([name]) => name === 'get_my_client_progress')[1].p_days, 30);
+  assert.equal(dashboard.find('.rva-quick-track, .rva-program-week'), null);
+});
+
+test('The daily shortcut respects member access and opens a blank Bristol choice without saving', async t => {
+  const query = '?section=program&action=daily';
+  const denied = await openProgress(t, query, false);
+  assert.deepEqual(denied.calls.map(([name]) => name), ['member_paid_access_allowed']);
+  assert.equal(denied.find('.rva-quick-track, .rva-progress-measurement'), null);
+  const {find, calls, w} = await openProgress(t, query);
+  assert.equal(find('.rva-progress-measurement details').open, true);
+  assert.equal(find('.rva-progress-measurement select').value, 'bristol_stool_type');
+  assert.equal(w.document.activeElement, find('.rva-progress-measurement select:required'));
+  assert.equal(w.document.activeElement.value, '');
+  assert(!calls.some(([name]) => name === 'record_my_progress'));
+  find('[role=tab]:nth-child(2)').click();
+  find('[role=tab]:first-child').click();
+  assert.equal(find('.rva-progress-measurement details').open, false);
+});
+
 test('Progress reserves 100% for all scheduled check-ins and meals, including graph and labels', t => {
   const {w, find, run} = page(t);
   run('progress/progress');

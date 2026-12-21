@@ -77,3 +77,26 @@
 .health-mission .mission-metric { font-size: .68rem; text-align: right; white-space: nowrap; }
 .health-mission-message:empty { display: none; }
 .health-mission .mission-retry { justify-self: start; min-height: 2.75rem; padding: .3rem .7rem; border: 1px solid var(--forest); border-radius: .5rem; background: transparent; color: var(--forest); font-size: .84rem; font-weight: 680; }
+
+.today-shortcuts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+.today-shortcuts a, .today-inbox {
+  display: grid;
+  align-content: center;
+  min-height: 2.75rem;
+  color: var(--rva-text);
+  text-decoration: none;
+}
+.today-shortcuts a {
+  border: 1px solid var(--rva-link);
+  border-radius: .58rem;
+  text-align: center;
+  font-size: .84rem;
+  font-weight: 680;
+  overflow-wrap: anywhere;
+}
+.today-shortcuts a:hover { background: var(--rva-paper); color: var(--rva-action); }
+.today-shortcuts a:focus-visible, .today-inbox:focus-visible { outline-color: var(--rva-link); }
+.today-inbox { margin-top: 1rem; padding-block: .4rem; font-size: .86rem; color: var(--rva-sub); }
+.today-inbox strong { color: var(--rva-link); font-size: .94rem; text-decoration: underline; text-underline-offset: .2em; }
+#today-notifications:not(:empty) { margin-top: .4rem; }
+#today-notifications > span { display: block; overflow-wrap: anywhere; }

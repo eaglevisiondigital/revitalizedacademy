@@ -160,10 +160,21 @@ test('sign-out discards pending reads and clears rendered content', async t => {
   assert.deepEqual(loaded.titles(), []);
 });
 
-test('Home, My Program and Learn use the same dock and retain the staff return link', t => {
+test('shared member drawer keeps the staff return and chooses the correct section for deep links', t => {
   const dock = fs.readFileSync('member/navigation/member-dock.js', 'utf8');
-  for (const [route, current] of [['app/', 'Home'], ['program-library/', 'My Program'],
-    ['courses/', 'Learn'], ['courses/?view=mine', 'My Courses']]) {
+  const defaults = {
+    Dashboard: '/member/app/', 'My Program': '/member/progress/?section=program',
+    Community: '/member/community/', Learn: '/member/courses/?view=mine', Advisor: '/member/ai-coach/',
+  };
+  for (const [route, section, current] of [
+    ['app/', 'Dashboard', 'Today'], ['program-library/', 'My Program', 'Detox'],
+    ['progress/', 'Dashboard', 'Progress'], ['progress/?section=program', 'My Program', 'Progress'],
+    ['progress/?section=__proto__', 'Dashboard', 'Progress'], ['community/?tab=groups', 'Community', 'Groups'],
+    ['community/?tab=challenges', 'Community', 'Challenges'], ['events/?section=dashboard', 'Community', 'Events'],
+    ['courses/', 'Learn', 'Library'], ['courses/?view=mine', 'Learn', 'My Courses'],
+    ['courses/?view=resources', 'Learn', 'Core Content'], ['courses/?view=articles', 'Learn', 'Library'],
+    ['messages/', 'Dashboard', 'Messaging'], ['recipes/', 'My Program', 'Recipes'],
+  ]) {
     const file = 'member/' + route.split('?')[0] + 'index.html';
     const {window} = new JSDOM(fs.readFileSync(file, 'utf8'), {
       url: 'https://academy.example/member/' + route, runScripts: 'outside-only',
@@ -171,14 +182,21 @@ test('Home, My Program and Learn use the same dock and retain the staff return l
     t.after(() => window.close());
     const doc = window.document;
     window.eval(dock);
-    const nav = doc.querySelector('nav[aria-label="Member navigation"]');
-    const tabs = Array.from(nav.querySelectorAll(':scope > a'));
-    assert.deepEqual(tabs.map(a => a.textContent), ['Home', 'Community', 'Events', 'My Program', 'Vitality Advisor']);
-    assert.equal(tabs[3].pathname, '/member/program-library/');
-    const more = doc.querySelector('.rva-more-list');
-    assert.equal(more.querySelector('a[href="/member/courses/"]').textContent, 'Learn');
-    assert.equal(more.querySelector('a[href="/portal/"]').textContent, 'Staff portal');
-    assert.deepEqual(Array.from(nav.querySelectorAll('a[aria-current="page"]'), a => a.textContent), [current]);
-    if (current === 'Home') assert.equal(more.querySelector('a[href="/member/roadmap/"]'), null);
+    const nav = doc.querySelector('.shell-dock');
+    window.RVAMemberDock.mount(nav);
+    assert.equal(nav.getAttribute('aria-label'), section + ' shortcuts', route);
+    const links = Array.from(doc.querySelectorAll('#shell-menu nav[aria-label="Sections"] a'));
+    assert.deepEqual(links.map(a => [a.textContent, a.getAttribute('href')]), Object.entries(defaults));
+    assert.equal(links.find(a => a.hasAttribute('aria-current')).textContent, section);
+    assert.equal(doc.querySelector('#shell-menu a[href="/portal/"]').textContent, 'Staff portal');
+    assert.equal(doc.querySelector('#shell-menu a[href="/member/program-library/"]').textContent, 'Program library');
+    assert.deepEqual(Array.from(doc.querySelectorAll('.shell-dock a[aria-current], #shell-more a[aria-current]'),
+      a => a.textContent), [current], route);
+    assert.equal(doc.querySelectorAll('.shell-toggle').length, 1);
+    assert.doesNotMatch(nav.textContent, /Sample account/);
+    if (route === 'app/') {
+      assert.equal(doc.querySelector('a[href="/member/roadmap/"]'), null);
+      assert(doc.querySelector('#shell-menu #client-sign-out'));
+    }
   }
 });

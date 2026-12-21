@@ -22,36 +22,6 @@
     share:'M6 12 18 5M6 12l12 7M6 15a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm12-7a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
     exit:'M9 4H4v16h5m2-8h10m-4-4 4 4-4 4',
   };
-  const top = [
-    ['/member/app/','Home','home'],
-    ['/member/community/','Community','community'],
-    ['/member/events/','Events','events'],
-    ['/member/program-library/','My Program','book'],
-    ['/member/ai-coach/','Vitality Advisor','advisor'],
-  ];
-  const morePages = [
-    ['/member/courses/?view=mine','My Courses','book'],
-    ['/member/coaching/','Coaching','coaching'],
-    ['/member/refuel/','Shop','shop'],
-    ['/member/nutrition/','Nutrition','food'],
-    ['/member/recipes/','Recipes','food'],
-    ['/member/workouts/','Workouts','workout'],
-    ['/member/courses/','Learn','book'],
-    ['/member/progress/','Progress','progress'],
-    ['/member/habits/','Habit Tracker','check'],
-    ['/member/challenges/','Challenges','progress'],
-    ['/member/roadmap/','Vitality Roadmap','heart'],
-    ['/member/messages/','Coach Messages','message'],
-    ['/member/files/','Client Files','file'],
-    ['/member/ambassador/','Advocate Center','share'],
-    ['/member/share-graphics/','Share Graphics','share'],
-    ['/member/family/','Family Hub','community'],
-    ['/member/account/#notifications','Notifications','bell'],
-    ['/member/account/#billing','Billing','card'],
-    ['/member/help/','Help Center','help'],
-    ['/member/','Account','coaching'],
-    ['/portal/','Staff portal','coaching'],
-  ];
   const ns = 'http://www.w3.org/2000/svg';
   function icon(key) {
     const svg = document.createElementNS(ns,'svg');
@@ -64,107 +34,298 @@
     return svg;
   }
 
-  function anchor(href,label,key,active) {
-    const a = document.createElement('a');
-    const name = document.createElement('span');
+  // The first action is also the clean landing URL. Only Progress is shared
+  // by two sections, so other member links need no extra routing parameters.
+  const sections = {
+    dashboard: {
+      name: 'Dashboard', icon: 'home',
+      actions: [
+        ['/member/app/', 'Today', 'home'],
+        ['/member/coaching/', 'Coaching', 'coaching'],
+        ['/member/progress/', 'Progress', 'progress'],
+        ['/member/files/', 'My Files', 'file'],
+        ['/member/messages/', 'Messaging', 'message'],
+      ],
+    },
+    program: {
+      name: 'My Program', icon: 'check',
+      actions: [
+        ['/member/progress/?section=program', 'Progress', 'progress'],
+        ['/member/nutrition/', 'Nutrition', 'food'],
+        ['/member/program-library/', 'Detox', 'book'],
+        ['/member/workouts/', 'Workouts', 'workout'],
+        ['/member/habits/', 'Habits', 'check'],
+        ['/member/recipes/', 'Recipes', 'food'],
+      ],
+    },
+    community: {
+      name: 'Community', icon: 'community',
+      actions: [
+        ['/member/community/', 'Feed', 'message'],
+        ['/member/family/', 'Family Hub', 'home'],
+        ['/member/events/', 'Events', 'events'],
+        ['/member/community/?tab=challenges', 'Challenges', 'progress'],
+        ['/member/community/?tab=groups', 'Groups', 'community'],
+      ],
+    },
+    learn: {
+      name: 'Learn', icon: 'book',
+      actions: [
+        ['/member/courses/?view=mine', 'My Courses', 'book'],
+        ['/member/courses/?view=resources', 'Core Content', 'file'],
+        ['/member/courses/', 'Library', 'book'],
+      ],
+    },
+    advisor: {
+      name: 'Advisor', icon: 'advisor',
+      actions: [
+        ['/member/ai-coach/', 'AI Health Advisor', 'advisor'],
+        ['/member/ai-coach/?action=history', 'Conversation History', 'message'],
+      ],
+    },
+  };
+  const accountPages = [
+    ['/member/', 'Account', 'coaching'],
+    ['/member/account/#notifications', 'Notifications', 'bell'],
+    ['/member/account/#billing', 'Billing', 'card'],
+    ['/member/help/', 'Help Center', 'help'],
+    ['/portal/', 'Staff portal', 'coaching'],
+  ];
+  const otherPages = [
+    ['/member/program-library/', 'Program library', 'book'],
+    ['/member/challenges/', 'My challenges', 'progress'],
+    ['/member/community/?tab=wins', 'Wins', 'heart'],
+    ['/member/courses/?view=articles', 'Articles', 'file'],
+    ['/member/refuel/', 'Shop', 'shop'],
+    ['/member/ambassador/', 'Advocate Center', 'share'],
+    ['/member/share-graphics/', 'Share Graphics', 'share'],
+  ];
+  const category = location.pathname.split('/')[2];
+  const params = new URLSearchParams(location.search);
+  const route = '/member/' + category + '/';
+  const key = category === 'progress' && params.get('section') === 'program' ? 'program'
+    : category === 'challenges' ? 'community'
+    : Object.keys(sections).find(id => sections[id].actions.some(([href]) => href.startsWith(route))) || 'dashboard';
+  const section = sections[key];
+  const docks = [...document.querySelectorAll('.rva-home-dock, [data-rva-dock]')];
+  if (!docks.length) return;
+
+  function node(tag, text, className) {
+    const el = document.createElement(tag);
+    if (text) el.textContent = text;
+    if (className) el.className = className;
+    return el;
+  }
+
+  function link([href, label, artwork]) {
+    const a = node('a');
     a.href = href;
-    name.textContent = label;
-    a.append(icon(key),name);
-    if (active) a.setAttribute('aria-current','page');
+    a.append(icon(artwork), node('span', label));
     return a;
   }
 
-  function activeKey(nav) {
-    if (/^\/member\/program-library(?:\/|$)/.test(location.pathname)) return 'book';
-    if (/^\/member\/courses(?:\/|$)/.test(location.pathname)) return 'more';
-    if (/^\/member\/ai-coach(?:\/|$)/.test(location.pathname)) return 'advisor';
-    const key = nav.dataset.rvaDock;
-    return top.some(([, , item]) => item === key) ? key : 'more';
+  function control(name, style) {
+    const button = node('button', '', style);
+    button.type = 'button';
+    button.setAttribute('aria-label', name);
+    button.title = name;
+    return button;
   }
 
-  function topLinks(active) {
-    return top.map(([href, label, item]) => anchor(href, label, item, item === active));
+  function panel(id, title) {
+    const dialog = node('dialog', '', 'shell-panel');
+    dialog.id = id;
+    dialog.setAttribute('aria-labelledby', id + '-title');
+    const heading = node('div', '', 'shell-heading');
+    const label = node('h2', title);
+    label.id = id + '-title';
+    const close = control('Close ' + title, 'shell-close');
+    close.textContent = '×';
+    if (id === 'shell-menu') heading.append(close, label);
+    else heading.append(label, close);
+    dialog.append(heading);
+    document.body.append(dialog);
+    dialog.addEventListener('click', event => {
+      if (event.target.closest('a,button') || (id === 'shell-menu' && heading.contains(event.target))) dialog.close();
+      if (event.target !== dialog) return;
+      const box = dialog.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX >= box.right ||
+          event.clientY < box.top || event.clientY >= box.bottom) dialog.close();
+    });
+    return dialog;
   }
 
-  function renderMoreControl(control) {
-    control.setAttribute('aria-label', 'More');
-    control.title = 'More';
-    control.replaceChildren(icon('more'));
+  function trigger(button, dialog) {
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-controls', dialog.id);
+    button.setAttribute('aria-expanded', 'false');
+    button.addEventListener('click', () => {
+      if (dialog.open) return dialog.close();
+      button.setAttribute('aria-expanded', 'true');
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    });
+    dialog.addEventListener('close', () => button.setAttribute('aria-expanded', 'false'));
   }
 
-  function updateSelection(nav) {
-    const same = new URL(location.href);
-    for (const a of nav.querySelectorAll('.rva-more-list a')) {
-      const href = new URL(a.href);
-      const match = href.pathname === same.pathname &&
-        (href.pathname === '/member/courses/'
-          ? (href.searchParams.get('view') === 'mine') === (same.searchParams.get('view') === 'mine')
-          : !href.search || href.search === same.search) &&
-        (href.pathname !== '/member/account/' || (href.hash === '#notifications') === (same.hash === '#notifications'));
-      if (match) a.setAttribute('aria-current','page');
+  const drawer = panel('shell-menu', 'Menu');
+  const main = node('nav');
+  main.setAttribute('aria-label', 'Sections');
+  for (const [id, item] of Object.entries(sections)) {
+    const a = link([item.actions[0][0], item.name, item.icon]);
+    if (id === key) a.setAttribute('aria-current', 'true');
+    main.append(a);
+  }
+  drawer.append(main);
+  function group(title, pages) {
+    const nav = node('nav');
+    nav.setAttribute('aria-label', title);
+    nav.append(...pages.map(link));
+    drawer.append(node('h3', title), nav);
+    return nav;
+  }
+  const account = group('Account and support', accountPages);
+  const signOut = document.getElementById('client-sign-out');
+  if (signOut) {
+    signOut.prepend(icon('exit'));
+    account.append(signOut);
+  }
+  // Keep the existing Home exclusion. The Roadmap remains available elsewhere.
+  if (category !== 'app' && !signOut) otherPages.push(['/member/roadmap/', 'Vitality Roadmap', 'heart']);
+  group('Other pages', otherPages);
+  const menu = control('Menu', 'shell-toggle');
+  menu.append(node('span'));
+  trigger(menu, drawer);
+
+  // Most pages have a back arrow. Keep that control beside the new button.
+  // Workouts renders its header only after it has read the member's plan.
+  function mountHeader() {
+    const header = document.querySelector('.member-home > .masthead, .walk-title, .ai-coach-toolbar, .rva-client-header, ' +
+      '.client-workouts-header, .rvan-masthead .rvan-shell, .messages-header-row, .account-topbar, ' +
+      '.share-header, body > header:not(.rvan-masthead,.messages-header,.account-masthead)');
+    if (!header || header.contains(menu)) return;
+    if (header.matches('.member-home > .masthead') || header.firstElementChild?.querySelector('img[alt="ReVitalized Academy"]')) {
+      header.prepend(menu);
+    } else {
+      const group = node('div', '', 'shell-controls');
+      const back = header.querySelector('a');
+      if (!back) return header.prepend(menu);
+      back.before(group);
+      group.append(menu, back);
+      header.classList.add('shell-bar');
+    }
+  }
+  mountHeader();
+  if (!menu.isConnected && category === 'workouts') {
+    const target = document.getElementById('client-section-content');
+    if (target) new MutationObserver(mountHeader).observe(target, { childList: true });
+  }
+
+  const more = section.actions.length > 4 ? panel('shell-more', section.name + ' shortcuts') : null;
+  if (more) more.append(...section.actions.slice(4).map(link));
+
+  // These pages put the dock outside the workspace and don't toggle it
+  // themselves. Follow the existing gate without changing any access checks.
+  const gate = document.querySelector('#ai-coach-workspace, [data-files-workspace], #habit-workspace, ' +
+    '[data-help-workspace], #rm-recipes-card, #recipe-detail-page, #workspace[aria-label="Your Advocate work"]');
+  const visibility = new MutationObserver(sync);
+  const watch = el => visibility.observe(el, { attributes: true, attributeFilter: ['hidden'] });
+  if (gate) watch(gate);
+
+  function mount(dock) {
+    if (!dock || dock.classList.contains('shell-dock')) return;
+    if (!docks.includes(dock)) docks.push(dock);
+    if (!dock.classList.contains('rva-home-dock')) dock.classList.add('rva-unified-dock');
+    dock.classList.add('shell-dock');
+    dock.setAttribute('aria-label', section.name + ' shortcuts');
+    dock.style.setProperty('--shell-columns', Math.min(5, section.actions.length));
+    const caption = node('span', section.name, 'shell-caption');
+    if (document.documentElement.hasAttribute('data-navigation-sample')) caption.append(' · Sample account · Read only');
+    const legacy = dock.querySelector('#account-notification-more');
+    dock.replaceChildren(caption, ...section.actions.slice(0, 4).map(link));
+    if (more) {
+      const button = control('More', 'shell-overflow');
+      button.append(icon('more'), node('span', 'More'));
+      trigger(button, more);
+      dock.append(button);
+    }
+    // The existing pages close these disclosures on sign-out and history changes.
+    if (legacy || dock.id === 'progress-dock') {
+      const details = legacy || node('details');
+      details.hidden = true;
+      dock.append(details);
+    }
+    for (let el = dock; el && el !== document.body; el = el.parentElement) watch(el);
+  }
+  window.RVAMemberDock = { mount };
+  docks.forEach(mount);
+
+  function currentRoute() {
+    const query = new URLSearchParams(location.search);
+    if (category === 'courses') {
+      const view = query.get('view');
+      return view === 'mine' || view === 'resources' ? route + '?view=' + view : route;
+    }
+    if (category === 'community') {
+      const tab = query.get('tab');
+      return tab === 'groups' || tab === 'challenges' ? route + '?tab=' + tab : route;
+    }
+    if (category === 'challenges') return '/member/community/?tab=challenges';
+    if (category === 'progress' && key === 'program') return route + '?section=program';
+    if (category === 'ai-coach' && query.get('action') === 'history') return route + '?action=history';
+    return route;
+  }
+
+  function sync() {
+    if (gate && docks[0].hidden !== gate.hidden) docks[0].hidden = gate.hidden;
+    menu.hidden = !docks.some(dock => !dock.closest('[hidden]'));
+    if (menu.hidden) {
+      if (drawer.open) drawer.close();
+      if (more?.open) more.close();
+    }
+    const current = currentRoute();
+    for (const a of document.querySelectorAll('.shell-dock > a, #shell-more > a')) {
+      if (a.getAttribute('href') === current) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
-    nav.querySelector('summary')?.toggleAttribute('data-current',activeKey(nav) === 'more');
-  }
-
-  function mount(nav) {
-    if (!nav || nav.classList.contains('rva-unified-dock')) return;
-    const more = nav.querySelector('details') || document.createElement('details');
-    more.className = 'rva-dock-more';
-    more.open = false;
-    const summary = document.createElement('summary');
-    renderMoreControl(summary);
-    const items = document.createElement('div');
-    items.className = 'rva-more-list';
-    items.append(...morePages.map(([href,label,item])=>anchor(href,label,item,false)));
-    more.replaceChildren(summary,items);
-    // Learn switches between the catalog, articles and My Courses without a page load.
-    more.addEventListener('toggle', () => { if (more.open) updateSelection(nav); });
-    nav.classList.add('rva-unified-dock');
-    nav.replaceChildren(...topLinks(activeKey(nav)), more);
-    updateSelection(nav);
-  }
-
-  function styleHomeMore() {
-    const menu = document.querySelector('#more-links');
-    if (!menu) return;
-    menu.classList.add('rva-more-list');
-    const items = morePages.filter(([href])=>href!=='/member/roadmap/')
-      .map(([href,label,key])=>anchor(href,label,key,false));
-    const signOut = menu.querySelector('#client-sign-out');
-    signOut?.prepend(icon('exit'));
-    if (signOut) items.push(signOut);
-    menu.replaceChildren(...items);
-    const dock = document.querySelector('.member-home .dock');
-    const more = dock?.querySelector('[data-panel="more"]');
-    if (more) {
-      renderMoreControl(more);
-      dock.replaceChildren(...topLinks('home'), more);
-      dock.classList.add('rva-home-dock');
+    const overflowSelected = more?.querySelector('a[aria-current]');
+    for (const button of document.querySelectorAll('.shell-overflow')) {
+      button.toggleAttribute('data-current', !!overflowSelected);
     }
   }
+  sync();
+  // Community and Learn replace the URL in place when a tab changes.
+  document.addEventListener('click', event => {
+    if (event.target.closest('[data-walk-tabs], #course-catalog')) queueMicrotask(sync);
+  });
+  window.addEventListener('pageshow', sync);
+  window.addEventListener('popstate', sync);
+  window.addEventListener('pagehide', () => { drawer.close(); more?.close(); });
 
-  window.RVAMemberDock = { mount };
-  for (const nav of document.querySelectorAll('[data-rva-dock]')) mount(nav);
-  styleHomeMore();
-  document.addEventListener('pointerdown',event=>{
-    for (const more of document.querySelectorAll('.rva-dock-more[open]')) {
-      if (!more.contains(event.target)) more.open = false;
+  // Enter a real control once it is enabled. A link never submits a form,
+  // adds water or records a workout. A missing assignment stays on Workouts.
+  const actions = {
+    'nutrition/water': ['[data-nutrition="add-water"]:enabled', el => {
+      if (el.getAttribute('aria-expanded') === 'false') el.click();
+    }],
+    'nutrition/meal': ['[data-nutrition="search"]:enabled', el => {
+      const field = document.querySelector('.rvan-log-form [data-nutrition="source"]:enabled') || el;
+      field.focus();
+      field.scrollIntoView({ block: 'center' });
+    }],
+    'workouts/start': ['.client-workouts-featured button[data-workout-id]:enabled', el => el.click()],
+  };
+  const action = actions[category + '/' + params.get('action')];
+  if (action) {
+    const observer = new MutationObserver(enter);
+    function enter() {
+      const target = document.querySelector(action[0]);
+      if (!target || target.closest('[hidden]') || docks[0].closest('[hidden]')) return;
+      observer.disconnect();
+      action[1](target);
     }
-  });
-  document.addEventListener('click',event=>{
-    const link = event.target.closest('.rva-dock-more a');
-    if (link) link.closest('details').open = false;
-  });
-  document.addEventListener('keydown',event=>{
-    if (event.key !== 'Escape') return;
-    const open = event.target.closest('.rva-dock-more[open]') || document.querySelector('.rva-dock-more[open]');
-    if (open) {
-      open.open = false;
-      open.querySelector('summary')?.focus();
-    }
-  });
-  window.addEventListener('hashchange',()=>{
-    for (const nav of document.querySelectorAll('.rva-unified-dock')) updateSelection(nav);
-  });
+    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'disabled'] });
+    enter();
+    window.addEventListener('pagehide', () => observer.disconnect(), { once: true });
+  }
 })();

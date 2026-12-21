@@ -1,3 +1,60 @@
+/* My Program uses the same weekly readings and cards as Progress. */
+.rva-quick-track, .rva-program-week {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .6rem;
+}
+
+.rva-quick-track a {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 3.5rem;
+  font-size: .88rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.rva-quick-track :is(a:hover, a:focus-visible) { text-decoration: underline; }
+.rva-quick-track svg {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: var(--rva-action);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rva-quick-track h2, .rva-program-week h2 {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .25rem;
+  margin: .35rem 0 0;
+  color: var(--rva-text);
+  font-size: 1.05rem;
+}
+
+.rva-program-week h2 span {
+  color: var(--rva-sub);
+  font-size: .86rem;
+  font-weight: 550;
+}
+
+@media (max-width: 27rem) {
+  .rva-program-week,
+  .rva-quick-track ~ .rva-progress-measurement form { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 35rem) {
+  .rva-quick-track { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rva-quick-track a { flex-direction: column; text-align: center; }
+}
+
 /* Keep the three related ratings together in the Progress grid. */
 @media (min-width: 38rem) {
   .rva-progress .rva-progress-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }

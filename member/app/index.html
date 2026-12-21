@@ -9,7 +9,7 @@
   <title>Member Home | ReVitalized Academy</title>
   <link rel="icon" href="/assets/images/revitalized-icon-approved.png">
   <link rel="stylesheet" href="/member/app/client-home.css?v=home-1220">
-  <link rel="stylesheet" href="/member/app/health-mission.css?v=2">
+  <link rel="stylesheet" href="/member/app/health-mission.css?v=today-1221">
   <link rel="stylesheet" href="/member/app/member-profile-age.css?v=1">
   <link rel="stylesheet" href="/member/app/member-intake.css?v=profile-1218">
   <script src="/runtime-config.js"></script>
@@ -23,7 +23,7 @@
   <script defer src="/member/app/health-mission.js?v=review-20261214"></script>
   <script defer src="/member/app/dashboard-view.js?v=home-1220"></script>
   <script defer src="/member/app/pending-agreement.js"></script>
-  <script defer src="/member/app/client-shell.js?v=profile-1218"></script>
+  <script defer src="/member/app/client-shell.js?v=today-1221"></script>
   <link rel="stylesheet" href="/member/navigation/member-dock.css">
   <link rel="stylesheet" href="/css/dashboard-splash.css?v=1">
   <link rel="stylesheet" href="/css/review-standard.css?v=338">
@@ -51,7 +51,7 @@
     </header>
     <main class="dashboard" aria-labelledby="dashboard-greeting">
       <header class="greeting">
-        <div><h1 id="dashboard-greeting" tabindex="-1"><span id="greeting-line">Welcome back!</span><span id="member-name"></span></h1><p>You’ve got this!</p></div>
+        <div><h1 id="dashboard-greeting" tabindex="-1"><span id="greeting-line">Welcome back!</span><span id="member-name"></span></h1><p>Info for Today</p></div>
         <span class="avatar" id="member-avatar" aria-hidden="true" hidden></span>
         <button type="button" id="profile-photo-add" class="photo-add" aria-haspopup="dialog" hidden>Add your photo</button>
       </header>
@@ -90,6 +90,11 @@
             <span class="stat-empty" id="level-status">No level yet</span>
           </section>
         </div>
+        <nav class="today-shortcuts" aria-label="Today’s shortcuts">
+          <a href="/member/habits/">Habits</a>
+          <a href="/member/nutrition/">Nutrition</a>
+          <a href="/member/workouts/">Workouts</a>
+        </nav>
       </div>
       <section class="health-mission" id="health-mission" aria-labelledby="health-mission-title" hidden>
         <h2 id="health-mission-title">40 Day Health Mission</h2>
@@ -101,6 +106,10 @@
         <ul id="journey-habits"></ul>
         <p id="journey-empty" role="status">No habits are due today.</p>
       </section>
+      <a class="today-inbox" href="/member/account/#notifications">
+        <strong>Latest notifications</strong>
+        <span id="today-notifications"></span>
+      </a>
     </main>
     <nav class="dock rva-home-dock" aria-label="Member navigation">
       <a href="/member/app/" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></svg>Home</a>

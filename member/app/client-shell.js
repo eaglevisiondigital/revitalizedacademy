@@ -5,6 +5,7 @@
   const wait = el('client-wait');
   const status = el('client-status');
   const workspace = el('client-workspace');
+  const notifications = el('today-notifications');
   const panel = el('home-panel');
   const environment = window.RVA_ENV;
   if (!environment || !window.supabase) {
@@ -47,6 +48,24 @@
     }
   }
 
+  async function loadNotifications(run) {
+    try {
+      const { data, error } = await client.from('my_notifications')
+        .select('title,created_at').order('created_at', { ascending: false }).limit(3);
+      if (run !== authorization || !identity) return;
+      if (error || !Array.isArray(data)) throw Error('Notifications unavailable');
+      const titles = data.filter(row => typeof row?.title === 'string' && row.title.trim());
+      notifications.replaceChildren(...titles.map(row => {
+        const title = document.createElement('span');
+        title.textContent = row.title.trim();
+        return title;
+      }));
+      if (!data.length) notifications.textContent = 'No notifications yet.';
+    } catch {
+      if (run === authorization) notifications.replaceChildren();
+    }
+  }
+
   function lock(message) {
     identity = undefined;
     if (panel.open) panel.close();
@@ -55,6 +74,7 @@
     healthMission?.reset();
     renderDashboard(null);
     el('unread-indicator').hidden = true;
+    notifications.replaceChildren();
     workspace.hidden = true;
     wait.hidden = false;
     status.textContent = message;
@@ -95,6 +115,7 @@
       void healthMission?.load(userId);
       void loadDashboard(run);
       void loadNotificationBadge(run);
+      void loadNotifications(run);
     } catch {
       if (run === authorization) lock('Member access could not be checked. Reload the page to try again.');
     }

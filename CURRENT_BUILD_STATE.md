@@ -1,3 +1,9 @@
+## RVA member navigation · December 21, 2026 · draft review
+
+The [navigation walk and mapping table](docs/engineering/member-navigation/README.md) cover the five sections, all 21 buttons, four quick-track links and three phone screenshots. The shared dock carries the drawer from #416 into the member pages. The read-only preview uses a sample account and the same navigation code. Local Chromium verified all five defaults at 320, 390 and 1440 pixels.
+
+My Program opens a seven-day Progress overview. Dashboard Progress keeps its existing period. Conversation History has no new premium gate. The separate bowel logger and V4 score are pending. Detox opens the program library and Core Content opens assigned resources. No merge, production change, database change or function change.
+
 ## PR #414 deploy preview, December 21, 2026
 
 The agreement preview at `f2319b6` published the member screens but omitted the homepage and enrollment page. Commit `d2c3ff1` restored those two pages. The [#414 builder](scripts/staging/agreement-return.cjs) now also packages the homepage and menu destinations with their assets. The preview maps `/about.html` to the existing founders page and includes Health & Hope Live for the webinar redirect. Public form submission and registration stay disabled. Member onboarding still uses the verified release script. The production build is unchanged.

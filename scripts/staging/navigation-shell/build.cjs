@@ -8,7 +8,7 @@ const { config, deploymentGuard } = require('../config.cjs');
 const { verifyInventory } = require('../../prepare-release-338.cjs');
 const { restore } = require('../../restore-public-assets.cjs');
 const root = path.resolve(__dirname, '../../..');
-const branch = 'codex/rva-navigation-shell-20261221';
+const branch = 'codex/rva-navigation-full-20261221';
 
 function guard(env) {
   assert.equal(env.NETLIFY, 'true');
@@ -53,9 +53,7 @@ function memberPage(html) {
   const page = html.replace('<script src="/runtime-config.js"></script>', '<script src="/sample-member.js"></script>')
     .replace(/<script [^>]*src="(?:\/js\/(?:environment|supabase\.min)\.js|https:\/\/cdn\.jsdelivr\.net\/[^"]+)"[^>]*><\/script>/g, '');
   assert(page.includes('/sample-member.js') && !/runtime-config|<script [^>]*src="https?:/i.test(page));
-  return page.includes('/member/navigation/member-dock.js')
-    ? page.replace('</head>', '<link rel="stylesheet" href="/shell.css">\n  <script defer src="/shell.js"></script>\n</head>')
-    : page;
+  return page.replace('<html ', '<html data-navigation-sample ');
 }
 
 async function build(env, output) {
@@ -97,7 +95,7 @@ async function build(env, output) {
     if (file === 'portal/index.html' || file === 'member/index.html') write(file, accessPage(String(data), file.startsWith('portal/')));
     else write(file, file.endsWith('.html') ? memberPage(String(data)) : data);
   }
-  for (const file of ['sample-member.js', 'shell.js', 'shell.css']) write(file, fs.readFileSync(path.join(__dirname, file)));
+  write('sample-member.js', fs.readFileSync(path.join(__dirname, 'sample-member.js')));
   write('_redirects', '/ /member/app/ 302\n');
   write('_headers', "/*\n  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'none'\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n");
   const receipt = { commit: env.COMMIT_REF, mode: 'navigation-sample', review: env.REVIEW_ID };

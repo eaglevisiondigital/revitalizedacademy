@@ -9,7 +9,9 @@
   const searchPanel = document.getElementById('progress-search-panel');
   const search = document.getElementById('progress-search-input');
   const results = document.getElementById('progress-search-results');
-  const initialPhotoView = new URLSearchParams(window.location.search).get('view') === 'photos';
+  const params = new URLSearchParams(window.location.search);
+  const initialPhotoView = params.get('view') === 'photos';
+  const program = params.get('section') === 'program';
   const navTabs = [
     ['Overview', 'Overview weight trend'],
     ['Metrics', 'Metrics measurements height energy cognitive clarity stress healthy history sleep mood body fat muscle mass waist thigh arm neck Bristol stool bowel habits workout nutrition weekly check-in'],
@@ -111,7 +113,8 @@
       const opened = ++view;
       window.RVAClientProgress.mount({
         root:workspace,client,contactId:member.data.contact_id,usesPageHeader:true,
-        initialPhotoView, photoIntake: true,
+        initialPhotoView, photoIntake: true, program,
+        initialDailyView: program && !initialPhotoView && params.get('action') === 'daily',
         isCurrent:() => view === opened && identity === user.id,
       });
     } catch {
