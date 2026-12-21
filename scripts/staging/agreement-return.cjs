@@ -31,8 +31,8 @@ module.exports = async function agreementPreview(env, config, output) {
       'member/app/home-profile-photo.js', 'member/app/member-intake.css', 'member/app/member-intake.js',
       'member/app/member-profile-age.css', 'member/app/pending-agreement.js',
       'css/dashboard-splash.css', 'css/review-standard.css', 'assets/images/revitalized-icon-approved.png',
-      'assets/images/revitalized-logo-dark-approved-v69.png', 'assets/fonts/noto-sans/noto-sans-latin-wght-normal.woff2',
-      'assets/fonts/noto-sans/ofl.txt',
+      'assets/images/revitalized-logo-dark-approved-v69.png', 'assets/images/revitalized-logo-light-approved.png',
+      ...receipt.packaged.map(entry => entry.path).filter(file => file.startsWith('assets/fonts/noto-sans/')),
     ];
     fs.mkdirSync(output);
     for (const file of files) {
