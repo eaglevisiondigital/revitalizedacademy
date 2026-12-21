@@ -2,21 +2,22 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const { preparePublic } = require('../prepare-release-338.cjs');
 
 // Check the complete static candidate privately. Only the two member screens
 // and their dependencies belong on the PR preview, with staging bindings.
-module.exports = async function agreementPreview(env, config, output) {
+module.exports = async function agreementPreview(env, config, destination) {
   assert.equal(env.NETLIFY, 'true');
   assert.equal(env.SITE_ID, 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
   assert.match(env.COMMIT_REF, /^[a-f0-9]{40}$/);
   assert.equal(config.environment, 'staging');
   assert.equal(config.projectRef, 'bvooallokgfktssadsrv');
   assert.deepEqual(config.fallbackOrigins, [env.DEPLOY_PRIME_URL]);
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'agreement-preview-'));
+  assert.equal(fs.realpathSync(path.dirname(destination)), path.dirname(destination));
+  const temp = fs.mkdtempSync(path.join(path.dirname(destination), '.staging-private-338-agreement-'));
   try {
+    const output = path.join(temp, 'preview');
     const candidate = path.join(temp, 'candidate');
     const receipt = await preparePublic({ source: path.join(temp, 'locked'), output: candidate });
     const script = 'member/onboarding/onboarding.js';
@@ -48,6 +49,19 @@ module.exports = async function agreementPreview(env, config, output) {
       baseline: receipt.baseline_deploy_id, candidateFiles: receipt.candidate_files,
       unchanged: receipt.unchanged_files, packaged: receipt.packaged.length };
     fs.writeFileSync(path.join(output, 'agreement-preview-build.json'), JSON.stringify(proof) + '\n');
+    // A repeat build may find the last preview in dist. Replace only our
+    // own output, after all inputs and the new staging tree have passed.
+    if (fs.existsSync(destination)) {
+      assert.equal(path.basename(destination), 'dist');
+      assert.equal(fs.realpathSync(destination), destination);
+      if (fs.readdirSync(destination).length) {
+        const previous = path.join(destination, 'agreement-preview-build.json');
+        assert(fs.lstatSync(previous).isFile());
+        assert.equal(JSON.parse(fs.readFileSync(previous, 'utf8')).projectRef, config.projectRef);
+      }
+      fs.renameSync(destination, path.join(temp, 'previous'));
+    }
+    fs.renameSync(output, destination);
     return proof;
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
