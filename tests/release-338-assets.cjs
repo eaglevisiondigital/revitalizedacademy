@@ -55,7 +55,7 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5 + 4 + 5);
   for (const file of release.foundations_pricing) {
     assert.ok(require('../config/public-files.json').includes(file), file);
     assert.ok(paths.includes(file), file);
@@ -101,6 +101,38 @@ test('the release replaces the locked Community readers, composer and manager to
   ]) assert.ok(paths.has(file), file);
   // Keep the published feed typography, button sizes and colors.
   assert.equal(paths.has('portal/portal-community.css'), false);
+});
+
+test('Workouts replaces the four locked files together and staging includes the player and Progress', () => {
+  const expected = [
+    'member/workouts/index.html', 'member/workouts/route.js',
+    'member/workouts/client-workouts.js', 'member/workouts/client-workouts.css',
+  ];
+  const staging = require('../config/public-files.json');
+  const locked = new Set(require('../config/release-338-inventory.json').map(([file]) => file));
+  assert.deepEqual(release.member_workouts, expected);
+  assert.deepEqual(reviewedPaths().filter(file => file.startsWith('member/workouts/')), [...expected, ...release.workout_demos]);
+  assert.equal(release.workout_demos.length, 5);
+  for (const file of release.workout_demos) {
+    assert.ok(staging.includes(file));
+    assert.equal(fs.readFileSync(path.join(root, file)).toString('ascii', 4, 8), 'ftyp');
+  }
+  for (const file of expected) assert.ok(locked.has(file), file);
+  for (const page of ['member/workouts/index.html', 'member/progress/index.html']) {
+    assert.ok(staging.includes(page), page);
+    const { window } = new JSDOM(read(page), { url: 'https://example.invalid/' + page });
+    const files = [...window.document.querySelectorAll('script[src],link[rel="stylesheet"]')]
+      .map(element => new URL(element.src || element.href))
+      .filter(url => url.origin === window.location.origin && url.pathname !== '/runtime-config.js')
+      .map(url => url.pathname.slice(1));
+    for (const file of files) assert.ok(staging.includes(file), file);
+    if (page === expected[0]) {
+      assert.deepEqual(files.filter(file => file.startsWith('member/workouts/')), [
+        'member/workouts/client-workouts.css', 'member/workouts/client-workouts.js', 'member/workouts/route.js',
+      ]);
+    }
+    window.close();
+  }
 });
 
 test('the weekly check-in ships the entire Progress page and coach review', () => {
