@@ -44,8 +44,6 @@ async function paidMember(uid) {
   const contactId = (await query('SELECT contact_id FROM public.profiles WHERE user_id=$1', [uid])).rows[0].contact_id;
   const code = 'bowel-' + uid;
   await query("INSERT INTO public.program_catalog(program_code,name,program_type) VALUES($1,'TEST diary','membership')", [code]);
-  await query(`INSERT INTO public.program_entitlement_templates(program_code,entitlement_key,label)
-    VALUES($1,$2,'TEST diary')`, [code, uid === member ? 'nutrition_plans' : 'tracking']);
   await query("INSERT INTO public.journey_definitions(journey_key,name,audience) VALUES($1,'TEST diary','client')", [code]);
   const journey = await query('INSERT INTO public.contact_journeys(contact_id,journey_key) VALUES($1,$2) RETURNING id', [contactId, code]);
   const activation = await query(`INSERT INTO public.journey_enrollment_activations
@@ -248,16 +246,18 @@ test('coach review excludes known minors and dependents with unknown age', async
   assert.deepEqual(await visible(coach), []);
 });
 
-test('revoking the diary benefit blocks logging even with an active paid membership', async () => {
+test('a diary denial blocks logging even with an active paid membership', async () => {
   const id = await save(member);
-  await query(`UPDATE public.membership_entitlements SET status='inactive'
-    WHERE membership_id=(SELECT membership_id FROM public.client_access WHERE user_id=$1)`, [member]);
+  await query(`CREATE OR REPLACE FUNCTION private.client_nutrition_membership()
+    RETURNS public.client_access LANGUAGE plpgsql STABLE SET search_path = '' AS $$
+    BEGIN RAISE insufficient_privilege; END; $$`);
   assert.equal(await rpc(member, 'member_paid_access_allowed()'), true);
   await assert.rejects(day(), denied);
   await assert.rejects(save(member), denied);
   await assert.rejects(remove(member, id), denied);
   assert.deepEqual(await visible(member), []);
-  await save(other);
+  // A denied member lookup must not break a separate coach identity.
+  assert.deepEqual(await visible(coach), [{ id }]);
 });
 
 for (const state of ["status='payment_suspended'", "status='inactive'", 'needs_onboarding_claim=true']) {
@@ -265,6 +265,8 @@ for (const state of ["status='payment_suspended'", "status='inactive'", 'needs_o
     const id = await save(member);
     await query(`UPDATE public.client_access SET ${state} WHERE user_id=$1`, [member]);
     assert.deepEqual(await visible(member), []);
+    assert.deepEqual(await visible(coach), []);
+    await assert.rejects(review(coach), denied);
     await assert.rejects(day(), denied);
     await assert.rejects(save(member), denied);
     await assert.rejects(save(member, { id }), denied);

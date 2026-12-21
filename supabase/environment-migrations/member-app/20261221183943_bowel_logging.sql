@@ -28,17 +28,12 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   access public.client_access;
 BEGIN
-  IF (SELECT private.full_member_access()) IS NOT TRUE THEN RETURN; END IF;
+  -- Use the same subject as hydration, including approved migrated clients.
   access := private.client_nutrition_membership();
   RETURN QUERY
     SELECT access.contact_id, access.membership_id
     WHERE access.user_id = (SELECT auth.uid()) AND access.status = 'active'
-      AND NOT access.needs_onboarding_claim
-      AND EXISTS (
-        SELECT FROM public.membership_entitlements e
-        WHERE e.membership_id = access.membership_id AND e.status = 'active'
-          AND e.entitlement_key IN ('nutrition_plans', 'tracking')
-      );
+      AND NOT access.needs_onboarding_claim AND access.membership_id IS NOT NULL;
 EXCEPTION WHEN insufficient_privilege THEN
   RETURN;
 END;
@@ -51,8 +46,18 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
   SELECT private.habit_staff_access(p_contact_id, false, true) IS TRUE
     AND EXISTS (
       SELECT FROM public.client_coach_assignments a
+      JOIN public.client_access ca ON ca.contact_id = a.contact_id
+      JOIN public.client_memberships m ON m.id = ca.membership_id AND m.primary_contact_id = ca.contact_id
+      LEFT JOIN public.journey_enrollment_activations act ON act.id = m.activation_id AND act.contact_id = ca.contact_id
       WHERE a.coach_user_id = (SELECT auth.uid()) AND a.contact_id = p_contact_id
         AND a.status = 'active' AND a.ended_at IS NULL
+        AND (a.membership_id IS NULL OR a.membership_id = m.id)
+        AND ca.user_id IS NOT NULL AND ca.status = 'active' AND NOT ca.needs_onboarding_claim
+        AND m.status = 'active'
+        AND CASE WHEN m.activation_id IS NOT NULL
+          THEN act.access_status = 'active' AND private.enrollment_gates_complete(act)
+          ELSE EXISTS (SELECT FROM public.contact_tags t WHERE t.contact_id = ca.contact_id AND t.tag = 'client')
+        END
     )
     AND NOT EXISTS (
       SELECT FROM public.household_members m

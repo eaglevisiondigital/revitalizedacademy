@@ -2,9 +2,9 @@
   "use strict";
 
   const types = [
-    "Separate hard lumps", "Lumpy sausage shape", "Sausage shape with surface cracks",
-    "Smooth, soft sausage or snake", "Soft blobs with clear edges", "Mushy pieces with ragged edges",
-    "Watery with no solid pieces",
+    "Separate hard lumps", "Lumpy sausage", "Sausage with cracks",
+    "Smooth, soft sausage", "Soft, clear-cut blobs", "Mushy, ragged pieces",
+    "Watery, no solids",
   ];
 
   function mount({ root, rpc, date, dateKey, navigate, active, available, setWriting }) {
@@ -38,7 +38,7 @@
     const el = key => root.querySelector(`[data-bowel="${key}"]`);
     const form = root.querySelector("form");
     types.forEach((label, index) => {
-      el("type").add(new Option(`Type ${index + 1} — ${label}`, String(index + 1)));
+      el("type").add(new Option(`${index + 1} — ${label}`, String(index + 1)));
     });
     let request = 0, ready = false, editingId = null;
 
