@@ -1,3 +1,7 @@
+## Member workout player · December 21, 2026 · draft #419
+
+[Workout review and signed-in TEST screenshots](docs/engineering/workout-player/README.md). My Program → Workouts combines the published library with For You. The player follows the selected exercise's video, sets, reps, duration, rest and instructions. Progress quick start opens the next personal session. Five original movement examples cover blank video fields for the documented 5x15 exercises, pending coach review. The synthetic plan stayed at 1 of 2 complete. The temporary TEST workout and four added exercises are archived. No schema change, merge or production deployment.
+
 ## RVA member navigation · December 21, 2026 · draft review
 
 The [navigation walk and mapping table](docs/engineering/member-navigation/README.md) cover the five sections, all 21 buttons, four quick-track links and three phone screenshots. The shared dock carries the drawer from #416 into the member pages. The read-only preview uses a sample account and the same navigation code. Local Chromium verified all five defaults at 320, 390 and 1440 pixels.
