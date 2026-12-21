@@ -229,6 +229,26 @@ test('member navigation and access boundaries', async t => {
   assert.deepEqual(errors, []);
 });
 
+test('the menu follows Share Graphics access and Community group tabs', async t => {
+  const { page, errors } = await preview(t);
+  await page.goto(origin + '/member/share-graphics/');
+  const menu = page.locator('#share-workspace .shell-toggle');
+  await menu.click();
+  await page.locator('#shell-menu').getByRole('link', { name: 'Community', exact: true }).click();
+  const tabs = page.locator('[data-walk-tabs]');
+  await tabs.getByRole('button', { name: 'Groups' }).click();
+  await page.locator('[data-walk-body] a[href*="group="]').first().click();
+  await page.waitForURL(/tab=groups&group=/);
+  const groupUrl = page.url();
+  for (const name of ['Challenges', 'Wins', 'Groups']) {
+    await tabs.getByRole('button', { name }).click();
+    assert.equal(page.url(), groupUrl);
+    assert.equal(await page.locator('.shell-overflow').evaluate(el => el.hasAttribute('data-current')), name === 'Groups');
+    if (name === 'Challenges') assert.equal(await page.locator('.shell-dock a[aria-current]').textContent(), name);
+  }
+  assert.deepEqual(errors, []);
+});
+
 // Non-default member states use the same scripts as the walk. Intercept
 // only the sample SDK so no credentials or live membership are required.
 test('restricted views keep their gates, and an empty Advisor history opens without a premium check', async t => {
@@ -246,6 +266,7 @@ test('restricted views keep their gates, and an empty Advisor history opens with
   });
   for (const [path, ready] of [
     ['app/', '#client-status:text("remaining steps")'],
+    ['share-graphics/', '#share-status:text("active member access")'],
     ['progress/?section=program&action=daily', '#progress-access-status:text("membership is active")'],
     ['courses/?view=mine', '.rva-course-row'],
   ]) {

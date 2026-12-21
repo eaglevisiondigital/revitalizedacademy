@@ -198,7 +198,7 @@
   trigger(menu, drawer);
 
   // Most pages have a back arrow. Keep that control beside the new button.
-  // Workouts renders its header only after it has read the member's plan.
+  // Workouts and Share Graphics replace their headers after member checks.
   function mountHeader() {
     const header = document.querySelector('.member-home > .masthead, .walk-title, .ai-coach-toolbar, .rva-client-header, ' +
       '.client-workouts-header, .rvan-masthead .rvan-shell, .messages-header-row, .account-topbar, ' +
@@ -216,8 +216,8 @@
     }
   }
   mountHeader();
-  if (!menu.isConnected && category === 'workouts') {
-    const target = document.getElementById('client-section-content');
+  if (category === 'workouts' || category === 'share-graphics') {
+    const target = document.querySelector('#client-section-content, #share-workspace');
     if (target) new MutationObserver(mountHeader).observe(target, { childList: true });
   }
 
@@ -226,7 +226,7 @@
 
   // These pages put the dock outside the workspace and don't toggle it
   // themselves. Follow the existing gate without changing any access checks.
-  const gate = document.querySelector('#ai-coach-workspace, [data-files-workspace], #habit-workspace, ' +
+  const gate = document.querySelector('#ai-coach-workspace, [data-files-workspace], #habit-workspace, #share-workspace, ' +
     '[data-help-workspace], #rm-recipes-card, #recipe-detail-page, #workspace[aria-label="Your Advocate work"]');
   const visibility = new MutationObserver(sync);
   const watch = el => visibility.observe(el, { attributes: true, attributeFilter: ['hidden'] });
@@ -267,7 +267,9 @@
       return view === 'mine' || view === 'resources' ? route + '?view=' + view : route;
     }
     if (category === 'community') {
-      const tab = query.get('tab');
+      // Group details keep their original URL when the member changes tabs.
+      const selected = document.querySelector('[data-walk-tabs] [aria-pressed="true"]');
+      const tab = selected?.textContent.trim().toLowerCase() || query.get('tab');
       return tab === 'groups' || tab === 'challenges' ? route + '?tab=' + tab : route;
     }
     if (category === 'challenges') return '/member/community/?tab=challenges';
