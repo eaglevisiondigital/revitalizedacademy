@@ -2,7 +2,7 @@
 
 The agreement preview at `f2319b6` published the member screens but omitted the homepage and enrollment page. Commit `d2c3ff1` restored those two pages. The [#414 builder](scripts/staging/agreement-return.cjs) now also packages the homepage and menu destinations with their assets. The preview maps `/about.html` to the existing founders page and includes Health & Hope Live for the webinar redirect. Public form submission and registration stay disabled. Member onboarding still uses the verified release script. The production build is unchanged.
 
-The [hosted route check](.github/workflows/agreement-preview.yml) verifies the PR commit on the alias before and after reading the pages. It checks the staging runtime, titles and page elements. A signed-in walk requires the existing TEST account and its pending synthetic agreement.
+The [hosted route check](.github/workflows/agreement-preview.yml) verifies the PR commit on the alias before and after reading the pages. It checks the staging runtime, titles and page elements. The [Chrome check](tests/agreement-preview-hosted.cjs) opens two signed-out member tabs. Without the dedicated `RVA_414_TEST_PASSWORD` Actions secret, it reports the signed-in walk as blocked. With the secret, it checks cross-tab sign-in and the pending step, signs only the designated synthetic agreement once and waits for the dashboard to open automatically. Completing this walk consumes the pending TEST signature.
 
 ## Health & Hope Live cancellation, December 20, 2026
 
