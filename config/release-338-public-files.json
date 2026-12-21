@@ -3,7 +3,17 @@
   "static_files": 719,
   "inventory_sha256": "e5670dab766c35096730e107fe81a236834c6eaf034d672596de142cecef3b86",
   "homepage_hero": ["index.html", "css/hero54.css", "css/header-glass.css", "js/app.js"],
+  "foundations_pricing": [
+    "enroll.html",
+    "js/foundations-pricing.js",
+    "portal/portal-client-foundation.js",
+    "portal/portal-client-lifecycle.js",
+    "portal/portal-agreements.js"
+  ],
   "preserve": {
+    "portal/portal-client-foundation.js": "c63027be5eed8540ce4d0a35bafe94c7704368caf47b4844655bafd42fd534e1",
+    "portal/portal-client-lifecycle.js": "f165233db0075addf261f875eca9d5b3bd1ffae2f8d4768339d224dc94aec409",
+    "portal/portal-agreements.js": "3344af8959bc5c3bc1f93bb55fb6b6c7d7be3df74468c059fea6916e7a647320",
     "index.html": "1610dc8cb4fecf7194536f21628d1f308c1f95dfcef4034be3645b9114710ac7",
     "member/onboarding/onboarding.js": "8846b5030311195725986e87ac6518b876472e34e1e07961c0d4fd1c3c7c3e27",
     "portal/index.html": "d3b59821d4ed691d594e336d59118c6509dfafccd1808915ec28e02ea1fc1209",

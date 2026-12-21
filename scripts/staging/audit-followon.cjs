@@ -61,7 +61,7 @@ function build(env, output) {
     /^portal\/(?:[\w-]+\.(?:css|js)|index\.html|affiliate-office\/[\w-]+\.(?:css|mjs))$/.test(f) &&
     !/billing|invoices|payment|roadmap/i.test(f)));
   for (const file of [
-    'js/environment.js','css/dashboard-splash.css','css/review-standard.css','portal/manifest.webmanifest',
+    'js/environment.js','js/foundations-pricing.js','css/dashboard-splash.css','css/review-standard.css','portal/manifest.webmanifest',
     'assets/fonts/noto-sans/noto-sans-latin-wght-normal.woff2','assets/fonts/noto-sans/ofl.txt',
     'assets/images/revitalized-icon-approved.png','assets/images/revitalized-logo-dark-approved-v69.png',
     'enrollment-thank-you.html','member/index.html','member/profile-photo/profile-photo.js','member/profile-preferences.js',

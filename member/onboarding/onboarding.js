@@ -119,6 +119,30 @@
       title.after(copy);
     });
   }
+  function enrollmentPrice(enrollment){
+    const {currency,amount_cents,billing_choice,coverage_months}=enrollment;
+    const price=currency+' '+(amount_cents/100).toFixed(2);
+    const tier=window.RVAFoundationsPricing?.tier(enrollment);
+    if(tier)return tier.label;
+    if(billing_choice==='one_time'){
+      const established=window.RVAFoundationsPricing?.isFoundations(enrollment)&&amount_cents===94800&&['CAD','USD'].includes(currency);
+      if(established)return price+' for 12 months. One payment, no automatic renewal.';
+      const coverage=coverage_months;
+      return price+' pay in full'+(coverage>0?' for '+coverage+(coverage===1?' month':' months'):'');
+    }
+    if(billing_choice!=='monthly')return price;
+    const months=Number(enrollment.billing_interval_months);
+    if(Number.isSafeInteger(months)&&months>1)return price+' for '+months+' months';
+    if(enrollment.program_code==='holistic-foundations'||window.RVAFoundationsPricing?.isFoundations(enrollment)){
+      return price+' · See your agreement for billing terms.';
+    }
+    return price+' / month';
+  }
+  function checkoutTerms(enrollment){
+    const tier=window.RVAFoundationsPricing?.tier(enrollment);
+    const period=tier?.months>1?'every '+tier.name:tier?'monthly':'';
+    return 'Your checkout link shows the first payment and billing terms'+(period?' ('+period+')':'')+'.';
+  }
   function renderEnrollment(enrollment, fullAccess, packages){
     const card=node('article');
     card.append(node('h2',enrollment.program_name));
@@ -132,8 +156,7 @@
         return card;
       }
     }else if(enrollment.amount_cents!=null && /^[A-Z]{3}$/.test(enrollment.currency||'')){
-      const price=new Intl.NumberFormat(undefined,{style:'currency',currency:enrollment.currency,currencyDisplay:'code'}).format(enrollment.amount_cents/100);
-      card.append(node('p',price+(enrollment.billing_choice==='monthly'?' / month':' pay in full')));
+      card.append(node('p',enrollmentPrice(enrollment)));
     }
     if(enrollment.requirements_complete===true && enrollment.payment_satisfied===true){
       card.append(node('h3','Enrollment Complete'));
@@ -148,7 +171,7 @@
     }else{
       card.append(node('h3','Payment Required'),
         node('p','Awaiting Payment. Use the private payment link from ReVitalized Academy, then refresh your status here.'));
-      if(enrollment.billing_choice==='monthly')card.append(node('p','Your checkout link shows the first payment and monthly billing terms.'));
+      if(enrollment.billing_choice==='monthly')card.append(node('p',checkoutTerms(enrollment)));
     }
     return card;
   }

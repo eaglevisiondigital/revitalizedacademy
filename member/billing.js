@@ -18,7 +18,8 @@
 
   function planCard(plan) {
     const section = card('Current plan');
-    const name = node('p', plan?.name || 'No current plan on file', 'member-billing-plan');
+    const label = window.RVAFoundationsPricing?.summary(plan);
+    const name = node('p', label ? 'Holistic Foundations' : plan?.name || 'No current plan on file', 'member-billing-plan');
     section.append(name);
     if (plan) {
       const amount = money(plan.amount_cents, plan.currency);
@@ -26,7 +27,7 @@
       const count = plan.interval_count;
       const timing = unit ? (count > 1 ? ` every ${count} ${unit}s` : ` per ${unit}`) : '';
       const price = amount === 'Amount unavailable' ? 'Your plan price is unavailable here.' : amount + timing;
-      section.append(node('p', price, 'member-billing-plan-price'));
+      section.append(node('p', label ?? price, 'member-billing-plan-price'));
       if (plan.subscription_status) {
         section.append(node('span', title(plan.subscription_status), 'member-billing-subscription'));
       }
@@ -136,6 +137,11 @@
         if (!data) {
           showStatus('Billing details are unavailable for this account.');
           return;
+        }
+        // The separately published Account page does not load the enrollment scripts.
+        if (data.plan && !window.RVAFoundationsPricing) {
+          await import('/js/foundations-pricing.js?v=1');
+          if (request !== generation) return;
         }
         container.replaceChildren(
           planCard(data.plan),

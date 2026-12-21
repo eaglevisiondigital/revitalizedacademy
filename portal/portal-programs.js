@@ -16,7 +16,7 @@
     if(typeof row.metadata?.description==="string")return row.metadata.description;
     const code=row.program_code;
     const days=row.metadata?.duration_days,months=days?null:row.default_commitment_months;
-    if(code==="holistic-foundations"&&row.program_type==="membership"&&months===6)return "6-month membership for individuals or families who want education, community, tools and self-paced support.";
+    if(code==="holistic-foundations"&&row.program_type==="membership")return "Membership for individuals or families who want education, community, tools and self-paced support.";
     if(code==="vitality-accelerator-cohort"&&row.program_type==="cohort"&&days===40)return "Focused 40-day group coaching experience for individuals or couples.";
     if(code==="vitality-accelerator"&&row.program_type==="coaching"&&days===40)return "Focused 40-day private plus group coaching experience for individuals or couples.";
     if(code==="total-wellness-6"&&row.program_type==="coaching"&&months===6)return "High-touch six-month private coaching with an evolving Longevity Lifestyle plan.";
@@ -119,7 +119,9 @@
   function card(row){
     const article=document.createElement("article");
     article.className="program-catalog-card"+(row.program_code==="total-wellness-12"?" featured":"");
-    const [amount,note]=price(row);
+    // The catalog's weekly and monthly fields do not describe the four enrollment options.
+    const foundations=row.program_code==="holistic-foundations";
+    const [amount,note]=foundations?["$99/month","3-month minimum"]:price(row);
     const top=document.createElement("div");top.className="program-catalog-card-top";
     const copy=document.createElement("div");copy.className="program-catalog-card-copy";
     const name=document.createElement("strong");name.textContent=row.name;
@@ -139,9 +141,18 @@
     const a=document.createElement("strong");a.textContent=amount;
     const n=document.createElement("span");n.textContent=note;
     pricing.append(a,n);
+    if(foundations){
+      pricing.style.flexWrap="wrap";
+      const terms=document.createElement("span");
+      terms.style.flexBasis="100%";
+      terms.textContent="$267 for 3 months paid up front, $474 for 6 months or $828 for 12 months.";
+      pricing.append(terms);
+    }
 
     const meta=document.createElement("div");meta.className="program-catalog-meta";
-    [length(row), row.program_type==="membership"?"Membership":row.program_type==="cohort"?"Group Coaching":"Coaching"].forEach(v=>{
+    const chips=[row.program_type==="membership"?"Membership":row.program_type==="cohort"?"Group Coaching":"Coaching"];
+    if(!foundations)chips.unshift(length(row));
+    chips.forEach(v=>{
       const chip=document.createElement("span");chip.className="program-catalog-chip";chip.textContent=v;meta.append(chip);
     });
     if(row.metadata&&row.metadata.family_profiles){
@@ -229,6 +240,9 @@
           <p class="form-status" role="status"></p>
         </form>
       </section>`;
+    if(row.program_code==="holistic-foundations"){
+      modal.querySelector(".program-content-intro").append(" The prices and commitment below are saved catalog values. The Programs card shows the advertised enrollment options.");
+    }
     const form=modal.querySelector("form");
     const fields=form.elements;
     const status=form.querySelector("[role=status]");

@@ -11,7 +11,36 @@
  async function api(action,data){const session=(await portal.authClient.auth.getSession()).data.session;if(!session)throw Error('Sign in again to continue.');const res=await fetch('/api/payments/'+action,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(data),cache:'no-store'});const j=await res.json();if(!res.ok)throw Error(requestErrors[j.error]||'Payment request unavailable. Check contact scope, catalog configuration and the balanced schedule.');return j;}
  async function enrollment(contactId){const r=await portal.authClient.rpc('production_client_enrollment_state',{p_contact_id:contactId});if(r.error)throw r.error;return r.data;}
  function clear(){generation++;contact=null;list.replaceChildren();status.textContent='';section.classList.add('hidden');dialog?.remove();dialog=null;}
- async function load(){const g=++generation,id=contact?.id;list.replaceChildren();if(!id||!portal.hasPermission?.('finance.view')){section.classList.add('hidden');return;}section.classList.remove('hidden');button.disabled=!portal.hasPermission('finance.manage');status.textContent='Loading payment ledger…';try{const rows=await api('staff-list',{contact_id:id});if(g!==generation)return;for(const r of rows){const card=document.createElement('div');card.className='payment-request-summary';const title=document.createElement('strong');title.textContent=(r.provider_mode==='sandbox'?'Sandbox — ':'')+r.description;const p=document.createElement('p');p.textContent='Plan: '+(r.plan_code||r.product)+' · Total: '+(r.contract_total_cents===null?money(r.monthly_amount_cents,r.currency)+'/month':money(r.contract_total_cents,r.currency))+' · Paid: '+money(r.paid_cents,r.currency)+' · '+r.status;card.append(title,p);if(r.product==='program_plan'&&['pending','failed'].includes(r.status)&&portal.hasPermission('finance.manage'))card.append(linkRecovery(r.id));list.append(card);}status.textContent=rows.length?'':'No payment requests yet.';}catch(e){if(g===generation)status.textContent=e.message;}}
+ function requestLabel(r,tier){
+  if(tier)return tier.label;
+  if(r.product==='program_plan'&&r.contract_total_cents===null)return money(r.monthly_amount_cents,r.currency)+' per billing period';
+  return r.contract_total_cents===null?money(r.monthly_amount_cents,r.currency)+'/month':money(r.contract_total_cents,r.currency);
+ }
+ async function load(){
+  const g=++generation,id=contact?.id;
+  list.replaceChildren();
+  if(!id||!portal.hasPermission?.('finance.view')){section.classList.add('hidden');return;}
+  section.classList.remove('hidden');
+  button.disabled=!portal.hasPermission('finance.manage');
+  status.textContent='Loading payment ledger…';
+  try{
+   const rows=await api('staff-list',{contact_id:id});
+   if(g!==generation)return;
+   for(const r of rows){
+    const card=document.createElement('div');
+    card.className='payment-request-summary';
+    const title=document.createElement('strong');
+    const tier=r.product==='program_plan'&&window.RVAFoundationsPricing?.tier(r);
+    title.textContent=(r.provider_mode==='sandbox'?'Sandbox — ':'')+(tier?'Holistic Foundations · '+tier.name:r.description);
+    const p=document.createElement('p');
+    p.textContent='Plan: '+(r.plan_code||r.product)+' · Total: '+requestLabel(r,tier)+' · Paid: '+money(r.paid_cents,r.currency)+' · '+r.status;
+    card.append(title,p);
+    if(r.product==='program_plan'&&['pending','failed'].includes(r.status)&&portal.hasPermission('finance.manage'))card.append(linkRecovery(r.id));
+    list.append(card);
+   }
+   status.textContent=rows.length?'':'No payment requests yet.';
+  }catch(e){if(g===generation)status.textContent=e.message;}
+ }
  function linkRecovery(id){
   const actions=document.createElement('div');
   actions.className='payment-request-actions';
@@ -216,8 +245,15 @@
   fields.plan.value=current.billing_cadence==='monthly'?'monthly':'one_time';
   gate.textContent='Price, currency, route, commitment and eligibility will be re-resolved by the server. Agreement and payment gates still apply.';
   const monthly=fields.plan.value==='monthly';
-  form.querySelector('[data-amount-label]').textContent=monthly?'Monthly payment':'Amount';
-  if(monthly)gate.append(' The payment link shows the initial charge and asks the client to authorize monthly billing.');
+  const tier=window.RVAFoundationsPricing?.tier(current);
+  const cadence=tier?.months>1?'every '+tier.name:'monthly';
+  const option=fields.plan.querySelector('[value="monthly"]');
+  option.textContent=tier?.months>1?'Every '+tier.name:'Monthly recurring';
+  form.querySelector('[data-amount-label]').textContent=tier?.months>1?
+    'Amount for '+tier.name+(tier.months===3?' paid up front':''):
+    tier?.months===1&&!tier.savedTerm?'Monthly payment · 3-month minimum':monthly?'Monthly payment':'Amount';
+  if(tier?.savedTerm)gate.append(' '+tier.label);
+  if(monthly)gate.append(' The payment link shows the initial charge and asks the client to authorize billing '+cadence+'.');
   if(current.market_code==='CA'&&!contact.state?.trim())gate.textContent=requestErrors.enrollment_region_unavailable;
   showSchedule();
   submit.disabled=false;

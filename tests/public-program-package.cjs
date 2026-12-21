@@ -7,6 +7,23 @@ const config = {
   environment: 'local', appOrigin: 'http://localhost:3000',
   supabaseUrl: 'http://127.0.0.1:54321', supabaseKey: 'sb_publishable_TEST', paymentMode: 'synthetic'
 };
+const monthly = '$99/month with a 3-month minimum';
+const prepaid = '$267 for 3 months paid up front, $474 for 6 months or $828 for 12 months.';
+const summary = monthly + '. ' + prepaid;
+
+function checkPricing(doc, foundations) {
+  if (foundations.id === 'holistic-foundations') {
+    assert.equal(foundations.querySelector('.ra85-price').textContent, monthly);
+    assert.equal(foundations.querySelector('.ra85-price + p').textContent, prepaid);
+    assert.equal(foundations.querySelector('.ra85-detail').textContent, 'Billing' + summary);
+    const row = doc.querySelector('#compare a[href="enroll.html?plan=holistic-foundations"]').closest('.ra85-compare-row');
+    assert.equal(row.querySelector('.ra85-compare-cell:last-of-type b').textContent, summary);
+  } else {
+    const radio = doc.querySelector('[data-plan="holistic-foundations"]');
+    assert.equal(radio.closest('label').querySelector('small').textContent, summary);
+    assert.equal(foundations.querySelector('.ra93-program-price').textContent, summary);
+  }
+}
 
 async function render(t, page, rows) {
   const {window} = new JSDOM(read(page), {
@@ -54,26 +71,56 @@ for (const page of ['plans.html', 'enroll.html']) {
     assert.ok(foundations.textContent.includes(description));
     assert.deepEqual([...foundations.querySelectorAll('li')].map(item => item.textContent), inclusions);
     assert.equal(foundations.querySelector('img, li b'), null);
-    assert.match(foundations.textContent, /\$89/);
-    assert.match(foundations.textContent, /\$267/);
+    checkPricing(doc, foundations);
     const accelerator = card(doc, 'vitality-accelerator');
     assert.equal(accelerator.querySelector('.ra85-best, .ra93-program-best, .ra85-card-section-label, ul'), null);
     assert.match(accelerator.textContent, /\$2,000/);
     assert.match(card(doc, 'total-wellness-6').textContent, /higher standard of ongoing coaching/);
     assert.match(card(doc, 'total-wellness-6').textContent, /Full ReVitalized Academy app access/);
     assert.doesNotMatch(doc.body.textContent, /TEST private/);
-    if (page === 'enroll.html') {
-      assert.equal(doc.getElementById('selected-plan-code').value, 'holistic-foundations');
-      doc.querySelector('.ra-program-help a').click();
-      accelerator.querySelector('[data-ra93-select]').click();
-      assert.equal(doc.getElementById('selected-plan-code').value, 'vitality-accelerator');
-    }
   });
 
   test(page + ' retains the published defaults when the package service is unavailable', async t => {
     const doc = await render(t, page, new Error('TEST unavailable'));
     const foundations = card(doc, 'holistic-foundations');
+    checkPricing(doc, foundations);
     assert.match(foundations.textContent, /Families who want the most budget-friendly way/);
     assert.match(foundations.textContent, /ReVitalized Academy platform access/);
   });
 }
+
+test('a Foundations link leaves the billing tier open and each choice keeps its existing plan code', async t => {
+  const doc = await render(t, 'enroll.html', []);
+  const tier = doc.getElementById('holistic-billing-tier');
+  const field = doc.getElementById('holistic-billing-tier-field');
+  const selected = doc.getElementById('selected-plan-code');
+  const choices = [
+    ['holistic_foundations_monthly_99', '$99/month (3-month minimum)'],
+    ['holistic_foundations_3_month', '$267 for 3 months paid up front'],
+    ['holistic_foundations_6_month', '$474 for 6 months'],
+    ['holistic_foundations_annual', '$828 for 12 months']
+  ];
+  assert.deepEqual([...tier.options].map(o => [o.value, o.text]), [['', 'Choose a billing tier'], ...choices]);
+  assert.ok(doc.querySelector('[data-plan="holistic-foundations"]').checked);
+  assert.equal(field.hidden, false);
+  assert.equal(tier.disabled, false);
+  assert.equal(tier.required, true);
+  assert.equal(selected.value, '');
+  for (const [code] of choices) {
+    tier.value = code;
+    tier.dispatchEvent(new doc.defaultView.Event('change', {bubbles: true}));
+    assert.equal(selected.value, code);
+  }
+
+  doc.querySelector('.ra-program-help a').click();
+  doc.querySelector('[data-ra93-select="vitality-accelerator"]').click();
+  assert.equal(field.hidden, true);
+  assert.equal(tier.disabled, true);
+  assert.equal(tier.required, false);
+  assert.equal(selected.value, 'vitality-accelerator');
+  doc.querySelector('.ra-program-help a').click();
+  doc.querySelector('[data-ra93-select="holistic-foundations"]').click();
+  assert.equal(field.hidden, false);
+  assert.equal(tier.disabled, false);
+  assert.equal(selected.value, 'holistic_foundations_annual');
+});

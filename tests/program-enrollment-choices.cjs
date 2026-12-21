@@ -12,7 +12,7 @@ const stateRpc = 'production_client_enrollment_state';
 const saveRpc = 'save_production_client_plan_intent';
 const overrideRpc = 'set_program_plan_eligibility_override';
 const hf = 'holistic-foundations';
-const monthly = 'holistic_foundations_3_month';
+const monthly = 'holistic_foundations_monthly_99';
 const annual = 'holistic_foundations_annual_established';
 
 function drawer(t) {
@@ -26,13 +26,13 @@ function drawer(t) {
     ['six', '6-Month Wellness Intensive'], ['twelve', '12-Month Total Wellness Intensive']
   ].map(([program_code, name]) => ({program_code, name}));
   const approved = [
-    ['holistic_foundations_monthly_flex', 'Holistic Foundations Monthly Flex', 10000, 1],
-    [monthly, 'Holistic Foundations 3-Month Commitment', 8900, 3],
+    [monthly, 'Holistic Foundations Monthly', 9900, 3],
+    ['holistic_foundations_3_month', 'Holistic Foundations 3-Month Commitment', 26700, 3],
     [annual, 'Established Member Annual', 94800, 12]
   ].map(([plan_code, display_name, amount_cents, months]) => ({
     program_code: hf, plan_code, display_name, amount_cents, currency: 'CAD',
     billing_cadence: months === 12 ? 'annual' : 'monthly', minimum_commitment_months: months,
-    minimum_contract_amount_cents: months === 3 ? 26700 : null,
+    minimum_contract_amount_cents: plan_code === monthly ? 29700 : null,
     eligibility: months === 12 ? {eligible: false, reason: 'Six qualifying months required'} : {eligible: true}
   }));
   const catalog = programs.slice(1).map(({program_code, name}, i) => ({
@@ -55,8 +55,8 @@ function drawer(t) {
         program_code: plan.program_code, program_name: programs.find(p => p.program_code === plan.program_code).name,
         plan_code: plan.catalog_only ? null : plan.plan_code, billing_cadence: plan.billing_cadence,
         billing_interval_months: plan.billing_interval_months,
-        commitment_months: plan.minimum_commitment_months, amount_cents: plan.amount_cents, currency: 'CAD',
-        market_code: 'CA', agreement_mapping_ready: !plan.catalog_only, agreement_status: 'not_sent'
+        commitment_months: plan.minimum_commitment_months, amount_cents: plan.amount_cents, currency: plan.currency || 'CAD',
+        market_code: options.market_code, agreement_mapping_ready: !plan.catalog_only, agreement_status: 'not_sent'
       });
       return {data: record};
     }
@@ -74,6 +74,7 @@ function drawer(t) {
     }}
   };
   doc.addEventListener('ra:lifecycle-payment-requested', event => payments.push({...event.detail}));
+  window.eval(readFileSync('js/foundations-pricing.js', 'utf8'));
   window.eval(readFileSync('portal/portal-client-lifecycle.js', 'utf8'));
   function select(id, value) {
     el(id).value = value;
@@ -104,16 +105,16 @@ test('Country selection previews the catalog without changing the client, assign
   assert.equal(el('program').options.length, 6);
   assert.equal(el('program').value, '');
   select('program', hf);
-  assert.deepEqual([...el('plan').options].slice(1).map(o => o.text.split(' · ')[0]), [
-    'Holistic Foundations Monthly Flex', 'Holistic Foundations 3-Month Commitment', 'Established Member Annual'
-  ]);
+  assert.equal(el('plan').options[1].text, 'CAD 99.00/month · 3-month minimum');
+  assert.equal(el('plan').options[2].text, 'CAD 267.00 for 3 months paid up front');
+  assert.match(el('plan').options[3].text, /Established Member Annual/);
   assert.equal(el('plan').options[3].disabled, true);
   assert.equal(el('annual-override').hidden, true);
   assert.equal(el('override-save').disabled, true);
   el('override-reason').value = 'TEST eligibility';
   el('override-save').click();
   select('plan', monthly);
-  assert.match(el('plan-detail').textContent, /89\.00\/month/);
+  assert.match(el('plan-detail').textContent, /99\.00\/month · 3-month minimum/);
   assert.doesNotMatch(el('plan-detail').textContent, /Save the enrollment/);
   assert.equal(el('save-enrollment').disabled, true);
   el('enrollment-form').requestSubmit();
@@ -258,12 +259,12 @@ test('The approved plan snapshot survives reload and payment requires the signed
   el('choose-program').click();
   select('program', hf);
   select('plan', monthly);
-  assert.match(el('plan-detail').textContent, /267\.00 minimum/);
+  assert.match(el('plan-detail').textContent, /99\.00\/month · 3-month minimum/);
   el('save-enrollment').click();
   await tick();
   assert.deepEqual(calls(saveRpc), [{name: saveRpc, p_contact_id: 'TEST client', p_plan_code: monthly}]);
-  assert.equal(summary().Plan, 'Holistic Foundations 3-Month Commitment');
-  assert.match(summary().Billing, /89\.00\/month.*3-month minimum/);
+  assert.equal(summary().Plan, 'Monthly');
+  assert.equal(summary().Billing, 'CAD 99.00/month · 3-month minimum');
   assert.equal(el('request-payment').disabled, true);
   assert.match(el('next').textContent, /Prepare the agreement/);
   record.agreement_status = 'sent';
@@ -286,35 +287,67 @@ test('The approved plan snapshot survives reload and payment requires the signed
   assert.equal(el('request-payment').disabled, true);
 });
 
-test('Approved multi-month prices show the monthly equivalent and exact charge in the picker and saved summary', async t => {
+for (const currency of ['CAD','USD']) test(currency + ' Foundations picker, details and saved summary use the selected charge and term', async t => {
   const {open, options, record, select, el, summary, calls} = drawer(t);
-  const cad = new Intl.NumberFormat(undefined, {style: 'currency', currency: 'CAD'});
-  const intervals = [[3, 267], [6, 534], [12, 1068]];
-  options.plans = intervals.map(([months, total]) => ({
-    program_code: hf, plan_code: 'test_' + months, display_name: 'TEST ' + months + '-month billing',
-    billing_cadence: 'monthly', billing_interval_months: months, amount_cents: total * 100,
-    currency: 'CAD', eligibility: {eligible: true}
+  const tiers = [
+    [monthly, 1, 9900, '99.00/month · 3-month minimum'],
+    ['holistic_foundations_3_month', 3, 26700, '267.00 for 3 months paid up front'],
+    ['holistic_foundations_6_month', 6, 47400, '474.00 for 6 months'],
+    ['holistic_foundations_annual', 12, 82800, '828.00 for 12 months']
+  ];
+  options.market_code = currency === 'CAD' ? 'CA' : 'US';
+  options.plans = [...tiers].reverse().map(([plan_code, months, amount_cents]) => ({
+    program_code: hf, plan_code, amount_cents, currency, eligibility: {eligible: true},
+    billing_cadence: 'monthly', billing_interval_months: months,
+    display_name: '$89/month', description: '$267/month or $20/week'
   }));
   await open();
-  for (const [months, total] of intervals) {
-    const charge = cad.format(89) + '/month · ' + cad.format(total) + ' every ' + months + ' months';
-    const name = 'TEST ' + months + '-month billing';
+  for (const [code, months, , wording] of tiers) {
+    const charge = currency + ' ' + wording;
     el('choose-program').click();
     select('program', hf);
-    select('plan', 'test_' + months);
-    assert.equal(el('plan').selectedOptions[0].text, name + ' · ' + charge);
-    assert.equal(el('plan-detail').querySelector('strong').textContent, name + ' · ' + charge);
+    select('plan', code);
+    assert.deepEqual([...el('plan').options].slice(1).map(option => option.value), tiers.map(([code]) => code));
+    assert.equal(el('plan').selectedOptions[0].text, charge);
+    assert.equal(el('plan-detail').querySelector('strong').textContent, charge);
+    assert.doesNotMatch(el('plan-detail').textContent, /89\/month|267\/month|week/);
     el('save-enrollment').click();
     await tick();
-    assert.equal(summary().Plan, name);
+    assert.equal(summary().Plan, months === 1 ? 'Monthly' : months + ' months');
     assert.equal(summary().Billing, charge);
-    assert.deepEqual(calls(saveRpc).at(-1), {name: saveRpc, p_contact_id: 'TEST client', p_plan_code: 'test_' + months});
+    assert.deepEqual(calls(saveRpc).at(-1), {name: saveRpc, p_contact_id: 'TEST client', p_plan_code: code});
     // Previously saved records may carry the interval only in the activation or only in its snapshot.
     if (months === 3) delete record.enrollment_plan;
     else delete record.billing_interval_months;
+    if (months === 6) delete record.amount_cents;
     await open();
     assert.equal(summary().Billing, charge);
   }
+});
+
+test('Legacy and weekly catalog terms require review and are never repriced using the current offer', async t => {
+  const {open, options, record, select, el, summary} = drawer(t);
+  const legacy = {...options.plans[1], amount_cents: 8900, display_name: '$89/month', description: 'Then $89/month'};
+  const weekly = {program_code: hf, plan_code: 'catalog:holistic-foundations:weekly', catalog_only: true,
+    billing_cadence: 'weekly', catalog_cents: 2000, display_name: '$20/week', eligibility: {eligible: true}};
+  options.plans = [legacy, weekly];
+  await open();
+  for (const plan of options.plans) {
+    el('choose-program').click();
+    select('program', hf);
+    select('plan', plan.plan_code);
+    assert.match(el('plan-detail').textContent, /Review the recorded terms/);
+    assert.doesNotMatch(el('plan').textContent + el('plan-detail').textContent, /89|week|267|99\.00/);
+    el('save-enrollment').click();
+    await tick();
+    assert.match(summary().Billing, /Review the recorded terms/);
+    assert.doesNotMatch(summary().Plan + summary().Billing, /89|week|267|99\.00/);
+  }
+  Object.assign(record, {plan_code: legacy.plan_code, amount_cents: 8900, enrollment_plan: legacy});
+  options.plans = [{...legacy, amount_cents: 26700}];
+  await open();
+  assert.match(summary().Billing, /Review the recorded terms/);
+  assert.doesNotMatch(summary().Billing, /267|89/);
 });
 
 test('A partial annual override reason cannot block another plan or carry over to a different program', async t => {
@@ -386,7 +419,7 @@ test('Missing market prices and failed catalog reloads leave no stale save or pa
 
 test('Missing eligibility cannot be submitted even with keyboard form submission', async t => {
   const {open, el, select, options, calls} = drawer(t);
-  delete options.plans[1].eligibility;
+  delete options.plans[0].eligibility;
   await open();
   el('choose-program').click();
   select('program', hf);
@@ -439,14 +472,14 @@ test('A delayed annual override error stays with the original TEST contact', asy
   assert.equal(el('status').textContent, '');
 });
 
-test('Program descriptions and ordered inclusions follow the selection and keep plan-specific guidance', async t => {
+test('Program descriptions and ordered inclusions follow the selection without reviving outdated pricing', async t => {
   const {open, options, el, select, calls, emit} = drawer(t);
   const hfCopy = 'TEST Foundations <b>description</b>';
   const inclusions = ['TEST coaching', '<img src=x>', 'TEST classes'];
   Object.assign(options.programs[0], {description: hfCopy, inclusions});
   Object.assign(options.programs[1], {description: 'TEST group sessions', inclusions: ['TEST group support']});
   Object.assign(options.programs[2], {description: '  ', inclusions: ['', '  ', null]});
-  options.plans[1].description = 'TEST three-month billing terms';
+  options.plans[0].description = 'TEST three-month billing terms at $89/month';
   await open();
   el('choose-program').click();
   select('program', hf);
@@ -458,7 +491,8 @@ test('Program descriptions and ordered inclusions follow the selection and keep 
   assert.equal(el('save-enrollment').disabled, true);
   assert.equal(el('annual-override').hidden, false);
   select('plan', monthly);
-  assert.match(detail.textContent, /TEST three-month billing terms/);
+  assert.doesNotMatch(detail.textContent, /TEST three-month billing terms/);
+  assert.match(detail.textContent, /99\.00\/month · 3-month minimum/);
   assert.deepEqual(items(), inclusions);
   select('program', 'cohort');
   assert.match(detail.textContent, /TEST group sessions/);

@@ -63,11 +63,13 @@
       person.append(name,email);
 
       const plan=document.createElement("div");plan.className="billing-subscription-plan";
-      const p1=document.createElement("strong");p1.textContent=row.billing_plan_name||row.program_name||"Membership";
+      const tier=window.RVAFoundationsPricing?.tier(row);
+      const p1=document.createElement("strong");
+      p1.textContent=tier ? "Holistic Foundations · "+tier.name : row.billing_plan_name||row.program_name||"Membership";
       const p2=document.createElement("span");
-      p2.textContent=row.billing_interval
+      p2.textContent=window.RVAFoundationsPricing?.summary(row) ?? (row.billing_interval
         ?money(row.amount_cents,row.currency)+" · "+portal.titleCase(row.billing_interval)
-        :"Billing plan not assigned";
+        :"Billing plan not assigned");
       plan.append(p1,p2);
 
       const state=document.createElement("div");
@@ -99,7 +101,7 @@
     el("billing-new-plan").disabled=!(portal.hasPermission?.("finance.manage")??false);
 
     const [subsResult,programsResult]=await Promise.all([
-      client.from("admin_billing_overview").select("contact_id,client_name,email,program_name,billing_plan_name,billing_interval,amount_cents,currency,status,next_charge_at,failed_payment_count").order("next_charge_at",{ascending:true,nullsFirst:false}),
+      client.from("admin_billing_overview").select("contact_id,client_name,email,program_code,program_name,billing_plan_name,billing_interval,interval_count,commitment_months,amount_cents,currency,status,next_charge_at,failed_payment_count").order("next_charge_at",{ascending:true,nullsFirst:false}),
       client.from("program_catalog").select("program_code,name,active").eq("active",true).order("name")
     ]);
 

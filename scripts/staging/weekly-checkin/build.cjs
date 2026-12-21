@@ -43,7 +43,7 @@ function publicFiles() {
   const files = new Set(require('../../../config/public-files.json').filter(file =>
     /^portal\/(?:[\w-]+\.(?:css|js)|index\.html|affiliate-office\/shell\.css)$/.test(file)));
   for (const file of [
-    'js/environment.js', 'css/dashboard-splash.css', 'css/review-standard.css', 'portal/manifest.webmanifest',
+    'js/environment.js', 'js/foundations-pricing.js', 'css/dashboard-splash.css', 'css/review-standard.css', 'portal/manifest.webmanifest',
     'assets/images/revitalized-icon-approved.png', 'assets/images/revitalized-logo-dark-approved-v69.png',
     'assets/images/revitalized-logo-light-approved.png', 'assets/fonts/noto-sans/ofl.txt',
     'member/index.html', 'member/onboarding/onboarding.css', 'member/onboarding/onboarding.js',
