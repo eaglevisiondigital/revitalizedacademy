@@ -1,4 +1,12 @@
-## Holistic Foundations pricing presentation · December 21, 2026 · PR only
+## PR #414 deploy preview, December 21, 2026
+
+The agreement preview at `f2319b6` published the member screens but omitted the homepage and enrollment page. Commit `d2c3ff1` restored those two pages. The [#414 builder](scripts/staging/agreement-return.cjs) now also packages the homepage and menu destinations with their assets. The preview maps `/about.html` to the existing founders page and includes Health & Hope Live for the webinar redirect. Public form submission and registration stay disabled. Member onboarding still uses the verified release script. The production build is unchanged.
+
+The [hosted route check](.github/workflows/agreement-preview.yml) verifies the PR commit on the alias before and after reading the pages. DT confirmed the TEST signature, dashboard return and cleared agreement gate. The [handoff](docs/engineering/audit-410.md#enrollment-handoff) retries an in-memory claim after confirmation elsewhere. The [regression tests](tests/production-client-lifecycle.cjs#L537-L567) preserve an open form in its original tab. A typed name stays in that tab.
+
+DT signed out the TEST member, signed in with the new password and confirmed that the dashboard opened with the agreement still signed. After integrating #415, the preview includes the Foundations pricing helper. The [signed-out Chrome check](tests/agreement-preview-hosted.cjs) verifies the deployed pricing, retry and form guards without member credentials.
+
+## Holistic Foundations pricing presentation · December 21, 2026 · PR #415
 
 The [surface audit](docs/engineering/holistic-pricing/README.md) covers public, member and staff pricing, checkout labels and agreement prefill. The branch migration changes only the minimum for `holistic_foundations_monthly_99` from one month and $99 to three months and $297. The rate stays $99/month. The separate offers remain $267 for 3 months paid up front, $474 for 6 months and $828 for 12 months. The program-wide default, existing enrollments, agreement templates and payment processing are unchanged. No production migration or deployment.
 

@@ -10,6 +10,9 @@ const enrollmentCheckoutFiles=new Set([
 function build(env=process.env,output=path.join(root,'dist')){
  if(env.CONTEXT==='deploy-preview' && [env.HEAD,env.BRANCH].includes('codex/rva-audit-followon-20261220')) return require('./staging/audit-followon.cjs').build(env,output);
  const c=config(env);deploymentGuard(c,env);
+ if(env.CONTEXT==='deploy-preview' && [env.HEAD,env.BRANCH].includes('codex/rva-411-builder-fix')){
+  return require('./staging/agreement-return.cjs')(env,c,output);
+ }
  const preview=portalPreview(env);
  const enrollmentPayments=preview?.name==='enrollment-payments';
  const corrections=preview?.name==='enrollment-corrections';
@@ -60,4 +63,4 @@ function build(env=process.env,output=path.join(root,'dist')){
  return {files:files.length+1,environment:c.environment};
 }
 module.exports={build};
-if(require.main===module)console.log(build());
+if(require.main===module)Promise.resolve(build()).then(console.log);

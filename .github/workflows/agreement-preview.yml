@@ -1,0 +1,115 @@
+name: Agreement preview routes
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions: {}
+jobs:
+  preview:
+    if: >-
+      github.repository == 'eaglevisiondigital/revitalizedacademy' &&
+      github.event.pull_request.number == 414 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'codex/rva-411-builder-fix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the deployed homepage, menu destinations and member pages
+        env:
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { setTimeout as sleep } from 'node:timers/promises';
+
+          const origin = 'https://deploy-preview-414--revitalizedacademy.netlify.app';
+          const project = 'bvooallokgfktssadsrv';
+          const commit = process.env.EXPECTED_COMMIT;
+          async function read(path, redirects = 0) {
+            const response = await fetch(origin + path, {
+              redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(10000)
+            });
+            const type = response.headers.get('content-type');
+            const requestId = response.headers.get('x-nf-request-id');
+            console.log(JSON.stringify({ url: response.url, status: response.status, type, requestId }));
+            if (redirects && [301, 302, 307, 308].includes(response.status)) {
+              const target = new URL(response.headers.get('location'), response.url);
+              assert.equal(target.origin, origin);
+              assert.ok([path.replace(/\.html$/, ''), '/health-hope-live'].includes(target.pathname));
+              return read(target.pathname, redirects - 1);
+            }
+            assert.equal(response.status, 200, path);
+            return { type, body: await response.text() };
+          }
+          async function checkReceipt() {
+            const receipt = JSON.parse((await read('/agreement-preview-build.json')).body);
+            assert.equal(receipt.commit, commit);
+            assert.equal(receipt.projectRef, project);
+          }
+
+          // Netlify builds concurrently with this job. Check the alias again after all reads.
+          const deadline = Date.now() + 180000;
+          for (;;) {
+            try { await checkReceipt(); break; }
+            catch (error) {
+              if (Date.now() >= deadline) throw error;
+              await sleep(5000);
+            }
+          }
+          console.log('Verified staging build', commit, project);
+          const runtime = (await read('/runtime-config.js')).body;
+          assert.ok(runtime.includes('"environment":"staging"') && runtime.includes('"paymentMode":"synthetic"'));
+          assert.ok(runtime.includes(project) && runtime.includes(origin));
+          for (const [path, title, id] of [
+            ['/', 'ReVitalized Academy | The Roadmap to a Healthy You', 'hero54-title'],
+            ['/enroll', 'Start Your Journey | ReVitalized Academy', 'enrollment-step-one'],
+            ['/consult.html', 'Free Vitality Roadmap | ReVitalized Academy', 'vitality-recovery'],
+            ['/plans.html', 'Programs | ReVitalized Academy', 'programs'],
+            ['/about.html', 'About Our Founders | ReVitalized Academy', 'founders-hero-title'],
+            ['/founders.html', 'About Our Founders | ReVitalized Academy', 'founders-hero-title'],
+            ['/families.html', 'Family Health | ReVitalized Academy', 'fh77-title'],
+            ['/stories.html', 'Client Stories | ReVitalized Academy', 'rva-stories-proof-title'],
+            ['/free-help.html', 'Free Help & Resources | ReVitalized Academy', 'fh80-title'],
+            ['/disclaimer.html', 'Health &amp; Results Disclaimer | ReVitalized Academy', 'main-nav'],
+            ['/webinar.html', 'Health &amp; Hope Live | ReVitalized Academy', 'hhl-title'],
+            ['/member/', 'Enrollment &amp; Signature Center | ReVitalized Academy', 'sign-in'],
+            ['/member/onboarding/', 'Enrollment &amp; Signature Center | ReVitalized Academy', 'auth-panel'],
+            ['/member/app/', 'Member Home | ReVitalized Academy', 'client-wait']
+          ]) {
+            const { type, body } = await read(path, path.endsWith('.html') ? 2 : 0);
+            assert.match(type, /^text\/html\b/i);
+            assert.equal(body.match(/<title>([^<]*)<\/title>/i)?.[1], title);
+            assert.ok(body.includes('id="' + id + '"') && !/Page not found/i.test(body), path);
+            if (path === '/enroll' || path === '/plans.html') {
+              assert.ok(body.includes('$99/month with a 3-month minimum. $267 for 3 months paid up front, $474 for 6 months or $828 for 12 months.'), path);
+            }
+            console.log(JSON.stringify({ path, title, id, bytes: Buffer.byteLength(body) }));
+          }
+          await checkReceipt();
+          JS
+
+  member:
+    name: Member screens in Chrome
+    needs: preview
+    if: >-
+      github.repository == 'eaglevisiondigital/revitalizedacademy' &&
+      github.event.pull_request.number == 414 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'codex/rva-411-builder-fix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          sparse-checkout: tests/agreement-preview-hosted.cjs
+          sparse-checkout-cone-mode: false
+      - name: Install pinned browser driver
+        run: npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright-core@1.56.1
+      - name: Check signed-out member screens, pricing and agreement behavior
+        env:
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+          REVIEW_NUMBER: ${{ github.event.pull_request.number }}
+        run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" RVA_CHROMIUM_EXECUTABLE="$(command -v google-chrome)" node tests/agreement-preview-hosted.cjs
