@@ -1,8 +1,8 @@
 ## PR #414 deploy preview, December 21, 2026
 
-The agreement preview at `f2319b6` published the member screens but omitted the homepage and enrollment page. The [#414 builder](scripts/staging/agreement-return.cjs) now adds both pages and their assets from the staging allowlist. It maps `/enroll` to `enroll.html` and keeps Netlify Forms submission disabled on that preview. Member onboarding still uses the verified release script. The production build is unchanged.
+The agreement preview at `f2319b6` published the member screens but omitted the homepage and enrollment page. Commit `d2c3ff1` restored those two pages. The [#414 builder](scripts/staging/agreement-return.cjs) now also packages the homepage and menu destinations with their assets. The preview maps `/about.html` to the existing founders page and includes Health & Hope Live for the webinar redirect. Public form submission and registration stay disabled. Member onboarding still uses the verified release script. The production build is unchanged.
 
-The [hosted check](.github/workflows/agreement-preview.yml) verifies the PR commit on the alias before and after reading the pages. It checks the staging runtime, titles and page elements without signing in or submitting a form.
+The [hosted route check](.github/workflows/agreement-preview.yml) verifies the PR commit on the alias before and after reading the pages. It checks the staging runtime, titles and page elements. A signed-in walk requires the existing TEST account and its pending synthetic agreement.
 
 ## Health & Hope Live cancellation, December 20, 2026
 

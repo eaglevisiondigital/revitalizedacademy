@@ -5,18 +5,55 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { preparePublic } = require('../prepare-release-338.cjs');
 
+// Public pages on this alias share Netlify Forms with production. Disable
+// discovery, browser submission and JS submit handlers in the preview only.
+function previewPage(html) {
+  const head = `<head>
+<meta http-equiv="Content-Security-Policy" content="form-action 'none'">
+<script src="/runtime-config.js"></script>
+<script src="/js/environment.js"></script>
+<script>
+  window.addEventListener('submit', event => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+</script>`;
+  const page = html
+    .replace(/<script src="\/(?:runtime-config|js\/environment)\.js"><\/script>\s*/g, '')
+    .replace('<head>', head)
+    .replace(/<script src="js\/(?:revitalized-data|vitality-resume)\.js[^"]*"[^>]*><\/script>/g, '')
+    .replace(/ (?:data-netlify|netlify-honeypot)="[^"]*"/g, '')
+    .replace(/<input[^>]*name="form-name"[^>]*>/g, '')
+    .replace(/(<button[^>]*type="submit")(?: disabled)?>[\s\S]*?<\/button>/g, '$1 disabled>Preview only</button>')
+    .replace('data-hhl-registration="enabled"', 'data-hhl-registration="disabled"');
+  assert(page.includes(head));
+  assert(!/data-netlify|netlify-honeypot|name="form-name"|<button[^>]*type="submit"(?! disabled)|data-hhl-registration="enabled"/i.test(page));
+  return page;
+}
+
 // Use the staging pages and their assets, never the locked runtime or site root.
 // Include styles and galleries loaded by JS as well as the initial HTML links.
 function addEntryPages(output) {
   const root = path.resolve(__dirname, '../..');
   const manifest = new Set(require('../../config/public-files.json'));
+  // The global /webinar redirect lands on Health & Hope Live. Its three
+  // public files are listed only in the reviewed release-338 manifest.
+  const webinar = ['health-hope-live.html', 'css/health-hope-live.css', 'js/health-hope-live.js'];
+  const release = require('../../config/release-338-public-files.json').review_338;
+  for (const file of webinar) {
+    assert(release.includes(file), file);
+    manifest.add(file);
+  }
+  const pages = ['enroll', 'founders', 'families', 'stories', 'free-help', 'consult', 'plans', 'disclaimer'];
   const files = new Set([
-    'index.html', 'enroll.html', 'js/environment.js',
+    'index.html', ...pages.map(name => name + '.html'), ...webinar, 'js/environment.js',
     'js/app.js', 'js/transformation-stories.js', 'js/social-proof-mini.js', 'js/vitality55.js', 'js/vitality-report-preview.js',
     'js/enrollment82.js', 'js/enrollment83-bridge.js', 'js/enrollment88-family.js',
-    'js/program-package.js', 'js/revitalized-data.js',
+    'js/program-package.js', 'js/vitality-child.js', 'js/family-health77.js', 'js/family-health79.js', 'js/free-help80.js',
     'assets/data/social-proof-mini.json', 'assets/data/transformation-stories.json',
     'css/styles.css', 'css/hero54.css', 'css/hero102-portrait.css', 'css/vitality55.css',
+    'css/founders103.css', 'css/family-health77.css', 'css/family-health78.css', 'css/family-health79.css',
+    'css/free-help80.css', 'css/plans85-premium.css', 'css/plans85-base.css', 'css/plans86-readability.css',
     'css/coaching76.css', 'css/coaching76-base.css', 'css/coaching99-brand-layers.css', 'css/webinar81.css',
     'css/vitality-report-preview.css', 'css/social-proof-mini.css', 'css/story-video95.css',
     'css/home-programs-banner89.css', 'css/header-glass.css', 'css/header87-continuity.css',
@@ -37,22 +74,21 @@ function addEntryPages(output) {
     let text = fs.readFileSync(source, 'utf8');
     // Each referenced image passes the same manifest and real-path checks above.
     for (const image of text.match(/assets\/images\/[\w./-]+\.(?:png|jpe?g|webp|svg)/g) || []) files.add(image);
-    if (file === 'index.html') {
-      text = text.replace('<head>', '<head>\n<script src="/runtime-config.js"></script>\n<script src="/js/environment.js"></script>');
+    if (file.endsWith('.html')) {
+      text = previewPage(text);
     } else if (file === 'css/styles.css') {
       text = text.replaceAll('url("assets/images/revitalized-shield.png")', 'url("/assets/images/revitalized-shield.png")');
-    } else if (file === 'enroll.html') {
-      // This alias shares a Netlify site with production. Keep its form out of Forms.
-      text = text.replace('data-netlify="true" netlify-honeypot="bot-field"', '')
-        .replace('<input type="hidden" name="form-name" value="enrollment">', '')
-        .replace('id="enrollment-submit" type="submit"', 'id="enrollment-submit" type="submit" disabled')
-        .replace('Save Step 1 &amp; Continue', 'Preview only');
-      assert(!/data-netlify|netlify-honeypot|name="form-name"/i.test(text));
-      assert(text.includes('id="enrollment-submit" type="submit" disabled'));
+    } else if (file === 'js/vitality-report-preview.js') {
+      // The report dialog checks the filename, even on Netlify's clean URLs.
+      const filename = "location.pathname.split('/').pop() || 'index.html'";
+      assert(text.includes(filename));
+      text = text.replace(filename, "(location.pathname.split('/').pop() || 'index').replace(/\\.html$/, '').replace(/^about$/, 'founders') + '.html'");
     }
     fs.writeFileSync(target, text, { flag: 'wx' });
   }
-  fs.writeFileSync(path.join(output, '_redirects'), '/enroll  /enroll.html  200\n');
+  fs.copyFileSync(path.join(output, 'founders.html'), path.join(output, 'about.html'));
+  const routes = [...pages, 'about'].map(name => `/${name}  /${name}.html  200`);
+  fs.writeFileSync(path.join(output, '_redirects'), routes.join('\n') + '\n');
 }
 
 // Check the complete static candidate privately and retain the verified member screens.

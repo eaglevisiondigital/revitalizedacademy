@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Read the deployed homepage and enrollment form
+      - name: Check the deployed homepage, menu destinations and member pages
         env:
           EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
         run: |
@@ -24,13 +24,19 @@ jobs:
           const origin = 'https://deploy-preview-414--revitalizedacademy.netlify.app';
           const project = 'bvooallokgfktssadsrv';
           const commit = process.env.EXPECTED_COMMIT;
-          async function read(path) {
+          async function read(path, redirects = 0) {
             const response = await fetch(origin + path, {
-              redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10000)
+              redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(10000)
             });
             const type = response.headers.get('content-type');
             const requestId = response.headers.get('x-nf-request-id');
             console.log(JSON.stringify({ url: response.url, status: response.status, type, requestId }));
+            if (redirects && [301, 302, 307, 308].includes(response.status)) {
+              const target = new URL(response.headers.get('location'), response.url);
+              assert.equal(target.origin, origin);
+              assert.ok([path.replace(/\.html$/, ''), '/health-hope-live'].includes(target.pathname));
+              return read(target.pathname, redirects - 1);
+            }
             assert.equal(response.status, 200, path);
             return { type, body: await response.text() };
           }
@@ -40,7 +46,7 @@ jobs:
             assert.equal(receipt.projectRef, project);
           }
 
-          // Netlify builds concurrently with this job. Check the alias again after both reads.
+          // Netlify builds concurrently with this job. Check the alias again after all reads.
           const deadline = Date.now() + 180000;
           for (;;) {
             try { await checkReceipt(); break; }
@@ -56,14 +62,26 @@ jobs:
           for (const [path, title, id] of [
             ['/', 'ReVitalized Academy | The Roadmap to a Healthy You', 'hero54-title'],
             ['/enroll', 'Start Your Journey | ReVitalized Academy', 'enrollment-step-one'],
+            ['/consult.html', 'Free Vitality Roadmap | ReVitalized Academy', 'vitality-recovery'],
+            ['/plans.html', 'Programs | ReVitalized Academy', 'programs'],
+            ['/about.html', 'About Our Founders | ReVitalized Academy', 'founders-hero-title'],
+            ['/founders.html', 'About Our Founders | ReVitalized Academy', 'founders-hero-title'],
+            ['/families.html', 'Family Health | ReVitalized Academy', 'fh77-title'],
+            ['/stories.html', 'Client Stories | ReVitalized Academy', 'rva-stories-proof-title'],
+            ['/free-help.html', 'Free Help & Resources | ReVitalized Academy', 'fh80-title'],
+            ['/disclaimer.html', 'Health &amp; Results Disclaimer | ReVitalized Academy', 'main-nav'],
+            ['/webinar.html', 'Health &amp; Hope Live | ReVitalized Academy', 'hhl-title'],
+            ['/member/', null, 'sign-in'],
             ['/member/onboarding/', 'Enrollment &amp; Signature Center | ReVitalized Academy', 'auth-panel'],
             ['/member/app/', 'Member Home | ReVitalized Academy', 'client-wait']
           ]) {
-            const { type, body } = await read(path);
+            const { type, body } = await read(path, path.endsWith('.html') ? 2 : 0);
             assert.match(type, /^text\/html\b/i);
-            assert.equal(body.match(/<title>([^<]*)<\/title>/i)?.[1], title);
+            const heading = body.match(/<title>([^<]*)<\/title>/i)?.[1];
+            if (title) assert.equal(heading, title);
+            else assert.match(heading, /ReVitalized Academy/);
             assert.ok(body.includes('id="' + id + '"') && !/Page not found/i.test(body), path);
-            console.log(JSON.stringify({ path, title, id, bytes: Buffer.byteLength(body) }));
+            console.log(JSON.stringify({ path, title: heading, id, bytes: Buffer.byteLength(body) }));
           }
           await checkReceipt();
           JS
