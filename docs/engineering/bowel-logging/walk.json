@@ -1,0 +1,319 @@
+[
+  {
+    "time": "2026-12-21T19:58:22.162Z",
+    "actor": "member",
+    "source": "hosted TEST",
+    "path": "/auth/v1/user",
+    "status": 200
+  },
+  {
+    "time": "2026-12-21T19:58:22.437Z",
+    "actor": "member",
+    "source": "hosted TEST",
+    "path": "/rest/v1/rpc/get_my_client_nutrition_contact",
+    "status": 404
+  },
+  {
+    "time": "2026-12-21T19:58:22.707Z",
+    "actor": "member",
+    "source": "hosted TEST",
+    "path": "/rest/v1/rpc/get_my_client_nutrition_access",
+    "status": 200
+  },
+  {
+    "time": "2026-12-21T19:58:22.997Z",
+    "actor": "member",
+    "source": "hosted TEST",
+    "path": "/rest/v1/rpc/get_my_client_nutrition",
+    "status": 200
+  },
+  {
+    "time": "2026-12-21T19:58:23.147Z",
+    "actor": "member",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "rpc": "get_my_bowel_day",
+    "status": 200,
+    "day": "2026-12-21",
+    "receipt": {
+      "items": [],
+      "count_7": 0,
+      "count_30": 0
+    }
+  },
+  {
+    "time": "2026-12-21T19:58:23.415Z",
+    "actor": "member",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "rpc": "save_my_bowel_entry",
+    "status": 200,
+    "day": "2026-12-21",
+    "receipt": "410a75d6-f3ce-4219-bdd0-440464369f72"
+  },
+  {
+    "time": "2026-12-21T19:58:23.451Z",
+    "actor": "member",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "rpc": "get_my_bowel_day",
+    "status": 200,
+    "day": "2026-12-21",
+    "receipt": {
+      "items": [
+        {
+          "id": "410a75d6-f3ce-4219-bdd0-440464369f72",
+          "note": null,
+          "log_date": "2026-12-21",
+          "log_time": "13:58:00",
+          "bristol_type": null
+        }
+      ],
+      "count_7": 1,
+      "count_30": 1
+    }
+  },
+  {
+    "time": "2026-12-21T19:58:23.798Z",
+    "actor": "member",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "rpc": "save_my_bowel_entry",
+    "status": 200,
+    "day": "2026-12-21",
+    "receipt": "410a75d6-f3ce-4219-bdd0-440464369f72"
+  },
+  {
+    "time": "2026-12-21T19:58:23.857Z",
+    "actor": "member",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "rpc": "get_my_bowel_day",
+    "status": 200,
+    "day": "2026-12-21",
+    "receipt": {
+      "items": [
+        {
+          "id": "410a75d6-f3ce-4219-bdd0-440464369f72",
+          "note": "TEST diary walk",
+          "log_date": "2026-12-21",
+          "log_time": "08:15:00",
+          "bristol_type": 4
+        }
+      ],
+      "count_7": 1,
+      "count_30": 1
+    }
+  },
+  {
+    "time": "2026-12-21T19:58:24.172Z",
+    "actor": "member",
+    "source": "hosted TEST",
+    "path": "/rest/v1/rpc/get_my_client_nutrition",
+    "status": 200
+  },
+  {
+    "time": "2026-12-21T19:58:24.215Z",
+    "actor": "member",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "rpc": "get_my_bowel_day",
+    "status": 200,
+    "day": "2026-12-20",
+    "receipt": {
+      "items": [],
+      "count_7": 0,
+      "count_30": 0
+    }
+  },
+  {
+    "time": "2026-12-21T19:58:24.534Z",
+    "actor": "member",
+    "source": "hosted TEST",
+    "path": "/rest/v1/rpc/get_my_client_nutrition",
+    "status": 200
+  },
+  {
+    "time": "2026-12-21T19:58:24.616Z",
+    "actor": "member",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "rpc": "get_my_bowel_day",
+    "status": 200,
+    "day": "2026-12-21",
+    "receipt": {
+      "items": [
+        {
+          "id": "410a75d6-f3ce-4219-bdd0-440464369f72",
+          "note": "TEST diary walk",
+          "log_date": "2026-12-21",
+          "log_time": "08:15:00",
+          "bristol_type": 4
+        }
+      ],
+      "count_7": 1,
+      "count_30": 1
+    }
+  },
+  {
+    "time": "2026-12-21T19:58:24.967Z",
+    "actor": "member",
+    "source": "hosted TEST",
+    "path": "/auth/v1/user",
+    "status": 200
+  },
+  {
+    "time": "2026-12-21T19:58:25.212Z",
+    "actor": "member",
+    "source": "hosted TEST",
+    "path": "/rest/v1/rpc/get_my_client_nutrition_contact",
+    "status": 404
+  },
+  {
+    "time": "2026-12-21T19:58:25.390Z",
+    "actor": "member",
+    "source": "hosted TEST",
+    "path": "/rest/v1/rpc/get_my_client_nutrition_access",
+    "status": 200
+  },
+  {
+    "time": "2026-12-21T19:58:25.603Z",
+    "actor": "member",
+    "source": "hosted TEST",
+    "path": "/rest/v1/rpc/get_my_client_nutrition",
+    "status": 200
+  },
+  {
+    "time": "2026-12-21T19:58:25.680Z",
+    "actor": "member",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "rpc": "get_my_bowel_day",
+    "status": 200,
+    "day": "2026-12-21",
+    "receipt": {
+      "items": [
+        {
+          "id": "410a75d6-f3ce-4219-bdd0-440464369f72",
+          "note": "TEST diary walk",
+          "log_date": "2026-12-21",
+          "log_time": "08:15:00",
+          "bristol_type": 4
+        }
+      ],
+      "count_7": 1,
+      "count_30": 1
+    }
+  },
+  {
+    "time": "2026-12-21T19:58:28.828Z",
+    "actor": "coach",
+    "source": "hosted TEST",
+    "path": "/rest/v1/rpc/get_my_staff_access",
+    "status": 200
+  },
+  {
+    "time": "2026-12-21T19:58:30.775Z",
+    "actor": "coach",
+    "source": "hosted TEST",
+    "path": "/rest/v1/rpc/admin_get_client_nutrition_day",
+    "status": 200
+  },
+  {
+    "time": "2026-12-21T19:58:31.507Z",
+    "actor": "coach",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "rpc": "coach_get_bowel_day",
+    "status": 200,
+    "day": "2026-12-21",
+    "receipt": {
+      "items": [
+        {
+          "id": "410a75d6-f3ce-4219-bdd0-440464369f72",
+          "note": "TEST diary walk",
+          "log_date": "2026-12-21",
+          "log_time": "08:15:00",
+          "bristol_type": 4
+        }
+      ]
+    }
+  },
+  {
+    "time": "2026-12-21T19:58:32.129Z",
+    "actor": "other",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "method": "GET",
+    "path": "bowel_entries",
+    "status": 200,
+    "receipt": []
+  },
+  {
+    "time": "2026-12-21T19:58:32.141Z",
+    "actor": "other",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "method": "POST",
+    "path": "rpc/coach_get_bowel_day",
+    "status": 403,
+    "receipt": "42501"
+  },
+  {
+    "time": "2026-12-21T19:58:32.147Z",
+    "actor": "coach",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "method": "POST",
+    "path": "rpc/save_my_bowel_entry",
+    "status": 403,
+    "receipt": "42501"
+  },
+  {
+    "time": "2026-12-21T19:58:32.150Z",
+    "actor": "coach",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "method": "POST",
+    "path": "rpc/delete_my_bowel_entry",
+    "status": 403,
+    "receipt": "42501"
+  },
+  {
+    "time": "2026-12-21T19:58:32.153Z",
+    "actor": "coach",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "method": "PATCH",
+    "path": "bowel_entries",
+    "status": 403,
+    "receipt": "42501"
+  },
+  {
+    "time": "2026-12-21T19:58:32.156Z",
+    "actor": "anon",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "method": "POST",
+    "path": "rpc/get_my_bowel_day",
+    "status": 401,
+    "receipt": "42501"
+  },
+  {
+    "time": "2026-12-21T19:58:32.237Z",
+    "actor": "member",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "rpc": "delete_my_bowel_entry",
+    "status": 200,
+    "receipt": true
+  },
+  {
+    "time": "2026-12-21T19:58:32.261Z",
+    "actor": "member",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "rpc": "get_my_bowel_day",
+    "status": 200,
+    "day": "2026-12-21",
+    "receipt": {
+      "items": [],
+      "count_7": 0,
+      "count_30": 0
+    }
+  },
+  {
+    "time": "2026-12-21T19:58:32.511Z",
+    "actor": "coach",
+    "source": "local PostgREST 12.2.12 / PostgreSQL 17",
+    "rpc": "coach_get_bowel_day",
+    "status": 200,
+    "day": "2026-12-21",
+    "receipt": {
+      "items": []
+    }
+  }
+]

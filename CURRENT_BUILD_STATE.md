@@ -1,3 +1,9 @@
+## Bowel movement logging · December 21, 2026 · Draft
+
+Members can log a bowel movement beside Hydration, edit or delete it, browse by diary day and see trailing 7-day and 30-day counts. Review Nutrition and Meals share the read-only coach panel. The [migration](supabase/environment-migrations/member-app/20261221183943_bowel_logging.sql) requires an active assignment and existing private health access for coach reads.
+
+The [synthetic browser walk](docs/engineering/bowel-logging/README.md) used hosted TEST accounts and a local PostgREST database for the new calls. Hosted migration and end-to-end verification on TEST remain outstanding. No deployment or production changes.
+
 ## PR #414 deploy preview, December 21, 2026
 
 The agreement preview at `f2319b6` published the member screens but omitted the homepage and enrollment page. Commit `d2c3ff1` restored those two pages. The [#414 builder](scripts/staging/agreement-return.cjs) now also packages the homepage and menu destinations with their assets. The preview maps `/about.html` to the existing founders page and includes Health & Hope Live for the webinar redirect. Public form submission and registration stay disabled. Member onboarding still uses the verified release script. The production build is unchanged.
