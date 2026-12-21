@@ -31,14 +31,23 @@ async function openSignedOut(context, path) {
     page.waitForResponse(r => new URL(r.url()).pathname === script),
     page.goto(origin + path)
   ]);
+  const location = new URL(page.url());
+  const digest = sha(await asset.body());
+  const runtime = await page.evaluate(() => ({
+    staging: window.RVA_ENV?.environment === 'staging',
+    synthetic: window.RVA_ENV?.paymentMode === 'synthetic',
+    project: window.RVA_ENV?.projectRef,
+    allowed: window.RVA_ENV?.fallbackOrigins?.includes(window.location.origin)
+  }));
+  console.log({page: response.status(), sameOrigin: location.origin === origin,
+    samePath: location.pathname === path, script: asset.status(), digest, runtime});
   assert.equal(response.status(), 200);
-  assert.equal(page.url(), origin + path);
-  assert.equal(sha(await asset.body()), expectedScript);
+  assert.equal(location.origin + location.pathname, origin + path);
+  assert.equal(digest, expectedScript);
+  assert.deepEqual(runtime, {staging: true, synthetic: true, project, allowed: true});
   await page.locator('#sign-in').waitFor();
   await page.waitForFunction(() => window.supabase && document.querySelector('#status')?.textContent.trim());
-  assert.ok(await page.evaluate(url => window.RVA_ENV?.supabaseUrl === url &&
-    window.RVA_ENV.environment === 'staging' && window.RVA_ENV.paymentMode === 'synthetic' &&
-    window.RVA_ENV.fallbackOrigins.includes(location.origin), staging));
+  assert.ok(await page.evaluate(url => window.RVA_ENV.supabaseUrl === url, staging));
   console.log('PASS', step, 'with verified onboarding script and TEST runtime');
   return page;
 }
@@ -151,7 +160,8 @@ async function main() {
       const request = route.request();
       const url = new URL(request.url());
       const read = request.method() === 'GET';
-      if (read && (url.origin === origin || url.href === 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js')) return route.continue();
+      if (read && ((url.origin === origin && !url.pathname.startsWith('/.netlify/')) ||
+          url.href === 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js')) return route.continue();
       // The second tab permits just one matching signature in its page route.
       if (url.origin === staging && (url.pathname === '/auth/v1/user' ||
           url.pathname === '/auth/v1/token' || /^\/rest\/v1\/rpc\/(my_|get_my_|public_|member_paid_access_allowed)/.test(url.pathname))) return route.continue();
