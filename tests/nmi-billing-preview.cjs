@@ -785,3 +785,88 @@ test('only #350 can issue the scoped Ontario TEST USD link, using the verified a
     operation:'sale', transactionId:'1234', currency:'USD', order:'local-order', amount:'89.00', original:null,
   }), null);
 });
+
+test('acceptance checkout isolates TEST card fields from the sandbox transaction host', t => {
+  const {review, branch, testFieldsKeySha256} = scope.acceptance;
+  const origin = 'https://deploy-preview-' + review + '--' + scope.host;
+  const output = fs.mkdtempSync(path.join(os.tmpdir(), 'rva-test-fields-'));
+  t.after(() => fs.rmSync(output, {recursive: true, force: true}));
+  build({...buildEnvironment, REVIEW_ID:review, HEAD:branch, DEPLOY_PRIME_URL:origin}, output);
+  const read = name => fs.readFileSync(path.join(output, name), 'utf8');
+  const [global, payment] = read('_headers').split('/pay/*');
+  assert.ok(global.includes('https://sandbox.nmi.com') && !global.includes('secure.nmi.com'));
+  assert.ok(!payment.includes('sandbox.nmi.com'));
+  for (const key of ['script-src', 'frame-src', 'connect-src']) {
+    assert.match(payment, new RegExp(key + '[^;\\n]*https://secure\\.nmi\\.com(?:[;\\s]|$)'));
+  }
+  const cfg = JSON.parse(read('runtime-config.js').split(' = ')[1].trim().slice(0, -1));
+  assert.equal(cfg.appOrigin, origin);
+  assert.equal(cfg.testFieldsKeySha256, testFieldsKeySha256);
+  assert.match(cfg.testFieldsKeySha256, /^[a-f0-9]{64}$/);
+  assert.equal(cfg.paymentMode, 'synthetic');
+  const receipt = JSON.parse(read('nmi-billing-preview-build.json'));
+  assert.equal(receipt.collectHost, 'secure.nmi.com');
+  assert.equal(receipt.paymentHost, 'sandbox.nmi.com');
+});
+
+test('acceptance fields require the pinned TEST key, exact checkout origin and synthetic mode', async t => {
+  const {createHash, webcrypto} = require('node:crypto');
+  const origin = 'https://deploy-preview-' + scope.acceptance.review + '--' + scope.host;
+  const form = {gateway:'nmi', mode:'sandbox', tokenizationKey:'fixture-key'};
+  const digest = createHash('sha256').update(form.tokenizationKey).digest('hex');
+  let forwarded = 0;
+  function fixture(url, extra={}) {
+    const {window:w} = new JSDOM('<div id="card"></div>', {runScripts:'outside-only', url});
+    t.after(() => w.close());
+    w.TextEncoder = TextEncoder;
+    Object.defineProperty(w, 'crypto', {value:webcrypto});
+    w.RVA_PUBLIC_CONFIG = {environment:'staging', paymentMode:'synthetic', managedBillingOnly:true,
+      appOrigin:origin, testFieldsKeySha256:digest, ...extra};
+    w.eval(fs.readFileSync(path.join(__dirname, '../pay/nmi-card.js'), 'utf8'));
+    const mount = (overrides={}) => w.RVANmiCard.mount(w.document.querySelector('#card'),
+      {...form, ...overrides}, {onToken(){forwarded++;}});
+    return {w, mount};
+  }
+  for (const [url, env, input] of [
+    [origin+'/pay/', {}, {mode:'live'}],
+    [origin+'/pay/', {}, {tokenizationKey:'fixture-Key'}],
+    [origin+'/pay/', {paymentMode:'live'}, {}],
+    [origin+'/pay/', {managedBillingOnly:false}, {}],
+    [origin+'/pay/', {environment:'production'}, {}],
+    [immutable+'/pay/', {}, {}],
+    [alias+'/pay/', {}, {}],
+  ]) {
+    const {w,mount} = fixture(url,env);
+    await assert.rejects(mount(input));
+    assert.equal(w.document.querySelector('script'), null);
+  }
+  for (const path of ['/pay/fixture','/pay/subscription/fixture','/portal/']) {
+    const {w,mount} = fixture(origin+path);
+    const cardOnly = path.startsWith('/pay/');
+    let cfg;
+    w.CollectJS = {configure(opts){cfg=opts; opts.fieldsAvailableCallback();},
+      startPaymentRequest(){cfg.callback({token:'disposable-fixture'});},clearInputs(){}};
+    const loaded = new Promise(resolve => {
+      const watcher = new w.MutationObserver(() => {
+        const s = w.document.querySelector('script');
+        if (!s) return;
+        watcher.disconnect();
+        s.dispatchEvent(new w.Event('load'));
+        resolve(s);
+      });
+      watcher.observe(w.document.head,{childList:true});
+    });
+    const [dispose,script] = await Promise.all([mount(), loaded]);
+    assert.equal(script.src, 'https://' + (cardOnly ? 'secure' : 'sandbox') + '.nmi.com/token/Collect.js');
+    const button = w.document.querySelector('button');
+    assert.equal(button.disabled,false);
+    if (cardOnly) {
+      button.click();
+      assert.equal(button.disabled,true);
+      assert.match(w.document.body.textContent,/No payment was submitted/);
+      assert.ok(!w.document.body.textContent.includes('disposable-fixture'));
+    }
+    assert.equal(forwarded,0);
+    dispose();
+  }
+});

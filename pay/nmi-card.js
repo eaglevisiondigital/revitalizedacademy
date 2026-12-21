@@ -14,6 +14,21 @@
   };
   let scriptPromise, scriptKey, scriptSource, closeActive, mountNumber = 0;
 
+  // A TEST merchant on the standard field host does not make sandbox
+  // transaction credentials interchangeable. Never forward its tokens there.
+  async function pinnedTestFields(config) {
+    const build = window.RVA_PUBLIC_CONFIG;
+    if (build?.environment !== 'staging' || build.paymentMode !== 'synthetic' ||
+        build.managedBillingOnly !== true || config.mode !== 'sandbox' ||
+        build.appOrigin !== window.location.origin || !window.crypto?.subtle ||
+        !/^[0-9a-f]{64}$/.test(build.testFieldsKeySha256)) throw new Error(unavailable);
+    const bytes = new TextEncoder().encode(config.tokenizationKey);
+    const digest = new Uint8Array(await window.crypto.subtle.digest('SHA-256', bytes));
+    const hex = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
+    if (hex !== build.testFieldsKeySha256) throw new Error(unavailable);
+    return 'https://secure.nmi.com/token/Collect.js';
+  }
+
   function loadCollect(key, source) {
     if (scriptPromise && (scriptKey !== key || scriptSource !== source)) throw new Error(unavailable);
     if (scriptPromise) return scriptPromise;
@@ -76,7 +91,10 @@
     button.type = 'button';
     // Keep mode on the action itself even when the summary scrolls off screen
     // or an inline validation error replaces the status message.
-    button.textContent = (config.mode === 'sandbox' ? 'TEST · ' : '') + buttonLabel;
+    const fieldsOnly = window.RVA_PUBLIC_CONFIG?.testFieldsKeySha256 !== undefined &&
+      window.location.pathname.startsWith('/pay/');
+    button.textContent = fieldsOnly ? 'TEST · Check test card without paying' :
+      (config.mode === 'sandbox' ? 'TEST · ' : '') + buttonLabel;
     button.disabled = true;
     area.append(button, note);
     container.append(area);
@@ -97,7 +115,9 @@
     closeActive = cleanup;
 
     try {
-      const collect = await loadCollect(config.tokenizationKey, collectSources[config.mode]);
+      const source = fieldsOnly ? await pinnedTestFields(config) : collectSources[config.mode];
+      if (closed) return cleanup;
+      const collect = await loadCollect(config.tokenizationKey, source);
       if (closed) return cleanup;
 
       setupTimer = setTimeout(() => fail(unavailable), 12000);
@@ -110,7 +130,7 @@
           clearTimeout(setupTimer);
           ready = true;
           button.disabled = phase !== 'idle';
-          note.textContent = '';
+          note.textContent = fieldsOnly ? 'Test cards only. No payment will be taken.' : '';
         },
         timeoutDuration: 10000,
         timeoutCallback() {
@@ -119,6 +139,14 @@
         async callback(result) {
           if (closed || phase !== 'tokenizing') return;
           if (!result?.token || typeof result.token !== 'string') return fail(tokenizationFailed);
+
+          if (fieldsOnly) {
+            phase = 'checked';
+            ready = false;
+            collect.clearInputs?.();
+            note.textContent = 'Test card accepted for secure entry. No payment was submitted.';
+            return;
+          }
 
           // Only the single-use token crosses the hosted-field boundary.
           phase = 'submitting';

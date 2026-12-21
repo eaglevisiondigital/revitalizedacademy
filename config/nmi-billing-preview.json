@@ -3,6 +3,7 @@
   "acceptance": {
     "review": "350",
     "branch": "codex/rva-acceptance-payments-20261215",
+    "testFieldsKeySha256": "1962c5b797e05905c926e89a87067750f71ce597bff9cf7646ca3e29fbf6febe",
     "cadProcessor": "ccprocessora",
     "usdProcessor": "ccprocessora"
   },

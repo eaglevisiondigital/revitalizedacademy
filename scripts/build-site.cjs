@@ -15,6 +15,12 @@ function build(env=process.env,output=path.join(root,'dist')){
  const c=config(env);deploymentGuard(c,env);
  const preview=portalPreview(env);
  const billing=preview?.name==='nmi-billing';
+ // The verified TEST merchant's browser key resolves on the standard
+ // host. This exception applies only to the approved billing review.
+ const testFields=billing && preview.review===preview.acceptance.review;
+ if(testFields && !/^[a-f0-9]{64}$/.test(preview.testFieldsKeySha256)){
+  throw Error('Missing verified TEST field binding');
+ }
  const enrollmentPayments=preview?.name==='enrollment-payments'||billing;
  const checkoutFiles=new Set([
   ...(enrollmentPayments?enrollmentCheckoutFiles:[]),
@@ -58,13 +64,16 @@ function build(env=process.env,output=path.join(root,'dist')){
  }
  const runtime=corrections
   ? fs.readFileSync(path.join(proofRoot,'transport.js'),'utf8')+'('+JSON.stringify(c)+','+JSON.stringify(require('./staging/enrollment-329/allowlist.json'))+');'
-  : 'window.RVA_PUBLIC_CONFIG = '+JSON.stringify(billing ? {...c, managedBillingOnly:true} : c)+';';
+  : 'window.RVA_PUBLIC_CONFIG = '+JSON.stringify(billing ? {...c, managedBillingOnly:true,
+    ...(testFields ? {testFieldsKeySha256:preview.testFieldsKeySha256} : {})} : c)+';';
  fs.writeFileSync(path.join(output,'runtime-config.js'),runtime+'\n');
  if(isHabitPreview(env)||preview){
   const checkoutSource = billing ? ' https://sandbox.nmi.com' : enrollmentPayments ? ' https://secure.nmi.com' : '';
   const policy = `connect-src 'self' ${c.supabaseUrl} ${corrections?'':'wss://'+c.projectRef+'.supabase.co'}${checkoutSource}; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'`;
+  const fieldsOrigin = testFields ? 'https://secure.nmi.com' : 'https://sandbox.nmi.com';
+  const payPolicy = billing ? policy.replace(checkoutSource,' '+fieldsOrigin) : policy;
   const checkoutPolicy = billing
-   ? `/pay/*\n  Content-Security-Policy: ${policy}; script-src 'self' https://cdn.jsdelivr.net https://sandbox.nmi.com; frame-src https://sandbox.nmi.com\n`
+   ? `/pay/*\n  Content-Security-Policy: ${payPolicy}; script-src 'self' https://cdn.jsdelivr.net ${fieldsOrigin}; frame-src ${fieldsOrigin}\n`
    : '';
   fs.writeFileSync(path.join(output,'_headers'), `/*\n  Content-Security-Policy: ${policy}\n  X-Robots-Tag: noindex, nofollow, noarchive\n${checkoutPolicy}`);
   if(staffHelp){
@@ -76,7 +85,8 @@ function build(env=process.env,output=path.join(root,'dist')){
    ].join('\n')+'\n');
   }
   const receipt=(preview?.name ?? 'habit')+'-preview-build.json';
-  const evidence={commit:env.COMMIT_REF,projectRef:c.projectRef,...(billing&&{paymentHost:'sandbox.nmi.com'})};
+  const evidence={commit:env.COMMIT_REF,projectRef:c.projectRef,...(billing&&{paymentHost:'sandbox.nmi.com'}),
+   ...(testFields&&{collectHost:new URL(fieldsOrigin).hostname})};
   fs.writeFileSync(path.join(output,receipt),JSON.stringify(evidence)+'\n');
   return {files:files.length+(staffHelp?4:3),environment:c.environment};
  }
