@@ -79,6 +79,10 @@ function reviewedPaths() {
     'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
   ]);
   if (release.advisor_nutrition) addReviewedFiles(release.advisor_nutrition, ['member/ai-coach/ai-coach.js']);
+  addReviewedFiles(release.member_workouts, [
+    'member/workouts/index.html', 'member/workouts/route.js',
+    'member/workouts/client-workouts.js', 'member/workouts/client-workouts.css',
+  ]);
   // The Progress module and coach scripts are already reviewed separately.
   const weekly = [
     'member/progress/index.html', 'member/progress/page.js',
@@ -98,6 +102,11 @@ function reviewedPaths() {
       throw Error('Unapproved release path: ' + file);
     }
   }
+  // Keep the media exception limited to these five local movement examples.
+  addReviewedFiles(release.workout_demos, [
+    'member/workouts/demos/calf-raise.mp4', 'member/workouts/demos/hollow-hold.mp4',
+    'member/workouts/demos/pull-up.mp4', 'member/workouts/demos/push-up.mp4', 'member/workouts/demos/squat.mp4',
+  ]);
   // Permit the root homepage only in this exact group, without broadening publicFile.
   addReviewedFiles(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   // The optional profile prompt uses the pinned onboarding file as its base.

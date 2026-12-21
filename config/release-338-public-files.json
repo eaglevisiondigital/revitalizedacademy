@@ -64,6 +64,19 @@
     "portal/portal-community.js"
   ],
   "member_progress": ["member/progress/progress.js"],
+  "member_workouts": [
+    "member/workouts/index.html",
+    "member/workouts/route.js",
+    "member/workouts/client-workouts.js",
+    "member/workouts/client-workouts.css"
+  ],
+  "workout_demos": [
+    "member/workouts/demos/calf-raise.mp4",
+    "member/workouts/demos/hollow-hold.mp4",
+    "member/workouts/demos/pull-up.mp4",
+    "member/workouts/demos/push-up.mp4",
+    "member/workouts/demos/squat.mp4"
+  ],
   "weekly_checkin": [
     "member/progress/index.html",
     "member/progress/page.js",
