@@ -1,3 +1,11 @@
+## Member navigation preview · December 21, 2026
+
+The branch `codex/rva-navigation-shell-20261221` adds a five-section drawer to the existing member pages. Each section has four sample shortcuts and six more under More. Try Menu → My Program → Start workout. Pick My Program again to return to its library. Education opens Learn. Advisor opens AI Advisor with the composer disabled as before.
+
+Only this branch’s Netlify Deploy Preview builds the [sample app](scripts/staging/navigation-shell/build.cjs). It uses fictional records and no network client. Members can open the existing screens, but sign-in, saving and sending are off. No changes to the release files, functions, access rules or database. Replace the sample choices in [shell.js](scripts/staging/navigation-shell/shell.js) after Justyn confirms the list.
+
+[Chromium checks](tests/navigation-shell-browser.cjs) cover the five homes at 320, 390 and 1440 pixels, all 50 shortcuts, drawer dismissal, keyboard focus, history restoration and sign-out. The repository suite passed 249 tests. This is a navigation review only.
+
 ## Health & Hope Live cancellation, December 20, 2026
 
 Owners and admins can cancel one upcoming date in Event Operations. The confirmation shows the saved Eastern time and asks for a reason. Guest history keeps canceled registrations. The existing staff command stops reminders and queues cancellation notices. No schema or permission changes.
