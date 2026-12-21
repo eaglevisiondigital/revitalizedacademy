@@ -1,9 +1,3 @@
-## Bowel movement logging · December 21, 2026 · Draft
-
-Members can log a bowel movement beside Hydration, edit or delete it, browse by diary day and see trailing 7-day and 30-day counts. Review Nutrition and Meals share the read-only coach panel. The [migration](supabase/environment-migrations/member-app/20261221183943_bowel_logging.sql) requires an active assignment and existing private health access for coach reads.
-
-The [synthetic browser walk](docs/engineering/bowel-logging/README.md) passed on hosted Supabase TEST after migration `20261221204806_bowel_logging`. The locally served PR build saved, edited, reloaded and deleted one entry. The assigned coach saw it read-only and an unassigned contact request returned 403. The table was empty after deletion. No frontend deployment, merge or production changes.
-
 ## PR #414 deploy preview, December 21, 2026
 
 The agreement preview at `f2319b6` published the member screens but omitted the homepage and enrollment page. Commit `d2c3ff1` restored those two pages. The [#414 builder](scripts/staging/agreement-return.cjs) now also packages the homepage and menu destinations with their assets. The preview maps `/about.html` to the existing founders page and includes Health & Hope Live for the webinar redirect. Public form submission and registration stay disabled. Member onboarding still uses the verified release script. The production build is unchanged.
@@ -11,6 +5,12 @@ The agreement preview at `f2319b6` published the member screens but omitted the 
 The [hosted route check](.github/workflows/agreement-preview.yml) verifies the PR commit on the alias before and after reading the pages. DT confirmed the TEST signature, dashboard return and cleared agreement gate. The [handoff](docs/engineering/audit-410.md#enrollment-handoff) retries an in-memory claim after confirmation elsewhere. The [regression tests](tests/production-client-lifecycle.cjs#L537-L567) preserve an open form in its original tab. A typed name stays in that tab.
 
 DT signed out the TEST member, signed in with the new password and confirmed that the dashboard opened with the agreement still signed. After integrating #415, the preview includes the Foundations pricing helper. The [signed-out Chrome check](tests/agreement-preview-hosted.cjs) verifies the deployed pricing, retry and form guards without member credentials.
+
+## Bowel movement logging · December 21, 2026 · Draft
+
+Members can log a bowel movement beside Hydration, edit or delete it, browse by diary day and see trailing 7-day and 30-day counts. Review Nutrition and Meals share the read-only coach panel. The [migration](supabase/environment-migrations/member-app/20261221183943_bowel_logging.sql) requires an active assignment and existing private health access for coach reads.
+
+The [synthetic browser walk](docs/engineering/bowel-logging/README.md) passed on hosted Supabase TEST after migration `20261221204806_bowel_logging`. The locally served PR build saved, edited, reloaded and deleted one entry. The assigned coach saw it read-only and an unassigned contact request returned 403. The table was empty after deletion. No frontend deployment, merge or production changes.
 
 ## Holistic Foundations pricing presentation · December 21, 2026 · PR #415
 
