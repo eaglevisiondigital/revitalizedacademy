@@ -315,7 +315,7 @@
       field.focus();
       field.scrollIntoView({ block: 'center' });
     }],
-    'workouts/start': ['.client-workouts-featured button[data-workout-id]:enabled', el => el.click()],
+    'workouts/start': [':is(.client-workouts-next, .client-workouts-featured) button[data-workout-id]:enabled', el => el.click()],
   };
   const action = actions[category + '/' + params.get('action')];
   if (action) {

@@ -26,9 +26,9 @@ const session = {
   exercises: [{ name: 'Chair squat', sets: 2, reps: 10, instructions: 'Reach back.', video_url: 'javascript:alert(1)' }],
 };
 
-async function openWorkouts(t, { user = 'a', allowed = true, view = workouts, detail = session, complete = () => true } = {}) {
+async function openWorkouts(t, { quickStart = false, user = 'a', allowed = true, view = workouts, detail = session, complete = () => true } = {}) {
   const { window } = new JSDOM(read('index.html'), {
-    url: 'https://academy.example/member/workouts/', runScripts: 'outside-only',
+    url: 'https://academy.example/member/workouts/' + (quickStart ? '?action=start' : ''), runScripts: 'outside-only',
   });
   t.after(() => window.close());
   const calls = [];
@@ -51,6 +51,7 @@ async function openWorkouts(t, { user = 'a', allowed = true, view = workouts, de
   };
   window.RVA_ENV = {};
   window.supabase = { createClient: () => client };
+  if (quickStart) window.eval(read('../navigation/member-dock.js'));
   window.eval(read('client-workouts.js'));
   window.eval(read('route.js'));
   await tick();
@@ -261,4 +262,17 @@ test('a missing or empty assignment does not leave an earlier demo in the player
   await tick();
   assert.match(empty.find('.client-workouts-empty').textContent, /no exercises/);
   assert.equal(empty.find('video,iframe'), null);
+});
+
+test('Progress quick start opens the personalized next session once and never records it', async t => {
+  const { find, calls, click } = await openWorkouts(t, { quickStart: true });
+  assert.equal(find('.shell-dock [aria-current="page"]').textContent, 'Workouts');
+  assert.equal(find('.client-workouts-exercise-name').textContent, 'Chair squat');
+  assert.equal(calls.at(-1)[1].p_assignment_id, 'one');
+  click('Back to workouts');
+  await tick();
+  assert.equal(find('progress').value, 0);
+  assert.deepEqual(calls.map(([name]) => name), [
+    'member_paid_access_allowed', 'get_my_client_workouts', 'get_my_client_workout_detail',
+  ]);
 });

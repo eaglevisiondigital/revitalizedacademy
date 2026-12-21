@@ -406,7 +406,8 @@
     function demonstration(value, name) {
       const missing = node('p', 'client-workouts-no-video', 'No demonstration is available for this exercise.');
       const example = examples.get(name);
-      const source = (typeof value === 'string' && value.trim()) || (example && '/member/workouts/demos/' + example + '.mp4');
+      if (value != null && typeof value !== 'string') return missing;
+      const source = value?.trim() || (example && '/member/workouts/demos/' + example + '.mp4');
       if (!source) return missing;
       const youtube = videoId(source);
       const title = name + ' demonstration';
@@ -524,6 +525,11 @@
           stage.append(navigation);
         }
         if (moveFocus) {
+          if (list.scrollHeight > list.clientHeight) {
+            const choice = choices[index];
+            const offset = choice.getBoundingClientRect().top - list.getBoundingClientRect().top;
+            if (offset < 0 || offset + choice.offsetHeight > list.clientHeight) list.scrollTop += offset;
+          }
           heading.focus({ preventScroll: true });
           stage.scrollIntoView?.({ block: 'nearest' });
         }
@@ -575,6 +581,7 @@
         status.textContent = published ? '' : statusNames[assignedStatus(workout)];
         if (!published && assignedStatus(workout) === 'assigned') {
           const complete = button('Mark complete', 'client-workouts-complete', async () => {
+            if (!current() || assignedStatus(workout) !== 'assigned') return;
             complete.disabled = true;
             status.textContent = 'Saving workout completion…';
             try {

@@ -57,7 +57,7 @@
       // keys and personalized details out of the read-only template path.
       async library() {
         const rows = await memberRead(client.from('workout_templates')
-          .select('id,title,duration_minutes,difficulty,category,workout_type,muscle_groups,joints_used')
+          .select('id,title,duration_minutes,difficulty,category,workout_type,muscle_groups')
           .eq('status', 'published').order('title'));
         return rows.map(row => ({ ...row, category: row.workout_type || row.category }));
       },
