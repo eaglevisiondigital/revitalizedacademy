@@ -5,10 +5,60 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { preparePublic } = require('../prepare-release-338.cjs');
 
-// Check the complete static candidate privately. Only the two member screens
-// and their dependencies belong on the PR preview, with staging bindings.
+// Use the staging pages and their assets, never the locked runtime or site root.
+// Include styles and galleries loaded by JS as well as the initial HTML links.
+function addEntryPages(output) {
+  const root = path.resolve(__dirname, '../..');
+  const manifest = new Set(require('../../config/public-files.json'));
+  const files = new Set([
+    'index.html', 'enroll.html', 'js/environment.js',
+    'js/app.js', 'js/transformation-stories.js', 'js/social-proof-mini.js', 'js/vitality55.js', 'js/vitality-report-preview.js',
+    'js/enrollment82.js', 'js/enrollment83-bridge.js', 'js/enrollment88-family.js',
+    'js/program-package.js', 'js/revitalized-data.js',
+    'assets/data/social-proof-mini.json', 'assets/data/transformation-stories.json',
+    'css/styles.css', 'css/hero54.css', 'css/hero102-portrait.css', 'css/vitality55.css',
+    'css/coaching76.css', 'css/coaching76-base.css', 'css/coaching99-brand-layers.css', 'css/webinar81.css',
+    'css/vitality-report-preview.css', 'css/social-proof-mini.css', 'css/story-video95.css',
+    'css/home-programs-banner89.css', 'css/header-glass.css', 'css/header87-continuity.css',
+    'css/enrollment82.css', 'css/enrollment82-program-picker.css', 'css/enrollment83-premium.css',
+    'css/enrollment84-premium.css', 'css/enrollment88-refinement.css', 'css/enrollment93-program-modal.css',
+  ]);
+  for (const file of files) {
+    assert(manifest.has(file) && !file.includes('..'), file);
+    const source = path.join(root, file);
+    assert.equal(fs.realpathSync(source), source);
+    const target = path.join(output, file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    if (file.startsWith('assets/images/')) {
+      // Keep the verified logos already copied with the member screens.
+      if (!fs.existsSync(target)) fs.copyFileSync(source, target);
+      continue;
+    }
+    let text = fs.readFileSync(source, 'utf8');
+    // Each referenced image passes the same manifest and real-path checks above.
+    for (const image of text.match(/assets\/images\/[\w./-]+\.(?:png|jpe?g|webp|svg)/g) || []) files.add(image);
+    if (file === 'index.html') {
+      text = text.replace('<head>', '<head>\n<script src="/runtime-config.js"></script>\n<script src="/js/environment.js"></script>');
+    } else if (file === 'css/styles.css') {
+      text = text.replaceAll('url("assets/images/revitalized-shield.png")', 'url("/assets/images/revitalized-shield.png")');
+    } else if (file === 'enroll.html') {
+      // This alias shares a Netlify site with production. Keep its form out of Forms.
+      text = text.replace('data-netlify="true" netlify-honeypot="bot-field"', '')
+        .replace('<input type="hidden" name="form-name" value="enrollment">', '')
+        .replace('id="enrollment-submit" type="submit"', 'id="enrollment-submit" type="submit" disabled')
+        .replace('Save Step 1 &amp; Continue', 'Preview only');
+      assert(!/data-netlify|netlify-honeypot|name="form-name"/i.test(text));
+      assert(text.includes('id="enrollment-submit" type="submit" disabled'));
+    }
+    fs.writeFileSync(target, text, { flag: 'wx' });
+  }
+  fs.writeFileSync(path.join(output, '_redirects'), '/enroll  /enroll.html  200\n');
+}
+
+// Check the complete static candidate privately and retain the verified member screens.
 module.exports = async function agreementPreview(env, config, destination) {
   assert.equal(env.NETLIFY, 'true');
+  assert.equal(env.REVIEW_ID, '414');
   assert.equal(env.SITE_ID, 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
   assert.match(env.COMMIT_REF, /^[a-f0-9]{40}$/);
   assert.equal(config.environment, 'staging');
@@ -41,8 +91,7 @@ module.exports = async function agreementPreview(env, config, destination) {
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.copyFileSync(path.join(candidate, 'public', file), target);
     }
-    fs.mkdirSync(path.join(output, 'js'));
-    fs.copyFileSync(require.resolve('../../js/environment.js'), path.join(output, 'js/environment.js'));
+    addEntryPages(output);
     fs.writeFileSync(path.join(output, 'runtime-config.js'), 'window.RVA_PUBLIC_CONFIG = ' + JSON.stringify(config) + ';\n');
     fs.writeFileSync(path.join(output, '_headers'), '/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n');
     const proof = { commit: env.COMMIT_REF, projectRef: config.projectRef, onboarding,

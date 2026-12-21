@@ -1,3 +1,9 @@
+## PR #414 deploy preview, December 21, 2026
+
+The agreement preview at `f2319b6` published the member screens but omitted the homepage and enrollment page. The [#414 builder](scripts/staging/agreement-return.cjs) now adds both pages and their assets from the staging allowlist. It maps `/enroll` to `enroll.html` and keeps Netlify Forms submission disabled on that preview. Member onboarding still uses the verified release script. The production build is unchanged.
+
+The [hosted check](.github/workflows/agreement-preview.yml) verifies the PR commit on the alias before and after reading the pages. It checks the staging runtime, titles and page elements without signing in or submitting a form.
+
 ## Health & Hope Live cancellation, December 20, 2026
 
 Owners and admins can cancel one upcoming date in Event Operations. The confirmation shows the saved Eastern time and asks for a reason. Guest history keeps canceled registrations. The existing staff command stops reminders and queues cancellation notices. No schema or permission changes.
