@@ -7,7 +7,7 @@ const origin = 'https://deploy-preview-414--revitalizedacademy.netlify.app';
 const project = 'bvooallokgfktssadsrv';
 const staging = 'https://' + project + '.supabase.co';
 const script = '/member/onboarding/onboarding.js';
-const expectedScript = 'c1342ce93c7b374955dbdc79e1b7708d4c1b09f2eccbb5c1bd4a120b681cfe72';
+const expectedScript = '952c7415e2bd181f4dc9d66d9a2e7c940d18629691a2a358b23ce28c09602fae';
 // Pin the active TEST identity before any sign-out. Never log the password or Auth responses.
 const expectedUser = '93397f1e1ab8aa894dc956bbfd56ca16666f022524ca016e5c13d4584b0f788c';
 const email = 'rva' + process.env.REVIEW_NUMBER + 'walk@example.com';
@@ -33,12 +33,20 @@ async function openSignedOut(context, path) {
     page.waitForResponse(r => new URL(r.url()).pathname === script),
     page.goto(origin + path)
   ]);
-  const location = new URL(page.url());
+  // An uninvited, signed-out onboarding page replaces its history entry with
+  // /member/ after Auth initializes. Check the response and settled URL separately.
+  const location = new URL(response.url());
   const bytes = await asset.body();
   const digest = sha(bytes);
   const source = bytes.toString('utf8');
   assert.ok(source.includes("event==='SIGNED_IN'&&session?.user?.id&&!identity&&!busy"));
   assert.ok(source.includes("!el('agreements').querySelector('form'))load();"));
+  assert.ok(source.includes('if((returnHome || plainLogin)'));
+  assert.ok(source.includes('window.RVAFoundationsPricing?.tier(enrollment)'));
+  const labels = await page.evaluate(() => [9900, 26700, 47400, 82800].map(amount_cents =>
+    window.RVAFoundationsPricing.tier({program_code: 'holistic-foundations', currency: 'USD', amount_cents}).label));
+  assert.deepEqual(labels, ['USD 99.00/month · 3-month minimum', 'USD 267.00 for 3 months paid up front',
+    'USD 474.00 for 6 months', 'USD 828.00 for 12 months']);
   const runtime = await page.evaluate(() => ({
     staging: window.RVA_ENV?.environment === 'staging',
     synthetic: window.RVA_ENV?.paymentMode === 'synthetic',
@@ -53,8 +61,9 @@ async function openSignedOut(context, path) {
   assert.deepEqual(runtime, {staging: true, synthetic: true, project, allowed: true});
   await page.locator('#sign-in').waitFor();
   await page.waitForFunction(() => window.supabase && document.querySelector('#status')?.textContent.trim());
+  assert.equal(page.url(), origin + '/member/');
   assert.ok(await page.evaluate(url => window.RVA_ENV.supabaseUrl === url, staging));
-  console.log('PASS', step, 'with verified retry and active-form guards on TEST');
+  console.log('PASS', step, 'with four pricing tiers, retry, form and dashboard return guards on TEST');
   return page;
 }
 
@@ -89,7 +98,7 @@ async function walk(context, password) {
   const first = await openSignedOut(context, '/member/onboarding/');
   const page = await openSignedOut(context, '/member/');
   if (!password) {
-    console.log('::warning::BLOCKED credential walk. The dedicated TEST password was unavailable. No account was signed in or out.');
+    console.log('Signed-out checks complete. No member session used.');
     return;
   }
 

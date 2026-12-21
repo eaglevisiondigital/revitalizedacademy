@@ -108,8 +108,9 @@ module.exports = async function agreementPreview(env, config, destination) {
     const receipt = await preparePublic({ source: path.join(temp, 'locked'), output: candidate });
     const script = 'member/onboarding/onboarding.js';
     const onboarding = receipt.packaged.find(entry => entry.path === script);
-    assert.equal(onboarding.sha256, 'c1342ce93c7b374955dbdc79e1b7708d4c1b09f2eccbb5c1bd4a120b681cfe72');
+    assert.equal(onboarding.sha256, '952c7415e2bd181f4dc9d66d9a2e7c940d18629691a2a358b23ce28c09602fae');
     const files = [
+      'js/foundations-pricing.js',
       'member/index.html', 'member/onboarding/index.html', 'member/onboarding/onboarding.css', script,
       'member/profile-preferences.js', 'member/profile-photo/profile-photo.js',
       'member/navigation/member-dock.css', 'member/navigation/member-dock.js',

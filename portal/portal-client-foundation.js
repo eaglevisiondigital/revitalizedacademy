@@ -72,9 +72,10 @@
     el("client-household-summary").textContent = household
       ? title(household.household_type) + " · " + title(household.status)
       : "Not prepared";
-    el("client-billing-summary").textContent =
-      (membership.billing_choice ? title(membership.billing_choice) + " · " : "") +
-      money(membership.amount_cents, membership.currency);
+    const billing = window.RVAFoundationsPricing?.summary(membership);
+    section.querySelector("#client-billing-summary").textContent = billing ??
+      ((membership.billing_choice ? title(membership.billing_choice) + " · " : "") +
+        money(membership.amount_cents, membership.currency));
     el("client-assigned-coach").textContent = staffName(membership.assigned_coach_id);
 
     const activation = el("client-copy-activation");

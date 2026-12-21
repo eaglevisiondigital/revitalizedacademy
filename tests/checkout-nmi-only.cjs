@@ -33,6 +33,7 @@ async function checkout(t, responses, route = token) {
     calls.push('mounted card');
     return () => calls.push('closed card');
   } };
+  window.eval(fs.readFileSync(path.join(root, 'js/foundations-pricing.js'), 'utf8'));
   window.eval(read('payment.js'));
   await tick();
   return { window, calls, element };
@@ -90,16 +91,41 @@ test('the discontinued webinar checkout collects no information and makes no req
 });
 
 test('NMI enrollment preserves the deployed billing period labels, consent, and agreement link', async t => {
-  for (const [amount, months] of [[8900, 1], [26700, 3], [47400, 6], [82800, 12]]) {
+  for (const [amount, months, label] of [
+    [9900, 1, '99.00/month · 3-month minimum'],
+    [26700, 3, '267.00 for 3 months paid up front'],
+    [47400, 6, '474.00 for 6 months'],
+    [82800, 12, '828.00 for 12 months'],
+  ]) {
     const { element } = await checkout(t, { summary: {
       ...summary, product: 'program_plan', plan: 'monthly', monthly_amount_cents: amount,
       scheduled_cents: amount, contract_total_cents: null, recurring_state: 'not_started',
       schedule: [{ ...summary.schedule[0], amount_cents: amount }],
     } });
-    const period = months === 1 ? '/month' : ' per ' + months + ' months';
+    assert.ok(element('payment-totals').textContent.includes('CAD ' + label));
+    assert.equal(element('payment-description').textContent, 'Holistic Foundations');
+    assert.doesNotMatch(element('payment-details').textContent, /(?:89|267|474|828)\.00\s*\/\s*month/);
     const frequency = months === 1 ? 'each month' : 'every ' + months + ' months';
-    assert.ok(element('payment-totals').textContent.includes('CAD ' + (amount / 100).toFixed(2) + period));
+    assert.ok(element('payment-schedule').textContent.includes('$' + (amount / 100).toFixed(2) + ' CAD'));
     assert.ok(element('payment-recurring-consent-text').textContent.includes(frequency));
     assert.equal(element('payment-enrollment-terms').querySelector('a').getAttribute('href'), '/member/#agreements');
+  }
+});
+
+test('checkout distinguishes the advertised minimum from a saved term and keeps legacy amounts intact', async t => {
+  for (const amount of [9900, 8900]) {
+    const {element,calls} = await checkout(t,{summary:{
+      ...summary, product:'program_plan', plan:'monthly', monthly_amount_cents:amount,
+      plan_code:amount===9900?'holistic_foundations_monthly_99':'holistic_foundations_3_month',
+      minimum_commitment_months:amount===9900?1:3, contract_total_cents:null,
+      scheduled_cents:amount, schedule:[{...summary.schedule[0],amount_cents:amount}]
+    }});
+    const totals = element('payment-totals').textContent;
+    if(amount===9900)assert.match(totals,/99\.00\/month · 3-month minimum advertised.*saved minimum is 1 month/);
+    else {
+      assert.match(totals,/89\.00 under your existing agreement/);
+      assert.doesNotMatch(totals,/99\.00|89\.00\/month/);
+    }
+    assert.deepEqual(calls,['/api/payments/summary']);
   }
 });

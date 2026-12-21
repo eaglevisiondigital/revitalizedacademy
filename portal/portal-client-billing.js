@@ -45,16 +45,17 @@
     section.classList.remove("hidden");
     el("client-billing-chip").textContent=subscription?portal.titleCase(subscription.status):"Not Set";
 
-    const summary=el("client-billing-summary");
+    const summary=section.querySelector("#client-billing-summary");
     summary.replaceChildren();
 
     const plan=plans.find(p=>p.id===subscription?.billing_plan_id)||null;
-    const billingText=plan
+    const tier=window.RVAFoundationsPricing?.tier(plan);
+    const billingText=window.RVAFoundationsPricing?.summary(plan) ?? (plan
       ?money(plan.amount_cents,plan.currency)+" / "+portal.titleCase(plan.billing_interval)
-      :"No billing plan";
+      :"No billing plan");
 
     [
-      ["Plan",plan?.name||"Not assigned"],
+      ["Plan",tier ? "Holistic Foundations · "+tier.name : plan?.name||"Not assigned"],
       ["Billing",billingText],
       ["Next Charge",subscription?.next_charge_at?portal.formatDate(subscription.next_charge_at,true):"Not scheduled"],
       ["Commitment End",subscription?.commitment_ends_at?portal.formatDate(subscription.commitment_ends_at,true):(membership.commitment_ends_at?portal.formatDate(membership.commitment_ends_at,true):"Not set")]
@@ -76,7 +77,7 @@
 
     const [accessResult,plansResult]=await Promise.all([
       client.from("client_access").select("membership_id").eq("contact_id",contactId).maybeSingle(),
-      client.from("billing_plans").select("id,name,amount_cents,currency,billing_interval").eq("active",true).order("name")
+      client.from("billing_plans").select("id,name,program_code,amount_cents,currency,billing_interval,interval_count,commitment_months").eq("active",true).order("name")
     ]);
 
     if(accessResult.error||plansResult.error){
@@ -118,7 +119,9 @@
     plans.forEach((plan)=>{
       const option=document.createElement("option");
       option.value=plan.id;
-      option.textContent=plan.name+" · "+money(plan.amount_cents,plan.currency)+" / "+portal.titleCase(plan.billing_interval);
+      const label=window.RVAFoundationsPricing?.summary(plan);
+      option.textContent=label ? "Holistic Foundations · "+label :
+        plan.name+" · "+money(plan.amount_cents,plan.currency)+" / "+portal.titleCase(plan.billing_interval);
       select.append(option);
     });
 

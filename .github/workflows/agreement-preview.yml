@@ -79,6 +79,9 @@ jobs:
             assert.match(type, /^text\/html\b/i);
             assert.equal(body.match(/<title>([^<]*)<\/title>/i)?.[1], title);
             assert.ok(body.includes('id="' + id + '"') && !/Page not found/i.test(body), path);
+            if (path === '/enroll' || path === '/plans.html') {
+              assert.ok(body.includes('$99/month with a 3-month minimum. $267 for 3 months paid up front, $474 for 6 months or $828 for 12 months.'), path);
+            }
             console.log(JSON.stringify({ path, title, id, bytes: Buffer.byteLength(body) }));
           }
           await checkReceipt();
@@ -105,9 +108,8 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Install pinned browser driver
         run: npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright-core@1.56.1
-      - name: Check member entry and run the signed-in walk only with the dedicated TEST secret
+      - name: Check signed-out member screens, pricing and agreement behavior
         env:
           EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
           REVIEW_NUMBER: ${{ github.event.pull_request.number }}
-          RVA_414_TEST_PASSWORD: ${{ secrets.RVA_414_TEST_PASSWORD }}
         run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" RVA_CHROMIUM_EXECUTABLE="$(command -v google-chrome)" node tests/agreement-preview-hosted.cjs

@@ -43,6 +43,31 @@
     return new Intl.NumberFormat(undefined,{style:"currency",currency:currency||"USD"}).format(value);
   }
 
+  function prefillFoundations(intent,periodField=null){
+    const tier=window.RVAFoundationsPricing?.tier(intent);
+    if(!tier)return false;
+    if(tier.savedTerm){
+      portal.showStatus(el("client-agreement-assign-status"),
+        "The advertised 3-month minimum differs from the saved minimum of "+tier.savedTerm+". Review the saved terms before assigning this agreement.","error");
+      return false;
+    }
+    const monthly=tier.months===1;
+    const recurring=intent.billing_choice==="monthly";
+    const amount=moneyInput(intent.amount_cents,intent.currency);
+    if(monthly&&recurring){
+      el("contract-monthly-fee").value=amount;
+      el("contract-adjusted-monthly-payment").value=amount;
+    }else if(recurring&&periodField===tier.months){
+      // Only the deployed interval-aware form has a per-period merge field.
+      el("contract-adjusted-monthly-payment").value=amount;
+    }
+    const cadence=recurring?(monthly?"monthly":"every "+tier.name):"one payment";
+    el("contract-term-duration").value=monthly?"3-month minimum":tier.name+(tier.months===3?" paid up front":"");
+    el("contract-appendix-a").value=["Program: "+intent.program_name,"Plan: "+intent.plan_code,
+      "Billing cadence: "+cadence,"Selected amount: "+tier.label].join("\n");
+    return true;
+  }
+
   async function prefillClientContract(){
     preparedTemplate=null;
     portal.showStatus(el("client-agreement-assign-status"),"");
@@ -97,6 +122,7 @@
         el("contract-appendix-a").value=appendix.join("\n");
         return;
       }
+      if(prefillFoundations(intent))return;
       if(intent.billing_choice==="monthly"){
         el("contract-monthly-fee").value=moneyInput(intent.amount_cents,intent.currency);
         el("contract-adjusted-monthly-payment").value=moneyInput(intent.amount_cents,intent.currency);

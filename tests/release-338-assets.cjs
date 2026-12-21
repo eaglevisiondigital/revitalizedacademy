@@ -55,7 +55,14 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(release.member_recovery, ['portal/portal-member-recovery.js']);
   assert.deepEqual(release.homepage_hero, ['index.html', 'css/hero54.css', 'css/header-glass.css', 'js/app.js']);
   for (const file of release.homepage_hero) assert.ok(paths.includes(file), file);
-  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8);
+  assert.equal(new Set(paths).size, 84 + 3 + 11 + 1 + 12 + 5 + 1 + 5 + 1 + 4 + 8 + 4 + 2 + 8 + 5);
+  for (const file of release.foundations_pricing) {
+    assert.ok(require('../config/public-files.json').includes(file), file);
+    assert.ok(paths.includes(file), file);
+  }
+  const bridge = 'js/enrollment83-bridge.js';
+  const pinned = require('../config/release-338-inventory.json').find(([file]) => file === bridge);
+  assert.equal(digest(read(bridge), 'sha1'), pinned[2], 'Preserve the published selector behavior');
   for (const file of ['member/intake/questions.js', ...release.copy_corrections]) {
     assert.match(read(file), /Timing, energy, motivation/);
     assert.doesNotMatch(read(file), /Time[i]ng/i);
@@ -140,7 +147,19 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace('css/hero54.css?v=55', 'css/hero54.css?v=54')
       .replace(/<h1 id="hero54-title">.*?<\/h1>/, '<h1 id="hero54-title">Chronic Health<br>Struggles Don’t<br>Have to Define Your<br><span>Family’s Future</span></h1>')
       .replace('js/app.js?v=20261218-1', 'js/app.js?v=matrix-popups-20260909'),
-    'member/onboarding/onboarding.js': '// Locked account and agreement logic\n' + read('member/onboarding/onboarding.js'),
+    'member/onboarding/onboarding.js': '// Locked account and agreement logic\n' + read('member/onboarding/onboarding.js')
+      .replace(/  function enrollmentPrice\([\s\S]*?(?=  function renderEnrollment\()/,
+        '  // The legacy context calls every tier monthly\n  // Only use a checkout supplied by the server\n'),
+    'portal/portal-client-foundation.js': read('portal/portal-client-foundation.js')
+      .replace(/    const billing = window.RVAFoundationsPricing[\s\S]*?(?=    el\("client-assigned-coach"\))/,
+        '    el("client-billing-summary").textContent = "old summary";\n'),
+    'portal/portal-client-lifecycle.js': read('portal/portal-client-lifecycle.js')
+      .replace(/  function foundationsTerms\([\s\S]*?(?=  function planText\()/, '')
+      .replace(/    const saved=state.enrollment_plan[\s\S]*?(?=\n    const payment=)/, '    const saved=state.enrollment_plan;')
+      .replace('Plan:planName,Market:', "Plan:saved?.display_name||state.plan_code||'Not selected',Market:"),
+    'portal/portal-agreements.js': read('portal/portal-agreements.js')
+      .replace(/  function prefillFoundations\([\s\S]*?(?=  async function prefillClientContract\()/, '')
+      .replace('if(prefillFoundations(intent))return;', 'const agreementBillingInterval=intent.offer_billing_interval_months;'),
     'journey/index.html': read('journey/index.html'),
     'js/environment.js': read('js/environment.js'),
     'css/dashboard-splash.css': read('css/dashboard-splash.css'),
@@ -236,13 +255,15 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   assert.match(output('portal/portal-coaching.css'), /#coaching-checkin-list/);
   assert.match(output('portal/index.html'), /portal\.js\?v=locked/);
   assert.match(output('portal/index.html'), /portal-community\.js\?v=wins-2"/);
-  assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2"/);
+  assert.match(output('portal/index.html'), /portal-programs\.js\?v=343-articles-2-pricing"/);
   assert.match(output('portal/portal-programs.js'), /\/member\/courses\/\?view=articles/);
   assert.match(output('portal/index.html'), /portal-team-calendar\.js\?v=20261215-event-details"/);
   await t.test('the standalone switcher and both profile pages ship their reviewed scripts together', () => {
     const onboarding = 'member/onboarding/onboarding.js';
     assert.ok(receipt.packaged_files.includes(onboarding));
-    assert.equal(output(onboarding), require('../scripts/profile-reminder.cjs')(inputs[onboarding]));
+    const expected = '// Locked account and agreement logic\n' + read(onboarding)
+      .replace('  function renderEnrollment(', '  // Only use a checkout supplied by the server\n  function renderEnrollment(');
+    assert.equal(output(onboarding), require('../scripts/profile-reminder.cjs')(expected));
     assert.ok(output(onboarding).startsWith('// Locked account and agreement logic\n'));
     assert.ok(output(onboarding).includes('/member/profile-preferences.js'));
     const {existing, added, reconciled} = release.acceptance_corrections;
@@ -321,8 +342,20 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   });
   assert.match(output('portal/index.html'), /id="client-starting-score"/);
   for (const module of ['portal-billing', 'portal-overrides', 'portal-client-billing', 'portal-payment-requests']) {
-    assert.ok(output('portal/index.html').includes(module + '.js?v=nmi-20261214'));
+    const version = module === 'portal-overrides' ? 'nmi-20261214' : 'nmi-20261214-pricing';
+    assert.ok(output('portal/index.html').includes(module + '.js?v=' + version));
   }
+  await t.test('the released pages load tier labels before rendering pinned staff and member records', () => {
+    for (const page of ['member/index.html', 'member/onboarding/index.html', 'portal/index.html', 'pay/index.html']) {
+      const scripts = [...output(page).matchAll(/<script defer src="([^"?]+)/g)].map(m => m[1]);
+      assert.equal(scripts[0], '/js/foundations-pricing.js', page);
+    }
+    assert.match(output('portal/portal-agreements.js'), /prefillFoundations\(intent,agreementBillingInterval\)/);
+    assert.match(output('portal/portal-client-lifecycle.js'), /Plan:planName,Market:/);
+    assert.match(output('portal/portal-client-foundation.js'), /summary\(membership\)/);
+    assert.match(output('enroll.html'), /holistic_foundations_3_month">\$267 for 3 months paid up front/);
+    assert.doesNotMatch(output('enroll.html'), /\$89|\$79|\$69/);
+  });
   assert.match(output('portal/portal-programs.js'), /function saveCourseLesson/);
   assert.match(output('portal/portal-programs.js'), /standard_habits/);
   assert.match(output('portal/portal-programs.js'), /syncChallengeFields/);

@@ -4,7 +4,11 @@ The agreement preview at `f2319b6` published the member screens but omitted the 
 
 The [hosted route check](.github/workflows/agreement-preview.yml) verifies the PR commit on the alias before and after reading the pages. DT confirmed the TEST signature, dashboard return and cleared agreement gate. The [handoff](docs/engineering/audit-410.md#enrollment-handoff) retries an in-memory claim after confirmation elsewhere. The [regression tests](tests/production-client-lifecycle.cjs#L537-L567) preserve an open form in its original tab. A typed name stays in that tab.
 
-The TEST agreement is now signed. The [Chrome check](tests/agreement-preview-hosted.cjs) verifies the deployed retry and form guards. With the dedicated `RVA_414_TEST_PASSWORD` Actions secret, it checks the active TEST identity, signs out that browser session only and requires a new password grant and a visible dashboard. Without the secret it reports the credential walk as blocked. This check cannot submit agreements.
+DT signed out the TEST member, signed in with the new password and confirmed that the dashboard opened with the agreement still signed. After integrating #415, the preview includes the Foundations pricing helper. The [signed-out Chrome check](tests/agreement-preview-hosted.cjs) verifies the deployed pricing, retry and form guards without member credentials.
+
+## Holistic Foundations pricing presentation · December 21, 2026 · PR #415
+
+The [surface audit](docs/engineering/holistic-pricing/README.md) covers public, member and staff pricing, checkout labels and agreement prefill. The branch migration changes only the minimum for `holistic_foundations_monthly_99` from one month and $99 to three months and $297. The rate stays $99/month. The separate offers remain $267 for 3 months paid up front, $474 for 6 months and $828 for 12 months. The program-wide default, existing enrollments, agreement templates and payment processing are unchanged. No production migration or deployment.
 
 ## Health & Hope Live cancellation, December 20, 2026
 

@@ -108,6 +108,11 @@ function reviewedPaths() {
     'member/onboarding/index.html', 'member/onboarding/onboarding.css',
     'portal/portal-dashboard-switcher.js', 'portal/portal-people.js', 'portal/portal.js',
   ]);
+  // Keep the live tier selector and the locked staff modules' independent changes.
+  addReviewedFiles(release.foundations_pricing, [
+    'enroll.html', 'js/foundations-pricing.js', 'portal/portal-client-foundation.js',
+    'portal/portal-client-lifecycle.js', 'portal/portal-agreements.js',
+  ]);
   // These exact replacements are outside the original review. Do not relax
   // the exclusion of other billing, checkout, invoice or payment files.
   const nmi = release.nmi_only;
