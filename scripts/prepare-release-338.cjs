@@ -75,6 +75,7 @@ function reviewedPaths() {
   addReviewedFiles(corrections.added, ['member/profile-preferences.js']);
   addReviewedFiles(release.meal_capture, ['member/client-meal-photo.js']);
   if (release.nutrition_logging) addReviewedFiles(release.nutrition_logging, [
+    'member/nutrition/bowel-logging.js',
     'member/nutrition/personal-foods.js', 'portal/portal-coach-meals.js', 'portal/portal-nutrition-review.js',
   ]);
   if (release.advisor_nutrition) addReviewedFiles(release.advisor_nutrition, ['member/ai-coach/ai-coach.js']);

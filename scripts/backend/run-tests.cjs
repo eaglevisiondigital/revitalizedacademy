@@ -23,6 +23,7 @@ const previewTests = new Set([
   'lifecycle.test.cjs',
   'member-health-progress.test.cjs',
   'membership-entitlement-origin.test.cjs',
+  'bowel-logging.test.cjs',
   'nutrition-diary.test.cjs',
   'nutrition-targets-trends.test.cjs',
 ]);

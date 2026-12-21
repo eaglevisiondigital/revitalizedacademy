@@ -83,6 +83,7 @@
                 <button type="submit">Done</button>
               </form>
             </div>
+            <section class="rvan-bowel" data-nutrition="bowel" aria-label="Bowel movements" hidden></section>
             <div data-nutrition="plan"></div>
             <div class="rvan-saved">
               <div class="rvan-heading">
@@ -231,6 +232,10 @@
       root: personalRoot, rpc, mutate, available: () => active() && ready && !writing,
       date: () => selectedDate, targets: () => dayTargets, search: remoteFoods, choose: chooseLookupResult, meals,
     });
+    const bowel = window.RVABowelLogging?.mount({
+      root: el("bowel"), rpc, date: () => selectedDate, dateKey, navigate,
+      active, available: () => active() && ready && !writing, setWriting,
+    });
 
     function status(message = "", error = false) {
       el("diary-status").textContent = message;
@@ -242,6 +247,7 @@
         .forEach((n) => { if (!personalRoot.contains(n) && !captureRoot.contains(n)) n.disabled = disabled; });
       personalRoot.inert = disabled;
       captureRoot.inert = disabled;
+      el("bowel").inert = disabled;
       el("source").disabled = disabled || manual || !sources.size;
       el("manual-label").disabled = disabled || !manual;
       el("scan").disabled = disabled || !detector || Boolean(camera);
@@ -260,6 +266,7 @@
       ready = false;
       photo?.clear();
       personal?.clear();
+      bowel?.clear();
       dayTargets = [];
       findRequest++;
       stopCamera();
@@ -916,6 +923,7 @@
         else el("saved-list").textContent = "Saved meals could not be loaded. Refresh to try again.";
         ready = true;
         void personal?.refresh(data.day);
+        void bowel?.refresh();
         status(savedMessage);
       } catch {
         if (token !== request || !active()) return;
@@ -932,15 +940,21 @@
       }
     }
 
+    function setWriting(busy) {
+      writing = busy;
+      if (busy) {
+        findRequest++;
+        stopCamera();
+        stopVoice();
+      }
+      if (active()) lockControls();
+    }
+
     // Each confirmed snapshot has its own stable UUID. Retrying a lost
     // response replays only unconfirmed rows with the same payload.
     async function saveProposals(pending) {
       if (!active() || !ready || writing) return;
-      writing = true;
-      findRequest++;
-      stopCamera();
-      stopVoice();
-      lockControls();
+      setWriting(true);
       try {
         while (pending.length && active()) {
           const row = pending[0];
@@ -952,18 +966,13 @@
         await refresh("Meal added to your diary.");
         if (active()) (ready ? el("diary-list") : el("diary-status")).scrollIntoView({ block: "center" });
       } finally {
-        writing = false;
-        if (active()) lockControls();
+        setWriting(false);
       }
     }
 
     async function mutate(name, params, savedMessage) {
       if (!active() || !ready || writing) return;
-      writing = true;
-      findRequest++;
-      stopCamera();
-      stopVoice();
-      lockControls();
+      setWriting(true);
       status("Saving diary…");
       try {
         const result = await rpc(name, params);
@@ -989,19 +998,16 @@
           el("retry").hidden = false;
         }
       } finally {
-        if (active()) {
-          writing = false;
-          lockControls();
-        }
+        setWriting(false);
       }
     }
     function removeItem(id) { return mutate("delete_my_client_nutrition_item", { p_item_id: id }, "Entry removed."); }
-    function navigate(date) {
+    function navigate(date, message = "") {
       if (!active() || writing || !validDate(date)) { el("date").value = selectedDate; return; }
       selectedDate = date;
       el("date").value = date;
       renderWeek();
-      void refresh();
+      void refresh(message);
     }
     function shift(days) {
       const d = new Date(`${selectedDate}T12:00:00`); d.setDate(d.getDate() + days); navigate(dateKey(d));
@@ -1163,6 +1169,7 @@
       disposed = true;
       photo?.clear();
       personal?.clear();
+      bowel?.clear();
       stopCamera();
       stopVoice();
       panel.remove();
