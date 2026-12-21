@@ -1,6 +1,6 @@
 ## Holistic Foundations pricing presentation · December 21, 2026 · PR only
 
-The [surface audit](docs/engineering/holistic-pricing/README.md) covers public, member and staff pricing, checkout labels and agreement prefill. The advertised offer is $99/month with a 3-month minimum, $267 for 3 months paid up front, $474 for 6 months or $828 for 12 months. The monthly product and catalog still specify one month. Staff see a warning when the saved minimum conflicts. Review that discrepancy before release. No plan, agreement template, payment processing or production changes.
+The [surface audit](docs/engineering/holistic-pricing/README.md) covers public, member and staff pricing, checkout labels and agreement prefill. The branch migration changes only the minimum for `holistic_foundations_monthly_99` from one month and $99 to three months and $297. The rate stays $99/month. The separate offers remain $267 for 3 months paid up front, $474 for 6 months and $828 for 12 months. The program-wide default, existing enrollments, agreement templates and payment processing are unchanged. No production migration or deployment.
 
 ## Health & Hope Live cancellation, December 20, 2026
 

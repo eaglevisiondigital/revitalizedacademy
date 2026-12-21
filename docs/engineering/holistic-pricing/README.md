@@ -4,11 +4,18 @@ December 21, 2026 · Base `4f6f42a` · Review branch `codex/holistic-pricing-202
 
 **Advertised offer** — $99/month with a 3-month minimum. $267 for 3 months paid up front, $474 for 6 months or $828 for 12 months. The dollar amounts are the same in CAD and USD. The offer has no weekly or monthly-equivalent prices.
 
-## Decision before release
+## Monthly plan correction
 
-**The stored minimum is one month.** The read-only catalog check found that `program_product_plans.plan_code = holistic_foundations_monthly_99` has `minimum_commitment_months = 1` and `minimum_contract_amount_cents = 9900`. The `program_catalog` row for `holistic-foundations` also has `default_commitment_months = 1`. Its monthly price is $99 and its weekly price is empty.
+The [branch migration](../../../supabase/migrations/20261221144437_holistic_foundations_monthly_minimum.sql) changes two fields in `public.program_product_plans` for `holistic_foundations_monthly_99`. The before values come from a read-only catalog check. The after values were verified in a disposable database. No migration has been applied to production.
 
-The public copy states the requested three-month minimum. When a record explicitly returns a different minimum, the selected-plan label distinguishes that minimum from the advertised one. The agreement form warns staff and preserves the recorded term. This change does **not** enforce three months, amend a contract or change what anyone owes. Resolve the discrepancy before treating the advertised minimum as binding.
+| Field | Before | After migration |
+| --- | --- | --- |
+| `minimum_commitment_months` | 1 month | 3 months |
+| `minimum_contract_amount_cents` | 9900 ($99) | 29700 ($297) |
+
+The monthly commitment is three payments of $99. The $267 prepaid offer belongs to `holistic_foundations_3_month`. The monthly minimum went directly from $99 to $297 on this branch. All tier prices and other plan fields stay unchanged.
+
+The separate program-wide `program_catalog.default_commitment_months` remains 1. Existing enrollments and signed agreements retain their saved terms. When those terms differ, the display identifies the saved minimum and the agreement form warns staff.
 
 The four effective CAD and USD `program_plan_prices` amounts match the request. The product cadence field says monthly on all four. The charge periods in the price metadata are 1, 3, 6 and 12 months. The three-month product description still mentions month-to-month continuation, so the picker uses the period of the selected charge. The older CAD and USD $89 rows for `holistic_foundations_3_month` fall outside the current effective window. Historical amounts, other markets and separate legacy products have not been repriced.
 
@@ -40,4 +47,5 @@ The public wording below comes from read-only page requests. Signed-in examples 
 - The staging build was checked in offline Chromium at 320, 360, 390, 768 and 1440 pixels. The selector kept the original codes when switching programs. No forms were submitted.
 - Automated fixtures cover the four tiers, legacy amounts, other programs, missing intervals, the saved one-month discrepancy, separate billing panels and blank monthly fields for period payments. The release tests exercise the pinned-file reconciliation. The four affected locked scripts were also checked against the release hashes and the generated JavaScript parsed successfully.
 - The thank-you page, Journey, staff help, public question form and legal pages had no separate Foundations price. Invoice history, external payment schedules and signed documents reflect actual records. Coaching Membership is a separate product.
-- No production write, migration, deployment, merge, email, charge or client contact. No signed-in production acceptance or full private deployment snapshot was used.
+- The [database test](../../../tests/backend/holistic-foundations-monthly-minimum.test.cjs) compares the full plan, price and program records before and after the migration, repeats it and checks that unexpected terms are rejected.
+- No production write, remote migration, deployment, merge, email, charge or client contact. No signed-in production acceptance or full private deployment snapshot was used.
