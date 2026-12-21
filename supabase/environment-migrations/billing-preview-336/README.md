@@ -10,6 +10,12 @@ Run [the read-only catalog check](../../../tests/preview/billing-336/catalog.sql
 
 After the #350 plan change and eligibility updates, apply `20261221001500_rva_350_managed_receipts.sql` only on the verified non-default branch. Check [the six synthetic cases](../../../tests/preview/billing-336/managed-receipts.sql) and run `node tests/billing-managed-receipts.cjs`. Expect two private captures per plan and zero retained fixtures. The RPC is service-only. Each lease rechecks the sandbox ledger and recipient allowlist. The receipt-only retry route uses the existing preview worker authorization. It never initiates a payment. Captures expire from processing after 23 hours or five claims. No email leaves the managed receipt transport. Existing request-linked invoice mail uses its own path.
 
+### Receipt simulation protection on #350
+
+After the managed receipt migration, use `20261221045600_rva_350_simulated_receipt_guard.sql` only on the verified non-default #350 TEST database. The reserved simulation reference or worker-capture marker on the subscription or membership identifies an ineligible original. The guard covers both context and claim. It preserves the invoice and recorded receipt. Ordinary sandbox purchases retain the existing eligibility checks.
+
+Run the [read-only check](../../../tests/preview/billing-336/simulated-receipt-guard.sql) as one batch against the existing captured simulation. It checks both projections, three context denials and the installed claim guard and privileges. It submits no claim. No fixture seeding, reversal or provider lookup is part of the check. The preview exposes no standalone settlement endpoint.
+
 ## Order
 
 There are two migration histories. Filename sorting across them produces the wrong order. Run the following files in sequence, checking the migration ledger and objects after each file. When the migration service assigns a new version, retain the source version in the migration name and record the returned version. Do not insert ledger rows manually.

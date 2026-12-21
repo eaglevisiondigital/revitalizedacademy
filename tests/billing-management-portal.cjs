@@ -225,6 +225,34 @@ function addPaidSubscription(data) {
   });
 }
 
+test('cancelled managed history keeps TEST simulations visible without a refund action even with a stale flag', async t => {
+  const {data, el, event, document} = fixture(t);
+  document.defaultView.RVA_PUBLIC_CONFIG = {managedBillingOnly: true};
+  data.memberships[0].status = 'cancelled';
+  addPaidSubscription(data);
+  const subscription = data.subscriptions[0];
+  subscription.status = 'cancelled';
+  subscription.payments = [
+    {method: 'simulation', amount_cents: 9900, occurred_at: '2026-12-20', can_refund: false},
+    {method: 'simulation', amount_cents: 9900, occurred_at: '2026-12-19', can_refund: true, attempt_id: 'stale'},
+    subscription.payments[0],
+  ];
+  event('ra:contact-opened', {contactId: 'contact'});
+  await tick();
+  el('client-billing-manage').click();
+  const history = el('client-billing-actions').querySelector('.client-billing-history');
+  const rows = history.querySelectorAll('li');
+  assert.equal(rows.length, 3);
+  for (const row of [rows[0], rows[1]]) {
+    assert.match(row.textContent, /TEST simulation.*CAD.*99/);
+    assert.doesNotMatch(row.textContent, /charge|refund|void/i);
+    assert.equal(row.querySelector('button'), null);
+  }
+  assert.equal(rows[2].querySelector('button').textContent, 'Refund');
+  assert.equal(el('client-billing-refund-form'), null);
+  assert.deepEqual(data.requests, []);
+});
+
 test('finance staff records a full refund from the scoped charge and sees both audit entries', async t => {
   const {data, el, event, submit, document} = fixture(t);
   let refreshes = 0;

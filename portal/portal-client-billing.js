@@ -209,8 +209,13 @@
     }).format(cents / 100);
   }
 
+  function canRefundPayment(payment) {
+    return payment.method !== "simulation" && payment.can_refund &&
+      !payment.refunds?.some(refund => refund.status !== "failed");
+  }
+
   function openRefundForm(payment, trigger) {
-    if (pendingAction || !canManage() || !contactId || !subscription?.payments?.includes(payment) || !payment.can_refund) return;
+    if (pendingAction || !canManage() || !contactId || !subscription?.payments?.includes(payment) || !canRefundPayment(payment)) return;
     closeRefundForm();
     status("");
 
@@ -248,7 +253,7 @@
         reason.focus();
         return;
       }
-      if (pendingAction || el(form.id) !== form || !subscription?.payments?.includes(payment)) return;
+      if (pendingAction || el(form.id) !== form || !subscription?.payments?.includes(payment) || !canRefundPayment(payment)) return;
       submit.disabled = true;
       void act("refund", { contact_id: contactId, attempt_id: payment.attempt_id, reason: value })
         .finally(() => { submit.disabled = false; });
@@ -266,11 +271,13 @@
     for (const payment of payments) {
       const charge = document.createElement("li");
       const summary = document.createElement("strong");
-      summary.textContent = [payment.method === "external" ? "External payment" : "Charge",
+      const label = payment.method === "simulation" ? "TEST simulation" :
+        payment.method === "external" ? "External payment" : "Charge";
+      summary.textContent = [label,
         paymentAmount(payment.amount_cents), date(payment.occurred_at, "Date unavailable"),
         payment.method === "external" ? payment.method_note : null].filter(Boolean).join(" · ");
       charge.append(summary);
-      if (payment.can_refund && !payment.refunds?.some(refund => refund.status !== "failed")) {
+      if (canRefundPayment(payment)) {
         const refund = actionButton("Refund", () => openRefundForm(payment, refund));
         refund.setAttribute("aria-label", "Refund charge of " + paymentAmount(payment.amount_cents) +
           " from " + date(payment.occurred_at, "an unavailable date"));

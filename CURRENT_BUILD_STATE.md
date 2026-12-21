@@ -1,5 +1,7 @@
 ## Billing acceptance on preview #350 · December 20, 2026
 
+Receipt simulations remain visible on #350 as TEST simulations. The preview database rejects both reversal context and claim for those originals. The [read-only regression check](tests/preview/billing-336/simulated-receipt-guard.sql) exercises both staff entry points without creating a claim. No gateway sale or settlement can be inferred from a captured receipt.
+
 Managed membership receipts on #350 use a private TEST capture queue. The existing email sender prepares the receipt against an in-memory transport. A capture records the subject and body only, with no external email or delivery claim. The [six-plan rollback check](tests/preview/billing-336/managed-receipts.sql) covers first payments and renewals, declined attempts, refunds, retries and member history.
 
 The retry flow preserves a verified member session after an initial decline. Checkout maps unknown errors and payment states to member instructions. Recheck an uncertain payment before attempting it again.

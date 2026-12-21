@@ -248,6 +248,49 @@ test('invoice checkout needs a fresh TEST check on the same contact before link 
   }
 });
 
+test('both staff invoice lists keep simulated receipts read-only despite conflicting action flags', async t => {
+  const {el, event, state} = fixture(t, {billingPreview: true});
+  state.invoice = {
+    id: 'invoice', contact_id: client.id, kind: 'subscription', status: 'paid',
+    description: 'Monthly plan', currency: 'CAD', total_cents: 9900, ledger_paid_cents: 9900,
+    payments: [{method: 'simulation', amount_cents: 9900, received_at: '2026-12-20'}], can_refund: false,
+  };
+  event('ra:contact-opened', {contact: client});
+  event('ra:workspace-changed');
+  await tick();
+  function checkSimulation() {
+    for (const list of [el('invoices-list'), el('global-invoices-list')]) {
+      assert.match(list.textContent, /TEST simulation.*99\.00/);
+      assert.doesNotMatch(list.textContent, /card payment|refund|void|manage billing/i);
+      assert.equal(list.querySelector('.invoice-actions button'), null);
+    }
+  }
+  checkSimulation();
+  Object.assign(state.invoice, {attempt_id: 'stale', can_refund: true, can_reverse_void: true, can_void: true});
+  event('ra:billing-subscription-saved');
+  await tick();
+  checkSimulation();
+  assert.deepEqual(state.writes, []);
+});
+
+test('plan refund instructions respect explicit ineligibility and keep the ordinary card workflow', async t => {
+  const {el, event, state} = fixture(t);
+  state.invoice = {
+    id: 'invoice', contact_id: client.id, kind: 'subscription', status: 'paid',
+    description: 'Monthly plan', currency: 'CAD', total_cents: 9900, ledger_paid_cents: 9900,
+    payments: [{method: 'card', amount_cents: 9900, received_at: '2026-12-20'}],
+  };
+  event('ra:contact-opened', {contact: client});
+  await tick();
+  assert.match(el('invoices-list').textContent, /To refund a plan charge, open Manage Billing/);
+  state.invoice.can_refund = false;
+  event('ra:billing-subscription-saved');
+  await tick();
+  assert.match(el('invoices-list').textContent, /Card payment/);
+  assert.doesNotMatch(el('invoices-list').textContent, /refund|manage billing/i);
+  assert.deepEqual(state.writes, []);
+});
+
 test('both staff invoice lists show past enrollment cycles without adding payment actions', async t => {
   const {el, event, state} = fixture(t);
   state.invoice = {

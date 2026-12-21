@@ -595,9 +595,13 @@
     ].join(' · ');
   }
 
+  function isSimulatedInvoice(invoice) {
+    return invoice.payments?.some(payment => payment.method === 'simulation');
+  }
+
   function invoiceActions(invoice, scope) {
     const actions = node('div', undefined, 'payment-request-actions invoice-actions');
-    if (!manage()) return actions;
+    if (!manage() || isSimulatedInvoice(invoice)) return actions;
     if (invoice.can_edit) actions.append(button('Edit draft', () => openEditor(scope, invoice)));
     if (invoice.can_send ?? (!invoice.sent_at && ['draft', 'sending'].includes(invoice.status))) {
       actions.append(apiButton(collectionLabel(invoice.kind === 'one_off' ? 'Send payment link' : 'Send invoice'), scope, 'staff-invoice-send', invoice));
@@ -638,6 +642,7 @@
   }
 
   function paymentLabel(payment) {
+    if (payment.method === 'simulation') return 'TEST simulation';
     if (payment.method === 'external') return 'External payment';
     return payment.method === 'card' ? 'Card payment' : 'Payment';
   }
@@ -694,7 +699,8 @@
     }
     if (invoice.payments?.length) {
       card.append(node('strong', 'Payments'), paymentHistory(invoice));
-      if (invoice.kind === 'subscription' && invoice.status === 'paid' && invoice.payments.some(p => p.method === 'card')) {
+      if (invoice.kind === 'subscription' && invoice.status === 'paid' && invoice.can_refund !== false &&
+          !isSimulatedInvoice(invoice) && invoice.payments.some(p => p.method === 'card')) {
         card.append(node('p', 'To refund a plan charge, open Manage Billing on this client record.'));
       }
     }

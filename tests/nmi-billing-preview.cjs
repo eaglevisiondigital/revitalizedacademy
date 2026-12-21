@@ -405,6 +405,56 @@ test('unbound preview accepts authorized invoice bookkeeping and plan assignment
   assert.equal(calls.length, priorCalls);
 });
 
+test('acceptance preview stops at a denied reversal context before claim, gateway or outcome', async t => {
+  const {default: subscriptions} = await import('../netlify/nmi-billing-preview-functions/billing-subscriptions.mts');
+  const {default: payments} = await import('../netlify/nmi-billing-preview-functions/payments.mts');
+  const origin = `https://deploy-preview-${scope.acceptance.review}--${scope.host}`;
+  const context = {site: {id: scope.siteId}, deploy: {context: 'deploy-preview', id: deployId, published: false}};
+  const runtime = {
+    ...dedicatedDatabase, ...sandbox,
+    RVA_BILLING_PREVIEW_REVIEW_ID: review,
+    RVA_BILLING_PREVIEW_RECIPIENTS: recipient,
+    RVA_PAYMENTS_PREVIEW_ORIGINS: origin,
+    RVA_PAYMENTS_MODE: 'sandbox', RVA_PAYMENTS_ENABLED: 'true', RVA_PAYMENT_GATEWAY: 'nmi',
+    RVA_BILLING_NMI_SANDBOX_APPROVED: 'true',
+  };
+  const prior = globalThis.Netlify;
+  globalThis.Netlify = {env: {get: name => runtime[name]}};
+  t.after(() => { globalThis.Netlify = prior; });
+
+  const actor = '11111111-1111-4111-8111-111111111111';
+  const original = {attempt_id: '44444444-4444-4444-8444-444444444444', reason: 'Synthetic original'};
+  for (const [handler, route, rpc, action, input] of [
+    [subscriptions, 'billing-subscriptions/staff-refund', 'nmi_billing_subscription_command', 'staff_refund_context', {
+      contact_id: '22222222-2222-4222-8222-222222222222', subscription_id: '33333333-3333-4333-8333-333333333333',
+    }],
+    [payments, 'payments/staff-nmi-reverse', 'nmi_payment_command', 'reversal_context', {purpose: 'refund'}],
+    [payments, 'payments/staff-nmi-reverse', 'nmi_payment_command', 'reversal_context', {purpose: 'void'}],
+  ]) {
+    await t.test(input.purpose || 'managed refund', async subtest => {
+      const authUrl = supabaseUrl + '/auth/v1/user';
+      const rpcUrl = supabaseUrl + '/rest/v1/rpc/' + rpc;
+      const transport = subtest.mock.method(globalThis, 'fetch', async url => {
+        if (url === authUrl) return Response.json({id: actor, email_confirmed_at: '2026-12-14'});
+        if (url === rpcUrl) return Response.json({message: 'reversal_not_available'}, {status: 403});
+        throw Error('Unexpected network request');
+      });
+      const body = {...original, ...input};
+      const response = await handler(new Request(origin + '/api/' + route, {
+        method: 'POST', headers: {origin, authorization: 'Bearer fixture'}, body: JSON.stringify(body),
+      }), context);
+      assert.equal(response.status, 403);
+      assert.deepEqual(await response.json(), {error: 'reversal_not_available'});
+      const calls = transport.mock.calls.map(call => call.arguments);
+      assert.deepEqual(calls.map(([url]) => url), [authUrl, rpcUrl]);
+      const {p_action, p_data} = JSON.parse(calls[1][1].body);
+      assert.equal(p_action, action);
+      assert.deepEqual(p_data, {...body, actor_id: actor, provider_mode: 'sandbox',
+        ...(handler === subscriptions && {sandbox_recipients: [recipient]})});
+    });
+  }
+});
+
 test('subscription checkout and staff refund route the original full charge through sandbox NMI and record both outcomes', async t => {
   const {default: subscriptions} = await import('../netlify/nmi-billing-preview-functions/billing-subscriptions.mts');
   const context = {site: {id: scope.siteId}, deploy: {context: 'deploy-preview', id: deployId, published: false}};
