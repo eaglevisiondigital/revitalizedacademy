@@ -2,7 +2,7 @@
 
 Members can log a bowel movement beside Hydration, edit or delete it, browse by diary day and see trailing 7-day and 30-day counts. Review Nutrition and Meals share the read-only coach panel. The [migration](supabase/environment-migrations/member-app/20261221183943_bowel_logging.sql) requires an active assignment and existing private health access for coach reads.
 
-The [synthetic browser walk](docs/engineering/bowel-logging/README.md) used hosted TEST accounts and a local PostgREST database for the new calls. Hosted migration and end-to-end verification on TEST remain outstanding. No deployment or production changes.
+The [synthetic browser walk](docs/engineering/bowel-logging/README.md) passed on hosted Supabase TEST after migration `20261221204806_bowel_logging`. The locally served PR build saved, edited, reloaded and deleted one entry. The assigned coach saw it read-only and an unassigned contact request returned 403. The table was empty after deletion. No frontend deployment, merge or production changes.
 
 ## PR #414 deploy preview, December 21, 2026
 
