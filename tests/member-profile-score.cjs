@@ -645,3 +645,61 @@ test('Home keeps streak and level without a score, Roadmap, meal plan or nutriti
   assert.equal(d.querySelector('#health-score,#score-guidance,a[href="/member/roadmap/"]'),null);
   assert.doesNotMatch(d.querySelector('#client-workspace').textContent,/Health Score|starting score|Roadmap|meal plan|nutrition target/i);
 });
+
+test('Today shows three shortcuts and only the current member’s notification titles', async t => {
+  const w = dom('member/app/index.html');
+  t.after(() => w.close());
+  const doc = w.document;
+  const titles = doc.getElementById('today-notifications');
+  assert.deepEqual(Array.from(doc.querySelectorAll('.today-shortcuts a'), a => [a.textContent, a.pathname]), [
+    ['Habits', '/member/habits/'], ['Nutrition', '/member/nutrition/'], ['Workouts', '/member/workouts/'],
+  ]);
+  const reads = [];
+  let paid = false, authEvent, response;
+  w.RVA_ENV = {};
+  w.supabase = { createClient: () => ({
+    auth: {
+      getUser: async () => ({ data: { user: { id: 'member' } } }),
+      onAuthStateChange(fn) { authEvent = fn; },
+    },
+    rpc: async name => ({ data: name === 'member_paid_access_allowed' ? paid : null }),
+    from(table) {
+      const query = [table];
+      reads.push(query);
+      return {
+        select(fields) { query.push(fields); return this; },
+        order(field, options) { query.push(field, options.ascending); return this; },
+        limit(count) { query.push(count); return response; },
+      };
+    },
+  }) };
+  run(w, 'member/app/dashboard-view.js');
+  run(w, 'member/app/client-shell.js');
+  await tick();
+  assert.equal(doc.getElementById('client-workspace').hidden, true);
+  assert.equal(reads.length, 0);
+
+  const refresh = async result => {
+    response = result;
+    w.dispatchEvent(new w.PageTransitionEvent('pageshow', { persisted: true }));
+    await tick();
+  };
+  paid = true;
+  await refresh({ data: [{ title: '<b>Meeting</b>', link_url: 'https://example.org' }, { title: '  ' }, { title: 'Class' }] });
+  assert.deepEqual(reads, [['my_notifications', 'title,created_at', 'created_at', false, 3]]);
+  assert.deepEqual(Array.from(titles.children, item => item.textContent), ['<b>Meeting</b>', 'Class']);
+  assert.equal(titles.querySelector('b, a'), null);
+  assert.equal(titles.closest('a').getAttribute('href'), '/member/account/#notifications');
+  await refresh({ error: { code: '42501' } });
+  assert.equal(titles.textContent, '');
+  await refresh({ data: [] });
+  assert.equal(titles.textContent, 'No notifications yet.');
+  await refresh({ data: [{ title: 'Private' }] });
+  let finish;
+  await refresh(new Promise(resolve => { finish = resolve; }));
+  authEvent('SIGNED_OUT', null);
+  assert.equal(titles.textContent, '');
+  finish({ data: [{ title: 'Delayed' }] });
+  await tick();
+  assert.equal(titles.textContent, '');
+});

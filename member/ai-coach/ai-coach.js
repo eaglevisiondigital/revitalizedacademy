@@ -9,6 +9,7 @@
   const workspace = byId('workspace');
   const historyPanel = byId('history-panel');
   const history = byId('history');
+  const showHistory = new URLSearchParams(location.search).get('action') === 'history';
   const detail = byId('status-detail');
   const statusDetails = {
     knowledge_unavailable: 'Justyn and Elle’s approved ReVitalized Academy material isn’t available here yet.',
@@ -117,6 +118,11 @@
       }
       history.append(item);
     }
+    if (showHistory && !history.children.length) {
+      const empty = document.createElement('li');
+      empty.textContent = 'No questions yet.';
+      history.append(empty);
+    }
     historyPanel.hidden = history.children.length === 0;
   }
 
@@ -146,6 +152,10 @@
       detail.textContent = statusDetails[data.status];
       gate.hidden = true;
       workspace.hidden = false;
+      if (showHistory) {
+        historyPanel.tabIndex = -1;
+        historyPanel.focus();
+      }
     } catch {
       if (run !== authRun) return;
       clearWorkspace();
