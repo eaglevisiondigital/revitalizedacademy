@@ -1,5 +1,7 @@
 ## Billing acceptance on preview #350 · December 20, 2026
 
+Managed membership receipts on #350 use a private TEST capture queue. The existing email sender prepares the receipt against an in-memory transport. A capture records the subject and body only, with no external email or delivery claim. The [six-plan rollback check](tests/preview/billing-336/managed-receipts.sql) covers first payments and renewals, declined attempts, refunds, retries and member history.
+
 The retry flow preserves a verified member session after an initial decline. Checkout maps unknown errors and payment states to member instructions. Recheck an uncertain payment before attempting it again.
 
 The dedicated TEST database now provides service-only recovery of an unused, allowlisted enrollment link. The hosted rollback check proved that a replacement invalidates the former link, preserves the agreement and access records, and rejects an attempted, consented or expired request. Staff still need a verified Financial session. The separate TEST gateway investigation remains open. Do not route checkout to a live endpoint.

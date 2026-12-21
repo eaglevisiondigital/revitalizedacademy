@@ -132,3 +132,118 @@ test('protected Supabase RPC data and other routes pass unchanged to the existin
   }
   assert.equal(calls.length, requests.length);
 });
+
+async function receiptWebhook(t) {
+  const {createHmac} = require('node:crypto');
+  const scope = require('../config/nmi-billing-preview.json');
+  const {default: webhook, config} = await import('../netlify/nmi-billing-preview-functions/nmi-payment-webhook.mts');
+  const origin = `https://deploy-preview-${scope.acceptance.review}--${scope.host}`;
+  const database = `https://${scope.projectRef}.supabase.co`;
+  const context = {site: {id: scope.siteId}, deploy: {context: 'deploy-preview', id: 'f'.repeat(24), published: false}};
+  const runtime = {
+    RVA_BILLING_PREVIEW_REVIEW_ID: scope.review,
+    RVA_BILLING_PREVIEW_RECIPIENTS: payer,
+    RVA_PAYMENTS_PREVIEW_ORIGINS: origin,
+    RVA_BILLING_PREVIEW_SUPABASE_URL: database,
+    RVA_BILLING_PREVIEW_SUPABASE_ANON_KEY: 'sb_publishable_fixture',
+    RVA_BILLING_PREVIEW_SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_fixture',
+    RVA_PAYMENTS_MODE: 'sandbox', RVA_PAYMENTS_ENABLED: 'true', RVA_PAYMENT_GATEWAY: 'nmi',
+    RVA_BILLING_NMI_SANDBOX_APPROVED: 'true', RVA_NMI_SANDBOX_MERCHANT_ID: '1376550',
+    RVA_NMI_SANDBOX_API_KEY: 'fixture-api', RVA_NMI_SANDBOX_TOKENIZATION_KEY: 'fixture-public',
+    RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'fixture-signature', RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'fixture-cad',
+    // Keep an ordinary invoice ready to send so any unintended fallback is visible.
+    RVA_BILLING_PREVIEW_RESEND_API_KEY: 'fixture-email', RVA_BILLING_PREVIEW_RESEND_FROM: 'billing@example.invalid',
+  };
+  const previous = globalThis.Netlify;
+  globalThis.Netlify = {env: {get: key => runtime[key]}};
+  t.after(() => { globalThis.Netlify = previous; });
+  const managed = {id: '11111111-1111-4111-8111-111111111111', claim: '22222222-2222-4222-8222-222222222222',
+    amount_cents: 9900, currency: 'CAD', cycle: 2, payer_email: payer, description: 'Monthly'};
+  const invoice = {id: '33333333-3333-4333-8333-333333333333', claim: '2026-12-20T00:00:00Z',
+    amount_cents: 9900, payer_email: payer, description: 'Ordinary invoice'};
+  const calls = [];
+  let captured = false;
+  // The handler catches delivery errors, so assert every attempted request outside the mock.
+  const transport = globalThis.fetch.mock;
+  t.after(() => assert.equal(transport.callCount(), calls.length));
+  transport.mockImplementation(async (url, init) => {
+    const {p_action, p_data} = JSON.parse(init.body);
+    const rpc = String(url).replace(database + '/rest/v1/rpc/', '');
+    calls.push({rpc, action: p_action, data: p_data});
+    if (url === resend) {
+      calls.at(-1).data = JSON.parse(init.body);
+      calls.at(-1).key = new Headers(init.headers).get('idempotency-key');
+      return new Response(null, {status: 202});
+    }
+    if (rpc === 'nmi_payment_command' && p_action === 'webhook') {
+      return Response.json({matched: p_data.event_id !== 'unmatched'});
+    }
+    if (rpc === 'billing_test_subscription_receipt') {
+      if (p_action === 'webhook_kind') {
+        if (p_data.event_id === 'unavailable') return Response.json({}, {status: 503});
+        return Response.json({kind: p_data.event_id});
+      }
+      if (p_action === 'claim') return Response.json(captured ? null : managed);
+      if (p_action === 'done') {
+        captured = p_data.captured;
+        return Response.json({accepted: true});
+      }
+    }
+    if (rpc === 'payment_invoice_command' && p_action === 'receipt_claim') return Response.json(invoice);
+    if (rpc === 'payment_invoice_command' && p_action === 'receipt_done') return Response.json({});
+    return Response.json({}, {status: 403});
+  });
+  async function notify(eventId, key = runtime.RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY) {
+    const body = JSON.stringify({event_id: eventId, event_type: 'transaction.sale.success', event_body: {
+      transaction_id: '1234', transaction_type: 'cc', order_id: 'synthetic-order', currency: 'CAD',
+      features: {is_test_mode: true}, action: {action_type: 'sale', amount: '99.00', response_code: '100'},
+    }});
+    const signature = createHmac('sha256', key).update('fixture.' + body).digest('hex');
+    return webhook(new Request(origin + config.path, {
+      method: 'POST', body, headers: {'webhook-signature': 't=fixture,s=' + signature},
+    }), context);
+  }
+  return {calls, notify, managed, invoice};
+}
+
+test('#350 signed managed webhook captures a renewal once without draining ordinary mail', async t => {
+  const {notify, calls, managed} = await receiptWebhook(t);
+  assert.equal((await notify('managed', 'wrong-key')).status, 401);
+  assert.equal(calls.length, 0);
+  for (let i = 0; i < 2; i++) {
+    const response = await notify('managed');
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {received: true});
+  }
+  const expected = [['nmi_payment_command', 'webhook'], ['billing_test_subscription_receipt', 'webhook_kind'],
+    ['billing_test_subscription_receipt', 'claim']];
+  assert.deepEqual(calls.map(c => [c.rpc, c.action]), [...expected, ['billing_test_subscription_receipt', 'done'], ...expected]);
+  assert.deepEqual(calls[1].data, {event_id: 'managed', provider_mode: 'sandbox'});
+  assert.deepEqual(calls[2].data, {recipients: [payer], provider_mode: 'sandbox'});
+  assert.deepEqual(calls[3].data, {id: managed.id, claim: managed.claim, captured: true, provider_mode: 'sandbox',
+    subject: 'TEST · Membership renewal receipt',
+    text: 'ReVitalized Academy\nTEST receipt · No live funds were collected.\n\nMembership payment · Cycle 2\nPayment received: 99.00 CAD'});
+});
+
+test('#350 unmatched or unclassified sales cannot drain either receipt queue', async t => {
+  const {notify, calls} = await receiptWebhook(t);
+  for (const id of ['unmatched', 'none', 'unavailable']) assert.equal((await notify(id)).status, 200);
+  assert.deepEqual(calls.map(c => [c.action, c.data.event_id]), [
+    ['webhook', 'unmatched'], ['webhook', 'none'], ['webhook_kind', 'none'],
+    ['webhook', 'unavailable'], ['webhook_kind', 'unavailable'],
+  ]);
+});
+
+test('#350 signed ordinary invoice webhook retains its isolated sender and acknowledgement', async t => {
+  const {notify, calls, invoice} = await receiptWebhook(t);
+  assert.equal((await notify('invoice')).status, 200);
+  assert.deepEqual(calls.map(c => [c.rpc, c.action]), [
+    ['nmi_payment_command', 'webhook'], ['billing_test_subscription_receipt', 'webhook_kind'],
+    ['payment_invoice_command', 'receipt_claim'], [resend, undefined], ['payment_invoice_command', 'receipt_done'],
+  ]);
+  assert.deepEqual(calls[3].data.to, [payer]);
+  assert.equal(calls[3].key, 'rva-billing-receipt-' + invoice.id);
+  assert.equal(calls[3].data.subject, 'TEST · Your ReVitalized Academy payment receipt');
+  assert.match(calls[3].data.text, /Payment received: 99\.00 CAD\nOrdinary invoice$/);
+  assert.deepEqual(calls[4].data, {id: invoice.id, claim: invoice.claim, delivered: true});
+});

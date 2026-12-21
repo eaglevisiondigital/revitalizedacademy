@@ -1,13 +1,18 @@
 import {handleBillingSubscriptions} from '../functions/_shared/billing-subscriptions.mjs';
 import {billingPreviewEnvironment, type NetlifyPreviewContext} from './_shared/environment.mts';
 import {sandboxNmiEvidence} from './_shared/sandbox-transport.mts';
+import {captureAfterPayment, receiptWorker} from './_shared/managed-receipts.mts';
 
 export default async function(request: Request, context: NetlifyPreviewContext) {
   try {
     const env = billingPreviewEnvironment(request, context, Netlify.env, {allowUnboundSandbox: true});
     const proof = sandboxNmiEvidence(env.transport);
+    const action = new URL(request.url).pathname.split('/').pop() ?? '';
+    if (action === 'capture-receipt') return await receiptWorker(request, env, proof.fetcher);
     const response = await handleBillingSubscriptions(request, env, {fetcher: proof.fetcher});
-    await proof.verify();
+    const verified = await proof.verify();
+    // Receipt failures never change the recorded payment or its response.
+    if (verified !== false) await captureAfterPayment(action, response, env, proof.fetcher).catch(() => {});
     return response;
   } catch {
     return Response.json({error: 'billing_unavailable'}, {status: 503, headers: {'Cache-Control': 'no-store'}});

@@ -2,6 +2,7 @@ import {paymentMode, paymentRpc} from '../functions/_shared/payment-rpc.mjs';
 import {nmiWebhook} from '../functions/_shared/nmi-webhook.mjs';
 import {billingPreviewEnvironment, type NetlifyPreviewContext} from './_shared/environment.mts';
 import {billingSandboxFetch} from './_shared/sandbox-transport.mts';
+import {captureMatchedSale} from './_shared/managed-receipts.mts';
 
 export default async function(request: Request, context: NetlifyPreviewContext) {
   try {
@@ -9,6 +10,7 @@ export default async function(request: Request, context: NetlifyPreviewContext) 
     const fetcher = billingSandboxFetch(env.transport);
     return await nmiWebhook(env, {
       fetcher,
+      onMatchedPreviewSale: (eventId: string) => captureMatchedSale(eventId, env, fetcher),
       // Only reached *after* HMAC verification. A notice cannot initiate an
       // operation, settle an invoice or upgrade a hold to a payment.
       async onVerifiedPreviewEvent(event: {

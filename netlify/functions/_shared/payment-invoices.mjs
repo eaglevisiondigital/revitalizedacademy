@@ -63,7 +63,7 @@ function emailBindings(env) {
   return {key, from};
 }
 
-async function sendBillingEmail(fetcher, bindings, id, email, subject, text) {
+export async function sendBillingEmail(fetcher, bindings, id, email, subject, text) {
   const result = await fetcher('https://api.resend.com/emails', {
     method: 'POST',
     headers: {

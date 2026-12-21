@@ -69,7 +69,11 @@ export function normalizeNmiEvent(event, mode) {
   };
 }
 
-export function nmiWebhook(env, {fetcher = fetch, onVerifiedPreviewEvent} = {}) {
+/**
+ * @param {{get(name: string): string | undefined}} env
+ * @param {{fetcher?: typeof fetch, onVerifiedPreviewEvent?: (event: any) => Promise<boolean>, onMatchedPreviewSale?: (eventId: string) => Promise<string | undefined>}} [options]
+ */
+export function nmiWebhook(env, {fetcher = fetch, onVerifiedPreviewEvent, onMatchedPreviewSale} = {}) {
   return async request => {
     if (request.method !== 'POST') return response(405);
     if (Number(request.headers.get('content-length') ?? 0) > maxBodyBytes) return response(413);
@@ -104,6 +108,14 @@ export function nmiWebhook(env, {fetcher = fetch, onVerifiedPreviewEvent} = {}) 
       paymentMode(env);
       const result = await paymentRpc(env, fetcher)('nmi_payment_command', {p_action: 'webhook', p_data: event});
       if (result.matched && event.operation === 'sale' && event.status === 'paid') {
+        if (onMatchedPreviewSale && configuredMode === 'sandbox' && env.get('CONTEXT') === 'deploy-preview' &&
+            event.currency === 'CAD') {
+          // The payment is committed. A receipt retry must never replay it.
+          let ordinaryInvoice = false;
+          try { ordinaryInvoice = await onMatchedPreviewSale(event.event_id) === 'invoice'; }
+          catch { /* Leave the receipt pending for its own worker. */ }
+          if (!ordinaryInvoice) return response(200, {received: true});
+        }
         await dispatchInvoiceReceipts(env, fetcher).catch(() => {});
       }
       return response(200, {received: true});

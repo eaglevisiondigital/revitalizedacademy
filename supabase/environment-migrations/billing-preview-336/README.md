@@ -6,6 +6,10 @@ This directory belongs only to the non-default Supabase branch `rva-nmi-billing-
 
 Run [the read-only catalog check](../../../tests/preview/billing-336/catalog.sql) against the exact branch. Round 6 found 66 entries through `20261015134741`, one active Holistic Foundations mapping, and no payment requests, invoices, attempts or NMI ledger. Save the active mapping fingerprint to compare after each step. Stop and reconcile any changed history or partially installed schema before applying anything. Never replay the production lifecycle, reset the database or change the agreement mapping.
 
+## Managed receipts on acceptance preview #350
+
+After the #350 plan change and eligibility updates, apply `20261221001500_rva_350_managed_receipts.sql` only on the verified non-default branch. Check [the six synthetic cases](../../../tests/preview/billing-336/managed-receipts.sql) and run `node tests/billing-managed-receipts.cjs`. Expect two private captures per plan and zero retained fixtures. The RPC is service-only. Each lease rechecks the sandbox ledger and recipient allowlist. The receipt-only retry route uses the existing preview worker authorization. It never initiates a payment. Captures expire from processing after 23 hours or five claims. No email leaves the managed receipt transport. Existing request-linked invoice mail uses its own path.
+
 ## Order
 
 There are two migration histories. Filename sorting across them produces the wrong order. Run the following files in sequence, checking the migration ledger and objects after each file. When the migration service assigns a new version, retain the source version in the migration name and record the returned version. Do not insert ledger rows manually.
