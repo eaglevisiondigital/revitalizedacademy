@@ -71,3 +71,26 @@ test('invoice history and Journey offer only private checkout links on the confi
     assert.deepEqual(Array.from(container.querySelectorAll('a'), a=>a.href),expected);
   }
 });
+
+test('Account current plan uses the full Foundations charge and leaves other programs alone', async t => {
+  const {window} = new JSDOM('<div id="billing"></div>', {runScripts:'outside-only'});
+  t.after(()=>window.close());
+  window.eval(read('js/foundations-pricing.js'));
+  window.eval(read('member/billing.js'));
+  const root = window.document.getElementById('billing');
+  const plan = {name:'Holistic Foundations · $89/month',amount_cents:26700,currency:'CAD',billing_interval:'monthly',interval_count:1};
+  const account = window.RvaMemberBilling.mount(root,{rpc:async name=>{
+    assert.equal(name,'get_my_member_billing');
+    return {data:{plan,payments:[],invoices:[]}};
+  }});
+  await account.load();
+  assert.equal(root.querySelector('.member-billing-plan-price').textContent,'CAD 267.00 for 3 months paid up front');
+  assert.doesNotMatch(root.textContent,/89|\/month|per month/);
+  Object.assign(plan,{amount_cents:9900,commitment_months:1});
+  await account.load();
+  assert.match(root.textContent,/99\.00\/month · 3-month minimum advertised.*saved minimum is 1 month/);
+  Object.assign(plan,{name:'Another plan',amount_cents:26700});
+  await account.load();
+  assert.match(root.textContent,/267\.00 per month/);
+  assert.doesNotMatch(root.textContent,/Holistic Foundations/);
+});

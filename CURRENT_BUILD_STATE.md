@@ -1,3 +1,7 @@
+## Holistic Foundations pricing presentation · December 21, 2026 · PR only
+
+The [surface audit](docs/engineering/holistic-pricing/README.md) covers public, member and staff pricing, checkout labels and agreement prefill. The advertised offer is $99/month with a 3-month minimum, $267 for 3 months paid up front, $474 for 6 months or $828 for 12 months. The monthly product and catalog still specify one month. Staff see a warning when the saved minimum conflicts. Review that discrepancy before release. No plan, agreement template, payment processing or production changes.
+
 ## Health & Hope Live cancellation, December 20, 2026
 
 Owners and admins can cancel one upcoming date in Event Operations. The confirmation shows the saved Eastern time and asks for a reason. Guest history keeps canceled registrations. The existing staff command stops reminders and queues cancellation notices. No schema or permission changes.

@@ -42,9 +42,17 @@
     setValue('last-name-hidden', parts.join(' '));
   };
 
+  const billingTier = byId('holistic-billing-tier');
+  const billingTierField = byId('holistic-billing-tier-field');
   const syncPlan = () => {
     const selected = form.querySelector('[name="program_interest"]:checked');
-    setValue('selected-plan-code', selected?.dataset.plan || '');
+    const isHolistic = selected?.dataset.plan === 'holistic-foundations';
+    if (billingTier && billingTierField) {
+      billingTierField.hidden = !isHolistic;
+      billingTier.disabled = !isHolistic;
+      billingTier.required = isHolistic;
+    }
+    setValue('selected-plan-code', isHolistic && billingTier ? billingTier.value : selected?.dataset.plan || '');
   };
 
   fullName?.addEventListener('input', syncName);
@@ -52,6 +60,7 @@
     radio.addEventListener('change', syncPlan);
   });
 
+  billingTier?.addEventListener('change', syncPlan);
   syncName();
   syncPlan();
 

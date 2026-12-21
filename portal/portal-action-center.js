@@ -439,7 +439,11 @@
       activationPanel.classList.remove("hidden");
 
       el("activation-program").value = activation?.program_code || "";
-      el("activation-billing").value = activation?.billing_choice || "";
+      const billing = el("activation-billing");
+      billing.value = activation?.billing_choice || "";
+      const tier = window.RVAFoundationsPricing?.tier(activation);
+      billing.querySelector('[value="monthly"]').textContent = !tier ? "Monthly" :
+        tier.months === 1 ? (tier.savedTerm ? "Monthly · See saved commitment" : "Monthly · 3-month minimum") : "Every " + tier.name + (tier.months === 3 ? " paid up front" : "");
       el("activation-commitment").value = activation?.commitment_months || "";
       el("activation-amount").value = activation?.amount_cents != null ? (Number(activation.amount_cents) / 100).toFixed(2) : "";
       el("activation-payment-status").value = activation?.payment_status || "pending";

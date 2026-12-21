@@ -14,11 +14,22 @@
   return r.billing_interval_months||1;
  };
  const billingFrequency=r=>billingInterval(r)===1?'each month':'every '+billingInterval(r)+' months';
+ function enrollmentTier(r){
+  if(r.product!=='program_plan')return null;
+  // Some older program_plan summaries omit the plan code.
+  return window.RVAFoundationsPricing?.tier({
+   ...r,program_code:r.program_code||(!r.plan_code?'holistic-foundations':undefined),
+   amount_cents:r.monthly_amount_cents??r.contract_total_cents,
+  });
+ }
  function planPrice(r){
   const cents=r.monthly_amount_cents??r.contract_total_cents;
   if(r.product!=='program_plan')return money(cents,r.currency);
   // For enrollment, monthly_amount_cents holds the full billing-period charge.
+  const tier=enrollmentTier(r);
+  if(tier)return tier.label;
   const price=r.currency+' '+(cents/100).toFixed(2);
+  if(r.plan==='monthly'&&cents===8900)return price+' under your existing agreement';
   if(r.plan==='monthly')return price+(billingInterval(r)===1?'/month':' per '+billingInterval(r)+' months');
   if(r.plan==='one_time'&&Number.isSafeInteger(r.coverage_months)&&r.coverage_months>0){
    return price+' for '+r.coverage_months+(r.coverage_months===1?' month':' months');
@@ -115,7 +126,8 @@
   const prepaid=selectedOption==='prepaid';
   $('consent').checked=false;
   $('recurring-consent').checked=false;
-  $('payment-details').hidden=false;$('payment-description').textContent=r.description;$('payment-date').textContent=r.event_date_label||'';$('payment-name').textContent=r.payer_name;
+  const description=enrollmentTier(r)?'Holistic Foundations':r.description;
+  $('payment-details').hidden=false;$('payment-description').textContent=description;$('payment-date').textContent=r.event_date_label||'';$('payment-name').textContent=r.payer_name;
   const price=n=>money(n,r.currency);
   const paid=Number(r.paid_cents),remaining=r.contract_total_cents===null?null:Math.max(0,r.contract_total_cents-paid);
   const first=r.schedule.find(i=>i.number===1);
@@ -149,13 +161,13 @@
   if(!optionFieldset.hidden){
    monthlyOption.checked=!prepaid;
    prepaidOption.checked=prepaid;
-   $('payment-option-monthly-text').textContent=price(options.monthly.initial_amount_cents)+' per month (default)';
-   $('payment-option-prepaid-text').textContent=price(options.prepaid.initial_amount_cents)+' at signup for the first three months, then '+price(r.monthly_amount_cents)+' per month';
+   $('payment-option-monthly-text').textContent='Pay the first installment of '+price(options.monthly.initial_amount_cents);
+   $('payment-option-prepaid-text').textContent=price(options.prepaid.initial_amount_cents)+' for 3 months paid up front';
   }
   $('payment-cancel-recurring').hidden=!enrollmentMonthly||!['active','subscription_processing','attention','payment_method_required'].includes(r.recurring_state);
   const firstPaymentConfirmed=enrollmentMonthly&&['paid','settled'].includes(r.schedule.find(i=>i.number===1)?.status);
   $('payment-enrollment-return').hidden=r.product!=='program_plan'||!(['paid','settled'].includes(r.status)||firstPaymentConfirmed);
-  if(r.provider_mode==='sandbox')$('payment-description').textContent='Sandbox — '+r.description;
+  if(r.provider_mode==='sandbox')$('payment-description').textContent='Sandbox — '+description;
   status(['paid','settled'].includes(r.status)?'Payment received. Thank you.':r.status==='review'?'Your payment requires review. Please contact ReVitalized Academy before paying again.':'Payment status: '+r.status.replaceAll('_',' ')+'.');
   if(r.payment_outcome==='failed')status('Your card was declined. You can use another card.');
   else if(firstPaymentConfirmed&&r.recurring_state==='active'&&r.status!=='review')status(billingInterval(r)===1?'Your first payment was received and automatic monthly payments are active.':'Your first payment was received and automatic payments are active.');

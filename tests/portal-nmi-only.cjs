@@ -13,6 +13,7 @@ function fixture(t, module, rows) {
   t.after(() => window.close());
   const writes = [], reads = new Map();
   const authClient = {
+    auth: { getSession: async () => ({ data: { session: { access_token: 'local-fixture' } } }) },
     from(table) {
       return {
         data: rows[table],
@@ -44,6 +45,7 @@ function fixture(t, module, rows) {
     authClient, hasPermission: () => true, titleCase: value => value, formatDate: value => value,
     loadDashboard: async () => {},
   };
+  window.eval(readFileSync('js/foundations-pricing.js', 'utf8'));
   window.eval(read(module));
   return {
     window, writes, reads,
@@ -54,6 +56,101 @@ function fixture(t, module, rows) {
     },
   };
 }
+
+const contact = { contact: { id: 'test-contact', state: 'ON' }, contactId: 'test-contact' };
+const tiers = [
+  ['monthly_99', 1, 9900, 'CAD', 'CAD 99.00/month · 3-month minimum'],
+  ['3_month', 3, 26700, 'CAD', 'CAD 267.00 for 3 months paid up front'],
+  ['6_month', 6, 47400, 'USD', 'USD 474.00 for 6 months'],
+  ['annual', 12, 82800, 'CAD', 'CAD 828.00 for 12 months'],
+].map(([code, months, cents, currency, label]) => ({ code, months, cents, currency, label }));
+
+function assertTierLabels(elements) {
+  assert.equal(elements.length, tiers.length);
+  tiers.forEach(({ label }, index) => {
+    const text = elements[index].textContent;
+    assert.ok(text.includes(label), text);
+    assert.doesNotMatch(text, /(?:89|267|474|828)(?:\.00)?\s*\/\s*month/i);
+  });
+}
+
+test('Holistic Foundations ledger and request dialog label the full period without creating a link', async t => {
+  const { window, el, open, writes } = fixture(t, 'portal-payment-requests.js', {});
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  const requests = [];
+  window.fetch = async url => {
+    requests.push(url);
+    return { ok: true, json: async () => tiers.map(({ code, cents, currency }) => ({
+      product: 'program_plan', plan_code: 'holistic_foundations_' + code, plan: 'monthly',
+      description: 'Holistic Foundations', currency, contract_total_cents: null,
+      monthly_amount_cents: cents, paid_cents: 0, status: 'pending',
+    })) };
+  };
+  window.RA_PORTAL.authClient.rpc = async (name, args) => {
+    assert.equal(name, 'production_client_enrollment_state');
+    assert.equal(args.p_contact_id, contact.contactId);
+    return { data: {
+      plan_code: 'holistic_foundations_3_month', billing_cadence: 'monthly',
+      market_code: 'CA', currency: 'CAD', amount_cents: 26700,
+    } };
+  };
+  await open('ra:contact-opened', contact);
+  assertTierLabels(el('payment-requests-list').children);
+  el('payment-request-create').click();
+  await settle();
+  const form = window.document.querySelector('.payment-request-dialog form');
+  assert.equal(form.querySelector('[data-amount-label]').textContent, 'Amount for 3 months paid up front');
+  assert.equal(form.elements.plan.selectedOptions[0].textContent, 'Every 3 months');
+  assert.match(form.querySelector('[data-gate]').textContent, /billing every 3 months/i);
+  assert.equal(form.elements.plan.value, 'monthly');
+  assert.equal(form.elements.total.value, '267.00');
+  assert.equal(form.querySelector('[data-amount]').value, '267.00');
+  assert.deepEqual(requests, ['/api/payments/staff-list']);
+  assert.deepEqual(writes, []);
+});
+
+const billingPlans = tiers.map(({ code, months, cents, currency }) => ({
+  id: code, name: 'TEST ' + code, program_code: 'holistic-foundations', currency, amount_cents: cents,
+  billing_interval: 'monthly', interval_count: months,
+}));
+
+test('Billing Operations uses the full term only for Holistic Foundations subscriptions', async t => {
+  const subscriptions = billingPlans.map(({ name, ...plan }) => ({ ...plan, billing_plan_name: name }));
+  subscriptions.push({ ...subscriptions[1], program_code: 'other', billing_plan_name: 'Other plan', interval_count: 1 });
+  const { el, open, reads, writes } = fixture(t, 'portal-billing.js', {
+    admin_billing_overview: subscriptions,
+    program_catalog: [],
+  });
+  await open('ra:dashboard-loaded');
+  assert.match(reads.get('admin_billing_overview'), /\bprogram_code\b/);
+  const cards = [...el('billing-operations-list').children];
+  const other = cards.pop().textContent;
+  assertTierLabels(cards);
+  assert.match(other, /Other plan.*267.*monthly/i);
+  assert.doesNotMatch(other, /Holistic Foundations|paid up front/);
+  assert.deepEqual(writes, []);
+});
+
+test('Membership and Manage Billing show their own saved terms and preserve plan selection', async t => {
+  const rows = {
+    client_access: { membership_id: 'membership' },
+    client_memberships: { id: 'membership', program_code: 'holistic-foundations', billing_choice: 'monthly',
+      amount_cents: 47400, currency: 'USD' },
+    billing_plans: billingPlans,
+    membership_subscriptions: { billing_plan_id: '3_month', status: 'active' },
+  };
+  const { window, el, open, reads, writes } = fixture(t, 'portal-client-foundation.js', rows);
+  window.eval(read('portal-client-billing.js'));
+  await open('ra:contact-opened', contact);
+  assert.match(reads.get('billing_plans'), /\bprogram_code\b/);
+  assert.ok(el('client-foundation-section').textContent.includes('USD 474.00 for 6 months'));
+  assert.ok(el('client-billing-section').textContent.includes('CAD 267.00 for 3 months paid up front'));
+  el('client-billing-manage').click();
+  const select = el('client-billing-plan');
+  assert.equal(select.value, '3_month');
+  assertTierLabels([...select.options].slice(1));
+  assert.deepEqual(writes, []);
+});
 
 test('Manage Billing reads and saves plan details without gateway settings or identifiers', async t => {
   const { window, el, reads, writes, open } = fixture(t, 'portal-client-billing.js', {

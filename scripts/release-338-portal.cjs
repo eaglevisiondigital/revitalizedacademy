@@ -67,6 +67,13 @@ function shell(source, locked) {
   }
   result = replace(result, 'portal-programs.js?v=182', 'portal-programs.js?v=343');
   result = replace(result, 'portal-programs.css?v=review-20261214', 'portal-programs.css?v=342');
+  // Several script references come from the locked shell, not the review page.
+  for (const file of ['programs', 'client-foundation', 'client-lifecycle', 'agreements',
+    'action-center', 'billing', 'client-billing', 'payment-requests']) {
+    const src = result.match(new RegExp('src="portal-' + file + '\\.js\\?v=[\\w-]+"', 'g'));
+    if (src?.length !== 1) throw Error('Missing or duplicate pricing script: ' + file);
+    result = replace(result, src[0], src[0].slice(0, -1) + '-pricing"');
+  }
   return replace(result, 'portal-people-directory.js?v=146', 'portal-people-directory.js?v=review-20261214');
 }
 
@@ -160,7 +167,31 @@ module.exports = new Map([
     }
     return locked;
   }],
-  ['member/onboarding/onboarding.js', (_source, locked) => require('./profile-reminder.cjs')(locked)],
+  ['member/onboarding/onboarding.js', (source, locked) => {
+    const labels = section(source, '  function enrollmentPrice(', '  function renderEnrollment(');
+    const old = section(locked, '  // The legacy context calls', '  // Only use a checkout supplied');
+    return require('./profile-reminder.cjs')(replace(locked, old, labels));
+  }],
+  ['portal/portal-client-foundation.js', (source, locked) => preserve(locked, source, [
+    ['    el("client-billing-summary").textContent =', '    el("client-assigned-coach").textContent =',
+      '    const billing = window.RVAFoundationsPricing?.summary(membership);'],
+  ])],
+  ['portal/portal-client-lifecycle.js', (source, locked) => {
+    const text = preserve(locked, source, [
+      ['  function planText(', '  // Preview data can populate', '  function foundationsTerms('],
+      ['  function renderPlanDetail()', '  function renderOptions()'],
+      ['    const saved=state.enrollment_plan', '\n    const payment='],
+    ]);
+    return replace(text, "Plan:saved?.display_name||state.plan_code||'Not selected',Market:", 'Plan:planName,Market:');
+  }],
+  ['portal/portal-agreements.js', (source, locked) => {
+    const marker = '  async function prefillClientContract()';
+    const helper = section(source, '  function prefillFoundations(', marker);
+    const monthly = '      if(intent.billing_choice==="monthly"){';
+    // Leave the deployed template selection, period field and merge keys intact.
+    return replace(replace(locked, marker, helper + marker), monthly,
+      '      if(prefillFoundations(intent,agreementBillingInterval))return;\n' + monthly);
+  }],
   // Use the same runtime configuration and checkout validator on the locked
   // Journey page as on the other pages. Keep the existing environment checks.
   ['journey/index.html', (_source, locked) => replace(locked, '  <script src="journey107.js?v=112" defer></script>',

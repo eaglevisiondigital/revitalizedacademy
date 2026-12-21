@@ -171,12 +171,22 @@
                 <p>Choose the program that interests you most today. This simply helps the ReVitalized team understand your preferred starting point; you can still change direction after talking with a coach.</p>
               </div>
               <div class="ra-program-choices">
-                <label class="ra-program-choice"><input type="radio" name="program_interest" value="Holistic Foundations" data-plan="holistic-foundations" required><span><strong>Holistic Foundations</strong><small>$89/month by default. Or pay $267 at signup for the first three months, then $89/month. Both options have a $267 three-month minimum.</small></span></label>
+                <label class="ra-program-choice"><input type="radio" name="program_interest" value="Holistic Foundations" data-plan="holistic-foundations" required><span><strong>Holistic Foundations</strong><small>$99/month with a 3-month minimum. $267 for 3 months paid up front, $474 for 6 months or $828 for 12 months.</small></span></label>
                 <label class="ra-program-choice"><input type="radio" name="program_interest" value="Vitality Accelerator" data-plan="vitality-accelerator"><span><strong>Vitality Accelerator</strong><small>$2,000 · 40-day private + group</small></span></label>
                 <label class="ra-program-choice"><input type="radio" name="program_interest" value="Total Wellness Intensive — 6 Month" data-plan="total-wellness-6"><span><strong>6-Month Wellness Intensive</strong><small>Investment discussed with coach</small></span></label>
                 <label class="ra-program-choice"><input type="radio" name="program_interest" value="Total Wellness Intensive — 12 Month" data-plan="total-wellness-12"><span><strong>12-Month Total Wellness Intensive</strong><small>Investment discussed with coach</small></span></label>
                 <label class="ra-program-choice"><input type="radio" name="program_interest" value="I'm not sure yet" data-plan="not-sure"><span><strong>I’m not sure yet</strong><small>Help me choose the right program</small></span></label>
               </div>
+              <label id="holistic-billing-tier-field" hidden>
+                <span>Holistic Foundations billing tier (same prices in CAD and USD)</span>
+                <select name="holistic_billing_tier" id="holistic-billing-tier" disabled>
+                  <option value="">Choose a billing tier</option>
+                  <option value="holistic_foundations_monthly_99">$99/month (3-month minimum)</option>
+                  <option value="holistic_foundations_3_month">$267 for 3 months paid up front</option>
+                  <option value="holistic_foundations_6_month">$474 for 6 months</option>
+                  <option value="holistic_foundations_annual">$828 for 12 months</option>
+                </select>
+              </label>
               <div class="ra-program-help"><span>Not sure? Choose the final option and the team can guide you.</span><a href="plans.html" target="_blank" rel="noopener">Compare programs and everything included →</a></div>
               <span class="ra-field-error" data-program-error>Please choose a program or select “I’m not sure yet.”</span>
             </fieldset>
@@ -244,8 +254,8 @@
     </div>
   </footer>
   <script src="js/enrollment82.js?v=82" defer></script>
-  <script src="js/enrollment83-bridge.js?v=83" defer></script>
-  <script src="js/enrollment88-family.js?v=90" defer></script>
+  <script src="js/enrollment83-bridge.js?v=20261209" defer></script>
+  <script src="js/enrollment88-family.js?v=6bf77c112d871f72" defer></script>
   <script src="js/program-package.js?v=1" defer></script>
-  <script src="js/revitalized-data.js?v=20260923" defer></script>\n</body>
+  <script src="js/revitalized-data.js?v=20261209" defer></script>\n</body>
 </html>

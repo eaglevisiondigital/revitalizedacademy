@@ -7,6 +7,7 @@ async function member(options={}){
  if(options.env) w.RVA_ENV=options.env;
  w.supabase={createClient:()=>({auth:{getUser:async()=>({data:{user}}),onAuthStateChange:fn=>{callback=fn;},signInWithPassword:async args=>{calls.push(['signIn',args.email]);user={id:'a',email:args.email,email_confirmed_at:'now'};return {data:{user},error:null};},signUp:async args=>{calls.push(['signup',args.email,args.options.emailRedirectTo]);return {data:{session:null},error:null};},signOut:async()=>{user=null;callback('SIGNED_OUT',null);return {error:null};}},rpc:async(name,args)=>{calls.push([name,args]);if(options.reject===name)return {error:new Error('PRIVATE-CLAIM-ERROR')};if(name==='my_program_packages'&&options.packages)return {data:await options.packages(),error:null};if(name==='my_onboarding_context'){if(options.context) return {data:await options.context(user),error:null};return {data:contexts[user.id],error:null};}return {data:true,error:null};},functions:{invoke:async(name,args)=>{calls.push([name,args]);return {data:{ok:true},error:null};}}})};
  w.testNavigate=url=>calls.push(['navigate',url]);
+ w.eval(read('js/foundations-pricing.js'));
  w.eval(read('member/onboarding/onboarding.js').replace('location.replace(', 'window.testNavigate('));await tick();return {dom,w,calls,setUser(next){user=next;callback('SIGNED_IN',{user});},close:()=>dom.window.close()};
 }
 test('new-account action displays dedicated confirmation, clears password, preserves production-only redirect',async()=>{const f=await member();try{f.w.document.getElementById('email').value='New@Example.invalid';f.w.document.getElementById('password').value='local-passphrase';f.w.document.getElementById('create-account').click();await tick();assert.equal(f.w.document.getElementById('signup-confirmation').hidden,false);assert.equal(f.w.document.getElementById('auth-panel').hidden,true);assert.equal(f.w.document.getElementById('password').value,'');assert.deepEqual(f.calls.find(c=>c[0]==='signup'),['signup','new@example.invalid','https://revitalizedacademy.com/member/onboarding/']);}finally{f.close();}});
@@ -146,6 +147,7 @@ async function staffAgreement(options={}){
  const defaultState={enrollment_created:true,program_code:'holistic-foundations',program_name:'Holistic Foundations',plan_code:'holistic_foundations_3_month',currency:'CAD',amount_cents:8900,billing_choice:'monthly',billing_cadence:'monthly',commitment_months:3,minimum_contract_amount_cents:26700,agreement_publication_status:'released'};
  const db={from:table=>{const query={};for(const name of ['select','eq','order','limit'])query[name]=()=>query;query.then=(resolve,reject)=>Promise.resolve({data:tables[table]||[],error:null}).then(resolve,reject);return query;},rpc:async(name,args)=>{calls.push([name,args]);if(name==='production_client_enrollment_state'){if(pending.length)return await pending.shift();return {data:{...defaultState,...options.state},error:null};}return {data:'agreement-a',error:null};},functions:{invoke:async(name,args)=>{calls.push([name,args]);return {data:{ok:true},error:null};}}};
  w.RA_PORTAL={authClient:db,currentUserId:()=>actor,hasPermission:()=>true,currentStaffRole:()=> 'owner',personName:c=>c.name||'Local Client',staffDirectory:()=>[],showStatus:(n,s)=>{n.textContent=s;},titleCase:s=>s,formatDate:()=>'',loadDashboard:async()=>{}};
+ w.eval(read('js/foundations-pricing.js'));
  w.eval(read('portal/portal-agreements.js'));w.document.dispatchEvent(new w.CustomEvent('ra:permissions-loaded'));await tick();
  const open=id=>w.document.dispatchEvent(new w.CustomEvent('ra:contact-opened',{detail:{contactId:id,contact:{id,name:'Client '+id}}}));
  return {w,calls,pending,open,setActor:v=>{actor=v;w.document.dispatchEvent(new w.CustomEvent('ra:staff-access-reset'));},close:()=>dom.window.close()};
@@ -588,4 +590,76 @@ test('verified account sees Review and Sign and only returns home after the last
     await sign();
     assert.deepEqual(next(),[['navigate','/member/app/']]);
   }finally{f.close();}
+});
+
+const foundationsTiers = [
+  ['monthly_99', 9900, 1, '99.00/month · 3-month minimum'],
+  ['3_month', 26700, 3, '267.00 for 3 months paid up front'],
+  ['6_month', 47400, 6, '474.00 for 6 months'],
+  ['annual', 82800, 12, '828.00 for 12 months'],
+];
+
+test('the enrollment card labels the actual period even when the context only says monthly', async t => {
+  const enrollments = foundationsTiers.map(([, amount_cents], i) => ({
+    program_code:'holistic-foundations', program_name:'Holistic Foundations', currency:i%2?'CAD':'USD',
+    amount_cents, billing_choice:'monthly', billing_interval_months:1, payment_status:'pending'
+  }));
+  const f = await member({
+    user:{id:'a', email:'member@example.invalid', email_confirmed_at:'now'},
+    context:async()=>({enrollments, agreements:[]})
+  });
+  t.after(()=>f.close());
+  const cards = f.w.document.querySelectorAll('#enrollments article');
+  assert.equal(cards.length, 4);
+  foundationsTiers.forEach(([, , months, label], i) => {
+    const text = cards[i].textContent;
+    assert.ok(text.includes(enrollments[i].currency+' '+label), text);
+    assert.doesNotMatch(text, /equivalent|(?:89|267|474|828)\.00\s*\/\s*month/);
+    if(months>1)assert.doesNotMatch(text, /monthly/i);
+  });
+});
+
+test('agreement prefill keeps period totals out of both monthly fields and identifies the term', async t => {
+  for (const [code, amount_cents, months, label] of foundationsTiers) {
+    const plan_code = 'holistic_foundations_'+code;
+    const f = await staffAgreement({mappingPlan:plan_code, state:{plan_code, amount_cents,
+      billing_interval_months:months, commitment_months:Math.max(3,months)}});
+    t.after(()=>f.close());
+    const el = id=>f.w.document.getElementById(id);
+    f.open('a');
+    await tick();
+    el('client-agreement-assign').click();
+    await tick();
+    const select=el('client-agreement-template-select');
+    select.value='mapped-contract';
+    select.dispatchEvent(new f.w.Event('change'));
+    await tick();
+    const expected = months===1?'99.00':'';
+    assert.equal(el('contract-monthly-fee').value, expected);
+    assert.equal(el('contract-adjusted-monthly-payment').value, expected);
+    assert.ok(el('contract-appendix-a').value.includes('CAD '+label));
+    assert.equal(el('contract-term-duration').value, months===1?'3-month minimum':
+      months===3?'3 months paid up front':months+' months');
+    assert.ok(!f.calls.some(([name])=>name==='assign_enrollment_agreement'));
+  }
+});
+
+test('a stored one-month term is flagged and never rewritten as a three-month contract', async t => {
+  const plan_code='holistic_foundations_monthly_99';
+  const f=await staffAgreement({mappingPlan:plan_code, state:{
+    plan_code,amount_cents:9900,commitment_months:1,minimum_contract_amount_cents:9900
+  }});
+  t.after(()=>f.close());
+  const el=id=>f.w.document.getElementById(id);
+  f.open('a');
+  await tick();
+  el('client-agreement-assign').click();
+  await tick();
+  const select=el('client-agreement-template-select');
+  select.value='mapped-contract';
+  select.dispatchEvent(new f.w.Event('change'));
+  await tick();
+  assert.match(el('client-agreement-assign-status').textContent,/3-month minimum.*saved minimum of 1 month/);
+  assert.equal(el('contract-monthly-fee').value,'99.00');
+  assert.doesNotMatch(el('contract-term-duration').value + el('contract-appendix-a').value,/3-month/);
 });

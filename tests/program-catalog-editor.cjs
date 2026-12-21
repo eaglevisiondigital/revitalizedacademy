@@ -39,6 +39,25 @@ async function fixture(t, manage = true) {
     writes: () => state.calls.filter(call => call.name === 'staff_update_program') };
 }
 
+test('Holistic Foundations shows enrollment options while the editor retains saved catalog values', async t => {
+  const { doc, open, writes } = await fixture(t);
+  const cards = doc.querySelectorAll('.program-catalog-card');
+  const card = cards[0];
+  assert.deepEqual([...card.querySelector('.program-catalog-price').children].map(el => el.textContent), [
+    '$99/month', '3-month minimum', '$267 for 3 months paid up front, $474 for 6 months or $828 for 12 months.'
+  ]);
+  assert.doesNotMatch(card.textContent, /week|\$89|6-month membership/i);
+  assert.doesNotMatch(card.querySelector('.program-catalog-meta').textContent, /6 Months/);
+  assert.match(cards[5].textContent, /\$0\/month.*6 Months/);
+  const form = open(0);
+  assert.match(form.parentElement.querySelector('.program-content-intro').textContent, /saved catalog values/);
+  assert.equal(form.elements.weekly_cents.value, '25.00');
+  assert.equal(form.elements.monthly_cents.value, '89.00');
+  assert.equal(form.elements.commitment_months.value, '6');
+  form.querySelector('[data-catalog-close]').click();
+  assert.equal(writes().length, 0);
+});
+
 test('all five TEST catalog entries retain their existing fields when opened and cancelled', async t => {
   const { state, open, writes, doc } = await fixture(t);
   const plans = new JSDOM(fs.readFileSync('plans.html', 'utf8')).window.document;

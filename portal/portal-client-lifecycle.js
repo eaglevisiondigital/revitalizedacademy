@@ -46,7 +46,19 @@
     if(!summary)return total+'/month';
     return total+(plan.commitment_months===3?'/month · 3-month minimum':'/month · flexible');
   }
-  function planText(plan){
+  function foundationsTerms(plan){
+    const pricing=window.RVAFoundationsPricing;
+    const foundations=pricing?.isFoundations(plan)??(plan.program_code==='holistic-foundations');
+    if(!foundations||plan.external_payment||plan.amount_cents===0)return null;
+    const tier=pricing?.tier(plan);
+    if(tier)return tier;
+    // Keep the established-member annual contract distinct from today's offers.
+    if(plan.plan_code==='holistic_foundations_annual_established'&&plan.billing_cadence==='annual')return null;
+    const name=plan.catalog_only?'Catalog plan':plan.plan_code==='holistic_foundations_monthly_flex'?'Monthly Flex':'Other plan';
+    return {name,label:name+' · Review the recorded terms with Finance.'};
+  }
+  function planText(plan,terms=foundationsTerms(plan)){
+    if(terms)return terms.label;
     const name=plan.display_name||plan.name||plan.plan_code;
     if(plan.catalog_only)return plan.catalog_cents==null?name:name+' · '+catalogPrice(plan);
     return name+' · '+approvedPrice(plan);
@@ -109,15 +121,16 @@
       else if(el('lifecycle-program').value&&!programPlans().length)box.append(node('p','No approved price for this market. Ask an Owner to review the program.'));
       return;
     }
-    box.append(node('strong',planText(plan)));
-    if(plan.description)box.append(node('p',plan.description));
+    const terms=foundationsTerms(plan);
+    box.append(node('strong',planText(plan,terms)));
+    if(!terms&&plan.description)box.append(node('p',plan.description));
     if(plan.catalog_only){
       const duration=plan.duration_days?plan.duration_days+' days':plan.minimum_commitment_months?plan.minimum_commitment_months+' months':'Flexible duration';
       box.append(node('p',duration+' · Catalog assignment only. Confirm pricing with the coach before recording an external payment.'));
       return;
     }
     const eligibility=plan.eligibility||{};
-    if(plan.minimum_contract_amount_cents)box.append(node('p',money(plan.minimum_contract_amount_cents,plan.currency)+' minimum.'));
+    if(!terms&&plan.minimum_contract_amount_cents)box.append(node('p',money(plan.minimum_contract_amount_cents,plan.currency)+' minimum.'));
     if(plan.plan_code==='holistic_foundations_annual_established'){
       box.append(node('p',eligibility.eligible?`Annual Discount Eligible (${eligibility.qualifying_months||0} qualifying months).`:`Annual plan unavailable: ${eligibility.reason||'six qualifying months required'}.`));
       override.hidden=readOnly||!!eligibility.eligible;
@@ -131,6 +144,11 @@
   function renderPlans(){
     const select=el('lifecycle-plan'),current=state?.plan_code||state?.enrollment_plan?.plan_code;
     const plans=programPlans();
+    if(el('lifecycle-program').value==='holistic-foundations'){
+      // Only order the displayed options. Keep the saved selection and server IDs.
+      const order=plan=>window.RVAFoundationsPricing?.tier(plan)?.months??Infinity;
+      plans.sort((a,b)=>order(a)-order(b));
+    }
     select.replaceChildren(new Option('Choose an approved plan',''));
     for(const plan of plans){
       const option=new Option(planText(plan),plan.plan_code);
@@ -209,9 +227,13 @@
     el('client-lifecycle-section').hidden=false;
     const agreementState=state.agreement_publication_status==='held'?'Publication held — legal review pending':state.agreement_status?.replaceAll('_',' ')||'Not prepared';
     const saved=state.enrollment_plan||options.plans?.find(plan=>plan.plan_code===state.plan_code);
-    const billing=saved?.catalog_only?catalogPrice(saved):state.amount_cents!=null?approvedPrice(state,true):'Not selected';
+    // Use the saved activation and its snapshot, never the current offer's price.
+    const terms=state.plan_code||state.amount_cents!=null||state.enrollment_plan
+      ?foundationsTerms({...state.enrollment_plan,...state}):null;
+    const planName=terms?.name||saved?.display_name||state.plan_code||'Not selected';
+    const billing=terms?.label||(saved?.catalog_only?catalogPrice(saved):state.amount_cents!=null?approvedPrice(state,true):'Not selected');
     const payment=saved?.catalog_only?'Not configured':state.payment_satisfied===true?(state.payment_status==='waived'?'Waived':'Confirmed'):state.enrollment_created?'Awaiting payment':'Not prepared';
-    const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:state.program_name||'Not selected',Plan:saved?.display_name||state.plan_code||'Not selected',Market:state.market_code?`${state.market_code} / ${state.currency}`:options.market_code||'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:payment,Membership:state.membership_status||'Not prepared',Access:state.member_access||'Not prepared'};
+    const values={Recipient:state.email||'Email required',Account:state.account_claimed?'Verified account linked':'Setup not complete',Enrollment:state.enrollment_created?'Saved':'Not started',Program:state.program_name||'Not selected',Plan:planName,Market:state.market_code?`${state.market_code} / ${state.currency}`:options.market_code||'Set client country',Billing:billing,Agreement:agreementState,Invitation:state.invitation?(state.invitation.provider_accepted?'Provider accepted (receipt not verified)':state.invitation.status):'Not sent',Payment:payment,Membership:state.membership_status||'Not prepared',Access:state.member_access||'Not prepared'};
     const external=state.external_payment;
     if(external){
       const format=cents=>money(cents,external.currency);
