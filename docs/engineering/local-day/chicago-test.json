@@ -1,0 +1,184 @@
+{
+  "actual": {
+    "day": "2026-12-21",
+    "zone": "America/Chicago",
+    "at_local": "2026-12-21T15:27:28.670724",
+    "next_date": "2026-12-22",
+    "mission_day": 25,
+    "rolled_back": true,
+    "routine_day": "2026-12-21",
+    "mission_done": true,
+    "routine_done": true,
+    "stale_mission": "PT409",
+    "server_instant": "2026-12-21T21:27:28.670724+00:00",
+    "retained_credit": 2,
+    "routine_receipt": "2026-12-21",
+    "next_mission_day": 26,
+    "actual_other_zone": "Pacific/Kiritimati",
+    "next_mission_done": false,
+    "next_routine_done": false,
+    "stale_routine_read": "22023",
+    "mission_credits_before": 1,
+    "mission_credits_after_repeat": 2
+  },
+  "simulated": {
+    "zone": "America/Chicago",
+    "cases": [
+      {
+        "date": "2026-12-21",
+        "rolled_back": true,
+        "local_day_hours": 24
+      },
+      {
+        "date": "2026-03-08",
+        "rolled_back": true,
+        "local_day_hours": 23
+      }
+    ],
+    "timeline": [
+      {
+        "utc": "2026-12-21T23:59:59",
+        "local": "2026-12-21T17:59:59",
+        "habit_date": "2026-12-21",
+        "habit_done": false,
+        "mission_day": 25,
+        "mission_date": "2026-12-21",
+        "mission_done": false,
+        "routine_receipt": null,
+        "mission_credit_delta": 0
+      },
+      {
+        "utc": "2026-12-22T00:00:00",
+        "local": "2026-12-21T18:00:00",
+        "habit_date": "2026-12-21",
+        "habit_done": false,
+        "mission_day": 25,
+        "mission_date": "2026-12-21",
+        "mission_done": false,
+        "routine_receipt": null,
+        "mission_credit_delta": 0
+      },
+      {
+        "utc": "2026-12-22T01:59:59",
+        "local": "2026-12-21T19:59:59",
+        "habit_date": "2026-12-21",
+        "habit_done": false,
+        "mission_day": 25,
+        "mission_date": "2026-12-21",
+        "mission_done": false,
+        "routine_receipt": null,
+        "mission_credit_delta": 0
+      },
+      {
+        "utc": "2026-12-22T02:00:00",
+        "local": "2026-12-21T20:00:00",
+        "habit_date": "2026-12-21",
+        "habit_done": true,
+        "mission_day": 25,
+        "mission_date": "2026-12-21",
+        "mission_done": true,
+        "routine_receipt": "2026-12-21",
+        "mission_credit_delta": 1
+      },
+      {
+        "utc": "2026-12-22T05:59:59",
+        "local": "2026-12-21T23:59:59",
+        "habit_date": "2026-12-21",
+        "habit_done": true,
+        "mission_day": 25,
+        "mission_date": "2026-12-21",
+        "mission_done": true,
+        "routine_receipt": "2026-12-21",
+        "mission_credit_delta": 1
+      },
+      {
+        "utc": "2026-12-22T06:00:00",
+        "local": "2026-12-22T00:00:00",
+        "habit_date": "2026-12-22",
+        "habit_done": false,
+        "mission_day": 26,
+        "mission_date": "2026-12-22",
+        "mission_done": false,
+        "routine_receipt": "2026-12-21",
+        "mission_credit_delta": 1
+      },
+      {
+        "utc": "2026-03-08T06:00:00",
+        "local": "2026-03-08T00:00:00",
+        "habit_date": "2026-03-08",
+        "habit_done": false,
+        "mission_day": 10,
+        "mission_date": "2026-03-08",
+        "mission_done": false,
+        "routine_receipt": null,
+        "mission_credit_delta": 0
+      },
+      {
+        "utc": "2026-03-08T07:59:59",
+        "local": "2026-03-08T01:59:59",
+        "habit_date": "2026-03-08",
+        "habit_done": false,
+        "mission_day": 10,
+        "mission_date": "2026-03-08",
+        "mission_done": false,
+        "routine_receipt": null,
+        "mission_credit_delta": 0
+      },
+      {
+        "utc": "2026-03-08T08:00:00",
+        "local": "2026-03-08T03:00:00",
+        "habit_date": "2026-03-08",
+        "habit_done": false,
+        "mission_day": 10,
+        "mission_date": "2026-03-08",
+        "mission_done": false,
+        "routine_receipt": null,
+        "mission_credit_delta": 0
+      },
+      {
+        "utc": "2026-03-09T00:00:00",
+        "local": "2026-03-08T19:00:00",
+        "habit_date": "2026-03-08",
+        "habit_done": false,
+        "mission_day": 10,
+        "mission_date": "2026-03-08",
+        "mission_done": false,
+        "routine_receipt": null,
+        "mission_credit_delta": 0
+      },
+      {
+        "utc": "2026-03-09T01:00:00",
+        "local": "2026-03-08T20:00:00",
+        "habit_date": "2026-03-08",
+        "habit_done": true,
+        "mission_day": 10,
+        "mission_date": "2026-03-08",
+        "mission_done": true,
+        "routine_receipt": "2026-03-08",
+        "mission_credit_delta": 1
+      },
+      {
+        "utc": "2026-03-09T04:59:59",
+        "local": "2026-03-08T23:59:59",
+        "habit_date": "2026-03-08",
+        "habit_done": true,
+        "mission_day": 10,
+        "mission_date": "2026-03-08",
+        "mission_done": true,
+        "routine_receipt": "2026-03-08",
+        "mission_credit_delta": 1
+      },
+      {
+        "utc": "2026-03-09T05:00:00",
+        "local": "2026-03-09T00:00:00",
+        "habit_date": "2026-03-09",
+        "habit_done": false,
+        "mission_day": 11,
+        "mission_date": "2026-03-09",
+        "mission_done": false,
+        "routine_receipt": "2026-03-08",
+        "mission_credit_delta": 1
+      }
+    ]
+  }
+}

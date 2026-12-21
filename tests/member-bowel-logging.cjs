@@ -13,9 +13,15 @@ async function fixture(t, intercept = () => undefined) {
   const dom = new JSDOM(read('index.html'), {runScripts:'outside-only', url:'https://test.invalid/member/nutrition/'});
   const w = dom.window;
   t.after(() => w.close());
+  let clock = [2026, 11, 21, 23, 58];
   w.Date = class extends Date {
-    constructor(...args) { super(...(args.length ? args : [2026, 11, 21, 23, 58])); }
+    constructor(...args) { super(...(args.length ? args : clock)); }
   };
+  function midnight() {
+    clock = [2026, 11, 22, 0, 0];
+    w.dispatchEvent(new w.CustomEvent('rva:local-day'));
+    return tick();
+  }
   const calls = [], rows = new Map();
   const client = {rpc: async (name, args = {}) => {
     calls.push({name, args: structuredClone(args)});
@@ -49,8 +55,64 @@ async function fixture(t, intercept = () => undefined) {
   }
   const dispose = w.RVAClientNutrition.mount({root, client, initialDate:today});
   await tick();
-  return {w, b, n, rows, calls, root, dispose};
+  return {w, b, n, rows, calls, root, dispose, midnight};
 }
+
+test('Midnight preserves a bowel draft and saves it to the original diary date before showing Today', async t => {
+  const {w, b, n, midnight, rows} = await fixture(t);
+  b('details').click();
+  b('note').value = 'Test note';
+  b('note').dispatchEvent(new w.Event('input', {bubbles:true}));
+  await midnight();
+  assert.equal(b('date').value, today);
+  assert.equal(b('time').value, '23:58');
+  assert.equal(b('note').value, 'Test note');
+  assert.match(n('diary-status').textContent, /Choose Today/);
+  b('save').click();
+  await tick();
+  assert.equal(rows.size, 1);
+  assert.equal([...rows.values()][0].log_date, today);
+  assert.equal(n('date').value, '2026-12-22');
+  assert.equal(b('list').childElementCount, 0);
+  n('prev').click();
+  await tick();
+  assert.match(b('list').textContent, /23:58.*Test note/);
+});
+
+test('An in-flight one-tap log keeps its original timestamp and advances only after confirmation', async t => {
+  let finish;
+  const {b, n, midnight, calls} = await fixture(t, name => {
+    if (name === 'save_my_bowel_entry') return new Promise(resolve => { finish = resolve; });
+  });
+  b('now').click();
+  await midnight();
+  assert.equal(n('date').value, today);
+  assert.equal(n('prev').disabled, true);
+  finish({data:'TEST'});
+  await tick();
+  assert.equal(n('prev').disabled, false);
+  assert.equal(n('date').value, '2026-12-22');
+  const saves = calls.filter(c => c.name === 'save_my_bowel_entry');
+  assert.equal(saves.length, 1);
+  assert.equal(saves[0].args.p_date, today);
+  assert.equal(saves[0].args.p_time, '23:58');
+  assert.deepEqual(calls.filter(c => c.name === 'get_my_bowel_day').map(c => c.args.p_date), [today, '2026-12-22']);
+});
+
+test('Canceling the bowel editor after midnight preserves a separate meal draft', async t => {
+  const {w, b, n, midnight} = await fixture(t);
+  n('search').value = 'Almonds';
+  n('search').dispatchEvent(new w.Event('input', {bubbles:true}));
+  b('details').click();
+  await midnight();
+  b('cancel').click();
+  await tick();
+  assert.equal(n('date').value, today);
+  assert.equal(n('search').value, 'Almonds');
+  n('today').click();
+  await tick();
+  assert.equal(n('date').value, '2026-12-22');
+});
 
 test('One tap logs the actual local date and time once, including from a historical day', async t => {
   const {b, n, calls} = await fixture(t);

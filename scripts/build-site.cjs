@@ -23,7 +23,7 @@ function build(env=process.env,output=path.join(root,'dist')){
  const staffHelp=preview?.name==='staff-help';
  const publicFiles=require('../config/public-files.json');
  const files=staffHelp
-  ? publicFiles.filter(file=>file==='portal/index.html'||(/^(assets|css|data|js|portal)\//.test(file)&&!file.endsWith('.html')))
+  ? publicFiles.filter(file=>file==='portal/index.html'||file==='member/navigation/local-day.js'||(/^(assets|css|data|js|portal)\//.test(file)&&!file.endsWith('.html')))
   : [...publicFiles,...(enrollmentPayments?enrollmentCheckoutFiles:[]),...intake];
  // Resolve and validate before touching the output; never publish the repository root.
  if(path.resolve(output)===root)throw Error('Cannot publish repository root');
