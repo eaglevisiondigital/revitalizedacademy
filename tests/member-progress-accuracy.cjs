@@ -68,6 +68,26 @@ test('My Program opens four tracking tools and summarizes seven days without cha
   assert.equal(dashboard.find('.rva-quick-track, .rva-program-week'), null);
 });
 
+test('A local midnight keeps the drawer and the selected Progress range', async t => {
+  for (const [query, days] of [['?section=program', 7], ['', 30]]) {
+    const {w, find, calls} = await openProgress(t, query);
+    const drawer = find('#shell-menu');
+    assert.ok(drawer);
+    w.Date = class extends Date {
+      constructor(...args) { super(...(args.length ? args : [2026, 11, 22])); }
+    };
+    w.dispatchEvent(new w.CustomEvent('rva:local-day'));
+    await settle();
+    const reads = calls.filter(([name]) => name === 'get_my_client_progress');
+    assert.equal(reads.length, 2);
+    assert.equal(reads[1][1].p_days, days);
+    assert.equal(reads[1][1].p_end_date, '2026-12-22');
+    assert.equal(find('#shell-menu'), drawer);
+    assert.equal(w.document.querySelectorAll('.shell-toggle').length, 1);
+    assert.equal(w.document.querySelectorAll('.rva-quick-track a').length, days === 7 ? 4 : 0);
+  }
+});
+
 test('The daily shortcut respects member access and opens a blank Bristol choice without saving', async t => {
   const query = '?section=program&action=daily';
   const denied = await openProgress(t, query, false);

@@ -113,7 +113,7 @@ module.exports = async function agreementPreview(env, config, destination) {
       'js/foundations-pricing.js',
       'member/index.html', 'member/onboarding/index.html', 'member/onboarding/onboarding.css', script,
       'member/profile-preferences.js', 'member/profile-photo/profile-photo.js',
-      'member/navigation/member-dock.css', 'member/navigation/member-dock.js',
+      'member/navigation/member-dock.css', 'member/navigation/member-dock.js', 'member/navigation/local-day.js',
       'member/app/index.html', 'member/app/client-home.css', 'member/app/client-shell.js',
       'member/app/dashboard-view.js', 'member/app/health-mission.css', 'member/app/health-mission.js',
       'member/app/home-profile-photo.js', 'member/app/member-intake.css', 'member/app/member-intake.js',

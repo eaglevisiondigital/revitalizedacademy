@@ -1,3 +1,9 @@
+## Member local midnight · December 21, 2026 · Draft #391
+
+Rebased on `c0bc4c6` with the workout player and the Progress shortcut from #419. The [Chicago TEST verification](docs/engineering/local-day/chicago-test.md) covers the existing three-track migration, a synthetic member’s mission and habit receipts, and the 23-hour spring day. Repeated mission saves preserved one credit per local day. All TEST writes rolled back.
+
+The shared drawer retains My Program’s seven-day range and Dashboard’s 30-day range. An open bowel entry stays on its original diary date until saved or canceled. The three [local-day migrations](docs/engineering/member-local-clock.md) were applied and verified in production before this rebase. Their SQL is unchanged. The web client remains a draft.
+
 ## Member workout player · December 21, 2026 · draft #419
 
 [Workout review and signed-in TEST screenshots](docs/engineering/workout-player/README.md). My Program → Workouts combines the published library with For You. The player follows the selected exercise's video, sets, reps, duration, rest and instructions. Progress quick start opens the next personal session. Five original movement examples cover blank video fields for the documented 5x15 exercises, pending coach review. The synthetic plan stayed at 1 of 2 complete. The temporary TEST workout and four added exercises are archived. No schema change, merge or production deployment.
@@ -60,6 +66,14 @@ The [production build check](docs/engineering/portal-workspaces/recheck/producti
 
 Testing used synthetic accounts. Family Requests stayed hidden, and four Advocate sections showed unavailable views. No production, database or permission changes. A separate mobile review can address the narrow Advocate heading and light menu icons.
 
+## Local calendar and Habit Tracker · December 17, 2026 · TEST
+
+In an open tab, crossing the date line changed the stored day but left the previous zone on the visible date and seven history labels. The browser now formats each local calendar date consistently, including screen reader descriptions. Day selection and RPC arguments still use the device time zone. The eight calendar RPCs now restore the previous zone explicitly, matching the installed managed PostgreSQL functions. Grants and access checks are unchanged.
+
+Run `node --test tests/member-local-day.cjs` for the Chromium travel regression. It moves from Honolulu to Kiritimati and back, and checks the displayed date, weekday labels, accessible descriptions and the requested calendar day and zone.
+
+The three changes were already installed together on TEST in `20261217134441`. No replay was needed. All 18 changed function bodies and 10 new grants and configurations match the corrected candidate. The separate TEST habit reader has a fixture-specific gate. In a rolled-back TEST transaction, day 10 advanced to 11 with four completions resetting to zero, the end of day 40 closed the mission, and stale and cross-role writes were denied. Both challenge roles and the paid Advisor date window were checked. The isolated UTC backend suite passed 498 checks. See [rollout notes](docs/engineering/member-local-clock.md). No production changes.
+
 ## Member password recovery · December 15, 2026 · PR only
 
 Production `member-password-reset` v10 already handles previously invited, released trial reservations. This candidate brings the same eligibility checks into main, adds a scoped **Send password reset** action in People, and records sanitized outcomes for self-service and staff requests. The [owner procedure](docs/operations/member-password-recovery.md) covers immediate recovery, verification and rollback. No bulk account changes are needed.
@@ -73,6 +87,14 @@ The candidate based on `2f0ddd8` packages both sides of Community Wins, links Co
 ## Member Community Like colors · December 15, 2026 · PR only
 
 Both hearts and the liked label use emerald `#073D27`. Contrast is 9.99:1 on the pale green `#D7EDDD` pill and 11.87:1 for the outline on cream. Only `member/community/board.css` changed in the 726-file local build. [Mobile and desktop screenshots](docs/engineering/community-like/) show the same synthetic post before and after. No pixels changed outside Like. No deployment.
+
+## Member daily boundaries · December 16, 2026 · PR only
+
+[Member calendar audit and rollout](docs/engineering/member-local-clock.md) covers missions, habits, nutrition and challenge entries. The candidate needs the core migration and both member-app and client-nutrition SQL tracks before the new browser calls can work. Local tests use synthetic records. No hosted migration or publication.
+
+## Daily reset review · December 16, 2026 · Isolated preview only
+
+The [member calendar audit and mobile evidence](docs/engineering/local-day/README.md) cover Mission, Home, Habits, nutrition, Advisor, challenges, assigned workouts and Progress. The browser uses device-local midnight and refreshes on resume. Hosted proof requires the matching core, member-app and client-nutrition migrations in an isolated environment.
 
 ## Nutrition context · December 15, 2026 · PR only
 

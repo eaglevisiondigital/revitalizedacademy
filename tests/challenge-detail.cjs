@@ -108,10 +108,12 @@ test('detail saves a daily entry, corrects it with the next revision, handles st
   }
   assert.equal(state.calls.length,2);
   assert.deepEqual(state.calls[1].args, {p_enrollment:row.enrollment_id,p_day:row.day,p_value:2500,
-    p_actor:row.actor,p_definition:row.definition,p_revision:'rev2'});
-  state.overrides.member_challenges={error:{code:'40001'}};
-  submit();await tick();
-  assert.match(body.textContent,/Reload before/);
+    p_actor:row.actor,p_definition:row.definition,p_revision:'rev2',p_time_zone:Intl.DateTimeFormat().resolvedOptions().timeZone});
+  for (const code of ['40001','PT409']) {
+    state.overrides.member_challenges={error:{code}};
+    submit();await tick();
+    assert.match(body.textContent,/Reload before/);
+  }
   assert.equal(body.querySelector('button').disabled,false);
   show({can_record:false,enrollment_status:'paused'});
   assert.equal(body.querySelector('form'),null);
@@ -191,7 +193,7 @@ test('challenge creator can edit from the contact drawer or log private progress
   const calls = [];
   state.overrides.challenge_owner_progress = args=>{
     calls.push({...args});
-    return args.p_value == null ? {data} : {error:{code:'40001'}};
+    return args.p_value == null ? {data} : {error:{code:'PT409'}};
   };
   mine()[0].click();
   await tick();
@@ -200,10 +202,17 @@ test('challenge creator can edit from the contact drawer or log private progress
   form.requestSubmit();
   form.requestSubmit();
   await tick();
-  assert.deepEqual(calls,[{p_challenge:original.id},
-    {p_challenge:original.id,p_value:1250,p_day:data.day,p_definition:'rev1',p_revision:null}]);
+  const p_time_zone = window.Intl.DateTimeFormat().resolvedOptions().timeZone;
+  assert.deepEqual(calls,[{p_challenge:original.id,p_time_zone},
+    {p_challenge:original.id,p_value:1250,p_day:data.day,p_definition:'rev1',p_revision:null,p_time_zone}]);
   assert.match(status().textContent,/Reopen My progress/);
   assert.equal(form.querySelector('button').disabled,true);
+  Object.assign(data,{day:'2026-12-16',entry:null});
+  window.dispatchEvent(new window.CustomEvent('rva:local-day'));
+  await tick();
+  assert.equal(form.elements.amount.value,'');
+  assert.match(form.textContent,/2026-12-16 \(local time\)/);
+  assert.equal(form.querySelector('button').disabled,false);
   assert.equal(state.calls.filter(c=>c.table==='challenge_enrollments' && c.op!=='select').length,0);
   d.querySelector('.challenge-owner .program-content-close').click();
   let finish;
