@@ -187,6 +187,46 @@
     });
   }
 
+  // Nutrition access alone does not authorize this log. Both the drawer and
+  // Meals request the selected day only when the coach opens this section.
+  function bowelPanel(context){
+    const panel=textNode("details","","client-nutrition-panel");
+    panel.dataset.bowelReview="";
+    panel.append(textNode("summary","Bowel movements"));
+    const list=textNode("div","");
+    list.setAttribute("aria-live","polite");
+    panel.append(list);
+    let request=0;
+    panel.addEventListener("toggle",async()=>{
+      const id=++request;
+      const current=()=>id===request&&panel.open&&loadedContext===context&&currentContext(context);
+      list.replaceChildren();
+      if(!current())return;
+      list.textContent="Loading entries…";
+      try{
+        const {data:day,error}=await client.rpc("coach_get_bowel_day",{
+          p_contact_id:context.contact,p_date:context.date
+        });
+        if(!current())return;
+        if(error?.code==="42501"){panel.remove();return;}
+        if(error||!Array.isArray(day?.items))throw Error();
+        const rows=day.items.map(entry=>{
+          if(entry.log_date!==context.date||!/^([01]\d|2[0-3]):[0-5]\d/.test(entry.log_time))throw Error();
+          const row=textNode("div","","client-nutrition-review-row");
+          const time=entry.log_time.slice(0,5);
+          row.append(textNode("b",entry.bristol_type==null?time:time+" · Bristol type "+entry.bristol_type));
+          if(entry.note)row.append(textNode("div",entry.note));
+          return row;
+        });
+        list.replaceChildren(textNode("small",formatDateOnly(context.date)+" · Member time · Read only"),...rows);
+        if(!rows.length)list.append(textNode("span","No bowel movements logged for this day."));
+      }catch{
+        if(current())list.textContent="Could not load entries. Reopen to try again.";
+      }
+    });
+    return panel;
+  }
+
   function renderItems(){
     const root=el("client-nutrition-review-items");
     if(!root)return;
@@ -433,6 +473,7 @@
       "Current goals apply to all comparisons. Averages use only days with reported values. Partial totals can understate intake.";
     renderSummary();
     renderItems();
+    el("client-nutrition-review-items")?.append(bowelPanel(loadedContext));
     renderTargets();
     renderTrends();
   }
@@ -583,17 +624,17 @@
     updateVisibility();
   });
 
-  document.addEventListener("ra:permissions-refresh",()=>{
-    permissionsRefreshing=true;
-    updateVisibility();
-  });
+  for(const event of ["ra:permissions-refresh","ra:staff-access-reset","ra:staff-access-refreshing","ra:staff-access-unavailable"]){
+    document.addEventListener(event,()=>{
+      permissionsRefreshing=true;
+      updateVisibility();
+    });
+  }
   document.addEventListener("ra:permissions-loaded",()=>{
     permissionsRefreshing=false;
     updateVisibility();
     if(open&&loadedContext&&!pendingMutation&&loadedContext.canEdit!==Boolean(portal.hasPermission?.("plan.override")))renderTargets();
   });
 
-  document.addEventListener("ra:staff-access-reset",closeReview);
-  document.addEventListener("ra:staff-access-refreshing",closeReview);
   updateVisibility();
 })();

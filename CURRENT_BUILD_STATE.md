@@ -12,6 +12,12 @@ The [hosted route check](.github/workflows/agreement-preview.yml) verifies the P
 
 DT signed out the TEST member, signed in with the new password and confirmed that the dashboard opened with the agreement still signed. After integrating #415, the preview includes the Foundations pricing helper. The [signed-out Chrome check](tests/agreement-preview-hosted.cjs) verifies the deployed pricing, retry and form guards without member credentials.
 
+## Bowel movement logging · December 21, 2026 · Draft
+
+Members can log a bowel movement beside Hydration, edit or delete it, browse by diary day and see trailing 7-day and 30-day counts. Review Nutrition and Meals share the read-only coach panel. The [migration](supabase/environment-migrations/member-app/20261221183943_bowel_logging.sql) requires an active assignment and existing private health access for coach reads.
+
+The [synthetic browser walk](docs/engineering/bowel-logging/README.md) passed on hosted Supabase TEST after migration `20261221204806_bowel_logging`. The locally served PR build saved, edited, reloaded and deleted one entry. The assigned coach saw it read-only and an unassigned contact request returned 403. The table was empty after deletion. No frontend deployment, merge or production changes.
+
 ## Holistic Foundations pricing presentation · December 21, 2026 · PR #415
 
 The [surface audit](docs/engineering/holistic-pricing/README.md) covers public, member and staff pricing, checkout labels and agreement prefill. The branch migration changes only the minimum for `holistic_foundations_monthly_99` from one month and $99 to three months and $297. The rate stays $99/month. The separate offers remain $267 for 3 months paid up front, $474 for 6 months and $828 for 12 months. The program-wide default, existing enrollments, agreement templates and payment processing are unchanged. No production migration or deployment.

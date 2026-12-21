@@ -105,7 +105,8 @@ async function checkReview(page,which,width){
   const series=panel.locator('.client-nutrition-trend-row');
   assert.equal(await series.count(),2);
   assert.match(await series.last().innerText(),meals?/60%/:/50%/);
-  const details=panel.locator('.client-nutrition-review-items > .client-nutrition-panel');
+  const details=panel.locator('.client-nutrition-review-items > .client-nutrition-panel')
+    .filter({has:page.locator('summary', {hasText:'All nutrients'})});
   await details.locator('summary').click();
   await details.getByRole('searchbox').waitFor();
   assert.equal(await details.locator('.client-nutrition-review-row').count(),102);

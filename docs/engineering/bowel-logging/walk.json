@@ -1,0 +1,380 @@
+{
+  "project": "ferlxtisjxdvkjkgkqiy",
+  "application": "PR 418 build served on loopback",
+  "source": "Hosted Supabase TEST",
+  "timeZone": "America/Chicago",
+  "requests": [
+    {
+      "time": "2026-12-21T20:50:19.345Z",
+      "step": "preflight",
+      "actor": "member",
+      "endpoint": "/auth/v1/user",
+      "status": 200,
+      "fixture": "verified synthetic TEST"
+    },
+    {
+      "time": "2026-12-21T20:50:19.984Z",
+      "step": "preflight",
+      "actor": "coach",
+      "endpoint": "/auth/v1/user",
+      "status": 200,
+      "fixture": "verified synthetic TEST"
+    },
+    {
+      "time": "2026-12-21T20:50:20.184Z",
+      "step": "preflight",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29a5e-9713-7cdb-8964-c737f2a3b052",
+      "day": "2026-12-21",
+      "items": [],
+      "count_7": 0,
+      "count_30": 0
+    },
+    {
+      "time": "2026-12-21T20:50:20.411Z",
+      "step": "preflight",
+      "actor": "coach",
+      "endpoint": "/rest/v1/rpc/coach_get_bowel_day",
+      "status": 200,
+      "requestId": "01a29a5e-9804-70af-a89c-d6d79fcbac08",
+      "day": "2026-12-21",
+      "items": []
+    },
+    {
+      "time": "2026-12-21T20:50:21.920Z",
+      "step": "baseline",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_client_nutrition_access",
+      "status": 200,
+      "requestId": "01a29a5e-9dfe-7f46-8338-edfa4183bc85"
+    },
+    {
+      "time": "2026-12-21T20:50:22.242Z",
+      "step": "baseline",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_client_nutrition",
+      "status": 200,
+      "requestId": "01a29a5e-9f31-7634-ab16-318b8e353dc4"
+    },
+    {
+      "time": "2026-12-21T20:50:22.489Z",
+      "step": "baseline",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29a5e-a054-792d-a046-93b81f84add1",
+      "day": "2026-12-21",
+      "items": [],
+      "count_7": 0,
+      "count_30": 0
+    },
+    {
+      "time": "2026-12-21T20:50:22.891Z",
+      "step": "save",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/save_my_bowel_entry",
+      "status": 200,
+      "requestId": "01a29a5e-a1da-7a89-9c6d-c1c47c983792",
+      "day": "2026-12-21",
+      "action": "insert",
+      "entryId": "619fee46-9277-43ff-8312-2ac474ac462b"
+    },
+    {
+      "time": "2026-12-21T20:50:23.060Z",
+      "step": "save",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29a5e-a27d-756d-a6df-eb6ff0dab729",
+      "day": "2026-12-21",
+      "items": [
+        {
+          "id": "619fee46-9277-43ff-8312-2ac474ac462b",
+          "log_date": "2026-12-21",
+          "log_time": "14:50:00",
+          "bristol_type": null,
+          "note": null
+        }
+      ],
+      "count_7": 1,
+      "count_30": 1
+    },
+    {
+      "time": "2026-12-21T20:50:23.954Z",
+      "step": "edit",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/save_my_bowel_entry",
+      "status": 200,
+      "requestId": "01a29a5e-a60b-7079-a4b5-ba56e5467e54",
+      "day": "2026-12-21",
+      "action": "edit",
+      "entryId": "619fee46-9277-43ff-8312-2ac474ac462b"
+    },
+    {
+      "time": "2026-12-21T20:50:24.122Z",
+      "step": "edit",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29a5e-a6ac-708a-803f-30feee6c3972",
+      "day": "2026-12-21",
+      "items": [
+        {
+          "id": "619fee46-9277-43ff-8312-2ac474ac462b",
+          "log_date": "2026-12-21",
+          "log_time": "08:15:00",
+          "bristol_type": 4,
+          "note": "TEST 418 diary walk"
+        }
+      ],
+      "count_7": 1,
+      "count_30": 1
+    },
+    {
+      "time": "2026-12-21T20:50:24.845Z",
+      "step": "previous day",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_client_nutrition",
+      "status": 200,
+      "requestId": "01a29a5e-a975-7658-aece-372d9ea096d1"
+    },
+    {
+      "time": "2026-12-21T20:50:25.033Z",
+      "step": "previous day",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29a5e-aa3f-7565-9f9a-c54dc00fe815",
+      "day": "2026-12-20",
+      "items": [],
+      "count_7": 0,
+      "count_30": 0
+    },
+    {
+      "time": "2026-12-21T20:50:25.746Z",
+      "step": "return to day",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_client_nutrition",
+      "status": 200,
+      "requestId": "01a29a5e-acdb-7a00-871d-c7bdcef8b209"
+    },
+    {
+      "time": "2026-12-21T20:50:25.921Z",
+      "step": "return to day",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29a5e-adba-71b1-a785-a2a1d8324407",
+      "day": "2026-12-21",
+      "items": [
+        {
+          "id": "619fee46-9277-43ff-8312-2ac474ac462b",
+          "log_date": "2026-12-21",
+          "log_time": "08:15:00",
+          "bristol_type": 4,
+          "note": "TEST 418 diary walk"
+        }
+      ],
+      "count_7": 1,
+      "count_30": 1
+    },
+    {
+      "time": "2026-12-21T20:50:27.042Z",
+      "step": "reload",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_client_nutrition_access",
+      "status": 200,
+      "requestId": "01a29a5e-b215-73b3-a24a-9a98f06a6c42"
+    },
+    {
+      "time": "2026-12-21T20:50:27.258Z",
+      "step": "reload",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_client_nutrition",
+      "status": 200,
+      "requestId": "01a29a5e-b2e6-7ab5-a2b2-7e2cad642cef"
+    },
+    {
+      "time": "2026-12-21T20:50:27.563Z",
+      "step": "reload",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29a5e-b414-7f25-92cc-d09ab2735b51",
+      "day": "2026-12-21",
+      "items": [
+        {
+          "id": "619fee46-9277-43ff-8312-2ac474ac462b",
+          "log_date": "2026-12-21",
+          "log_time": "08:15:00",
+          "bristol_type": 4,
+          "note": "TEST 418 diary walk"
+        }
+      ],
+      "count_7": 1,
+      "count_30": 1
+    },
+    {
+      "time": "2026-12-21T20:50:29.810Z",
+      "step": "coach review",
+      "actor": "coach",
+      "endpoint": "/rest/v1/rpc/get_my_staff_access",
+      "status": 200,
+      "requestId": "01a29a5e-bce3-7aaa-8659-6238e4e38a4a"
+    },
+    {
+      "time": "2026-12-21T20:50:32.417Z",
+      "step": "coach review",
+      "actor": "coach",
+      "endpoint": "/rest/v1/rpc/admin_get_client_nutrition_day",
+      "status": 200,
+      "requestId": "01a29a5e-c717-7257-8ef0-7caaa7afc009"
+    },
+    {
+      "time": "2026-12-21T20:50:33.551Z",
+      "step": "coach review",
+      "actor": "coach",
+      "endpoint": "/rest/v1/rpc/coach_get_bowel_day",
+      "status": 200,
+      "requestId": "01a29a5e-cb6f-78ca-a377-d37535221fa7",
+      "day": "2026-12-21",
+      "items": [
+        {
+          "id": "619fee46-9277-43ff-8312-2ac474ac462b",
+          "log_date": "2026-12-21",
+          "log_time": "08:15:00",
+          "bristol_type": 4,
+          "note": "TEST 418 diary walk"
+        }
+      ]
+    },
+    {
+      "time": "2026-12-21T20:50:34.400Z",
+      "step": "delete",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/delete_my_bowel_entry",
+      "status": 200,
+      "requestId": "01a29a5e-cedd-70bf-8354-a55d3e0e4d3b",
+      "entryId": "619fee46-9277-43ff-8312-2ac474ac462b",
+      "deleted": true
+    },
+    {
+      "time": "2026-12-21T20:50:34.572Z",
+      "step": "delete",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29a5e-cf8b-7c5d-8754-c97fc4d551e1",
+      "day": "2026-12-21",
+      "items": [],
+      "count_7": 0,
+      "count_30": 0
+    },
+    {
+      "time": "2026-12-21T20:50:35.420Z",
+      "step": "coach after deletion",
+      "actor": "coach",
+      "endpoint": "/rest/v1/rpc/coach_get_bowel_day",
+      "status": 200,
+      "requestId": "01a29a5e-d2c0-7343-ad96-109398b36179",
+      "day": "2026-12-21",
+      "items": []
+    },
+    {
+      "time": "2026-12-21T20:50:36.797Z",
+      "step": "member after deletion",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_client_nutrition_access",
+      "status": 200,
+      "requestId": "01a29a5e-d82e-7445-b529-95bfdf3bc64c"
+    },
+    {
+      "time": "2026-12-21T20:50:37.036Z",
+      "step": "member after deletion",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_client_nutrition",
+      "status": 200,
+      "requestId": "01a29a5e-d915-74a1-a6c9-2afc2e1e1f39"
+    },
+    {
+      "time": "2026-12-21T20:50:37.271Z",
+      "step": "member after deletion",
+      "actor": "member",
+      "endpoint": "/rest/v1/rpc/get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29a5e-d9fe-7cf5-b2f7-dcb005da2af7",
+      "day": "2026-12-21",
+      "items": [],
+      "count_7": 0,
+      "count_30": 0
+    },
+    {
+      "time": "2026-12-21T20:50:38.028Z",
+      "step": "sign out",
+      "actor": "member",
+      "endpoint": "/auth/v1/logout",
+      "status": 204,
+      "requestId": "01a29a5e-dcec-79ee-a83c-00a9318575f3"
+    },
+    {
+      "time": "2026-12-21T20:50:38.152Z",
+      "step": "sign out",
+      "actor": "coach",
+      "endpoint": "/auth/v1/logout",
+      "status": 204,
+      "requestId": "01a29a5e-dd85-7895-ba5d-d58e3a57bdf3"
+    }
+  ],
+  "applicationCommit": "d85dd36cc4b1c8a941480ab55ba0b8fcf9efd937",
+  "migration": {
+    "version": "20261221204806",
+    "name": "bowel_logging",
+    "sha256": "cf546dfc81d872ade7436adfb5df3259cfd6549e92dc6c03bcd792f51814bd4d"
+  },
+  "afterMigration": {
+    "migration_version": "20261221204806",
+    "rls": true,
+    "policies": 3,
+    "rows": 0,
+    "anon_select": false,
+    "direct_write": false,
+    "authenticated_rpcs": "{coach_get_bowel_day,delete_my_bowel_entry,get_my_bowel_day,save_my_bowel_entry}"
+  },
+  "databaseAfterDeletion": {
+    "checked_at": "2026-12-21 20:50:51.354726+00",
+    "version": "20261221204806",
+    "rls": true,
+    "remaining_by_id": 0,
+    "remaining_total": 0
+  },
+  "assignmentCheck": [
+    {
+      "time": "2026-12-21T20:51:44.976Z",
+      "actor": "coach",
+      "step": "assigned synthetic contact after deletion",
+      "endpoint": "/rest/v1/rpc/coach_get_bowel_day",
+      "requestId": "01a29a5f-e1e2-75c1-a413-310f0de9e75d",
+      "status": 200,
+      "items": []
+    },
+    {
+      "time": "2026-12-21T20:51:45.214Z",
+      "actor": "coach",
+      "step": "unassigned synthetic contact",
+      "endpoint": "/rest/v1/rpc/coach_get_bowel_day",
+      "requestId": "01a29a5f-e34c-7bcf-84ff-4747c4ec75d6",
+      "status": 403,
+      "code": "42501"
+    },
+    {
+      "time": "2026-12-21T20:51:45.368Z",
+      "actor": "coach",
+      "step": "sign out",
+      "endpoint": "/auth/v1/logout",
+      "status": 204,
+      "requestId": "01a29a5f-e3fd-7168-9736-16266f9162d1"
+    }
+  ]
+}

@@ -192,10 +192,14 @@
       requestKey = lastInput = null;
     }
     signal.addEventListener('abort', clearPrivate, { once:true });
-    document.addEventListener('ra:permissions-refresh', () => {
-      refreshing = true;
-      clearPrivate();
-    }, { signal });
+    for (const event of ['ra:permissions-refresh','ra:staff-access-reset','ra:staff-access-refreshing','ra:staff-access-unavailable']) {
+      document.addEventListener(event, () => {
+        refreshing = true;
+        // Preserve an unfinished meal draft during same-session renewal.
+        if (event === 'ra:staff-access-refreshing') clear();
+        else clearPrivate();
+      }, { signal });
+    }
     document.addEventListener('ra:permissions-loaded', () => {
       refreshing = false;
       if (!canReview()) clearPrivate();

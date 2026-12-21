@@ -11,14 +11,14 @@ const turn=()=>new Promise(resolve=>setImmediate(resolve));
 test('review asset and accessible independent private-health section are published',()=>{
  const d=new JSDOM(html).window.document;
  assert.ok(JSON.parse(fs.readFileSync(repo+'/config/public-files.json')).includes('portal/portal-nutrition-review.js'));
- assert.match(fs.readFileSync(root+'/portal/index.html','utf8'),/portal-nutrition-review\.js\?v=103/);
+ assert.match(fs.readFileSync(root+'/portal/index.html','utf8'),/portal-nutrition-review\.js\?v=104/);
  assert.ok(d.getElementById('client-nutrition-review-section'));
  assert.equal(d.getElementById('client-wellness-section').contains(d.getElementById('client-nutrition-review-panel')),false);
  assert.ok(d.getElementById('client-nutrition-date').getAttribute('aria-label'));
 });
-test('private access uses only the five approved scoped RPCs, never direct tables',()=>{
+test('private access uses only the approved nutrition and assigned coach RPCs, never direct tables',()=>{
  assert.doesNotMatch(script,/\.from\s*\(|\.insert\s*\(|\.update\s*\(|\.delete\s*\(/);
- assert.deepEqual([...script.matchAll(/\.rpc\("([^"]+)"/g)].map(m=>m[1]).sort(),['admin_clear_client_nutrient_target','admin_get_client_nutrition_day','admin_get_client_nutrition_targets','admin_get_client_nutrition_trends','admin_set_client_nutrient_target']);
+ assert.deepEqual([...script.matchAll(/\.rpc\("([^"]+)"/g)].map(m=>m[1]).sort(),['admin_clear_client_nutrient_target','admin_get_client_nutrition_day','admin_get_client_nutrition_targets','admin_get_client_nutrition_trends','admin_set_client_nutrient_target','coach_get_bowel_day']);
 });
 test('long-text styles wrap rather than truncate review content',()=>{
  const css=fs.readFileSync(root+'/portal/portal-wellness.css','utf8');
