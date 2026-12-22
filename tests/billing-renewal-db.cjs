@@ -103,6 +103,22 @@ test('TEST renewal claims bind the original, prior decline, staff access and exa
     await assert.rejects(claim('staff_retry',randomUUID()),/billing_subscription_not_due/);
     const retry=await claim('staff_retry',first.attempt.id);
     assert.notEqual(retry.attempt.id,first.attempt.id);
+    // Fork the disposable fixture after one decline to exercise recovery
+    // and a second decline without granting a second retry in either case.
+    await q('begin');
+    await outcome(retry.attempt,{status:'paid',provider_transaction_id:'1002'});
+    const recovered={event_id:'fixture-recovery',operation:'sale',status:'paid',
+      reference:retry.attempt.reference,provider_mode:'sandbox',currency:'CAD',
+      amount_cents:9900,provider_transaction_id:'1002'};
+    for (let i=0;i<2;i++) await one("select public.nmi_payment_command('webhook',$1)",[recovered]);
+    assert.equal(await claim(),null);
+    await q('reset role');
+    assert.equal(await one('select status from public.membership_subscriptions where id=$1',[subscription_id]),'active');
+    assert.equal(await one("select count(*) from private.nmi_payment_ledger where attempt_id=$1 and status='succeeded'",[retry.attempt.id]),'1');
+    assert.equal(await one("select count(*) from private.payment_invoices"),'2');
+    assert.equal(await one(`select cycle=3 and period_due_at>now() and vault_id='offline-vault'
+      and initial_transaction_id='1001' from private.nmi_billing_schedules where subscription_id=$1`,[subscription_id]),true);
+    await q('rollback');
     await outcome(retry.attempt,{status:'failed',failure_code:'nmi_202'});
     await assert.rejects(claim('staff_retry',first.attempt.id),/billing_subscription_not_due/);
     await assert.rejects(claim('staff_retry',retry.attempt.id),/billing_subscription_not_due/);
