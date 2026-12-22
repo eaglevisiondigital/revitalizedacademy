@@ -12,8 +12,8 @@ const headers={'Cache-Control':'no-store','X-Robots-Tag':'noindex'};
 function check(ok:unknown):asserts ok {if(!ok)throw Error();}
 export default async function run(req:Request,ctx:NetlifyPreviewContext){
   if(req.url!==acceptanceOrigin+config.path||req.method!=='POST'||req.body!==null||
-    req.headers.get('origin')!==acceptanceOrigin||Date.now()>=Date.parse('2026-12-22T18:05:31Z')||
-    hash(req.headers.get('x-check')||'')!=='c645eaa599b8640c3aa979717e04d12b14c2c6214526b06784b2dba832f5ad68')return new Response(null,{status:404,headers});
+    req.headers.get('origin')!==acceptanceOrigin||Date.now()>=Date.parse('2026-12-22T18:04:51Z')||
+    hash(req.headers.get('x-check')||'')!=='066532f7a8197006823b44d55b04985e06b6927d041cdc82235ceefd577ec57d')return new Response(null,{status:404,headers});
   const steps:object[]=[];
   const out={deploy:ctx.deploy?.id,steps,ok:false};
   const sessions=new Map<string,string>();
@@ -69,32 +69,20 @@ export default async function run(req:Request,ctx:NetlifyPreviewContext){
       check(safe.checkout==='test');
       const invoices=await post('staff invoices','financial','payments/staff-invoice-list',{contact_id:contact});
       check(Array.isArray(invoices));log('scoped TEST access',{checkout:'test',invoices:invoices.length});
-      const bearer=sessions.get('financial');check(bearer);
-      const member=await fetch(project+'/rest/v1/client_memberships?select=id,primary_contact_id,activation_id,program_code,status,created_at',{
-        ...defaults,method:'POST',signal:AbortSignal.timeout(5500),
-        headers:{apikey:api,'Content-Type':'application/json',Authorization:'Bearer '+bearer,Prefer:'return=representation'},
-        body:JSON.stringify({id:'26143aa1-5505-4200-917a-5190f0a06dc2',primary_contact_id:contact,program_code:'holistic-foundations',status:'paused',currency:'CAD',
-          metadata:{synthetic:true,environment:'synthetic',purpose:'rva-350-subscription-save',run:'e9e5e841-49c6-4412-8281-70dcfc659bbd'}})});
-      trace('scoped paused membership',member);
-      if(member.ok){const row=(await member.json())[0];
-        check(row.id==='26143aa1-5505-4200-917a-5190f0a06dc2'&&row.primary_contact_id===contact&&row.activation_id===null&&row.status==='paused');
-        log('unlinked verified');
-      }else{const code=(await member.json()).code;log('scoped membership declined',{code:/^[0-9A-Z]{5}$/.test(code)?code:'unknown'});}
-      const draft=await post('new one-off','financial','payments/staff-invoice-one-off',{
-        contact_id:contact,nonce:'a8496fae-a642-4a32-9ef6-e3a154dd8f3a',description:'TEST checkout verification 22 Dec e9e5e841',amount_cents:300});
-      check(draft.kind==='one_off'&&draft.status==='draft'&&draft.contact_id===contact);
-      log('draft confirmed',{invoice:draft.id});
-      const checkout=await post('staff invoice checkout','financial','payments/staff-invoice-checkout',{invoice_id:draft.id});
-      const link=new URL(checkout.url);
-      check(checkout.checkout==='test'&&link.origin===acceptanceOrigin&&link.search==='?staff_checkout=1');
-      const body={staff_checkout:true,token:link.pathname.split('/').at(-1)};
-      const summary=await post('reopen','financial','payments/refresh',body);
-      check(summary.currency==='CAD'&&summary.provider_mode==='sandbox'&&summary.status==='pending'&&
-        summary.paid_cents===0&&summary.contract_total_cents===300&&summary.invoice);
-      log('verified one-off',{amount:300,paid:0,status:'pending'});
-      const form=await post('invoice begin','financial','payments/begin',{...body,consent:true,invoice_amount_cents:300});
-      check(form.mode==='sandbox'&&form.invoice_amount_cents===300&&form.testCaptureReady===true);
-      log('one-off TEST form approved');
+      check(invoices.some((x:any)=>x.id==='6d2391ef-6268-4e67-8401-10f64e67cf64'&&x.delivery_method==='checkout'));
+      const saved=await post('staff save','financial','billing-subscriptions/staff-assign',{
+        membership_id:'26143aa1-5505-4200-917a-5190f0a06dc2',billing_plan_id:'d071c919-c793-4767-a953-ffc3f1d52bf1'});
+      const s=saved.subscription;
+      check(s.status==='pending'&&s.amount_cents===9900&&s.interval_count===1&&s.currency==='CAD'&&!s.started_at&&!s.next_charge_at);
+      log('pending monthly saved',{subscription:s.subscription_id,amount:s.amount_cents,interval:s.interval_count});
+      const setup=new URL(saved.url);
+      check(setup.origin===acceptanceOrigin&&setup.pathname==='/pay/subscription/'&&/^#[A-Za-z0-9_-]{43}$/.test(setup.hash));
+      const input={token:setup.hash.slice(1)};
+      const terms=await post('payer reload','payer','billing-subscriptions/summary',input);
+      check(terms.status===s.status&&terms.amount_cents===s.amount_cents&&terms.interval_count===s.interval_count&&terms.can_pay);
+      const form=await post('payer form','payer','billing-subscriptions/checkout',input);
+      check(form.mode==='sandbox'&&form.testCaptureReady===true);
+      log('verified payer and recurring TEST form',{consent:false,submitted:false});
       out.ok=true;
     }finally{
       for(const [role,bearer] of sessions){
