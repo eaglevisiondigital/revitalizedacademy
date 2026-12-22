@@ -197,6 +197,36 @@ test('Disposable PostgreSQL reconciles the TEST books and enforces the Owner bou
     }
     await assert.rejects(q("select public.owner_billing_report('2026-01-01','2027-01-02')"),{code:'22023'});
     await assert.rejects(q("select * from private.nmi_payment_ledger"),denied);
+    // A ledger-only scan misses these rows entirely. Use separate local
+    // transactions so the normal access-control cases keep the same baseline.
+    async function isolatedChange(change, shouldReject) {
+      await q('begin; reset role');
+      try {
+        await change();
+        await q('set role authenticated');
+        if (shouldReject) {
+          await assert.rejects(report(shouldReject==='export'),denied);
+        } else {
+          assert.deepEqual(await report(),result);
+        }
+      } finally {
+        await q('rollback');
+      }
+    }
+    for (const state of ['succeeded','failed','review']) {
+      for (const target of ['panel','export']) {
+        await isolatedChange(()=>payment(4100,'sale',state),target);
+      }
+    }
+    await isolatedChange(()=>q("update private.nmi_payment_ledger set occurred_at=occurred_at+interval '1 microsecond' where attempt_id=$1",[sale]),'panel');
+    await isolatedChange(()=>q("update private.nmi_payment_attempts set occurred_at=null where id=$1",[usd]),'export');
+    await isolatedChange(async()=>{
+      await payment(4100,'sale','processing');
+      await payment(4100,'sale','succeeded',null,'CAD',false,false,'2026-12-21');
+      await payment(4100,'sale','failed',null,'CAD',false,false,'2026-12-23');
+      await payment(9900,'refund','succeeded',receipt,'CAD',true);
+      await payment(9900,'membership_start','succeeded',null,'CAD',true,true);
+    },false);
     await q("set fixture.reject='people.export'");
     await assert.rejects(report(true),denied);
     assert.deepEqual(await report(),result);

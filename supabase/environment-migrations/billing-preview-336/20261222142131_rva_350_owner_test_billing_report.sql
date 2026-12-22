@@ -46,6 +46,24 @@ begin
     or p_from>p_through or p_through-p_from>365
   then raise exception 'Choose up to 366 UTC days' using errcode='22023'; end if;
 
+  -- Verify the projection in both directions. A ledger-first scan alone
+  -- cannot see a missing entry or one shifted outside the requested period.
+  -- Without an outcome timestamp the attempt cannot be placed in any period.
+  if exists (
+    select from private.nmi_payment_attempts a
+    where a.provider_mode='sandbox' and a.status<>'processing'
+      and (a.occurred_at is null or (a.occurred_at>=p_from::timestamptz
+        and a.occurred_at<(p_through+1)::timestamptz))
+      and not exists (
+        select from private.nmi_payment_ledger l
+        where l.attempt_id=a.id and l.provider_mode='sandbox'
+          and l.occurred_at=a.occurred_at
+      )
+      and private.billing_test_simulated_receipt(a.id) is not true
+      and (a.original_attempt_id is null
+        or private.billing_test_simulated_receipt(a.original_attempt_id) is not true)
+  ) then raise exception 'Incomplete billing scope' using errcode='42501'; end if;
+
   -- The ledger owns the amount, operation and timestamp. Each join is to
   -- a unique record. Never sum invoice or receipt rows, holds or webhooks.
   with activity as materialized (

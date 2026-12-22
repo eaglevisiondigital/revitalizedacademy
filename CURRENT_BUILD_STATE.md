@@ -1,5 +1,9 @@
 ## Billing ledger and account verification · TEST preview #350 · December 22, 2026
 
+Query API requests authenticate with a security key and send no username or password. Neither the profile nor the processor read-back identifies the key owner. Confirm key assignment separately when an exact user attribution is needed.
+
+The staged TEST report checks the ledger against final attempts in both directions. A missing projection or timestamp mismatch stops the panel and CSV. Pending processing and receipt simulations stay out of the totals. This change is staged for the separate billing TEST database only.
+
 The billing-specific private TEST security key authenticated on the same environment as the hosted TEST fields. Account mode, company and both expected currency routes matched. A separate processor report confirmed both aliases. The temporary read-only check is retired. The current authorization transport is still isolated on a different host. Keep public submission off. No transaction or signed delivery is claimed.
 
 The [isolated TEST report](supabase/environment-migrations/billing-preview-336/20261222142131_rva_350_owner_test_billing_report.sql) projects the existing ledger for the Owner panel and CSV. The installer requires the preview receipt protections, sandbox constraints, active session function and no existing public report. The wrapper enforces the exact preview origin, Owner role, session, permissions and contact scope. Test labels distinguish unverified TEST activity. Receipt simulations and related reversals are excluded. No default migration or production report change. Installation and authenticated acceptance remain outstanding.
