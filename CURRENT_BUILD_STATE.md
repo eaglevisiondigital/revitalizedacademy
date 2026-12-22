@@ -1,6 +1,6 @@
 ## Progress bowel log · December 21, 2026 · Draft
 
-My Program → Progress → Quick track → Bowel movement opens the Bowel log tab. Progress and Nutrition share the existing diary, edit and delete controls, and trailing counts. Metrics keeps the last earlier Bristol measurement read-only. [Hosted TEST screenshots and request IDs](docs/engineering/progress-bowel-log/README.md) show one synthetic entry saved, edited, reloaded and deleted. Both counts returned to zero. No coach, permission, schema or production changes. No merge or frontend deployment.
+My Program → Progress → Quick track → Bowel movement opens the Bowel log tab. Progress and Nutrition share the existing diary, edit and delete controls, and trailing counts. Metrics keeps the last earlier Bristol measurement read-only. [Local browser screenshots with hosted TEST data](docs/engineering/progress-bowel-log/README.md) show one synthetic entry saved, edited, reloaded and deleted. [Draft #420 verification](docs/engineering/progress-bowel-log/hosted/README.md) records the Chicago rerun, the optional height request now limited to Metrics, and the isolated TEST preview. Hosted sign-in and diary changes are unverified. No coach, permission, schema or production changes. No merge.
 
 ## Member local midnight · December 21, 2026 · Draft #391
 

@@ -1,10 +1,12 @@
 # Bowel log in Progress
 
+[Round two · Chicago test output, intake request and TEST preview](hosted/README.md)
+
 [Application commit 627f7a4](https://github.com/eaglevisiondigital/revitalizedacademy/commit/627f7a4c001598140744e2616b8ec4578596ef1f) · December 21, 2026 · America/Chicago
 
 **My Program → Progress → Quick track → Bowel movement** opens the Bowel log tab. Members can also open it from Dashboard Progress or search for “Bristol”. The old `action=daily` link opens the same tab. Members can log now, add details, select a date, move one day at a time, or return to today.
 
-## Hosted TEST walk
+## Initial local frontend walk with hosted TEST data
 
 Chromium loaded the 416-file staging build from local files at a loopback origin. The browser used the installed Supabase SDK 2.57.4 and a verified synthetic member session. A forwarding harness limited requests to the non-default Supabase TEST branch `ferlxtisjxdvkjkgkqiy` and returned the actual responses. No application data was mocked. A separate synthetic account failed the paid-access precheck and was signed out without a diary write.
 
@@ -18,7 +20,7 @@ Chromium loaded the 416-file staging build from local files at a loopback origin
 | [Confirm deletion](07-deleted.png) | Pass | “Entry deleted.” The row disappeared and the summary showed “Dec 21 · 0 entries · 0 in 7 days · 0 in 30 days”. |
 | [Reload](08-reloaded.png) | Pass | The list stayed empty and all three counts stayed at zero. A separate TEST query found zero rows for the synthetic member. The session signed out. |
 
-All 11 [browser diary requests](walk.json) returned HTTP 200. The unrelated optional intake body measurement request returned 404 on TEST. No deployed frontend or production account was tested.
+All 11 [browser diary requests](walk.json) returned HTTP 200. The initial walk encountered an optional intake 404. [Round two](hosted/README.md) removed this request from the diary path.
 
 ## Data and access
 

@@ -15,3 +15,22 @@
   requestId: '01a29bcf-e8ca-781a-816c-410def229000'
 }
 Signed out.
+
+TEST catalog and cleanup recheck
+2026-12-22 03:37:09.231078 UTC
+project ferlxtisjxdvkjkgkqiy
+
+select count(*) from pg_proc
+where proname='get_my_intake_body_measurements' and pronamespace='public'::regnamespace;
+ intake_signatures
+-------------------
+                 0
+
+select to_regprocedure('public.member_intake_state()') is not null as intake_module,
+       to_regprocedure('public.get_my_bowel_day(date)') is not null as diary_rpc;
+ intake_module | diary_rpc
+---------------+-----------
+ false         | true
+
+Bowel rows created by this synthetic account after the loopback check
+0
