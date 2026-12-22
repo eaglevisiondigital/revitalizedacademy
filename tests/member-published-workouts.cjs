@@ -84,7 +84,10 @@ test('paid members without assigned workout access can search and play published
   assert.equal(query['items.order'], 'sort_order.asc,id.asc');
   assert.match(query.select, /items:workout_template_exercises\(.*exercise:exercise_catalog\(.*video_url/);
   assert.deepEqual(all('.client-workouts-choice strong').map(el => el.textContent), names);
-  assert.match(find('.client-workouts-choice').textContent, /1 set · RPE 6-7 · 0 sec rest/);
+  assert.equal(find('.client-workouts-choice .client-workouts-meta').textContent, '1 set · Reps not specified · RPE 6-7 · 0 sec rest');
+  assert.deepEqual(all('.client-workouts-targets span').map(el => el.textContent),
+    ['1 set', 'Reps not specified', 'RPE 6-7', '0 sec rest']);
+  assert.doesNotMatch(find('.client-workouts-player').textContent, /15 reps|5 sets/);
   all('.client-workouts-choice').at(-1).click();
   assert.equal(find('.client-workouts-exercise-name').textContent, names.at(-1));
   assert.doesNotMatch(find('#client-section-content').textContent, /Mark complete/);
@@ -92,6 +95,66 @@ test('paid members without assigned workout access can search and play published
   assert.equal(find('input[type="search"]').value, '5X15');
   assert.equal(window.document.activeElement, find('[data-workout-id="home"]'));
   assert.deepEqual(calls, ['member_paid_access_allowed', 'get_my_client_workouts']);
+});
+
+test('each exercise shows stored sets, reps and rest before and during playback, including in the list', async t => {
+  const instructions = [
+    'Keep your feet planted.\nRepeat for the desired number of reps.',
+    'Lower yourself slowly. Repeat.',
+    null,
+    'Keep a straight line. Do 15 reps per set.',
+    '  1) Repeat for the desired number of reps. Lower your heels slowly.',
+  ];
+  const rows = names.map((name, i) => ({
+    sets: 5, reps: '15', rest_seconds: i * 10, exercise: { name, instructions: instructions[i] },
+  }));
+  const { window, find, all, click } = await openLibrary(t, { detail: () => Response.json({ items: rows }) });
+  find('[data-workout-id="home"]').click();
+  await tick();
+  for (const [i, name] of names.entries()) {
+    if (i) click('Next exercise');
+    assert.equal(find('.client-workouts-exercise-name').textContent, name);
+    const targets = ['5 sets of 15 reps', rows[i].rest_seconds + ' sec rest'];
+    assert.equal(find('[aria-current="step"] .client-workouts-meta').textContent, targets.join(' · '));
+    const current = () => all('.client-workouts-targets span').map(el => el.textContent);
+    assert.deepEqual(current(), targets);
+    find('video').dispatchEvent(new window.Event('playing'));
+    assert.deepEqual(current(), targets);
+    const cue = find('.client-workouts-cue').textContent;
+    assert.equal(cue.match(/Do 15 reps per set\./g)?.length, 1);
+    assert.doesNotMatch(cue, /desired number of reps|Repeat\./i);
+    if (i === 0) assert.match(cue, /Keep your feet planted\./);
+    if (i === 4) assert.match(cue, /Lower your heels slowly\./);
+  }
+});
+
+test('mixed prescriptions keep ranges, effort, holds and coach text distinct from fixed rep counts', async t => {
+  const rows = [
+    { sets: 1, reps: '1 rep', rest_seconds: 0, exercise: { name: 'Single', instructions: 'Repeat.' } },
+    { sets: 3, reps: ' 8-12 ', rest_seconds: 45, exercise: { name: 'Range', coaching_cues: 'Stand tall.' } },
+    { sets: 2, reps: null, duration_seconds: 15, exercise: { name: 'Hold', instructions: 'Hold still.' } },
+    { sets: 1, reps: 'RPE 6-7', rest_seconds: 0, exercise: { name: 'Effort', instructions: 'Move slowly.' } },
+    { sets: 1, reps: ' ', exercise: { name: 'Open', instructions: 'Stay tall.' } },
+  ];
+  const { find, all, click } = await openLibrary(t, { detail: () => Response.json({ items: rows }) });
+  find('[data-workout-id="home"]').click();
+  await tick();
+  const targets = () => all('.client-workouts-targets span').map(el => el.textContent);
+  const cues = () => all('.client-workouts-cue').map(el => el.textContent);
+  assert.deepEqual(targets(), ['1 set of 1 rep', '0 sec rest']);
+  assert.deepEqual(cues(), ['Do 1 rep.']);
+  click('Next exercise');
+  assert.deepEqual(targets(), ['3 sets of 8-12 reps', '45 sec rest']);
+  assert.deepEqual(cues(), ['Do 8-12 reps per set.', 'Stand tall.']);
+  click('Next exercise');
+  assert.deepEqual(targets(), ['2 sets', '15 sec']);
+  assert.deepEqual(cues(), ['Hold still.']);
+  click('Next exercise');
+  assert.deepEqual(targets(), ['1 set', 'Reps not specified', 'RPE 6-7', '0 sec rest']);
+  assert.deepEqual(cues(), ['Move slowly.']);
+  click('Next exercise');
+  assert.deepEqual(targets(), ['1 set', 'Reps not specified']);
+  assert.deepEqual(cues(), ['Stay tall.']);
 });
 
 test('the paid gate blocks catalog reads and failed catalog requests can be retried', async t => {

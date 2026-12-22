@@ -458,13 +458,27 @@
     function prescription(exercise) {
       const { sets, duration_seconds: duration, rest_seconds: rest } = exercise;
       const reps = String(exercise.reps ?? '').trim();
-      const numbers = /^\d+(?:\s*[-–]\s*\d+)?$/;
-      return [
-        sets && (sets + (sets === 1 ? ' set' : ' sets')),
-        numbers.test(reps) ? reps + (reps === '1' ? ' rep' : ' reps') : reps,
+      // The reps field can contain an effort cue such as "RPE 6-7".
+      const count = reps.match(/^(\d+(?:\s*[-–]\s*\d+)?)(?:\s+reps?)?$/i)?.[1];
+      const repLabel = count && count + (count === '1' ? ' rep' : ' reps');
+      const setLabel = sets && sets + (sets === 1 ? ' set' : ' sets');
+      const targets = [
+        [setLabel, repLabel].filter(Boolean).join(' of '),
+        !duration && (!reps || /^RPE\b/i.test(reps)) && 'Reps not specified',
+        !count && reps,
         duration && duration + ' sec',
         rest != null && rest + ' sec rest'
       ].filter(Boolean);
+
+      let instructions = String(exercise.instructions ?? '').trim();
+      if (count) {
+        const cue = 'Do ' + repLabel + (sets > 1 ? ' per set.' : '.');
+        instructions = instructions
+          .replace(/\brepeat for the desired number of reps\b[.!]?/gi, cue)
+          .replace(/(^|[.!?]\s+|\n\s*)repeat(?:[.!]|$)/gi, '$1' + cue);
+        if (!instructions.includes(cue)) instructions = [instructions, cue].filter(Boolean).join('\n');
+      }
+      return { targets, instructions };
     }
 
     function renderExercises(detail, body) {
@@ -477,12 +491,13 @@
       const stage = node('section', 'client-workouts-stage');
       const list = node('ol', 'client-workouts-exercises');
       list.setAttribute('aria-label', 'Exercises');
+      const prescriptions = exercises.map(prescription);
       const choices = exercises.map((exercise, index) => {
         const item = node('li');
         const choice = button('', 'client-workouts-choice', () => show(index));
         const number = node('span', 'client-workouts-number', String(index + 1));
         const copy = node('span');
-        copy.append(node('strong', '', exercise.name), metadata(prescription(exercise)));
+        copy.append(node('strong', '', exercise.name), metadata(prescriptions[index].targets));
         choice.append(number, copy);
         item.append(choice);
         list.append(item);
@@ -494,16 +509,17 @@
 
       function show(index, moveFocus = true) {
         const exercise = exercises[index];
+        const { targets: labels, instructions } = prescriptions[index];
         const heading = node('h3', 'client-workouts-exercise-name', exercise.name);
         heading.tabIndex = -1;
         const position = node('span', 'client-workouts-position', 'Exercise ' + (index + 1) + ' of ' + exercises.length);
         position.id = 'workout-position';
         heading.setAttribute('aria-describedby', position.id);
         const targets = node('div', 'client-workouts-targets');
-        for (const value of prescription(exercise)) targets.append(node('span', '', value));
+        for (const value of labels) targets.append(node('span', '', value));
         // Remove the previous player, even when the next exercise has no video.
         stage.replaceChildren(position, heading, targets, demonstration(exercise.video_url, exercise.name));
-        for (const text of [exercise.instructions, exercise.coaching_cues, exercise.notes, exercise.restriction_notes]) {
+        for (const text of [instructions, exercise.coaching_cues, exercise.notes, exercise.restriction_notes]) {
           if (text) stage.append(node('p', 'client-workouts-cue', text));
         }
         const equipment = exercise.equipment?.length ? exercise.equipment : detail.equipment;

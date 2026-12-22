@@ -85,8 +85,8 @@ test('For You orders weeks and same-day items within my plan and opens the assig
   assert.equal(find('.client-workouts-instructions').textContent, first.notes);
   assert.equal(find('.client-workouts-stage img, .client-workouts-stage iframe, .client-workouts-stage video'), null);
   assert.equal(find('.client-workouts-exercise-name').textContent, 'Chair squat');
-  assert.deepEqual(all('.client-workouts-targets span').map(el => el.textContent), ['2 sets', '10 reps']);
-  assert.equal(find('.client-workouts-cue').textContent, 'Reach back.');
+  assert.deepEqual(all('.client-workouts-targets span').map(el => el.textContent), ['2 sets of 10 reps']);
+  assert.equal(find('.client-workouts-cue').textContent, 'Reach back.\nDo 10 reps per set.');
   click('Mark complete');
   await tick();
   assert.equal(calls.at(-1)[0], 'complete_my_client_workout');
@@ -199,7 +199,7 @@ test('the player follows the selected exercise, keeps prescriptions intact and c
   assert.equal(find('iframe').src, 'https://www.youtube-nocookie.com/embed/AbCdEfGh_12');
   assert.match(find('iframe').title, /Bodyweight Squat/);
   assert.equal(find('.client-workouts-previous').disabled, true);
-  assert.deepEqual(targets(), ['1 set', 'RPE 6-7', '0 sec rest']);
+  assert.deepEqual(targets(), ['1 set', 'Reps not specified', 'RPE 6-7', '0 sec rest']);
   click('Next exercise');
   assert.equal(find('iframe'), null);
   const video = find('video');
@@ -214,6 +214,7 @@ test('the player follows the selected exercise, keeps prescriptions intact and c
   assert.equal(find('iframe,video'), null);
   assert.ok(find('.client-workouts-no-video'));
   assert.deepEqual(targets(), ['8–10 reps']);
+  assert.equal(find('.client-workouts-cue').textContent, 'Move slowly.\nDo 8–10 reps.');
   assert.equal(find('.client-workouts-next-exercise').disabled, true);
   click('Previous');
   assert.equal(find('[aria-current="step"] strong').textContent, 'Hold');
