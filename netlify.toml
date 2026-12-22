@@ -11,7 +11,7 @@
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context.deploy-preview.functions]
-  directory = "scripts/staging/library-preview/empty"
+  directory = "netlify/founder-test-preview-functions"
 
 [context."codex/rva-habit-tracking-20261202"]
   command = "npm run build"
