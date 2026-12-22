@@ -1,0 +1,9 @@
+# Founder TEST corpus preview
+
+The Deploy Preview hosts `/founder-review/v4` on the Founder TEST candidate. Only the dedicated synthetic TEST identity can run a single fixed corpus check. The check verifies the exact evidence excerpt against its SHA-256 commitment, then calls the OpenAI Responses endpoint with `store: false`. It returns a sanitized receipt with the December 22 archive and manifest digests, the pinned model, the narrow policy check and a hash of the provider response ID. No client record, free-text query or report can pass through this route. Generation and release actions return `ROADMAP_HELD`.
+
+The archive commitment covers 310 current source records. All 310 hashes were checked against their manifest before the commitment was created. The preview serves a single verified policy excerpt for the connection test. The full original bodies stay in the private archive. This proof does not activate general source retrieval, Founder inbox access, report generation or document release.
+
+Use Netlify Deploy Previews with Functions scope for `OPENAI_API_KEY`, `RVA_V4_OPENAI_MODEL`, `RVA_V4_TEST_SUPABASE_PUBLISHABLE_KEY`, `RVA_V4_TEST_CORPUS_PROBE_ACTOR` and `RVA_V4_TEST_CORPUS_EXCERPT`. The model is pinned to `gpt-5.4-2026-03-05`, and TEST Auth is fixed to `ferlxtisjxdvkjkgkqiy`. A new deploy is needed after a Functions environment change. No production deploy or merge is part of this work.
+
+Run the focused regression with `node --test tests/v4-test-corpus-preview.test.mjs`. The published proof requires a fresh synthetic TEST login and an actual provider response. An unauthenticated probe must return `TEST_AUTH_REQUIRED`. Treat `CORPUS_BINDING_MISMATCH` as a failure and check the exact environment excerpt against the private source. Leave the Roadmap hold in force until the separate audit clears.
