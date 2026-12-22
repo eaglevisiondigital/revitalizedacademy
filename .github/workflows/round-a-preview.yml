@@ -18,13 +18,27 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-          sparse-checkout: |
-            tests/round-a-hosted.cjs
-            member/progress/progress.js
-          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - name: Install the browser driver
-        run: npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright-core@1.56.1
+        run: npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright@1.56.1
       - name: Verify the two deployments and the signed-out member screens
         env:
           EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
         run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" RVA_CHROMIUM_EXECUTABLE="$(command -v google-chrome)" node tests/round-a-hosted.cjs
+      - name: Build the read-only navigation fixture from PR 417
+        run: |
+          npm ci --ignore-scripts
+          NETLIFY=true node <<'NODE'
+          const { build } = require('./scripts/build-site.cjs');
+          const fixture = {
+            NETLIFY:'true', CONTEXT:'deploy-preview', SITE_ID:'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06',
+            HEAD:'codex/rva-navigation-full-20261221', REVIEW_ID:'9999',
+            DEPLOY_PRIME_URL:'https://deploy-preview-9999--revitalizedacademy.netlify.app',
+            COMMIT_REF:require('node:child_process').execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()
+          };
+          build(fixture).then(console.log);
+          NODE
+      - name: Test drawer, More and bottom buttons with sample data in Chrome
+        run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" RVA_CHROMIUM_EXECUTABLE="$(command -v google-chrome)" node --test tests/navigation-shell-browser.cjs
