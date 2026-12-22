@@ -108,6 +108,6 @@ test('series delivery uses the existing allowlisted TEST invoice path, separate 
   assert.equal(mail.length, 1);
   assert.deepEqual(mail[0].body.to, [recipient]);
   assert.equal(mail[0].key, 'rva-invoice-' + invoice);
-  assert.match(mail[0].body.text, /TEST invoice.*Monthly review — 34\.56 CAD.*Due by 2027-01-31/s);
-  assert.ok(mail[0].body.text.includes(origin + '/pay/'));
+  assert.match(mail[0].body.html, /Monthly review — CA\$34\.56.*Due by 2027-01-31.*TEST invoice/s);
+  assert.ok(mail[0].body.html.includes(origin + '/pay/'));
 });

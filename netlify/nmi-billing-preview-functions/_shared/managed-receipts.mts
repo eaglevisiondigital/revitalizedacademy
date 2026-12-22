@@ -1,7 +1,7 @@
 import {timingSafeEqual} from 'node:crypto';
 import scope from '../../../config/nmi-billing-preview.json' with {type: 'json'};
 import {decimal, hash} from '../../functions/_shared/payment-domain.mjs';
-import {sendBillingEmail} from '../../functions/_shared/payment-invoices.mjs';
+import {billingMail, sendBillingEmail, isTestBillingMail} from '../../functions/_shared/billing-mail.mjs';
 import {paymentEnvironment, paymentMode, paymentRpc, sandboxRecipient, sandboxRecipients} from '../../functions/_shared/payment-rpc.mjs';
 
 type Env = {get(key: string): string | undefined};
@@ -25,7 +25,10 @@ async function render(env: Env, job: Job): Promise<Letter> {
       !Number.isSafeInteger(job.cycle) || job.cycle < 1 || job.currency !== 'CAD' ||
       !Number.isSafeInteger(job.amount_cents) || job.amount_cents < 1) throw Error('Invalid managed receipt');
   sandboxRecipient(env, job.payer_email);
-  const subject = job.cycle === 1 ? 'TEST · Membership payment receipt' : 'TEST · Membership renewal receipt';
+  const data = {kind: 'membership', mode: 'sandbox', currency: job.currency, cents: job.amount_cents, cycle: job.cycle};
+  const {subject, html} = billingMail(data);
+  // The TEST outbox function validates this private audit string byte for byte.
+  // It is never used as an email body.
   const text = ['ReVitalized Academy', 'TEST receipt · No live funds were collected.', '',
     'Membership payment · Cycle ' + job.cycle, 'Payment received: ' + decimal(job.amount_cents) + ' CAD'].join('\n');
   const id = 'rva-managed-receipt-' + job.id;
@@ -37,13 +40,13 @@ async function render(env: Env, job: Job): Promise<Letter> {
       throw Error('Invalid capture');
     }
     const msg = JSON.parse(init.body);
-    if (Object.keys(msg).sort().join(',') !== 'from,subject,text,to' || msg.from !== bindings.from ||
+    if (Object.keys(msg).sort().join(',') !== 'from,html,subject,text,to' || msg.from !== bindings.from ||
         !Array.isArray(msg.to) || msg.to.length !== 1 || msg.to[0] !== job.payer_email ||
-        msg.subject !== subject || msg.text !== text) throw Error('Unexpected receipt envelope');
-    letter = {subject: msg.subject, text: msg.text};
+        msg.subject !== subject || !isTestBillingMail(msg) || msg.html !== html) throw Error('Unexpected receipt envelope');
+    letter = {subject, text};
     return new Response(null, {status: 204});
   };
-  await sendBillingEmail(capture, bindings, id, job.payer_email, subject, text);
+  await sendBillingEmail(capture, bindings, id, job.payer_email, data);
   if (!letter) throw Error('Missing receipt capture');
   return letter;
 }

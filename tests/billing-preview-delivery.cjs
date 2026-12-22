@@ -2,6 +2,7 @@
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
 
+const {billingMail} = require('../netlify/functions/_shared/billing-mail.mjs');
 const payer = 'payer@example.invalid';
 const destination = 'proof+inbox@example.invalid';
 const other = 'other@example.invalid';
@@ -25,7 +26,8 @@ test.beforeEach(t => {
 });
 
 function message(to, extra = {}) {
-  return {from: 'billing@example.invalid', to, subject: 'TEST invoice', text: 'Fixture receipt', ...extra};
+  return {from: 'billing@example.invalid', to, text: '',
+    ...billingMail({mode: 'sandbox', kind: 'check', reference: 'test1234'}), ...extra};
 }
 
 function postJson(payload) {
@@ -58,6 +60,8 @@ test('Resend changes only the original payer destination and preserves the invoi
 test('Resend rejects unknown, empty, multiple or copied recipients before delivery', async t => {
   const {deliver, calls} = await fixture(t);
   for (const body of [
+    message([payer], {html: undefined}), message([payer], {html: '<p>TEST</p>'}),
+    message([payer], {subject: 'Invoice'}), message([payer], {text: 'plain fallback'}),
     message([unknown]), message([]), message(undefined), message(payer), message([payer, other]), message([payer, payer]),
     message([payer], {cc: [other]}), message([payer], {bcc: [unknown]}),
   ]) {
@@ -244,6 +248,7 @@ test('#350 signed ordinary invoice webhook retains its isolated sender and ackno
   assert.deepEqual(calls[3].data.to, [payer]);
   assert.equal(calls[3].key, 'rva-billing-receipt-' + invoice.id);
   assert.equal(calls[3].data.subject, 'TEST · Your ReVitalized Academy payment receipt');
-  assert.match(calls[3].data.text, /Payment received: 99\.00 CAD\nOrdinary invoice$/);
+  assert.equal(calls[3].data.text, '');
+  assert.match(calls[3].data.html, /Payment received.*CA\$99\.00.*Ordinary invoice/s);
   assert.deepEqual(calls[4].data, {id: invoice.id, claim: invoice.claim, delivered: true});
 });

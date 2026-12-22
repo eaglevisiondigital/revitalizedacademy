@@ -1,3 +1,4 @@
+import {sendBillingEmail} from './billing-mail.mjs';
 import {gateway, gatewayName, rejectGatewayOverrides, requireEnrollmentNmi} from './payment-gateway.mjs';
 import {validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
@@ -202,11 +203,11 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway,prepare
     try{
      const r=job.request,key=env.get('RESEND_API_KEY'),from=env.get('REVITALIZED_EMAIL_FROM');if(!key||!from)throw Error();
      sandboxRecipient(r.payer_email);
-     const amount=(job.amount_cents/100).toFixed(2)+' '+r.currency;
-     const text='ReVitalized Academy\n\nPayment received: '+amount+'\n'+r.description+
-      (r.product==='webinar'?'\nYour webinar registration is confirmed.':'\nYour payment is recorded. Enrollment/account access follows the separate enrollment process.');
-     const res=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'rva-payment-receipt-'+job.id},body:JSON.stringify({from,to:[r.payer_email],subject:'Your ReVitalized Academy payment receipt',text}),signal:AbortSignal.timeout(10000)});
-     if(!res.ok)throw Error();await command('receipt_done',{id:job.id});processed++;
+     await sendBillingEmail(fetcher,{key,from},'rva-payment-receipt-'+job.id,r.payer_email,{
+       kind:r.product==='webinar'?'webinar':r.product==='program_plan'?'enrollment':'receipt',
+       mode, cents:job.amount_cents, currency:r.currency, description:r.description,
+     });
+     await command('receipt_done',{id:job.id});processed++;
     }catch{await command('receipt_done',{id:job.id,error_code:'receipt_delivery_pending'});}
    }
    return{processed};

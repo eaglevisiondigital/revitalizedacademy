@@ -1,3 +1,4 @@
+import {isTestBillingMail} from '../../functions/_shared/billing-mail.mjs';
 import {hash} from '../../functions/_shared/payment-domain.mjs';
 
 // The TEST fixture and its confirmed Auth identity are pinned in the #350
@@ -34,8 +35,8 @@ export function billingDelivery(payer: string, destination: string, recipients: 
       if (url.href !== 'https://api.resend.com/emails' || options?.method !== 'POST' ||
           typeof options.body !== 'string') invalid();
       const message = JSON.parse(options.body);
-      if (!Array.isArray(message?.to) || message.to.length !== 1 ||
-          Object.keys(message).some(k => !['from', 'to', 'subject', 'text'].includes(k))) invalid();
+      if (!isTestBillingMail(message) || !Array.isArray(message?.to) || message.to.length !== 1 ||
+          Object.keys(message).some(k => !['from', 'to', 'subject', 'html', 'text'].includes(k))) invalid();
       message.to = [resolve(message.to[0])];
       return transport(input, {...options, body: JSON.stringify(message)});
     }

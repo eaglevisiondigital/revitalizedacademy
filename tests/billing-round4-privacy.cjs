@@ -254,7 +254,7 @@ for (const {flow, invoice, staff, review = scope.review} of [
         }),
       });
       assert.equal(issued.status, 200);
-      url = invoice ? emails[0].text.match(/https:\/\/\S+\/pay\/[\w-]{43}/)[0] : (await issued.json()).url;
+      url = invoice ? emails[0].html.match(/https:\/\/\S+\/pay\/[\w-]{43}/)[0] : (await issued.json()).url;
       assert.equal(createHash('sha256').update(url.split('/').at(-1)).digest('hex'), linkHash);
     }
     assert.equal(emails.length, invoice && !staff ? 1 : 0);

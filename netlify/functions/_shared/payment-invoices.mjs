@@ -1,5 +1,6 @@
+import {sendBillingEmail} from './billing-mail.mjs';
 import {createHmac} from 'node:crypto';
-import {decimal, PaymentError, tokenHash} from './payment-domain.mjs';
+import {PaymentError, tokenHash} from './payment-domain.mjs';
 import {requireEnrollmentNmi} from './payment-gateway.mjs';
 import billingPreview from '../../../config/nmi-billing-preview.json' with {type: 'json'};
 import {paymentMode, paymentRpc, sandboxRecipient, sandboxRecipients} from './payment-rpc.mjs';
@@ -63,20 +64,6 @@ function emailBindings(env) {
   return {key, from};
 }
 
-export async function sendBillingEmail(fetcher, bindings, id, email, subject, text) {
-  const result = await fetcher('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: 'Bearer ' + bindings.key,
-      'Content-Type': 'application/json',
-      'Idempotency-Key': id,
-    },
-    body: JSON.stringify({from: bindings.from, to: [email], subject, text}),
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!result.ok) throw new PaymentError('invoice_email_unavailable', 503);
-}
-
 export async function dispatchInvoiceReceipts(env, fetcher) {
   if (env.get('CONTEXT') !== 'deploy-preview' || env.get('RVA_PAYMENTS_MODE') !== 'sandbox' ||
       !env.get('RESEND_API_KEY') || !env.get('REVITALIZED_EMAIL_FROM')) return {processed: 0};
@@ -90,10 +77,8 @@ export async function dispatchInvoiceReceipts(env, fetcher) {
   let delivered = false;
   try {
     sandboxRecipient(env, job.payer_email);
-    const body = ['ReVitalized Academy', 'TEST receipt · No live funds were collected.', '',
-      'Payment received: ' + decimal(job.amount_cents) + ' CAD', job.description].join('\n');
     await sendBillingEmail(fetcher, emailBindings(env), 'rva-billing-receipt-' + job.id, job.payer_email,
-      'TEST · Your ReVitalized Academy payment receipt', body);
+      {kind: 'receipt', mode: 'sandbox', cents: job.amount_cents, currency: 'CAD', description: job.description});
     delivered = true;
   } finally {
     await call('receipt_done', {id: job.id, claim: job.claim, delivered});
@@ -206,16 +191,10 @@ export async function handleInvoiceAction(action, body, {
   if (job.invoice) return job.invoice;
 
   try {
-    const content = [
-      'ReVitalized Academy', 'TEST invoice · Use a test card only.', '',
-      ...job.line_items.map(line => line.description + ' — ' + decimal(line.amount_cents) + ' CAD'),
-      '', 'Amount due: ' + decimal(job.amount_due_cents) + ' CAD',
-      ...(job.due_date ? ['Due by ' + job.due_date] : []),
-      ...(job.note ? ['', job.note] : []),
-      '', 'Open TEST checkout at ' + alias + '/pay/' + token,
-    ].join('\n');
-    await sendBillingEmail(fetcher, bindings, 'rva-invoice-' + input.invoice_id, job.payer_email,
-      'TEST · Your ReVitalized Academy invoice', content);
+    await sendBillingEmail(fetcher, bindings, 'rva-invoice-' + input.invoice_id, job.payer_email, {
+      kind: 'invoice', mode, currency: 'CAD', cents: job.amount_due_cents, lines: job.line_items,
+      due: job.due_date, note: job.note, checkout: alias + '/pay/' + token,
+    });
   } catch {
     await invoiceCommand('release_send', {...input, claim_id: job.claim_id});
     throw new PaymentError('invoice_email_unavailable', 503);

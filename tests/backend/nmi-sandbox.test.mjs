@@ -159,9 +159,9 @@ test('sandbox invoice and coaching lifecycle writes exactly one ledger outcome p
     assert.equal(mails.length, 1);
     assert.deepEqual(mails[0].to, [email]);
     assert.match(mails[0].subject, /^TEST .*invoice/);
-    assert.match(mails[0].text, /TEST invoice .*test card only\.[\s\S]+Open TEST checkout at https:\/\//);
-    assert.match(mails[0].text, /125\.00 CAD/);
-    const [, token] = mails[0].text.match(/\/pay\/([A-Za-z0-9_-]{43})/);
+    assert.match(mails[0].html, /href="https:\/\/.*Open TEST checkout.*TEST invoice .*test card only\./s);
+    assert.match(mails[0].html, /CA\$125\.00/);
+    const [, token] = mails[0].html.match(/\/pay\/([A-Za-z0-9_-]{43})/);
     assert.equal((await staffCall('staff-invoice-mark-paid', { invoice_id: invoice.id }, 409)).error, 'invoice_ledger_unmatched');
     const checkout = { token, consent: true, invoice_amount_cents: 12500 };
     assert.equal((await payerCall('begin', checkout)).tokenizationKey, fixture.RVA_NMI_SANDBOX_TOKENIZATION_KEY);
@@ -173,7 +173,7 @@ test('sandbox invoice and coaching lifecycle writes exactly one ledger outcome p
     assert.equal(mails.length, 2);
     assert.deepEqual(mails[1].to, [email]);
     assert.match(mails[1].subject, /^TEST .*payment receipt/);
-    assert.match(mails[1].text, /TEST receipt .*No live funds were collected/);
+    assert.match(mails[1].html, /TEST receipt .*No live funds were collected/);
     const [received] = await staffCall('staff-invoice-list', { contact_id: contact });
     assert.equal(received.status, 'paid');
     assert(received.attempt_id);

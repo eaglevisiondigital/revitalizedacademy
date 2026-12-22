@@ -801,7 +801,7 @@ test('customer receipt contains the amount and description but omits transaction
   const app=paymentApp(nmiEnv({RESEND_API_KEY:'fixture',REVITALIZED_EMAIL_FROM:'sender@example.invalid'}),{
     fetcher:async (url,{body})=>{
       if(url.endsWith('/emails')){
-        messages.push(JSON.parse(body).text);
+        messages.push(JSON.parse(body).html);
         return json({});
       }
       const {p_action}=JSON.parse(body);
@@ -815,6 +815,6 @@ test('customer receipt contains the amount and description but omits transaction
     },
   });
   assert.deepEqual(await app.worker(),{processed:1});
-  assert.match(messages[0],/15\.00 CAD\nLocal plan/);
+  assert.match(messages[0],/CA\$15\.00.*Local plan/s);
   assert.doesNotMatch(messages[0],/transaction|private-fixture/i);
 });
