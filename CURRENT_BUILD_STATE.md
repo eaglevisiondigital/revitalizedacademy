@@ -2,6 +2,8 @@
 
 Each authorization and release query on #350 now requires a single unambiguous processor value matching the configured CAD route. The transaction identifier, order, currency, amount and successful action checks still apply. Unverifiable holds stay under review and a failed original check prevents the release request. This does not change transport hosts, payment permissions, subscription terms or gateway settings.
 
+The configured sandbox rejected the preview's private binding on a read-only account check. No authorization was submitted. The temporary check has been removed. Signed delivery remains unverified. The local renewal tests proved scheduling and accounting with simulated outcomes only.
+
 ## Enrollment route integrity · TEST only · December 21, 2026
 
 The [isolated enrollment migration](supabase/environment-migrations/enrollment-test/20261222030018_enrollment_test_price_route.sql) protects the Canadian three-month activation on insert and route or price edits. It takes the catalog key from the selected price. The existing request writer independently selects the NMI route. The Owner flow already used this distinction. No historical terms, signatures, processor settings or payment flags changed.
