@@ -38,7 +38,7 @@
     const el = key => root.querySelector(`[data-bowel="${key}"]`);
     const form = root.querySelector("form");
     types.forEach((label, index) => {
-      el("type").add(new Option(`${index + 1} — ${label}`, String(index + 1)));
+      el("type").add(new Option(`${index + 1} · ${label}`, String(index + 1)));
     });
     let request = 0, ready = false, editingId = null;
 
@@ -125,7 +125,12 @@
             data.items.some(item => !item.id || item.log_date !== day || !item.log_time)) throw Error();
         const label = new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
         const count = data.items.length;
-        el("counts").textContent = `${label} · ${count} ${count === 1 ? "entry" : "entries"} · ${data.count_7} in 7 days · ${data.count_30} in 30 days`;
+        const separator = document.createElement("span");
+        separator.className = "rvan-separator";
+        separator.textContent = " · ";
+        const totals = document.createElement("span");
+        totals.textContent = `${data.count_7} in 7 days · ${data.count_30} in 30 days`;
+        el("counts").replaceChildren(`${label} · ${count} ${count === 1 ? "entry" : "entries"}`, separator, totals);
         el("list").replaceChildren(...data.items.map(item => entry(item, token)));
         el("status").textContent = message;
         el("actions").hidden = false;

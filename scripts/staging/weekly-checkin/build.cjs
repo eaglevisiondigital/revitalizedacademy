@@ -49,7 +49,7 @@ function publicFiles() {
     'member/index.html', 'member/onboarding/onboarding.css', 'member/onboarding/onboarding.js',
     'member/navigation/member-dock.css', 'member/navigation/member-dock.js', 'member/navigation/local-day.js', 'member/profile-photo/profile-photo.js',
     'member/profile-preferences.js', 'member/app/index.html', 'member/progress/index.html', 'member/progress/page.js', 'member/progress/page.css',
-    'member/progress/progress.js', 'member/progress/progress.css', 'member/progress/weekly-checkin.css'
+    'member/nutrition/bowel-logging.js', 'member/progress/progress.js', 'member/progress/progress.css', 'member/progress/weekly-checkin.css'
   ]) files.add(file);
   for (const name of fs.readdirSync(path.join(root, 'member/app'))) {
     if (/^[\w-]+\.(css|js)$/.test(name)) files.add('member/app/' + name);

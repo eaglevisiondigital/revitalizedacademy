@@ -21,7 +21,6 @@
     ['sleep_hours', { label: 'Sleep', unit: 'hours', min: 0, max: 24 }],
     ['mood', { label: 'Mood', unit: '1–10', min: 1, max: 10, step: 1 }],
     ['body_fat', { label: 'Body Fat', unit: '%', min: 0, max: 100 }],
-    ['bristol_stool_type', { label: 'Bristol Stool Chart (BMs)', unit: 'type', min: 1, max: 7, step: 1 }],
     ['muscle_mass', { label: 'Muscle Mass', unit: 'lb', min: 0.01 }],
     ['body_fat_mass', { label: 'Body Fat Mass', unit: 'lb', min: 0 }],
     ['waist', { label: 'Waist', unit: 'in', min: 0.01 }],
@@ -30,10 +29,6 @@
     ['neck', { label: 'Neck', unit: 'in', min: 0.01 }]
   ]);
   const additionalMeasurements = ['bristol_stool_type', 'muscle_mass', 'body_fat_mass', 'waist', 'thigh', 'arm', 'neck'];
-  const bristolTypes = [
-    'Separate hard lumps', 'Lumpy sausage shape', 'Sausage shape with surface cracks',
-    'Smooth, soft sausage or snake', 'Soft blobs with clear edges', 'Mushy pieces with ragged edges', 'Watery with no solid pieces'
-  ];
   const photoPhases = new Map([['before', 'Before'], ['after', 'After']]);
   const photoExtensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
   const photoAccept = 'image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif';
@@ -541,7 +536,7 @@
     return section;
   }
 
-  function measurementCard(document, recordMeasurement, measurementSaved, initialDailyView = false) {
+  function measurementCard(document, recordMeasurement, measurementSaved) {
     const card = element(document, 'section', 'rva-progress-card rva-progress-measurement');
     const details = element(document, 'details');
     details.append(element(document, 'summary', '', 'Record a measurement'));
@@ -561,7 +556,7 @@
     value.type = 'number';
     value.inputMode = 'decimal';
     value.required = true;
-    const stoolType = bristolPicker(document);
+    valueLabel.append(unit, value);
     const submit = element(document, 'button', '', 'Save measurement');
     submit.type = 'submit';
     const status = element(document, 'p', 'rva-progress-note', measurementSaved ? 'Measurement saved.' : '');
@@ -574,27 +569,18 @@
 
     function setUnit() {
       const field = measurementFields.get(picker.value);
-      const useChart = picker.value === 'bristol_stool_type';
-      unit.textContent = useChart ? 'Stool type' : `Value (${field.unit})`;
-      stoolType.disabled = !useChart;
-      stoolType.required = useChart;
-      valueLabel.replaceChildren(unit, useChart ? stoolType : value);
+      unit.textContent = `Value (${field.unit})`;
       value.min = field.min;
       value.max = field.max ?? '';
       value.step = field.step ?? 'any';
       value.value = '';
-      stoolType.value = '';
     }
     picker.addEventListener('change', setUnit);
-    if (initialDailyView) {
-      details.open = true;
-      picker.value = 'bristol_stool_type';
-    }
     setUnit();
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      const measurementValue = stoolType.disabled ? value.valueAsNumber : Number(stoolType.value);
+      const measurementValue = value.valueAsNumber;
       if (submit.disabled || !form.reportValidity() || !Number.isFinite(measurementValue)) return;
       submit.disabled = true;
       status.hidden = false;
@@ -611,23 +597,79 @@
     return card;
   }
 
-  function bristolPicker(document) {
-    const select = element(document, 'select');
-    const placeholder = element(document, 'option', '', 'Choose a type');
-    placeholder.value = '';
-    select.append(placeholder);
-    bristolTypes.forEach((description, index) => {
-      const type = index + 1;
-      const option = element(document, 'option', '', `Type ${type} — ${description}`);
-      option.value = String(type);
-      select.append(option);
+  function localDate(now = new Date()) {
+    return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+  }
+
+  function bowelLog(document, client, isCurrent, day, receipt, resumeDay) {
+    const card = element(document, 'section', 'rva-progress-card rva-progress-measurement rva-bowel-log');
+    card.setAttribute('aria-label', 'Bowel log');
+    if (!window.RVABowelLogging) {
+      card.append(empty(document, 'The bowel log is unavailable. Reload Progress to try again.'));
+      return { card };
+    }
+
+    const calendar = element(document, 'div', 'rva-bowel-calendar');
+    const picker = element(document, 'input');
+    picker.type = 'date';
+    picker.dataset.bowel = 'day';
+    picker.setAttribute('aria-label', 'Bowel log date');
+    picker.min = '0001-01-01';
+    picker.max = '9999-12-31';
+    const root = element(document, 'div');
+    let writing = false;
+    const available = () => isCurrent() && card.isConnected && !writing;
+    const log = window.RVABowelLogging.mount({
+      root, date: () => day, dateKey: localDate, navigate, active: isCurrent, available, resumeDay,
+      setWriting(value) {
+        writing = value;
+        card.inert = value;
+      },
+      async rpc(name, params) {
+        if (!isCurrent()) throw Error('Inactive session');
+        const { data, error } = await client.rpc(name, params);
+        if (error) throw error;
+        return data;
+      },
     });
-    return select;
+
+    function navigate(date, message) {
+      day = picker.value = date;
+      prev.disabled = day === picker.min;
+      next.disabled = day === picker.max;
+      void log.refresh(message);
+    }
+    function dayButton(name, text, label, offset) {
+      const button = element(document, 'button', '', text);
+      button.type = 'button';
+      button.dataset.bowel = name;
+      button.setAttribute('aria-label', label);
+      button.addEventListener('click', () => {
+        if (!available() || log.editing()) return;
+        // Calendar arithmetic on a date-only value, independent of daylight saving.
+        navigate(offset ? new Date(dateStamp(day) + offset * 86400000).toISOString().slice(0, 10) : localDate());
+      });
+      return button;
+    }
+    const prev = dayButton('prev', '‹', 'Previous day', -1);
+    const next = dayButton('next', '›', 'Next day', 1);
+    picker.addEventListener('change', () => {
+      if (available() && !log.editing() && picker.value && picker.validity.valid) navigate(picker.value);
+      else picker.value = day;
+    });
+    calendar.append(prev, picker, next, dayButton('today', 'Today', 'Today', 0));
+    card.append(calendar, root);
+    navigate(day, receipt);
+    return {
+      card, clear: log.clear, refresh: log.refresh,
+      get busy() { return writing || log.editing(); },
+      get date() { return day; },
+    };
   }
 
   function additionalMeasurementsCard(document, rows, headingTag) {
     const card = element(document, 'section', 'rva-progress-card');
-    cardHeading(document, card, headingTag, 'Body measurements and digestion');
+    cardHeading(document, card, headingTag, 'Body measurements');
     if (!rows) {
       card.append(empty(document, 'These measurements are temporarily unavailable.'));
       return card;
@@ -639,6 +681,8 @@
       const reading = byKey.get(key);
       const collectedOn = Date.parse(reading?.recorded_at);
       const hasValue = typeof reading?.value_numeric === 'number' && Number.isFinite(reading.value_numeric);
+      // Keep the last reading from the old measurement form separate from the diary.
+      if (key === 'bristol_stool_type' && !hasValue) continue;
       const formatted = hasValue
         ? key === 'bristol_stool_type' ? `Type ${reading.value_numeric}` : withUnit(reading.value_numeric, reading.unit || field.unit)
         : 'No reading yet';
@@ -647,7 +691,7 @@
       if (hasValue && Number.isFinite(collectedOn)) {
         value.append(element(document, 'span', 'rva-progress-note', longDate.format(collectedOn)));
       }
-      item.append(element(document, 'dt', '', field.label), value);
+      item.append(element(document, 'dt', '', key === 'bristol_stool_type' ? 'Earlier Bristol reading' : field.label), value);
       list.append(item);
     }
     card.append(list);
@@ -822,7 +866,7 @@
       ['Water', 'nutrition/?action=water', 'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13ZM8 15a4 4 0 0 0 4 4'],
       ['Meal', 'nutrition/?action=meal', 'M3 3v5a3 3 0 0 0 6 0V3M6 3v18m9-18c-2 3-3 6-3 9h5m0-9v18'],
       ['Workout', 'workouts/?action=start', 'M3 9v6m3-8v10m12-10v10m3-8v6M6 12h12'],
-      ['Bowel movement', 'progress/?section=program&action=daily', 'M7 4h10v3H7zM7 6H4v15h16V6h-3m-9 7 3 3 5-6'],
+      ['Bowel movement', 'progress/?section=program&action=bowel', 'M7 4h10v3H7zM7 6H4v15h16V6h-3m-9 7 3 3 5-6'],
     ];
     for (const [name, route, path] of actions) {
       const link = element(document, 'a', 'rva-progress-card');
@@ -854,7 +898,7 @@
   function render(target, data, {
     headingLevel = 2, usesPageHeader = false, loadPhotos, uploadPhoto, initialPhotoView = false,
     recordMeasurement, measurementSaved = false, submitCheckin, checkinSaved = false, initialTab = 0,
-    program = false, initialDailyView = false
+    program = false, initialBowelView = false, openBowelLog
   } = {}) {
     const document = target.ownerDocument;
     const heading = `h${headingLevel}`;
@@ -880,7 +924,9 @@
     panel.setAttribute('role', 'tabpanel');
     panel.tabIndex = 0;
     panel.id = `rva-progress-panel-${++instance}`;
-    const buttons = ['Overview', 'Metrics', 'Photos'].map((name, index) => {
+    const views = ['Overview', 'Metrics', 'Photos'];
+    if (openBowelLog) views.push('Bowel log');
+    const buttons = views.map((name, index) => {
       const button = element(document, 'button', '', name);
       button.type = 'button';
       button.id = `${panel.id}-tab-${index}`;
@@ -906,7 +952,7 @@
           panel.replaceChildren(weightTrend, habitCard(document, habits, cardHeadingTag, true));
         }
         panel.append(metricGrid(document, data?.metrics, cardHeadingTag, false));
-        if (recordMeasurement) panel.append(measurementCard(document, (key, value) => recordMeasurement(key, value, 0), measurementSaved, initialDailyView));
+        if (recordMeasurement) panel.append(measurementCard(document, (key, value) => recordMeasurement(key, value, 0), measurementSaved));
         if (checkinCard) panel.append(checkinCard);
       } else if (index === 1) {
         const grid = element(document, 'div', 'rva-progress-grid');
@@ -931,6 +977,8 @@
           panel.append(additionalMeasurementsCard(document, data.additionalMeasurements, cardHeadingTag));
         }
         if (checkinCard) panel.append(checkinCard);
+      } else if (index === 3) {
+        panel.replaceChildren(openBowelLog());
       } else {
         const card = element(document, 'section', 'rva-progress-card');
         cardHeading(document, card, cardHeadingTag, 'Progress photos');
@@ -963,14 +1011,11 @@
         buttons[destination].focus();
       });
     });
-    select(initialPhotoView ? 2 : initialTab);
+    select(initialPhotoView ? 2 : initialBowelView ? 3 : initialTab);
     header.append(tabs);
     root.append(header, panel);
     target.replaceChildren(root);
-    if (initialDailyView) {
-      panel.querySelector('.rva-progress-measurement select:required')?.focus();
-      initialDailyView = false;
-    }
+    if (initialBowelView) buttons[3].focus();
   }
 
   // The pinned release supplies this route's HTML. Optional loading keeps
@@ -978,19 +1023,24 @@
   if (!window.RVALocalDay && document.currentScript?.src) {
     void import('/member/navigation/local-day.js').catch(() => {});
   }
-  let refreshProgress;
-  window.addEventListener('rva:local-day', () => refreshProgress?.());
-  window.addEventListener('pagehide', event => { if (!event.persisted) refreshProgress = undefined; });
+  let currentProgress;
+  function unmount() {
+    currentProgress?.clear();
+    currentProgress = undefined;
+  }
+  window.addEventListener('rva:local-day', () => currentProgress?.refresh());
+  window.addEventListener('pagehide', unmount);
 
   function mount({ root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, initialPhotoView = false, photoIntake = false,
-    program = false, initialDailyView = false },
-    { measurementSaved = false, checkinSaved = false, initialTab = 0 } = {}) {
+    program = false, initialBowelView = false },
+    { measurementSaved = false, checkinSaved = false, initialTab = 0, bowelDay, bowelReceipt } = {}) {
+    unmount();
     const document = root.ownerDocument;
     const status = empty(document, 'Loading progress…');
     status.setAttribute('role', 'status');
     root.replaceChildren(status);
-    const today = new Date();
-    const day = [today.getFullYear(), today.getMonth() + 1, today.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+    const day = localDate();
+    let bowel;
     const reading = async (view, keys) => {
       const { data, error } = await client.from(view).select('metric_key,unit,value_numeric,recorded_at')
         .eq('contact_id', contactId).in('metric_key', keys).not('value_numeric', 'is', null)
@@ -1013,17 +1063,25 @@
     const checkin = client.rpc('get_my_weekly_progress_checkin', { p_time_zone: dates.p_time_zone });
     const readings = metricDefinitions.flatMap(({ keys }) => [reading('my_health_metric_latest', keys), reading('my_recent_progress', keys)]);
     const pageOptions = { root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, photoIntake, program };
-    const isCurrent = () => refreshProgress === refresh && sessionCurrent();
+    const isCurrent = () => currentProgress?.refresh === refresh && sessionCurrent();
     let draft = false;
-    function refresh() {
-      if (!isCurrent() || !root.isConnected) return;
-      // Let members finish an active check-in or photo upload. Measurement
-      // and check-in receipts already remount with the current calendar.
-      if (draft || root.querySelector('input[type=file]')?.files?.length) return;
+    let dayChangePending = false;
+    function refresh(message) {
+      if (!isCurrent() || !root.isConnected) return false;
+      // Never move a draft or in-flight write to another day.
+      if (bowel?.busy) {
+        dayChangePending = true;
+        return false;
+      }
+      if (draft || root.querySelector('input[type=file]')?.files?.length) return false;
       const selected = [...root.querySelectorAll('[role=tab]')].findIndex(button => button.getAttribute('aria-selected') === 'true');
-      mount(pageOptions, { initialTab: selected < 0 ? initialTab : selected });
+      mount(pageOptions, {
+        initialTab: selected < 0 ? initialTab : selected,
+        bowelDay: bowel?.date === day ? undefined : bowel?.date, bowelReceipt: message,
+      });
+      return true;
     }
-    refreshProgress = refresh;
+    currentProgress = { refresh, clear: () => bowel?.clear?.() };
     async function recordMeasurement(metricKey, value, activeTab) {
       if (!isCurrent() || !measurementFields.has(metricKey)) return 'inactive';
       try {
@@ -1069,11 +1127,21 @@
       const checkin = weekly.status === 'fulfilled' && !weekly.value?.error ? weekly.value?.data : null;
       render(root, { ...data, metrics, workout_count, height_cm, additionalMeasurements, checkin }, {
         headingLevel: usesPageHeader ? 1 : 2, usesPageHeader, measurementSaved, recordMeasurement, submitCheckin, checkinSaved, initialTab,
-        initialPhotoView, program, initialDailyView, loadPhotos: card => showPhotos(card, client, contactId, isCurrent),
+        initialPhotoView, program, initialBowelView,
+        openBowelLog() {
+          if (!bowel) {
+            bowel = bowelLog(document, client, isCurrent, bowelDay ?? day, bowelReceipt,
+              message => dayChangePending && refresh(message));
+          } else if (!bowel.busy && !bowel.card.isConnected) {
+            void bowel.refresh?.();
+          }
+          return bowel.card;
+        },
+        loadPhotos: card => showPhotos(card, client, contactId, isCurrent),
         uploadPhoto: photoIntake ? (body, requestId) => sendIntakePhoto(client, isCurrent, body, requestId) : undefined
       });
       root.querySelector('.rva-progress')?.addEventListener('input', event => {
-        if (event.target.closest('form') && event.target.type !== 'file') draft = true;
+        if (!bowel?.card.contains(event.target) && event.target.closest('form') && event.target.type !== 'file') draft = true;
       });
       if (measurementSaved) root.querySelector('.rva-progress-measurement [role="status"]')?.focus();
       if (checkinSaved) root.querySelector('[data-checkin-receipt]')?.focus();
@@ -1083,5 +1151,5 @@
     });
   }
 
-  window.RVAClientProgress = Object.freeze({ render, mount });
+  window.RVAClientProgress = Object.freeze({ render, mount, unmount });
 })();
