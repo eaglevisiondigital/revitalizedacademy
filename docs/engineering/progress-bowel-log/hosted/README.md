@@ -1,5 +1,31 @@
 # PR #420 · Chicago time and TEST verification
 
+## Signed-in hosted TEST walk · December 22, 2026
+
+[Netlify deploy](https://app.netlify.com/projects/revitalizedacademy/deploys/6b2ab2033adf6fcfa29e8b30) · [Tested commit 2935703](https://github.com/eaglevisiondigital/revitalizedacademy/commit/2935703322ec1b9d5cd983649b4f08d0d14fec39) · [Progress](https://6b2ab2033adf6fcfa29e8b30--revitalizedacademy.netlify.app/member/progress/?section=program) · [Intake](https://6b2ab2033adf6fcfa29e8b30--revitalizedacademy.netlify.app/member/intake/)
+
+Chromium opened the deployed pages at 390 × 844 in America/Chicago. Two isolated browser sessions used single-use sign-ins for different synthetic TEST members. Intake requires a separate eligible member. The browser called the TEST backend directly.
+
+| Hosted check | Grade | Observed result |
+| --- | --- | --- |
+| Member bowel history | **PASS** | Progress returned 200. Saving “TEST 420 2935703” showed “Entry saved.” Reload preserved “11:23 · Bristol type 4” and “Dec 22 · 1 entry · 1 in 7 days · 1 in 30 days”. |
+| Delete and reload | **PASS** | The confirmed delete returned 200 for that same entry. “Entry deleted.” appeared. After reload, the row was absent and the summary read “Dec 22 · 0 entries · 0 in 7 days · 0 in 30 days”. |
+| America/Chicago times | **PASS** | At 17:23:50 UTC on December 22, Chicago time was 11:23 CST. The unedited form, both TEST reads containing the row, and the rendered history before and after reload all showed 11:23. |
+| Intake without a 404 | **PASS** | `/member/intake/` returned 200 and showed “Complete your profile” and “Profile complete”. Both `review_member_profile` and `my_client_files` returned 200. No answers were submitted. |
+
+The earlier preview omitted the intake page. The build now includes the member intake files and shared questionnaire catalog. The [independent route check](https://github.com/eaglevisiondigital/revitalizedacademy/actions/runs/51122083778/job/157870089744) reproduced the old 404 and verified both corrected routes. The signed-in walk recorded no HTTP errors and made no optional height lookup.
+
+| Request | ID |
+| --- | --- |
+| Netlify Progress | `01MAFCFNBBTGDG9X0HCZGF383R` |
+| Save | `01a29ec7-e5d3-70a4-a39f-30b4427c9f69` |
+| History after reload | `01a29ec7-e9d4-791e-a377-25bfc06b49bb` |
+| Delete | `01a29ec7-ea9c-75e0-9b1d-2dd42aa46be5` |
+| Empty history after reload | `01a29ec7-ee9f-7fbf-ad91-c459b13c2bc8` |
+| Netlify intake | `01MAFCFW4BF2SVB63RS02AJ8BC` |
+
+Both sign-outs returned HTTP 204. The temporary Netlify secret and private TEST upload were removed. An independent check at 17:25:46 UTC found zero remaining sessions from this run, zero remaining entries for the synthetic author, and zero temporary uploads for this run. Screenshots and the full receipt are private. PR #420 remains a draft. No merge or production changes.
+
 ## Chicago time passed
 
 [Before and after output](chicago.txt) includes the original failure, measured offsets, database and Node time zones, and the successful rerun.
@@ -38,13 +64,7 @@ The authenticated [TEST response and catalog check](intake.txt) establish why th
 
 Overview, Photos and Bowel log no longer request intake height. Only Metrics requests it, once per mounted member view. On this TEST branch, opening Metrics can still produce that specific 404. Metrics omits the unavailable height card and keeps the other measurement controls working. [Three regressions](../../../../tests/member-progress-accuracy.cjs) cover the request count, the optional fallback and stale results after navigation or sign-out. No database changes were needed.
 
-## TEST frontend
-
-[Draft preview](https://deploy-preview-420--revitalizedacademy.netlify.app/member/progress/?section=program) · [Netlify deploy](https://app.netlify.com/projects/revitalizedacademy/deploys/6b29f09392fdd9886a796d30) · [Preview source](https://github.com/eaglevisiondigital/revitalizedacademy/commit/f18285a7768ecac3f7d4c7b8d0f485929883106c)
-
-Netlify reported the deploy preview ready for PR #420. Its member build is bound to the isolated Supabase TEST branch `ferlxtisjxdvkjkgkqiy` with synthetic payments and no deployed functions. The signed-in walk on this hosted origin remains unverified. The workspace network blocked direct access to the preview. The post-deploy runner had no sign-in grant. No account credential was committed or sent to the preview.
-
-### Separate local browser check against hosted TEST
+## Earlier local browser check against hosted TEST
 
 [Loopback browser receipt](loopback-check.json) for [bc2230d](https://github.com/eaglevisiondigital/revitalizedacademy/commit/bc2230d4e09fb6794c6260a19d24c26d69c981bf). Chromium used a local frontend with a synthetic signed-in member and real TEST data. All seven diary requests returned HTTP 200. The run recorded zero intake requests and zero HTTP errors.
 

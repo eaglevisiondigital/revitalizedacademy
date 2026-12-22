@@ -1,6 +1,8 @@
-## Progress bowel log · December 21, 2026 · Draft
+## Progress bowel log · December 22, 2026 · Draft #420
 
-My Program → Progress → Quick track → Bowel movement opens the Bowel log tab. Progress and Nutrition share the existing diary, edit and delete controls, and trailing counts. Metrics keeps the last earlier Bristol measurement read-only. [Local browser screenshots with hosted TEST data](docs/engineering/progress-bowel-log/README.md) show one synthetic entry saved, edited, reloaded and deleted. [Draft #420 verification](docs/engineering/progress-bowel-log/hosted/README.md) records the Chicago rerun, the optional height request now limited to Metrics, and the isolated TEST preview. Hosted sign-in and diary changes are unverified. No coach, permission, schema or production changes. No merge.
+My Program → Progress → Quick track → Bowel movement opens the Bowel log tab. Progress and Nutrition share the existing diary, edit and delete controls, and trailing counts. Metrics keeps the last earlier Bristol measurement read-only. [Local screenshots](docs/engineering/progress-bowel-log/README.md) cover editing.
+
+The [signed-in hosted TEST walk](docs/engineering/progress-bowel-log/hosted/README.md) passed all four checks on `2935703`. The saved entry showed Chicago time and survived reload. After deletion, history stayed empty on reload and all three counts returned to zero. Intake loaded with HTTP 200. Both synthetic sessions signed out and cleanup was verified. The separate optional height lookup remains limited to Metrics. No coach, permission, schema or production changes. No merge.
 
 ## Member local midnight · December 21, 2026 · Draft #391
 
