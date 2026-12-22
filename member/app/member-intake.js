@@ -115,11 +115,13 @@
     const resume = document.getElementById('profile-resume');
     const remove = document.getElementById('profile-remove');
     const resumeStatus = document.getElementById('profile-resume-status');
+    const readError = 'Profile details couldn’t be loaded.';
     let scope;
 
     async function setProfileDisplay(action) {
       const current = scope;
-      if (!current?.summary || current.busy) return;
+      if (!current || current.busy || current.removed) return;
+      if (action === 'dismiss' ? dismiss.hidden : paused.hidden) return;
       ++current.revision;
       setBusy(current, true);
       const message = action === 'dismiss' ? status : resumeStatus;
@@ -135,7 +137,10 @@
         if (current.removed) document.getElementById('dashboard-greeting').focus();
         else if (!current.dismissed) heading.focus();
       } catch {
-        if (current === scope) message.textContent = 'We couldn’t save your preference. Please try again.';
+        if (current === scope) {
+          const error = 'We couldn’t save your preference. Please try again.';
+          message.textContent = action === 'dismiss' && !current.summary ? readError + ' ' + error : error;
+        }
       } finally {
         if (current === scope) {
           setBusy(current, false);
@@ -193,15 +198,23 @@
       for (const button of card.querySelectorAll('button')) button.disabled = busy;
     }
 
+    // The member can still change a display preference without access to profile answers.
+    function showPrompt(current, incomplete) {
+      card.hidden = current.removed || (current.dismissed && incomplete);
+      paused.hidden = current.removed || !card.hidden;
+      dismiss.hidden = !incomplete || card.hidden;
+    }
+
     function paintError(current) {
-      card.hidden = current.removed;
-      dismiss.hidden = paused.hidden = true;
+      showPrompt(current, true);
       details.hidden = linked.hidden = true;
       heading.textContent = 'Your profile';
       current.summary = null;
       onSummary?.();
-      step.replaceChildren(control('Try again', () => void load(current.userId), 'intake-primary'));
-      status.textContent = 'Profile details couldn’t be loaded.';
+      step.replaceChildren(control('Try again', () => {
+        if (scope === current) void load(current.userId);
+      }, 'intake-primary'));
+      status.textContent = readError;
     }
 
     async function load(userId, metadata) {
@@ -237,6 +250,7 @@
         render(current, current.guided);
       } catch (error) {
         if (scope !== current || current.revision !== revision || current.items) return;
+        current.dismissed = dismissed;
         paintError(current);
       }
     }
@@ -369,6 +383,7 @@
     }
 
     function render(current, focus = false) {
+      if (!current.summary) return paintError(current);
       // An old ?health-score link must not turn a completed member's normal
       // profile editor back into a score questionnaire.
       if (current.summary.roadmap_state === 'completed') current.guided = false;
@@ -378,11 +393,8 @@
       const remaining = missing.filter(item => item !== active);
       const summary = current.summary;
       const incomplete = !summary.profile_complete || missing.length > 0 || summary.roadmap_missing === true;
-      const hidden = current.removed || (current.dismissed && incomplete);
-      paused.hidden = current.removed || !hidden;
-      card.hidden = hidden;
-      dismiss.hidden = !incomplete || hidden;
-      if (hidden) {
+      showPrompt(current, incomplete);
+      if (card.hidden) {
         step.replaceChildren();
         list.replaceChildren();
         onSummary?.();

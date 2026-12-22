@@ -312,7 +312,7 @@ test('Roadmap keeps its overview on score read failure and ignores results after
 const dismissalKey = 'rva_profile_prompt_dismissed_v1';
 const removedKey = 'rva_profile_box_removed_v1';
 
-async function profileHome(t, user, writes, fail = false) {
+async function profileHome(t, user, writes, fail = false, read) {
   const w = dom('member/app/index.html');
   t.after(() => w.close());
   run(w, 'member/profile-preferences.js');
@@ -336,6 +336,7 @@ async function profileHome(t, user, writes, fail = false) {
     },
     async rpc(name, args) {
       calls.push([name, args?.op]);
+      if (read) return read();
       return {data:{standalone:true, items:{height:'pending',weight:'pending'},
         score_source:'coach', starting_score:72, roadmap_state:'in_progress'}};
     }
@@ -437,6 +438,63 @@ test('A failed removal leaves Resume profile and Remove from dashboard available
   for (const button of ['#profile-remove', '#profile-resume']) {
     assert.ok(home.visible(button));
     assert.equal(home.doc.querySelector(button).disabled, false);
+  }
+});
+
+test('Profile reminders can be dismissed, resumed and removed when the profile read is denied', async t => {
+  const user = {id:'member', user_metadata:{}};
+  const writes = [];
+  const denied = () => ({error:{code:'42501'}, status:403});
+  const home = await profileHome(t, user, writes, false, denied);
+  assert.equal(home.intake.summary(), null);
+  await home.click('#profile-dismiss');
+  assert.equal(home.visible('#member-intake'), false);
+  const fresh = await profileHome(t, user, writes, false, denied);
+  assert.equal(fresh.visible('#member-intake'), false);
+  await fresh.click('#profile-resume');
+  assert.match(fresh.doc.querySelector('#member-intake-status').textContent, /couldn’t be loaded/);
+  assert.equal(fresh.doc.querySelector('#member-intake form'), null);
+  await fresh.click('#member-intake-step button');
+  assert.equal(fresh.intake.summary(), null);
+  await fresh.click('#profile-dismiss');
+  await fresh.click('#profile-remove');
+  assert.equal(fresh.doc.activeElement.id, 'dashboard-greeting');
+  const reopened = await profileHome(t, user, writes, false, denied);
+  for (const page of [fresh, reopened]) {
+    assert.equal(page.visible('#profile-paused'), false);
+    assert.equal(page.visible('#member-intake'), false);
+    assert.equal(page.intake.summary(), null);
+  }
+  assert.deepEqual(writes, [{data:{[dismissalKey]:true}}, {data:{[dismissalKey]:null}},
+    {data:{[dismissalKey]:true}}, {data:{[removedKey]:true}}]);
+  await reopened.intake.load('another-member', {});
+  assert.ok(reopened.visible('#profile-dismiss'));
+  assert.equal(reopened.visible('#profile-paused'), false);
+});
+
+test('A denied profile read leaves failed display changes retryable and still allows a later profile read', async t => {
+  for (const action of ['dismiss','resume','remove']) {
+    const dismissed = action !== 'dismiss';
+    const user = {id:'member', user_metadata:dismissed ? {[dismissalKey]:true} : {}};
+    const writes = [];
+    let result = {error:{code:'42501'}, status:403};
+    const home = await profileHome(t, user, writes, true, () => result);
+    const button = '#profile-' + action;
+    await home.click(button);
+    assert.equal(writes.length, 1);
+    assert.ok(home.visible(button));
+    assert.equal(home.doc.querySelector(button).disabled, false);
+    assert.match(home.doc.querySelector(dismissed ? '#profile-resume-status' : '#member-intake-status').textContent, /try again/i);
+    assert.equal(home.intake.summary(), null);
+    if (!dismissed) {
+      result = {data:{items:{height:'pending'}}};
+      await home.click('#member-intake-step button');
+      assert.ok(home.visible('[name=height]'));
+    } else {
+      user.id = 'another-member';
+      await home.click(button);
+      assert.equal(writes.length, 1);
+    }
   }
 });
 
