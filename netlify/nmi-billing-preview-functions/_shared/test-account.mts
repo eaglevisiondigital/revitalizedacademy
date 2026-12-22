@@ -94,7 +94,7 @@ async function readReport(key: string, type: Report, transport: typeof fetch) {
       mode = true;
     }
     if (path === 'nm_response/account_details/account_status') {
-      if (active || !/^active$/i.test(value)) invalid();
+      if (active || !/^(?:active|test)$/i.test(value)) invalid();
       active = true;
     }
     if (path === 'nm_response/merchant/company') {

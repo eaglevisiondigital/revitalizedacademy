@@ -106,3 +106,11 @@ test('Additional processors never supply currencies to the selected rows', async
   });
   assert.equal((await run(status, new Response(stream))).verified, true);
 });
+
+test('merchant TEST account status still requires TEST mode and both commissioned processors', async () => {
+  const observed = details.replace('active', 'test');
+  assert.equal((await run(status, profile(pair, merchant, observed))).verified, true);
+  assert.equal((await run(status, profile(pair, merchant, observed.replace('true','false')))).verified, false);
+  assert.equal((await run(status, profile(processor('ccprocessora'), merchant, observed))).verified, false);
+  assert.equal((await run(status, profile(pair, merchant, details.replace('active','disabled')))).verified, false);
+});
