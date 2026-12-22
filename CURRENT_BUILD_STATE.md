@@ -1,3 +1,7 @@
+## Community Wins import · December 21, 2026 · TEST only
+
+The [import and verification notes](docs/engineering/mighty-wins-import.md) cover the private capture, server command and migration `20261222013945_mighty_wins_import.sql`. The isolated TEST member view went from 0 to 129 Wins and stayed at 129 on both replays. All 129 names, date labels and bodies matched after correcting a separator on the first pass. No identities were created. Four posts still need their photos. The member tab changes remain in review. No production writes, deployment or merge.
+
 ## Member local midnight · December 21, 2026 · Draft #391
 
 Rebased on `c0bc4c6` with the workout player and the Progress shortcut from #419. The [Chicago TEST verification](docs/engineering/local-day/chicago-test.md) covers the existing three-track migration, a synthetic member’s mission and habit receipts, and the 23-hour spring day. Repeated mission saves preserved one credit per local day. All TEST writes rolled back.
