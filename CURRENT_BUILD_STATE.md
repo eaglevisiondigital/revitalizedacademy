@@ -1,3 +1,7 @@
+## Founder TEST corpus connection preview · December 22, 2026
+
+The preview route and focused regression are staged. The auth gate allows only the dedicated synthetic TEST account. The deployed route verifies one eligible policy excerpt against the December 22 archive commitment. Its live receipt is pending. Founder review generation and release remain held. [Proof steps](docs/operations/v4-founder-corpus-preview-20261222.md)
+
 ## V4 calibration and enrolled Roadmap lookup · December 18, 2026 · TEST only
 
 [Findings and reproduction](docs/operations/v4-calibration-finish-20261218.md). The enrolled fallback found a fictional revision 36. Three negative-screen assessments produced thirteen numbers each. The current KB has 131 of 167 exact bodies. Ten questionnaire mappings, full-year correction and source reconciliation, authenticated V3 replay and the personal Founder proof remain open. Private TEST storage and display were exercised locally. No live generation, publication, migration or release.
