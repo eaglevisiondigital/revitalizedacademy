@@ -7,7 +7,7 @@ import {PaymentError,hash,newToken,tokenHash,validatePlan} from './payment-domai
 const response=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex'}});
 const isNmiRoute=route=>route==='CA_NMI'||route==='US_NMI';
 
-export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
+export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway,prepareCheckout}={}){
  const {origin}=paymentEnvironment(env);
  const environmentMode=origin==='https://revitalizedacademy.com'?'live':'sandbox';
  const rpc=paymentRpc(env,fetcher);
@@ -53,7 +53,12 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
    throw new PaymentError('enrollment_payment_option_unavailable',409);
   }
   sandboxRecipient(context.payer_email);
-  const provider=nmiProviderFactory(env,fetcher);
+  // The isolated billing preview can qualify a checkout before the RPC locks
+  // an attempt. The provider is request-local and never reused for reversals.
+  const provider=prepareCheckout&&context.currency==='CAD'
+   ? await prepareCheckout({action,context,staffCheckout:body.staff_checkout===true,
+      summary:()=>nmiSummary(input),invoiceAmount:body.invoice_amount_cents})
+   : nmiProviderFactory(env,fetcher);
   const form=provider.cardForm(context.currency);
   if(action==='begin'){
    if(context.invoice_expected_amount!==undefined)return {...form,invoice_amount_cents:context.invoice_expected_amount};
@@ -64,11 +69,17 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway}={}){
   if(quotedOption&&(claimedOption!==quotedOption||attempt.currency!==context.currency||attempt.amount_cents!==context.amount_cents)){
    throw new PaymentError('enrollment_payment_option_unavailable',409);
   }
-  const outcome=await recordNmiOutcome(nmiCommand,attempt,()=>provider.sale({
-   reference:attempt.reference,amountCents:attempt.amount_cents,currency:attempt.currency,
-   paymentToken:body.payment_token,description,email:payer_email,billing:{country,state:region},saveCard:recurring,
-  }));
-  if(context.invoice_expected_amount!==undefined&&outcome.status==='succeeded'){
+  const outcome=await recordNmiOutcome(nmiCommand,attempt,()=>{
+   if(form.testCaptureReady===true&&(attempt.provider_mode!=='sandbox'||attempt.purpose!=='sale'||
+      attempt.original_transaction_id||attempt.amount_cents!==context.amount_cents||attempt.currency!==context.currency)){
+    throw new PaymentError('provider_response_uncertain',503);
+   }
+   return provider.sale({
+    reference:attempt.reference,amountCents:attempt.amount_cents,currency:attempt.currency,
+    paymentToken:body.payment_token,description,email:payer_email,billing:{country,state:region},saveCard:recurring,
+   });
+  });
+  if(!provider.deferReceipt&&context.invoice_expected_amount!==undefined&&outcome.status==='succeeded'){
    await dispatchInvoiceReceipts(env,fetcher).catch(()=>{});
   }
   return {...await nmiSummary(input),payment_outcome:outcome.status};

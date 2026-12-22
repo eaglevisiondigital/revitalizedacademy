@@ -116,24 +116,64 @@ async function changePlan(action, body, req, env, fetcher, {origin, url, command
   return json(staff ? {change, ...(token && {url: origin + '/pay/subscription/#change-' + token})} : change);
 }
 
-async function bill(claim, env, outcome, {fetcher, paymentToken}) {
+// The setup link can display terms, but cannot by itself authorize storage
+// or payment on the protected TEST route. Check the payer again on complete.
+async function prepareInitialCheckout(prepareCheckout, action, req, env, fetcher, command, input, body) {
+  const {actor_id, actor_email} = await verifiedPaymentActor(env, req, fetcher, true);
+  const email = typeof actor_email === 'string' ? actor_email.trim().toLowerCase() : '';
+  if (!validUuid(actor_id) || !email) throw new PaymentError('verified_sign_in_required', 403);
+  sandboxRecipient(env, email);
+  const summary = await command('summary', input);
+  if (summary?.status !== 'pending' || summary.can_pay !== true || summary.payment_in_progress ||
+      summary.currency !== 'CAD' || !validUuid(summary.subscription_id) ||
+      !Number.isSafeInteger(summary.amount_cents) || summary.amount_cents < 1 ||
+      !Number.isSafeInteger(summary.interval_count) || summary.interval_count < 1) {
+    throw new PaymentError('billing_subscription_unavailable', 409);
+  }
+  if (action === 'complete' && (body.consent_cents !== summary.amount_cents ||
+      body.consent_interval_months !== summary.interval_count)) throw new PaymentError('consent_required');
+  const context = await command('checkout', input);
+  if (context?.payer_email !== email) throw new PaymentError('verified_sign_in_required', 403);
+  const actor = {actor_id, actor_email: email};
+  const provider = await prepareCheckout({action, actor, summary, context, body});
+  if (!provider || typeof provider.sale !== 'function') throw new PaymentError('payments_unavailable', 503);
+  return {provider, email, summary};
+}
+
+// Only display fields may leave the protected route, even if the RPC grows.
+function setupTerms({status, billing_plan_name, amount_cents, currency, interval_count, next_charge_at,
+  started_at, failure_category, payment_in_progress, can_pay}) {
+  return {status, billing_plan_name, amount_cents, currency, interval_count, next_charge_at,
+    started_at, failure_category, payment_in_progress, can_pay};
+}
+
+async function bill(claim, env, outcome, {fetcher, paymentToken, initial}) {
   const {attempt} = claim;
   if (attempt.provider_mode !== 'sandbox' || attempt.currency !== 'CAD') {
     throw new PaymentError('provider_response_uncertain', 503);
   }
   sandboxRecipient(env, claim.payer_email);
-  const provider = nmiGateway(env, fetcher);
-  const result = await recordNmiOutcome(outcome, attempt, () => provider.sale({
-    reference: attempt.reference,
-    amountCents: attempt.amount_cents,
-    currency: 'CAD',
-    description: claim.description,
-    email: claim.payer_email,
-    billing: {country: 'CA', state: claim.region},
-    ...(paymentToken
-      ? {paymentToken, saveCard: true}
-      : {vaultId: claim.vault_id, initialTransactionId: claim.initial_transaction_id}),
-  }));
+  const provider = initial ? initial.provider : nmiGateway(env, fetcher);
+  const result = await recordNmiOutcome(outcome, attempt, () => {
+    // Reject a changed claim before the gateway call and record it for review.
+    if (initial && (!paymentToken || claim.payer_email !== initial.email ||
+        attempt.purpose !== 'membership_start' || claim.vault_id || claim.initial_transaction_id ||
+        attempt.billing_subscription_id !== initial.summary.subscription_id ||
+        attempt.amount_cents !== initial.summary.amount_cents)) {
+      throw new PaymentError('provider_response_uncertain', 503);
+    }
+    return provider.sale({
+      reference: attempt.reference,
+      amountCents: attempt.amount_cents,
+      currency: 'CAD',
+      description: claim.description,
+      email: claim.payer_email,
+      billing: {country: 'CA', state: claim.region},
+      ...(paymentToken
+        ? {paymentToken, saveCard: true}
+        : {vaultId: claim.vault_id, initialTransactionId: claim.initial_transaction_id}),
+    });
+  });
   return result.status;
 }
 
@@ -172,12 +212,18 @@ export async function runBillingSubscriptionCharge(env, {fetcher = fetch} = {}) 
   return {processed: 1, status};
 }
 
-export async function handleBillingSubscriptions(req, env, {fetcher = fetch} = {}) {
+export async function handleBillingSubscriptions(req, env, {fetcher = fetch, prepareCheckout} = {}) {
   try {
     const {origin, url, command, outcome} = billingEnvironment(env, fetcher);
     const requestUrl = new URL(req.url);
     if (req.method !== 'POST' || requestUrl.origin !== origin) throw new PaymentError('request_not_allowed', 403);
     const action = requestUrl.pathname.split('/').at(-1).replaceAll('-', '_');
+    if (prepareCheckout !== undefined && (typeof prepareCheckout !== 'function' ||
+        origin !== `https://deploy-preview-${preview.acceptance.review}--${preview.host}` ||
+        url !== `https://${preview.projectRef}.supabase.co` ||
+        action === 'run_due' || staffChargeActions.has(action))) {
+      throw new PaymentError('request_not_allowed', 403);
+    }
     if (action === 'run_due') {
       const secret = env.get('RVA_BILLING_PREVIEW_WORKER_TOKEN');
       const credential = req.headers.get('authorization') ?? '';
@@ -240,21 +286,38 @@ export async function handleBillingSubscriptions(req, env, {fetcher = fetch} = {
     }
     if (!publicActions.has(action)) throw new PaymentError('invalid_request');
     const input = {token_hash: tokenHash(body.token)};
-    if (action === 'summary') return json(await command('summary', input));
+    const summary = async () => {
+      const data = await command('summary', input);
+      return prepareCheckout ? setupTerms(data) : data;
+    };
+    if (action === 'summary') return json(await summary());
     requireEnrollmentNmi(env, 'CAD');
+    if (action === 'complete') {
+      if (!validNmiToken(body.payment_token)) throw new PaymentError('invalid_payment_method');
+      if (body.recurring_consent !== true || !Number.isInteger(body.consent_cents) ||
+          !Number.isInteger(body.consent_interval_months)) throw new PaymentError('consent_required');
+    }
+    const initial = prepareCheckout
+      ? await prepareInitialCheckout(prepareCheckout, action, req, env, fetcher, command, input, body)
+      : null;
     if (action === 'checkout') {
+      if (initial) {
+        const {gateway, mode, tokenizationKey, testCaptureReady} = initial.provider.cardForm('CAD');
+        if (gateway !== 'nmi' || mode !== 'sandbox' || typeof tokenizationKey !== 'string' ||
+            !tokenizationKey || testCaptureReady !== true) {
+          throw new PaymentError('payments_unavailable', 503);
+        }
+        return json({gateway, mode, tokenizationKey, testCaptureReady});
+      }
       const context = await command('checkout', input);
       sandboxRecipient(env, context.payer_email);
       return json(nmiGateway(env, fetcher).cardForm('CAD'));
     }
 
-    if (!validNmiToken(body.payment_token)) throw new PaymentError('invalid_payment_method');
-    if (body.recurring_consent !== true || !Number.isInteger(body.consent_cents) ||
-        !Number.isInteger(body.consent_interval_months)) throw new PaymentError('consent_required');
     const claim = await command('token_claim', {...input, recurring_consent: true,
       consent_cents: body.consent_cents, consent_interval_months: body.consent_interval_months});
-    const status = await bill(claim, env, outcome, {fetcher, paymentToken: body.payment_token});
-    return json({...await command('summary', input), payment_outcome: status});
+    const status = await bill(claim, env, outcome, {fetcher, paymentToken: body.payment_token, initial});
+    return json({...await summary(), payment_outcome: status});
   } catch (error) {
     return json({error: error instanceof PaymentError ? error.code : 'payments_unavailable'},
       error instanceof PaymentError ? error.status : 503);

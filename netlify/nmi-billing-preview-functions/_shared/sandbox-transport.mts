@@ -38,8 +38,10 @@ type UsdReversal = {
 // Read direct children only. An action from another transaction, an error
 // response or two copies of a matching field cannot supply evidence.
 export function queryCondition(xml: string, expected: Omit<Approval, 'securityKey'>) {
-  const pinnedHold = (expected.operation === 'auth' || expected.operation === 'release') &&
-    (expected.currency ?? 'CAD') === 'CAD' && expected.processorId !== undefined;
+  const currency = expected.currency ?? 'CAD';
+  const pinnedCad = currency === 'CAD' && expected.processorId !== undefined;
+  const pinnedHold = pinnedCad && (expected.operation === 'auth' || expected.operation === 'release');
+  const pinnedSale = pinnedCad && expected.operation === 'sale';
   const parser = new SaxesParser();
   const path: string[] = [];
   const fields = new Map<string, string>();
@@ -57,8 +59,9 @@ export function queryCondition(xml: string, expected: Omit<Approval, 'securityKe
       if (transaction || path.length !== 2) ambiguous();
       transaction = true;
     }
-    if (pinnedHold && (Object.hasOwn(attributes, 'processor_id') ||
+    if ((pinnedHold || pinnedSale) && (Object.hasOwn(attributes, 'processor_id') ||
         (name === 'processor_id' && (path.length !== 3 || path[1] !== 'transaction')))) ambiguous();
+    if (pinnedSale && name === 'action' && (path.length !== 3 || path[1] !== 'transaction')) ambiguous();
     if (path[1] !== 'transaction') return;
     if (path.length === 3 && name === 'action') actions.push(new Map());
     if (path.length === 3 && ['transaction_id', 'original_transaction_id', 'currency', 'order_id', 'condition', 'processor_id'].includes(name)) {
@@ -81,8 +84,24 @@ export function queryCondition(xml: string, expected: Omit<Approval, 'securityKe
 
   const condition = fields.get('condition');
   const {operation, transactionId, order, original, amount} = expected;
-  const currency = expected.currency ?? 'CAD';
   if (fields.get('transaction_id') !== transactionId || fields.get('currency') !== currency) return null;
+  if (pinnedSale) {
+    // Only the commissioned CAD sale route may substantiate this checkout.
+    // Any additional action except one matching settlement requires review,
+    // including a failed reversal. The common checks below verify the sale.
+    const processor = testUsdProcessorAlias(expected.processorId);
+    if (processor !== 'ccprocessora' || processor !== testUsdProcessorAlias(fields.get('processor_id')) ||
+        original != null || !/^\d{1,40}$/.test(transactionId) || !/[1-9]/.test(transactionId) ||
+        !amount || !/[1-9]/.test(amount) ||
+        (fields.has('original_transaction_id') && fields.get('original_transaction_id') !== transactionId) ||
+        actions.length > 2) return null;
+    for (const action of actions) {
+      if (action.get('action_type') === 'sale') continue;
+      if (condition !== 'complete' || action.get('action_type') !== 'settle' ||
+          action.get('success') !== '1' || action.get('amount') !== amount ||
+          (action.has('response_code') && action.get('response_code') !== '100')) return null;
+    }
+  }
   if (currency === 'USD') {
     const processor = testUsdProcessorAlias(expected.processorId);
     if (!processor || processor !== testUsdProcessorAlias(fields.get('processor_id')) ||

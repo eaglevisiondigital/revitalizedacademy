@@ -14,8 +14,7 @@
   };
   let scriptPromise, scriptKey, scriptSource, closeActive, mountNumber = 0;
 
-  // A TEST merchant on the standard field host does not make sandbox
-  // transaction credentials interchangeable. Never forward its tokens there.
+  // The field host and public key stay pinned even for an approved TEST sale.
   async function pinnedTestFields(config) {
     const build = window.RVA_PUBLIC_CONFIG;
     if (build?.environment !== 'staging' || build.paymentMode !== 'synthetic' ||
@@ -68,6 +67,20 @@
       throw new Error(unavailable);
     }
 
+    const pinned = window.RVA_PUBLIC_CONFIG?.testFieldsKeySha256 !== undefined &&
+      window.location.pathname.startsWith('/pay/');
+    const capture = config.testCaptureReady === true;
+    const checkout = window.location.href;
+    const staffInvoice = /^\/pay\/[A-Za-z0-9_-]{43}$/.test(window.location.pathname) &&
+      window.location.search === '?staff_checkout=1' &&
+      Number.isSafeInteger(config.invoice_amount_cents) && config.invoice_amount_cents > 0;
+    const setup = window.location.pathname === '/pay/subscription/' && !window.location.search &&
+      !window.location.hash && config.invoice_amount_cents === undefined;
+    if (capture && (!pinned || window.location.origin !== 'https://deploy-preview-350--revitalizedacademy.netlify.app' ||
+        !(staffInvoice || setup))) {
+      throw new Error(unavailable);
+    }
+    const fieldsOnly = pinned && !capture;
     closeActive?.();
     const area = document.createElement('div');
     area.className = 'nmi-card-entry';
@@ -91,8 +104,6 @@
     button.type = 'button';
     // Keep mode on the action itself even when the summary scrolls off screen
     // or an inline validation error replaces the status message.
-    const fieldsOnly = window.RVA_PUBLIC_CONFIG?.testFieldsKeySha256 !== undefined &&
-      window.location.pathname.startsWith('/pay/');
     button.textContent = fieldsOnly ? 'TEST · Check test card without paying' :
       (config.mode === 'sandbox' ? 'TEST · ' : '') + buttonLabel;
     button.disabled = true;
@@ -107,7 +118,8 @@
     }
     function fail(message) {
       if (closed) return;
-      phase = 'idle';
+      if (capture) ready = false;
+      phase = capture ? 'stopped' : 'idle';
       button.disabled = !ready;
       note.textContent = message;
       onError?.(message);
@@ -115,7 +127,7 @@
     closeActive = cleanup;
 
     try {
-      const source = fieldsOnly ? await pinnedTestFields(config) : collectSources[config.mode];
+      const source = pinned ? await pinnedTestFields(config) : collectSources[config.mode];
       if (closed) return cleanup;
       const collect = await loadCollect(config.tokenizationKey, source);
       if (closed) return cleanup;
@@ -126,7 +138,7 @@
         blockEval: 'true',
         fields,
         fieldsAvailableCallback() {
-          if (closed) return;
+          if (closed || phase !== 'idle') return;
           clearTimeout(setupTimer);
           ready = true;
           button.disabled = phase !== 'idle';
@@ -139,6 +151,11 @@
         async callback(result) {
           if (closed || phase !== 'tokenizing') return;
           if (!result?.token || typeof result.token !== 'string') return fail(tokenizationFailed);
+          if (capture && (window.location.href !== checkout ||
+              !/^[A-Za-z0-9_.~+/=:-]{8,512}$/.test(result.token) || /^(?:\d-?)+$/.test(result.token))) {
+            collect.clearInputs?.();
+            return fail(tokenizationFailed);
+          }
 
           if (fieldsOnly) {
             phase = 'checked';
@@ -150,6 +167,7 @@
 
           // Only the single-use token crosses the hosted-field boundary.
           phase = 'submitting';
+          if (capture) ready = false;
           try {
             note.textContent = 'Processing payment…';
             await onToken(result.token);
@@ -162,7 +180,7 @@
           } finally {
             if (!closed) {
               collect.clearInputs?.();
-              phase = 'idle';
+              phase = capture ? 'submitted' : 'idle';
               button.disabled = !ready;
             }
           }

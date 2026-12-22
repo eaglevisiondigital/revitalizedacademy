@@ -13,6 +13,8 @@
   const consent = el('consent');
   const start = el('start');
   const refresh = el('refresh');
+  const testSetup = window.location.origin === 'https://deploy-preview-350--revitalizedacademy.netlify.app' &&
+    window.location.pathname === '/pay/subscription/';
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
     status.textContent = 'Reopen your original payment setup link to view your payment status.';
     return;
@@ -45,6 +47,7 @@
     consent_required: 'Review and accept the billing terms before paying.',
     invalid_terms: 'Payment details could not be verified. Reopen your private payment link.',
     card_unavailable: 'Secure card entry is unavailable for this payment.',
+    verified_sign_in_required: 'Sign in as the verified payer, then check your payment status and review the terms again.',
   };
   class CheckoutError extends Error {
     constructor(code) {
@@ -70,32 +73,33 @@
     return data;
   }
 
+  // Read the existing session only after removing the private setup or change link.
+  let client;
+  async function payerSession() {
+    const config = window.RVA_PUBLIC_CONFIG;
+    if (!config?.managedBillingOnly || config.paymentMode !== 'synthetic') return null;
+    if (!window.supabase) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js';
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.append(script);
+      });
+    }
+    client ??= window.supabase.createClient(config.supabaseUrl, config.supabaseKey, {
+      auth: {detectSessionInUrl: false},
+    });
+    const {data, error} = await client.auth.getSession();
+    if (error || !data?.session?.access_token || !data.session.user?.id) return null;
+    return data.session;
+  }
+
   // A plan change has its own link and consent. Never initialize card entry
   // or start a payment from a change review, even after an ambiguous reply.
   function reviewChange() {
     const signIn = el('sign-in');
-    let client, reviewingUser;
-    // Use the existing member session. Only load the SDK after stripping the
-    // private link and only for a proposed change, never for card setup.
-    async function payerSession() {
-      const config = window.RVA_PUBLIC_CONFIG;
-      if (!config?.managedBillingOnly || config.paymentMode !== 'synthetic') return null;
-      if (!window.supabase) {
-        await new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js';
-          script.onload = resolve;
-          script.onerror = reject;
-          document.head.append(script);
-        });
-      }
-      client ??= window.supabase.createClient(config.supabaseUrl, config.supabaseKey, {
-        auth: {detectSessionInUrl: false},
-      });
-      const {data, error} = await client.auth.getSession();
-      if (error || !data?.session?.access_token || !data.session.user?.id) return null;
-      return data.session;
-    }
+    let reviewingUser;
     document.querySelector('h1').textContent = 'Review your plan change';
     document.querySelector('.payment-disclosure').textContent = 'TEST · Approving a change does not take a payment.';
     start.textContent = 'TEST · Approve plan change';
@@ -232,14 +236,22 @@
     const version = cardVersion;
     const current = () => version === cardVersion && summary === accepted && consent.checked;
     try {
-      const config = await request('checkout');
+      const session = testSetup ? await payerSession() : null;
+      if (testSetup && !session) throw new CheckoutError('verified_sign_in_required');
+      if (!current()) return;
+      const config = await request('checkout', {}, session);
       if (config.mode !== 'sandbox') throw new CheckoutError('card_unavailable');
+      if (config.testCaptureReady === true && (!testSetup || accepted.status !== 'pending' ||
+          accepted.can_pay !== true || accepted.currency !== 'CAD' || accepted.payment_in_progress)) {
+        throw new CheckoutError('invalid_terms');
+      }
       if (!current()) return;
       status.textContent = 'TEST · No live funds. Use a test card only.';
       const dispose = await window.RVANmiCard.mount(el('card'), config, {
         buttonLabel: 'Pay ' + money(accepted.amount_cents) + ' CAD',
         onToken: async paymentToken => {
           if (!current() || busy) return;
+          if (testSetup && config.testCaptureReady !== true) return;
           busy = true;
           refresh.disabled = true;
           // Consume this authorization before the request. A timeout must
@@ -247,8 +259,10 @@
           invalidate();
           status.textContent = 'TEST · Checking your payment…';
           try {
+            const payer = testSetup ? await payerSession() : null;
+            if (testSetup && payer?.user.id !== session.user.id) throw new CheckoutError('verified_sign_in_required');
             const data = await request('complete', {payment_token: paymentToken, recurring_consent: true,
-              consent_cents: accepted.amount_cents, consent_interval_months: accepted.interval_count});
+              consent_cents: accepted.amount_cents, consent_interval_months: accepted.interval_count}, payer);
             busy = false;
             render(data);
           } catch (error) {

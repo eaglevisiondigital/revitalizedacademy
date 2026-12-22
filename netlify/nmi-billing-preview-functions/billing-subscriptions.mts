@@ -2,6 +2,7 @@ import {handleBillingSubscriptions} from '../functions/_shared/billing-subscript
 import {billingPreviewEnvironment, type NetlifyPreviewContext} from './_shared/environment.mts';
 import {sandboxNmiEvidence} from './_shared/sandbox-transport.mts';
 import {captureAfterPayment, receiptWorker} from './_shared/managed-receipts.mts';
+import {managedCheckout} from './_shared/test-sale.mts';
 
 export default async function(request: Request, context: NetlifyPreviewContext) {
   try {
@@ -9,7 +10,9 @@ export default async function(request: Request, context: NetlifyPreviewContext) 
     const proof = sandboxNmiEvidence(env.transport);
     const action = new URL(request.url).pathname.split('/').pop() ?? '';
     if (action === 'capture-receipt') return await receiptWorker(request, env, proof.fetcher);
-    const response = await handleBillingSubscriptions(request, env, {fetcher: proof.fetcher});
+    const response = await handleBillingSubscriptions(request, env, {
+      fetcher: proof.fetcher, prepareCheckout:managedCheckout(env, Netlify.env),
+    });
     const verified = await proof.verify();
     // Receipt failures never change the recorded payment or its response.
     if (verified !== false) await captureAfterPayment(action, response, env, proof.fetcher).catch(() => {});

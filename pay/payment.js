@@ -63,6 +63,9 @@
  function closeCard(){cardRun++;disposeCard?.();disposeCard=undefined;$('payment-card-entry').hidden=true;}
  async function api(action,data={},linkOnly=useLinkOnly){
   const session=client&&(staffCheckout||!linkOnly)?(await client.auth.getSession()).data.session:null;
+  if(staffCheckout&&window.RVA_PUBLIC_CONFIG?.testFieldsKeySha256&&!session?.access_token){
+   throw new CheckoutMessage('Sign in to the staff portal and reopen this checkout.');
+  }
   const res=await fetch('/api/payments/'+action,{method:'POST',headers:{'Content-Type':'application/json',...(session?{Authorization:'Bearer '+session.access_token}:{})},body:JSON.stringify({token,...data,...(staffCheckout?{staff_checkout:true}:{})}),cache:'no-store'});
   const j=await res.json();
   if(staffCheckout&&['sign_in_required','invalid_session'].includes(j.error))throw new CheckoutMessage('Sign in to the staff portal and reopen this checkout.');
@@ -238,6 +241,13 @@
    throw new CheckoutMessage(messages.enrollment_payment_option_unavailable);
   }
   if(current?.invoice&&form.invoice_amount_cents!==invoiceAmount)throw new CheckoutMessage(messages.invoice_amount_changed);
+  // Only an authorized one-off staff invoice may advance from pinned TEST
+  // fields to completion. The server rechecks the same scope on complete.
+  if(form.testCaptureReady===true&&(!staffCheckout||!current.invoice||current.product!=='custom'||
+     current.plan!=='one_time'||current.currency!=='CAD'||current.merchant_route!=='CA_NMI'||
+     current.provider_mode!=='sandbox'||current.status!=='pending'||current.paid_cents!==0)){
+   throw new CheckoutMessage(messages.payments_unavailable);
+  }
   const entry=$('payment-card-entry');
   const mountRun=cardRun;
   entry.hidden=false;
@@ -263,7 +273,9 @@
    });
    if(mountRun!==cardRun){dispose();return;}
    disposeCard=dispose;
-   status('Enter your card details and select Pay now.');
+   status(window.RVA_PUBLIC_CONFIG?.testFieldsKeySha256&&form.testCaptureReady!==true?
+    'Use a test card to check secure entry. No payment will be submitted.':
+    'Enter your card details and select Pay now.');
   } catch {
    closeCard();
    throw new CheckoutMessage(cardUnavailable);

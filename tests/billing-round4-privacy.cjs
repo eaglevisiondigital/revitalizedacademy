@@ -295,6 +295,15 @@ for (const {flow, invoice, staff, review = scope.review} of [
     assert.doesNotMatch(window.document.body.textContent, providers);
     el('payment-card-entry').querySelector('button').click();
     await wait(() => el('payment-begin').hidden);
+    if (review === scope.acceptance.review && !staff) {
+      // This deliberately unpinned client still tries to complete. A public
+      // link must not be able to make the server submit on the protected review.
+      assert.match(el('payment-status').textContent, /not available/i);
+      assert.deepEqual(claims, []);
+      assert.deepEqual(outcomes, []);
+      assert.deepEqual(sales, []);
+      return;
+    }
     assert.match(el('payment-status').textContent, /received/i);
     assert.equal(claims.length, 1);
     assert.equal(claims[0].recurring_consent, !invoice);
