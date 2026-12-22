@@ -18,7 +18,9 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-          sparse-checkout: tests/round-a-hosted.cjs
+          sparse-checkout: |
+            tests/round-a-hosted.cjs
+            member/progress/progress.js
           sparse-checkout-cone-mode: false
       - name: Install the browser driver
         run: npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright-core@1.56.1
