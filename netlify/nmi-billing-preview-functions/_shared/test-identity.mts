@@ -7,7 +7,7 @@ export const acceptanceOrigin = `https://deploy-preview-${scope.acceptance.revie
 
 // Only inside billingPreviewEnvironment. Never make the private billing key
 // available to any other review, worker, reversal, or the public form.
-export async function testIdentity(env:Env, runtime:Env, transport:typeof fetch, trace:number[]=[]) {
+export async function testIdentity(env:Env, runtime:Env, transport:typeof fetch) {
   const key = runtime.get('RVA_BILLING_NMI_SANDBOX_API_KEY')?.trim();
   const fields = env.get('RVA_NMI_SANDBOX_TOKENIZATION_KEY');
   if (!key || !fields || env.get('CONTEXT') !== 'deploy-preview' ||
@@ -22,7 +22,7 @@ export async function testIdentity(env:Env, runtime:Env, transport:typeof fetch,
       env.get('RVA_NMI_SANDBOX_CAD_PROCESSOR_ID') !== 'ccprocessora' ||
       !env.get('RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY') ||
       key === fields || key === env.get('RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY') ||
-      !await verifyTestAccount(key, transport,trace)) throw Error('TEST account unavailable');
+      !await verifyTestAccount(key, transport)) throw Error('TEST account unavailable');
   return {get(name:string) {
     return name === 'RVA_NMI_SANDBOX_API_KEY' ? key : env.get(name);
   }};
