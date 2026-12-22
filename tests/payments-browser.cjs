@@ -107,7 +107,7 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
     }
     return {ok:true,json:async()=>window.paymentSummary};
    };
-   window.RVANmiCard={mount:async(area,configuration,options)=>{
+   window.RVANmiCard={acceptance:!!option,mount:async(area,configuration,options)=>{
     if(configuration.gateway!=='nmi')throw Error('Wrong secure card widget');
     const button=document.createElement('button');
     button.textContent=options.buttonLabel;

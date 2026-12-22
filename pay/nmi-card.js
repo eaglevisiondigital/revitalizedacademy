@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const acceptance = window.location.origin === 'https://deploy-preview-350--revitalizedacademy.netlify.app';
 
   const unavailable = 'Secure card entry is unavailable. Please try again.';
   const tokenizationFailed = 'Check your card details and try again.';
@@ -81,7 +82,7 @@
        (config.enrollment_payment_option === 'prepaid' && config.initial_amount_cents === 26700));
     const setup = window.location.pathname === '/pay/subscription/' && !window.location.search &&
       !window.location.hash && config.invoice_amount_cents === undefined;
-    if (capture && (!pinned || window.location.origin !== 'https://deploy-preview-350--revitalizedacademy.netlify.app' ||
+    if (capture && (!pinned || !acceptance ||
         !(config.testEnrollmentReady === true ? enrollment : staffInvoice || setup))) {
       throw new Error(unavailable);
     }
@@ -210,5 +211,5 @@
     }
   }
 
-  window.RVANmiCard = {mount};
+  window.RVANmiCard = {mount, acceptance};
 })();

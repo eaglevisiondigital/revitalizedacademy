@@ -1,7 +1,7 @@
 (()=>{'use strict';
  const $=id=>document.getElementById(id),path=location.pathname.split('/').filter(Boolean),token=path[1];
  const sandboxOnly=window.RVA_PUBLIC_CONFIG?.managedBillingOnly||window.RVA_ENV?.paymentMode==='synthetic'||window.RVA_PUBLIC_CONFIG?.paymentMode==='synthetic';
- const acceptance=location.origin==='https://deploy-preview-350--revitalizedacademy.netlify.app';
+ const acceptance=window.RVANmiCard?.acceptance===true;
  const staffCheckout=new URLSearchParams(location.search).get('staff_checkout')==='1';
  const client=window.supabase?.createClient(window.RVA_PUBLIC_CONFIG.supabaseUrl,window.RVA_PUBLIC_CONFIG.supabaseKey);
  const money=(n,currency)=>'$'+(Number(n)/100).toFixed(2)+' '+currency;
