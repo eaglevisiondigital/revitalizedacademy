@@ -1,5 +1,9 @@
-// Temporary integration check. Fixed synthetic fixtures, no caller-selected
-// identity, redirect or action. No login links, session data or email leave it.
+// Temporary, one TEST sale only. Financial authorization, invoice and identity
+// checks remain in paymentApp. The proof matches a single TEST callback and
+// random secret together. No public form or credential is accepted in its place.
+import {paymentApp} from '../functions/_shared/payments.mjs';
+import {invoiceCheckout} from './_shared/test-sale.mts';
+import {billingSandboxFetch,queryCondition} from './_shared/sandbox-transport.mts';
 import {billingPreviewEnvironment,type NetlifyPreviewContext} from './_shared/environment.mts';
 import {acceptanceOrigin} from './_shared/test-identity.mts';
 import {hash} from '../functions/_shared/payment-domain.mjs';
@@ -11,11 +15,13 @@ const fixtures=[{"id":"0b635a3e-f4c1-43fb-873b-c2d38fed3526","pin":"bc5f7533e962
 const headers={'Cache-Control':'no-store','X-Robots-Tag':'noindex'};
 function check(ok:unknown):asserts ok {if(!ok)throw Error();}
 export default async function run(req:Request,ctx:NetlifyPreviewContext){
-  if(req.url!==acceptanceOrigin+config.path||req.method!=='POST'||req.body!==null||
-    req.headers.get('origin')!==acceptanceOrigin||Date.now()>=Date.parse('2026-12-22T18:13:01Z')||
-    hash(req.headers.get('x-check')||'')!=='42c88720404420c646f3e1d9460e22581debcf9f43108b8d27cad4cb0ee2fea2')return new Response(null,{status:404,headers});
+  if(req.url!==acceptanceOrigin+config.path||req.method!=='POST'||req.headers.get('origin')!==acceptanceOrigin||
+     Date.now()>=Date.parse('2026-12-22T18:15:30Z')||Number(req.headers.get('content-length')||'0')>512||
+     !req.headers.get('x-check'))return new Response(null,{status:404,headers});
+  const card=await req.text();
+  if(hash(req.headers.get('x-check')+':'+card)!=='1fb6164c31d4d7ed1725609655d880ffa7e065a50afd488b8d81a89f06fe46f8')return new Response(null,{status:404,headers});
   const steps:object[]=[];
-  let approvedForm:object|undefined;
+
   const out={deploy:ctx.deploy?.id,steps,ok:false};
   const sessions=new Map<string,string>();
   const log=(step:string,data:object={})=>steps.push({step,at:new Date().toISOString(),...data});
@@ -82,8 +88,58 @@ export default async function run(req:Request,ctx:NetlifyPreviewContext){
       const form=await post('invoice begin','financial','payments/begin',{...body,consent:true,invoice_amount_cents:300});
       check(form.mode==='sandbox'&&form.invoice_amount_cents===300&&form.testCaptureReady===true);
       log('one-off TEST form approved');
-      approvedForm={gateway:form.gateway,mode:form.mode,tokenizationKey:form.tokenizationKey,
-        invoice_amount_cents:form.invoice_amount_cents,testCaptureReady:form.testCaptureReady};
+      const bearer=sessions.get('financial');check(bearer);
+      const key=Netlify.env.get('RVA_BILLING_NMI_SANDBOX_API_KEY')?.trim();check(key);
+      const tag=body.token;check(tag);
+      let sent=false;
+      let order='',txn='';
+      const observed:typeof fetch=async (url,init)=>{
+        const f=init?.body;
+        check(f instanceof URLSearchParams&&init?.method==='POST'&&init.redirect==='error'&&f.get('security_key')===key);
+        if(url==='https://secure.nmi.com/api/transact.php'){
+          check(!sent&&f.get('payment_token')===card&&f.get('test_mode')==='enabled'&&f.get('type')==='sale'&&
+            f.get('amount')==='3.00'&&f.get('currency')==='CAD'&&f.get('processor_id')==='ccprocessora'&&
+            !f.has('customer_vault')&&!f.has('customer_vault_id')&&!f.has('email'));
+          order=f.get('orderid')||'';check(/^[A-Za-z0-9_-]{1,100}$/.test(order));
+          sent=true;log('one TEST sale',{order,processor:'ccprocessora',cents:300,currency:'CAD',saved:false});
+          const r=await env.transport(url,init);
+          const reply=new URLSearchParams(await r.clone().text());
+          const raw=reply.get('responsetext')||'';
+          const safe=(x:string|null)=>x&&/^[0-9]{1,40}$/.test(x)?x:null;
+          txn=safe(reply.get('transactionid'))||'';
+          const message=raw.length<=340&&/^[a-zA-Z0-9 .,_!:'"#()\[\]\/=-]*$/.test(raw)&&!raw.includes(card)&&
+             !raw.includes(key)&&!/[0-9]{13,}/.test(raw)?raw:'[withheld]';
+          log('gateway reply',{status:r.status,response:safe(reply.get('response')),code:safe(reply.get('response_code')),message,
+             transaction:txn||null,ref:raw.match(/(?:refid|ref)[\s:#=]*(\d{6,12})/i)?.[1]??null});
+          return r;
+        }
+        check(url==='https://secure.nmi.com/api/query.php');
+        if(!sent){
+          const report=f.get('report_type');check(report==='test_mode_status'||report==='profile');
+          const r=await env.transport(url,init);
+          log(report,{status:r.status});
+          return r;
+        }
+        check(txn&&f.get('transaction_id')===txn);
+        const r=await env.transport(url,init);
+        const xml=await r.clone().text();
+        const condition=queryCondition(xml,{operation:'sale',currency:'CAD',processorId:'ccprocessora',order,
+          transactionId:txn,original:null,amount:'3.00'});
+        log('sale query',{status:r.status,condition,matched:!!condition,transaction:txn,order,
+          processor:xml.match(/<processor_id>(ccprocessora|ccprocessorb|8548094|8548095)<\/processor_id>/)?.[1]||null,
+          sales:(xml.match(/<action_type>sale<\/action_type>/g)||[]).length,
+          notFound:/user not found/i.test(xml)});
+        return r;
+      };
+      const app=paymentApp(env,{fetcher:billingSandboxFetch(env.transport),
+        prepareCheckout:invoiceCheckout({...env,transport:observed},Netlify.env)});
+      const response=await app.handle(new Request(acceptanceOrigin+'/api/payments/complete',{
+        method:'POST',headers:{origin:acceptanceOrigin,Authorization:'Bearer '+bearer,'Content-Type':'application/json'},
+        body:JSON.stringify({staff_checkout:true,token:tag,consent:true,invoice_amount_cents:300,payment_token:card})}));
+      const result=await response.json();
+      log('completion',{status:response.status,outcome:result.payment_outcome,paid:result.paid_cents,state:result.status,
+        error:/^[a-z_]{3,60}$/.test(result.error)?result.error:null});
+      check(sent&&response.ok&&result.payment_outcome==='succeeded'&&result.paid_cents===300);
       out.ok=true;
     }finally{
       for(const [role,bearer] of sessions){
@@ -92,5 +148,5 @@ export default async function run(req:Request,ctx:NetlifyPreviewContext){
       }
     }
   }catch{log('stopped');}
-  return Response.json({...out,...(out.ok&&{form:approvedForm})},{headers});
+  return Response.json(out,{headers});
 }
