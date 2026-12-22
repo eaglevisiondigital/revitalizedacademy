@@ -10,14 +10,18 @@ function claims(token) {
   if (typeof token !== 'string' || token.length > 8192 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) return null;
   return JSON.parse(Buffer.from(token.split('.')[1],'base64url'));
 }
-async function verifyTestSession(token) {
+function isTestPublishableKey(key) {
+  if (typeof key !== 'string' || !key) return false;
+  if (/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)) return true;
   try {
-    const key = process.env.RVA_R12_PREVIEW_PUBLISHABLE_KEY;
-    if (!key) return null;
-    if (!/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)) {
-      const anon = claims(key);
-      if (anon?.ref !== project || anon.role !== 'anon') return null;
-    }
+    const anon = claims(key);
+    return anon?.ref === project && anon.role === 'anon';
+  } catch { return false; }
+}
+
+async function verifyTestSession(token, key = process.env.RVA_R12_PREVIEW_PUBLISHABLE_KEY) {
+  try {
+    if (!isTestPublishableKey(key)) return null;
     const payload = claims(token);
     if (payload?.iss !== issuer || payload.aud !== 'authenticated' || payload.role !== 'authenticated' ||
         !Number.isSafeInteger(payload.exp) || payload.exp <= Date.now()/1000 || !payload.sub ||
@@ -32,4 +36,4 @@ async function verifyTestSession(token) {
   } catch { return null; }
 }
 
-module.exports = {verifyTestSession};
+module.exports = {isTestPublishableKey, verifyTestSession};
