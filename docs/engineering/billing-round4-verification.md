@@ -19,3 +19,11 @@ Compare the draft head, the unpublished deploy receipt and the serving preview b
 At application commit `8459618`, the offline receiver regression rejected a changed body and forwarded only the correctly signed TEST authorization to the hold command. The hosted hold status check without a session returned 401. A verified actor, isolated TEST credential and matching signed provider event are still required. A self-generated event or a successful HTTP response alone cannot establish delivery.
 
 Local runs passed 372 repository tests, 63 payment checks, 179 browser assertions, 216 syntax checks and 24 focused preview tests. Some suites overlap. No provider transaction, external delivery, pricing or agreement change was part of this proof.
+
+## Follow-up checks
+
+The hosted enrollment database returned zero candidate agreement mappings for both paid fixtures using the installed contract-preparation and backfill predicates. The programs differ from the catalog program. Keep the waived agreements and the one-time payment intact. All six fresh rollback cases reached hold on an unsigned enrollment. Both existing vaulted requests belong to the same unsigned enrollment.
+
+A disposable PostgreSQL 17 run exercised Owner preparation, synthetic signer acceptance, monthly vault reuse and prepayment recovery. Both CAD cases passed with the ordinary payment record guard enabled. These simulations do not establish hosted collection.
+
+The #350 hold verifier now requires a single matching processor in authorization and release evidence. Unknown, conflicting or missing processor data stops a release before any void is submitted. The 28 focused tests used mocks. Confirm the served build receipt and the receiver deployment before attributing hosted results to a commit.
