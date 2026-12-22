@@ -133,3 +133,64 @@
   .rva-progress .rva-progress-metric { flex-direction: column; align-items: flex-start; }
   .rva-progress-weekly fieldset label { grid-template-columns: auto minmax(0, 1fr) auto 4.5rem; }
 }
+
+/* Progress shares the member diary's entry form and list. */
+.progress-page .rva-progress-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.rva-bowel-calendar, .rva-bowel-log .rvan-heading, .rva-bowel-log [data-bowel="actions"],
+.rva-bowel-log .rvan-diary-item, .rva-bowel-log .rvan-diary-item > div:last-child,
+.rva-bowel-log form div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.rva-bowel-calendar {
+  padding-bottom: .85rem;
+  margin-bottom: .85rem;
+  border-bottom: 1px solid var(--rva-progress-line);
+}
+.rva-bowel-log:has(form:not([hidden])) .rva-bowel-calendar { display: none; }
+.rva-bowel-calendar input { flex: 1; text-align: center; }
+.rva-bowel-log button { cursor: pointer; }
+.rva-bowel-log :is(.rva-bowel-calendar button, [data-bowel="details"], [data-bowel="cancel"], .rvan-diary-item button) {
+  color: var(--rva-progress-forest);
+  background: transparent;
+  border-color: var(--rva-progress-line);
+}
+.rva-bowel-calendar button:not([data-bowel="today"]) {
+  width: 2.75rem;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.rva-bowel-log button[data-bowel="delete"] { color: #963b2e; }
+.rva-bowel-log .rvan-heading, .rva-bowel-log .rvan-diary-item { justify-content: space-between; }
+.rva-bowel-log .rvan-heading > strong { font-size: 1.08rem; }
+.rva-bowel-log small { display: block; margin-top: .8rem; color: var(--rva-progress-muted); }
+.rva-bowel-log [data-bowel="counts"]:not(:empty) {
+  padding: .65rem;
+  background: #e8f1e5;
+  border-radius: .45rem;
+  color: var(--rva-progress-forest);
+  font-size: .92rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+.rva-bowel-log form { margin-top: .8rem; }
+.rva-bowel-log .rvan-wide { grid-column: 1 / -1; }
+.rva-bowel-log :is(input, select, textarea) { font-size: 1rem; font-weight: 450; }
+.rva-bowel-log [role="status"] { margin: .5rem 0; }
+.rva-bowel-log .rvan-diary-item { padding-block: .8rem; border-bottom: 1px solid var(--rva-progress-line); }
+.rva-bowel-log .rvan-diary-item span { display: block; white-space: pre-wrap; }
+
+@media (max-width: 24rem) {
+  .progress-page .rva-progress-tabs { gap: .2rem; }
+  .progress-page .rva-progress-tabs button { padding-inline: .1rem; font-size: .77rem; }
+  .rva-bowel-calendar { gap: .25rem; }
+  .rva-bowel-calendar button[data-bowel="today"] { flex-basis: 100%; }
+  .rva-bowel-log [data-bowel="counts"] span { display: block; }
+  .rva-bowel-log [data-bowel="counts"] .rvan-separator { display: none; }
+  .rva-bowel-log form { grid-template-columns: minmax(0, 1fr); }
+}

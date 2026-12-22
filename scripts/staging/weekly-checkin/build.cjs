@@ -13,12 +13,14 @@ const projectRef = 'ferlxtisjxdvkjkgkqiy';
 const supabaseUrl = 'https://' + projectRef + '.supabase.co';
 const draftOrigin = /^https:\/\/[a-f0-9]{24}--revitalizedacademy\.netlify\.app$/;
 const review = 'https://deploy-preview-393--revitalizedacademy.netlify.app';
+const progressReview = 'https://deploy-preview-420--revitalizedacademy.netlify.app';
 const loopback = /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/;
 const sdk = 'node_modules/@supabase/supabase-js/dist/umd/supabase.js';
 const policy = `default-src 'self'; connect-src 'self' ${supabaseUrl}; img-src 'self' data: blob: ${supabaseUrl}; style-src 'self' 'unsafe-inline'; form-action 'self'; object-src 'none'; base-uri 'self'; worker-src 'none'`;
 
 function runtimeConfig(origin, publishableKey, immutable) {
-  if (typeof origin !== 'string' || !(origin === review || origin === 'draft' || draftOrigin.test(origin) || loopback.test(origin))) {
+  const reviewOrigin = origin === review || origin === progressReview;
+  if (typeof origin !== 'string' || !(reviewOrigin || origin === 'draft' || draftOrigin.test(origin) || loopback.test(origin))) {
     throw Error('Use an immutable RVA draft or a loopback preview');
   }
   if (typeof publishableKey !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(publishableKey)) {
@@ -30,8 +32,8 @@ function runtimeConfig(origin, publishableKey, immutable) {
   };
   if (origin !== 'draft') resolve({ ...config, appOrigin: origin });
   // Leave a truthy invalid binding on mismatch to suppress legacy portal fallbacks.
-  if (immutable && (origin !== review || !draftOrigin.test(immutable))) throw Error('Invalid immutable origin');
-  const allowed = immutable ? `${JSON.stringify([review, immutable])}.includes(location.origin)`
+  if (immutable && (!reviewOrigin || !draftOrigin.test(immutable))) throw Error('Invalid immutable origin');
+  const allowed = immutable ? `${JSON.stringify([origin, immutable])}.includes(location.origin)`
     : origin === 'draft' ? `${draftOrigin}.test(location.origin)` : `location.origin === ${JSON.stringify(origin)}`;
   return `window.RVA_PUBLIC_CONFIG = {};
 if (!(${allowed})) throw Error('Incorrect RVA preview origin');
@@ -39,17 +41,22 @@ window.RVA_PUBLIC_CONFIG = { ...${JSON.stringify(config)}, appOrigin: location.o
 `;
 }
 
-function publicFiles() {
-  const files = new Set(require('../../../config/public-files.json').filter(file =>
+function publicFiles(memberOnly) {
+  const files = new Set(memberOnly ? [] : require('../../../config/public-files.json').filter(file =>
     /^portal\/(?:[\w-]+\.(?:css|js)|index\.html|affiliate-office\/shell\.css)$/.test(file)));
+  if (memberOnly) {
+    for (const file of ['index.html', 'intake.css', 'intake.js', 'questions.js', 'health-questions.js', 'health-guide.js']) {
+      files.add('member/intake/' + file);
+    }
+  } else files.add('portal/manifest.webmanifest');
   for (const file of [
-    'js/environment.js', 'js/foundations-pricing.js', 'css/dashboard-splash.css', 'css/review-standard.css', 'portal/manifest.webmanifest',
+    'js/environment.js', 'js/foundations-pricing.js', 'css/dashboard-splash.css', 'css/review-standard.css',
     'assets/images/revitalized-icon-approved.png', 'assets/images/revitalized-logo-dark-approved-v69.png',
     'assets/images/revitalized-logo-light-approved.png', 'assets/fonts/noto-sans/ofl.txt',
     'member/index.html', 'member/onboarding/onboarding.css', 'member/onboarding/onboarding.js',
     'member/navigation/member-dock.css', 'member/navigation/member-dock.js', 'member/navigation/local-day.js', 'member/profile-photo/profile-photo.js',
     'member/profile-preferences.js', 'member/app/index.html', 'member/progress/index.html', 'member/progress/page.js', 'member/progress/page.css',
-    'member/progress/progress.js', 'member/progress/progress.css', 'member/progress/weekly-checkin.css'
+    'member/nutrition/bowel-logging.js', 'member/progress/progress.js', 'member/progress/progress.css', 'member/progress/weekly-checkin.css'
   ]) files.add(file);
   for (const name of fs.readdirSync(path.join(root, 'member/app'))) {
     if (/^[\w-]+\.(css|js)$/.test(name)) files.add('member/app/' + name);
@@ -62,6 +69,10 @@ function publicFiles() {
 
 function html(file, source, files) {
   let page = source.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.57\.4\/dist\/umd\/supabase(?:\.min)?\.js/g, '/js/supabase.min.js');
+  if (file === 'member/intake/index.html') {
+    page = page.replace('/portal/vitality-question-catalog.js', '/js/vitality-question-catalog.js')
+      .replace('</head>', '<link rel="icon" href="/assets/images/revitalized-icon-approved.png">\n</head>');
+  }
   // The full portal references archive-only owner tooling and external upload libraries.
   if (file === 'portal/index.html') {
     page = page.replace(/<(?:script [^>]*src|link [^>]*href)="([^"?]+)(?:\?[^"]*)?"[^>]*>(?:<\/script>)?/g, (tag, url) => {
@@ -78,7 +89,8 @@ function html(file, source, files) {
 function build({ commit, publishableKey, origin, immutable }, out) {
   if (typeof commit !== 'string' || !/^[a-f0-9]{40}$/.test(commit)) throw Error('Expected a full commit SHA');
   const runtime = runtimeConfig(origin, publishableKey, immutable);
-  const files = publicFiles();
+  const memberOnly = origin === progressReview;
+  const files = publicFiles(memberOnly);
   const target = path.resolve(out);
   if (fs.existsSync(target)) throw Error('Build into a fresh output directory');
   fs.mkdirSync(target);
@@ -96,19 +108,23 @@ function build({ commit, publishableKey, origin, immutable }, out) {
     const source = read(file);
     write(file, file.endsWith('.html') ? html(file, source.toString(), files) : source);
   }
+  // Intake shares a public question catalog. Keep the staff portal out of the member preview.
+  if (memberOnly) write('js/vitality-question-catalog.js', read('portal/vitality-question-catalog.js'));
   write('js/supabase.min.js', read(sdk));
   write('runtime-config.js', runtime);
+  const title = memberOnly ? 'RVA member progress · TEST' : 'RVA weekly check-in · TEST';
   write('index.html', html('index.html', `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
-<title>RVA weekly check-in · TEST</title>
+<title>${title}</title>
 <script src="/runtime-config.js"></script><script src="/js/environment.js"></script>
 <script src="/js/supabase.min.js"></script>
 <style>body{margin:4rem auto;padding:0 1rem;max-width:38rem;color:#073d27;font:1rem/1.6 system-ui}a{display:block;padding:.6rem 0;color:inherit}</style>
-</head><body><main><h1>RVA weekly check-in · TEST</h1>
+</head><body><main><h1>${title}</h1>
 <a href="/member/">Member sign-in</a><a href="/member/app/">Member Home</a>
-<a href="/member/progress/">Progress and weekly check-in</a><a href="/portal/">Coach portal</a>
+${memberOnly ? '<a href="/member/progress/?section=program">My Program progress</a>'
+    : '<a href="/member/progress/">Progress and weekly check-in</a><a href="/portal/">Coach portal</a>'}
 </main></body></html>\n`, files));
   write('_headers', `/*\n  Content-Security-Policy: ${policy}; frame-ancestors 'none'\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n`);
   const receipt = { commit, projectRef };
@@ -117,15 +133,18 @@ function build({ commit, publishableKey, origin, immutable }, out) {
 }
 
 function buildReview(env, out) {
-  const refs = ['codex/rva-weekly-checkin-20261217', 'pull/393/head', 'refs/pull/393/head'];
-  if (env.NETLIFY !== 'true' || env.CONTEXT !== 'deploy-preview' || env.REVIEW_ID !== '393' ||
-      env.SITE_ID !== 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' || env.DEPLOY_PRIME_URL !== review ||
+  const progress = env.REVIEW_ID === '420';
+  const origin = progress ? progressReview : review;
+  const refs = progress ? ['codex/rva-bowel-history-20261221', 'pull/420/head', 'refs/pull/420/head']
+    : ['codex/rva-weekly-checkin-20261217', 'pull/393/head', 'refs/pull/393/head'];
+  if (env.NETLIFY !== 'true' || env.CONTEXT !== 'deploy-preview' || !['393', '420'].includes(env.REVIEW_ID) ||
+      env.SITE_ID !== 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' || env.DEPLOY_PRIME_URL !== origin ||
       ![env.HEAD, env.BRANCH].some(ref => refs.includes(ref)) || !draftOrigin.test(env.DEPLOY_URL) ||
       (env.DEPLOY_ID && env.DEPLOY_URL !== 'https://' + env.DEPLOY_ID + '--revitalizedacademy.netlify.app')) {
-    throw Error('Requires the isolated RVA weekly check-in deploy preview');
+    throw Error('Requires the isolated RVA Progress deploy preview');
   }
   return build({ commit: env.COMMIT_REF, publishableKey: env.RVA_R12_PREVIEW_PUBLISHABLE_KEY,
-    origin: review, immutable: env.DEPLOY_URL }, out);
+    origin, immutable: env.DEPLOY_URL }, out);
 }
 
 module.exports = { build, buildReview };

@@ -434,6 +434,16 @@ async function recurringEnrollmentFixture(country = 'CA') {
   return {payer, enrollment, requestId, checkoutInput, recurringCommand, claimDue, makeDue, summary};
 }
 
+// The enrollment trigger adds calendar months in UTC. A bare timestamptz + interval
+// uses the caller's zone and can shift the expected instant by an hour at DST.
+async function assertEnrollmentDue(requestId, months) {
+  assert.equal(await val(`
+    select r.next_subscription_due_at = date_add(b.billing_anchor_at, make_interval(months => $2), 'UTC')
+    from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
+    where r.id=$1
+  `, [requestId, months]), true);
+}
+
 test('NMI $89 CAD consent creates one anchored subscription and continues beyond three unchanged installments', async () => {
   const fixture = await recurringEnrollmentFixture();
   await assert.rejects(nmiCheckout('claim', {...fixture.checkoutInput, recurring_consent: false}), /consent_required/);
@@ -449,11 +459,7 @@ test('NMI $89 CAD consent creates one anchored subscription and continues beyond
   await nmiLedgerCommand('outcome', {...sale, vault_id: 'test-vault-ca'});
   await nmiLedgerCommand('outcome', {...sale, vault_id: 'test-vault-ca'});
   assert.equal((await fixture.summary()).recurring_state, 'active');
-  assert.equal(await val(`
-    select r.next_subscription_due_at=b.billing_anchor_at+interval '1 month'
-    from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
-    where r.id=$1
-  `, [fixture.requestId]), true);
+  await assertEnrollmentDue(fixture.requestId, 1);
 
   assert.equal(await fixture.claimDue(), null);
   for (const transaction of ['20002', '20003', '20004']) {
@@ -515,11 +521,7 @@ test('CAD prepayment charges $267 once and does not draw from the vault until th
   await nmiLedgerCommand('outcome', paid);
   await nmiLedgerCommand('outcome', paid);
   assert.deepEqual((await fixture.summary()).schedule.map(item => item.amount_cents), [26700, 8900]);
-  assert.equal(await val(`
-    select r.next_subscription_due_at=b.billing_anchor_at+interval '3 months'
-    from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
-    where r.id=$1
-  `, [fixture.requestId]), true);
+  await assertEnrollmentDue(fixture.requestId, 3);
   assert.equal(await fixture.claimDue(), null);
   assert.equal((await actor(fixture.payer, 'select public.member_paid_access_allowed() result')).rows[0].result, true);
   const onboarding = (await actor(fixture.payer, 'select public.my_onboarding_context() result')).rows[0].result;
@@ -541,11 +543,7 @@ test('CAD prepayment charges $267 once and does not draw from the vault until th
   assert.equal(retry.attempt.amount_cents, 8900);
   assert.equal('enrollment_payment_option' in retry, false);
   await nmiLedgerCommand('outcome', nmiOutcome(retry.attempt, 'paid', '20202', {vault_id: 'test-prepaid-renewal-vault'}));
-  assert.equal(await val(`
-    select r.next_subscription_due_at=b.billing_anchor_at+interval '4 months'
-    from private.payment_requests r join private.nmi_enrollment_billing b on b.payment_request_id=r.id
-    where r.id=$1
-  `, [fixture.requestId]), true);
+  await assertEnrollmentDue(fixture.requestId, 4);
 
   const reversal = await nmiLedgerCommand('reversal_claim', {
     actor_id: owner, attempt_id: claim.attempt.id, purpose: 'refund', provider_mode: 'sandbox',
@@ -554,6 +552,28 @@ test('CAD prepayment charges $267 once and does not draw from the vault until th
   assert.equal((await actor(fixture.payer, 'select public.member_paid_access_allowed() result')).rows[0].result, false);
   assert.equal(await fixture.claimDue(), null);
 });
+
+for (const [season, anchor, expected] of [
+  ['spring', '2099-01-15 12:00:00-06', '2099-04-15 13:00:00-05'],
+  ['fall',   '2099-08-15 12:00:00-05', '2099-11-15 11:00:00-06'],
+]) {
+  test(`CAD prepayment preserves the billing instant across the America/Chicago ${season} clock change`, async () => {
+    await q("set local time zone 'America/Chicago'");
+    const fixture = await recurringEnrollmentFixture();
+    const {attempt} = await nmiCheckout('claim', {...fixture.checkoutInput, enrollment_payment_option: 'prepaid'});
+    // Exercise the actual trigger with a fixed future anchor so the overdue rule cannot reset it.
+    await q(`
+      update private.nmi_enrollment_billing set billing_anchor_at=$2, billing_anchor_number=1
+      where payment_request_id=$1
+    `, [fixture.requestId, anchor]);
+    await nmiLedgerCommand('outcome', nmiOutcome(attempt, 'paid', '20204', {vault_id: 'test-prepaid-vault'}));
+    await assertEnrollmentDue(fixture.requestId, 3);
+    assert.equal(await val(`
+      select to_char(next_subscription_due_at, 'YYYY-MM-DD HH24:MI:SSOF')
+      from private.payment_requests where id=$1
+    `, [fixture.requestId]), expected);
+  });
+}
 
 test('a declined CAD prepayment retains the first amount for an authenticated retry', async () => {
   const fixture = await recurringEnrollmentFixture();

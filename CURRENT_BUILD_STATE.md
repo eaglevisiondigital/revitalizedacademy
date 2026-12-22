@@ -1,3 +1,9 @@
+## Progress bowel log · December 22, 2026 · Draft #420
+
+My Program → Progress → Quick track → Bowel movement opens the Bowel log tab. Progress and Nutrition share the existing diary, edit and delete controls, and trailing counts. Metrics keeps the last earlier Bristol measurement read-only. [Local screenshots](docs/engineering/progress-bowel-log/README.md) cover editing.
+
+The [signed-in hosted TEST walk](docs/engineering/progress-bowel-log/hosted/README.md) passed all four checks on `2935703`. The saved entry showed Chicago time and survived reload. After deletion, history stayed empty on reload and all three counts returned to zero. Intake loaded with HTTP 200. Both synthetic sessions signed out and cleanup was verified. The separate optional height lookup remains limited to Metrics. No coach, permission, schema or production changes. No merge.
+
 ## Member local midnight · December 21, 2026 · Draft #391
 
 Rebased on `c0bc4c6` with the workout player and the Progress shortcut from #419. The [Chicago TEST verification](docs/engineering/local-day/chicago-test.md) covers the existing three-track migration, a synthetic member’s mission and habit receipts, and the 23-hour spring day. Repeated mission saves preserved one credit per local day. All TEST writes rolled back.
@@ -20,7 +26,7 @@ On December 22, the [first preview](https://app.netlify.com/projects/revitalized
 
 The [navigation walk and mapping table](docs/engineering/member-navigation/README.md) cover the five sections, all 21 buttons, four quick-track links and three phone screenshots. The shared dock carries the drawer from #416 into the member pages. The read-only preview uses a sample account and the same navigation code. Local Chromium verified all five defaults at 320, 390 and 1440 pixels.
 
-My Program opens a seven-day Progress overview. Dashboard Progress keeps its existing period. Conversation History has no new premium gate. The separate bowel logger and V4 score are pending. Detox opens the program library and Core Content opens assigned resources. No merge, production change, database change or function change.
+My Program opens a seven-day Progress overview. Dashboard Progress keeps its existing period. Conversation History has no new premium gate. The V4 score is pending. The Bowel movement shortcut now opens the shared diary in Progress. Detox opens the program library and Core Content opens assigned resources. No merge, production change, database change or function change.
 
 ## PR #414 deploy preview, December 21, 2026
 

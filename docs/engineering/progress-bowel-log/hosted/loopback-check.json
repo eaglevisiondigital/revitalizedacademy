@@ -1,0 +1,153 @@
+{
+  "origin": "https://localhost:4419",
+  "ref": "ferlxtisjxdvkjkgkqiy",
+  "commit": "bc2230d4e09fb6794c6260a19d24c26d69c981bf",
+  "steps": [
+    {
+      "name": "empty",
+      "at": "2026-12-22T03:36:48.368Z",
+      "status": "",
+      "history": [],
+      "summary": "Dec 21 · 0 entries · 0 in 7 days · 0 in 30 days",
+      "date": "2026-12-21"
+    },
+    {
+      "name": "saved",
+      "at": "2026-12-22T03:36:49.489Z",
+      "status": "Entry saved.",
+      "history": [
+        "08:15 · Bristol type 4\nTEST 420 bc2230d\nEdit\nDelete"
+      ],
+      "summary": "Dec 21 · 1 entry · 1 in 7 days · 1 in 30 days",
+      "date": "2026-12-21"
+    },
+    {
+      "name": "history",
+      "at": "2026-12-22T03:36:51.656Z",
+      "status": "",
+      "history": [
+        "08:15 · Bristol type 4\nTEST 420 bc2230d\nEdit\nDelete"
+      ],
+      "summary": "Dec 21 · 1 entry · 1 in 7 days · 1 in 30 days",
+      "date": "2026-12-21"
+    },
+    {
+      "name": "deleted",
+      "at": "2026-12-22T03:36:52.618Z",
+      "status": "Entry deleted.",
+      "history": [],
+      "summary": "Dec 21 · 0 entries · 0 in 7 days · 0 in 30 days",
+      "date": "2026-12-21"
+    },
+    {
+      "name": "reloaded",
+      "at": "2026-12-22T03:36:54.733Z",
+      "status": "",
+      "history": [],
+      "summary": "Dec 21 · 0 entries · 0 in 7 days · 0 in 30 days",
+      "date": "2026-12-21"
+    }
+  ],
+  "requests": [
+    {
+      "at": "2026-12-22T03:36:44.214Z",
+      "rpc": "member_paid_access_allowed",
+      "status": 200,
+      "requestId": "01a29bd2-a925-70d1-89f8-8fc594997228",
+      "allowed": true
+    },
+    {
+      "at": "2026-12-22T03:36:46.995Z",
+      "rpc": "member_paid_access_allowed",
+      "status": 200,
+      "requestId": "01a29bd2-b423-7a6e-bf50-356c04d8bacc",
+      "allowed": true
+    },
+    {
+      "at": "2026-12-22T03:36:48.247Z",
+      "rpc": "get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29bd2-b8f8-7f34-8be8-5c82cb7e9e89",
+      "day": "2026-12-21",
+      "entries": 0,
+      "count7": 0,
+      "count30": 0
+    },
+    {
+      "at": "2026-12-22T03:36:48.828Z",
+      "rpc": "save_my_bowel_entry",
+      "status": 200,
+      "requestId": "01a29bd2-bb46-7732-ae87-56cfbcd9b18c"
+    },
+    {
+      "at": "2026-12-22T03:36:49.044Z",
+      "rpc": "get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29bd2-bc25-7128-b63f-6c9e7b5d8e9e",
+      "day": "2026-12-21",
+      "entries": 1,
+      "count7": 1,
+      "count30": 1,
+      "sameEntry": true
+    },
+    {
+      "at": "2026-12-22T03:36:50.410Z",
+      "rpc": "member_paid_access_allowed",
+      "status": 200,
+      "requestId": "01a29bd2-c163-7eda-87c9-14f7e2e434ab",
+      "allowed": true
+    },
+    {
+      "at": "2026-12-22T03:36:51.455Z",
+      "rpc": "get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29bd2-c595-7305-aa18-6c063a4d3476",
+      "day": "2026-12-21",
+      "entries": 1,
+      "count7": 1,
+      "count30": 1,
+      "sameEntry": true
+    },
+    {
+      "at": "2026-12-22T03:36:51.970Z",
+      "rpc": "delete_my_bowel_entry",
+      "status": 200,
+      "requestId": "01a29bd2-c78e-7bca-9433-bba7a3ff7190",
+      "sameEntry": true
+    },
+    {
+      "at": "2026-12-22T03:36:52.158Z",
+      "rpc": "get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29bd2-c847-73d0-a09c-a79f83000c05",
+      "day": "2026-12-21",
+      "entries": 0,
+      "count7": 0,
+      "count30": 0
+    },
+    {
+      "at": "2026-12-22T03:36:53.412Z",
+      "rpc": "member_paid_access_allowed",
+      "status": 200,
+      "requestId": "01a29bd2-cd30-76e8-a498-01bf23bf163d",
+      "allowed": true
+    },
+    {
+      "at": "2026-12-22T03:36:54.471Z",
+      "rpc": "get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29bd2-d15c-77b6-940a-99aca9b0ac8d",
+      "day": "2026-12-21",
+      "entries": 0,
+      "count7": 0,
+      "count30": 0
+    }
+  ],
+  "site": "Loopback only with authenticated TEST backend",
+  "intakeRequests": 0,
+  "httpErrors": [],
+  "url": "https://localhost:4419/member/progress/?section=program",
+  "documentStatus": 200,
+  "netlifyRequest": null,
+  "zone": "America/Chicago"
+}

@@ -1,0 +1,28 @@
+name: TEST Progress and intake routes
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  hosted:
+    if: >-
+      github.event.pull_request.number == 420 &&
+      github.event.pull_request.draft &&
+      github.event.pull_request.head.ref == 'codex/rva-bowel-history-20261221' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Install browser driver
+        run: npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright-core@1.56.1
+      - name: Verify the public preview pages and their signed-out gates
+        env:
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git log -1 --format=%B | grep -Fqi '[skip netlify]'; then exit 0; fi
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node scripts/staging/bowel-preview/routes.cjs

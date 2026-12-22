@@ -16,7 +16,7 @@ function page(t, route) {
 const makeHabits = count => Array.from({length:200}, (_,i)=>({id:String(i),name:'Task '+i,completed:i<count}));
 const settle = () => new Promise(done => setImmediate(done));
 
-async function openProgress(t, query, paid = true) {
+async function openProgress(t, query, paid = true, intercept = () => undefined) {
   const {w, find, run} = page(t, 'member/progress');
   w.history.replaceState(null, '', '/member/progress/' + query);
   const calls = [];
@@ -34,6 +34,9 @@ async function openProgress(t, query, paid = true) {
     }),
     async rpc(name, args) {
       calls.push([name, args]);
+      const response = intercept(name, args);
+      if (response) return response;
+      if (name === 'get_my_bowel_day') return {data:{items:[], count_7:0, count_30:0}};
       if (name === 'member_paid_access_allowed') return {data:paid};
       if (name === 'get_my_client_progress') return {data:{
         start_date:'2026-12-15', end_date:'2026-12-21', weight:[],
@@ -44,6 +47,7 @@ async function openProgress(t, query, paid = true) {
     },
   })};
   run('navigation/member-dock');
+  if (find('script[src^="/member/nutrition/bowel-logging.js"]')) run('nutrition/bowel-logging');
   run('progress/progress');
   run('progress/page');
   await settle();
@@ -55,7 +59,7 @@ test('My Program opens four tracking tools and summarizes seven days without cha
   assert.equal(calls.find(([name]) => name === 'get_my_client_progress')[1].p_days, 7);
   assert.deepEqual([...find('.rva-quick-track').querySelectorAll('a')].map(a => [a.textContent, a.pathname + a.search]), [
     ['Water', '/member/nutrition/?action=water'], ['Meal', '/member/nutrition/?action=meal'],
-    ['Workout', '/member/workouts/?action=start'], ['Bowel movement', '/member/progress/?section=program&action=daily'],
+    ['Workout', '/member/workouts/?action=start'], ['Bowel movement', '/member/progress/?section=program&action=bowel'],
   ]);
   assert.equal(find('.rva-program-week .rva-progress-habits strong').textContent, '75%');
   assert.match(find('.rva-program-week .rva-progress-habits').textContent, /1 of 2 scheduled days/);
@@ -88,20 +92,243 @@ test('A local midnight keeps the drawer and the selected Progress range', async 
   }
 });
 
-test('The daily shortcut respects member access and opens a blank Bristol choice without saving', async t => {
-  const query = '?section=program&action=daily';
-  const denied = await openProgress(t, query, false);
-  assert.deepEqual(denied.calls.map(([name]) => name), ['member_paid_access_allowed']);
-  assert.equal(denied.find('.rva-quick-track, .rva-progress-measurement'), null);
-  const {find, calls, w} = await openProgress(t, query);
-  assert.equal(find('.rva-progress-measurement details').open, true);
-  assert.equal(find('.rva-progress-measurement select').value, 'bristol_stool_type');
-  assert.equal(w.document.activeElement, find('.rva-progress-measurement select:required'));
-  assert.equal(w.document.activeElement.value, '');
+test('Quick track and the previous daily link open the member log without saving, after the paid access check', async t => {
+  for (const action of ['bowel', 'daily']) {
+    const query = '?section=program&action=' + action;
+    const denied = await openProgress(t, query, false);
+    assert.deepEqual(denied.calls.map(([name]) => name), ['member_paid_access_allowed']);
+    assert.equal(denied.find('[data-bowel], .rva-quick-track'), null);
+    const {find, calls, w} = await openProgress(t, query);
+    const tab = find('[role=tab][aria-selected=true]');
+    assert.equal(tab.textContent, 'Bowel log');
+    assert.equal(w.document.activeElement, tab);
+    assert.equal(find('[data-bowel=actions]').hidden, false);
+    assert.equal(find('.rva-progress-measurement details'), null);
+    assert.deepEqual(calls.filter(([name]) => /bowel|record_my_progress/.test(name)).map(([name]) => name), ['get_my_bowel_day']);
+  }
+});
+
+test('Progress reads the selected day and server totals after save, edit and confirmed delete', async t => {
+  let saved;
+  const {find, w, calls} = await openProgress(t, '?section=program&action=bowel', true, (name, args) => {
+    if (name === 'get_my_bowel_day') {
+      const items = saved && saved.log_date === args.p_date ? [saved] : [];
+      return {data:{items, count_7:3 + items.length, count_30:12 + items.length}};
+    }
+    if (name === 'save_my_bowel_entry') {
+      saved = {id:'entry', log_date:args.p_date, log_time:args.p_time, note:args.p_note, bristol_type:args.p_bristol_type};
+      return {data:saved.id};
+    }
+    if (name === 'delete_my_bowel_entry') {
+      saved = null;
+      return {data:true};
+    }
+  });
+  const b = key => find('[data-bowel=' + key + ']');
+  const day = b('day').value;
+  assert.match(b('counts').textContent, /0 entries · 3 in 7 days · 12 in 30 days/);
+  b('details').click();
+  b('time').value = '08:30';
+  b('type').value = '4';
+  b('note').value = 'TEST <b>note</b>';
+  b('save').click();
+  b('save').click();
+  await settle();
+  assert.equal(saved.log_date, day);
+  assert.match(b('list').textContent, /08:30 · Bristol type 4TEST <b>note<\/b>/);
+  assert.equal(b('list').querySelector('b'), null);
+  assert.match(b('counts').textContent, /1 entry · 4 in 7 days · 13 in 30 days/);
+  b('edit').click();
+  b('time').value = '09:15';
+  b('save').click();
+  await settle();
+  assert.deepEqual(calls.filter(([name]) => name === 'save_my_bowel_entry').map(([, args]) => args.p_id), [null, 'entry']);
+  b('prev').click();
+  await settle();
+  assert.notEqual(b('day').value, day);
+  assert.equal(b('list').childElementCount, 0);
+  b('next').click();
+  await settle();
+  assert.equal(b('day').value, day);
+  assert.match(b('list').textContent, /09:15/);
+  w.confirm = () => false;
+  b('delete').click();
+  assert(!calls.some(([name]) => name === 'delete_my_bowel_entry'));
+  w.confirm = () => true;
+  b('delete').click();
+  await settle();
+  assert.deepEqual(structuredClone(calls.slice(-2)), [
+    ['delete_my_bowel_entry', {p_id:'entry'}], ['get_my_bowel_day', {p_date:day}],
+  ]);
+  assert.equal(b('list').childElementCount, 0);
+  assert.match(b('counts').textContent, /0 entries · 3 in 7 days · 12 in 30 days/);
   assert(!calls.some(([name]) => name === 'record_my_progress'));
-  find('[role=tab]:nth-child(2)').click();
+});
+
+test('A failed delete clears stale counts and requires a fresh member read, even after changing tabs', async t => {
+  const {find, w, calls, signOut} = await openProgress(t, '?section=program&action=bowel', true, (name, args) => {
+    if (name === 'get_my_bowel_day') return {data:{
+      items:[{id:'first', log_date:args.p_date, log_time:'06:20:00', note:'private'}], count_7:1, count_30:1,
+    }};
+    if (name === 'delete_my_bowel_entry') return {data:false};
+  });
+  w.confirm = () => true;
+  find('[data-bowel=delete]').click();
+  await settle();
+  assert.equal(find('[data-bowel=counts]').textContent, '');
+  assert.equal(find('[data-bowel=delete]'), null);
+  assert.match(find('[data-bowel=status]').textContent, /unconfirmed/);
+  find('[data-bowel=retry]').click();
+  await settle();
+  const button = find('[data-bowel=delete]');
   find('[role=tab]:first-child').click();
-  assert.equal(find('.rva-progress-measurement details').open, false);
+  button.click();
+  assert.equal(find('[data-bowel=list]'), null);
+  find('[role=tab]:last-child').click();
+  await settle();
+  assert.match(find('[data-bowel=list]').textContent, /private/);
+  const current = find('[data-bowel=delete]');
+  signOut();
+  current.click();
+  assert.equal(find('#progress-workspace').textContent, '');
+  assert.equal(calls.filter(([name]) => name === 'delete_my_bowel_entry').length, 1);
+});
+
+test('Progress search finds the log, protects an open entry at midnight and rejects late reads after sign-out', async t => {
+  let finish;
+  const {find, w, calls, signOut} = await openProgress(t, '', true, (name, args) => {
+    if (name === 'get_my_bowel_day' && args.p_date === '2020-01-01') {
+      return new Promise(resolve => { finish = resolve; });
+    }
+  });
+  assert(!calls.some(([name]) => name === 'get_my_bowel_day'));
+  find('#progress-search-toggle').click();
+  const search = find('#progress-search-input');
+  for (const term of ['Bristol', 'bowel movement', 'bowel history']) {
+    search.value = term;
+    search.dispatchEvent(new w.Event('input'));
+    assert.equal(find('#progress-search-results button').textContent, 'Bowel log');
+  }
+  find('#progress-search-results button').click();
+  await settle();
+  find('[data-bowel=details]').click();
+  find('[data-bowel=note]').value = 'unfinished';
+  w.dispatchEvent(new w.CustomEvent('rva:local-day'));
+  await settle();
+  assert.equal(find('[data-bowel=note]').value, 'unfinished');
+  find('[data-bowel=cancel]').click();
+  await settle();
+  const day = find('[data-bowel=day]');
+  day.value = '2020-01-01';
+  day.dispatchEvent(new w.Event('change'));
+  const list = find('[data-bowel=list]');
+  signOut();
+  finish({data:{items:[{id:'test', log_date:day.value, log_time:'06:20:00', note:'private'}], count_7:1, count_30:1}});
+  await settle();
+  assert.equal(list.textContent, '');
+  assert.equal(find('#progress-workspace').textContent, '');
+});
+
+test('The log follows today after a midnight cancel, keeps a chosen day and clears a hidden editor on sign-out', async t => {
+  const {w, find, signOut} = await openProgress(t, '?section=program&action=bowel');
+  const b = key => find('[data-bowel=' + key + ']');
+  const original = b('day').value;
+  const tomorrow = new Date(original + 'T12:00:00');
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  b('details').click();
+  w.Date = class extends Date {
+    constructor(...args) { super(...(args.length ? args : [tomorrow])); }
+  };
+  w.dispatchEvent(new w.CustomEvent('rva:local-day'));
+  assert.equal(b('date').value, original);
+  b('cancel').click();
+  await settle();
+  assert.notEqual(b('day').value, original);
+  b('prev').click();
+  await settle();
+  assert.equal(b('day').value, original);
+  w.dispatchEvent(new w.CustomEvent('rva:local-day'));
+  await settle();
+  assert.equal(b('day').value, original);
+  b('details').click();
+  const note = b('note');
+  note.value = 'private draft';
+  find('[role=tab]:first-child').click();
+  signOut();
+  assert.equal(note.value, '');
+});
+
+test('Only Metrics requests optional intake height, once per Progress mount', async t => {
+  const {find, calls} = await openProgress(t, '?section=program', true, name => {
+    if (name === 'get_my_intake_body_measurements') return {data:{height_cm:172}};
+  });
+  const reads = () => calls.filter(([name]) => name === 'get_my_intake_body_measurements').length;
+  const tab = index => find('[role=tab]:nth-child(' + index + ')').click();
+  tab(3);
+  tab(4);
+  await settle();
+  assert.equal(reads(), 0);
+  for (let i = 0; i < 2; i++) {
+    tab(2);
+    await settle();
+    assert.match(find('.rva-progress-panel').textContent, /Height172 cm/);
+    tab(1);
+  }
+  assert.equal(reads(), 1);
+});
+
+test('An absent intake module leaves Metrics usable and the direct bowel route makes no intake request', async t => {
+  const {find, calls} = await openProgress(t, '?section=program&action=bowel', true, name => {
+    if (name === 'get_my_intake_body_measurements') return {status:404,error:{code:'PGRST202'}};
+  });
+  assert(!calls.some(([name]) => name === 'get_my_intake_body_measurements'));
+  assert.ok(find('[data-bowel=details]'));
+  find('[role=tab]:nth-child(2)').click();
+  await settle();
+  assert.ok(find('.rva-progress-measurement'));
+  assert.doesNotMatch(find('.rva-progress-panel').textContent, /Height/);
+});
+
+test('Late intake height cannot populate a previous tab or a signed-out workspace', async t => {
+  for (const leave of ['tab', 'sign-out']) {
+    let finish;
+    const {find, signOut} = await openProgress(t, '', true, name => {
+      if (name === 'get_my_intake_body_measurements') return new Promise(resolve => { finish = resolve; });
+    });
+    find('[role=tab]:nth-child(2)').click();
+    await settle();
+    const grid = find('.rva-progress-habits').parentElement;
+    if (leave === 'tab') find('[role=tab]:last-child').click();
+    else signOut();
+    finish({data:{height_cm:172}});
+    await settle();
+    assert.doesNotMatch(grid.textContent, /172 cm/);
+    assert.doesNotMatch(find('#progress-workspace').textContent, /172 cm/);
+  }
+});
+
+test('Other measurements keep their numeric form and earlier Bristol readings stay read-only', async t => {
+  const {find, w, calls} = await openProgress(t, '', true, name => {
+    if (name === 'get_my_progress_measurement_fields') return {data:[{
+      metric_key:'bristol_stool_type', value_numeric:3, recorded_at:'2026-12-11T12:00:00Z',
+    }]};
+    if (name === 'record_my_progress') return {data:true};
+  });
+  find('[role=tab]:nth-child(2)').click();
+  assert.match(find('.rva-progress-reading-list').textContent, /Bristol.*Type 3/);
+  assert.equal(find('option[value="bristol_stool_type"]'), null);
+  find('.rva-progress-measurement summary').click();
+  const select = find('.rva-progress-measurement select');
+  select.value = 'waist';
+  select.dispatchEvent(new w.Event('change'));
+  find('.rva-progress-measurement input').value = '31.5';
+  find('.rva-progress-measurement button').click();
+  await settle();
+  assert.deepEqual(structuredClone(calls.filter(([name]) => name === 'record_my_progress')),
+    [['record_my_progress', {p_metric_key:'waist', p_value_numeric:31.5}]]);
+  assert.equal(find('[role=tab][aria-selected=true]').textContent, 'Metrics');
+  assert.match(find('.rva-progress-measurement [role=status]').textContent, /Measurement saved/);
+  assert(!calls.some(([name]) => name.includes('bowel')));
 });
 
 test('Progress reserves 100% for all scheduled check-ins and meals, including graph and labels', t => {

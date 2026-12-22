@@ -47,6 +47,7 @@
         habits: [{ date: p_end_date, completed: 1, total: 2 }],
         nutrition: { planned: 0, completed: 0 } };
     },
+    get_my_bowel_day: { items: [], count_7: 0, count_30: 0 },
     get_my_client_workout_progress: 0, get_my_intake_body_measurements: {}, get_my_progress_measurement_fields: [],
     get_my_weekly_progress_checkin: { version: 'rva-weekly-v2', period_start: day(-6), period_end: day(0),
       status: 'submitted', history: [] },

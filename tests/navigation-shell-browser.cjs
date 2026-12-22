@@ -190,13 +190,17 @@ test('member navigation and access boundaries', async t => {
     ['Water', '[data-nutrition="water-amount"]:focus'],
     ['Meal', '[data-nutrition="source"]:focus'],
     ['Workout', 'button:text-is("Mark complete")'],
-    ['Bowel movement', '.rva-progress-measurement select:required:focus'],
+    ['Bowel movement', '[role=tab][aria-selected=true]:focus:text-is("Bowel log")'],
   ]) {
     await open('My Program');
     await page.locator('.rva-quick-track').getByRole('link', { name, exact: true }).click();
     const field = page.locator(selector);
     await field.waitFor();
-    if (name === 'Water' || name === 'Bowel movement') assert.equal(await field.inputValue(), '');
+    if (name === 'Water') assert.equal(await field.inputValue(), '');
+    if (name === 'Bowel movement') {
+      await page.locator('[data-bowel=now]').waitFor();
+      assert.match(await page.locator('[data-bowel=counts]').innerText(), /0 entries · 0 in 7 days · 0 in 30 days/);
+    }
     assert.equal(await bar.getAttribute('aria-label'), 'My Program shortcuts');
     t.diagnostic(name + ' · pass');
   }

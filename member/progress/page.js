@@ -14,8 +14,9 @@
   const program = params.get('section') === 'program';
   const navTabs = [
     ['Overview', 'Overview weight trend'],
-    ['Metrics', 'Metrics measurements height energy cognitive clarity stress healthy history sleep mood body fat muscle mass waist thigh arm neck Bristol stool bowel habits workout nutrition weekly check-in'],
+    ['Metrics', 'Metrics measurements height energy cognitive clarity stress healthy history sleep mood body fat muscle mass waist thigh arm neck habits workout nutrition weekly check-in'],
     ['Photos', 'Photos progress photo gallery'],
+    ['Bowel log', 'Bowel log bowel movements bowel history Bristol stool digestion'],
   ];
 
   function closeSearch() {
@@ -77,6 +78,7 @@
     dock.hidden = toggle.hidden = true;
     closeSearch();
     dock.querySelector('details').open = false;
+    window.RVAClientProgress.unmount();
     workspace.hidden = true;
     workspace.replaceChildren();
     access.hidden = false;
@@ -114,7 +116,7 @@
       window.RVAClientProgress.mount({
         root:workspace,client,contactId:member.data.contact_id,usesPageHeader:true,
         initialPhotoView, photoIntake: true, program,
-        initialDailyView: program && !initialPhotoView && params.get('action') === 'daily',
+        initialBowelView: program && !initialPhotoView && ['bowel', 'daily'].includes(params.get('action')),
         isCurrent:() => view === opened && identity === user.id,
       });
     } catch {

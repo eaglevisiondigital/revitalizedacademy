@@ -15,7 +15,6 @@ test('member days preserve legacy credit and reject stale, unauthorized and ambi
   await db.connect();
   t.after(async()=>{await db.query('rollback');await db.end()});
   const first=async (sql,args=[])=> (await db.query(sql,args)).rows[0];
-  await db.query("set timezone='UTC'");
   for (const file of ['tests/fixtures/member-days.sql',
       'supabase/environment-migrations/member-app/20261214232415_challenge_detail_progress.sql',
       'supabase/environment-migrations/member-app/20261216155252_member_local_days.sql']) {
@@ -203,4 +202,6 @@ test('member days preserve legacy credit and reject stale, unauthorized and ambi
     ['2026-11-01T04:59:59Z','2026-10-31'],['2026-11-01T05:00:00Z','2026-11-01'],
     ['2026-11-02T05:59:59Z','2026-11-01'],['2026-11-02T06:00:00Z','2026-11-02'],
   ])assert.equal(await instant(stamp),expected);
+  const session=await first("select current_setting('TimeZone') as zone");
+  t.diagnostic(`America/Chicago spring and fall midnight boundaries passed in PostgreSQL zone ${session.zone}`);
 });
