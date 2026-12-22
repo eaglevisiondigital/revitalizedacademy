@@ -1,4 +1,4 @@
-// Expiring, signed operator check. Two fixed synthetic fixtures on #350.
+// Replace one unconsented TEST quote through the normal staff proposal flow.
 // Only a setup link and one-use login challenge go to the pinned test client,
 // encrypted for that client. Never accept a caller-selected user or charge.
 import {verify,publicEncrypt} from 'node:crypto';
@@ -24,7 +24,7 @@ export default async function run(req:Request,ctx:NetlifyPreviewContext){
   if(raw.length>2048 || !verify(null,Buffer.from(raw),"-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAC59vUtQAfppR0imj98AgFcfTL7bvdXE0ZKlBRN+MjUc=\n-----END PUBLIC KEY-----\n",Buffer.from(req.headers.get('x-proof')||'','base64url')))return missing();
   const command=JSON.parse(raw);
   if(command.deploy!==ctx.deploy.id||!Number.isSafeInteger(command.time)||Math.abs(Date.now()-command.time)>45000||
-    !['setup','read','verify','assign','proposal'].includes(command.action))return missing();
+    command.action!=='proposal')return missing();
   let challenge:string|undefined;
   const steps:object[]=[];
   const out={deploy:ctx.deploy?.id,steps,ok:false};
@@ -42,31 +42,6 @@ export default async function run(req:Request,ctx:NetlifyPreviewContext){
     const defaults={redirect:'error',cache:'no-store',credentials:'omit'} as const;
     const trace=(step:string,r:Response)=>log(step,{status:r.status,request:r.headers.get('x-nf-request-id')||r.headers.get('sb-request-id')});
 
-    const plans=[{"cents":10000,"months":1,"member":"547822db-c601-5b6d-a52b-9e5faae6aa40","plan":"a50b3f6b-47af-4d43-a1de-e66cb6791025","code":"rva_flex"},{"cents":26700,"months":3,"member":"1bb12fda-f91f-56c4-8b04-19e83ccce92d","plan":"0383d0f8-3c53-429b-80c5-56a46e826ec9","code":"rva_3_month"},{"cents":47400,"months":6,"member":"5c02382f-a26e-584f-b477-805d9786e5ee","plan":"c0afc43d-54a3-46eb-bf57-781d9c735433","code":"rva_6_month"},{"cents":82800,"months":12,"member":"219cce53-0385-53ec-95c9-b9d9a7f9599b","plan":"84f1552d-c12b-4e13-9fb2-c3bf5160c3d4","code":"rva_annual"}];
-    const selection=plans.find(p=>p.cents===command.cents);
-    if(command.action!=='proposal'&&!selection)return missing();
-    const p=selection||plans[0];
-    const cents=p.cents;
-    if(command.action==='verify'){
-      const {transaction,order,event,job}=command;
-      check(/^\d{1,35}$/.test(transaction)&&/^[a-f0-9-]{36}$/.test(order)&&/^[\w-]{1,100}$/.test(event));
-      const receipt=await paymentRpc(env,env.transport)('billing_test_first_receipt',{p_event_id:event});
-      check(receipt?.job===job&&receipt?.cents===cents&&receipt?.cycle===1&&receipt?.currency==='CAD');
-      const profile=await testIdentity(env,Netlify.env,env.transport);
-      const secret=profile.get('RVA_NMI_SANDBOX_API_KEY');check(secret);
-      const r=await env.transport('https://secure.nmi.com/api/query.php',{...defaults,method:'POST',
-        signal:AbortSignal.timeout(6000),body:new URLSearchParams({security_key:secret,transaction_id:transaction})});
-      check(r.status===200&&!r.redirected);
-      const xml=await r.text();
-      const condition=queryCondition(xml,{operation:'sale',currency:'CAD',processorId:'ccprocessora',
-          transactionId:transaction,order,original:null,amount:(cents/100).toFixed(2)});
-      log('verified Query',{status:r.status,condition,matched:!!condition,transaction,order,
-        sales:(xml.match(/<action_type>sale<\/action_type>/g)||[]).length,
-        processor:xml.match(/<processor_id>(ccprocessora|8548094)<\/processor_id>/)?.[1]||null,
-        cents,currency:'CAD',testMerchant:true,bothRoutes:true,firstReceiptMatched:true});
-      check(condition);
-      out.ok=true;return Response.json(out,{headers});
-    }
     async function auth(step:string,path:string,key:string,body?:object,token?:string){
       const r=await fetch(project+'/auth/v1/'+path,{...defaults,signal:AbortSignal.timeout(5200),
         method:body?'POST':'GET',headers:{apikey:key,'Content-Type':'application/json',
@@ -94,7 +69,6 @@ export default async function run(req:Request,ctx:NetlifyPreviewContext){
         check(u.id===id&&u.email_confirmed_at&&hash(u.email.trim().toLowerCase())===pin&&!u.is_anonymous&&
           !u.factors?.length&&!u.banned_until&&!u.deleted_at);
 
-        if(role==='payer'&&!['setup','proposal'].includes(command.action))continue;
         const generated=await auth(role+' test link','admin/generate_link',admin,{type:'magiclink',email:u.email});
         check(generated.id===id&&generated.hashed_token&&generated.verification_type==='magiclink');
 
@@ -121,7 +95,10 @@ export default async function run(req:Request,ctx:NetlifyPreviewContext){
         check(challenge);
         const sub='8bb3da98-6188-46c9-8c78-376ee0a8706b';
         const prev=list.find((s:any)=>s.subscription_id===sub);
-        check(prev?.can_change_plan&&!prev.plan_change&&prev.status==='active'&&prev.amount_cents===9900&&prev.interval_count===1);
+        check(prev?.can_change_plan&&prev.plan_change?.status==='proposed'&&
+          prev.plan_change.change_id==='3921c9ca-dce3-4c97-83a6-fdf385d1480d'&&
+          prev.plan_change.current_amount_cents===9900&&prev.plan_change.amount_cents===26700&&
+          prev.plan_change.interval_count===3&&prev.status==='active'&&prev.amount_cents===9900&&prev.interval_count===1);
         const detail=await post('proposal','financial','billing-subscriptions/staff-change-plan',
           {subscription_id:sub,billing_plan_id:'0383d0f8-3c53-429b-80c5-56a46e826ec9'});
         const change=detail.change;
@@ -133,31 +110,6 @@ export default async function run(req:Request,ctx:NetlifyPreviewContext){
         log('quote',change);
         Object.assign(out,{sealed:publicEncrypt({key:"-----BEGIN PUBLIC KEY-----\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAvIIXbPoXWjYIzHaz0aRa\ne5j19+v8NqUT7yQ3bBDanV7mGrw+kFEN8eTBR8jHVfF9aaQblCNF9iyzdmCGjG7N\n3skeIl4qGkE870Lr7tuqYfLhQ9cfwyAscUkJs9BXua1TLIrFTejKUhOwYlSii64A\n0d13XlGK12susBkm9ARyVjnSPzDuS1sYm9OravpqEZSUiYpGvSW7uxWjkis+tkVt\nh287x65e5oYyaURqoiDFeLIMQkWbNY9rfN2kyPCCZCaBzh3RwGYw2fTEy1uzjyon\nPMi7g3riwnngkkLdmrFrKlqgVtNHdipmFbHyN/gm/9Zxe8DRyJ+ddoqADD+V9nBw\nRxkZXtHO++o3J0K1C/UpYtGdGTu9nTizAsJUbwDfQiERacLSWxe/H1Q86bRET4C/\nlZvrGPScrrue9IvXBnekPfleCYhJs9x3VuFwsTXTl7HD/NRQWG9hhKsZKAjpGCXl\nIu40kA12abMpcXm98LRk52+sPf9bmRUmVg/pGFAin7sLAgMBAAE=\n-----END PUBLIC KEY-----\n",oaepHash:'sha256'},
           Buffer.from(JSON.stringify({challenge,link:u.hash.slice(8)}))).toString('base64')});
-      }else if(command.action==='assign'){
-        check(!list.some((v:any)=>v.membership_id===p.member));
-        const detail=await post('assign','financial','billing-subscriptions/staff-assign',
-          {membership_id:p.member,billing_plan_id:p.plan});
-        const s=detail.subscription;
-        check(s?.status==='pending'&&s.amount_cents===cents&&s.interval_count===p.months&&s.currency==='CAD'&&!s.next_charge_at);
-        log('assigned',{sub:s.subscription_id,cents,months:p.months});
-      }else{
-        const s=list.find((v:any)=>v.subscription_id===command.sub);
-        check(s&&s.amount_cents===cents&&s.interval_count===p.months);
-        const sub=s.subscription_id;
-        log('independent staff list',{status:s.status,cents:s.amount_cents,interval:s.interval_count,next:s.next_charge_at,
-            link:s.can_link,change:s.can_change_plan});
-        if(command.action==='setup'){
-          check(challenge&&s.status==='pending'&&!s.next_charge_at&&s.can_link);
-          const detail=await post('new setup link','financial','billing-subscriptions/staff-link',{subscription_id:sub});
-          const q=detail.subscription;
-          check(q.status==='pending'&&q.amount_cents===cents&&q.interval_count===p.months&&q.currency==='CAD'&&
-                !q.next_charge_at&&q.subscription_id===sub&&q.can_pay&&!q.payment_in_progress);
-          const setup=new URL(detail.url);
-          check(setup.origin===acceptanceOrigin&&setup.pathname==='/pay/subscription/'&&/^#[A-Za-z0-9_-]{43}$/.test(setup.hash));
-          log('eligible setup',{amount:q.amount_cents,interval:q.interval_count,subscription:sub});
-          Object.assign(out,{sealed:publicEncrypt({key:"-----BEGIN PUBLIC KEY-----\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAvIIXbPoXWjYIzHaz0aRa\ne5j19+v8NqUT7yQ3bBDanV7mGrw+kFEN8eTBR8jHVfF9aaQblCNF9iyzdmCGjG7N\n3skeIl4qGkE870Lr7tuqYfLhQ9cfwyAscUkJs9BXua1TLIrFTejKUhOwYlSii64A\n0d13XlGK12susBkm9ARyVjnSPzDuS1sYm9OravpqEZSUiYpGvSW7uxWjkis+tkVt\nh287x65e5oYyaURqoiDFeLIMQkWbNY9rfN2kyPCCZCaBzh3RwGYw2fTEy1uzjyon\nPMi7g3riwnngkkLdmrFrKlqgVtNHdipmFbHyN/gm/9Zxe8DRyJ+ddoqADD+V9nBw\nRxkZXtHO++o3J0K1C/UpYtGdGTu9nTizAsJUbwDfQiERacLSWxe/H1Q86bRET4C/\nlZvrGPScrrue9IvXBnekPfleCYhJs9x3VuFwsTXTl7HD/NRQWG9hhKsZKAjpGCXl\nIu40kA12abMpcXm98LRk52+sPf9bmRUmVg/pGFAin7sLAgMBAAE=\n-----END PUBLIC KEY-----\n",oaepHash:'sha256'},
-            Buffer.from(JSON.stringify({challenge,link:setup.hash.slice(1)}))).toString('base64')});
-        }
       }
       out.ok=true;
     }finally{
