@@ -67,6 +67,27 @@ const schema = {
   additionalProperties: false,
 };
 
+const reportableProviderCodes = new Set([
+  'api_key_spend_limit_exceeded',
+  'credit_balance_exhausted',
+  'insufficient_quota',
+  'invalid_api_key',
+  'model_not_found',
+  'organization_spend_limit_exceeded',
+  'organization_usage_limit_exceeded',
+  'project_spend_limit_exceeded',
+  'rate_limit_exceeded',
+  'slow_down',
+]);
+
+async function providerFailure(response) {
+  const body = await response.json().catch(() => null);
+  const code = body?.error?.code;
+  const details = { upstreamStatus: response.status };
+  if (reportableProviderCodes.has(code)) details.upstreamCode = code;
+  return json('OPENAI_REQUEST_FAILED', 502, details);
+}
+
 async function runCorpusProof(env, requestFetch, expectedRuleDigest) {
   const source = env.RVA_V4_TEST_CORPUS_EXCERPT;
   if (!env.OPENAI_API_KEY || env.RVA_V4_OPENAI_MODEL !== expectedModel) return json('OPENAI_CONFIGURATION_REQUIRED', 503);
@@ -82,7 +103,7 @@ async function runCorpusProof(env, requestFetch, expectedRuleDigest) {
         text: { format: { type: 'json_schema', name: 'founder_corpus_proof', strict: true, schema } },
       }),
     });
-    if (!response.ok) return json('OPENAI_REQUEST_FAILED', 502, { upstreamStatus: response.status });
+    if (!response.ok) return providerFailure(response);
     const result = await response.json();
     const texts = result.output?.filter(item => item.type === 'message' && item.role === 'assistant')
       .flatMap(item => item.content?.filter(value => value.type === 'output_text') ?? []);
