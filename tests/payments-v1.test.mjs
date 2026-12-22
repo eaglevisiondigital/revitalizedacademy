@@ -525,11 +525,20 @@ test('NMI merchant test transport rejects live payment mode before contacting th
   assert.equal(outcome.provider_mode, 'live');
 });
 
-test('NMI merchant test transport refuses other processors and currencies before contacting the provider', async () => {
+test('NMI merchant test enrollment checks the merchant and exact CAD route before checkout or transport', async () => {
   const stub = nmiStub();
-  const wrongProcessor = nmiGateway(nmiEnv(), stub.fetcher, {merchantTest: true});
-  const merchantTest = nmiGateway(nmiEnv({RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'elavonemv'}), stub.fetcher, {merchantTest: true});
-  await assert.rejects(wrongProcessor.sale(nmiSale), /provider_not_configured/);
+  const approved = {RVA_NMI_SANDBOX_MERCHANT_ID: '1376550', RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'ccprocessora'};
+  for (const mismatch of [
+    {RVA_NMI_SANDBOX_MERCHANT_ID: undefined}, {RVA_NMI_SANDBOX_MERCHANT_ID: 'other'},
+    ...[undefined, 'elavonemv', 'ccprocessorb', '8548094', '8548095', 'unknown'].map(
+      value => ({RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: value})),
+  ]) {
+    const wrongRoute = nmiGateway(nmiEnv({...approved, ...mismatch}), stub.fetcher, {merchantTest: true});
+    assert.throws(() => wrongRoute.cardForm('CAD'), /provider_not_configured/);
+    await assert.rejects(wrongRoute.sale(nmiSale), /provider_not_configured/);
+  }
+  const merchantTest = nmiGateway(nmiEnv(approved), stub.fetcher, {merchantTest: true});
+  assert.throws(() => merchantTest.cardForm('USD'), /provider_not_configured/);
   await assert.rejects(merchantTest.sale({...nmiSale, currency: 'USD'}), /provider_not_configured/);
   await assert.rejects(merchantTest.refund({...nmiSale, transactionId: '91599'}), /provider_not_configured/);
   assert.equal(stub.calls.length, 0);
@@ -539,7 +548,8 @@ test('NMI merchant test reversal rejects before either claiming a reversal or se
   const actor = '00000000-0000-4000-8000-000000000021';
   const attempt = '00000000-0000-4000-8000-000000000022';
   const actions = [];
-  const bindings = nmiEnv({RVA_PAYMENT_GATEWAY: 'nmi', RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'elavonemv'});
+  const bindings = nmiEnv({RVA_PAYMENT_GATEWAY: 'nmi', RVA_NMI_SANDBOX_MERCHANT_ID: '1376550',
+    RVA_NMI_SANDBOX_CAD_PROCESSOR_ID: 'ccprocessora'});
   const app = paymentApp(bindings, {
     fetcher: async (url, options) => {
       if (url.endsWith('/auth/v1/user')) return json({id: actor, email: 'owner@example.invalid', email_confirmed_at: '2026-01-01'});

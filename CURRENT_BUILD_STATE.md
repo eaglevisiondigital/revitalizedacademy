@@ -1,3 +1,11 @@
+## Enrollment route integrity · TEST only · December 21, 2026
+
+The [isolated enrollment migration](supabase/environment-migrations/enrollment-test/20261222030018_enrollment_test_price_route.sql) protects the Canadian three-month activation on insert and route or price edits. It takes the catalog key from the selected price. The existing request writer independently selects the NMI route. The Owner flow already used this distinction. No historical terms, signatures, processor settings or payment flags changed.
+
+The [hosted rollback test](tests/preview/enrollment-test/price-route.sql) checks three input variants, single-request issuance, overwrites, wrong-market rejection and both initial payment options with synthetic outcomes. An unsigned agreement stops renewal. A paid waiver cannot supply a signature or recurring consent.
+
+The enrollment TEST adapter rejects a stale processor alias before checkout claim. Billing preview #350 uses its own transport and separate database. Public checkout still discards the token. Gateway-originated authorization delivery remains unverified. Keep the enrollment migration out of the default migration path and the billing database.
+
 ## Billing acceptance on preview #350 · December 20, 2026
 
 Receipt simulations remain visible on #350 as TEST simulations. The preview database rejects both reversal context and claim for those originals. The [read-only regression check](tests/preview/billing-336/simulated-receipt-guard.sql) exercises both staff entry points without creating a claim. No gateway sale or settlement can be inferred from a captured receipt.
@@ -276,7 +284,7 @@ The NMI enrollment route requires an explicit gateway flag, mode-specific creden
 
 Hosted payment verification uses isolated Supabase project `ferlxtisjxdvkjkgkqiy` and an exact-plan agreement mapping. Local PostgreSQL and browser fixtures cover the enrollment and payment contracts. A fresh hosted proof is required for the payments-only review.
 
-The payment-preview and NMI webhook Functions require the exact unpublished review host, isolated Supabase project and Functions-scoped preview bindings. CAD sales on this preview use the NMI merchant endpoint with `test_mode=enabled` and processor alias `elavonemv`. The preview keeps its sandbox ledger, exact recipient restrictions and signed test-mode webhook checks. Hosted provider verification is tracked with the payment proof.
+The payment-preview and NMI webhook Functions require the exact unpublished review host, isolated Supabase project and Functions-scoped preview bindings. The enrollment TEST adapter requires the commissioned merchant and exact CAD routing alias before claim and retains the explicit TEST mode flag. The preview keeps its sandbox ledger, exact recipient restrictions and signed test-mode webhook checks. Hosted provider verification is tracked with the payment proof.
 
 The CAD sandbox enrollment keeps $89 monthly as the default and offers an initial $267 payment from the same checkout. The prepaid choice uses an exact three-month first obligation and resumes $89 automatic charges three calendar months after the successful payment. The verified first-payment ledger and the existing signed-agreement gate still control access. The forward preview migration requires hosted verification.
 

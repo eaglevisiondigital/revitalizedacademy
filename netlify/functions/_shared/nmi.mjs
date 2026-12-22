@@ -49,6 +49,12 @@ export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
     if (!['USD', 'CAD'].includes(currency)) throw new PaymentError('currency_not_supported');
     const processor = env.get(prefix + currency + '_PROCESSOR_ID');
     if (!processor) throw new PaymentError('provider_not_configured', 503);
+    // The enrollment TEST wrapper shares #350's commissioned CAD route.
+    // Verify it before exposing fields or claiming a checkout attempt.
+    if (merchantTest && (env.get(prefix + 'MERCHANT_ID') !== '1376550' ||
+        currency !== 'CAD' || processor !== 'ccprocessora')) {
+      throw new PaymentError('provider_not_configured', 503);
+    }
     return processor;
   }
 
@@ -57,7 +63,7 @@ export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
     if (!validId(reference)) throw new PaymentError('invalid_reference');
     if (!['USD', 'CAD'].includes(currency)) throw new PaymentError('currency_not_supported');
     if (cents(decimal(amountCents)) !== amountCents) throw new PaymentError('invalid_amount');
-    if (merchantTest && (operation !== 'sale' || currency !== 'CAD' || fields.processor_id !== 'elavonemv')) {
+    if (merchantTest && operation !== 'sale') {
       throw new PaymentError('provider_not_configured', 503);
     }
 

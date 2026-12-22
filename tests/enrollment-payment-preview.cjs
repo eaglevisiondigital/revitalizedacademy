@@ -109,7 +109,8 @@ test('Enrollment preview sends the CAD enrollment sale to NMI in merchant test m
   RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:serviceKey,RVA_PAYMENTS_ENABLED:'true',
   RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENT_GATEWAY:'nmi',RVA_PAYMENTS_PROOF_RECIPIENTS:payerEmail,
   RVA_NMI_SANDBOX_API_KEY:'local-sandbox-api-fixture',RVA_NMI_SANDBOX_TOKENIZATION_KEY:'local-tokenization-fixture',
-  RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY:'local-signing-fixture',RVA_NMI_SANDBOX_CAD_PROCESSOR_ID:'elavonemv',
+  RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY:'local-signing-fixture',RVA_NMI_SANDBOX_MERCHANT_ID:'1376550',
+  RVA_NMI_SANDBOX_CAD_PROCESSOR_ID:'ccprocessora',
  };
  const context={site:{id:scope.siteId},deploy:{context:'deploy-preview',id:deployId,published:false}};
  const quote={
@@ -122,6 +123,7 @@ test('Enrollment preview sends the CAD enrollment sale to NMI in merchant test m
  const transactions=[];
  const queries=[];
  const outcomes=[];
+ const actions=[];
  const logs=[];
  t.mock.method(console,'info',(event,record)=>logs.push([event,JSON.parse(record)]));
  t.mock.method(globalThis,'fetch',async (url,init)=>{
@@ -134,10 +136,11 @@ test('Enrollment preview sends the CAD enrollment sale to NMI in merchant test m
   if(url==='https://secure.nmi.com/api/query.php'){
    queries.push({method:init.method,fields:Object.fromEntries(init.body)});
    return new Response(`<nm_response><transaction><transaction_id>${transactionId}</transaction_id>`+
-    '<order_id>preview-order</order_id><processor_id>elavonemv</processor_id><currency>CAD</currency></transaction></nm_response>');
+    '<order_id>preview-order</order_id><processor_id>8548094</processor_id><currency>CAD</currency></transaction></nm_response>');
   }
   assert.ok(url.startsWith(projectUrl+'/rest/v1/rpc/'),url);
   const {p_action:action,p_data:data}=JSON.parse(init.body);
+  actions.push(action);
   if(action==='context')return Response.json(quote);
   if(action==='claim')return Response.json({...quote,attempt});
   if(action==='outcome'){
@@ -154,6 +157,14 @@ test('Enrollment preview sends the CAD enrollment sale to NMI in merchant test m
  const request=(action,body=checkout)=>new Request(alias+'/api/payments/'+action,{
   method:'POST',headers:{Origin:alias,'Content-Type':'application/json'},body:JSON.stringify(body),
  });
+ const cadBinding='RVA_NMI_SANDBOX_CAD_PROCESSOR_ID';
+ const cadRoute=runtime[cadBinding];
+ runtime[cadBinding]='elavonemv';
+ const blocked=await payments(request('complete',{...checkout,payment_token:'local-collect-fixture'}),context);
+ assert.equal(blocked.status,503);
+ assert.deepEqual(actions,['context']);
+ assert.equal(transactions.length,0);
+ runtime[cadBinding]=cadRoute;
  const begin=await payments(request('begin'),context);
  assert.equal(begin.status,200);
  assert.deepEqual(await begin.json(),{
@@ -167,7 +178,7 @@ test('Enrollment preview sends the CAD enrollment sale to NMI in merchant test m
  assert.equal((await completed.json()).payment_outcome,'succeeded');
  assert.deepEqual(transactions,[{url:gatewayUrl,method:'POST',fields:{
   type:'sale',security_key:'local-sandbox-api-fixture',test_mode:'enabled',payment:'creditcard',
-  orderid:'preview-order',amount:'89.00',currency:'CAD',processor_id:'elavonemv',
+  orderid:'preview-order',amount:'89.00',currency:'CAD',processor_id:'ccprocessora',
   email:payerEmail,state:'ON',country:'CA',payment_token:'local-collect-fixture',customer_vault:'add_customer',
   initiated_by:'customer',stored_credential_indicator:'stored',billing_method:'initial_recurring',
  }}]);

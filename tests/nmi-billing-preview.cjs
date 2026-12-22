@@ -325,6 +325,51 @@ test('acceptance checkout and webhook use one complete sandbox binding and fail 
   assert.equal(transport.mock.callCount(), 0);
 });
 
+test('acceptance webhook forwards only a signed CAD 1.00 TEST authorization to the hold RPC', async t => {
+  const {createHmac, randomUUID} = require('node:crypto');
+  const {default: webhook, config} = await import('../netlify/nmi-billing-preview-functions/nmi-payment-webhook.mts');
+  const origin = `https://deploy-preview-${scope.acceptance.review}--${scope.host}`;
+  const context = {site: {id: scope.siteId}, deploy: {context: 'deploy-preview', id: deployId, published: false}};
+  const values = {
+    ...dedicatedDatabase, ...sandbox, RVA_BILLING_PREVIEW_REVIEW_ID: review,
+    RVA_BILLING_PREVIEW_RECIPIENTS: recipient, RVA_PAYMENTS_PREVIEW_ORIGINS: origin,
+    RVA_PAYMENTS_MODE: 'sandbox', RVA_PAYMENTS_ENABLED: 'true', RVA_PAYMENT_GATEWAY: 'nmi',
+    RVA_BILLING_NMI_SANDBOX_APPROVED: 'true',
+  };
+  const prior = globalThis.Netlify;
+  t.after(() => { globalThis.Netlify = prior; });
+  globalThis.Netlify = {env: {get: name => values[name]}};
+  const transport = t.mock.method(globalThis, 'fetch', async () => Response.json({matched: true}));
+  const hold = randomUUID();
+  const action = {action_type: 'auth', amount: '1.00', response_code: '100'};
+  const event = {event_id: randomUUID(), event_type: 'transaction.auth.success', event_body: {
+    order_id: 'rva_hold_' + hold, transaction_type: 'cc', transaction_id: '456789', currency: 'CAD',
+    features: {is_test_mode: true}, action,
+  }};
+  function post(changes, tamper = false) {
+    const body = JSON.stringify({...event, event_body: {...event.event_body, ...changes}});
+    const signature = createHmac('sha256', sandbox.RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY)
+      .update('nonce.' + body).digest('hex');
+    return webhook(new Request(origin + config.path, {
+      method: 'POST', body: tamper ? body + ' ' : body, headers: {'webhook-signature': 't=nonce,s=' + signature},
+    }), context);
+  }
+  assert.equal((await post({}, true)).status, 401);
+  // Even a correctly signed payload can be acknowledged without matching a hold.
+  for (const changes of [{action: {...action, amount: '1.01'}}, {currency: 'USD'}, {features: {is_test_mode: false}}]) {
+    assert.equal((await post(changes)).status, 200);
+  }
+  assert.equal(transport.mock.callCount(), 0);
+  assert.equal((await post({})).status, 200);
+  assert.equal(transport.mock.callCount(), 1);
+  const [url, options] = transport.mock.calls[0].arguments;
+  assert.equal(url, supabaseUrl + '/rest/v1/rpc/billing_test_hold_command');
+  assert.deepEqual(JSON.parse(options.body), {p_action: 'event', p_data: {
+    hold_id: hold, event_id: event.event_id, transaction_id: event.event_body.transaction_id,
+    operation: 'auth', status: 'success', currency: 'CAD', amount_cents: 100, provider_mode: 'sandbox',
+  }});
+});
+
 test('unbound preview accepts authorized invoice bookkeeping and plan assignment without contacting the gateway', async t => {
   const {default: payments} = await import('../netlify/nmi-billing-preview-functions/payments.mts');
   const {default: subscriptions} = await import('../netlify/nmi-billing-preview-functions/billing-subscriptions.mts');
