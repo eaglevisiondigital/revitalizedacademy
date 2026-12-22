@@ -108,7 +108,11 @@ export default async function(request:Request, context:NetlifyPreviewContext) {
     if (status.mode===true) {
       const profile = await check('profile');
       result.profile = profile;
-      if (profile.mode!==false && 'merchantMatches' in profile && profile.merchantMatches===true && profile.companyMatches!==false) {
+      // Profile does not document a numeric merchant ID. Only request the account's
+      // read-only processor list when the whole TEST profile matches.
+      if (profile.mode===true && 'processors' in profile && profile.merchantMatches!==false &&
+          profile.companyMatches===true && profile.processors && ['ccprocessora','ccprocessorb'].every(
+            alias => profile.processors!.filter(p=>p.expected.includes(alias)&&p.cad&&p.usd).length===1)) {
         result.visible = await check('gateway_processors');
       }
     }
