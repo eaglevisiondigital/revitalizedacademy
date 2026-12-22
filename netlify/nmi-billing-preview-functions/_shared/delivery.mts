@@ -6,6 +6,8 @@ import {hash} from '../../functions/_shared/payment-domain.mjs';
 const payerHash = '71cf57f8d6ea88433e75e0bc677de92ca8e312b3130fcf559737bd9e19e0e7c0';
 const mailboxHash = '369b727e15aa10e94fa4dc082f5b37b9f783b0e905b40074690d5189fd9f6b00';
 
+export const isFixturePayer = (value: string) => hash(value) === payerHash;
+
 function invalid(): never {
   throw Error('Invalid TEST billing delivery');
 }
