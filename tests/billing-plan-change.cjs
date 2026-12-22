@@ -5,6 +5,7 @@ const {test} = require('node:test');
 const {setImmediate: settle} = require('node:timers/promises');
 const {JSDOM} = require('jsdom');
 const {hash} = require('../netlify/functions/_shared/payment-domain.mjs');
+const {paymentRpc} = require('../netlify/functions/_shared/payment-rpc.mjs');
 const {handleBillingSubscriptions} = require('../netlify/functions/_shared/billing-subscriptions.mjs');
 const scope = require('../config/nmi-billing-preview.json');
 
@@ -50,8 +51,9 @@ function fixture(current, target, alias = origin) {
       if (auth === 'Bearer test-staff') return Response.json({id: actor, email: 'staff@example.invalid', email_confirmed_at});
       return Response.json({}, {status: 401});
     }
-    assert.equal(url, project + '/rest/v1/rpc/nmi_billing_subscription_command');
     const {p_action, p_data} = JSON.parse(options.body);
+    assert.equal(url, project + '/rest/v1/rpc/' +
+      (p_action === 'staff_charge_due' ? 'billing_test_claim_renewal' : 'nmi_billing_subscription_command'));
     commands.push({p_action, p_data});
     if (p_action === 'staff_charge_due') return Response.json({message: 'consent_required'}, {status: 409});
     if (p_action === 'staff_change_plan') subscription.plan_change = change;
@@ -70,9 +72,17 @@ function fixture(current, target, alias = origin) {
     }
     return Response.json({...change, secret: 'never disclose', payer_email: 'payer@example.invalid'});
   };
+  const bindings = {get: key => env[key]};
+  // The real preview has no cycle authority. Inject only a rejected
+  // synthetic claim here to exercise the staff quote through the new hook.
+  const staleQuote = {
+    prepareCheckout: async () => assert.fail('No checkout expected'),
+    collectRenewal: ({action,input}) => paymentRpc(bindings,fetcher)('billing_test_claim_renewal',
+      {p_action:action, p_data:input}),
+  };
   const send = (path, options) => handleBillingSubscriptions(new Request(alias + path, {
     ...options, headers: {origin: alias, ...options.headers},
-  }), {get: key => env[key]}, {fetcher});
+  }), bindings, {fetcher, ...(path.endsWith('/staff-charge-due') && staleQuote)});
   const post = (action, body, staff = false) => send('/api/billing-subscriptions/' + action, {
     method: 'POST', headers: staff ? {Authorization: 'Bearer ' + (staff === true ? 'test-staff' : staff)} : {},
     body: JSON.stringify(body),

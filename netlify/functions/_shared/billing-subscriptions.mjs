@@ -202,8 +202,14 @@ async function refundSubscription(body, identity, env, fetcher, {command, outcom
   return {status: result.status, reason_category: result.status === 'failed' ? result.reversal_reason_category || 'declined' : null};
 }
 
-export async function runBillingSubscriptionCharge(env, {fetcher = fetch} = {}) {
-  const {command, outcome} = billingEnvironment(env, fetcher);
+export async function runBillingSubscriptionCharge(env, {fetcher = fetch, collectRenewal} = {}) {
+  const {command, outcome, origin} = billingEnvironment(env, fetcher);
+  if (origin === `https://deploy-preview-${preview.acceptance.review}--${preview.host}`) {
+    if (typeof collectRenewal !== 'function') throw new PaymentError('request_not_allowed', 403);
+    // Never run the unscoped stale sweep or the older shared vault transport on #350.
+    return collectRenewal({action: 'due_claim', input: {}, outcome, fetcher});
+  }
+  if (collectRenewal !== undefined) throw new PaymentError('request_not_allowed', 403);
   requireEnrollmentNmi(env, 'CAD');
   await command('review_stale');
   const claim = await command('due_claim');
@@ -212,16 +218,18 @@ export async function runBillingSubscriptionCharge(env, {fetcher = fetch} = {}) 
   return {processed: 1, status};
 }
 
-export async function handleBillingSubscriptions(req, env, {fetcher = fetch, prepareCheckout} = {}) {
+export async function handleBillingSubscriptions(req, env, {fetcher = fetch, prepareCheckout, collectRenewal} = {}) {
   try {
     const {origin, url, command, outcome} = billingEnvironment(env, fetcher);
     const requestUrl = new URL(req.url);
     if (req.method !== 'POST' || requestUrl.origin !== origin) throw new PaymentError('request_not_allowed', 403);
     const action = requestUrl.pathname.split('/').at(-1).replaceAll('-', '_');
-    if (prepareCheckout !== undefined && (typeof prepareCheckout !== 'function' ||
-        origin !== `https://deploy-preview-${preview.acceptance.review}--${preview.host}` ||
-        url !== `https://${preview.projectRef}.supabase.co` ||
-        action === 'run_due' || staffChargeActions.has(action))) {
+    const acceptance = origin === `https://deploy-preview-${preview.acceptance.review}--${preview.host}`;
+    const stored = action === 'run_due' || staffChargeActions.has(action);
+    if ((prepareCheckout !== undefined && (typeof prepareCheckout !== 'function' ||
+        !acceptance || url !== `https://${preview.projectRef}.supabase.co`)) ||
+        (collectRenewal !== undefined && (!prepareCheckout || typeof collectRenewal !== 'function')) ||
+        (acceptance && stored && (!collectRenewal || requestUrl.search))) {
       throw new PaymentError('request_not_allowed', 403);
     }
     if (action === 'run_due') {
@@ -230,7 +238,15 @@ export async function handleBillingSubscriptions(req, env, {fetcher = fetch, pre
       if (!secret || secret.length < 32 || credential.length > 512 || !timingSafeEqual(
         Buffer.from(hash('Bearer ' + secret), 'hex'), Buffer.from(hash(credential), 'hex'),
       )) throw new PaymentError('request_not_allowed', 403);
-      return json(await runBillingSubscriptionCharge(env, {fetcher}));
+      // The isolated scheduler serializes an empty POST as {}. No caller
+      // may supply any charge coordinates, even with the worker secret.
+      if (collectRenewal && req.body !== null) {
+        const length = Number(req.headers.get('content-length'));
+        if (!Number.isInteger(length) || length < 0 || length > 32) throw new PaymentError('invalid_request');
+        const raw = await req.text();
+        if (raw.length > 32 || !/^\s*(?:\{\s*\})?\s*$/.test(raw)) throw new PaymentError('invalid_request');
+      }
+      return json(await runBillingSubscriptionCharge(env, {fetcher, collectRenewal}));
     }
     if (req.headers.get('origin') !== origin) throw new PaymentError('request_not_allowed', 403);
     if (Number(req.headers.get('content-length') || 0) > 4096) {
@@ -277,6 +293,12 @@ export async function handleBillingSubscriptions(req, env, {fetcher = fetch, pre
           throw new PaymentError('billing_external_amount_invalid');
         }
         Object.assign(input, {amount_cents, received_at, method_note: method_note.trim()});
+      }
+      if (charges && collectRenewal) {
+        if (Object.keys(body).some(key => key === 'actor_id' || !Object.hasOwn(input, key))) {
+          throw new PaymentError('invalid_request');
+        }
+        return json(await collectRenewal({action, input, outcome, fetcher}));
       }
       const result = await command(action, input);
       if (charges) {

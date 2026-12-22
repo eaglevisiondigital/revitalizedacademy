@@ -1,3 +1,9 @@
+## Managed renewal rehearsal · TEST preview #350
+
+Collection stays disabled. The [TEST collector](netlify/nmi-billing-preview-functions/_shared/managed-renewal.mts) has no authorized cycle. Its three HTTP actions stop before claiming an attempt. The scheduled entry rejects published deployments. The proposed [service-only database guard](scripts/billing/preview-350-renewal-claim.sql) is outside the migration path and has only been tested locally.
+
+The [offline procedure](docs/engineering/billing-managed-renewal.md) checks the stored credential request with fake references and disconnected transports. Hosted collection, retry, scheduler execution and renewal delivery remain unproven.
+
 ## Billing ledger and account verification · TEST preview #350 · December 22, 2026
 
 The Owner report and CSV group additional recorded program codes under “Other program plan” without exposing private catalog names or codes. Only empty or absent codes fall through to “No linked plan.” This label correction in the staged TEST installer leaves amounts and the managed subscription rules unchanged. The export uses signed net cents for reconciliation. Settlement, fees and deposits need independent evidence.

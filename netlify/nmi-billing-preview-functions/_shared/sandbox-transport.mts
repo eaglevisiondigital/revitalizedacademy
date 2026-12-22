@@ -23,6 +23,7 @@ type Approval = {
   processorId?: string;
   order: string | null;
   original: string | null;
+  renewalInitial?: string;
   amount: string | null;
 };
 
@@ -90,10 +91,13 @@ export function queryCondition(xml: string, expected: Omit<Approval, 'securityKe
     // Any additional action except one matching settlement requires review,
     // including a failed reversal. The common checks below verify the sale.
     const processor = testUsdProcessorAlias(expected.processorId);
+    const initial = expected.renewalInitial;
+    if (initial !== undefined && (!/^\d{1,40}$/.test(initial) || !/[1-9]/.test(initial) || initial === transactionId)) return null;
     if (processor !== 'ccprocessora' || processor !== testUsdProcessorAlias(fields.get('processor_id')) ||
         original != null || !/^\d{1,40}$/.test(transactionId) || !/[1-9]/.test(transactionId) ||
         !amount || !/[1-9]/.test(amount) ||
-        (fields.has('original_transaction_id') && fields.get('original_transaction_id') !== transactionId) ||
+        (fields.has('original_transaction_id') && fields.get('original_transaction_id') !== transactionId &&
+          fields.get('original_transaction_id') !== initial) ||
         actions.length > 2) return null;
     for (const action of actions) {
       if (action.get('action_type') === 'sale') continue;
