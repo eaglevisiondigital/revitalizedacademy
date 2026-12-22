@@ -197,6 +197,27 @@ test('Disposable PostgreSQL reconciles the TEST books and enforces the Owner bou
     }
     await assert.rejects(q("select public.owner_billing_report('2026-01-01','2027-01-02')"),{code:'22023'});
     await assert.rejects(q("select * from private.nmi_payment_ledger"),denied);
+    // A nonempty plan code still links the sale even when its display name
+    // isn't on the report's allowlist. Keep private codes out of both views.
+    for (const [code,label] of [
+      ['test-family-plan-17','Other program plan'],
+      ['holistic_foundations_3_month','Holistic Foundations, three months'],
+      ['  ','No linked plan'],[null,'No linked plan']
+    ]) {
+      await q('begin; reset role');
+      try {
+        await q("update private.payment_requests set product='program_plan',plan_code=$1 where id=2",[code]);
+        await q('set role authenticated');
+        const panel=await report();
+        assert.deepEqual(panel,await report(true));
+        const plans=panel.rows.filter(r=>r.kind==='plan'&&r.currency==='USD');
+        assert.deepEqual(plans.map(p=>[p.label,p.net]),[[label,8900]]);
+        assert.deepEqual(panel.ledger.filter(r=>r.currency==='USD').map(r=>r.plan),[label,label]);
+        assert.doesNotMatch(JSON.stringify(panel),/test-family-plan-17/);
+      } finally {
+        await q('rollback');
+      }
+    }
     // A ledger-only scan misses these rows entirely. Use separate local
     // transactions so the normal access-control cases keep the same baseline.
     async function isolatedChange(change, shouldReject) {

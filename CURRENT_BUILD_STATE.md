@@ -1,5 +1,7 @@
 ## Billing ledger and account verification · TEST preview #350 · December 22, 2026
 
+The Owner report and CSV group additional recorded program codes under “Other program plan” without exposing private catalog names or codes. Only empty or absent codes fall through to “No linked plan.” This label correction in the staged TEST installer leaves amounts and the managed subscription rules unchanged. The export uses signed net cents for reconciliation. Settlement, fees and deposits need independent evidence.
+
 Query API requests authenticate with a security key and send no username or password. Neither the profile nor the processor read-back identifies the key owner. Confirm key assignment separately when an exact user attribution is needed.
 
 The staged TEST report checks the ledger against final attempts in both directions. A missing projection or timestamp mismatch stops the panel and CSV. Pending processing and receipt simulations stay out of the totals. This change is staged for the separate billing TEST database only.

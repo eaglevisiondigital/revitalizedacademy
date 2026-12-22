@@ -91,6 +91,7 @@ begin
         where bp.name=paid.description and bp.amount_cents=paid.total_cents and bp.currency=paid.currency
       ),'Managed plan unconfirmed')
       when r.plan_code='holistic_foundations_3_month' then 'Holistic Foundations, three months'
+      when nullif(btrim(r.plan_code),'') is not null then 'Other program plan'
       else 'No linked plan' end as plan,
       case when nullif(btrim(c.referral_source),'') is null then 'Unrecorded'
            when btrim(c.referral_source) in ('Facebook','Instagram','Google Search','YouTube',
