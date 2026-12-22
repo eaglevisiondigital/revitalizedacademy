@@ -115,9 +115,9 @@ test('Enrollment preview sends the CAD enrollment sale to NMI in merchant test m
  const context={site:{id:scope.siteId},deploy:{context:'deploy-preview',id:deployId,published:false}};
  const quote={
   product:'program_plan',plan:'monthly',currency:'CAD',country:'CA',region:'ON',payer_email:payerEmail,
-  enrollment_payment_option:'monthly',amount_cents:8900,
+  enrollment_payment_option:'monthly',amount_cents:9900,
  };
- const attempt={reference:'preview-order',currency:'CAD',amount_cents:8900,provider_mode:'sandbox'};
+ const attempt={reference:'preview-order',currency:'CAD',amount_cents:9900,provider_mode:'sandbox'};
  const gatewayUrl='https://secure.nmi.com/api/transact.php';
  const transactionId='91505';
  const transactions=[];
@@ -169,7 +169,7 @@ test('Enrollment preview sends the CAD enrollment sale to NMI in merchant test m
  assert.equal(begin.status,200);
  assert.deepEqual(await begin.json(),{
   gateway:'nmi',mode:'sandbox',tokenizationKey:'local-tokenization-fixture',
-  enrollment_payment_option:'monthly',initial_amount_cents:8900,
+  enrollment_payment_option:'monthly',initial_amount_cents:9900,
  });
  assert.equal(transactions.length,0);
 
@@ -178,7 +178,7 @@ test('Enrollment preview sends the CAD enrollment sale to NMI in merchant test m
  assert.equal((await completed.json()).payment_outcome,'succeeded');
  assert.deepEqual(transactions,[{url:gatewayUrl,method:'POST',fields:{
   type:'sale',security_key:'local-sandbox-api-fixture',test_mode:'enabled',payment:'creditcard',
-  orderid:'preview-order',amount:'89.00',currency:'CAD',processor_id:'ccprocessora',
+  orderid:'preview-order',amount:'99.00',currency:'CAD',processor_id:'ccprocessora',
   email:payerEmail,state:'ON',country:'CA',payment_token:'local-collect-fixture',customer_vault:'add_customer',
   initiated_by:'customer',stored_credential_indicator:'stored',billing_method:'initial_recurring',
  }}]);

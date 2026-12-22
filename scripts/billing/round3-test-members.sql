@@ -38,7 +38,7 @@ begin
     and post_commitment_behavior='continues_month_to_month' and billing_interval_count=1
     and effective_from<=now() and (effective_until is null or effective_until>now());
   select * into strict price from public.program_plan_prices where plan_code=product.plan_code
-    and active and market_code='CA' and currency='CAD' and amount_cents=8900
+    and active and market_code='CA' and currency='CAD' and amount_cents=9900
     and merchant_route='CA_NMI' and checkout_state='sandbox_ready' and effective_from<=now()
     and (effective_until is null or effective_until>now());
   if not exists(select from public.payment_merchant_routes where route_key=price.merchant_route
@@ -66,7 +66,7 @@ begin
       created:=created+1;
       meta:=jsonb_build_object('source',tag,'fixture',kind);
       if recipient=coaching_email then
-        -- The enrollment snapshot above is not eligible for the managed $99 setup.
+        -- Keep managed setup separate from the enrollment agreement, even at the same price.
         insert into public.client_memberships(primary_contact_id,program_code,status,currency,metadata)
         values(payer.id,catalog.program_code,'pending','CAD',meta);
       else

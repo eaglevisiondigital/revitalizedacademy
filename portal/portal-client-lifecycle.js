@@ -38,10 +38,18 @@
     if(plan.catalog_cents==null)return 'Price discussed with coach';
     return plan.currency?money(plan.catalog_cents,plan.currency):'$'+(plan.catalog_cents/100).toFixed(2);
   }
+  function enrollmentInterval(plan){
+    for(const value of [plan.billing_interval_months,plan.enrollment_plan?.billing_interval_months]){
+      const interval=Number(value);
+      if(Number.isSafeInteger(interval)&&interval>1)return interval;
+    }
+    const cadence=plan.billing_cadence??plan.enrollment_plan?.billing_cadence??plan.billing_choice;
+    return cadence==='monthly'&&plan.currency==='CAD'&&Number(plan.amount_cents)===26700?3:1;
+  }
   function approvedPrice(plan,summary=false){
-    const interval=plan.billing_interval_months??plan.enrollment_plan?.billing_interval_months??1;
     const total=money(plan.amount_cents,plan.currency);
-    if(interval>1)return `${money(plan.amount_cents/interval,plan.currency)}/month · ${total} every ${interval} months`;
+    const interval=enrollmentInterval(plan);
+    if(interval>1)return total+' every '+interval+' months';
     if(plan.billing_cadence==='annual')return total+(summary?'/year · one payment':'/year');
     if(!summary)return total+'/month';
     return total+(plan.commitment_months===3?'/month · 3-month minimum':'/month · flexible');
@@ -117,7 +125,15 @@
       return;
     }
     const eligibility=plan.eligibility||{};
-    if(plan.minimum_contract_amount_cents)box.append(node('p',money(plan.minimum_contract_amount_cents,plan.currency)+' minimum.'));
+    const minimum=plan.minimum_contract_amount_cents;
+    const interval=enrollmentInterval(plan);
+    if(plan.plan_code==='holistic_foundations_3_month'&&plan.currency==='CAD'&&plan.billing_cadence==='monthly'&&
+        interval===1&&Number(plan.amount_cents)===9900&&Number(minimum)===26700){
+      box.append(node('p','Or pay '+money(minimum,plan.currency)+' up front for the first three months, then '+
+        money(plan.amount_cents,plan.currency)+'/month.'));
+    }else if(minimum&&!(interval>1&&Number(minimum)===Number(plan.amount_cents))){
+      box.append(node('p',money(minimum,plan.currency)+' minimum.'));
+    }
     if(plan.plan_code==='holistic_foundations_annual_established'){
       box.append(node('p',eligibility.eligible?`Annual Discount Eligible (${eligibility.qualifying_months||0} qualifying months).`:`Annual plan unavailable: ${eligibility.reason||'six qualifying months required'}.`));
       override.hidden=readOnly||!!eligibility.eligible;
@@ -526,7 +542,10 @@
     status('lifecycle-external-plan',`${state.program_name} · ${state.currency} ${money(state.fixed_total_cents,state.currency)} total`);
     if(el('lifecycle-external-form').hidden){
       for(const id of ['threshold','deposit'])el('lifecycle-'+id).max=(state.fixed_total_cents/100).toFixed(2);
-      el('lifecycle-threshold').value=(Math.ceil(state.fixed_total_cents/3)/100).toFixed(2);
+      const canadianCommitment=state.currency==='CAD'&&state.fixed_total_cents===26700&&
+        (state.plan_code||state.enrollment_plan?.plan_code)==='holistic_foundations_3_month';
+      const requiredDeposit=canadianCommitment?9900:Math.ceil(state.fixed_total_cents/3);
+      el('lifecycle-threshold').value=(requiredDeposit/100).toFixed(2);
       el('lifecycle-external-form').hidden=false;
     }
     el('lifecycle-deposit').focus();

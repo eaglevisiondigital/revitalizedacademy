@@ -59,26 +59,33 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
  await enrollmentReturn.waitFor();
  assert.equal(await enrollmentReturn.getAttribute('href'),'/member/onboarding/');checks++;
 
+ // Exercise the pinned TEST origin entirely in memory. All other requests are blocked by the context.
+ const previewOrigin='https://deploy-preview-350--revitalizedacademy.netlify.app';
+ await context.route(previewOrigin+'/pay/*',route=>route.fulfill({
+  status:200,body:read('pay/index.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link[^>]*>/gi,''),contentType:'text/html'
+ }));
  for(const {currency,option,tokenCharacter} of [
   {currency:'CAD',option:'monthly',tokenCharacter:'c'},
   {currency:'CAD',option:'prepaid',tokenCharacter:'p'},
   {currency:'USD',tokenCharacter:'u'},
  ]){
   const token=tokenCharacter.repeat(43);
-  const initialAmount=option==='prepaid'?26700:8900;
-  await page.goto('https://fixture.invalid/pay/'+token);
+  const monthlyAmount=currency==='CAD'?9900:8900;
+  const initialAmount=option==='prepaid'?26700:monthlyAmount;
+  const monthlyPrice='$'+(monthlyAmount/100).toFixed(2)+' '+currency;
+  await page.goto((option?previewOrigin:'https://fixture.invalid')+'/pay/'+token);
   await page.addStyleTag({content:read('pay/payment.css')});
-  await page.evaluate(({currency,option,initialAmount,summary})=>{
-   const first={number:1,amount_cents:8900,due_at:'2026-01-01T00:00:00Z',status:'pending'};
+  await page.evaluate(({currency,option,initialAmount,monthlyAmount,summary})=>{
+   const first={number:1,amount_cents:monthlyAmount,due_at:'2026-01-01T00:00:00Z',status:'pending'};
    const second={...first,number:2,due_at:option==='prepaid'?'2026-04-01T00:00:00Z':'2026-02-01T00:00:00Z'};
    window.paymentSummary={...summary,product:'program_plan',plan:'monthly',contract_total_cents:null,
     currency,merchant_route:currency==='CAD'?'CA_NMI':'US_NMI',paid_cents:0,
-    minimum_commitment_months:3,minimum_contract_amount_cents:26700,monthly_amount_cents:8900,
-    post_commitment_behavior:'continues_month_to_month',scheduled_cents:8900,schedule:[first],next_due_at:first.due_at,
+    minimum_commitment_months:3,minimum_contract_amount_cents:26700,monthly_amount_cents:monthlyAmount,
+    post_commitment_behavior:'continues_month_to_month',scheduled_cents:monthlyAmount,schedule:[first],next_due_at:first.due_at,
     description:'Holistic Foundations 3-Month Commitment',checkout_disclosure:null,terms_url:null};
    if(option)Object.assign(window.paymentSummary,{
-    enrollment_payment_option:'monthly',enrollment_payment_option_locked:false,
-    enrollment_payment_options:{monthly:{initial_amount_cents:8900,prepaid_months:1},prepaid:{initial_amount_cents:26700,prepaid_months:3}},
+    plan_code:'holistic_foundations_3_month',enrollment_payment_option:'monthly',enrollment_payment_option_locked:false,
+    enrollment_payment_options:{monthly:{initial_amount_cents:monthlyAmount,prepaid_months:1},prepaid:{initial_amount_cents:26700,prepaid_months:3}},
    });
    window.RVA_PUBLIC_CONFIG={supabaseUrl:'https://example.invalid',supabaseKey:'local'};
    window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:{access_token:'verified-synthetic-member'}}})}})};
@@ -110,15 +117,21 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
     return ()=>button.remove();
    }};
    window.confirm=message=>{window.confirmMessage=message;return true;};
-  },{currency,option,initialAmount,summary});
+  },{currency,option,initialAmount,monthlyAmount,summary});
   await page.addScriptTag({content:read('pay/payment.js')});
   await page.waitForFunction(()=>!document.getElementById('payment-details').hidden);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));checks++;
-  assert.match(await page.locator('#payment-totals').textContent(),new RegExp('\\$89\\.00 '+currency));checks++;
-  assert.match(await page.locator('#payment-enrollment-terms').textContent(),new RegExp('3 monthly payments totaling \\$267\\.00 '+currency));checks++;
+  assert.ok((await page.locator('#payment-totals').textContent()).includes(monthlyPrice));checks++;
+  const terms=await page.locator('#payment-enrollment-terms').textContent();
+  if(option){
+   assert.ok(terms.includes(monthlyPrice+' each month for the first three months'));checks++;
+   assert.doesNotMatch(terms,/\$267|\$89/);checks++;
+  }else{assert.match(terms,/3 monthly payments totaling \$267\.00 USD/);checks++;}
   assert.match(await page.locator('#payment-enrollment-terms').textContent(),/continues monthly without a new minimum commitment/);checks++;
   assert.equal(await page.getByRole('link',{name:/signed agreement for cancellation/}).getAttribute('href'),'/member/#agreements');checks++;
-  assert.match(await page.locator('#payment-recurring-consent').textContent(),new RegExp('store my payment method.*\\$89\\.00 '+currency+' each month'));checks++;
+  const recurring=await page.locator('#payment-recurring-consent').textContent();
+  assert.match(recurring,/store my payment method/);checks++;
+  assert.ok(recurring.includes(monthlyPrice+' each month'));checks++;
   assert.equal(await page.locator('#payment-update-card').count(),0);checks++;
   const enrollmentOptions=page.getByRole('group',{name:'Choose how to pay'});
   if(option){
@@ -141,10 +154,10 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
    await enrollmentOptions.getByRole('radio',{name:/first three months/}).check();
    assert.equal(await page.locator('#consent').isChecked(),false);checks++;
    assert.equal(await page.locator('#recurring-consent').isChecked(),false);checks++;
-   assert.match(await page.locator('#payment-consent-text').textContent(),/now of \$267\.00 CAD/);checks++;
+   assert.match(await page.locator('#payment-consent-text').textContent(),/upfront payment of \$267\.00 CAD for the first three months/);checks++;
    assert.match(await page.locator('#payment-schedule').textContent(),/\$267\.00 CAD/);checks++;
-   assert.match(await page.locator('#payment-enrollment-terms').textContent(),/covers the first 3 months/);checks++;
-   assert.match(await page.locator('#payment-recurring-consent').textContent(),/\$89\.00 CAD each month after the first 3 months/);checks++;
+   assert.match(await page.locator('#payment-enrollment-terms').textContent(),/\$267\.00 CAD up front for the first three months.*\$99\.00 CAD per month start in month four/);checks++;
+   assert.match(await page.locator('#payment-recurring-consent').textContent(),/\$99\.00 CAD each month after the first 3 months/);checks++;
   }
 
   await page.locator('#consent').check();
@@ -172,7 +185,7 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
     scheduled_cents:26700,schedule:[{...window.paymentSummary.schedule[0],amount_cents:26700,status:'failed'}]};});
    await page.locator('#payment-refresh').click();
    assert.equal(await enrollmentOptions.isHidden(),true);checks++;
-   assert.match(await page.locator('#payment-consent-text').textContent(),/now of \$267\.00 CAD/);checks++;
+   assert.match(await page.locator('#payment-consent-text').textContent(),/upfront payment of \$267\.00 CAD for the first three months/);checks++;
    await page.locator('#consent').check();
    await page.locator('#recurring-consent').check();
   }
@@ -184,7 +197,7 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
   await page.getByRole('link',{name:'Return to Enrollment'}).waitFor();
   assert.equal(await page.locator('#payment-recurring-consent').isHidden(),true);checks++;
   assert.equal(await enrollmentOptions.isHidden(),true);checks++;
-  const consent={consent:true,recurring_consent:true,...(option?{enrollment_payment_option:option}:{})};
+  const consent={consent:true,recurring_consent:true,...(option?{enrollment_payment_option:option,enrollment_initial_cents:initialAmount,enrollment_monthly_cents:monthlyAmount}:{})};
   assert.deepEqual(await page.evaluate(()=>window.paymentCalls.filter(c=>c[0]==='complete')),[
    ['complete',{token,payment_token:'hosted-monthly-token',...consent},retryAuth],
   ]);checks++;
@@ -197,7 +210,7 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
   assert.match(await page.locator('#payment-recurring').textContent(),/Use another card for the amount due/);checks++;
   assert.equal(await page.locator('#recurring-consent').isChecked(),false);checks++;
   if(option==='prepaid'){
-   assert.match(await page.locator('#payment-consent-text').textContent(),/now of \$89\.00 CAD/);checks++;
+   assert.match(await page.locator('#payment-consent-text').textContent(),/now of \$99\.00 CAD/);checks++;
    await page.locator('#consent').check();
    await page.locator('#recurring-consent').check();
    await page.locator('#payment-begin').click();
@@ -216,14 +229,14 @@ const root=path.resolve(process.env.RVA_PAYMENT_BROWSER_ROOT||'production-dist')
 
  await page.setContent(read('portal/index.html').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link[^>]*>/gi,''));for(const f of ['portal.css','portal-programs.css','portal-shell.css','portal-polish.css','portal-payment-requests.css','portal-dashboard-switcher.css','affiliate-office/shell.css'])await page.addStyleTag({content:read('portal/'+f)});
  await page.evaluate(()=>{document.getElementById('auth-view').classList.add('hidden');document.getElementById('portal-view').classList.remove('hidden');document.querySelectorAll('.portal-tab').forEach(e=>e.classList.add('hidden'));const panel=document.getElementById('program-access-panel');for(let p=panel;p;p=p.parentElement)p.classList.remove('hidden');document.getElementById('program-access-list').innerHTML='<article class="program-access-card"><div class="program-access-card-head"><div><strong>Holistic Foundations</strong><span>Program Access</span></div><div class="program-access-count">26 Benefits Included</div></div><div class="program-access-sections"><div class="program-access-block"><h3>Included Benefits</h3><div class="program-access-chip-list"><span class="program-access-chip">Wellness Guidance</span><span class="program-access-chip">Fitness Programs</span></div></div><div class="program-access-block"><div class="program-access-course-row"><div class="program-access-course-copy"><strong>Holistic Foundations Course</strong></div><button>Add Course</button></div></div></div><div class="program-access-actions"><button>Manage Benefits</button><button>Manage Course Access</button></div></article>';
-  window.RA_PORTAL={authClient:{auth:{getSession:async()=>({data:{session:{access_token:'local-fixture'}}}),onAuthStateChange:()=>{}},rpc:async(name)=>({data:name==='production_client_enrollment_state'?{plan_code:'holistic_foundations_3_month',market_code:'CA',currency:'CAD',amount_cents:8900,billing_cadence:'monthly'}:null,error:null})},hasPermission:()=>true};window.fixtureWrites=[];window.fetch=async(url,opts)=>{window.fixtureWrites.push({url,body:JSON.parse(opts.body)});return{ok:true,json:async()=>url.endsWith('/staff-checkout-safety')?{checkout:'test'}:[]}};
+  window.RA_PORTAL={authClient:{auth:{getSession:async()=>({data:{session:{access_token:'local-fixture'}}}),onAuthStateChange:()=>{}},rpc:async(name)=>({data:name==='production_client_enrollment_state'?{plan_code:'holistic_foundations_3_month',market_code:'CA',currency:'CAD',amount_cents:9900,billing_cadence:'monthly'}:null,error:null})},hasPermission:()=>true};window.fixtureWrites=[];window.fetch=async(url,opts)=>{window.fixtureWrites.push({url,body:JSON.parse(opts.body)});return{ok:true,json:async()=>url.endsWith('/staff-checkout-safety')?{checkout:'test'}:[]}};
  });await page.addScriptTag({content:read('portal/portal-payment-requests.js')});
  for(const size of [{width:1440,height:1000},{width:768,height:1024},{width:390,height:844}]){
   await page.setViewportSize(size);const measurement=await page.evaluate(()=>{const c=document.querySelector('.program-access-card');return {card:c.scrollWidth,client:c.clientWidth,page:document.documentElement.scrollWidth,viewport:innerWidth,offenders:Array.from(document.querySelectorAll('.program-access-panel *')).filter(e=>e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>c.getBoundingClientRect().right-10).map(e=>({class:e.className,width:e.getBoundingClientRect().width,right:e.getBoundingClientRect().right,scroll:e.scrollWidth,client:e.clientWidth,whiteSpace:getComputedStyle(e).whiteSpace})).slice(0,30)}});assert(measurement.card<=measurement.client+1&&measurement.page<=measurement.viewport+1,JSON.stringify(measurement));checks++;
   await page.evaluate(()=>document.dispatchEvent(new CustomEvent('ra:contact-opened',{detail:{contact:{id:'local-client',state:'ON',sales_rep_name:'Approved Rep',referral_source:'Friend / Family',first_source:'Beta Campaign'},contactId:'local-client'}})));await page.waitForFunction(()=>!document.getElementById('payment-requests-section').classList.contains('hidden'));await page.evaluate(()=>{document.getElementById('contact-content').classList.remove('hidden');document.getElementById('contact-drawer').classList.remove('hidden');document.getElementById('contact-drawer').setAttribute('aria-hidden','false');});await page.locator('#payment-request-create').click();await page.locator('dialog.payment-request-dialog').waitFor();const form=page.locator('dialog.payment-request-dialog');
   assert.deepEqual(await form.locator('select[name=product] option').evaluateAll(options=>options.map(o=>o.value)),['program_plan']);checks++;
   assert(await form.locator('select[name=product]').isDisabled());checks++;
-  await page.waitForFunction(()=>document.querySelector('dialog.payment-request-dialog input[name=total]').value==='89.00');
+  await page.waitForFunction(()=>document.querySelector('dialog.payment-request-dialog input[name=total]').value==='99.00');
   await form.getByText(/TEST · No live funds/).waitFor();
   assert.equal(await form.locator('[type=submit]').isDisabled(),false);checks++;
   assert.equal(await form.locator('input[name=description]').inputValue(),'holistic_foundations_3_month');checks++;

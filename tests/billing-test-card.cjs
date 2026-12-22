@@ -16,7 +16,7 @@ const oneUse='fixture-synthetic-token';
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const digest=createHash('sha256').update(key).digest('hex');
 
-async function checkout(t,managed,{base=origin,staff=true,auth=true,summary={},form={},env={},lost=false,server}={}){
+async function checkout(t,managed,{base=origin,staff=true,auth=true,summary={},form={},env={},lost=false,server,option}={}){
   const url=base+(managed?'/pay/subscription/#'+token:'/pay/'+token+(staff?'?staff_checkout=1':''));
   const {window:w}=new JSDOM(read(managed?'subscription/index.html':'index.html'),{url,runScripts:'outside-only'});
   t.after(()=>w.close());
@@ -64,7 +64,13 @@ async function checkout(t,managed,{base=origin,staff=true,auth=true,summary={},f
   };
   w.eval(read('nmi-card.js'));
   w.eval(read(managed?'subscription/checkout.js':'payment.js'));
-  await wait(()=>!el(managed?'subscription-payment-details':'payment-details').hidden);
+  await wait(()=>!el(managed?'subscription-payment-details':'payment-details').hidden||
+    status.textContent.includes('review the current payment terms'));
+  if(!managed&&el('payment-details').hidden)return {calls,button:null,status,w};
+  if(option){
+    el('payment-option-'+option).click();
+    el('recurring-consent').click();
+  }
   consent.click();
   start.click();
   await wait(()=>formScript()||!start.disabled);
@@ -158,7 +164,17 @@ test('managed TEST checkout requires the same payer at setup and completion',asy
 
 // Real browser callback, HTTP handlers, credential verifier, provider, Query
 // parser and outcome writer. Only the external services are simulated.
-async function integrated(t,managed,issue='') {
+const enrollment={
+  product:'program_plan',plan:'monthly',plan_code:'holistic_foundations_3_month',invoice:undefined,
+  recurring_state:'not_started',monthly_amount_cents:9900,minimum_commitment_months:3,
+  minimum_contract_amount_cents:26700,post_commitment_behavior:'continues_month_to_month',
+  enrollment_payment_option_locked:false,enrollment_payment_option:'monthly',scheduled_cents:9900,contract_total_cents:null,
+  enrollment_payment_options:{monthly:{initial_amount_cents:9900,prepaid_months:1},
+    prepaid:{initial_amount_cents:26700,prepaid_months:3}},
+  schedule:[{number:1,amount_cents:9900,due_at:'2025-01-01T00:00:00Z',status:'pending'}],
+};
+async function integrated(t,managed,issue='',option) {
+  const cents=option?enrollment.enrollment_payment_options[option].initial_amount_cents:9900;
   const {invoiceCheckout,managedCheckout}=await import('../netlify/nmi-billing-preview-functions/_shared/test-sale.mts');
   const {paymentApp}=await import('../netlify/functions/_shared/payments.mjs');
   const {handleBillingSubscriptions}=await import('../netlify/functions/_shared/billing-subscriptions.mjs');
@@ -195,7 +211,7 @@ async function integrated(t,managed,issue='') {
       forms.push(Object.fromEntries(body));
       events.push('sale');
       if(issue==='timeout')throw Error();
-      const vault=managed&&issue!=='vault'?'&customer_vault_id=fixture-vault':'';
+      const vault=(managed||option)&&issue!=='vault'?'&customer_vault_id=fixture-vault':'';
       return new Response('response=1&response_code=100&transactionid=1234&type=sale'+vault+
         (issue==='ambiguous'?'&transactionid=5678':''));
     }
@@ -211,7 +227,7 @@ async function integrated(t,managed,issue='') {
     const route=issue==='route'?'ccprocessorb':'ccprocessora';
     return new Response('<nm_response><transaction><transaction_id>1234</transaction_id><order_id>new-order</order_id>'+
       '<currency>CAD</currency><condition>pendingsettlement</condition><processor_id>'+route+'</processor_id>'+
-      '<action><action_type>sale</action_type><amount>99.00</amount><success>1</success><response_code>100</response_code>'+
+      '<action><action_type>sale</action_type><amount>'+(cents/100).toFixed(2)+'</amount><success>1</success><response_code>100</response_code>'+
       '</action></transaction></nm_response>');
   }};
   async function server(dest,options,setup){
@@ -221,15 +237,37 @@ async function integrated(t,managed,issue='') {
       assert.ok(url.startsWith(db+'/rest/v1/rpc/'));
       const {p_action:a,p_data:d}=JSON.parse(init.body);
       const summary={...setup,subscription_id};
-      const base={payer_email:payer,amount_cents:9900,country:'CA',currency:'CAD',region:'ON',
+      const base=option?{payer_email:payer,amount_cents:cents,country:'CA',currency:'CAD',region:'ON',
+        product:'program_plan',plan:'monthly',enrollment_payment_option:option}:
+        {payer_email:payer,amount_cents:9900,country:'CA',currency:'CAD',region:'ON',
         product:'custom',plan:'one_time',invoice_expected_amount:9900};
+      if(option&&(a==='context'||a==='claim')){
+        const scoped=url.endsWith('/billing_test_enrollment_checkout');
+        if(scoped){
+          assert.equal(init.headers.apikey,'service');
+          assert.equal(d.actor_id,actor);
+          assert.equal(d.actor_email,payer);
+          assert.equal(d.recurring_consent,true);
+          assert.equal(d.enrollment_payment_option,option);
+          assert.equal(d.enrollment_initial_cents,cents);
+          assert.equal(d.enrollment_monthly_cents,9900);
+          assert.equal(d.provider_mode,'sandbox');
+          assert.equal(d.payment_token,undefined);
+          assert.equal(d.jwt,undefined);
+          if(a==='context'){
+            events.push('permit');
+            return Response.json({qualified:issue!=='unsigned'});
+          }
+          if(issue==='consumed')return Response.json({message:'payments_unavailable'},{status:403});
+        }else assert.equal(a,'context','a program claim must be scoped');
+      }
       if(a==='staff_checkout_access')return Response.json({token_hash:'a'.repeat(64)});
       if(a==='summary')return Response.json(summary);
       if(a==='public_details')return Response.json({line_items:[],external_paid_cents:0});
       if(a==='checkout'||a==='context')return Response.json(base);
       if(a==='claim'||a==='token_claim'){
         events.push(a);
-        return Response.json({...base,attempt:{reference:'new-order',provider_mode:'sandbox',amount_cents:9900,
+        return Response.json({...base,attempt:{reference:'new-order',provider_mode:'sandbox',amount_cents:cents,
           currency:'CAD',billing_subscription_id:subscription_id,purpose:managed?'membership_start':'sale'}});
       }
       if(a==='outcome'){
@@ -243,13 +281,16 @@ async function integrated(t,managed,issue='') {
     responses.push(await result.clone().text());
     return result;
   }
-  const {button,fields,status}=await checkout(t,managed,{server});
+  const {button,fields,status,sessions,w,calls}=await checkout(t,managed,
+    option?{server,staff:false,option,summary:enrollment,auth:issue!=='anonymous'}:{server});
   assert.ok(button,status.textContent+' '+responses.at(-1));
+  if(issue==='changed')sessions.user='other';
+  if(issue==='withdraw')w.document.getElementById('recurring-consent').click();
   if(issue==='missing')delete values.RVA_BILLING_NMI_SANDBOX_API_KEY;
   button.click();
   await Promise.all([fields.callback({token:oneUse}),fields.callback({token:'duplicate-token'})]);
   assert.doesNotMatch(responses.join(''),/fixture-vault|fixture-synthetic-token|dedicated|wrong-shared/);
-  return {forms,outcomes,events};
+  return {forms,outcomes,events,calls,label:button.textContent};
 }
 
 for(const managed of [true,false])test((managed?'vault setup':'one-off')+' through protected TEST handlers and verified sale',async t=>{
@@ -281,3 +322,100 @@ for(const issue of ['missing','mode','vault','ambiguous','route','timeout']){
     assert.deepEqual(outcomes.map(v=>v.status),early?[]:['review']);
   });
 }
+
+
+for(const option of ['monthly','prepaid'])test('signed ordinary TEST link, '+option+' uses one protected claim',async t=>{
+  const {events,calls,forms,outcomes}=await integrated(t,false,'',option);
+  assert.deepEqual(events,['permit','test_mode_status','profile','permit','test_mode_status','profile',
+    'claim','sale','query','outcome']);
+  assert.deepEqual(calls.map(c=>c.auth),[undefined,'Bearer fixture-1','Bearer fixture-2']);
+  assert.deepEqual(calls.at(-1).body,{token,consent:true,recurring_consent:true,
+    enrollment_payment_option:option,payment_token:oneUse,enrollment_initial_cents:option==='monthly'?9900:26700,
+    enrollment_monthly_cents:9900});
+  assert.equal(forms.length,1);
+  assert.equal(forms[0].amount,option==='monthly'?'99.00':'267.00');
+  assert.equal(forms[0].customer_vault,'add_customer');
+  assert.equal(forms[0].test_mode,'enabled');
+  assert.equal(forms[0].processor_id,'ccprocessora');
+  assert.equal(forms[0].email,undefined);
+  assert.equal(outcomes[0].vault_id,'fixture-vault');
+  assert.equal(outcomes[0].status,'paid');
+  assert.equal(JSON.stringify(outcomes).includes(oneUse),false);
+});
+
+test('ordinary TEST enrollment is fields-only unless signed and individually permitted for its payer',async t=>{
+  for(const issue of ['unsigned','anonymous','changed','withdraw','consumed','missing']){
+    const {calls,events,label,forms,outcomes}=await integrated(t,false,issue,'monthly');
+    assert.deepEqual(forms,[],issue);
+    assert.deepEqual(outcomes,[],issue);
+    assert(!events.includes('claim'),issue);
+    if(['unsigned','anonymous'].includes(issue)){
+      assert.match(label,/without paying/);
+      assert(!events.includes('profile'));
+    }
+    if(!['consumed','missing'].includes(issue))assert(!calls.some(c=>c.action==='complete'),issue);
+  }
+});
+
+test('ordinary TEST enrollment rejects nonmatching markers, prices, path, terms and absent auth',async t=>{
+  const offer={invoice_amount_cents:undefined,testEnrollmentReady:true,enrollment_payment_option:'monthly',initial_amount_cents:9900};
+  for(const [form,summary,options] of [
+    [{testEnrollmentReady:false}], [{initial_amount_cents:26700}], [{enrollment_payment_option:'prepaid'}],
+    [{invoice_amount_cents:9900}], [{},{post_commitment_behavior:'other'}], [{},{plan_code:'other'}],
+    [{},{},{auth:false}], [{},{},{base:'https://another.invalid'}]
+  ]){
+    const {button,calls}=await checkout(t,false,{staff:false,option:'monthly',
+      form:{...offer,...form},summary:{...enrollment,...summary},...options});
+    assert.equal(button,null);
+    assert(!calls.some(c=>c.action==='complete'));
+  }
+});
+
+test('ordinary TEST enrollment shows the two prices independently and consents to the selected amount',async t=>{
+  for(const option of ['monthly','prepaid']){
+    const initial=option==='monthly'?9900:26700;
+    const {w,button,calls}=await checkout(t,false,{staff:false,option,summary:enrollment,form:{
+      invoice_amount_cents:undefined,testEnrollmentReady:true,enrollment_payment_option:option,initial_amount_cents:initial,
+    }});
+    const text=id=>w.document.getElementById(id).textContent;
+    assert.ok(button);
+    assert.match(text('payment-option-monthly-text'),/\$99\.00 CAD per month/);
+    assert.match(text('payment-option-prepaid-text'),/\$267\.00 CAD up front for the first three months, then \$99\.00 CAD per month/);
+    assert.match(text('payment-recurring-consent-text'),/\$99\.00 CAD each month/);
+    assert.match(text('payment-consent-text'),option==='prepaid'?/\$267\.00 CAD for the first three months/:/\$99\.00 CAD/);
+    if(option==='prepaid'){
+      assert.match(text('payment-enrollment-terms'),/\$99\.00 CAD per month start in month four/);
+      assert.match(text('payment-recurring-consent-text'),/after the first 3 months/);
+    }
+    assert.doesNotMatch(text('payment-details'),/deposit|267\.00 CAD (?:each|per) month|monthly payments totaling/i);
+    assert.equal(calls.at(-1).body.enrollment_initial_cents,initial);
+    assert.equal(calls.at(-1).body.enrollment_monthly_cents,9900);
+  }
+});
+
+test('stale CAD enrollment prices are not payable and cannot be silently repriced',async t=>{
+  const obsolete=8900;
+  const stale={...enrollment,monthly_amount_cents:obsolete,scheduled_cents:obsolete,
+    schedule:[{...enrollment.schedule[0],amount_cents:obsolete}],
+    enrollment_payment_options:{...enrollment.enrollment_payment_options,
+      monthly:{initial_amount_cents:obsolete,prepaid_months:1}}};
+  const {calls,w}=await checkout(t,false,{staff:false,option:'monthly',summary:stale});
+  assert.equal(w.document.getElementById('payment-details').hidden,true);
+  assert.deepEqual(calls.map(c=>c.action),['summary']);
+
+  const {invoiceCheckout}=await import('../netlify/nmi-billing-preview-functions/_shared/test-sale.mts');
+  const env={get:k=>['DEPLOY_PRIME_URL','RVA_PAYMENTS_ORIGIN'].includes(k)?origin:undefined};
+  const checkoutHandler=invoiceCheckout(env,env);
+  let permits=0;
+  for(const [option,initial,monthly] of [['monthly',obsolete,obsolete],['prepaid',26700,obsolete],
+    ['prepaid',26700,undefined],['prepaid',9900,9900]]){
+    await assert.rejects(checkoutHandler({action:'complete',staffCheckout:false,
+      context:{product:'program_plan',plan:'monthly',country:'CA',currency:'CAD',payer_email:'fixture@example.invalid',
+        amount_cents:initial,enrollment_payment_option:option},
+      checkoutInput:{actor_id:crypto.randomUUID(),actor_email:'fixture@example.invalid',provider_mode:'sandbox',
+        recurring_consent:true,enrollment_payment_option:option,enrollment_monthly_cents:monthly,enrollment_initial_cents:initial},
+      rpc:async()=>{permits++;return {qualified:false};},
+    }),/payments_unavailable/);
+  }
+  assert.equal(permits,0);
+});

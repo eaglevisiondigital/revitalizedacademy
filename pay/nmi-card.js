@@ -74,10 +74,15 @@
     const staffInvoice = /^\/pay\/[A-Za-z0-9_-]{43}$/.test(window.location.pathname) &&
       window.location.search === '?staff_checkout=1' &&
       Number.isSafeInteger(config.invoice_amount_cents) && config.invoice_amount_cents > 0;
+    const enrollment = config.testEnrollmentReady === true &&
+      /^\/pay\/[A-Za-z0-9_-]{43}$/.test(window.location.pathname) &&
+      !window.location.search && !window.location.hash && config.invoice_amount_cents === undefined &&
+      ((config.enrollment_payment_option === 'monthly' && config.initial_amount_cents === 9900) ||
+       (config.enrollment_payment_option === 'prepaid' && config.initial_amount_cents === 26700));
     const setup = window.location.pathname === '/pay/subscription/' && !window.location.search &&
       !window.location.hash && config.invoice_amount_cents === undefined;
     if (capture && (!pinned || window.location.origin !== 'https://deploy-preview-350--revitalizedacademy.netlify.app' ||
-        !(staffInvoice || setup))) {
+        !(config.testEnrollmentReady === true ? enrollment : staffInvoice || setup))) {
       throw new Error(unavailable);
     }
     const fieldsOnly = pinned && !capture;

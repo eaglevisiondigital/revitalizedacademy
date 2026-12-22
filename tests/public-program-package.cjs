@@ -39,6 +39,13 @@ async function render(t, page, rows) {
   return document;
 }
 
+function checkEnrollmentPrices(foundations) {
+  const text = foundations.textContent;
+  assert.match(text, /CA\$99\s*\/\s*month/);
+  assert.match(text, /CA\$267 up front for the first three months, then CA\$99\/month/);
+  assert.doesNotMatch(text, /\$89\b|\$267\s*(?:\/\s*month|per month|monthly)/i);
+}
+
 for (const page of ['plans.html', 'enroll.html']) {
   const card = (doc, code) => doc.querySelector(page === 'plans.html' ? '#' + code : '[data-ra93-plan="' + code + '"]');
   test(page + ' uses published copy as plain text and preserves pricing and enrollment selection', async t => {
@@ -54,8 +61,7 @@ for (const page of ['plans.html', 'enroll.html']) {
     assert.ok(foundations.textContent.includes(description));
     assert.deepEqual([...foundations.querySelectorAll('li')].map(item => item.textContent), inclusions);
     assert.equal(foundations.querySelector('img, li b'), null);
-    assert.match(foundations.textContent, /\$89/);
-    assert.match(foundations.textContent, /\$267/);
+    checkEnrollmentPrices(foundations);
     const accelerator = card(doc, 'vitality-accelerator');
     assert.equal(accelerator.querySelector('.ra85-best, .ra93-program-best, .ra85-card-section-label, ul'), null);
     assert.match(accelerator.textContent, /\$2,000/);
@@ -73,6 +79,7 @@ for (const page of ['plans.html', 'enroll.html']) {
   test(page + ' retains the published defaults when the package service is unavailable', async t => {
     const doc = await render(t, page, new Error('TEST unavailable'));
     const foundations = card(doc, 'holistic-foundations');
+    checkEnrollmentPrices(foundations);
     assert.match(foundations.textContent, /Families who want the most budget-friendly way/);
     assert.match(foundations.textContent, /ReVitalized Academy platform access/);
   });

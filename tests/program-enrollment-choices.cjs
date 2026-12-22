@@ -27,7 +27,7 @@ function drawer(t) {
   ].map(([program_code, name]) => ({program_code, name}));
   const approved = [
     ['holistic_foundations_monthly_flex', 'Holistic Foundations Monthly Flex', 10000, 1],
-    [monthly, 'Holistic Foundations 3-Month Commitment', 8900, 3],
+    [monthly, 'Holistic Foundations 3-Month Commitment', 9900, 3],
     [annual, 'Established Member Annual', 94800, 12]
   ].map(([plan_code, display_name, amount_cents, months]) => ({
     program_code: hf, plan_code, display_name, amount_cents, currency: 'CAD',
@@ -113,7 +113,7 @@ test('Country selection previews the catalog without changing the client, assign
   el('override-reason').value = 'TEST eligibility';
   el('override-save').click();
   select('plan', monthly);
-  assert.match(el('plan-detail').textContent, /89\.00\/month/);
+  assert.match(el('plan-detail').textContent, /99\.00\/month/);
   assert.doesNotMatch(el('plan-detail').textContent, /Save the enrollment/);
   assert.equal(el('save-enrollment').disabled, true);
   el('enrollment-form').requestSubmit();
@@ -258,12 +258,13 @@ test('The approved plan snapshot survives reload and payment requires the signed
   el('choose-program').click();
   select('program', hf);
   select('plan', monthly);
-  assert.match(el('plan-detail').textContent, /267\.00 minimum/);
+  assert.match(el('plan-detail').textContent, /267\.00 up front for the first three months, then .*99\.00\/month/);
+  assert.doesNotMatch(el('plan-detail').textContent, /267\.00 (?:minimum|per month)|267\.00\/month/);
   el('save-enrollment').click();
   await tick();
   assert.deepEqual(calls(saveRpc), [{name: saveRpc, p_contact_id: 'TEST client', p_plan_code: monthly}]);
   assert.equal(summary().Plan, 'Holistic Foundations 3-Month Commitment');
-  assert.match(summary().Billing, /89\.00\/month.*3-month minimum/);
+  assert.match(summary().Billing, /99\.00\/month.*3-month minimum/);
   assert.equal(el('request-payment').disabled, true);
   assert.match(el('next').textContent, /Prepare the agreement/);
   record.agreement_status = 'sent';
@@ -286,10 +287,10 @@ test('The approved plan snapshot survives reload and payment requires the signed
   assert.equal(el('request-payment').disabled, true);
 });
 
-test('Approved multi-month prices show the monthly equivalent and exact charge in the picker and saved summary', async t => {
+test('The picker and saved summaries show each full period charge without monthly equivalents', async t => {
   const {open, options, record, select, el, summary, calls} = drawer(t);
   const cad = new Intl.NumberFormat(undefined, {style: 'currency', currency: 'CAD'});
-  const intervals = [[3, 267], [6, 534], [12, 1068]];
+  const intervals = [[3, 267], ['6', 534], [12, 1068]];
   options.plans = intervals.map(([months, total]) => ({
     program_code: hf, plan_code: 'test_' + months, display_name: 'TEST ' + months + '-month billing',
     billing_cadence: 'monthly', billing_interval_months: months, amount_cents: total * 100,
@@ -297,7 +298,7 @@ test('Approved multi-month prices show the monthly equivalent and exact charge i
   }));
   await open();
   for (const [months, total] of intervals) {
-    const charge = cad.format(89) + '/month · ' + cad.format(total) + ' every ' + months + ' months';
+    const charge = cad.format(total) + ' every ' + months + ' months';
     const name = 'TEST ' + months + '-month billing';
     el('choose-program').click();
     select('program', hf);
@@ -314,6 +315,31 @@ test('Approved multi-month prices show the monthly equivalent and exact charge i
     else delete record.billing_interval_months;
     await open();
     assert.equal(summary().Billing, charge);
+  }
+});
+
+test('A CAD three-month quote retains its full price with a missing, legacy or text interval', async t => {
+  const {open, options, record, select, el, summary} = drawer(t);
+  const cad = new Intl.NumberFormat(undefined, {style:'currency', currency:'CAD'});
+  const charge = cad.format(267) + ' every 3 months';
+  const plan = options.plans.find(p => p.plan_code === monthly);
+  plan.amount_cents = 26700;
+  for (const interval of [undefined, '3', 1, '1']) {
+    plan.billing_interval_months = interval;
+    await open();
+    el('choose-program').click();
+    select('program', hf);
+    select('plan', monthly);
+    assert.equal(el('plan').selectedOptions[0].text, plan.display_name + ' · ' + charge);
+    assert.equal(el('plan-detail').querySelector('strong').textContent, plan.display_name + ' · ' + charge);
+    assert.doesNotMatch(el('plan-detail').textContent, /up front|267[.,]00 minimum|monthly|89[.,]00/i);
+    el('save-enrollment').click();
+    await tick();
+    assert.equal(summary().Billing, charge);
+    record.enrollment_plan.billing_interval_months = '6';
+    delete record.billing_interval_months;
+    await open();
+    assert.equal(summary().Billing, cad.format(267) + ' every 6 months');
   }
 });
 

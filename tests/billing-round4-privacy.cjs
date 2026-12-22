@@ -131,7 +131,7 @@ for (const {flow, invoice, staff, review = scope.review} of [
     t.after(() => { globalThis.Netlify = prior; });
     t.mock.method(console, 'info', () => {});
 
-    const amount = 8900;
+    const amount = invoice ? 8900 : 9900;
     const line_items = [{description: 'Test service', amount_cents: amount}];
     const link = {
       product: invoice ? 'custom' : 'program_plan', plan: invoice ? 'one_time' : 'monthly',
@@ -316,7 +316,7 @@ for (const {flow, invoice, staff, review = scope.review} of [
     assert.equal(sales[0].security_key, runtime.RVA_NMI_SANDBOX_API_KEY);
     assert.equal(sales[0].processor_id, review === scope.acceptance.review ? 'ccprocessora' : 'fixture-cad');
     assert.equal(sales[0].payment_token, 'card-token-fixture');
-    assert.equal(sales[0].amount, '89.00');
+    assert.equal(sales[0].amount, invoice ? '89.00' : '99.00');
     assert.equal(sales[0].customer_vault, invoice ? undefined : 'add_customer');
     assert.deepEqual(outcomes.map(row => [row.status, row.provider_mode, row.amount_cents]), [['paid', 'sandbox', amount]]);
   });

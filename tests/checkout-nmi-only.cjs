@@ -93,7 +93,7 @@ test('the discontinued webinar checkout collects no information and makes no req
 test('checkout keeps unknown request, installment and recurring states private', async t => {
   for (const internal of ['private_route_unknown', 'constructor', '__proto__']) {
     const { element, window } = await checkout(t, {summary:{
-      ...summary, plan:'monthly', monthly_amount_cents:8900, status:internal, recurring_state:internal,
+      ...summary, plan:'monthly', monthly_amount_cents:9900, status:internal, recurring_state:internal,
       schedule:[{...summary.schedule[0], status:internal}],
     }});
     assert.doesNotMatch(window.document.body.textContent, /private.route.unknown|constructor|__proto__|native code|object Object/);
@@ -163,7 +163,7 @@ test('the hosted field adapter does not display a thrown submission error', asyn
 });
 
 test('NMI enrollment preserves the deployed billing period labels, consent, and agreement link', async t => {
-  for (const [amount, months] of [[8900, 1], [26700, 3], [47400, 6], [82800, 12]]) {
+  for (const [amount, months] of [[9900, 1], [26700, 3], [47400, 6], [82800, 12]]) {
     const { element } = await checkout(t, { summary: {
       ...summary, product: 'program_plan', plan: 'monthly', monthly_amount_cents: amount,
       scheduled_cents: amount, contract_total_cents: null, recurring_state: 'not_started',

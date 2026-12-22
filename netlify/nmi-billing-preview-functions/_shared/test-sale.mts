@@ -7,10 +7,13 @@ type Runtime = {get(name:string): string | undefined};
 type Environment = Runtime & {transport:typeof fetch};
 type Checkout = {
   action:string; context:{payer_email:string;product?:string;plan?:string;country?:string;currency?:string;
-    invoice_expected_amount?:number;amount_cents?:number};
+    invoice_expected_amount?:number;amount_cents?:number;enrollment_payment_option?:string};
 };
 type Invoice = Checkout & {
   staffCheckout:boolean; invoiceAmount?:number;
+  checkoutInput:{actor_id?:string;actor_email?:string;provider_mode:string;recurring_consent:boolean;
+    enrollment_payment_option?:string;enrollment_initial_cents?:number;enrollment_monthly_cents?:number};
+  rpc:(name:string,args:object)=>Promise<{qualified?:boolean}>;
   summary:()=>Promise<{status:string;product:string;plan:string;merchant_route:string;provider_mode:string;
     currency:string;invoice?:object;paid_cents:number;contract_total_cents:number;
     schedule?:Array<{status:string;number:number;amount_cents:number}>}>;
@@ -90,7 +93,30 @@ export function invoiceCheckout(env:Environment, runtime:Runtime) {
   return async (input:Invoice) => {
     const {context, invoiceAmount} = input;
     if (!input.staffCheckout) {
-      // Ordinary links retain the fields-only check. No claim on completion.
+      // A matching program link alone is never authority to collect. Recheck the
+      // signed TEST permit in the service database and again under the claim lock.
+      const data = input.checkoutInput;
+      const option = context.enrollment_payment_option;
+      const cents = option === 'monthly' ? 9900 : option === 'prepaid' ? 26700 : 0;
+      if (cents && cents === context.amount_cents && data?.actor_id && data.actor_email &&
+          data.actor_email.toLowerCase() === context.payer_email?.toLowerCase() &&
+          data.enrollment_initial_cents === cents && data.enrollment_monthly_cents === 9900 &&
+          data.recurring_consent === true && data.enrollment_payment_option === option &&
+          data.provider_mode === 'sandbox' && context.product === 'program_plan' && context.plan === 'monthly' &&
+          context.country === 'CA' && context.currency === 'CAD' && invoiceAmount === undefined &&
+          context.invoice_expected_amount === undefined && env.get('RVA_PAYMENTS_ORIGIN') === acceptanceOrigin) {
+        const scoped = (action:'context'|'claim') =>
+          input.rpc('billing_test_enrollment_checkout',{p_action:action,p_data:data});
+        if ((await scoped('context'))?.qualified === true) {
+          const provider = await qualified(env,runtime,input,cents,true);
+          return {
+            ...provider,
+            cardForm:(currency:string)=>({...provider.cardForm(currency),testEnrollmentReady:true}),
+            claimCheckout:()=>scoped('claim'),
+          };
+        }
+      }
+      // Anonymous, unsigned and unlisted ordinary links stay fields-only.
       if (input.action !== 'begin') unavailable();
       return {cardForm:(currency:string)=>nmiGateway(env, unavailable).cardForm(currency)};
     }

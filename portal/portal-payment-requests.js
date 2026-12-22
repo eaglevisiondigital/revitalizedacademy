@@ -39,7 +39,29 @@
   return false;
  }
  function clear(){generation++;contact=null;list.replaceChildren();status.textContent='';section.classList.add('hidden');dialog?.remove();dialog=null;}
- async function load(){const g=++generation,id=contact?.id;list.replaceChildren();if(!id||!portal.hasPermission?.('finance.manage')){section.classList.add('hidden');return;}section.classList.remove('hidden');if(testOnly())button.textContent='TEST · Create Payment Request';button.disabled=!portal.hasPermission('finance.manage');status.textContent='Loading payment ledger…';try{const rows=await api('staff-list',{contact_id:id});if(g!==generation)return;for(const r of rows){const card=document.createElement('div');card.className='payment-request-summary';const title=document.createElement('strong');title.textContent=(r.provider_mode==='sandbox'?'TEST · No live funds · ':'')+r.description;const p=document.createElement('p');p.textContent='Plan: '+(r.plan_code||r.product)+' · Total: '+(r.contract_total_cents===null?money(r.monthly_amount_cents,r.currency)+'/month':money(r.contract_total_cents,r.currency))+' · Paid: '+money(r.paid_cents,r.currency)+' · '+r.status;card.append(title,p);if(r.product==='program_plan'&&['pending','failed'].includes(r.status)&&portal.hasPermission('finance.manage'))card.append(linkRecovery(r));list.append(card);}status.textContent=rows.length?'':'No payment requests yet.';}catch(e){if(g===generation)status.textContent=e.message;}}
+ // A recurring program quote can hold the full period charge in the monthly amount field.
+ function enrollmentInterval(row,cents){
+  for(const value of [row.billing_interval_months,row.enrollment_plan?.billing_interval_months]){
+   const interval=Number(value);
+   if(Number.isSafeInteger(interval)&&interval>1)return interval;
+  }
+  // Older CAD program summaries omit the interval or default it to one.
+  return row.currency==='CAD'&&Number(cents)===26700?3:1;
+ }
+ function requestPrice(r){
+  if(r.contract_total_cents!==null)return money(r.contract_total_cents,r.currency);
+  const amount=money(r.monthly_amount_cents,r.currency);
+  const interval=r.product==='program_plan'?enrollmentInterval(r,r.monthly_amount_cents):1;
+  if(interval>1)return amount+' every '+interval+' months';
+  const upfront=r.enrollment_payment_options?.prepaid;
+  if(r.product==='program_plan'&&r.plan_code==='holistic_foundations_3_month'&&r.currency==='CAD'&&
+    r.monthly_amount_cents===9900&&r.enrollment_payment_option==='prepaid'&&
+    upfront?.initial_amount_cents===26700&&upfront.prepaid_months===3){
+   return money(upfront.initial_amount_cents,r.currency)+' up front for the first three months, then '+amount+'/month';
+  }
+  return amount+'/month';
+ }
+ async function load(){const g=++generation,id=contact?.id;list.replaceChildren();if(!id||!portal.hasPermission?.('finance.manage')){section.classList.add('hidden');return;}section.classList.remove('hidden');if(testOnly())button.textContent='TEST · Create Payment Request';button.disabled=!portal.hasPermission('finance.manage');status.textContent='Loading payment ledger…';try{const rows=await api('staff-list',{contact_id:id});if(g!==generation)return;for(const r of rows){const card=document.createElement('div');card.className='payment-request-summary';const title=document.createElement('strong');title.textContent=(r.provider_mode==='sandbox'?'TEST · No live funds · ':'')+r.description;const p=document.createElement('p');p.textContent='Plan: '+(r.plan_code||r.product)+' · Total: '+requestPrice(r)+' · Paid: '+money(r.paid_cents,r.currency)+' · '+r.status;card.append(title,p);if(r.product==='program_plan'&&['pending','failed'].includes(r.status)&&portal.hasPermission('finance.manage'))card.append(linkRecovery(r));list.append(card);}status.textContent=rows.length?'':'No payment requests yet.';}catch(e){if(g===generation)status.textContent=e.message;}}
  function linkRecovery({id,currency,provider_mode}){
   const actions=document.createElement('div');
   actions.className='payment-request-actions';
@@ -265,9 +287,14 @@
   fields.total.value=(current.amount_cents/100).toFixed(2);
   fields.plan.value=current.billing_cadence==='monthly'?'monthly':'one_time';
   gate.textContent='Price, currency, route, commitment and eligibility will be re-resolved by the server. Agreement and payment gates still apply.';
-  const monthly=fields.plan.value==='monthly';
-  form.querySelector('[data-amount-label]').textContent=monthly?'Monthly payment':'Amount';
-  if(monthly)gate.append(' The payment link shows the initial charge and asks the client to authorize monthly billing.');
+  const recurring=fields.plan.value==='monthly';
+  const interval=recurring?enrollmentInterval(current,current.amount_cents):1;
+  const period=interval>1?'every '+interval+' months':'';
+  // Keep the server plan code unchanged. Only the displayed charge frequency changes.
+  if(period)fields.plan.selectedOptions[0].textContent='Recurring '+period;
+  form.querySelector('[data-amount-label]').textContent=period?'Payment '+period:recurring?'Monthly payment':'Amount';
+  if(recurring)gate.append(' The payment link shows the initial charge and asks the client to authorize '+
+    (period?'billing '+period:'monthly billing')+'.');
   const missingProvince=current.market_code==='CA'&&!contact.state?.trim();
   if(missingProvince)gate.textContent=requestErrors.enrollment_region_unavailable;
   showSchedule();

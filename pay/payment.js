@@ -1,14 +1,14 @@
 (()=>{'use strict';
  const $=id=>document.getElementById(id),path=location.pathname.split('/').filter(Boolean),token=path[1];
  const sandboxOnly=window.RVA_PUBLIC_CONFIG?.managedBillingOnly||window.RVA_ENV?.paymentMode==='synthetic'||window.RVA_PUBLIC_CONFIG?.paymentMode==='synthetic';
+ const acceptance=location.origin==='https://deploy-preview-350--revitalizedacademy.netlify.app';
  const staffCheckout=new URLSearchParams(location.search).get('staff_checkout')==='1';
  const client=window.supabase?.createClient(window.RVA_PUBLIC_CONFIG.supabaseUrl,window.RVA_PUBLIC_CONFIG.supabaseKey);
  const money=(n,currency)=>'$'+(Number(n)/100).toFixed(2)+' '+currency;
  const nmiRequest=r=>(r?.merchant_route==='CA_NMI'&&r.currency==='CAD')||
   (r?.merchant_route==='US_NMI'&&r.currency==='USD');
  const billingInterval=r=>{
-  // Older enrollment summaries omitted the interval. Keep the three verified
-  // multi-month charges distinct from the legacy 89/month commitment.
+  // Older enrollment summaries omitted the interval for multi-month plans.
   if(r.product==='program_plan'&&r.plan==='monthly'&&['CAD','USD'].includes(r.currency)&&
      (r.billing_interval_months==null||r.billing_interval_months===1)){
    return ({26700:3,47400:6,82800:12})[r.monthly_amount_cents]??1;
@@ -61,8 +61,12 @@
  };
  function status(t){$('payment-status').textContent=t;}
  function closeCard(){cardRun++;disposeCard?.();disposeCard=undefined;$('payment-card-entry').hidden=true;}
- async function api(action,data={},linkOnly=useLinkOnly){
+ async function api(action,data={},linkOnly=useLinkOnly,payer){
   const session=client&&(staffCheckout||!linkOnly)?(await client.auth.getSession()).data.session:null;
+  if(payer){
+   if(action==='begin')payer.id=session?.access_token&&session.user?.id;
+   else if(!payer.id||!session?.access_token||session.user?.id!==payer.id)throw new CheckoutMessage(signIn);
+  }
   if(staffCheckout&&window.RVA_PUBLIC_CONFIG?.testFieldsKeySha256&&!session?.access_token){
    throw new CheckoutMessage('Sign in to the staff portal and reopen this checkout.');
   }
@@ -97,13 +101,22 @@
   }
   render(await api(action),option);
  }
+ const acceptanceEnrollment=r=>acceptance&&monthlyEnrollment(r)&&r.currency==='CAD'&&
+  r.plan_code==='holistic_foundations_3_month';
  function enrollmentOptions(request){
   if(!monthlyEnrollment(request)||request.currency!=='CAD'||request.merchant_route!=='CA_NMI')return;
   const options=request.enrollment_payment_options;
-  if(options?.monthly&&options.prepaid&&options.monthly.initial_amount_cents===request.monthly_amount_cents&&
-     options.prepaid.initial_amount_cents===request.minimum_contract_amount_cents&&
-     options.monthly.prepaid_months===1&&options.prepaid.prepaid_months===3&&
-     request.minimum_commitment_months===3&&request.minimum_contract_amount_cents===3*request.monthly_amount_cents)return options;
+  if(options?.monthly?.initial_amount_cents!==request.monthly_amount_cents||
+     options?.monthly?.prepaid_months!==1||options?.prepaid?.prepaid_months!==3||
+     request.minimum_commitment_months!==3)return;
+  if(acceptanceEnrollment(request)){
+   // The upfront option is a separate quote. Never infer either price from the other.
+   if(request.monthly_amount_cents===9900&&options.prepaid.initial_amount_cents===26700&&
+      billingInterval(request)===1&&request.post_commitment_behavior==='continues_month_to_month')return options;
+   return;
+  }
+  if(options.prepaid.initial_amount_cents===request.minimum_contract_amount_cents&&
+     request.minimum_contract_amount_cents===3*request.monthly_amount_cents)return options;
  }
  function renderEnrollmentTerms(r,enabled,due,prepaid){
   const terms=$('payment-enrollment-terms'),price=n=>money(n,r.currency);
@@ -115,14 +128,21 @@
   if(staffCheckout&&r.invoice)$('payment-consent-text').textContent='I have the payer’s authorization to collect '+price(due?.amount_cents??0)+' now.';
   if(!enabled)return;
   const months=r.minimum_commitment_months,total=r.minimum_contract_amount_cents;
-  if(billingInterval(r)>1){
+  const pinned=acceptanceEnrollment(r)&&enrollmentOptions(r);
+  if(pinned){
+   terms.append(prepaid?
+    'You pay '+price(pinned.prepaid.initial_amount_cents)+' up front for the first three months. Payments of '+price(r.monthly_amount_cents)+' per month start in month four. ':
+    'You pay '+price(r.monthly_amount_cents)+' each month for the first three months. ');
+   if(prepaid&&due?.number===1)$('payment-consent-text').textContent=
+    'I authorize the upfront payment of '+price(due.amount_cents)+' for the first three months.';
+  }else if(billingInterval(r)>1){
    terms.append('The '+price(r.monthly_amount_cents)+' payment covers '+billingInterval(r)+' months. ');
   }else if(months>1&&total>0){
    terms.append(prepaid?
     'The '+price(total)+' payment at signup covers the first '+months+' months. ':
     'Your initial commitment is '+months+' monthly payments totaling '+price(total)+'. ');
   }
-  if(billingInterval(r)===1&&r.post_commitment_behavior==='continues_month_to_month'){
+  if(!(pinned&&prepaid)&&billingInterval(r)===1&&r.post_commitment_behavior==='continues_month_to_month'){
    terms.append('After the initial term, billing continues monthly without a new minimum commitment. ');
   }
   const agreement=document.createElement('a');
@@ -138,6 +158,14 @@
   current=r;
   const enrollmentMonthly=monthlyEnrollment(r);
   const options=enrollmentOptions(r);
+  // A stale or inconsistent initial offer cannot be accepted or silently repriced.
+  if(acceptanceEnrollment(r)&&r.recurring_state==='not_started'&&
+     (!options||r.schedule?.length!==1||r.schedule[0].number!==1||
+      r.schedule[0].amount_cents!==options[r.enrollment_payment_option]?.initial_amount_cents)){
+   current=null;
+   $('payment-details').hidden=true;
+   throw new CheckoutMessage(messages.enrollment_payment_option_unavailable);
+  }
   selectedOption=options?(r.enrollment_payment_option_locked?r.enrollment_payment_option:choice??r.enrollment_payment_option) : undefined;
   if(options&&!Object.hasOwn(options,selectedOption))selectedOption='monthly';
   const prepaid=selectedOption==='prepaid';
@@ -168,9 +196,10 @@
    }
    $('payment-date').textContent=invoice.due_date?'Due '+new Date(invoice.due_date+'T00:00:00Z').toLocaleDateString(undefined,{timeZone:'UTC'}):'';
   }
+  const pinnedPrepay=prepaid&&acceptanceEnrollment(r);
   const values=invoice?[['Invoice total',price(r.contract_total_cents)],['Paid',price(paid)],['Balance due',price(remaining)]]:
    [['Payment Plan',prepaid?'First three months prepaid, then monthly':r.plan==='monthly'?(billingInterval(r)===1?'Monthly recurring':'Recurring every '+billingInterval(r)+' months'):r.plan==='installments'?r.schedule.length+' installments':'One payment'],
-   [r.plan==='monthly'?(billingInterval(r)===1?'Monthly Payment':'Payment per Billing Period'):'Total Investment',planPrice(r)],['Paid',price(paid)],['Scheduled',price(scheduledCents)],['Due Now',price(due?.amount_cents||0)],
+   [pinnedPrepay?'Monthly payment from month four':r.plan==='monthly'?(billingInterval(r)===1?'Monthly Payment':'Payment per Billing Period'):'Total Investment',planPrice(r)],['Paid',price(paid)],['Scheduled',price(scheduledCents)],['Due Now',price(due?.amount_cents||0)],
    ['Remaining Balance',remaining===null?'Recurring schedule':price(remaining)],['Next Payment',r.next_due_at?new Date(r.next_due_at).toLocaleDateString():'None scheduled']];
   $('payment-totals').replaceChildren();for(const[k,v]of values){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;$('payment-totals').append(dt,dd);}
   $('payment-schedule').replaceChildren();for(const i of schedule){const li=document.createElement('li');li.textContent=price(i.amount_cents)+' — '+new Date(i.due_at).toLocaleDateString()+' — '+label(installmentLabels,i.status,'Check payment status');$('payment-schedule').append(li);}
@@ -194,7 +223,9 @@
    monthlyOption.checked=!prepaid;
    prepaidOption.checked=prepaid;
    $('payment-option-monthly-text').textContent=price(options.monthly.initial_amount_cents)+' per month (default)';
-   $('payment-option-prepaid-text').textContent=price(options.prepaid.initial_amount_cents)+' at signup for the first three months, then '+price(r.monthly_amount_cents)+' per month';
+   $('payment-option-prepaid-text').textContent=price(options.prepaid.initial_amount_cents)+
+    (acceptanceEnrollment(r)?' up front for the first three months, then ':' at signup for the first three months, then ')+
+    price(r.monthly_amount_cents)+' per month';
   }
   $('payment-cancel-recurring').hidden=!enrollmentMonthly||!['active','subscription_processing','attention','payment_method_required'].includes(r.recurring_state);
   const firstPaymentConfirmed=enrollmentMonthly&&['paid','settled'].includes(r.schedule.find(i=>i.number===1)?.status);
@@ -224,7 +255,9 @@
   if(current?.invoice)return {consent:true,invoice_amount_cents:invoiceAmount};
   if(!monthlyEnrollment(current))return {consent:true};
   if(!$('recurring-consent').checked)throw new CheckoutMessage('Authorize secure card storage and '+(billingInterval(current)===1?'monthly payments':'payments '+billingFrequency(current))+' to continue.');
-  return {consent:true,recurring_consent:true,...(checkoutOption?{enrollment_payment_option:checkoutOption}:{})};
+  const terms=acceptanceEnrollment(current)&&enrollmentOptions(current)?.[checkoutOption];
+  return {consent:true,recurring_consent:true,...(checkoutOption?{enrollment_payment_option:checkoutOption}:{}),
+   ...(terms?{enrollment_initial_cents:terms.initial_amount_cents,enrollment_monthly_cents:current.monthly_amount_cents}:{})};
  }
  async function beginPayment(){
   const consent=paymentConsent();
@@ -232,8 +265,14 @@
   const option=consent.enrollment_payment_option;
   const quotedAmount=enrollmentOptions(current)?.[option]?.initial_amount_cents;
   // Even a first-installment retry requires the verified payer after a decline.
-  const linkOnly=useLinkOnly||(monthlyEnrollment(current)&&current.recurring_state==='not_started');
-  const form=await api('begin',consent,linkOnly);
+  // Only the pinned acceptance link can use a verified payer on first entry.
+  // Anonymous users may still check fields. Never retry a lost session anonymously.
+  const payer=!staffCheckout&&window.RVA_PUBLIC_CONFIG?.testFieldsKeySha256&&
+    acceptanceEnrollment(current)&&
+    /^\/pay\/[A-Za-z0-9_-]{43}$/.test(location.pathname)&&!location.search&&!location.hash&&
+    option&&monthlyEnrollment(current)&&current.recurring_state==='not_started'?{}:null;
+  const linkOnly=useLinkOnly||(!payer&&monthlyEnrollment(current)&&current.recurring_state==='not_started');
+  const form=await api('begin',consent,linkOnly,payer);
   paymentConsent();
   if(form?.gateway!=='nmi'||(sandboxOnly&&form.mode!=='sandbox')||
      (current.provider_mode&&form.mode!==current.provider_mode))throw new CheckoutMessage(messages.payments_unavailable);
@@ -241,11 +280,15 @@
    throw new CheckoutMessage(messages.enrollment_payment_option_unavailable);
   }
   if(current?.invoice&&form.invoice_amount_cents!==invoiceAmount)throw new CheckoutMessage(messages.invoice_amount_changed);
-  // Only an authorized one-off staff invoice may advance from pinned TEST
-  // fields to completion. The server rechecks the same scope on complete.
-  if(form.testCaptureReady===true&&(!staffCheckout||!current.invoice||current.product!=='custom'||
-     current.plan!=='one_time'||current.currency!=='CAD'||current.merchant_route!=='CA_NMI'||
-     current.provider_mode!=='sandbox'||current.status!=='pending'||current.paid_cents!==0)){
+  const invoiceAllowed=staffCheckout&&current.invoice&&current.product==='custom'&&current.plan==='one_time';
+  const enrollmentAllowed=form.testEnrollmentReady===true&&payer?.id&&!current.invoice&&
+    current.plan_code==='holistic_foundations_3_month'&&current.monthly_amount_cents===9900&&
+    billingInterval(current)===1&&current.post_commitment_behavior==='continues_month_to_month'&&
+    current.enrollment_payment_option_locked===false&&current.schedule.length===1&&
+    current.schedule[0].status==='pending'&&current.schedule[0].amount_cents===9900;
+  if(form.testCaptureReady===true&&(!(invoiceAllowed||enrollmentAllowed)||
+     current.currency!=='CAD'||current.merchant_route!=='CA_NMI'||current.provider_mode!=='sandbox'||
+     current.status!=='pending'||current.paid_cents!==0)){
    throw new CheckoutMessage(messages.payments_unavailable);
   }
   const entry=$('payment-card-entry');
@@ -261,7 +304,7 @@
       const consent=paymentConsent();
       closeCard();
       try{
-       render(await api('complete',{payment_token:paymentToken,...consent},linkOnly));
+       render(await api('complete',{payment_token:paymentToken,...consent},linkOnly,payer));
       }catch(error){
        // A lost response may follow a successful charge. Require a fresh summary first.
        $('payment-begin').hidden=$('payment-consent').hidden=$('payment-recurring-consent').hidden=true;

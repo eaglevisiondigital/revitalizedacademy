@@ -53,12 +53,16 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway,prepare
      (paymentOption!==undefined&&(!recurring||context.currency!=='CAD'||quotedOption!==paymentOption))){
    throw new PaymentError('enrollment_payment_option_unavailable',409);
   }
+  if(prepareCheckout&&recurring&&context.currency==='CAD'){
+   checkoutInput.enrollment_initial_cents=body.enrollment_initial_cents;
+   checkoutInput.enrollment_monthly_cents=body.enrollment_monthly_cents;
+  }
   sandboxRecipient(context.payer_email);
   // The isolated billing preview can qualify a checkout before the RPC locks
   // an attempt. The provider is request-local and never reused for reversals.
   const provider=prepareCheckout&&context.currency==='CAD'
    ? await prepareCheckout({action,context,staffCheckout:body.staff_checkout===true,
-      summary:()=>nmiSummary(input),invoiceAmount:body.invoice_amount_cents})
+      summary:()=>nmiSummary(input),invoiceAmount:body.invoice_amount_cents,checkoutInput,rpc})
    : nmiProviderFactory(env,fetcher);
   const form=provider.cardForm(context.currency);
   if(action==='begin'){
@@ -66,7 +70,8 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway,prepare
    return quotedOption?{...form,enrollment_payment_option:quotedOption,initial_amount_cents:context.amount_cents}:form;
   }
 
-  const {attempt,description,payer_email,country,region,enrollment_payment_option:claimedOption}=await nmiCheckout('claim',checkoutInput);
+  const {attempt,description,payer_email,country,region,enrollment_payment_option:claimedOption}=
+   await (provider.claimCheckout?provider.claimCheckout():nmiCheckout('claim',checkoutInput));
   if(quotedOption&&(claimedOption!==quotedOption||attempt.currency!==context.currency||attempt.amount_cents!==context.amount_cents)){
    throw new PaymentError('enrollment_payment_option_unavailable',409);
   }
@@ -169,6 +174,8 @@ export function paymentApp(env,{fetcher=fetch,nmiProviderFactory=gateway,prepare
       product:'program_plan',country,currency,plan_code,mode:body.plan,total_cents,schedule,expires_at,
       route:country==='CA'?'CA_NMI':'US_NMI',
      });
+     if(prepareCheckout&&currency==='CAD'&&plan.plan_code==='holistic_foundations_3_month'&&
+        (plan.mode!=='monthly'||plan.total_cents!==9900))throw new PaymentError('plan_not_available',409);
      const provider_mode=requireEnrollmentNmi(env,currency);
      const token=newToken();
      await rpc('staff_create_enrollment_payment_request',{

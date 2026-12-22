@@ -20,7 +20,7 @@ async function fixture(t, manage = true) {
   window.RA_PORTAL.isStaffSessionCurrent = token => token === session;
   if (manage) state.rights.add('programs.manage');
   state.tables.program_catalog = [
-    ['holistic-foundations', 'Holistic Foundations', 'membership', 6, { weekly_cents: 2500, monthly_cents: 8900 }, { family_profiles: 5 }],
+    ['holistic-foundations', 'Holistic Foundations', 'membership', 6, { weekly_cents: 2500, monthly_cents: 9900 }, { family_profiles: 5 }],
     ['vitality-accelerator-cohort', 'Vitality Accelerator Cohort', 'cohort', null, { one_time_cents: 100000 }, { duration_days: 40 }],
     ['vitality-accelerator', 'Vitality Accelerator', 'coaching', null, { one_time_cents: 200000 }, { duration_days: 40 }],
     ['total-wellness-6', '6-Month Wellness Intensive', 'coaching', 6, {}, {}],

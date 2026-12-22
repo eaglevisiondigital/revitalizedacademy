@@ -515,7 +515,7 @@ test('subscription checkout and staff refund route the original full charge thro
   const contact = '22222222-2222-4222-8222-222222222222';
   const subscription = '33333333-3333-4333-8333-333333333333';
   const attemptId = '44444444-4444-4444-8444-444444444444';
-  const amount = 8900;
+  const amount = 9900;
   const runtime = {
     ...dedicatedDatabase,
     RVA_BILLING_PREVIEW_REVIEW_ID: review,
@@ -568,12 +568,12 @@ test('subscription checkout and staff refund route the original full charge thro
     if (url === 'https://sandbox.nmi.com/api/query.php') {
       const id = options.body.get('transaction_id');
       const sale = id === '12345';
-      return new Response(queryXml({id, operation: sale ? 'sale' : 'refund', order: 'subscription-sale'}));
+      return new Response(queryXml({id, operation: sale ? 'sale' : 'refund', order: 'subscription-sale', amount: '99.00'}));
     }
     assert.equal(url, 'https://sandbox.nmi.com/api/transact.php');
     const type = options.body.get('type');
     assert.ok(['sale', 'refund'].includes(type));
-    assert.equal(options.body.get('amount'), '89.00');
+    assert.equal(options.body.get('amount'), '99.00');
     if (type === 'refund') assert.equal(options.body.get('transactionid'), '12345');
     transactions.push(type);
     const id = type === 'sale' ? '12345' : '67890';

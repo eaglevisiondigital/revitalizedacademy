@@ -6,12 +6,12 @@ The owner runs this catalog operation separately from schema migrations. It writ
 | --- | ---: | ---: | --- |
 | Monthly Coaching Membership | 99 | 99 | Monthly |
 | Flex | 100 | 100 | Monthly |
-| 3-Month | 89 | 267 | 3 months |
+| 3-Month | — | 267 | 3 months |
 | 6-Month | 79 | 474 | 6 months |
 | Annual | 69 | 828 | 12 months |
 | Established Member Annual | — | 948 | 12 months |
 
-The managed catalog uses CAD. Each plan's commitment covers one billing cycle. Established Member Annual carries the existing Holistic Foundations scope and eligibility check. The other five are available across programs subject to the membership's financial terms. A three-month installment agreement with monthly charges remains distinct from a quarterly plan. A one-time agreement cannot be converted into a renewal through assignment.
+The managed catalog uses CAD. The 3-Month plan bills CA$267 every three months. Separately, Holistic Foundations enrollment offers CA$99 monthly or CA$267 up front for the first three months, then CA$99 monthly. The Canadian Good Faith deposit is CA$99. Each plan's commitment covers one billing cycle. Established Member Annual carries the existing Holistic Foundations scope and eligibility check. The other five are available across programs subject to the membership's financial terms. A three-month installment agreement with monthly charges remains distinct from a quarterly plan. A one-time agreement cannot be converted into a renewal through assignment.
 
 ## Disposable verification
 

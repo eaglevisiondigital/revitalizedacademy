@@ -215,13 +215,13 @@ test('enrollment link creation uses only NMI and a verified staff identity', asy
   assert.equal(writes[0].data.p_data.merchant_route,undefined);
 
   const monthly = {
-    ...body, plan: 'monthly', plan_code: 'holistic_foundations_3_month', total_cents: 8900,
-    schedule: [{amount_cents: 8900, due_at: new Date().toISOString()}],
+    ...body, plan: 'monthly', plan_code: 'holistic_foundations_3_month', total_cents: 9900,
+    schedule: [{amount_cents: 9900, due_at: new Date().toISOString()}],
   };
   assert.equal((await app(nmi).handle(req('staff-create', monthly, auth))).status, 200);
   assert.match(writes[1].url, /\/staff_create_enrollment_payment_request$/);
   assert.equal(writes[1].data.p_data.plan, 'monthly');
-  assert.equal(writes[1].data.p_data.total_cents, 8900);
+  assert.equal(writes[1].data.p_data.total_cents, 9900);
   for (const [tier, total] of [['monthly_99',9900],['3_month',26700],['6_month',47400],['annual',82800]]) {
     const plan_code = 'holistic_foundations_' + tier;
     const data = {...monthly, plan_code, total_cents:total, schedule:[{amount_cents:total,due_at:new Date().toISOString()}]};
@@ -301,11 +301,11 @@ const recurringConfiguration = {
   RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY: 'test-webhook',
 };
 
-test('monthly enrollment requires explicit recurring consent and submits an initial $89 vault sale in each market', async () => {
-  for (const [currency, country, region] of [['CAD', 'CA', 'ON'], ['USD', 'US', null]]) {
+test('monthly enrollment requires explicit recurring consent and submits each market’s quoted initial vault sale', async () => {
+  for (const [currency, country, region, amount] of [['CAD', 'CA', 'ON', 9900], ['USD', 'US', null, 8900]]) {
     const calls = [];
     const context = {product: 'program_plan', plan: 'monthly', currency, country, region, payer_email: 'local@example.invalid'};
-    const attempt = {reference: 'recurring-order', currency, amount_cents: 8900, provider_mode: 'sandbox'};
+    const attempt = {reference: 'recurring-order', currency, amount_cents: amount, provider_mode: 'sandbox'};
     const app = paymentApp(nmiEnv(recurringConfiguration), {fetcher: async (url, options) => {
       if (url === 'https://sandbox.nmi.com/api/transact.php') {
         calls.push(Object.fromEntries(options.body));
@@ -334,7 +334,7 @@ test('monthly enrollment requires explicit recurring consent and submits an init
     assert.equal(calls[2].billing_method, 'initial_recurring');
     assert.equal(calls[2].customer_vault, 'add_customer');
     assert.equal(calls[2].initiated_by, 'customer');
-    assert.equal(calls[2].amount, '89.00');
+    assert.equal(calls[2].amount, decimal(amount));
     assert.equal(calls[2].currency, currency);
     assert.equal(calls[2].processor_id, recurringConfiguration[`RVA_NMI_SANDBOX_${currency}_PROCESSOR_ID`]);
     assert.equal(calls[3].p_data.vault_id, 'vault-1');
@@ -343,8 +343,8 @@ test('monthly enrollment requires explicit recurring consent and submits an init
   }
 });
 
-test('CAD enrollment charges the database-quoted payment option and vaults for later monthly billing', async () => {
-  for (const [requested, expected, cents] of [[undefined, 'monthly', 8900], ['prepaid', 'prepaid', 26700]]) {
+test('CAD enrollment charges either $99 monthly or $267 up front for three months and vaults for later billing', async () => {
+  for (const [requested, expected, cents] of [[undefined, 'monthly', 9900], ['monthly', 'monthly', 9900], ['prepaid', 'prepaid', 26700]]) {
     const calls = [];
     const context = {
       product: 'program_plan', plan: 'monthly', currency: 'CAD', country: 'CA', region: 'ON',

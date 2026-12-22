@@ -163,7 +163,7 @@ test('a payment link needs a current safety result and labels test and live chec
   const db=window.RA_PORTAL.authClient;
   db.auth={getSession:async()=>({data:{session:{access_token:'fixture'}}})};
   db.rpc=async()=>({data:{activation_id:'enroll',plan_code:'holistic_foundations_3_month',
-    market_code:'CA',currency:'CAD',amount_cents:8900,billing_cadence:'monthly'}});
+    market_code:'CA',currency:'CAD',amount_cents:9900,billing_cadence:'monthly'}});
   const writes=[];
   let checkout;
   window.fetch=async url=>{
@@ -287,4 +287,59 @@ test('recovery requires a matching fresh checkout check and keeps TEST beside th
   assert.match(list.querySelector('[data-checkout-safety]').textContent,/TEST · No live funds/);
   window.document.dispatchEvent(new window.Event('ra:permissions-reset'));
   assert.equal(list.querySelector('a'),null);
+});
+
+test('period charges display the full billing interval in the staff list and payment link dialog', async t => {
+  const {window,el,open}=fixture(t,'portal-payment-requests.js',{});
+  window.HTMLDialogElement.prototype.showModal=function(){this.setAttribute('open','');};
+  let current;
+  window.RA_PORTAL.authClient.rpc=async()=>({data:current});
+  window.fetch=async url=>{
+    if(url.endsWith('/staff-checkout-safety'))return Response.json({checkout:'test'});
+    assert.ok(url.endsWith('/staff-list'));
+    return Response.json([{...current,product:'program_plan',plan:'monthly',contract_total_cents:null,
+      monthly_amount_cents:current.amount_cents,paid_cents:0,status:'pending',provider_mode:'sandbox'}]);
+  };
+  for(const [quote,months] of [
+    [{},3], [{billing_interval_months:1},3], [{billing_interval_months:'1'},3],
+    [{billing_interval_months:3},3], [{billing_interval_months:'3'},3],
+    [{billing_interval_months:'6'},6], [{enrollment_plan:{billing_interval_months:'12'}},12]
+  ]){
+    current={activation_id:'enroll',plan_code:'holistic_foundations_3_month',market_code:'CA',
+      currency:'CAD',amount_cents:26700,billing_cadence:'monthly',...quote};
+    await open('ra:contact-opened',{contact:{id:'one',state:'ON'}});
+    const price=el('payment-requests-list').querySelector('.payment-request-summary p').textContent;
+    assert.match(price,new RegExp('267[.,]00 every '+months+' months'));
+    assert.doesNotMatch(price,/\/month|89[.,]00/);
+    el('payment-request-create').click();
+    await settle();
+    const form=window.document.querySelector('dialog.payment-request-dialog form');
+    assert.equal(form.elements.total.value,'267.00');
+    assert.equal(form.elements.plan.value,'monthly');
+    assert.equal(form.elements.plan.selectedOptions[0].textContent,'Recurring every '+months+' months');
+    assert.equal(form.querySelector('[data-amount-label]').textContent,'Payment every '+months+' months');
+    assert.match(form.querySelector('[data-gate]').textContent,new RegExp('billing every '+months+' months'));
+    assert.doesNotMatch(form.textContent,/monthly/i);
+    form.querySelector('[data-close]').click();
+  }
+});
+
+test('staff request list distinguishes the three-month CAD prepayment from the renewal price', async t => {
+  const {window,el,open}=fixture(t,'portal-payment-requests.js',{});
+  const request={
+    product:'program_plan',plan_code:'holistic_foundations_3_month',currency:'CAD',
+    provider_mode:'sandbox',status:'pending',description:'Synthetic enrollment',paid_cents:0,
+    contract_total_cents:null,monthly_amount_cents:9900,
+    enrollment_payment_options:{prepaid:{initial_amount_cents:26700,prepaid_months:3}},
+  };
+  window.fetch=async url=>{
+    assert.ok(url.endsWith('/staff-list'));
+    return Response.json(['monthly','prepaid'].map(choice=>({...request,id:choice,enrollment_payment_option:choice})));
+  };
+  await open('ra:contact-opened',{contact:{id:'contact',state:'ON'}});
+  const [monthly,prepaid]=el('payment-requests-list').querySelectorAll('.payment-request-summary p');
+  assert.match(monthly.textContent,/99[.,]00\/month/);
+  assert.doesNotMatch(monthly.textContent,/267/);
+  assert.match(prepaid.textContent,/267[.,]00 up front for the first three months, then .*99[.,]00\/month/);
+  assert.doesNotMatch(prepaid.textContent,/267[.,]00\/month/);
 });
