@@ -111,7 +111,7 @@ test('Manage Billing reads and saves plan details without gateway settings or id
 
 test('manual receipts keep cash and waiver support without offering or sending a provider', async t => {
   const { window, el, reads, writes, open } = fixture(t, 'portal-overrides.js', {
-    journey_enrollment_activations: { id: 'activation', currency: 'CAD', amount_cents: 8900 },
+    journey_enrollment_activations: { id: 'activation', currency: 'CAD', amount_cents: 9900 },
     payment_records: [
       { id: 'gateway', status: 'recorded', payment_method: 'integrated_processor', reference_number: 'private-id' },
       { id: 'manual', status: 'recorded', payment_method: 'cash' },
@@ -144,7 +144,7 @@ test('manual receipts keep cash and waiver support without offering or sending a
   assert.equal(name, 'journey-override');
   assert.equal(body.action, 'record_payment');
   assert.equal(body.payment_method, 'cash');
-  assert.equal(body.amount_cents, 8900);
+  assert.equal(body.amount_cents, 9900);
   assert.equal(body.currency, 'CAD');
   assert.equal(body.reference_number, '');
   assert.ok(!Object.keys(body).some(key => /provider|gateway/.test(key)));
@@ -226,6 +226,7 @@ test('Monthly Coaching Membership reaches a verified private setup link after re
 
 test('coaching shortcut never overwrites an existing plan or infers a price from the display name', async t => {
   for (const assigned of [false, true]) {
+    // Deliberately obsolete catalog entries must never be inferred as an approved price.
     const row = {id: 'other', name: 'Monthly Coaching Membership', amount_cents: 8900,
       currency: 'CAD', billing_interval: 'monthly', interval_count: 1};
     const {window, el, open, writes} = fixture(t, 'portal-client-billing.js', {

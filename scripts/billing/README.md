@@ -42,3 +42,11 @@ psql -X -v ON_ERROR_STOP=1 'host=db.voalfpxiyznnqfcqcymd.supabase.co port=5432 d
 ```
 
 From zero active plans expect `before=0, inserted=6, after=6`. An unchanged replay returns `before=6, inserted=0, after=6`. A partial set of exact matches is completed to six. The script locks the catalog against concurrent writes and aborts atomically for a conflicting name, inactive or mismatched key, or extra active plan. It never deletes or reprices a row. The final read-only result must match the six amounts and cycles above. Preserve that count and readback for review. Reopen Manage Billing with financial permission on an approved test record to check the list. No payment is needed to verify the catalog.
+
+## December 22 correction for the isolated billing acceptance preview
+
+Enrollment costs CA$99 per month. The separate Good Faith deposit is CA$99. The alternative is CA$267 up front for the first three months, followed by CA$99 monthly from month four. Never derive a monthly rate or deposit by dividing the prepaid price. Managed quarterly billing has a separate schedule.
+
+On the draft billing preview, this correction supersedes older enrollment examples in the build notes and dated binding guide. Retain historical migrations and transaction evidence. The one-time US dollar fixtures and deliberate invalid price tests have separate purposes.
+
+The manual SQL snapshots in this directory document a one-time TEST upgrade. Do not replay them on an upgraded database. The bound issuers were installed before the CAD correction, followed by the enrollment checkout migration and then the issuer column projection. The latter preserves the invoker's permissions. Check for the original agreement, membership, activation and template and verify zero reassignment, zero messages and zero payment attempts before any new signature. A quote alone never authorizes collection.

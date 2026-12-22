@@ -24,7 +24,7 @@ test('staff coaching portal surfaces retry and replacement-card states', async t
   const section = window.document.getElementById('coaching-membership-section');
   const requestBodies = [];
   const memberships = [{
-    id: 'membership-one', status: 'retry_scheduled', currency: 'CAD', amount_cents: 8900,
+    id: 'membership-one', status: 'retry_scheduled', currency: 'CAD', amount_cents: 9900,
     provider_mode: 'sandbox', next_retry_at: '2027-01-03T12:00:00Z', failed_payment_count: 1,
   }, {
     id: 'membership-two', status: 'payment_method_required', currency: 'USD', amount_cents: 8900,
@@ -95,7 +95,7 @@ test('payer checkout sends a token, enforces province selection, and supports ve
   const el = id => window.document.getElementById(id);
   const membership = {
     status: 'payment_method_required', country: 'CA', region: 'ON',
-    currency: 'CAD', amount_cents: 8900, provider_mode: 'sandbox',
+    currency: 'CAD', amount_cents: 9900, provider_mode: 'sandbox',
   };
   let onToken;
   const requests = [];

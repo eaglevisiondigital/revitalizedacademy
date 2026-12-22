@@ -42,10 +42,10 @@ beforeEach(async () => {
   }
   await query("INSERT INTO public.staff_access(user_id,role) VALUES($1,'owner'),($2,'admin')", [owner, admin]);
   await query(`INSERT INTO public.program_catalog(program_code, name, program_type, default_commitment_months, pricing, metadata)
-    VALUES ($1, 'TEST Foundations', 'membership', 6, '{"weekly_cents":2500,"monthly_cents":8900,"currency":"CAD"}',
+    VALUES ($1, 'TEST Foundations', 'membership', 6, '{"weekly_cents":2500,"monthly_cents":9900,"currency":"CAD"}',
             '{"family_profiles":5,"preserve":null}')`, [code]);
   const { program } = await asUser(owner, read, [code]);
-  edit = [code, program.updated_at, 'TEST Foundations', 'membership', true, 6, null, 2500, 8900, null];
+  edit = [code, program.updated_at, 'TEST Foundations', 'membership', true, 6, null, 2500, 9900, null];
 });
 afterEach(() => query('ROLLBACK'));
 
@@ -66,7 +66,7 @@ test('Manage Programs inherits only for Owner, and appears in the existing staff
 
 test('Owner edits all fields, preserves unrelated values and reads back status, price, duration and audit', async () => {
   const { program: first } = await asUser(owner, save, edit);
-  assert.deepEqual(first.pricing, { currency: 'CAD', weekly_cents: 2500, monthly_cents: 8900 });
+  assert.deepEqual(first.pricing, { currency: 'CAD', weekly_cents: 2500, monthly_cents: 9900 });
   assert.deepEqual(first.metadata, { family_profiles: 5, preserve: null });
   const { program: second } = await asUser(owner, save,
     [code, first.updated_at, 'TEST Cohort', 'cohort', false, null, 40, null, null, 123456]);
