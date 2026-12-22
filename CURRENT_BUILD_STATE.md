@@ -8,11 +8,13 @@ The shared drawer retains My Program’s seven-day range and Dashboard’s 30-da
 
 [Workout review and signed-in TEST screenshots](docs/engineering/workout-player/README.md). My Program → Workouts combines the published library with For You. The player follows the selected exercise's video, sets, reps, duration, rest and instructions. Progress quick start opens the next personal session. Five original movement examples cover blank video fields for the documented 5x15 exercises, pending coach review. The synthetic plan stayed at 1 of 2 complete. The temporary TEST workout and four added exercises are archived. No schema change, merge or production deployment.
 
-### Sets and reps in the player · December 21, 2026 · draft follow-up
+### Sets and reps in the player · December 21, 2026 · PR #422
 
 The player and exercise list now group sets with the rep count or range. The instructions use that count when supplied. The published 5x15 At Home Bodyweight Workout stores one set, `RPE 6-7` in the reps field, zero seconds of rest and no duration on all five links. RPE describes effort. The player shows “Reps not specified” and keeps the effort cue. A separate content decision is needed for the five prescriptions, including whether the hold should be timed. No production data or schema changed.
 
 Chromium used a local HTTPS staging build with hosted TEST authentication and data. On a synthetic five-set template, Bodyweight Squat and Pull-Up each showed “5 sets of 15 reps” and “Do 15 reps per set.” Both temporary TEST templates played all five videos. The fixtures were archived. The existing plan stayed at 1 of 2 complete. The walk did not cover a separately hosted frontend.
+
+On December 22, the [first preview](https://app.netlify.com/projects/revitalizedacademy/deploys/6b29eae16369fe8e2d7c41eb) stopped before the build because Netlify could not fetch `pull/422/head`. GitHub subsequently returned `5b88f48` for that ref. The local build with the PR #422 preview settings produced 416 files, including the reviewed player and all five demos. The [PR preview](https://deploy-preview-422--revitalizedacademy.netlify.app/member/workouts/) uses the standard staging catalog, separate from the hosted TEST fixtures above.
 
 ## RVA member navigation · December 21, 2026 · draft review
 
