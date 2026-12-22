@@ -898,7 +898,7 @@
   function render(target, data, {
     headingLevel = 2, usesPageHeader = false, loadPhotos, uploadPhoto, initialPhotoView = false,
     recordMeasurement, measurementSaved = false, submitCheckin, checkinSaved = false, initialTab = 0,
-    program = false, initialBowelView = false, openBowelLog
+    program = false, initialBowelView = false, openBowelLog, loadHeight
   } = {}) {
     const document = target.ownerDocument;
     const heading = `h${headingLevel}`;
@@ -956,11 +956,14 @@
         if (checkinCard) panel.append(checkinCard);
       } else if (index === 1) {
         const grid = element(document, 'div', 'rva-progress-grid');
-        if (Number.isFinite(data?.height_cm)) {
+        function showHeight(value) {
+          if (!Number.isFinite(value)) return;
           const height = element(document, 'section', 'rva-progress-card');
-          cardHeading(document, height, cardHeadingTag, 'Height', withUnit(data.height_cm, 'cm'));
-          grid.append(height);
+          cardHeading(document, height, cardHeadingTag, 'Height', withUnit(value, 'cm'));
+          grid.prepend(height);
         }
+        if (loadHeight) loadHeight().then(value => { if (grid.isConnected) showHeight(value); });
+        else showHeight(data?.height_cm);
         grid.append(habitCard(document, habits, cardHeadingTag), nutritionCard(document, data?.nutrition, cardHeadingTag));
         if (Number.isSafeInteger(data?.workout_count) && data.workout_count >= 0) {
           const workouts = element(document, 'section', 'rva-progress-card');
@@ -1052,7 +1055,6 @@
     const dates = { p_end_date: day, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
     const snapshot = client.rpc('get_my_client_progress', { p_days: program ? 7 : 30, ...dates });
     const workouts = client.rpc('get_my_client_workout_progress', dates);
-    const bodyMeasurements = client.rpc('get_my_intake_body_measurements');
     // Older TEST schemas expose the same member-scoped latest readings but
     // lack the dedicated measurements RPC. Never fall back on an access denial.
     const optionalReadings = Promise.resolve(client.rpc('get_my_progress_measurement_fields')).then(result => {
@@ -1064,6 +1066,18 @@
     const readings = metricDefinitions.flatMap(({ keys }) => [reading('my_health_metric_latest', keys), reading('my_recent_progress', keys)]);
     const pageOptions = { root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, photoIntake, program };
     const isCurrent = () => currentProgress?.refresh === refresh && sessionCurrent();
+    // Intake is optional on TEST. Only Metrics uses height, once per member view.
+    let heightRequest;
+    async function loadHeight() {
+      if (!isCurrent()) return;
+      try {
+        heightRequest ??= Promise.resolve(client.rpc('get_my_intake_body_measurements'));
+        const { data, error } = await heightRequest;
+        if (isCurrent() && !error) return data?.height_cm;
+      } catch {
+        return null;
+      }
+    }
     let draft = false;
     let dayChangePending = false;
     function refresh(message) {
@@ -1115,19 +1129,18 @@
       }
     }
 
-    Promise.allSettled([snapshot, workouts, bodyMeasurements, optionalReadings, checkin, ...readings])
-      .then(([summary, workout, body, added, weekly, ...results]) => {
+    Promise.allSettled([snapshot, workouts, optionalReadings, checkin, ...readings])
+      .then(([summary, workout, added, weekly, ...results]) => {
       if (!isCurrent()) return;
       const metrics = results.some(result => result.status === 'fulfilled')
         ? results.flatMap(result => result.value || []).sort((left, right) => right.timestamp - left.timestamp) : null;
       const data = summary.status === 'fulfilled' && !summary.value?.error ? summary.value?.data : null;
       const workout_count = workout.status === 'fulfilled' && !workout.value?.error ? workout.value?.data : null;
-      const height_cm = body.status === 'fulfilled' && !body.value?.error ? body.value?.data?.height_cm : null;
       const additionalMeasurements = added.status === 'fulfilled' && !added.value?.error && Array.isArray(added.value?.data) ? added.value.data : null;
       const checkin = weekly.status === 'fulfilled' && !weekly.value?.error ? weekly.value?.data : null;
-      render(root, { ...data, metrics, workout_count, height_cm, additionalMeasurements, checkin }, {
+      render(root, { ...data, metrics, workout_count, additionalMeasurements, checkin }, {
         headingLevel: usesPageHeader ? 1 : 2, usesPageHeader, measurementSaved, recordMeasurement, submitCheckin, checkinSaved, initialTab,
-        initialPhotoView, program, initialBowelView,
+        initialPhotoView, program, initialBowelView, loadHeight,
         openBowelLog() {
           if (!bowel) {
             bowel = bowelLog(document, client, isCurrent, bowelDay ?? day, bowelReceipt,

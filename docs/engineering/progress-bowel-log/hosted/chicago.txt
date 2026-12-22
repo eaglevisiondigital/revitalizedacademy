@@ -1,0 +1,87 @@
+PR #420 · Local TEST output excerpts
+
+Original 8e7214d
+TZ=America/Chicago PGTZ=America/Chicago
+Node v24.22.3 IANA zone America/Chicago
+ postgres_timezone |        postgres_version
+-------------------+--------------------------------
+ America/Chicago   | 17.12 (Debian 17.12-0+deb13u1)
+(1 row)
+
+npm run test:backend
+
+> test:backend
+> node scripts/backend/run-tests.cjs
+
+test at tests/backend/payments-v1.test.cjs:483:1
+✖ CAD prepayment charges $267 once and does not draw from the vault until the fourth month (114.019824ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+  false !== true
+
+      at TestContext.<anonymous> (/workspace/scratch/backend-verify/app/tests/backend/payments-v1.test.cjs:518:10)
+
+Sum of Node test counts by file
+pass 518
+cancelled 0
+tests 519
+fail 1
+skipped 0
+todo 0
+
+Fixed dates in the Chicago session
+  session_zone   |         anchor         | prior_test_expectation |      contract_due      |       diff_hours
+-----------------+------------------------+------------------------+------------------------+-------------------------
+ America/Chicago | 2099-01-15 12:00:00-06 | 2099-04-15 12:00:00-05 | 2099-04-15 13:00:00-05 | -1.00000000000000000000
+ America/Chicago | 2099-08-15 12:00:00-05 | 2099-11-15 12:00:00-06 | 2099-11-15 11:00:00-06 |  1.00000000000000000000
+
+After the test fixes
+TZ=America/Chicago PGTZ=America/Chicago
+Node v24.22.3 IANA zone America/Chicago
+ postgres_timezone |        postgres_version
+-------------------+--------------------------------
+ America/Chicago   | 17.12 (Debian 17.12-0+deb13u1)
+(1 row)
+
+npm run test:backend
+
+> test:backend
+> node scripts/backend/run-tests.cjs
+
+✔ 7- and 30-day counts include both endpoints and multiple entries on one date (29.752248ms)
+✔ member days preserve legacy credit and reject stale, unauthorized and ambiguous saves (852.170563ms)
+ℹ America/Chicago spring and fall midnight boundaries passed in PostgreSQL zone America/Chicago
+✔ NMI $89 CAD consent creates one anchored subscription and continues beyond three unchanged installments (160.999114ms)
+✔ CAD prepayment charges $267 once and does not draw from the vault until the fourth month (174.353846ms)
+✔ CAD prepayment preserves the billing instant across the America/Chicago spring clock change (89.50389ms)
+✔ CAD prepayment preserves the billing instant across the America/Chicago fall clock change (91.890495ms)
+✔ a declined CAD prepayment retains the first amount for an authenticated retry (83.887479ms)
+
+Sum of Node test counts by file
+pass 521
+cancelled 0
+tests 521
+fail 0
+skipped 0
+todo 0
+
+Expanded Chicago browser and member checks (selected output)
+TZ=America/Chicago
+Node v24.22.3 IANA zone America/Chicago
+node --test tests/member-local-day.cjs tests/member-progress-accuracy.cjs tests/member-bowel-logging.cjs tests/nutrition-targets-trends-runtime.cjs tests/coach-nutrition-review.cjs
+✔ Today follows the local calendar date near UTC midnight (332.329068ms)
+✔ local calendar controls handle both sides of UTC midnight and DST in real timezones (3602.008139ms)
+✔ Progress bowel history advances at America/Chicago midnight and ignores UTC midnight (2520.273527ms)
+✔ Progress reads the selected day and server totals after save, edit and confirmed delete (223.908127ms)
+✔ Only Metrics requests optional intake height, once per Progress mount (260.801558ms)
+✔ An absent intake module leaves Metrics usable and the direct bowel route makes no intake request (94.811477ms)
+✔ Late intake height cannot populate a previous tab or a signed-out workspace (137.736373ms)
+✔ date-only trend labels retain exact SQL day in Chicago, DST and positive-offset zones (1840.839242ms)
+ℹ tests 153
+ℹ suites 0
+ℹ pass 153
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 31121.666425

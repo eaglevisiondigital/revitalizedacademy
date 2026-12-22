@@ -67,6 +67,8 @@ function fixture() {
     auth: { getUser: async () => ({ data: { user: { id: 'fixture' } } }), onAuthStateChange() {} },
     from: () => ({
       select() { return this; }, gte() { return this; },
+      eq() { return this; }, in() { return this; }, not() { return this; }, order() { return this; },
+      limit() { return { data: [] }; }, maybeSingle() { return { data: { contact_id: 'fixture' } }; },
       lte() { return { data: [{ action_date: '2026-12-15', habits_assigned: 1, habits_completed: 1 }] }; },
     }),
     async rpc(name, args) {
@@ -74,6 +76,7 @@ function fixture() {
       const today = new Intl.DateTimeFormat('sv-SE', { timeZone: args?.p_time_zone }).format(new Date());
       const first = today === '2026-12-15';
       if (name === 'member_paid_access_allowed') return { data: true };
+      if (name === 'get_my_bowel_day') return { data: { items: [], count_7: 0, count_30: 0 } };
       if (name === 'get_my_client_dashboard') return { data: { first_name: 'Preview' } };
       if (name === 'get_my_habit_progress') return { data: {
         date: args.p_date, streak: 3, dashboard_level: '3',
@@ -121,7 +124,8 @@ async function walk(browser, route, errors, configureZone) {
     const url = new URL(request.request().url());
     if (url.origin !== origin) return request.abort();
     const file = url.pathname.slice(1).replace(/\/$/, '/index.html');
-    if (file.endsWith('.js') && !/\/(?:local-day|member-dock|health-mission|dashboard-view|client-shell|habits|diary|nutrition|client-meal-photo|personal-foods)\.js$/.test(file)) {
+    const progressAsset = route.startsWith('/member/progress/') && /\/(?:bowel-logging|progress\/(?:progress|page))\.js$/.test(file);
+    if (file.endsWith('.js') && !progressAsset && !/\/(?:local-day|member-dock|health-mission|dashboard-view|client-shell|habits|diary|nutrition|client-meal-photo|personal-foods)\.js$/.test(file)) {
       return request.fulfill({ contentType: 'application/javascript', body: '' });
     }
     return fs.existsSync(file) ? request.fulfill({ path: file }) : request.abort();
@@ -129,6 +133,28 @@ async function walk(browser, route, errors, configureZone) {
   await page.goto(origin + route);
   return page;
 }
+
+test('Progress bowel history advances at America/Chicago midnight and ignores UTC midnight', async t => {
+  const browser = await chromium.launch({ executablePath: process.env.RVA_CHROMIUM_EXECUTABLE || '/usr/bin/chromium' });
+  t.after(() => browser.close());
+  const errors = [];
+  const page = await walk(browser, '/member/progress/?section=program&action=bowel', errors, async tab => {
+    const session = await tab.context().newCDPSession(tab);
+    await session.send('Emulation.setTimezoneOverride', { timezoneId: 'America/Chicago' });
+  });
+  await page.locator('[data-bowel=day]').waitFor();
+  assert.equal(await page.evaluate(() => RVALocalDay.current().zone), 'America/Chicago');
+  const day = page.locator('[data-bowel=day]');
+  const reads = () => page.evaluate(() => calls.filter(([name]) => name === 'get_my_bowel_day').map(([, args]) => args.p_date));
+  await page.clock.fastForward(1000); // 00:00 UTC is still 18:00 on December 15 in Chicago.
+  assert.equal(await day.inputValue(), '2026-12-15');
+  await page.clock.fastForward(6 * 3600000 - 1000);
+  assert.deepEqual(await reads(), ['2026-12-15']);
+  await page.clock.runFor(1000);
+  assert.equal(await day.inputValue(), '2026-12-16');
+  assert.deepEqual(await reads(), ['2026-12-15', '2026-12-16']);
+  assert.deepEqual(errors, []);
+});
 
 test('Mobile Home, Mission, Habits and Nutrition cross midnight together, ignoring UTC midnight and a late save', async t => {
   const browser = await chromium.launch({ executablePath: process.env.RVA_CHROMIUM_EXECUTABLE || '/usr/bin/chromium' });

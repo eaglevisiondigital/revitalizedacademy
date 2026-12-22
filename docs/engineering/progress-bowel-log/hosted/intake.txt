@@ -1,0 +1,17 @@
+{
+  at: '2026-12-22T03:33:43.681Z',
+  ref: 'ferlxtisjxdvkjkgkqiy',
+  synthetic: true,
+  paid: true,
+  day: '2026-12-21',
+  rows: 0,
+  week: 0,
+  month: 0
+}
+{
+  status: 404,
+  code: 'PGRST202',
+  message: 'Could not find the function public.get_my_intake_body_measurements without parameters in the schema cache',
+  requestId: '01a29bcf-e8ca-781a-816c-410def229000'
+}
+Signed out.

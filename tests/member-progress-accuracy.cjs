@@ -258,6 +258,55 @@ test('The log follows today after a midnight cancel, keeps a chosen day and clea
   assert.equal(note.value, '');
 });
 
+test('Only Metrics requests optional intake height, once per Progress mount', async t => {
+  const {find, calls} = await openProgress(t, '?section=program', true, name => {
+    if (name === 'get_my_intake_body_measurements') return {data:{height_cm:172}};
+  });
+  const reads = () => calls.filter(([name]) => name === 'get_my_intake_body_measurements').length;
+  const tab = index => find('[role=tab]:nth-child(' + index + ')').click();
+  tab(3);
+  tab(4);
+  await settle();
+  assert.equal(reads(), 0);
+  for (let i = 0; i < 2; i++) {
+    tab(2);
+    await settle();
+    assert.match(find('.rva-progress-panel').textContent, /Height172 cm/);
+    tab(1);
+  }
+  assert.equal(reads(), 1);
+});
+
+test('An absent intake module leaves Metrics usable and the direct bowel route makes no intake request', async t => {
+  const {find, calls} = await openProgress(t, '?section=program&action=bowel', true, name => {
+    if (name === 'get_my_intake_body_measurements') return {status:404,error:{code:'PGRST202'}};
+  });
+  assert(!calls.some(([name]) => name === 'get_my_intake_body_measurements'));
+  assert.ok(find('[data-bowel=details]'));
+  find('[role=tab]:nth-child(2)').click();
+  await settle();
+  assert.ok(find('.rva-progress-measurement'));
+  assert.doesNotMatch(find('.rva-progress-panel').textContent, /Height/);
+});
+
+test('Late intake height cannot populate a previous tab or a signed-out workspace', async t => {
+  for (const leave of ['tab', 'sign-out']) {
+    let finish;
+    const {find, signOut} = await openProgress(t, '', true, name => {
+      if (name === 'get_my_intake_body_measurements') return new Promise(resolve => { finish = resolve; });
+    });
+    find('[role=tab]:nth-child(2)').click();
+    await settle();
+    const grid = find('.rva-progress-habits').parentElement;
+    if (leave === 'tab') find('[role=tab]:last-child').click();
+    else signOut();
+    finish({data:{height_cm:172}});
+    await settle();
+    assert.doesNotMatch(grid.textContent, /172 cm/);
+    assert.doesNotMatch(find('#progress-workspace').textContent, /172 cm/);
+  }
+});
+
 test('Other measurements keep their numeric form and earlier Bristol readings stay read-only', async t => {
   const {find, w, calls} = await openProgress(t, '', true, name => {
     if (name === 'get_my_progress_measurement_fields') return {data:[{

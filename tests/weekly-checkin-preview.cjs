@@ -119,3 +119,45 @@ test('Netlify ties the TEST build to draft 393 and its exact immutable host', t 
   for (const url of [env.DEPLOY_PRIME_URL, draft]) assert.equal(runtime(out, url).projectRef, projectRef);
   for (const host of [...invalidHosts, draft.replace('aa','bb')]) assert.throws(() => runtime(out, host), /preview origin/);
 });
+
+test('draft 420 builds only the TEST member preview and accepts only its own two hosts', t => {
+  const { build: site } = require('../scripts/build-site.cjs');
+  const { buildReview } = require('../scripts/staging/weekly-checkin/build.cjs');
+  const env = {
+    NETLIFY: 'true', CONTEXT: 'deploy-preview', REVIEW_ID: '420',
+    SITE_ID: 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06', HEAD: 'codex/rva-bowel-history-20261221',
+    DEPLOY_PRIME_URL: 'https://deploy-preview-420--revitalizedacademy.netlify.app',
+    DEPLOY_URL: draft, DEPLOY_ID: 'a'.repeat(24), COMMIT_REF: config.commit,
+    RVA_R12_PREVIEW_PUBLISHABLE_KEY: config.publishableKey,
+    RVA_SUPABASE_SERVICE_ROLE_KEY: 'private-fixture',
+  };
+  const out = output(t);
+  const weekly = env.DEPLOY_PRIME_URL.replace('420', '393');
+  for (const patch of [{ CONTEXT: 'production' }, { HEAD: 'main' }, { REVIEW_ID: '393' },
+    { SITE_ID: '' }, { HEAD: 'codex/rva-weekly-checkin-20261217' }, { DEPLOY_ID: 'b'.repeat(24) },
+    { DEPLOY_PRIME_URL: weekly }, { DEPLOY_URL: invalidHosts[0] }]) {
+    assert.throws(() => buildReview({ ...env, ...patch }, out), /isolated/);
+  }
+  assert.throws(() => site({ ...env, HEAD: 'main' }, out), /isolated/);
+  assert.throws(() => site({ ...env, REVIEW_ID: '421' }, out), /isolated/);
+  assert.equal(fs.existsSync(out), false);
+  site(env, out);
+  assert.deepEqual(JSON.parse(read(out, 'weekly-build.json')), {commit: config.commit, projectRef});
+  assert.doesNotMatch(read(out, 'runtime-config.js'), /private-fixture/);
+  for (const url of [env.DEPLOY_PRIME_URL, draft]) {
+    const runtimeConfig = runtime(out, url);
+    assert.equal(runtimeConfig.projectRef, projectRef);
+    assert.equal(runtimeConfig.environment, 'staging');
+    assert.equal(runtimeConfig.paymentMode, 'synthetic');
+    assert.equal(runtimeConfig.appOrigin, url);
+  }
+  for (const url of [weekly, ...invalidHosts, draft.replace('aa', 'bb')]) assert.throws(() => runtime(out, url), /preview origin/);
+  assert.match(read(out, 'index.html'), /member\/progress\//);
+  assert.doesNotMatch(read(out, 'index.html'), /portal\//);
+  assert.match(read(out, 'member/progress/index.html'), /\/js\/supabase\.min\.js/);
+  assert.match(read(out, '_headers'), new RegExp("connect-src 'self' https://" + projectRef));
+  for (const file of ['member/progress/progress.js', 'member/nutrition/bowel-logging.js', 'member/navigation/local-day.js']) {
+    assert.equal(read(out, file), read(path.resolve(__dirname, '..'), file));
+  }
+  for (const file of ['portal', 'scripts', 'netlify', 'supabase']) assert(!fs.existsSync(path.join(out, file)));
+});

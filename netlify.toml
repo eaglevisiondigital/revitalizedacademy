@@ -655,3 +655,45 @@
 
 [context."refs/pull/410/head".functions]
   directory = "netlify/acceptance-preview-functions"
+
+[context."codex/rva-bowel-history-20261221"]
+  command = "node scripts/staging/weekly-checkin/build.cjs --review"
+  publish = "weekly-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-bowel-history-20261221".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-bowel-history-20261221".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."codex/rva-bowel-history-20261221".plugins]]
+  package = "./scripts/staging/bowel-preview"
+
+[context."pull/420/head"]
+  command = "node scripts/staging/weekly-checkin/build.cjs --review"
+  publish = "weekly-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/420/head".environment]
+  NODE_VERSION = "24"
+
+[context."pull/420/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."pull/420/head".plugins]]
+  package = "./scripts/staging/bowel-preview"
+
+[context."refs/pull/420/head"]
+  command = "node scripts/staging/weekly-checkin/build.cjs --review"
+  publish = "weekly-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/420/head".environment]
+  NODE_VERSION = "24"
+
+[context."refs/pull/420/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."refs/pull/420/head".plugins]]
+  package = "./scripts/staging/bowel-preview"
