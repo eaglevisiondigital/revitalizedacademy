@@ -61,10 +61,16 @@ function photoFrame(src, className, fallback) {
   return frame;
 }
 
-function friendlyStamp(value) {
+function friendlyStamp(value, importedLabel) {
   const timestamp = new Date(value);
   if (!value || Number.isNaN(timestamp.getTime())) return null;
   const time = element('time');
+  // The captured date has no time zone. Keep its day and Updated label everywhere.
+  if (importedLabel) {
+    time.dateTime = timestamp.toISOString().slice(0, 10);
+    time.textContent = importedLabel;
+    return time;
+  }
   time.dateTime = timestamp.toISOString();
   time.title = date.format(timestamp);
   const elapsedMinutes = Math.floor((Date.now() - timestamp.getTime()) / 60000);
@@ -115,6 +121,7 @@ function renderPost(row, details, linkForChallenge, action) {
   }
 
   const card = element('article', '', 'walk-card community-post');
+  if (row.imported_date_label) card.classList.add('community-imported-win');
   if (row.post_type === 'win' || row.post_type === 'testimonial') {
     const label = row.post_type === 'win' ? 'Client win' : 'Testimonial';
     card.append(element('p', (row.pinned ? 'Pinned · ' : '') + label, 'community-result-kind'));
@@ -127,7 +134,7 @@ function renderPost(row, details, linkForChallenge, action) {
     if (avatar) author.append(avatar);
     byline.append(element('strong', row.author_name));
   }
-  const stamped = friendlyStamp(row.created_at);
+  const stamped = friendlyStamp(row.created_at, row.imported_date_label);
   if (stamped) byline.append(stamped);
   if (row.space_name) byline.append(element('span', row.space_name, 'community-post-space'));
   if (byline.childElementCount) {

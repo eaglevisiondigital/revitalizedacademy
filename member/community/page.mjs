@@ -1,5 +1,5 @@
 import { element, notice, start, tabs } from '../walkthrough-display/page.mjs';
-import { renderFeed, renderGroups } from './feed-groups.mjs?v=3';
+import { renderFeed, renderGroups } from './feed-groups.mjs?v=4';
 import { loadChallengeCards, showChallengeCards } from './challenges.mjs';
 import { canPublish, ownLikes, postComposer } from './actions.mjs?v=2';
 
@@ -138,8 +138,9 @@ start('community', async ({ client, body, tabsRoot, isCurrent }) => {
     winError = false;
     const offset = append ? wins.rows.length : 0;
     try {
-      const { data, error } = await client.from('my_community_wins').select(feedColumns)
-        .order('pinned', { ascending: false }).order('created_at', { ascending: false })
+      const { data, error } = await client.from('my_community_wins').select(feedColumns + ',imported_date_label')
+        .order('created_at', { ascending: false })
+        .order('imported_position', { ascending: true, nullsFirst: false })
         .order('post_id', { ascending: false }).range(offset, offset + 24);
       if (error) throw error;
       if (!isCurrent() || request !== winRequest) return;
