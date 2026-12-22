@@ -18,7 +18,7 @@ type Report = 'test_mode_status' | 'profile' | 'gateway_processors';
 async function report(security_key:string, report_type:Report) {
   const body = new URLSearchParams({security_key,report_type});
   if (report_type === 'profile') body.set('processor_details','true');
-  const r = await fetch('https://sandbox.nmi.com/api/query.php', {method:'POST', body,
+  const r = await fetch('https://secure.nmi.com/api/query.php', {method:'POST', body,
     redirect:'error',signal:AbortSignal.timeout(6000)});
   const at = new Date().toISOString();
   const xml = await r.text();
@@ -98,7 +98,8 @@ export default async function(request:Request, context:NetlifyPreviewContext) {
     const billing = Netlify.env.get('RVA_BILLING_NMI_SANDBOX_API_KEY')?.trim();
     if (!billing || !equal[0] || !equal[2] || billing===signature ||
         billing===env.get('RVA_NMI_SANDBOX_TOKENIZATION_KEY')) return deny();
-    result.source = 'billing_sandbox';
+    result.source = 'billing_test_merchant_host';
+    // The merchant's established TEST fields origin. No transaction or change of mode.
     const check = async (type:Report) => {
       try { return await report(billing,type); } catch { return {unavailable:true,mode:null}; }
     };
