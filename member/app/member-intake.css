@@ -115,7 +115,7 @@
   color: var(--forest);
   font-size: .85rem;
 }
-#profile-dismiss, #profile-resume, #profile-paused a {
+#profile-dismiss, #profile-paused button, #profile-paused a {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;

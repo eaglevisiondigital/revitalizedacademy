@@ -22,7 +22,7 @@ async function learn(t,{trial=false,query='?view=articles',readArticles}={}) {
       const call={table,filters:{},order:[]};
       calls.push(call);
       const q={select(fields){call.fields=fields;return q;},eq(k,v){call.filters[k]=v;return q;},
-        order(k,sort){call.order.push([k,sort.ascending]);return q;},
+        order(k,sort){if(table==='my_resources') return readArticles(call); call.order.push([k,sort.ascending]);return q;},
         range(start,end){call.range=[start,end];return readArticles(call);},
         maybeSingle(){return readArticles(call);}};
       return q;
@@ -34,6 +34,24 @@ async function learn(t,{trial=false,query='?view=articles',readArticles}={}) {
   await tick();
   return {doc:w.document,signOut,calls,w};
 }
+
+test('Detox links to the bowel log and shows only the member’s detox resources', async t => {
+  const rows = ['Walking', 'Detox plan', 'Guide', 'Worksheet'].map(title => ({title, resource_url:'https://example.invalid/file'}));
+  rows[2].category = 'Systemic detoxification';
+  rows[3].tags = ['DETOX'];
+  const {doc, calls, signOut} = await learn(t, {query:'?view=detox', readArticles:()=>({data:rows})});
+  assert.deepEqual(calls.map(c => c.table), ['my_resources']);
+  assert.equal(doc.querySelector('#course-workspace h1').textContent, 'Detox');
+  assert.equal(doc.querySelector('#course-catalog a').search, '?section=program&action=bowel');
+  assert.deepEqual([...doc.querySelectorAll('#course-catalog h3')].map(h => h.textContent), ['Detox plan','Guide','Worksheet']);
+  signOut();
+  assert.equal(doc.querySelector('#course-catalog h3'), null);
+  const empty = await learn(t, {query:'?view=detox', readArticles:()=>({data:[]})});
+  assert.match(empty.doc.querySelector('#course-catalog').textContent, /no assigned detox guides/);
+  const trial = await learn(t, {query:'?view=detox', trial:true});
+  assert.deepEqual(trial.calls, []);
+  assert.equal(trial.doc.querySelector('#course-workspace h1').textContent, 'Learn');
+});
 
 test('Course-only trial cannot request the feed or a direct article',async t=>{
   const {calls,doc}=await learn(t,{trial:true,query:'?view=articles&article='+article(1).id});

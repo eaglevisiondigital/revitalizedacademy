@@ -113,39 +113,40 @@
     const dismiss = document.getElementById('profile-dismiss');
     const paused = document.getElementById('profile-paused');
     const resume = document.getElementById('profile-resume');
+    const remove = document.getElementById('profile-remove');
     const resumeStatus = document.getElementById('profile-resume-status');
     let scope;
 
-    async function setDismissed(value) {
+    async function setProfileDisplay(action) {
       const current = scope;
       if (!current?.summary || current.busy) return;
       ++current.revision;
       setBusy(current, true);
-      resume.disabled = true;
-      const message = value ? status : resumeStatus;
+      const message = action === 'dismiss' ? status : resumeStatus;
       message.textContent = 'Saving your preference…';
       try {
-        const preferences = window.RVAProfilePreferences;
-        await (value ? preferences.dismiss : preferences.resume)(client, current.userId);
+        await window.RVAProfilePreferences[action](client, current.userId);
         if (current !== scope) return;
-        current.dismissed = value;
+        current.dismissed = action !== 'resume';
+        current.removed = action === 'remove';
         current.selected = undefined;
         message.textContent = '';
         render(current);
-        if (!value) heading.focus();
+        if (current.removed) document.getElementById('dashboard-greeting').focus();
+        else if (!current.dismissed) heading.focus();
       } catch {
         if (current === scope) message.textContent = 'We couldn’t save your preference. Please try again.';
       } finally {
         if (current === scope) {
           setBusy(current, false);
-          resume.disabled = false;
-          if (value && current.dismissed) resume.focus();
+          if (action === 'dismiss' && current.dismissed) resume.focus();
         }
       }
     }
 
-    dismiss.addEventListener('click', () => void setDismissed(true));
-    resume.addEventListener('click', () => void setDismissed(false));
+    dismiss.addEventListener('click', () => void setProfileDisplay('dismiss'));
+    resume.addEventListener('click', () => void setProfileDisplay('resume'));
+    remove.addEventListener('click', () => void setProfileDisplay('remove'));
 
     async function rpc(name, args) {
       const result = await client.rpc(name, args);
@@ -176,7 +177,7 @@
     function reset() {
       scope = undefined;
       paused.hidden = dismiss.hidden = true;
-      resume.disabled = dismiss.disabled = false;
+      remove.disabled = resume.disabled = dismiss.disabled = false;
       resumeStatus.textContent = '';
       card.hidden = details.hidden = linked.hidden = true;
       editor.textContent = 'Update answers';
@@ -188,11 +189,12 @@
 
     function setBusy(current, busy) {
       current.busy = busy;
+      remove.disabled = resume.disabled = busy;
       for (const button of card.querySelectorAll('button')) button.disabled = busy;
     }
 
     function paintError(current) {
-      card.hidden = false;
+      card.hidden = current.removed;
       dismiss.hidden = paused.hidden = true;
       details.hidden = linked.hidden = true;
       heading.textContent = 'Your profile';
@@ -218,6 +220,11 @@
       }
       const current = scope;
       if (current.busy) return;
+      // Removing the box never changes the profile or stops the score read.
+      if (metadata?.rva_profile_box_removed_v1 === true) {
+        current.removed = true;
+        card.hidden = paused.hidden = true;
+      }
       const dismissed = metadata ? metadata.rva_profile_prompt_dismissed_v1 === true : Boolean(current.dismissed);
       const revision = ++current.revision;
       try {
@@ -371,8 +378,8 @@
       const remaining = missing.filter(item => item !== active);
       const summary = current.summary;
       const incomplete = !summary.profile_complete || missing.length > 0 || summary.roadmap_missing === true;
-      const hidden = current.dismissed && incomplete;
-      paused.hidden = !hidden;
+      const hidden = current.removed || (current.dismissed && incomplete);
+      paused.hidden = current.removed || !hidden;
       card.hidden = hidden;
       dismiss.hidden = !incomplete || hidden;
       if (hidden) {

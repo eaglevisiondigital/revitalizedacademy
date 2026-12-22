@@ -41,39 +41,17 @@
 
   function renderView(view, isCurrent) {
     if (!view || typeof view !== 'object' || Array.isArray(view)) throw new Error('Workouts unavailable');
-    async function memberRead(request) {
+    // Library and For You share the same assignment IDs. Publication alone
+    // does not grant a member access to a template or its exercise details.
+    const assignments = new Set(view.available === true && Array.isArray(view.workouts)
+      ? view.workouts.filter(row => row.status !== 'cancelled').map(row => row.id) : []);
+    async function assignmentRead(name, id) {
+      if (!isCurrent() || !id || !assignments.has(id)) throw new Error('Workout unavailable');
+      const data = await read(name, { p_assignment_id: id });
       if (!isCurrent()) throw new Error('Member view changed');
-      const { data, error } = await request;
-      if (!isCurrent()) throw new Error('Member view changed');
-      if (error) throw error;
       return data;
     }
-    function assignmentRead(name, id) {
-      if (!isCurrent() || view.available !== true) throw new Error('Workout unavailable');
-      return memberRead(client.rpc(name, { p_assignment_id: id }));
-    }
     window.RVAClientWorkouts.render(content, view, {
-      // Use the signed-in client's published catalog reads. Keep assignment
-      // keys and personalized details out of the read-only template path.
-      async library() {
-        const rows = await memberRead(client.from('workout_templates')
-          .select('id,title,duration_minutes,difficulty,category,workout_type,muscle_groups')
-          .eq('status', 'published').order('title'));
-        return rows.map(row => ({ ...row, category: row.workout_type || row.category }));
-      },
-      async libraryDetail(id) {
-        const template = await memberRead(client.from('workout_templates')
-          .select(`description,environment,equipment,items:workout_template_exercises(
-            sets,reps,duration_seconds,rest_seconds,notes,
-            exercise:exercise_catalog(name,instructions,video_url,equipment,coaching_cues,restriction_notes,
-              muscle_groups:rva_muscles,primary_muscle_group,secondary_muscle_groups))`)
-          .eq('id', id).eq('status', 'published').eq('items.exercise.status', 'published')
-          .order('sort_order', { referencedTable: 'items' }).order('id', { referencedTable: 'items' })
-          .single());
-        const exercises = template.items.filter(item => item.exercise)
-          .map(({ exercise, ...prescription }) => ({ ...exercise, ...prescription }));
-        return { ...template, exercises };
-      },
       detail: id => assignmentRead('get_my_client_workout_detail', id),
       async complete(id) {
         if (await assignmentRead('complete_my_client_workout', id) !== true) {

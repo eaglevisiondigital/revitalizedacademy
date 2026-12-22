@@ -11,18 +11,18 @@
   <link rel="stylesheet" href="/member/app/client-home.css?v=home-1220">
   <link rel="stylesheet" href="/member/app/health-mission.css?v=today-1221">
   <link rel="stylesheet" href="/member/app/member-profile-age.css?v=1">
-  <link rel="stylesheet" href="/member/app/member-intake.css?v=profile-1218">
+  <link rel="stylesheet" href="/member/app/member-intake.css?v=home-1222">
   <script src="/runtime-config.js"></script>
   <script defer src="/member/navigation/local-day.js"></script>
   <script src="/js/environment.js"></script>
   <script defer src="/member/navigation/member-dock.js?v=home-1220"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
   <script defer src="/member/profile-photo/profile-photo.js?v=1"></script>
-  <script defer src="/member/profile-preferences.js?v=1"></script>
+  <script defer src="/member/profile-preferences.js?v=2"></script>
   <script defer src="/member/app/home-profile-photo.js?v=profile-1218"></script>
-  <script defer src="/member/app/member-intake.js?v=profile-1218"></script>
+  <script defer src="/member/app/member-intake.js?v=home-1222"></script>
   <script defer src="/member/app/health-mission.js?v=review-20261214"></script>
-  <script defer src="/member/app/dashboard-view.js?v=home-1220"></script>
+  <script defer src="/member/app/dashboard-view.js?v=home-1222"></script>
   <script defer src="/member/app/pending-agreement.js"></script>
   <script defer src="/member/app/client-shell.js?v=today-1221"></script>
   <link rel="stylesheet" href="/member/navigation/member-dock.css">
@@ -76,9 +76,17 @@
       <div id="profile-paused" hidden>
         <button type="button" id="profile-resume">Resume profile</button>
         <a href="/member/intake/#coaching-plan">Coaching plan</a>
+        <button type="button" id="profile-remove">Remove from dashboard</button>
         <span id="profile-resume-status" role="status"></span>
       </div>
       <div class="overview" id="dashboard-overview">
+        <section class="score" id="dashboard-score" aria-labelledby="score-title" hidden>
+          <h2 id="score-title">Health Score</h2>
+          <div class="score-ring" id="score-ring" aria-live="polite">
+            <strong id="health-score" hidden></strong>
+            <span id="health-caption"></span>
+          </div>
+        </section>
         <div class="stats">
           <section class="stat" aria-labelledby="streak-title">
             <h2 id="streak-title">Streak</h2>

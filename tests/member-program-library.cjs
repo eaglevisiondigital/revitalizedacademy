@@ -179,7 +179,8 @@ test('shared member drawer keeps the staff return and chooses the correct sectio
     Community: '/member/community/', Learn: '/member/courses/?view=mine', Advisor: '/member/ai-coach/',
   };
   for (const [route, section, current] of [
-    ['app/', 'Dashboard', 'Today'], ['program-library/', 'My Program', 'Detox'],
+    ['app/', 'Dashboard', 'Today'], ['program-library/', 'My Program', null],
+    ['courses/?view=detox', 'My Program', 'Detox'],
     ['progress/', 'Dashboard', 'Progress'], ['progress/?section=program', 'My Program', 'Progress'],
     ['progress/?section=__proto__', 'Dashboard', 'Progress'], ['community/?tab=groups', 'Community', 'Groups'],
     ['community/?tab=challenges', 'Community', 'Challenges'], ['events/?section=dashboard', 'Community', 'Events'],
@@ -203,7 +204,7 @@ test('shared member drawer keeps the staff return and chooses the correct sectio
     assert.equal(doc.querySelector('#shell-menu a[href="/portal/"]').textContent, 'Staff portal');
     assert.equal(doc.querySelector('#shell-menu a[href="/member/program-library/"]').textContent, 'Program library');
     assert.deepEqual(Array.from(doc.querySelectorAll('.shell-dock a[aria-current], #shell-more a[aria-current]'),
-      a => a.textContent), [current], route);
+      a => a.textContent), current ? [current] : [], route);
     assert.equal(doc.querySelectorAll('.shell-toggle').length, 1);
     assert.doesNotMatch(nav.textContent, /Sample account/);
     if (route === 'app/') {

@@ -36,13 +36,13 @@
     const document = target.ownerDocument;
     const available = data.available === true;
     const plans = available && Array.isArray(data.plans) ? data.plans : [];
-    const workouts = available && Array.isArray(data.workouts) ? data.workouts : [];
+    const workouts = available && Array.isArray(data.workouts)
+      ? data.workouts.filter(row => row.status !== 'cancelled') : [];
     const outcomes = new Map();
-    let library;
     const personal = new Map();
     for (const plan of plans) {
       if (plan.personalized !== true || !plan.id) continue;
-      const schedule = workouts.filter(row => row.plan_id === plan.id && row.status !== 'cancelled')
+      const schedule = workouts.filter(row => row.plan_id === plan.id)
         .sort((a, b) => a.day_number - b.day_number || a.position - b.position);
       personal.set(plan.id, { ...plan, schedule });
     }
@@ -136,11 +136,11 @@
       return 'Day ' + ((row.day_number - 1) % 7 + 1);
     }
 
-    function workoutRows(rows, showDates, filters, published = false) {
+    function workoutRows(rows, showDates, filters) {
       const list = node('ul', 'client-workouts-list');
       for (const workout of rows) {
         const item = node('li');
-        const plan = !published && personal.get(workout.plan_id);
+        const plan = personal.get(workout.plan_id);
         const subtitle = [
           plan && !filters.personalized && plan.title,
           plan && !filters.personalized && 'Week ' + weekOf(workout),
@@ -150,13 +150,12 @@
           readable(workout.difficulty),
           categoryLabel(workout.category)
         ];
-        const row = card(workout, subtitle, published ? 'Start Workout' : statusNames[assignedStatus(workout)],
-          () => showDetail(workout, filters, showDates, published));
+        const row = card(workout, subtitle, statusNames[assignedStatus(workout)],
+          () => showDetail(workout, filters, showDates));
         if (filters.personalized && workout.notes) {
           row.querySelector('.client-workouts-card-copy').append(node('span', 'client-workouts-note', workout.notes));
         }
         row.dataset.workoutId = workout.id;
-        if (published) row.dataset.published = 'true';
         item.append(row);
         list.append(item);
       }
@@ -277,7 +276,6 @@
         () => select(1, { calendar: true }, true)));
       section.append(heading);
       const listing = node('div');
-      const published = node('div');
       function showRows() {
         const query = (filters.query || '').trim().toLocaleLowerCase();
         function matches(workout) {
@@ -292,28 +290,7 @@
         }
         listing.replaceChildren();
         if (rows.length) listing.append(node('h3', '', 'Assigned workouts'), workoutRows(rows, true, filters));
-        if (library) {
-          const templates = library.filter(matches);
-          published.replaceChildren();
-          if (templates.length) published.append(node('h3', '', 'Published workouts'), workoutRows(templates, false, filters, true));
-          else if (!rows.length) published.append(empty(query ? 'No workouts match your search.' : 'No workouts in this view.'));
-        }
-      }
-      async function loadLibrary() {
-        const revision = panelRevision;
-        const loading = node('p', 'client-workouts-status', 'Loading workouts…');
-        loading.setAttribute('role', 'status');
-        published.replaceChildren(loading);
-        try {
-          const rows = await actions.library();
-          if (revision !== panelRevision || !root.isConnected) return;
-          library = rows;
-          showRows();
-        } catch {
-          if (revision !== panelRevision || !root.isConnected) return;
-          published.replaceChildren(empty('Published workouts could not be loaded.'),
-            button('Try again', 'client-workouts-link', loadLibrary));
-        }
+        else listing.append(empty(query ? 'No workouts match your search.' : 'No workouts in this view.'));
       }
       if (filters.search) {
         const label = node('label', 'client-workouts-search', 'Search workouts');
@@ -328,9 +305,8 @@
         section.append(label);
       }
       showRows();
-      section.append(listing, published);
+      section.append(listing);
       panel.replaceChildren(section);
-      if (!completedOnly && !library) void loadLibrary();
     }
 
     function planView(filters) {
@@ -553,7 +529,7 @@
       show(0, false);
     }
 
-    async function showDetail(workout, filters, fromSchedule, published = false) {
+    async function showDetail(workout, filters, fromSchedule) {
       const active = controls.findIndex(control => control.getAttribute('aria-selected') === 'true');
       const currentRevision = ++panelRevision;
       const current = () => root.isConnected && currentRevision === panelRevision;
@@ -561,8 +537,7 @@
       const back = button('Back to workouts', 'client-workouts-link', () => {
         select(active, filters);
         const rows = panel.querySelectorAll('[data-workout-id]');
-        const previous = [...rows].filter(row => row.dataset.workoutId === workout.id
-          && Boolean(row.dataset.published) === published);
+        const previous = [...rows].filter(row => row.dataset.workoutId === workout.id);
         const row = fromSchedule ? previous.at(-1) : previous[0];
         if (row) {
           const parent = row.closest('details');
@@ -574,7 +549,7 @@
       title.tabIndex = -1;
       const status = node('p', 'client-workouts-status', 'Loading workout…');
       status.setAttribute('role', 'status');
-      const plan = !published && personal.get(workout.plan_id);
+      const plan = personal.get(workout.plan_id);
       const toolbar = node('div', 'client-workouts-section-header');
       toolbar.append(back, status);
       detail.append(toolbar);
@@ -584,7 +559,7 @@
       title.focus();
 
       try {
-        const response = await (published ? actions.libraryDetail(workout.id) : actions.detail(workout.id));
+        const response = await actions.detail(workout.id);
         if (!current()) return;
         if (!response) throw new Error('Workout unavailable');
         const body = node('div', 'client-workouts-detail-body');
@@ -594,8 +569,8 @@
         if (response.plan_note) body.append(node('p', 'client-workouts-description client-workouts-instructions', response.plan_note));
         detail.append(body);
         renderExercises(response, body);
-        status.textContent = published ? '' : statusNames[assignedStatus(workout)];
-        if (!published && assignedStatus(workout) === 'assigned') {
+        status.textContent = statusNames[assignedStatus(workout)];
+        if (assignedStatus(workout) === 'assigned') {
           const complete = button('Mark complete', 'client-workouts-complete', async () => {
             if (!current() || assignedStatus(workout) !== 'assigned') return;
             complete.disabled = true;
@@ -633,7 +608,7 @@
       } catch {
         if (!current()) return;
         status.textContent = 'This workout is unavailable.';
-        detail.append(button('Try again', 'client-workouts-link', () => showDetail(workout, filters, fromSchedule, published)));
+        detail.append(button('Try again', 'client-workouts-link', () => showDetail(workout, filters, fromSchedule)));
       }
     }
 
