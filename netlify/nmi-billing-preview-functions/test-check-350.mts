@@ -11,8 +11,8 @@ const headers={'Cache-Control':'no-store','X-Robots-Tag':'noindex'};
 function check(ok:unknown):asserts ok {if(!ok)throw Error();}
 export default async function run(req:Request,ctx:NetlifyPreviewContext){
   if(req.url!==acceptanceOrigin+config.path||req.method!=='POST'||req.body!==null||
-    req.headers.get('origin')!==acceptanceOrigin||Date.now()>=Date.parse('2026-12-22T18:07:13Z')||
-    hash(req.headers.get('x-check')||'')!=='5ab701af4d3100ea3b08efbd4b9eeaf64282163fe85e94911835f1705cee3cfd')return new Response(null,{status:404,headers});
+    req.headers.get('origin')!==acceptanceOrigin||Date.now()>=Date.parse('2026-12-22T18:09:08Z')||
+    hash(req.headers.get('x-check')||'')!=='5d62870ae885d08d1817cb73e54f369162775b8bba2a7f28dfe7b968ddd41d93')return new Response(null,{status:404,headers});
   const steps:object[]=[];
   const out={deploy:ctx.deploy?.id,steps,ok:false};
   const log=(step:string,data:object={})=>steps.push({step,at:new Date().toISOString(),...data});
@@ -35,10 +35,13 @@ export default async function run(req:Request,ctx:NetlifyPreviewContext){
         headers:{'Content-Type':'application/json','webhook-signature':'t='+nonce+',s='+sig},
         body:kind==='tamper'?raw+' ':raw});
       log(kind,{status:response.status,request:response.headers.get('x-nf-request-id'),deploy:response.headers.get('x-rva-preview-deploy')});
-      check(response.headers.get('x-rva-preview-deploy')===ctx.deploy?.id);
+
       if(kind==='tamper')check(response.status===401);
       else check(response.status===200&&(await response.json()).received===true);
     }
+    const identity=await fetch(receiver,{method:'GET',redirect:'error'});
+    check(identity.status===405&&identity.headers.get('x-rva-preview-deploy')===ctx.deploy?.id);
+    log('receiver pinned',{deploy:ctx.deploy?.id,request:identity.headers.get('x-nf-request-id')});
     const mailId='rva-check-e9e5e841-49c6-4412-8281-70dcfc659bbd';
     let first:string|undefined;
     const transport:typeof fetch=async(url,opts)=>{
