@@ -4,7 +4,9 @@ import {paymentRpc, sandboxRecipients, verifiedPaymentActor} from '../functions/
 import {nmiRequiresReview, validNmiToken} from '../functions/_shared/nmi.mjs';
 import {billingPreviewEnvironment, type NetlifyPreviewContext} from './_shared/environment.mts';
 import {billingSandboxFetch, queryCondition} from './_shared/sandbox-transport.mts';
+import scope from '../../config/nmi-billing-preview.json' with {type: 'json'};
 
+const acceptanceAlias = `https://deploy-preview-${scope.acceptance.review}--${scope.host}`;
 const uuid = (id: unknown): id is string => typeof id === 'string' &&
   /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id);
 const validTransaction = (id: unknown): id is string =>
@@ -34,6 +36,7 @@ async function submit(env: Env, fetcher: typeof fetch, holdId: string, token?: s
   async function verify(transactionId: string, releasing: boolean) {
     const xml = await post('query', {transaction_id: transactionId});
     return queryCondition(xml, {operation: releasing ? 'release' : 'auth',
+      processorId: env.get('DEPLOY_PRIME_URL') === acceptanceAlias ? scope.acceptance.cadProcessor : undefined,
       transactionId, order, original: original ?? null, amount: '1.00'});
   }
   try {
@@ -71,6 +74,12 @@ export default async function(request: Request, context: NetlifyPreviewContext) 
     }
     if (requireEnrollmentNmi(env, 'CAD') !== 'sandbox' ||
         env.get('RVA_NMI_SANDBOX_MERCHANT_ID') !== '1376550') throw new PaymentError('payments_unavailable', 503);
+    // The immutable deployment can inherit a different shared selector.
+    // Never claim a #350 hold on a route other than the reviewed CAD route.
+    if (env.get('DEPLOY_PRIME_URL') === acceptanceAlias &&
+        env.get('RVA_NMI_SANDBOX_CAD_PROCESSOR_ID') !== scope.acceptance.cadProcessor) {
+      throw new PaymentError('payments_unavailable', 503);
+    }
     if (Number(request.headers.get('content-length')) > 4096) throw new PaymentError('request_too_large', 413);
     const raw = await request.text();
     if (raw.length > 4096) throw new PaymentError('request_too_large', 413);

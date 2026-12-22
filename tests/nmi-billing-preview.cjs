@@ -613,6 +613,24 @@ function queryXml({operation = 'refund', id = '1234', currency = 'CAD', order = 
     ${linked ? '<original_transaction_id>9876</original_transaction_id>' : ''}${extra}</transaction></nm_response>`;
 }
 
+test('CAD hold evidence matches the selected alias or numeric ID without changing unpinned #336 checks', async () => {
+  const {queryCondition} = await import('../netlify/nmi-billing-preview-functions/_shared/sandbox-transport.mts');
+  const base = {operation:'auth', transactionId:'1234', order:'local-order', amount:'1.00', original:null};
+  const xml = extra => queryXml({operation:'auth', condition:'pendingcapture', amount:'1.00', extra});
+  assert.equal(queryCondition(xml(''), base), 'pendingcapture');
+  const tag = value => `<processor_id>${value}</processor_id>`;
+  for (const [processorId, id, mismatch] of [['ccprocessora', '8548094', '8548095'], ['ccprocessorb', '8548095', '8548094']]) {
+    const expected = {...base, processorId};
+    assert.equal(queryCondition(xml(tag(id)), expected), 'pendingcapture');
+    assert.equal(queryCondition(xml(tag(processorId)), expected), 'pendingcapture');
+    assert.equal(queryCondition(xml(tag(mismatch)), expected), null);
+    assert.equal(queryCondition(xml(''), expected), null);
+    assert.throws(() => queryCondition(xml(tag(id) + tag(processorId)), expected), /Ambiguous/);
+    assert.throws(() => queryCondition(xml(tag(id)).replace('<transaction>', `<transaction processor_id="${mismatch}">`), expected), /Ambiguous/);
+  }
+  assert.equal(queryCondition(xml(tag('other')), {...base, processorId:'other'}), null);
+});
+
 test('preview transport denies destinations outside the sandbox and verifies NMI outcomes on the sandbox query endpoint', async t => {
   const {billingSandboxFetch, sandboxNmiEvidence} = await import('../netlify/nmi-billing-preview-functions/_shared/sandbox-transport.mts');
   const calls = [];

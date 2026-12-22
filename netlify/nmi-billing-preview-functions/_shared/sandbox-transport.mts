@@ -38,6 +38,8 @@ type UsdReversal = {
 // Read direct children only. An action from another transaction, an error
 // response or two copies of a matching field cannot supply evidence.
 export function queryCondition(xml: string, expected: Omit<Approval, 'securityKey'>) {
+  const pinnedHold = (expected.operation === 'auth' || expected.operation === 'release') &&
+    (expected.currency ?? 'CAD') === 'CAD' && expected.processorId !== undefined;
   const parser = new SaxesParser();
   const path: string[] = [];
   const fields = new Map<string, string>();
@@ -47,7 +49,7 @@ export function queryCondition(xml: string, expected: Omit<Approval, 'securityKe
   let value = '';
   const ambiguous = () => { throw Error('Ambiguous sandbox query'); };
   parser.on('doctype', ambiguous);
-  parser.on('opentag', ({name}) => {
+  parser.on('opentag', ({name, attributes}) => {
     if (capture || name === 'error_response') ambiguous();
     path.push(name);
     if (path.length === 1 && name !== 'nm_response') ambiguous();
@@ -55,6 +57,8 @@ export function queryCondition(xml: string, expected: Omit<Approval, 'securityKe
       if (transaction || path.length !== 2) ambiguous();
       transaction = true;
     }
+    if (pinnedHold && (Object.hasOwn(attributes, 'processor_id') ||
+        (name === 'processor_id' && (path.length !== 3 || path[1] !== 'transaction')))) ambiguous();
     if (path[1] !== 'transaction') return;
     if (path.length === 3 && name === 'action') actions.push(new Map());
     if (path.length === 3 && ['transaction_id', 'original_transaction_id', 'currency', 'order_id', 'condition', 'processor_id'].includes(name)) {
@@ -104,6 +108,12 @@ export function queryCondition(xml: string, expected: Omit<Approval, 'securityKe
   // unsettled sale or a different order on the shared sandbox account.
   if (operation === 'auth' || operation === 'release') {
     if (!order || fields.get('order_id') !== order || amount !== '1.00') return null;
+    // The commissioned numeric IDs and routing aliases are shared across
+    // currencies. Only the acceptance preview pins the CAD processor.
+    if (pinnedHold) {
+      const processor = testUsdProcessorAlias(expected.processorId);
+      if (!processor || processor !== testUsdProcessorAlias(fields.get('processor_id'))) return null;
+    }
     // Any previous void attempt or incomplete action prevents another void.
     if (fields.has('original_transaction_id') && fields.get('original_transaction_id') !== transactionId) return null;
     if (actions.some(action => action.get('success') !== '1' ||

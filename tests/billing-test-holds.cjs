@@ -41,7 +41,7 @@ function xml(released = false) {
   const action = operation => '<action><action_type>' + operation +
     '</action_type><amount>1.00</amount><success>1</success><response_code>100</response_code></action>';
   return '<nm_response><transaction><transaction_id>' + tx + '</transaction_id><currency>CAD</currency><order_id>' +
-    order + '</order_id><condition>' + (released ? 'canceled' : 'pending') + '</condition>' +
+    order + '</order_id><processor_id>ccprocessora</processor_id><condition>' + (released ? 'canceled' : 'pending') + '</condition>' +
     action('auth') + (released ? action('void') : '') + '</transaction></nm_response>';
 }
 
@@ -107,6 +107,47 @@ test('TEST hold issues one authorization, checks pending capture and only voids 
   assert.deepEqual(calls[3], {security_key: 'test-key', type: 'void', transactionid: tx});
   assert.deepEqual(commands.map(item => item.p_action), ['status', 'place', 'record', 'release', 'record']);
   assert.doesNotMatch(JSON.stringify([held, released]), /12345678|transaction_id|test-key|tok_test|actor_id/);
+});
+
+test('acceptance holds require one matching CAD processor before and after releasing an authorization', async t => {
+  const {request, calls, settings} = await fixture(t);
+  const processor = '<processor_id>ccprocessora</processor_id>';
+  const other = '<processor_id>8548095</processor_id>';
+  const numeric = '<processor_id>8548094</processor_id>';
+  const run = async (command, want, types) => {
+    calls.length = 0;
+    assert.equal((await (await request(command)).json()).status, want);
+    assert.deepEqual(calls.map(call => call.type), types);
+  };
+  settings.xml = released => xml(released).replace(processor, numeric);
+  await run(place, 'held', ['auth', 'query']);
+  await run(release, 'released', ['query', 'void', 'query']);
+  for (const bad of ['', '<processor_id/>', other, '<processor_id>ccprocessorb</processor_id>',
+    '<processor_id>unknown</processor_id>', processor + processor, processor + numeric, processor + other,
+    processor + '<extra>' + other + '</extra>']) {
+    settings.xml = released => xml(released).replace(processor, bad);
+    await run(place, 'hold_review', ['auth', 'query']);
+    await run(release, 'release_review', ['query']);
+    settings.xml = released => released ? xml(true).replace(processor, bad) : xml();
+    await run(release, 'release_review', ['query', 'void', 'query']);
+  }
+});
+
+test('an immutable acceptance build cannot borrow the shared CAD selector, and #336 keeps its own scope', async t => {
+  const {default: handler, config} = await import('../netlify/nmi-billing-preview-functions/test-hold.mts');
+  const {calls, commands, settings, values} = await fixture(t);
+  const immutable = `https://${context.deploy.id}--${scope.host}`;
+  const invoke = site => handler(new Request(site + config.path, {
+    method: 'POST', headers: {origin: site, authorization: 'Bearer fixture'}, body: JSON.stringify(place),
+  }), context);
+  values.DEPLOY_PRIME_URL = origin;
+  assert.equal((await invoke(immutable)).status, 503);
+  assert.deepEqual([commands, calls], [[], []]);
+  const standard = `https://deploy-preview-${scope.review}--${scope.host}`;
+  values.DEPLOY_PRIME_URL = values.RVA_PAYMENTS_PREVIEW_ORIGINS = standard;
+  settings.xml = () => xml().replace('<processor_id>ccprocessora</processor_id>', '');
+  assert.equal((await (await invoke(standard)).json()).status, 'held');
+  assert.equal(calls[0].processor_id, bindings.RVA_NMI_SANDBOX_CAD_PROCESSOR_ID);
 });
 
 test('sandbox hold rejects live mode, merchant or route overrides, unscoped callers and arbitrary reversal targets', async t => {
