@@ -356,10 +356,14 @@
   }
 
   function renderBilling(report){
+    const testReport=report?.test_only===true;
     const validCount=value=>Number.isSafeInteger(value)&&value>=0;
     const kinds=["total","book","source","category","plan","day"];
     const validCurrency=value=>["CAD","USD","GBP"].includes(value);
     if(!Array.isArray(report?.rows)||!validCount(report.under_review)||!validCount(report.failed_reversals)
+      ||(testReport&&(window.RVA_ENV?.environment!=="staging"||window.RVA_ENV.paymentMode!=="synthetic"
+        ||window.RVA_ENV.appOrigin!==window.location.origin||!validCount(report.failed_charges)
+        ||!validCount(report.excluded_simulations)))
       ||report.rows.some(row=>!kinds.includes(row.kind)||!validCurrency(row.currency)
         ||!validCount(row.clients)||typeof row.label!=="string"
         ||![row.incoming,row.refunds,row.voids].every(validCount)||!Number.isSafeInteger(row.net)
@@ -370,13 +374,17 @@
       throw Error("Incomplete billing report");
     }
     const fragment=document.createDocumentFragment();
+    if(testReport)fragment.append(tag("p","TEST online activity only. Totals exclude "+report.excluded_simulations+
+      (report.excluded_simulations===1?" simulated receipt entry":" simulated receipt entries")+
+      " and "+report.failed_charges+(report.failed_charges===1?" failed charge.":" failed charges.")));
     if(report.under_review||report.failed_reversals){
       const notice=tag("p");
       notice.append(tag("strong","Check the ledger before relying on these totals. "),
         report.under_review+" under review and "+report.failed_reversals+" failed reversal attempts excluded from totals.");
       fragment.append(notice);
     }
-    for(const [kind,heading] of [["total","Tax preparation summary"],["book","Online and manual activity"],
+    for(const [kind,heading] of [["total",testReport?"TEST totals by currency":"Tax preparation summary"],
+        ["book",testReport?"Online activity":"Online and manual activity"],
         ["category","By income category"],["plan","By purchased plan"],["source","By lead source"],
         ["day","Daily totals (UTC, unreconciled)"]]){
       const rows=report.rows.filter(row=>row.kind===kind);
@@ -401,13 +409,15 @@
       fragment.append(section);
     }
     billingResults.replaceChildren(fragment);
-    billingStatus.textContent=report.rows.length
+    billingStatus.textContent=testReport
+      ? "TEST ledger only. Settlement and revenue are unverified."
+      : report.rows.length
       ? "Provisional ledger activity. Verify settlement and exclude any test activity before recognizing revenue."
       : "No successful online entries or recorded manual receipts in this period.";
     exportButton.hidden=!report.ledger.length||!can("people.export");
   }
 
-  function saveLedger(ledger){
+  function saveLedger(ledger,testReport){
     const escape=value=>{
       const text=String(value);
       const prefix=typeof value==="string"&&/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(text)?"'":"";
@@ -419,7 +429,7 @@
     const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
     const link=tag("a");
     link.href=url;
-    link.download="billing-"+billingFrom.value+"-to-"+billingThrough.value+".csv";
+    link.download=(testReport?"test-billing-":"billing-")+billingFrom.value+"-to-"+billingThrough.value+".csv";
     link.click();
     window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
@@ -447,7 +457,7 @@
       if(!billingTasks.current(task))return;
       if(error||!canReadBilling()||(exporting&&!can("people.export")))throw Error("Billing unavailable");
       renderBilling(data);
-      if(exporting&&data.ledger.length)saveLedger(data.ledger);
+      if(exporting&&data.ledger.length)saveLedger(data.ledger,data.test_only===true);
     }catch{
       if(billingTasks.current(task))billingStatus.textContent="Billing report unavailable. Check your access and try again.";
     }finally{

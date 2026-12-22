@@ -1,3 +1,11 @@
+## Billing ledger and account verification · TEST preview #350 · December 22, 2026
+
+The billing-specific private TEST security key authenticated on the same environment as the hosted TEST fields. Account mode, company and both expected currency routes matched. A separate processor report confirmed both aliases. The temporary read-only check is retired. The current authorization transport is still isolated on a different host. Keep public submission off. No transaction or signed delivery is claimed.
+
+The [isolated TEST report](supabase/environment-migrations/billing-preview-336/20261222142131_rva_350_owner_test_billing_report.sql) projects the existing ledger for the Owner panel and CSV. The installer requires the preview receipt protections, sandbox constraints, active session function and no existing public report. The wrapper enforces the exact preview origin, Owner role, session, permissions and contact scope. Test labels distinguish unverified TEST activity. Receipt simulations and related reversals are excluded. No default migration or production report change. Installation and authenticated acceptance remain outstanding.
+
+Run `node --test tests/billing-owner-report.cjs` with `RVA_TEST_POSTGRES_BIN` pointing to local PostgreSQL 17 binaries to include the temporary database tests.
+
 ## CAD authorization verification · TEST preview #350 · December 21, 2026
 
 Each authorization and release query on #350 now requires a single unambiguous processor value matching the configured CAD route. The transaction identifier, order, currency, amount and successful action checks still apply. Unverifiable holds stay under review and a failed original check prevents the release request. This does not change transport hosts, payment permissions, subscription terms or gateway settings.
