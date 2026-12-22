@@ -86,6 +86,13 @@
     return [measurement.format(value), unit].filter(Boolean).join(' ');
   }
 
+  function appendRows(body, rows) {
+    for (const row of rows) {
+      const tr = body.insertRow();
+      for (const value of row) tr.insertCell().textContent = value;
+    }
+  }
+
   function appendTable(document, card, label, columns, rows) {
     const details = element(document, 'details', 'rva-progress-details');
     const summary = element(document, 'summary', '', label);
@@ -96,14 +103,78 @@
       title.scope = 'col';
       head.append(title);
     }
-    const body = table.createTBody();
-    for (const row of rows) {
-      const tr = body.insertRow();
-      for (const value of row) tr.insertCell().textContent = value;
-    }
+    appendRows(table.createTBody(), rows);
     details.append(summary, table);
     card.append(details);
     return details;
+  }
+
+  // The chart covers a week or a month. Read the member's individual entries
+  // separately, including earlier dates and multiple readings on the same day.
+  const historyPage = 25;
+  async function historyRows(client, contactId, kind, offset) {
+    const weight = kind === 'weight';
+    const query = weight
+      ? client.from('my_health_metric_timeline').select('contact_id,metric_key,recorded_at,value_numeric,unit')
+        .eq('metric_key', 'weight').not('value_numeric', 'is', null)
+        .order('recorded_at', { ascending: false }).order('value_numeric').order('unit')
+      : client.from('habit_checkins').select('contact_id,checkin_date,value,client_habits(title,unit)')
+        .order('checkin_date', { ascending: false }).order('id');
+    const { data, error } = await query.eq('contact_id', contactId).range(offset, offset + historyPage);
+    if (error || !Array.isArray(data)) throw Error('History unavailable');
+    // A weight timestamp is an instant. A habit date is already a local day.
+    const dateLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+    return data.map(row => {
+      if (row?.contact_id !== contactId) throw Error('Member mismatch');
+      if (weight) {
+        const stamp = Date.parse(row.recorded_at);
+        if (row.metric_key !== 'weight' || !Number.isFinite(stamp) || !Number.isFinite(row.value_numeric)) throw Error('Invalid weight');
+        return [dateLabel.format(stamp), withUnit(row.value_numeric, row.unit)];
+      }
+      const day = dateStamp(row.checkin_date);
+      if (!Number.isFinite(day) || !Number.isFinite(row.value) || !row.client_habits?.title) throw Error('Invalid check-in');
+      return [longDate.format(day), `${row.client_habits.title} · ${withUnit(row.value, row.client_habits.unit)}`];
+    });
+  }
+
+  function appendHistory(document, card, kind, load) {
+    const weight = kind === 'weight';
+    const details = appendTable(document, card, weight ? 'Weight history' : 'Habit history',
+      weight ? ['Date', 'Weight'] : ['Date', 'Habit'], []);
+    const table = details.querySelector('table');
+    // Long habit names must leave room for dates on the narrow Metrics cards.
+    if (!weight) table.style.tableLayout = 'fixed';
+    const status = element(document, 'p', 'rva-progress-note');
+    status.setAttribute('role', 'status');
+    const more = element(document, 'button', 'rva-progress-habit-link');
+    more.type = 'button';
+    table.hidden = more.hidden = true;
+    details.append(status, more);
+    let started = false;
+    async function next() {
+      if (more.disabled) return;
+      started = true;
+      more.disabled = true;
+      status.textContent = 'Loading entries…';
+      const body = table.tBodies[0];
+      try {
+        const rows = await load(kind, body.rows.length);
+        if (!rows || !details.isConnected) return;
+        appendRows(body, rows.slice(0, historyPage));
+        table.hidden = !body.rows.length;
+        status.textContent = table.hidden ? (weight ? 'No weights recorded yet.' : 'No habit check-ins yet.') : '';
+        more.hidden = rows.length <= historyPage;
+        more.textContent = 'Show older entries';
+      } catch {
+        status.textContent = 'Couldn’t load these entries.';
+        more.hidden = false;
+        more.textContent = 'Try again';
+      } finally {
+        more.disabled = false;
+      }
+    }
+    details.addEventListener('toggle', () => { if (details.open && !started) void next(); });
+    more.addEventListener('click', next);
   }
 
   function renderChart(document, rows, ticks, { habit = false, unit = '' } = {}) {
@@ -191,12 +262,13 @@
     card.append(head);
   }
 
-  function weightCard(document, rows, headingTag, overview = false) {
+  function weightCard(document, rows, headingTag, overview = false, loadHistory) {
     const card = element(document, 'section', 'rva-progress-card rva-progress-weight');
     const latest = rows?.at(-1);
     if (!latest) {
       cardHeading(document, card, headingTag, 'Weight trend');
-      card.append(empty(document, rows ? 'Recorded weights will appear here.' : 'Weight history is unavailable.'));
+      card.append(empty(document, rows ? 'No weights recorded for this period.' : 'The weight trend is unavailable.'));
+      if (loadHistory) appendHistory(document, card, 'weight', loadHistory);
       return card;
     }
 
@@ -217,7 +289,8 @@
     const unitNote = comparable.length < rows.length
       ? element(document, 'p', 'rva-progress-note', 'The trend uses the unit of the latest reading. All recorded units are listed below.') : null;
     if (unitNote && !chartFirst) card.append(unitNote);
-    if (!overview) {
+    if (loadHistory) appendHistory(document, card, 'weight', loadHistory);
+    else if (!overview) {
       appendTable(document, card, 'Recorded weights', ['Date', 'Weight'], rows.slice().reverse().map((row) => [
         longDate.format(row.date), withUnit(row.value, row.unit),
       ]));
@@ -898,7 +971,7 @@
   function render(target, data, {
     headingLevel = 2, usesPageHeader = false, loadPhotos, uploadPhoto, initialPhotoView = false,
     recordMeasurement, measurementSaved = false, submitCheckin, checkinSaved = false, initialTab = 0,
-    program = false, initialBowelView = false, openBowelLog, loadHeight
+    program = false, initialBowelView = false, openBowelLog, loadHeight, loadHistory, pending, isCurrent
   } = {}) {
     const document = target.ownerDocument;
     const heading = `h${headingLevel}`;
@@ -935,7 +1008,28 @@
       tabs.append(button);
       return button;
     });
-    const checkinCard = submitCheckin ? weeklyCheckinCard(document, data?.checkin, submitCheckin, checkinSaved) : null;
+    // Each extra read fills its own slot. The summary, tabs and measurement
+    // form stay usable while it loads, including when a member switches tabs.
+    for (const [key, request] of Object.entries(pending || {})) {
+      request.then(value => {
+        if (!isCurrent()) return;
+        data[key] = value;
+        delete pending[key];
+      });
+    }
+    function whenReady(key, build) {
+      if (!pending?.[key]) return build(data?.[key]);
+      const slot = document.createComment(key);
+      pending[key].then(value => {
+        if (!isCurrent() || !panel.contains(slot) || !root.isConnected) return;
+        slot.replaceWith(build(value));
+      });
+      return slot;
+    }
+    let checkinCard;
+    function checkin(entry) {
+      return checkinCard ||= weeklyCheckinCard(document, entry, submitCheckin, checkinSaved);
+    }
 
     function select(index) {
       buttons.forEach((button, position) => {
@@ -945,15 +1039,15 @@
       panel.setAttribute('aria-labelledby', buttons[index].id);
       panel.classList.toggle('rva-progress-panel-overview', index === 0);
       if (index === 0) {
-        const weightTrend = weightCard(document, weight, cardHeadingTag, true);
+        const weightTrend = weightCard(document, weight, cardHeadingTag, true, loadHistory);
         if (program) {
           panel.replaceChildren(quickTrack(document), programWeek(document, habits, data?.nutrition, first, last), weightTrend);
         } else {
           panel.replaceChildren(weightTrend, habitCard(document, habits, cardHeadingTag, true));
         }
-        panel.append(metricGrid(document, data?.metrics, cardHeadingTag, false));
+        panel.append(whenReady('metrics', rows => metricGrid(document, rows, cardHeadingTag, false)));
         if (recordMeasurement) panel.append(measurementCard(document, (key, value) => recordMeasurement(key, value, 0), measurementSaved));
-        if (checkinCard) panel.append(checkinCard);
+        if (submitCheckin) panel.append(whenReady('checkin', checkin));
       } else if (index === 1) {
         const grid = element(document, 'div', 'rva-progress-grid');
         function showHeight(value) {
@@ -965,21 +1059,22 @@
         if (loadHeight) loadHeight().then(value => { if (grid.isConnected) showHeight(value); });
         else showHeight(data?.height_cm);
         grid.append(habitCard(document, habits, cardHeadingTag), nutritionCard(document, data?.nutrition, cardHeadingTag));
-        if (Number.isSafeInteger(data?.workout_count) && data.workout_count >= 0) {
+        grid.append(whenReady('workout_count', value => {
+          if (!Number.isSafeInteger(value) || value < 0) return document.createDocumentFragment();
           const workouts = element(document, 'section', 'rva-progress-card');
           cardHeading(document, workouts, cardHeadingTag, 'Workouts');
           workouts.append(element(document, 'p', 'rva-progress-note',
-            `${data.workout_count} completed in the last 30 days`));
-          grid.append(workouts);
-        }
-        panel.replaceChildren(metricGrid(document, data?.metrics, cardHeadingTag, true));
-        if (checkinCard) panel.append(healthHistoryCard(document, data?.checkin?.history, cardHeadingTag));
-        panel.append(weightCard(document, weight, cardHeadingTag), grid);
+            `${value} completed in the last 30 days`));
+          return workouts;
+        }));
+        panel.replaceChildren(whenReady('metrics', rows => metricGrid(document, rows, cardHeadingTag, true)));
+        if (submitCheckin) panel.append(whenReady('checkin', entry => healthHistoryCard(document, entry?.history, cardHeadingTag)));
+        panel.append(weightCard(document, weight, cardHeadingTag, false, loadHistory), grid);
         if (recordMeasurement) panel.append(measurementCard(document, (key, value) => recordMeasurement(key, value, 1), measurementSaved));
-        if (data && Object.hasOwn(data, 'additionalMeasurements')) {
-          panel.append(additionalMeasurementsCard(document, data.additionalMeasurements, cardHeadingTag));
+        if (pending?.additionalMeasurements || (data && Object.hasOwn(data, 'additionalMeasurements'))) {
+          panel.append(whenReady('additionalMeasurements', rows => additionalMeasurementsCard(document, rows, cardHeadingTag)));
         }
-        if (checkinCard) panel.append(checkinCard);
+        if (submitCheckin) panel.append(whenReady('checkin', checkin));
       } else if (index === 3) {
         panel.replaceChildren(openBowelLog());
       } else {
@@ -997,6 +1092,7 @@
         if (loadPhotos) loadPhotos(gallery);
         else gallery.append(empty(document, 'Your progress photos will appear here.'));
       }
+      if (index < 2 && loadHistory) appendHistory(document, panel.querySelector('.rva-progress-habits'), 'habit', loadHistory);
     }
 
     buttons.forEach((button, index) => {
@@ -1034,27 +1130,40 @@
   window.addEventListener('rva:local-day', () => currentProgress?.refresh());
   window.addEventListener('pagehide', unmount);
 
+  function read(request) {
+    return Promise.resolve(request).then(result => result?.error ? null : result?.data ?? null, () => null);
+  }
+
+  function summary(client, program) {
+    const dates = { p_end_date: localDate(), p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
+    return { dates, snapshot: read(client.rpc('get_my_client_progress', { p_days: program ? 7 : 30, ...dates })) };
+  }
+
   function mount({ root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, initialPhotoView = false, photoIntake = false,
-    program = false, initialBowelView = false },
+    program = false, initialBowelView = false, overview = summary(client, program) },
     { measurementSaved = false, checkinSaved = false, initialTab = 0, bowelDay, bowelReceipt } = {}) {
     unmount();
     const document = root.ownerDocument;
     const status = empty(document, 'Loading progress…');
     status.setAttribute('role', 'status');
     root.replaceChildren(status);
-    const day = localDate();
+    const { dates, snapshot } = overview;
+    const day = dates.p_end_date;
     let bowel;
-    const reading = async (view, keys) => {
+    const metricKeys = metricDefinitions.flatMap(({ keys }) => keys);
+    const reading = async view => {
       const { data, error } = await client.from(view).select('metric_key,unit,value_numeric,recorded_at')
-        .eq('contact_id', contactId).in('metric_key', keys).not('value_numeric', 'is', null)
-        .order('recorded_at', { ascending: false }).limit(1);
+        .eq('contact_id', contactId).in('metric_key', metricKeys).not('value_numeric', 'is', null)
+        .order('recorded_at', { ascending: false }).limit(100);
       if (error) throw error;
       return data.map(row => ({ ...row, timestamp: Date.parse(row.recorded_at) }))
         .filter(row => Number.isFinite(row.value_numeric) && Number.isFinite(row.timestamp));
     };
-    const dates = { p_end_date: day, p_time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
-    const snapshot = client.rpc('get_my_client_progress', { p_days: program ? 7 : 30, ...dates });
-    const workouts = client.rpc('get_my_client_workout_progress', dates);
+    // my_recent_progress already caps its rows at 100. Fetch it once and
+    // combine it with the latest reading per key from the second view.
+    const metrics = Promise.allSettled([reading('my_health_metric_latest'), reading('my_recent_progress')])
+      .then(results => results.some(result => result.status === 'fulfilled')
+        ? results.flatMap(result => result.value || []).sort((left, right) => right.timestamp - left.timestamp) : null);
     // Older TEST schemas expose the same member-scoped latest readings but
     // lack the dedicated measurements RPC. Never fall back on an access denial.
     const optionalReadings = Promise.resolve(client.rpc('get_my_progress_measurement_fields')).then(result => {
@@ -1062,8 +1171,12 @@
       return client.from('my_health_metric_latest').select('metric_key,unit,value_numeric,recorded_at')
         .eq('contact_id', contactId).in('metric_key', additionalMeasurements).not('value_numeric', 'is', null);
     });
-    const checkin = client.rpc('get_my_weekly_progress_checkin', { p_time_zone: dates.p_time_zone });
-    const readings = metricDefinitions.flatMap(({ keys }) => [reading('my_health_metric_latest', keys), reading('my_recent_progress', keys)]);
+    const pending = {
+      metrics,
+      workout_count: read(client.rpc('get_my_client_workout_progress', dates)),
+      additionalMeasurements: read(optionalReadings).then(rows => Array.isArray(rows) ? rows : null),
+      checkin: read(client.rpc('get_my_weekly_progress_checkin', { p_time_zone: dates.p_time_zone }))
+    };
     const pageOptions = { root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, photoIntake, program };
     const isCurrent = () => currentProgress?.refresh === refresh && sessionCurrent();
     // Intake is optional on TEST. Only Metrics uses height, once per member view.
@@ -1129,16 +1242,16 @@
       }
     }
 
-    Promise.allSettled([snapshot, workouts, optionalReadings, checkin, ...readings])
-      .then(([summary, workout, added, weekly, ...results]) => {
+    async function loadHistory(kind, offset) {
+      if (!isCurrent()) return null;
+      const rows = await historyRows(client, contactId, kind, offset);
+      return isCurrent() ? rows : null;
+    }
+
+    snapshot.then(data => {
       if (!isCurrent()) return;
-      const metrics = results.some(result => result.status === 'fulfilled')
-        ? results.flatMap(result => result.value || []).sort((left, right) => right.timestamp - left.timestamp) : null;
-      const data = summary.status === 'fulfilled' && !summary.value?.error ? summary.value?.data : null;
-      const workout_count = workout.status === 'fulfilled' && !workout.value?.error ? workout.value?.data : null;
-      const additionalMeasurements = added.status === 'fulfilled' && !added.value?.error && Array.isArray(added.value?.data) ? added.value.data : null;
-      const checkin = weekly.status === 'fulfilled' && !weekly.value?.error ? weekly.value?.data : null;
-      render(root, { ...data, metrics, workout_count, additionalMeasurements, checkin }, {
+      render(root, { ...data }, {
+        pending, isCurrent, loadHistory,
         headingLevel: usesPageHeader ? 1 : 2, usesPageHeader, measurementSaved, recordMeasurement, submitCheckin, checkinSaved, initialTab,
         initialPhotoView, program, initialBowelView, loadHeight,
         openBowelLog() {
@@ -1157,12 +1270,14 @@
         if (!bowel?.card.contains(event.target) && event.target.closest('form') && event.target.type !== 'file') draft = true;
       });
       if (measurementSaved) root.querySelector('.rva-progress-measurement [role="status"]')?.focus();
-      if (checkinSaved) root.querySelector('[data-checkin-receipt]')?.focus();
+      if (checkinSaved) pending.checkin.then(() => {
+        if (isCurrent()) root.querySelector('[data-checkin-receipt]')?.focus();
+      });
       if (initialPhotoView && window.location.hash === '#progress-photo-intake') {
         root.querySelector('#progress-photo-intake')?.focus();
       }
     });
   }
 
-  window.RVAClientProgress = Object.freeze({ render, mount, unmount });
+  window.RVAClientProgress = Object.freeze({ render, mount, unmount, summary });
 })();

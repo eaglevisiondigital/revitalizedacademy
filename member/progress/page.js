@@ -13,7 +13,7 @@
   const initialPhotoView = params.get('view') === 'photos';
   const program = params.get('section') === 'program';
   const navTabs = [
-    ['Overview', 'Overview weight trend'],
+    ['Overview', 'Overview weight trend weight history habit history'],
     ['Metrics', 'Metrics measurements height energy cognitive clarity stress healthy history sleep mood body fat muscle mass waist thigh arm neck habits workout nutrition weekly check-in'],
     ['Photos', 'Photos progress photo gallery'],
     ['Bowel log', 'Bowel log bowel movements bowel history Bristol stool digestion'],
@@ -105,6 +105,9 @@
         return;
       }
       if (identity === user.id) return;
+      // The summary RPC scopes itself to the signed-in member. After the paid
+      // gate it can run alongside contact lookup. Both must finish before paint.
+      const overview = window.RVAClientProgress.summary(client, program);
       const member = await client.from('my_member_dashboard').select('contact_id').eq('user_id',user.id).maybeSingle();
       if (run !== attempt) return;
       if (member.error || !member.data?.contact_id) throw member.error || Error('Member scope unavailable');
@@ -115,7 +118,7 @@
       const opened = ++view;
       window.RVAClientProgress.mount({
         root:workspace,client,contactId:member.data.contact_id,usesPageHeader:true,
-        initialPhotoView, photoIntake: true, program,
+        initialPhotoView, photoIntake: true, program, overview,
         initialBowelView: program && !initialPhotoView && ['bowel', 'daily'].includes(params.get('action')),
         isCurrent:() => view === opened && identity === user.id,
       });

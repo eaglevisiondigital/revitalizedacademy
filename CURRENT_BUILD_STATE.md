@@ -1,3 +1,13 @@
+## Member app fixes · December 22, 2026 · Draft #425
+
+[Round A](https://github.com/eaglevisiondigital/revitalizedacademy/pull/425) restores the main Health Score on Today and lets a member remove the resume prompt across sessions. The dashboard markup disappeared in `7c13b011`, before #417. Detox opens the member’s assigned detox guides and links to the bowel log. The drawer still opens Program library.
+
+Progress shows dated weight and habit entries on demand, newest first, 25 per page. It requested two views for each of six groups of measurements and waited for all 16 reads. It now requests each view once and can show the overview while the other cards load. The [baseline preview](https://6b2afc6deeaef8f9f98b9d92--revitalizedacademy.netlify.app/member/) uses the previous Progress code.
+
+Workouts uses personal assignments for both For You and Library. The player keeps #422’s formatter and hides the duplicate prescription in the selected row. Stored prescriptions are unchanged. The `assigned_workout_visibility` migration ran on Supabase TEST only (ledger version `20261222224352`). Two synthetic members each saw six templates before the policy. The same database checks returned two and one respectively afterward, matching their assignments. Do not reapply the file to TEST.
+
+See the draft for [hosted checks](https://github.com/eaglevisiondigital/revitalizedacademy/pull/425). Signed-in acceptance, DT’s grade and production publication remain open.
+
 ## Progress bowel log · December 22, 2026 · Draft #420
 
 My Program → Progress → Quick track → Bowel movement opens the Bowel log tab. Progress and Nutrition share the existing diary, edit and delete controls, and trailing counts. Metrics keeps the last earlier Bristol measurement read-only. [Local screenshots](docs/engineering/progress-bowel-log/README.md) cover editing.
