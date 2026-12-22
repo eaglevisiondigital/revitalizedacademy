@@ -7,7 +7,7 @@ module.exports = async function walk(page, receipt, stage) {
   const project = 'https://' + ref + '.supabase.co';
   const note = 'TEST 420 ' + commit.slice(0, 7);
   const b = key => page.locator('[data-bowel="' + key + '"]');
-  let entry;
+  let entry, time;
   const pending = [];
   receipt.intakeRequests = 0;
   receipt.httpErrors = [];
@@ -29,7 +29,10 @@ module.exports = async function walk(page, receipt, stage) {
         record.entries = result.items.length;
         record.count7 = result.count_7;
         record.count30 = result.count_30;
-        if (record.entries) record.sameEntry = result.items[0].id === entry;
+        if (record.entries) {
+          record.sameEntry = result.items[0].id === entry;
+          record.time = result.items[0].log_time.slice(0, 5);
+        }
       } else if (rpc === 'save_my_bowel_entry') entry = result;
       else if (rpc === 'delete_my_bowel_entry') record.sameEntry = result === true && response.request().postDataJSON().p_id === entry;
       else record.allowed = result === true;
@@ -43,7 +46,7 @@ module.exports = async function walk(page, receipt, stage) {
     assert.equal(await rows.count(), total);
     if (total) {
       await rows.getByText(note, { exact: true }).waitFor();
-      await rows.getByText('08:15 · Bristol type 4', { exact: true }).waitFor();
+      await rows.getByText(time + ' · Bristol type 4', { exact: true }).waitFor();
     }
     assert.equal(await b('status').innerText(), status);
     assert.equal(await page.getByRole('tab', { selected: true }).innerText(), 'Bowel log');
@@ -66,9 +69,21 @@ module.exports = async function walk(page, receipt, stage) {
   await page.getByRole('link', { name: 'Bowel movement', exact: true }).click();
   await capture('empty', 0);
   stage('form');
+  // Compare the form's unmodified default with an independent Chicago wall clock.
+  const before = Date.now();
   await b('details').click();
+  time = await b('time').inputValue();
+  const after = Date.now();
+  const clock = zone => new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  });
+  const central = clock('America/Chicago');
+  const instant = [before, after].find(ms => central.format(ms) === time);
+  assert(instant, 'Form time must match Chicago');
+  receipt.clock = { instant: new Date(instant).toISOString(), utc: clock('UTC').format(instant),
+    chicago: central.format(instant), form: time };
+  assert.equal(await b('date').inputValue(), new Intl.DateTimeFormat('sv-SE', { timeZone: receipt.zone }).format(instant));
   await b('note').fill(note);
-  await b('time').fill('08:15');
   await b('type').selectOption('4');
   await b('save').click();
   await capture('saved', 1, 'Entry saved.');
@@ -92,5 +107,38 @@ module.exports = async function walk(page, receipt, stage) {
   const reads = requests.filter(r => r.rpc === 'get_my_bowel_day');
   assert.deepEqual(reads.map(r => r.entries), [0, 1, 1, 0, 0]);
   assert(reads.every(r => r.day === steps[0].date && r.entries === r.count7 && r.entries === r.count30 && (!r.entries || r.sameEntry)));
+  assert(reads.filter(r => r.entries).every(r => r.time === time));
   assert.equal(receipt.intakeRequests, 0);
+  assert.deepEqual(receipt.httpErrors, []);
+};
+
+// TEST restricts the profile RPC to a separate set of named synthetic users.
+// Run in a new browser context, without changing anyone's entitlement.
+module.exports.intake = async function checkIntake(page, receipt, stage) {
+  const { origin, ref, images, requests } = receipt;
+  const endpoints = ['/rest/v1/rpc/review_member_profile', '/rest/v1/my_client_files'];
+  const pending = [];
+  receipt.httpErrors ??= [];
+  page.on('response', response => {
+    const url = new URL(response.url());
+    if (response.status() >= 400) receipt.httpErrors.push({ path: url.pathname, status: response.status() });
+    if (url.origin !== 'https://' + ref + '.supabase.co' || !endpoints.includes(url.pathname)) return;
+    const record = { at: new Date().toISOString(), path: url.pathname, status: response.status() };
+    requests.push(record);
+    pending.push(response.headerValue('sb-request-id').then(id => { record.requestId = id; }));
+  });
+  stage('signed-in intake');
+  const intake = await page.goto(origin + '/member/intake/');
+  assert(intake.status() === 200 && page.url() === origin + '/member/intake/');
+  const profile = page.locator('main > [role=status]').filter({ hasText: /^Profile (complete|in progress|not started)$/ });
+  await profile.waitFor();
+  await page.locator('#profile #coaching-plan p').waitFor();
+  assert.equal(await page.locator('#profile #coaching-plan h2').innerText(), 'Coaching plan');
+  receipt.intake = { url: page.url(), status: intake.status(), netlifyRequest: await intake.headerValue('x-nf-request-id'),
+    title: await page.locator('h1').innerText(), state: await profile.innerText() };
+  // Keep all questionnaire answers and files out of the proof.
+  images.intake = (await page.screenshot({ animations: 'disabled', mask: [page.locator('#profile')] })).toString('base64');
+  await Promise.all(pending);
+  for (const path of endpoints) assert(requests.some(r => r.path === path && r.status === 200));
+  assert.deepEqual(receipt.httpErrors, []);
 };

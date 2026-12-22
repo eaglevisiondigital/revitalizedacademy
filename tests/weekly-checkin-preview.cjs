@@ -155,6 +155,23 @@ test('draft 420 builds only the TEST member preview and accepts only its own two
   assert.match(read(out, 'index.html'), /member\/progress\//);
   assert.doesNotMatch(read(out, 'index.html'), /portal\//);
   assert.match(read(out, 'member/progress/index.html'), /\/js\/supabase\.min\.js/);
+  const { window } = new JSDOM(read(out, 'member/intake/index.html'), { url: env.DEPLOY_PRIME_URL + '/member/intake/' });
+  t.after(() => window.close());
+  const { document } = window;
+  assert.equal(document.querySelector('h1').textContent, 'Complete your profile');
+  assert.ok(document.querySelector('script[src="/js/supabase.min.js"]'));
+  assert.ok(document.querySelector('link[rel="icon"]'));
+  assert.ok(document.querySelector('script[src="/js/vitality-question-catalog.js"]'));
+  assert.equal(read(out, 'js/vitality-question-catalog.js'), read(path.resolve(__dirname, '..'), 'portal/vitality-question-catalog.js'));
+  for (const asset of document.querySelectorAll('script[src],link[href],img[src]')) {
+    const url = new URL(asset.src || asset.href);
+    assert.equal(url.origin, env.DEPLOY_PRIME_URL);
+    assert.ok(fs.existsSync(path.join(out, url.pathname)), url.pathname);
+  }
+  for (const name of ['intake.js', 'questions.js', 'health-questions.js', 'health-guide.js', 'intake.css']) {
+    const file = 'member/intake/' + name;
+    assert.equal(read(out, file), read(path.resolve(__dirname, '..'), file));
+  }
   assert.match(read(out, '_headers'), new RegExp("connect-src 'self' https://" + projectRef));
   for (const file of ['member/progress/progress.js', 'member/nutrition/bowel-logging.js', 'member/navigation/local-day.js']) {
     assert.equal(read(out, file), read(path.resolve(__dirname, '..'), file));

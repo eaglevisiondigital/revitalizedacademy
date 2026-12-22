@@ -1,7 +1,7 @@
 'use strict';
 
-// Optional post-deploy check. Only the synthetic member's single-use sign-in
-// and a private upload grant for one receipt enter this preview build.
+// Optional post-deploy check. Uses one-use synthetic sign-ins and a private
+// upload grant for one receipt. The browser contexts never share storage.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
@@ -13,7 +13,8 @@ const backend = 'https://' + ref + '.supabase.co';
 exports.onSuccess = async ({ utils, constants }) => {
   const env = process.env;
   const signedIn = !!env.RVA_420_WALK_6FCD12;
-  let stage = 'preview guard', dir, browser, session;
+  let stage = 'preview guard', dir, browser;
+  const sessions = [];
   const origin = env.DEPLOY_URL, commit = env.COMMIT_REF;
   const receipt = { origin, commit, ref, steps: [], requests: [], images: {}, ok: false };
   let upload;
@@ -27,12 +28,12 @@ exports.onSuccess = async ({ utils, constants }) => {
     assert(/^sb_publishable_[\w-]+$/.test(env.RVA_R12_PREVIEW_PUBLISHABLE_KEY));
     const spec = signedIn && JSON.parse(env.RVA_420_WALK_6FCD12);
     if (signedIn) {
-      assert(spec.commit === commit && /^[a-f0-9]{32,128}$/.test(spec.otp));
+      assert(spec.commit === commit && [spec.otp, spec.intakeOtp].every(token => /^[a-f0-9]{32,128}$/.test(token)));
       assert(/^\/object\/upload\/sign\/review-338-private\/bowel-420-[a-f0-9]{24}\/receipt\.json\?token=[\w.-]+$/.test(spec.upload));
       upload = spec.upload;
     }
     stage = 'hosted files';
-    for (const file of ['weekly-build.json', 'runtime-config.js', 'member/progress/progress.js', 'member/nutrition/bowel-logging.js']) {
+    for (const file of ['weekly-build.json', 'runtime-config.js', 'member/progress/progress.js', 'member/nutrition/bowel-logging.js', 'member/intake/intake.js']) {
       const response = await fetch(origin + '/' + file, { redirect: 'error', signal: AbortSignal.timeout(15000) });
       assert(response.ok);
       const contents = await response.text();
@@ -51,31 +52,49 @@ exports.onSuccess = async ({ utils, constants }) => {
     browser = await chromium.launch({ executablePath: bin.stdout.trim(), env: clean,
       args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-gpu'] });
     receipt.browser = browser.version();
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, timezoneId: 'America/Chicago',
-      locale: 'en-US', reducedMotion: 'reduce', serviceWorkers: 'block' });
+    const options = { viewport: { width: 390, height: 844 }, timezoneId: 'America/Chicago',
+      locale: 'en-US', reducedMotion: 'reduce', serviceWorkers: 'block' };
+    const page = await browser.newPage(options);
     page.setDefaultTimeout(18000);
     stage = 'signed-out access gate';
     const gate = await page.goto(origin + '/member/progress/?section=program');
     assert(gate.ok() && new URL(page.url()).origin === origin);
     await page.getByText('Sign in through your account to view your progress.', { exact: true }).waitFor();
     assert(await page.evaluate(ref => window.RVA_ENV?.projectRef === ref && window.RVA_ENV.environment === 'staging', ref));
+    stage = 'intake route';
+    const failures = [];
+    page.on('response', response => { if (response.status() >= 400) failures.push(response.status()); });
+    const intake = await page.goto(origin + '/member/intake/');
+    assert(intake.status() === 200 && page.url() === origin + '/member/intake/');
+    await page.getByText('Return to your account to sign in again.', { exact: true }).waitFor();
+    assert.deepEqual(failures, []);
     if (!signedIn) {
       receipt.ok = true;
       return;
     }
-    stage = 'synthetic TEST sign-in';
-    const response = await fetch(backend + '/auth/v1/verify', { method: 'POST', redirect: 'error',
-      headers: { apikey: env.RVA_R12_PREVIEW_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'email', token_hash: spec.otp }) });
-    assert(response.ok);
-    session = await response.json();
-    assert(session.user.id === 'd58fdba5-0a06-4aa8-b18d-c5e217f3942c' && /^rva-.*@example\.invalid$/i.test(session.user.email));
+    const walk = require('./walk.cjs');
+    for (const [name, otp, id, check] of [
+      ['diary', spec.otp, 'd58fdba5-0a06-4aa8-b18d-c5e217f3942c', walk],
+      ['profile', spec.intakeOtp, '68141214-0000-4000-8000-000000000003', walk.intake],
+    ]) {
+      stage = name + ' TEST sign-in';
+      const response = await fetch(backend + '/auth/v1/verify', { method: 'POST', redirect: 'error',
+        headers: { apikey: env.RVA_R12_PREVIEW_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'email', token_hash: otp }) });
+      assert(response.ok);
+      const session = await response.json();
+      sessions.push(session);
+      assert(session.user.id === id && /^[a-z0-9_.+-]+@example\.invalid$/i.test(session.user.email));
+      const member = await browser.newPage(options);
+      member.setDefaultTimeout(18000);
+      await member.addInitScript(({ origin, ref, session }) => {
+        const key = 'sb-' + ref + '-auth-token';
+        if (location.origin === origin && !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(session));
+      }, { origin, ref, session });
+      await check(member, receipt, next => { stage = next; });
+      await member.close();
+    }
     receipt.synthetic = true;
-    await page.addInitScript(({ origin, ref, session }) => {
-      const key = 'sb-' + ref + '-auth-token';
-      if (location.origin === origin && !localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(session));
-    }, { origin, ref, session });
-    await require('./walk.cjs')(page, receipt, next => { stage = next; });
     receipt.ok = true;
     stage = 'complete';
   } catch {
@@ -84,11 +103,12 @@ exports.onSuccess = async ({ utils, constants }) => {
   } finally {
     if (browser) await browser.close();
     if (dir) await fs.rm(dir, { recursive: true, force: true });
-    if (session) {
+    if (sessions.length) receipt.signedOut = true;
+    for (const session of sessions) {
       const result = await fetch(backend + '/auth/v1/logout?scope=local', { method: 'POST', redirect: 'error',
         headers: { apikey: env.RVA_R12_PREVIEW_PUBLISHABLE_KEY, Authorization: 'Bearer ' + session.access_token }
       }).catch(() => null);
-      receipt.signedOut = !!result?.ok;
+      receipt.signedOut &&= !!result?.ok;
     }
     receipt.stage = stage;
     if (upload) {
@@ -104,7 +124,7 @@ exports.onSuccess = async ({ utils, constants }) => {
       return utils.build.failPlugin('Hosted TEST failed at ' + stage);
     }
     if (!signedIn) return utils.status.show({ title: 'Hosted TEST access gate passed',
-      summary: 'Chromium verified the signed-out Progress gate on TEST and matched the deployed diary files to ' + commit });
-    utils.status.show({ title: 'Hosted TEST diary passed', summary: 'Saved, reloaded, deleted and reloaded. Totals returned to zero.' });
+      summary: 'Chromium verified the Progress and intake sign-in gates and matched TEST files to ' + commit });
+    utils.status.show({ title: 'Hosted TEST diary passed', summary: 'Chicago history persisted, delete survived reload, totals returned to zero and intake loaded.' });
   }
 };

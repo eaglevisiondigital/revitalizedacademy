@@ -44,7 +44,11 @@ window.RVA_PUBLIC_CONFIG = { ...${JSON.stringify(config)}, appOrigin: location.o
 function publicFiles(memberOnly) {
   const files = new Set(memberOnly ? [] : require('../../../config/public-files.json').filter(file =>
     /^portal\/(?:[\w-]+\.(?:css|js)|index\.html|affiliate-office\/shell\.css)$/.test(file)));
-  if (!memberOnly) files.add('portal/manifest.webmanifest');
+  if (memberOnly) {
+    for (const file of ['index.html', 'intake.css', 'intake.js', 'questions.js', 'health-questions.js', 'health-guide.js']) {
+      files.add('member/intake/' + file);
+    }
+  } else files.add('portal/manifest.webmanifest');
   for (const file of [
     'js/environment.js', 'js/foundations-pricing.js', 'css/dashboard-splash.css', 'css/review-standard.css',
     'assets/images/revitalized-icon-approved.png', 'assets/images/revitalized-logo-dark-approved-v69.png',
@@ -65,6 +69,10 @@ function publicFiles(memberOnly) {
 
 function html(file, source, files) {
   let page = source.replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2\.57\.4\/dist\/umd\/supabase(?:\.min)?\.js/g, '/js/supabase.min.js');
+  if (file === 'member/intake/index.html') {
+    page = page.replace('/portal/vitality-question-catalog.js', '/js/vitality-question-catalog.js')
+      .replace('</head>', '<link rel="icon" href="/assets/images/revitalized-icon-approved.png">\n</head>');
+  }
   // The full portal references archive-only owner tooling and external upload libraries.
   if (file === 'portal/index.html') {
     page = page.replace(/<(?:script [^>]*src|link [^>]*href)="([^"?]+)(?:\?[^"]*)?"[^>]*>(?:<\/script>)?/g, (tag, url) => {
@@ -100,6 +108,8 @@ function build({ commit, publishableKey, origin, immutable }, out) {
     const source = read(file);
     write(file, file.endsWith('.html') ? html(file, source.toString(), files) : source);
   }
+  // Intake shares a public question catalog. Keep the staff portal out of the member preview.
+  if (memberOnly) write('js/vitality-question-catalog.js', read('portal/vitality-question-catalog.js'));
   write('js/supabase.min.js', read(sdk));
   write('runtime-config.js', runtime);
   const title = memberOnly ? 'RVA member progress · TEST' : 'RVA weekly check-in · TEST';
