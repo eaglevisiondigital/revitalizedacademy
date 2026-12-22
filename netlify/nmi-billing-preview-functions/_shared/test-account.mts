@@ -11,7 +11,7 @@ function invalid(): never {
   throw Error('Unverified TEST account');
 }
 
-async function readReport(key: string, type: Report, transport: typeof fetch) {
+async function readReport(key: string, type: Report, transport: typeof fetch, trace: number[]) {
   const body = new URLSearchParams({security_key: key, report_type: type});
   if (type === 'profile') body.set('processor_details', 'true');
   const response = await transport(queryUrl, {
@@ -19,7 +19,7 @@ async function readReport(key: string, type: Report, transport: typeof fetch) {
     cache: 'no-store', signal: AbortSignal.timeout(6000),
   });
   if (response.status !== 200 || response.redirected || !response.body ||
-      Number(response.headers.get('content-length')) > maxBytes) invalid();
+      Number(response.headers.get('content-length')) > maxBytes) {trace.push(1);invalid();}
 
   const parser = new SaxesParser();
   const tags: string[] = [];
@@ -29,11 +29,11 @@ async function readReport(key: string, type: Report, transport: typeof fetch) {
   let processor: {id?: string; currencies: Set<string>} | undefined;
   let text = '';
   const checkMerchant = (value: string) => {
-    if (merchantId || value.trim() !== '1376550') invalid();
+    if (merchantId || value.trim() !== '1376550') {trace.push(2);invalid();}
     merchantId = true;
   };
   const checkProcessor = (value: string) => {
-    if (!processor || processor.id !== undefined) invalid();
+    if (!processor || processor.id !== undefined) {trace.push(3);invalid();}
     processor.id = value.trim();
   };
   const collectCurrency = (value: string) => {
@@ -46,26 +46,26 @@ async function readReport(key: string, type: Report, transport: typeof fetch) {
   let scalar = false;
   parser.on('doctype', invalid);
   parser.on('opentag', ({name, attributes}) => {
-    if (scalar || /^error(?:$|_)/i.test(name) || tags.length > 32) invalid();
+    if (scalar || /^error(?:$|_)/i.test(name) || tags.length > 32) {trace.push(4);invalid();}
     tags.push(name);
     text = '';
     const path = tags.join('/');
-    if (tags.length === 1 && name !== 'nm_response') invalid();
+    if (tags.length === 1 && name !== 'nm_response') {trace.push(5);invalid();}
     if (modeTag.test(name) && path !== 'nm_response/test_mode_enabled' &&
-        path !== 'nm_response/account_details/test_mode_enabled') invalid();
-    if (Object.keys(attributes).some(k => modeTag.test(k))) invalid();
+        path !== 'nm_response/account_details/test_mode_enabled') {trace.push(6);invalid();}
+    if (Object.keys(attributes).some(k => modeTag.test(k))) {trace.push(7);invalid();}
     if (path === 'nm_response/merchant') {
-      if (merchant) invalid();
+      if (merchant) {trace.push(8);invalid();}
       merchant = true;
       if (attributes.id !== undefined) checkMerchant(attributes.id);
       if (attributes.merchant_id !== undefined) checkMerchant(attributes.merchant_id);
     }
     if (path === 'nm_response/account_details') {
-      if (account) invalid();
+      if (account) {trace.push(9);invalid();}
       account = true;
     }
     if (path === 'nm_response/processors') {
-      if (processors) invalid();
+      if (processors) {trace.push(10);invalid();}
       processors = true;
     }
     if (path === item) {
@@ -90,15 +90,15 @@ async function readReport(key: string, type: Report, transport: typeof fetch) {
     const path = tags.join('/');
     const value = text.trim();
     if (name === 'test_mode_enabled') {
-      if (mode || !/^(true|1|enabled|yes|on)$/i.test(value)) invalid();
+      if (mode || !/^(true|1|enabled|yes|on)$/i.test(value)) {trace.push(11);invalid();}
       mode = true;
     }
     if (path === 'nm_response/account_details/account_status') {
-      if (active || !/^active$/i.test(value)) invalid();
+      if (active || !/^active$/i.test(value)) {trace.push(12);invalid();}
       active = true;
     }
     if (path === 'nm_response/merchant/company') {
-      if (company || value !== 'Champion Life Giving TEST') invalid();
+      if (company || value !== 'Champion Life Giving TEST') {trace.push(13);invalid();}
       company = true;
     }
     if (name === 'merchant_id' || path === 'nm_response/merchant/id') checkMerchant(value);
@@ -107,7 +107,7 @@ async function readReport(key: string, type: Report, transport: typeof fetch) {
     if (path === item) {
       const id = processor?.id;
       if (processor && id && expected.includes(id)) {
-        if (routes.has(id) || processor.currencies.size !== 2) invalid();
+        if (routes.has(id) || processor.currencies.size !== 2) {trace.push(14);invalid();}
         routes.add(id);
       }
       processor = undefined;
@@ -124,21 +124,21 @@ async function readReport(key: string, type: Report, transport: typeof fetch) {
       const {value, done} = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > maxBytes) invalid();
+      if (size > maxBytes) {trace.push(15);invalid();}
       parser.write(decoder.decode(value, {stream: true}));
     }
     parser.write(decoder.decode()).close();
   } finally {
     await reader.cancel();
   }
-  return mode && (type === 'test_mode_status' || (company && routes.size === expected.length));
+  trace.push(100+Number(mode),200+Number(company),300+routes.size);return mode && (type === 'test_mode_status' || (company && routes.size === expected.length));
 }
 
-export async function verifyTestAccount(securityKey: string, transport: typeof fetch): Promise<boolean> {
+export async function verifyTestAccount(securityKey: string, transport: typeof fetch, trace:number[]=[]): Promise<boolean> {
   try {
     if (!securityKey || securityKey.trim() !== securityKey) return false;
-    return await readReport(securityKey, 'test_mode_status', transport) &&
-      await readReport(securityKey, 'profile', transport);
+    return await readReport(securityKey, 'test_mode_status', transport,trace) &&
+      await readReport(securityKey, 'profile', transport,trace);
   } catch {
     // No raw errors, credentials, merchant details or response payloads leave this boundary.
     return false;
