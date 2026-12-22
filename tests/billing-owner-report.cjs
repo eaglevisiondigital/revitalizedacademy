@@ -187,6 +187,19 @@ test('Disposable PostgreSQL reconciles the TEST books and enforces the Owner bou
     assert.equal(result.ledger.length,8);
     assert.doesNotMatch(JSON.stringify(result),/private|provider|@|_id|merchant|sandbox|nmi/i);
     assert.equal(result.ledger.find(r=>r.plan==='Monthly coaching').net,9900);
+    // Older TEST contacts have only attribution fields, never a referral.
+    // Keep all amounts and classifications intact and leave the source unknown.
+    await q('begin; reset role');
+    try {
+      await q('alter table public.contacts rename column referral_source to first_source');
+      await q('set role authenticated');
+      const older=await report();
+      assert.deepEqual(older,await report(true));
+      assert.deepEqual(older.ledger,result.ledger.map(row=>({...row,source:'Unrecorded'})));
+      assert.deepEqual(older.rows.filter(r=>r.kind!=='source'),result.rows.filter(r=>r.kind!=='source'));
+    } finally {
+      await q('rollback');
+    }
     for(const [currency,incoming,refunds,voids,net] of [['CAD',12300,1600,2400,8300],['USD',8900,0,0,8900]]){
       const rows=result.rows.filter(row=>row.currency===currency);
       for(const kind of ['total','day','category','book','source','plan']){

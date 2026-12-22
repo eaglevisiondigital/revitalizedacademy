@@ -93,10 +93,12 @@ begin
       when r.plan_code='holistic_foundations_3_month' then 'Holistic Foundations, three months'
       when nullif(btrim(r.plan_code),'') is not null then 'Other program plan'
       else 'No linked plan' end as plan,
-      case when nullif(btrim(c.referral_source),'') is null then 'Unrecorded'
-           when btrim(c.referral_source) in ('Facebook','Instagram','Google Search','YouTube',
+      -- The isolated billing schema predates the optional referral field.
+      -- Do not infer a referral from first_source or last_source.
+      case when nullif(referral.label,'') is null then 'Unrecorded'
+           when referral.label in ('Facebook','Instagram','Google Search','YouTube',
              'LinkedIn','TikTok','Friend / Family','Existing Client','Event / Webinar',
-             'Church / Community','Podcast','Email','Sales Rep','Other') then btrim(c.referral_source)
+             'Church / Community','Podcast','Email','Sales Rep','Other') then referral.label
            else 'Unclassified' end as source,
       (private.billing_test_simulated_receipt(l.attempt_id)
         or (a.original_attempt_id is not null and private.billing_test_simulated_receipt(a.original_attempt_id))) as simulation,
@@ -131,6 +133,7 @@ begin
     left join private.payment_invoices paid on paid.subscription_payment_id=h.id
       and paid.contact_id=l.contact_id and paid.currency=l.currency and paid.total_cents=l.amount_cents
     left join public.contacts c on c.id=l.contact_id
+    cross join lateral (select btrim(to_jsonb(c)->>'referral_source') as label) referral
     where l.provider_mode='sandbox' and l.occurred_at>=p_from::timestamptz
       and l.occurred_at<(p_through+1)::timestamptz
   ), entries as materialized (
