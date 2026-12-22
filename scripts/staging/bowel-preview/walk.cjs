@@ -8,6 +8,7 @@ module.exports = async function walk(page, receipt, stage) {
   const note = 'TEST 420 ' + commit.slice(0, 7);
   const b = key => page.locator('[data-bowel="' + key + '"]');
   let entry, time;
+  const readbacks = [];
   const pending = [];
   receipt.intakeRequests = 0;
   receipt.httpErrors = [];
@@ -30,7 +31,8 @@ module.exports = async function walk(page, receipt, stage) {
         record.count7 = result.count_7;
         record.count30 = result.count_30;
         if (record.entries) {
-          record.sameEntry = result.items[0].id === entry;
+          const id = result.items[0].id;
+          readbacks.push(() => { record.sameEntry = id === entry; });
           record.time = result.items[0].log_time.slice(0, 5);
         }
       } else if (rpc === 'save_my_bowel_entry') entry = result;
@@ -42,6 +44,7 @@ module.exports = async function walk(page, receipt, stage) {
     stage(name);
     const expected = total ? '1 entry · 1 in 7 days · 1 in 30 days' : '0 entries · 0 in 7 days · 0 in 30 days';
     await b('counts').filter({ hasText: expected }).waitFor();
+    await Promise.all(pending);
     const rows = b('list').locator('article');
     assert.equal(await rows.count(), total);
     if (total) {
@@ -104,6 +107,7 @@ module.exports = async function walk(page, receipt, stage) {
   assert(requests.some(r => r.allowed));
   assert.equal(requests.filter(r => r.rpc === 'save_my_bowel_entry').length, 1);
   assert.deepEqual(requests.filter(r => r.rpc === 'delete_my_bowel_entry').map(r => r.sameEntry), [true]);
+  for (const compare of readbacks) compare();
   const reads = requests.filter(r => r.rpc === 'get_my_bowel_day');
   assert.deepEqual(reads.map(r => r.entries), [0, 1, 1, 0, 0]);
   assert(reads.every(r => r.day === steps[0].date && r.entries === r.count7 && r.entries === r.count30 && (!r.entries || r.sameEntry)));
@@ -119,6 +123,7 @@ module.exports.intake = async function checkIntake(page, receipt, stage) {
   const endpoints = ['/rest/v1/rpc/review_member_profile', '/rest/v1/my_client_files'];
   const pending = [];
   receipt.httpErrors ??= [];
+  const priorErrors = receipt.httpErrors.length;
   page.on('response', response => {
     const url = new URL(response.url());
     if (response.status() >= 400) receipt.httpErrors.push({ path: url.pathname, status: response.status() });
@@ -137,8 +142,8 @@ module.exports.intake = async function checkIntake(page, receipt, stage) {
   receipt.intake = { url: page.url(), status: intake.status(), netlifyRequest: await intake.headerValue('x-nf-request-id'),
     title: await page.locator('h1').innerText(), state: await profile.innerText() };
   // Keep all questionnaire answers and files out of the proof.
-  images.intake = (await page.screenshot({ animations: 'disabled', mask: [page.locator('#profile')] })).toString('base64');
+  images.intake = (await page.screenshot({ animations: 'disabled', mask: [page.locator('#profile')], maskColor: '#eef3ee' })).toString('base64');
   await Promise.all(pending);
   for (const path of endpoints) assert(requests.some(r => r.path === path && r.status === 200));
-  assert.deepEqual(receipt.httpErrors, []);
+  assert.deepEqual(receipt.httpErrors.slice(priorErrors), []);
 };
