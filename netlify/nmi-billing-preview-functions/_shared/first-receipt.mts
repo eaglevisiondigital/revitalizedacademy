@@ -26,7 +26,7 @@ export async function deliverFirstReceipt(eventId: string, env: Env & {transport
 type FirstReceipt = {job: string; cents: number; currency: string; cycle: number};
 // The server-only lookup also binds the exact membership, plan, consent,
 // initial transaction, signed event and cadence to the captured invoice job.
-const commissionedFirstAmounts = new Set([9900, 10000, 26700, 47400, 82800]);
+const commissionedFirstAmounts = new Set([9900, 10000, 26700, 47400, 82800, 94800]);
 export async function sendMatchedFirstReceipt(lookup: () => Promise<FirstReceipt | null>,
     transport: typeof fetch, bindings: {key: string; from: string}, payer: string) {
   for (const delay of [0, 200, 500, 1000, 2000, 3000]) {

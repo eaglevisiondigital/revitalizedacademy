@@ -31,13 +31,14 @@ test('TEST receipt awaits a qualified mandate and a private capture, with one id
 
 test('no first-cycle delivery on a renewal, altered quote or invalid receipt job',async()=>{
   let calls=0;
-  for(const invalid of [{cycle:2},{currency:'USD'},{cents:8900},{cents:94800},{cents:'26700'},{job:'invalid'}]) {
+  for(const invalid of [{cycle:2},{currency:'USD'},{cents:8900},{cents:94801},{cents:'26700'},{job:'invalid'},
+    {cents:94800,cycle:2},{cents:94800,currency:'USD'},{cents:'94800'}]) {
     assert.equal(await sendMatchedFirstReceipt(async()=>({...paid,...invalid}),async()=>{calls++},bindings,payer),false);
   }
   assert.equal(calls,0);
 });
 test('each commissioned managed original uses its own branded Cycle 1 amount and job',async()=>{
-  for (const cents of [10000,26700,47400,82800]) {
+  for (const cents of [10000,26700,47400,82800,94800]) {
     const receipt={...paid,cents,job:randomUUID()};
     const deliveries=[];
     const transport=billingDelivery(payer,mailbox,[mailbox],async(_,opts)=>{
@@ -51,6 +52,26 @@ test('each commissioned managed original uses its own branded Cycle 1 amount and
     assert.equal(await sendMatchedFirstReceipt(async()=>receipt,transport,bindings,payer),true);
     assert.deepEqual(deliveries,['rva-first-receipt-'+receipt.job]);
   }
+});
+test('annual delivery stays branded, confined to one approved inbox and idempotent by captured job',async()=>{
+  const original={...paid,cents:94800,job:randomUUID()};
+  const accepted=new Map();
+  const transport=billingDelivery(payer,mailbox,[mailbox],async(url,options)=>{
+    assert.equal(url,'https://api.resend.com/emails');
+    const id=new Headers(options.headers).get('idempotency-key');
+    assert.equal(id,'rva-first-receipt-'+original.job);
+    const message=JSON.parse(options.body);
+    assert.deepEqual(message.to,[mailbox]);
+    assert.equal(message.subject,'TEST · Membership payment receipt');
+    assert.equal(message.text,'');
+    assert.match(message.html,/revitalized-logo-dark-approved-v69\.png.*CA\$948\.00.*Membership payment · Cycle 1/s);
+    assert(!message.html.includes(original.job));
+    if(accepted.has(id)) assert.deepEqual(accepted.get(id),message);
+    accepted.set(id,message);
+    return new Response('{}');
+  });
+  for(let i=0;i<2;i++) assert.equal(await sendMatchedFirstReceipt(async()=>original,transport,bindings,payer),true);
+  assert.equal(accepted.size,1);
 });
 test('an unrelated payer cannot trigger the lookup or the mail transport',async()=>{
   const runtime={get:()=>payer};
