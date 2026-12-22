@@ -28,9 +28,15 @@ function install({before}) {
   });
   const rows = JSON.parse(sessionStorage.getItem('posts')||'null') || [
     make(3,'discussion','Sam','Would anyone like to walk together on Saturday morning?'),
-    make(4,'win','Jordan','I finished my first five-mile walk today. Last month I was still taking breaks after a mile.'),
+    {...make(4,'win','Jordan','I finished my first five-mile walk today. Last month I was still taking breaks after a mile.'),pinned:true},
     make(5,'discussion','Taylor','I found a quieter trail behind the library. It has benches along the way.'),
   ];
+  // Same-day wins straddle the first page. The source supplied dates only.
+  const imported = Array.from({length:24},(_,i)=>({
+    ...make(30+i,'win','Fixture Author '+(i+1),i ? 'Walking log '+(i+1) : 'Two  laps!\n\n<img src=x> 🌱'),
+    author_user_id:null,created_at:'2024-03-02T00:00:00Z',imported_position:i+1,
+    imported_date_label:i ? 'Mar 2, 2024' : 'Updated Mar 2, 2024',
+  }));
   const win = row=>['win','testimonial'].includes(row.post_type);
   const owner = {user_id:id(20),display_name:'Fixture Owner',role:'owner',status:'active',onboarding_status:'complete'};
   const user = {id:location.pathname==='/portal/'?owner.user_id:person};
@@ -41,13 +47,16 @@ function install({before}) {
       my_staff_permissions_view:[{permission_key:'community.manage',allowed:true}],
       my_community_spaces:spaces,
       my_community_feed:rows.filter(row=>row.status==='published' && (before || !win(row))),
-      my_community_wins:rows.filter(row=>row.status==='published' && win(row)),
+      my_community_wins:rows.filter(row=>row.status==='published' && win(row)).concat(imported),
       community_posts:rows,admin_community_feed:rows,admin_community_spaces:spaces,admin_community_metrics:[{active_spaces:3,posts_7d:rows.length}],
       client_access:[{user_id:person,contact_id:id(22),status:'active'}]
     };
     let result=sets[table]||[],single=false;
+    const query={order:[]};
+    if(table==='my_community_wins') window.winsQuery=query;
     const chain={
-      select(){return chain;}, order(){return chain;},
+      select(columns){query.columns=columns;return chain;},
+      order(key,options){query.order.push([key,options]);return chain;},
       eq(k,v){result=result.filter(row=>row[k]===v);return chain;},
       neq(k,v){result=result.filter(row=>row[k]!==v);return chain;},
       in(k,v){result=result.filter(row=>v.includes(row[k]));return chain;},
@@ -87,7 +96,7 @@ test('community wins and staff moderation are independent of the discussion feed
   t.after(()=>browser.close());
   const errors=[];
   for(const width of [390,1440]) for(const before of out ? [true,false] : [false]) {
-    const page=await browser.newPage({viewport:{width,height:width===390?844:1000},locale:'en-US'});
+    const page=await browser.newPage({viewport:{width,height:width===390?844:1000},locale:'en-US',timezoneId:'Pacific/Honolulu'});
     page.setDefaultTimeout(60000);
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(install,{before});
@@ -131,6 +140,24 @@ test('community wins and staff moderation are independent of the discussion feed
       await wins.click();
       await walk.waitFor();
       assert.equal(await discussion.count(),0);
+      const query=await page.evaluate(()=>window.winsQuery);
+      assert.ok(query.columns.split(',').includes('imported_date_label'));
+      assert.deepEqual(query.order,[
+        ['created_at',{ascending:false}],['imported_position',{ascending:true,nullsFirst:false}],['post_id',{ascending:false}],
+      ]);
+      const cards=page.locator('article.community-post');
+      assert.equal(await cards.count(),24);
+      assert.equal(await cards.first().locator('.community-result-kind').textContent(),'Pinned · Client win');
+      const imported=cards.nth(1);
+      assert.equal(await imported.locator('strong').textContent(),'Fixture Author 1');
+      assert.equal(await imported.locator('time').textContent(),'Updated Mar 2, 2024');
+      assert.equal(await imported.locator('time').getAttribute('datetime'),'2024-03-02');
+      assert.equal(await imported.locator('.walk-post-body').innerText(),'Two  laps!\n\n<img src=x> 🌱');
+      assert.equal(await imported.locator('img').count(),0);
+      await page.getByRole('button',{name:'Load more'}).click();
+      await page.getByText('Fixture Author 24',{exact:true}).waitFor();
+      assert.equal(await cards.count(),25);
+      assert.equal(await cards.last().locator('time').textContent(),'Mar 2, 2024');
       for (const [type,text] of [['testimonial',body],['win',newWin]]) {
         await page.getByText('Share a win or testimonial').click();
         assert.equal(await page.getByRole('combobox',{name:'Group'}).locator('option').count(),1);

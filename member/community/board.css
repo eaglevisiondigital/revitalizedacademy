@@ -34,6 +34,10 @@
 .community-post {
   padding: .82rem .88rem;
 }
+.community-imported-win > .walk-post-body,
+.community-imported-win .community-author strong {
+  white-space: pre-wrap;
+}
 .community-announcement {
   background: #f8f5ed;
   border-color: #ebe5d9;
