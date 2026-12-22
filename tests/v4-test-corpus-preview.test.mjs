@@ -15,7 +15,7 @@ const baseEnv = {
   OPENAI_API_KEY: 'test-injected-secret',
 };
 
-function fixture({ env = baseEnv, actor = 'test-actor', validAnswer = true } = {}) {
+function fixture({ env = baseEnv, actor = 'test-actor', validAnswer = true, providerResponse } = {}) {
   const calls = [];
   const handler = createHandler({
     env,
@@ -23,6 +23,7 @@ function fixture({ env = baseEnv, actor = 'test-actor', validAnswer = true } = {
     sessionVerifier: async token => token === 'synthetic.token.receipt' ? actor : null,
     requestFetch: async (url, request) => {
       calls.push({ url, request });
+      if (providerResponse) return providerResponse;
       return Response.json({ id: 'resp_fixture', status: 'completed', model: expectedModel, output: [{
         type: 'message', role: 'assistant', content: [{ type: 'output_text', text: JSON.stringify({
           show_in_free_lead_roadmap: !validAnswer, visibility_begins: 'client',
@@ -90,4 +91,17 @@ test('preview sign-in never renders a privileged Supabase key', async () => {
   const response = await handler(new Request(origin + '/founder-review/v4'), context);
   assert.equal(response.status, 503);
   assert.ok(!(await response.text()).includes('sb_secret'));
+});
+
+test('provider failures report only the status and an approved error code', async () => {
+  for (const code of ['insufficient_quota', 'unexpected_private_value']) {
+    const { handler } = fixture({ providerResponse: Response.json({ error: {
+      code, message: 'Provider details must stay private.',
+    } }, { status: 429 }) });
+    const response = await handler(post(), context);
+    assert.equal(response.status, 502);
+    const expected = { code: 'OPENAI_REQUEST_FAILED', upstreamStatus: 429 };
+    if (code === 'insufficient_quota') expected.upstreamCode = code;
+    assert.deepEqual(await response.json(), expected);
+  }
 });
