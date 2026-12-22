@@ -6,6 +6,8 @@ The [hosted rollback test](tests/preview/enrollment-test/price-route.sql) checks
 
 The enrollment TEST adapter rejects a stale processor alias before checkout claim. Billing preview #350 uses its own transport and separate database. Public checkout still discards the token. Gateway-originated authorization delivery remains unverified. Keep the enrollment migration out of the default migration path and the billing database.
 
+On #350 a GET to the webhook still returns 405. Its `X-RVA-Preview-Deploy` response header identifies the serving deployment so a reviewer can compare the receiver with the preview build receipt before a TEST authorization. Only a signed, order-matched provider POST can prove delivery.
+
 ## Billing acceptance on preview #350 · December 20, 2026
 
 Receipt simulations remain visible on #350 as TEST simulations. The preview database rejects both reversal context and claim for those originals. The [read-only regression check](tests/preview/billing-336/simulated-receipt-guard.sql) exercises both staff entry points without creating a claim. No gateway sale or settlement can be inferred from a captured receipt.

@@ -3,12 +3,13 @@ import {nmiWebhook} from '../functions/_shared/nmi-webhook.mjs';
 import {billingPreviewEnvironment, type NetlifyPreviewContext} from './_shared/environment.mts';
 import {billingSandboxFetch} from './_shared/sandbox-transport.mts';
 import {captureMatchedSale} from './_shared/managed-receipts.mts';
+import scope from '../../config/nmi-billing-preview.json' with {type: 'json'};
 
 export default async function(request: Request, context: NetlifyPreviewContext) {
   try {
     const env = billingPreviewEnvironment(request, context, Netlify.env);
     const fetcher = billingSandboxFetch(env.transport);
-    return await nmiWebhook(env, {
+    const reply = await nmiWebhook(env, {
       fetcher,
       onMatchedPreviewSale: (eventId: string) => captureMatchedSale(eventId, env, fetcher),
       // Only reached *after* HMAC verification. A notice cannot initiate an
@@ -43,6 +44,13 @@ export default async function(request: Request, context: NetlifyPreviewContext) 
         return !!named || result?.matched === true;
       },
     })(request);
+    // Pin the receiver independently of cached static files. This is a
+    // method rejection, never an event or evidence of gateway delivery.
+    if (request.method === 'GET' && reply.status === 405 && context.deploy?.id &&
+        new URL(request.url).origin === `https://deploy-preview-${scope.acceptance.review}--${scope.host}`) {
+      reply.headers.set('X-RVA-Preview-Deploy', context.deploy.id);
+    }
+    return reply;
   } catch {
     return new Response(null, {status: 503, headers: {'Cache-Control': 'no-store'}});
   }

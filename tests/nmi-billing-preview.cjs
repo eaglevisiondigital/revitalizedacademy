@@ -340,6 +340,12 @@ test('acceptance webhook forwards only a signed CAD 1.00 TEST authorization to t
   t.after(() => { globalThis.Netlify = prior; });
   globalThis.Netlify = {env: {get: name => values[name]}};
   const transport = t.mock.method(globalThis, 'fetch', async () => Response.json({matched: true}));
+  const check = await webhook(new Request(origin + config.path), context);
+  assert.equal(check.status, 405);
+  assert.equal(check.headers.get('x-rva-preview-deploy'), deployId);
+  assert.equal(check.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await check.json(), {});
+  assert.equal(transport.mock.callCount(), 0);
   const hold = randomUUID();
   const action = {action_type: 'auth', amount: '1.00', response_code: '100'};
   const event = {event_id: randomUUID(), event_type: 'transaction.auth.success', event_body: {
@@ -354,7 +360,9 @@ test('acceptance webhook forwards only a signed CAD 1.00 TEST authorization to t
       method: 'POST', body: tamper ? body + ' ' : body, headers: {'webhook-signature': 't=nonce,s=' + signature},
     }), context);
   }
-  assert.equal((await post({}, true)).status, 401);
+  const invalid = await post({}, true);
+  assert.equal(invalid.status, 401);
+  assert.equal(invalid.headers.has('x-rva-preview-deploy'), false);
   // Even a correctly signed payload can be acknowledged without matching a hold.
   for (const changes of [{action: {...action, amount: '1.01'}}, {currency: 'USD'}, {features: {is_test_mode: false}}]) {
     assert.equal((await post(changes)).status, 200);
