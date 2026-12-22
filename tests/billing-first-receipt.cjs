@@ -31,10 +31,26 @@ test('TEST receipt awaits a qualified mandate and a private capture, with one id
 
 test('no first-cycle delivery on a renewal, altered quote or invalid receipt job',async()=>{
   let calls=0;
-  for(const invalid of [{cycle:2},{currency:'USD'},{cents:8900},{job:'invalid'}]) {
+  for(const invalid of [{cycle:2},{currency:'USD'},{cents:8900},{cents:94800},{cents:'26700'},{job:'invalid'}]) {
     assert.equal(await sendMatchedFirstReceipt(async()=>({...paid,...invalid}),async()=>{calls++},bindings,payer),false);
   }
   assert.equal(calls,0);
+});
+test('each commissioned managed original uses its own branded Cycle 1 amount and job',async()=>{
+  for (const cents of [10000,26700,47400,82800]) {
+    const receipt={...paid,cents,job:randomUUID()};
+    const deliveries=[];
+    const transport=billingDelivery(payer,mailbox,[mailbox],async(_,opts)=>{
+      const message=JSON.parse(opts.body);
+      assert.deepEqual(message.to,[mailbox]);
+      assert.ok(message.html.includes('CA$'+(cents/100).toFixed(2)));
+      assert.ok(message.html.includes('Cycle 1') && message.html.includes('TEST'));
+      deliveries.push(new Headers(opts.headers).get('idempotency-key'));
+      return new Response('{}');
+    });
+    assert.equal(await sendMatchedFirstReceipt(async()=>receipt,transport,bindings,payer),true);
+    assert.deepEqual(deliveries,['rva-first-receipt-'+receipt.job]);
+  }
 });
 test('an unrelated payer cannot trigger the lookup or the mail transport',async()=>{
   const runtime={get:()=>payer};

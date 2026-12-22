@@ -24,13 +24,16 @@ export async function deliverFirstReceipt(eventId: string, env: Env & {transport
 }
 
 type FirstReceipt = {job: string; cents: number; currency: string; cycle: number};
+// The server-only lookup also binds the exact membership, plan, consent,
+// initial transaction, signed event and cadence to the captured invoice job.
+const commissionedFirstAmounts = new Set([9900, 10000, 26700, 47400, 82800]);
 export async function sendMatchedFirstReceipt(lookup: () => Promise<FirstReceipt | null>,
     transport: typeof fetch, bindings: {key: string; from: string}, payer: string) {
   for (const delay of [0, 200, 500, 1000, 2000, 3000]) {
     if (delay) await new Promise(resolve => setTimeout(resolve, delay));
     const receipt = await lookup();
     if (receipt === null) continue;
-    if (receipt.cycle !== 1 || receipt.currency !== 'CAD' || receipt.cents !== 9900 ||
+    if (receipt.cycle !== 1 || receipt.currency !== 'CAD' || !commissionedFirstAmounts.has(receipt.cents) ||
         !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(receipt.job)) return false;
     // Idempotency belongs to the unique invoice job, even for multiple
     // notification IDs. Only the existing pinned transport resolves a mailbox.
