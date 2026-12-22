@@ -1,0 +1,142 @@
+{
+  "site": "Local staging build",
+  "supabase": "ferlxtisjxdvkjkgkqiy",
+  "timezone": "America/Chicago",
+  "requests": [
+    {
+      "at": "2026-12-22T00:25:07.184Z",
+      "rpc": "get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29b23-3af3-751a-9126-2b247d94c6a8",
+      "day": "2026-12-21",
+      "entries": 0,
+      "count7": 0,
+      "count30": 0
+    },
+    {
+      "at": "2026-12-22T00:25:08.991Z",
+      "rpc": "save_my_bowel_entry",
+      "status": 200,
+      "requestId": "01a29b23-4203-748b-b01a-bcee4e2eb794"
+    },
+    {
+      "at": "2026-12-22T00:25:09.230Z",
+      "rpc": "get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29b23-42f4-7a83-b31e-e3353364869a",
+      "day": "2026-12-21",
+      "entries": 1,
+      "count7": 1,
+      "count30": 1
+    },
+    {
+      "at": "2026-12-22T00:25:10.482Z",
+      "rpc": "save_my_bowel_entry",
+      "status": 200,
+      "requestId": "01a29b23-47d4-7010-ab67-e2ab1aa837d1"
+    },
+    {
+      "at": "2026-12-22T00:25:10.723Z",
+      "rpc": "get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29b23-48b1-7943-a9c2-3f16922a4cbf",
+      "day": "2026-12-21",
+      "entries": 1,
+      "count7": 1,
+      "count30": 1
+    },
+    {
+      "at": "2026-12-22T00:25:11.608Z",
+      "rpc": "get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29b23-4c34-7718-b26d-dc20346e4aa6",
+      "day": "2026-12-20",
+      "entries": 0,
+      "count7": 0,
+      "count30": 0
+    },
+    {
+      "at": "2026-12-22T00:25:12.089Z",
+      "rpc": "get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29b23-4e28-75bd-a0d4-ad1f60812a85",
+      "day": "2026-12-21",
+      "entries": 1,
+      "count7": 1,
+      "count30": 1
+    },
+    {
+      "at": "2026-12-22T00:25:14.687Z",
+      "rpc": "get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29b23-582f-7649-855b-9147fac98c46",
+      "day": "2026-12-21",
+      "entries": 1,
+      "count7": 1,
+      "count30": 1
+    },
+    {
+      "at": "2026-12-22T00:25:16.324Z",
+      "rpc": "delete_my_bowel_entry",
+      "status": 200,
+      "requestId": "01a29b23-5eb9-7e26-a98b-51907956bbe1"
+    },
+    {
+      "at": "2026-12-22T00:25:16.529Z",
+      "rpc": "get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29b23-5f7d-7c69-a2b4-2945e6eac2a0",
+      "day": "2026-12-21",
+      "entries": 0,
+      "count7": 0,
+      "count30": 0
+    },
+    {
+      "at": "2026-12-22T00:25:19.458Z",
+      "rpc": "get_my_bowel_day",
+      "status": 200,
+      "requestId": "01a29b23-6af0-72bc-8f05-9bc471b6760c",
+      "day": "2026-12-21",
+      "entries": 0,
+      "count7": 0,
+      "count30": 0
+    }
+  ],
+  "steps": [
+    {
+      "shot": "01-quick-track.png",
+      "caption": "Quick track in My Program"
+    },
+    {
+      "shot": "04-saved.png",
+      "caption": "Dec 21 \u00b7 1 entry \u00b7 1 in 7 days \u00b7 1 in 30 days"
+    },
+    {
+      "shot": "05-edited.png",
+      "caption": "Entry updated."
+    },
+    {
+      "shot": "06-history.png",
+      "caption": "08:30 \u00b7 Bristol type 4"
+    },
+    {
+      "shot": "history-320.png",
+      "caption": "History after reload"
+    },
+    {
+      "shot": "07-deleted.png",
+      "caption": "Dec 21 \u00b7 0 entries \u00b7 0 in 7 days \u00b7 0 in 30 days"
+    },
+    {
+      "shot": "08-reloaded.png",
+      "caption": "Dec 21 \u00b7 0 entries \u00b7 0 in 7 days \u00b7 0 in 30 days"
+    }
+  ],
+  "date": "2026-12-21",
+  "row": "7aff7270-9b80-43f4-b177-b75aec8f7d72",
+  "extraResponses": [
+    "get_my_intake_body_measurements 404"
+  ],
+  "application": "627f7a4c001598140744e2616b8ec4578596ef1f",
+  "syntheticMemberRowsAfterDeletion": 0
+}

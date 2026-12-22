@@ -1,3 +1,7 @@
+## Progress bowel log · December 21, 2026 · Draft
+
+My Program → Progress → Quick track → Bowel movement opens the Bowel log tab. Progress and Nutrition share the existing diary, edit and delete controls, and trailing counts. Metrics keeps the last earlier Bristol measurement read-only. [Hosted TEST screenshots and request IDs](docs/engineering/progress-bowel-log/README.md) show one synthetic entry saved, edited, reloaded and deleted. Both counts returned to zero. No coach, permission, schema or production changes. No merge or frontend deployment.
+
 ## Member local midnight · December 21, 2026 · Draft #391
 
 Rebased on `c0bc4c6` with the workout player and the Progress shortcut from #419. The [Chicago TEST verification](docs/engineering/local-day/chicago-test.md) covers the existing three-track migration, a synthetic member’s mission and habit receipts, and the 23-hour spring day. Repeated mission saves preserved one credit per local day. All TEST writes rolled back.
@@ -12,7 +16,7 @@ The shared drawer retains My Program’s seven-day range and Dashboard’s 30-da
 
 The [navigation walk and mapping table](docs/engineering/member-navigation/README.md) cover the five sections, all 21 buttons, four quick-track links and three phone screenshots. The shared dock carries the drawer from #416 into the member pages. The read-only preview uses a sample account and the same navigation code. Local Chromium verified all five defaults at 320, 390 and 1440 pixels.
 
-My Program opens a seven-day Progress overview. Dashboard Progress keeps its existing period. Conversation History has no new premium gate. The separate bowel logger and V4 score are pending. Detox opens the program library and Core Content opens assigned resources. No merge, production change, database change or function change.
+My Program opens a seven-day Progress overview. Dashboard Progress keeps its existing period. Conversation History has no new premium gate. The V4 score is pending. The Bowel movement shortcut now opens the shared diary in Progress. Detox opens the program library and Core Content opens assigned resources. No merge, production change, database change or function change.
 
 ## PR #414 deploy preview, December 21, 2026
 
