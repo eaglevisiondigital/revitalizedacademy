@@ -1,0 +1,9 @@
+# Isolated enrollment review on TEST preview 350
+
+This check applies only to the two reserved synthetic contacts in the dedicated billing TEST project. Keep the private operator grant and audit outside public schemas. The environment migration creates an empty grant table. It cannot enroll staff, grant itself a role or issue a payment permit.
+
+An authorized TEST operator must confirm the preapproved synthetic account separately. The operator records a single grant and two assignments, runs the ordinary staff onboarding calculation and suspends the account within the same transaction. No password, invitation, approval or signer credentials belong in this repository.
+
+Only the pinned authenticated subject may request a review. The operation checks both contact assignments, temporarily activates that staff record within the transaction, checks the existing enrollment permission and reads plan prerequisites. The committed staff row remains suspended. A failed check rolls back. The review does not create, send, sign or pay an obligation. Its authorization ends on the first payment attempt for that contact, operator retirement or the grant deadline, whichever comes first. Both options are inaccessible after both attempts. The deadline is at most 24 hours from provisioning. Do not extend or reissue an expired grant automatically.
+
+Run [the read-only check](scoped-pair.sql) after both reviews and local logout. It verifies idle status, computed onboarding, both application and operator audit records, assigned scope and access restrictions. Check the two returned product decisions separately. A successful preflight request can report a held product or missing release. Treat either as a stop before creating a membership. Never substitute a program-wide contract, a staff signature or an earlier agreement.
