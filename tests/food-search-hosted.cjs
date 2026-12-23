@@ -90,6 +90,7 @@ async function walk(browser, manifest, version) {
       assert.match(titles[0] || '', expected);
       // Same-name packages can have different FDC IDs and nutrition.
       const choices = await field('results').getByRole('button').allTextContents();
+      assert.doesNotMatch(choices[0], /Nutrient values unavailable/i);
       assert.equal(new Set(choices).size, titles.length);
       if (query === 'jif peanut butter') assert.equal(new Set(titles.slice(0, 5)).size, 5);
       if (query === 'mountain high yoghurt') assert.equal(titles.length, 2);

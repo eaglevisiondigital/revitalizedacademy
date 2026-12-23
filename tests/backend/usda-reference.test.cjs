@@ -195,9 +195,11 @@ test('common names find USDA staples even when the label uses other words', asyn
     normalize({ ...foods[0], description: 'Oatmeal cookies' }),
     normalize({ ...foods[2], description: 'Cereals, oats, cooked' }),
     normalize({ ...foods[3], description: 'Peanut butter, smooth' }),
+    { ...normalize({ ...foods[0], fdcId: 8150, description: 'Peanut butter, raw' }), nutrition: { fiber_g: 2 } },
   ]);
   assert.equal((await search('oatmeal'))[0].name, 'Cereals, oats, cooked');
   assert.equal((await search('PB'))[0].name, 'Peanut butter, smooth');
+  assert.deepEqual((await search('PB'))[1].nutrition, { fiber_g: 2 });
 });
 
 test('GTIN aliases select one latest branded release, validate length and checksum, and never guess', async () => {

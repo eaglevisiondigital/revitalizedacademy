@@ -64,6 +64,10 @@ BEGIN
             CASE WHEN barcode ~ '^([0-9]{8}|[0-9]{12,14})$' THEN lpad(barcode,14,'0')
               ELSE 'fdc:' || fdc_id END END AS package,
           CASE WHEN source_data_type='Branded' THEN source_metadata->>'publication_date' END AS published,
+          -- Some Foundation entries contain only micronutrients. Prefer an
+          -- equivalent generic record with a measured value the diary shows.
+          CASE WHEN source_data_type <> 'Branded' THEN
+            nutrition ?| ARRAY['energy_kcal','protein_g','fat_g','carbohydrate_g'] END AS has_summary,
           to_tsvector('english',name) AS title,
           regexp_replace(lower(name), '^(fish|cereals|beverages), ', '') AS food
         FROM private.usda_foods
@@ -72,6 +76,7 @@ BEGIN
         SELECT *,
           -- Keep distinct packages even when the name and brand coincide.
           row_number() OVER (PARTITION BY label,maker,package ORDER BY
+            has_summary DESC,
             CASE source_data_type WHEN 'Foundation' THEN 1 WHEN 'SR Legacy' THEN 2 ELSE 3 END,
             published DESC NULLS LAST, fdc_id DESC) AS revision
         FROM hits
@@ -102,6 +107,7 @@ BEGIN
         variant,
         CASE WHEN intent IN (1,3) THEN NOT (title @@ whole_words) END,
         label <> term,
+        has_summary DESC,
         -- A shorter offcut or prepared dish should not displace the basic food.
         CASE WHEN intent IN (1,3) THEN
           label ~ '\m(frozen|dried|candied|breaded|giblets?|gizzards?|hearts?|livers?|kidneys?|babyfood|with (gravy|sauce|vegetables))\M'
