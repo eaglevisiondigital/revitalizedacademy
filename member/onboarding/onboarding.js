@@ -3,8 +3,10 @@
   'use strict';
   const el=id=>document.getElementById(id),node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
   const params=new URLSearchParams(location.hash.slice(1));let enrollment=params.get('enroll'),invitation=params.get('invite');
-  // A TEST selector only narrows the signed-in member's existing agreement list.
-  const targeted=location.origin==='https://deploy-preview-350--revitalizedacademy.netlify.app'&&params.has('agreement');
+  // Only an opted-in staging build can narrow the signed-in member's agreement list.
+  const selectorVersion=window.RVA_PUBLIC_CONFIG?.agreementSelectorVersion;
+  const targeted=typeof selectorVersion==='string'&&selectorVersion.length>0&&window.RVA_ENV?.environment==='staging'&&
+    window.RVA_ENV.paymentMode==='synthetic'&&location.origin===window.RVA_ENV.appOrigin&&params.has('agreement');
   const selected=targeted&&params.get('agreement').toLowerCase();
   const validLink=targeted&&params.getAll('agreement').length===1&&params.getAll('enroll').length===1&&
     !params.has('invite')&&/^[a-f0-9]{64}$/.test(enrollment)&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(selected);
@@ -219,7 +221,7 @@
       if(targeted){
         const matches=(context.agreements||[]).filter(a=>a.client_agreement_id===selected);
         if(claimedBy!==user.id||matches.length!==1||matches[0].signer_role!=='primary_client'||
-           matches[0].template_version!=='CA-3M-TEST-20261222.1'||
+           matches[0].template_version!==selectorVersion||
            !['onboarding','ready','invited','active','payment_suspended'].includes(context.access_state))throw Error(unavailable);
         el('enrollments').replaceChildren();el('agreements').replaceChildren();panel('account-panel');
         presentAgreements(matches,message);

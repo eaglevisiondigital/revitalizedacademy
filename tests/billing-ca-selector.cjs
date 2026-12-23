@@ -17,14 +17,15 @@ const docs=['monthly','prepaid'].map(option=>({
 const link=doc=>'#enroll='+token+'&agreement='+doc.client_agreement_id;
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
-async function open(t,hash,{origin=preview,agreements=docs,claim='ok',verified=true,state='onboarding'}={}){
+async function open(t,hash,{origin=preview,agreements=docs,claim='ok',verified=true,state='onboarding',enabled=true}={}){
   const dom=new JSDOM(read('index.html'),{url:origin+'/member/onboarding/'+hash,runScripts:'outside-only'});
   const w=dom.window,calls=[],user={id:randomUUID(),email_confirmed_at:verified?new Date().toISOString():null};
   t.after(()=>{
     dom.window.close();
     assert.ok(calls.every(name=>['my_onboarding_context','claim_onboarding_enrollment'].includes(name)));
   });
-  w.RVA_ENV={};
+  w.RVA_ENV={environment:'staging',paymentMode:'synthetic',appOrigin:preview};
+  w.RVA_PUBLIC_CONFIG=enabled?{agreementSelectorVersion:docs[0].template_version}:{};
   w.supabase={createClient:()=>({
     auth:{getUser:async()=>({data:{user}}),onAuthStateChange(){}},
     rpc:async(name,args)=>{
@@ -77,12 +78,13 @@ for(const [title,fragment,options] of [
   else if(!calls.includes('my_onboarding_context'))assert.deepEqual(calls,[]);
 });
 
-for(const [title,origin,fragment] of [
+for(const [title,origin,fragment,enabled] of [
   ['other host','https://deploy-preview-336--revitalizedacademy.netlify.app',link(docs[1])],
+  ['build without selector',preview,link(docs[1]),false],
   ['ordinary invitation',preview,'#enroll='+token],
   ['plain login',preview,'']
 ])test(title+' keeps the ordinary agreement list',async t=>{
-  const {d,calls}=await open(t,fragment,{origin});
+  const {d,calls}=await open(t,fragment,{origin,enabled});
   assert.equal(d.querySelectorAll('#agreements article').length,2);
   assert.deepEqual(calls,fragment?['claim_onboarding_enrollment','my_onboarding_context']:['my_onboarding_context']);
 });
