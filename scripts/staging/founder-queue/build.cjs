@@ -19,11 +19,10 @@ function previewConfig(env) {
   const refs = ['codex/rva-founder-queue-v4-20261223', 'pull/432/head', 'refs/pull/432/head'];
   assert([env.HEAD, env.BRANCH].some(ref => refs.includes(ref)));
   assert.match(env.COMMIT_REF, /^[a-f0-9]{40}$/);
-  assert.match(env.REVIEW_ID, /^[1-9]\d*$/);
-  if (![env.HEAD, env.BRANCH].includes(refs[0])) assert.equal(env.REVIEW_ID, '432');
-  assert.match(env.DEPLOY_ID, /^[a-f0-9]{24}$/);
+  assert.equal(env.REVIEW_ID, '432');
+  assert.match(env.DEPLOY_URL, /^https:\/\/[a-f0-9]{24}--revitalizedacademy\.netlify\.app$/);
   assert.equal(env.DEPLOY_PRIME_URL, 'https://deploy-preview-' + env.REVIEW_ID + suffix);
-  assert.equal(env.DEPLOY_URL, 'https://' + env.DEPLOY_ID + suffix);
+  if (env.DEPLOY_ID) assert.equal(env.DEPLOY_URL, 'https://' + env.DEPLOY_ID + suffix);
   const key = env.RVA_R12_PREVIEW_PUBLISHABLE_KEY;
   if (!/^sb_publishable_[\w-]{16,160}$/.test(key) || key === production.supabaseKey) {
     throw Error('The TEST publishable key is required');
@@ -108,7 +107,7 @@ function build(env, output) {
   if (fs.existsSync(target)) {
     assert.equal(fs.realpathSync(target), target);
     if (fs.readdirSync(target).length) {
-      assert.equal(target, path.join(root, 'dist'));
+      assert.equal(target, path.join(root, 'queue-review-dist'));
       const previous = path.join(target, receiptName);
       assert(fs.lstatSync(previous).isFile());
       assert.equal(JSON.parse(fs.readFileSync(previous)).projectRef, projectRef);
@@ -124,3 +123,7 @@ function build(env, output) {
 }
 
 module.exports = { build, previewConfig };
+
+if (require.main === module) {
+  console.log(build(process.env, path.join(root, 'queue-review-dist')));
+}

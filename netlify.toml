@@ -699,8 +699,8 @@
   package = "./scripts/staging/bowel-preview"
 
 [context."codex/rva-founder-queue-v4-20261223"]
-  command = "npm run build"
-  publish = "dist"
+  command = "node scripts/staging/founder-queue/build.cjs"
+  publish = "queue-review-dist"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."codex/rva-founder-queue-v4-20261223".environment]
@@ -713,8 +713,8 @@
   package = "./scripts/staging/founder-queue"
 
 [context."pull/432/head"]
-  command = "npm run build"
-  publish = "dist"
+  command = "node scripts/staging/founder-queue/build.cjs"
+  publish = "queue-review-dist"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."pull/432/head".environment]
@@ -727,8 +727,8 @@
   package = "./scripts/staging/founder-queue"
 
 [context."refs/pull/432/head"]
-  command = "npm run build"
-  publish = "dist"
+  command = "node scripts/staging/founder-queue/build.cjs"
+  publish = "queue-review-dist"
   edge_functions = "scripts/staging/library-preview/empty"
 
 [context."refs/pull/432/head".environment]

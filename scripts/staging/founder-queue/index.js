@@ -7,8 +7,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const exec = require('node:util').promisify(require('node:child_process').execFile);
-const { previewConfig } = require('./build.cjs');
-const walk = require('../../../tests/founder-queue-walk.cjs');
+
 
 async function launch(dir) {
   const clean = { PATH: process.env.PATH, TMPDIR: dir, HOME: dir, CI: 'true', LANG: 'C.UTF-8' };
@@ -29,7 +28,7 @@ exports.onSuccess = async ({ utils, constants }) => {
   let config, spec;
   try {
     assert.equal(env.REVIEW_ID, '432');
-    config = previewConfig(env);
+    config = require('./build.cjs').previewConfig(env);
     spec = JSON.parse(env.RVA_432_QUEUE_RUN);
     assert(spec.commit === commit && /^rva-queue-[a-f0-9]+@example\.com$/.test(spec.email));
     assert(typeof spec.password === 'string' && spec.password.length > 0);
@@ -90,7 +89,7 @@ exports.onSuccess = async ({ utils, constants }) => {
       await page.setViewportSize(size);
     };
     receipt.stage = 'staff portal';
-    const result = await walk({ page, origin, email: spec.email, password: spec.password, proof });
+    const result = await require('../../../tests/founder-queue-walk.cjs')({ page, origin, email: spec.email, password: spec.password, proof });
     Object.assign(receipt, result);
     assert(signedIn && Object.keys(receipt.images).length === 6);
     passed = true;
