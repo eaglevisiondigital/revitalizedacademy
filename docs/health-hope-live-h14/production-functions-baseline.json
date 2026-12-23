@@ -1,0 +1,219 @@
+{
+  "siteId": "ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06",
+  "deployId": "6b08f18e7db6bef5873e5d1e",
+  "locked": true,
+  "commitRef": null,
+  "hasSourceZip": false,
+  "functions": [
+    {
+      "name": "affiliate-friday-office",
+      "digest": "9ac0f1065db277bbb3fa4e64413aac176401cc21c777eae94ed91acd0115f091",
+      "runtime": "nodejs22.x",
+      "routes": [
+        {
+          "path": "/api/affiliate-office/session",
+          "methods": null,
+          "preferStatic": false
+        },
+        {
+          "path": "/api/affiliate-office/contacts",
+          "methods": null,
+          "preferStatic": false
+        },
+        {
+          "path": "/api/affiliate-office/contacts/:contactId",
+          "methods": null,
+          "preferStatic": false
+        },
+        {
+          "path": "/api/affiliate-office/contacts/:contactId/notes",
+          "methods": null,
+          "preferStatic": false
+        },
+        {
+          "path": "/api/affiliate-office/tasks",
+          "methods": null,
+          "preferStatic": false
+        },
+        {
+          "path": "/api/affiliate-office/tasks/:taskId",
+          "methods": null,
+          "preferStatic": false
+        },
+        {
+          "path": "/api/affiliate-office/referral-profile",
+          "methods": null,
+          "preferStatic": false
+        },
+        {
+          "path": "/api/affiliate-office/links",
+          "methods": null,
+          "preferStatic": false
+        }
+      ]
+    },
+    {
+      "name": "affiliate-friday-referral",
+      "digest": "6ceb229b34f295c279681fd0945ccf443f462d4ddda1fc5c51d8eecc1b94f123",
+      "runtime": "nodejs22.x",
+      "routes": [
+        {
+          "path": "/r/:code",
+          "methods": [
+            "GET",
+            "POST"
+          ],
+          "preferStatic": false
+        },
+        {
+          "path": "/api/affiliate-referral/vitality",
+          "methods": [
+            "GET",
+            "POST"
+          ],
+          "preferStatic": false
+        }
+      ]
+    },
+    {
+      "name": "exercise-library",
+      "digest": "294852417ef3f9f78a072da658f00cc832acfb7edec124ad3208adb6feb0c777",
+      "runtime": "nodejs22.x",
+      "routes": []
+    },
+    {
+      "name": "food-database",
+      "digest": "a10b0a859a334f3155fad7f2c075c95c6b491ba6c12dc4929cdb2cb9b290a98c",
+      "runtime": "nodejs22.x",
+      "routes": []
+    },
+    {
+      "name": "health-hope-live",
+      "digest": "42e6f284a938b223fe072888222daba968e6c6d782e010394d49d17d810d0f96",
+      "runtime": "nodejs22.x",
+      "routes": [
+        {
+          "path": "/api/health-hope-live/:action",
+          "methods": null,
+          "preferStatic": false
+        }
+      ]
+    },
+    {
+      "name": "health-hope-live-retention",
+      "digest": "269c79cdd66440f53c5b14ac90b10a6e98a6cf645b096068c0d3c6412d76d65a",
+      "runtime": "nodejs22.x",
+      "routes": []
+    },
+    {
+      "name": "health-hope-live-worker",
+      "digest": "44f7f32f452b1e52634b75f55263bba3dfe3702962f754509a53ae144ced3d85",
+      "runtime": "nodejs22.x",
+      "routes": []
+    },
+    {
+      "name": "payment-webhook",
+      "digest": "183e6d7ec7a1c00c679528d204e2af266ff84232808bc4f8cbb032f9cd44591e",
+      "runtime": "nodejs22.x",
+      "routes": [
+        {
+          "path": "/api/payments/webhook",
+          "methods": null,
+          "preferStatic": false
+        }
+      ]
+    },
+    {
+      "name": "payment-worker",
+      "digest": "835173f42e3e1462b34625eb9f55142d6701727e8547eda6d0a08923a2781ace",
+      "runtime": "nodejs22.x",
+      "routes": []
+    },
+    {
+      "name": "payments",
+      "digest": "1e979578c323965ea134fd379aa0e546fc3dcf7223acd69ac012054d19147d3c",
+      "runtime": "nodejs22.x",
+      "routes": [
+        {
+          "path": "/api/payments/summary",
+          "methods": null,
+          "preferStatic": false
+        },
+        {
+          "path": "/api/payments/staff-list",
+          "methods": null,
+          "preferStatic": false
+        },
+        {
+          "path": "/api/payments/staff-create",
+          "methods": null,
+          "preferStatic": false
+        },
+        {
+          "path": "/api/payments/webinar-start",
+          "methods": null,
+          "preferStatic": false
+        },
+        {
+          "path": "/api/payments/begin",
+          "methods": null,
+          "preferStatic": false
+        },
+        {
+          "path": "/api/payments/refresh",
+          "methods": null,
+          "preferStatic": false
+        },
+        {
+          "path": "/api/payments/update-card",
+          "methods": null,
+          "preferStatic": false
+        }
+      ]
+    },
+    {
+      "name": "reusable-content-sync",
+      "digest": "c132f51bfbbcbc577d329b75025433609df7c70b0ea25c7b1488e11e70585d76",
+      "runtime": "nodejs22.x",
+      "routes": []
+    },
+    {
+      "name": "roadmap-founder",
+      "digest": "ae975136ede534bc66937d9a4acb61ad07a5da4cd521907fbc3bcaa4d307692a",
+      "runtime": "nodejs22.x",
+      "routes": []
+    },
+    {
+      "name": "roadmap-processing",
+      "digest": "ee2ed8b71ba392a6347a6f83ad93f4c896ec47992a34a7184bc302fde27f93c9",
+      "runtime": "nodejs22.x",
+      "routes": []
+    },
+    {
+      "name": "roadmap-scoring-lab",
+      "digest": "465b10d0aa4f1c80330680c8ddbe62affad23b3e6e8106cca04c2b0be0134920",
+      "runtime": "nodejs22.x",
+      "routes": []
+    },
+    {
+      "name": "roadmap-verification",
+      "digest": "1848c212d9965a5832c1084ced399db32a905d7928815c754e5f92cc1804a1ad",
+      "runtime": "nodejs22.x",
+      "routes": []
+    }
+  ],
+  "schedules": [
+    {
+      "cron": "* * * * *",
+      "name": "payment-worker"
+    },
+    {
+      "cron": "* * * * *",
+      "name": "health-hope-live-worker"
+    },
+    {
+      "cron": "* * * * *",
+      "name": "health-hope-live-retention"
+    }
+  ]
+}
