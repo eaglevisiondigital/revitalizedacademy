@@ -1,0 +1,36 @@
+/* The coach review reuses intake.css. Only the member view links back to My account. */
+main:has(> header > a[href="/member/"]) {
+  --gutter: clamp(1rem,4vw,2.4rem);
+}
+main:has(> header > a[href="/member/"]) > header {
+  position: relative;
+  background: var(--rva-cream);
+}
+main:has(> header > a[href="/member/"]) > header::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--gutter)) calc(-1 * var(--gutter)) -1rem;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--rva-cream);
+  box-shadow: inset 0 -1px var(--rva-rule);
+}
+main:has(> header > a[href="/member/"]) > h1 { color: #fff; }
+main:has(> header > a[href="/member/"]) > [role="status"] { color: var(--rva-sub); }
+main:has(> header > a[href="/member/"]) :is(article, form, details) {
+  color: var(--rva-ink);
+  background: var(--rva-paper);
+  border-color: var(--rva-edge);
+  border-radius: 18px;
+  box-shadow: var(--rva-shadow);
+}
+main:has(> header > a[href="/member/"]) :is(h2, h3) { color: var(--rva-title); }
+main:has(> header > a[href="/member/"]) :is(a, summary) { color: var(--rva-action); }
+main:has(> header > a[href="/member/"]) :focus-visible { outline-color: var(--rva-action); }
+main:has(> header > a[href="/member/"]) small { color: var(--rva-muted); }
+main:has(> header > a[href="/member/"]) button { background: var(--rva-action); color: white; }
+main:has(> header > a[href="/member/"]) nav button:not(:last-child) {
+  background: #BFE6CC;
+  color: var(--rva-title);
+}
+main:has(> header > a[href="/member/"]) progress { accent-color: var(--rva-action); }
