@@ -84,6 +84,7 @@ async function main() {
       try { await require('./round-c/'+name+'.cjs')({browser,origin,out}); }
       catch (error) { console.error(error); process.exitCode=1; }
     }
+    console.log('Simulated screenshots',fs.readdirSync(out).sort().join(', '));
     await checkCommit();
   } finally { await browser.close(); }
 }

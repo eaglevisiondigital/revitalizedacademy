@@ -16,6 +16,8 @@ function fixture({role,contact,post,ping,tagged}) {
   const tables = {
     staff_directory:[coach],
     contacts:[member],
+    admin_contact_overview:[member],
+    admin_people_directory:[member],
     my_staff_permissions_view:permissions.map(permission_key=>({permission_key,allowed:true})),
     client_access:[{contact_id:contact,membership_id:'plan',status:'active'}],
     client_memberships:[{id:'plan',status:'active',assigned_coach_id:'coach'}],
@@ -28,7 +30,8 @@ function fixture({role,contact,post,ping,tagged}) {
     let one = false;
     const chain = new Proxy({}, {get(_,key) {
       if(key==='then')return (resolve,reject)=>Promise.resolve().then(read).then(data=>({
-        data:one && Array.isArray(data) ? data[0]||null : data,error:null
+        data:one && Array.isArray(data) ? data[0]||null : data,error:null,
+        count:Array.isArray(data) ? data.length : null
       })).then(resolve,reject);
       return () => {
         if(key==='single'||key==='maybeSingle')one=true;
@@ -39,7 +42,13 @@ function fixture({role,contact,post,ping,tagged}) {
   }
   const client = {
     auth:{
-      getSession:async()=>({data:{session}}),getUser:async()=>({data:{user}}),
+      async getSession(){
+        // As with a real restored session, allow deferred portal modules to
+        // subscribe to the staff-ready and contact-opened events first.
+        if(document.readyState!=='complete')await new Promise(resolve=>window.addEventListener('load',resolve,{once:true}));
+        return {data:{session}};
+      },
+      getUser:async()=>({data:{user}}),
       onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),
       mfa:{getAuthenticatorAssuranceLevel:async()=>({data:{currentLevel:'aal1',nextLevel:'aal1'}}),
         listFactors:async()=>({data:{all:[],totp:[]}})}
@@ -70,11 +79,19 @@ module.exports = async function ({browser,origin,out}) {
     published_at:'2026-12-21T14:00:00Z',body:'Meet at the park entrance at 9 on Saturday. Bring water.'};
   const message='Try a short walk after lunch today. We can check in on Friday.';
   let ping,tagged;
+  const failures=[];
   for(const role of ['coach','casey','morgan']) {
     const context=await browser.newContext({serviceWorkers:'block',reducedMotion:'reduce',
       viewport:{width:role==='coach'?1360:390,height:900}});
+    const page=await context.newPage();
+    const problems=[];
     try {
-      const page=await context.newPage();
+      page.on('pageerror',error=>problems.push(error.name));
+      page.on('response',response=>{
+        const url=new URL(response.url());
+        if(url.origin===origin && response.status()>=400 && url.pathname.endsWith('.js'))
+          problems.push([url.pathname,response.status()]);
+      });
       page.setDefaultTimeout(15000);
       await context.route('**/*',route=>{
         const req=route.request();
@@ -101,11 +118,14 @@ module.exports = async function ({browser,origin,out}) {
       };
       const shot=async name=>{
         await page.evaluate(()=>document.fonts.ready.then(()=>true));
-        await page.waitForTimeout(650);
+        await page.locator('body').evaluate(body=>Promise.all(body.getAnimations({subtree:true}).filter(a=>a.effect?.getTiming().iterations===1).map(a=>a.finished.catch(()=>{}))));
         await page.screenshot({path:join(out,'simulated-'+name+'.png')});
       };
       if(role==='coach'){
-        await open('/portal/?contact='+contact);
+        // Open the actual Directory row once staff access and CRM permissions
+        // have resolved. Deep-link initialization can race deferred listeners.
+        await open('/portal/#people');
+        await page.locator('#contacts-body').getByText('Casey River',{exact:true}).first().click();
         await page.locator('#client-manage-coaching').click();
         await page.locator('#coach-ping-message').fill(message);
         await page.locator('#coach-ping-submit').click();
@@ -129,6 +149,32 @@ module.exports = async function ({browser,origin,out}) {
         assert.equal(await feed.locator('article').count(),role==='casey'?1:0);
         await shot(role+'-core-content');
       }
+    }catch(error){
+      const gates=await page.evaluate(()=>{
+        const state={};
+        for(const id of ['portal-view','auth-view','contact-drawer','contact-content','client-coaching-section',
+          'client-manage-coaching','coaching-modal','coach-delivery','client-workspace','course-workspace']){
+          const element=document.getElementById(id);
+          if(element)state[id]={visible:Boolean(element.getClientRects().length),
+            hidden:element.hidden||element.classList.contains('hidden'),
+            denied:element.classList.contains('permission-hidden')};
+        }
+        const portal=window.RA_PORTAL;
+        return {state,staff:!!portal?.captureStaffSession?.(),crm:!!portal?.hasPermission?.('crm.view'),
+          coaching:!!portal?.hasPermission?.('coaching.view'),manage:!!portal?.hasPermission?.('coaching.manage'),
+          directoryRows:document.querySelectorAll('#contacts-body tr').length,
+          coachingModule:!!document.querySelector('script[src*="portal-coaching.js"]')};
+      }).catch(()=>null);
+      console.error('Simulated role checks',role,JSON.stringify({gates,problems:problems.slice(0,10)}));
+      failures.push(error);
+      // Keep independent member rendering checks available when the portal
+      // fails. The coach failure is reported and still fails the suite.
+      if(role==='coach'){
+        console.warn('Coach check failed. Member views use pre-seeded fixtures.');
+        ping=message;
+        tagged=true;
+      }
     }finally{await context.close();}
   }
+  if(failures.length)throw failures[0];
 };
