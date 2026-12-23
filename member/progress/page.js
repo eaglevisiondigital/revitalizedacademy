@@ -33,7 +33,10 @@
 
   function updateSearch() {
     const value = search.value.trim().toLowerCase();
-    const options = navTabs.filter(([, terms]) => terms.toLowerCase().includes(value));
+    const views = workspace.querySelector('[data-cycle-tab]')
+      ? [...navTabs, ['Cycle', 'Cycle period ovulation calendar']]
+      : navTabs;
+    const options = views.filter(([, terms]) => terms.toLowerCase().includes(value));
     const matches = options.map(([label]) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -109,7 +112,10 @@
         lock(`${pageName} is available once your membership is active.`);
         return;
       }
-      if (identity === user.id) return;
+      if (identity === user.id) {
+        window.RVAClientProgress.checkCycle();
+        return;
+      }
       // The summary RPC scopes itself to the signed-in member. After the paid
       // gate it can run alongside contact lookup. Both must finish before paint.
       const overview = window.RVAClientProgress.summary(client, program);
@@ -124,6 +130,7 @@
       window.RVAClientProgress.mount({
         root:workspace,client,contactId:member.data.contact_id,usesPageHeader:true,
         initialPhotoView, photoIntake: true, program, overview,
+        onTabsChanged: () => { if (!searchPanel.hidden) updateSearch(); },
         initialBowelView: program && !initialPhotoView && ['bowel', 'daily'].includes(params.get('action')),
         isCurrent:() => view === opened && identity === user.id,
       });
@@ -149,6 +156,9 @@
     }
   });
   window.addEventListener('pageshow',event => { if (event.persisted) void authorize(); });
-  document.addEventListener('visibilitychange',() => { if (document.visibilityState === 'visible') void authorize(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void authorize();
+    else window.RVAClientProgress.hideCycle();
+  });
   void authorize();
 })();

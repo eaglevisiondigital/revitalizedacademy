@@ -1,3 +1,9 @@
+## Elle Round D · December 23, 2026 · Draft #428
+
+[Round D](https://github.com/eaglevisiondigital/revitalizedacademy/pull/428) follows Round C (#427). Staff can add a second appointment email, book 2 to 52 dates in Team Calendar and reschedule one occurrence. The delivery worker sends a separate copy of each eligible appointment email. Only an eligible female member can see her own Cycle tab in Dashboard → Biometrics or My Program → Progress. No household, staff or coach view receives cycle data.
+
+[Hosted screenshots, access rules and migration notes](docs/engineering/elle-round-d/README.md) cover the Netlify preview with synthetic sessions and disposable PostgreSQL. Three forward migrations and the notification worker remain unapplied to shared environments. Real TEST sign-in and controlled inbox verification remain pending. No merge or production change.
+
 ## Round B member navigation · December 22, 2026 · Draft #426
 
 Dashboard opens Today, Biometrics, Coaching and My Files in that order. Messaging is beside the bell on Today. Biometrics keeps the health data at `/member/progress/`. Metrics asks “How healthy did you feel this week?” above the weekly ratings.

@@ -190,7 +190,7 @@
       client.from("client_assignments").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }),
       client.from("progress_entries").select("*").eq("contact_id", contactId).order("recorded_at", { ascending: false }).limit(20),
       client.from("progress_metric_catalog").select("*").eq("active", true).order("display_order"),
-      client.from("coaching_sessions").select("*").eq("contact_id", contactId).order("scheduled_start", { ascending: false }).limit(15),
+      client.from("staff_coaching_sessions").select("*").eq("contact_id", contactId).order("scheduled_start", { ascending: false }).limit(15),
       client.from("coaching_session_notes").select("*").eq("contact_id", contactId).order("created_at", { ascending: false }).limit(20),
       client.from("admin_coach_capacity").select("*")
     ]);
@@ -648,6 +648,12 @@
       ].filter(Boolean).join(" · ");
       item.append(meta);
 
+      if (row.secondary_email) {
+        const email = document.createElement("p");
+        email.textContent = "Second email: " + row.secondary_email;
+        item.append(email);
+      }
+
       if (row.client_agenda) {
         const p = document.createElement("p");
         p.textContent = row.client_agenda;
@@ -1007,11 +1013,14 @@
     }
   }
 
-  async function saveSession(row, retry, current) {
+  async function saveSession(row, secondary, retry, current) {
     // A write may commit even if its HTTP response never arrives. Reserve the
     // last 3s of the 15s deadline for one read, never a second insert.
-    const result = await bookingRequest(12000, signal =>
-      client.from("coaching_sessions").insert(row).select().abortSignal(signal).single()
+    const result = await bookingRequest(12000, signal => secondary
+      ? client.rpc("save_contact_appointment", {
+          p_item_type: "coaching_session", p_booking: row, p_secondary_email: secondary
+        }).abortSignal(signal)
+      : client.from("coaching_sessions").insert(row).select().abortSignal(signal).single()
     ).catch(() => null);
     if (result?.data?.id === row.id && !result.error) return result;
     if (result?.error?.code && !(retry && result.error.code === "23505")) return result;
@@ -1019,13 +1028,13 @@
 
     setStatus("coaching-session-status", "Checking whether this session was saved…");
     const { data, error } = await bookingRequest(3000, signal =>
-      client.from("coaching_sessions").select("*")
+      client.from(secondary ? "staff_coaching_sessions" : "coaching_sessions").select("*")
         .eq("id", row.id).eq("contact_id", row.contact_id).eq("created_by", row.created_by)
         .abortSignal(signal).maybeSingle()
     );
     if (error || data?.id !== row.id || data.status !== "scheduled" ||
         data.contact_id !== row.contact_id || data.created_by !== row.created_by ||
-        data.coach_user_id !== row.coach_user_id ||
+        data.coach_user_id !== row.coach_user_id || (secondary && data.secondary_email !== secondary) ||
         Date.parse(data.scheduled_start) !== Date.parse(row.scheduled_start)) {
       throw new Error("No matching session confirmation");
     }
@@ -1046,9 +1055,10 @@
       return;
     }
 
-    let meeting;
+    let meeting, secondary;
     try {
       meeting = portal.scheduling.location("coaching");
+      secondary = portal.scheduling.secondaryEmail("coaching", contact.email);
     } catch (error) {
       setStatus("coaching-session-status", error.message, "error");
       return;
@@ -1075,7 +1085,7 @@
       client_agenda: el("coaching-session-agenda").value.trim() || null,
       created_by: portal.currentUserId()
     };
-    const key = JSON.stringify(fields);
+    const key = JSON.stringify([fields, secondary]);
     const retry = pendingSession?.key === key;
     if (!retry) pendingSession = { key, id: crypto.randomUUID() };
     const id = pendingSession.id;
@@ -1083,7 +1093,7 @@
     setStatus("coaching-session-status", "Scheduling session...");
     let saved = false;
     try {
-      const { data, error } = await saveSession({ ...fields, id }, retry, current);
+      const { data, error } = await saveSession({ ...fields, id }, secondary, retry, current);
       if (!current() || !portal.hasPermission("coaching.view")) return;
       if (error?.code && error.code !== "23505") {
         const message = error.code === "23P01" ? "This coach already has a booking at that time."
@@ -1177,6 +1187,7 @@
     notes = [];
     coachCapacity = [];
     el("coaching-session-form").reset();
+    el("coaching-session-list").replaceChildren();
     el("coaching-session-form").querySelector("button[type=submit]").disabled = false;
     setStatus("coaching-session-status", "");
     el("coaching-habit-list").replaceChildren();

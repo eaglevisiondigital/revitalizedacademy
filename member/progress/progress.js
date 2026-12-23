@@ -971,7 +971,7 @@
   function render(target, data, {
     headingLevel = 2, usesPageHeader = false, loadPhotos, uploadPhoto, initialPhotoView = false,
     recordMeasurement, measurementSaved = false, submitCheckin, checkinSaved = false, initialTab = 0,
-    program = false, initialBowelView = false, openBowelLog, loadHeight, loadHistory, pending, isCurrent
+    program = false, initialBowelView = false, openBowelLog, onTabsChanged, loadHeight, loadHistory, pending, isCurrent
   } = {}) {
     const document = target.ownerDocument;
     const heading = `h${headingLevel}`;
@@ -997,17 +997,36 @@
     panel.setAttribute('role', 'tabpanel');
     panel.tabIndex = 0;
     panel.id = `rva-progress-panel-${++instance}`;
-    const views = ['Overview', 'Metrics', 'Photos'];
-    if (openBowelLog) views.push('Bowel log');
-    const buttons = views.map((name, index) => {
+    const buttons = [];
+    function addTab(name) {
+      const index = buttons.length;
       const button = element(document, 'button', '', name);
       button.type = 'button';
       button.id = `${panel.id}-tab-${index}`;
       button.setAttribute('role', 'tab');
       button.setAttribute('aria-controls', panel.id);
+      button.tabIndex = -1;
+      button.setAttribute('aria-selected', 'false');
+      button.addEventListener('click', () => select(index));
+      button.addEventListener('keydown', (event) => {
+        const destination = {
+          ArrowLeft: (index + buttons.length - 1) % buttons.length,
+          ArrowRight: (index + 1) % buttons.length,
+          Home: 0,
+          End: buttons.length - 1
+        }[event.key];
+        if (destination === undefined) return;
+        event.preventDefault();
+        select(destination);
+        buttons[destination].focus();
+      });
+      buttons.push(button);
       tabs.append(button);
       return button;
-    });
+    }
+    ['Overview', 'Metrics', 'Photos'].forEach(addTab);
+    if (openBowelLog) addTab('Bowel log');
+    let openCycle;
     // Each extra read fills its own slot. The summary, tabs and measurement
     // form stay usable while it loads, including when a member switches tabs.
     for (const [key, request] of Object.entries(pending || {})) {
@@ -1032,6 +1051,7 @@
     }
 
     function select(index) {
+      if (!buttons[index]) return;
       buttons.forEach((button, position) => {
         button.tabIndex = position === index ? 0 : -1;
         button.setAttribute('aria-selected', String(position === index));
@@ -1075,6 +1095,8 @@
           panel.append(whenReady('additionalMeasurements', rows => additionalMeasurementsCard(document, rows, cardHeadingTag)));
         }
         if (submitCheckin) panel.append(whenReady('checkin', checkin));
+      } else if (index === 4 && openCycle) {
+        panel.replaceChildren(openCycle());
       } else if (index === 3) {
         panel.replaceChildren(openBowelLog());
       } else {
@@ -1095,26 +1117,25 @@
       if (index < 2 && loadHistory) appendHistory(document, panel.querySelector('.rva-progress-habits'), 'habit', loadHistory);
     }
 
-    buttons.forEach((button, index) => {
-      button.addEventListener('click', () => select(index));
-      button.addEventListener('keydown', (event) => {
-        const destination = {
-          ArrowLeft: (index + buttons.length - 1) % buttons.length,
-          ArrowRight: (index + 1) % buttons.length,
-          Home: 0,
-          End: buttons.length - 1
-        }[event.key];
-        if (destination === undefined) return;
-        event.preventDefault();
-        select(destination);
-        buttons[destination].focus();
-      });
-    });
-    select(initialPhotoView ? 2 : initialBowelView ? 3 : initialTab);
+    select(initialPhotoView ? 2 : initialBowelView ? 3 : buttons[initialTab] ? initialTab : 0);
     header.append(tabs);
     root.append(header, panel);
     target.replaceChildren(root);
     if (initialBowelView) buttons[3].focus();
+
+    // A failed or pending access check leaves no tab or search result.
+    return function setCycle(open) {
+      if (Boolean(open) === Boolean(openCycle)) return;
+      openCycle = open;
+      if (open) {
+        addTab('Cycle').dataset.cycleTab = '';
+      } else {
+        const tab = buttons.pop();
+        tab.remove();
+        if (tab.getAttribute('aria-selected') === 'true') select(0);
+      }
+      onTabsChanged?.();
+    };
   }
 
   // The pinned release supplies this route's HTML. Optional loading keeps
@@ -1140,7 +1161,7 @@
   }
 
   function mount({ root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, initialPhotoView = false, photoIntake = false,
-    program = false, initialBowelView = false, overview = summary(client, program) },
+    program = false, initialBowelView = false, onTabsChanged, overview = summary(client, program) },
     { measurementSaved = false, checkinSaved = false, initialTab = 0, bowelDay, bowelReceipt } = {}) {
     unmount();
     const document = root.ownerDocument;
@@ -1177,7 +1198,7 @@
       additionalMeasurements: read(optionalReadings).then(rows => Array.isArray(rows) ? rows : null),
       checkin: read(client.rpc('get_my_weekly_progress_checkin', { p_time_zone: dates.p_time_zone }))
     };
-    const pageOptions = { root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, photoIntake, program };
+    const pageOptions = { root, client, contactId, isCurrent: sessionCurrent, usesPageHeader, photoIntake, program, onTabsChanged };
     const isCurrent = () => currentProgress?.refresh === refresh && sessionCurrent();
     // Intake is optional on TEST. Only Metrics uses height, once per member view.
     let heightRequest;
@@ -1208,7 +1229,21 @@
       });
       return true;
     }
-    currentProgress = { refresh, clear: () => bowel?.clear?.() };
+    let setCycle;
+    let cycleCheck = 0;
+    function hideCycle() {
+      cycleCheck++;
+      setCycle?.(null);
+    }
+    async function checkCycle() {
+      if (!usesPageHeader || !window.RVAMemberCycle || !setCycle || !isCurrent()) return;
+      const check = ++cycleCheck;
+      const allowed = await read(client.rpc('my_cycle_available', { p_expected_contact_id: contactId }));
+      if (!isCurrent() || check !== cycleCheck) return;
+      if (allowed !== true) return hideCycle();
+      setCycle(() => window.RVAMemberCycle.open({ document, client, contactId, today: day, isCurrent, hideCycle }));
+    }
+    currentProgress = { refresh, checkCycle, hideCycle, clear: () => bowel?.clear?.() };
     async function recordMeasurement(metricKey, value, activeTab) {
       if (!isCurrent() || !measurementFields.has(metricKey)) return 'inactive';
       try {
@@ -1250,8 +1285,8 @@
 
     snapshot.then(data => {
       if (!isCurrent()) return;
-      render(root, { ...data }, {
-        pending, isCurrent, loadHistory,
+      setCycle = render(root, { ...data }, {
+        pending, isCurrent, loadHistory, onTabsChanged,
         headingLevel: usesPageHeader ? 1 : 2, usesPageHeader, measurementSaved, recordMeasurement, submitCheckin, checkinSaved, initialTab,
         initialPhotoView, program, initialBowelView, loadHeight,
         openBowelLog() {
@@ -1266,6 +1301,7 @@
         loadPhotos: card => showPhotos(card, client, contactId, isCurrent),
         uploadPhoto: photoIntake ? (body, requestId) => sendIntakePhoto(client, isCurrent, body, requestId) : undefined
       });
+      void checkCycle();
       root.querySelector('.rva-progress')?.addEventListener('input', event => {
         if (!bowel?.card.contains(event.target) && event.target.closest('form') && event.target.type !== 'file') draft = true;
       });
@@ -1279,5 +1315,9 @@
     });
   }
 
-  window.RVAClientProgress = Object.freeze({ render, mount, unmount, summary });
+  window.RVAClientProgress = Object.freeze({
+    render, mount, unmount, summary,
+    checkCycle: () => currentProgress?.checkCycle(),
+    hideCycle: () => currentProgress?.hideCycle()
+  });
 })();

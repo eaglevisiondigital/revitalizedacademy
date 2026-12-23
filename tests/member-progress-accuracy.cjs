@@ -55,6 +55,7 @@ async function openProgress(t, query, paid = true, intercept = () => undefined, 
   })};
   run('navigation/member-dock');
   if (find('script[src^="/member/nutrition/bowel-logging.js"]')) run('nutrition/bowel-logging');
+  if (find('script[src^="/member/progress/cycle.js"]')) run('progress/cycle');
   run('progress/progress');
   run('progress/page');
   await settle();
@@ -469,6 +470,7 @@ test('Other measurements keep their numeric form and earlier Bristol readings st
 
 test('Progress reserves 100% for all scheduled check-ins and meals, including graph and labels', t => {
   const {w, find, run} = page(t);
+  if (find('script[src^="/member/progress/cycle.js"]')) run('progress/cycle');
   run('progress/progress');
   for (const [completed, rate] of [[199,99],[200,100],[125,63],[0,0]]) {
     w.RVAClientProgress.render(find('main'), {
@@ -486,6 +488,7 @@ test('Progress reserves 100% for all scheduled check-ins and meals, including gr
 
 test('Missing or invalid habit counts cannot turn a partial history into perfect completion', t => {
   const {w, find, run} = page(t);
+  if (find('script[src^="/member/progress/cycle.js"]')) run('progress/cycle');
   run('progress/progress');
   const valid = {date:'2026-12-14',completed:1,total:1};
   for (const habits of [null, [valid, {date:'2026-12-15',completed:null,total:2}],
@@ -546,4 +549,130 @@ test('Habit Tracker meter uses exact check-in counts', async t => {
   await settle();
   assert.equal(find('#habit-completion-label').textContent,'199 of 200 complete');
   assert.equal(find('#habit-completion-progress').position,199/200);
+});
+
+test('Cycle is absent from the page and search unless the server explicitly grants access', async t => {
+  for (const response of [{data:false}, {data:'true'}, {data:true,error:{code:'42501'}}, {error:{code:'PGRST202'}}]) {
+    const {find, calls} = await openProgress(t, '?section=program&action=cycle', true,
+      name => name === 'my_cycle_available' ? response : undefined);
+    assert.equal(find('[data-cycle-tab]'), null);
+    find('#progress-search-toggle').click();
+    assert.doesNotMatch(find('#progress-search-results').textContent, /cycle|period|ovulation/i);
+    assert.deepEqual(structuredClone(calls.filter(([name]) => name.includes('cycle'))),
+      [['my_cycle_available', {p_expected_contact_id:'member'}]]);
+  }
+  const delayed = Promise.withResolvers();
+  const {find, signOut} = await openProgress(t, '', true,
+    name => name === 'my_cycle_available' ? delayed.promise : undefined);
+  assert.equal(find('[data-cycle-tab]'), null);
+  assert.ok(find('.rva-progress-weight'));
+  signOut();
+  delayed.resolve({data:true});
+  await settle();
+  assert.equal(find('[data-cycle-tab]'), null);
+});
+
+test('Cycle opens on demand, supports calendar navigation, logs both markers and removes an entry', async t => {
+  const writes = [];
+  const rows = new Map();
+  const {w, find, calls} = await openProgress(t, '?section=program', true, (name, args) => {
+    if (name === 'my_cycle_available') return {data:true};
+    if (name === 'get_my_cycle_month') return {data:[...rows.values()].filter(row => row.day.startsWith(args.p_month.slice(0,7)))};
+    if (name === 'set_my_cycle_day') {
+      writes.push(structuredClone(args));
+      if (args.p_period || args.p_ovulation) rows.set(args.p_day, {day:args.p_day,period:args.p_period,ovulation:args.p_ovulation});
+      else rows.delete(args.p_day);
+      return {data:true};
+    }
+  });
+  assert.ok(find('[data-cycle-tab]'));
+  assert(!calls.some(([name]) => name === 'get_my_cycle_month'));
+  find('#progress-search-toggle').click();
+  const search = find('#progress-search-input');
+  search.value = 'ovulation';
+  search.dispatchEvent(new w.Event('input'));
+  assert.equal(find('#progress-search-results button').textContent, 'Cycle');
+  find('#progress-search-results button').click();
+  await settle();
+  const cycle = key => find('[data-cycle="' + key + '"]');
+  const selected = () => find('.rva-cycle-grid [aria-pressed=true]');
+  const today = selected().dataset.day;
+  cycle('previous').click();
+  await settle();
+  const first = selected();
+  assert.notEqual(first.dataset.day.slice(0,7), today.slice(0,7));
+  assert.equal(first.dataset.day.slice(-2), '01');
+  first.dispatchEvent(new w.KeyboardEvent('keydown', {key:'ArrowDown'}));
+  const day = selected().dataset.day;
+  assert.equal(day.slice(-2), '08');
+  assert.equal(cycle('save').disabled, true);
+  cycle('period').click();
+  cycle('ovulation').click();
+  cycle('save').click();
+  cycle('save').click();
+  assert.equal(cycle('next').disabled, true);
+  await settle();
+  assert.deepEqual(writes, [{p_expected_contact_id:'member',p_day:day,p_period:true,p_ovulation:true}]);
+  assert.match(selected().getAttribute('aria-label'), /period, ovulation/);
+  cycle('today').click();
+  await settle();
+  assert.equal(selected().dataset.day, today);
+  assert.equal(find('.rva-cycle-grid .rva-cycle-period'), null);
+  cycle('previous').click();
+  await settle();
+  find('[data-day="' + day + '"]').click();
+  assert.equal(cycle('period').checked, true);
+  assert.equal(cycle('ovulation').checked, true);
+  cycle('period').click();
+  cycle('save').click();
+  await settle();
+  assert.equal(selected().querySelector('.rva-cycle-period'), null);
+  assert.ok(selected().querySelector('.rva-cycle-ovulation'));
+  cycle('ovulation').click();
+  assert.equal(cycle('save').textContent, 'Remove entry');
+  cycle('save').click();
+  await settle();
+  assert.equal(rows.size, 0);
+  assert.equal(find('.rva-cycle [role=status]').textContent, 'Entry removed.');
+  assert.equal(w.localStorage.length + w.sessionStorage.length, 0);
+});
+
+test('Cycle fails closed on revoked access, preserves failed saves for retry and drops late responses', async t => {
+  const reads = [{error:{}}, {data:[{day:12,period:true,ovulation:false}]}, {data:[]}];
+  const writes = [{error:{}}, {error:{code:'42501'}}];
+  const late = Promise.withResolvers();
+  const {find, signOut, w} = await openProgress(t, '', true, name => {
+    if (name === 'my_cycle_available') return {data:true};
+    if (name === 'get_my_cycle_month') return reads.shift() || late.promise;
+    if (name === 'set_my_cycle_day') return writes.shift();
+  });
+  const cycle = key => find('[data-cycle="' + key + '"]');
+  find('[data-cycle-tab]').click();
+  await settle();
+  assert.equal(find('.rva-cycle fieldset').hidden, true);
+  cycle('retry').click();
+  await settle();
+  assert.equal(find('.rva-cycle fieldset').hidden, true);
+  cycle('retry').click();
+  await settle();
+  cycle('period').click();
+  cycle('save').click();
+  await settle();
+  assert.equal(cycle('period').checked, true);
+  assert.match(find('.rva-cycle [role=status]').textContent, /couldn’t confirm/);
+  assert.equal(find('.rva-cycle-grid .rva-cycle-period'), null);
+  cycle('save').click();
+  await settle();
+  assert.equal(find('[data-cycle-tab]'), null);
+  assert.equal(find('.rva-cycle'), null);
+  Object.defineProperty(w.document, 'visibilityState', {value:'visible'});
+  w.document.dispatchEvent(new w.Event('visibilitychange'));
+  await settle();
+  find('[data-cycle-tab]').click();
+  const card = find('.rva-cycle');
+  signOut();
+  late.resolve({data:[]});
+  await settle();
+  assert.equal(card.querySelector('[data-day]'), null);
+  assert.equal(find('#progress-workspace').childElementCount, 0);
 });
