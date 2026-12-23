@@ -66,5 +66,5 @@ export function createHandler({env=process.env,sessionVerifier=verifyTestSession
   }catch{return json('REVIEW_UNAVAILABLE',503)}
  };
 }
-export const config={path:route,method:['GET','POST']};
+export const config = { path: '/founder-review/v4/case', method: ['GET','POST'] };
 export default createHandler();
