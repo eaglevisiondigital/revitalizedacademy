@@ -179,6 +179,16 @@ test('identical brand and name retain different packages and use the newest elig
   assert.deepEqual((await search('hilltop lite syrup')).map(hit => hit.fdc_id), [8121, 8122]);
 });
 
+test('unqualified searches lead with the basic food and still find a requested offcut or dish', async () => {
+  await enableDiary();
+  const labels = ['Turkey, whole, giblets, raw', 'Turkey, whole, meat only, raw',
+    'Salisbury steak with gravy, frozen', 'Beef, tenderloin steak, raw'];
+  await ingest(labels.map((description, i) => normalize({ ...foods[2], fdcId: 8130 + i, description })));
+  for (const [term, first] of [['turkey', 1], ['turkey giblets', 0], ['steak', 3], ['steak gravy', 2]]) {
+    assert.equal((await search(term))[0].name, labels[first], term);
+  }
+});
+
 test('common names find USDA staples even when the label uses other words', async () => {
   await enableDiary();
   await ingest([

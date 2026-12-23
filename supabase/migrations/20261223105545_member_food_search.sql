@@ -102,13 +102,16 @@ BEGIN
         variant,
         CASE WHEN intent IN (1,3) THEN NOT (title @@ whole_words) END,
         label <> term,
+        -- A shorter offcut or prepared dish should not displace the basic food.
+        CASE WHEN intent IN (1,3) THEN
+          label ~ '\m(frozen|dried|candied|breaded|giblets?|gizzards?|hearts?|livers?|kidneys?|babyfood|with (gravy|sauce|vegetables))\M'
+        END,
         CASE WHEN intent=3 THEN
           CASE WHEN first_part @@ search THEN 1
             WHEN first_two @@ search THEN 2 ELSE 3 END
         END,
         CASE WHEN intent IN (1,3) THEN label !~ '^[^,]+, (whole|plain)\M' END,
         label !~ '\m(plain|fresh|raw|cooked|fluid)\M',
-        label ~ '\m(frozen|dried|candied|breaded)\M',
         length(split_part(label, ' (includes ', 1)), source_data_type, label, fdc_id DESC
       LIMIT 15
     );

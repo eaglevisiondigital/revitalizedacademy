@@ -21,6 +21,8 @@ const queries = [
   ['jif peanut butter', /^JIF · .*peanut butter/i],
   ['chobani greek yogurt', /^Chobani · .*Greek yogurt/i],
   ['mountain high yoghurt', /^Mountain High · .*Yoghurt/i],
+  ['turkey', /^Turkey, whole, meat/i],
+  ['steak', /^Beef,.*steak/i],
   ['apple', /^Apples, raw, with skin/i],
   ['zznomatch123', null],
 ];
