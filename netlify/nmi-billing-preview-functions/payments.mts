@@ -2,7 +2,7 @@ import {sandboxRecipient} from '../functions/_shared/payment-rpc.mjs';
 import {paymentApp} from '../functions/_shared/payments.mjs';
 import {billingPreviewEnvironment, type NetlifyPreviewContext} from './_shared/environment.mts';
 import {sandboxNmiEvidence} from './_shared/sandbox-transport.mts';
-import {invoiceCheckout} from './_shared/test-sale.mts';
+import {enrollmentCheckoutEnvironment, invoiceCheckout} from './_shared/test-sale.mts';
 
 const offlineInvoicePaths = new Set([
   '/api/payments/staff-invoice-list',
@@ -52,7 +52,8 @@ export default async function(request: Request, context: NetlifyPreviewContext) 
       checked = {transaction_id: sale.transaction_id, order_id: sale.order_id, operation};
       return result;
     };
-    const app = paymentApp(env, {fetcher, prepareCheckout:invoiceCheckout(env, Netlify.env)});
+    const checkoutEnv = await enrollmentCheckoutEnvironment(request,env);
+    const app = paymentApp(checkoutEnv, {fetcher, prepareCheckout:invoiceCheckout(checkoutEnv, Netlify.env)});
     const response = await app.handle(request);
     await proof.verify();
     return response;

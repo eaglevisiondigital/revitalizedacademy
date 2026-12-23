@@ -78,6 +78,109 @@
     if(pending.length)list.querySelector('summary').focus();
     if(!agreements.length)list.append(node('p','No issued agreements are available. Reopen your original invitation or contact ReVitalized Academy.'));
   }
+  // Only the opted-in TEST preview supplies a direct agreement selector.
+  // Keep consent independent of signing, checkout and the agreement RPCs.
+  async function showEnrollmentConsent(a,user,serial){
+    if(!direct||!validLink||window.RVA_PUBLIC_CONFIG?.managedBillingOnly!==true||
+        location.protocol!=='https:'||location.hostname.split('--')[0]!=='deploy-preview-350'||
+        selectorVersion!=='CA-3M-TEST-20261222.1'||a.template_version!==selectorVersion||
+        a.client_agreement_id!==selected||a.signer_role!=='primary_client'||a.required_client_signatures!==1||
+        !/^[a-f0-9]{64}$/.test(a.content_hash)||!a.content_text?.trim()||!user.email)return;
+    const practice=/@example\.invalid$/i.test(user.email);
+    if(practice ? !needsSignature(a) : a.status!=='signed'||a.already_signed!==true||a.accepted_signatures!==1)return;
+    const card=el('agreements').querySelector('article');
+    const queryString=location.search;
+    const current=()=>serial===loadRun&&identity===user.id&&card?.isConnected&&!el('account-panel').hidden&&
+      location.search===queryString&&card.querySelector('.agreement-copy')?.textContent===a.content_text;
+    async function request(payload){
+      const {data,error}=await client.auth.getSession();
+      const session=data?.session;
+      if(error||!current()||!session?.access_token||session.user?.id!==user.id||
+          session.user.email!==user.email||!session.user.email_confirmed_at||session.user.is_anonymous)return;
+      const response=await fetch('/api/payments/enrollment-consent',{
+        method:'POST',mode:'same-origin',credentials:'omit',redirect:'error',cache:'no-store',
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
+        body:JSON.stringify(payload)
+      });
+      if(!response.ok||response.redirected||!current())return;
+      const context=await response.json();
+      if(!current()||context?.ready!==true||context.rehearsal!==practice||typeof context.recorded!=='boolean'||
+          context.agreement_id!==selected||context.rendered_hash!==a.content_hash||context.version!=='ca350-consent-v1'||
+          context.monthly_cents!==9900||!['monthly','prepaid'].includes(context.option))return;
+      const prepaid=context.option==='prepaid';
+      if(context.amount_cents!==(prepaid?26700:9900)||context.next_due_months!==(prepaid?3:1))return;
+      const schedule=prepaid
+        ? 'Prepaid selected. The first payment is CA$267 for three months. The next CA$99 payment is due three calendar months after the first payment.'
+        : 'Monthly selected. The first payment is CA$99. The next CA$99 payment is due one calendar month after the first payment.';
+      const parts=a.content_text.split('Selected option and payment schedule');
+      if(parts.length!==2||parts[1].trim()!==schedule)return;
+      return context;
+    }
+    const quote=await request({action:'context',agreement_id:selected});
+    if(!quote||!current())return;
+    const section=node('section'),heading=node('h3',practice?'TEST practice · Payment consent':'TEST payment consent');
+    section.id='enrollment-consent';
+    section.dataset.rehearsal=String(practice);
+    section.dataset.option=quote.option;
+    section.dataset.recorded=String(quote.recorded);
+    heading.id='consent-heading';
+    section.setAttribute('aria-labelledby',heading.id);
+    const prepaid=quote.option==='prepaid';
+    const amount=prepaid?'CA$267 for three months':'CA$99 for the first month';
+    const interval=prepaid?'three calendar months':'one calendar month';
+    const terms=node('p','The minimum term is three months. The first TEST payment is '+amount+'. The CA$99 Good Faith deposit counts toward this payment. There is no extra deposit charge. The next CA$99 payment is due '+interval+' later, then monthly.');
+    terms.id='consent-terms';
+    const message=node('p','');
+    message.id='consent-status';
+    message.setAttribute('role','status');
+    section.append(heading,node('p',practice
+      ? 'Practice only. This grants no payment authority, signs no agreement and makes no charge.'
+      : 'These permissions apply only to this TEST enrollment. Confirming them makes no charge and does not sign an agreement.'),terms,message);
+    const controls=node('div');
+    function recorded(){
+      section.dataset.recorded='true';
+      controls.remove();
+      message.textContent=practice
+        ? 'Both practice choices were recorded. No payment was authorized, no charge was made and no agreement was signed.'
+        : 'Both TEST permissions were recorded. You approved the first payment and saving the payment method for monthly payments. No charge was made.';
+    }
+    if(quote.recorded)recorded();
+    else{
+      function choice(id,text){
+        const label=node('label'),input=node('input');
+        input.id=id;input.type='checkbox';input.autocomplete='off';input.required=true;
+        label.className='acceptance';
+        label.append(input,document.createTextNode(text));
+        controls.append(label);
+        return input;
+      }
+      const payment=choice('payment-consent',(practice?'Practice only. Choose a first TEST payment of ':'I authorize an initial TEST payment of ')+amount+'.');
+      const saved=choice('saved-method-consent',(practice?'Practice only. Choose a saved TEST payment method':'I authorize ReVitalized Academy to save and use my TEST payment method')+
+        ' for CA$99 monthly payments starting '+interval+' after the first payment.');
+      const confirm=node('button',practice?'Confirm practice choices':'Confirm TEST payment permissions');
+      confirm.id='confirm-consent';confirm.type='button';confirm.disabled=true;
+      function update(){confirm.disabled=!payment.checked||!saved.checked;}
+      payment.addEventListener('change',update);
+      saved.addEventListener('change',update);
+      confirm.addEventListener('click',async()=>{
+        if(!current()||!controls.isConnected||confirm.disabled||!payment.checked||!saved.checked)return;
+        confirm.disabled=payment.disabled=saved.disabled=true;
+        message.textContent='Recording your choices…';
+        const {agreement_id,rendered_hash,version,option,amount_cents,monthly_cents,next_due_months}=quote;
+        const result=await request({action:'confirm',agreement_id,rendered_hash,version,option,amount_cents,
+          monthly_cents,next_due_months,payment_consent:true,saved_method_consent:true}).catch(()=>null);
+        if(!current())return;
+        if(result?.recorded===true&&result.option===option)recorded();
+        else{
+          controls.remove();
+          message.textContent='Your choices could not be verified. Use Refresh Status to check before trying again.';
+        }
+      });
+      controls.append(confirm);
+      section.append(controls);
+    }
+    card.append(section);
+  }
   function showExternalPayment(card,enrollment){
     const plan=enrollment.external_payment;
     const {paid_cents:paid,threshold_cents:target,total_cents:total}=plan;
@@ -233,6 +336,7 @@
            !['onboarding','ready','invited','active','payment_suspended'].includes(context.access_state))throw Error(unavailable);
         el('enrollments').replaceChildren();el('agreements').replaceChildren();panel('account-panel');
         presentAgreements(matches,message);
+        void showEnrollmentConsent(matches[0],user,serial).catch(()=>{});
         return;
       }
       // A failed optional copy lookup must not prevent signing or account access.

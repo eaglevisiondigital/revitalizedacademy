@@ -8,6 +8,15 @@ const mailboxHash = '369b727e15aa10e94fa4dc082f5b37b9f783b0e905b40074690d5189fd9
 
 export const isFixturePayer = (value: string) => hash(value) === payerHash;
 
+// The enrolled payer must be the one independently approved proof mailbox.
+// Never infer approval from a request field or alter the delivery allowlist.
+export function enrollmentProofMailbox(recipients: string | undefined) {
+  if (!recipients) return undefined;
+  const matches = recipients.split(',').map(value => address(value.trim()))
+    .filter(value => hash(value) === mailboxHash);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 function invalid(): never {
   throw Error('Invalid TEST billing delivery');
 }

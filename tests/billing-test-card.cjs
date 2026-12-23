@@ -4,6 +4,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {createHash,webcrypto}=require('node:crypto');
+const {registerHooks}=require('node:module');
 const fs=require('node:fs');
 const path=require('node:path');
 const {JSDOM}=require('jsdom');
@@ -173,13 +174,36 @@ const enrollment={
     prepaid:{initial_amount_cents:26700,prepaid_months:3}},
   schedule:[{number:1,amount_cents:9900,due_at:'2025-01-01T00:00:00Z',status:'pending'}],
 };
-async function integrated(t,managed,issue='',option) {
+const fixturePayer='fixture@example.invalid',proofMailbox='proof@example.invalid';
+// Run the actual request gate and adapter with two offline identity digests.
+// No shared module, site setting, private address or network is involved.
+async function testCheckoutModule(){
+  const hook=registerHooks({
+    resolve(specifier,context,next){
+      if(context.parentURL?.endsWith('test-sale.mts?offline-pair')&&specifier==='./delivery.mts')
+        return next(specifier+'?offline-pair',context);
+      return next(specifier,context);
+    },
+    load(url,context,next){
+      const mod=next(url,context);
+      if(!url.endsWith('/delivery.mts?offline-pair'))return mod;
+      const pin=email=>createHash('sha256').update(email).digest('hex');
+      return {...mod,source:Buffer.from(mod.source).toString()
+        .replace(/const payerHash = '[a-f0-9]{64}'/,"const payerHash = '"+pin(fixturePayer)+"'")
+        .replace(/const mailboxHash = '[a-f0-9]{64}'/,"const mailboxHash = '"+pin(proofMailbox)+"'")};
+    },
+  });
+  try{return await import('../netlify/nmi-billing-preview-functions/_shared/test-sale.mts?offline-pair');}
+  finally{hook.deregister();}
+}
+async function integrated(t,managed,issue='',option,pair=false) {
   const cents=option?enrollment.enrollment_payment_options[option].initial_amount_cents:9900;
-  const {invoiceCheckout,managedCheckout}=await import('../netlify/nmi-billing-preview-functions/_shared/test-sale.mts');
+  const {invoiceCheckout,managedCheckout,enrollmentCheckoutEnvironment}=pair?await testCheckoutModule():
+    await import('../netlify/nmi-billing-preview-functions/_shared/test-sale.mts');
   const {paymentApp}=await import('../netlify/functions/_shared/payments.mjs');
   const {handleBillingSubscriptions}=await import('../netlify/functions/_shared/billing-subscriptions.mjs');
   const db='https://'+scope.projectRef+'.supabase.co';
-  const payer='fixture@example.invalid', privateKey='dedicated+fixture/only=';
+  const payer=pair?(issue==='qa'?'qa@example.invalid':proofMailbox):fixturePayer, privateKey='dedicated+fixture/only=';
   const actor=crypto.randomUUID(),subscription_id=crypto.randomUUID();
   const pin=scope.acceptance.testFieldsKeySha256;
   scope.acceptance.testFieldsKeySha256=digest;
@@ -189,12 +213,13 @@ async function integrated(t,managed,issue='',option) {
     RVA_PAYMENTS_ORIGIN:origin,RVA_PAYMENTS_PREVIEW_ORIGIN:origin,RVA_PAYMENTS_SUPABASE_URL:db,
     RVA_PAYMENTS_MODE:'sandbox',RVA_PAYMENTS_ENABLED:'true',RVA_PAYMENT_GATEWAY:'nmi',
     RVA_PAYMENTS_SUPABASE_ANON_KEY:'anon',RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:'service',
-    RVA_PAYMENTS_SANDBOX_RECIPIENTS:payer,RVA_NMI_SANDBOX_CAD_PROCESSOR_ID:'ccprocessora',
+    RVA_PAYMENTS_SANDBOX_RECIPIENTS:fixturePayer,RVA_NMI_SANDBOX_CAD_PROCESSOR_ID:'ccprocessora',
+    RVA_PAYMENTS_PROOF_RECIPIENTS:pair&&issue!=='unbound'?proofMailbox:undefined,
     RVA_NMI_SANDBOX_API_KEY:'wrong-shared-fixture',RVA_NMI_SANDBOX_TOKENIZATION_KEY:key,
     RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY:'signature-fixture',RVA_NMI_SANDBOX_MERCHANT_ID:'1376550',
     RVA_BILLING_NMI_SANDBOX_MERCHANT_ID:'1376550',RVA_BILLING_NMI_SANDBOX_APPROVED:'true',
     RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY:key,RVA_BILLING_NMI_SANDBOX_API_KEY:privateKey,
-    RVA_BILLING_PREVIEW_350_PAYER_EMAIL:payer,
+    RVA_BILLING_PREVIEW_350_PAYER_EMAIL:fixturePayer,
   };
   const events=[],outcomes=[],forms=[],responses=[];
   const mode='<test_mode_enabled>true</test_mode_enabled>';
@@ -233,7 +258,8 @@ async function integrated(t,managed,issue='',option) {
   async function server(dest,options,setup){
     const req=new Request(origin+dest,{...options,headers:{origin,...options.headers}});
     async function fetcher(url,init){
-      if(url===db+'/auth/v1/user')return Response.json({id:actor,email:payer,email_confirmed_at:'2026-12-22'});
+      if(url===db+'/auth/v1/user')return Response.json({id:actor,email:issue==='other'?'other@example.invalid':payer,
+        email_confirmed_at:issue==='unverified'?null:'2026-12-22'});
       assert.ok(url.startsWith(db+'/rest/v1/rpc/'));
       const {p_action:a,p_data:d}=JSON.parse(init.body);
       const summary={...setup,subscription_id};
@@ -247,6 +273,7 @@ async function integrated(t,managed,issue='',option) {
           assert.equal(init.headers.apikey,'service');
           assert.equal(d.actor_id,actor);
           assert.equal(d.actor_email,payer);
+          assert.equal(d.consent_version,'payments-v1');
           assert.equal(d.recurring_consent,true);
           assert.equal(d.enrollment_payment_option,option);
           assert.equal(d.enrollment_initial_cents,cents);
@@ -256,7 +283,7 @@ async function integrated(t,managed,issue='',option) {
           assert.equal(d.jwt,undefined);
           if(a==='context'){
             events.push('permit');
-            return Response.json({qualified:issue!=='unsigned'});
+            return Response.json({qualified:issue!=='unsigned'&&!(issue==='revoked'&&dest.endsWith('/complete'))});
           }
           if(issue==='consumed')return Response.json({message:'payments_unavailable'},{status:403});
         }else assert.equal(a,'context','a program claim must be scoped');
@@ -267,7 +294,8 @@ async function integrated(t,managed,issue='',option) {
       if(a==='checkout'||a==='context')return Response.json(base);
       if(a==='claim'||a==='token_claim'){
         events.push(a);
-        return Response.json({...base,attempt:{reference:'new-order',provider_mode:'sandbox',amount_cents:cents,
+        return Response.json({...base,...(issue==='wrongClaim'?{payer_email:'other@example.invalid'}:{}),
+          attempt:{reference:'new-order',provider_mode:'sandbox',amount_cents:cents,
           currency:'CAD',billing_subscription_id:subscription_id,purpose:managed?'membership_start':'sale'}});
       }
       if(a==='outcome'){
@@ -276,13 +304,16 @@ async function integrated(t,managed,issue='',option) {
       }
       events.push('unexpected');assert.fail(a);
     }
+    const local=await enrollmentCheckoutEnvironment(req,env);
     const result=managed?await handleBillingSubscriptions(req,env,{fetcher,prepareCheckout:managedCheckout(env,env)}):
-      await paymentApp(env,{fetcher,prepareCheckout:invoiceCheckout(env,env)}).handle(req);
+      await paymentApp(local,{fetcher,prepareCheckout:invoiceCheckout(local,env)}).handle(req);
+    assert.equal(env.get('RVA_PAYMENTS_SANDBOX_RECIPIENTS'),fixturePayer);
     responses.push(await result.clone().text());
     return result;
   }
   const {button,fields,status,sessions,w,calls}=await checkout(t,managed,
     option?{server,staff:false,option,summary:enrollment,auth:issue!=='anonymous'}:{server});
+  if(pair&&!button)return {forms,outcomes,events,calls,label:null};
   assert.ok(button,status.textContent+' '+responses.at(-1));
   if(issue==='changed')sessions.user='other';
   if(issue==='withdraw')w.document.getElementById('recurring-consent').click();
@@ -355,6 +386,72 @@ test('ordinary TEST enrollment is fields-only unless signed and individually per
     }
     if(!['consumed','missing'].includes(issue))assert(!calls.some(c=>c.action==='complete'),issue);
   }
+});
+
+for(const option of ['monthly','prepaid'])test('approved proof mailbox '+option+' uses a fresh permit at both steps',async t=>{
+  const {events,forms,outcomes,calls}=await integrated(t,false,'',option,true);
+  assert.deepEqual(events,['permit','test_mode_status','profile','permit','test_mode_status','profile',
+    'claim','sale','query','outcome']);
+  assert.deepEqual(calls.map(c=>c.auth),[undefined,'Bearer fixture-1','Bearer fixture-2']);
+  assert.equal(forms.length,1);
+  assert.equal(forms[0].amount,option==='monthly'?'99.00':'267.00');
+  assert.equal(forms[0].customer_vault,'add_customer');
+  assert.equal(forms[0].email,undefined);
+  assert.equal(forms[0].test_mode,'enabled');
+  assert.equal(outcomes.length,1);
+  assert.equal(outcomes[0].status,'paid');
+});
+
+test('proof mailbox cannot qualify a different payer, missing consent, missing permit or stale claim',async t=>{
+  for(const issue of ['anonymous','unverified','other','qa','unbound','unsigned','revoked','changed','withdraw','consumed','wrongClaim']){
+    const {events,forms,outcomes,label}=await integrated(t,false,issue,'monthly',true);
+    assert.deepEqual(forms,[],issue);
+    assert.deepEqual(outcomes,[],issue);
+    if(['anonymous','unverified','other','qa','unbound','unsigned'].includes(issue)){
+      assert.equal(label,null,issue);
+      assert.deepEqual(events,issue==='unsigned'?['permit']:[],issue);
+    }
+    if(issue!=='wrongClaim')assert(!events.includes('claim'),issue);
+  }
+});
+
+test('the mailbox exception only changes the two protected TEST enrollment calls',async()=>{
+  const {enrollmentCheckoutEnvironment}=await testCheckoutModule();
+  const config={CONTEXT:'deploy-preview',DEPLOY_PRIME_URL:origin,RVA_PAYMENTS_ORIGIN:origin,
+    RVA_PAYMENTS_SUPABASE_URL:'https://'+scope.projectRef+'.supabase.co',RVA_PAYMENT_GATEWAY:'nmi',
+    RVA_NMI_SANDBOX_MERCHANT_ID:'1376550',RVA_PAYMENTS_MODE:'sandbox',
+    RVA_PAYMENTS_PROOF_RECIPIENTS:'qa@example.invalid,'+proofMailbox.toUpperCase(),
+    RVA_PAYMENTS_SANDBOX_RECIPIENTS:fixturePayer};
+  const body={consent:true,recurring_consent:true,enrollment_payment_option:'monthly',
+    enrollment_initial_cents:9900,enrollment_monthly_cents:9900};
+  const transport=()=>assert.fail('request gate must not call a network service');
+  async function check(path,change={},overrides={},allowed=false){
+    const values={...config,...overrides};
+    const env={get:k=>values[k],transport};
+    const req=new Request(origin+'/api/'+path,{method:'POST',headers:{origin,authorization:'Bearer offline'},
+      body:JSON.stringify({...body,...change})});
+    const result=await enrollmentCheckoutEnvironment(req,env);
+    assert.equal(req.bodyUsed,false);
+    assert.equal(result.transport,transport);
+    assert.equal(result.get('RVA_PAYMENTS_PROOF_RECIPIENTS'),values.RVA_PAYMENTS_PROOF_RECIPIENTS);
+    if(!allowed)assert.equal(result,env,path);
+    else assert.equal(result.get('RVA_PAYMENTS_SANDBOX_RECIPIENTS'),fixturePayer+','+proofMailbox);
+  }
+  for(const action of ['begin','complete']) {
+    const path='payments/'+action;
+    await check(path,{}, {},true);
+    for(const change of [{staff_checkout:true},{invoice_amount_cents:9900},{consent:false},{recurring_consent:false},
+      {enrollment_initial_cents:26700},{enrollment_payment_option:'prepaid'},{enrollment_monthly_cents:10000}])
+      await check(path,change);
+    for(const overrides of [{CONTEXT:'production'},{DEPLOY_PRIME_URL:'https://other.invalid'},
+      {RVA_PAYMENTS_ORIGIN:'https://other.invalid'},{RVA_PAYMENTS_MODE:'live'},
+      {RVA_PAYMENT_GATEWAY:'other'},{RVA_NMI_SANDBOX_MERCHANT_ID:'other'},
+      {RVA_PAYMENTS_SUPABASE_URL:'https://other.invalid'},{RVA_PAYMENTS_SANDBOX_RECIPIENTS:'qa@example.invalid'},
+      {RVA_PAYMENTS_PROOF_RECIPIENTS:proofMailbox+','+proofMailbox}])await check(path,{},overrides);
+  }
+  for(const path of ['payments/summary','payments/refresh','payments/begin?staff_checkout=1',
+    'payments/nmi-webhook','payments/staff-nmi-reverse','billing-subscriptions/checkout',
+    'billing-subscriptions/complete'])await check(path);
 });
 
 test('ordinary TEST enrollment rejects nonmatching markers, prices, path, terms and absent auth',async t=>{
