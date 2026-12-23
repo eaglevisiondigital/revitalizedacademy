@@ -115,6 +115,10 @@ async function build(env, output) {
       write(file, data);
     }
     write('runtime-config.js', 'window.RVA_PUBLIC_CONFIG = ' + JSON.stringify(config) + ';\n');
+    if (receiptFile(env) === 'round-b.json' && env.REVIEW_ID === '426') {
+      write('round-b-sign-in/index.html', read('scripts/staging/round-preview/sign-in.html'));
+      write('round-b-sign-in.js', read('scripts/staging/round-preview/sign-in.js'));
+    }
     write('_redirects', '/ /member/ 302\n');
     const policy = [
       "default-src 'self'", "style-src 'self' 'unsafe-inline'",

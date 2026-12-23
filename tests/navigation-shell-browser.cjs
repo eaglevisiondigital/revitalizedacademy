@@ -207,7 +207,13 @@ test('member navigation and access boundaries', async t => {
         await ready(name, ['Nutrition', 'nutrition/?view=recipes', '#rm-recipes-list :text("Berry yogurt bowl")']);
         if (proof) await capture('recipes');
         await page.getByRole('link', { name: 'View recipe: Berry yogurt bowl' }).click();
-        await page.locator('#rm-recipe-detail-modal[open]').waitFor();
+        const dialog = page.locator('#rm-recipe-detail-modal[open]');
+        await dialog.waitFor();
+        await page.locator('#rm-recipe-detail-content > *').first().waitFor();
+        await viewport(320);
+        const recipeBox = await dialog.boundingBox();
+        assert(recipeBox.y + recipeBox.height <= (await bar.boundingBox()).y, 'recipe above dock');
+        await viewport(390);
         await page.getByRole('button', { name: 'Close recipe' }).click();
         await page.waitForURL(origin + '/member/nutrition/?view=recipes');
         await page.locator('#nutrition-views').getByRole('link', { name: 'Meal Plans' }).click();

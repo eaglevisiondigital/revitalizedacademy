@@ -84,6 +84,10 @@ body.rvan-page.rvan-meal-page::before { content: none; }
   border-radius: 99rem;
   background: var(--meal-forest);
 }
+/* The embedded recipe dialog sits above My Program’s two-row dock. */
+.rvan-meal-page[data-nutrition-view="recipes"] {
+  --rm-dock: calc(4.85rem + env(safe-area-inset-bottom));
+}
 #nutrition-views {
   max-width: var(--meal-width);
   margin: 0 auto .65rem;

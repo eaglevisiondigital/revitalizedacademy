@@ -53,6 +53,30 @@ async function main() {
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     page.setDefaultTimeout(15000);
+    if (REVIEW_ID === '426') {
+      const script = await read('round-b-sign-in.js');
+      assert.equal(await script.text(), fs.readFileSync('scripts/staging/round-preview/sign-in.js', 'utf8'));
+      const signIn = origin + '/round-b-sign-in/';
+      await page.goto(signIn);
+      assert.equal(await page.locator('button').isHidden(), true);
+      await page.goto(signIn + '?check=1#member=A&token_hash=' + 'a'.repeat(64));
+      await page.getByRole('button', { name: 'Sign in as Member A' }).waitFor();
+      assert.equal(page.url(), signIn);
+      const endpoint = config.supabaseUrl + '/auth/v1/verify';
+      let attempts = 0;
+      await page.route(endpoint, async route => {
+        attempts++;
+        const request = route.request();
+        assert.equal(request.method(), 'POST');
+        assert.deepEqual(request.postDataJSON(), { type: 'email', token_hash: 'a'.repeat(64) });
+        await route.fulfill({ status: 400, headers: { 'Access-Control-Allow-Origin': origin }, json: {} });
+      });
+      await page.locator('button').click();
+      await page.getByText('Sign-in failed.', { exact: false }).waitFor();
+      assert.equal(attempts, 1);
+      assert.equal(page.url(), signIn);
+      console.log('The TEST sign-in waits for a click, clears the fragment and rejects an invalid code.');
+    }
     for (const [route, guard] of [
       ['', '#login-form'],
       ['app/', '#client-status'],
