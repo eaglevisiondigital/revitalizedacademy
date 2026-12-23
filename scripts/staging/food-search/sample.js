@@ -16,30 +16,35 @@ function sample(loadAsset) {
     if(!r.ok) throw Error('Asset failed '+path);
     return new Response(r.body.pipeThrough(new DecompressionStream('gzip')));
   };
-  const unpack=async()=>{
-    const [{block,indexes},data]=await Promise.all([
-      asset('/db/index.bin').then(r=>r.json()),
-      asset('/db/pages.bin').then(r=>r.arrayBuffer()).then(b=>new Uint8Array(b))
-    ]);
-    const {length,pages,sha256}=indexes[version];
-    const bytes=new Uint8Array(length);
-    pages.forEach((page,i)=>bytes.set(data.subarray(page*block,page*block+Math.min(block,length-i*block)),i*block));
-    if(crypto.subtle) {
-      const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
-      if(hash!==sha256) throw Error('Food database checksum failed');
-    }
-    return new Blob([bytes]);
-  };
   const db=(async()=>{
-    const [{PGlite},pgliteWasmModule,initdbWasmModule,fsBundle,loadDataDir]=await Promise.all([
+    const [{PGlite},pgliteWasmModule,initdbWasmModule,fsBundle,foods,setup,refinement]=await Promise.all([
       import('/pg/index.js'),
       asset('/pg/pglite.wasm.bin').then(r=>r.arrayBuffer()).then(bytes=>WebAssembly.compile(bytes)),
       asset('/pg/initdb.wasm.bin').then(r=>r.arrayBuffer()).then(bytes=>WebAssembly.compile(bytes)),
       asset('/pg/pglite.data.bin').then(r=>r.blob()),
-      unpack()
+      asset('/db/foods.bin').then(r=>r.json()),
+      asset('/db/setup.bin').then(r=>r.text()),
+      version==='after' ? asset('/db/search.bin').then(r=>r.text()) : null,
     ]);
-    const pg=await PGlite.create({pgliteWasmModule,initdbWasmModule,fsBundle,loadDataDir});
+    const pg=await PGlite.create({pgliteWasmModule,initdbWasmModule,fsBundle});
+    await pg.exec(`
+      CREATE SCHEMA private; CREATE SCHEMA auth;
+      CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+      CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$
+        SELECT '10000000-0000-4000-a000-000000000001'::uuid $$;
+      CREATE FUNCTION private.client_nutrition_membership() RETURNS uuid LANGUAGE sql STABLE AS $$
+        SELECT '10000000-0000-4000-a000-000000000002'::uuid $$;
+    `);
+    await pg.exec(setup);
+    await pg.transaction(async tx=>{
+      for(let i=0;i<foods.length;i+=100){
+        await tx.query('select public.import_usda_foods($1::jsonb)',[JSON.stringify(foods.slice(i,i+100))]);
+      }
+    });
+    await pg.exec('ANALYZE private.usda_foods');
+    if(refinement) await pg.exec(refinement);
     const {rows}=await pg.query('select count(*)::int as n from private.usda_foods');
+    if(rows[0].n !== 11373) throw Error('Incomplete sample');
     await pg.exec('SET ROLE authenticated; SET default_transaction_read_only = on');
     const label=document.getElementById('sample-state');
     label.textContent=rows[0].n.toLocaleString('en-US')+' USDA foods · Read only';

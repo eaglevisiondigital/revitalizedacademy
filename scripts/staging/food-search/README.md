@@ -1,6 +1,6 @@
 # Member food search preview
 
-Only Netlify deploy previews for `codex/rva-food-search-20261223` build this sample. The builder installs the locked PGlite dependency in temporary storage, then prepares two in-memory PostgreSQL snapshots. Both use the same rows, synthetic member and original USDA migration. Only the second includes the new search migration. The browser runs the selected snapshot as `authenticated` in read-only mode. It intercepts the diary’s lookup locally. There is no hosted database, provider fallback, personal history or account access.
+Only Netlify deploy previews for `codex/rva-food-search-20261223` build this sample. The builder installs the locked PGlite dependency in temporary storage, and packages the public USDA sample. Each browser opens an in-memory PostgreSQL database. Both versions use the same rows, synthetic member and original USDA migration. Only the second includes the new search migration. The browser runs the selected search as `authenticated` in read-only mode. It intercepts the diary’s lookup locally. There is no hosted database, provider fallback, personal history or account access.
 
 Open `/before/` and `/member/nutrition/` to compare results. The manifest at `/preview.json` identifies the PR, commit, SQL hashes, catalog size and file checksums. For a shallow checkout, `f7def17.json.gz` holds the exact four baseline nutrition files in the order in `baseline()`. The builder verifies the same digest for Git and the fallback.
 
