@@ -17,14 +17,15 @@ const docs=['monthly','prepaid'].map(option=>({
 const link=doc=>'#enroll='+token+'&agreement='+doc.client_agreement_id;
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
-async function open(t,hash,{origin=preview,agreements=docs,claim='ok',verified=true,state='onboarding',enabled=true}={}){
+async function open(t,hash,{origin=preview,agreements=docs,claim='ok',verified=true,state='onboarding',enabled=true,
+  anonymous=false,contextError=false,appOrigin=preview,environment='staging',paymentMode='synthetic'}={}){
   const dom=new JSDOM(read('index.html'),{url:origin+'/member/onboarding/'+hash,runScripts:'outside-only'});
-  const w=dom.window,calls=[],user={id:randomUUID(),email_confirmed_at:verified?new Date().toISOString():null};
+  const w=dom.window,calls=[],user={id:randomUUID(),is_anonymous:anonymous,email_confirmed_at:verified?new Date().toISOString():null};
   t.after(()=>{
     dom.window.close();
     assert.ok(calls.every(name=>['my_onboarding_context','claim_onboarding_enrollment'].includes(name)));
   });
-  w.RVA_ENV={environment:'staging',paymentMode:'synthetic',appOrigin:preview};
+  w.RVA_ENV={environment,paymentMode,appOrigin};
   w.RVA_PUBLIC_CONFIG=enabled?{agreementSelectorVersion:docs[0].template_version}:{};
   w.supabase={createClient:()=>({
     auth:{getUser:async()=>({data:{user}}),onAuthStateChange(){}},
@@ -34,7 +35,11 @@ async function open(t,hash,{origin=preview,agreements=docs,claim='ok',verified=t
         if(args.p_token!==token||claim==='invalid')return {error:{message:'Unavailable'}};
         return {data:claim==='missing'?null:randomUUID()};
       }
-      if(name==='my_onboarding_context')return {data:{access_state:state,agreements,enrollments:[]}};
+      if(name==='my_onboarding_context'){
+        assert.equal(args,undefined);
+        if(contextError)return {error:{message:'PRIVATE CONTEXT ERROR'}};
+        return {data:{access_state:state,agreements,enrollments:[]}};
+      }
       throw Error('Unexpected request');
     }
   })};
@@ -43,6 +48,63 @@ async function open(t,hash,{origin=preview,agreements=docs,claim='ok',verified=t
   assert.equal(w.location.hash,'');
   return {d:w.document,calls};
 }
+
+const direct=doc=>'?document='+doc.client_agreement_id;
+for(const doc of docs)test('linked TEST document opens only '+doc.content_text+' without claiming or signing',async t=>{
+  const {d,calls}=await open(t,direct(doc));
+  assert.deepEqual(calls,['my_onboarding_context']);
+  assert.equal(d.location.search,direct(doc));
+  assert.equal(d.querySelectorAll('#agreements article').length,1);
+  assert.equal(d.querySelector('#agreements details[open] .agreement-copy').textContent,doc.content_text);
+  assert.equal(d.activeElement,d.querySelector('#agreements summary'));
+  assert.equal(d.querySelector('#agreements input').value,'');
+  assert.equal(d.querySelector('#agreements input[type=checkbox]').checked,false);
+  d.getElementById('refresh').click();
+  await tick();
+  assert.deepEqual(calls,['my_onboarding_context','my_onboarding_context']);
+  assert.equal(d.location.search,direct(doc));
+  assert.equal(d.querySelectorAll('#agreements form').length,1);
+});
+
+for(const [title,url,options,read=false] of [
+  ['malformed UUID','?document=invalid',{}],
+  ['duplicate UUID',direct(docs[0])+'&document='+docs[0].client_agreement_id,{}],
+  ['mixed query',direct(docs[0])+'&agreement='+docs[1].client_agreement_id,{}],
+  ['targeted claim',direct(docs[0])+link(docs[1]),{}],
+  ['untargeted claim',direct(docs[0])+'#enroll='+token,{}],
+  ['secondary invitation',direct(docs[0])+'#invite='+token,{}],
+  ['unverified user',direct(docs[0]),{verified:false}],
+  ['anonymous user',direct(docs[0]),{anonymous:true}],
+  ['other account',direct(docs[0]),{agreements:[docs[1]]},true],
+  ['unknown UUID','?document='+randomUUID(),{},true],
+  ['duplicate rows',direct(docs[0]),{agreements:[docs[0],docs[0]]},true],
+  ['other revision',direct(docs[0]),{agreements:[{...docs[0],template_version:'other'}]},true],
+  ['secondary signer',direct(docs[0]),{agreements:[{...docs[0],signer_role:'secondary_client'}]},true],
+  ['suspended',direct(docs[0]),{state:'suspended'},true],
+  ['context error',direct(docs[0]),{contextError:true},true],
+])test('linked TEST document refuses '+title+' without disclosure',async t=>{
+  const {d,calls}=await open(t,url,options);
+  assert.deepEqual(calls,read?['my_onboarding_context']:[]);
+  assert.equal(d.querySelector('#agreements article'),null);
+  assert.equal(d.getElementById('account-email').textContent,'');
+  assert.equal(d.getElementById('status').textContent,
+    'This agreement is unavailable. Reopen the original enrollment invitation with the verified account.');
+});
+
+test('linked TEST document remains read-only after signature',async t=>{
+  const {d,calls}=await open(t,direct(docs[0]),{agreements:[{...docs[0],already_signed:true,status:'signed'},docs[1]]});
+  assert.deepEqual(calls,['my_onboarding_context']);
+  assert.equal(d.querySelector('#agreements form'),null);
+  assert.match(d.getElementById('agreements').textContent,/Agreement Signed/);
+});
+
+const other='https://deploy-preview-336--revitalizedacademy.netlify.app';
+for(const options of [{enabled:false},{environment:'production'},{paymentMode:'existing'},{origin:other,appOrigin:other}])
+  test('document filter is disabled outside opted-in synthetic #350 '+JSON.stringify(options),async t=>{
+    const {d,calls}=await open(t,direct(docs[0]),options);
+    assert.deepEqual(calls,['my_onboarding_context']);
+    assert.equal(d.querySelectorAll('#agreements article').length,2);
+  });
 
 for(const doc of docs)test('TEST claim selects only '+doc.content_text+' and leaves consent blank',async t=>{
   const {d,calls}=await open(t,link(doc));

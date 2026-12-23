@@ -5,13 +5,22 @@
   const params=new URLSearchParams(location.hash.slice(1));let enrollment=params.get('enroll'),invitation=params.get('invite');
   // Only an opted-in staging build can narrow the signed-in member's agreement list.
   const selectorVersion=window.RVA_PUBLIC_CONFIG?.agreementSelectorVersion;
-  const targeted=typeof selectorVersion==='string'&&selectorVersion.length>0&&window.RVA_ENV?.environment==='staging'&&
-    window.RVA_ENV.paymentMode==='synthetic'&&location.origin===window.RVA_ENV.appOrigin&&params.has('agreement');
-  const selected=targeted&&params.get('agreement').toLowerCase();
-  const validLink=targeted&&params.getAll('agreement').length===1&&params.getAll('enroll').length===1&&
-    !params.has('invite')&&/^[a-f0-9]{64}$/.test(enrollment)&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(selected);
+  const selectorEnabled=typeof selectorVersion==='string'&&selectorVersion.length>0&&window.RVA_ENV?.environment==='staging'&&
+    window.RVA_ENV.paymentMode==='synthetic'&&location.origin===window.RVA_ENV.appOrigin;
+  const query=new URLSearchParams(location.search);
+  // A document UUID only filters an already linked account's context. It
+  // is never an invitation, an RPC argument or a substitute for a claim.
+  const direct=selectorEnabled&&selectorVersion==='CA-3M-TEST-20261222.1'&&
+    location.origin==='https://deploy-preview-350--revitalizedacademy.netlify.app'&&query.has('document');
+  const targeted=direct||(selectorEnabled&&params.has('agreement'));
+  const selected=targeted&&(direct?query.get('document'):params.get('agreement')).toLowerCase();
+  const validLink=targeted&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(selected)&&
+    (direct?query.size===1&&!params.has('enroll')&&!params.has('invite')&&!params.has('agreement')&&!params.has('document'):
+      params.getAll('agreement').length===1&&params.getAll('enroll').length===1&&
+      !params.has('invite')&&/^[a-f0-9]{64}$/.test(enrollment));
+  const unavailable='This agreement is unavailable. Reopen the original enrollment invitation with the verified account.';
   let claimedBy=null;
-  if(enrollment||invitation||targeted)history.replaceState(null,'',location.pathname);
+  if(enrollment||invitation||(targeted&&!direct))history.replaceState(null,'',location.pathname);
   if(!window.RVA_ENV){el('status').textContent='Account configuration unavailable. Please contact support.';return;}
   const client=window.supabase.createClient(window.RVA_ENV.supabaseUrl,window.RVA_ENV.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   let epoch=0,identity=null,busy=false,loadRun=0;
@@ -197,8 +206,8 @@
     const user=data.user;if(identity&&identity!==user.id)clearPrivate();identity=user.id;const currentEpoch=epoch;
     el('account-email').textContent=user.email||'';
     try{
-      const unavailable='This agreement is unavailable. Reopen the original enrollment invitation with the verified account.';
-      if(targeted&&(!validLink||!user.id||!user.email_confirmed_at||(!enrollment&&claimedBy!==user.id)))throw Error(unavailable);
+      if(targeted&&(!validLink||!user.id||!user.email_confirmed_at||
+          (direct?user.is_anonymous===true:!enrollment&&claimedBy!==user.id)))throw Error(unavailable);
       if((enrollment||invitation)&&!user.email_confirmed_at){panel('auth-panel');status('Verify your email, then reopen the original invitation.');return;}
       // Expired links must not hide agreements independently available to this account.
       try{
@@ -220,7 +229,7 @@
       const context=await rpc('my_onboarding_context');if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
       if(targeted){
         const matches=(context.agreements||[]).filter(a=>a.client_agreement_id===selected);
-        if(claimedBy!==user.id||matches.length!==1||matches[0].signer_role!=='primary_client'||
+        if((!direct&&claimedBy!==user.id)||matches.length!==1||matches[0].signer_role!=='primary_client'||
            matches[0].template_version!==selectorVersion||
            !['onboarding','ready','invited','active','payment_suspended'].includes(context.access_state))throw Error(unavailable);
         el('enrollments').replaceChildren();el('agreements').replaceChildren();panel('account-panel');
@@ -250,7 +259,7 @@
       if(context.full_access===true&&window.RVA_PUBLIC_CONFIG?.managedBillingOnly===true&&window.RVA_ENV.paymentMode==='synthetic'){
         void showInvoices(serial);
       }
-    }catch(error){if(currentEpoch!==epoch||serial!==loadRun)return;clearPrivate();status(error.message||'Unable to load your enrollment. Reopen the original invitation.',true);}
+    }catch(error){if(currentEpoch!==epoch||serial!==loadRun)return;clearPrivate();status(direct?unavailable:error.message||'Unable to load your enrollment. Reopen the original invitation.',true);}
   }
   el('login-form').addEventListener('submit',event=>{event.preventDefault();if(!event.target.reportValidity())return;action(el('sign-in'),async()=>{status('Signing in…');const r=await client.auth.signInWithPassword({email:el('email').value.trim().toLowerCase(),password:el('password').value});if(r.error)throw r.error;await load();});});
   el('create-account').addEventListener('click',()=>{if(!el('login-form').reportValidity())return;if(el('password').value.length<10){status('Choose a password with at least 10 characters.',true);return;}action(el('create-account'),async()=>{const email=el('email').value.trim().toLowerCase(),run=epoch;const r=await client.auth.signUp({email,password:el('password').value,options:{emailRedirectTo:window.RVA_ENV.appOrigin+'/member/onboarding/'}});if(r.error)throw r.error;if(run!==epoch)return;el('password').value='';if(r.data.session){await load();return;}el('signup-email').textContent=email;panel('signup-confirmation');status('Check your email to confirm your account.');el('signup-confirmation').focus();});});
