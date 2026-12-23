@@ -3,13 +3,19 @@
   'use strict';
   const el=id=>document.getElementById(id),node=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
   const params=new URLSearchParams(location.hash.slice(1));let enrollment=params.get('enroll'),invitation=params.get('invite');
-  if(enrollment||invitation)history.replaceState(null,'',location.pathname);
+  // A TEST selector only narrows the signed-in member's existing agreement list.
+  const targeted=location.origin==='https://deploy-preview-350--revitalizedacademy.netlify.app'&&params.has('agreement');
+  const selected=targeted&&params.get('agreement').toLowerCase();
+  const validLink=targeted&&params.getAll('agreement').length===1&&params.getAll('enroll').length===1&&
+    !params.has('invite')&&/^[a-f0-9]{64}$/.test(enrollment)&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(selected);
+  let claimedBy=null;
+  if(enrollment||invitation||targeted)history.replaceState(null,'',location.pathname);
   if(!window.RVA_ENV){el('status').textContent='Account configuration unavailable. Please contact support.';return;}
   const client=window.supabase.createClient(window.RVA_ENV.supabaseUrl,window.RVA_ENV.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   let epoch=0,identity=null,busy=false,loadRun=0;
   function status(text,error=false){el('status').textContent=text;el('status').className=error?'error':'';}
   function panel(id){for(const key of ['auth-panel','signup-confirmation','recovery-panel','recovery-confirmation','account-panel'])el(key).hidden=key!==id;}
-  function clearPrivate(){epoch++;loadRun++;el('agreements').replaceChildren();el('enrollments').replaceChildren();el('account-email').textContent='';el('password').value='';panel('auth-panel');}
+  function clearPrivate(){epoch++;loadRun++;claimedBy=null;el('agreements').replaceChildren();el('enrollments').replaceChildren();el('account-email').textContent='';el('password').value='';panel('auth-panel');}
   async function rpc(name,args){const r=await client.rpc(name,args);if(r.error)throw r.error;return r.data;}
   async function action(button,work){if(busy)return;const run=epoch;busy=true;button.disabled=true;try{await work();}catch(error){if(run===epoch)status(error.message||'Unable to complete this action.',true);}finally{button.disabled=false;busy=false;}}
   function needsSignature(a){
@@ -189,17 +195,36 @@
     const user=data.user;if(identity&&identity!==user.id)clearPrivate();identity=user.id;const currentEpoch=epoch;
     el('account-email').textContent=user.email||'';
     try{
+      const unavailable='This agreement is unavailable. Reopen the original enrollment invitation with the verified account.';
+      if(targeted&&(!validLink||!user.id||!user.email_confirmed_at||(!enrollment&&claimedBy!==user.id)))throw Error(unavailable);
       if((enrollment||invitation)&&!user.email_confirmed_at){panel('auth-panel');status('Verify your email, then reopen the original invitation.');return;}
       // Expired links must not hide agreements independently available to this account.
       try{
-        if(enrollment)await rpc('claim_onboarding_enrollment',{p_token:enrollment});
+        if(enrollment){
+          const activation=await rpc('claim_onboarding_enrollment',{p_token:enrollment});
+          if(targeted){
+            if(!activation)throw Error(unavailable);
+            if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
+            claimedBy=user.id;
+          }
+        }
         if(invitation)await rpc('redeem_secondary_signer_invitation',{p_token:invitation});
       }catch{
+        if(targeted){enrollment=null;throw Error(unavailable);}
         message='This invitation is unavailable. Check the email on your invitation or contact ReVitalized Academy.';
       }
       enrollment=null;invitation=null;
       if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
       const context=await rpc('my_onboarding_context');if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
+      if(targeted){
+        const matches=(context.agreements||[]).filter(a=>a.client_agreement_id===selected);
+        if(claimedBy!==user.id||matches.length!==1||matches[0].signer_role!=='primary_client'||
+           matches[0].template_version!=='CA-3M-TEST-20261222.1'||
+           !['onboarding','ready','invited','active','payment_suspended'].includes(context.access_state))throw Error(unavailable);
+        el('enrollments').replaceChildren();el('agreements').replaceChildren();panel('account-panel');
+        presentAgreements(matches,message);
+        return;
+      }
       // A failed optional copy lookup must not prevent signing or account access.
       const packages=new Map();
       if(context.enrollments?.some(item=>item.program_code)){
