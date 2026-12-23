@@ -91,6 +91,37 @@ test('wins and testimonials keep audience, posting and moderation boundaries', a
   await moderate(manager,'restore_post');
   assert.equal((await wins(peer)).length,2);
   assert.equal((await db.query('select * from community_moderation_events where post_id=$1 and actor_user_id=$2',[id,manager])).rowCount,2);
+  await t.test('preview batch imports eligible text into real Wins, never overrides author, scope or moderation', async () => {
+    const { review, selectedPosts, sample } = await import('../../previews/wins-import/import.mjs');
+    const [space] = await act(author,'select * from my_community_spaces where space_id=$1',[group]);
+    const rows = await review(sample,{actor:author,group:space});
+    const batch = selectedPosts(rows,[1,2],true);
+    const insert = (who,posts) => act(who,`
+      insert into community_posts(id,space_id,author_user_id,post_type,body,status,pinned)
+        select id,space_id,author_user_id,post_type,body,status,pinned from jsonb_to_recordset($1::jsonb)
+          as batch(id uuid,space_id uuid,author_user_id uuid,post_type text,body text,status text,pinned boolean)
+      on conflict(id) do nothing returning id`,[JSON.stringify(posts)]);
+    const ids = batch.map(p=>p.id);
+    const read = who => act(who,'select post_id,author_user_id,body from my_community_wins where post_id=any($1::uuid[])',[ids]);
+    await denied(insert(null,batch));
+    await denied(insert(peer,batch.map(p=>({...p,author_user_id:peer}))));
+    await denied(insert(expired,batch.map(p=>({...p,author_user_id:expired}))));
+    await denied(insert(author,[batch[0],{...batch[1],author_user_id:other}]));
+    await denied(insert(author,[batch[0],{...batch[1],space_id:locked}]));
+    assert.deepEqual(await read(author),[],'rejected batch leaves no partial records');
+    assert.equal((await insert(author,batch)).length,2);
+    assert.deepEqual(await insert(author,batch),[]);
+    const imported = await read(peer);
+    assert.equal(imported.length,2);
+    assert.ok(imported.every(row=>row.author_user_id===author && batch.some(p=>p.id===row.post_id && p.body===row.body)));
+    assert.deepEqual(await read(other),[]);
+    assert.deepEqual(await read(expired),[]);
+    assert.deepEqual(await act(author,'select post_id from my_community_feed where post_id=any($1::uuid[])',[ids]),[]);
+    assert.equal((await act(manager,'select post_id from admin_community_feed where post_id=any($1::uuid[])',[ids])).length,2);
+    await moderate(manager,'hide_post',ids[0]);
+    assert.deepEqual(await insert(author,batch),[]);
+    assert.deepEqual((await read(peer)).map(p=>p.post_id),[ids[1]],'replay cannot republish a hidden win');
+  });
   await db.query("update community_spaces set status='closed' where id=$1",[group]);
   assert.deepEqual(await wins(author),[]);
   await denied(post(author));
