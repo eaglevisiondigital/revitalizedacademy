@@ -12,6 +12,7 @@ const root = path.resolve(__dirname, '../../..');
 const receipts = new Map([
   ['codex/rva-round-a-20261222', 'round-a.json'],
   ['codex/rva-round-b-20261222', 'round-b.json'],
+  ['codex/rva-round-c-20261222', 'round-c.json'],
 ]);
 const projectRef = 'ferlxtisjxdvkjkgkqiy';
 const suffix = '--revitalizedacademy.netlify.app';
@@ -61,7 +62,27 @@ function memberFiles(inventory) {
   return files;
 }
 
-function memberHtml(file, source) {
+// Round C needs the coaching drawer and the existing Health & Hope Live roster.
+// Keep archived owner tools, outside scripts and server functions out of TEST.
+function addCoachFiles(files) {
+  for (const file of require('../../../config/public-files.json')) {
+    if (/^portal\/(?:[\w-]+\.(?:css|js)|index\.html|affiliate-office\/(?:shell|office)\.css)$/.test(file)) files.add(file);
+  }
+  for (const file of ['portal/manifest.webmanifest', 'portal/health-hope-live.html',
+    'portal/health-hope-live.js', 'portal/health-hope-live.css']) files.add(file);
+}
+
+function memberHtml(file, source, files) {
+  if (file === 'portal/index.html') {
+    source = source.replace(/<(?:script [^>]*src|link [^>]*href)="([^"?]+)(?:\?[^"]*)?"[^>]*>(?:<\/script>)?/g, (tag, url) => {
+      const asset = path.posix.resolve('/portal', url).slice(1);
+      return files.has(asset) || url === '/runtime-config.js' ||
+        url === 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js' ? tag : '';
+    });
+  }
+  if (file === 'portal/health-hope-live.html') {
+    source = source.replace('</head>', '<script src="/js/environment.js"></script></head>');
+  }
   const html = source
     .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2(?:\.\d+\.\d+)?(?:\/dist\/umd\/supabase(?:\.min)?\.js)?(?=["'])/g, '/js/supabase.min.js')
     .replace('/portal/vitality-question-catalog.js', '/js/vitality-question-catalog.js');
@@ -71,12 +92,14 @@ function memberHtml(file, source) {
 }
 
 async function build(env, output) {
-  const config = previewConfig(env);
+  const coachReview = receiptFile(env) === 'round-c.json';
+  const config = { ...previewConfig(env), ...(coachReview ? { hhlClassGroupsPreview: true } : {}) };
   const target = path.resolve(output);
   assert.equal(target, path.join(root, 'dist'));
   const rows = require('../../../config/release-338-inventory.json');
   const inventory = verifyInventory(rows.map(([file, size, sha]) => ({ path: '/' + file, size, sha })));
   const files = memberFiles(inventory);
+  if (coachReview) addCoachFiles(files);
   const missing = new Map();
   for (const file of files) {
     if (fs.existsSync(path.join(root, file))) continue;
@@ -110,7 +133,7 @@ async function build(env, output) {
     write('js/vitality-question-catalog.js', read('portal/vitality-question-catalog.js'));
     for (const file of files) {
       let data = read(file);
-      if (file.endsWith('.html')) data = memberHtml(file, data.toString());
+      if (file.endsWith('.html')) data = memberHtml(file, data.toString(), files);
       if (file === 'member/onboarding/onboarding.js') data = profileReminder(data.toString());
       write(file, data);
     }
