@@ -13,6 +13,7 @@ const receipts = new Map([
   ['codex/rva-round-a-20261222', 'round-a.json'],
   ['codex/rva-round-b-20261222', 'round-b.json'],
   ['codex/rva-round-c-20261222', 'round-c.json'],
+  ['codex/rva-elle-round-d-20261222', 'round-d.json'],
 ]);
 const projectRef = 'ferlxtisjxdvkjkgkqiy';
 const suffix = '--revitalizedacademy.netlify.app';
@@ -99,7 +100,7 @@ async function build(env, output) {
   const rows = require('../../../config/release-338-inventory.json');
   const inventory = verifyInventory(rows.map(([file, size, sha]) => ({ path: '/' + file, size, sha })));
   const files = memberFiles(inventory);
-  if (coachReview) addCoachFiles(files);
+  if (coachReview || receiptFile(env) === 'round-d.json') addCoachFiles(files);
   const missing = new Map();
   for (const file of files) {
     if (fs.existsSync(path.join(root, file))) continue;

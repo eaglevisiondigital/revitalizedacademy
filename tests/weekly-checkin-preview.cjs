@@ -188,6 +188,10 @@ test('Round B keeps the member review on its own TEST hosts and out of productio
     DEPLOY_PRIME_URL: 'https://deploy-preview-9999--revitalizedacademy.netlify.app',
     DEPLOY_ID: 'a'.repeat(24), DEPLOY_URL: draft, RVA_R12_PREVIEW_PUBLISHABLE_KEY: config.publishableKey,
   };
+  const roundD = { ...env, HEAD: 'codex/rva-elle-round-d-20261222' };
+  assert.equal(receiptFile(roundD), 'round-d.json');
+  assert.equal(previewConfig(roundD).projectRef, projectRef);
+  assert.throws(() => previewConfig({ ...roundD, CONTEXT:'production' }));
   assert.equal(receiptFile(env), 'round-b.json');
   assert.equal(receiptFile({ BRANCH: 'codex/rva-round-a-20261222' }), 'round-a.json');
   const c = previewConfig(env);
