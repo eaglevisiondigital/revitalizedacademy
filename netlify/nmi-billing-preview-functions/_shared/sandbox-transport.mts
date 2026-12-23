@@ -38,11 +38,12 @@ type UsdReversal = {
 
 // Read direct children only. An action from another transaction, an error
 // response or two copies of a matching field cannot supply evidence.
-export function queryCondition(xml: string, expected: Omit<Approval, 'securityKey'>) {
+export function queryCondition(xml: string, expected: Omit<Approval, 'securityKey'>, diagnostic?: (reason: string) => void) {
   const currency = expected.currency ?? 'CAD';
   const pinnedCad = currency === 'CAD' && expected.processorId !== undefined;
   const pinnedHold = pinnedCad && (expected.operation === 'auth' || expected.operation === 'release');
   const pinnedSale = pinnedCad && expected.operation === 'sale';
+  const pinnedReversal = pinnedCad && (expected.operation === 'refund' || expected.operation === 'void');
   const parser = new SaxesParser();
   const path: string[] = [];
   const fields = new Map<string, string>();
@@ -60,12 +61,13 @@ export function queryCondition(xml: string, expected: Omit<Approval, 'securityKe
       if (transaction || path.length !== 2) ambiguous();
       transaction = true;
     }
-    if ((pinnedHold || pinnedSale) && (Object.hasOwn(attributes, 'processor_id') ||
+    if ((pinnedHold || pinnedSale || pinnedReversal) && (Object.hasOwn(attributes, 'processor_id') ||
         (name === 'processor_id' && (path.length !== 3 || path[1] !== 'transaction')))) ambiguous();
-    if (pinnedSale && name === 'action' && (path.length !== 3 || path[1] !== 'transaction')) ambiguous();
+    if ((pinnedSale || pinnedReversal) && name === 'action' && (path.length !== 3 || path[1] !== 'transaction')) ambiguous();
     if (path[1] !== 'transaction') return;
     if (path.length === 3 && name === 'action') actions.push(new Map());
-    if (path.length === 3 && ['transaction_id', 'original_transaction_id', 'currency', 'order_id', 'condition', 'processor_id'].includes(name)) {
+    if (path.length === 3 && (['transaction_id', 'original_transaction_id', 'currency', 'order_id', 'condition', 'processor_id'].includes(name) ||
+        (diagnostic && ['test_mode', 'test_mode_enabled', 'merchant_id'].includes(name)))) {
       capture = fields;
     } else if (path.length === 4 && path[2] === 'action' && ['action_type', 'amount', 'success', 'response_code'].includes(name)) {
       capture = actions.at(-1);
@@ -85,7 +87,55 @@ export function queryCondition(xml: string, expected: Omit<Approval, 'securityKe
 
   const condition = fields.get('condition');
   const {operation, transactionId, order, original, amount} = expected;
+  // Optional #350 diagnostics return a fixed field name only. Do not send
+  // raw Query values, identifiers or payer data to the operator response.
+  if (diagnostic && (pinnedSale || pinnedReversal)) {
+    const reject = (reason: string) => { diagnostic(reason); return null; };
+    if (!transaction) return reject('transaction_missing');
+    if (fields.get('transaction_id') !== transactionId) return reject('transaction_id_mismatch');
+    if (fields.get('currency') !== currency) return reject('currency_mismatch');
+    if (testUsdProcessorAlias(fields.get('processor_id')) !== 'ccprocessora') return reject('processor_id_mismatch');
+    if (fields.has('merchant_id') && fields.get('merchant_id') !== '1376550') return reject('merchant_id_mismatch');
+    if (['test_mode', 'test_mode_enabled'].some(name => fields.has(name) &&
+        !['true', 'enabled', '1'].includes(fields.get(name) ?? ''))) return reject('mode_mismatch');
+    if ((pinnedSale || transactionId === original || fields.has('order_id')) && fields.get('order_id') !== order)
+      return reject('order_id_mismatch');
+    if ((fields.get('original_transaction_id') ?? transactionId) !== (original ?? transactionId))
+      return reject('original_transaction_id_mismatch');
+    const expectedActions = actions.filter(action => action.get('action_type') === operation);
+    if (expectedActions.length !== 1) return reject('action_mismatch');
+    const returnedAmount = expectedActions[0].get('amount');
+    if (operation !== 'void' && (operation === 'refund' ? returnedAmount?.replace(/^-/, '') : returnedAmount) !== amount)
+      return reject('amount_mismatch');
+    if (operation === 'void' ? condition !== 'canceled' : !['complete', 'pendingsettlement'].includes(condition ?? ''))
+      return reject('condition_mismatch');
+  }
   if (fields.get('transaction_id') !== transactionId || fields.get('currency') !== currency) return null;
+  if (pinnedReversal) {
+    // The #350 merchant may report a void on the sale itself or as a
+    // separate linked transaction. A matching action alone is insufficient.
+    if (testUsdProcessorAlias(expected.processorId) !== 'ccprocessora' ||
+        testUsdProcessorAlias(fields.get('processor_id')) !== 'ccprocessora' ||
+        !original || !order || !amount || !/[1-9]/.test(amount) ||
+        (fields.has('order_id') && fields.get('order_id') !== order) ||
+        actions.some(action => action.get('success') !== '1' ||
+          (action.has('response_code') && action.get('response_code') !== '100'))) return null;
+    const types = actions.map(action => action.get('action_type'));
+    const sameId = transactionId === original;
+    if (sameId && (fields.get('order_id') !== order || types[0] !== 'sale' || actions[0].get('amount') !== amount)) return null;
+    const sequence = types.slice(sameId ? 1 : 0);
+    if (operation === 'void') {
+      const value = actions.at(-1)?.get('amount');
+      if (sequence.length !== 1 || sequence[0] !== 'void' ||
+          (value !== undefined && ![amount, '-' + amount, '0.00'].includes(value))) return null;
+    } else {
+      if (sameId || sequence[0] !== 'refund' || sequence.length > 2 ||
+          (sequence.length === 2 && (condition !== 'complete' || sequence[1] !== 'settle' ||
+            actions[1].get('amount')?.replace(/^-/, '') !== amount))) return null;
+    }
+    // The common checks below enforce original_transaction_id, full amount
+    // and the final condition for this exact operation.
+  }
   if (pinnedSale) {
     // Only the commissioned CAD sale route may substantiate this checkout.
     // Any additional action except one matching settlement requires review,

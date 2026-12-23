@@ -89,11 +89,34 @@ export function isTestBillingMail(message) {
 // Do not accept caller-supplied HTML, an unbranded fallback, or a second recipient.
 // An empty text part opts out of automatic plain-text generation.
 export async function sendBillingEmail(fetcher, bindings, id, email, data) {
-  const {subject, html} = billingMail(data);
+  await dispatch(fetcher, bindings, id, email, billingMail(data));
+}
+
+// Only the isolated preview calls this helper. A payment receipt or a live
+// message cannot be converted into a reversal by supplying a different kind.
+export async function sendTestReversalEmail(fetcher, bindings, id, email, data) {
+  const {operation, currency, cents, original_cents} = data;
+  if (data.mode !== 'sandbox' || currency !== 'CAD' || !['refund', 'void'].includes(operation) ||
+      !Number.isSafeInteger(cents) || cents <= 0 || cents !== original_cents) throw Error('Invalid TEST reversal');
+  const refund = operation === 'refund';
+  const title = refund ? 'Refund receipt' : 'Void confirmation';
+  const html = layout({
+    title, test: true, total: 'CA$' + decimal(cents),
+    caption: refund ? 'Amount refunded' : 'Amount voided',
+    details: [refund ? 'We refunded your full TEST payment.' : 'We voided your TEST payment before settlement.'],
+    notice: 'No live funds moved. No action is needed.',
+  });
+  const result = await dispatch(fetcher, bindings, id, email, {subject: testLabel + title, html});
+  const accepted = await result.json().catch(() => null);
+  if (!accepted?.id || typeof accepted.id !== 'string') throw Error('Unconfirmed TEST email');
+}
+
+async function dispatch(fetcher, bindings, id, email, {subject, html}) {
   const result = await fetcher('https://api.resend.com/emails', {
     method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
     headers: {Authorization: 'Bearer ' + bindings.key, 'Content-Type': 'application/json', 'Idempotency-Key': id},
     body: JSON.stringify({from: bindings.from, to: [email], subject, html, text: ''}),
   });
   if (!result.ok) throw Error('Billing email unavailable');
+  return result;
 }
