@@ -75,7 +75,7 @@ test('The shared review stylesheet leaves the member home background transparent
   assert.equal(home.querySelector('.masthead img').getAttribute('src'), '/assets/images/revitalized-logo-dark-approved-v69.png');
 });
 
-test('Member Home asks for the next missing measurement without a score panel.', async () => {
+test('Member Home asks for the next measurement and keeps the score card hidden until a score exists', async () => {
   const w = dom('member/app/index.html');
   const doc = w.document;
   run(w, 'member/app/member-intake.js');
@@ -113,7 +113,7 @@ test('Member Home asks for the next missing measurement without a score panel.',
   assert.equal(doc.querySelector('[name=height]'),null);
   assert(doc.querySelector('[name=weight]'));
   assert.equal(doc.querySelector('#member-intake-details').hidden,true);
-  assert.equal(doc.querySelector('#health-score'),null);
+  assert.equal(doc.querySelector('#dashboard-score').hidden,true);
   state.items.weight='completed';
   state.profile_complete=true;
   state.next_section=null;
@@ -133,14 +133,10 @@ test('Legacy score guidance distinguishes unfinished steps, a true zero, coach s
   const state = {items:{age:'pending'},roadmap_state:'in_progress',roadmap_missing:true};
   const paint = data=>w.RVAClientDashboardView.renderScore(doc,data,false,{summary:()=>state});
   // Keep coverage of the older shell separately from the current home.
-  doc.querySelector('#dashboard-overview').insertAdjacentHTML('afterbegin', `<section class="score" aria-labelledby="score-title">
-          <h2 id="score-title">Health Score</h2>
-          <div class="score-ring" id="score-ring">
-            <strong id="health-score" hidden></strong>
-            <span id="health-caption" class="stat-empty">Loading…</span>
-          </div>
-          <div id="score-guidance" aria-live="polite"></div>
-        </section>`);
+  const card = doc.querySelector('#dashboard-score');
+  card.removeAttribute('id');
+  card.hidden = false;
+  card.insertAdjacentHTML('beforeend', '<div id="score-guidance" aria-live="polite"></div>');
   const guide=doc.querySelector('#score-guidance');
   paint({});
   assert.match(guide.textContent,/Answer the questions needed for your Health Score/);
@@ -314,8 +310,9 @@ test('Roadmap keeps its overview on score read failure and ignores results after
 });
 
 const dismissalKey = 'rva_profile_prompt_dismissed_v1';
+const removedKey = 'rva_profile_box_removed_v1';
 
-async function profileHome(t, user, writes, fail = false) {
+async function profileHome(t, user, writes, fail = false, read) {
   const w = dom('member/app/index.html');
   t.after(() => w.close());
   run(w, 'member/profile-preferences.js');
@@ -339,6 +336,7 @@ async function profileHome(t, user, writes, fail = false) {
     },
     async rpc(name, args) {
       calls.push([name, args?.op]);
+      if (read) return read();
       return {data:{standalone:true, items:{height:'pending',weight:'pending'},
         score_source:'coach', starting_score:72, roadmap_state:'in_progress'}};
     }
@@ -365,17 +363,17 @@ test('Dismissing the entire prompt survives a fresh Member Home and can be rever
   const home = await profileHome(t, user, writes);
   home.doc.querySelector('[name=height]').value = '172';
   assert.equal(home.intake.summary().starting_score,72);
-  assert.equal(home.doc.querySelector('#health-score'),null);
+  assert.equal(home.doc.querySelector('#health-score').textContent,'72');
   await home.click('#profile-dismiss');
   assert.deepEqual(writes, [{data:{[dismissalKey]:true}}]);
   assert.equal(home.visible('#member-intake'), false);
   assert.equal(home.intake.summary().starting_score,72);
-  assert.equal(home.doc.querySelector('#health-score'),null);
+  assert.equal(home.doc.querySelector('#health-score').textContent,'72');
   assert.equal(home.intake.summary().items.height, 'pending');
   const fresh = await profileHome(t, user, writes);
   assert.equal(fresh.visible('#member-intake'), false);
   assert.equal(fresh.intake.summary().starting_score,72);
-  assert.equal(fresh.doc.querySelector('#health-score'),null);
+  assert.equal(fresh.doc.querySelector('#health-score').textContent,'72');
   await fresh.intake.load('another-member', {});
   assert.ok(fresh.visible('[name=height]'));
   assert.equal(fresh.visible('#profile-resume'), false);
@@ -387,7 +385,7 @@ test('Dismissing the entire prompt survives a fresh Member Home and can be rever
   assert.equal(fresh.doc.querySelector('[name=height]').value, '');
   assert.equal(fresh.intake.summary().items.weight, 'pending');
   assert.equal(fresh.intake.summary().starting_score,72);
-  assert.equal(fresh.doc.querySelector('#health-score'),null);
+  assert.equal(fresh.doc.querySelector('#health-score').textContent,'72');
 });
 
 test('An account change before dismissal prevents the preference write', async t => {
@@ -399,6 +397,120 @@ test('An account change before dismissal prevents the preference write', async t
   assert.deepEqual(writes, []);
   assert.ok(home.visible('[name=height]'));
   assert.match(home.doc.querySelector('#member-intake-status').textContent, /try again/i);
+});
+
+test('Remove from dashboard hides both profile cards across visits for this member alone and keeps the score', async t => {
+  const user = {id:'member', user_metadata:{full_name:'TEST Member'}};
+  const writes = [];
+  const home = await profileHome(t, user, writes);
+  await home.click('#profile-dismiss');
+  assert.ok(home.visible('#profile-paused a[href="/member/intake/#coaching-plan"]'));
+  await home.click('#profile-remove');
+  assert.deepEqual(writes, [{data:{[dismissalKey]:true}}, {data:{[removedKey]:true}}]);
+  assert.equal(user.user_metadata.full_name,'TEST Member');
+  assert.equal(home.doc.activeElement.id,'dashboard-greeting');
+  const checkHidden = page => {
+    assert.equal(page.visible('#profile-paused'), false);
+    assert.equal(page.visible('#member-intake'), false);
+    assert.ok(page.visible('#health-score'));
+    assert.equal(page.doc.querySelector('#health-score').textContent, '72');
+    assert.equal(page.intake.summary().items.height,'pending');
+  };
+  checkHidden(home);
+  const fresh = await profileHome(t, user, writes);
+  checkHidden(fresh);
+  fresh.intake.reset();
+  await fresh.intake.load('another-member', {[dismissalKey]:true});
+  assert.ok(fresh.visible('#profile-resume'));
+  assert.ok(fresh.visible('#profile-remove'));
+  await fresh.intake.load(user.id, structuredClone(user.user_metadata));
+  checkHidden(fresh);
+  assert.equal(writes.length,2);
+});
+
+test('A failed removal leaves Resume profile and Remove from dashboard available for retry', async t => {
+  const user = {id:'member', user_metadata:{[dismissalKey]:true}};
+  const writes = [];
+  const home = await profileHome(t, user, writes, true);
+  await home.click('#profile-remove');
+  assert.deepEqual(writes, [{data:{[removedKey]:true}}]);
+  assert.match(home.doc.querySelector('#profile-resume-status').textContent, /try again/i);
+  for (const button of ['#profile-remove', '#profile-resume']) {
+    assert.ok(home.visible(button));
+    assert.equal(home.doc.querySelector(button).disabled, false);
+  }
+});
+
+test('Profile reminders can be dismissed, resumed and removed when the profile read is denied', async t => {
+  const user = {id:'member', user_metadata:{}};
+  const writes = [];
+  const denied = () => ({error:{code:'42501'}, status:403});
+  const home = await profileHome(t, user, writes, false, denied);
+  assert.equal(home.intake.summary(), null);
+  await home.click('#profile-dismiss');
+  assert.equal(home.visible('#member-intake'), false);
+  const fresh = await profileHome(t, user, writes, false, denied);
+  assert.equal(fresh.visible('#member-intake'), false);
+  await fresh.click('#profile-resume');
+  assert.match(fresh.doc.querySelector('#member-intake-status').textContent, /couldn’t be loaded/);
+  assert.equal(fresh.doc.querySelector('#member-intake form'), null);
+  await fresh.click('#member-intake-step button');
+  assert.equal(fresh.intake.summary(), null);
+  await fresh.click('#profile-dismiss');
+  await fresh.click('#profile-remove');
+  assert.equal(fresh.doc.activeElement.id, 'dashboard-greeting');
+  const reopened = await profileHome(t, user, writes, false, denied);
+  for (const page of [fresh, reopened]) {
+    assert.equal(page.visible('#profile-paused'), false);
+    assert.equal(page.visible('#member-intake'), false);
+    assert.equal(page.intake.summary(), null);
+  }
+  assert.deepEqual(writes, [{data:{[dismissalKey]:true}}, {data:{[dismissalKey]:null}},
+    {data:{[dismissalKey]:true}}, {data:{[removedKey]:true}}]);
+  await reopened.intake.load('another-member', {});
+  assert.ok(reopened.visible('#profile-dismiss'));
+  assert.equal(reopened.visible('#profile-paused'), false);
+});
+
+test('A denied profile read leaves failed display changes retryable and still allows a later profile read', async t => {
+  for (const action of ['dismiss','resume','remove']) {
+    const dismissed = action !== 'dismiss';
+    const user = {id:'member', user_metadata:dismissed ? {[dismissalKey]:true} : {}};
+    const writes = [];
+    let result = {error:{code:'42501'}, status:403};
+    const home = await profileHome(t, user, writes, true, () => result);
+    const button = '#profile-' + action;
+    await home.click(button);
+    assert.equal(writes.length, 1);
+    assert.ok(home.visible(button));
+    assert.equal(home.doc.querySelector(button).disabled, false);
+    assert.match(home.doc.querySelector(dismissed ? '#profile-resume-status' : '#member-intake-status').textContent, /try again/i);
+    assert.equal(home.intake.summary(), null);
+    if (!dismissed) {
+      result = {data:{items:{height:'pending'}}};
+      await home.click('#member-intake-step button');
+      assert.ok(home.visible('[name=height]'));
+    } else {
+      user.id = 'another-member';
+      await home.click(button);
+      assert.equal(writes.length, 1);
+    }
+  }
+});
+
+test('A removed box stays gone if the profile is later complete or unavailable', async t => {
+  const w = dom('member/app/index.html');
+  t.after(() => w.close());
+  run(w,'member/app/member-intake.js');
+  let response = { error: {code:'42501'} };
+  const intake = w.RVAMemberIntake.connect({rpc:async()=>response});
+  const metadata = {[dismissalKey]:true, [removedKey]:true};
+  for (const result of [response, {data:{profile_complete:true, items:{}}}]) {
+    response = result;
+    await intake.load('member', metadata);
+    assert.equal(w.document.getElementById('member-intake').hidden,true);
+    assert.equal(w.document.getElementById('profile-paused').hidden,true);
+  }
 });
 
 test('A failed preference write leaves the member able to retry dismissal or restore', async t => {
@@ -633,7 +745,7 @@ test('Skipping incomplete profile requests saves only the display preference and
   }
 });
 
-test('Home keeps streak and level without a score, Roadmap, meal plan or nutrition target', t=>{
+test('Today shows the current Health Score with streak and level, without Roadmap prompts or driver scores', t=>{
   const w=dom('member/app/index.html');
   t.after(()=>w.close());
   run(w,'member/navigation/member-dock.js');
@@ -642,8 +754,38 @@ test('Home keeps streak and level without a score, Roadmap, meal plan or nutriti
   w.RVAClientDashboardView.render(d,{streak:5,dashboard_level:'Level 2',health_score:78},false,
     {summary:()=>({starting_score:72,score_source:'coach'})});
   assert.equal(d.querySelector('#streak-value').textContent,'5');
-  assert.equal(d.querySelector('#health-score,#score-guidance,a[href="/member/roadmap/"]'),null);
-  assert.doesNotMatch(d.querySelector('#client-workspace').textContent,/Health Score|starting score|Roadmap|meal plan|nutrition target/i);
+  assert.equal(d.querySelector('#level-value').textContent,'Level 2');
+  assert.equal(d.querySelector('#dashboard-overview #dashboard-score').hidden,false);
+  assert.equal(d.querySelector('#health-score').textContent,'78');
+  assert.equal(d.querySelector('#health-caption').textContent,'Recorded score');
+  assert.equal(d.querySelector('#score-guidance,a[href="/member/roadmap/"]'),null);
+  assert.doesNotMatch(d.querySelector('#client-workspace').textContent,/starting score|Roadmap|driver score|meal plan|nutrition target/i);
+});
+
+test('Today accepts a released starting score and a true zero, then clears the card on sign-out', t => {
+  const w = dom('member/app/index.html');
+  t.after(() => w.close());
+  run(w,'member/app/dashboard-view.js');
+  const d = w.document;
+  const card = d.querySelector('#dashboard-score');
+  const score = card.querySelector('#health-score');
+  const starting = {summary:()=>({starting_score:78, score_source:'roadmap', roadmap_state:'completed'})};
+  assert.equal(card.hidden,true);
+  w.RVAClientDashboardView.renderScore(d, {health_score:101}, false, starting);
+  assert.equal(card.hidden,false);
+  assert.equal(score.textContent,'78');
+  assert.equal(card.querySelector('#health-caption').textContent,'Starting score');
+  w.RVAClientDashboardView.renderScore(d, {health_score:0}, false, starting);
+  assert.equal(score.textContent,'0');
+  assert.equal(card.hidden,false);
+  w.RVAClientDashboardView.render(d,null);
+  assert.equal(score.textContent,'');
+  assert.equal(card.hidden,true);
+  for (const health_score of [null, '', false, -1, 101, 'unknown']) {
+    w.RVAClientDashboardView.renderScore(d, {health_score}, false, {summary:()=>({starting_score:101})});
+    assert.equal(card.hidden,true);
+    assert.equal(score.textContent,'');
+  }
 });
 
 test('Today shows three shortcuts and only the current member’s notification titles', async t => {

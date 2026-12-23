@@ -16,7 +16,7 @@ function page(t, route) {
 const makeHabits = count => Array.from({length:200}, (_,i)=>({id:String(i),name:'Task '+i,completed:i<count}));
 const settle = () => new Promise(done => setImmediate(done));
 
-async function openProgress(t, query, paid = true, intercept = () => undefined) {
+async function openProgress(t, query, paid = true, intercept = () => undefined, options = {}) {
   const {w, find, run} = page(t, 'member/progress');
   w.history.replaceState(null, '', '/member/progress/' + query);
   const calls = [];
@@ -27,11 +27,18 @@ async function openProgress(t, query, paid = true, intercept = () => undefined) 
       getUser: async () => ({data:{user:{id:'member'}}}),
       onAuthStateChange(callback) { authChange = callback; },
     },
-    from: () => ({
-      select() { return this; }, eq() { return this; }, in() { return this; },
-      not() { return this; }, order() { return this; }, limit: () => ({data:[]}),
-      maybeSingle: () => ({data:{contact_id:'member'}}),
-    }),
+    from(view) {
+      const request = {view, filters:{}, order:[]};
+      options.reads?.push(request);
+      return {
+        select() { return this; }, eq(key, value) { request.filters[key] = value; return this; },
+        in(key, values) { request.filters[key] = [...values]; return this; }, not() { return this; },
+        order(key, options) { request.order.push([key, options?.ascending]); return this; },
+        limit: () => options.metrics ?? {data:[]},
+        maybeSingle: () => options.contact ?? {data:{contact_id:'member'}},
+        range: (first, last) => options.history(request, first, last),
+      };
+    },
     async rpc(name, args) {
       calls.push([name, args]);
       const response = intercept(name, args);
@@ -53,6 +60,111 @@ async function openProgress(t, query, paid = true, intercept = () => undefined) 
   await settle();
   return {w, find, calls, signOut: () => authChange('SIGNED_OUT', null)};
 }
+
+async function expand(details) {
+  const toggled = new Promise(resolve => details.addEventListener('toggle', resolve, {once:true}));
+  details.querySelector('summary').click();
+  await toggled;
+  await settle();
+}
+
+test('Progress loads the period alongside contact lookup after paid access. Slow metrics leave the overview usable', async t => {
+  const reads = [];
+  const contact = Promise.withResolvers();
+  const metrics = Promise.withResolvers();
+  const {find, calls} = await openProgress(t, '', true, undefined, {reads, contact:contact.promise, metrics:metrics.promise});
+  assert.deepEqual(calls.map(([name]) => name), ['member_paid_access_allowed', 'get_my_client_progress']);
+  assert.deepEqual(reads.map(read => read.view), ['my_member_dashboard']);
+  assert.equal(find('.rva-progress-weight'), null);
+  contact.resolve({data:{contact_id:'member'}});
+  await settle();
+  assert.deepEqual(reads.slice(1).map(read => read.view), ['my_health_metric_latest', 'my_recent_progress']);
+  for (const {filters} of reads.slice(1)) {
+    assert.equal(filters.contact_id, 'member');
+    assert.ok(['energy','cognitive_clarity','stress','sleep_hours','mood','body_fat'].every(key => filters.metric_key.includes(key)));
+  }
+  assert.equal(find('.rva-progress-habits strong').textContent, '75%');
+  assert.equal(find('.rva-progress-metrics'), null);
+  find('[role=tab]:nth-child(2)').click();
+  const input = find('.rva-progress-measurement input');
+  input.value = '161';
+  metrics.resolve({data:[{metric_key:'energy', value_numeric:7, unit:'1-10', recorded_at:'2026-12-17T12:00:00Z'}]});
+  await settle();
+  assert.equal(find('.rva-progress-metric strong').textContent, '7/10');
+  assert.equal(find('.rva-progress-measurement input'), input);
+  assert.equal(input.value, '161');
+  assert.equal(find('[role=tab][aria-selected=true]').textContent, 'Metrics');
+});
+
+test('Weight and habit history reach older entries outside the chart window, including two weights on one day', async t => {
+  const requests = [];
+  const weights = Array.from({length:26}, (_,i) => ({
+    contact_id:'member', metric_key:'weight', value_numeric:160+i, unit:'lb',
+    recorded_at:new Date(Date.UTC(2026, 11, 21 - 2*i, 12)).toISOString(),
+  }));
+  weights.splice(1, 0, {...weights[0], value_numeric:160.5, recorded_at:'2026-12-21T11:00:00Z'});
+  const habits = [
+    {contact_id:'member', checkin_date:'2026-12-21', value:1, client_habits:{title:'Read <img>', unit:null}},
+    {contact_id:'member', checkin_date:'2025-10-10', value:20, client_habits:{title:'Walk', unit:'minutes'}},
+  ];
+  const {find} = await openProgress(t, '?section=program', true, undefined, {history(request, first, last) {
+    requests.push({request, first, last});
+    return {data:(request.view === 'my_health_metric_timeline' ? weights : habits).slice(first, last+1)};
+  }});
+  assert.equal(requests.length, 0);
+  const weight = find('.rva-progress-weight details');
+  const habit = find('.rva-progress-habits details');
+  await expand(weight);
+  const rows = weight.querySelector('tbody').rows;
+  assert.equal(rows.length, 25);
+  assert.equal(rows[0].cells[1].textContent, '160 lb');
+  assert.equal(rows[1].cells[1].textContent, '160.5 lb');
+  assert.equal(weight.querySelector('button').hidden, false);
+  weight.querySelector('button').click();
+  await settle();
+  assert.equal(rows.length, weights.length);
+  assert.equal(rows[26].cells[0].textContent, new Intl.DateTimeFormat(undefined, {dateStyle:'medium'}).format(Date.parse(weights.at(-1).recorded_at)));
+  assert.equal(rows[26].cells[1].textContent, '185 lb');
+  assert.equal(weight.querySelector('button').hidden, true);
+  await expand(habit);
+  assert.deepEqual([...habit.querySelectorAll('tbody tr')].map(row => [...row.cells].map(cell => cell.textContent)), [
+    ['Dec 21, 2026', 'Read <img> · 1'], ['Oct 10, 2025', 'Walk · 20 minutes'],
+  ]);
+  assert.equal(habit.querySelector('img'), null);
+  assert.deepEqual(requests.map(({request, first, last}) => [request.view, request.filters, request.order[0], first, last]), [
+    ['my_health_metric_timeline', {contact_id:'member',metric_key:'weight'}, ['recorded_at',false], 0, 25],
+    ['my_health_metric_timeline', {contact_id:'member',metric_key:'weight'}, ['recorded_at',false], 25, 50],
+    ['habit_checkins', {contact_id:'member'}, ['checkin_date',false], 0, 25],
+  ]);
+  find('[role=tab]:nth-child(2)').click();
+  assert.equal(find('.rva-progress-weight summary').textContent, 'Weight history');
+  assert.match(find('.rva-progress-habits').textContent, /Habit history/);
+});
+
+test('History distinguishes empty data from a failed read, refuses another member and drops a late response', async t => {
+  const row = {contact_id:'other', metric_key:'weight', recorded_at:'2026-12-14T01:00:00Z', value_numeric:185, unit:'lb'};
+  const late = Promise.withResolvers();
+  const results = [{error:{code:'42501'}}, {data:[row]}, {data:[]}, late.promise];
+  const {find, signOut} = await openProgress(t, '', true, undefined, {history:() => results.shift()});
+  const weight = find('.rva-progress-weight details');
+  await expand(weight);
+  const retry = weight.querySelector('button');
+  assert.equal(retry.textContent, 'Try again');
+  retry.click();
+  await settle();
+  assert.doesNotMatch(weight.textContent, /185/);
+  assert.match(weight.textContent, /Couldn’t load/);
+  retry.click();
+  await settle();
+  assert.match(weight.textContent, /No weights recorded yet/);
+  const habit = find('.rva-progress-habits details');
+  await expand(habit);
+  signOut();
+  late.resolve({data:[{contact_id:'member', checkin_date:'2026-11-29', value:5, client_habits:{title:'Walk'}}]});
+  await settle();
+  assert.equal(habit.querySelector('tbody tr'), null);
+  assert.equal(find('#progress-workspace').childElementCount, 0);
+});
 
 test('My Program opens four tracking tools and summarizes seven days without changing Dashboard Progress', async t => {
   const {find, calls, signOut} = await openProgress(t, '?section=program');

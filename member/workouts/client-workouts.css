@@ -350,6 +350,8 @@
 .client-workouts-choice:hover { border-color: var(--workout-green); }
 .client-workouts-choice strong, .client-workouts-choice .client-workouts-meta { display: block; }
 .client-workouts-number { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; font-weight: 730; font-size: .8rem; background: #ebece4; border-radius: 50%; }
+/* The player already shows the current exercise's prescription. */
+.client-workouts-choice[aria-current="step"] .client-workouts-meta { display: none; }
 .client-workouts-choice[aria-current] .client-workouts-number { background: var(--workout-green); color: white; }
 .client-workouts-detail-body > .client-workouts-complete { margin-top: .6rem; }
 .client-workouts-session :is(button, a) { scroll-margin-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }

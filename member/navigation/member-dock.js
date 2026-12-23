@@ -34,8 +34,8 @@
     return svg;
   }
 
-  // The first action is also the clean landing URL. Only Progress is shared
-  // by two sections, so other member links need no extra routing parameters.
+  // The first action is the landing URL. Progress and the course catalog
+  // each serve two sections. Match their query parameters first.
   const sections = {
     dashboard: {
       name: 'Dashboard', icon: 'home',
@@ -52,7 +52,7 @@
       actions: [
         ['/member/progress/?section=program', 'Progress', 'progress'],
         ['/member/nutrition/', 'Nutrition', 'food'],
-        ['/member/program-library/', 'Detox', 'book'],
+        ['/member/courses/?view=detox', 'Detox', 'book'],
         ['/member/workouts/', 'Workouts', 'workout'],
         ['/member/habits/', 'Habits', 'check'],
         ['/member/recipes/', 'Recipes', 'food'],
@@ -103,7 +103,9 @@
   const category = location.pathname.split('/')[2];
   const params = new URLSearchParams(location.search);
   const route = '/member/' + category + '/';
-  const key = category === 'progress' && params.get('section') === 'program' ? 'program'
+  const key = category === 'courses' ? (params.get('view') === 'detox' ? 'program' : 'learn')
+    : category === 'program-library' ? 'program'
+    : category === 'progress' && params.get('section') === 'program' ? 'program'
     : category === 'challenges' ? 'community'
     : Object.keys(sections).find(id => sections[id].actions.some(([href]) => href.startsWith(route))) || 'dashboard';
   const section = sections[key];
@@ -264,7 +266,7 @@
     const query = new URLSearchParams(location.search);
     if (category === 'courses') {
       const view = query.get('view');
-      return view === 'mine' || view === 'resources' ? route + '?view=' + view : route;
+      return view === 'mine' || view === 'resources' || view === 'detox' ? route + '?view=' + view : route;
     }
     if (category === 'community') {
       // Group details keep their original URL when the member changes tabs.

@@ -213,7 +213,7 @@ test('Unanswered and skipped dashboard questions finish using the existing guide
   assert.equal(calls[1][1].p_ownership,'no');
   assert.equal(doc.querySelector('#member-intake-step form'),null);
   assert.equal(doc.querySelector('#score-guidance [data-health-questions]'),null);
-  assert.equal(doc.querySelector('#health-score'),null);
+  assert.equal(doc.querySelector('#dashboard-score').hidden,true);
   assert.equal(doc.querySelector('#score-guidance'),null);
   w.close();
 });

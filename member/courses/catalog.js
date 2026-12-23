@@ -148,14 +148,19 @@
     }
   }
 
-  async function showResources(panel, client, current) {
+  async function showResources(panel, client, current, detox = false) {
     status(panel, 'Loading resources…');
     try {
-      const rows = await result(client.from('my_resources')
-        .select('title,description,resource_url,category').order('title'));
+      const fields = 'title,description,resource_url,category';
+      const assigned = await result(client.from('my_resources')
+        .select(detox ? fields + ',tags' : fields).order('title'));
       if (!current()) return;
-      panel.replaceChildren(element('h2','Your resources'));
-      if (!rows.length) panel.append(element('p','Guides and resources assigned to you will appear here.'));
+      const rows = detox ? assigned.filter(row =>
+        [row.category, row.title, ...(Array.isArray(row.tags) ? row.tags : [])]
+          .some(label => typeof label === 'string' && /\bdetox(?:ification)?\b/i.test(label))) : assigned;
+      panel.replaceChildren(element('h2',detox ? 'Detox guides' : 'Your resources'));
+      if (!rows.length) panel.append(element('p', detox ? 'You have no assigned detox guides.'
+        : 'Guides and resources assigned to you will appear here.'));
       for (const row of rows) {
         const card = element('article', null, 'rva-article-card');
         if (row.category) card.append(element('small', row.category));
@@ -190,12 +195,27 @@
     } catch {
       if (!current()) return;
       status(panel,'Resources could not be loaded.');
-      panel.append(button('Try again', () => showResources(panel,client,current)));
+      panel.append(button('Try again', () => showResources(panel,client,current,detox)));
     }
   }
 
   function mount(container, client, isCurrent, fullAccess) {
     const region = element('div', null, 'rva-client-courses');
+    if (fullAccess && new URLSearchParams(location.search).get('view') === 'detox') {
+      const log = element('a', 'Open bowel log');
+      log.href = '/member/progress/?section=program&action=bowel';
+      const guides = element('section', null, 'rva-article-feed rva-course-card');
+      guides.setAttribute('aria-label', 'Detox guides');
+      region.append(log, guides);
+      container.replaceChildren(region);
+      let run = 0;
+      function refreshFeed() {
+        const active = ++run;
+        void showResources(guides, client, () => isCurrent() && active === run, true);
+      }
+      refreshFeed();
+      return { refreshFeed, dispose() { run++; region.remove(); } };
+    }
     const switcher = element('div', null, 'rva-course-switcher');
     switcher.setAttribute('role', 'group');
     switcher.setAttribute('aria-label', 'Learn view');
@@ -515,6 +535,10 @@
       if (sections.open) sections.close();
       userId = identity;
       accessMode = nextMode;
+      const detox = fullAccess && new URLSearchParams(location.search).get('view') === 'detox';
+      const heading = detox ? 'Detox' : 'Learn';
+      workspace.querySelector('h1').textContent = heading;
+      document.title = heading + ' | ReVitalized Academy';
       back.href = courseTrial ? '/member/' : '/member/app/';
       back.setAttribute('aria-label', courseTrial ? 'Back to your account' : 'Back to Home');
       sectionSearch.hidden = courseTrial;

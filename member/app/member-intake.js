@@ -113,39 +113,45 @@
     const dismiss = document.getElementById('profile-dismiss');
     const paused = document.getElementById('profile-paused');
     const resume = document.getElementById('profile-resume');
+    const remove = document.getElementById('profile-remove');
     const resumeStatus = document.getElementById('profile-resume-status');
+    const readError = 'Profile details couldn’t be loaded.';
     let scope;
 
-    async function setDismissed(value) {
+    async function setProfileDisplay(action) {
       const current = scope;
-      if (!current?.summary || current.busy) return;
+      if (!current || current.busy || current.removed) return;
+      if (action === 'dismiss' ? dismiss.hidden : paused.hidden) return;
       ++current.revision;
       setBusy(current, true);
-      resume.disabled = true;
-      const message = value ? status : resumeStatus;
+      const message = action === 'dismiss' ? status : resumeStatus;
       message.textContent = 'Saving your preference…';
       try {
-        const preferences = window.RVAProfilePreferences;
-        await (value ? preferences.dismiss : preferences.resume)(client, current.userId);
+        await window.RVAProfilePreferences[action](client, current.userId);
         if (current !== scope) return;
-        current.dismissed = value;
+        current.dismissed = action !== 'resume';
+        current.removed = action === 'remove';
         current.selected = undefined;
         message.textContent = '';
         render(current);
-        if (!value) heading.focus();
+        if (current.removed) document.getElementById('dashboard-greeting').focus();
+        else if (!current.dismissed) heading.focus();
       } catch {
-        if (current === scope) message.textContent = 'We couldn’t save your preference. Please try again.';
+        if (current === scope) {
+          const error = 'We couldn’t save your preference. Please try again.';
+          message.textContent = action === 'dismiss' && !current.summary ? readError + ' ' + error : error;
+        }
       } finally {
         if (current === scope) {
           setBusy(current, false);
-          resume.disabled = false;
-          if (value && current.dismissed) resume.focus();
+          if (action === 'dismiss' && current.dismissed) resume.focus();
         }
       }
     }
 
-    dismiss.addEventListener('click', () => void setDismissed(true));
-    resume.addEventListener('click', () => void setDismissed(false));
+    dismiss.addEventListener('click', () => void setProfileDisplay('dismiss'));
+    resume.addEventListener('click', () => void setProfileDisplay('resume'));
+    remove.addEventListener('click', () => void setProfileDisplay('remove'));
 
     async function rpc(name, args) {
       const result = await client.rpc(name, args);
@@ -176,7 +182,7 @@
     function reset() {
       scope = undefined;
       paused.hidden = dismiss.hidden = true;
-      resume.disabled = dismiss.disabled = false;
+      remove.disabled = resume.disabled = dismiss.disabled = false;
       resumeStatus.textContent = '';
       card.hidden = details.hidden = linked.hidden = true;
       editor.textContent = 'Update answers';
@@ -188,18 +194,27 @@
 
     function setBusy(current, busy) {
       current.busy = busy;
+      remove.disabled = resume.disabled = busy;
       for (const button of card.querySelectorAll('button')) button.disabled = busy;
     }
 
+    // The member can still change a display preference without access to profile answers.
+    function showPrompt(current, incomplete) {
+      card.hidden = current.removed || (current.dismissed && incomplete);
+      paused.hidden = current.removed || !card.hidden;
+      dismiss.hidden = !incomplete || card.hidden;
+    }
+
     function paintError(current) {
-      card.hidden = false;
-      dismiss.hidden = paused.hidden = true;
+      showPrompt(current, true);
       details.hidden = linked.hidden = true;
       heading.textContent = 'Your profile';
       current.summary = null;
       onSummary?.();
-      step.replaceChildren(control('Try again', () => void load(current.userId), 'intake-primary'));
-      status.textContent = 'Profile details couldn’t be loaded.';
+      step.replaceChildren(control('Try again', () => {
+        if (scope === current) void load(current.userId);
+      }, 'intake-primary'));
+      status.textContent = readError;
     }
 
     async function load(userId, metadata) {
@@ -218,6 +233,11 @@
       }
       const current = scope;
       if (current.busy) return;
+      // Removing the box never changes the profile or stops the score read.
+      if (metadata?.rva_profile_box_removed_v1 === true) {
+        current.removed = true;
+        card.hidden = paused.hidden = true;
+      }
       const dismissed = metadata ? metadata.rva_profile_prompt_dismissed_v1 === true : Boolean(current.dismissed);
       const revision = ++current.revision;
       try {
@@ -230,6 +250,7 @@
         render(current, current.guided);
       } catch (error) {
         if (scope !== current || current.revision !== revision || current.items) return;
+        current.dismissed = dismissed;
         paintError(current);
       }
     }
@@ -362,6 +383,7 @@
     }
 
     function render(current, focus = false) {
+      if (!current.summary) return paintError(current);
       // An old ?health-score link must not turn a completed member's normal
       // profile editor back into a score questionnaire.
       if (current.summary.roadmap_state === 'completed') current.guided = false;
@@ -371,11 +393,8 @@
       const remaining = missing.filter(item => item !== active);
       const summary = current.summary;
       const incomplete = !summary.profile_complete || missing.length > 0 || summary.roadmap_missing === true;
-      const hidden = current.dismissed && incomplete;
-      paused.hidden = !hidden;
-      card.hidden = hidden;
-      dismiss.hidden = !incomplete || hidden;
-      if (hidden) {
+      showPrompt(current, incomplete);
+      if (card.hidden) {
         step.replaceChildren();
         list.replaceChildren();
         onSummary?.();

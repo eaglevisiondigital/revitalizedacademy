@@ -19,25 +19,29 @@
   }
 
   function renderScore(root, data, loading, intake) {
-    if (!root.getElementById('score-guidance')) return;
     const el = id => root.getElementById(id);
+    const ring = el('score-ring');
+    if (!ring) return;
     const profile = intake?.summary();
     const current = numeric(data?.health_score);
     const start = numeric(profile?.starting_score);
     const measured = current !== null && current <= 100;
     const score = measured ? current : start !== null && start <= 100 ? start : null;
-    const source = profile?.score_source === 'coach' ? 'Coach-assigned' : 'Vitality Roadmap';
     const label = typeof data?.health_score_caption === 'string' ? data.health_score_caption.trim() : '';
-    const guide = el('score-guidance');
-    guide.replaceChildren();
-    el('dashboard-overview').classList.toggle('score-unavailable', score === null);
-    const ring = el('score-ring');
     ring.hidden = score === null;
     ring.style.setProperty('--score-end', ((score ?? 0) * 2.7) + 'deg');
     el('health-score').hidden = score === null;
     el('health-score').textContent = score === null ? '' : String(Math.round(score));
     el('health-caption').classList.remove('stat-empty');
     el('health-caption').textContent = score === null ? '' : measured ? label || 'Recorded score' : 'Starting score';
+    // Today shows only the main score. Older pages also have Roadmap guidance.
+    const card = el('dashboard-score');
+    if (card) card.hidden = score === null;
+    const guide = el('score-guidance');
+    if (!guide) return;
+    guide.replaceChildren();
+    el('dashboard-overview').classList.toggle('score-unavailable', score === null);
+    const source = profile?.score_source === 'coach' ? 'Coach-assigned' : 'Vitality Roadmap';
     if (start !== null && start <= 100) guide.append(span('score-credit', source + ' · Started at ' + start));
     if (loading || profile === undefined) {
       if (score === null) guide.textContent = 'Checking your Roadmap…';

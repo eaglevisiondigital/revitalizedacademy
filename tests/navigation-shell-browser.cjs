@@ -25,7 +25,7 @@ const sections = {
   'My Program': [
     ['Progress', 'progress/?section=program', '.rva-program-week .rva-progress-habits'],
     ['Nutrition', 'nutrition/', '.rvan-hydration'],
-    ['Detox', 'program-library/', '#library-browse .library-list li'],
+    ['Detox', 'courses/?view=detox', '#course-workspace h1:text-is("Detox")'],
     ['Workouts', 'workouts/', '.client-workouts-featured button[data-workout-id]'],
     ['Habits', 'habits/', '#habit-list :text("Walk after lunch")'],
     ['Recipes', 'recipes/', '#rm-recipes-list :text("Berry yogurt bowl")'],

@@ -4,6 +4,7 @@
   // A display preference only. Never use self-editable metadata to grant
   // access, satisfy enrollment, calculate a score or record profile answers.
   const profile = 'rva_profile_prompt_dismissed_v1';
+  const removed = 'rva_profile_box_removed_v1';
   const photo = 'rva_photo_prompt_dismissed_v1';
 
   async function save(client, userId, key, value) {
@@ -20,6 +21,7 @@
 
   window.RVAProfilePreferences = Object.freeze({
     dismiss: (client, userId, kind) => save(client, userId, kind === 'photo' ? photo : profile, true),
+    remove: (client, userId) => save(client, userId, removed, true),
     resume: (client, userId) => save(client, userId, profile, null)
   });
 })();
