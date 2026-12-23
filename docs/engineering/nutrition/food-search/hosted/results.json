@@ -1,6 +1,6 @@
 {
   "origin": "https://deploy-preview-430--revitalizedacademy.netlify.app",
-  "commit": "8c7d26e46dc76c9108bd5f487f00127fb9a9597a",
+  "commit": "39e4043ef35acf1fce4e747c179cf1b74fa68be2",
   "base": "f7def1730c87eaf75c1abc9e3d0de7a0f5d76b63",
   "browser": "159.0.8154.58",
   "catalog": {
@@ -9,10 +9,10 @@
     "Branded": 3185
   },
   "subset": "461583ad8cb443c3dd8d0cddb956f18d058a34ed28378ada0ec26712327b0006",
-  "captured": "2026-12-23T11:23:28.799Z",
+  "captured": "2026-12-23T11:26:15.364Z",
   "before": {
     "route": "/before/",
-    "requestId": "01MAHA8P4TKXKFWBQV4GPDWR4K",
+    "requestId": "01MAHADRS1RCCHKRWG0GGS81BQ",
     "digest": "3b9aa6a0c8a818833e5462b48329caef6c484952fada4202d648f740a2d3919a",
     "searches": [
       {
@@ -255,7 +255,7 @@
   },
   "after": {
     "route": "/member/nutrition/",
-    "requestId": "01MAHA8XPHBKQFX93SBX2ZFP0F",
+    "requestId": "01MAHAE1SSE9A6527QJDFTT3WT",
     "digest": "cd1396a11bcd69afc95281dc07ffe65b85a7f32e6d0a0462fb2b1e101c52d3be",
     "searches": [
       {
@@ -334,7 +334,6 @@
           "Chicken breast, oven-roasted, fat-free, sliced",
           "Chicken breast, fat-free, mesquite flavor, sliced",
           "Chicken breast, deli, rotisserie seasoned, sliced, prepackaged",
-          "Lunchmeat, chicken breast, sliced",
           "Oscar Mayer, Chicken Breast (honey glazed)",
           "SUBWAY, oven roasted chicken sub on white bread with lettuce and tomato",
           "SUBWAY, sweet onion chicken teriyaki sub on white bread with lettuce, tomato and sweet onion sauce",
@@ -342,7 +341,8 @@
           "Chicken, broilers or fryers, breast, meat only, cooked, fried",
           "Chicken, broilers or fryers, breast, meat only, cooked, stewed",
           "Chicken, broilers or fryers, breast, meat only, cooked, roasted",
-          "Chicken, broilers or fryers, breast, meat and skin, cooked, stewed"
+          "Chicken, broilers or fryers, breast, meat and skin, cooked, stewed",
+          "Chicken, broilers or fryers, breast, meat and skin, cooked, roasted"
         ],
         "file": "after-chicken-bre.png"
       },
@@ -394,7 +394,7 @@
         "query": "pb",
         "status": "15 foods found. Choose a result.",
         "titles": [
-          "Peanut butter, Creamy",
+          "Peanut butter, creamy",
           "Peanut Butter, smooth (Includes foods for USDA's Food Distribution Program)",
           "Peanut butter, reduced sodium",
           "Peanut butter, smooth, reduced fat",

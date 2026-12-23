@@ -9,21 +9,21 @@
         "first": "Bananas, overripe, raw",
         "returned": 15,
         "times_ms": [
-          19,
-          10,
-          8
+          114,
+          9,
+          7
         ],
-        "median_ms": 10
+        "median_ms": 9
       },
       "after": {
         "first": "Bananas, raw",
         "returned": 15,
         "times_ms": [
-          91,
-          227,
+          99,
+          92,
           85
         ],
-        "median_ms": 91
+        "median_ms": 92
       }
     },
     {
@@ -32,9 +32,9 @@
         "first": "Egg, yolk, dried",
         "returned": 15,
         "times_ms": [
-          13,
-          8,
-          9
+          108,
+          9,
+          8
         ],
         "median_ms": 9
       },
@@ -42,11 +42,11 @@
         "first": "Egg, whole, raw, fresh",
         "returned": 15,
         "times_ms": [
-          110,
-          117,
-          127
+          124,
+          118,
+          112
         ],
-        "median_ms": 117
+        "median_ms": 118
       }
     },
     {
@@ -55,21 +55,21 @@
         "first": "Flour, rice, brown",
         "returned": 15,
         "times_ms": [
-          6,
+          33,
           4,
-          5
+          4
         ],
-        "median_ms": 5
+        "median_ms": 4
       },
       "after": {
         "first": "Rice, brown, long-grain, raw (Includes foods for USDA's Food Distribution Program)",
         "returned": 15,
         "times_ms": [
-          39,
+          46,
           45,
-          41
+          39
         ],
-        "median_ms": 41
+        "median_ms": 45
       }
     },
     {
@@ -88,11 +88,11 @@
         "first": "Chicken, breast, meat and skin, raw",
         "returned": 15,
         "times_ms": [
-          106,
-          105,
+          115,
+          113,
           109
         ],
-        "median_ms": 106
+        "median_ms": 113
       }
     },
     {
@@ -102,8 +102,8 @@
         "returned": 0,
         "times_ms": [
           1,
-          0,
-          1
+          1,
+          0
         ],
         "median_ms": 1
       },
@@ -111,11 +111,11 @@
         "first": "Yogurt, Greek, plain, nonfat",
         "returned": 15,
         "times_ms": [
-          84,
-          92,
-          157
+          102,
+          91,
+          94
         ],
-        "median_ms": 92
+        "median_ms": 94
       }
     },
     {
@@ -124,21 +124,21 @@
         "first": "Cookies, oatmeal, soft, with raisins",
         "returned": 15,
         "times_ms": [
-          8,
-          5,
-          4
+          44,
+          6,
+          5
         ],
-        "median_ms": 5
+        "median_ms": 6
       },
       "after": {
         "first": "Oats, whole grain, steel cut",
         "returned": 15,
         "times_ms": [
-          157,
-          155,
-          231
+          183,
+          307,
+          156
         ],
-        "median_ms": 157
+        "median_ms": 183
       }
     },
     {
@@ -147,21 +147,21 @@
         "first": "MARKETSIDE · PB & J BAR",
         "returned": 15,
         "times_ms": [
+          4,
           2,
-          1,
           1
         ],
-        "median_ms": 1
+        "median_ms": 2
       },
       "after": {
-        "first": "Peanut butter, Creamy",
+        "first": "Peanut butter, creamy",
         "returned": 15,
         "times_ms": [
-          166,
-          215,
-          178
+          220,
+          192,
+          212
         ],
-        "median_ms": 178
+        "median_ms": 212
       }
     },
     {
@@ -170,7 +170,7 @@
         "first": "JIF · CREAMY PEANUT BUTTER",
         "returned": 15,
         "times_ms": [
-          1,
+          2,
           1,
           1
         ],
@@ -180,11 +180,11 @@
         "first": "JIF · CREAMY PEANUT BUTTER",
         "returned": 15,
         "times_ms": [
-          6,
-          7,
-          6
+          10,
+          9,
+          7
         ],
-        "median_ms": 6
+        "median_ms": 9
       }
     },
     {
@@ -193,7 +193,7 @@
         "first": "Yogurt, Greek, Blueberry, CHOBANI",
         "returned": 15,
         "times_ms": [
-          2,
+          8,
           2,
           2
         ],
@@ -203,11 +203,11 @@
         "first": "CHOBANI · GREEK YOGURT, PLAIN",
         "returned": 15,
         "times_ms": [
-          13,
-          14,
+          20,
+          19,
           14
         ],
-        "median_ms": 14
+        "median_ms": 19
       }
     },
     {
@@ -226,11 +226,11 @@
         "first": "MOUNTAIN HIGH · PLAIN GREEK YOGHURT, PLAIN",
         "returned": 15,
         "times_ms": [
-          4,
-          4,
-          4
+          5,
+          5,
+          5
         ],
-        "median_ms": 4
+        "median_ms": 5
       }
     },
     {
@@ -239,21 +239,21 @@
         "first": "Turkey, ground, 93% lean/ 7% fat, raw",
         "returned": 15,
         "times_ms": [
-          10,
-          8,
-          8
+          71,
+          9,
+          9
         ],
-        "median_ms": 8
+        "median_ms": 9
       },
       "after": {
         "first": "Turkey, whole, meat only, raw",
         "returned": 15,
         "times_ms": [
-          97,
-          100,
-          104
+          117,
+          110,
+          91
         ],
-        "median_ms": 100
+        "median_ms": 110
       }
     },
     {
@@ -262,7 +262,7 @@
         "first": "Beef, tenderloin steak, raw",
         "returned": 15,
         "times_ms": [
-          6,
+          40,
           6,
           5
         ],
@@ -272,11 +272,11 @@
         "first": "Beef, tenderloin steak, raw",
         "returned": 15,
         "times_ms": [
-          70,
-          72,
-          71
+          87,
+          69,
+          264
         ],
-        "median_ms": 71
+        "median_ms": 87
       }
     },
     {
@@ -285,21 +285,21 @@
         "first": "Apples, gala, with skin, raw",
         "returned": 15,
         "times_ms": [
-          18,
-          21,
-          15
+          51,
+          19,
+          16
         ],
-        "median_ms": 18
+        "median_ms": 19
       },
       "after": {
         "first": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)",
         "returned": 15,
         "times_ms": [
-          237,
-          292,
-          244
+          333,
+          258,
+          280
         ],
-        "median_ms": 244
+        "median_ms": 280
       }
     },
     {
@@ -341,11 +341,11 @@
         "first": "Cherimoya, raw",
         "returned": 15,
         "times_ms": [
-          1476,
-          1414,
-          1486
+          1461,
+          1442,
+          1235
         ],
-        "median_ms": 1476
+        "median_ms": 1442
       }
     },
     {
@@ -354,9 +354,9 @@
         "first": "Blackeye pea, dry",
         "returned": 15,
         "times_ms": [
-          9,
-          6,
-          5
+          16,
+          5,
+          6
         ],
         "median_ms": 6
       },
@@ -364,11 +364,11 @@
         "first": "Peas, green, raw",
         "returned": 15,
         "times_ms": [
-          465,
-          508,
-          521
+          526,
+          493,
+          686
         ],
-        "median_ms": 508
+        "median_ms": 526
       }
     },
     {
@@ -377,21 +377,21 @@
         "first": "Sweetened condensed milk",
         "returned": 15,
         "times_ms": [
-          25,
-          25,
+          34,
+          23,
           21
         ],
-        "median_ms": 25
+        "median_ms": 23
       },
       "after": {
         "first": "Milk, whole, 3.25% milkfat, with added vitamin D",
         "returned": 15,
         "times_ms": [
-          370,
-          367,
-          374
+          410,
+          366,
+          450
         ],
-        "median_ms": 370
+        "median_ms": 410
       }
     }
   ]
