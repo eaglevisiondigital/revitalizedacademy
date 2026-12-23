@@ -26,7 +26,7 @@ async function open(t,hash,{origin=preview,agreements=docs,claim='ok',verified=t
     assert.ok(calls.every(name=>['my_onboarding_context','claim_onboarding_enrollment'].includes(name)));
   });
   w.RVA_ENV={environment,paymentMode,appOrigin};
-  w.RVA_PUBLIC_CONFIG=enabled?{agreementSelectorVersion:docs[0].template_version}:{};
+  w.RVA_PUBLIC_CONFIG=enabled?{agreementSelectorVersion:docs[0].template_version,agreementSelectorOrigin:preview}:{};
   w.supabase={createClient:()=>({
     auth:{getUser:async()=>({data:{user}}),onAuthStateChange(){}},
     rpc:async(name,args)=>{

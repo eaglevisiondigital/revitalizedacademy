@@ -10,8 +10,7 @@
   const query=new URLSearchParams(location.search);
   // A document UUID only filters an already linked account's context. It
   // is never an invitation, an RPC argument or a substitute for a claim.
-  const direct=selectorEnabled&&selectorVersion==='CA-3M-TEST-20261222.1'&&
-    location.origin==='https://deploy-preview-350--revitalizedacademy.netlify.app'&&query.has('document');
+  const direct=selectorEnabled&&location.origin===window.RVA_PUBLIC_CONFIG?.agreementSelectorOrigin&&query.has('document');
   const targeted=direct||(selectorEnabled&&params.has('agreement'));
   const selected=targeted&&(direct?query.get('document'):params.get('agreement')).toLowerCase();
   const validLink=targeted&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(selected)&&

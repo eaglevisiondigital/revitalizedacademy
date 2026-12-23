@@ -65,7 +65,7 @@ function build(env=process.env,output=path.join(root,'dist')){
  const runtime=corrections
   ? fs.readFileSync(path.join(proofRoot,'transport.js'),'utf8')+'('+JSON.stringify(c)+','+JSON.stringify(require('./staging/enrollment-329/allowlist.json'))+');'
   : 'window.RVA_PUBLIC_CONFIG = '+JSON.stringify(billing ? {...c, managedBillingOnly:true,
-    ...(testFields && preview.review==='350' ? {agreementSelectorVersion:'CA-3M-TEST-20261222.1'} : {}),
+    ...(testFields && preview.review==='350' ? {agreementSelectorVersion:'CA-3M-TEST-20261222.1',agreementSelectorOrigin:c.appOrigin} : {}),
     ...(testFields ? {testFieldsKeySha256:preview.testFieldsKeySha256} : {})} : c)+';';
  fs.writeFileSync(path.join(output,'runtime-config.js'),runtime+'\n');
  if(isHabitPreview(env)||preview){
