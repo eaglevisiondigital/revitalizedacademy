@@ -104,6 +104,11 @@ async function main() {
     restore(productionFiles, await createDatabase(productionTemplate));
     console.log(`Restored the recovered schema and ${productionFiles.length} production migrations.`);
 
+    if (process.argv.includes('--coaching-links-browser')) {
+      runTest('coaching-links-browser.cjs', await createDatabase(`rva_gate_${process.pid}_${sequence++}`, productionTemplate));
+      return;
+    }
+
     const tests = readdirSync(path.join(root, 'tests/backend'))
       .filter(file => file.endsWith('.test.cjs') && file !== syncTest).sort();
     if (process.env.RVA_WORK_DESK_PROOF) tests.push('founder-work-browser.cjs');

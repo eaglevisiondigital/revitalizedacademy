@@ -2,7 +2,7 @@
 -- Sunday before the next local calendar week in America/Toronto.
 begin;
 insert into public.staff_permission_catalog(permission_key,label,category)
-select p,p,'calendar' from unnest(array['crm.view','crm.manage','coaching.view','coaching.manage','staff.manage','staff.view']) p
+select p,p,'calendar' from unnest(array['crm.view','crm.manage','messaging.manage','coaching.view','coaching.manage','staff.manage','staff.view']) p
 on conflict do nothing;
 insert into public.staff_role_permission_defaults(role,permission_key,allowed)
 select role,permission_key,role='owner' or permission_key not like 'staff.%'
@@ -25,3 +25,13 @@ select contact_id,'68141214-0000-4000-8000-000000000002','68141214-0000-4000-800
 from public.client_access where user_id='68141214-0000-4000-8000-000000000003' on conflict do nothing;
 select set_config('calendar.member_id',contact_id::text,true) from public.client_access
 where user_id='68141214-0000-4000-8000-000000000003';
+
+-- Only in this rolled-back calendar fixture. The test has no payment provider or
+-- ledger. Model paid access for its own active, claimed member when requested.
+create or replace function private.full_member_access() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select current_setting('calendar.paid', true) is not distinct from 'yes'
+    and auth.uid() = '68141214-0000-4000-8000-000000000003'::uuid
+    and exists(select from public.client_access ca where ca.user_id=auth.uid()
+      and ca.status='active' and not ca.needs_onboarding_claim);
+$$;

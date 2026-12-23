@@ -12,7 +12,16 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.head_ref == 'codex/brandy-coaching-message-links'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.2-pg17
+        env:
+          POSTGRES_PASSWORD: synthetic-test-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,6 +30,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm ci --ignore-scripts
+          cache: npm
+      - name: Install the app and browser driver
+        run: |
+          npm ci --ignore-scripts
+          npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-package-lock --no-save playwright-core@1.56.1
       - run: npm run check:js
       - run: node --test tests/coaching-links.cjs tests/message-links.cjs tests/coaching-review.cjs tests/session-booking.cjs tests/team-calendar.cjs
+      - name: Exercise the deployed PR with synthetic sessions and disposable PostgreSQL
+        env:
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+          REVIEW_ID: ${{ github.event.pull_request.number }}
+          RVA_TEST_PGPORT: 5432
+          PGPASSWORD: synthetic-test-only
+          RVA_PROOF_DIR: ${{ runner.temp }}/proof
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          export RVA_CHROMIUM_EXECUTABLE="$(command -v google-chrome)"
+          node scripts/backend/run-tests.cjs --coaching-links-browser
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coaching-links-${{ github.event.pull_request.head.sha }}
+          path: ${{ runner.temp }}/proof
+          if-no-files-found: error
