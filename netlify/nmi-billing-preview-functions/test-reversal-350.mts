@@ -25,22 +25,27 @@ const pins = ["ed2b8ac6e5d14092e3bc10e32321c774296201a5ace3f986fde70177d5ca23e3"
   "62cae57e2aef9d0625b040701da63784bbaec11b73090e2425691a063d36ded5",
   "91e9e451933baf3488630f57b9f188f848b9f302a25af6b54077584a2d54a9bf"];
 const publicKey = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAMZgRrZlvgTHUcMjQYgVMTMB0b46HvYvkSzj1YpLi8XY=\n-----END PUBLIC KEY-----\n";
+// A separate verification key grants no session, transaction or mail access.
+// It only permits settlement reads of the six pinned synthetic managed sales.
+const queryKey = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA9L2wxSbcfREN4O1ncsbedBug+knzLwk94Z1YGyARt6M=\n-----END PUBLIC KEY-----\n";
 const until = Date.parse('2026-12-23T12:30:00Z');
 const hidden = () => new Response(null, {status:404,headers});
 
 export default async function run(req:Request,ctx:NetlifyPreviewContext) {
   if (req.url !== acceptanceOrigin+config.path || req.method !== 'POST' ||
-      req.headers.get('origin') !== acceptanceOrigin || !ctx.deploy?.id || Date.now() >= until ||
+      req.headers.get('origin') !== acceptanceOrigin || !ctx.deploy?.id ||
       Number(req.headers.get('content-length')) > 1536) return hidden();
   let cmd,env;
   try {
     const raw = await req.text();
-    if (raw.length>1536 || !verify(null,Buffer.from(raw),publicKey,
-        Buffer.from(req.headers.get('x-proof')||'','base64url'))) return hidden();
+    if (raw.length>1536) return hidden();
     cmd = JSON.parse(raw);
+    const read = cmd.action==='settlement';
+    if ((!read && Date.now()>=until) || !verify(null,Buffer.from(raw),read ? queryKey : publicKey,
+        Buffer.from(req.headers.get('x-proof')||'','base64url'))) return hidden();
     if (cmd.deploy !== ctx.deploy.id || !Number.isSafeInteger(cmd.time) ||
         Math.abs(Date.now()-cmd.time)>30000 || !pins.includes(hash(JSON.stringify(cmd.sale))) ||
-        !['inspect','preflight','execute','check','receipt'].includes(cmd.action)) return hidden();
+        !['settlement','inspect','preflight','execute','check','receipt'].includes(cmd.action)) return hidden();
     env = billingPreviewEnvironment(req,ctx,Netlify.env);
     if (env.get('RVA_PAYMENTS_ORIGIN')!==acceptanceOrigin || env.get('RVA_PAYMENTS_SUPABASE_URL')!==project ||
         env.get('RVA_PAYMENTS_MODE')!=='sandbox' || env.get('RVA_NMI_SANDBOX_MERCHANT_ID')!=='1376550') return hidden();
@@ -48,6 +53,12 @@ export default async function run(req:Request,ctx:NetlifyPreviewContext) {
   const result = {deploy:ctx.deploy.id,action:cmd.action,cents:cmd.sale.amountCents};
   const done = (data:object) => Response.json({...result,...data,at:new Date().toISOString()},{headers});
   try {
+    if (cmd.action==='settlement') {
+      if (pins.indexOf(hash(JSON.stringify(cmd.sale)))<1 || !cmd.sale.subscriptionId ||
+          Object.keys(cmd).sort().join()!=='action,deploy,sale,time') return hidden();
+      const proof=await inspectTestSale(env,Netlify.env,cmd.sale);
+      return done({ok:true,condition:proof.condition,settleAction:proof.settleAction});
+    }
     if (cmd.action==='inspect') {
       const proof = await inspectTestSale(env, Netlify.env, cmd.sale);
       const suffixes=['APPROVED','MERCHANT_ID','API_KEY','TOKENIZATION_KEY','WEBHOOK_SIGNING_KEY','CAD_PROCESSOR_ID'];

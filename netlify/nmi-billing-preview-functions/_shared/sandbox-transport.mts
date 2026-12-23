@@ -38,7 +38,7 @@ type UsdReversal = {
 
 // Read direct children only. An action from another transaction, an error
 // response or two copies of a matching field cannot supply evidence.
-export function queryCondition(xml: string, expected: Omit<Approval, 'securityKey'>, diagnostic?: (reason: string) => void) {
+export function queryCondition(xml: string, expected: Omit<Approval, 'securityKey'>, diagnostic?: (reason: string) => void, observedSettlement?: () => void) {
   const currency = expected.currency ?? 'CAD';
   const pinnedCad = currency === 'CAD' && expected.processorId !== undefined;
   const pinnedHold = pinnedCad && (expected.operation === 'auth' || expected.operation === 'release');
@@ -215,6 +215,10 @@ export function queryCondition(xml: string, expected: Omit<Approval, 'securityKe
   }
   if (operation === 'sale' && actions.some(action =>
     ['refund', 'void'].includes(action.get('action_type') ?? '') && action.get('success') === '1')) return null;
+  // Only report a successful matching action after the strict CAD sale
+  // validation above. A completed state alone does not invent an action.
+  if (pinnedSale && condition==='complete' && actions.length===2 &&
+      actions.some(a=>a.get('action_type')==='settle')) observedSettlement?.();
   // Approval while settlement is pending is not evidence of completed settlement.
   return condition === 'complete' || condition === 'pendingsettlement' ? condition : null;
 }

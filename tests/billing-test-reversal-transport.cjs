@@ -88,6 +88,7 @@ for (const operation of ['refund','void']) {
     assert.equal(f.calls.length, 3);
     assert.equal(proof.operation, operation);
     assert.equal(proof.condition, operation === 'refund' ? 'complete' : 'pendingsettlement');
+    assert.equal(proof.settleAction, operation === 'refund');
     const result = proof.reverse(f.claim);
     await assert.rejects(proof.reverse(f.claim), {code:'reversal_not_available'});
     const outcome = await result;

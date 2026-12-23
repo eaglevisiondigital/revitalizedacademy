@@ -47,7 +47,7 @@ async function authenticated(env: Preview, runtime: Env) {
 }
 type Post = Awaited<ReturnType<typeof authenticated>>;
 
-async function query(post: Post, sale: Sale, reversal?: {operation: Operation; reversalTransactionId: string}) {
+async function query(post: Post, sale: Sale, reversal?: {operation: Operation; reversalTransactionId: string}, observedSettlement?: () => void) {
   const transactionId = reversal?.reversalTransactionId ?? sale.transactionId;
   const xml = await post('query.php', {transaction_id: transactionId}).catch(() => stop('test_query_transport'));
   let reason = 'state_or_actions_mismatch';
@@ -57,7 +57,7 @@ async function query(post: Post, sale: Sale, reversal?: {operation: Operation; r
       transactionId, operation: reversal?.operation ?? 'sale', order: sale.order,
       original: reversal ? sale.transactionId : null, amount: decimal(sale.amountCents),
       currency: 'CAD', processorId: 'ccprocessora',
-    }, code => { reason = code; });
+    }, code => { reason = code; }, observedSettlement);
   } catch {
     return stop('test_query_malformed');
   }
@@ -120,13 +120,14 @@ export async function inspectTestSale(env: Preview, runtime: Env, input: Sale) {
   const sale = {...input};
   checkOriginal(sale);
   const post = await authenticated(env, runtime);
-  const condition = await query(post, sale);
+  let settleAction = false;
+  const condition = await query(post, sale, undefined, () => { settleAction = true; });
   if (condition !== 'complete' && condition !== 'pendingsettlement') return stop('test_query_condition_mismatch', 409);
   const operation: Operation = condition === 'complete' ? 'refund' : 'void';
   const expires = Date.now() + 30000;
   let consumed = false;
   return Object.freeze({
-    operation, condition,
+    operation, condition, settleAction,
     async reverse(claim: Claim) {
       if (consumed || Date.now() >= expires || !uuid(claim?.id) || !uuid(claim.reference) ||
           claim.id === sale.attemptId || claim.reference === sale.order ||
