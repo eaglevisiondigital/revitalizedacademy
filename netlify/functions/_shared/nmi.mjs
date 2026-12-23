@@ -1,3 +1,4 @@
+import {verifyGiftAccount, verifyGiftSale} from './gift-merchant-test.mjs';
 import {cents, decimal, PaymentError} from './payment-domain.mjs';
 
 const endpoints = {
@@ -25,6 +26,32 @@ function matchingAmount(raw, amountCents, operation) {
 }
 
 export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
+  return gateway(env, fetcher, merchantTest);
+}
+
+// A separate factory keeps this credential check and route inaccessible to
+// ordinary merchantTest callers, including gift-funded invoice remainders.
+export async function gift403Gateway(env, fetcher, currency) {
+  const account = await verifyGiftAccount(env, fetcher, currency);
+  const adapter = gateway(account, fetcher, true, true);
+  let used = false;
+  return {
+    cardForm: adapter.cardForm,
+    async sale({reference, amountCents, currency, paymentToken}) {
+      if (used || currency !== 'CAD' || !Number.isSafeInteger(amountCents) ||
+          amountCents < 1000 || amountCents > 100000 ||
+          !/^gift-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(reference) ||
+          !validNmiToken(paymentToken)) throw new PaymentError('payments_unavailable', 503);
+      used = true;
+      // One tokenized sale only. No payer email, vault, renewal or reversal.
+      const result = await adapter.sale({reference, amountCents, currency, paymentToken});
+      if (result.status === 'paid') await verifyGiftSale(account, fetcher, result);
+      return result;
+    },
+  };
+}
+
+function gateway(env, fetcher, merchantTest, gift403 = false) {
   const mode = env.get('RVA_PAYMENTS_MODE');
   if (!Object.hasOwn(endpoints, mode) || env.get('RVA_PAYMENTS_ENABLED') !== 'true' ||
       (merchantTest && mode !== 'sandbox')) {
@@ -38,7 +65,8 @@ export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
   function processorId(currency) {
     if (!['USD', 'CAD'].includes(currency)) throw new PaymentError('currency_not_supported');
     const processor = env.get(prefix + currency + '_PROCESSOR_ID');
-    if (!processor) throw new PaymentError('provider_not_configured', 503);
+    if (!processor || (gift403 && (currency !== 'CAD' || processor !== 'ccprocessora' ||
+        env.get(prefix + 'MERCHANT_ID') !== '1376550'))) throw new PaymentError('provider_not_configured', 503);
     return processor;
   }
 
@@ -47,7 +75,7 @@ export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
     if (!validId(reference)) throw new PaymentError('invalid_reference');
     if (!['USD', 'CAD'].includes(currency)) throw new PaymentError('currency_not_supported');
     if (cents(decimal(amountCents)) !== amountCents) throw new PaymentError('invalid_amount');
-    if (merchantTest && (operation !== 'sale' || currency !== 'CAD' || fields.processor_id !== 'elavonemv')) {
+    if (merchantTest && (operation !== 'sale' || currency !== 'CAD' || fields.processor_id !== (gift403 ? 'ccprocessora' : 'elavonemv'))) {
       throw new PaymentError('provider_not_configured', 503);
     }
 
@@ -62,8 +90,14 @@ export function nmiGateway(env, fetcher = fetch, {merchantTest = false} = {}) {
         redirect: 'error',
         signal: AbortSignal.timeout(8000),
       });
-      if (!result.ok) throw new Error();
+      if (!result.ok || (gift403 && (result.status !== 200 || result.redirected))) throw new Error();
       reply = new URLSearchParams(await result.text());
+      if (gift403) {
+        for (const key of reply.keys()) if (reply.getAll(key).length !== 1) throw new Error();
+        if ((reply.has('processor_id') && !['ccprocessora','8548094'].includes(reply.get('processor_id'))) ||
+            (reply.has('merchant_id') && reply.get('merchant_id') !== '1376550') ||
+            (reply.has('test_mode') && !['enabled','true','1'].includes(reply.get('test_mode')))) throw new Error();
+      }
     } catch {
       throw new PaymentError('provider_response_uncertain', 503);
     }

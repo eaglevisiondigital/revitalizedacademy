@@ -109,7 +109,11 @@ test('manual issue, resend, ledger, search and void protect the code and all pro
     assert.equal(result.delivered, true);
     const message = app.mail.at(-1);
     assert.deepEqual(message.to, [recipient]);
-    const code = message.text.match(/RVA-(?:[A-Z2-9]{4}-){3}[A-Z2-9]{4}/)[0];
+    assert.equal(message.text, '');
+    assert.match(message.html, /revitalized-logo-dark-approved-v69\.png/);
+    assert.match(message.html, /&lt;img src=x&gt;/);
+    assert.ok(!message.html.includes(card.recipient_name));
+    const code = message.html.match(/RVA-(?:[A-Z2-9]{4}-){3}[A-Z2-9]{4}/)[0];
     const {p_action, p_data} = app.calls.at(-1);
     assert.equal(p_action, action);
     if (action === 'resend') assert.equal(p_data.expected_updated_at, card.updated_at);
@@ -117,9 +121,9 @@ test('manual issue, resend, ledger, search and void protect the code and all pro
     assert.equal(result.card.code_last4, code.slice(-4));
     assert.ok(!JSON.stringify({result, calls: app.calls}).includes(code));
     assert.ok(!JSON.stringify(result).includes('private-'));
-    assert.ok(!message.text.includes(manual.reason));
+    assert.ok(!message.html.includes(manual.reason));
   }
-  assert.notEqual(app.mail[0].text, app.mail[1].text);
+  assert.notEqual(app.mail[0].html, app.mail[1].html);
   const list = await app.call('list', {search: ' AB23 ', status: 'active'});
   assert.deepEqual(app.calls.at(-1).p_data, {actor_id: actor, search: 'AB23', status: 'active', offset: 0});
   const detail = await app.call('detail', {id});

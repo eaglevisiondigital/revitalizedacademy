@@ -1,6 +1,7 @@
 import {createHmac, timingSafeEqual} from 'node:crypto';
 import {nmiRequiresReview} from './nmi.mjs';
 import {cents} from './payment-domain.mjs';
+import {isGift403, verifyGiftEvent} from './gift-merchant-test.mjs';
 import {handleGiftWebhook} from './gift-purchase.mjs';
 import {paymentMode, paymentRpc} from './payment-rpc.mjs';
 
@@ -82,9 +83,10 @@ export function nmiWebhook(env, {fetcher = fetch} = {}) {
     const key = env.get(`RVA_NMI_${configuredMode.toUpperCase()}_WEBHOOK_SIGNING_KEY`);
     if (!verifyNmiSignature(raw, request.headers.get('webhook-signature'), key)) return response(401);
 
-    let event;
+    let event, document;
     try {
-      event = normalizeNmiEvent(JSON.parse(raw.toString('utf8')), configuredMode);
+      document = JSON.parse(raw.toString('utf8'));
+      event = normalizeNmiEvent(document, configuredMode);
     } catch {
       return response(400);
     }
@@ -94,6 +96,10 @@ export function nmiWebhook(env, {fetcher = fetch} = {}) {
       paymentMode(env);
       if (configuredMode === 'sandbox' && env.get('CONTEXT') === 'deploy-preview' &&
           event.operation === 'sale' && event.reference?.startsWith('gift-')) {
+        if (isGift403(env)) {
+          if (request.url !== env.get('DEPLOY_PRIME_URL') + '/api/payments/nmi-webhook') return response(403);
+          await verifyGiftEvent(env, fetcher, event, document);
+        }
         await handleGiftWebhook(event, {env, fetcher});
       } else {
         await paymentRpc(env, fetcher)('nmi_payment_command', {p_action: 'webhook', p_data: event});

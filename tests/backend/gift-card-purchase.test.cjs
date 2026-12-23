@@ -180,11 +180,18 @@ test('gift checkout, verified NMI webhook, private ledger and email with mocked 
     assert.equal(mails.length, 2);
     const delivery = mails.find(m => m.to[0] === details.recipient_email);
     const receipt = mails.find(m => m.to[0] === details.purchaser_email);
-    const [code] = delivery.text.match(/RVA-(?:[A-Z2-9]{4}-){3}[A-Z2-9]{4}/);
-    assert.ok(delivery.text.includes(details.recipient_message));
-    assert.ok(delivery.text.includes(origin + '/gift-card-balance.html'));
-    assert.match(receipt.text, /267\.00 CAD/);
-    assert.ok(!receipt.text.includes(code));
+    for (const mail of [delivery, receipt]) {
+      assert.equal(mail.text, '');
+      assert.match(mail.subject, /^TEST · ReVitalized Academy /);
+      assert.match(mail.html, /revitalized-logo-dark-approved-v69\.png/);
+      assert.match(mail.html, />TEST<\/div>/);
+    }
+    const [code] = delivery.html.match(/RVA-(?:[A-Z2-9]{4}-){3}[A-Z2-9]{4}/);
+    assert.ok(delivery.html.includes(details.recipient_message));
+    assert.ok(delivery.html.includes(origin + '/gift-card-balance.html'));
+    assert.match(receipt.html, /CA\$267\.00/);
+    assert.ok(!JSON.stringify(receipt).includes(code));
+    assert.ok(!receipt.html.includes(details.recipient_message));
     const {rows: [row]} = await db.query(`select g.code_hash,g.code_last4,l.entry_type,l.amount_cents,l.balance_after_cents,
       l.actor,l.reference_id=o.id as linked,o.delivered,o.receipted
       from private.gift_cards g join private.gift_card_orders o on g.id=o.card_id
@@ -235,7 +242,7 @@ test('gift checkout, verified NMI webhook, private ledger and email with mocked 
     assert.equal(attempts.length, 3);
     assert.equal(recipient.length, 2);
     assert.deepEqual(recipient[0], recipient[1]);
-    assert.match(recipient[1].text, /10\.25 USD/);
+    assert.match(recipient[1].html, /US\$10\.25/);
     assert.equal(await cardCount(), 2);
   });
 
@@ -258,7 +265,7 @@ test('gift checkout, verified NMI webhook, private ledger and email with mocked 
     plan.failRecipient = null;
     assert.equal(mails.length, 9);
     const previous = mails.slice(-2).find(mail => mail.to[0] === details.recipient_email);
-    const [oldCode] = previous.text.match(/RVA-(?:[A-Z2-9]{4}-){3}[A-Z2-9]{4}/);
+    const [oldCode] = previous.html.match(/RVA-(?:[A-Z2-9]{4}-){3}[A-Z2-9]{4}/);
     assert.deepEqual(await api('status', {token}), {status: 'issued'});
     const actor_id = randomUUID();
     await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())', [actor_id,actor_id+'@example.invalid']);

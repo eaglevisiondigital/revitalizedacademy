@@ -1,7 +1,8 @@
 import {hash, newToken, PaymentError, tokenHash} from './payment-domain.mjs';
 import {rejectGatewayOverrides, requireEnrollmentNmi} from './payment-gateway.mjs';
 import {paymentRpc, sandboxRecipient} from './payment-rpc.mjs';
-import {nmiGateway, validNmiToken} from './nmi.mjs';
+import {isGift403} from './gift-merchant-test.mjs';
+import {gift403Gateway, nmiGateway, validNmiToken} from './nmi.mjs';
 import {recordNmiOutcome} from './nmi-outcomes.mjs';
 import {newGiftCode, requireGiftPreview, validateGiftDetails} from './gift-common.mjs';
 import {requireGiftMail, sendGiftMail} from './gift-mail.mjs';
@@ -35,11 +36,13 @@ export async function handleGiftPurchase(action, body, {env, fetcher = fetch, nm
 
   // Use the same Collect.js form and server-side NMI adapter as enrollment.
   // The gift order has no member/contact or program prerequisite.
-  function checkout(details) {
+  async function checkout(details) {
     sandboxRecipient(env, details.purchaser_email);
     sandboxRecipient(env, details.recipient_email);
     if (requireEnrollmentNmi(env, details.currency) !== 'sandbox') throw new PaymentError('payments_unavailable', 503);
-    const provider = nmiProviderFactory(env, fetcher);
+    const provider = isGift403(env)
+      ? await gift403Gateway(env, fetcher, details.currency)
+      : nmiProviderFactory(env, fetcher);
     const form = provider.cardForm(details.currency);
     if (form.mode !== 'sandbox' || form.gateway !== 'nmi') throw new PaymentError('payments_unavailable', 503);
     return {form, provider};
@@ -49,7 +52,7 @@ export async function handleGiftPurchase(action, body, {env, fetcher = fetch, nm
     only(body, ['consent', 'amount_cents', 'currency', 'purchaser_name', 'purchaser_email',
       'recipient_name', 'recipient_email', 'recipient_message']);
     const details = validateGiftDetails(body);
-    const {form} = checkout(details);
+    const {form} = await checkout(details);
     const token = newToken();
     await command('begin', {...details, token_hash: hash(token)});
     return {...form, token};
@@ -61,14 +64,19 @@ export async function handleGiftPurchase(action, body, {env, fetcher = fetch, nm
   const input = {token_hash: tokenHash(body.token)};
   const context = await command('context', input);
   if (context.status !== 'new') return statusOnly(context);
-  const {provider} = checkout(context);
+  const {provider} = await checkout(context);
   const order = await command('claim', {...input, consent_version: 'payments-v1'});
   if (!order.attempt) return statusOnly(order); // A concurrent submission owns the only sale.
   const {attempt} = order;
-  const result = await recordNmiOutcome(command, attempt, () => provider.sale({
-    reference: attempt.reference, amountCents: attempt.amount_cents, currency: attempt.currency,
-    paymentToken: body.payment_token, email: context.purchaser_email, description: 'ReVitalized Academy virtual gift card',
-  }));
+  const result = await recordNmiOutcome(command, attempt, () => {
+    if (isGift403(env) && (attempt.provider_mode !== 'sandbox' || attempt.currency !== context.currency)) {
+      throw new PaymentError('provider_response_uncertain', 503);
+    }
+    return provider.sale({
+      reference: attempt.reference, amountCents: attempt.amount_cents, currency: attempt.currency,
+      paymentToken: body.payment_token, email: context.purchaser_email, description: 'ReVitalized Academy virtual gift card',
+    });
+  });
   return statusOnly(result);
 }
 

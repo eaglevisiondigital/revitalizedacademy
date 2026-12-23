@@ -4,7 +4,10 @@ import {previewPaymentEnvironment, type NetlifyPreviewContext} from '../../lib/p
 export function previewEnvironment(
   request: Request, context: NetlifyPreviewContext, runtime: {get(name: string): string | undefined},
 ) {
-  return previewPaymentEnvironment(scope, request, context, runtime);
+  const env = previewPaymentEnvironment(scope, request, context, runtime);
+  // Set only after the site, unpublished preview, allowed origin, project,
+  // NMI and sandbox checks above. Never accept this marker from HTTP input.
+  return {...env, giftPreview: scope.review};
 }
 
 export type {NetlifyPreviewContext};
