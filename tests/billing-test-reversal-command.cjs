@@ -20,7 +20,7 @@ const originalFetch = global.fetch;
 let testReversal, sendTestReversalNotice, external = 0;
 
 before(async () => {
-  scope.acceptance.testFieldsKeySha256 = hash('fixture-fields');
+  scope.acceptance.testFieldsKeySha256 = hash('fake-public-fields');
   global.fetch = async () => { external++; throw Error('External network prohibited'); };
   // Only the fixture identity is synthetic. Scope the mock to these two
   // test module instances. Exercise the actual recipient rewrite, RPC
@@ -73,9 +73,9 @@ function fixture({operation='refund', managed=true, settled=true, fault} = {}) {
     RVA_PAYMENTS_SUPABASE_ANON_KEY:'fixture-anon', RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY:'fixture-service',
     RVA_PAYMENTS_SANDBOX_RECIPIENTS:payer, RVA_BILLING_PREVIEW_350_PAYER_EMAIL:payer,
     RVA_NMI_SANDBOX_MERCHANT_ID:'1376550', RVA_NMI_SANDBOX_CAD_PROCESSOR_ID:'ccprocessora',
-    RVA_NMI_SANDBOX_TOKENIZATION_KEY:'fixture-fields', RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY:'fixture-sign',
+    RVA_NMI_SANDBOX_TOKENIZATION_KEY:'fake-public-fields', RVA_NMI_SANDBOX_WEBHOOK_SIGNING_KEY:'fixture-sign',
     RVA_BILLING_NMI_SANDBOX_APPROVED:'true', RVA_BILLING_NMI_SANDBOX_MERCHANT_ID:'1376550',
-    RVA_BILLING_NMI_SANDBOX_API_KEY:'fixture-query', RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY:'fixture-fields',
+    RVA_BILLING_NMI_SANDBOX_API_KEY:'fixture-query', RVA_BILLING_NMI_SANDBOX_TOKENIZATION_KEY:'fake-public-fields',
     RESEND_API_KEY:fault === 'missing-mail' ? '' : 'fixture-mail', REVITALIZED_EMAIL_FROM:'academy@example.invalid',
   };
   const steps = [], rpc = [], messages = [];
