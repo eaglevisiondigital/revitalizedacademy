@@ -1,3 +1,9 @@
+## Coaching and message links · December 23, 2026 · Draft #434
+
+Team Calendar saves Zoom calls as `Zoom / video`. The member page only recognized `video`, so it hid the saved URL. Members can now join from Next Appointment or Appointments, including during a scheduled call. The Messages video shortcut also recognizes the calendar format. Member and coach inboxes and conversations link HTTP and HTTPS URLs while keeping HTML as text.
+
+The draft brings the pinned Coaching page into source control. The [hosted screenshots and test notes](docs/engineering/coaching-links/README.md) cover both sides of one booking and a two-way exchange. The walkthrough used synthetic sessions and rolled back the test data. No production deployment, migration or access policy change.
+
 ## Saved V4.0 Roadmap in Founder Roadmap review | December 23, 2026
 
 This draft adds a held V4.0 record to the staff queue under People → Vitality Assessments → Founder Roadmap review. It uses the existing portal session and version controls. The migration installs empty private storage and a scoped RPC. The import belongs in TEST only for this review. Proof accounts have a separate copy and history. No member release, member app change, production migration or production deploy is included.

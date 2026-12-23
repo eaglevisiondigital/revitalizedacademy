@@ -151,11 +151,6 @@ async function open(browser, actor) {
 async function capture(page, name) {
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name);
   await page.screenshot({ path: path.join(RVA_PROOF_DIR, name + '.png'), animations:'disabled' });
-  // Export the synthetic review images for the draft's permanent proof page.
-  const image = await page.screenshot({type:'jpeg', quality:83, animations:'disabled'});
-  console.log('::group::Review image ' + name);
-  for (const part of image.toString('base64').match(/.{1,5000}/g)) console.log('review-' + name + ' ' + part);
-  console.log('::endgroup::');
 }
 
 async function checkLink(link, expected) {
