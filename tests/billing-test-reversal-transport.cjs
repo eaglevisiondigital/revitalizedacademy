@@ -36,7 +36,7 @@ function fixture(operation, fault = {}) {
   const original = {attemptId:randomUUID(), transactionId:'10000000001', order:randomUUID(), amountCents:300};
   const reversalTransactionId = refund || fault.split ? '10000000002' : original.transactionId;
   const claim = {id:randomUUID(), reference:randomUUID(), status:'processing', provider_mode:'sandbox',
-    purpose:operation, currency:'CAD', amount_cents:300, original_attempt_id:original.attemptId,
+    purpose:operation, currency:'CAD', amount_cents:refund?1:300, original_attempt_id:original.attemptId,
     original_transaction_id:original.transactionId};
   const account = {
     CONTEXT:'deploy-preview', DEPLOY_PRIME_URL:origin, RVA_PAYMENTS_ORIGIN:origin,
@@ -58,7 +58,7 @@ function fixture(operation, fault = {}) {
     condition + '</condition>' + actions + '</transaction>');
   const before = transaction(original.transactionId, refund ? 'complete' : 'pendingsettlement', sale + (refund ? settle : ''));
   const after = transaction(reversalTransactionId, refund ? 'pendingsettlement' : 'canceled',
-    (original.transactionId === reversalTransactionId ? sale : '') + action(operation, refund ? '-3.00' : '0.00'));
+    (original.transactionId === reversalTransactionId ? sale : '') + action(operation, refund ? '-0.01' : '0.00'));
   const calls = [];
   const transport = async (url, opts) => {
     const fields = Object.fromEntries(opts.body);
@@ -105,7 +105,7 @@ for (const operation of ['refund','void']) {
     }
     assert.equal(f.calls[2].fields.transaction_id, f.original.transactionId);
     assert.deepEqual(f.calls[3].fields, {type:operation, transactionid:f.original.transactionId,
-      test_mode:'enabled', security_key:'fake-dedicated', ...(operation === 'refund' && {amount:'3.00'})});
+      test_mode:'enabled', security_key:'fake-dedicated', ...(operation === 'refund' && {amount:'0.01'})});
     assert.equal(f.calls[4].fields.transaction_id, f.reversalTransactionId);
   });
 
@@ -167,7 +167,7 @@ test('TEST ambiguous approval or post-Query mismatch is persisted for review, wi
   for (const fault of [{timeout:true},{queryFailure:'post'},{reply:reply+'&response=1'},{reply:reply+'&currency=USD'},
     {reply:reply+'&partial_payment_balance=2.00'}, {reply:reply+'&amount=2.99'}, {reply:reply+'&processor_id=ccprocessorb'},
     {reply:reply.replace('refund','void')},{reply:reply.replace('00002','00001')},
-    {reply:'response=3&response_code=420&responsetext=duplicate'}, {post:x=>x.replace('-3.00','-2.00')},
+    {reply:'response=3&response_code=420&responsetext=duplicate'}, {post:x=>x.replace('-0.01','-3.00')},
     {post:x=>x.replace('8548094','8548095')}, {post:x=>x.replace('pendingsettlement','canceled')},
     {post:x=>x.replace('<original_transaction_id>','<original_transaction_id>2')}]) {
     const f = fixture('refund',fault);
@@ -175,7 +175,7 @@ test('TEST ambiguous approval or post-Query mismatch is persisted for review, wi
     const saved = [];
     await assert.rejects(recordNmiOutcome(async (_,data)=>saved.push(data), f.claim, ()=>proof.reverse(f.claim)),
       {code:'provider_response_uncertain'});
-    assert.deepEqual(saved,[{reference:f.claim.reference,provider_mode:'sandbox',amount_cents:300,currency:'CAD',status:'review'}]);
+    assert.deepEqual(saved,[{reference:f.claim.reference,provider_mode:'sandbox',amount_cents:1,currency:'CAD',status:'review'}]);
     await assert.rejects(proof.reverse(f.claim), {code:'reversal_not_available'});
     assert.equal(f.calls.filter(c=>c.fields.type).length,1);
   }

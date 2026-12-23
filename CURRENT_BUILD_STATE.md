@@ -1,3 +1,7 @@
+## TEST partial refund on preview #350
+
+The TEST command allows a single CAD cent across the six managed originals. A fresh matching sale and a successful settlement action are both required. The [database guard](scripts/billing/preview-350-cent-refund.sql) belongs only to this isolated preview. It never runs on application deployment. The read key cannot authorize a submission. The financial command window stays closed until a settled original is selected and independently authorized. A failed or ambiguous attempt consumes the same reservation as a successful one. Reconcile without resubmission.
+
 ## Managed renewal rehearsal · TEST preview #350
 
 Collection stays disabled. The [TEST collector](netlify/nmi-billing-preview-functions/_shared/managed-renewal.mts) has no authorized cycle. Its three HTTP actions stop before claiming an attempt. The scheduled entry rejects published deployments. The [service-only claim](scripts/billing/preview-350-renewal-claim.sql) and [inactive hourly clock](scripts/billing/preview-350-renewal-clock.sql) are manual TEST installs outside the migration path. Both were verified on the isolated billing preview. The clock has no credential binding.

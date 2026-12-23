@@ -97,13 +97,18 @@ export async function sendBillingEmail(fetcher, bindings, id, email, data) {
 export async function sendTestReversalEmail(fetcher, bindings, id, email, data) {
   const {operation, currency, cents, original_cents} = data;
   if (data.mode !== 'sandbox' || currency !== 'CAD' || !['refund', 'void'].includes(operation) ||
-      !Number.isSafeInteger(cents) || cents <= 0 || cents !== original_cents) throw Error('Invalid TEST reversal');
+      !Number.isSafeInteger(cents) || cents <= 0 || !Number.isSafeInteger(original_cents) ||
+      (operation === 'refund' ? cents !== 1 || original_cents <= 1 : cents !== original_cents))
+    throw Error('Invalid TEST reversal');
   const refund = operation === 'refund';
   const title = refund ? 'Refund receipt' : 'Void confirmation';
   const html = layout({
     title, test: true, total: 'CA$' + decimal(cents),
     caption: refund ? 'Amount refunded' : 'Amount voided',
-    details: [refund ? 'We refunded your full TEST payment.' : 'We voided your TEST payment before settlement.'],
+    details: refund ? ['We refunded CA$0.01 to your original TEST card.',
+      'Your original payment was CA$' + decimal(original_cents) + '.',
+      'The remaining payment is CA$' + decimal(original_cents - cents) + '.']
+      : ['We voided your TEST payment before settlement.'],
     notice: 'No live funds moved. No action is needed.',
   });
   const result = await dispatch(fetcher, bindings, id, email, {subject: testLabel + title, html});

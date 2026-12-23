@@ -5,7 +5,7 @@ import {verifiedPaymentActor} from '../functions/_shared/payment-rpc.mjs';
 import {hash, PaymentError} from '../functions/_shared/payment-domain.mjs';
 import {inspectTestReversal, inspectTestSale} from './_shared/test-reversal-transport.mts';
 
-import {sendTestReversalNotice, testReversal} from './_shared/test-reversal.mts';
+import {managedRefundReceipt, requireSmallest, testReversal} from './_shared/test-reversal.mts';
 
 const contact='b3d714f1-99b2-430d-aa8c-6399449e6360';
 const actor='0b635a3e-f4c1-43fb-873b-c2d38fed3526';
@@ -34,11 +34,11 @@ const hidden = () => new Response(null, {status:404,headers});
 export default async function run(req:Request,ctx:NetlifyPreviewContext) {
   if (req.url !== acceptanceOrigin+config.path || req.method !== 'POST' ||
       req.headers.get('origin') !== acceptanceOrigin || !ctx.deploy?.id ||
-      Number(req.headers.get('content-length')) > 1536) return hidden();
+      Number(req.headers.get('content-length')) > 2400) return hidden();
   let cmd,env;
   try {
     const raw = await req.text();
-    if (raw.length>1536) return hidden();
+    if (raw.length>2400) return hidden();
     cmd = JSON.parse(raw);
     const read = cmd.action==='settlement';
     if ((!read && Date.now()>=until) || !verify(null,Buffer.from(raw),read ? queryKey : publicKey,
@@ -50,7 +50,9 @@ export default async function run(req:Request,ctx:NetlifyPreviewContext) {
     if (env.get('RVA_PAYMENTS_ORIGIN')!==acceptanceOrigin || env.get('RVA_PAYMENTS_SUPABASE_URL')!==project ||
         env.get('RVA_PAYMENTS_MODE')!=='sandbox' || env.get('RVA_NMI_SANDBOX_MERCHANT_ID')!=='1376550') return hidden();
   } catch {return hidden();}
-  const result = {deploy:ctx.deploy.id,action:cmd.action,cents:cmd.sale.amountCents};
+  const result = {deploy:ctx.deploy.id,action:cmd.action,
+    ...(['settlement','inspect'].includes(cmd.action) ? {cents:cmd.sale.amountCents} :
+      {cents:1,originalCents:cmd.sale.amountCents,currency:'CAD'})};
   const done = (data:object) => Response.json({...result,...data,at:new Date().toISOString()},{headers});
   try {
     if (cmd.action==='settlement') {
@@ -68,7 +70,10 @@ export default async function run(req:Request,ctx:NetlifyPreviewContext) {
         legacy,bindings,receiptConfig:!!env.get('RESEND_API_KEY') && !!env.get('REVITALIZED_EMAIL_FROM')});
     }
     const index=pins.indexOf(hash(JSON.stringify(cmd.sale)));
-    if (!((cmd.operation==='void' && index===0) || (cmd.operation==='refund' && index===1))) return hidden();
+    // No full refund or replay of the one-off void. Require an explicit
+    // one-cent authorization even on commands signed by the write key.
+    if (index<1 || !cmd.sale.subscriptionId || cmd.operation!=='refund' ||
+        cmd.amountCents!==1 || cmd.currency!=='CAD' || cmd.evidence!==undefined) return hidden();
     if (cmd.action==='check') {
       const query=await inspectTestReversal(env,Netlify.env,{...cmd.sale,operation:cmd.operation,
         reversalTransactionId:cmd.reversalTransactionId});
@@ -76,12 +81,16 @@ export default async function run(req:Request,ctx:NetlifyPreviewContext) {
     }
     // The void and its notice have already completed. No additional void,
     // re-send, or new session can be initiated via the acceptance endpoint.
-    if (index!==1 || !req.headers.get('authorization')) return hidden();
+    if (!req.headers.get('authorization')) return hidden();
+    const staff=await verifiedPaymentActor(env,req,env.transport,true);
+    if (staff.actor_id!==actor) return hidden();
     if (cmd.action==='receipt') {
-      const staff=await verifiedPaymentActor(env,req,env.transport,true);
-      if (staff.actor_id!==actor) return hidden();
-      const notice=await sendTestReversalNotice(env,Netlify.env,cmd.sale,cmd.operation,cmd.evidence);
+      const notice=await managedRefundReceipt(env,Netlify.env,cmd.sale,contact,actor);
       return done({ok:notice.accepted,...notice});
+    }
+    if (cmd.action==='execute') {
+      await requireSmallest(env,Netlify.env,cmd.sale,cmd.sales,pins.slice(1));
+      if (Date.now()>=until || Math.abs(Date.now()-cmd.time)>30000) return hidden();
     }
     const outcome=await testReversal(env,Netlify.env,req,cmd.sale,cmd.operation,contact,actor,cmd.action==='execute');
     return done({ok:true,...outcome});

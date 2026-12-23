@@ -9,11 +9,11 @@ const {deliverReversalReceipt, sendMatchedReversalReceipt} =
 
 const payer = 'payer@example.invalid', inbox = 'proof@example.invalid', other = 'other@example.invalid';
 const bindings = {key: 'fixture', from: 'academy@example.invalid'};
-const row = {job: randomUUID(), operation: 'refund', cents: 300, original_cents: 300, currency: 'CAD'};
+const row = {job: randomUUID(), operation: 'refund', cents: 1, original_cents: 300, currency: 'CAD'};
 test.beforeEach(t => t.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected network call')));
 
 for (const operation of ['refund', 'void']) {
-  test('TEST ' + operation + ' receipt uses the full original, a single mailbox and a stable key', async () => {
+  test('TEST ' + operation + ' receipt uses the authorized amount, a single mailbox and a stable key', async () => {
     const ids = new Map();
     const transport = billingDelivery(payer, inbox, [inbox, other], async (url, init) => {
       assert.equal(url, 'https://api.resend.com/emails');
@@ -36,17 +36,17 @@ for (const operation of ['refund', 'void']) {
       return Response.json({id: 'accepted'});
     });
     for (const job of [row.job, row.job.toUpperCase()]) {
-      const receipt = {...row, operation, job, transaction_id: 'PRIVATE', event_id: randomUUID(), to: other};
+      const receipt = {...row, operation, cents:operation==='refund'?1:300, job, transaction_id: 'PRIVATE', event_id: randomUUID(), to: other};
       assert.equal(await sendMatchedReversalReceipt(receipt, transport, bindings, payer), true);
     }
     assert.equal(ids.size, 1);
   });
 }
 
-test('holds, failed events, partial or mismatched amounts and invalid jobs cannot dispatch', async () => {
+test('holds, failed events, full refunds or mismatched amounts and invalid jobs cannot dispatch', async () => {
   const never = () => assert.fail('Unexpected send');
   for (const change of [{operation: 'auth'}, {operation: 'release'}, {operation: 'sale'}, {operation: 'failed'},
-    {job: null}, {job: 'attempt'}, {currency: 'USD'}, {cents: '300'}, {cents: 299}, {original_cents: undefined},
+    {job: null}, {job: 'attempt'}, {currency: 'USD'}, {cents: '300'}, {cents: 299}, {cents: 300}, {cents:1,original_cents:1}, {original_cents: undefined},
     ...[0, -300, 1.25, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1].map(cents => ({cents, original_cents: cents}))]) {
     assert.equal(await sendMatchedReversalReceipt({...row, ...change}, never, bindings, payer), false);
   }

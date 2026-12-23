@@ -8,6 +8,8 @@ type Env = {get(name: string): string | undefined};
 type Preview = Env & {transport: typeof fetch};
 type Sale = {attemptId: string; transactionId: string; order: string; amountCents: number};
 type Operation = 'refund' | 'void';
+// Never derive a refund amount from the sale, a link, the operator or a claim.
+export const TEST_REFUND_CENTS = 1;
 type Reversal = Sale & {operation: Operation; reversalTransactionId: string};
 type Claim = {
   id: string; original_attempt_id: string; original_transaction_id: string; amount_cents: number;
@@ -55,7 +57,8 @@ async function query(post: Post, sale: Sale, reversal?: {operation: Operation; r
   try {
     condition = queryCondition(xml, {
       transactionId, operation: reversal?.operation ?? 'sale', order: sale.order,
-      original: reversal ? sale.transactionId : null, amount: decimal(sale.amountCents),
+      original: reversal ? sale.transactionId : null,
+      amount: decimal(reversal?.operation === 'refund' ? TEST_REFUND_CENTS : sale.amountCents),
       currency: 'CAD', processorId: 'ccprocessora',
     }, code => { reason = code; }, observedSettlement);
   } catch {
@@ -78,7 +81,8 @@ export async function inspectTestReversal(env: Preview, runtime: Env, input: Rev
 }
 
 async function submitOnce(post: Post, sale: Sale, operation: Operation, reference: string) {
-  const amount = decimal(sale.amountCents);
+  const amountCents = operation === 'refund' ? TEST_REFUND_CENTS : sale.amountCents;
+  const amount = decimal(amountCents);
   // Classic links a reversal to the original, which pins the currency and
   // processor. A void cancels that full original and takes no amount.
   const response = new URLSearchParams(await post('transact.php', {
@@ -100,7 +104,7 @@ async function submitOnce(post: Post, sale: Sale, operation: Operation, referenc
       (response.has('amount') && ![amount, '-' + amount, ...(operation === 'void' ? ['0.00'] : [])].includes(response.get('amount') ?? '')) ||
       (partial && !/^0(?:\.0+)?$/.test(partial)) || nmiRequiresReview(code, text)) return uncertain();
   const result = {
-    reference, original_transaction_id: sale.transactionId, amount_cents: sale.amountCents,
+    reference, original_transaction_id: sale.transactionId, amount_cents: amountCents,
     currency: 'CAD', provider_mode: 'sandbox', provider_transaction_id: validId(id) ? id : null,
   };
   if (['2', '3'].includes(response.get('response') ?? '') && /^[2-4]\d{2}$/.test(code) &&
@@ -132,7 +136,9 @@ export async function inspectTestSale(env: Preview, runtime: Env, input: Sale) {
       if (consumed || Date.now() >= expires || !uuid(claim?.id) || !uuid(claim.reference) ||
           claim.id === sale.attemptId || claim.reference === sale.order ||
           claim.original_attempt_id !== sale.attemptId || claim.original_transaction_id !== sale.transactionId ||
-          claim.amount_cents !== sale.amountCents || claim.provider_mode !== 'sandbox' || claim.currency !== 'CAD' ||
+          (operation === 'refund' && (!settleAction || sale.amountCents <= TEST_REFUND_CENTS)) ||
+          claim.amount_cents !== (operation === 'refund' ? TEST_REFUND_CENTS : sale.amountCents) ||
+          claim.provider_mode !== 'sandbox' || claim.currency !== 'CAD' ||
           claim.purpose !== operation || claim.status !== 'processing') return stop('reversal_not_available', 409);
       consumed = true;
       // A timeout, malformed approval or missing Query result is ambiguous.

@@ -36,7 +36,9 @@ export async function sendMatchedReversalReceipt(receipt: Receipt, transport: ty
   if (!receipt || typeof receipt.job !== 'string' ||
       !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(receipt.job) ||
       !['refund', 'void'].includes(receipt.operation) || receipt.currency !== 'CAD' ||
-      !Number.isSafeInteger(receipt.cents) || receipt.cents < 1 || receipt.original_cents !== receipt.cents) return false;
+      !Number.isSafeInteger(receipt.cents) || receipt.cents < 1 || !Number.isSafeInteger(receipt.original_cents) ||
+      (receipt.operation === 'refund' ? receipt.cents !== 1 || receipt.original_cents <= 1
+        : receipt.original_cents !== receipt.cents)) return false;
   const {operation, currency, cents, original_cents} = receipt;
   // The operation's immutable job survives duplicate webhook event IDs.
   const id = 'rva-test-reversal-' + operation + '-' + receipt.job.toLowerCase();
