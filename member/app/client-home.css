@@ -110,3 +110,20 @@ button { font: inherit; color: inherit; }
   .member-home { background: var(--paper); border-inline: 1px solid var(--line); }
   .dashboard { padding-inline: 1.55rem; }
 }
+
+#coach-ping {
+  display: grid;
+  color: var(--ink);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: .35rem .95rem .95rem;
+  margin: 0 0 1rem;
+  background: #e5efe7;
+  border: 1px solid #bfd5c4;
+  border-radius: .85rem;
+  overflow-wrap: anywhere;
+}
+#coach-ping h2 { font-size: .93rem; color: var(--forest); margin: 0; }
+#coach-ping button { min-height: 2.75rem; padding: .25rem; border: 0; background: none; color: var(--green); font-size: .85rem; font-weight: 650; text-decoration: underline; cursor: pointer; }
+#coach-ping p { grid-column: 1 / -1; margin: 0; white-space: pre-wrap; }
+#coach-ping small:not(:empty) { grid-column: 1 / -1; margin-top: .4rem; color: #85321f; }

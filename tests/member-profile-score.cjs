@@ -828,7 +828,10 @@ test('Today shows three shortcuts and only the current member’s notification t
   };
   paid = true;
   await refresh({ data: [{ title: '<b>Meeting</b>', link_url: 'https://example.org' }, { title: '  ' }, { title: 'Class' }] });
-  assert.deepEqual(reads, [['my_notifications', 'title,created_at', 'created_at', false, 3]]);
+  assert.deepEqual(reads, [
+    ['my_notifications', 'title,created_at', 'created_at', false, 3],
+    ['my_coach_ping', 'id,coach_name,message'],
+  ]);
   assert.deepEqual(Array.from(titles.children, item => item.textContent), ['<b>Meeting</b>', 'Class']);
   assert.equal(titles.querySelector('b, a'), null);
   assert.equal(titles.closest('a').getAttribute('href'), '/member/account/#notifications');
@@ -844,4 +847,50 @@ test('Today shows three shortcuts and only the current member’s notification t
   finish({ data: [{ title: 'Delayed' }] });
   await tick();
   assert.equal(titles.textContent, '');
+});
+
+test('Today renders one coach ping as text, dismisses its ID and ignores a late read after sign-out', async t => {
+  const w = dom('member/app/index.html');
+  t.after(() => w.close());
+  const get = id => w.document.getElementById(id);
+  let authEvent, dismissed, finish;
+  let ping = {data:{id:'current', coach_name:'Coach Kelly', message:'<b>Walk</b> for 10 minutes.'}};
+  w.RVA_ENV = {};
+  w.supabase = {createClient: () => ({
+    auth: {
+      getUser: async () => ({data:{user:{id:'member'}}}),
+      onAuthStateChange(fn) { authEvent = fn; },
+    },
+    async rpc(name,args) {
+      if (name === 'dismiss_coach_ping') {
+        dismissed = args.p_id;
+        ping = {data:null};
+      }
+      return {data:name === 'member_paid_access_allowed'};
+    },
+    from(table) {
+      return {
+        select() { return this; }, order() { return this; }, limit() { return {data:[]}; },
+        maybeSingle() { assert.equal(table,'my_coach_ping'); return ping; },
+      };
+    },
+  })};
+  run(w,'member/app/dashboard-view.js');
+  run(w,'member/app/client-shell.js');
+  await tick();
+  assert.equal(get('coach-ping').hidden,false);
+  assert.equal(get('coach-ping-title').textContent,'From Coach Kelly');
+  assert.equal(get('coach-ping-body').textContent,ping.data.message);
+  assert.equal(get('coach-ping-body').querySelector('b'), null);
+  get('coach-ping-dismiss').click();
+  await tick();
+  assert.equal(dismissed,'current');
+  assert.equal(get('coach-ping').hidden,true);
+  ping = new Promise(resolve => {finish = resolve;});
+  w.dispatchEvent(new w.PageTransitionEvent('pageshow',{persisted:true}));
+  await tick();
+  authEvent('SIGNED_OUT');
+  finish({data:{id:'late',message:'Private'}});
+  await tick();
+  assert.equal(get('coach-ping-body').textContent,'');
 });

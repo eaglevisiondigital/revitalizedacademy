@@ -1,20 +1,28 @@
-## Round B member navigation · December 22, 2026 · Draft #426
+## Saved V4.0 Roadmap in Founder Roadmap review | December 23, 2026
 
-Dashboard opens Today, Biometrics, Coaching and My Files in that order. Messaging is beside the bell on Today. Biometrics keeps the health data at `/member/progress/`. Metrics asks “How healthy did you feel this week?” above the weekly ratings.
+This draft adds a held V4.0 record to the staff queue under People → Vitality Assessments → Founder Roadmap review. It uses the existing portal session and version controls. The migration installs empty private storage and a scoped RPC. The import belongs in TEST only for this review. Proof accounts have a separate copy and history. No member release, member app change, production migration or production deploy is included.
 
-My Program opens Progress, Nutrition, Detox, Workouts and Habits. Progress keeps the seven-day view and meal and habit links at `/member/progress/?section=program`. Bowel log remains there and is still linked from Detox. Nutrition opens Meal Plans or Recipes. Existing recipe links still work. Community, Learn and Advisor keep their buttons.
-
-DT’s signed-in [preview walk](https://github.com/eaglevisiondigital/revitalizedacademy/pull/426) is pending. Only the #426 TEST preview includes the sign-in page for the two sample accounts. It checks a one-time code with TEST Auth and returns to this preview’s member page. There are no database, permissions, pricing or payment changes in Round B.
-
-## Member app fixes · December 22, 2026 · Live #425
+## Member app fixes · December 22, 2026 · Draft #425
 
 [Round A](https://github.com/eaglevisiondigital/revitalizedacademy/pull/425) restores the main Health Score on Today and lets a member remove the resume prompt across sessions. The dashboard markup disappeared in `7c13b011`, before #417. Detox opens the member’s assigned detox guides and links to the bowel log. The drawer still opens Program library.
 
 Progress shows dated weight and habit entries on demand, newest first, 25 per page. It requested two views for each of six groups of measurements and waited for all 16 reads. It now requests each view once and can show the overview while the other cards load. The [baseline preview](https://6b2afc6deeaef8f9f98b9d92--revitalizedacademy.netlify.app/member/) uses the previous Progress code.
 
-Workouts uses personal assignments for both For You and Library. The player keeps #422’s formatter and hides the duplicate prescription in the selected row. Stored prescriptions are unchanged. The `assigned_workout_visibility` migration ran on Supabase TEST (ledger version `20261222224352`) and production (`20261223050144`). Two synthetic members each saw six templates before the policy. The same database checks returned two and one respectively afterward, matching their assignments. Do not reapply the file to TEST.
+Workouts uses personal assignments for both For You and Library. The player keeps #422’s formatter and hides the duplicate prescription in the selected row. Stored prescriptions are unchanged. The `assigned_workout_visibility` migration ran on Supabase TEST only (ledger version `20261222224352`). Two synthetic members each saw six templates before the policy. The same database checks returned two and one respectively afterward, matching their assignments. Do not reapply the file to TEST.
 
-DT accepted [all eight signed-in checks](https://github.com/eaglevisiondigital/revitalizedacademy/pull/425), including removal after sign-out and both members’ workout lists. DT published [the merge build](https://app.netlify.com/projects/revitalizedacademy/deploys/6b2b558f6376769e5bf6bbb9) at 11:34 PM Central. Netlify shows `f7def173` published and locked. All 11 changed scripts and styles on revitalizedacademy.com matched that commit.
+See the draft for [hosted checks](https://github.com/eaglevisiondigital/revitalizedacademy/pull/425). Signed-in acceptance, DT’s grade and production publication remain open.
+
+## Justyn Round C · Draft #427
+
+The [Round C draft](https://github.com/eaglevisiondigital/revitalizedacademy/pull/427) builds on #426. Biometrics reads the same Health Score as Today. Only a member’s released, calibrated V4 scores fill the 12 segments. Detox history uses the dated bowel diary. Community comments show the author's first name and current profile photo when shared access permits it. The coaching drawer has a single dashboard message and private Core Content tags. Group management starts with #412. The draft uses isolated TEST. Hosted acceptance is pending. No merge or production release.
+
+## Round B member navigation · December 23, 2026 · Draft #426
+
+Dashboard opens Today, Biometrics, Coaching and My Files in that order. Messaging is beside the bell on Today. Biometrics keeps the health data at `/member/progress/`. Question 10 in Weekly check-in and the heading above the weekly ratings in Metrics both read “How healthy did you feel this week?” The 1–10 scale sits beside the question.
+
+My Program opens Progress, Nutrition, Detox, Workouts and Habits. Progress keeps the seven-day view and meal and habit links at `/member/progress/?section=program`. Bowel log remains there and is still linked from Detox. Nutrition opens Meal Plans or Recipes. Existing recipe links still work. Community, Learn and Advisor keep their buttons.
+
+DT passed B1, B2, B5 and B6 in the signed-in [preview walk](https://github.com/eaglevisiondigital/revitalizedacademy/pull/426). B3 and B4 still need a second walk. The first walk showed the old question on the form. The browser canceled the delete confirmation three times. Only the #426 TEST preview includes the sign-in page for the two sample accounts. It checks a one-time code with TEST Auth and returns to this preview’s member page. There are no database, permissions, pricing or payment changes in Round B.
 
 ## Progress bowel log · December 22, 2026 · Draft #420
 

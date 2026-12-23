@@ -208,7 +208,9 @@
 .community-comment-list { display: grid; gap: .45rem; padding: 0; margin: 0; list-style: none; }
 .community-comment-list li { padding: .42rem .52rem; border-radius: .45rem; background: #f4f3eb; }
 .community-comment-list p { margin: .18rem 0 0; }
-.community-comment-byline { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem .45rem; font-size: .82rem; }
+.community-comment-byline { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem .45rem; font-size: .82rem; }
+.community-comment-byline .community-avatar { width: 1.8rem; height: 1.8rem; }
+.community-comment-byline strong { color: #1b2e24; overflow-wrap: anywhere; }
 .community-comment-byline time { color: #506054; font-size: .76rem; }
 
 .community-groups {

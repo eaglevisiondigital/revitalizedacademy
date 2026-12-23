@@ -47,3 +47,10 @@
   .coaching-modal{padding:8px}.coaching-dialog{padding:24px 14px}.coaching-two-col{grid-template-columns:1fr}.coaching-form-grid{grid-template-columns:1fr}.coaching-wide{grid-column:auto}
 }
 @media(max-width:520px){.client-coaching-summary-grid{grid-template-columns:1fr}.client-coaching-summary-grid>div{border-right:0!important;border-bottom:1px solid #e3eae6!important}.client-coaching-summary-grid>div:last-child{border-bottom:0!important}}
+
+#coach-delivery .coaching-block, #coach-delivery label, #coach-delivery select { min-width: 0; }
+#coach-delivery .coaching-form { grid-template-columns: minmax(0, 1fr); }
+#coach-delivery .coaching-block-head { overflow-wrap: anywhere; }
+#coach-delivery .coaching-form :is(input, textarea, select, small, label > span) { font-size: 13px; }
+#coach-delivery .coaching-form small { color: #54695a; }
+#coach-delivery .coaching-form button { min-height: 40px; }

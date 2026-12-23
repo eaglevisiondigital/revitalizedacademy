@@ -582,3 +582,40 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.rva-progress-diary,
+.rva-program-week .rva-progress-habits { grid-column: 1 / -1; }
+.rva-progress-detox dd { text-align: right; }
+.rva-progress-detox dd span { display: block; color: var(--rva-progress-muted); font-size: .78rem; font-weight: 500; }
+.rva-progress-detox details dl { margin-top: 0; }
+.rva-progress-drivers {
+  display: grid;
+  grid-template-columns: minmax(9rem, 39%) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+}
+.rva-driver-ring {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  text-align: center;
+  color: var(--rva-progress-forest);
+  font-size: .8rem;
+  font-weight: 650;
+}
+.rva-driver-ring > * { grid-area: 1 / 1; }
+.rva-driver-ring svg { width: 100%; max-width: 16rem; }
+.rva-driver-ring circle { stroke: #dce7df; }
+.rva-driver-ring .rva-driver-scored { stroke: #15583e; }
+.rva-driver-ring text { fill: #fffdf6; }
+.rva-driver-ring strong { display: block; font-size: clamp(2.1rem, 9vw, 3.5rem); line-height: 1.05; }
+.rva-driver-ring small { display: block; font-weight: 500; }
+.rva-progress-drivers .rva-progress-nutrition-counts { gap: .25rem; }
+.rva-progress-drivers .rva-progress-nutrition-counts div { padding-top: .25rem; }
+@media (max-width: 32rem) {
+  .rva-progress-diary, .rva-progress-drivers { grid-template-columns: minmax(0, 1fr); }
+  .rva-progress-drivers { gap: .5rem; }
+  .rva-driver-ring svg { width: min(100%, 13rem); }
+  .rva-progress-drivers .rva-progress-card-heading { justify-content: center; }
+  .rva-progress-drivers .rva-progress-note { text-align: center; }
+}

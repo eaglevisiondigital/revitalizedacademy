@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#f5f2ec">
   <title>Member Home | ReVitalized Academy</title>
   <link rel="icon" href="/assets/images/revitalized-icon-approved.png">
-  <link rel="stylesheet" href="/member/app/client-home.css?v=round-b">
+  <link rel="stylesheet" href="/member/app/client-home.css?v=round-c">
   <link rel="stylesheet" href="/member/app/health-mission.css?v=today-1221">
   <link rel="stylesheet" href="/member/app/member-profile-age.css?v=1">
   <link rel="stylesheet" href="/member/app/member-intake.css?v=home-1222">
@@ -24,7 +24,7 @@
   <script defer src="/member/app/health-mission.js?v=review-20261214"></script>
   <script defer src="/member/app/dashboard-view.js?v=home-1222"></script>
   <script defer src="/member/app/pending-agreement.js"></script>
-  <script defer src="/member/app/client-shell.js?v=today-1221"></script>
+  <script defer src="/member/app/client-shell.js?v=round-c"></script>
   <link rel="stylesheet" href="/member/navigation/member-dock.css">
   <link rel="stylesheet" href="/css/dashboard-splash.css?v=1">
   <link rel="stylesheet" href="/css/review-standard.css?v=338">
@@ -59,6 +59,12 @@
         <span class="avatar" id="member-avatar" aria-hidden="true" hidden></span>
         <button type="button" id="profile-photo-add" class="photo-add" aria-haspopup="dialog" hidden>Add your photo</button>
       </header>
+      <aside id="coach-ping" aria-labelledby="coach-ping-title" hidden>
+        <h2 id="coach-ping-title"></h2>
+        <button type="button" id="coach-ping-dismiss" aria-label="Dismiss coach ping">Dismiss</button>
+        <p id="coach-ping-body"></p>
+        <small id="coach-ping-status" role="status"></small>
+      </aside>
       <section class="member-intake" id="member-intake" aria-labelledby="member-intake-title" hidden>
         <div class="profile-heading">
           <h2 id="member-intake-title" tabindex="-1">Complete your profile</h2>

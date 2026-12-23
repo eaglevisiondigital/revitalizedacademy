@@ -205,8 +205,8 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       .replace('<section id="client-starting-score"', '<section id="coach-record-actions"')
       .replace('REFERRALS &amp; AMBASSADORS', 'REFERRALS &amp; ADVOCATES')
       .replace('portal-payment-requests.js?v=nmi-20261214', 'portal-payment-requests.js?v=locked')
-      .replace('portal-coaching.css?v=weekly-20261217', 'portal-coaching.css?v=115')
-      .replace('portal-coaching.js?v=weekly-20261217', 'portal-coaching.js?v=locked')
+      .replace('portal-coaching.css?v=round-c-20261223', 'portal-coaching.css?v=115')
+      .replace('portal-coaching.js?v=round-c-20261223', 'portal-coaching.js?v=locked')
       .replace('src="portal-health-mission.js?v=2', 'src="/portal/portal-health-mission.js?v=1')
       .replace('portal.js?v=69bbafd9e1dcd7fb', 'portal.js?v=locked'),
     'portal/portal-programs.js': read('portal/portal-programs.js').replace('let courseBuilderModal=null;', 'let courseBuilderModal=null; function saveCourseLesson(){}'),
@@ -280,10 +280,10 @@ test('full builder writes the review overlay, keeps locked sections and all unre
     assert.match(output(page), /src="\/member\/app\/pending-agreement\.js"/);
   }
   assert.match(output('member/progress/index.html'), /weekly-checkin\.css\?v=20261221/);
-  assert.match(output('member/progress/index.html'), /bowel-logging\.js\?v=20261221[\s\S]+progress\.js\?v=biometrics-20261222/);
-  assert.match(output('member/progress/index.html'), /page\.js\?v=biometrics-20261222/);
-  assert.match(output('portal/index.html'), /href="portal-coaching\.css\?v=weekly-20261217"/);
-  assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=weekly-20261217"/);
+  assert.match(output('member/progress/index.html'), /bowel-logging\.js\?v=20261221[\s\S]+progress\.js\?v=drivers-20261223"/);
+  assert.match(output('member/progress/index.html'), /page\.js\?v=drivers-20261223/);
+  assert.match(output('portal/index.html'), /href="portal-coaching\.css\?v=round-c-20261223"/);
+  assert.match(output('portal/index.html'), /src="portal-coaching\.js\?v=round-c-20261223"/);
   assert.match(output('portal/portal-coaching.js'), /async function loadWeeklyCheckins/);
   assert.match(output('portal/portal-coaching.js'), /clearWeeklyCheckins\(\);/);
   assert.match(output('portal/portal-coaching.js'), /portal\.captureStaffSession\(\)/);
