@@ -268,7 +268,7 @@
         const heading = node('div', undefined, 'message-heading');
         heading.append(node('strong', sender), dateNode(message.created_at));
         const body = node('p');
-        body.append(window.RVAMessageText(message.body || 'Attachment'));
+        body.append(window.RVAMessageExcerpt(message.body || 'Attachment'));
         copy.append(heading, body);
         row.append(copy);
         list.append(row);

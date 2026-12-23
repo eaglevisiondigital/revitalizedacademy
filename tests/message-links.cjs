@@ -41,8 +41,8 @@ test('Markup, invalid URLs, other schemes and credentialed links stay plain text
   assert.equal(fragment.querySelector('[onerror], img, script'), null);
 });
 
-test('A URL clipped by a database preview is only linked in the complete message', t => {
-  const { RVAMessageText } = page(t);
+test('A clipped URL stays plain until its complete destination is known', t => {
+  const { RVAMessageText, RVAMessageExcerpt } = page(t);
   const body = zoom + 'a'.repeat(300);
   for (const limit of [180, 220]) {
     const preview = body.slice(0, limit);
@@ -51,6 +51,9 @@ test('A URL clipped by a database preview is only linked in the complete message
     assert.equal(fragment.querySelector('a'), null);
   }
   assert.equal(RVAMessageText(body).querySelector('a').href, body);
+  const excerpt = RVAMessageExcerpt(body);
+  assert.equal(excerpt.querySelector('a').href, body);
+  assert.equal(excerpt.textContent, body.slice(0, 180) + '…');
 });
 
 test('A member can follow links independently from opening a thread and sees both sides safely', async t => {
@@ -104,4 +107,32 @@ test('A member can follow links independently from opening a thread and sees bot
   assert.equal($('.message-row.is-mine p a').href, 'http://example.invalid/plan');
   assert.equal($('.message-bubble p').textContent, incoming);
   assert.equal($('.message-bubble b'), null);
+});
+
+test('Preview resolves the exact authorized message without revealing text after the cutoff', async t => {
+  const w = page(t);
+  const target = w.document.createElement('span');
+  w.document.body.append(target);
+  const url = zoom + 'a'.repeat(270);
+  const visible = ('Call ' + url).slice(0, 180);
+  const row = { last_message_preview: visible, conversation_id: 'thread', last_message_at: 'stamp' };
+  const filters = {};
+  const db = {
+    from(name) {
+      assert.equal(name, 'member_messages');
+      return {
+        select() { return this; }, eq(k, v) { filters[k] = v; return this; },
+        is(k, v) { filters[k] = v; return this; },
+        maybeSingle() { return { data: { body: 'Call ' + url + ' hidden text' } }; },
+      };
+    },
+  };
+  await w.RVAMessagePreview(target, row, db);
+  assert.deepEqual(filters, { conversation_id:'thread', created_at:'stamp', deleted_at:null });
+  assert.equal(target.textContent, visible);
+  assert.equal(target.querySelector('a').href, url);
+  target.replaceChildren();
+  await w.RVAMessagePreview(target, row, { from() { throw Error('offline'); } });
+  assert.equal(target.textContent, visible);
+  assert.equal(target.querySelector('a'), null);
 });

@@ -8,10 +8,11 @@
 .coaching .coaching-appointment-empty { padding-top: .6rem; border-top: 1px solid #e3e8e0; color: #556358; }
 .coaching .appointment { display: flex; align-items: center; margin: .6rem 0 0; }
 .coaching .appointment .avatar { width: min(34%, 7rem); height: auto; aspect-ratio: 1; border-radius: .65rem; }
+.coaching .appointments time { display: block; margin-top: .2rem; }
 .coaching .appointment p { margin-top: .2rem; }
 .coaching .message { display: flex; }
 .coaching .coaching-message-copy { flex: 1; min-width: 0; }
-.coaching .coaching-message-copy p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.coaching .coaching-message-copy p:not(:has(a)) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .coaching .coaching-more-messages { display: inline-grid; align-items: center; min-height: 2.75rem; color: #005c38; font-size: .9rem; font-weight: 680; }
 .coaching .coaching-message-copy a { color: inherit; text-decoration: underline; overflow-wrap: anywhere; }
 .coaching .card a.primary { min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; }

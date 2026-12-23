@@ -131,7 +131,8 @@
       const titleEl=document.createElement("strong");
       titleEl.textContent=row.title||"ReVitalized Conversation";
       const preview=document.createElement("span");
-      preview.append(window.RVAMessageText(row.last_message_preview||"No messages yet.",{preview:true}));
+      if(row.last_message_preview)void window.RVAMessagePreview(preview,row,client);
+      else preview.textContent="No messages yet.";
       copy.append(titleEl,preview);
 
       const state=document.createElement("div");

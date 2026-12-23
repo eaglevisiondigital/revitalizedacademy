@@ -132,7 +132,7 @@ body:has(.messages-dock:not([hidden])) .messages-main { padding-bottom: calc(4.5
 .message-conversation-heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .65rem; }
 .message-preview, .message-date { color: var(--muted); font-size: .8rem; }
 .message-preview a, .message-bubble a { color: inherit; text-decoration: underline; overflow-wrap: anywhere; }
-.message-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.message-preview:not(:has(a)) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .message-unread { border-radius: 1rem; padding: .15rem .55rem; color: var(--forest); background: #e1eee1; font-size: .75rem; font-weight: 700; white-space: nowrap; }
 .message-unread:empty { display: none; }
 

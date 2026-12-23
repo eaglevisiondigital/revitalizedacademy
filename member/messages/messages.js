@@ -127,7 +127,8 @@
       // Links must be siblings of the button that opens the conversation.
       if (row.last_message_preview) {
         const preview = element('span', null, 'message-preview');
-        preview.append(window.RVAMessageText(row.last_message_preview, { preview: !authorized.migrated }));
+        if (authorized.migrated) preview.append(window.RVAMessageExcerpt(row.last_message_preview));
+        else void window.RVAMessagePreview(preview, row, client);
         item.append(preview);
       }
       const time = dateNode(row.last_message_at);

@@ -190,13 +190,16 @@ async function memberWalk(browser) {
   await page.getByRole('link', {name:'Appointments', exact:true}).click();
   const join = page.locator('.appointments a.primary');
   await checkLink(join, zoom);
+  await join.click({ trial:true });
   await capture(page, '04-appointments');
   await page.getByRole('link', {name:'My Coach', exact:true}).click();
   await page.getByRole('link', {name:'Open Coach Messages'}).click();
   await checkLink(page.locator('#messages-list .message-preview a'), zoom);
   await capture(page, '05-member-inbox');
   await page.locator('#messages-list button.message-conversation').click();
-  await checkLink(page.locator('.message-row:not(.is-mine) p a'), zoom);
+  const received = page.locator('.message-row:not(.is-mine) p a');
+  await checkLink(received, zoom);
+  await received.click({ trial:true });
   await page.locator('#messages-video').click();
   await checkLink(page.locator('#messages-dialog a[target=_blank]'), zoom);
   await page.keyboard.press('Escape');
@@ -204,7 +207,8 @@ async function memberWalk(browser) {
   await page.locator('#messages-send').click();
   await checkLink(page.locator('.message-row.is-mine p a'), reply);
   await capture(page, '06-member-thread');
-  await page.setViewportSize({width:320, height:760});
+  await page.setViewportSize({width:320, height:880});
+  await page.locator('.message-row.is-mine p a').click({ trial:true });
   assert(await page.locator('.message-bubble').evaluateAll(items => items.length === 2 &&
     items.every(item => item.scrollWidth <= item.clientWidth && item.getBoundingClientRect().right <= innerWidth)));
   await capture(page, '07-narrow-thread');
