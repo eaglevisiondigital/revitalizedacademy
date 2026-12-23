@@ -48,7 +48,11 @@ function publicFiles(memberOnly) {
     for (const file of ['index.html', 'intake.css', 'intake.js', 'questions.js', 'health-questions.js', 'health-guide.js']) {
       files.add('member/intake/' + file);
     }
-  } else files.add('portal/manifest.webmanifest');
+  } else {
+    files.add('portal/manifest.webmanifest');
+    files.add('portal/portal-family-test.js');
+    files.add('member/onboarding/index.html');
+  }
   for (const file of [
     'js/environment.js', 'js/foundations-pricing.js', 'css/dashboard-splash.css', 'css/review-standard.css',
     'assets/images/revitalized-icon-approved.png', 'assets/images/revitalized-logo-dark-approved-v69.png',
@@ -75,6 +79,7 @@ function html(file, source, files) {
   }
   // The full portal references archive-only owner tooling and external upload libraries.
   if (file === 'portal/index.html') {
+    page = page.replace('</body>', '<script defer src="/portal/portal-family-test.js"></script></body>');
     page = page.replace(/<(?:script [^>]*src|link [^>]*href)="([^"?]+)(?:\?[^"]*)?"[^>]*>(?:<\/script>)?/g, (tag, url) => {
       const asset = path.posix.resolve('/portal', url).slice(1);
       return files.has(asset) || ['runtime-config.js', 'js/supabase.min.js'].includes(asset) ? tag : '';
