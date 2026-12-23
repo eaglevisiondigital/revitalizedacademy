@@ -20,6 +20,7 @@ const queries = [
   ['pb', /^Peanut butter,/i],
   ['jif peanut butter', /^JIF · .*peanut butter/i],
   ['chobani greek yogurt', /^Chobani · .*Greek yogurt/i],
+  ['mountain high yoghurt', /^Mountain High · .*Yoghurt/i],
   ['apple', /^Apples, raw, with skin/i],
   ['zznomatch123', null],
 ];
@@ -31,7 +32,6 @@ async function ready() {
       signal: AbortSignal.timeout(15000) }).catch(() => null);
     const manifest = response?.ok && await response.json().catch(() => null);
     if (manifest?.commit === process.env.EXPECTED_COMMIT) {
-      if (manifest.stage) throw Error('Preview build failed at ' + JSON.stringify(manifest));
       assert.equal(manifest.mode, 'food-search-sample');
       assert.equal(manifest.environment, 'staging');
       assert.equal(manifest.readOnly, true);
@@ -86,7 +86,11 @@ async function walk(browser, manifest, version) {
     if (!expected) assert.equal(titles.length, 0);
     else if (version === 'after') {
       assert.match(titles[0] || '', expected);
-      assert.equal(new Set(titles.map(t => t.toLowerCase())).size, titles.length);
+      // Same-name packages can have different FDC IDs and nutrition.
+      const choices = await field('results').getByRole('button').allTextContents();
+      assert.equal(new Set(choices).size, titles.length);
+      if (query === 'jif peanut butter') assert.equal(new Set(titles.slice(0, 5)).size, 5);
+      if (query === 'mountain high yoghurt') assert.equal(titles.length, 2);
     } else if (query === 'chicken bre' || query === 'greek yog') assert.equal(titles.length, 0);
     if (query === 'apple') {
       await field('results').getByRole('button').first().click();

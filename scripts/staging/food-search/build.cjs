@@ -83,10 +83,14 @@ async function build(env, output) {
     put('preview.json', JSON.stringify(manifest, null, 2) + '\n');
     if (fs.existsSync(output)) {
       assert.equal(fs.realpathSync(output), output);
-      if (!process.env.NETLIFY && fs.readdirSync(output).length) {
-        assert.equal(JSON.parse(fs.readFileSync(path.join(output, 'preview.json'))).mode, manifest.mode);
-      }
-      fs.renameSync(output, path.join(dir, 'previous'));
+      // Netlify can restore an earlier staging build. Keep any unrelated
+      // prior output outside the publish directory and the cleanup path.
+      const prior = path.join(output, 'preview.json');
+      const ours = fs.existsSync(prior) && fs.lstatSync(prior).isFile() &&
+        JSON.parse(fs.readFileSync(prior)).mode === manifest.mode;
+      const backup = ours || !fs.readdirSync(output).length ? dir :
+        fs.mkdtempSync(path.join(root, '.staging-private-338-food-previous-'));
+      fs.renameSync(output, path.join(backup, 'previous'));
     }
     fs.renameSync(out, output);
     return { files: Object.keys(files).length, rows: foods.length, environment: 'staging' };
@@ -140,24 +144,4 @@ function staticFiles(pkg, put) {
   put('index.html','<!doctype html><html lang="en"><meta name="robots" content="noindex,nofollow"><meta http-equiv="refresh" content="0;url=/member/nutrition/"><title>Staging food search</title><a href="/member/nutrition/">Open the sample nutrition diary</a></html>');
 }
 
-// During the PR walk, report only a failing line number and error code.
-async function review(env, output) {
-  try { return await build(env, output); }
-  catch (error) {
-    if (env.NETLIFY !== 'true' || env.CONTEXT !== 'deploy-preview' || env.REVIEW_ID !== '430' ||
-        env.SITE_ID !== 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06' || output !== path.join(root,'dist')) throw error;
-    if (fs.existsSync(output)) {
-      assert.equal(fs.realpathSync(output), output);
-      const prior = fs.mkdtempSync(path.join(root, '.staging-private-338-food-'));
-      fs.renameSync(output, path.join(prior, 'previous'));
-    }
-    fs.mkdirSync(output);
-    const code = /^[A-Z0-9_]{2,30}$/.test(error.code || '') ? error.code : 'FAILED';
-    const stage = error.stack?.match(/food-search\/build\.cjs:(\d+)/)?.[1] || 'setup';
-    fs.writeFileSync(path.join(output,'preview.json'),JSON.stringify({code,stage,commit:env.COMMIT_REF}));
-    fs.writeFileSync(path.join(output,'index.html'),'<meta name="robots" content="noindex">The food search check failed. See the PR workflow.');
-    console.error(error);
-    return {code,stage};
-  }
-}
-module.exports = { build, guard, review };
+module.exports = { build, guard };

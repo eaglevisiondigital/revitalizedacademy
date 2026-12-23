@@ -321,6 +321,26 @@ test('search combines verified hits by relevance, keeps imported order and leave
     ['Apple', 'Apples, raw', 'Apples, Fuji, with skin, raw', 'Apple pie', 'Apple Mills · Crackers', 'Apple']);
 });
 
+test('a shared word in the maker and food names does not turn a generic search into a brand request', async t => {
+  const { el, client, w } = await fixture(t);
+  const rpc = client.rpc;
+  for (const [query, brand, name, generic] of [
+    ['greek yogurt', 'The Greek Gods', 'Greek yogurt', 'Yogurt, Greek, plain'],
+    ['brown rice', 'RiceSelect', 'Jasmati brown rice', 'Rice, brown, cooked'],
+    ['apple juice', 'Apple & Eve', 'Juice', 'Apple juice, unsweetened'],
+  ]) {
+    const local = [{ id: '1', name, brand, source_verified: true }];
+    client.rpc = (method, params) => method === 'search_my_nutrition_foods' ? { data: local } : rpc(method, params);
+    const foods = [{ id: 'usda:1', fdc_id: 1, name: generic, source_version: 'fixture' }];
+    w.fetch = async () => ({ ok: true, json: async () => ({ foods }) });
+    el('search').value = query;
+    el('search-form').querySelector('button').click();
+    await tick();
+    assert.deepEqual([...el('results').querySelectorAll('strong')].map(row => row.textContent),
+      [generic, brand + ' · ' + name], query);
+  }
+});
+
 test('an explicit brand and partial product outrank ingredient matches even when USDA is unavailable', async t => {
   const { el, client, w } = await fixture(t);
   const rpc = client.rpc;

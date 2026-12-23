@@ -145,7 +145,7 @@ test('an inverted staple beats a full page of shorter products, including for pa
   }
 });
 
-test('generic and brand searches keep different makers but collapse repeated labels', async () => {
+test('generic and brand searches keep different makers but collapse repeated releases', async () => {
   await enableDiary();
   const product = (fdcId, brandOwner) => normalize({ ...branded, fdcId, brandOwner, description: 'Greek yogurt' });
   const plain = normalize({ ...foods[2], description: 'Yogurt, Greek, plain' });
@@ -158,6 +158,25 @@ test('generic and brand searches keep different makers but collapse repeated lab
     assert.equal((await search(term))[0].brand.toLowerCase(), 'bluehill', term);
   }
   assert.deepEqual(await search('northmill apple'), []);
+});
+
+test('both yogurt spellings retain the requested maker and literal label', async () => {
+  await enableDiary();
+  const product = (fdcId, brandOwner, description) => normalize({ ...branded, fdcId, brandOwner, description });
+  await ingest([product(8111, 'Hilltop', 'Plain yoghurt'), product(8112, 'Hilltop', 'Low fat yogurt'),
+    product(8113, 'Northmill', 'Yoghurt')]);
+  for (const term of ['hilltop yoghurt', 'hilltop yogurt']) {
+    assert.deepEqual((await search(term)).map(hit => hit.fdc_id).sort(), [8111, 8112], term);
+  }
+});
+
+test('identical brand and name retain different packages and use the newest eligible revision', async () => {
+  await enableDiary();
+  const syrup = (fdcId, gtinUpc, publicationDate) => normalize({ ...branded, fdcId, gtinUpc, publicationDate,
+    brandOwner: 'Hilltop', description: 'Lite syrup' });
+  await ingest([syrup(8123, '00072940755050', '2019-04-01'), syrup(8121, '072940755050', '2020-02-27'),
+    syrup(8122, '96385074', '2019-03-01')]);
+  assert.deepEqual((await search('hilltop lite syrup')).map(hit => hit.fdc_id), [8121, 8122]);
 });
 
 test('common names find USDA staples even when the label uses other words', async () => {

@@ -6,6 +6,7 @@ CREATE OR REPLACE FUNCTION public.search_my_usda_foods(p_query text, p_barcode b
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog SET plan_cache_mode=force_custom_plan AS $$
 DECLARE
   term text := lower(btrim(p_query));
+  original text;
   gtin text;
   search tsquery;
   whole_words tsquery;
@@ -28,6 +29,7 @@ BEGIN
     );
   ELSE
     term := btrim(regexp_replace(term, '[^[:alnum:]]+', ' ', 'g'));
+    original := term;
     term := regexp_replace(term, '\myoghurt(s?)\M', 'yogurt\1', 'g');
     term := CASE term
       WHEN 'pb' THEN 'peanut butter' WHEN 'oj' THEN 'orange juice'
@@ -40,6 +42,16 @@ BEGIN
       CASE WHEN length(word) >= 3 AND word !~ '^[0-9]+$' THEN ':*' ELSE '' END, ' & ')::tsquery,
       count(*) INTO search, word_count FROM unnest(tsvector_to_array(to_tsvector('english', term))) AS words(word);
     IF search IS NULL THEN RETURN '[]'::jsonb; END IF;
+    -- An alternate spelling or abbreviation can also be on the package.
+    -- Keep the entire original phrase so brand qualifiers stay required.
+    IF original <> term THEN
+      search := search || plainto_tsquery('english', original);
+      whole_words := whole_words || plainto_tsquery('english', original);
+    ELSIF term ~ '\myogurts?\M' THEN
+      original := regexp_replace(term, '\myogurt(s?)\M', 'yoghurt\1', 'g');
+      search := search || plainto_tsquery('english', original);
+      whole_words := whole_words || plainto_tsquery('english', original);
+    END IF;
     IF term = 'oatmeal' THEN
       search := search || plainto_tsquery('english', 'oats');
       whole_words := whole_words || plainto_tsquery('english', 'oats');
@@ -48,19 +60,24 @@ BEGIN
     ids := ARRAY(
       WITH hits AS MATERIALIZED (
         SELECT fdc_id, source_data_type, lower(name) AS label, lower(coalesce(brand,'')) AS maker,
+          CASE WHEN source_data_type='Branded' THEN
+            CASE WHEN barcode ~ '^([0-9]{8}|[0-9]{12,14})$' THEN lpad(barcode,14,'0')
+              ELSE 'fdc:' || fdc_id END END AS package,
+          CASE WHEN source_data_type='Branded' THEN source_metadata->>'publication_date' END AS published,
           to_tsvector('english',name) AS title,
           regexp_replace(lower(name), '^(fish|cereals|beverages), ', '') AS food
         FROM private.usda_foods
         WHERE to_tsvector('english',name || ' ' || coalesce(brand,'')) @@ search
       ), ranked AS (
         SELECT *,
-          -- A repeated display name from the same brand should occupy one
-          -- slot. Barcode searches still resolve the specific label by date.
-          row_number() OVER (PARTITION BY label,maker ORDER BY
-            CASE source_data_type WHEN 'Foundation' THEN 1 WHEN 'SR Legacy' THEN 2 ELSE 3 END, fdc_id DESC) AS revision
+          -- Keep distinct packages even when the name and brand coincide.
+          row_number() OVER (PARTITION BY label,maker,package ORDER BY
+            CASE source_data_type WHEN 'Foundation' THEN 1 WHEN 'SR Legacy' THEN 2 ELSE 3 END,
+            published DESC NULLS LAST, fdc_id DESC) AS revision
         FROM hits
       ), names AS MATERIALIZED (
-        SELECT *, to_tsvector('english', split_part(food, ',', 1)) AS first_part,
+        SELECT *, row_number() OVER (PARTITION BY label,maker ORDER BY published DESC NULLS LAST, fdc_id DESC) AS variant,
+          to_tsvector('english', split_part(food, ',', 1)) AS first_part,
           to_tsvector('english', split_part(food, ',', 1) || ' ' || split_part(food, ',', 2)) AS first_two
         FROM ranked WHERE revision=1
       ), classified AS (
@@ -82,6 +99,7 @@ BEGIN
       SELECT fdc_id FROM classified
       ORDER BY intent,
         source_data_type='Branded',
+        variant,
         CASE WHEN intent IN (1,3) THEN NOT (title @@ whole_words) END,
         label <> term,
         CASE WHEN intent=3 THEN

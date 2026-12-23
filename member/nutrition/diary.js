@@ -637,10 +637,13 @@
         if (row.fdc_id && row.source_version) return 2;
         const name = words(row.name), brand = words(row.brand);
         const matches = tokens => wanted.every(part => tokens.some(token => token.startsWith(part)));
-        const namedBrand = wanted.some(part => part.length >= 3 && brand.some(token => token.startsWith(part)));
         if (name.join(" ") === wanted.join(" ") && !brand.length) return 0;
-        if (namedBrand && !matches(brand) && matches([...brand, ...name])) return 1;
-        if (brand.length && matches([...brand, ...name])) return 4;
+        if (brand.length && matches([...brand, ...name])) {
+          // A shared word like “Greek” in “The Greek Gods” is not a brand request.
+          const namedBrand = brand.every(token => wanted.some(part =>
+            token === part || (part.length >= 3 && token.startsWith(part))));
+          return namedBrand && !matches(name) && !matches(brand) ? 1 : 4;
+        }
         if (!matches(name)) return 5; // Includes ingredient, category and alternate-name matches.
         const heading = words(row.name.split(",")[0]);
         return heading.length === wanted.length && matches(heading) ? 2 : 3;
