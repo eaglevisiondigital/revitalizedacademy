@@ -8,12 +8,26 @@
   const client=window.supabase.createClient(window.RVA_ENV.supabaseUrl,window.RVA_ENV.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   // Keep the confirmation on the same approved preview that began signup.
   const env=window.RVA_ENV;
+  // The family contract is installed on the synthetic TEST branch only.
+  const familyTest=env.projectRef==='ferlxtisjxdvkjkgkqiy' &&
+    ['local','staging'].includes(env.environment) && env.paymentMode==='synthetic';
+  const title=document.querySelector('main h1'),originalTitle=title.textContent;
+  const heading=el('agreements').previousElementSibling;
+  function accountView(role){
+    if(!familyTest)return;
+    const minor=role==='minor',parent=role==='guardian';
+    title.textContent=parent?'Family Hub':minor?'Member account':originalTitle;
+    document.title=title.textContent+' | ReVitalized Academy';
+    document.querySelector('main footer').hidden=minor;
+    heading.hidden=minor;
+    heading.textContent=parent?'Family documents':'Required Agreements';
+  }
   const signupOrigin=env.environment==='staging' && env.fallbackOrigins?.includes(location.origin)
     ? location.origin : env.appOrigin;
   let epoch=0,identity=null,busy=false,loadRun=0;
   function status(text,error=false){el('status').textContent=text;el('status').className=error?'error':'';}
   function panel(id){for(const key of ['auth-panel','signup-confirmation','recovery-panel','recovery-confirmation','account-panel'])el(key).hidden=key!==id;}
-  function clearPrivate(){epoch++;loadRun++;el('agreements').replaceChildren();el('enrollments').replaceChildren();el('account-email').textContent='';el('password').value='';panel('auth-panel');}
+  function clearPrivate(){epoch++;loadRun++;el('agreements').replaceChildren();el('enrollments').replaceChildren();el('account-email').textContent='';el('password').value='';accountView();panel('auth-panel');}
   async function rpc(name,args){const r=await client.rpc(name,args);if(r.error)throw r.error;return r.data;}
   async function action(button,work){if(busy)return;const run=epoch;busy=true;button.disabled=true;try{await work();}catch(error){if(run===epoch)status(error.message||'Unable to complete this action.',true);}finally{button.disabled=false;busy=false;}}
   function needsSignature(a){
@@ -21,21 +35,37 @@
       ['primary_client','secondary_client'].includes(a.signer_role)&&
       Boolean(a.client_agreement_id&&a.content_hash&&a.content_text?.trim());
   }
-  function renderAgreement(a){
-    const card=node('article');card.append(node('h3',a.name+' · '+a.template_version),node('p',a.status==='signed'?'Agreement Signed':a.status==='waived'?'Signature requirement waived':a.accepted_signatures+' of '+a.required_client_signatures+' adult signatures recorded'));
+  function renderAgreement(a,parentName){
+    const state=a.status==='signed'?'Agreement Signed':a.status==='waived'?'Signature requirement waived':
+      parentName?(a.already_signed?'You signed. Waiting for the other parent.':'Sent · Your signature is required'):
+      a.accepted_signatures+' of '+a.required_client_signatures+' adult signatures recorded';
+    const card=node('article');card.append(node('h3',a.name+' · '+a.template_version),node('p',state));
     const details=node('details'),summary=node('summary','Review Full Agreement'),copy=node('div',a.content_text);copy.className='agreement-copy';copy.tabIndex=0;details.append(summary,copy);card.append(details);
-    if(needsSignature(a)){
+    if(parentName ? a.status==='sent' && a.already_signed===false && a.client_agreement_id &&
+        /^[a-f0-9]{64}$/.test(a.content_hash) && a.content_text?.trim() : needsSignature(a)){
       details.open=true;
       summary.textContent='Review and Sign';
       const form=node('form'),label=node('label','Your full legal name'),name=node('input');name.required=true;name.minLength=2;name.maxLength=240;name.autocomplete='name';label.append(name);
-      const acceptance=node('label'),check=node('input');check.type='checkbox';check.required=true;acceptance.className='acceptance';acceptance.append(check,document.createTextNode('I am an adult, have reviewed this agreement, accept its terms, and am signing for myself.'));
+      if(parentName){
+        label.prepend(node('span','Verified parent · '+parentName));
+        name.addEventListener('input',()=>name.setCustomValidity(''));
+      }
+      const acceptance=node('label'),check=node('input');check.type='checkbox';check.required=true;acceptance.className='acceptance';acceptance.append(check,document.createTextNode(parentName?
+        'I am the named parent. I have reviewed this TEST document and accept its terms.':
+        'I am an adult, have reviewed this agreement, accept its terms, and am signing for myself.'));
       const submit=node('button','Sign Agreement');submit.type='submit';form.append(label,acceptance,submit);
       form.addEventListener('submit',event=>{
         event.preventDefault();
+        if(parentName)name.setCustomValidity(name.value.trim()===parentName?'':'Enter the verified parent name shown above.');
         if(!form.isConnected||!form.reportValidity())return;
         const run=epoch,user=identity;
         action(submit,async()=>{
-          await rpc('sign_client_agreement_atomic',{
+          if(parentName){
+            await rpc('sign_family_document',{
+              p_client_agreement_id:a.client_agreement_id,p_expected_content_hash:a.content_hash,
+              p_signer_name:name.value.trim(),p_accepted_terms:check.checked
+            });
+          }else await rpc('sign_client_agreement_atomic',{
             p_client_agreement_id:a.client_agreement_id,
             p_signatures:[{signer_role:a.signer_role,signer_name:name.value.trim()}],
             p_expected_content_hash:a.content_hash,p_user_agent:navigator.userAgent
@@ -52,6 +82,50 @@
       card.append(form);
     }
     return card;
+  }
+  function familyAccount({participant_name,billing}){
+    const card=node('article');
+    card.className='family-account';
+    card.append(node('h3',participant_name),node('p',billing.plan));
+    if(billing.signed_change)card.append(node('p','Signed plan change · '+billing.signed_change));
+    const method=billing.payment_method;
+    if(billing.payment_method_present && /^\d{4}$/.test(method?.last4)){
+      card.append(node('p',method.brand+' ending in '+method.last4));
+    }
+    function amount(item){
+      if(!/^[A-Z]{3}$/.test(item.currency)||!Number.isSafeInteger(item.amount_cents))return 'Amount unavailable';
+      return item.currency+' '+(item.amount_cents/100).toFixed(2);
+    }
+    for(const row of [...billing.invoices,...billing.payments]){
+      card.append(node('p',row.description+' · '+amount(row)+' · '+row.status));
+    }
+    for(const row of billing.payment_links){
+      // Show what the parent can review. Never follow an external checkout from TEST.
+      const review=node('details');
+      review.append(node('summary',row.description),node('p',amount(row)+' · '+row.status+' · TEST only. No charge will be made.'));
+      card.append(review);
+    }
+    return card;
+  }
+  function familyHub(hub,message){
+    if(!hub?.guardian_name?.trim()||!hub.family_id)throw Error('Family Hub unavailable.');
+    const accounts=el('enrollments'),docs=el('agreements');
+    accountView('guardian');
+    heading.before(accounts);
+    accounts.replaceChildren(node('h2','Parent · '+hub.guardian_name));
+    if(hub.personal_access===true){
+      const link=node('a','Open Member Dashboard');link.href='/member/app/';accounts.append(link);
+    }
+    if(hub.children.length)accounts.append(node('p','Active children · '+hub.children.map(child=>child.name).join(', ')));
+    if(hub.accounts.length){
+      const payments=node('div');payments.className='family-payments';
+      payments.append(...hub.accounts.map(familyAccount));
+      accounts.append(node('h2','Plans and payments'),payments);
+    }
+    docs.replaceChildren(...hub.agreements.map(a=>renderAgreement(a,hub.guardian_name)));
+    if(!hub.agreements.length)docs.append(node('p','No family documents are waiting for review.'));
+    panel('account-panel');
+    status(message);
   }
   function presentAgreements(agreements,message){
     const list=el('agreements'),heading=list.previousElementSibling;
@@ -192,6 +266,28 @@
       }
       enrollment=null;invitation=null;
       if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
+      if(familyTest){
+        const role=await rpc('get_my_enrollment_role');
+        if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
+        if(role?.role==='guardian' && role.family_hub===true){
+          const hub=await rpc('get_my_family_hub');
+          if(currentEpoch===epoch && serial===loadRun && identity===user.id)familyHub(hub,message);
+          return;
+        }
+        if(role?.role==='minor'){
+          accountView('minor');
+          el('agreements').replaceChildren();el('enrollments').replaceChildren();
+          panel('account-panel');
+          if(role.activated===true){
+            status('Opening your dashboard…');
+            return openMinorDashboard();
+          }
+          status('Member access is pending. Ask your parent or the Academy for help.');
+          return;
+        }
+        if(role?.role!=='adult')throw Error('Unable to confirm account access. Please retry.');
+        accountView('adult');
+      }
       const context=await rpc('my_onboarding_context');if(currentEpoch!==epoch||serial!==loadRun||identity!==user.id)return;
       // Pending signatures always take priority, including a second agreement.
       // Access comes only from the refreshed, authenticated server response.
@@ -224,6 +320,7 @@
       if(returnHome)location.replace('/member/app/');
     }catch(error){if(currentEpoch!==epoch||serial!==loadRun)return;clearPrivate();status(error.message||'Unable to load your enrollment. Reopen the original invitation.',true);}
   }
+  function openMinorDashboard(){location.replace('/member/app/');}
   el('login-form').addEventListener('submit',event=>{event.preventDefault();if(!event.target.reportValidity())return;action(el('sign-in'),async()=>{status('Signing in…');const r=await client.auth.signInWithPassword({email:el('email').value.trim().toLowerCase(),password:el('password').value});if(r.error)throw r.error;await load();});});
   el('create-account').addEventListener('click',()=>{if(!el('login-form').reportValidity())return;if(el('password').value.length<10){status('Choose a password with at least 10 characters.',true);return;}action(el('create-account'),async()=>{const email=el('email').value.trim().toLowerCase(),run=epoch;const r=await client.auth.signUp({email,password:el('password').value,options:{emailRedirectTo:signupOrigin+'/member/onboarding/'}});if(r.error)throw r.error;if(run!==epoch)return;el('password').value='';if(r.data.session){await load();return;}el('signup-email').textContent=email;panel('signup-confirmation');status('Check your email to confirm your account.');el('signup-confirmation').focus();});});
   for(const id of ['back-to-sign-in','recovery-back','recovery-confirmation-back'])el(id).addEventListener('click',()=>{panel('auth-panel');status('Sign in with the email on your invitation.');});

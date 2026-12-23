@@ -12,6 +12,8 @@
   let activeContact=null;
   let clientAgreements=[];
   let agreementEpoch=0;
+  let agreementRead=0;
+  const withdrawals=new Set();
   let modalEpoch=0;
   let prefillEpoch=0;
   let preparedTemplate=null;
@@ -414,7 +416,7 @@
   }
 
   async function loadClientAgreements(contactId){
-    const run=agreementEpoch,user=portal.currentUserId();
+    const run=agreementEpoch,user=portal.currentUserId(),read=++agreementRead;
     if(!(portal.hasPermission?.("finance.view")??false)){
       el("client-agreements-section").classList.add("hidden");
       return;
@@ -422,17 +424,63 @@
 
     const {data,error}=await client.from("admin_client_agreements")
       .select("*").eq("contact_id",contactId).order("created_at",{ascending:false});
-    if(!current(run,contactId,user))return;
+    if(read!==agreementRead||!current(run,contactId,user))return;
     if(error){
       portal.showStatus(el("client-agreements-status"),error.message,"error");
       return;
     }
 
-    if(run!==agreementEpoch||activeContact?.id!==contactId||portal.currentUserId()!==user)return;
     // A superseded unsigned contract is detached and cannot be sent again.
     clientAgreements=(data||[]).filter(row=>!(row.document_type==="client_contract"&&row.status==="not_sent"&&
       !row.activation_id&&!row.membership_id&&!row.rendered_content_hash));
     renderClientAgreements();
+    return clientAgreements;
+  }
+
+  // Only this isolated TEST project has the audited withdrawal RPC.
+  function canWithdraw(row){
+    const env=window.RVA_ENV;
+    return ["local","staging"].includes(env?.environment)&&env.paymentMode==="synthetic"&&
+      env.projectRef==="ferlxtisjxdvkjkgkqiy"&&env.supabaseUrl==="https://"+env.projectRef+".supabase.co"&&
+      client.supabaseUrl===env.supabaseUrl&&canManage()&&row.contact_id===activeContact?.id&&
+      ["sent","viewed"].includes(row.status)&&!row.signed_at&&!row.acceptance_signed_at&&
+      [0,"0"].includes(row.signature_count);
+  }
+
+  async function withdrawAgreement(row){
+    const run=agreementEpoch,id=row.contact_id,user=portal.currentUserId();
+    const valid=()=>current(run,id,user)&&canWithdraw(row)&&clientAgreements.includes(row)&&!withdrawals.has(row.id);
+    if(!valid())return;
+    const status=el("client-agreements-status");
+    const reason=window.prompt("Reason for voiding this TEST agreement (8–500 characters)")?.trim();
+    if(reason===undefined)return;
+    if([...reason].length<8||[...reason].length>500){
+      portal.showStatus(status,"Enter a reason of 8–500 characters.","error");
+      return;
+    }
+    const label=row.agreement_name+" (v"+row.template_version+") for "+portal.personName(activeContact);
+    if(!window.confirm("Void "+label+"? This permanently withdraws the agreement and prevents signing.")||!valid())return;
+    withdrawals.add(row.id);
+    renderClientAgreements();
+    portal.showStatus(status,"Withdrawing agreement…");
+    try{
+      const {data,error}=await client.rpc("staff_withdraw_unsigned_agreement",{
+        p_client_agreement_id:row.id,p_reason:reason
+      });
+      if(!current(run,id,user))return;
+      if(error||data!==row.id)throw Error();
+      document.dispatchEvent(new CustomEvent("ra:lifecycle-agreement-updated"));
+      const rows=await loadClientAgreements(id);
+      if(!current(run,id,user))return;
+      if(!rows?.some(item=>item.id===row.id&&item.status==="withdrawn"))throw Error();
+      portal.showStatus(status,"Agreement withdrawn. It can no longer be signed.","success");
+    }catch{
+      if(current(run,id,user)){
+        portal.showStatus(status,"Withdrawal could not be confirmed. Reopen this contact to check the agreement.","error");
+      }
+    }finally{
+      withdrawals.delete(row.id);
+    }
   }
 
   function renderClientAgreements(){
@@ -467,7 +515,7 @@
       const state=document.createElement("div");state.className="client-agreement-state";state.textContent=portal.titleCase(row.status);
 
       const actions=document.createElement("div");actions.className="client-agreement-actions-row";
-      if((portal.hasPermission?.("finance.manage")??false)&&!["signed","waived"].includes(row.status)){
+      if((portal.hasPermission?.("finance.manage")??false)&&!["signed","waived","withdrawn"].includes(row.status)&&!withdrawals.has(row.id)){
         const send=document.createElement("button");
         send.type="button";send.textContent=row.status==="not_sent"?"Send":"Resend";
         send.addEventListener("click",()=>sendAgreement(row));
@@ -478,6 +526,12 @@
           waive.type="button";waive.className="warn";waive.textContent="Waive";
           waive.addEventListener("click",()=>waiveAgreement(row));
           actions.append(send,waive);
+          if(canWithdraw(row)){
+            const withdraw=document.createElement("button");
+            withdraw.type="button";withdraw.className="warn";withdraw.textContent="Void agreement";
+            withdraw.addEventListener("click",()=>withdrawAgreement(row));
+            actions.append(withdraw);
+          }
         }else{
           actions.append(send);
         }
@@ -599,6 +653,8 @@
 
   document.addEventListener("ra:contact-opened",(event)=>{
     agreementEpoch++;activeContact=event.detail.contact;closeClientModal();
+    clientAgreements=[];el("client-agreements-list").replaceChildren();
+    portal.showStatus(el("client-agreements-status"),"");
     loadClientAgreements(event.detail.contactId);
   });
   document.addEventListener("ra:contact-closed",()=>{

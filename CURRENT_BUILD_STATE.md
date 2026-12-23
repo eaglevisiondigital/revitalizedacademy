@@ -1,3 +1,13 @@
+## Staff withdrawal and family enrollment · December 23, 2026 · TEST draft
+
+On `f7def17`, the staff drawer offered Resend and Waive on a sent, unsigned agreement. The parent account showed no documents despite a sent family agreement. An active minor saw a Billing shortcut. This draft connects the TEST client to the existing withdrawal, enrollment role, family and signing functions. The staff family panel is included by the isolated weekly-checkin builder for synthetic contacts only. No migrations or changes to permissions are included.
+
+Chromium used local pages with real authentication and data on TEST `ferlxtisjxdvkjkgkqiy`. An assigned Admin withdrew a sent agreement. A stale signature attempt returned 403. In the separate family walk, a verified parent signed one original covering two participants and a linked addendum for a third. The 17-year-old saved a progress measurement. The minor could not read financials or family documents or sign either offer.
+
+**Acceptance remains open.** The parent reviewed a synthetic invoice. No checkout ran. A sandbox ledger fixture activated the minor. Profile details, habit progress and weekly check-in returned 403 for this new identity. Existing TEST functions restrict these reads to earlier fixtures. The original reported minor preview was unavailable for comparison. Five synthetic logins were disabled and their sessions closed. The synthetic agreements and audit history remain in TEST.
+
+Run the focused checks with `node --test tests/portal-agreement-withdraw.cjs tests/portal-test-family.cjs tests/member-test-family.cjs tests/weekly-checkin-preview.cjs`. The loopback build command is documented in `scripts/staging/weekly-checkin/build.cjs`. Keep this change in draft pending further TEST verification.
+
 ## Member app fixes · December 22, 2026 · Draft #425
 
 [Round A](https://github.com/eaglevisiondigital/revitalizedacademy/pull/425) restores the main Health Score on Today and lets a member remove the resume prompt across sessions. The dashboard markup disappeared in `7c13b011`, before #417. Detox opens the member’s assigned detox guides and links to the bowel log. The drawer still opens Program library.

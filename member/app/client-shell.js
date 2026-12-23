@@ -68,6 +68,7 @@
 
   function lock(message) {
     identity = undefined;
+    window.RVAMemberDock?.resetAccount?.();
     if (panel.open) panel.close();
     profilePhoto?.reset();
     memberIntake?.reset();
@@ -107,6 +108,7 @@
       }
       const opening = identity !== userId;
       identity = userId;
+      void window.RVAMemberDock?.checkAccount?.(client, () => run === authorization && identity === userId);
       wait.hidden = true;
       workspace.hidden = false;
       if (opening) renderDashboard(null, true);

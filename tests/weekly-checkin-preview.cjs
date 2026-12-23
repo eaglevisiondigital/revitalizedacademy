@@ -49,7 +49,7 @@ test('weekly preview includes the real member and coach application code with an
   assert.throws(() => runtime(out, draft), /preview origin/);
   assert.throws(() => build(config, out), /fresh output directory/);
   for (const file of ['member/app/client-shell.js', 'member/progress/page.js', 'member/progress/progress.js',
-    'member/progress/weekly-checkin.css', 'portal/portal-coaching.js', 'portal/portal.js']) {
+    'member/progress/weekly-checkin.css', 'portal/portal-coaching.js', 'portal/portal.js', 'portal/portal-family-test.js']) {
     assert.equal(read(out, file), read(path.resolve(__dirname, '..'), file));
   }
   assert.equal(read(out, 'js/supabase.min.js'), read(path.resolve(__dirname, '..'), 'node_modules/@supabase/supabase-js/dist/umd/supabase.js'));
@@ -66,6 +66,8 @@ test('weekly preview includes the real member and coach application code with an
     }
     window.close();
   }
+  assert.match(read(out, 'portal/index.html'), /portal-family-test\.js/);
+  assert.match(read(out, 'member/onboarding/index.html'), /onboarding\.js/);
   assert.match(read(out, 'portal/index.html'), /portal-coaching\.js/);
   assert.match(read(out, 'member/progress/index.html'), /weekly-checkin\.css/);
   assert.match(read(out, '_headers'), /X-Robots-Tag: noindex/);

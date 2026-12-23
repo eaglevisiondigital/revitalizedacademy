@@ -260,6 +260,30 @@
     for (let el = dock; el && el !== document.body; el = el.parentElement) watch(el);
   }
   window.RVAMemberDock = { mount };
+  const env = window.RVA_ENV;
+  if (env?.projectRef === 'ferlxtisjxdvkjkgkqiy' &&
+      ['local','staging'].includes(env.environment) && env.paymentMode === 'synthetic') {
+    // Keep the separate Notifications links. A direct load starts with no
+    // billing shortcut, even when the dashboard has a restored session.
+    const billing = [...document.querySelectorAll('a[href="/member/account/#billing"], #more-links a[href="/member/account/"]')]
+      .map(anchor => ({ anchor, original: anchor.getAttribute('href'), slot: document.createComment('billing') }));
+    const reset = () => {
+      for (const { anchor, slot } of billing) anchor.replaceWith(slot);
+    };
+    reset();
+    window.RVAMemberDock.resetAccount = reset;
+    window.RVAMemberDock.checkAccount = async (client, current) => {
+      reset();
+      try {
+        const { data, error } = await client.rpc('get_my_enrollment_role');
+        if (!current() || error || !(data?.role === 'adult' || (data?.role === 'guardian' && data.family_hub === true))) return;
+        for (const { anchor, original, slot } of billing) {
+          anchor.href = data.role === 'guardian' ? '/member/' : original;
+          slot.replaceWith(anchor);
+        }
+      } catch { /* The optional shortcut stays unavailable. */ }
+    };
+  }
   docks.forEach(mount);
 
   function currentRoute() {

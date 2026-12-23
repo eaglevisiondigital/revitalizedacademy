@@ -3,3 +3,9 @@
 #status.error{background:var(--ra-review-paper);color:#812620;border-radius:8px;padding:12px}
 #agreements summary{color:var(--ra-review-ink);text-decoration:underline;text-underline-offset:3px}
 #agreements summary:focus-visible{outline-offset:1px}
+.family-payments{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.family-account{background:var(--ra-review-paper);margin:0;padding:18px;overflow-wrap:anywhere}
+.family-account h3{margin:0}
+.family-account p{margin:.4em 0}
+.family-account details{border-top:1px solid #bcd0c2;margin-top:12px}
+.family-account summary{color:var(--green);text-decoration:underline;text-underline-offset:3px}
