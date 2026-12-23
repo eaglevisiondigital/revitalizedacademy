@@ -200,7 +200,9 @@
       if (!(legacy.status === 'fulfilled' && !legacy.value.error) &&
           !(shared.value && !shared.value.error)) throw Error('Appointments unavailable');
       const sessions = (legacy.value?.data || []).map(row => ({
-        format: row.format, startsAt: row.scheduled_start, endsAt: row.scheduled_end, url: row.location_url,
+        // Team Calendar stores “Zoom / video” and “Phone”. Older sessions use lowercase keys.
+        format: row.format === 'Zoom / video' ? 'video' : row.format?.toLowerCase(),
+        startsAt: row.scheduled_start, endsAt: row.scheduled_end, url: row.location_url,
       }));
       for (const row of shared.value?.data?.appointments || []) {
         if (row.host_id !== assignedCoach.user_id || row.status !== 'scheduled') continue;

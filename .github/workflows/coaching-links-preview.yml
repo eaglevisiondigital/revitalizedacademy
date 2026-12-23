@@ -1,0 +1,44 @@
+name: Coaching and message links preview
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: >-
+      github.repository == 'eaglevisiondigital/revitalizedacademy' &&
+      github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'codex/brandy-coaching-message-links'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify the existing public Coaching assets against the release inventory
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const { createHash } = require('node:crypto');
+          const origin = 'https://6b2b0aa1c22d5483a6c4076c--revitalizedacademy.netlify.app';
+          (async () => {
+            for (const [file, size, hash] of require('./config/release-338-inventory.json')) {
+              if (!/^member\/coaching\/(coaching\.js|coaching\.css|index\.html)$/.test(file)) continue;
+              const r = await fetch(origin + '/' + file.replace(/index\.html$/, ''), {redirect:'error'});
+              assert.equal(r.status, 200);
+              const source = (await r.text()).replace('/js/supabase.min.js', 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js');
+              if (!file.endsWith('.html')) {
+                assert.equal(createHash('sha1').update(source).digest('hex'), hash);
+                assert.equal(Buffer.byteLength(source), size);
+              }
+              console.log('Baseline ' + file);
+              source.split('\n').forEach(line => console.log('source> ' + JSON.stringify(line)));
+            }
+          })();
+          NODE

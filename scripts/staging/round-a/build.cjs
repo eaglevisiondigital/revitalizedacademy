@@ -9,7 +9,7 @@ const { restore } = require('../../restore-public-assets.cjs');
 const profileReminder = require('../../profile-reminder.cjs');
 
 const root = path.resolve(__dirname, '../../..');
-const branch = 'codex/rva-round-a-20261222';
+const coachingBranch = 'codex/brandy-coaching-message-links';
 const projectRef = 'ferlxtisjxdvkjkgkqiy';
 const suffix = '--revitalizedacademy.netlify.app';
 const sdk = 'node_modules/@supabase/supabase-js';
@@ -18,7 +18,7 @@ function previewConfig(env) {
   assert.equal(env.NETLIFY, 'true');
   assert.equal(env.CONTEXT, 'deploy-preview');
   assert.equal(env.SITE_ID, 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
-  assert([env.HEAD, env.BRANCH].includes(branch));
+  assert([env.HEAD, env.BRANCH].some(ref => ['codex/rva-round-a-20261222', coachingBranch].includes(ref)));
   assert.match(env.COMMIT_REF, /^[0-9a-f]{40}$/);
   assert.match(env.REVIEW_ID, /^[1-9]\d*$/);
   assert.match(env.DEPLOY_ID, /^[0-9a-f]{24}$/);
@@ -54,7 +54,15 @@ function memberFiles(inventory) {
   return files;
 }
 
-function memberHtml(file, source) {
+function memberHtml(file, source, files) {
+  if (file === 'portal/index.html') {
+    // Only load scripts and styles that ship in this TEST preview.
+    source = source.replace(/<(?:script [^>]*src|link [^>]*href)="([^"?]+)(?:\?[^"]*)?"[^>]*>(?:<\/script>)?/g, (tag, url) => {
+      const asset = path.posix.resolve('/portal', url).slice(1);
+      return files.has(asset) || url === '/runtime-config.js' ||
+        url === 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js' ? tag : '';
+    });
+  }
   const html = source
     .replace(/https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2(?:\.\d+\.\d+)?(?:\/dist\/umd\/supabase(?:\.min)?\.js)?(?=["'])/g, '/js/supabase.min.js')
     .replace('/portal/vitality-question-catalog.js', '/js/vitality-question-catalog.js');
@@ -70,6 +78,14 @@ async function build(env, output) {
   const rows = require('../../../config/release-338-inventory.json');
   const inventory = verifyInventory(rows.map(([file, size, sha]) => ({ path: '/' + file, size, sha })));
   const files = memberFiles(inventory);
+  const coaching = [env.HEAD, env.BRANCH].includes(coachingBranch);
+  const receiptFile = coaching ? 'coaching-links.json' : 'round-a.json';
+  if (coaching) {
+    files.add('portal/manifest.webmanifest');
+    for (const file of require('../../../config/public-files.json')) {
+      if (/^portal\/(?:[\w-]+\.(?:css|js)|index\.html|affiliate-office\/(?:shell|office)\.css)$/.test(file)) files.add(file);
+    }
+  }
   const missing = new Map();
   for (const file of files) {
     if (fs.existsSync(path.join(root, file))) continue;
@@ -103,7 +119,7 @@ async function build(env, output) {
     write('js/vitality-question-catalog.js', read('portal/vitality-question-catalog.js'));
     for (const file of files) {
       let data = read(file);
-      if (file.endsWith('.html')) data = memberHtml(file, data.toString());
+      if (file.endsWith('.html')) data = memberHtml(file, data.toString(), files);
       if (file === 'member/onboarding/onboarding.js') data = profileReminder(data.toString());
       write(file, data);
     }
@@ -118,13 +134,13 @@ async function build(env, output) {
     write('_headers', '/*\n  Content-Security-Policy: ' + policy.join('; ') +
       '\n  X-Robots-Tag: noindex, nofollow, noarchive\n  Cache-Control: no-store\n');
     const receipt = { commit: env.COMMIT_REF, projectRef };
-    write('round-a.json', JSON.stringify(receipt) + '\n');
+    write(receiptFile, JSON.stringify(receipt) + '\n');
 
     // Never mix an earlier deploy's files into this preview.
     if (fs.existsSync(target)) {
       assert.equal(fs.realpathSync(target), target);
       if (fs.readdirSync(target).length) {
-        const previous = path.join(target, 'round-a.json');
+        const previous = path.join(target, receiptFile);
         assert(fs.lstatSync(previous).isFile());
         assert.equal(JSON.parse(fs.readFileSync(previous)).projectRef, projectRef);
       }
