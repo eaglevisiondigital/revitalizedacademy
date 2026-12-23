@@ -33,7 +33,13 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
   assert.deepEqual(all.slice(-1), release.member_progress);
   assert.deepEqual(release.local_day, ['member/navigation/local-day.js', 'member/challenges/index.html']);
   for (const file of release.local_day) assert.ok(all.includes(file));
-  const paths = all.slice(0, -1).filter(file => !nutrition.includes(file) && !release.local_day.includes(file));
+  assert.deepEqual(release.coaching_links, [
+    'member/coaching/index.html', 'member/coaching/coaching.js', 'member/coaching/coaching.css',
+    'member/messages/links.js',
+  ]);
+  for (const file of release.coaching_links) assert.ok(all.includes(file), file);
+  const paths = all.slice(0, -1).filter(file => !nutrition.includes(file) &&
+    !release.local_day.includes(file) && !release.coaching_links.includes(file));
   const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
   const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
   // CI checks out full history. An exported tree can use the independent path digest.

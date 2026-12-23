@@ -1,0 +1,104 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { JSDOM } = require('jsdom');
+
+const read = file => readFileSync(file, 'utf8');
+const zoom = 'https://us02web.zoom.us/j/00000000000?pwd=example&from=coach';
+const session = {
+  appointment_id: 'booking', scheduled_start: '2035-03-14T15:00:00Z',
+  coach_user_id: 'coach', format: 'Zoom / video', location_url: zoom,
+};
+
+async function coaching(t, sessions, requests = []) {
+  const { window: w } = new JSDOM(read('member/coaching/index.html'), {
+    runScripts: 'outside-only', url: 'https://test.invalid/member/coaching/',
+  });
+  t.after(() => w.close());
+  const data = {
+    my_member_dashboard: { assigned_coach_id: 'coach', membership_id: 'mine' },
+    my_client_coach_conversations: { conversation_id: 'conversation' },
+    my_coaching_sessions: sessions, my_coaching_requests: requests,
+    member_messages: [{ body: '<b>Hello</b> ' + zoom, sender_user_id: 'coach' }],
+  };
+  const filters = {};
+  const user = { id: 'member' };
+  const db = {
+    auth: {
+      onAuthStateChange(fn) { fn('INITIAL_SESSION', { user }); },
+      async getUser() { return { data: { user } }; },
+    },
+    async rpc(name) { return { data: name === 'member_paid_access_allowed' ? true : [] }; },
+    from(table) {
+      const args = filters[table] = {};
+      return {
+        data: data[table],
+        eq(key, value) { args[key] = value; return this; },
+        or(value) { args.or = value; return this; },
+        select(value) { args.select = value; return this; },
+        order() { return this; }, limit() { return this; }, is() { return this; }, maybeSingle() { return this; },
+      };
+    },
+  };
+  w.RVA_ENV = {};
+  w.supabase = { createClient: () => db };
+  for (const tag of w.document.querySelectorAll('script[src]')) {
+    const file = new URL(tag.src).pathname.slice(1);
+    if (['member/messages/links.js', 'member/coaching/coaching.js'].includes(file)) w.eval(read(file));
+  }
+  await new Promise(resolve => w.setTimeout(resolve, 0));
+  assert.equal(w.document.querySelector('#workspace').hidden, false);
+  assert.equal(filters.my_coaching_sessions.membership_id, 'mine');
+  for (const table of ['my_coaching_sessions', 'my_coaching_requests']) {
+    assert.equal(filters[table].status, 'scheduled');
+    assert.match(filters[table].select, /\blocation_url\b/);
+    assert.match(filters[table].or, /^scheduled_start\.gte\.(.+),scheduled_end\.gte\.\1$/);
+  }
+  return w;
+}
+
+function appointments(w) {
+  w.location.hash = '#appointments';
+  w.dispatchEvent(new w.Event('hashchange'));
+  return [...w.document.querySelectorAll('.appointments li')];
+}
+
+test('Calendar Zoom sessions can be joined from Next Appointment and Appointments', async t => {
+  const w = await coaching(t, [session]);
+  const recent = w.document.querySelector('.coaching-message-copy p');
+  assert.equal(recent.querySelector('a').href, zoom);
+  assert.equal(recent.textContent, '<b>Hello</b> ' + zoom);
+  assert.equal(recent.querySelector('b'), null);
+  const next = w.document.querySelector('#workspace a.primary');
+  const [row] = appointments(w);
+  for (const join of [next, row.querySelector('a')]) {
+    assert.equal(join.textContent, 'Join Zoom meeting');
+    assert.equal(join.href, zoom);
+    assert.equal(join.target, '_blank');
+    assert.equal(join.rel, 'noopener noreferrer');
+  }
+});
+
+test('Missing, unsafe and credential-bearing locations leave the appointment without a join action', async t => {
+  const rows = [null, '', 'javascript:alert(1)', 'not a URL', 'https://user@example.org/', 'http://example.org']
+    .map(location_url => ({ ...session, location_url }));
+  const w = await coaching(t, rows);
+  assert.equal(w.document.querySelector('#workspace a.primary'), null);
+  const list = appointments(w);
+  assert.equal(list.length, rows.length);
+  for (const row of list) {
+    assert.ok(row.querySelector('time'));
+    assert.equal(row.querySelector('a'), null);
+  }
+});
+
+test('A matching request can supply the link without doubling a session or overriding its own URL', async t => {
+  const other = { ...session, appointment_id: 'other', format: null, location_url: 'https://meet.example.org/session' };
+  const w = await coaching(t, [{ ...session, location_url: null }, other],
+    [session, { ...other, location_url: zoom }, { ...session, appointment_id: 'third', format: 'video' }]);
+  const rows = appointments(w);
+  assert.deepEqual(rows.map(row => row.querySelector('a').href), [zoom, other.location_url, zoom]);
+  assert.equal(rows[1].querySelector('a').textContent, 'Join meeting');
+});

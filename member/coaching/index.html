@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <title>Coaching | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/member/workspace/board.css?v=2">
+  <link rel="stylesheet" href="/member/coaching/coaching.css?v=3">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="/member/navigation/member-dock.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script defer src="/member/messages/links.js?v=1"></script>
+  <script defer src="/member/coaching/coaching.js?v=3"></script>
+  <link rel="stylesheet" href="/member/navigation/member-dock.css">
+</head>
+<body class="coaching" data-workspace="coaching">
+  <header class="masthead">
+    <a href="/member/app/" aria-label="Back to member home">‹</a>
+    <h1>Coaching</h1>
+    <button id="coaching-search-toggle" type="button" aria-controls="coaching-search" aria-expanded="false" aria-label="Search coaching" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12ZM15 15l5 5"/></svg></button>
+  </header>
+  <main>
+    <section id="gate" class="card" aria-label="Member access">
+      <p id="gate-status" role="status">Checking your member access…</p>
+      <a href="/member/" id="sign-in" hidden>Go to member sign-in</a>
+      <button id="retry" type="button" hidden>Try again</button>
+    </section>
+    <label id="coaching-search" class="coaching-search" hidden>
+      Search this view
+      <input id="coaching-query" type="search" maxlength="120" autocomplete="off">
+    </label>
+    <div id="workspace" hidden></div>
+  </main>
+  <nav class="dock" aria-label="Member navigation" hidden id="dock" data-rva-dock="coaching"></nav>
+</body>
+</html>
