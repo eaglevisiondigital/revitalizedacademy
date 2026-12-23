@@ -6,7 +6,7 @@ type Env = {get(name:string):string|undefined};
 export const acceptanceOrigin = `https://deploy-preview-${scope.acceptance.review}--${scope.host}`;
 
 // Only inside billingPreviewEnvironment. Never make the private billing key
-// available to any other review, worker, reversal, or the public form.
+// available to another review, the shared gateway or the public form.
 export async function testIdentity(env:Env, runtime:Env, transport:typeof fetch) {
   const key = runtime.get('RVA_BILLING_NMI_SANDBOX_API_KEY')?.trim();
   const fields = env.get('RVA_NMI_SANDBOX_TOKENIZATION_KEY');

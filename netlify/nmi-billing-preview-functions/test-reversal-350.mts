@@ -1,19 +1,22 @@
-// Temporary acceptance operator. Signed commands bind an exact unpublished deploy
-// and a digest of a single verified TEST sale. Removed once the check finishes.
 import {verify} from 'node:crypto';
 import {billingPreviewEnvironment, type NetlifyPreviewContext} from './_shared/environment.mts';
 import {acceptanceOrigin} from './_shared/test-identity.mts';
+import {verifiedPaymentActor} from '../functions/_shared/payment-rpc.mjs';
 import {hash, PaymentError} from '../functions/_shared/payment-domain.mjs';
-import {inspectTestSale} from './_shared/test-reversal-transport.mts';
+import {inspectTestReversal, inspectTestSale} from './_shared/test-reversal-transport.mts';
 
-import {sendTestReversalNotice,testReversal} from './_shared/test-reversal.mts';
-function check(ok:unknown):asserts ok { if (!ok) throw new PaymentError('test_control_failed',403); }
+import {sendTestReversalNotice, testReversal} from './_shared/test-reversal.mts';
+
 const contact='b3d714f1-99b2-430d-aa8c-6399449e6360';
 const actor='0b635a3e-f4c1-43fb-873b-c2d38fed3526';
-const staffPin='bc5f7533e962843549bfcd9c8c91608f2ddb3e21beb1630298c53204cab39020';
 export const config = {path:'/api/payments/test-reversal-350'};
 const project = 'https://nqijwrtgnivvkocwqkmh.supabase.co';
 const headers = {'Cache-Control':'no-store','X-Robots-Tag':'noindex'};
+// Pinned SHA-256 over the complete synthetic sale snapshot, including the
+// original transaction, order, subscription, currency-specific cents and attempt.
+// A signed inspection can read the seven originals. No payment key or customer
+// identifier is accepted as authorization. Rotate the public verification key
+// and its expiry only for a separately scoped run.
 const pins = ["ed2b8ac6e5d14092e3bc10e32321c774296201a5ace3f986fde70177d5ca23e3",
   "3b5067cee9b141b9651c8bbbeacdef84cc41017f4fc9ee5842020107e8dd15d1",
   "8e245b2c23fe9c415320f96c9365ec70ee5dc02a644b584802c5dffc36c5de77",
@@ -42,62 +45,37 @@ export default async function run(req:Request,ctx:NetlifyPreviewContext) {
     if (env.get('RVA_PAYMENTS_ORIGIN')!==acceptanceOrigin || env.get('RVA_PAYMENTS_SUPABASE_URL')!==project ||
         env.get('RVA_PAYMENTS_MODE')!=='sandbox' || env.get('RVA_NMI_SANDBOX_MERCHANT_ID')!=='1376550') return hidden();
   } catch {return hidden();}
-  const result:any = {deploy:ctx.deploy.id,action:cmd.action,cents:cmd.sale.amountCents,ok:false};
+  const result = {deploy:ctx.deploy.id,action:cmd.action,cents:cmd.sale.amountCents};
+  const done = (data:object) => Response.json({...result,...data,at:new Date().toISOString()},{headers});
   try {
-    if(cmd.action==='inspect'){
-    const proof = await inspectTestSale(env, Netlify.env,cmd.sale);
-    result.condition = proof.condition;
-    result.operation = proof.operation;
-    result.verifiedMerchant = true;
-    result.receiptConfig = !!env.get('RESEND_API_KEY') && !!env.get('REVITALIZED_EMAIL_FROM');
-    } else {
-      const index=pins.indexOf(hash(JSON.stringify(cmd.sale)));
-      if (!((cmd.operation==='void' && index===0) || (cmd.operation==='refund' && index===1))) return hidden();
-      if(cmd.action==='receipt' || cmd.action==='check'){
-        if(cmd.action==='check'){
-          const {inspectTestReversal}=await import('./_shared/test-reversal-transport.mts');
-          Object.assign(result,await inspectTestReversal(env,Netlify.env,{...cmd.sale,operation:cmd.operation,
-            reversalTransactionId:cmd.reversalTransactionId}));
-        }else{
-          Object.assign(result,await sendTestReversalNotice(env,Netlify.env,cmd.sale,cmd.operation,cmd.evidence));
-          check(result.accepted);
-        }
-      }else{
-        const api=env.get('RVA_PAYMENTS_SUPABASE_ANON_KEY'),admin=env.get('RVA_PAYMENTS_SUPABASE_SERVICE_ROLE_KEY');
-        check(api && admin);
-        const defaults={redirect:'error',cache:'no-store',credentials:'omit'} as const;
-    async function auth(step:string,path:string,key:string,body?:object,token?:string){
-      const r=await fetch(project+'/auth/v1/'+path,{...defaults,signal:AbortSignal.timeout(5200),
-        method:body?'POST':'GET',headers:{apikey:key,'Content-Type':'application/json',
-          ...(token?{Authorization:'Bearer '+token}:key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{})},
-        ...(body&&{body:JSON.stringify(body)})});
-      check(r.ok);return r.status===204?{}:await r.json();
+    if (cmd.action==='inspect') {
+      const proof = await inspectTestSale(env, Netlify.env, cmd.sale);
+      const suffixes=['APPROVED','MERCHANT_ID','API_KEY','TOKENIZATION_KEY','WEBHOOK_SIGNING_KEY','CAD_PROCESSOR_ID'];
+      const legacy=suffixes.map(s=>!!Netlify.env.get('RVA_BILLING_NMI_SANDBOX_'+s));
+      const bindings=suffixes.map((s,i)=>i ? !!env.get('RVA_NMI_SANDBOX_'+s) : legacy[0]);
+      return done({ok:true, condition:proof.condition,operation:proof.operation,verifiedMerchant:true,
+        legacy,bindings,receiptConfig:!!env.get('RESEND_API_KEY') && !!env.get('REVITALIZED_EMAIL_FROM')});
     }
-
-        // Use the existing synthetic Financial fixture only, never the TEST
-        // Administrator, payer or enrollee. No session leaves this process.
-        const u=await auth('fixture','admin/users/'+actor,admin);
-        check(u.id===actor && u.email_confirmed_at && hash(u.email.trim().toLowerCase())===staffPin &&
-          !u.is_anonymous && !u.factors?.length && !u.banned_until && !u.deleted_at);
-        const challenge=await auth('generate','admin/generate_link',admin,{type:'magiclink',email:u.email});
-        check(challenge.id===actor && challenge.hashed_token && challenge.verification_type==='magiclink');
-        const login=await auth('session','verify',api,{type:'magiclink',token_hash:challenge.hashed_token});
-        const jwt=login.access_token;
-        check(jwt);
-        try {
-          check(login.user?.id===actor && Date.now()<until && Math.abs(Date.now()-cmd.time)<30000);
-          const authenticated=new Request(req.url,{headers:{authorization:'Bearer '+jwt}});
-          Object.assign(result,await testReversal(env,Netlify.env,authenticated,cmd.sale,cmd.operation,
-            contact,actor,cmd.action==='execute'));
-        } finally {
-          await auth('logout','logout?scope=local',api,{},jwt);
-          result.loggedOut=true;
-        }
-      }
+    const index=pins.indexOf(hash(JSON.stringify(cmd.sale)));
+    if (!((cmd.operation==='void' && index===0) || (cmd.operation==='refund' && index===1))) return hidden();
+    if (cmd.action==='check') {
+      const query=await inspectTestReversal(env,Netlify.env,{...cmd.sale,operation:cmd.operation,
+        reversalTransactionId:cmd.reversalTransactionId});
+      return done({ok:true,...query});
     }
-    result.ok = true;
+    // The void and its notice have already completed. No additional void,
+    // re-send, or new session can be initiated via the acceptance endpoint.
+    if (index!==1 || !req.headers.get('authorization')) return hidden();
+    if (cmd.action==='receipt') {
+      const staff=await verifiedPaymentActor(env,req,env.transport,true);
+      if (staff.actor_id!==actor) return hidden();
+      const notice=await sendTestReversalNotice(env,Netlify.env,cmd.sale,cmd.operation,cmd.evidence);
+      return done({ok:notice.accepted,...notice});
+    }
+    const outcome=await testReversal(env,Netlify.env,req,cmd.sale,cmd.operation,contact,actor,cmd.action==='execute');
+    return done({ok:true,...outcome});
   } catch (err) {
-    result.error = err instanceof PaymentError && /^[a-z0-9_]{1,64}$/.test(err.code) ? err.code : 'check_failed';
+    const error=err instanceof PaymentError && /^[a-z0-9_]{1,64}$/.test(err.code) ? err.code : 'check_failed';
+    return done({ok:false,error});
   }
-  return Response.json({...result,at:new Date().toISOString()},{headers});
 }
