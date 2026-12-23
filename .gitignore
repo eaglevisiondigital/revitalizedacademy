@@ -34,3 +34,5 @@ dist/
 /acceptance-review-dist/
 /netlify/acceptance-preview-functions/public-key.json
 /netlify/acceptance-preview-functions/preview-host.json
+/netlify/member-assistant-preview-functions/_shared/binding.mjs
+/assistant-preview-dist/

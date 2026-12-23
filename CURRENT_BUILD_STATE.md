@@ -1,3 +1,7 @@
+## Member Advisor · December 23, 2026 · Draft #429
+
+[Isolated TEST preview and verification](docs/engineering/member-assistant/README.md) on a new branch from main `f7def17`. The member route returns cited excerpts from 25 checked passages in nine V4 Knowledge Base articles. It refuses unsupported questions. Each request checks identity, paid membership and Advisor access. The private 310-record archive is outside this build. Wins, scores, the 40-day plan and the separate Founder PR #424 are excluded. No migration, merge or production change.
+
 ## Member app fixes · December 22, 2026 · Draft #425
 
 [Round A](https://github.com/eaglevisiondigital/revitalizedacademy/pull/425) restores the main Health Score on Today and lets a member remove the resume prompt across sessions. The dashboard markup disappeared in `7c13b011`, before #417. Detox opens the member’s assigned detox guides and links to the bowel log. The drawer still opens Program library.
