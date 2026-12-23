@@ -41,10 +41,14 @@ function baseline() {
 
 async function build(env, output) {
   guard(env, output);
+  let stage = 'dependency';
   const dir = fs.mkdtempSync(path.join(root, '.staging-private-338-food-'));
   try {
     for (const file of ['package.json', 'package-lock.json']) fs.writeFileSync(path.join(dir, file), read(file));
-    execFileSync('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: dir, stdio: 'inherit' });
+    execFileSync('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], {
+      cwd: dir, stdio: 'inherit', env: { ...process.env, npm_config_cache: path.join(dir, "cache") }
+    });
+    stage = 'catalog';
     const pkg = path.join(dir, 'node_modules/@electric-sql/pglite');
     const out = path.join(dir, 'dist');
     const files = {};
@@ -70,9 +74,12 @@ async function build(env, output) {
       engine: 'PGlite ' + engine, base, commit: env.COMMIT_REF, review: env.REVIEW_ID,
       beforeSQL: sha(beforeSQL), afterSQL: sha(afterSQL), files
     };
+    stage = 'database';
     const { PGlite } = require(path.join(pkg, 'dist/index.cjs'));
     await dbFiles({ PGlite, foods, beforeSQL, afterSQL, manifest, put });
+    stage = 'assets';
     staticFiles(pkg, put);
+    stage = 'manifest';
     put('preview.json', JSON.stringify(manifest, null, 2) + '\n');
     if (fs.existsSync(output)) {
       assert.equal(fs.realpathSync(output), output);
@@ -83,6 +90,17 @@ async function build(env, output) {
     }
     fs.renameSync(out, output);
     return { files: Object.keys(files).length, rows: foods.length, environment: 'staging' };
+  } catch (error) {
+    // The isolated PR runner checks this public, non-sensitive failure receipt.
+    if (process.env.NETLIFY !== 'true' || fs.existsSync(output)) throw error;
+    const code = /^[A-Z0-9_]{2,30}$/.test(error.code || '') ? error.code : 'FAILED';
+    const line = error.stack?.match(/food-search\/build\.cjs:(\d+)/)?.[1];
+    const failed = { stage, line, code, status: error.status, commit: env.COMMIT_REF };
+    fs.mkdirSync(output);
+    fs.writeFileSync(path.join(output, 'preview.json'), JSON.stringify(failed));
+    fs.writeFileSync(path.join(output, 'index.html'), '<meta name="robots" content="noindex">Search preview unavailable.');
+    console.error(error);
+    return failed;
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

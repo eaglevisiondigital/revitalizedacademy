@@ -31,6 +31,7 @@ async function ready() {
       signal: AbortSignal.timeout(15000) }).catch(() => null);
     const manifest = response?.ok && await response.json().catch(() => null);
     if (manifest?.commit === process.env.EXPECTED_COMMIT) {
+      if (manifest.stage) throw Error('Preview build failed at ' + JSON.stringify(manifest));
       assert.equal(manifest.mode, 'food-search-sample');
       assert.equal(manifest.environment, 'staging');
       assert.equal(manifest.readOnly, true);
