@@ -776,7 +776,7 @@
     const rows = Array.isArray(history) ? history.map(item => ({
       date: dateStamp(item?.period_start), value: item?.value
     })).sort((a, b) => a.date - b.date) : null;
-    cardHeading(document, card, headingTag, 'How healthy did you feel?');
+    cardHeading(document, card, headingTag, 'How healthy did you feel this week?');
     if (!rows || rows.some(row => !Number.isFinite(row.date) || !Number.isInteger(row.value) || row.value < 1 || row.value > 10)) {
       card.append(empty(document, 'Weekly rating history is unavailable.'));
       return card;
@@ -992,7 +992,7 @@
 
     const tabs = element(document, 'div', 'rva-progress-tabs');
     tabs.setAttribute('role', 'tablist');
-    tabs.setAttribute('aria-label', 'Progress views');
+    tabs.setAttribute('aria-label', usesPageHeader && !program ? 'Biometrics views' : 'Progress views');
     const panel = element(document, 'div', 'rva-progress-panel');
     panel.setAttribute('role', 'tabpanel');
     panel.tabIndex = 0;

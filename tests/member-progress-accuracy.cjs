@@ -166,22 +166,46 @@ test('History distinguishes empty data from a failed read, refuses another membe
   assert.equal(find('#progress-workspace').childElementCount, 0);
 });
 
-test('My Program opens four tracking tools and summarizes seven days without changing Dashboard Progress', async t => {
+test('Dashboard opens Biometrics for health data. My Program keeps Progress for tracking meals and habits', async t => {
   const {find, calls, signOut} = await openProgress(t, '?section=program');
+  assert.equal(find('.progress-page-header h1').textContent, 'Progress');
+  assert.equal(find('title').textContent, 'Progress | ReVitalized Academy');
+  assert.equal(find('[role=tablist]').getAttribute('aria-label'), 'Progress views');
   assert.equal(calls.find(([name]) => name === 'get_my_client_progress')[1].p_days, 7);
   assert.deepEqual([...find('.rva-quick-track').querySelectorAll('a')].map(a => [a.textContent, a.pathname + a.search]), [
     ['Water', '/member/nutrition/?action=water'], ['Meal', '/member/nutrition/?action=meal'],
     ['Workout', '/member/workouts/?action=start'], ['Bowel movement', '/member/progress/?section=program&action=bowel'],
   ]);
   assert.equal(find('.rva-program-week .rva-progress-habits strong').textContent, '75%');
+  assert.equal(find('.rva-program-week .rva-progress-habits a').pathname, '/member/habits/');
   assert.match(find('.rva-program-week .rva-progress-habits').textContent, /1 of 2 scheduled days/);
   assert.equal(find('.rva-program-week .rva-progress-nutrition strong').textContent, '40%');
   assert.equal(find('.rva-progress-measurement details').open, false);
   signOut();
   assert.equal(find('.rva-quick-track, .rva-program-week'), null);
   const dashboard = await openProgress(t, '');
+  assert.equal(dashboard.find('.progress-page-header h1').textContent, 'Biometrics');
+  assert.equal(dashboard.w.document.title, 'Biometrics | ReVitalized Academy');
+  assert.equal(dashboard.find('[role=tablist]').getAttribute('aria-label'), 'Biometrics views');
+  assert.equal(dashboard.find('#progress-search-toggle').getAttribute('aria-label'), 'Find a Biometrics view');
+  assert.equal(dashboard.find('.rva-progress-weight summary').textContent, 'Weight history');
+  assert.ok(dashboard.find('.rva-progress-measurement select option[value=weight]'));
   assert.equal(dashboard.calls.find(([name]) => name === 'get_my_client_progress')[1].p_days, 30);
   assert.equal(dashboard.find('.rva-quick-track, .rva-program-week'), null);
+});
+
+test('Metrics uses the exact weekly summary question on both routes with or without an answer', async t => {
+  for (const query of ['', '?section=program']) {
+    const {find} = await openProgress(t, query, true, name => {
+      if (name === 'get_my_weekly_progress_checkin') {
+        return {data:{history:query ? [] : [{period_start:'2026-12-14', value:7}]}};
+      }
+    });
+    find('[role=tab]:nth-child(2)').click();
+    assert.equal(find('.rva-progress-health-history h2').textContent, 'How healthy did you feel this week?');
+    if (query) assert.match(find('.rva-progress-health-history').textContent, /first weekly check-in/);
+    else assert.equal(find('.rva-progress-health-history strong').textContent, '7/10');
+  }
 });
 
 test('A local midnight keeps the drawer and the selected Progress range', async t => {
