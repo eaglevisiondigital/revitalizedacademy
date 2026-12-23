@@ -1,0 +1,236 @@
+{
+  "browser": "156.0.8078.79",
+  "hashes": {
+    "member/app/index.html": "4dfb814f044f25ab7882650dff7793ea0a322c18d46071f071bad8dfeb52fee8",
+    "member/app/client-shell.js": "d9d98ce86e6b13bc0c11ed935b57ff79d059365137fcf88d49c16d14eaacb27f",
+    "member/app/health-mission.js": "62c180b9e77bb706fa07245c20e9d3800f3f60c7774cf1905e5906dca474b8ea",
+    "member/habits/index.html": "a56b9263b421a394a22cb81cd156292456e962c272df39d4069237d66fa51567",
+    "member/habits/habits.js": "fc8718247ee850420600f30f1ba027bd900ac1912a8b11bfde888c9563b080ff"
+  },
+  "snapshots": [
+    {
+      "name": "01-evening",
+      "streak": "1",
+      "mission": "Day 1 of 40",
+      "checked": 1,
+      "firstHabit": "✓\nDrink water\nDone today\n1 of 10 days",
+      "journey": "100% Complete"
+    },
+    {
+      "name": "02-midnight",
+      "streak": "0",
+      "mission": "Day 2 of 40",
+      "checked": 0,
+      "firstHabit": "Drink water\nCheck in\n1 of 10 days",
+      "journey": "0% Complete"
+    },
+    {
+      "name": "03-next-use",
+      "streak": "2",
+      "mission": "Day 2 of 40",
+      "checked": 0,
+      "firstHabit": "Drink water\nCheck in\n1 of 10 days",
+      "journey": "0% Complete"
+    },
+    {
+      "name": "04-reload",
+      "streak": "2",
+      "mission": "Day 2 of 40",
+      "checked": 0,
+      "firstHabit": "Drink water\nCheck in\n1 of 10 days",
+      "journey": "0% Complete"
+    },
+    {
+      "name": "05-missed",
+      "streak": "0",
+      "mission": "Day 3 of 40",
+      "checked": 0,
+      "firstHabit": "Drink water\nCheck in\n1 of 10 days",
+      "journey": "0% Complete"
+    },
+    {
+      "name": "06-return",
+      "streak": "1",
+      "mission": "Day 4 of 40",
+      "checked": 0,
+      "firstHabit": "Drink water\nCheck in\n1 of 10 days",
+      "journey": "0% Complete"
+    }
+  ],
+  "days": [
+    "2026-12-09",
+    "2026-12-10",
+    "2026-12-12"
+  ],
+  "mission": [
+    {
+      "checkin_date": "2026-12-09",
+      "completed": true
+    }
+  ],
+  "habitsSaved": [
+    {
+      "checkin_date": "2026-12-09",
+      "value": 1
+    }
+  ],
+  "delayedSnapshotIgnored": true,
+  "log": [
+    [
+      "record_my_member_day",
+      "2026-12-09",
+      null
+    ],
+    [
+      "get_my_health_mission",
+      "2026-12-09",
+      null
+    ],
+    [
+      "get_my_client_dashboard",
+      "2026-12-09",
+      1
+    ],
+    [
+      "set_my_health_mission_habit_for_day",
+      "2026-12-09",
+      null
+    ],
+    [
+      "get_my_client_dashboard",
+      "2026-12-09",
+      1
+    ],
+    [
+      "record_my_member_day",
+      "2026-12-09",
+      null
+    ],
+    [
+      "get_my_client_dashboard",
+      "2026-12-09",
+      1
+    ],
+    [
+      "sync_my_habit_checkin",
+      "2026-12-09",
+      null
+    ],
+    [
+      "get_my_client_dashboard",
+      "2026-12-09",
+      1
+    ],
+    [
+      "record_my_member_day",
+      "2026-12-09",
+      null
+    ],
+    [
+      "get_my_health_mission",
+      "2026-12-09",
+      null
+    ],
+    [
+      "get_my_client_dashboard",
+      "2026-12-09",
+      1
+    ],
+    [
+      "get_my_health_mission",
+      "2026-12-09",
+      null
+    ],
+    [
+      "get_my_client_dashboard",
+      "2026-12-09",
+      1
+    ],
+    [
+      "get_my_health_mission",
+      "2026-12-10",
+      null
+    ],
+    [
+      "get_my_client_dashboard",
+      "2026-12-10",
+      0
+    ],
+    [
+      "get_my_client_dashboard",
+      "2026-12-10",
+      0
+    ],
+    [
+      "record_my_member_day",
+      "2026-12-10",
+      null
+    ],
+    [
+      "get_my_health_mission",
+      "2026-12-10",
+      null
+    ],
+    [
+      "get_my_client_dashboard",
+      "2026-12-10",
+      2
+    ],
+    [
+      "record_my_member_day",
+      "2026-12-10",
+      null
+    ],
+    [
+      "get_my_health_mission",
+      "2026-12-10",
+      null
+    ],
+    [
+      "get_my_client_dashboard",
+      "2026-12-10",
+      2
+    ],
+    [
+      "get_my_client_dashboard",
+      "2026-12-11",
+      0
+    ],
+    [
+      "get_my_health_mission",
+      "2026-12-11",
+      null
+    ],
+    [
+      "get_my_client_dashboard",
+      "2026-12-11",
+      0
+    ],
+    [
+      "get_my_client_dashboard",
+      "2026-12-12",
+      0
+    ],
+    [
+      "get_my_health_mission",
+      "2026-12-12",
+      null
+    ],
+    [
+      "record_my_member_day",
+      "2026-12-12",
+      null
+    ],
+    [
+      "get_my_health_mission",
+      "2026-12-12",
+      null
+    ],
+    [
+      "get_my_client_dashboard",
+      "2026-12-12",
+      1
+    ]
+  ],
+  "errors": []
+}
