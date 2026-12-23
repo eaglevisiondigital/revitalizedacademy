@@ -697,3 +697,45 @@
 
 [[context."refs/pull/420/head".plugins]]
   package = "./scripts/staging/bowel-preview"
+
+[context."codex/rva-founder-queue-v4-20261223"]
+  command = "node scripts/staging/founder-queue/build.cjs"
+  publish = "queue-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-founder-queue-v4-20261223".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-founder-queue-v4-20261223".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."codex/rva-founder-queue-v4-20261223".plugins]]
+  package = "./scripts/staging/founder-queue"
+
+[context."pull/432/head"]
+  command = "node scripts/staging/founder-queue/build.cjs"
+  publish = "queue-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/432/head".environment]
+  NODE_VERSION = "24"
+
+[context."pull/432/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."pull/432/head".plugins]]
+  package = "./scripts/staging/founder-queue"
+
+[context."refs/pull/432/head"]
+  command = "node scripts/staging/founder-queue/build.cjs"
+  publish = "queue-review-dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/432/head".environment]
+  NODE_VERSION = "24"
+
+[context."refs/pull/432/head".functions]
+  directory = "scripts/staging/library-preview/empty"
+
+[[context."refs/pull/432/head".plugins]]
+  package = "./scripts/staging/founder-queue"
