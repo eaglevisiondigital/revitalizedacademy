@@ -1,10 +1,10 @@
-## Round B member navigation · December 22, 2026 · Draft #426
+## Round B member navigation · December 23, 2026 · Draft #426
 
-Dashboard opens Today, Biometrics, Coaching and My Files in that order. Messaging is beside the bell on Today. Biometrics keeps the health data at `/member/progress/`. Metrics asks “How healthy did you feel this week?” above the weekly ratings.
+Dashboard opens Today, Biometrics, Coaching and My Files in that order. Messaging is beside the bell on Today. Biometrics keeps the health data at `/member/progress/`. Question 10 in Weekly check-in and the heading above the weekly ratings in Metrics both read “How healthy did you feel this week?” The 1–10 scale sits beside the question.
 
 My Program opens Progress, Nutrition, Detox, Workouts and Habits. Progress keeps the seven-day view and meal and habit links at `/member/progress/?section=program`. Bowel log remains there and is still linked from Detox. Nutrition opens Meal Plans or Recipes. Existing recipe links still work. Community, Learn and Advisor keep their buttons.
 
-DT’s signed-in [preview walk](https://github.com/eaglevisiondigital/revitalizedacademy/pull/426) is pending. Only the #426 TEST preview includes the sign-in page for the two sample accounts. It checks a one-time code with TEST Auth and returns to this preview’s member page. There are no database, permissions, pricing or payment changes in Round B.
+DT passed B1, B2, B5 and B6 in the signed-in [preview walk](https://github.com/eaglevisiondigital/revitalizedacademy/pull/426). B3 and B4 still need a second walk. The first walk showed the old question on the form. The browser canceled the delete confirmation three times. Only the #426 TEST preview includes the sign-in page for the two sample accounts. It checks a one-time code with TEST Auth and returns to this preview’s member page. There are no database, permissions, pricing or payment changes in Round B.
 
 ## Member app fixes · December 22, 2026 · Live #425
 

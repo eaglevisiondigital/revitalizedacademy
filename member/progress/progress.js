@@ -771,12 +771,14 @@
     return card;
   }
 
+  const healthQuestion = 'How healthy did you feel this week?';
+
   function healthHistoryCard(document, history, headingTag) {
     const card = element(document, 'section', 'rva-progress-card rva-progress-health-history');
     const rows = Array.isArray(history) ? history.map(item => ({
       date: dateStamp(item?.period_start), value: item?.value
     })).sort((a, b) => a.date - b.date) : null;
-    cardHeading(document, card, headingTag, 'How healthy did you feel this week?');
+    cardHeading(document, card, headingTag, healthQuestion);
     if (!rows || rows.some(row => !Number.isFinite(row.date) || !Number.isInteger(row.value) || row.value < 1 || row.value > 10)) {
       card.append(empty(document, 'Weekly rating history is unavailable.'));
       return card;
@@ -847,7 +849,7 @@
         const written = field.field_type === 'textarea' || field.field_type === 'text';
         const rating = field.field_type === 'rating';
         const label = element(document, 'label', written ? 'rva-checkin-written' : '');
-        const prompt = element(document, 'span', 'rva-checkin-prompt', field.label);
+        const prompt = element(document, 'span', 'rva-checkin-prompt', key === 'felt_healthy' ? healthQuestion : field.label);
         prompt.id = `rva-checkin-${instance}-${key}`;
         if (keys === weeklyQuestions) {
           const number = element(document, 'span', 'rva-checkin-number', String(index + 1));
@@ -870,7 +872,7 @@
           input.min = field.minimum_value ?? (rating ? 1 : measurementFields.get(key)?.min);
           input.max = field.maximum_value ?? (rating ? 10 : measurementFields.get(key)?.max ?? '');
           input.step = rating ? 1 : 0.01;
-          const unit = rating ? (key === 'mood' ? '1–10' : '') : measurementFields.get(key)?.unit;
+          const unit = rating ? (key === 'mood' || key === 'felt_healthy' ? '1–10' : '') : measurementFields.get(key)?.unit;
           if (unit) {
             const hint = element(document, 'span', 'rva-checkin-unit', unit);
             hint.id = prompt.id + '-unit';
