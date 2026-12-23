@@ -598,3 +598,33 @@ test('the group preview checks HHL workspace access with the signed-in TEST acco
   assert.equal(calls[1].url,'/api/health-hope-live/staff');
   assert.equal(calls[1].headers.apikey,undefined);
 });
+
+test('the coach roster route loads only managed groups and clears on sign-out',async t => {
+  for (const coach of [true,false]) {
+    const {w,read,doc} = page(t,'portal/health-hope-live');
+    w.history.replaceState(null,'','#groups');
+    const actor={user:{id:coach?'coach':'member'},access_token:'test'};
+    const calls=[];
+    const el = id=>doc.getElementById('hhl-'+id);
+    w.HTMLDialogElement.prototype.showModal=function(){ this.open=true; };
+    w.HTMLDialogElement.prototype.close=function(){ this.open=false; };
+    w.supabase={createClient:()=>({
+      auth:{getSession:async()=>({data:{session:actor}}),onAuthStateChange:()=>{}},
+      rpc(name){
+        calls.push(name);
+        return {abortSignal:async()=>coach ? {data:[{id:lease.id,name:'Walking',group_type:'Club'}]} : {error:{code:'42501'}}};
+      }
+    })};
+    w.eval(read('portal/health-hope-live.js'));
+    await rendered();
+    assert.deepEqual(calls,['my_managed_groups']);
+    assert.equal(el('staff-management').hidden,true);
+    assert.equal(el('groups').open,coach);
+    assert.equal(el('coach-groups').hidden,!coach);
+    if (coach) assert.match(el('group-picker').textContent,/Walking · Club/);
+    else assert.match(el('staff-status').textContent,/cannot manage groups/);
+    w.dispatchEvent(new w.Event('pagehide'));
+    assert.equal(el('groups').open,false);
+    assert.doesNotMatch(el('group-picker').textContent,/Walking/);
+  }
+});

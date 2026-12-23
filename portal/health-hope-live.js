@@ -108,7 +108,7 @@
   });
   window.matchMedia?.('(max-width: 900px)').addEventListener?.('change', () => setMenu(false));
   window.addEventListener('hashchange', () => {
-    if (window.location.hash === '#team-meetings' || !el('hhl-team-view').hidden) return void boot();
+    if (window.location.hash === '#groups' || !coachPanel.hidden || window.location.hash === '#team-meetings' || !el('hhl-team-view').hidden) return void boot();
     if (allowed && window.location.hash !== '#hhl-staff-main') showPage(window.location.hash.slice(1), {focus: true});
   });
 
@@ -135,6 +135,7 @@
     historyOpener = null;
     searchCriteria = {};
     eventFilter.replaceChildren(new Option('All events and dates',''));
+    coachPanel.hidden = true;
     el('hhl-team-view').hidden = true;
     el('hhl-team-list').replaceChildren();
     el('hhl-managed-meetings').replaceChildren();
@@ -844,6 +845,29 @@
     const route = window.location.hash;
     showPage(route === '#hhl-staff-main' ? activePage : route.slice(1));
   }
+  // This route opens the same roster as the scheduler, without requesting
+  // event history, registration records or schedule management privileges.
+  const coachPanel = el('hhl-coach-groups');
+  function canManageRoster() {
+    return allowed && (!management.hidden || !coachPanel.hidden);
+  }
+  async function showCoachGroups(captured) {
+    notice.textContent = 'Checking group access…';
+    const {data, error} = await client.rpc('my_managed_groups').abortSignal(AbortSignal.timeout(15000));
+    if (captured !== epoch) return;
+    if (error || !Array.isArray(data)) {
+      notice.textContent = error?.code === '42501' ? 'This account cannot manage groups.' : 'Could not load your groups. Refresh to try again.';
+      return;
+    }
+    allowed = true;
+    coachPanel.hidden = false;
+    el('hhl-sign-in').hidden = true;
+    workspaceTitle.textContent = 'Manage groups';
+    document.querySelector('.hhl-staff-schedule').hidden = true;
+    notice.textContent = '';
+    loadGroups(data, [], true);
+    openGroups();
+  }
   async function boot() {
     if (signingOut) return;
     clear();
@@ -858,7 +882,8 @@
       }
       currentUser = session.user.id;
       logout.hidden = false;
-      if (window.location.hash === '#team-meetings') await showTeamSchedule();
+      if (window.location.hash === '#groups') await showCoachGroups(captured);
+      else if (window.location.hash === '#team-meetings') await showTeamSchedule();
       else await load();
     } catch(error) {
       if (captured === epoch) notice.textContent = error.message;
@@ -928,6 +953,10 @@
     groupSelect.add(new Option(groupLabel(group), group.id));
   }
   function showGroupSchedule(groupId) {
+    if (!coachPanel.hidden) {
+      groupLinks.replaceChildren(node('p', 'Group type · ' + (groups.get(groupId).group_type || 'Unspecified')));
+      return;
+    }
     const linked = linkedClasses.filter(item => item.group_id === groupId);
     groupLinks.replaceChildren(node('h3', 'Group schedule'));
     if (groupProgramming) groupLinks.append(node('p', 'Group type · ' + (groups.get(groupId).group_type || 'Unspecified')));
@@ -1002,9 +1031,9 @@
     return row;
   }
   async function requestGroup(action = 'group-roster', payload = {}) {
-    if (!allowed || management.hidden || !groupDialog.open || groupControls.disabled) return;
+    if (!canManageRoster() || !groupDialog.open || groupControls.disabled) return;
     const captured = epoch, request = ++groupRequest;
-    const current = () => captured === epoch && request === groupRequest && groupDialog.open && !management.hidden;
+    const current = () => captured === epoch && request === groupRequest && groupDialog.open && canManageRoster();
     groupControls.disabled = groupUse.hidden = true;
     groupStatus.textContent = action === 'group-roster' ? 'Loading members…' : 'Saving…';
     groupMembers.replaceChildren();
@@ -1037,7 +1066,7 @@
       if (!candidates.length) groupCandidates.append(node('p','No matching accounts.'));
       if (candidates.length === 25) groupCandidates.append(node('p','First 25 results. Refine your search to see more.'));
       groupStatus.textContent = saved + members.length + (members.length === 1 ? ' member' : ' members') + ' in ' + groups.get(group_id).name + '.';
-      groupUse.hidden = false;
+      groupUse.hidden = !coachPanel.hidden;
     } catch (error) {
       if (!current()) return;
       if (error?.code === '42501') {
@@ -1053,14 +1082,14 @@
     }
   }
   function openGroups() {
-    if (!allowed || management.hidden || groupSelect.disabled) return;
+    if (!canManageRoster() || groupSelect.disabled) return;
     resetRoster();
     groupPicker.value = groupSelect.value || '';
     groupDialog.showModal();
     if (groupPicker.value) void requestGroup();
     else (groups.size ? groupPicker : groupName).focus();
   }
-  el('hhl-manage-groups').onclick = el('hhl-edit-groups').onclick = openGroups;
+  el('hhl-open-roster').onclick = el('hhl-manage-groups').onclick = el('hhl-edit-groups').onclick = openGroups;
   el('hhl-group-close').onclick = () => groupDialog.close();
   groupDialog.onclose = () => { if (!groupDialog.open) resetRoster(); };
   groupPicker.onchange = () => {

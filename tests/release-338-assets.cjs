@@ -29,11 +29,11 @@ test('the allowlist covers the original 84 changed static assets, with Option B 
     assert.ok(fs.lstatSync(path.join(root, file)).isFile(), file);
   }
   assert.equal(all.length, new Set(all).size);
-  assert.deepEqual(release.member_progress, ['member/progress/progress.js']);
-  assert.deepEqual(all.slice(-1), release.member_progress);
+  assert.deepEqual(release.member_progress, ['member/progress/progress.js', 'member/progress/progress.css']);
+  assert.deepEqual(all.slice(-release.member_progress.length), release.member_progress);
   assert.deepEqual(release.local_day, ['member/navigation/local-day.js', 'member/challenges/index.html']);
   for (const file of release.local_day) assert.ok(all.includes(file));
-  const paths = all.slice(0, -1).filter(file => !nutrition.includes(file) && !release.local_day.includes(file));
+  const paths = all.slice(0, -release.member_progress.length).filter(file => !nutrition.includes(file) && !release.local_day.includes(file));
   const head = '8359afb6a3518ff0c65d0e41e9eb84603cdeb4c4';
   const main = 'dfc919235522376805c90b6cbee633c2b5dfd308';
   // CI checks out full history. An exported tree can use the independent path digest.
@@ -144,7 +144,7 @@ test('the weekly check-in ships the entire Progress page and coach review', () =
     'member/progress/weekly-checkin.css', 'portal/index.html', 'portal/portal-coaching.js', 'portal/portal-coaching.css',
   ]) assert.ok(paths.has(file), file);
   const locked = require('../config/release-338-inventory.json');
-  for (const file of ['member/progress/page.css', 'member/progress/progress.css']) {
+  for (const file of ['member/progress/page.css']) {
     assert.equal(digest(read(file), 'sha1'), locked.find(([name]) => name === file)[2], file);
   }
 });
@@ -279,6 +279,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
   for (const page of ['enrollment-thank-you.html', 'member/app/index.html', 'member/roadmap/index.html']) {
     assert.match(output(page), /src="\/member\/app\/pending-agreement\.js"/);
   }
+  assert.equal(output('member/progress/progress.css'), read('member/progress/progress.css'));
   assert.match(output('member/progress/index.html'), /weekly-checkin\.css\?v=20261221/);
   assert.match(output('member/progress/index.html'), /bowel-logging\.js\?v=20261221[\s\S]+progress\.js\?v=drivers-20261223"/);
   assert.match(output('member/progress/index.html'), /page\.js\?v=drivers-20261223/);
@@ -321,7 +322,7 @@ test('full builder writes the review overlay, keeps locked sections and all unre
       window.close();
     }
   });
-  assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=17"/);
+  assert.match(output('portal/health-hope-live.html'), /health-hope-live\.js\?v=18"/);
   await t.test('the locked contact drawer loads a single functional member recovery action', async t => {
     const { window } = new JSDOM(output('portal/index.html'), { runScripts: 'outside-only' });
     t.after(() => window.close());

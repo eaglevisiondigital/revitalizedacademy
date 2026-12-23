@@ -8,7 +8,7 @@
   <script src="/runtime-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.js" defer></script>
   <script src="/portal/portal-dashboard-switcher.js" defer></script>
-  <script src="/portal/health-hope-live.js?v=17" defer></script>
+  <script src="/portal/health-hope-live.js?v=18" defer></script>
   <link rel="stylesheet" href="/portal/affiliate-office/office.css">
   <link rel="stylesheet" href="/portal/portal-dashboard-switcher.css">
   <link rel="stylesheet" href="/portal/health-hope-live.css?v=13">
@@ -95,6 +95,48 @@
       <p id="hhl-staff-status" role="status">Checking staff access…</p>
       <a class="button" id="hhl-sign-in" href="/portal/" hidden>Sign in through the staff portal</a>
 
+      <section class="panel" id="hhl-coach-groups" hidden>
+        <h2>Member groups</h2>
+        <p>Create a group or select one to add and remove members. Each change applies to every session linked to the group.</p>
+        <button class="button primary" id="hhl-open-roster" type="button" aria-haspopup="dialog">Manage groups</button>
+      </section>
+      <dialog id="hhl-groups" class="office-dialog" aria-labelledby="hhl-groups-title">
+        <div class="dialog-inner">
+          <div class="dialog-heading">
+            <h2 id="hhl-groups-title">Member groups</h2>
+            <button id="hhl-group-close" type="button" class="button">Close</button>
+          </div>
+          <p>Add each account separately. Changes apply immediately to every session linked to this group.</p>
+          <fieldset id="hhl-group-controls">
+            <legend class="sr-only">Manage member groups</legend>
+            <form id="hhl-create-group">
+              <label>New group name<input id="hhl-group-name" class="field" maxlength="80" required autocomplete="off" placeholder="e.g. Family movement"></label>
+              <label hidden>Group type<input id="hhl-group-type" class="field" maxlength="60" required disabled autocomplete="off" placeholder="e.g. Family coaching"></label>
+              <button type="submit" class="button primary">Create group</button>
+            </form>
+            <label>Group<select class="field" id="hhl-group-picker"></select></label>
+            <div id="hhl-group-detail" hidden>
+              <div id="hhl-group-links"></div>
+              <form id="hhl-group-search">
+                <label>Find an account<input id="hhl-group-query" type="search" class="field" maxlength="80" placeholder="Name or contact ID" autocomplete="off"></label>
+                <button type="submit" class="button">Search</button>
+              </form>
+              <div class="hhl-group-lists">
+                <section aria-labelledby="hhl-candidates-title">
+                  <h3 id="hhl-candidates-title">Available accounts</h3>
+                  <div id="hhl-group-candidates"></div>
+                </section>
+                <section aria-labelledby="hhl-members-title">
+                  <h3 id="hhl-members-title">Group members</h3>
+                  <div id="hhl-group-members"></div>
+                </section>
+              </div>
+            </div>
+          </fieldset>
+          <p id="hhl-group-status" role="status"></p>
+          <button id="hhl-group-use" class="button primary" type="button" hidden>Use this group</button>
+        </div>
+      </dialog>
       <section class="panel" id="hhl-team-view" hidden>
         <h2>Next eight weeks</h2>
         <div id="hhl-team-list"></div>
@@ -188,43 +230,6 @@
             </div>
             <p>Published sessions appear in member Events. Repeating sessions keep the same Eastern time when clocks change.</p>
             <p id="hhl-programming-help" hidden>Open Manage groups to add members and check the group schedule. Under Member access, choose a saved type or create one for future sessions.</p>
-            <dialog id="hhl-groups" class="office-dialog" aria-labelledby="hhl-groups-title">
-              <div class="dialog-inner">
-                <div class="dialog-heading">
-                  <h2 id="hhl-groups-title">Member groups</h2>
-                  <button id="hhl-group-close" type="button" class="button">Close</button>
-                </div>
-                <p>Add each account separately. Changes apply immediately to every session linked to this group.</p>
-                <fieldset id="hhl-group-controls">
-                  <legend class="sr-only">Manage member groups</legend>
-                  <form id="hhl-create-group">
-                    <label>New group name<input id="hhl-group-name" class="field" maxlength="80" required autocomplete="off" placeholder="e.g. Family movement"></label>
-                    <label hidden>Group type<input id="hhl-group-type" class="field" maxlength="60" required disabled autocomplete="off" placeholder="e.g. Family coaching"></label>
-                    <button type="submit" class="button primary">Create group</button>
-                  </form>
-                  <label>Group<select class="field" id="hhl-group-picker"></select></label>
-                  <div id="hhl-group-detail" hidden>
-                    <div id="hhl-group-links"></div>
-                    <form id="hhl-group-search">
-                      <label>Find an account<input id="hhl-group-query" type="search" class="field" maxlength="80" placeholder="Name or contact ID" autocomplete="off"></label>
-                      <button type="submit" class="button">Search</button>
-                    </form>
-                    <div class="hhl-group-lists">
-                      <section aria-labelledby="hhl-candidates-title">
-                        <h3 id="hhl-candidates-title">Available accounts</h3>
-                        <div id="hhl-group-candidates"></div>
-                      </section>
-                      <section aria-labelledby="hhl-members-title">
-                        <h3 id="hhl-members-title">Group members</h3>
-                        <div id="hhl-group-members"></div>
-                      </section>
-                    </div>
-                  </div>
-                </fieldset>
-                <p id="hhl-group-status" role="status"></p>
-                <button id="hhl-group-use" class="button primary" type="button" hidden>Use this group</button>
-              </div>
-            </dialog>
             <div id="hhl-classes"></div>
             <section id="hhl-internal-meetings" hidden>
               <div class="panel-heading">
