@@ -14,10 +14,10 @@ const read = file => fs.readFileSync(path.join(__dirname, file));
 function guard(env, output) {
   assert.equal(env.NETLIFY, 'true');
   assert.equal(env.CONTEXT, 'deploy-preview');
-  assert([env.HEAD, env.BRANCH].includes(branch));
+  assert([env.HEAD, env.BRANCH].some(ref => [branch, 'pull/430/head', 'refs/pull/430/head'].includes(ref)));
   assert.equal(env.SITE_ID, 'ece0f6f3-6c3d-46e6-bb51-95ce1ccefb06');
   assert.match(env.COMMIT_REF, /^[a-f0-9]{40}$/);
-  assert.match(env.REVIEW_ID, /^[1-9]\d*$/);
+  assert.equal(env.REVIEW_ID, '430');
   assert.match(env.DEPLOY_ID, /^[a-f0-9]{24}$/);
   assert.equal(env.DEPLOY_PRIME_URL, 'https://deploy-preview-' + env.REVIEW_ID + '--revitalizedacademy.netlify.app');
   assert.equal(env.DEPLOY_URL, 'https://' + env.DEPLOY_ID + '--revitalizedacademy.netlify.app');
@@ -44,7 +44,7 @@ async function build(env, output) {
   const dir = fs.mkdtempSync(path.join(root, '.staging-private-338-food-'));
   try {
     for (const file of ['package.json', 'package-lock.json']) fs.writeFileSync(path.join(dir, file), read(file));
-    execFileSync('npm', ['ci', '--prefix', dir, '--ignore-scripts', '--no-audit', '--no-fund'], { stdio: 'inherit' });
+    execFileSync('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: dir, stdio: 'inherit' });
     const pkg = path.join(dir, 'node_modules/@electric-sql/pglite');
     const out = path.join(dir, 'dist');
     const files = {};
