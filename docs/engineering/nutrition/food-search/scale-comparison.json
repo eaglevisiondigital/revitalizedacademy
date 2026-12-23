@@ -1,0 +1,398 @@
+{
+  "schema": "USDA member search",
+  "profile": "Reduced profile size, 355000 public USDA names, isolated PostgreSQL 17.12 over loopback",
+  "runs": 3,
+  "rows": [
+    {
+      "query": "banana",
+      "before": {
+        "first": "Bananas, overripe, raw",
+        "returned": 15,
+        "times_ms": [
+          19,
+          10,
+          8
+        ],
+        "median_ms": 10
+      },
+      "after": {
+        "first": "Bananas, raw",
+        "returned": 15,
+        "times_ms": [
+          91,
+          227,
+          85
+        ],
+        "median_ms": 91
+      }
+    },
+    {
+      "query": "eggs",
+      "before": {
+        "first": "Egg, yolk, dried",
+        "returned": 15,
+        "times_ms": [
+          13,
+          8,
+          9
+        ],
+        "median_ms": 9
+      },
+      "after": {
+        "first": "Egg, whole, raw, fresh",
+        "returned": 15,
+        "times_ms": [
+          110,
+          117,
+          127
+        ],
+        "median_ms": 117
+      }
+    },
+    {
+      "query": "brown rice",
+      "before": {
+        "first": "Flour, rice, brown",
+        "returned": 15,
+        "times_ms": [
+          6,
+          4,
+          5
+        ],
+        "median_ms": 5
+      },
+      "after": {
+        "first": "Rice, brown, long-grain, raw (Includes foods for USDA's Food Distribution Program)",
+        "returned": 15,
+        "times_ms": [
+          39,
+          45,
+          41
+        ],
+        "median_ms": 41
+      }
+    },
+    {
+      "query": "chicken bre",
+      "before": {
+        "first": null,
+        "returned": 0,
+        "times_ms": [
+          1,
+          1,
+          1
+        ],
+        "median_ms": 1
+      },
+      "after": {
+        "first": "Chicken, breast, meat and skin, raw",
+        "returned": 15,
+        "times_ms": [
+          106,
+          105,
+          109
+        ],
+        "median_ms": 106
+      }
+    },
+    {
+      "query": "greek yog",
+      "before": {
+        "first": null,
+        "returned": 0,
+        "times_ms": [
+          1,
+          0,
+          1
+        ],
+        "median_ms": 1
+      },
+      "after": {
+        "first": "Yogurt, Greek, plain, nonfat",
+        "returned": 15,
+        "times_ms": [
+          84,
+          92,
+          157
+        ],
+        "median_ms": 92
+      }
+    },
+    {
+      "query": "oatmeal",
+      "before": {
+        "first": "Cookies, oatmeal, soft, with raisins",
+        "returned": 15,
+        "times_ms": [
+          8,
+          5,
+          4
+        ],
+        "median_ms": 5
+      },
+      "after": {
+        "first": "Oats, whole grain, steel cut",
+        "returned": 15,
+        "times_ms": [
+          157,
+          155,
+          231
+        ],
+        "median_ms": 157
+      }
+    },
+    {
+      "query": "pb",
+      "before": {
+        "first": "MARKETSIDE · PB & J BAR",
+        "returned": 15,
+        "times_ms": [
+          2,
+          1,
+          1
+        ],
+        "median_ms": 1
+      },
+      "after": {
+        "first": "Peanut butter, Creamy",
+        "returned": 15,
+        "times_ms": [
+          166,
+          215,
+          178
+        ],
+        "median_ms": 178
+      }
+    },
+    {
+      "query": "jif peanut butter",
+      "before": {
+        "first": "JIF · CREAMY PEANUT BUTTER",
+        "returned": 15,
+        "times_ms": [
+          1,
+          1,
+          1
+        ],
+        "median_ms": 1
+      },
+      "after": {
+        "first": "JIF · CREAMY PEANUT BUTTER",
+        "returned": 15,
+        "times_ms": [
+          6,
+          7,
+          6
+        ],
+        "median_ms": 6
+      }
+    },
+    {
+      "query": "chobani greek yogurt",
+      "before": {
+        "first": "Yogurt, Greek, Blueberry, CHOBANI",
+        "returned": 15,
+        "times_ms": [
+          2,
+          2,
+          2
+        ],
+        "median_ms": 2
+      },
+      "after": {
+        "first": "CHOBANI · GREEK YOGURT, PLAIN",
+        "returned": 15,
+        "times_ms": [
+          13,
+          14,
+          14
+        ],
+        "median_ms": 14
+      }
+    },
+    {
+      "query": "mountain high yoghurt",
+      "before": {
+        "first": "MOUNTAIN HIGH · MILK YOGHURT, PEACH",
+        "returned": 15,
+        "times_ms": [
+          1,
+          1,
+          1
+        ],
+        "median_ms": 1
+      },
+      "after": {
+        "first": "MOUNTAIN HIGH · PLAIN GREEK YOGHURT, PLAIN",
+        "returned": 15,
+        "times_ms": [
+          4,
+          4,
+          4
+        ],
+        "median_ms": 4
+      }
+    },
+    {
+      "query": "turkey",
+      "before": {
+        "first": "Turkey, ground, 93% lean/ 7% fat, raw",
+        "returned": 15,
+        "times_ms": [
+          10,
+          8,
+          8
+        ],
+        "median_ms": 8
+      },
+      "after": {
+        "first": "Turkey, whole, meat only, raw",
+        "returned": 15,
+        "times_ms": [
+          97,
+          100,
+          104
+        ],
+        "median_ms": 100
+      }
+    },
+    {
+      "query": "steak",
+      "before": {
+        "first": "Beef, tenderloin steak, raw",
+        "returned": 15,
+        "times_ms": [
+          6,
+          6,
+          5
+        ],
+        "median_ms": 6
+      },
+      "after": {
+        "first": "Beef, tenderloin steak, raw",
+        "returned": 15,
+        "times_ms": [
+          70,
+          72,
+          71
+        ],
+        "median_ms": 71
+      }
+    },
+    {
+      "query": "apple",
+      "before": {
+        "first": "Apples, gala, with skin, raw",
+        "returned": 15,
+        "times_ms": [
+          18,
+          21,
+          15
+        ],
+        "median_ms": 18
+      },
+      "after": {
+        "first": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)",
+        "returned": 15,
+        "times_ms": [
+          237,
+          292,
+          244
+        ],
+        "median_ms": 244
+      }
+    },
+    {
+      "query": "zznomatch123",
+      "before": {
+        "first": null,
+        "returned": 0,
+        "times_ms": [
+          1,
+          1,
+          1
+        ],
+        "median_ms": 1
+      },
+      "after": {
+        "first": null,
+        "returned": 0,
+        "times_ms": [
+          1,
+          1,
+          1
+        ],
+        "median_ms": 1
+      }
+    },
+    {
+      "query": "che",
+      "before": {
+        "first": "PETITS PAINS · BRIO-CHE SLIDER BUNS",
+        "returned": 4,
+        "times_ms": [
+          1,
+          1,
+          1
+        ],
+        "median_ms": 1
+      },
+      "after": {
+        "first": "Cherimoya, raw",
+        "returned": 15,
+        "times_ms": [
+          1476,
+          1414,
+          1486
+        ],
+        "median_ms": 1476
+      }
+    },
+    {
+      "query": "pea",
+      "before": {
+        "first": "Blackeye pea, dry",
+        "returned": 15,
+        "times_ms": [
+          9,
+          6,
+          5
+        ],
+        "median_ms": 6
+      },
+      "after": {
+        "first": "Peas, green, raw",
+        "returned": 15,
+        "times_ms": [
+          465,
+          508,
+          521
+        ],
+        "median_ms": 508
+      }
+    },
+    {
+      "query": "milk",
+      "before": {
+        "first": "Sweetened condensed milk",
+        "returned": 15,
+        "times_ms": [
+          25,
+          25,
+          21
+        ],
+        "median_ms": 25
+      },
+      "after": {
+        "first": "Milk, whole, 3.25% milkfat, with added vitamin D",
+        "returned": 15,
+        "times_ms": [
+          370,
+          367,
+          374
+        ],
+        "median_ms": 370
+      }
+    }
+  ]
+}
