@@ -184,6 +184,20 @@ function prepare({ source, output, inventoryFile }) {
 }
 
 function writeCandidate({ source, output, baseline, overlay, inventoryFile }) {
+  // The Founder queue is a locked asset. Extend the same script in a full
+  // candidate and include the edit in the static receipt. Inventory-only
+  // reviews lack its bytes and cannot stand in for this build.
+  const queue = 'portal/v3-founder-review/founder.js';
+  if (!inventoryFile && baseline.has(queue)) {
+    const input = regularFile(source, queue);
+    if (sha(input, 'sha1') !== baseline.get(queue).hash) throw Error('Changed Founder queue input');
+    const script = Buffer.from(require('./founder-queue.cjs').compose(input.toString('utf8')));
+    const page = overlay.get('portal/index.html').toString('utf8');
+    const reference = queue + '?v=' + sha(input).slice(0, 16);
+    if (page.split(reference).length !== 2) throw Error('Missing or duplicate Founder queue');
+    overlay.set(queue, script);
+    overlay.set('portal/index.html', Buffer.from(page.replace(reference, queue + '?v=' + sha(script).slice(0, 16))));
+  }
   const receipt = {
     stage: inventoryFile ? 'overlay-only' : 'static-only-candidate',
     production_ready: false, function_bundles_included: false,

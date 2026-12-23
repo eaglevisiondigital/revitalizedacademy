@@ -111,8 +111,8 @@ begin
     select coalesce(jsonb_agg(seat order by seat),'[]') into approvals from private.roadmap_queue_events
       where report_id=p_report and proof=item.proof and version=requested and kind='approve';
     select jsonb_agg(jsonb_build_object('version',version,'state',kind,'seat',seat,
-      'reason',reason,'created_at',created_at) order by sequence desc) into history
-      from private.roadmap_queue_events where report_id=p_report and proof=item.proof;
+      'reason',e.reason,'created_at',created_at) order by sequence desc) into history
+      from private.roadmap_queue_events e where report_id=p_report and proof=item.proof;
     return result || jsonb_build_object('document',doc,'history',history,'approvals',approvals);
   end if;
 
