@@ -19,6 +19,17 @@ const eligible = `
 
 const active = eligible + ' AND r.report_id=$2';
 
+// Match the hosted TEST assessment_status binding, including PostgreSQL's
+// jsonb serialization and null source. A different Founder may read a draft.
+// Bind the original generation grant and check the reader's grant separately.
+const requestDigest = grant => `encode(sha256(convert_to(jsonb_build_array(
+  ${grant},r.report_id,r.revision,r.contact_id,r.member_user,r.source,
+  r.intake_revision,r.assessment_revision,r.projection_digest,r.calibration_digest
+)::text,'UTF8')),'hex')`;
+const boundDraft = `${join} JOIN rva_v4_test.drafts d USING(report_id,revision,calibration_digest)
+  ${active} AND r.revision=$3 AND d.document_hash=$4
+    AND d.request_digest=${requestDigest('d.generated_by')}`;
+
 function createFounderStore({mode, pool, verifySession}) {
   if (mode !== 'TEST' || typeof pool?.query !== 'function' || typeof verifySession !== 'function') deny();
 
@@ -82,8 +93,8 @@ function createFounderStore({mode, pool, verifySession}) {
     // row lock is held while awaiting evidence, the member or OpenAI.
     return row(`
       INSERT INTO rva_v4_test.drafts (report_id,revision,generated_by,calibration_digest,
-        source_digest,document_hash,document_bytes,plan_bytes)
-      SELECT r.report_id,r.revision,g.id,r.calibration_digest,$11,$12,$13,$14
+        request_digest,source_digest,document_hash,document_bytes,plan_bytes)
+      SELECT r.report_id,r.revision,g.id,r.calibration_digest,${requestDigest('g.id')},$11,$12,$13,$14
       ${join} JOIN rva_v4_test.member_snapshots s USING(report_id,revision,projection_digest)
       ${active} AND s.active AND s.expires_at>clock_timestamp() AND s.projection_digest=$15
         AND g.can_generate AND g.id=$3 AND r.revision=$4 AND r.calibration_digest=$5
@@ -104,16 +115,14 @@ function createFounderStore({mode, pool, verifySession}) {
         const proof = await row(`
           SELECT g.actor, g.id AS "grantId", d.source_digest AS "sourceDigest",
             d.calibration_digest AS "calibrationDigest"
-          ${join} JOIN rva_v4_test.drafts d USING(report_id,revision,calibration_digest)
-          ${active} AND r.revision=$3 AND d.document_hash=$4`, [...args,key.revision,key.documentHash]);
+          ${boundDraft}`, [...args,key.revision,key.documentHash]);
         return {...key,...proof,scope:'v4-draft',audience:'founder'};
       },
       async readCalibrationBytes(hash) {
         const args = await identity(target.session, target.reportId);
         saved = await row(`
           SELECT r.calibration_bytes, d.document_bytes, d.plan_bytes
-          ${join} JOIN rva_v4_test.drafts d USING(report_id,revision,calibration_digest)
-          ${active} AND r.revision=$3 AND d.document_hash=$4 AND d.calibration_digest=$5`,
+          ${boundDraft} AND d.calibration_digest=$5`,
         [...args,target.revision,target.documentHash,hash]);
         const lock = JSON.parse(saved.calibration_bytes);
         if (lock.synthetic === true || lock.scope !== 'private_founder_review' || lock.complete !== true ||

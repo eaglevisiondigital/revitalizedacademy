@@ -8,6 +8,7 @@ const {isDeepStrictEqual} = require('node:util');
 const {verifyComposition, verifyScores} = require('./v4-founder-draft.cjs');
 const {drivers} = require('../../config/roadmap-v4-review-source.json').rubrics;
 const {verifiedContext,approvedDirections,reviewTitle} = require('./v4-approved-writing.cjs');
+const {regimen,verifyDailyPlan} = require('./v4-daily-plan.cjs');
 const {workingRules} = require('./v4-working-calibration.cjs');
 const ruling = require('../../config/roadmap-v4-openai.json');
 const endpoint = 'https://api.openai.com/v1/responses';
@@ -19,6 +20,16 @@ const schemaObject = properties => ({
 const list = items => ({type: 'array', items});
 const str = {type: 'string'}, number = {type: 'number'};
 const refs = list(str);
+const fixedList = (items,n) => ({...list(items),minItems:n,maxItems:n});
+const daily = schemaObject({
+  endGoal: str, regimen: schemaObject(Object.fromEntries(Object.keys(regimen).map(key => [key,str]))),
+  followups: schemaObject(Object.fromEntries(drivers.map(key => [key,str]))),
+  tracker: str, blocks: fixedList(schemaObject({
+    title: str, days: fixedList(schemaObject({
+      day: {type:'integer'}, guidance: str, directionId: str, evidenceRefs: {...refs,minItems:1}
+    }),10)
+  }),4)
+});
 const driver = schemaObject({
   value: number, whatYourAnswersSuggest: str, whyThisMatters: str, evidenceRefs: refs,
   steps: list(schemaObject({directionId: str, howToStart: str, whyItFits: str}))
@@ -29,7 +40,7 @@ const schema = schemaObject({
   strengths: list(schemaObject({text: str, evidenceRefs: refs})),
   priorities: list(schemaObject({driver: {type:'string', enum: drivers}, reason: str, evidenceRefs: refs})),
   initialChanges: list(str), phases: list(schemaObject({guidance: str})),
-  reviews: list(schemaObject({title: str, guidance: str}))
+  reviews: list(schemaObject({title: str, guidance: str})), daily
 });
 const checks = (ok, code = 'V4_OPENAI_OUTPUT_INVALID') => { if (!ok) throw Error(code); };
 const onlyKeys = (value, expected) => value !== null && typeof value === 'object' &&
@@ -55,6 +66,7 @@ function architecture() {
     audience: 'founder_review_only', ruling: digest(ruling), prior: digest(prior),
     learning: digest(learningRecord()), formulas: digest(formulaEvidence()), writing: digest(writingRules),
     schema: digest(schema), implementation: sha(readFileSync(__filename)),
+    dailyPlan: sha(readFileSync(require.resolve('./v4-daily-plan.cjs'))),
     selectors: sha(readFileSync(require.resolve('./v4-writing-rules.cjs'))),
     editorial: sha(readFileSync(require.resolve('./v4-approved-writing.cjs'))),
     generator: sha(readFileSync(require.resolve('./v4-cited-draft.cjs'))),
@@ -73,6 +85,10 @@ const instructions = [
   'Use the supplied limits for strengths, priorities and changes. initialChanges contains only selected direction IDs.',
   'Output the two private phases and four reviews in the supplied order. No plan timeline in the overview.',
   'Use the exact private review title “Milestone” on days 10, 20 and 30 and “end goal” on day 40. Do not call those points targets.',
+  'In daily, write a brief end goal and a simple tracker. Give each P.A.T.H.S. topic one short line. Leave unsupported topics open for discussion. Never assume beliefs, require purchases, prescribe supplements or imply clearance for training.',
+  'For each Driver, write one concrete follow-up for the coach and client using that Driver’s cited observation. Say what to notice or discuss. Keep it distinct from the starting step and leave future results open.',
+  'Write four titled ten-day blocks, numbered 1 through 40 without gaps. Align every tenth day with its review. For each day, cite a selected directionId and all its evidenceRefs from the same Driver. Keep all daily text to short, plain lines.',
+  'Use only selected steps, within the same change limits. A review day can revisit a reported observation. Never turn a review topic into a new task.',
   'Do not include personal identifiers, URLs, raw field names or diagnostic scores in prose.'
 ].join('\n');
 
@@ -129,7 +145,8 @@ function validateOutput(data, context, input, scores) {
     presentation:{strengths:data.strengths,priorities:data.priorities},
     plan:{
       phases:limits.phases.map((p,i) => ({...p,guidance:line(data.phases[i].guidance)})),
-      reviews:limits.reviewDays.map((day,i) => ({day,title:line(data.reviews[i].title),guidance:line(data.reviews[i].guidance)}))
+      reviews:limits.reviewDays.map((day,i) => ({day,title:line(data.reviews[i].title),guidance:line(data.reviews[i].guidance)})),
+      daily:verifyDailyPlan(data.daily,citations)
     }
   };
   verifyComposition(result,input);

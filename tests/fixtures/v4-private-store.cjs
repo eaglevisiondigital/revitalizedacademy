@@ -11,7 +11,7 @@ const {createFounderStore} = require('../../scripts/backend/v4-founder-store.cjs
 const {prepareV4Scoring} = require('../../scripts/backend/v4-scoring-preparation.cjs');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
-async function setup(t) {
+async function setup(t, interceptedModel) {
   const db = new PGlite();
   t.after(() => db.close());
   for (const name of ['founder-store','roadmap-snapshot']) {
@@ -21,7 +21,7 @@ async function setup(t) {
   const options = {mode:'TEST',pool:db,verifySession:token => actors[token]};
   const store = createFounderStore(options);
   const target = {session:'author',reportId:randomUUID()};
-  const f = fixture(t);
+  const f = fixture(t, interceptedModel);
   const {binding,record} = fictionalMember();
   record.answers.health4 = f.input.intake.health4;
   record.roadmap.ninety_day_goal = f.input.assessment.ninety_day_goal;

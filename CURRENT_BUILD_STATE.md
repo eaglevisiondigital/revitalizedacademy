@@ -1,3 +1,7 @@
+## V4 reproducibility check · December 23, 2026 · Founder TEST only
+
+[Private comparison procedure and open work](docs/operations/v4-reproducibility-20261223.md). The operator check compares a single pinned original with a separately saved API draft. Missing results stay unscored. The candidate fixes the TEST request digest, aligns Driver labels and adds forty daily entries and twelve follow-ups to the private plan. The writer and runtime still need approval. Local tests use fictional inputs. No personal API result, automatic generation or release has been established. The corpus probe and the existing Founder review remain separate.
+
 ## Founder TEST corpus connection preview · December 22, 2026
 
 The preview route and focused regression are staged. The auth gate allows only the dedicated synthetic TEST account. The deployed route verifies one eligible policy excerpt against the December 22 archive commitment. Its live receipt is pending. Founder review generation and release remain held. [Proof steps](docs/operations/v4-founder-corpus-preview-20261222.md)

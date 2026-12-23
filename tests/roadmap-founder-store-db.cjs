@@ -10,6 +10,37 @@ const {setup} = require('./fixtures/v4-private-store.cjs');
 const {createFounderRuntime} = require('../scripts/backend/v4-founder-runtime.cjs');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
+test('TEST draft binds the original request across Founder grants and rejects later changes', async t => {
+  const {db,store,target,output,document,actors} = await setup(t);
+  const request = await store.request(target);
+  const {grantId,reportId,revision,binding,projectionDigest,digest} = request;
+  const key = await store.save(target,request,output);
+  const {rows:[stored]} = await db.query('SELECT generated_by,request_digest FROM rva_v4_test.drafts');
+  // PostgreSQL jsonb arrays delimit these scalar fields with a comma and space.
+  const fields = [grantId,reportId,revision,binding.contact_id,binding.member_user,binding.source,
+    binding.revision,binding.roadmap_revision,projectionDigest,digest];
+  assert.equal(stored.generated_by,grantId);
+  assert.equal(stored.request_digest,sha('[' + fields.map(x => JSON.stringify(x)).join(', ') + ']'));
+  assert.notEqual(stored.request_digest,document.generation.requestDigest);
+  const reader = {...key,session:'reader'};
+  assert.deepEqual((await store.read(reader)).document,document);
+  for (const [sql,value] of [
+    ['UPDATE rva_v4_test.requests SET source=$1',randomUUID()],
+    ['UPDATE rva_v4_test.requests SET projection_digest=$1',sha('other input')],
+    ['UPDATE rva_v4_test.drafts SET generated_by=(SELECT id FROM rva_v4_test.grants WHERE actor=$1)',actors.reader],
+    ['UPDATE rva_v4_test.drafts SET request_digest=$1',document.generation.requestDigest]
+  ]) {
+    await db.exec('BEGIN');
+    try {
+      await db.query(sql,[value]);
+      await assert.rejects(store.read(reader),/V4_FOUNDER_DENIED/);
+      await assert.rejects(store.inbox('author'),/V4_FOUNDER_DENIED/);
+    } finally {
+      await db.exec('ROLLBACK');
+    }
+  }
+});
+
 test('authorized TEST snapshot is atomic, content-bound, single-use, private and always held', async t => {
   const {db,actors,options,store,target,document,output,register,f} = await setup(t);
   const runtime = createFounderRuntime(options);

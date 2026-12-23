@@ -3,6 +3,9 @@
   "approved": false,
   "complete": false,
   "priorReceiptSha256": "a4d7e9166cce6fe1cda9a07735ab5d5215cbfac96e7cf4df537ee25e7b67f772",
-  "implementation": "27c0dab820e57c595645c357bd597d59f92d07a1557c5e85bceb2c92a73eda71",
-  "editorial": "d807972813f76b7d9ebe6d06dc39a49646b87ecacccb47043fa00569d22afccd"
+  "implementation": "66c18abb213b38d5538d2238e3d678b2a3d56aa43797935f3b8e7cf0145578cc",
+  "editorial": "d807972813f76b7d9ebe6d06dc39a49646b87ecacccb47043fa00569d22afccd",
+  "schema": "0c776bb72af2481a158c2cc61ef44f50815357c06c359b3dfded842a87234410",
+  "generator": "19f08fa9aabd2ad459c59f55670475778520bb1c412611a68e4c2bfb3d124d0c",
+  "dailyPlan": "c6517c3b95c71a63cace21f46dea91e725858643d0d54994ba81e856b30080b9"
 }

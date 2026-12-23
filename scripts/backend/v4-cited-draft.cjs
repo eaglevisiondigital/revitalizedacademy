@@ -11,6 +11,7 @@ const {rubrics: {drivers}} = require('../../config/roadmap-v4-review-source.json
 const {source, patterns} = require('../../config/roadmap-v4-health-stages.json');
 const {verifyCalibrationEvidence} = require('./v4-calibration-evidence.cjs');
 const {bindOpenAI} = require('./v4-openai.cjs');
+const {verifyDailyPlan} = require('./v4-daily-plan.cjs');
 const {fields} = require('../../config/roadmap-b4/source-map.json');
 const slots = [...drivers, 'overall'];
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -60,7 +61,7 @@ function createCitedFounderGenerator({readApprovedRuntime, readBoundInput, readC
   readAuthenticatedEvidence, syntheticPreview = false}) {
   // Per-call custody. Bind the provider receipt to this exact held revision.
   return async request => {
-    let receipt;
+    let receipt, daily;
     const generate = createFounderDraftGenerator({
       readBoundInput,
       async readApprovedRuntime(ref) {
@@ -104,6 +105,7 @@ function createCitedFounderGenerator({readApprovedRuntime, readBoundInput, readC
               result = structuredClone(await runtime.compose(input, stage, scores));
             } else {
               ({result, receipt} = await writer(input, stage, scores));
+              daily = result.plan.daily;
             }
             verifyComposition(result, input);
             // Do not store raw answers, debug data or plan fields beside the
@@ -120,14 +122,19 @@ function createCitedFounderGenerator({readApprovedRuntime, readBoundInput, readC
     const output = await generate(request);
     if (syntheticPreview === true) return output;
     requireLock(receipt?.provider === 'openai');
-    const documentBytes = JSON.stringify({...JSON.parse(output.documentBytes), generation:receipt});
-    return {...output,documentBytes,documentHash:sha(documentBytes)};
+    // The original projection keeps just the two phases and four reviews.
+    // Bind the schedule to those same private bytes before hashing the draft.
+    const planBytes = JSON.stringify({...JSON.parse(output.planBytes),
+      daily:verifyDailyPlan(daily,receipt.citations)});
+    const documentBytes = JSON.stringify({...JSON.parse(output.documentBytes),
+      planDigest:sha(planBytes), generation:receipt});
+    return {...output,planBytes,documentBytes,documentHash:sha(documentBytes)};
   };
 }
 
 function createCitedFounderRead({authorizeFounder, readPrivateV4, readCalibrationBytes}) {
   return async request => {
-    let lock;
+    let lock, planBytes;
     const read = createFounderRead({
       authorizeFounder,
       async readPrivateV4(target, grant) {
@@ -135,7 +142,9 @@ function createCitedFounderRead({authorizeFounder, readPrivateV4, readCalibratio
         // Keep this asynchronous work inside the two grant checks.
         requireLock(typeof readCalibrationBytes === 'function');
         lock = await readCalibrationBytes(grant.calibrationDigest);
-        return readPrivateV4(target, grant);
+        const saved = await readPrivateV4(target, grant);
+        planBytes = saved?.planBytes;
+        return saved && {...saved,planBytes};
       }
     });
     const result = await read(request);
@@ -160,6 +169,13 @@ function createCitedFounderRead({authorizeFounder, readPrivateV4, readCalibratio
         .filter(x => x.id.startsWith('FD27-')).map(x => x.id)));
       requireLock(Array.isArray(changes) && changes.length <= 3 && new Set(changes).size === changes.length &&
         changes.every(id => eligible.has(id)));
+      // Only the newer writer requires the schedule. Never synthesize daily
+      // guidance for a historical two-phase plan or an unbound extension.
+      const plan = JSON.parse(planBytes);
+      if (Object.hasOwn(adopted.architecture,'dailyPlan')) {
+        requireLock(digest(adopted.architecture.dailyPlan));
+        coachingPlan.daily = verifyDailyPlan(plan.daily,proof.citations);
+      } else requireLock(!Object.hasOwn(plan,'daily'));
     }
     const map = adopted.scoreSources;
     if (!isDeepStrictEqual(citedScores(document.scores, map), document.scores)) throw Error('V4_SCORE_SOURCE_UNBOUND');

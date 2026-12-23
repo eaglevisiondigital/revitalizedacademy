@@ -50,6 +50,7 @@ CREATE TABLE rva_v4_test.drafts (
   revision integer NOT NULL,
   generated_by uuid NOT NULL,
   calibration_digest text NOT NULL,
+  request_digest text NOT NULL CHECK (request_digest ~ '^[a-f0-9]{64}$'),
   source_digest text NOT NULL CHECK (source_digest ~ '^[a-f0-9]{64}$'),
   document_hash text NOT NULL,
   document_bytes text NOT NULL,

@@ -4,10 +4,11 @@
 // Reading an existing draft always requires the exact private revision.
 const {createHash} = require('node:crypto');
 const {createFounderRuntime} = require('./v4-founder-runtime.cjs');
-const {drivers} = require('../../js/vitality-roadmap-b4-coverage.js');
+const {scoreNames: labels} = require('./v4-test-score-names.cjs');
 const {extendedEvidence} = require('./v4-extended-evidence.cjs');
 const {reviewTitle} = require('./v4-approved-writing.cjs');
-const labels = Object.fromEntries(drivers);
+const {regimen} = require('./v4-daily-plan.cjs');
+const drivers = Object.entries(labels).filter(([key]) => key !== 'overall');
 const html = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;')
   .replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const each = (rows,fn) => rows.map(fn).join('');
@@ -73,6 +74,17 @@ function chart(scores) {
       points="${drivers.map(([key],i) => point(i,scores.drivers[key].value*1.04).join(',')).join(' ')}"/>
     </svg><figcaption>12 Drivers · 0 to 100</figcaption></figure>`;
 }
+function schedule(daily) {
+  if (!daily) return '';
+  return `<h3>End goal</h3><p>${html(daily.endGoal)}</p>
+    <h3>P.A.T.H.S. daily regimen</h3><ul>${each(Object.entries(regimen),([key,label]) =>
+      `<li><strong>${label}</strong> · ${html(daily.regimen[key])}</li>`)}</ul>
+    <h3>Daily tracker</h3><p>${html(daily.tracker)}</p>
+    <h3>What to review with your coach</h3><ul>${each(drivers,([key,title]) =>
+      `<li><strong>${html(title)}</strong> · ${html(daily.followups[key])}</li>`)}</ul>
+    ${each(daily.blocks,block => `<h3>Days ${block.days[0].day}–${block.days.at(-1).day} · ${html(block.title)}</h3>
+      <ol start="${block.days[0].day}">${each(block.days,row => `<li>${html(row.guidance)}</li>`)}</ol>`)}`;
+}
 function render({document:doc,coachingPlan:plan,revision}) {
   const {scores,healthStage,roadmap,presentation} = doc;
   const {directions} = extendedEvidence();
@@ -98,6 +110,7 @@ function render({document:doc,coachingPlan:plan,revision}) {
     })}
     <section class="private"><h2>Private coaching plan</h2><div class="pair">
       ${each(plan.phases,row => `<div><h3>Days ${row.from}–${row.through} · ${html(row.title)}</h3><p>${html(row.guidance)}</p></div>`)}
+    </div>${schedule(plan.daily)}<div class="pair">
       ${each(plan.reviews,row => `<div class="review"><h3>Day ${row.day} · ${html(row.title)}</h3><p>${html(row.guidance)}</p></div>`)}
     </div></section>
     <footer>Private TEST draft. Member access, delivery and exports are locked.</footer>`;

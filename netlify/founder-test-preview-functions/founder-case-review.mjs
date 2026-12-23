@@ -1,10 +1,11 @@
+import {scoreNames as labels} from '../../scripts/backend/v4-test-score-names.cjs';
 import {randomBytes} from 'node:crypto';
 import {isTestPublishableKey, verifyTestSession} from '../../scripts/backend/v4-test-session.cjs';
 
 const origin = 'https://ferlxtisjxdvkjkgkqiy.supabase.co';
 const route = '/founder-review/v4/case';
 const headers = {'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow, noarchive','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY'};
-const scoreNames=['Overall Health Score','Cellular Hydration','Systemic Detoxification','Electrobiology Regulation','The Living Diet','Functional Training','Holistic Recovery','G.I. Renovation','Hormonal Balancing','Neural Repatterning','Wise Budgeting','Mentality Realignment','Momentum Regimens'];
+const scoreNames=[labels.overall,...Object.values(labels).filter(label=>label!==labels.overall)];
 const manifest='33bf4f5dbdd0fb609654c61a717d63cea2ca7f2d6a7bcd1c569b8437277d655a';
 function json(code,status,extra={}) {return Response.json({code,...extra},{status,headers});}
 function page(key) {

@@ -47,6 +47,8 @@ test('only the pinned OpenAI API request can supply the writer response', async 
   assert.deepEqual(Object.keys(receipt.citations),keys);
   assert.equal(verifyComposition(result,f.input).reviews.length,4);
   assert.deepEqual(result.plan.reviews.map(r => r.title),['Milestone','Milestone','Milestone','end goal']);
+  assert.deepEqual(result.plan.daily,f.answer.daily);
+  assert.equal(body.text.format.schema.properties.daily.properties.blocks.minItems,4);
   for (const k of keys) {
     const source = f.context.drivers[k].steps[0];
     const step = result.roadmap.drivers[k].sections.recommendedNextSteps[0];
@@ -124,6 +126,33 @@ test('changed scores, invented sources, empty sections, unsafe links and altered
   }
 });
 
+test('daily plan requires the complete schedule, plain text and verified Driver evidence', async t => {
+  const f = fixture(t), original = f.answer.daily;
+  for (const edit of [
+    x => delete x.regimen.training, x => { x.regimen.sleep = '  '; },
+    x => { x.endGoal = '<script>'; }, x => { x.tracker = 'example@test.invalid'; },
+    x => { x.regimen.prayer = 'www.example.org'; }, x => { x.tracker = 'a\nb'; },
+    x => x.blocks.pop(), x => x.blocks[1].days.pop(), x => { x.blocks[2].days[0].day = 20; },
+    x => { x.blocks[3].days[9].day = 41; }, x => { x.blocks[1].title = ''; },
+    x => { x.blocks[0].days[0].guidance = 'health_interference'; },
+    x => { delete x.followups.wise_budgeting; },
+    x => { x.followups.momentum_regimens = ' '; },
+    x => { x.followups.cellular_hydration = '<div>'; },
+    x => { x.blocks[0].days[0].directionId = 'invented'; },
+    x => { x.blocks[0].days[0].directionId = f.answer.drivers[keys[1]].steps[0].directionId; },
+    x => { x.blocks[0].days[0].raw = 'extra'; },
+    x => { x.blocks[0].days[0].evidenceRefs = []; },
+    x => { x.blocks[0].days[0].evidenceRefs = ['ninety_day_goal']; },
+    x => { x.blocks[0].days[0].evidenceRefs = ['made_up']; }
+  ]) {
+    f.answer.daily = structuredClone(original);
+    edit(f.answer.daily);
+    await assert.rejects(f.run(),/V4_OPENAI_OUTPUT_INVALID/);
+  }
+  delete f.answer.daily;
+  await assert.rejects(f.run(),/V4_OPENAI_OUTPUT_INVALID/);
+});
+
 test('all-run evidence adds authenticated V2, V3 and correction coverage to the original three chains', () => {
   const entries = ['v2','v3','review','correction'].map(kind => ({kind,bytes:Buffer.from('fixture-'+kind)}));
   const archive = {entries, bothFoundersCovered:true, allReviewedReportsCovered:true,
@@ -157,7 +186,8 @@ test('adopted working receipt preserves the former baseline and stops before any
   assert.equal(candidate.complete,false);
   assert.notEqual(candidate.implementation,receipt.architecture.implementation);
   assert.deepEqual({...receipt.architecture,implementation:candidate.implementation,
-    editorial:candidate.editorial},architecture());
+    editorial:candidate.editorial,schema:candidate.schema,generator:candidate.generator,
+    dailyPlan:candidate.dailyPlan},architecture());
   assert.equal(receipt.version,receipt.architecture.version);
   assert.equal(receipt.priorVersion,workingRules().version);
   assert.deepEqual(receipt.knowledge,{records:167,verified:131});
