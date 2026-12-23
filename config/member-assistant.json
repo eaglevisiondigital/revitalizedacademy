@@ -1,0 +1,394 @@
+[
+  {
+    "id": "KB-075",
+    "title": "The Big 10 Exercises For Functional Fitness",
+    "sha256": "b4db943c343eb30eca5f2159ea7ebcd9fb39930c215c9928b297c44c70e3063d",
+    "passages": [
+      {
+        "locator": "Introduction, paragraph 1",
+        "textSha256": "d5547532fd80806156b98f01914673f9a1aa473d662ffc36bb57bb57b4cf634e",
+        "start": 0,
+        "end": 130,
+        "topics": [
+          "What are the Big 10 exercises for?",
+          "What does RVA mean by the Big Ten?",
+          "purpose of the big 10",
+          "big ten functional fitness"
+        ]
+      },
+      {
+        "locator": "Introduction, paragraph 2",
+        "textSha256": "e98acfcc4e2bd37e391473ae6e9854d7a7e7b8af01fb0165b5a1dd71db56cc12",
+        "start": 372,
+        "end": 573,
+        "topics": [
+          "How should beginners approach the Big 10 exercises?",
+          "How do I start the Big Ten?",
+          "How should I start functional fitness?",
+          "beginner big 10 exercises",
+          "starting functional fitness",
+          "big ten for beginners"
+        ]
+      },
+      {
+        "locator": "Bodyweight & Barbell Squats",
+        "textSha256": "57b720b69cc079d435eb9501d82988526a60801ebbd6499934ac5e69043dbacb",
+        "start": 1317,
+        "end": 1443,
+        "topics": [
+          "Why are squats useful in daily life?",
+          "What makes squats functional?",
+          "everyday uses for squats",
+          "benefits of squats"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "KB-076",
+    "title": "The Principles of ReVitalized Gut Health Are Simple",
+    "sha256": "15a124d670d3bba796c3b8eaa708f350096a8b91738006d5a20fd7201f5f8129",
+    "passages": [
+      {
+        "locator": "Basics of Bowel Transit Time",
+        "textSha256": "fa9477e03d33e365d71062ba04bf0e47b2b259bd62b5a23ca14af74fe93e0f16",
+        "start": 1170,
+        "end": 1319,
+        "topics": [
+          "What is bowel transit time?",
+          "What does BTT measure?",
+          "What does BTT stand for?",
+          "bowel transit time",
+          "BTT"
+        ]
+      },
+      {
+        "locator": "Basics Of Your Gut Microbiome",
+        "textSha256": "7f8989181a75c4c22d3de6a8cf5c9633af0c7f770006cf6a84ebcc102ef053ea",
+        "start": 3028,
+        "end": 3122,
+        "topics": [
+          "What is the gut microbiome?",
+          "What makes up my gut microbiome?",
+          "gut microbiome definition",
+          "gut microbiome"
+        ]
+      },
+      {
+        "locator": "Basics Of Your Gut Microbiome, education",
+        "textSha256": "057c784f83f2bb3152362f738b0f0fda992ff66acdf1fe319cd2ef20ea4795bd",
+        "start": 4847,
+        "end": 4988,
+        "topics": [
+          "What are prebiotics?",
+          "What do pre-biotics do?",
+          "What feeds gut bacteria?",
+          "prebiotics",
+          "food for gut bacteria"
+        ]
+      },
+      {
+        "locator": "The Stress Impact on Gut Health, action",
+        "textSha256": "959763968cea76b6a27389b68351ff8735c004a7e1a75e3dae290b767e041b58",
+        "start": 9367,
+        "end": 9546,
+        "topics": [
+          "How can I practice mindful eating?",
+          "How can I be calmer before a meal?",
+          "How do I practice gratitude at meals?",
+          "mindful eating",
+          "gratitude before meals",
+          "calm before eating"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "KB-077",
+    "title": "Breathing Routines That Everyone Needs To Practice!",
+    "sha256": "5a2cb566fb1c58244d64da520a70d217fd1a31aadd75286d88a5914ddf07827f",
+    "passages": [
+      {
+        "locator": "Introduction, paragraph 3",
+        "textSha256": "b9f55c1516c3c29fbf3a11a8c8acfc3fbf74473316e44cef610e252d4af92295",
+        "start": 422,
+        "end": 584,
+        "topics": [
+          "What is a goal of controlled breathing?",
+          "What is the purpose of controlled breathing?",
+          "controlled breathing goal",
+          "controlled breathing goals"
+        ]
+      },
+      {
+        "locator": "Deep Belly Breathing",
+        "textSha256": "f5e698b57363c16e5f0b31c05d6b9da98f5f65ffc10293b7e9fbba1127b3e335",
+        "start": 2468,
+        "end": 2595,
+        "topics": [
+          "What breathing exercise can I try before sleep?",
+          "What does RVA say about counting breaths at bedtime?",
+          "How do I calm my mind before bed?",
+          "breathing for sleep",
+          "breathing at bedtime",
+          "counting breaths"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "KB-078",
+    "title": "Who is the most important person to be honest with?",
+    "sha256": "d4a061741cc80cd86fe219aa619b179fb326648b99bd8d63f81e53ce673dfa40",
+    "passages": [
+      {
+        "locator": "Paragraph 4",
+        "textSha256": "fcfdb6992d5240f9cf36d62d5259207de89a7368f43bfa7c98d7c561cf302ad6",
+        "start": 225,
+        "end": 319,
+        "topics": [
+          "How do I practice honesty with myself?",
+          "How can I build self-trust?",
+          "being honest with yourself",
+          "building self trust"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "KB-081",
+    "title": "\"Thank you\" isn't something that's said enough!",
+    "sha256": "6b95ace5c71ca5ba7d6d2fe6b9155e67a486d092f1e65cd1f33ac4eaf2eed2a9",
+    "passages": [
+      {
+        "locator": "Paragraph 2",
+        "textSha256": "59b8db9542ad38e984c8957c06f2accd9c73db058af9ce8422d0e61f93a38565",
+        "start": 89,
+        "end": 305,
+        "topics": [
+          "Why say thank you?",
+          "How can I show gratitude to someone?",
+          "Why does a thank you matter?",
+          "saying thank you",
+          "expressing gratitude to others"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "KB-082",
+    "title": "Morning Encouragement",
+    "sha256": "98938f896cb868a85087ea419cfbb34605583616450ae63e6aed82d13f68457c",
+    "passages": [
+      {
+        "locator": "Opening paragraph",
+        "textSha256": "be84182fdb821f1f9212a126f712d6062652daff980682adee1b0a8d50bf382c",
+        "start": 0,
+        "end": 99,
+        "topics": [
+          "Can I have some morning encouragement?",
+          "Could you give me a positive morning message?",
+          "morning encouragement",
+          "morning motivation"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "KB-087",
+    "title": "Chronic Stress & How it Harms Physical Health",
+    "sha256": "87de4a88b4bb38897bb20e387ee22d070bd1262cae16576402427d59bfee2f26",
+    "passages": [
+      {
+        "locator": "Introduction",
+        "textSha256": "eba0fb6c6143c5e9e671dba78fb53dd80bf2154bf9d40d818c93c1a0e104d07a",
+        "start": 176,
+        "end": 337,
+        "topics": [
+          "How does chronic stress affect the body?",
+          "What body systems can stress affect?",
+          "physical effects of stress",
+          "impact of stress on the body"
+        ]
+      },
+      {
+        "locator": "Chronic stress",
+        "textSha256": "d9d7211fc41e06540a194eb1938a39a6d0ce22ad8ed073f6e7b70f687b941e5e",
+        "start": 938,
+        "end": 966,
+        "topics": [
+          "What is chronic stress?",
+          "What does chronic stress mean?",
+          "chronic stress definition",
+          "chronic stress"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "KB-088",
+    "title": "Brain Health: How Self-Talk Shapes Your Brain and Performance",
+    "sha256": "ce01a8b799d943445238df25fd33057974baa32b6395b086bf82ddf44a240c89",
+    "passages": [
+      {
+        "locator": "Opening paragraph",
+        "textSha256": "694a57a8d24822d609536fc01eaca3d004fb458c94d1b5eac1520687b407a3c4",
+        "start": 0,
+        "end": 93,
+        "topics": [
+          "What is self-talk?",
+          "What does self talk mean?",
+          "self-talk",
+          "internal dialogue"
+        ]
+      },
+      {
+        "locator": "Neuroscience Evidence",
+        "textSha256": "f2b3f557a1af40ae684e1d7ba2322924b2ca83f207c9116ded8d9afa300bdac6",
+        "start": 1873,
+        "end": 2006,
+        "topics": [
+          "How is training the mind like training muscles?",
+          "How does mental training compare with physical training?",
+          "mental training and muscles",
+          "training the mind"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "KB-163",
+    "title": "Holistic Hygiene - Being Clean Starts From The Inside Out!🫧",
+    "sha256": "3d5ac15e655f0f521a7a686b912c99ea9acfc0a552df19b1d9fb117dbdb1364d",
+    "passages": [
+      {
+        "locator": "Practice intentional gratitude",
+        "textSha256": "fe3295f8b57cc1137fbac5f985405efb01be2305733ddc01bfa7bb582e420fab",
+        "start": 6162,
+        "end": 6244,
+        "topics": [
+          "How can I practice gratitude every day?",
+          "How do I start a gratitude habit?",
+          "daily gratitude",
+          "gratitude practice",
+          "intentional gratitude"
+        ]
+      },
+      {
+        "locator": "Move your body every day",
+        "textSha256": "5dd2d50f3e3aa5da5b8fc2e04de4fd105db898b382339b1a5d562d6916a14dbf",
+        "start": 6594,
+        "end": 6905,
+        "topics": [
+          "How can I move more each day without a gym?",
+          "Can walking count as daily movement?",
+          "What are some examples of daily physical activity?",
+          "daily walking",
+          "everyday movement",
+          "exercise without a gym",
+          "daily physical activity"
+        ]
+      },
+      {
+        "locator": "Prioritize proper hydration",
+        "textSha256": "b515e11fab33e5e287f9e4b4b7b28630186106174ecf5a026229f11298c6f098",
+        "start": 6934,
+        "end": 7260,
+        "topics": [
+          "How can I stay hydrated throughout the day?",
+          "What factors affect my hydration needs?",
+          "How do I prioritize proper hydration?",
+          "daily hydration",
+          "hydration needs",
+          "staying hydrated",
+          "drinking water"
+        ]
+      },
+      {
+        "locator": "Nourish your body intentionally",
+        "textSha256": "bffcb7b195caaf787bc8a47ef8b99e2da00cfef7cb27be83ecc8cbd4901ed753",
+        "start": 7293,
+        "end": 7448,
+        "topics": [
+          "What foods should I include in a balanced meal?",
+          "How can I choose nutritious foods?",
+          "What does RVA suggest for everyday nutrition?",
+          "nutritious food choices",
+          "balanced meal",
+          "healthy eating",
+          "daily nutrition"
+        ]
+      },
+      {
+        "locator": "Set three daily priorities",
+        "textSha256": "fb1a156649f14de444c0f52cafc640650dc9128ee8333f3532ef37dcf9da709d",
+        "start": 8140,
+        "end": 8346,
+        "topics": [
+          "How can I set my daily goals?",
+          "How should I choose priorities each morning?",
+          "Why write down my priorities?",
+          "daily priorities",
+          "daily goals",
+          "morning goals",
+          "setting priorities"
+        ]
+      },
+      {
+        "locator": "Examine your thoughts through journaling",
+        "textSha256": "ff48b84f1590f054cf0aff4188b9b00c191b026204756f1bb7d274a4d6943fd2",
+        "start": 8388,
+        "end": 8658,
+        "topics": [
+          "How do I journal about my thoughts?",
+          "What questions can I ask about negative thoughts?",
+          "How can I challenge negative self-talk?",
+          "journaling prompts",
+          "negative self talk",
+          "challenging unhelpful thoughts"
+        ]
+      },
+      {
+        "locator": "Create space between emotion and action",
+        "textSha256": "18039059379fa3671fc56095cfadb632a59e354284f63912711be806504bc618",
+        "start": 9650,
+        "end": 9849,
+        "topics": [
+          "How can I pause before reacting in anger?",
+          "How can I respond to frustration?",
+          "What can I do before reacting when upset?",
+          "managing frustration",
+          "pause before reacting",
+          "responding to anger"
+        ]
+      },
+      {
+        "locator": "Identify and acknowledge your emotions",
+        "textSha256": "db9c8a9fb673cf259f50f56b9202e94c184e4d827b97fdde1698eedf9c5a029a",
+        "start": 9889,
+        "end": 10154,
+        "topics": [
+          "How can I name my feelings?",
+          "How do I identify my emotions?",
+          "putting feelings into words",
+          "identifying emotions"
+        ]
+      },
+      {
+        "locator": "Invest in one meaningful connection",
+        "textSha256": "52af3f7395f2b03bc35c817ebf619d2f88b3574693ead0fb72e26bfb1932f62f",
+        "start": 11102,
+        "end": 11417,
+        "topics": [
+          "How can I strengthen my relationships?",
+          "How can I connect with others each day?",
+          "What can I do for my social health?",
+          "meaningful connections",
+          "daily social connection",
+          "strengthening relationships",
+          "social health"
+        ]
+      }
+    ]
+  }
+]

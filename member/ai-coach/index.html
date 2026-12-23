@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#073d27">
+  <title>AI Health Advisor | ReVitalized Academy</title>
+  <link rel="stylesheet" href="/member/navigation/member-dock.css">
+  <link rel="stylesheet" href="/member/ai-coach/ai-coach.css">
+  <script src="/runtime-config.js"></script>
+  <script src="/js/environment.js"></script>
+  <script defer src="/vendor/supabase.min.js"></script>
+  <script defer src="/member/ai-coach/member-assistant.js"></script>
+</head>
+<body>
+  <header class="ai-coach-header">
+    <div class="ai-coach-toolbar">
+      <img src="/assets/images/revitalized-logo-dark-approved-v69.png" alt="ReVitalized Academy" width="700" height="211">
+      <button type="button" id="ai-coach-sign-out" hidden>Sign out</button>
+    </div>
+  </header>
+  <main>
+    <section class="ai-coach-bubble" id="ai-coach-gate">
+      <h1>AI Health Advisor</h1>
+      <p id="ai-coach-gate-status" role="status">Checking your member access…</p>
+      <form id="ai-coach-sign-in" method="post" hidden>
+        <label>Email address<input id="ai-coach-email" type="email" autocomplete="username" required></label>
+        <label>Password<input id="ai-coach-password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Sign in</button>
+      </form>
+      <button type="button" id="ai-coach-retry" hidden>Try again</button>
+    </section>
+
+    <div id="ai-coach-workspace" hidden>
+      <div class="heading">
+        <h1 id="ai-coach-title" tabindex="-1">AI Health Advisor</h1>
+        <button type="button" id="ai-coach-clear" hidden>Clear chat</button>
+      </div>
+      <p id="ai-coach-intro">Answers come only from the ReVitalized Academy knowledge base.</p>
+      <section id="ai-coach-history-panel" aria-label="Your conversation" aria-live="polite" aria-relevant="additions">
+        <p id="ai-coach-empty" hidden>No questions yet.</p>
+        <ol id="ai-coach-history"></ol>
+      </section>
+
+      <div id="ai-coach-ask">
+        <form class="ai-coach-composer" id="ai-coach-form" method="post" autocomplete="off">
+          <label for="ai-coach-question">Your question</label>
+          <textarea id="ai-coach-question" placeholder="Ask about an Academy topic…" rows="3" maxlength="500" required disabled></textarea>
+          <div class="composer-actions">
+            <span id="ai-coach-count">0 / 500</span>
+            <button id="ai-coach-send" type="submit" disabled>Ask Advisor
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+            </button>
+          </div>
+          <p id="ai-coach-status" role="status"></p>
+        </form>
+        <section id="ai-coach-examples" aria-label="Suggested questions">
+          <h2>Try a question</h2>
+          <button type="button">What is bowel transit time?</button>
+          <button type="button">How should beginners approach the Big 10 exercises?</button>
+          <button type="button">What is a goal of controlled breathing?</button>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <nav id="ai-coach-dock" data-rva-dock="advisor" class="rva-unified-dock shell-dock" aria-label="Advisor shortcuts" hidden>
+    <span class="shell-caption">Advisor</span>
+    <a href="/member/ai-coach/">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5H3v12h3v4l5-4h9v-5M17 2v8m-4-4h8M7 9h3m-3 4h6"/></svg>
+      <span>AI Health Advisor</span>
+    </a>
+    <a href="/member/ai-coach/?action=history">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v12H9l-5 4v-4H3zm4 5h10m-10 3h7"/></svg>
+      <span>Conversation History</span>
+    </a>
+  </nav>
+</body>
+</html>

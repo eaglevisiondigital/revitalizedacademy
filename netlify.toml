@@ -697,3 +697,46 @@
 
 [[context."refs/pull/420/head".plugins]]
   package = "./scripts/staging/bowel-preview"
+
+# Member Advisor, PR 429 only. The isolated build rejects branch and production deploys.
+[context."codex/rva-member-assistant-20261223"]
+  command = "node scripts/staging/member-assistant/build.cjs"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."codex/rva-member-assistant-20261223".environment]
+  NODE_VERSION = "24"
+
+[context."codex/rva-member-assistant-20261223".functions]
+  directory = "netlify/member-assistant-preview-functions"
+
+[[context."codex/rva-member-assistant-20261223".plugins]]
+  package = "./scripts/staging/member-assistant/walk"
+
+[context."pull/429/head"]
+  command = "node scripts/staging/member-assistant/build.cjs"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."pull/429/head".environment]
+  NODE_VERSION = "24"
+
+[context."pull/429/head".functions]
+  directory = "netlify/member-assistant-preview-functions"
+
+[[context."pull/429/head".plugins]]
+  package = "./scripts/staging/member-assistant/walk"
+
+[context."refs/pull/429/head"]
+  command = "node scripts/staging/member-assistant/build.cjs"
+  publish = "dist"
+  edge_functions = "scripts/staging/library-preview/empty"
+
+[context."refs/pull/429/head".environment]
+  NODE_VERSION = "24"
+
+[context."refs/pull/429/head".functions]
+  directory = "netlify/member-assistant-preview-functions"
+
+[[context."refs/pull/429/head".plugins]]
+  package = "./scripts/staging/member-assistant/walk"
