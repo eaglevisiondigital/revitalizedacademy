@@ -73,7 +73,7 @@ function build(env, output) {
     onboarding:'index.html onboarding.css onboarding.js',
     navigation:'member-dock.css member-dock.js',
     courses:'index.html catalog.css catalog.js',
-    progress:'index.html page.css page.js progress.css progress.js weekly-checkin.css',
+    progress:'index.html page.css page.js cycle.js progress.css progress.js weekly-checkin.css',
     'program-library':'index.html client-program-library.css route.js'
   };
   for (const [dir,names] of Object.entries(member)) {

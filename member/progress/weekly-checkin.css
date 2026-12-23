@@ -194,3 +194,64 @@
   .rva-bowel-log [data-bowel="counts"] .rvan-separator { display: none; }
   .rva-bowel-log form { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* The member's private calendar is a fifth Progress tab when available. */
+.progress-page .rva-progress-tabs:has([data-cycle-tab]) {
+  grid-template-columns: 1.25fr 1fr 1fr 1.3fr .85fr;
+}
+@media (max-width: 23rem) {
+  .progress-page .rva-progress-tabs:has([data-cycle-tab]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.rva-cycle :is(h2, h3, legend) { margin: 0; font-weight: 700; color: var(--rva-progress-forest); }
+.rva-cycle h2 { font-size: 1.15rem; }
+.rva-cycle h3 { flex: 1; text-align: center; font-size: 1rem; }
+.rva-cycle p { margin: .25rem 0 .75rem; font-size: .85rem; }
+.rva-cycle p[role="status"] { min-height: 1.4em; margin: .25rem 0 0; }
+.rva-cycle-month, .rva-cycle fieldset, .rva-cycle label {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+.rva-cycle button {
+  min-height: 44px;
+  padding: .35rem .65rem;
+  color: var(--rva-progress-forest);
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 650;
+  border: 1px solid var(--rva-progress-line);
+  border-radius: .75rem;
+  background: transparent;
+  cursor: pointer;
+}
+.rva-cycle button:hover:enabled { background: #ebf2e8; }
+.rva-cycle-month button[aria-label] { width: 44px; font-size: 1.35rem; line-height: 1; }
+.rva-cycle-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: .2rem;
+  margin-block: .65rem 1rem;
+  text-align: center;
+  font-size: .78rem;
+  font-weight: 650;
+}
+.rva-cycle-grid button { padding: 0; border-color: transparent; font-variant-numeric: tabular-nums; }
+.rva-cycle-grid [aria-current] { border-color: var(--rva-action); }
+.rva-cycle-grid [aria-pressed="true"] { background: #e2efde; box-shadow: inset 0 0 0 2px var(--rva-action); }
+.rva-cycle-grid button > span { display: flex; justify-content: center; height: .6rem; gap: .2rem; }
+.rva-cycle-period, .rva-cycle-ovulation { width: .55rem; height: .55rem; border-radius: 50%; }
+.rva-cycle-period { background: #ae3457; }
+.rva-cycle-ovulation { border: 2px solid #126564; }
+.rva-cycle fieldset { flex-wrap: wrap; margin: 0; padding: .35rem 0 0; border: 0; gap: .45rem 1.25rem; }
+.rva-cycle legend { padding: 0; }
+.rva-cycle label { min-height: 44px; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.rva-cycle input { margin: 0; width: 1.2rem; height: 1.2rem; accent-color: var(--rva-action); }
+.rva-cycle [data-cycle="save"] { margin-left: auto; background: var(--rva-action); color: white; }
+.rva-cycle [data-cycle="save"]:hover:enabled { background: var(--rva-progress-forest); }
+.rva-cycle button:disabled { opacity: .6; cursor: default; }
+@media (max-width: 32rem) {
+  .rva-cycle [data-cycle="save"] { width: 100%; }
+}

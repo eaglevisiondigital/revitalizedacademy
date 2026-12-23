@@ -34,19 +34,22 @@ async function fixture(t) {
             }
             if (table==='client_access') return resolve({data:{membership_id:'membership'}});
             if (table==='client_memberships') return resolve({data:{id:'membership',assigned_coach_id:'coach'}});
-            if (table==='coaching_sessions' && filters.id) {
-              reads.push({filters,signal,resolve,reject});
+            if (['coaching_sessions','staff_coaching_sessions'].includes(table) && filters.id) {
+              reads.push({table,filters,signal,resolve,reject});
               return;
             }
             resolve({data:[]});
           }
         };
       },
-      rpc:async()=>({data:[]})
+      rpc(name,args){
+        if(name!=='save_contact_appointment')return Promise.resolve({data:[]});
+        return {abortSignal(signal){return new Promise((resolve,reject)=>writes.push({name,args,signal,resolve,reject}));}};
+      }
     },
     hasPermission:()=>true,currentUserId:()=>'coach',titleCase:s=>s,formatDate:s=>s,
     staffDirectory:()=>[{user_id:'coach',role:'coach',display_name:'Coach'}],
-    scheduling:{location:()=>'https://zoom.us/j/00000000000',prepare(){}},
+    scheduling:{location:()=>'https://zoom.us/j/00000000000',secondaryEmail:()=>el('coaching-secondary-email').value||null,prepare(){}},
     loadDashboard:async()=>{throw Error('independent dashboard failure');}
   };
   w.eval(source);
@@ -85,6 +88,32 @@ test('No capacity row allows a single Zoom booking and renders the confirmed row
   assert.match(f.list.textContent,/Review walking plan/);
   assert.equal(f.agenda.value,'');
   assert.equal(f.button.disabled,false);
+});
+
+test('A coaching session saves the second address atomically and verifies it on recovery',async t=>{
+  const f=await fixture(t);
+  const partner='partner@example.invalid';
+  f.el('coaching-secondary-email').value=partner;
+  await f.submit();
+  const {name,args}=f.writes[0];
+  assert.equal(name,'save_contact_appointment');
+  assert.equal(args.p_item_type,'coaching_session');
+  assert.equal(args.p_secondary_email,partner);
+  assert.equal(args.p_booking.client_agenda,'Review walking plan');
+  f.expire();await settle();
+  assert.equal(f.reads[0].table,'staff_coaching_sessions');
+  assert.equal(f.reads[0].filters.id,args.p_booking.id);
+  f.reads[0].resolve({data:{...args.p_booking,secondary_email:'different@example.invalid'}});
+  await settle();
+  assert.match(f.status.textContent,/Could not confirm/);
+  await f.submit();
+  assert.equal(f.writes[1].args.p_booking.id,args.p_booking.id);
+  f.writes[1].resolve({error:{code:'23505'}});await settle();
+  f.reads[1].resolve({data:{...args.p_booking,secondary_email:partner}});await settle();
+  assert.match(f.list.textContent,/partner@example.invalid/);
+  assert.equal(f.el('coaching-secondary-email').value,'');
+  await f.open('other');
+  assert.doesNotMatch(f.list.textContent,/partner@example.invalid/);
 });
 
 test('Thrown write, capacity refusal and conflicting reservations all preserve a retryable form',async t=>{

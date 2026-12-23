@@ -38,8 +38,8 @@ async function fixture(t,{readOnly=false,appointments=[]}={}){
     },
     rpc(name,args){
       if(name==="check_schedule_capacity")return new Promise(done=>checks.push({args,done}));
-      assert.equal(name,"schedule_calendar_appointment");
-      return new Promise(done=>bookings.push({args,done}));
+      assert.ok(["schedule_calendar_appointment","reschedule_calendar_item"].includes(name));
+      return new Promise(done=>bookings.push({name,args,done}));
     }
   };
   win.RA_PORTAL={
@@ -171,6 +171,8 @@ test("capacity ignores stale responses and a rejected save leaves the draft open
   assert.equal(bookings.length,1);
   assert.equal(bookings[0].args.p_staff_id,"staff-b");
   assert.equal(bookings[0].args.p_email,"jamie@example.invalid");
+  for(const field of ["p_secondary_email","p_frequency","p_count","p_until"])
+    assert.equal(bookings[0].args[field],null);
   assert.equal(bookings[0].args.p_contact_id,null);
   bookings[0].done({error:{code:"P0001",message:"Over capacity. Client limit reached."}});
   await settle();
@@ -193,4 +195,176 @@ test("read-only staff cannot launch the editor or manage saved meetings",async t
   await click("calendar-create");
   assert.equal(el("calendar-booking").open,false);
   assert.equal(checks.length,0);
+});
+
+test("a lead and both appointment emails are submitted once for the whole series",async t=>{
+  const {el,click,change,bookings,submit}=await fixture(t);
+  await click("calendar-create");
+  change("calendar-person-mode","lead");
+  el("calendar-first").value="Jamie";
+  el("calendar-last").value="Lee";
+  el("calendar-email").value="jamie@example.invalid";
+  for(const bad of ["invalid","a@b","one@test.invalid,two@test.invalid","JAMIE@example.invalid"]){
+    el("calendar-secondary-email").value=bad;
+    submit();
+    assert.match(el("calendar-booking-status").textContent,/second email/);
+    assert.equal(bookings.length,0);
+  }
+  el("calendar-secondary-email").value="Partner@Example.invalid";
+  change("calendar-start","2028-01-31T10:00");
+  for(const [pattern,min] of [["daily","2028-02-01"],["weekly","2028-02-07"],["biweekly","2028-02-14"],["monthly","2028-02-29"]]){
+    change("calendar-frequency",pattern);
+    assert.equal(el("calendar-until").min,min);
+    assert.equal(el("calendar-count").required,true);
+    assert.equal(el("calendar-until").disabled,true);
+  }
+  for(const count of ["","1","53","3.5"]){
+    el("calendar-count").value=count;
+    submit();
+    assert.equal(bookings.length,0);
+  }
+  el("calendar-count").value="3";
+  submit();submit();
+  assert.equal(bookings.length,1);
+  const {name,args,done}=bookings[0];
+  assert.equal(name,"schedule_calendar_appointment");
+  assert.equal(args.p_frequency,"monthly");
+  assert.equal(args.p_count,3);
+  assert.equal(args.p_until,null);
+  assert.equal(args.p_secondary_email,"partner@example.invalid");
+  assert.equal(args.p_email,"jamie@example.invalid");
+  assert.equal(el("calendar-book").textContent,"Save 3 appointments");
+  done({error:{code:"P0001",message:"Over capacity."}});
+  await settle();
+  assert.equal(el("calendar-secondary-email").value,"Partner@Example.invalid");
+  change("calendar-ends","until");
+  assert.equal(el("calendar-count").disabled,true);
+  assert.equal(el("calendar-until").required,true);
+  for(const date of ["","2028-02-28","2032-05-31"]){
+    el("calendar-until").value=date;
+    submit();
+    assert.equal(bookings.length,1);
+  }
+  el("calendar-until").value="2028-03-30";
+  submit();
+  assert.equal(el("calendar-book").textContent,"Save 2 appointments");
+  assert.equal(bookings[1].args.p_count,null);
+  assert.equal(bookings[1].args.p_until,"2028-03-30");
+  bookings[1].done({data:"first"});
+  await settle();
+  assert.match(el("calendar-result").textContent,/Appointments scheduled/);
+  await click("calendar-create");
+  assert.equal(el("calendar-secondary-email").value,"");
+  assert.equal(el("calendar-frequency").value,"");
+  assert.equal(el("calendar-count").disabled,true);
+  assert.equal(el("calendar-until").disabled,true);
+});
+
+test("a scheduled occurrence can move without changing the other appointments",async t=>{
+  const row={item_type:"coaching_session",item_id:"session",contact_id:"person",staff_user_id:"staff-b",
+    person_name:"Casey Green",staff_name:"Coach B",status:"scheduled",appointment_type:"coaching_session",
+    email:"casey@example.invalid",secondary_email:"partner@example.invalid",
+    scheduled_start:"2028-06-10T14:00:00Z",scheduled_end:"2028-06-10T14:30:00Z",
+    frequency:"biweekly",series_id:"series",occurrence_number:2,occurrence_count:4};
+  const appointments=[row,{...row,item_id:"cancelled",status:"cancelled"}];
+  for(const readOnly of [false,true]){
+    const {el,win,change,checks,bookings,submit,signOut}=await fixture(t,{appointments,readOnly});
+    const cards=el("team-calendar-list").children;
+    assert.match(cards[0].textContent,/casey@example.invalid · partner@example.invalid/);
+    assert.doesNotMatch(cards[1].textContent,/Reschedule/);
+    cards[0].querySelector(".team-calendar-person button").click();
+    const detail=win.document.querySelector("dialog[open]");
+    assert.match(detail.textContent,/biweekly · 2 of 4/);
+    assert.match(detail.textContent,/Second emailpartner@example.invalid/);
+    const button=Array.from(detail.querySelectorAll("button")).find(b=>b.textContent==="Reschedule");
+    if(readOnly){assert.equal(button,undefined);continue;}
+    button.click();
+    assert.equal(detail.open,false);
+    assert.equal(el("calendar-booking").open,true);
+    assert.match(el("calendar-reschedule-summary").textContent,/Only this appointment will change/);
+    assert.equal(el("calendar-frequency").closest("fieldset").disabled,true);
+    assert.equal(el("calendar-secondary-email").value,row.secondary_email);
+    assert.equal(checks.at(-1).args.p_exclude_id,row.item_id);
+    assert.equal(checks.at(-1).args.p_contact_id,row.contact_id);
+    change("calendar-start","2028-06-11T10:00");
+    assert.equal(el("calendar-end").value,"2028-06-11T10:30");
+    el("calendar-secondary-email").value="";
+    submit();
+    assert.equal(bookings.length,1);
+    const {name,args,done}=bookings[0];
+    assert.equal(name,"reschedule_calendar_item");
+    assert.equal(args.p_item_id,row.item_id);
+    assert.equal(args.p_item_type,row.item_type);
+    assert.equal(args.p_secondary_email,null);
+    assert.equal(args.p_expected_start,row.scheduled_start);
+    assert.equal(args.p_start,new Date("2028-06-11T10:00").toISOString());
+    assert.deepEqual(Object.keys(args).sort(),["p_end","p_expected_start","p_item_id","p_item_type","p_secondary_email","p_start","p_zone"]);
+    signOut();
+    done({data:null});
+    await settle();
+    assert.equal(el("calendar-reschedule-summary").textContent,"");
+    assert.equal(el("calendar-result").textContent,"");
+    assert.doesNotMatch(el("team-calendar-panel").textContent,/partner@example.invalid/);
+  }
+});
+
+test("a second address cannot follow a booking to a different person",async t=>{
+  const {el,click,change,win}=await fixture(t);
+  await click("calendar-create");
+  const email=el("calendar-secondary-email");
+  for(const person of ["person-a","person-b"])el("calendar-contact").add(new win.Option(person,person));
+  change("calendar-contact","person-a");
+  email.value="a@example.invalid";
+  change("calendar-contact","person-b");
+  assert.equal(email.value,"");
+  email.value="b@example.invalid";
+  change("calendar-person-mode","lead");
+  assert.equal(email.value,"");
+  email.value="lead@example.invalid";
+  change("calendar-booking-type","coaching_session");
+  assert.equal(email.value,"");
+});
+
+test("Journey edits address only the current appointment and clear the partner on contact change",async t=>{
+  const {el,win}=await fixture(t);
+  const filters={},writes=[];
+  const db=win.RA_PORTAL.authClient;
+  const tables={
+    admin_contact_journey_summary:{contact_id:"person",journey_id:"journey",current_step_key:"consultation_schedule"},
+    contact_journey_steps:{id:"step",journey_id:"journey",step_key:"consultation_schedule"},
+    staff_journey_appointments:{id:"existing",status:"requested",secondary_email:"partner@example.invalid"},
+    journey_action_templates:[],journey_step_actions:[]
+  };
+  db.from=table=>{
+    const query={then(resolve){resolve({data:tables[table]??null});},
+      eq(key,value){if(table==="staff_journey_appointments")filters[key]=value;return query;}};
+    for(const method of ["select","in","order","limit","maybeSingle","gte","lt"])query[method]=()=>query;
+    return query;
+  };
+  db.rpc=async(name,args)=>new Promise(done=>writes.push({name,args,done}));
+  win.eval(read("portal-action-center.js"));
+  const open=id=>win.document.dispatchEvent(new win.CustomEvent("ra:contact-opened",{detail:{contactId:id,contact:{id,email:"jamie@example.invalid"}}}));
+  open("person");
+  el("journey-action-center").click();
+  await settle();
+  assert.deepEqual(filters,{contact_id:"person",journey_id:"journey",appointment_type:"consultation"});
+  assert.equal(el("appointment-secondary-email").value,"partner@example.invalid");
+  el("appointment-secondary-email").value="jamie@example.invalid";
+  el("appointment-save").click();
+  assert.match(el("appointment-status-message").textContent,/must be different/);
+  el("appointment-secondary-email").value="other@example.invalid";
+  el("appointment-save").click();
+  el("appointment-save").click();
+  assert.equal(writes.length,1);
+  const {name,args,done}=writes[0];
+  assert.equal(name,"save_contact_appointment");
+  assert.equal(args.p_item_type,"journey_appointment");
+  assert.equal(args.p_booking.id,"existing");
+  assert.equal(args.p_booking.contact_id,"person");
+  assert.equal(args.p_secondary_email,"other@example.invalid");
+  open("other");
+  done({data:tables.staff_journey_appointments});
+  await settle();
+  assert.equal(el("appointment-secondary-email").value,"");
+  assert.ok(el("action-center-appointment").classList.contains("hidden"));
 });

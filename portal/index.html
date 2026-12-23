@@ -44,7 +44,7 @@
   <link rel="stylesheet" href="portal-staff-access.css?v=154">
   <link rel="stylesheet" href="portal-referrals.css?v=130">
   <link rel="stylesheet" href="portal-family-requests.css?v=159">
-  <link rel="stylesheet" href="portal-team-calendar.css?v=20261215-event-details">
+  <link rel="stylesheet" href="portal-team-calendar.css?v=appointments-20261222">
   <link rel="stylesheet" href="portal-documents.css?v=review-20261214">
   <link rel="stylesheet" href="portal-billing.css?v=137">
   <link rel="stylesheet" href="portal-agreements.css?v=144">
@@ -1234,7 +1234,7 @@
                 </label>
                 <label>
                   <span>Time zone</span>
-                  <input id="appointment-time-zone" type="text" maxlength="100" placeholder="Eastern">
+                  <input id="appointment-time-zone" type="text" maxlength="100" placeholder="America/Chicago">
                 </label>
                 <label>
                   <span>Format</span>
@@ -1245,6 +1245,7 @@
                     <option value="In person">In person</option>
                   </select>
                 </label>
+                <label class="action-center-wide"><span>Second email (optional)</span><input id="appointment-secondary-email" type="email" maxlength="320" autocomplete="off"></label>
                 <label class="action-center-wide"><span>Meeting link</span><select id="appointment-link-choice"></select></label>
                 <label class="action-center-wide hidden"><span>Custom link</span><input id="appointment-location" type="url" maxlength="1000" placeholder="https://…"></label>
                 <p id="appointment-capacity" class="action-center-wide schedule-limits" role="status"></p>
@@ -1628,6 +1629,7 @@
                 <label class="coaching-wide"><span>Meeting link</span><select id="coaching-link-choice"></select></label>
                 <label class="coaching-wide hidden"><span>Custom link</span><input id="coaching-session-link" type="url" maxlength="1000" placeholder="https://…"></label>
                 <p id="coaching-capacity" class="coaching-wide schedule-limits" role="status"></p>
+                <label class="coaching-wide"><span>Second email (optional)</span><input id="coaching-secondary-email" type="email" maxlength="320" autocomplete="off"></label>
                 <label class="coaching-wide"><span>Client agenda / focus</span><textarea id="coaching-session-agenda" rows="3" maxlength="3000"></textarea></label>
               </div>
               <button class="secondary-button compact-action" type="submit">Schedule Coaching Session</button>
@@ -3069,27 +3071,46 @@
                 <h3 id="calendar-booking-title">New appointment</h3>
                 <button id="calendar-close" class="secondary-button" type="button" aria-label="Close appointment">×</button>
               </div>
-              <label>Appointment type<select id="calendar-booking-type" required>
-                <option value="consultation">Consultation</option>
-                <option value="application_interview">Application Interview</option>
-                <option value="coaching_session">Coaching Session</option>
-              </select></label>
-              <label>Coach or staff<select id="calendar-staff" required></select></label>
-              <label class="calendar-span">Book for<select id="calendar-person-mode">
-                <option value="existing">Existing contact</option><option value="lead">New lead</option>
-              </select></label>
-              <label>Search by name or email<input id="calendar-search" type="search" maxlength="100" autocomplete="off"></label>
-              <label>Contact<select id="calendar-contact" required></select></label>
-              <label class="hidden">First name<input id="calendar-first" maxlength="100" autocomplete="off"></label>
-              <label class="hidden">Last name<input id="calendar-last" maxlength="100" autocomplete="off"></label>
-              <label class="calendar-span hidden">Email<input id="calendar-email" type="email" maxlength="320" autocomplete="off"></label>
+              <p id="calendar-reschedule-summary" class="calendar-span hidden"></p>
+              <fieldset class="calendar-fields calendar-span" aria-label="Appointment and contact">
+                <label>Appointment type<select id="calendar-booking-type" required>
+                  <option value="consultation">Consultation</option>
+                  <option value="application_interview">Application Interview</option>
+                  <option value="coaching_session">Coaching Session</option>
+                </select></label>
+                <label>Coach or staff<select id="calendar-staff" required></select></label>
+                <label class="calendar-span">Book for<select id="calendar-person-mode">
+                  <option value="existing">Existing contact</option><option value="lead">New lead</option>
+                </select></label>
+                <label>Search by name or email<input id="calendar-search" type="search" maxlength="100" autocomplete="off"></label>
+                <label>Contact<select id="calendar-contact" required></select></label>
+                <label class="hidden">First name<input id="calendar-first" maxlength="100" autocomplete="off"></label>
+                <label class="hidden">Last name<input id="calendar-last" maxlength="100" autocomplete="off"></label>
+              </fieldset>
+              <label class="hidden">Email<input id="calendar-email" type="email" maxlength="320" autocomplete="off"></label>
+              <label class="calendar-span">Second email (optional)<input id="calendar-secondary-email" type="email" maxlength="320" autocomplete="off"></label>
               <label>Start<input id="calendar-start" type="datetime-local" required></label>
               <label>End<input id="calendar-end" type="datetime-local" required></label>
-              <label>Format<select id="calendar-format">
-                <option>Zoom / video</option><option>Phone</option><option>In person</option>
-              </select></label>
-              <label>Meeting link<select id="calendar-link-choice"></select></label>
-              <label class="calendar-span hidden">Custom link<input id="calendar-link" type="url" maxlength="1000" placeholder="https://…"></label>
+              <fieldset class="calendar-fields calendar-span" aria-label="Meeting and repeat options">
+                <label>Format<select id="calendar-format">
+                  <option>Zoom / video</option><option>Phone</option><option>In person</option>
+                </select></label>
+                <label>Meeting link<select id="calendar-link-choice"></select></label>
+                <label class="calendar-span hidden">Custom link<input id="calendar-link" type="url" maxlength="1000" placeholder="https://…"></label>
+                <label>Repeats<select id="calendar-frequency">
+                  <option value="">Does not repeat</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="biweekly">Biweekly (every 2 weeks)</option>
+                  <option value="monthly">Monthly</option>
+                </select></label>
+                <label class="hidden">Ends<select id="calendar-ends" disabled>
+                  <option value="count">After a set number</option><option value="until">On a date</option>
+                </select></label>
+                <label class="hidden">Total appointments (2 to 52)<input id="calendar-count" type="number" value="2" min="2" max="52" disabled></label>
+                <label class="hidden">End date (inclusive)<input id="calendar-until" type="date" disabled></label>
+                <p id="calendar-repeat-note" class="hidden" role="status"></p>
+              </fieldset>
               <p class="calendar-span" id="calendar-zone"></p>
               <p class="calendar-span schedule-limits" id="calendar-capacity" role="status"></p>
               <p class="calendar-span form-status" id="calendar-booking-status" role="status"></p>
@@ -3576,11 +3597,11 @@
   <script defer src="portal-messaging.js?v=107"></script>
   <script defer src="portal-journey.js?v=119"></script>
   <script defer src="portal-pipeline.js?v=167"></script>
-  <script defer src="portal-action-center.js?v=20261214-scheduling"></script>
+  <script defer src="portal-action-center.js?v=appointments-20261222"></script>
   <script defer src="portal-work-desk.js?v=justyn-20261217"></script>
   <script defer src="portal-contact-details.js?v=justyn-20261217"></script>
   <script defer src="portal-client-foundation.js?v=114"></script>
-  <script defer src="portal-coaching.js?v=weekly-20261217"></script>
+  <script defer src="portal-coaching.js?v=appointments-20261222"></script>
   <script defer src="portal-health-mission.js?v=2"></script>
   <script defer src="portal-wellness.js?v=119"></script>
   <script defer src="portal-starting-score.js?v=2"></script>
@@ -3607,7 +3628,7 @@
   <script defer src="portal-member-recovery.js?v=1"></script>
   <script defer src="portal-referrals.js?v=166"></script>
   <script defer src="portal-family-requests.js?v=167"></script>
-  <script defer src="portal-team-calendar.js?v=20261215-event-details"></script>
+  <script defer src="portal-team-calendar.js?v=appointments-20261222"></script>
   <script defer src="portal-documents.js?v=review-20261214"></script>
   <script defer src="portal-billing.js?v=nmi-20261214"></script>
   <script defer src="portal-client-billing.js?v=nmi-20261214"></script>
